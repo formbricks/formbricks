@@ -174,6 +174,7 @@ const DemoContentList = ({
             ? (section) => (
                 <ContentListSetting
                   label="Background"
+                  labelId={`background-${section.id}-toggle-label`}
                   help="None, a colour, or a photo that fills the section.">
                   <TabToggle
                     id={`background-${section.id}`}

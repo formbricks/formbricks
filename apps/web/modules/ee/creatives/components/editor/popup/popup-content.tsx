@@ -176,7 +176,10 @@ export const PopupContent = ({
       middle: t("workspace.creatives.popup.summary_position_middle"),
       right: t("workspace.creatives.popup.summary_position_right"),
     };
-    return `${backgrounds[background]} · ${positions[contentPosition]}`;
+    return t("workspace.creatives.popup.summary_section", {
+      background: backgrounds[background],
+      position: positions[contentPosition],
+    });
   };
 
   const showsAccessibleName = !popupHasHeadline(content);

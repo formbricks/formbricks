@@ -139,13 +139,11 @@ export const getScheduleSummaryFormat = (date: Date, now: Date): Intl.DateTimeFo
 export type TPopupSectionSummary = Readonly<{
   background: TPopupSection["background"]["type"];
   contentPosition: TPopupSection["contentPosition"];
-  hasContentBackground: boolean;
 }>;
 
 export const getPopupSectionSummary = (section: TPopupSection): TPopupSectionSummary => ({
   background: section.background.type,
   contentPosition: section.contentPosition,
-  hasContentBackground: section.contentBackground !== null,
 });
 
 /** What a Button leads to, as its closed row names it. */

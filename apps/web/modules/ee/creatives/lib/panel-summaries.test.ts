@@ -179,7 +179,7 @@ describe("Pop-up rows", () => {
         contentBackground: { light: "#ffffff", dark: null },
         items: [],
       })
-    ).toEqual({ background: "photo", contentPosition: "left", hasContentBackground: true });
+    ).toEqual({ background: "photo", contentPosition: "left" });
   });
 
   test("an Image says its source or its file's name, without the storage id", () => {

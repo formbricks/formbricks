@@ -1,14 +1,15 @@
 "use client";
 
-import { AlertTriangleIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { Alert, AlertDescription } from "@/modules/ui/components/alert";
 import { ContentListSetting } from "@/modules/ui/components/content-list";
 import { Editor } from "@/modules/ui/components/editor";
 import { getFieldErrorAria } from "@/modules/ui/components/field-error";
 import { FileInput } from "@/modules/ui/components/file-input";
 import { Input } from "@/modules/ui/components/input";
+import { Label } from "@/modules/ui/components/label";
 import { TabToggle } from "@/modules/ui/components/tab-toggle";
-import { bannerHtmlToRuns, bannerRunsToHtml } from "../../../lib/banner-text";
+import { BANNER_EXCLUDED_TOOLBAR_ITEMS, bannerHtmlToRuns, bannerRunsToHtml } from "../../../lib/banner-text";
 import type { TCreativeEditorForm } from "../../../lib/editor-form";
 import type { TPopupItem } from "../../../lib/popup";
 import { readPopupRichText, readPopupText, withPopupText } from "../../../lib/popup-editor";
@@ -19,7 +20,6 @@ import {
   POPUP_MAX_TEXT_LENGTH,
 } from "../../../lib/popup-limits";
 import type { TPublishIssue } from "../../../lib/publish-check";
-import { BANNER_EXCLUDED_TOOLBAR_ITEMS } from "../content-tab";
 import { OnClickChoices, SurveyPicker, type TSurveyPickerContext } from "../on-click-fields";
 
 /** What an open item row needs beyond the item itself. */
@@ -58,6 +58,7 @@ const ImageSettings = ({ item, onChange, hasError, context }: TItemProps<"image"
     <>
       <ContentListSetting
         label={t("workspace.creatives.popup.image_source")}
+        labelId={`${id}-source-toggle-label`}
         help={t("workspace.creatives.popup.image_source_help")}>
         <div className="w-64">
           <TabToggle
@@ -73,15 +74,17 @@ const ImageSettings = ({ item, onChange, hasError, context }: TItemProps<"image"
       </ContentListSetting>
       {item.source === "brandKitLogo" && context.brandKitLogoUrl === null && (
         <ContentListSetting>
-          {/* The editor's inline warning, as under the survey pickers. */}
-          <p className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-            <AlertTriangleIcon className="mt-px size-3.5 shrink-0" aria-hidden="true" />
-            {t("workspace.creatives.popup.brand_kit_has_no_logo")}
-          </p>
+          <Alert variant="warning" alertRole="status">
+            <AlertDescription>{t("workspace.creatives.popup.brand_kit_has_no_logo")}</AlertDescription>
+          </Alert>
         </ContentListSetting>
       )}
       {item.source === "upload" && (
-        <ContentListSetting htmlFor={`${id}-file`} error={fileError}>
+        // The file input's own id (`FileInput` suffixes its uploader's name), so the label and error name it.
+        <ContentListSetting htmlFor={`${id}-file-selected-file`} error={fileError}>
+          <Label htmlFor={`${id}-file-selected-file`} className="sr-only">
+            {t("workspace.creatives.popup.image_file")}
+          </Label>
           <FileInput
             id={`${id}-file`}
             allowedFileExtensions={IMAGE_EXTENSIONS}
@@ -94,7 +97,9 @@ const ImageSettings = ({ item, onChange, hasError, context }: TItemProps<"image"
           />
         </ContentListSetting>
       )}
-      <ContentListSetting label={t("workspace.creatives.popup.image_width")}>
+      <ContentListSetting
+        label={t("workspace.creatives.popup.image_width")}
+        labelId={`${id}-width-toggle-label`}>
         <div className="w-64">
           <TabToggle
             id={`${id}-width`}
@@ -180,13 +185,20 @@ const HELD_SURVEY_TYPES = ["app"] as const;
 const SurveySettings = ({ item, onChange, hasError, context }: TItemProps<"survey">) => {
   const { t } = useTranslation();
   const { surveyPicker, heldSurveyId } = context;
+  const id = `popup-item-${item.id}-survey`;
   const error = hasError ? t("workspace.creatives.popup.issue_survey_missing") : null;
   return (
-    <ContentListSetting error={error}>
+    <ContentListSetting htmlFor={id} error={error}>
       <div className="space-y-2">
-        <p className="text-sm font-medium text-slate-800">{t("workspace.creatives.popup.survey_label")}</p>
-        <p className="text-xs text-slate-500">{t("workspace.creatives.popup.survey_help")}</p>
+        <Label htmlFor={id} className="text-sm font-medium text-slate-800">
+          {t("workspace.creatives.popup.survey_label")}
+        </Label>
+        <p id={`${id}-help`} className="text-xs text-slate-500">
+          {t("workspace.creatives.popup.survey_help")}
+        </p>
         <SurveyPicker
+          id={id}
+          aria-describedby={error ? `${id}-error` : `${id}-help`}
           workspaceId={surveyPicker.workspaceId}
           survey={item.surveyId ? surveyPicker.getKnownSurvey(item.surveyId) : null}
           linkedSurvey={heldSurveyId ? surveyPicker.getKnownSurvey(heldSurveyId) : null}

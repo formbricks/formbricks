@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeftIcon,
   LanguagesIcon,
@@ -14,32 +14,19 @@ import Link from "next/link";
 import { useCallback, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
-import { DEFAULT_CREATIVE_STYLE } from "@formbricks/creatives";
-import type { TWorkspaceStyling } from "@formbricks/types/workspace";
 import { cn } from "@/lib/cn";
 import type { TStylingAppearance } from "@/lib/styling/dark-mode";
 import { V3ApiError, getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
-import { useWorkspaceBrandKits } from "@/modules/brand-kits/hooks/use-workspace-brand-kits";
-import type { TBrandKitLook } from "@/modules/brand-kits/lib/kit-look";
 import { useCustomCssValidation } from "@/modules/custom-css/components/hooks/use-custom-css-validation";
 import { toCustomCssDraft } from "@/modules/custom-css/components/lib/draft";
 import { workspaceSettingsPath } from "@/modules/settings/lib/routes";
-import { actionToast } from "@/modules/ui/components/action-toast";
-import { Alert, AlertDescription } from "@/modules/ui/components/alert";
 import { Button } from "@/modules/ui/components/button";
 import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { useBeforeUnloadPrompt } from "@/modules/ui/hooks/use-before-unload-prompt";
 import { useCreativeResource, useUpdateCreative } from "../../hooks/use-creative-editor";
 import { useCreativeStatusChange } from "../../hooks/use-creative-status-change";
-import { useCreativeWarningText } from "../../hooks/use-creative-warning-text";
 import type { TDestinationSurveyOption } from "../../lib/destination-options";
 import {
-  destinationSurveyBrandKitQuery,
-  destinationSurveyLanguagesQuery,
-} from "../../lib/destination-survey-api";
-import {
-  type TCreativeEditorForm,
-  type TCreativeResource,
   type TCreativeSaveIntent,
   buildCreativePatch,
   stopsOpeningSurvey,
@@ -54,7 +41,6 @@ import {
 } from "../../lib/editor-panels";
 import { getOpenedSurveyName, surveyLeftUnopenedQuery } from "../../lib/last-opener-check";
 import { getCreativesPath } from "../../lib/paths";
-import { getPopupHeldSurveyId } from "../../lib/popup";
 import { toPreviewView } from "../../lib/preview-view";
 import {
   PUBLISH_ISSUE_TABS,
@@ -65,25 +51,27 @@ import {
   getSaveIssues,
 } from "../../lib/publish-check";
 import { keepSaveFromGoingLive, toSurveyStates } from "../../lib/save-status";
-import { CREATIVE_CSS_SCOPE, getCreativeStyle } from "../../lib/style";
-import {
-  type TCreativeDevice,
-  type TCreativeStylingForm,
-  toStyleSource,
-  withTheme,
-} from "../../lib/styling-form";
+import { CREATIVE_CSS_SCOPE } from "../../lib/style";
+import type { TCreativeDevice } from "../../lib/styling-form";
 import { canChangeCreativeStatus } from "../../lib/summary";
 import { CreativeTypeIcon } from "../creative-icons";
 import { CreativeStatusPill } from "../creative-status-pill";
 import { LastOpenerConfirmationModal } from "../last-opener-confirmation-modal";
 import { CreativeStatusAction } from "../summary/creative-status-action";
 import { ContentTab } from "./content-tab";
+import {
+  type TCreativeEditorProps,
+  getEditorStyles,
+  hasUnsavedChanges,
+  useCreativeEditorToasts,
+  usePickedSurvey,
+  usePopupContentContext,
+} from "./creative-editor-hooks";
+import { CreativeEditorNotices } from "./creative-editor-notices";
 import { CreativePreview } from "./creative-preview";
-import type { TCreativeCustomCssConfig } from "./custom-css-panel";
 import { EditorPanelsProvider } from "./editor-primitives";
 import { LanguageTab } from "./language-tab";
-import type { TPopupContentContext } from "./popup/popup-content";
-import { SettingsTab, type TCreativeActionOption } from "./settings-tab";
+import { SettingsTab } from "./settings-tab";
 import { StylingTab } from "./styling-tab";
 
 /** The survey editor's icons for the tabs both editors have (Language, Styling, Settings). */
@@ -93,54 +81,6 @@ const TAB_ICONS: Record<TCreativeEditorTab, LucideIcon> = {
   styling: PaintbrushIcon,
   settings: SettingsIcon,
 };
-
-/**
- * The look the visitor gets, computed as the server computes it for the environment payload, and the
- * workspace look the Styling tab's fields fall back to. A Pop-up's look comes from its brand kit and has no
- * Styling tab yet, so it takes the defaults.
- */
-const getEditorStyles = (
-  styling: TCreativeStylingForm | null,
-  kitStyling: TWorkspaceStyling,
-  previewCss: Parameters<typeof getCreativeStyle>[2]
-) =>
-  styling
-    ? {
-        style: getCreativeStyle(toStyleSource(styling), kitStyling, previewCss),
-        workspaceStyle: getCreativeStyle(
-          toStyleSource(withTheme(styling, { customStyles: false })),
-          kitStyling
-        ),
-      }
-    : { style: DEFAULT_CREATIVE_STYLE, workspaceStyle: DEFAULT_CREATIVE_STYLE };
-
-/** What a Pop-up's Content tab needs beyond the form; read for Pop-ups only. */
-const usePopupContentContext = ({
-  workspaceId,
-  form,
-  creative,
-  isStorageConfigured,
-}: {
-  workspaceId: string;
-  form: TCreativeEditorForm;
-  creative: TCreativeResource;
-  isStorageConfigured: boolean;
-}): TPopupContentContext => {
-  // The Pop-up's kit, for the warning on an Image that shows the kit's logo when the kit has none.
-  const brandKitId = form.styling.type === "popup" ? (form.styling.brandKitId ?? null) : null;
-  const { data: brandKits } = useWorkspaceBrandKits({ workspaceId, enabled: brandKitId !== null });
-  const brandKit = brandKits?.find((kit) => kit.id === brandKitId);
-  return {
-    isStorageConfigured,
-    brandKitLogoUrl: brandKit ? (brandKit.logo?.url ?? null) : undefined,
-    storedHeldSurveyId: creative.type === "popup" ? getPopupHeldSurveyId(creative.content) : null,
-  };
-};
-
-/** Whether the form would change the stored creative if saved now. */
-const hasUnsavedChanges = (form: TCreativeEditorForm, creative: TCreativeResource): boolean =>
-  JSON.stringify(buildCreativePatch(form, creative, "save")) !==
-  JSON.stringify(buildCreativePatch(toCreativeEditorForm(creative), creative, "save"));
 
 export const CreativeEditor = ({
   workspaceId,
@@ -154,32 +94,9 @@ export const CreativeEditor = ({
   workspaceLanguageCodes,
   isStorageConfigured,
   isReadOnly,
-}: Readonly<{
-  workspaceId: string;
-  siteName: string;
-  initialCreative: TCreativeResource;
-  /** The survey the creative opens, read with it; the picker searches for any other. */
-  linkedSurvey: TDestinationSurveyOption | null;
-  /** The workspace's actions, for Show on: When an action fires. */
-  actionOptions: TCreativeActionOption[];
-  /**
-   * The Workspace default kit's styling: what a creative that opens no survey starts from. One that opens a
-   * survey starts from that survey's kit, never from the survey's own styling (ENG-7665).
-   */
-  defaultKitStyling: TWorkspaceStyling;
-  /** The kit of the survey the creative opens on load, read with it, so the preview starts in its look. */
-  linkedSurveyBrandKit: TBrandKitLook | null;
-  customCss: TCreativeCustomCssConfig;
-  /** The workspace's languages the Language tab offers (ENG-4003). */
-  workspaceLanguageCodes: string[];
-  /** Whether uploads can be stored: a Pop-up's images and Section photos. */
-  isStorageConfigured: boolean;
-  /** A member who can only read: everything shows, nothing saves (as for an archived creative). */
-  isReadOnly: boolean;
-}>) => {
+}: Readonly<TCreativeEditorProps>) => {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const toWarningText = useCreativeWarningText();
   const nameRef = useRef<HTMLInputElement>(null);
   const { data: creative } = useCreativeResource(initialCreative);
   const updateCreative = useUpdateCreative(initialCreative.id);
@@ -210,6 +127,7 @@ export const CreativeEditor = ({
     enabled: creativeStyling?.theme.customStyles ?? false,
   });
   const popupContext = usePopupContentContext({ workspaceId, form, creative, isStorageConfigured });
+  const toasts = useCreativeEditorToasts({ onResume: () => statusChange.changeStatus("inProgress") });
   // The action that last flagged something, so the flags follow the edits that fix them.
   const [flaggedBy, setFlaggedBy] = useState<TCreativeSaveIntent | null>(null);
   // The tab holding a field the server refused, until the next attempt.
@@ -232,29 +150,13 @@ export const CreativeEditor = ({
   const issues = flaggedBy ? getIssues(flaggedBy) : [];
   const tabsWithIssues = new Set([...issues.map((issue) => PUBLISH_ISSUE_TABS[issue]), serverIssueTab]);
   const linkedSurveyId = creative.destination?.type === "survey" ? creative.destination.surveyId : null;
-  const pickedSurveyId = form.destination.type === "survey" ? form.destination.surveyId : null;
-  // Its languages are read on their own, for the language warning (ENG-4003); unknown until then.
-  const { data: pickedSurveyLanguages } = useQuery({
-    ...destinationSurveyLanguagesQuery(pickedSurveyId ?? ""),
-    enabled: pickedSurveyId !== null,
+  const { pickedSurvey, kitStyling } = usePickedSurvey({
+    form,
+    knownSurveys,
+    linkedSurvey,
+    linkedSurveyBrandKit,
+    defaultKitStyling,
   });
-  // The Destination survey's kit gives the defaults, read live, so picking another survey changes them;
-  // until it loads, and with a link or no Destination, the Workspace default kit does (ENG-7665).
-  const { data: pickedSurveyBrandKit } = useQuery({
-    ...destinationSurveyBrandKitQuery(pickedSurveyId ?? ""),
-    enabled: pickedSurveyId !== null,
-    initialData:
-      pickedSurveyId !== null && pickedSurveyId === linkedSurvey?.id
-        ? (linkedSurveyBrandKit ?? undefined)
-        : undefined,
-  });
-  const kitStyling = (pickedSurveyId ? pickedSurveyBrandKit?.styling : undefined) ?? defaultKitStyling;
-  const knownPickedSurvey = pickedSurveyId ? (knownSurveys.get(pickedSurveyId) ?? null) : null;
-  const pickedSurvey =
-    knownPickedSurvey && pickedSurveyLanguages
-      ? { ...knownPickedSurvey, languages: pickedSurveyLanguages }
-      : knownPickedSurvey;
-  const pickedSurveyName = pickedSurvey?.name ?? null;
 
   useBeforeUnloadPrompt(() => hasUnsavedChanges(form, creative), { enabled: canSave });
 
@@ -264,24 +166,6 @@ export const CreativeEditor = ({
     styling: t("common.styling"),
     settings: t("common.settings"),
   };
-  const issueMessages: Record<TPublishIssue, string> = {
-    name_missing: t("workspace.creatives.editor.issue_name_missing"),
-    label_missing: t("workspace.creatives.editor.issue_label_missing"),
-    message_missing: t("workspace.creatives.editor.issue_message_missing"),
-    button_label_missing: t("workspace.creatives.editor.issue_button_label_missing"),
-    survey_missing: t("workspace.creatives.editor.issue_survey_missing"),
-    survey_not_allowed: t("workspace.creatives.editor.survey_not_allowed_note"),
-    link_invalid: t("workspace.creatives.editor.issue_link_invalid"),
-    action_missing: t("workspace.creatives.editor.issue_action_missing"),
-    condition_incomplete: t("workspace.creatives.editor.issue_condition_incomplete"),
-    end_before_start: t("workspace.creatives.editor.end_before_start"),
-    popup_content_missing: t("workspace.creatives.popup.issue_content_missing"),
-    popup_name_missing: t("workspace.creatives.popup.issue_name_missing"),
-    popup_survey_missing: t("workspace.creatives.popup.issue_survey_missing"),
-    popup_image_missing: t("workspace.creatives.popup.issue_image_missing"),
-    popup_button_label_missing: t("workspace.creatives.popup.issue_button_label_missing"),
-  };
-
   const goTo = (tab: TCreativeEditorTab | null) => {
     if (tab) setActiveTab(tab);
     else nameRef.current?.focus();
@@ -298,22 +182,13 @@ export const CreativeEditor = ({
       found.flatMap((issue) => PUBLISH_ISSUE_PANELS[issue] ?? []),
       true
     );
-    toast.error(issueMessages[first]);
+    toast.error(toasts.issueMessages[first]);
     return true;
   };
 
-  // Someone else saved it (or its status changed) since this editor loaded it: the save would overwrite
-  // what they did, so the server refused it. Reloading shows theirs; the edits here are lost.
-  const toastChangedSinceOpened = () =>
-    actionToast.error(t("workspace.creatives.editor.changed_since_opened"), {
-      id: "creative-changed-since-opened",
-      duration: Infinity,
-      action: { label: t("common.reload_page"), onClick: () => globalThis.location.reload() },
-    });
-
   const onSaveError = (error: Error) => {
     if (error instanceof V3ApiError && error.status === 409 && error.code === "conflict") {
-      toastChangedSinceOpened();
+      toasts.changedSinceOpened();
       return;
     }
     const refused = error instanceof V3ApiError ? error.invalid_params?.[0] : undefined;
@@ -326,34 +201,6 @@ export const CreativeEditor = ({
     }
     toast.error(
       refused?.reason ?? getV3ApiErrorMessage(error, t("common.something_went_wrong_please_try_again"))
-    );
-  };
-
-  // The save paused it rather than take it live; going live is the author's own step.
-  const toastKeptPaused = () =>
-    actionToast.success(t("workspace.creatives.editor.toast_saved_kept_paused"), {
-      duration: 10000,
-      action: {
-        label: t("workspace.creatives.status_action_resume"),
-        onClick: () => statusChange.changeStatus("inProgress"),
-      },
-    });
-
-  const onSaved = (intent: TCreativeSaveIntent, saved: TCreativeResource, keptPaused: boolean) => {
-    if (keptPaused) {
-      toastKeptPaused();
-      return;
-    }
-    if (intent === "save") {
-      toast.success(t("workspace.creatives.editor.toast_saved"));
-      return;
-    }
-    const toasts: Partial<Record<TCreativeResource["displayStatus"], string>> = {
-      active: t("workspace.creatives.editor.toast_live", { name: saved.name }),
-      scheduled: t("workspace.creatives.editor.toast_scheduled", { name: saved.name }),
-    };
-    toast.success(
-      toasts[saved.displayStatus] ?? t("workspace.creatives.editor.toast_published", { name: saved.name })
     );
   };
 
@@ -384,7 +231,7 @@ export const CreativeEditor = ({
     updateCreative.mutate(
       { ...body, expectedUpdatedAt: creative.updatedAt },
       {
-        onSuccess: (saved) => onSaved(intent, saved, keptPaused),
+        onSuccess: (saved) => toasts.saved(intent, saved, keptPaused),
         onError: onSaveError,
         onSettled: () => setPendingIntent(null),
       }
@@ -392,19 +239,6 @@ export const CreativeEditor = ({
   };
 
   const { style, workspaceStyle } = getEditorStyles(creativeStyling, kitStyling, cssValidation.previewCss);
-
-  // On a site a press opens the Destination; here it says what it would open.
-  const onPreviewActivate = () => {
-    const { destination } = form;
-    const url = destination.type === "link" ? destination.url.trim() : "";
-    if (destination.type === "survey" && pickedSurveyName) {
-      toast(t("workspace.creatives.editor.preview_opens_survey", { name: pickedSurveyName }));
-    } else if (url) {
-      toast(t("workspace.creatives.editor.preview_opens_link", { url }));
-    } else {
-      toast(t("workspace.creatives.editor.preview_no_action"));
-    }
-  };
 
   const isSaving = updateCreative.isPending;
   // One write at a time: a save decides on the status the menu may be changing.
@@ -514,27 +348,7 @@ export const CreativeEditor = ({
             out of view while the form was scrolled.
           */}
           <div className="relative min-h-0 flex-1 space-y-4 overflow-y-auto bg-slate-50 p-5">
-            {/* What the saved creative needs (`warnings[]`), whichever tab fixes it. */}
-            {creative.warnings.length > 0 && (
-              <Alert variant="warning" size="small" alertRole="status">
-                <AlertDescription>
-                  <ul className="space-y-1">
-                    {creative.warnings.map((warning) => (
-                      <li key={warning.code}>{toWarningText(warning)}</li>
-                    ))}
-                  </ul>
-                </AlertDescription>
-              </Alert>
-            )}
-            {(isArchived || isReadOnly) && (
-              <Alert variant="info" size="small" alertRole="status">
-                <AlertDescription>
-                  {isArchived
-                    ? t("workspace.creatives.editor.archived_read_only")
-                    : t("workspace.creatives.editor.member_read_only")}
-                </AlertDescription>
-              </Alert>
-            )}
+            <CreativeEditorNotices creative={creative} isReadOnly={isReadOnly} />
             <EditorPanelsProvider openPanels={openPanels} setPanelsOpen={setPanelsOpen}>
               {activeTab === "content" && (
                 <ContentTab
@@ -604,7 +418,7 @@ export const CreativeEditor = ({
             appearance={appearance}
             onAppearanceChange={setAppearance}
             actions={{
-              onActivate: onPreviewActivate,
+              onActivate: () => toasts.previewActivated(form.destination, pickedSurvey?.name ?? null),
               onDismiss: () => toast(t("workspace.creatives.editor.preview_dismiss")),
               onLinkPress: (url) => toast(t("workspace.creatives.editor.preview_opens_link", { url })),
             }}

@@ -25,7 +25,7 @@ import {
   SelectValue,
 } from "@/modules/ui/components/select";
 import { Switch } from "@/modules/ui/components/switch";
-import { bannerHtmlToRuns, bannerRunsToHtml } from "../../lib/banner-text";
+import { BANNER_EXCLUDED_TOOLBAR_ITEMS, bannerHtmlToRuns, bannerRunsToHtml } from "../../lib/banner-text";
 import type { TDestinationSurveyOption } from "../../lib/destination-options";
 import type { TCreativeEditorForm, TCreativeTranslation } from "../../lib/editor-form";
 import {
@@ -43,7 +43,7 @@ import {
   updateTranslation,
 } from "../../lib/languages-form";
 import { getUiLocale } from "../../lib/ui-locale";
-import { BANNER_EXCLUDED_TOOLBAR_ITEMS, MAX_TEXT_LENGTH } from "./content-tab";
+import { MAX_TEXT_LENGTH } from "./content-tab";
 import { EditorField, EditorPanel } from "./editor-primitives";
 import { SurveyLanguageWarning } from "./survey-language-warning";
 

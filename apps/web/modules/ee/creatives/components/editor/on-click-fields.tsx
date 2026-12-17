@@ -25,6 +25,8 @@ const SEARCH_DEBOUNCE_MS = 250;
  * those the editor can read, none that can never be a Destination, and only `types`.
  */
 export const SurveyPicker = ({
+  id,
+  "aria-describedby": ariaDescribedBy,
   workspaceId,
   survey,
   linkedSurvey,
@@ -34,6 +36,9 @@ export const SurveyPicker = ({
   types = DESTINATION_SURVEY_TYPES,
   hint = "opensAs",
 }: Readonly<{
+  /** The picker's id, for a label of the caller's; one of its own otherwise. */
+  id?: string;
+  "aria-describedby"?: string;
   workspaceId: string;
   /** The chosen survey, with its languages once read. */
   survey: TDestinationSurveyOption | null;
@@ -50,7 +55,8 @@ export const SurveyPicker = ({
   hint?: "opensAs" | "none";
 }>) => {
   const { t } = useTranslation();
-  const pickerId = useId();
+  const ownId = useId();
+  const pickerId = id ?? ownId;
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebouncedValue(search.trim(), SEARCH_DEBOUNCE_MS);
   const {
@@ -98,6 +104,7 @@ export const SurveyPicker = ({
         id={pickerId}
         aria-label={t("workspace.creatives.editor.choose_survey")}
         aria-invalid={isInvalid || undefined}
+        aria-describedby={ariaDescribedBy}
         searchPlaceholder={t("workspace.creatives.editor.search_surveys")}
         placeholder={t("workspace.creatives.editor.choose_survey")}
         options={comboboxOptions}
@@ -218,6 +225,7 @@ export const OnClickChoices = ({
 
   return (
     <RadioGroup
+      aria-label={t("workspace.creatives.editor.on_click")}
       value={destination.type}
       onValueChange={(type) =>
         onChange(type === "link" ? { type: "link", url: "" } : { type: "survey", surveyId: null })

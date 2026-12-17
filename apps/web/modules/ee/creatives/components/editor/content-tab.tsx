@@ -15,7 +15,7 @@ import { cn } from "@/lib/cn";
 import { Editor } from "@/modules/ui/components/editor";
 import { Input } from "@/modules/ui/components/input";
 import { Switch } from "@/modules/ui/components/switch";
-import { bannerHtmlToRuns, bannerRunsToHtml } from "../../lib/banner-text";
+import { BANNER_EXCLUDED_TOOLBAR_ITEMS, bannerHtmlToRuns, bannerRunsToHtml } from "../../lib/banner-text";
 import type {
   TBannerForm,
   TCreativeEditorForm,
@@ -40,15 +40,6 @@ const ICONS: Record<TFeedbackButtonIcon, LucideIcon> = {
   sparkles: SparklesIcon,
 };
 const ICON_OPTIONS = Object.keys(ICONS) as TFeedbackButtonIcon[];
-
-/** The toolbar the banner message keeps: bold, italic, underline and links (no lists, headings, recall). */
-export const BANNER_EXCLUDED_TOOLBAR_ITEMS = [
-  "blockType",
-  "bulletList",
-  "orderedList",
-  "recall",
-  "editRecall",
-];
 
 const updateFeedbackButton =
   (patch: Partial<Omit<TFeedbackButtonForm, "type">>) =>

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ContentListSetting } from "@/modules/ui/components/content-list";
 import { FileInput } from "@/modules/ui/components/file-input";
+import { Label } from "@/modules/ui/components/label";
 import { TabToggle } from "@/modules/ui/components/tab-toggle";
 import type { TPopupSection } from "../../../lib/popup";
 import { POPUP_IMAGE_EXTENSIONS, POPUP_MAX_IMAGE_SIZE_MB } from "../../../lib/popup-limits";
@@ -45,6 +46,7 @@ export const PopupSectionSettings = ({
     <>
       <ContentListSetting
         label={t("workspace.creatives.popup.background")}
+        labelId={`${id}-background-toggle-label`}
         help={t("workspace.creatives.popup.background_help")}>
         <div className="w-64">
           <TabToggle
@@ -69,6 +71,10 @@ export const PopupSectionSettings = ({
       )}
       {backgroundChoice === "photo" && (
         <ContentListSetting>
+          {/* `FileInput` suffixes its uploader's name to the id it is given: this names the file input. */}
+          <Label htmlFor={`${id}-photo-selected-file`} className="sr-only">
+            {t("workspace.creatives.popup.photo_file")}
+          </Label>
           <FileInput
             id={`${id}-photo`}
             allowedFileExtensions={[...POPUP_IMAGE_EXTENSIONS]}
@@ -86,6 +92,7 @@ export const PopupSectionSettings = ({
       )}
       <ContentListSetting
         label={t("workspace.creatives.popup.content_position")}
+        labelId={`${id}-position-toggle-label`}
         help={t("workspace.creatives.popup.content_position_help")}>
         <div className="w-64">
           <TabToggle
@@ -102,6 +109,7 @@ export const PopupSectionSettings = ({
       </ContentListSetting>
       <ContentListSetting
         label={t("workspace.creatives.popup.content_background")}
+        labelId={`${id}-content-background-toggle-label`}
         help={t("workspace.creatives.popup.content_background_help")}>
         <div className="w-64">
           <TabToggle

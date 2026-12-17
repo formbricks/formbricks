@@ -13,6 +13,11 @@ export interface ContentListSettingProps {
   /** The control's id, so the name labels it. */
   htmlFor?: string;
   /**
+   * The name's own id, for a control that is named by `aria-labelledby` rather than a `for` (a radio group
+   * such as `tab-toggle`, which looks for `${id}-toggle-label`).
+   */
+  labelId?: string;
+  /**
    * What is missing or wrong. Marks the name and shows the message under the line. Point the control's
    * `aria-describedby` at `${htmlFor}-error` (`getFieldErrorAria`).
    */
@@ -29,6 +34,7 @@ export const ContentListSetting = ({
   label,
   help,
   htmlFor,
+  labelId,
   error,
   children,
   className,
@@ -38,6 +44,7 @@ export const ContentListSetting = ({
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
         <div className="max-w-[14rem] min-w-0">
           <Label
+            id={labelId}
             htmlFor={htmlFor}
             className={cn("text-sm font-medium text-slate-800", error && "text-red-700")}>
             {label}
