@@ -36,7 +36,10 @@ const addTeamMember = async (
   workspaceId: string,
   permission: "read" | "readWrite" = "readWrite"
 ) => {
-  const member = await users.create({ withoutWorkspace: true, name: `member-${permission}-${workspaceId}` });
+  const member = await users.create({
+    withoutWorkspace: true,
+    name: `member-${permission.toLowerCase()}-${workspaceId}`,
+  });
   await prisma.membership.create({
     data: { userId: member.id, organizationId, role: "member", accepted: true },
   });
