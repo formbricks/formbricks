@@ -718,7 +718,7 @@ If your app serves a strict `Content-Security-Policy` header, the browser can bl
 
 ### Allowing scripts and API calls
 
-The SDK loads two scripts from your Formbricks instance: `/js/sdk/web.umd.cjs` (the SDK) and `/js/surveys.umd.cjs` (the survey renderer). By default, the SDK adds a prefetch hint once a survey can show to the visitor, so the browser can fetch the renderer early; the renderer executes when a survey is first triggered. The SDK also talks to the client API on the same host. Both directives need to point at your `appUrl`:
+The SDK loads two scripts from your Formbricks instance: `/js/sdk/web.umd.cjs` (the SDK) and `/js/surveys.umd.cjs` (the survey renderer). On a page that shows a [Pop-up](/surveys/creatives/pop-up), it also loads `/js/sdk/web-popup-<hash>.js`, the code that draws it, from Formbricks 6.4 on. By default, the SDK adds a prefetch hint once a survey can show to the visitor, so the browser can fetch the renderer early; the renderer executes when a survey is first triggered. The SDK also talks to the client API on the same host. Both directives need to point at your `appUrl`:
 
 ```text
 script-src 'self' https://app.formbricks.com;
