@@ -12,8 +12,9 @@ export type TEditorPanelId = "colors" | "shapeAndSize" | "position" | "customCss
 export const CUSTOM_STYLE_PANELS: readonly TEditorPanelId[] = ["colors", "shapeAndSize", "customCss"];
 
 /** On load only Colors is open, and only when custom styles are on (Position applies either way). */
-export const getInitialOpenPanels = (styling: TCreativeStylingForm): ReadonlySet<TEditorPanelId> =>
-  new Set<TEditorPanelId>(styling.theme.customStyles ? ["colors"] : []);
+export const getInitialOpenPanels = (styling: {
+  theme: Pick<TCreativeStylingForm["theme"], "customStyles">;
+}): ReadonlySet<TEditorPanelId> => new Set<TEditorPanelId>(styling.theme.customStyles ? ["colors"] : []);
 
 export const withPanelsOpen = (
   current: ReadonlySet<TEditorPanelId>,

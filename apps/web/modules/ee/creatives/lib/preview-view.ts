@@ -15,15 +15,17 @@ export type TPreviewVisitorLabels = Readonly<{ siteNotice: string; dismiss: stri
  * What the editor preview hands to `@formbricks/creatives`' `render`: the unsaved form, with
  * the look `getCreativeStyle` computed from it, in the shape `resolve` builds for a visitor. Texts are the
  * default language's, as the form edits them; the visitor words come translated from the editor, as the
- * payload's `labels` do for a visitor.
+ * payload's `labels` do for a visitor. A Pop-up has no view here yet (`null`): the preview shows the
+ * site without it until it draws Pop-ups with `renderPopup`.
  */
 export const toPreviewView = (
   id: string,
   form: TCreativeEditorForm,
   style: TCreativeStyle,
   labels: TPreviewVisitorLabels
-): TCreativeView => {
+): TCreativeView | null => {
   const { content, styling } = form;
+  if (content.type === "popup") return null;
 
   if (content.type === "feedbackButton" && styling.type === "feedbackButton") {
     return {

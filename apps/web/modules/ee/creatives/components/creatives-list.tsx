@@ -17,7 +17,6 @@ import { useTableColumnState } from "@/modules/ui/components/table-toolbar/hooks
 import { useTableUrlState } from "@/modules/ui/components/table-toolbar/hooks/use-table-url-state";
 import { buildColumnSettings } from "@/modules/ui/components/table-toolbar/lib/column-settings";
 import { useActiveCreatives, useCreativesList } from "../hooks/use-creatives-list";
-import { isEditableCreative } from "../lib/editor-form";
 import { getLinkTargetLabel } from "../lib/link-target";
 import type { TCreativeListItem } from "../lib/list-api";
 import {
@@ -202,7 +201,12 @@ export const CreativesList = ({ workspaceId, isReadOnly }: Readonly<CreativesLis
   const { overlaps, activeNames } = useMemo(
     () => ({
       // A Pop-up sits in the middle of the page, never at an edge: it can't cover another creative's spot.
-      overlaps: findCreativeOverlaps((activeCreatives ?? []).filter(isEditableCreative)),
+      // Pop-ups sit in the middle of the page; their own overlap rule comes with the list's Pop-up work.
+      overlaps: findCreativeOverlaps(
+        (activeCreatives ?? []).filter(
+          (creative): creative is Exclude<typeof creative, { type: "popup" }> => creative.type !== "popup"
+        )
+      ),
       activeNames: new Map((activeCreatives ?? []).map((creative) => [creative.id, creative.name])),
     }),
     [activeCreatives]

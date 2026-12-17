@@ -10,6 +10,7 @@ const distribution = {
   actionClassIds: [],
   conditions: null,
   displayPercentage: null,
+  delaySeconds: 0,
 };
 const theme = {
   customStyles: false,

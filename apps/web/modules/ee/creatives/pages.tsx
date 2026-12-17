@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { zLocaleCode } from "@formbricks/api-v3-schemas";
 import { serializeV3Creative } from "@/app/api/v3/creatives/lib/serializers";
 import { getActionClasses } from "@/lib/actionClass/service";
-import { IS_FORMBRICKS_CLOUD } from "@/lib/constants";
+import { IS_FORMBRICKS_CLOUD, IS_STORAGE_CONFIGURED } from "@/lib/constants";
 import { resolveDefaultSurveyLanguage } from "@/lib/i18n/default-survey-language";
 import { getUserLocale } from "@/lib/user/service";
 import { getTranslate } from "@/lingodotdev/server";
@@ -19,7 +19,6 @@ import { CreativeEditor } from "./components/editor/creative-editor";
 import { CreativeSummary } from "./components/summary/creative-summary";
 import { authorizeCreativePage } from "./lib/authorization";
 import { toLinkedSurveyOption } from "./lib/destination-options";
-import { isEditableCreative } from "./lib/editor-form";
 import { getCreativesRouteAuth } from "./lib/route-auth";
 
 // Server entry points for the Creatives routes. Each runs the Creatives route gate (the workspace auth
@@ -94,8 +93,6 @@ export const CreativeEditorPage = async ({ params }: Readonly<{ params: TCreativ
   if (!authorized) notFound();
   const { workspace, organization, record } = authorized;
   const initialCreative = serializeV3Creative(record, new Date());
-  // A Pop-up's editor has tabs of its own, which come later; this one edits feedback buttons and banners.
-  if (!isEditableCreative(initialCreative)) notFound();
 
   const [actionClasses, featureAccess, workspaceLanguages, linkedSurveyBrandKit] = await Promise.all([
     getActionClasses(workspaceId),
@@ -123,7 +120,8 @@ export const CreativeEditorPage = async ({ params }: Readonly<{ params: TCreativ
         workspaceId={workspaceId}
         siteName={workspace.name}
         initialCreative={initialCreative}
-        // Only the survey it already opens: the picker searches the ones the editor can read (ENG-3868).
+        // Only the survey it already opens (or a Pop-up holds): the picker searches the ones the editor can
+        // read (ENG-3868).
         linkedSurvey={record.survey ? toLinkedSurveyOption(record.survey) : null}
         actionOptions={actionClasses.map(({ id, name }) => ({ id, name }))}
         defaultKitStyling={workspace.styling}
@@ -132,6 +130,7 @@ export const CreativeEditorPage = async ({ params }: Readonly<{ params: TCreativ
           planAllowed: featureAccess["custom-css"] === "on",
         }}
         workspaceLanguageCodes={workspaceLanguageCodes}
+        isStorageConfigured={IS_STORAGE_CONFIGURED}
         isReadOnly={authorized.access === "read"}
       />
     </FeatureUpsellProvider>

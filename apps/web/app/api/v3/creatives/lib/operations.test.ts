@@ -308,6 +308,29 @@ vi.mock("@/modules/brand-kits/lib/kit-use", () => ({
 }));
 // The authorization half of a kit's use (SpiceDB); `kit-use-check.test.ts` covers it. Usable unless a test says not.
 vi.mock("@/modules/brand-kits/lib/kit-use-check", () => ({ assertBrandKitUsable: vi.fn() }));
+// A Pop-up's uploads as storage holds them: an image of its name's type, unless the test stores other bytes
+// under a name. Reading them back is how a save tells an upload's type from its bytes.
+const storedFileBytes = new Map<string, Uint8Array>();
+const PNG_HEAD = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d]);
+const GIF_HEAD = new TextEncoder().encode("GIF89a\u0001\u0000\u0001\u0000\u0080\u0000");
+vi.mock("@/modules/storage/service", () => ({
+  getFileStreamForDownload: vi.fn(async (fileName: string) => {
+    const bytes = storedFileBytes.get(fileName) ?? (fileName.endsWith(".gif") ? GIF_HEAD : PNG_HEAD);
+    return {
+      ok: true,
+      data: {
+        body: new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(bytes);
+            controller.close();
+          },
+        }),
+        contentType: "application/octet-stream",
+        contentLength: bytes.length,
+      },
+    };
+  }),
+}));
 vi.mock("@/modules/ee/creatives/lib/popup-uploads", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/creatives/lib/popup-uploads")>()),
   getInstanceOrigins: () => ["https://app.formbricks.test"],
@@ -1999,6 +2022,21 @@ describe("Pop-ups", () => {
     });
 
     expect(response.status).toBe(201);
+  });
+
+  test("a GIF upload is accepted by its bytes; a .gif whose bytes are something else is refused", async () => {
+    const gifUrl = `/storage/${WORKSPACE_ID}/public/dot--fid--abc.gif`;
+    const fakeGifUrl = `/storage/${WORKSPACE_ID}/public/evil--fid--abc.gif`;
+    storedFileBytes.set("evil--fid--abc.gif", new TextEncoder().encode("<html><script>alert(1)</script>"));
+
+    expect((await createV3Creative({ ...base, body: popup(popupContent(imageItem(gifUrl))) })).status).toBe(
+      201
+    );
+    const refused = await createV3Creative({ ...base, body: popup(popupContent(imageItem(fakeGifUrl))) });
+    expect(refused.status).toBe(422);
+    const [problem] = (await readBody(refused)).invalid_params;
+    expect(problem.name).toBe("content.sections[0].items[0].url");
+    expect(problem.reason).toContain("PNG, JPEG, WebP or GIF");
   });
 
   test("a brand kit logo Image has no url of its own", async () => {

@@ -25832,7 +25832,7 @@ components:
       additionalProperties: false
     PopupSectionBackgroundPhoto:
       type: object
-      description: A photo background. `url` must be a file uploaded to this Formbricks instance for the creative's workspace (`/storage/{workspaceId}/public/…`, relative or on this instance's URL); an external URL or a `data:` URL answers **422**.
+      description: A photo background. `url` must be a file uploaded to this Formbricks instance for the creative's workspace (`/storage/{workspaceId}/public/…`, relative or on this instance's URL); an external URL or a `data:` URL answers **422**. The file must be a PNG, JPEG, WebP or GIF image of the type its name says, told from its bytes when a write first shows it (**422** otherwise).
       required:
         - type
         - url
@@ -25860,7 +25860,7 @@ components:
       description: 'A Section''s background: none, a colour or a photo.'
     PopupItemImage:
       type: object
-      description: 'An image. `source: brandKitLogo` shows the logo of the Pop-up''s brand kit and takes `url: null`; `source: upload` shows `url`, a file uploaded to this Formbricks instance for the creative''s workspace (`/storage/{workspaceId}/public/…`, relative or on this instance''s URL). An external URL or a `data:` URL answers **422**. Publishing needs a `url` for an upload.'
+      description: 'An image. `source: brandKitLogo` shows the logo of the Pop-up''s brand kit and takes `url: null`; `source: upload` shows `url`, a file uploaded to this Formbricks instance for the creative''s workspace (`/storage/{workspaceId}/public/…`, relative or on this instance''s URL). An external URL or a `data:` URL answers **422**, and so does a file that is not a PNG, JPEG, WebP or GIF image of the type its name says, told from its bytes when a write first shows it. Publishing needs a `url` for an upload.'
       required:
         - id
         - type

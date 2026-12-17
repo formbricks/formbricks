@@ -39,6 +39,7 @@ import {
   makeDefaultLanguage,
   removeCreativeLanguage,
   setCreativeLanguageEnabled,
+  toDefaultTranslation,
   updateTranslation,
 } from "../../lib/languages-form";
 import { getUiLocale } from "../../lib/ui-locale";
@@ -47,17 +48,6 @@ import { EditorField, EditorPanel } from "./editor-primitives";
 import { SurveyLanguageWarning } from "./survey-language-warning";
 
 type TSetForm = Dispatch<SetStateAction<TCreativeEditorForm>>;
-
-/** Each translatable text with the default language's value, as the translation fields show it. */
-const getDefaultTexts = (content: TCreativeEditorForm["content"]): TCreativeTranslation =>
-  content.type === "feedbackButton"
-    ? { ...EMPTY_TRANSLATION, label: content.label }
-    : {
-        ...EMPTY_TRANSLATION,
-        message: content.message,
-        buttonLabel: content.buttonLabel,
-        accessibleName: content.accessibleName,
-      };
 
 const TranslationFields = ({
   form,
@@ -68,7 +58,8 @@ const TranslationFields = ({
   const { t } = useTranslation();
   const ids = useId();
   const translation = form.languages.texts[code] ?? EMPTY_TRANSLATION;
-  const defaults = getDefaultTexts(form.content);
+  // Each translatable text with the default language's value, as the translation fields show it.
+  const defaults = toDefaultTranslation(form.content);
   const update = (patch: Partial<TCreativeTranslation>) =>
     setForm((current) => ({ ...current, languages: updateTranslation(current.languages, code, patch) }));
 

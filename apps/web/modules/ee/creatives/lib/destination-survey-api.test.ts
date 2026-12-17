@@ -33,6 +33,8 @@ describe("buildDestinationSurveySearchQuery", () => {
 
   test("searches by name only when there is a search", () => {
     expect(buildDestinationSurveySearchQuery(workspaceId, "plan").get("filter[name][contains]")).toBe("plan");
+    // A Pop-up's Survey item lists Intercept surveys only.
+    expect(buildDestinationSurveySearchQuery(workspaceId, "", ["app"]).get("filter[type][in]")).toBe("app");
     expect(buildDestinationSurveySearchQuery(workspaceId, "").has("filter[name][contains]")).toBe(false);
   });
 });

@@ -3,9 +3,8 @@ import { zCreativeResource } from "@formbricks/api-v3-schemas";
 import type { TCreativeDestinationSurveyState } from "./display-status";
 import {
   type TCreativeEditorForm,
-  type TEditableCreativeResource,
+  type TCreativeResource,
   buildCreativePatch,
-  isEditableCreative,
   toCreativeEditorForm,
 } from "./editor-form";
 import { keepSaveFromGoingLive, toSurveyStates } from "./save-status";
@@ -21,13 +20,9 @@ const paused: TCreativeDestinationSurveyState = { status: "paused", archivedAt: 
 
 // A published feedback button that opens a survey. Its own `displayStatus` is ignored: the rule derives
 // where it stands now from the same facts as where the save takes it.
-const parseEditable = (value: unknown): TEditableCreativeResource => {
-  const resource = zCreativeResource.parse(value);
-  if (!isEditableCreative(resource)) throw new Error("A Pop-up isn't edited by this form");
-  return resource;
-};
+const parseEditable = (value: unknown): TCreativeResource => zCreativeResource.parse(value);
 
-const published = (patch: Record<string, unknown> = {}): TEditableCreativeResource =>
+const published = (patch: Record<string, unknown> = {}): TCreativeResource =>
   parseEditable({
     id: "clcreative00000000000001",
     workspaceId: "clworkspace0000000000001",
@@ -68,7 +63,7 @@ const published = (patch: Record<string, unknown> = {}): TEditableCreativeResour
 
 /** Saves the form after `edit`, as the editor's Save builds it. */
 const save = (
-  resource: TEditableCreativeResource,
+  resource: TCreativeResource,
   edit: (form: TCreativeEditorForm) => TCreativeEditorForm,
   surveys: Record<string, TCreativeDestinationSurveyState> = { [SURVEY_ID]: active }
 ) =>
@@ -219,5 +214,90 @@ describe("keepSaveFromGoingLive", () => {
     const result = keepSaveFromGoingLive(resource, body, { surveys: new Map(), now: NOW });
 
     expect(result).toEqual({ body, keptPaused: false });
+  });
+});
+
+describe("keepSaveFromGoingLive for a Pop-up", () => {
+  const popupWith = (surveyId: string | null) =>
+    published({
+      type: "popup",
+      content: {
+        accessibleName: null,
+        sections: [
+          {
+            id: "s1",
+            background: { type: "none" },
+            contentPosition: "middle",
+            contentBackground: null,
+            items: [
+              { id: "h1", type: "headline", text: { "en-US": "Join" } },
+              { id: "sv1", type: "survey", surveyId },
+            ],
+          },
+        ],
+      },
+      styling: {
+        brandKitId: "clbrandkit00000000000001",
+        width: 480,
+        overlay: "dark",
+        overlayColor: null,
+        overlayOpacity: null,
+        closeOnClickOutside: true,
+        theme: {
+          customStyles: false,
+          backgroundColor: null,
+          textColor: null,
+          borderColor: null,
+          borderRadius: null,
+          padding: { desktop: null, phone: null },
+        },
+      },
+      destination: null,
+      distribution: {
+        showOn: "pageView",
+        triggers: [],
+        conditions: null,
+        displayPercentage: null,
+        delaySeconds: 0,
+      },
+    });
+
+  const holding =
+    (surveyId: string) =>
+    (form: TCreativeEditorForm): TCreativeEditorForm => {
+      if (form.content.type !== "popup") throw new Error("Not a Pop-up form");
+      return {
+        ...form,
+        content: {
+          ...form.content,
+          sections: form.content.sections.map((section) => ({
+            ...section,
+            items: section.items.map((item) => (item.type === "survey" ? { ...item, surveyId } : item)),
+          })),
+        },
+      };
+    };
+
+  test("a Pop-up whose held survey is paused stays paused when the save holds an active one", () => {
+    const result = save(popupWith(SURVEY_ID), holding(OTHER_SURVEY_ID), {
+      [SURVEY_ID]: paused,
+      [OTHER_SURVEY_ID]: active,
+    });
+
+    expect(result.keptPaused).toBe(true);
+    expect(result.body.status).toBe("paused");
+  });
+
+  test("a Pop-up whose Survey item has no survey yet stays paused when the save picks one", () => {
+    const result = save(popupWith(null), holding(SURVEY_ID), { [SURVEY_ID]: active });
+
+    expect(result.keptPaused).toBe(true);
+  });
+
+  test("an active Pop-up saves as it is", () => {
+    const result = save(popupWith(SURVEY_ID), (form) => form, { [SURVEY_ID]: active });
+
+    expect(result.keptPaused).toBe(false);
+    expect(result.body.status).toBeUndefined();
   });
 });

@@ -16,7 +16,7 @@ import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { createId as createCuid } from "@paralleldrive/cuid2";
 import { ChevronsDownUpIcon, ChevronsUpDownIcon, LockIcon, PlusIcon } from "lucide-react";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
 import { Button } from "@/modules/ui/components/button";
@@ -118,6 +118,9 @@ export const ContentList = <TSection extends TContentListSection>({
 }: Readonly<ContentListProps<TSection>>) => {
   const { t } = useTranslation();
   const rootRef = useRef<HTMLDivElement>(null);
+  // dnd-kit numbers its accessibility ids from a module counter unless given one, so a server render and
+  // the browser's hydration would disagree on `aria-describedby`.
+  const dndId = useId();
   // Set for one frame after an item changes Section, while the Sections' sizes settle, so the item does
   // not bounce back and forth between two Sections.
   const justCrossed = useRef(false);
@@ -250,6 +253,7 @@ export const ContentList = <TSection extends TContentListSection>({
   return (
     <div ref={rootRef} className={cn("space-y-3", className)}>
       <DndContext
+        id={dndId}
         sensors={sensors}
         collisionDetection={contentListCollision}
         // Sections grow and shrink as items move between them; measure them throughout the drag.

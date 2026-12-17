@@ -11,6 +11,7 @@ import {
   unlinkArchivedPopupOpeners,
 } from "./linked-creatives";
 import { getPopupHeldSurveyId } from "./popup";
+import { findUploadsOfWrongType } from "./popup-upload-type";
 import { getInstanceOrigins, isWorkspaceUploadUrl } from "./popup-uploads";
 import {
   getCreativeLanguageRequests,
@@ -184,9 +185,14 @@ const assertCreativeReferences = async (
       : null;
 
   const origins = getInstanceOrigins();
-  const invalidUploadParams = getAddedPopupUploads(state, previous)
+  const addedUploads = getAddedPopupUploads(state, previous);
+  const invalidUploadParams = addedUploads
     .filter(({ url }) => !isWorkspaceUploadUrl(url, workspaceId, origins))
     .map(({ path }) => path);
+  // Only this workspace's own files are read, and only those the write adds: an unrelated edit reads none.
+  const wrongTypeUploadParams = await findUploadsOfWrongType(
+    addedUploads.filter(({ path }) => !invalidUploadParams.includes(path))
+  );
 
   const actionClassIds = state.distribution.triggers.map(({ actionClassId }) => actionClassId);
   const found = new Set(await findWorkspaceActionClassIds(tx, workspaceId, actionClassIds));
@@ -198,6 +204,7 @@ const assertCreativeReferences = async (
     popupIssue,
     brandKitIssue,
     invalidUploadParams,
+    wrongTypeUploadParams,
     missingActionClassIds,
   });
   if (problems.length > 0) throw new CreativeReferenceError(problems);

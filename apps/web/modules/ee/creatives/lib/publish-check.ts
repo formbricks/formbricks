@@ -3,6 +3,7 @@ import { validateDateTimeRange } from "@/modules/ui/components/date-time-picker/
 import { hasIncompleteConditions } from "./creative-show-conditions";
 import { getCreativeFormTexts, isBlankCreativeText, readCreativeFormText } from "./creative-texts";
 import { type TCreativeEditorForm, formNeedsDestination } from "./editor-form";
+import { type TPopupContentIssue, getPopupContentIssues } from "./popup-editor";
 
 /**
  * What blocks Save and Publish in the editor, and which tab owns the fix. These mirror the v3 rules
@@ -26,7 +27,8 @@ export type TPublishIssue =
   | "link_invalid"
   | "action_missing"
   | "condition_incomplete"
-  | "end_before_start";
+  | "end_before_start"
+  | TPopupContentIssue;
 
 /** `null`: the name field in the header, outside the tabs. */
 export const PUBLISH_ISSUE_TABS: Record<TPublishIssue, TCreativeEditorTab | null> = {
@@ -41,6 +43,11 @@ export const PUBLISH_ISSUE_TABS: Record<TPublishIssue, TCreativeEditorTab | null
   condition_incomplete: "settings",
   // The schedule is a card on the Settings tab.
   end_before_start: "settings",
+  popup_content_missing: "content",
+  popup_name_missing: "content",
+  popup_survey_missing: "content",
+  popup_image_missing: "content",
+  popup_button_label_missing: "content",
 };
 
 const MAX_LINK_LENGTH = 2048;
@@ -53,10 +60,15 @@ export const isValidLink = (url: string): boolean => {
   return trimmed.length <= MAX_LINK_LENGTH && isWebUrl(trimmed);
 };
 
-const getContentIssues = (content: TCreativeEditorForm["content"]): TPublishIssue[] =>
-  getCreativeFormTexts(content).flatMap(({ field, publish }) =>
+const getContentIssues = ({ content, languages }: TCreativeEditorForm): TPublishIssue[] => {
+  if (content.type === "popup") {
+    // Each kind once: the rows that show it are the Content tab's to find (`getPopupContentIssues`).
+    return [...new Set(getPopupContentIssues(content, languages.defaultLanguage).map(({ issue }) => issue))];
+  }
+  return getCreativeFormTexts(content).flatMap(({ field, publish }) =>
     publish && isBlankCreativeText(readCreativeFormText(content, field)) ? [publish.issue] : []
   );
+};
 
 /** What publishing knows beyond the form: the picked surveys that can no longer be a Destination. */
 export type TPublishContext = Readonly<{ notAllowedSurveyIds?: readonly string[] }>;
@@ -94,7 +106,7 @@ export const getPublishIssues = (
   context: TPublishContext = {}
 ): TPublishIssue[] => [
   ...getNameIssues(form),
-  ...getContentIssues(form.content),
+  ...getContentIssues(form),
   ...getDestinationIssues(form, context),
   ...getActionIssues(form),
   ...getConditionIssues(form),

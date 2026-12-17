@@ -559,6 +559,7 @@ export const getCreativeReferenceProblems = ({
   popupIssue = null,
   brandKitIssue = null,
   invalidUploadParams = [],
+  wrongTypeUploadParams = [],
   missingActionClassIds,
 }: {
   state: TCreativeState;
@@ -568,6 +569,8 @@ export const getCreativeReferenceProblems = ({
   brandKitIssue?: TBrandKitIssue | null;
   /** The `invalid_params` names of the Pop-up's file URLs that aren't this workspace's uploads. */
   invalidUploadParams?: readonly string[];
+  /** The `invalid_params` names of the Pop-up's uploads whose bytes aren't an image of their name's type. */
+  wrongTypeUploadParams?: readonly string[];
   missingActionClassIds: ReadonlySet<string>;
 }): InvalidParam[] => {
   const problems: InvalidParam[] = [];
@@ -597,6 +600,14 @@ export const getCreativeReferenceProblems = ({
       name,
       reason:
         "Must be a file uploaded to this Formbricks instance for the creative's workspace; external and data: URLs aren't allowed.",
+      code: "invalid_reference",
+    });
+  }
+  for (const name of wrongTypeUploadParams) {
+    problems.push({
+      name,
+      reason:
+        "Must be a PNG, JPEG, WebP or GIF image of the type its file name says; this file's content is not.",
       code: "invalid_reference",
     });
   }

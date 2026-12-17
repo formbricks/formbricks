@@ -19,7 +19,7 @@ import { Uploader } from "./components/uploader";
 import { VideoSettings } from "./components/video-settings";
 import { getAllowedFiles } from "./lib/utils";
 
-const allowedFileTypesForPreview = ["png", "jpeg", "jpg", "webp"];
+const allowedFileTypesForPreview = ["png", "jpeg", "jpg", "webp", "gif"];
 const isImage = (name: string) => {
   return allowedFileTypesForPreview.includes(name.split(".").pop() as TAllowedFileExtension);
 };

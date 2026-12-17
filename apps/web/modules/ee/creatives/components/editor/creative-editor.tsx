@@ -14,10 +14,12 @@ import Link from "next/link";
 import { useCallback, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
+import { DEFAULT_CREATIVE_STYLE } from "@formbricks/creatives";
 import type { TWorkspaceStyling } from "@formbricks/types/workspace";
 import { cn } from "@/lib/cn";
 import type { TStylingAppearance } from "@/lib/styling/dark-mode";
 import { V3ApiError, getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
+import { useWorkspaceBrandKits } from "@/modules/brand-kits/hooks/use-workspace-brand-kits";
 import type { TBrandKitLook } from "@/modules/brand-kits/lib/kit-look";
 import { useCustomCssValidation } from "@/modules/custom-css/components/hooks/use-custom-css-validation";
 import { toCustomCssDraft } from "@/modules/custom-css/components/lib/draft";
@@ -39,9 +41,7 @@ import {
   type TCreativeEditorForm,
   type TCreativeResource,
   type TCreativeSaveIntent,
-  type TEditableCreativeResource,
   buildCreativePatch,
-  isEditableCreative,
   stopsOpeningSurvey,
   toCreativeEditorForm,
 } from "../../lib/editor-form";
@@ -54,6 +54,7 @@ import {
 } from "../../lib/editor-panels";
 import { getOpenedSurveyName, surveyLeftUnopenedQuery } from "../../lib/last-opener-check";
 import { getCreativesPath } from "../../lib/paths";
+import { getPopupHeldSurveyId } from "../../lib/popup";
 import { toPreviewView } from "../../lib/preview-view";
 import {
   PUBLISH_ISSUE_TABS,
@@ -65,7 +66,12 @@ import {
 } from "../../lib/publish-check";
 import { keepSaveFromGoingLive, toSurveyStates } from "../../lib/save-status";
 import { CREATIVE_CSS_SCOPE, getCreativeStyle } from "../../lib/style";
-import { type TCreativeDevice, toStyleSource, withTheme } from "../../lib/styling-form";
+import {
+  type TCreativeDevice,
+  type TCreativeStylingForm,
+  toStyleSource,
+  withTheme,
+} from "../../lib/styling-form";
 import { canChangeCreativeStatus } from "../../lib/summary";
 import { CreativeTypeIcon } from "../creative-icons";
 import { CreativeStatusPill } from "../creative-status-pill";
@@ -76,6 +82,7 @@ import { CreativePreview } from "./creative-preview";
 import type { TCreativeCustomCssConfig } from "./custom-css-panel";
 import { EditorPanelsProvider } from "./editor-primitives";
 import { LanguageTab } from "./language-tab";
+import type { TPopupContentContext } from "./popup/popup-content";
 import { SettingsTab, type TCreativeActionOption } from "./settings-tab";
 import { StylingTab } from "./styling-tab";
 
@@ -87,8 +94,51 @@ const TAB_ICONS: Record<TCreativeEditorTab, LucideIcon> = {
   settings: SettingsIcon,
 };
 
+/**
+ * The look the visitor gets, computed as the server computes it for the environment payload, and the
+ * workspace look the Styling tab's fields fall back to. A Pop-up's look comes from its brand kit and has no
+ * Styling tab yet, so it takes the defaults.
+ */
+const getEditorStyles = (
+  styling: TCreativeStylingForm | null,
+  kitStyling: TWorkspaceStyling,
+  previewCss: Parameters<typeof getCreativeStyle>[2]
+) =>
+  styling
+    ? {
+        style: getCreativeStyle(toStyleSource(styling), kitStyling, previewCss),
+        workspaceStyle: getCreativeStyle(
+          toStyleSource(withTheme(styling, { customStyles: false })),
+          kitStyling
+        ),
+      }
+    : { style: DEFAULT_CREATIVE_STYLE, workspaceStyle: DEFAULT_CREATIVE_STYLE };
+
+/** What a Pop-up's Content tab needs beyond the form; read for Pop-ups only. */
+const usePopupContentContext = ({
+  workspaceId,
+  form,
+  creative,
+  isStorageConfigured,
+}: {
+  workspaceId: string;
+  form: TCreativeEditorForm;
+  creative: TCreativeResource;
+  isStorageConfigured: boolean;
+}): TPopupContentContext => {
+  // The Pop-up's kit, for the warning on an Image that shows the kit's logo when the kit has none.
+  const brandKitId = form.styling.type === "popup" ? (form.styling.brandKitId ?? null) : null;
+  const { data: brandKits } = useWorkspaceBrandKits({ workspaceId, enabled: brandKitId !== null });
+  const brandKit = brandKits?.find((kit) => kit.id === brandKitId);
+  return {
+    isStorageConfigured,
+    brandKitLogoUrl: brandKit ? (brandKit.logo?.url ?? null) : undefined,
+    storedHeldSurveyId: creative.type === "popup" ? getPopupHeldSurveyId(creative.content) : null,
+  };
+};
+
 /** Whether the form would change the stored creative if saved now. */
-const hasUnsavedChanges = (form: TCreativeEditorForm, creative: TEditableCreativeResource): boolean =>
+const hasUnsavedChanges = (form: TCreativeEditorForm, creative: TCreativeResource): boolean =>
   JSON.stringify(buildCreativePatch(form, creative, "save")) !==
   JSON.stringify(buildCreativePatch(toCreativeEditorForm(creative), creative, "save"));
 
@@ -102,11 +152,12 @@ export const CreativeEditor = ({
   linkedSurveyBrandKit,
   customCss,
   workspaceLanguageCodes,
+  isStorageConfigured,
   isReadOnly,
 }: Readonly<{
   workspaceId: string;
   siteName: string;
-  initialCreative: TEditableCreativeResource;
+  initialCreative: TCreativeResource;
   /** The survey the creative opens, read with it; the picker searches for any other. */
   linkedSurvey: TDestinationSurveyOption | null;
   /** The workspace's actions, for Show on: When an action fires. */
@@ -121,6 +172,8 @@ export const CreativeEditor = ({
   customCss: TCreativeCustomCssConfig;
   /** The workspace's languages the Language tab offers (ENG-4003). */
   workspaceLanguageCodes: string[];
+  /** Whether uploads can be stored: a Pop-up's images and Section photos. */
+  isStorageConfigured: boolean;
   /** A member who can only read: everything shows, nothing saves (as for an archived creative). */
   isReadOnly: boolean;
 }>) => {
@@ -128,9 +181,7 @@ export const CreativeEditor = ({
   const queryClient = useQueryClient();
   const toWarningText = useCreativeWarningText();
   const nameRef = useRef<HTMLInputElement>(null);
-  const { data } = useCreativeResource(initialCreative);
-  // A creative's type never changes, so the cache holds the type the page opened.
-  const creative = isEditableCreative(data) ? data : initialCreative;
+  const { data: creative } = useCreativeResource(initialCreative);
   const updateCreative = useUpdateCreative(initialCreative.id);
   const statusChange = useCreativeStatusChange(initialCreative.id);
   const [form, setForm] = useState(() => toCreativeEditorForm(initialCreative));
@@ -149,13 +200,16 @@ export const CreativeEditor = ({
   );
   const [device, setDevice] = useState<TCreativeDevice>("desktop");
   const [appearance, setAppearance] = useState<TStylingAppearance>("light");
+  // A Pop-up's look is drawn from its brand kit; its own styling comes with its Styling tab.
+  const creativeStyling = form.styling.type === "popup" ? null : form.styling;
   const cssValidation = useCustomCssValidation({
     workspaceId,
     scope: CREATIVE_CSS_SCOPE,
-    creativeType: form.styling.type,
-    draft: toCustomCssDraft(form.styling.theme.customCss),
-    enabled: form.styling.theme.customStyles,
+    creativeType: creativeStyling?.type,
+    draft: toCustomCssDraft(creativeStyling?.theme.customCss),
+    enabled: creativeStyling?.theme.customStyles ?? false,
   });
+  const popupContext = usePopupContentContext({ workspaceId, form, creative, isStorageConfigured });
   // The action that last flagged something, so the flags follow the edits that fix them.
   const [flaggedBy, setFlaggedBy] = useState<TCreativeSaveIntent | null>(null);
   // The tab holding a field the server refused, until the next attempt.
@@ -221,6 +275,11 @@ export const CreativeEditor = ({
     action_missing: t("workspace.creatives.editor.issue_action_missing"),
     condition_incomplete: t("workspace.creatives.editor.issue_condition_incomplete"),
     end_before_start: t("workspace.creatives.editor.end_before_start"),
+    popup_content_missing: t("workspace.creatives.popup.issue_content_missing"),
+    popup_name_missing: t("workspace.creatives.popup.issue_name_missing"),
+    popup_survey_missing: t("workspace.creatives.popup.issue_survey_missing"),
+    popup_image_missing: t("workspace.creatives.popup.issue_image_missing"),
+    popup_button_label_missing: t("workspace.creatives.popup.issue_button_label_missing"),
   };
 
   const goTo = (tab: TCreativeEditorTab | null) => {
@@ -332,12 +391,7 @@ export const CreativeEditor = ({
     );
   };
 
-  // The look the visitor gets, computed as the server computes it for the environment payload.
-  const style = getCreativeStyle(toStyleSource(form.styling), kitStyling, cssValidation.previewCss);
-  const workspaceStyle = getCreativeStyle(
-    toStyleSource(withTheme(form.styling, { customStyles: false })),
-    kitStyling
-  );
+  const { style, workspaceStyle } = getEditorStyles(creativeStyling, kitStyling, cssValidation.previewCss);
 
   // On a site a press opens the Destination; here it says what it would open.
   const onPreviewActivate = () => {
@@ -490,10 +544,12 @@ export const CreativeEditor = ({
                     workspaceId,
                     pickedSurvey,
                     linkedSurvey: linkedSurveyId ? (knownSurveys.get(linkedSurveyId) ?? null) : null,
+                    getKnownSurvey: (surveyId) => knownSurveys.get(surveyId) ?? null,
                     onPickSurvey: (survey) =>
                       setKnownSurveys((current) => new Map(current).set(survey.id, survey)),
                   }}
                   issues={issues}
+                  popup={popupContext}
                 />
               )}
               {activeTab === "language" && (
@@ -505,9 +561,9 @@ export const CreativeEditor = ({
                   survey={pickedSurvey}
                 />
               )}
-              {activeTab === "styling" && (
+              {activeTab === "styling" && creativeStyling && (
                 <StylingTab
-                  styling={form.styling}
+                  styling={creativeStyling}
                   onChange={(styling) => setForm((current) => ({ ...current, styling }))}
                   style={style}
                   workspaceStyle={workspaceStyle}

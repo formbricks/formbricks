@@ -6,6 +6,8 @@ import {
   countShowConditions,
   getColorsSummary,
   getCustomCssSummary,
+  getPopupItemSummary,
+  getPopupSectionSummary,
   getPositionSummary,
   getScheduleSummaryFormat,
   getShapeSummary,
@@ -158,5 +160,75 @@ describe("Schedule", () => {
   test("leaves the year out when it is the current one", () => {
     expect(getScheduleSummaryFormat(new Date(2026, 10, 3, 9), now)).not.toHaveProperty("year");
     expect(getScheduleSummaryFormat(new Date(2027, 0, 5, 9), now)).toMatchObject({ year: "numeric" });
+  });
+});
+
+describe("Pop-up rows", () => {
+  const context = {
+    language: "en-US",
+    destination: { type: "survey" as const, surveyId: "clsurvey0000000000000001" },
+    surveyName: (surveyId: string) => (surveyId === "clsurvey0000000000000001" ? "Website feedback" : null),
+  };
+
+  test("a Section says its background and where its content sits", () => {
+    expect(
+      getPopupSectionSummary({
+        id: "s1",
+        background: { type: "photo", url: "/storage/w/public/hero.png" },
+        contentPosition: "left",
+        contentBackground: { light: "#ffffff", dark: null },
+        items: [],
+      })
+    ).toEqual({ background: "photo", contentPosition: "left", hasContentBackground: true });
+  });
+
+  test("an Image says its source or its file's name, without the storage id", () => {
+    const image = { id: "i", type: "image" as const, width: "full" as const, alt: null };
+    expect(getPopupItemSummary({ ...image, source: "brandKitLogo", url: null }, context)).toEqual({
+      kind: "brandKitLogo",
+    });
+    expect(
+      getPopupItemSummary(
+        { ...image, source: "upload", url: "/storage/w/public/team%20photo--fid--1234.gif" },
+        context
+      )
+    ).toEqual({ kind: "upload", fileName: "team photo.gif" });
+    expect(getPopupItemSummary({ ...image, source: "upload", url: null }, context)).toEqual({
+      kind: "upload",
+      fileName: null,
+    });
+  });
+
+  test("a Headline or Text says its first line; a Survey its name; a Button its label and where it leads", () => {
+    expect(
+      getPopupItemSummary({ id: "h", type: "headline", text: { "en-US": "Join our beta" } }, context)
+    ).toEqual({ kind: "text", text: "Join our beta" });
+    expect(
+      getPopupItemSummary(
+        { id: "t", type: "text", text: { "en-US": [{ text: "\nFirst line\nSecond" }] } },
+        context
+      )
+    ).toEqual({ kind: "text", text: "First line" });
+    expect(
+      getPopupItemSummary({ id: "s", type: "survey", surveyId: "clsurvey0000000000000001" }, context)
+    ).toEqual({ kind: "survey", name: "Website feedback" });
+    expect(getPopupItemSummary({ id: "s", type: "survey", surveyId: null }, context)).toEqual({
+      kind: "survey",
+      name: null,
+    });
+    const button = { id: "b", type: "button" as const, label: { "en-US": "Sign up" } };
+    expect(getPopupItemSummary(button, context)).toEqual({
+      kind: "button",
+      label: "Sign up",
+      target: { kind: "survey", name: "Website feedback" },
+    });
+    expect(
+      getPopupItemSummary(button, { ...context, destination: { type: "link", url: " https://example.com " } })
+    ).toEqual({ kind: "button", label: "Sign up", target: { kind: "link", url: "https://example.com" } });
+    expect(getPopupItemSummary(button, { ...context, destination: { type: "link", url: "" } })).toEqual({
+      kind: "button",
+      label: "Sign up",
+      target: { kind: "none" },
+    });
   });
 });

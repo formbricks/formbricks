@@ -89,8 +89,9 @@ export const updateTranslation = (
 });
 
 /** The default language's texts, as the Content tab holds them. */
-const toDefaultTranslation = (content: TCreativeEditorForm["content"]): TCreativeTranslation =>
-  content.type === "feedbackButton"
+export const toDefaultTranslation = (content: TCreativeEditorForm["content"]): TCreativeTranslation => {
+  if (content.type === "popup") return EMPTY_TRANSLATION;
+  return content.type === "feedbackButton"
     ? { ...EMPTY_TRANSLATION, label: content.label }
     : {
         ...EMPTY_TRANSLATION,
@@ -98,6 +99,26 @@ const toDefaultTranslation = (content: TCreativeEditorForm["content"]): TCreativ
         buttonLabel: content.buttonLabel,
         accessibleName: content.accessibleName,
       };
+};
+
+/**
+ * The Content form with `translation` as its default language's texts. A Pop-up's texts are maps keyed
+ * by language, so promoting a language only changes which key the Content tab edits.
+ */
+const withDefaultTexts = (
+  content: TCreativeEditorForm["content"],
+  translation: TCreativeTranslation
+): TCreativeEditorForm["content"] => {
+  if (content.type === "popup") return content;
+  return content.type === "feedbackButton"
+    ? { ...content, label: translation.label }
+    : {
+        ...content,
+        message: translation.message,
+        buttonLabel: translation.buttonLabel,
+        accessibleName: translation.accessibleName,
+      };
+};
 
 /**
  * Makes `code` the language every other one falls back to: its translation becomes what the Content
@@ -113,15 +134,7 @@ export const makeDefaultLanguage = <TForm extends TTextsForm>(form: TForm, code:
 
   return {
     ...form,
-    content:
-      content.type === "feedbackButton"
-        ? { ...content, label: promoted.label }
-        : {
-            ...content,
-            message: promoted.message,
-            buttonLabel: promoted.buttonLabel,
-            accessibleName: promoted.accessibleName,
-          },
+    content: withDefaultTexts(content, promoted),
     languages: {
       ...languages,
       defaultLanguage: code,

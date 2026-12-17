@@ -3,7 +3,8 @@ description: >-
   An image. `source: brandKitLogo` shows the logo of the Pop-up's brand kit and takes `url: null`;
   `source: upload` shows `url`, a file uploaded to this Formbricks instance for the creative's workspace
   (`/storage/{workspaceId}/public/…`, relative or on this instance's URL). An external URL or a `data:`
-  URL answers **422**. Publishing needs a `url` for an upload.
+  URL answers **422**, and so does a file that is not a PNG, JPEG, WebP or GIF image of the type its name
+  says, told from its bytes when a write first shows it. Publishing needs a `url` for an upload.
 required:
   - id
   - type

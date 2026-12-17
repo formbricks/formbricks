@@ -1,11 +1,11 @@
 import { describe, expect, test } from "vitest";
 import { zCreateCreativeRequest, zCreativeResource } from "@formbricks/api-v3-schemas";
 import {
+  type TBannerForm,
   type TCreativeEditorForm,
-  type TEditableCreativeResource,
+  type TCreativeResource,
   buildCreativePatch,
   buildNewCreativeRequest,
-  isEditableCreative,
   stopsOpeningSurvey,
   toCreativeEditorForm,
 } from "./editor-form";
@@ -18,10 +18,12 @@ import {
 import type { TCreativeStylingForm } from "./styling-form";
 
 // Fixtures go through the contract's own schema, so they are resources a GET could return.
-const parseEditable = (value: unknown): TEditableCreativeResource => {
-  const resource = zCreativeResource.parse(value);
-  if (!isEditableCreative(resource)) throw new Error("A Pop-up isn't edited by this form");
-  return resource;
+const parseEditable = (value: unknown): TCreativeResource => zCreativeResource.parse(value);
+
+/** The banner form's content, for tests that edit it. */
+const bannerContent = (form: TCreativeEditorForm): TBannerForm => {
+  if (form.content.type !== "banner") throw new Error("Not a banner form");
+  return form.content;
 };
 const base = {
   id: "clcreative00000000000001",
@@ -116,13 +118,13 @@ describe("banner form", () => {
     expect(buildCreativePatch(form, banner, "save")).toMatchObject({
       content: banner.content,
       destination: { type: "link", url: "https://example.com/status" },
-      styling: { position: banner.styling.position, theme: banner.styling.theme },
+      styling: banner.styling,
     });
   });
 
   test("turning the button off sends no button and no Destination, the chosen one kept in the form", () => {
     const form = toCreativeEditorForm(banner);
-    const withoutButton = { ...form, content: { ...form.content, hasButton: false } };
+    const withoutButton = { ...form, content: { ...bannerContent(form), hasButton: false } };
 
     expect(buildCreativePatch(withoutButton, banner, "save")).toMatchObject({
       content: { button: null },
@@ -133,8 +135,8 @@ describe("banner form", () => {
 
   test("an accessible name is sent per language only when written; blank falls back to the default", () => {
     const form = toCreativeEditorForm(banner);
-    const named = { ...form, content: { ...form.content, accessibleName: " Service notice " } };
-    const blank = { ...form, content: { ...form.content, accessibleName: "   " } };
+    const named = { ...form, content: { ...bannerContent(form), accessibleName: " Service notice " } };
+    const blank = { ...form, content: { ...bannerContent(form), accessibleName: "   " } };
 
     expect(buildCreativePatch(named, banner, "save").content).toMatchObject({
       accessibleName: { "en-US": "Service notice" },
@@ -146,7 +148,11 @@ describe("banner form", () => {
     const form = toCreativeEditorForm(banner);
     const edited = {
       ...form,
-      content: { ...form.content, message: [{ text: "Back at 04:00", bold: true }], buttonLabel: "Status" },
+      content: {
+        ...bannerContent(form),
+        message: [{ text: "Back at 04:00", bold: true }],
+        buttonLabel: "Status",
+      },
     };
 
     expect(buildCreativePatch(edited, banner, "save").content).toMatchObject({
@@ -408,7 +414,10 @@ describe("languages (ENG-4003)", () => {
       ...form,
       languages: updateTranslation(form.languages, "de-DE", { accessibleName: "Hinweis" }),
     };
-    const named = { ...translated, content: { ...translated.content, accessibleName: "Service notice" } };
+    const named = {
+      ...translated,
+      content: { ...bannerContent(translated), accessibleName: "Service notice" },
+    };
 
     expect(buildCreativePatch(translated, banner, "save").content).toMatchObject({ accessibleName: null });
     expect(buildCreativePatch(named, banner, "save").content).toMatchObject({
@@ -464,6 +473,7 @@ describe("settings form (Show on, Show when, Share of visitors)", () => {
       actionClassIds: ["clactionclass00000000001", "clactionclass00000000002"],
       conditions,
       displayPercentage: 25,
+      delaySeconds: 0,
     });
     // A Pop-up's delay is the API's default, 0, for every type this form edits: the form never sends it.
     const { delaySeconds: _delaySeconds, ...stored } = onAction.distribution;
@@ -537,5 +547,142 @@ describe("new creative", () => {
       content: { message: { "en-US": [] }, button: null, dismissible: true, accessibleName: null },
     });
     expect(zCreateCreativeRequest.safeParse(body).success).toBe(true);
+  });
+
+  test("a Pop-up starts as the server's: one empty Section, the Workspace default kit, its default look", () => {
+    const body = buildNewCreativeRequest({
+      workspaceId: "clworkspace0000000000001",
+      type: "popup",
+      name: "Untitled creative",
+      label: "Feedback",
+      defaultLanguage: "en-US",
+    });
+
+    expect(body).toEqual({
+      workspaceId: "clworkspace0000000000001",
+      name: "Untitled creative",
+      type: "popup",
+      defaultLanguage: "en-US",
+    });
+    expect(zCreateCreativeRequest.safeParse(body).success).toBe(true);
+  });
+});
+
+const POPUP_STYLING = {
+  brandKitId: "clbrandkit00000000000001",
+  width: 480,
+  overlay: "dark",
+  overlayColor: null,
+  overlayOpacity: null,
+  closeOnClickOutside: true,
+  theme: {
+    customStyles: false,
+    backgroundColor: null,
+    textColor: null,
+    borderColor: null,
+    borderRadius: null,
+    padding: { desktop: null, phone: null },
+  },
+};
+
+const popupResource = (content: unknown, extra: Record<string, unknown> = {}) =>
+  parseEditable({
+    ...base,
+    type: "popup",
+    content,
+    styling: POPUP_STYLING,
+    destination: null,
+    distribution: { ...base.distribution, delaySeconds: 5 },
+    ...extra,
+  });
+
+describe("Pop-up form", () => {
+  const heldSurveyId = "clsurvey0000000000000001";
+  const withSurvey = popupResource({
+    accessibleName: null,
+    sections: [
+      {
+        id: "s1",
+        background: { type: "photo", url: "/storage/clworkspace0000000000001/public/hero.png" },
+        contentPosition: "left",
+        contentBackground: { light: "#ffffff", dark: null },
+        items: [
+          { id: "h1", type: "headline", text: { "en-US": "Join", "de-DE": "Mach mit" } },
+          { id: "sv1", type: "survey", surveyId: heldSurveyId },
+        ],
+      },
+    ],
+  });
+
+  test("holds the content as the API has it, the kit in its styling and the delay in its settings", () => {
+    const form = toCreativeEditorForm(withSurvey);
+
+    expect(form.content).toEqual({ type: "popup", ...withSurvey.content });
+    expect(form.styling).toEqual({ type: "popup", ...POPUP_STYLING });
+    expect(form.distribution.delaySeconds).toBe(5);
+  });
+
+  test("sends back what it loaded: the survey in its Survey item, the kit in styling, the delay, no Destination", () => {
+    const body = buildCreativePatch(toCreativeEditorForm(withSurvey), withSurvey, "save");
+
+    expect(body.content).toEqual(withSurvey.content);
+    expect(body.styling).toEqual(POPUP_STYLING);
+    expect(body.destination).toBeNull();
+    expect(body.distribution).toMatchObject({ showOn: "pageView", delaySeconds: 5 });
+  });
+
+  test("a Pop-up with a Button sends the Destination its Button opens; one without sends none", () => {
+    const withButton = popupResource(
+      {
+        accessibleName: null,
+        sections: [
+          {
+            id: "s1",
+            background: { type: "none" },
+            contentPosition: "middle",
+            contentBackground: null,
+            items: [{ id: "b1", type: "button", label: { "en-US": "Go" } }],
+          },
+        ],
+      },
+      { destination: { type: "link", url: "https://example.com/offer", opensAs: "newTab" } }
+    );
+    const form = toCreativeEditorForm(withButton);
+
+    expect(buildCreativePatch(form, withButton, "save").destination).toEqual({
+      type: "link",
+      url: "https://example.com/offer",
+    });
+    const noButton = { ...form, content: { ...form.content, sections: [] } } as TCreativeEditorForm;
+    expect(buildCreativePatch(noButton, withButton, "save").destination).toBeNull();
+  });
+
+  test("Only when a creative opens it sends no delay", () => {
+    const form = toCreativeEditorForm(withSurvey);
+    const onOpen: TCreativeEditorForm = {
+      ...form,
+      distribution: { ...form.distribution, showOn: "creative" },
+    };
+
+    expect(buildCreativePatch(onOpen, withSurvey, "save").distribution).toMatchObject({
+      showOn: "creative",
+      triggers: [],
+      delaySeconds: 0,
+    });
+  });
+
+  test("a removed language takes the Pop-up's texts with it, and a new default keeps every text", () => {
+    const form = toCreativeEditorForm(withSurvey);
+    const removed = { ...form, languages: removeCreativeLanguage(form.languages, "de-DE") };
+    const promoted = makeDefaultLanguage(form, "de-DE");
+
+    expect(buildCreativePatch(removed, withSurvey, "save").content).toMatchObject({
+      sections: [{ items: [{ text: { "en-US": "Join" } }, { surveyId: heldSurveyId }] }],
+    });
+    expect(promoted.content).toEqual(form.content);
+    expect(buildCreativePatch(promoted, withSurvey, "save")).toMatchObject({
+      defaultLanguage: "de-DE",
+      content: { sections: [{ items: [{ text: { "de-DE": "Mach mit", "en-US": "Join" } }, {}] }] },
+    });
   });
 });

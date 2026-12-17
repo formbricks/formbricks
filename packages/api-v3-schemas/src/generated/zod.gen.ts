@@ -1875,7 +1875,7 @@ export const zPopupSectionBackgroundColor = z.strictObject({
 export type PopupSectionBackgroundColorZodType = z.infer<typeof zPopupSectionBackgroundColor>;
 
 /**
- * A photo background. `url` must be a file uploaded to this Formbricks instance for the creative's workspace (`/storage/{workspaceId}/public/…`, relative or on this instance's URL); an external URL or a `data:` URL answers **422**.
+ * A photo background. `url` must be a file uploaded to this Formbricks instance for the creative's workspace (`/storage/{workspaceId}/public/…`, relative or on this instance's URL); an external URL or a `data:` URL answers **422**. The file must be a PNG, JPEG, WebP or GIF image of the type its name says, told from its bytes when a write first shows it (**422** otherwise).
  */
 export const zPopupSectionBackgroundPhoto = z.strictObject({
   type: z.enum(["photo"]),
@@ -1896,7 +1896,7 @@ export const zPopupSectionBackground = z.discriminatedUnion("type", [
 export type PopupSectionBackgroundZodType = z.infer<typeof zPopupSectionBackground>;
 
 /**
- * An image. `source: brandKitLogo` shows the logo of the Pop-up's brand kit and takes `url: null`; `source: upload` shows `url`, a file uploaded to this Formbricks instance for the creative's workspace (`/storage/{workspaceId}/public/…`, relative or on this instance's URL). An external URL or a `data:` URL answers **422**. Publishing needs a `url` for an upload.
+ * An image. `source: brandKitLogo` shows the logo of the Pop-up's brand kit and takes `url: null`; `source: upload` shows `url`, a file uploaded to this Formbricks instance for the creative's workspace (`/storage/{workspaceId}/public/…`, relative or on this instance's URL). An external URL or a `data:` URL answers **422**, and so does a file that is not a PNG, JPEG, WebP or GIF image of the type its name says, told from its bytes when a write first shows it. Publishing needs a `url` for an upload.
  */
 export const zPopupItemImage = z.strictObject({
   id: z.string().min(1).max(64),

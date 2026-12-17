@@ -4,7 +4,12 @@ import type { TShowConditions } from "@formbricks/types/show-conditions";
 import { isShowConditionGroup } from "@formbricks/types/show-conditions-evaluate";
 import type { TStylingAppearance } from "@/lib/styling/dark-mode";
 import { toCustomCssDraft } from "@/modules/custom-css/components/lib/draft";
+import { getOriginalFileNameFromUrl } from "@/modules/storage/url-helpers";
+import { getBannerPlainText } from "./banner-text";
 import type { TCreativeColorKey } from "./creative";
+import type { TCreativeDestinationForm } from "./editor-form";
+import type { TPopupItem, TPopupSection } from "./popup";
+import { readPopupRichText, readPopupText } from "./popup-editor";
 import {
   type TBannerPlacement,
   type TCreativeDevice,
@@ -129,3 +134,91 @@ export const getScheduleSummaryFormat = (date: Date, now: Date): Intl.DateTimeFo
   date.getFullYear() === now.getFullYear()
     ? SCHEDULE_SUMMARY_FORMAT
     : { ...SCHEDULE_SUMMARY_FORMAT, year: "numeric" };
+
+/** A closed Section row of a Pop-up: its background and where its content sits. */
+export type TPopupSectionSummary = Readonly<{
+  background: TPopupSection["background"]["type"];
+  contentPosition: TPopupSection["contentPosition"];
+  hasContentBackground: boolean;
+}>;
+
+export const getPopupSectionSummary = (section: TPopupSection): TPopupSectionSummary => ({
+  background: section.background.type,
+  contentPosition: section.contentPosition,
+  hasContentBackground: section.contentBackground !== null,
+});
+
+/** What a Button leads to, as its closed row names it. */
+export type TPopupButtonTarget =
+  | { kind: "survey"; name: string | null }
+  | { kind: "link"; url: string }
+  | { kind: "popup" }
+  | { kind: "none" };
+
+/** A closed content item row of a Pop-up. `text` is empty while nothing is written yet. */
+export type TPopupItemSummary =
+  | { kind: "brandKitLogo" }
+  | { kind: "upload"; fileName: string | null }
+  | { kind: "text"; text: string }
+  | { kind: "survey"; name: string | null }
+  | { kind: "button"; label: string; target: TPopupButtonTarget };
+
+const MAX_SUMMARY_LENGTH = 120;
+
+/** The first line of a text, cut short: a closed row shows one line. */
+const toSummaryLine = (text: string): string =>
+  (text.split("\n").find((line) => line.trim() !== "") ?? "").trim().slice(0, MAX_SUMMARY_LENGTH);
+
+const toButtonTarget = (
+  destination: TCreativeDestinationForm,
+  surveyName: (surveyId: string) => string | null
+): TPopupButtonTarget => {
+  if (destination.type === "survey") {
+    return destination.surveyId
+      ? { kind: "survey", name: surveyName(destination.surveyId) }
+      : { kind: "none" };
+  }
+  if (destination.type === "popup") return { kind: "popup" };
+  const url = destination.url.trim();
+  return url ? { kind: "link", url } : { kind: "none" };
+};
+
+/**
+ * One line about a Pop-up's content item, in the language the Content tab edits: an Image's source or
+ * file name, a Headline's or Text's words, the Survey's name, a Button's label and where it leads.
+ */
+export const getPopupItemSummary = (
+  item: TPopupItem,
+  {
+    language,
+    destination,
+    surveyName,
+  }: Readonly<{
+    language: string;
+    /** The creative's Destination, which a Button opens. */
+    destination: TCreativeDestinationForm;
+    /** A survey's name, when the editor knows it. */
+    surveyName: (surveyId: string) => string | null;
+  }>
+): TPopupItemSummary => {
+  switch (item.type) {
+    case "image":
+      if (item.source === "brandKitLogo") return { kind: "brandKitLogo" };
+      return { kind: "upload", fileName: item.url ? getOriginalFileNameFromUrl(item.url) || null : null };
+    case "headline":
+      return { kind: "text", text: toSummaryLine(readPopupText(item.text, language)) };
+    case "text":
+      return {
+        kind: "text",
+        text: toSummaryLine(getBannerPlainText(readPopupRichText(item.text, language))),
+      };
+    case "survey":
+      return { kind: "survey", name: item.surveyId ? surveyName(item.surveyId) : null };
+    case "button":
+      return {
+        kind: "button",
+        label: toSummaryLine(readPopupText(item.label, language)),
+        target: toButtonTarget(destination, surveyName),
+      };
+  }
+};

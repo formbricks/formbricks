@@ -9,7 +9,8 @@ import type {
 import type { TStylingAppearance } from "@/lib/styling/dark-mode";
 import { normalizeCustomCssInput } from "@/modules/custom-css/components/lib/draft";
 import type { TCreativeColorKey } from "./creative";
-import type { TEditableCreativeResource } from "./editor-form";
+import type { TCreativeResource } from "./editor-form";
+import type { TPopupStyling } from "./popup";
 import type { TCreativeStyleSource } from "./style";
 
 /**
@@ -25,6 +26,12 @@ export type TCreativeStylingForm =
     }
   | { type: "banner"; position: BannerStylingZodType["position"]; theme: BannerThemeZodType };
 
+/**
+ * A Pop-up's `styling` group, its kit included, tagged with its type. The editor sends it back as loaded
+ * until the Styling tab edits it.
+ */
+export type TPopupStylingForm = { type: "popup" } & TPopupStyling;
+
 /** Which values the Styling tab edits and the preview draws: desktop, or phone below 768 px. */
 export type TCreativeDevice = "desktop" | "phone";
 
@@ -33,10 +40,12 @@ export type TCreativeTheme = TCreativeStylingForm["theme"];
 /** The per-device size fields; `null` on phone uses the desktop value, on desktop the workspace one. */
 export type TCreativeSizeKey = "fontSize" | "paddingX" | "paddingY";
 
-export const toStylingForm = (resource: TEditableCreativeResource): TCreativeStylingForm =>
-  resource.type === "feedbackButton"
+export const toStylingForm = (resource: TCreativeResource): TCreativeStylingForm | TPopupStylingForm => {
+  if (resource.type === "popup") return { type: "popup", ...resource.styling };
+  return resource.type === "feedbackButton"
     ? { type: "feedbackButton", position: resource.styling.position, theme: resource.styling.theme }
     : { type: "banner", position: resource.styling.position, theme: resource.styling.theme };
+};
 
 /** What `getCreativeStyle` computes the look from. */
 export const toStyleSource = (styling: TCreativeStylingForm): TCreativeStyleSource =>
@@ -49,8 +58,12 @@ export const toStyleSource = (styling: TCreativeStylingForm): TCreativeStyleSour
  * no CSS at all, the same rule the server applies; an unset Font override goes out as `null`.
  */
 export const toStylingBody = (
-  styling: TCreativeStylingForm
-): FeedbackButtonStylingZodType | BannerStylingZodType => {
+  styling: TCreativeStylingForm | TPopupStylingForm
+): FeedbackButtonStylingZodType | BannerStylingZodType | TPopupStyling => {
+  if (styling.type === "popup") {
+    const { type: _type, ...popupStyling } = styling;
+    return popupStyling;
+  }
   const normalize = <TTheme extends TCreativeTheme>(theme: TTheme): TTheme => ({
     ...theme,
     pageFont: theme.pageFont ?? null,

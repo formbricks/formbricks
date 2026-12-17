@@ -77,7 +77,7 @@ export const V3_CREATIVE_BODY_FIELDS: Readonly<Record<string, TV3CreativeReferen
   "content.sections[].background.url": {
     kind: "fk",
     resolvedAgainst:
-      "service.assertCreativeReferences: isWorkspaceUploadUrl, a public storage file of the creative's workspace",
+      "service.assertCreativeReferences: isWorkspaceUploadUrl, a public storage file of the creative's workspace; findUploadsOfWrongType, an image of its extension's type by its bytes",
   },
   "content.sections[].contentPosition": none(),
   "content.sections[].contentBackground.light": none(),
@@ -90,7 +90,7 @@ export const V3_CREATIVE_BODY_FIELDS: Readonly<Record<string, TV3CreativeReferen
   "content.sections[].items[].url": {
     kind: "fk",
     resolvedAgainst:
-      "service.assertCreativeReferences: isWorkspaceUploadUrl, a public storage file of the creative's workspace",
+      "service.assertCreativeReferences: isWorkspaceUploadUrl, a public storage file of the creative's workspace; findUploadsOfWrongType, an image of its extension's type by its bytes",
   },
   "content.sections[].items[].width": none(),
   "content.sections[].items[].alt{}": localeKeys,

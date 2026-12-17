@@ -20,6 +20,7 @@ const everyPageView: TCreativeDistributionForm = {
   actionClassIds: [],
   conditions: null,
   displayPercentage: null,
+  delaySeconds: 0,
 };
 
 const readyButton: TCreativeEditorForm = {
@@ -223,5 +224,74 @@ describe("getInvalidParamTab", () => {
     expect(getInvalidParamTab("schedule.endAt")).toBe("settings");
     expect(getInvalidParamTab("name")).toBeNull();
     expect(getInvalidParamTab("status")).toBeNull();
+  });
+});
+
+describe("Pop-up", () => {
+  const popupForm = (
+    items: unknown[],
+    destination: TCreativeEditorForm["destination"] = { type: "survey", surveyId: null }
+  ): TCreativeEditorForm => ({
+    ...readyButton,
+    name: "Offer",
+    content: {
+      type: "popup",
+      accessibleName: null,
+      sections: [
+        {
+          id: "s1",
+          background: { type: "none" },
+          contentPosition: "middle",
+          contentBackground: null,
+          items,
+        },
+      ],
+    } as TCreativeEditorForm["content"],
+    destination,
+  });
+  const headline = { id: "h1", type: "headline", text: { "en-US": "Join our beta" } };
+
+  test("publishing needs content and a name for screen readers", () => {
+    expect(getPublishIssues(popupForm([]))).toEqual(["popup_content_missing", "popup_name_missing"]);
+    expect(getPublishIssues(popupForm([headline]))).toEqual([]);
+  });
+
+  test("publishing needs the Survey item's survey, the Button's label and Destination, an upload's file", () => {
+    expect(getPublishIssues(popupForm([headline, { id: "sv", type: "survey", surveyId: null }]))).toEqual([
+      "popup_survey_missing",
+    ]);
+    expect(
+      getPublishIssues(popupForm([headline, { id: "b", type: "button", label: { "en-US": "" } }]))
+    ).toEqual(["popup_button_label_missing", "survey_missing"]);
+    expect(
+      getPublishIssues(
+        popupForm([headline, { id: "b", type: "button", label: { "en-US": "Go" } }], {
+          type: "link",
+          url: "",
+        })
+      )
+    ).toEqual(["link_invalid"]);
+    expect(
+      getPublishIssues(
+        popupForm([
+          headline,
+          { id: "i", type: "image", source: "upload", url: null, width: "full", alt: null },
+        ])
+      )
+    ).toEqual(["popup_image_missing"]);
+  });
+
+  test("a Pop-up without a Button has no Destination to check, and a draft saves with gaps", () => {
+    expect(getPublishIssues(popupForm([headline], { type: "link", url: "" }))).toEqual([]);
+    expect(getSaveIssues(popupForm([]), { published: false })).toEqual([]);
+    expect(getSaveIssues(popupForm([]), { published: true })).toEqual([
+      "popup_content_missing",
+      "popup_name_missing",
+    ]);
+  });
+
+  test("its content issues are fixed on the Content tab", () => {
+    expect(PUBLISH_ISSUE_TABS.popup_name_missing).toBe("content");
+    expect(PUBLISH_ISSUE_TABS.popup_image_missing).toBe("content");
   });
 });

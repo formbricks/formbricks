@@ -1,0 +1,130 @@
+"use client";
+
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { ContentListSetting } from "@/modules/ui/components/content-list";
+import { FileInput } from "@/modules/ui/components/file-input";
+import { TabToggle } from "@/modules/ui/components/tab-toggle";
+import type { TPopupSection } from "../../../lib/popup";
+import { POPUP_IMAGE_EXTENSIONS, POPUP_MAX_IMAGE_SIZE_MB } from "../../../lib/popup-limits";
+import { PopupColorField } from "./popup-color-field";
+
+/** A colour a new background starts with: white, the same in dark until the author sets one. */
+const NEW_COLOR = { light: "#ffffff", dark: null };
+
+type TBackgroundChoice = TPopupSection["background"]["type"];
+
+/** An open Section row: its background, where its content sits, and a background behind the items. */
+export const PopupSectionSettings = ({
+  section,
+  onChange,
+  workspaceId,
+  isStorageConfigured,
+}: Readonly<{
+  section: TPopupSection;
+  onChange: (section: TPopupSection) => void;
+  workspaceId: string;
+  isStorageConfigured: boolean;
+}>) => {
+  const { t } = useTranslation();
+  const id = `popup-section-${section.id}`;
+  // Photo is picked before its file exists, and a Section holds a photo only with its file: until the
+  // upload is done the tab shows Photo over a Section with no background.
+  const [isPickingPhoto, setIsPickingPhoto] = useState(false);
+  const { background } = section;
+  const backgroundChoice: TBackgroundChoice = isPickingPhoto ? "photo" : background.type;
+
+  const setBackground = (choice: TBackgroundChoice) => {
+    setIsPickingPhoto(choice === "photo" && background.type !== "photo");
+    if (choice === background.type) return;
+    if (choice === "color") onChange({ ...section, background: { type: "color", color: NEW_COLOR } });
+    else onChange({ ...section, background: { type: "none" } });
+  };
+
+  return (
+    <>
+      <ContentListSetting
+        label={t("workspace.creatives.popup.background")}
+        help={t("workspace.creatives.popup.background_help")}>
+        <div className="w-64">
+          <TabToggle
+            id={`${id}-background`}
+            value={backgroundChoice}
+            onChange={setBackground}
+            options={[
+              { value: "none", label: t("workspace.creatives.popup.none") },
+              { value: "color", label: t("workspace.creatives.popup.color") },
+              { value: "photo", label: t("workspace.creatives.popup.photo") },
+            ]}
+          />
+        </div>
+      </ContentListSetting>
+      {background.type === "color" && (
+        <ContentListSetting>
+          <PopupColorField
+            color={background.color}
+            onChange={(color) => onChange({ ...section, background: { type: "color", color } })}
+          />
+        </ContentListSetting>
+      )}
+      {backgroundChoice === "photo" && (
+        <ContentListSetting>
+          <FileInput
+            id={`${id}-photo`}
+            allowedFileExtensions={[...POPUP_IMAGE_EXTENSIONS]}
+            maxSizeInMB={POPUP_MAX_IMAGE_SIZE_MB}
+            workspaceId={workspaceId}
+            isStorageConfigured={isStorageConfigured}
+            fileUrl={background.type === "photo" ? background.url : undefined}
+            onFileUpload={(urls) => {
+              const url = urls?.[0];
+              setIsPickingPhoto(!url);
+              onChange({ ...section, background: url ? { type: "photo", url } : { type: "none" } });
+            }}
+          />
+        </ContentListSetting>
+      )}
+      <ContentListSetting
+        label={t("workspace.creatives.popup.content_position")}
+        help={t("workspace.creatives.popup.content_position_help")}>
+        <div className="w-64">
+          <TabToggle
+            id={`${id}-position`}
+            value={section.contentPosition}
+            onChange={(contentPosition) => onChange({ ...section, contentPosition })}
+            options={[
+              { value: "left", label: t("workspace.creatives.popup.position_left") },
+              { value: "middle", label: t("workspace.creatives.popup.position_middle") },
+              { value: "right", label: t("workspace.creatives.popup.position_right") },
+            ]}
+          />
+        </div>
+      </ContentListSetting>
+      <ContentListSetting
+        label={t("workspace.creatives.popup.content_background")}
+        help={t("workspace.creatives.popup.content_background_help")}>
+        <div className="w-64">
+          <TabToggle
+            id={`${id}-content-background`}
+            value={section.contentBackground ? "color" : "none"}
+            onChange={(choice) =>
+              onChange({ ...section, contentBackground: choice === "color" ? NEW_COLOR : null })
+            }
+            options={[
+              { value: "none", label: t("workspace.creatives.popup.none") },
+              { value: "color", label: t("workspace.creatives.popup.color") },
+            ]}
+          />
+        </div>
+      </ContentListSetting>
+      {section.contentBackground && (
+        <ContentListSetting>
+          <PopupColorField
+            color={section.contentBackground}
+            onChange={(contentBackground) => onChange({ ...section, contentBackground })}
+          />
+        </ContentListSetting>
+      )}
+    </>
+  );
+};

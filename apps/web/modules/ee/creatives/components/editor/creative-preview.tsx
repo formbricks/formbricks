@@ -113,7 +113,7 @@ const CreativeMount = ({
   siteName,
   actions,
 }: Readonly<{
-  view: TCreativeView;
+  view: TCreativeView | null;
   device: TCreativeDevice;
   appearance: TStylingAppearance;
   siteName: string;
@@ -131,7 +131,7 @@ const CreativeMount = ({
   const viewKey = JSON.stringify(view);
   useEffect(() => {
     const root = rootRef.current;
-    if (!root) return;
+    if (!root || viewKey === "null") return;
     const host = render(JSON.parse(viewKey) as TCreativeView, {
       root,
       device,
@@ -177,7 +177,8 @@ export const CreativePreview = ({
   onAppearanceChange,
   actions,
 }: Readonly<{
-  view: TCreativeView;
+  /** `null`: the site alone (a Pop-up, until the preview draws one). */
+  view: TCreativeView | null;
   siteName: string;
   device: TCreativeDevice;
   onDeviceChange: (device: TCreativeDevice) => void;

@@ -40,3 +40,10 @@ export const POPUP_DEFAULT_DELAY_SECONDS = 0;
 
 /** The Pop-up's own Custom CSS, light and dark together, in UTF-8 bytes: every creative's cap. */
 export const POPUP_MAX_CUSTOM_CSS_BYTES = 20_000;
+
+/**
+ * An Image's or a Section photo's file: the types a Pop-up shows (no SVG, which can carry scripts, and no
+ * HEIC, which browsers can't show) and its size. The storage route decides the type from the file's bytes.
+ */
+export const POPUP_IMAGE_EXTENSIONS = ["png", "jpeg", "jpg", "webp", "gif"] as const;
+export const POPUP_MAX_IMAGE_SIZE_MB = 5;
