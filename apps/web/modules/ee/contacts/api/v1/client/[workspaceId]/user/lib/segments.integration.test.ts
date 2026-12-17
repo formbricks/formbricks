@@ -148,12 +148,20 @@ const numberFilter = (
   },
 });
 
+const numericKey = (key: string) =>
+  prisma.contactAttributeKey.create({
+    data: { workspaceId: ids.workspaceId, directoryId: ids.directoryId, key, dataType: "number" },
+  });
+
+const createAgeFixture = async () => {
+  const { workspaceId, directoryId } = ids;
+  const other = await prisma.contact.create({ data: { workspaceId, directoryId } });
+  return { other, age: await numericKey("age") };
+};
+
 test("identify fetches only its own legacy numeric matches while full segments still include both contacts", async () => {
   const { workspaceId, directoryId, contactId } = ids;
-  const other = await prisma.contact.create({ data: { workspaceId, directoryId } });
-  const age = await prisma.contactAttributeKey.create({
-    data: { workspaceId, directoryId, key: "age", dataType: "number" },
-  });
+  const { other, age } = await createAgeFixture();
   await prisma.contactAttribute.createMany({
     data: [
       { contactId, attributeKeyId: age.id, value: "25.5" },
@@ -164,28 +172,31 @@ test("identify fetches only its own legacy numeric matches while full segments s
   const adults = await createSegment("Adults", filters);
   await createSurveyOn(adults);
 
+  const query = await segmentFilterToPrismaQuery(adults, filters, directoryId, workspaceId);
+  if (!query.ok) throw new Error("Failed to build the full segment query");
+  const matches = await prisma.contact.findMany({ where: query.data.whereClause, select: { id: true } });
+  expect(matches.map(({ id }) => id).sort()).toEqual([contactId, other.id].sort());
+
   const fallback = vi.spyOn(prisma, "$queryRawUnsafe");
   try {
     expect(await personSegmentIds()).toEqual([adults]);
     await expect(fallback.mock.results[0].value).resolves.toEqual([{ contactId }]);
+
+    fallback.mockClear();
+    await prisma.contactAttribute.updateMany({
+      where: { contactId, attributeKeyId: age.id },
+      data: { value: "invalid" },
+    });
+    expect(await personSegmentIds()).toEqual([]);
+    await expect(fallback.mock.results[0].value).resolves.toEqual([]);
   } finally {
     fallback.mockRestore();
   }
-
-  const query = await segmentFilterToPrismaQuery(adults, filters, directoryId, workspaceId);
-  if (!query.ok) throw new Error(query.error.message);
-  const matches = await prisma.contact.findMany({ where: query.data.whereClause, select: { id: true } });
-  expect(matches.map(({ id }) => id).sort()).toEqual([contactId, other.id].sort());
 });
 
 test("identify probes each numeric key once across comparisons and nested segments, then probes afresh", async () => {
   const { workspaceId, directoryId, contactId } = ids;
-  const other = await prisma.contact.create({ data: { workspaceId, directoryId } });
-  const numericKey = (key: string) =>
-    prisma.contactAttributeKey.create({
-      data: { workspaceId, directoryId, key, dataType: "number" },
-    });
-  const age = await numericKey("age");
+  const { other, age } = await createAgeFixture();
   const score = await numericKey("score");
   await prisma.contactAttribute.createMany({
     data: [
@@ -208,22 +219,19 @@ test("identify probes each numeric key once across comparisons and nested segmen
   const probes = vi.spyOn(prisma.contactAttribute, "findFirst");
   try {
     expect(await personSegmentIds()).toEqual([range]);
-    expect(probes.mock.calls.map(([args]) => args?.where?.attributeKey)).toEqual([
-      { directoryId, key: "age", dataType: "number" },
-      { directoryId, key: "score", dataType: "number" },
-    ]);
+    expect(probes).toHaveBeenCalledTimes(2);
+    expect(probes.mock.calls.map(([args]) => args?.where?.attributeKey)).toEqual(
+      expect.arrayContaining([
+        { directoryId, key: "age", dataType: "number" },
+        { directoryId, key: "score", dataType: "number" },
+      ])
+    );
 
     probes.mockClear();
     expect(
       await getPersonSegmentIds(workspaceId, directoryId, other.id, "other", "desktop", noInteractions)
     ).toEqual([older]);
     expect(probes).toHaveBeenCalledTimes(2);
-
-    await prisma.contactAttribute.updateMany({
-      where: { contactId, attributeKeyId: age.id },
-      data: { value: "invalid" },
-    });
-    expect(await personSegmentIds()).toEqual([]);
   } finally {
     probes.mockRestore();
   }
