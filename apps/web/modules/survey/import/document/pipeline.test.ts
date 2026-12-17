@@ -28,7 +28,7 @@ import { type TPreparedDocumentImport, prepareDocumentImport } from "./prepare";
 
 const mocks = vi.hoisted(() => ({
   generateOrganizationAIObject: vi.fn(),
-  checkImportDraft: vi.fn(),
+  checkImportDraft: vi.fn<typeof import("../core/final-gate").checkImportDraft>(),
   realCheckImportDraft: undefined as unknown as typeof import("../core/final-gate").checkImportDraft,
 }));
 
@@ -197,7 +197,7 @@ describe("runDocumentImport, on files shaped like the ones it was built for", ()
   );
 
   test("reports its stages, the source, and the tokens its calls used", async () => {
-    const onProgress = vi.fn();
+    const onProgress = vi.fn<TRunDocumentImportParams["onProgress"]>();
     const result = await run(
       prepareFixture("library-short.xlsx"),
       recordedDocumentGenerate(loadRecordedDocumentPlan("library-short.xlsx")),
@@ -216,21 +216,33 @@ describe("runDocumentImport, on files shaped like the ones it was built for", ()
   test("Sample_Survey_2's types become the Formbricks types the list names, the ones it cannot hold reported", async () => {
     const { payload, report } = await runFixture("sample-survey-2.csv");
 
-    expect(elementsOf(payload).map((element) => [element.id, element.type])).toEqual([
-      ["01", "openText"],
-      ["02", "multipleChoiceSingle"],
-      ["03", "multipleChoiceSingle"],
-      ["04", "multipleChoiceMulti"],
-      ["06", "rating"],
-      ["07", "nps"],
-      ["08", "csat"],
-      ["09", "ces"],
-      ["10", "ranking"],
-      ["11", "matrix"],
-      ["12", "date"],
-      ["14", "fileUpload"],
-      ["15", "consent"],
+    // The file's IDs start with a digit, which a question code may not: each gets the default code, and
+    // a report line says so (ADR 0106).
+    expect(elementsOf(payload).map((element) => [element.code, element.type])).toEqual([
+      ["q1", "openText"],
+      ["q2", "multipleChoiceSingle"],
+      ["q3", "multipleChoiceSingle"],
+      ["q4", "multipleChoiceMulti"],
+      ["q5", "rating"],
+      ["q6", "nps"],
+      ["q7", "csat"],
+      ["q8", "ces"],
+      ["q9", "ranking"],
+      ["q10", "matrix"],
+      ["q11", "date"],
+      ["q12", "fileUpload"],
+      ["q13", "consent"],
     ]);
+    const notKept = report.issues.filter((issue) => issue.code === "code_not_kept");
+    // Numbered 01, 02, …: no label is a valid code, so one line counts them instead of one per question.
+    expect(notKept).toEqual([
+      {
+        code: "code_not_kept",
+        severity: "warning",
+        params: { cause: "invalid", count: expect.any(Number), label: "01", code: "q1" },
+      },
+    ]);
+    expect(notKept[0].params?.count).toBeGreaterThan(1);
     const skipped = report.issues.filter((issue) => issue.code === "question_skipped");
     // Named by the ID the file gives them, where they are and what they say, never by the import's own
     // key (ENG-7070, ENG-7429). A skipped question has no entry: its ID is read off its line.
@@ -727,7 +739,7 @@ describe("runDocumentImport: the final gate", () => {
 
     const { payload, report } = await run(prepared(), generate());
 
-    expect(elementsOf(payload).map((element) => element.id)).toEqual(["Q1", "Q2"]);
+    expect(elementsOf(payload).map((element) => element.code)).toEqual(["q1", "q2"]);
     expect(report.issues).toContainEqual(
       expect.objectContaining({
         code: "question_skipped",
@@ -759,7 +771,7 @@ describe("runDocumentImport: the final gate", () => {
   });
 
   test("a draft whose every element the create refuses leaves no question to import", async () => {
-    mocks.checkImportDraft.mockImplementation((document: TSurveyImportDraft) =>
+    mocks.checkImportDraft.mockImplementation((document) =>
       document.blocks.flatMap((block, blockIndex) =>
         block.elements.map((_element, index) => ({
           name: `blocks.${blockIndex}.elements.${index}`,
@@ -796,7 +808,7 @@ describe("runDocumentImport: the final gate", () => {
 
     const { payload, report } = await run({ fileName: "big.csv", model }, recordedDocumentGenerate(huge));
 
-    expect(elementsOf(payload).map((element) => element.id)).toEqual(["Q1"]);
+    expect(elementsOf(payload).map((element) => element.code)).toEqual(["q1"]);
     expect(report.issues).toContainEqual(expect.objectContaining({ questionTag: "Q2", severity: "warning" }));
     // The gate ran once on the assembled draft and once more on the cut one.
     expect(mocks.checkImportDraft).toHaveBeenCalledTimes(2);
@@ -1022,7 +1034,7 @@ describe("runDocumentImport: cancellation and time", () => {
 
   test("a Stop while the model plans ends the import before anything is assembled", async () => {
     const controller = new AbortController();
-    const onProgress = vi.fn();
+    const onProgress = vi.fn<TRunDocumentImportParams["onProgress"]>();
     const generate = recordedDocumentGenerate(plan(), () => {
       controller.abort(new Error("Stopped"));
       return undefined;

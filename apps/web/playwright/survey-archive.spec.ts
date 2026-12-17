@@ -70,7 +70,7 @@ test.describe("Survey archive @slow", () => {
 
     await page.locator("[data-testid='survey-dropdown-trigger']").click();
     await page.getByTestId("delete-survey-forever").click();
-    await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Delete survey", exact: true }).click();
 
     // The permanent delete runs a cascading transaction and can take several seconds, so allow
     // extra time for the success toast (which only fires once the request resolves).

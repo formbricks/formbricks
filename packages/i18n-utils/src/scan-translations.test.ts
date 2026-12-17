@@ -1303,16 +1303,11 @@ describe("Translation Scanner", () => {
 
       try {
         const validation = await validateLockfile(localesDir, "en-US");
-        expect(validation).not.toBeNull();
-        if (validation) {
-          expect(validation.missing).toContain("auth/logout");
-          expect(validation.outOfSync).toContain("auth/login");
-          expect(validation.extra).toContain("common/extra_key");
-
-          expect(validation.missing).toHaveLength(1);
-          expect(validation.outOfSync).toHaveLength(1);
-          expect(validation.extra).toHaveLength(1);
-        }
+        expect(validation).toMatchObject({
+          missing: ["auth/logout"],
+          outOfSync: ["auth/login"],
+          extra: ["common/extra_key"],
+        });
       } finally {
         // Cleanup files
         fs.unlinkSync(path.join(localesDir, "en-US.json"));

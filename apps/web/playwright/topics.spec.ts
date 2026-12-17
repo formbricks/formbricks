@@ -24,9 +24,7 @@ const saveTopic = async (page: Page, action: string, label?: string, destination
         response.url().includes("/api/v3/taxonomy/topics") && response.request().method() !== "GET",
       { timeout: 20_000 }
     ),
-    dialog
-      .getByRole("button", { name: action === "Remove" ? "Remove" : "Save changes", exact: true })
-      .click(),
+    dialog.getByRole("button", { name: action === "Remove" ? "Remove" : "Save", exact: true }).click(),
   ]);
   expect(response.ok()).toBe(true);
   expect((await response.json()).data.revision).toBeGreaterThan(1);
@@ -237,8 +235,8 @@ test("an analyst generates, curates, refreshes and replaces Topics without losin
     const screenshot = testInfo.outputPath("topics-complete-journey.png");
     await page.screenshot({ path: screenshot, fullPage: true });
     await testInfo.attach("Topics after Apply and Discard", { path: screenshot, contentType: "image/png" });
-    await test.step("search original comments and continue a scored page in Comment Explorer", async () => {
-      await page.getByRole("link", { name: "Comment Explorer", exact: true }).click();
+    await test.step("search original comments and continue a scored page in Comment explorer", async () => {
+      await page.getByRole("link", { name: "Comment explorer", exact: true }).click();
       await page.getByPlaceholder("Describe the feedback you want to find").fill("delivery and billing");
       const searchResponse = page.waitForResponse((response) =>
         response.url().includes("/api/internal/feedback-records/search")

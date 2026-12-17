@@ -8,6 +8,7 @@ import { loggableError } from "@/lib/utils/loggable-error";
 import { getApiKeyFromHeaders } from "@/modules/api/lib/api-key-auth";
 import { getSession } from "@/modules/auth/lib/session";
 import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
+import { getRateLimitPrincipal } from "@/modules/core/rate-limit/principal";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { type TRateLimitConfig } from "@/modules/core/rate-limit/types/rate-limit";
 import { type TV3AuthMode, type TV3Schemas, type TWithV3ApiWrapperParams } from "./api-wrapper-types";
@@ -33,22 +34,6 @@ export function getUnauthenticatedDetail(authMode: TV3AuthMode): string {
   }
 
   return "Not authenticated";
-}
-
-function getRateLimitIdentifier(authentication: TV3Authentication): string | null {
-  if (!authentication) {
-    return null;
-  }
-
-  if ("user" in authentication && authentication.user?.id) {
-    return authentication.user.id;
-  }
-
-  if ("apiKeyId" in authentication) {
-    return authentication.apiKeyId;
-  }
-
-  return null;
 }
 
 async function authenticateV3Request(
@@ -204,7 +189,7 @@ export async function applyV3RateLimitOrRespond(params: {
     return null;
   }
 
-  const identifier = getRateLimitIdentifier(authentication);
+  const identifier = getRateLimitPrincipal(authentication);
   if (!identifier) {
     return null;
   }
@@ -270,7 +255,7 @@ export function acquireConcurrencySlot(
     return { release: undefined };
   }
 
-  const slot = concurrency.limiter.tryAcquire(getRateLimitIdentifier(authentication) ?? undefined);
+  const slot = concurrency.limiter.tryAcquire(getRateLimitPrincipal(authentication) ?? undefined);
   if (!slot.ok) {
     return { refusal: refuseOverConcurrency(slot.reason, concurrency, refusalContext) };
   }

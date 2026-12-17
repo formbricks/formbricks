@@ -5,10 +5,10 @@ import { useId, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import type { TOrganizationRole } from "@formbricks/types/memberships";
+import { getAssignableOrganizationRoles } from "@/lib/membership/assignable-roles";
 import { getOrganizationRoleLabels } from "@/lib/membership/utils";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { updateInviteRole, updateMemberRole } from "@/modules/ee/role-management/lib/api-client";
-import { getAssignableOrganizationRoles } from "@/modules/ee/role-management/lib/assignable-roles";
 import { TeamPermissionTranslationKeys } from "@/modules/ee/teams/utils/teams";
 import { deleteInvite, deleteMember } from "@/modules/organization/settings/teams/lib/api-client";
 import {
@@ -233,6 +233,9 @@ export const MemberSettingsDialog = ({
 
           <div className="space-y-2">
             <Label htmlFor={`${fieldId}-role`}>{t("common.role")}</Label>
+            <Muted className="block text-xs text-slate-500">
+              {t("workspace.settings.members.role_help")}
+            </Muted>
             <Select
               value={role}
               onValueChange={(value) => setRole(value as TOrganizationRole)}
@@ -248,7 +251,6 @@ export const MemberSettingsDialog = ({
                 ))}
               </SelectContent>
             </Select>
-            <Muted className="text-slate-500">{t("workspace.settings.members.role_help")}</Muted>
           </div>
 
           <div className="space-y-2">
@@ -298,7 +300,7 @@ export const MemberSettingsDialog = ({
             <div className="space-y-4">
               <div className="flex flex-col gap-y-1">
                 <Label>{t("workspace.settings.member_attributes.title")}</Label>
-                <Muted className="text-slate-500">
+                <Muted className="text-xs text-slate-500">
                   {isAttributeEditable
                     ? t("workspace.settings.members.attributes_help")
                     : t("workspace.settings.members.attributes_read_only_help")}
@@ -336,12 +338,12 @@ export const MemberSettingsDialog = ({
         <DialogFooter>
           <div className="w-full">
             {canDelete && (
-              <Button type="button" variant="destructive" onClick={() => setIsDeleteOpen(true)}>
+              <Button type="button" variant="secondary" onClick={() => setIsDeleteOpen(true)}>
                 {t("workspace.settings.members.delete_member")}
               </Button>
             )}
           </div>
-          <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+          <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
             {t("common.cancel")}
           </Button>
           {(canEditRole || canEditAttributes) && (
@@ -357,6 +359,7 @@ export const MemberSettingsDialog = ({
         deleteWhat={t("workspace.settings.general.from_your_organization", {
           memberName: row.name || row.email,
         })}
+        buttonLabel={t("workspace.settings.members.delete_member")}
         onDelete={() => void onDelete()}
         isDeleting={isDeleting}
         text={t("workspace.settings.general.delete_member_confirmation")}

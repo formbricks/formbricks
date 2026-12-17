@@ -487,7 +487,7 @@ services:
   vllm:
     restart: always
     profiles: ["qwen"]
-    image: ${QWEN_VLLM_IMAGE:-vllm/vllm-openai:v0.34.0}
+    image: ${QWEN_VLLM_IMAGE:-vllm/vllm-openai:v0.35.0}
     deploy:
       resources:
         reservations:
@@ -540,7 +540,7 @@ services:
   # Note 94.
   cube:
     restart: always
-    image: ghcr.io/formbricks/cube:1.8.35-2
+    image: ghcr.io/formbricks/cube:1.8.40-1
     depends_on:
       hub-migrate:
         condition: service_completed_successfully

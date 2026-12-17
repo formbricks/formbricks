@@ -41,7 +41,7 @@ describe("buildEmailSendToOptions", () => {
     vi.clearAllMocks();
     mockGetElementsFromBlocks.mockReturnValue([]);
     // recallToHeadline returns a language-keyed map; the helper reads [selectedLanguageCode].
-    mockRecallToHeadline.mockImplementation((headline) => headline);
+    mockRecallToHeadline.mockImplementation((headline: unknown) => headline);
     mockGetTextContent.mockImplementation((value: string) => value);
   });
 

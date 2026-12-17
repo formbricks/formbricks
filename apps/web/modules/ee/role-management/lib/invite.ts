@@ -1,7 +1,7 @@
 import { prisma } from "@formbricks/database";
+import { isPrismaKnownRequestError } from "@formbricks/database/errors";
 import { PrismaErrorType } from "@formbricks/database/types/error";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
-import { isPrismaKnownRequestError } from "@/lib/utils/prisma-error";
 import { type TInviteUpdateInput } from "@/modules/ee/role-management/types/invites";
 import {
   type TInviteWriteScope,

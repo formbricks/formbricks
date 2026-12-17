@@ -8,6 +8,7 @@ import { escapeLikePattern } from "@/lib/utils/like-pattern";
 import { copyNamePrefix, nextCopyName } from "@/modules/ee/analysis/lib/copy-name";
 import { lockDashboard, nextDashboardUpdatedAt } from "./dashboard-lock";
 import { DEFAULT_DASHBOARD_PAGE_NAME } from "./schemas";
+import { parseStoredLayout } from "./serializers";
 
 /**
  * Persistence for the v3 dashboard operations. Like the chart service, every read is scoped by the
@@ -325,7 +326,8 @@ export const duplicateDashboardRow = ({
         kind: widget.kind,
         chartId: widget.chartId,
         content: widget.content ?? Prisma.DbNull,
-        layout: (widget.layout ?? {}) as Prisma.InputJsonValue,
+        // An unreadable stored layout is copied as the size it is drawn at, so the copy looks the same.
+        layout: parseStoredLayout(widget.layout),
         order,
       }))
     );

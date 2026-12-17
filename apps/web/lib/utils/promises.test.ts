@@ -21,10 +21,8 @@ describe("promises utilities", () => {
     };
 
     expect(isFulfilled(fulfilledResult)).toBe(true);
-
-    if (isFulfilled(fulfilledResult)) {
-      expect(fulfilledResult.value).toBe("success");
-    }
+    if (!isFulfilled(fulfilledResult)) throw new Error("expected isFulfilled to narrow");
+    expect(fulfilledResult.value).toBe("success");
   });
 
   test("isFulfilled returns false for rejected promises", () => {
@@ -43,10 +41,8 @@ describe("promises utilities", () => {
     };
 
     expect(isRejected(rejectedResult)).toBe(true);
-
-    if (isRejected(rejectedResult)) {
-      expect(rejectedResult.reason).toBe("error");
-    }
+    if (!isRejected(rejectedResult)) throw new Error("expected isRejected to narrow");
+    expect(rejectedResult.reason).toBe("error");
   });
 
   test("isRejected returns false for fulfilled promises", () => {

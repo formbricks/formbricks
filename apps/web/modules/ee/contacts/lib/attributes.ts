@@ -10,6 +10,7 @@ import {
 import { ResourceNotFoundError, ValidationError } from "@formbricks/types/errors";
 import { formatSnakeCaseToTitleCase, isSafeIdentifier } from "@formbricks/types/safe-identifier";
 import { MAX_ATTRIBUTE_CLASSES_PER_ENVIRONMENT } from "@/lib/constants";
+import { whereAttributeKeysOfDirectory } from "@/lib/contacts/attribute-key-scope";
 import { NULL_BYTE_REASON, hasNullByte } from "@/lib/utils/postgres-text";
 import { retryOnDeadlock } from "@/lib/utils/prisma-deadlock";
 import { validateInputs } from "@/lib/utils/validate";
@@ -17,7 +18,6 @@ import {
   getReservedFutureDefaultAttributeKeyIssue,
   isReservedFutureDefaultAttributeKey,
 } from "@/modules/ee/contacts/lib/attribute-key-policy";
-import { whereAttributeKeysOfDirectory } from "@/modules/ee/contacts/lib/attribute-key-scope";
 import { TAttributeUpdateMessage } from "@/modules/ee/contacts/lib/attribute-messages";
 import { prepareNewSDKAttributeForStorage } from "@/modules/ee/contacts/lib/attribute-storage";
 import {
@@ -144,8 +144,8 @@ const resolveIdentityAttributes = ({
   const emailWasSubmitted = "email" in contactAttributesParam;
   const userIdWasSubmitted = "userId" in contactAttributesParam;
 
-  const submittedEmail = emailWasSubmitted ? emailValue?.trim() || "" : null;
-  const submittedUserId = userIdWasSubmitted ? userIdValue?.trim() || "" : null;
+  const submittedEmail = emailWasSubmitted ? (emailValue?.trim() ?? "") : null;
+  const submittedUserId = userIdWasSubmitted ? (userIdValue?.trim() ?? "") : null;
 
   const currentEmail = currentAttributes.email || "";
   const currentUserId = currentAttributes.userId || "";

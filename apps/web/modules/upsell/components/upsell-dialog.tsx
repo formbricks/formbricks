@@ -53,7 +53,7 @@ export const UpsellDialogLayout = ({
       <DialogTitle>{title}</DialogTitle>
       {description && <DialogDescription>{description}</DialogDescription>}
     </DialogHeader>
-    {(meter || children) && (
+    {(Boolean(meter) || Boolean(children)) && (
       <DialogBody className="flex flex-col gap-3">
         {meter && (
           <UsageMeter label={meter.label} value={meter.value} progress={meter.progress} tone={meter.tone} />
@@ -61,7 +61,7 @@ export const UpsellDialogLayout = ({
         {children}
       </DialogBody>
     )}
-    {(primaryAction || secondaryAction) && (
+    {(Boolean(primaryAction) || Boolean(secondaryAction)) && (
       <DialogFooter>
         {secondaryAction}
         {primaryAction}

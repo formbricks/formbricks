@@ -4,7 +4,7 @@ import type { TSurveyBlock } from "@formbricks/types/surveys/blocks";
 import { type TCodeIssue, validateSurveyCodes } from "@formbricks/types/surveys/codes";
 import { validateStartLogic } from "@formbricks/types/surveys/start-logic-validation";
 import { getTextContent } from "@formbricks/types/surveys/validation";
-import { getSurveyMaxRankedIssues } from "@formbricks/types/surveys/validation-rules";
+import { getSurveyCtaUrlIssues, getSurveyMaxRankedIssues } from "@formbricks/types/surveys/validation-rules";
 import type { InvalidParam } from "@/app/api/v3/lib/response";
 import { checkForInvalidMediaInBlocks } from "@/lib/survey/utils";
 import { isInternalI18nString, isPlainObject } from "./guards";
@@ -397,6 +397,18 @@ export function getV3SurveyMaxRankedInvalidParams(document: TV3SurveyDocument): 
 }
 
 /**
+ * CTA button URL formatting, for the write paths that skip `surveyRefinement` (PATCH, block routes,
+ * MCP). Same rule as the refinement; the invalid param's path names the element, so the reason carries
+ * no element-location prefix.
+ */
+export function getV3SurveyCtaUrlInvalidParams(document: TV3SurveyDocument): InvalidParam[] {
+  return getSurveyCtaUrlIssues(document.blocks).map(({ path, message }) => ({
+    name: path.join("."),
+    reason: message,
+  }));
+}
+
+/**
  * ENG-6932: rules before the first question, judged by the same validator the editor and
  * `surveyRefinement` use (D3), since PATCH, the block routes and MCP skip the refinement. A jump to a
  * block or ending that does not exist is a `dangling_reference` on the action's `target`, like a
@@ -561,7 +573,8 @@ export function validateV3SurveyDocument(
     ...getV3SurveyCyclicLogicInvalidParams(document.blocks, precedence),
     ...getV3SurveyCodeInvalidParams(document),
     ...getV3SurveyStartLogicInvalidParams(document, storedEmbeddedFields),
-    ...getV3SurveyMaxRankedInvalidParams(document)
+    ...getV3SurveyMaxRankedInvalidParams(document),
+    ...getV3SurveyCtaUrlInvalidParams(document)
   );
 
   if (invalidParams.length > 0) {

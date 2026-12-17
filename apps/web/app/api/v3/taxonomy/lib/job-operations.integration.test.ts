@@ -85,7 +85,7 @@ test("public job reads and Resume preserve budget progress and cannot expose or 
       );
       const isPrivate = kind !== "refresh";
       expect(response.status).toBe(isPrivate ? 404 : 200);
-      if (!isPrivate) expect((await response.json()).data.budget).toEqual(job.budget);
+      expect((await response.json()).data?.budget).toEqual(isPrivate ? undefined : job.budget);
       const resumed = await POST(
         new NextRequest(`${path}/resume`, {
           method: "POST",

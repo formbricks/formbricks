@@ -67,4 +67,5 @@ export async function reactivateMemberOperation({
       }
       return successResponse(serializeReactivatedMember(userId), { requestId });
   }
+  throw new Error("Unhandled reactivation result", { cause: result satisfies never });
 }

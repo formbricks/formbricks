@@ -63,6 +63,12 @@ export type TSurveyImportStage = "reading" | "ai" | "assembling";
  *   `params.subject: "ending"`). Qualtrics exports never hold the end message's translations
  * - `ending_added` — the file had no end message the survey can show, so the editor's default ending was
  *   added (`params.subject: "ending"`)
+ * - `code_not_kept` — a Qualtrics or document import (ADR 0106): the label the file gives a question, or
+ *   codes it gives options, could not be kept as codes, so they got the default ones. One line per
+ *   question: `params.label` (file text), `params.code` it got and `params.cause` (`invalid`, `taken`, or `reset` by the final check)
+ *   for the question code; `params.values` (file text) and `params.codes` they got for answer codes.
+ *   Two or more `invalid` labels fold into one line with no `questionTag`: `params.count`, and the
+ *   first one's `label` and `code`
  *
  *
  * The Formbricks file lane's (ENG-6850):
@@ -88,6 +94,8 @@ export type TSurveyImportStage = "reading" | "ai" | "assembling";
  *   question or an answer the draft does not have, or one Formbricks logic cannot test
  * - `text_not_split` — a cell whose question and options could not be told apart word for word, imported
  *   whole as the question's text (`params.cell`)
+ * - `consent_label_from_headline` — a consent question the plan gave no checkbox text, whose question
+ *   text stands in as its checkbox label, for the user to check before publishing (ENG-7068)
  * - `sheets_skipped` — the workbook's other sheets, which an import never reads (`params.sheets`)
  * - `lines_unread` — lines of a document no AI call answered for (they timed out, ran past the import's
  *   budget, or came back unreadable), so the draft may be missing questions (`params.count`). The review
@@ -142,7 +150,7 @@ export type TSurveyImportStage = "reading" | "ai" | "assembling";
  * the create's size limit, `cells_taken` for a document entry whose texts an earlier entry already
  * read); `choice_dropped` carries `invalid_id`. Params that carry text from the
  * file or the AI — `field_renamed`'s `from`, `description` on `logic_not_imported` and
- * `question_skipped`, `logic_not_imported`'s `block`, `options_left_out`'s `options`, `targeting_detached`'s `segment`, `questionTag` — must
+ * `question_skipped`, `logic_not_imported`'s `block`, `options_left_out`'s `options`, `targeting_detached`'s `segment`, `code_not_kept`'s `label` and `values`, `questionTag` — must
  * be rendered as plain text,
  * never as rich text.
  */
@@ -285,6 +293,7 @@ export type TSurveyImportIssueCode =
   | "options_left_out"
   | "scale_changed"
   | "ending_added"
+  | "code_not_kept"
   | "unknown_key_dropped"
   | "custom_css_removed"
   | "targeting_removed"
@@ -294,6 +303,7 @@ export type TSurveyImportIssueCode =
   | "content_only"
   | "logic_imported"
   | "text_not_split"
+  | "consent_label_from_headline"
   | "sheets_skipped"
   | "lines_unread"
   | "file_encoding"

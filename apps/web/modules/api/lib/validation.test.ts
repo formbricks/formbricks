@@ -15,15 +15,15 @@ const mockGetElementsFromBlocks = vi.fn();
 const mockValidateBlockResponses = vi.fn();
 
 vi.mock("@/app/lib/api/survey-transformation", () => ({
-  transformQuestionsToBlocks: (...args: unknown[]) => mockTransformQuestionsToBlocks(...args),
+  transformQuestionsToBlocks: (...args: unknown[]): unknown => mockTransformQuestionsToBlocks(...args),
 }));
 
 vi.mock("@/lib/survey/utils", () => ({
-  getElementsFromBlocks: (...args: unknown[]) => mockGetElementsFromBlocks(...args),
+  getElementsFromBlocks: (...args: unknown[]): unknown => mockGetElementsFromBlocks(...args),
 }));
 
 vi.mock("@formbricks/surveys/validation", () => ({
-  validateBlockResponses: (...args: unknown[]) => mockValidateBlockResponses(...args),
+  validateBlockResponses: (...args: unknown[]): unknown => mockValidateBlockResponses(...args),
 }));
 
 // Survey patterns must never reach the backtracking RegExp on the server (ENG-7109).

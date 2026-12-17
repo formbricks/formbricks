@@ -5,11 +5,8 @@ import { normalizeLanguageCode } from "@formbricks/i18n-utils";
 import { TContactAttributesInput } from "@formbricks/types/contact-attribute";
 import { TJsPersonState } from "@formbricks/types/js";
 import { cache } from "@/lib/cache";
+import { uniqueAttributeKey, whereDirectoryAttributeKey } from "@/lib/contacts/attribute-key-scope";
 import { toLegacyLanguageCodes } from "@/lib/i18n/utils";
-import {
-  uniqueAttributeKey,
-  whereDirectoryAttributeKey,
-} from "@/modules/ee/contacts/lib/attribute-key-scope";
 import { formatAttributeMessage } from "@/modules/ee/contacts/lib/attribute-messages";
 import { updateAttributes } from "@/modules/ee/contacts/lib/attributes";
 import { requireWorkspaceContactDirectory } from "@/modules/ee/contacts/lib/contact-directory";
@@ -212,7 +209,7 @@ const normalizeLanguageAttribute = async (
 
 /** The language echoed to the SDK: a canonical code in its first legacy form, anything else verbatim. */
 const toResponseLanguage = (language: string | undefined): string | undefined => {
-  const storedCanonicalLanguage = language ? normalizeLanguageCode(String(language)) : null;
+  const storedCanonicalLanguage = language ? normalizeLanguageCode(language) : null;
   return storedCanonicalLanguage
     ? (toLegacyLanguageCodes(storedCanonicalLanguage)[0] ?? storedCanonicalLanguage)
     : (language ?? undefined);
@@ -244,9 +241,7 @@ export const updateUser = async (
   let contactData = await getContactWithFullData(directoryId, userId);
 
   // Create contact if doesn't exist
-  if (!contactData) {
-    contactData = await createContact(directoryId, workspaceId, userId);
-  }
+  contactData ??= await createContact(directoryId, workspaceId, userId);
 
   // Process contact attributes efficiently (single pass)
   const contactAttributes = contactData.attributes.reduce(
