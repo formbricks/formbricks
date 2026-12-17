@@ -328,7 +328,17 @@ async function readBranchLockfile(repo, token, branch) {
   );
   // The branch exists, so a missing lockfile is a failure, not "no release line": fail closed.
   if (!file.ok) throw new Error(`GitHub API ${file.status} reading ${LOCKFILE} on ${branch}`);
-  return file.text();
+  const lockfile = await file.text();
+  assertReadableLockfile(lockfile, branch);
+  return lockfile;
+}
+
+// lockfileVersions reads pnpm 9 keys under `packages:`. Any other shape would read as "no vulnerable
+// version" and close tickets unchecked, so it fails closed like an unreadable lockfile.
+export function assertReadableLockfile(lockfile, branch) {
+  if (!/^lockfileVersion: '?9\.\d+'?\s*$/m.test(lockfile) || !/^packages:\s*$/m.test(lockfile)) {
+    throw new Error(`${LOCKFILE} on ${branch} is not a pnpm 9 lockfile with a packages section`);
+  }
 }
 
 /**

@@ -137,6 +137,9 @@ async function createBackportTicket(linearKey, group, parent, ctx) {
   const names = [shape.label ? backportLabelFor(group.branch) : null, "security"];
   names.push(severity[0].toUpperCase() + severity.slice(1));
   const { ids: labelIds, missing } = await findLabelIds(linearKey, names.filter(Boolean), ctx.labels);
+  // The line's `backport-X.Y` is the backport's scope: without it, fail and retry next run.
+  if (names[0] && missing.includes(names[0]))
+    throw new Error(`${title}: label ${names[0]} is missing in Linear`);
   if (missing.length)
     console.log(`       ${title}: left out labels missing in Linear: ${missing.join(", ")}`);
   if (!parent)

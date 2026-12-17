@@ -2,7 +2,9 @@
 import { vi } from "vitest";
 import { reconcileResolved } from "./dependabot-to-linear.mjs";
 
-const lockfile = `overrides:
+const lockfile = `lockfileVersion: '9.0'
+
+overrides:
   cross-spawn@7: 7.1.2
   dompurify: 3.5.0
 
@@ -79,6 +81,7 @@ type Backport = {
   description: string;
   state: typeof OPEN;
   parent: { id: string } | null;
+  trashed?: boolean;
 };
 
 const ticket = (number: number, state = OPEN): Ticket => ({

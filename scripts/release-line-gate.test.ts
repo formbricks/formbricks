@@ -506,6 +506,21 @@ describe("loadReleaseLine with the network stubbed", () => {
     await expect(loadReleaseLine("formbricks/formbricks", "token")).rejects.toThrow("GitHub API 404");
   });
 
+  test("loadReleaseLine fails on a lockfile it cannot read instead of calling the line clean", async () => {
+    const serve = (body: string) =>
+      vi.fn(async (url: string) =>
+        url.includes("/contents/") ? new Response(body) : json({ tag_name: "6.2.7" })
+      );
+    const v6 = "lockfileVersion: '6.0'\n\npackages:\n\n  /tar@7.5.21:\n    resolution: {}\n";
+    const noPackages = "lockfileVersion: '9.0'\n\nimporters:\n\n  .: {}\n";
+    for (const body of [v6, noPackages, ""]) {
+      vi.stubGlobal("fetch", serve(body));
+      await expect(loadReleaseLine("formbricks/formbricks", "token")).rejects.toThrow(
+        "pnpm-lock.yaml on release/6.2 is not a pnpm 9 lockfile with a packages section"
+      );
+    }
+  });
+
   test("loadReleaseLine fails loudly on an API error instead of closing tickets unchecked", async () => {
     vi.stubGlobal(
       "fetch",

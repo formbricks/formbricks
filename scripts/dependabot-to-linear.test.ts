@@ -341,18 +341,26 @@ describe("reconcileResolved with Linear stubbed", () => {
     expect(mutations).toHaveLength(0);
   });
 
-  test("with no usable labels the sub-ticket is still created, then found under its parent", async () => {
+  test("without the line's backport label no sub-ticket is created; the run fails and retries", async () => {
     const mutations = stubLinear({
       tickets: { 1005: ticket(1005) },
       labels: [{ id: "x", team: { id: "another-team" } }],
     });
 
-    await reconcile([alert()]);
-    expect(created(mutations)[0]).toMatchObject({ labelIds: [] });
+    expect(await reconcile([alert()])).toEqual({ ...newCounts(), held: 1, failed: 1 });
+    expect(created(mutations)).toHaveLength(0);
 
-    const retry = stubLinear({ tickets: { 1005: ticket(1005) }, backports: [[backport()]] });
-    expect(await reconcile([alert()])).toEqual({ ...newCounts(), held: 1 });
-    expect(retry).toHaveLength(0);
+    const retry = stubLinear({ tickets: { 1005: ticket(1005) } });
+    expect(await reconcile([alert()])).toEqual({ ...newCounts(), held: 1, backportsOpened: 1 });
+    expect(created(retry)[0].labelIds).toHaveLength(3);
+  });
+
+  test("a deleted backport decides nothing: the alert gets a new one", async () => {
+    const deleted = backport({ title: hazelTitle(1005), parent: { id: "issue-1005" }, trashed: true });
+    const mutations = stubLinear({ tickets: { 1005: ticket(1005) }, backports: [[deleted]] });
+
+    expect(await reconcile([alert()])).toEqual({ ...newCounts(), held: 1, backportsOpened: 1 });
+    expect(created(mutations)).toHaveLength(1);
   });
 
   test("the backport names older supported lines still in range, as information only", async () => {

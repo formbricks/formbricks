@@ -320,7 +320,7 @@ describe("syncing every repository", () => {
         if (url.includes("/dependabot/alerts")) return json([dependabotAlert(7, "fixed")]);
         if (url.endsWith("/releases/latest")) return json({ tag_name: tag });
         if (url.includes("/branches/")) return json({});
-        return new Response("packages:\n\n  ws@7.5.0:\n    resolution: {}\n");
+        return new Response("lockfileVersion: '9.0'\n\npackages:\n\n  ws@7.5.0:\n    resolution: {}\n");
       })
     );
     vi.spyOn(console, "log").mockImplementation(() => {});
