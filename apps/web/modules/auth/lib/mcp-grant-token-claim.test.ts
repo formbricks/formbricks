@@ -66,9 +66,8 @@ beforeEach(() => {
   vi.mocked(readOAuthRevocationTime).mockReset().mockResolvedValue(null);
   vi.mocked(logger.error).mockClear();
   vi.mocked(logger.warn).mockClear();
-  prisma.$transaction.mockImplementation(((run: (tx: unknown) => unknown) =>
-    Promise.try(run, prisma)) as never);
-  prisma.mcpGrant.findUnique.mockReset().mockResolvedValue({ id: "grant-1" } as never);
+  prisma.$transaction.mockImplementation((run) => Promise.try(run, prisma));
+  vi.mocked(prisma.mcpGrant.findUnique, { partial: true }).mockReset().mockResolvedValue({ id: "grant-1" });
 });
 
 describe("mcpGrantAccessTokenClaims", () => {
@@ -94,7 +93,9 @@ describe("mcpGrantAccessTokenClaims", () => {
   test("gives a skipConsent client's code exchange a grant, without Tags or Audience, and audits it", async () => {
     // No grant until the exchange creates one: the claim names it only if it is read after the creation.
     let stored: { id: string } | null = null;
-    prisma.mcpGrant.findUnique.mockImplementation((() => Promise.resolve(stored)) as never);
+    vi.mocked(prisma.mcpGrant.findUnique, { partial: true }).mockImplementation(() =>
+      Promise.resolve(stored)
+    );
     vi.mocked(createMcpGrantIfMissing).mockImplementation(() => {
       stored = { id: created.id };
       return Promise.resolve(created);

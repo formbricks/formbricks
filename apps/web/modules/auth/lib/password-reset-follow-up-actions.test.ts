@@ -26,7 +26,10 @@ describe("passwordResetFollowUps", () => {
   });
 
   test("revokes the grants, mails the notice in the user's locale and audits the reset", async () => {
-    vi.mocked(prisma.user.findUnique).mockResolvedValue({ email: "a@example.com", locale: "de-DE" } as never);
+    vi.mocked(prisma.user.findUnique, { partial: true }).mockResolvedValue({
+      email: "a@example.com",
+      locale: "de-DE",
+    });
 
     await passwordResetFollowUps(createdCredential("user_1"), resetRequest());
 
@@ -36,7 +39,10 @@ describe("passwordResetFollowUps", () => {
   });
 
   test("falls back to the default locale", async () => {
-    vi.mocked(prisma.user.findUnique).mockResolvedValue({ email: "a@example.com", locale: null } as never);
+    vi.mocked(prisma.user.findUnique, { partial: true }).mockResolvedValue({
+      email: "a@example.com",
+      locale: null,
+    });
 
     await passwordResetFollowUps(createdCredential("user_1"), resetRequest());
 
@@ -44,7 +50,7 @@ describe("passwordResetFollowUps", () => {
   });
 
   test("sends nothing for a user it can't find, and still revokes and audits", async () => {
-    vi.mocked(prisma.user.findUnique).mockResolvedValue(null);
+    vi.mocked(prisma.user.findUnique, { partial: true }).mockResolvedValue(null);
 
     await passwordResetFollowUps(createdCredential("user_1"), resetRequest());
 
@@ -54,7 +60,10 @@ describe("passwordResetFollowUps", () => {
   });
 
   test("logs a failed notice without failing the reset, and still revokes and audits", async () => {
-    vi.mocked(prisma.user.findUnique).mockResolvedValue({ email: "a@example.com", locale: null } as never);
+    vi.mocked(prisma.user.findUnique, { partial: true }).mockResolvedValue({
+      email: "a@example.com",
+      locale: null,
+    });
     vi.mocked(sendPasswordResetNotifyEmail).mockRejectedValue(new Error("smtp down"));
 
     await expect(
@@ -71,10 +80,10 @@ describe("passwordResetFollowUps", () => {
 
   test("starts the revocation before waiting on the notice", async () => {
     let revocationStartedFirst = false;
-    vi.mocked(prisma.user.findUnique).mockImplementation((() => {
+    vi.mocked(prisma.user.findUnique, { partial: true }).mockImplementation(() => {
       revocationStartedFirst = vi.mocked(revokeOAuthGrantsAfterPasswordReset).mock.calls.length === 1;
       return Promise.resolve(null);
-    }) as never);
+    });
 
     await passwordResetFollowUps(createdCredential("user_1"), resetRequest());
 

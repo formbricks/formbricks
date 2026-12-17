@@ -30,19 +30,10 @@ vi.mock("./secondary-storage", () => ({
 // The request state Better Auth provides per request; here a plain map, so the hooks can record the
 // exchanged code as they do in production.
 const requestState = vi.hoisted(() => new Map<object, unknown>());
-vi.mock("@better-auth/core/context", () => ({
-  defineRequestState: (init: () => unknown) => {
-    const ref = {};
-    return {
-      get: () => Promise.try(() => (requestState.has(ref) ? requestState.get(ref) : init())),
-      set: (value: unknown) => {
-        requestState.set(ref, value);
-        return Promise.resolve();
-      },
-    };
-  },
-  hasRequestState: () => true,
-}));
+vi.mock("@better-auth/core/context", async () => {
+  const { mockRequestState } = await import("./__mocks__/request-state");
+  return { ...mockRequestState(requestState), hasRequestState: () => true };
+});
 
 const CODE = "the-code";
 const ISSUED_AT = new Date("2026-11-16T10:00:00.000Z");

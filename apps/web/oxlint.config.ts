@@ -292,14 +292,11 @@ export default defineConfig(
               "typescript/no-unsafe-assignment": "off",
               // 1,446, nearly all in tests.
               "typescript/no-unsafe-member-access": "off",
-              // 394 when counted, nearly all in tests. Source files (ENG-7873), tests under modules/
-              // (ENG-7874) and tests outside modules/ and app/api/ (ENG-7875) enforce it in the overrides
-              // below; modules/ee/ tests are ENG-8011, app/api/ tests ENG-8012.
+              // Only modules/ee/ tests (ENG-8011) and app/api/ tests (ENG-8012) still have a backlog.
               "typescript/no-unsafe-return": "off",
               // 226.
               "typescript/no-unsafe-argument": "off",
-              // 1,143, 1,071 of them async mocks in tests. Dropping `async` changes what a function
-              // returns, so each needs a look rather than an autofix.
+              // Test mocks need to keep returning promises. Enforce by directory (ENG-8004).
               "typescript/require-await": "off",
               // Async JSX event handlers (`onClick={async () => …}`) are React's convention, so they stay
               // allowed. Any other promise passed where a void callback is expected handles its own
@@ -313,7 +310,6 @@ export default defineConfig(
             },
           },
           {
-            // Enforce require-await in module tests as each group clears its backlog (ENG-8004).
             files: TEST_FILES.map((glob) => `modules/{account,ai,analysis,auth,billing}/${glob}`),
             rules: { "typescript/require-await": "error" },
           },

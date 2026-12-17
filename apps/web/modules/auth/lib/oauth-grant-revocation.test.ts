@@ -30,10 +30,9 @@ import { requireOAuthConsentOnRefreshAfterHandler } from "./oauth-refresh-check"
 import { markOAuthRevocation, readOAuthRevocationTime } from "./oauth-revocation-marker";
 
 /**
- * The decisions each hook makes, against a mocked Prisma: refuse or let through, which consent rows it
- * writes, what it logs, and when it does nothing. What the raw SQL selects is not asserted here; whether
- * the queries end the right tokens, against a real database, the real provider and a concurrent refresh,
- * is `oauth-grant-revocation.integration.test.ts`.
+ * Mock Prisma to check hook decisions, consent writes and audit events.
+ * `oauth-grant-revocation.integration.test.ts` checks which tokens the SQL revokes
+ * against a real database and provider during a concurrent refresh.
  */
 type TMockConsent = { id: string; clientId: string; scopes: string[]; updatedAt: Date; skipConsent: boolean };
 
@@ -86,20 +85,11 @@ vi.mock("@better-auth/oauth-provider", () => ({
   getOAuthProviderState: mocks.getOAuthProviderState,
   verifyOAuthQueryParams: mocks.verifyOAuthQueryParams,
 }));
-vi.mock("@better-auth/core/context", () => ({
-  defineRequestState: (init: () => unknown) => {
-    const ref = {};
-    return {
-      get: () => Promise.try(() => (mocks.requestState.has(ref) ? mocks.requestState.get(ref) : init())),
-      set: (value: unknown) => {
-        mocks.requestState.set(ref, value);
-        return Promise.resolve();
-      },
-    };
-  },
-}));
-// Which rows this request wrote, as the adapter recorded them (`oauth-consent-writes.ts`, tested on its own):
-// by exact id and stamp, as a test names them with `ownRow`.
+vi.mock("@better-auth/core/context", async () => {
+  const { mockRequestState } = await import("./__mocks__/request-state");
+  return mockRequestState(mocks.requestState);
+});
+// Match the adapter's writes by the exact id and timestamp recorded by `ownRow`.
 vi.mock("./oauth-consent-writes", () => ({
   readOwnConsentWriteCheck: () =>
     Promise.resolve((consent: { id: string; updatedAt: Date }) =>
@@ -167,24 +157,20 @@ const expectApiError = async (promise: Promise<unknown>, status: string, error?:
   if (error) expect((thrown as APIError).body).toMatchObject({ error });
 };
 
+const recordWrite = (operation: string, count: number) => () => {
+  mocks.calls.push(operation);
+  return Promise.resolve({ count });
+};
+
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.calls.length = 0;
   mocks.sequence.length = 0;
   mocks.requestState.clear();
   mocks.verifyOAuthQueryParams.mockResolvedValue(true);
-  mocks.tx.oauthConsent.deleteMany.mockImplementation(() => {
-    mocks.calls.push("delete consent");
-    return Promise.resolve({ count: 1 });
-  });
-  mocks.tx.oauthRefreshToken.updateMany.mockImplementation(() => {
-    mocks.calls.push("revoke refresh tokens");
-    return Promise.resolve({ count: 2 });
-  });
-  mocks.tx.oauthAccessToken.updateMany.mockImplementation(() => {
-    mocks.calls.push("revoke access tokens");
-    return Promise.resolve({ count: 0 });
-  });
+  mocks.tx.oauthConsent.deleteMany.mockImplementation(recordWrite("delete consent", 1));
+  mocks.tx.oauthRefreshToken.updateMany.mockImplementation(recordWrite("revoke refresh tokens", 2));
+  mocks.tx.oauthAccessToken.updateMany.mockImplementation(recordWrite("revoke access tokens", 0));
   mocks.consents = [];
   mocks.ownWrites.clear();
   mocks.grantBeyond = false;
@@ -204,10 +190,7 @@ beforeEach(() => {
   // The connection has a grant (ENG-7149) unless a test says otherwise; saving one returns what it saved.
   mocks.tx.mcpGrant.findUnique.mockResolvedValue({ id: "grant-1" });
   mocks.tx.mcpGrant.findMany.mockResolvedValue([]);
-  mocks.tx.mcpGrant.deleteMany.mockImplementation(() => {
-    mocks.calls.push("delete grant");
-    return Promise.resolve({ count: 1 });
-  });
+  mocks.tx.mcpGrant.deleteMany.mockImplementation(recordWrite("delete grant", 1));
   mocks.tx.mcpGrant.upsert.mockImplementation(({ create }: { create: Record<string, unknown> }) => {
     mocks.calls.push("save grant");
     return Promise.resolve({ id: "grant-1", ...create });
