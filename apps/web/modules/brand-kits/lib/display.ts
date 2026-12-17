@@ -115,3 +115,18 @@ export const getReplacementOptions = <T extends { id: string }>(
   kits: ReadonlyArray<T> | undefined,
   deletedBrandKitId: string
 ): T[] => (kits ?? []).filter(({ id }) => id !== deletedBrandKitId);
+
+/** How many surveys, workflows and Pop-ups wear a kit. */
+export type TBrandKitUseCounts = Readonly<{ surveyCount: number; workflowCount: number; popupCount: number }>;
+
+/** The kinds that wear a kit, each with its count, in the order the kit's screens name them; none at 0. */
+export const getBrandKitUses = ({
+  surveyCount,
+  workflowCount,
+  popupCount,
+}: TBrandKitUseCounts): { kind: "survey" | "workflow" | "popup"; count: number }[] =>
+  [
+    { kind: "survey" as const, count: surveyCount },
+    { kind: "workflow" as const, count: workflowCount },
+    { kind: "popup" as const, count: popupCount },
+  ].filter(({ count }) => count > 0);

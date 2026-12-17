@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   getBrandKitSwatch,
+  getBrandKitUses,
   getDeleteUsageFromRefusal,
   getDeleteUsageFromSummary,
   getInUseLines,
@@ -148,5 +149,18 @@ describe("delete usage", () => {
     expect(getReplacementOptions(kits, "b")).toEqual([{ id: "a" }, { id: "c" }]);
     expect(getReplacementOptions([{ id: "a" }], "a")).toEqual([]);
     expect(getReplacementOptions(undefined, "a")).toEqual([]);
+  });
+});
+
+describe("getBrandKitUses", () => {
+  test("lists surveys, workflows and Pop-ups that wear the kit, leaving out the kinds at 0", () => {
+    expect(getBrandKitUses({ surveyCount: 0, workflowCount: 0, popupCount: 2 })).toEqual([
+      { kind: "popup", count: 2 },
+    ]);
+    expect(getBrandKitUses({ surveyCount: 3, workflowCount: 1, popupCount: 0 })).toEqual([
+      { kind: "survey", count: 3 },
+      { kind: "workflow", count: 1 },
+    ]);
+    expect(getBrandKitUses({ surveyCount: 0, workflowCount: 0, popupCount: 0 })).toEqual([]);
   });
 });
