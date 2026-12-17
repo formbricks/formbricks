@@ -3,7 +3,7 @@
 import { AlertCircle, ChevronDownIcon, ChevronUpIcon, LockIcon, PencilIcon, UsersIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useId, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { Trans, useTranslation } from "react-i18next";
 import { TContactAttributeKey } from "@formbricks/types/contact-attribute-key";
@@ -96,6 +96,7 @@ export function TargetingCard({
   const workspaceBasePath = `/workspaces/${workspace?.id}`;
   const [segment, setSegment] = useState<TSegment | null>(localSurvey.segment);
   const hasLockedRule = hasLockedSurveyInteractionRule(segment?.filters ?? []);
+  const saveAsNewLockedHintId = useId();
 
   const [addFilterModalOpen, setAddFilterModalOpen] = useState(false);
   const [saveAsNewSegmentModalOpen, setSaveAsNewSegmentModalOpen] = useState(false);
@@ -458,6 +459,7 @@ export function TargetingCard({
                 className="flex items-center gap-2"
                 // aria-disabled, not disabled: the button keeps its focus, so keyboard users reach the reason.
                 aria-disabled={hasLockedRule || undefined}
+                aria-describedby={hasLockedRule ? saveAsNewLockedHintId : undefined}
                 onClick={() => {
                   if (hasLockedRule) return;
                   setSaveAsNewSegmentModalOpen(true);
@@ -467,6 +469,11 @@ export function TargetingCard({
                 {hasLockedRule ? <LockIcon className="size-4" aria-hidden="true" /> : null}
                 {t("workspace.segments.save_as_new_segment")}
               </Button>
+              {hasLockedRule ? (
+                <span id={saveAsNewLockedHintId} className="sr-only">
+                  {t("workspace.segments.save_as_new_segment_locked_hint")}
+                </span>
+              ) : null}
             </TooltipRenderer>
           ) : null}
 
