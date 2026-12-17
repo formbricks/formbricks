@@ -1,6 +1,6 @@
 import { createId } from "@paralleldrive/cuid2";
 import type { TLinkedEmbeddedField } from "@formbricks/types/embedded-data-resolver";
-import { ZSurveyCreateInput } from "@formbricks/types/surveys/types";
+import { getZSurveyCreateInput } from "@formbricks/types/surveys/types";
 import type { TSurveyCreateInput, TSurveyLanguage } from "@formbricks/types/surveys/types";
 import type { InvalidParam } from "@/app/api/v3/lib/response";
 import { v3DistributionToScalars } from "./distribution";
@@ -69,11 +69,14 @@ export function buildV3AppSurveyScalarFields(input: TV3CreateSurveyBody): Partia
 
 /**
  * What the survey service's write schema refuses in a create input, as v3 invalid params; empty when
- * it accepts it. This is what rejects, for instance, an empty label in any enabled language or two
- * choices with the same label — documents the v3 request schema admits.
+ * it accepts it. Imports can leave a translation blank on a draft. Duplicate choice labels are
+ * still rejected in every enabled language.
  */
-export function getV3SurveyCreateInputInvalidParams(input: TSurveyCreateInput): InvalidParam[] {
-  const parsed = ZSurveyCreateInput.safeParse(input);
+export function getV3SurveyCreateInputInvalidParams(
+  input: TSurveyCreateInput,
+  options: { importDraft?: boolean } = {}
+): InvalidParam[] {
+  const parsed = getZSurveyCreateInput(options).safeParse(input);
   return parsed.success ? [] : formatV3ZodInvalidParams(parsed.error, "body");
 }
 
@@ -120,7 +123,8 @@ export function getV3SurveyCreateInputInvalidParamsForDocument(
  */
 export function checkV3SurveyCreateInputWithoutWriting(
   document: TV3CreateSurveyBody,
-  embeddedFields: TLinkedEmbeddedField[] | undefined
+  embeddedFields: TLinkedEmbeddedField[] | undefined,
+  options: { importDraft?: boolean } = {}
 ): InvalidParam[] {
   const now = new Date();
   const languages: TSurveyLanguage[] = deriveV3SurveyLanguageRequests(document).map((request) => ({
@@ -142,7 +146,8 @@ export function checkV3SurveyCreateInputWithoutWriting(
       createdBy: null,
       embeddedFields,
       overrides: buildV3AppSurveyScalarFields(document),
-    })
+    }),
+    options
   );
 }
 

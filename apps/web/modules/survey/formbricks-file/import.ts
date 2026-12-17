@@ -260,6 +260,7 @@ export const createSurveyFromFormbricksFile = async ({
       transaction,
       // Imported headlines keep their links on every plan, as in the QSF import (ENG-3607).
       skipRichTextLinkPermissionCheck: true,
+      importDraft: true,
       ...(embeddedFields ? { surveyCreateInputOverrides: { embeddedFields } } : {}),
     });
     return { survey, createdReferences: created };

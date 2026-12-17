@@ -46,10 +46,10 @@ import {
   TSurveyCreateInput,
   TSurveyVariables,
   ZStoredSurveyVariables,
-  ZSurveyCreateInput,
   ZSurveyHiddenFields,
   getStoredCtaUrlCheck,
   getZSurvey,
+  getZSurveyCreateInput,
 } from "@formbricks/types/surveys/types";
 import type { TAuthorizationActor } from "@/lib/authorization";
 import { lockSurveyVisibility } from "@/lib/authzed/survey";
@@ -2201,6 +2201,7 @@ const createPrivateSegmentForSurvey = async (
 };
 
 export type TCreateSurveyOptions = Readonly<{
+  importDraft?: boolean;
   /**
    * ENG-3282: visibility and owner, from `resolveSurveyCreationFacts` — never spread from the request
    * body. A create body can only ask for a visibility (ENG-7508); the facts decide the stored value.
@@ -2247,6 +2248,7 @@ export const createSurvey = async (
   surveyBody: TSurveyCreateInput,
   {
     creationFacts,
+    importDraft,
     privateSegmentFilters = [],
     customCss,
     brandKitId,
@@ -2256,7 +2258,7 @@ export const createSurvey = async (
 ): Promise<TSurvey> => {
   const [parsedWorkspaceId, parsedSurveyBody] = validateInputs(
     [workspaceId, ZId],
-    [surveyBody, ZSurveyCreateInput]
+    [surveyBody, getZSurveyCreateInput({ importDraft })]
   );
 
   try {

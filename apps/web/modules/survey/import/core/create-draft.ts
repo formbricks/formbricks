@@ -61,5 +61,6 @@ export const createSurveyFromImportDraft = async ({
   // Imported headlines keep their links on every plan (ENG-3607).
   return createV3Survey(parsed.data, authentication, requestId, organizationId, {
     skipRichTextLinkPermissionCheck: true,
+    importDraft: true,
   });
 };
