@@ -24,7 +24,7 @@ vi.mock("@/modules/storage/lib/delete-response-files", () => ({
 }));
 vi.mock("@/modules/brand-kits/lib/kit-storage", () => ({
   deleteBrandKitFilesBestEffort: vi.fn(),
-  retainKitReferencedFiles: vi.fn(async () => new Set()),
+  retainKitReferencedFiles: vi.fn(() => Promise.resolve(new Set())),
 }));
 
 // The audit store is configured only where the audit test turns it on: without it, an erasure request
