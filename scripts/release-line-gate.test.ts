@@ -43,6 +43,10 @@ describe("isInVulnerableRange", () => {
   test("returns null when the range or version cannot be read", () => {
     expect(isInVulnerableRange("7.0.6", "~> 7.0")).toBeNull();
     expect(isInVulnerableRange("7.0.6", "")).toBeNull();
+    // A partial bound covers the whole major or minor in npm's reading: unknown, never "clean".
+    expect(isInVulnerableRange("7.0.6", "<= 7")).toBeNull();
+    expect(isInVulnerableRange("7.0.6", ">= 6.0.0, <= 7.x")).toBeNull();
+    expect(isInVulnerableRange("7.0.6", "< 7.1")).toBeNull();
     expect(isInVulnerableRange("latest", "< 7.1.0")).toBeNull();
   });
 

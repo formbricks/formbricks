@@ -120,15 +120,15 @@ function packageBackports(group, ctx) {
 }
 
 // The line is clean for every alert of the package this run checked. An open backport is closed only when
-// each alert it covers is among them: one it covers that was not checked (reopened on GitHub, dismissed,
-// or now outside the gate) may still need the work, so the backport stays open for a person to close.
+// each alert it covers was checked clean this run, in any package (`ctx.checkedClean`): one it covers that
+// was not (reopened on GitHub, dismissed, outside the gate, or still vulnerable) may still need the work,
+// so the backport stays open, with a warning on the run, for a person to close.
 async function closeCleanBackports(linearKey, openFound, group, ctx) {
-  const checked = new Set(group.alerts);
   for (const { ticket, covers } of openFound) {
-    const unchecked = [...covers].filter((ref) => !checked.has(ref));
+    const unchecked = [...covers].filter((ref) => !ctx.checkedClean.has(ref));
     if (unchecked.length > 0) {
       console.log(
-        `keep   ${ticket.identifier}: ${group.branch} is clean for the checked alerts, but ${unchecked.join(", ")} was not checked`
+        `::warning::${ticket.identifier} kept open: ${group.branch} is clean for ${group.pkg}, but it also covers ${unchecked.join(", ")}, not checked clean this run. Close it by hand if that needs no backport.`
       );
       continue;
     }
@@ -169,7 +169,7 @@ export async function syncBackport(linearKey, group, ctx) {
     // One open backport per package and line carries the bump; if its fix misses an alert it does not
     // list, that alert gets its own backport once this one closes.
     if (unlisted.length > 0)
-      console.log(`warn   ${open.identifier} holds ${unlisted.join(", ")} too, which it does not list`);
+      console.log(`::warning::${open.identifier} holds ${unlisted.join(", ")} too, which it does not list`);
     hold(group.holds, `backport ${open.identifier}`);
     return;
   }

@@ -52,7 +52,10 @@ async function linearAttempt(apiKey, query, variables) {
     if (err.name === "TimeoutError") throw err;
     throw new TransientLinearError(`Linear API unreachable: ${err.message}`);
   }
-  const json = await res.json().catch(() => null);
+  const json = await res.json().catch((err) => {
+    if (err.name === "TimeoutError") throw err;
+    return null;
+  });
   const rateLimited = json?.errors?.some((e) => e.extensions?.code === "RATELIMITED");
   if (res.status === 429 || res.status >= 500 || rateLimited) {
     const seconds = Number(res.headers.get("retry-after"));
@@ -65,14 +68,20 @@ async function linearAttempt(apiKey, query, variables) {
   return json.data;
 }
 
+// An attempt that took longer than this before failing is not retried: three slow failures per read
+// across ten repositories would spend the job's 10 minutes.
+const SLOW_ATTEMPT_MS = 5000;
+
 async function linearRequest(apiKey, query, variables) {
   const delays = query.trimStart().startsWith("query") ? RETRY_DELAYS_MS : [];
   for (let attempt = 0; ; attempt += 1) {
+    const started = Date.now();
     try {
       return await linearAttempt(apiKey, query, variables);
     } catch (err) {
       const wait = err.retryAfterMs ?? delays[attempt];
-      const retryable = err instanceof TransientLinearError && attempt < delays.length;
+      const quick = Date.now() - started < SLOW_ATTEMPT_MS;
+      const retryable = err instanceof TransientLinearError && attempt < delays.length && quick;
       if (!retryable || wait > RETRY_DELAYS_MS.at(-1)) throw err;
       console.log(`retry  ${err.message}; again in ${wait} ms`);
       await sleep(wait);
@@ -131,10 +140,10 @@ async function loadTicketIndex(apiKey, stem) {
 // package's backport whatever state its Dependabot ticket is in. A few pages at most; `first: 250` with
 // these fields stays well under Linear's 10,000-point complexity cap. Past MAX_PAGES the read fails, and
 // with it the reconcile pass, rather than deciding on a partial list.
-const archivedAsCanceled = (ticket) =>
-  ticket.archivedAt && !isClosedState(ticket.state)
-    ? { ...ticket, state: { ...ticket.state, name: `${ticket.state.name} (archived)`, type: "canceled" } }
-    : ticket;
+// An open backport someone archived is left out, with a warning: it no longer holds its Dependabot
+// ticket, and it is no decision either, so a line that is still vulnerable gets a new backport. Only a
+// cancel records "leave the line as it is"; an archive may come from Linear itself.
+const isArchivedOpen = (ticket) => Boolean(ticket.archivedAt) && !isClosedState(ticket.state);
 
 async function loadBackportTickets(apiKey) {
   const tickets = [];
@@ -151,10 +160,11 @@ async function loadBackportTickets(apiKey) {
       }`,
       { teamId: LINEAR_TEAM_ID, stem: BACKPORT_TITLE_STEM, after }
     );
-    // `includeArchived` also returns deleted tickets; a deleted backport decides nothing. An open one a
-    // person archived is their decision to drop it, so it reads as canceled: it neither holds its
-    // Dependabot ticket open nor blocks the gate's decision for its alerts.
-    tickets.push(...data.issues.nodes.filter((ticket) => !ticket.trashed).map(archivedAsCanceled));
+    // `includeArchived` also returns deleted tickets; a deleted backport decides nothing.
+    for (const ticket of data.issues.nodes.filter((node) => !node.trashed)) {
+      if (!isArchivedOpen(ticket)) tickets.push(ticket);
+      else console.log(`::warning::${ticket.identifier} is archived while ${ticket.state.name}; ignored`);
+    }
     after = nextCursor(data.issues.pageInfo, page++, "backport tickets");
   } while (after);
   return tickets;

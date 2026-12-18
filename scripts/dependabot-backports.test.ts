@@ -107,7 +107,7 @@ describe("the gate acts only on what it checked", () => {
 
     expect(await reconcile([alert()], cleanLine)).toEqual({ ...newCounts(), held: 1 });
     expect(closedIds(mutations)).toEqual([]);
-    expect(log).toHaveBeenCalledWith(expect.stringContaining("keep   ENG-2000"));
+    expect(log).toHaveBeenCalledWith(expect.stringContaining("::warning::ENG-2000 kept open"));
     log.mockRestore();
 
     const both = stubLinear({ tickets: { 1005: ticket(1005), 1006: ticket(1006) }, backports: [[shared]] });
@@ -116,13 +116,46 @@ describe("the gate acts only on what it checked", () => {
     expect(closedIds(both)[0]).toBe("backport-id");
   });
 
-  test("an open backport someone archived reads as canceled: no hold, no second backport", async () => {
+  test("an open backport someone archived is ignored: no hold, and no decision either", async () => {
     const archived = backport({ archivedAt: "2026-12-01T00:00:00.000Z" });
     const mutations = stubLinear({ tickets: { 1005: ticket(1005) }, backports: [[archived]] });
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
 
-    expect(await reconcile([alert()])).toEqual({ ...newCounts(), closed: 1 });
-    expect(created(mutations)).toHaveLength(0);
-    expect(closedIds(mutations)).toEqual(["issue-1005"]);
+    expect(await reconcile([alert()])).toEqual({ ...newCounts(), held: 1, backportsOpened: 1 });
+    expect(created(mutations)).toHaveLength(1);
+    expect(log).toHaveBeenCalledWith("::warning::ENG-2000 is archived while Todo; ignored");
+    log.mockRestore();
+  });
+
+  test("a backport covering two packages closes only once both are checked clean", async () => {
+    const dompurify = (range: string) =>
+      alert({
+        number: 1100,
+        dependency: {
+          scope: "runtime",
+          manifest_path: "pnpm-lock.yaml",
+          package: { name: "dompurify", ecosystem: "npm" },
+        },
+        security_vulnerability: {
+          severity: "high",
+          vulnerable_version_range: range,
+          first_patched_version: { identifier: "9.0.0" },
+        },
+      });
+    const both = backport({ description: "- **Dependabot alerts:** #1005, #1100" });
+    const tickets = { 1005: ticket(1005), 1100: ticket(1100) };
+
+    // dompurify 3.5.0 is still vulnerable: the line being clean for cross-spawn does not close it.
+    const vulnerable = stubLinear({ tickets, backports: [[{ ...both }]] });
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    expect(await reconcile([alert(), dompurify("< 3.6.0")], cleanLine)).toEqual({ ...newCounts(), held: 2 });
+    expect(closedIds(vulnerable)).toEqual([]);
+    vi.restoreAllMocks();
+
+    const clean = stubLinear({ tickets, backports: [[{ ...both }]] });
+    const counts = await reconcile([alert(), dompurify("< 3.1.0")], cleanLine);
+    expect(counts).toEqual({ ...newCounts(), closed: 2, backportsClosed: 1 });
+    expect(closedIds(clean)[0]).toBe("backport-id");
   });
 
   test("an open backport holding an alert it does not list says so", async () => {
@@ -130,7 +163,7 @@ describe("the gate acts only on what it checked", () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
 
     expect(await reconcile([alert(), alert({ number: 1006 })])).toEqual({ ...newCounts(), held: 2 });
-    expect(log).toHaveBeenCalledWith("warn   ENG-2000 holds #1006 too, which it does not list");
+    expect(log).toHaveBeenCalledWith("::warning::ENG-2000 holds #1006 too, which it does not list");
     log.mockRestore();
   });
 });

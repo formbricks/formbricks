@@ -41,6 +41,15 @@ describe("Linear reads retry what Linear refuses for a moment", () => {
     vi.stubGlobal("fetch", fetch.mockResolvedValueOnce(ok.clone()));
     expect(await settle(linearRequest("key", QUERY, {}))).toEqual({ value: { viewer: { id: "v" } } });
     expect(fetch).toHaveBeenCalledTimes(3);
+    expect(console.log).toHaveBeenCalledWith(
+      expect.stringMatching(/^retry {2}Linear API 429: .* again in 2000 ms$/)
+    );
+
+    // Linear names a rate limit by its code; a status other than 429 must not hide it.
+    const coded = reply({ errors: [{ message: "slow down", extensions: { code: "RATELIMITED" } }] }, 400);
+    const limitedBy400 = vi.fn().mockResolvedValueOnce(coded).mockResolvedValueOnce(ok.clone());
+    vi.stubGlobal("fetch", limitedBy400);
+    expect(await settle(linearRequest("key", QUERY, {}))).toEqual({ value: { viewer: { id: "v" } } });
 
     const flaky = vi
       .fn()
@@ -70,6 +79,22 @@ describe("Linear reads retry what Linear refuses for a moment", () => {
     vi.stubGlobal("fetch", hung);
     expect(await settle(linearRequest("key", QUERY, {}))).toEqual({ error: timeout });
     expect(hung).toHaveBeenCalledTimes(1);
+
+    // A slow failure is not retried, nor one whose body timed out: either would spend the job's budget.
+    const slow = vi.fn(async () => {
+      vi.setSystemTime(Date.now() + 6000);
+      return reply({}, 502);
+    });
+    vi.stubGlobal("fetch", slow);
+    expect(await settle(linearRequest("key", QUERY, {}))).toHaveProperty("error");
+    expect(slow).toHaveBeenCalledTimes(1);
+
+    const stalled = new Response("x", { status: 502 });
+    vi.spyOn(stalled, "json").mockRejectedValue(timeout);
+    const stalledBody = vi.fn().mockResolvedValue(stalled);
+    vi.stubGlobal("fetch", stalledBody);
+    expect(await settle(linearRequest("key", QUERY, {}))).toEqual({ error: timeout });
+    expect(stalledBody).toHaveBeenCalledTimes(1);
 
     const invalid = vi.fn(async () => reply({ errors: [{ message: "bad field" }] }, 400));
     vi.stubGlobal("fetch", invalid);
