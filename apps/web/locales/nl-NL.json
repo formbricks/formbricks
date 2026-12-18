@@ -231,7 +231,7 @@
     "saml_connection_error": "Er is iets misgegaan. Controleer uw app-console voor meer details.",
     "signup": {
       "captcha_failed": "Captcha is mislukt",
-      "company_email_required": "Registreer je met je zakelijke e-mailadres.",
+      "email_domain_not_allowed": "Je kunt je niet registreren met dit e-maildomein. Denk je dat dit niet klopt? Neem dan contact op met de support van Formbricks.",
       "have_an_account": "Heeft u een account?",
       "log_in": "Inloggen",
       "password_requirements": "Wachtwoordvereisten",

@@ -231,7 +231,7 @@
     "saml_connection_error": "Ceva nu a mers. Vă rugăm să verificați consola aplicației pentru mai multe detalii.",
     "signup": {
       "captcha_failed": "Captcha eșuat",
-      "company_email_required": "Înregistrează-te cu adresa de e-mail a companiei.",
+      "email_domain_not_allowed": "Nu te poți înregistra cu acest domeniu de e-mail. Dacă crezi că este o greșeală, contactează echipa de asistență Formbricks.",
       "have_an_account": "Ai un cont?",
       "log_in": "Conectează-te",
       "password_requirements": "Cerințe parolă",

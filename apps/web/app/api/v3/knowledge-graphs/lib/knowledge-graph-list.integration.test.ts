@@ -29,11 +29,12 @@ vi.mock("@/lib/authzed/client", async (original) => {
 });
 
 vi.mock("@/modules/ee/license-check/lib/license", () => ({
-  getEnterpriseLicense: async () => ({
-    active: true,
-    status: "active",
-    features: { feedbackDirectories: true, accessControl: true },
-  }),
+  getEnterpriseLicense: () =>
+    Promise.resolve({
+      active: true,
+      status: "active",
+      features: { feedbackDirectories: true, accessControl: true },
+    }),
 }));
 beforeEach(async () => {
   await resetDb();

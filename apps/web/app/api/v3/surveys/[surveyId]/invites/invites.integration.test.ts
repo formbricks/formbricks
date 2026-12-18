@@ -35,7 +35,7 @@ vi.mock("next/headers", async () => (await import("@/integration/next-headers"))
 // The harness runs without a licence. Contacts is granted by default and refused per test.
 vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/license-check/lib/utils")>()),
-  getIsContactsEnabled: vi.fn(async () => true),
+  getIsContactsEnabled: vi.fn().mockResolvedValue(true),
 }));
 
 let owner: TApiOwner;

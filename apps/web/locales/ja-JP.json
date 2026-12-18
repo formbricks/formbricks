@@ -231,7 +231,7 @@
     "saml_connection_error": "問題が発生しました。詳細については、アプリのコンソールを確認してください。",
     "signup": {
       "captcha_failed": "CAPTCHAに失敗しました",
-      "company_email_required": "会社のメールアドレスで登録してください。",
+      "email_domain_not_allowed": "このメールドメインでは登録できません。誤りと思われる場合は、Formbricksのサポートまでお問い合わせください。",
       "have_an_account": "すでにアカウントをお持ちですか？",
       "log_in": "ログイン",
       "password_requirements": "パスワードの要件",

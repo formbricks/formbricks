@@ -1016,9 +1016,7 @@ describe("the batch outcome write", () => {
     });
 
     test("a transaction that rolls back queues nothing to drain", async () => {
-      mockTransaction.mockImplementationOnce(async () => {
-        throw new Error("rolled back");
-      });
+      mockTransaction.mockRejectedValueOnce(new Error("rolled back"));
 
       await expect(
         setScopedResponsesOutcome(IDS, "lowQuality", { workspaceId: WORKSPACE_ID })

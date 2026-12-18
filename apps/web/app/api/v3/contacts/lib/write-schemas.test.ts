@@ -116,6 +116,39 @@ describe.each([
   });
 });
 
+// ENG-1744: an identity over 500 characters is refused (400), never truncated. A longer custom value is
+// let through to the write, which stores it cut to 500 characters.
+describe("attribute value length (ENG-1744)", () => {
+  const overlong = "x".repeat(501);
+
+  test.each(["userId", "email"])(
+    "create refuses an overlong %s and PATCH defers to the locked contact",
+    (key) => {
+      const input = { attributes: { [key]: overlong } };
+      const parsed = ZV3CreateContactBody.safeParse(input);
+      expect(parsed.error?.issues).toContainEqual(
+        expect.objectContaining({
+          path: ["attributes", key],
+          message: `${key} must be at most 500 characters`,
+        })
+      );
+      expect(ZV3PatchContactBody.safeParse(input).success).toBe(true);
+    }
+  );
+
+  test("defers bulk identity length until the directory match is known", () => {
+    const contacts = [{ attributes: { userId: overlong, plan: "paid" } }];
+    expect(ZV3BulkUpsertContactsBody.safeParse({ contacts }).success).toBe(true);
+  });
+
+  test("accepts an identity of 500 characters and a custom value over 500", () => {
+    expect(
+      ZV3CreateContactBody.safeParse({ attributes: { userId: "u".repeat(500), plan: "p".repeat(9000) } })
+        .success
+    ).toBe(true);
+  });
+});
+
 describe("ZV3CreateContactBody", () => {
   test("refuses null, which only a patch uses to remove a value", () => {
     expect(ZV3CreateContactBody.safeParse({ attributes: { email: null } }).success).toBe(false);
