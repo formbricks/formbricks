@@ -46,6 +46,19 @@ const currentAgeSeconds = (headers: Headers): number => {
   return Math.max(sinceDate, parseSeconds(headers.get("age")) ?? 0);
 };
 
+/**
+ * What an `Expires` header leaves of the response's lifetime, in seconds, as the plugin counts it:
+ * `Expires` minus `Date` (or now, without a valid one) minus the current age. `null` when `Expires` is not a
+ * date, in which case the plugin falls back to its own revalidation interval.
+ */
+const expiresLifetimeSeconds = (headers: Headers, expires: string): number | null => {
+  const expiresAt = Date.parse(expires);
+  if (!Number.isFinite(expiresAt)) return null;
+  const date = Date.parse(headers.get("date") ?? "");
+  const responseDate = Number.isFinite(date) ? date : Date.now();
+  return (expiresAt - responseDate) / 1_000 - currentAgeSeconds(headers);
+};
+
 const variesByEverything = (headers: Headers): boolean =>
   (headers.get("vary") ?? "").split(",").some((field) => field.trim() === "*");
 
@@ -59,8 +72,13 @@ const isFreshForFloor = (headers: Headers, isRevalidation: boolean): boolean => 
   const { directives, duplicates } = parseCacheControl(headers.get("cache-control"));
   if (directives.has("no-store") || directives.has("private") || directives.has("no-cache")) return false;
   const applicable = directives.has("s-maxage") ? "s-maxage" : "max-age";
-  // A 200 without max-age: Expires decides, else the plugin's `metadataRevalidationInterval` (60 minutes).
-  if (!directives.has(applicable)) return !isRevalidation && headers.get("expires") === null;
+  if (!directives.has(applicable)) {
+    if (isRevalidation) return false;
+    // A 200 without max-age: Expires decides, else the plugin's `metadataRevalidationInterval` (60 minutes).
+    const expires = headers.get("expires");
+    const lifetime = expires === null ? null : expiresLifetimeSeconds(headers, expires);
+    return lifetime === null || lifetime >= FLOOR_SECONDS;
+  }
   const maxAge = duplicates.has(applicable) ? null : parseSeconds(directives.get(applicable));
   if (maxAge === null) return false;
   return maxAge - currentAgeSeconds(headers) >= FLOOR_SECONDS;

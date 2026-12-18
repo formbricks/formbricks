@@ -347,16 +347,21 @@ describe("what a document may say", () => {
     expect(reachesLogin(result)).toBe(false);
   });
 
-  test("client metadata for fields the plugin does not own is stripped, not stored", async () => {
-    const { auth } = await authorizeWith({
-      ...CLAUDE_DOCUMENT,
-      skip_consent: true,
-      disabled: false,
-      user_id: "someone",
-    });
+  test.each([
+    ["skip_consent", { skip_consent: true }],
+    ["disabled", { disabled: false }],
+    ["user_id", { user_id: "someone" }],
+  ])(
+    "a document that sets the server-owned field %s is refused, and nothing is stored",
+    async (field, extra) => {
+      const { result, auth } = await authorizeWith({ ...CLAUDE_DOCUMENT, ...extra });
 
-    const [client] = await storedClients(auth);
-    expect(client?.skipConsent ?? false).toBe(false);
-    expect(client?.userId ?? null).toBeNull();
-  });
+      expect(reachesLogin(result)).toBe(false);
+      expect(result.body).toMatchObject({
+        error: "invalid_client",
+        error_description: `metadata document MUST NOT contain "${field}"`,
+      });
+      expect(await storedClients(auth)).toEqual([]);
+    }
+  );
 });

@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { MIN_DOCUMENT_FRESHNESS_SECONDS, withMinimumDocumentFreshness } from "./mcp-cimd-freshness";
 
 const FLOOR = `max-age=${MIN_DOCUMENT_FRESHNESS_SECONDS + 1}`;
+const inSeconds = (seconds: number) => new Date(Date.now() + seconds * 1_000).toUTCString();
 const isRecent = (date: string | null) => Math.abs(Date.now() - Date.parse(date ?? "")) < 2_000;
 const URL_ = "https://vscode.dev/oauth/client-metadata.json";
 
@@ -42,11 +43,25 @@ describe("withMinimumDocumentFreshness", () => {
     expect(await result.json()).toEqual({ client_id: "x" });
   });
 
-  test("raises a response with only an Expires header, which the plugin would otherwise honour", async () => {
-    const result = await through(respond({ expires: "Mon, 01 Jan 2024 00:00:00 GMT" }));
+  test.each([
+    [{ expires: "Mon, 01 Jan 2024 00:00:00 GMT" }],
+    [{ expires: inSeconds(200) }],
+    [{ expires: inSeconds(100), date: inSeconds(-3_500) }],
+    [{ expires: inSeconds(3_600), age: "3500" }],
+  ])(
+    "raises a response whose Expires leaves less than the floor: %j",
+    async (headers: Record<string, string>) => {
+      const result = await through(respond(headers));
+
+      expect(result.headers.get("cache-control")).toBe(FLOOR);
+      expect(result.headers.get("expires")).toBeNull();
+    }
+  );
+
+  test("raises a 304 whose Expires alone would be long enough, since a 304 needs its own max-age", async () => {
+    const result = await through(respond({ expires: inSeconds(3_600), etag: '"v1"' }, 304));
 
     expect(result.headers.get("cache-control")).toBe(FLOOR);
-    expect(result.headers.get("expires")).toBeNull();
   });
 
   test.each([
@@ -56,6 +71,10 @@ describe("withMinimumDocumentFreshness", () => {
     [{ "cache-control": "max-age=3600", date: new Date().toUTCString() }],
     [{ "cache-control": "s-maxage=600, max-age=0" }],
     [{ "cache-control": "public" }],
+    [{ expires: inSeconds(3_600) }],
+    [{ expires: inSeconds(3_600), date: new Date().toUTCString() }],
+    [{ "cache-control": "public", expires: inSeconds(3_600) }],
+    [{ expires: "not a date" }],
     [{}],
   ])("leaves %j as it is: already fresh for the floor", async (headers: Record<string, string>) => {
     const response = respond({ ...headers, etag: '"v1"' });
