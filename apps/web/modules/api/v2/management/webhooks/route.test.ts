@@ -16,29 +16,43 @@ vi.mock("./lib/webhook", () => ({ createWebhook: mocks.createWebhook, getWebhook
 
 const request = new Request("http://localhost/api/v2/management/webhooks", { method: "POST" });
 
+const webhookFields = {
+  name: "Webhook",
+  url: "https://example.com",
+  source: "user",
+  triggers: ["responseCreated"],
+  surveyIds: [],
+};
+
+const handleWithBody = (body: Record<string, unknown>) =>
+  mocks.authenticatedApiClient.mockImplementation(
+    async ({ handler }: Parameters<typeof authenticatedApiClient>[0]) =>
+      await handler({
+        request,
+        auditLog: undefined,
+        authentication: { apiKeyId: "api-key-1", organizationId: "organization-1" },
+        parsedInput: { body },
+      } as never)
+  );
+
 describe("POST /management/webhooks", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
+  test("creates the webhook from its own fields only, leaving out the environmentId alias", async () => {
+    const workspaceId = "cld1234567890abcdef123456";
+    handleWithBody({ ...webhookFields, workspaceId, environmentId: "legacy-environment-id" });
+    mocks.createWebhook.mockResolvedValueOnce({ ok: true, data: { id: "webhook-1" } });
+
+    const response = await POST(request as never);
+
+    expect(response.status).toBe(201);
+    expect(mocks.createWebhook).toHaveBeenCalledWith({ ...webhookFields, workspaceId });
+  });
+
   test("rejects a missing workspaceId before creating", async () => {
-    mocks.authenticatedApiClient.mockImplementation(
-      async ({ handler }: Parameters<typeof authenticatedApiClient>[0]) =>
-        await handler({
-          request,
-          auditLog: undefined,
-          authentication: { apiKeyId: "api-key-1", organizationId: "organization-1" },
-          parsedInput: {
-            body: {
-              name: "Webhook",
-              url: "https://example.com",
-              source: "user",
-              triggers: ["responseCreated"],
-              surveyIds: [],
-            },
-          },
-        } as never)
-    );
+    handleWithBody(webhookFields);
 
     const response = await POST(request as never);
 
