@@ -435,6 +435,8 @@ hub:
       # Consecutive missing Job reads before falling back to persisted Prisma/DataMigration markers.
       missingJobMaxAttempts: 12
       intervalSeconds: 5
+      # Mounts from hub.extraVolumes for the init container that checks Formbricks migration markers.
+      extraVolumeMounts: []
 
   resources:
     limits:

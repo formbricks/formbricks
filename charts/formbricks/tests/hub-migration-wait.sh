@@ -22,9 +22,12 @@ fail() {
 }
 
 render() {
+  local template="$1"
+  shift
   helm template qa "${CHART_DIR}" \
     --set formbricks.webappUrl=https://qa.example.com \
-    --show-only "templates/$1"
+    --show-only "templates/${template}" \
+    "$@"
 }
 
 # The chart requires the phase helper from the image, so the database build has to emit it there.
@@ -36,6 +39,19 @@ grep -q '"scripts/migration-phases": resolve(__dirname, "src/scripts/migration-p
 if render migration-job.yaml | grep -q -- '--phase'; then
   fail "The migration Job now passes --phase; update MIGRATION_PHASE in hub-deployment.yaml to match"
 fi
+
+# The fallback reads the app database after the migration Job and its Pod are gone.
+with_ca="$(render hub-deployment.yaml \
+  --set 'hub.extraVolumes[0].name=app-database-ca' \
+  --set 'hub.extraVolumes[0].configMap.name=qa-app-database-ca' \
+  --set 'hub.migration.waitForFormbricksMigration.extraVolumeMounts[0].name=app-database-ca' \
+  --set 'hub.migration.waitForFormbricksMigration.extraVolumeMounts[0].mountPath=/etc/database-ca' \
+  --set 'hub.migration.waitForFormbricksMigration.extraVolumeMounts[0].readOnly=true')"
+waiter="$(sed -n '/- name: wait-for-formbricks-migration$/,/- name: hub-migrate$/p' <<<"${with_ca}")"
+grep -q 'mountPath: /etc/database-ca' <<<"${waiter}" || fail "Hub's marker check must mount the database CA"
+grep -q 'name: qa-app-database-ca' <<<"${with_ca}" || fail "Expected the configured CA ConfigMap volume"
+[[ "$(grep -c 'mountPath: /etc/database-ca' <<<"${with_ca}")" == 1 ]] ||
+  fail "The marker check's database CA mount must be scoped to the wait container"
 
 render hub-deployment.yaml >"${tmp}/hub.yaml"
 node - "${tmp}/hub.yaml" "${tmp}/wait.js" <<'JS'
