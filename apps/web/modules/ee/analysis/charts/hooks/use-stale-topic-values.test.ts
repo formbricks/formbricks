@@ -7,7 +7,10 @@ import { createElement } from "react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { listChartFieldValues } from "@/modules/ee/analysis/lib/api-client";
-import { FIELD_VALUE_LOOKUP_LIMIT } from "@/modules/ee/analysis/lib/dimension-value-lookup";
+import {
+  FIELD_VALUE_LOOKUP_LIMIT,
+  FIELD_VALUE_SEARCH_MAX_LENGTH,
+} from "@/modules/ee/analysis/lib/dimension-value-lookup";
 import { chartFieldValuesQuery } from "./chart-field-values-query";
 import { useStaleTopicValues } from "./use-stale-topic-values";
 
@@ -52,6 +55,21 @@ describe("useStaleTopicValues (ENG-6989)", () => {
 
     await waitFor(() => expect(result.current).toEqual(["Beyond"]));
     expect(searches()).toBe(2);
+  });
+
+  test("finds a picked label longer than a search may be by its start, and flags it once it is gone", async () => {
+    const long = `${"L".repeat(300)} › Refunds`;
+    vi.mocked(listChartFieldValues).mockImplementation(({ search }) =>
+      Promise.resolve((search ? [{ value: `${long} (renamed)` }] : FIRST_PAGE) as never)
+    );
+    const { result } = renderHook(() => useStaleTopicValues({ ...SCOPE, picked: [long], enabled: true }), {
+      wrapper,
+    });
+
+    await waitFor(() => expect(result.current).toEqual([long]));
+    expect(listChartFieldValues).toHaveBeenCalledWith(
+      expect.objectContaining({ search: "L".repeat(FIELD_VALUE_SEARCH_MAX_LENGTH) })
+    );
   });
 
   test("asks nothing for a field that is no topic field", () => {

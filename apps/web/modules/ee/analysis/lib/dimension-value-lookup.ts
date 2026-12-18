@@ -10,6 +10,9 @@ export const FIELD_TYPE_DIMENSION_ID = "FeedbackRecords.fieldType";
  */
 export const FIELD_VALUE_LOOKUP_LIMIT = 100;
 
+/** Longest `search` the values lookup takes (`GET /api/v3/charts/fields/{field}/values`). */
+export const FIELD_VALUE_SEARCH_MAX_LENGTH = 255;
+
 /** A distinct dimension value, carrying its field type when the dimension is the question label. */
 export interface TDimensionValue {
   value: string;

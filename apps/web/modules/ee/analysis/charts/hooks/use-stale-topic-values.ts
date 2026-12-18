@@ -2,7 +2,11 @@
 
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
-import { findStaleTopicValues, topicValuesToVerify } from "@/modules/ee/analysis/charts/lib/topic-fields";
+import {
+  findStaleTopicValues,
+  topicValueSearch,
+  topicValuesToVerify,
+} from "@/modules/ee/analysis/charts/lib/topic-fields";
 import { chartFieldValuesQuery } from "./chart-field-values-query";
 
 /**
@@ -32,7 +36,9 @@ export const useStaleTopicValues = ({
   const current = currentValues?.map((item) => item.value);
   const toVerify = enabled ? topicValuesToVerify(picked, current) : [];
   const verifications = useQueries({
-    queries: toVerify.map((value) => chartFieldValuesQuery({ workspaceId, datasetId, field, search: value })),
+    queries: toVerify.map((value) =>
+      chartFieldValuesQuery({ workspaceId, datasetId, field, search: topicValueSearch(value) })
+    ),
   });
 
   const lastCurrentReadAt = useRef(currentReadAt);

@@ -1,4 +1,8 @@
-import { FIELD_VALUE_LOOKUP_LIMIT } from "@/modules/ee/analysis/lib/dimension-value-lookup";
+import { headOf } from "@/modules/ee/analysis/charts/lib/chart-utils";
+import {
+  FIELD_VALUE_LOOKUP_LIMIT,
+  FIELD_VALUE_SEARCH_MAX_LENGTH,
+} from "@/modules/ee/analysis/lib/dimension-value-lookup";
 import { FEEDBACK_FIELDS } from "@/modules/ee/analysis/lib/schema-definition";
 import {
   RESPONSE_SUBTOPIC_DIMENSION_ID,
@@ -106,9 +110,15 @@ export const getTopicValueGroups = (field: string, labels: readonly string[]): T
 const isCut = (current: readonly string[]): boolean => current.length >= FIELD_VALUE_LOOKUP_LIMIT;
 
 /**
+ * Most picked values looked up by their own name at once. Each is a request; the ones past this are not
+ * flagged in the builder, and the server still refuses a stale one when the chart is saved.
+ */
+export const MAX_TOPIC_VALUES_VERIFIED = 10;
+
+/**
  * The picked values a list cut at the lookup limit does not show: each is looked up by its own name
- * (`search`) to tell a topic beyond the first page from one that is gone. Empty while the list is unknown
- * or whole.
+ * (`topicValueSearch`) to tell a topic beyond the first page from one that is gone, the first
+ * `MAX_TOPIC_VALUES_VERIFIED` of them. Empty while the list is unknown or whole.
  */
 export const topicValuesToVerify = (
   picked: readonly string[],
@@ -116,8 +126,15 @@ export const topicValuesToVerify = (
 ): string[] => {
   if (!current || !isCut(current)) return [];
   const shown = new Set(current);
-  return picked.filter((value) => !shown.has(value));
+  return picked.filter((value) => !shown.has(value)).slice(0, MAX_TOPIC_VALUES_VERIFIED);
 };
+
+/**
+ * The search that looks a picked topic up. A label may be longer than the lookup takes, and the lookup
+ * matches anywhere in a label, so the label's own start finds it; the answer is then checked for the whole
+ * label (`findStaleTopicValues`).
+ */
+export const topicValueSearch = (value: string): string => headOf(value, FIELD_VALUE_SEARCH_MAX_LENGTH);
 
 /**
  * The picked values the current taxonomy no longer has: a topic renamed, removed or regenerated since the

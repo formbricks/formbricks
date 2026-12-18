@@ -98,8 +98,8 @@ export const withOptionIdFilter = (query: TChartQuery): TChartQuery => {
  * So it applies only where that group could not be seen anyway:
  *
  * - without a dimension or time granularity the result is one row either way;
- * - with dimensions, no time granularity, and only scores and averages (`isRatioMeasure`), such a group
- *   would hold only empty cells, which `dropEmptyMeasureRows` drops.
+ * - with dimensions, no time granularity, and at least one measure, all scores and averages
+ *   (`isRatioMeasure`), such a group would hold only empty cells, which `dropEmptyMeasureRows` drops.
  *
  * With a `limit` the second case can still change the chart, for the better: Cube applies the limit before
  * empty rows are dropped, so unnarrowed, an empty group takes a slot and the chart shows fewer groups than
@@ -124,7 +124,10 @@ export const withResponseTopicFieldTypeFilter = (query: TChartQuery): TChartQuer
   if (!family) return query;
   if (query.timeDimensions?.some((timeDimension) => Boolean(timeDimension.granularity))) return query;
   if ((query.offset ?? 0) > 0) return query;
-  if ((query.dimensions?.length ?? 0) > 0 && !measures.every(isRatioMeasure)) return query;
+  // Groups only go if `dropEmptyMeasureRows` would drop them, and it needs a selected measure to read.
+  if ((query.dimensions?.length ?? 0) > 0 && (measures.length === 0 || !measures.every(isRatioMeasure))) {
+    return query;
+  }
 
   const narrowed = (query.filters ?? []).some(
     (filter) =>

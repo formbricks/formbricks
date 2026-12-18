@@ -247,6 +247,15 @@ describe("withResponseTopicFieldTypeFilter (ENG-6989)", () => {
       "an order by a measure of another kind",
       { measures: [NPS_SCORE], dimensions: [RESPONSE_TOPIC], order: { "FeedbackRecords.count": "desc" } },
     ],
+    // No measure to read empty, so nothing would drop the groups narrowing removes: "NPS not set" keeps them.
+    [
+      "groups with no measure, filtered by a score",
+      {
+        measures: [],
+        dimensions: [RESPONSE_TOPIC],
+        filters: [{ member: NPS_SCORE, operator: "notSet" }],
+      },
+    ],
     ["the record's own topic", { measures: [NPS_SCORE], dimensions: ["FeedbackRecords.topic"] }],
     ["no topic at all", { measures: [NPS_SCORE], dimensions: [FIELD_LABEL] }],
   ])("leaves %s as it is", (_label, query) => {

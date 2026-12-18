@@ -1,12 +1,17 @@
 import { describe, expect, test } from "vitest";
-import { FIELD_VALUE_LOOKUP_LIMIT } from "@/modules/ee/analysis/lib/dimension-value-lookup";
 import {
+  FIELD_VALUE_LOOKUP_LIMIT,
+  FIELD_VALUE_SEARCH_MAX_LENGTH,
+} from "@/modules/ee/analysis/lib/dimension-value-lookup";
+import {
+  MAX_TOPIC_VALUES_VERIFIED,
   findStaleTopicValues,
   getListedTopicFieldNames,
   getTopicPairingHints,
   getTopicValueGroups,
   splitTopicPath,
   toTopicFilterFields,
+  topicValueSearch,
   topicValuesToVerify,
 } from "./topic-fields";
 
@@ -109,6 +114,24 @@ describe("topicValuesToVerify", () => {
   test("asks for the picked values a list cut at the lookup limit does not show", () => {
     const capped = Array.from({ length: FIELD_VALUE_LOOKUP_LIMIT }, (_, i) => `Topic ${i}`);
     expect(topicValuesToVerify(["Topic 3", "Beyond"], capped)).toEqual(["Beyond"]);
+  });
+
+  test("asks for at most MAX_TOPIC_VALUES_VERIFIED of them, each a request", () => {
+    const capped = Array.from({ length: FIELD_VALUE_LOOKUP_LIMIT }, (_, i) => `Topic ${i}`);
+    const beyond = Array.from({ length: 30 }, (_, i) => `Beyond ${i}`);
+    expect(topicValuesToVerify(beyond, capped)).toEqual(beyond.slice(0, MAX_TOPIC_VALUES_VERIFIED));
+  });
+});
+
+describe("topicValueSearch", () => {
+  test("searches a label the lookup takes whole by itself", () => {
+    expect(topicValueSearch("Billing › Refunds")).toBe("Billing › Refunds");
+  });
+
+  test("searches a longer label by its start, which the lookup takes, without splitting an emoji", () => {
+    const long = `${"a".repeat(FIELD_VALUE_SEARCH_MAX_LENGTH - 1)}😀 › Refunds`;
+    expect(topicValueSearch(long)).toBe("a".repeat(FIELD_VALUE_SEARCH_MAX_LENGTH - 1));
+    expect(topicValueSearch(`${"b".repeat(300)} › Refunds`)).toBe("b".repeat(FIELD_VALUE_SEARCH_MAX_LENGTH));
   });
 });
 
