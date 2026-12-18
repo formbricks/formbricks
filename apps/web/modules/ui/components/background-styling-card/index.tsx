@@ -144,6 +144,7 @@ export const BackgroundStylingCard = ({
                           <Slider
                             value={[field.value ?? 100]}
                             max={200}
+                            thumbAriaLabel={t("workspace.surveys.edit.brightness")}
                             onValueChange={(value) => {
                               field.onChange(value[0]);
                             }}
