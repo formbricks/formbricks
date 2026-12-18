@@ -27,7 +27,7 @@ jobs:
     # blacksmith-8vcpu-ubuntu-2404 to roll back. Playwright defaults to one worker per CPU.
     runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || vars.E2E_RUNNER || 'ubuntu-24.04' }}
     # Let the 12-minute build and 15-minute suite hit their named deadlines first.
-    # Run 31169882088 measured 122s of additional setup on a GitHub-hosted runner.
+    # On ubuntu-24.04, run 50323754878 spent 8m15s building, 6m53s testing and 2m31s on other steps.
     timeout-minutes: 30
     # Forks and Dependabot PRs lack the Stripe sandbox secret. Forks also lack a license.
     env:
