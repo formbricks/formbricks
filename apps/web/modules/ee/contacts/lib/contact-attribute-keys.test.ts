@@ -265,12 +265,7 @@ describe("createContactAttributeKey", () => {
     });
     vi.mocked(prisma.contactAttributeKey.create).mockRejectedValue(err);
 
-    try {
-      await createContactAttributeKey({ workspaceId, key: "x" });
-      throw new Error("Expected createContactAttributeKey to throw");
-    } catch (caught) {
-      expect(caught).toBe(err);
-    }
+    await expect(createContactAttributeKey({ workspaceId, key: "x" })).rejects.toBe(err);
   });
 });
 

@@ -19,11 +19,12 @@ import {
 
 const licenseAuthority = vi.hoisted(() => ({ active: true, datasets: true }));
 vi.mock("@/modules/ee/license-check/lib/license", () => ({
-  getEnterpriseLicense: async () => ({
-    active: licenseAuthority.active,
-    status: "active",
-    features: { feedbackDirectories: licenseAuthority.datasets, accessControl: true },
-  }),
+  getEnterpriseLicense: () =>
+    Promise.resolve({
+      active: licenseAuthority.active,
+      status: "active",
+      features: { feedbackDirectories: licenseAuthority.datasets, accessControl: true },
+    }),
 }));
 beforeEach(async () => {
   licenseAuthority.active = true;

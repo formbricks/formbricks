@@ -159,9 +159,7 @@ describe("updateAttributes under concurrent identify calls (ENG-2252)", () => {
       expect(failures, `round ${round}: concurrent identify calls must not fail`).toEqual([]);
 
       for (const result of results) {
-        if (result.status === "fulfilled") {
-          expect(result.value.success).toBe(true);
-        }
+        expect(result).toMatchObject({ status: "fulfilled", value: { success: true } });
       }
     }
 

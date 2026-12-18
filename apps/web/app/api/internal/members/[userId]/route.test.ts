@@ -93,9 +93,9 @@ const membership = (userId: string, role: string) => ({
 
 /** The caller's and the target's roles in the organization (`null` for no membership). */
 const roles = ({ caller, target }: { caller: string | null; target: string | null }) =>
-  mocks.getMembershipByUserIdOrganizationId.mockImplementation(async (userId: string) => {
+  mocks.getMembershipByUserIdOrganizationId.mockImplementation((userId: string) => {
     const role = userId === CURRENT_USER_ID ? caller : target;
-    return role ? membership(userId, role) : null;
+    return Promise.resolve(role ? membership(userId, role) : null);
   });
 
 const url = (organizationId = ORG_ID, userId = TARGET_USER_ID) =>
@@ -117,7 +117,9 @@ const patch = (
 const setRole = (role: string) => patch({ role });
 
 const allow = (...actions: string[]) =>
-  mocks.can.mockImplementation(async (_actor: unknown, action: string) => actions.includes(action));
+  mocks.can.mockImplementation((_actor: unknown, action: string) =>
+    Promise.resolve(actions.includes(action))
+  );
 
 const checkedActions = () => mocks.can.mock.calls.map(([, action]) => action);
 const lastAudit = () => mocks.queueAuditEvent.mock.calls.at(-1)?.[0];
@@ -134,17 +136,18 @@ beforeEach(() => {
   // The last-owner guard runs the change in its own transaction; the fake runs the
   // callback with a stand-in tx so both still reach the mocks.
   mocks.runOwnerGuardedTransaction.mockImplementation(
-    async (_orgId: string, _userId: string | null, callback: (tx: unknown) => unknown) => callback(TX)
+    (_orgId: string, _userId: string | null, callback: (tx: unknown) => unknown) => Promise.try(callback, TX)
   );
-  mocks.updateMembership.mockImplementation(async (userId: string, _orgId: string, data: { role: string }) =>
-    membership(userId, data.role)
+  mocks.updateMembership.mockImplementation((userId: string, _orgId: string, data: { role: string }) =>
+    Promise.resolve(membership(userId, data.role))
   );
   mocks.updateMembershipInTransaction.mockImplementation(
-    async (_tx: unknown, userId: string, _orgId: string, data: { role: string }) => ({
-      membership: membership(userId, data.role),
-      grantAudits: GRANT_AUDITS,
-      affectedTeamIds: ["team-1"],
-    })
+    (_tx: unknown, userId: string, _orgId: string, data: { role: string }) =>
+      Promise.resolve({
+        membership: membership(userId, data.role),
+        grantAudits: GRANT_AUDITS,
+        affectedTeamIds: ["team-1"],
+      })
   );
   mocks.projectMembershipRoleChange.mockResolvedValue(undefined);
   mocks.finishRevokedMcpGrants.mockResolvedValue(undefined);
@@ -213,10 +216,12 @@ describe("PATCH /api/internal/members/{userId}", () => {
           return result;
         }
       );
-      mocks.projectMembershipRoleChange.mockImplementation(async () => {
-        expect(committed).toBe(true);
-        expect(mocks.finishRevokedMcpGrants).not.toHaveBeenCalled();
-      });
+      mocks.projectMembershipRoleChange.mockImplementation(() =>
+        Promise.try(() => {
+          expect(committed).toBe(true);
+          expect(mocks.finishRevokedMcpGrants).not.toHaveBeenCalled();
+        })
+      );
 
       expect((await setRole("member")).status).toBe(200);
       expect(mocks.projectMembershipRoleChange).toHaveBeenCalledTimes(1);
@@ -411,9 +416,8 @@ describe("PATCH /api/internal/members/{userId}", () => {
   });
 
   test("checks the caller's membership in the organization named, not their own", async () => {
-    mocks.getMembershipByUserIdOrganizationId.mockImplementation(
-      async (userId: string, organizationId: string) =>
-        organizationId === ORG_ID ? membership(userId, "owner") : null
+    mocks.getMembershipByUserIdOrganizationId.mockImplementation((userId: string, organizationId: string) =>
+      Promise.resolve(organizationId === ORG_ID ? membership(userId, "owner") : null)
     );
     expect((await patch({ role: "member" }, { organizationId: OTHER_ORG_ID })).status).toBe(403);
     expect(mocks.updateMembership).not.toHaveBeenCalled();

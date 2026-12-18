@@ -14,7 +14,7 @@ import type { TSsoProvisioningRejectReason } from "./sso-provisioning-reject-rea
  * `gateSsoProvisioning`, which arrives as its own reason code — rendered the same untouched form,
  * leaving the user to guess whether they had mistyped something, lost a session, or hit a policy.
  *
- * Codes collapse into six variants rather than a message each, because what the user can *do*
+ * Codes collapse into variants rather than a message each, because what the user can *do*
  * differs by variant and the exact code rarely does. Anything unrecognized still gets `generic`,
  * which is the point: Better Auth's code set moves between versions (`oauth_code_verification_failed`
  * from the original report no longer exists upstream), and a new code must degrade to "something went
@@ -27,6 +27,8 @@ import type { TSsoProvisioningRejectReason } from "./sso-provisioning-reject-rea
 export type TOAuthErrorVariant =
   /** An existing local account owns this email. Remedy: sign in the original way, then link. */
   | "account_not_linked"
+  /** A matching invite cannot override a configured Cloud domain restriction. */
+  | "signup_domain_blocked"
   /** The IdP authenticated the user but this instance would not provision them. Remedy: get an invite. */
   | "signup_not_allowed"
   /** The instance's SSO configuration is incomplete. Remedy: tell an admin; retrying cannot help. */
@@ -52,9 +54,8 @@ export type TOAuthErrorVariant =
  * falling through to `generic` ("try again") when the truth may be that retrying cannot ever work.
  */
 const VARIANT_BY_REJECT_REASON: Record<TSsoProvisioningRejectReason, TOAuthErrorVariant> = {
-  // Cloud's personal-email block. Normally rescued to `/auth/signup`, which toasts a message naming
-  // the actual requirement; this is the fallback for when that rewrite does not happen.
-  [SIGNUP_EMAIL_DOMAIN_BLOCKED_ERROR_CODE]: "signup_not_allowed",
+  // Fallback when a blocked Cloud signup domain does not redirect to `/auth/signup`.
+  [SIGNUP_EMAIL_DOMAIN_BLOCKED_ERROR_CODE]: "signup_domain_blocked",
   missing_callback_url: "signup_not_allowed",
   signin_without_invite_token: "signup_not_allowed",
   invalid_invite_token: "signup_not_allowed",

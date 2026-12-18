@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from "vitest";
+import { assert, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { ContactAttributeKey, Prisma } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
@@ -85,11 +85,8 @@ describe("getContactAttributeKey", () => {
   test("returns ok if contact attribute key is found", async () => {
     vi.mocked(prisma.contactAttributeKey.findUnique).mockResolvedValueOnce(mockContactAttributeKey);
     const result = await getContactAttributeKey("cak123");
-    expect(result.ok).toBe(true);
-
-    if (result.ok) {
-      expect(result.data).toEqual(mockContactAttributeKey);
-    }
+    assert.isTrue(result.ok);
+    expect(result.data).toEqual(mockContactAttributeKey);
     // The directory decides who may reach the key; the route reports the caller's workspace.
     expect(prisma.contactAttributeKey.findUnique).toHaveBeenCalledWith({
       where: { id: "cak123" },
@@ -100,27 +97,21 @@ describe("getContactAttributeKey", () => {
   test("returns err if contact attribute key not found", async () => {
     vi.mocked(prisma.contactAttributeKey.findUnique).mockResolvedValueOnce(null);
     const result = await getContactAttributeKey("cak999");
-    expect(result.ok).toBe(false);
-
-    if (!result.ok) {
-      expect(result.error).toStrictEqual({
-        type: "not_found",
-        details: [{ field: "contactAttributeKey", issue: "not found" }],
-      });
-    }
+    assert.isFalse(result.ok);
+    expect(result.error).toStrictEqual({
+      type: "not_found",
+      details: [{ field: "contactAttributeKey", issue: "not found" }],
+    });
   });
 
   test("returns err on Prisma error", async () => {
     vi.mocked(prisma.contactAttributeKey.findUnique).mockRejectedValueOnce(new Error("DB error"));
     const result = await getContactAttributeKey("error");
-    expect(result.ok).toBe(false);
-
-    if (!result.ok) {
-      expect(result.error).toStrictEqual({
-        type: "internal_server_error",
-        details: [{ field: "contactAttributeKey", issue: "DB error" }],
-      });
-    }
+    assert.isFalse(result.ok);
+    expect(result.error).toStrictEqual({
+      type: "internal_server_error",
+      details: [{ field: "contactAttributeKey", issue: "DB error" }],
+    });
   });
 });
 
@@ -153,12 +144,9 @@ describe("updateContactAttributeKey", () => {
     ]);
 
     const result = await updateContactAttributeKey("cak123", "caller-workspace", mockUpdateInput);
-    expect(result.ok).toBe(true);
-
-    if (result.ok) {
-      expect(result.data).toEqual({ ...updatedKey, workspaceId: "caller-workspace" });
-      expect(result.data).not.toHaveProperty("directoryId");
-    }
+    assert.isTrue(result.ok);
+    expect(result.data).toEqual({ ...updatedKey, workspaceId: "caller-workspace" });
+    expect(result.data).not.toHaveProperty("directoryId");
     // Only while the key is in the caller's workspace's directory.
     expect(prisma.contactAttributeKey.update).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: "cak123", directoryId: "directory-1" } })
@@ -170,8 +158,8 @@ describe("updateContactAttributeKey", () => {
 
     const result = await updateContactAttributeKey("cak123", "caller-workspace", mockUpdateInput);
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error.type).toBe("not_found");
+    assert.isFalse(result.ok);
+    expect(result.error.type).toBe("not_found");
     expect(prisma.contactAttributeKey.update).not.toHaveBeenCalled();
   });
 
@@ -179,42 +167,33 @@ describe("updateContactAttributeKey", () => {
     vi.mocked(prisma.contactAttributeKey.update).mockRejectedValueOnce(prismaNotFoundError);
 
     const result = await updateContactAttributeKey("cak999", "caller-workspace", mockUpdateInput);
-    expect(result.ok).toBe(false);
-
-    if (!result.ok) {
-      expect(result.error).toStrictEqual({
-        type: "not_found",
-        details: [{ field: "contactAttributeKey", issue: "not found" }],
-      });
-    }
+    assert.isFalse(result.ok);
+    expect(result.error).toStrictEqual({
+      type: "not_found",
+      details: [{ field: "contactAttributeKey", issue: "not found" }],
+    });
   });
 
   test("returns conflict error if key already exists", async () => {
     vi.mocked(prisma.contactAttributeKey.update).mockRejectedValueOnce(prismaUniqueConstraintError);
 
     const result = await updateContactAttributeKey("cak123", "caller-workspace", mockUpdateInput);
-    expect(result.ok).toBe(false);
-
-    if (!result.ok) {
-      expect(result.error).toStrictEqual({
-        type: "conflict",
-        details: [{ field: "contactAttributeKey", issue: "Contact attribute key update conflict" }],
-      });
-    }
+    assert.isFalse(result.ok);
+    expect(result.error).toStrictEqual({
+      type: "conflict",
+      details: [{ field: "contactAttributeKey", issue: "Contact attribute key update conflict" }],
+    });
   });
 
   test("returns internal_server_error if other error occurs", async () => {
     vi.mocked(prisma.contactAttributeKey.update).mockRejectedValueOnce(new Error("Unknown error"));
 
     const result = await updateContactAttributeKey("cak123", "caller-workspace", mockUpdateInput);
-    expect(result.ok).toBe(false);
-
-    if (!result.ok) {
-      expect(result.error).toStrictEqual({
-        type: "internal_server_error",
-        details: [{ field: "contactAttributeKey", issue: "Unknown error" }],
-      });
-    }
+    assert.isFalse(result.ok);
+    expect(result.error).toStrictEqual({
+      type: "internal_server_error",
+      details: [{ field: "contactAttributeKey", issue: "Unknown error" }],
+    });
   });
 });
 
@@ -224,11 +203,9 @@ describe("deleteContactAttributeKey", () => {
     vi.mocked(deleteKeyOfWorkspaceDirectory).mockResolvedValueOnce(deleted);
 
     const result = await deleteContactAttributeKey("cak123", "caller-workspace");
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data).toEqual({ ...selectedKeyFields, workspaceId: "caller-workspace" });
-      expect(result.data).not.toHaveProperty("directoryId");
-    }
+    assert.isTrue(result.ok);
+    expect(result.data).toEqual({ ...selectedKeyFields, workspaceId: "caller-workspace" });
+    expect(result.data).not.toHaveProperty("directoryId");
     expect(deleteKeyOfWorkspaceDirectory).toHaveBeenCalledWith("cak123", "caller-workspace");
   });
 
@@ -242,38 +219,30 @@ describe("deleteContactAttributeKey", () => {
     );
 
     const result = await deleteContactAttributeKey("cak123", "caller-workspace");
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error.type).toBe("conflict");
-      expect(result.error.details?.[0]).toMatchObject({ field: "contactAttributeKey" });
-    }
+    assert.isFalse(result.ok);
+    expect(result.error.type).toBe("conflict");
+    expect(result.error.details?.[0]).toMatchObject({ field: "contactAttributeKey" });
   });
 
   test("returns not_found if record does not exist", async () => {
     vi.mocked(deleteKeyOfWorkspaceDirectory).mockRejectedValueOnce(prismaNotFoundError);
 
     const result = await deleteContactAttributeKey("cak999", "caller-workspace");
-    expect(result.ok).toBe(false);
-
-    if (!result.ok) {
-      expect(result.error).toStrictEqual({
-        type: "not_found",
-        details: [{ field: "contactAttributeKey", issue: "not found" }],
-      });
-    }
+    assert.isFalse(result.ok);
+    expect(result.error).toStrictEqual({
+      type: "not_found",
+      details: [{ field: "contactAttributeKey", issue: "not found" }],
+    });
   });
 
   test("returns internal_server_error on other errors", async () => {
     vi.mocked(deleteKeyOfWorkspaceDirectory).mockRejectedValueOnce(new Error("Delete error"));
 
     const result = await deleteContactAttributeKey("cak123", "caller-workspace");
-    expect(result.ok).toBe(false);
-
-    if (!result.ok) {
-      expect(result.error).toStrictEqual({
-        type: "internal_server_error",
-        details: [{ field: "contactAttributeKey", issue: "Delete error" }],
-      });
-    }
+    assert.isFalse(result.ok);
+    expect(result.error).toStrictEqual({
+      type: "internal_server_error",
+      details: [{ field: "contactAttributeKey", issue: "Delete error" }],
+    });
   });
 });

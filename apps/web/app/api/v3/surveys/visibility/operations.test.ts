@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { queueV3AuditLog, skipV3AuditLog } from "@/app/api/v3/lib/audit";
+import { readJson } from "@/app/api/v3/lib/test-utils";
 import { can } from "@/lib/authorization";
 import { lockSurveyVisibility, reconcileSurveyRelationships } from "@/lib/authzed/survey";
 import { unlinkSurveyCreatives } from "@/modules/ee/creatives/lib/linked-creatives";
@@ -75,8 +76,8 @@ const store = (before: ReturnType<typeof row>, after = before) => {
     $executeRaw: vi.fn(),
     survey: { findUniqueOrThrow: vi.fn().mockResolvedValueOnce(before).mockResolvedValueOnce(after) },
   };
-  vi.mocked(prisma.$transaction).mockImplementation((async (run: (value: typeof tx) => unknown) =>
-    run(tx)) as never);
+  vi.mocked(prisma.$transaction).mockImplementation(((run: (value: typeof tx) => unknown) =>
+    Promise.resolve(run(tx))) as never);
   return tx;
 };
 
@@ -89,8 +90,6 @@ const post = (body: unknown, authentication = session, auditLog: Record<string, 
     requestId,
     surveyId: SURVEY_ID,
   });
-
-const json = async (response: Response) => response.json();
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -109,7 +108,7 @@ describe("POST …/visibility", () => {
     const response = await post({ visibility: "restricted", owner: "someone" });
 
     expect(response.status).toBe(400);
-    expect((await json(response)).invalid_params).toEqual([
+    expect((await readJson(response)).invalid_params).toEqual([
       expect.objectContaining({ code: "unsupported_field" }),
     ]);
   });
@@ -122,7 +121,7 @@ describe("POST …/visibility", () => {
     const response = await post({ visibility: "restricted" }, apiKey);
 
     expect(response.status).toBe(403);
-    expect((await json(response)).code).toBe("forbidden");
+    expect((await readJson(response)).code).toBe("forbidden");
     expect(getAuthorizedV3Survey).not.toHaveBeenCalled();
   });
 
@@ -144,7 +143,7 @@ describe("POST …/visibility", () => {
     const response = await post({ visibility: "restricted" });
 
     expect(response.status).toBe(403);
-    expect((await json(response)).code).toBe("visibility_not_enabled");
+    expect((await readJson(response)).code).toBe("visibility_not_enabled");
   });
 
   test("403 forbidden for someone who sees the survey but may not change it (R-10)", async () => {
@@ -156,7 +155,7 @@ describe("POST …/visibility", () => {
       id: SURVEY_ID,
       type: "survey",
     });
-    expect((await json(response)).code).toBe("forbidden");
+    expect((await readJson(response)).code).toBe("forbidden");
   });
 
   test("409 with details.blockers while connections depend on the survey", async () => {
@@ -169,7 +168,7 @@ describe("POST …/visibility", () => {
     const response = await post({ visibility: "restricted" }, session, auditLog);
 
     expect(response.status).toBe(409);
-    expect(await json(response)).toMatchObject({
+    expect(await readJson(response)).toMatchObject({
       code: "visibility_blocked_by_connections",
       details: { blockers },
     });
@@ -190,7 +189,7 @@ describe("POST …/visibility", () => {
     const response = await post({ visibility: "restricted" });
 
     expect(response.status).toBe(409);
-    expect((await json(response)).details.blockers).toEqual([
+    expect((await readJson(response)).details?.blockers).toEqual([
       { id: "wh_1", name: "Zapier", type: "webhook" },
       { id: "cr_new", name: "New tab", type: "creative" },
     ]);
@@ -254,7 +253,7 @@ describe("POST …/visibility", () => {
     const response = await post({ visibility: "restricted" }, session, auditLog);
 
     expect(response.status).toBe(422);
-    expect((await json(response)).code).toBe("visibility_change_not_allowed");
+    expect((await readJson(response)).code).toBe("visibility_change_not_allowed");
     expect(auditLog).toMatchObject({ organizationId: "org_1", targetId: SURVEY_ID });
   });
 
@@ -265,7 +264,7 @@ describe("POST …/visibility", () => {
     const response = await post({ visibility: "workspace" }, session, auditLog);
 
     expect(response.status).toBe(200);
-    expect(await json(response)).toMatchObject({
+    expect(await readJson(response)).toMatchObject({
       data: { changedAt: null, changedBy: null, pending: null, version: 2, visibility: "workspace" },
     });
     expect(lockSurveyVisibility).toHaveBeenCalledWith(tx, SURVEY_ID);
@@ -289,7 +288,7 @@ describe("POST …/visibility", () => {
     const response = await post({ visibility: "restricted" }, session, auditLog);
 
     expect(response.status).toBe(200);
-    expect(await json(response)).toMatchObject({
+    expect(await readJson(response)).toMatchObject({
       data: {
         changedBy: { id: "user_1", name: "Ada", type: "user" },
         pending: "restricted",
@@ -339,7 +338,7 @@ describe("POST …/visibility", () => {
     const response = await post({ visibility: "workspace" });
 
     expect(response.status).toBe(200);
-    expect((await json(response)).data).toMatchObject({ pending: null, visibility: "workspace" });
+    expect((await readJson(response)).data).toMatchObject({ pending: null, visibility: "workspace" });
   });
 
   test("503 projection_pending for a grant the graph did not acknowledge in-request; retry is safe", async () => {
@@ -357,7 +356,7 @@ describe("POST …/visibility", () => {
 
     expect(response.status).toBe(503);
     expect(response.headers.get("Retry-After")).toBe("5");
-    expect((await json(response)).code).toBe("projection_pending");
+    expect((await readJson(response)).code).toBe("projection_pending");
   });
 
   test("requesting the pending value again re-attempts the projection without a new version or audit", async () => {
@@ -397,7 +396,7 @@ describe("GET …/visibility", () => {
     });
 
     expect(response.status).toBe(200);
-    expect((await json(response)).data).toEqual({
+    expect((await readJson(response)).data).toEqual({
       access: { canManageVisibility: true, via: "workspace" },
       allowedTargets: [],
       blockers: [{ id: "wf_1", name: "Notify", type: "workflow" }],
@@ -426,7 +425,7 @@ describe("GET …/visibility", () => {
       });
 
       expect(response.status).toBe(200);
-      expect((await json(response)).data).toMatchObject({
+      expect((await readJson(response)).data).toMatchObject({
         allowedTargets,
         pending: null,
         version: 0,
@@ -445,7 +444,7 @@ describe("GET …/visibility", () => {
       surveyId: SURVEY_ID,
     });
 
-    expect((await json(response)).data).toMatchObject({ allowedTargets: ["workspace"], blockers: [] });
+    expect((await readJson(response)).data).toMatchObject({ allowedTargets: ["workspace"], blockers: [] });
     expect(findSurveyOutboundBlockers).not.toHaveBeenCalled();
   });
 
