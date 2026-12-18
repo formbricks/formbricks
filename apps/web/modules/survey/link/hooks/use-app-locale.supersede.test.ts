@@ -16,11 +16,13 @@ import { useAppLocale } from "./use-app-locale";
  * picks another.
  */
 const pendingBundles = new Map<string, () => void>();
+const failBundles = new Map<string, () => void>();
 
 vi.mock("@/lingodotdev/load-link-survey-locale-messages", () => ({
   loadLinkSurveyLocaleMessages: (language: string) =>
-    new Promise((resolve) => {
+    new Promise((resolve, reject) => {
       pendingBundles.set(language, () => resolve({ greeting: language }));
+      failBundles.set(language, () => reject(new Error(`no subset for ${language}`)));
     }),
 }));
 
@@ -65,8 +67,16 @@ vi.mock("react-i18next", () => ({
   },
 }));
 
+const failBundle = async (language: string) => {
+  const fail = failBundles.get(language);
+  if (!fail) throw new Error(`no ${language} bundle was requested`);
+  failBundles.delete(language);
+  await act(async () => fail());
+};
+
 beforeEach(async () => {
   pendingBundles.clear();
+  failBundles.clear();
   i18n = await createI18n();
 });
 
@@ -103,6 +113,24 @@ describe("useAppLocale when a switch is superseded before its bundle loads", () 
 
     await loadBundle("fr-FR");
     await loadBundle("de-DE");
+
+    expect(i18n.language).toBe("fr-FR");
+  });
+
+  test("a failed switch overtaken by another caller does not fall back over that caller's locale", async () => {
+    // A gate asks for a locale with no subset; before that load fails, the survey behind it switches
+    // to French and lands. The gate's en-US fallback belongs to a request nobody wants any more, and en-US
+    // is already loaded, so nothing but the hook stands between it and i18next.
+    renderHook(() => useAppLocale("he"));
+    await waitForBundleRequest("he");
+
+    renderHook(() => useAppLocale("fr-FR"));
+    await waitForBundleRequest("fr-FR");
+    await loadBundle("fr-FR");
+    expect(i18n.language).toBe("fr-FR");
+
+    await failBundle("he");
+    await act(async () => {});
 
     expect(i18n.language).toBe("fr-FR");
   });

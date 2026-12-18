@@ -2,9 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { I18N_NAMESPACE } from "@/lingodotdev/create-i18n";
 import { loadLinkSurveyLocaleMessages } from "@/lingodotdev/load-link-survey-locale-messages";
-
-const NAMESPACE = "translation";
 
 type TAppI18n = ReturnType<typeof useTranslation>["i18n"];
 
@@ -15,22 +14,24 @@ type TAppI18n = ReturnType<typeof useTranslation>["i18n"];
 let localeInFlight: string | undefined;
 
 /**
- * Switch i18next to `language` on its link-survey subset. A switch overtaken while its subset loads —
- * by this caller's next locale, or another caller's switch — is dropped before it reaches i18next, so
- * the language last asked for wins (ENG-3170).
+ * Switch i18next to `language` on its link-survey subset. A switch overtaken before it reaches i18next —
+ * by this caller's next locale, or another caller's switch, while a subset loads or fails to — is
+ * dropped, so the language last asked for wins (ENG-3170).
  */
 const switchToLinkSurveyLocale = async (
   i18nInstance: TAppI18n,
   language: string,
   isWanted: () => boolean
 ): Promise<void> => {
-  if (!i18nInstance.hasResourceBundle(language, NAMESPACE)) {
+  if (!i18nInstance.hasResourceBundle(language, I18N_NAMESPACE)) {
     const messages = await loadLinkSurveyLocaleMessages(language);
-    if (!i18nInstance.hasResourceBundle(language, NAMESPACE)) {
-      i18nInstance.addResourceBundle(language, NAMESPACE, messages);
+    if (!i18nInstance.hasResourceBundle(language, I18N_NAMESPACE)) {
+      i18nInstance.addResourceBundle(language, I18N_NAMESPACE, messages);
     }
-    if (!isWanted()) return;
   }
+  // Checked whether or not anything loaded: the en-US fallback runs after a failed load, which is time
+  // enough for another caller's switch to have landed.
+  if (!isWanted()) return;
   await i18nInstance.changeLanguage(language);
 };
 
