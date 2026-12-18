@@ -1,6 +1,6 @@
 "use client";
 
-import { SettingsIcon, UsersIcon } from "lucide-react";
+import { Redo2Icon, SettingsIcon, Undo2Icon, UsersIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import {
   type Dispatch,
@@ -41,11 +41,13 @@ import {
   getSurveyToAutosave,
   isCustomCssBlockingManualSave,
 } from "@/modules/survey/editor/lib/custom-css-autosave";
+import { adoptSegment } from "@/modules/survey/editor/lib/history-segment";
 import { withPageDates } from "@/modules/survey/editor/lib/survey-dates";
 import {
   buildDraftSurveyToPersist,
   buildSurveySavePayload,
 } from "@/modules/survey/editor/lib/survey-save-payload";
+import { resolveSegmentToSave } from "@/modules/survey/editor/lib/temporary-segment";
 import { hasUnsavedSurveyChanges, isJustSavedBypassValid } from "@/modules/survey/editor/lib/unsaved-changes";
 import { TSurveyDraft } from "@/modules/survey/editor/types/survey";
 import { ActivateDialog } from "@/modules/survey/visibility/components/activate-dialog";
@@ -63,7 +65,7 @@ import { AlertDialog } from "@/modules/ui/components/alert-dialog";
 import { Button } from "@/modules/ui/components/button";
 import { EditorMenuBar } from "@/modules/ui/components/editor-menu-bar";
 import { InfoTooltipContent } from "@/modules/ui/components/info-tooltip";
-import { Tooltip, TooltipProvider, TooltipTrigger } from "@/modules/ui/components/tooltip";
+import { Tooltip, TooltipProvider, TooltipRenderer, TooltipTrigger } from "@/modules/ui/components/tooltip";
 import { saveSurvey, saveSurveyDraft } from "../lib/api-client";
 import { type TAutoSaveFailure } from "../lib/auto-save-badge";
 import { createAutoSaveInFlight } from "../lib/auto-save-in-flight";
@@ -79,8 +81,15 @@ import { AutoSaveIndicator } from "./auto-save-indicator";
 interface SurveyMenuBarProps {
   localSurvey: TSurvey;
   survey: TSurvey;
-  /** React's own setter: the auto-save adopts through the updater form, so a value alone is not enough. */
+  /** React's own setter, for the author's edits made here (the name). */
   setLocalSurvey: Dispatch<SetStateAction<TSurvey>>;
+  /**
+   * Writes what the server answered (a save's stored survey, a segment the auto-save adopts) without
+   * an undo step. Takes the updater form: the auto-save adopts through it, so a value alone is not enough.
+   */
+  setLocalSurveyFromServer: Dispatch<SetStateAction<TSurvey>>;
+  /** Undo and Redo for the survey; both are disabled while there is nothing to undo or redo. */
+  history: { undo: () => void; redo: () => void; canUndo: boolean; canRedo: boolean };
   activeId: TSurveyEditorTabs;
   setActiveId: React.Dispatch<React.SetStateAction<TSurveyEditorTabs>>;
   /** What stopped a save or publish: the editor lists it and marks the cards that carry it. */
@@ -126,6 +135,13 @@ interface SurveyMenuBarProps {
    * for it; `true` until the response has landed.
    */
   onWritePendingChange?: (pending: boolean) => void;
+  /**
+   * A manual save stored the survey it returns. The editor's `survey` prop only follows once the
+   * refresh the save starts has landed, so a check that needs the stored survey reads this first.
+   */
+  onManualSave: (savedSurvey: TSurvey) => void;
+  /** The stored survey as of the latest successful save (`getPersistedSurvey`): the CTA URLs it holds may stay. */
+  persistedSurvey: TSurvey;
   /** Why this user can see the survey; `null` while the gate is off. */
   surveyAccess: TSurveyAccess | null;
   /** The author's display name; `null` when the survey has no owner or the gate is off. */
@@ -166,7 +182,7 @@ const ErrorBlockedTooltip = ({
   readonly message: string;
   readonly children: ReactNode;
 }) => (
-  <TooltipProvider delayDuration={0}>
+  <TooltipProvider>
     <Tooltip open={blocked ? undefined : false}>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
       <InfoTooltipContent side="bottom" align="end">
@@ -180,6 +196,8 @@ export const SurveyMenuBar = ({
   localSurvey,
   survey,
   setLocalSurvey,
+  setLocalSurveyFromServer,
+  history,
   activeId,
   setActiveId,
   onIssuesFound,
@@ -194,13 +212,15 @@ export const SurveyMenuBar = ({
   selectedLanguageCode,
   isCxMode,
   locale,
-  isStorageConfigured = true,
+  isStorageConfigured,
   visibilityGate,
   effectiveVisibility,
   isVisibilityRefreshing,
   onVisibilityChanged,
   onVisibilityNotEnabled,
   onWritePendingChange,
+  onManualSave,
+  persistedSurvey,
   surveyAccess,
   ownerName,
   customCssValidationStatus = "empty",
@@ -297,6 +317,7 @@ export const SurveyMenuBar = ({
     if (isSuccessfullySavedRef.current) {
       isSuccessfullySavedRef.current = false;
     }
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- a new survey prop is the trigger that clears the flag
   }, [survey]);
 
   // An autosave sets the flag above without producing the `survey` prop that clears it, so a later
@@ -361,6 +382,7 @@ export const SurveyMenuBar = ({
         locale,
         // ADR 0069: an unlocked option text the server would refuse is marked on its input before the save.
         publishedLock: { storedSurvey: survey, unlockedOptionTexts },
+        persistedSurvey,
       },
       t
     );
@@ -382,7 +404,7 @@ export const SurveyMenuBar = ({
       : t("workspace.surveys.edit.issue_try_again");
 
   // ENG-6957: the survey save leaves a shared segment as stored, so a save now would drop the targeting
-  // card's unsaved filters while reporting success. They are saved with the card's "Save changes".
+  // card's unsaved filters while reporting success. They are saved with the card's "Save".
   const blockOnUnsavedSharedSegmentEdit = (): boolean => {
     if (!isSaveBlockedBySharedSegmentEdit(localSurvey, sharedSegmentEdit)) return false;
 
@@ -414,7 +436,7 @@ export const SurveyMenuBar = ({
    * There is nothing to spell out at each call site: spreading `localSurvey` carries all three keys.
    *
    * The save return does not always replace the working copy, and the dirty check is what closes
-   * that gap. `handleSurveySave` / `handleSurveySaveDraft` both `setLocalSurvey(response)`, so there
+   * that gap. `handleSurveySave` / `handleSurveySaveDraft` both `setLocalSurveyFromServer(response)`, so there
    * the freshly written rows — with their `id`, `key`, `locked` and minted storage keys — land back
    * in state. The interval auto-save below deliberately does **not**: it updates its refs only, to
    * avoid re-rendering the editor while the author is typing. So the working copy legitimately keeps
@@ -431,37 +453,9 @@ export const SurveyMenuBar = ({
     }
   };
 
-  const handleTemporarySegment = async () => {
-    if (localSurvey.segment && localSurvey.type === "app" && localSurvey.segment?.id === "temp") {
-      const { filters } = localSurvey.segment;
-
-      // A segment needs at least one filter, so the create would only be refused: the save goes on
-      // without one, as it does on any refusal, and skips the doomed request.
-      if (filters.length === 0) return undefined;
-
-      // create a new private segment; the save goes on without one when it is refused, as before
-      try {
-        return await createSegment({
-          workspaceId: localSurvey.workspaceId,
-          filters,
-          isPrivate: true,
-          surveyId: localSurvey.id,
-          title: localSurvey.id,
-        });
-      } catch {
-        return undefined;
-      }
-    }
-  };
-
-  const handleSegmentUpdate = async (): Promise<TSegment | null> => {
-    if (localSurvey.segment?.id === "temp") {
-      const segment = await handleTemporarySegment();
-      return segment ?? null;
-    }
-
-    return localSurvey.segment;
-  };
+  // A save creates a `temp` segment first, so its filters are stored with it.
+  const handleSegmentUpdate = (): Promise<TSegment | null> =>
+    resolveSegmentToSave(localSurvey, createSegment);
 
   // Interval-based auto-save for draft surveys (every 10 seconds)
   useEffect(() => {
@@ -499,9 +493,11 @@ export const SurveyMenuBar = ({
       const attempt = saveAttemptOrder.begin();
 
       try {
+        // A `temp` segment is created with its filters first, as a manual save does: sending `null` would
+        // have the server create an empty one, and the adoption below would drop the filters an undo restored.
         const savedData = await saveSurveyDraft({
           ...currentSurvey,
-          segment: currentSurvey.segment?.id === "temp" ? null : currentSurvey.segment,
+          segment: await resolveSegmentToSave(currentSurvey, createSegment),
         } as unknown as TSurveyDraft);
 
         // The server deletes a private segment when a survey switches from app to link, so the
@@ -524,16 +520,19 @@ export const SurveyMenuBar = ({
         // the survey's object identity instead settles the same race by abandoning the adoption
         // after any unrelated keystroke, which is what left the editor unsaveable.
         //
-        // `currentSurvey.segment` rather than what was serialized: a `temp` segment goes out as
-        // `null`, and comparing against the wire value would read that rewrite as an author edit
-        // and never adopt the real segment the server answers with.
+        // `currentSurvey.segment` rather than what was serialized: a `temp` segment goes out as the
+        // segment it was created as (or `null`), and comparing against the wire value would read that
+        // rewrite as an author edit and never adopt the real segment the server answers with.
         //
         // The Embedded Data keys need no such adoption: `hasUnsavedSurveyChanges` normalizes them
         // on both sides, which settles the dirty check without re-rendering the editor at all.
-        setLocalSurvey((current) => {
+        setLocalSurveyFromServer((current) => {
           if (!isDeepEqual(current.segment, currentSurvey.segment)) return current;
           if (isDeepEqual(current.segment, savedData.segment)) return current;
-          return { ...current, segment: savedData.segment };
+          // An undo while the tick was in flight can bring back an app survey on the segment this save
+          // deleted. It takes a temporary segment with its filters (the next save creates it again):
+          // `null` would leave the targeting card without a segment, and the deleted id would fail the save.
+          return { ...current, segment: savedData.segment ?? adoptSegment(current, null) };
         });
 
         // Update surveyRef (not localSurvey state) to prevent re-renders during auto-save.
@@ -569,7 +568,13 @@ export const SurveyMenuBar = ({
     const intervalId = setInterval(() => autoSaveInFlight.track(runTick()), 10000);
 
     return () => clearInterval(intervalId);
-  }, [autoSaveInFlight, localSurvey.publishOn, localSurvey.status, saveAttemptOrder, setLocalSurvey]);
+  }, [
+    autoSaveInFlight,
+    localSurvey.publishOn,
+    localSurvey.status,
+    saveAttemptOrder,
+    setLocalSurveyFromServer,
+  ]);
 
   /**
    * Hold new ticks off and wait out the one in flight, so the save that follows is the last write the
@@ -628,8 +633,9 @@ export const SurveyMenuBar = ({
       const savedSurvey = await saveSurveyDraft(buildDraftSurveyToPersist(localSurvey, segment));
 
       setIsSurveySaving(false);
-      setLocalSurvey(savedSurvey);
+      setLocalSurveyFromServer(savedSurvey);
       lastSavedSurveyRef.current = structuredClone(savedSurvey);
+      onManualSave(savedSurvey);
       toast.success(t("workspace.surveys.edit.changes_saved"));
       isSuccessfullySavedRef.current = true;
       if (saveAttemptOrder.settle(attempt)) setAutoSaveFailure(null);
@@ -671,8 +677,9 @@ export const SurveyMenuBar = ({
       );
 
       setIsSurveySaving(false);
-      setLocalSurvey(updatedSurvey);
+      setLocalSurveyFromServer(updatedSurvey);
       lastSavedSurveyRef.current = structuredClone(updatedSurvey);
+      onManualSave(updatedSurvey);
       toast.success(t("workspace.surveys.edit.changes_saved"));
       // Set flag to prevent beforeunload warning while the route re-renders
       isSuccessfullySavedRef.current = true;
@@ -825,13 +832,10 @@ export const SurveyMenuBar = ({
     if (isReadyToActivate()) setIsActivateDialogOpen(true);
   };
 
-  const makeVisibleForActivation = async (choice: TSurveyVisibility): Promise<TActivationStep> => {
+  const storeVisibilityForActivation = async (choice: TSurveyVisibility): Promise<TActivationStep> => {
     setIsChangingVisibility(true);
     try {
-      await updateSurveyVisibility.mutateAsync({
-        surveyId: localSurvey.id,
-        visibility: "workspace",
-      });
+      await updateSurveyVisibility.mutateAsync({ surveyId: localSurvey.id, visibility: choice });
       onVisibilityChanged();
       return planActivation(choice, { ok: true });
     } catch (error) {
@@ -850,7 +854,7 @@ export const SurveyMenuBar = ({
 
   const handleActivateConfirm = async (choice: TSurveyVisibility) => {
     let step = planActivation(choice);
-    if (step.kind === "change_visibility") step = await makeVisibleForActivation(choice);
+    if (step.kind === "change_visibility") step = await storeVisibilityForActivation(step.visibility);
 
     if (step.kind === "abort") {
       if (step.hideControls) handleVisibilityNotEnabled();
@@ -869,7 +873,8 @@ export const SurveyMenuBar = ({
         back={isCxMode ? undefined : { onClick: handleBack }}
         prefix={workspace.name}
         nameInputProps={{
-          defaultValue: localSurvey.name,
+          // Controlled, so an undo of a rename shows in the input.
+          value: localSurvey.name,
           onChange: (e) => {
             const updatedSurvey = { ...localSurvey, name: e.target.value };
             setLocalSurvey(updatedSurvey);
@@ -898,6 +903,32 @@ export const SurveyMenuBar = ({
           // CX mode hides the manual save, so the badge must not suggest one.
           canSaveManually={!isCxMode}
         />
+        <div className="flex items-center">
+          <TooltipRenderer tooltipContent={t("common.undo")}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="text-slate-500"
+              aria-label={t("common.undo")}
+              disabled={!history.canUndo}
+              onClick={history.undo}>
+              <Undo2Icon />
+            </Button>
+          </TooltipRenderer>
+          <TooltipRenderer tooltipContent={t("common.redo")}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="text-slate-500"
+              aria-label={t("common.redo")}
+              disabled={!history.canRedo}
+              onClick={history.redo}>
+              <Redo2Icon />
+            </Button>
+          </TooltipRenderer>
+        </div>
         {errorBadge}
         {!isStorageConfigured && (
           <div>

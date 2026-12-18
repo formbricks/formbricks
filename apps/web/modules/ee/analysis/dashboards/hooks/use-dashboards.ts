@@ -41,6 +41,7 @@ export const useDashboards = ({
   const pageCount = query.data?.pages.length ?? 0;
   useEffect(() => {
     if (walkPastEmptyPage) void fetchNextPage();
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- each page that lands is a trigger to fetch once more (see above)
   }, [walkPastEmptyPage, pageCount, fetchNextPage]);
 
   return {

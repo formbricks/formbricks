@@ -15,6 +15,7 @@ import { resetDb } from "@/integration/reset-db";
 import { reconcileEmbeddedData } from "@/lib/embedded-data/reconcile";
 import { createSurvey, selectSurvey, updateSurvey, updateSurveyDraft } from "@/lib/survey/service";
 import { transformPrismaSurvey } from "@/lib/survey/utils";
+import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context";
 
 /**
  * Management API back-compat for Embedded Data, against real Postgres.
@@ -35,6 +36,9 @@ import { transformPrismaSurvey } from "@/lib/survey/utils";
 
 /** A variable's storage key is its cuid, so a rename moves the name but never the address. */
 const VARIABLE_ID = "clvar123456789012345678902";
+// What the v1 management route resolves for its API key. These creates carry no segment, so the
+// targeting check never reads it.
+const API_KEY_ACTOR: TSurveyActorContext = { enforced: true, kind: "apiKey" };
 
 const BLOCKS = [
   {
@@ -148,7 +152,9 @@ const patchOutcome = async (
   survey: TSurvey,
   document: Parameters<typeof patchV3Survey>[1],
   requestId: string
-): Promise<"accepted" | { refused: string[] } | { storedSurveyRefused: string[] }> => {
+): Promise<
+  "accepted" | { refused: (string | undefined)[] } | { storedSurveyRefused: (string | undefined)[] }
+> => {
   try {
     await patchV3Survey(survey, document, { requestId });
     return "accepted";
@@ -672,7 +678,7 @@ describe("a hidden field under an element's id, at the v1 / v2 write boundary", 
           blocks: BLOCKS as never,
           hiddenFields: { enabled: true, fieldIds: [ELEMENT_ID] },
         },
-        { creationFacts: { ownerId: null, visibility: "workspace" } }
+        { creationFacts: { ownerId: null, visibility: "workspace" }, targetingActor: API_KEY_ACTOR }
       )
     ).rejects.toMatchObject({ name: "InvalidInputError" });
     expect(await prisma.survey.count({ where: { workspaceId: workspace.id } })).toBe(0);
@@ -707,7 +713,7 @@ describe("no embeddedFields, no change — one row per legacy write route", () =
         blocks: BLOCKS as never,
         ...LEGACY_PAYLOAD,
       },
-      { creationFacts: { ownerId: null, visibility: "workspace" } }
+      { creationFacts: { ownerId: null, visibility: "workspace" }, targetingActor: API_KEY_ACTOR }
     );
 
     expect(await readAsLegacyApi(created.id)).toMatchObject(LEGACY_PAYLOAD);

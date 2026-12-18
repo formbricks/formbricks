@@ -845,6 +845,12 @@ describe("replaceV3Dashboard (PUT)", () => {
     expect((await response.json()).code).toBe("forbidden");
   });
 
+  test("answers 500 for a refusal kind it has no answer for", async () => {
+    resultIs({ kind: "bogus" } as unknown as TDashboardReplaceResult);
+
+    expect((await replace()).status).toBe(500);
+  });
+
   test.each([
     {
       result: {

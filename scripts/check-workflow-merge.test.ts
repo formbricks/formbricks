@@ -98,9 +98,9 @@ describe("lint workflow merge validation", () => {
   test("compares caller grants across the workflows of the event commit", () => {
     const directory = createRepository();
     const called =
-      "on: workflow_call\npermissions:\n  contents: read\n  packages: write\njobs:\n  push:\n    runs-on: macos-latest\n";
+      "on: workflow_call\npermissions:\n  contents: read\njobs:\n  push:\n    runs-on: macos-latest\n    permissions:\n      contents: read\n      packages: write\n";
     const caller = (packages: string) =>
-      `permissions:\n  contents: read\n  packages: ${packages}\njobs:\n  build:\n    uses: ./.github/workflows/called.yml\n`;
+      `permissions:\n  contents: read\njobs:\n  build:\n    uses: ./.github/workflows/called.yml\n    permissions:\n      contents: read\n      packages: ${packages}\n`;
     writeFileSync(join(directory, ".github/workflows/called.yml"), called);
     writeFileSync(join(directory, ".github/workflows/caller.yml"), caller("write"));
     git(directory, "add", ".");

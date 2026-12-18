@@ -2,7 +2,6 @@ import { describe, expect, test } from "vitest";
 import { z } from "zod";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import { MAX_SERVER_FILLED_OPTIONS } from "@formbricks/types/surveys/copied-options-fill";
-import { V3_SURVEY_NAME_MAX_CHARS } from "@/app/api/v3/surveys/name-limit";
 import { ZV3CreateSurveyBody, ZV3PatchSurveyBody, formatV3ZodInvalidParams } from "./schemas";
 
 const validCreateBody = {
@@ -429,12 +428,19 @@ describe("ZV3PatchSurveyBody: ids (ENG-7264)", () => {
 });
 
 describe("survey name length (ENG-7264)", () => {
-  test("a name of the cap is accepted on PATCH, one character more refused; create is measured instead", () => {
-    const atCap = "n".repeat(V3_SURVEY_NAME_MAX_CHARS);
-    expect(ZV3PatchSurveyBody.safeParse({ name: atCap }).success).toBe(true);
-    const over = ZV3PatchSurveyBody.safeParse({ name: `${atCap}n` });
-    expect(over.success).toBe(false);
-    expect(over.error?.issues[0]?.path).toEqual(["name"]);
-    expect(ZV3CreateSurveyBody.safeParse({ ...validCreateBody, name: `${atCap}n` }).success).toBe(true);
+  test.each(["n", "😀"])(
+    "PATCH accepts 2000 copies of %s and reports limit_exceeded at 2001",
+    (character) => {
+      const atCap = character.repeat(2000);
+      expect(ZV3PatchSurveyBody.safeParse({ name: atCap }).success).toBe(true);
+      const over = ZV3PatchSurveyBody.safeParse({ name: atCap + character });
+      expect(!over.success && formatV3ZodInvalidParams(over.error, "data")).toEqual([
+        { name: "name", reason: "Survey name must be at most 2000 characters", code: "limit_exceeded" },
+      ]);
+    }
+  );
+
+  test("create uses stored size instead of the PATCH name limit", () => {
+    expect(ZV3CreateSurveyBody.safeParse({ ...validCreateBody, name: "n".repeat(2001) }).success).toBe(true);
   });
 });

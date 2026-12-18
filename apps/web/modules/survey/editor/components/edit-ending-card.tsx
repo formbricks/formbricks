@@ -343,7 +343,8 @@ export const EditEndingCard = ({
       </Collapsible.Root>
 
       <ConfirmationModal
-        buttonText={t("common.delete")}
+        buttonText={t("workspace.surveys.edit.delete_ending_card")}
+        buttonVariant="destructive"
         onConfirm={() => {
           setLocalSurvey((prevSurvey) => {
             const updatedEndings = prevSurvey.endings.filter((_, index) => index !== endingCardIndex);

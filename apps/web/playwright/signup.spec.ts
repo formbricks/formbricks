@@ -37,7 +37,7 @@ test.describe("Signed-out screens on a phone", () => {
       await page.goto("/auth/login");
       // Server-rendered: a click before hydration does nothing, so click until the fields show.
       await clickUntilVisible(
-        page.getByRole("button", { name: "Log in with Email" }),
+        page.getByRole("button", { name: "Log in with email" }),
         page.getByPlaceholder("work@email.com")
       );
       expect(await horizontalOverflow(page), `expanded login at ${width}px`).toBe(0);

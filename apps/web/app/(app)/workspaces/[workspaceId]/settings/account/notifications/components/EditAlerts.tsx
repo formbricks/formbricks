@@ -39,9 +39,9 @@ const getAlertColumns = ({
     id: "survey",
     header: t("common.survey"),
     headerClassName: "w-[45%]",
-    cellClassName: "font-medium text-slate-900",
+    cellClassName: "max-w-0 truncate font-medium text-slate-900",
     skeletonWidth: "w-48",
-    cell: (row) => row.surveyName,
+    cell: (row) => <span title={row.surveyName}>{row.surveyName}</span>,
   },
   {
     // A column of its own rather than a sub-line under the survey name: the surveys of an organization
@@ -59,7 +59,7 @@ const getAlertColumns = ({
     // `inline-flex`, not `flex`: the column is centred with `align`, which only moves inline-level
     // content. A block-level trigger would ignore it.
     header: (
-      <TooltipProvider delayDuration={50}>
+      <TooltipProvider>
         <Tooltip>
           <TooltipTrigger className="inline-flex cursor-default items-center gap-x-2">
             <span>{t("workspace.settings.notifications.every_response")}</span>

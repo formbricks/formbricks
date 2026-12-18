@@ -105,7 +105,7 @@ export function BreakdownBars({
 
   return (
     <div className="flex h-full w-full min-w-0 flex-col justify-center px-2 py-2">
-      <TooltipProvider delayDuration={0}>
+      <TooltipProvider>
         {/* The sections carry no text of their own: a label wide enough for the widest section is
             still clipped on the narrow ones, at which point it reads as noise rather than data.
             The legend below names every section instead, at a size that does not depend on how
@@ -128,11 +128,11 @@ export function BreakdownBars({
                     className="size-2.5 shrink-0 rounded-full"
                     style={{ backgroundColor: segment.color }}
                   />
-                  <span className="text-foreground text-sm font-medium">{segment.label}</span>
-                  <span className="text-muted-foreground text-sm tabular-nums">{segment.valueShare}</span>
+                  <span className="font-medium">{segment.label}</span>
+                  <span className="text-slate-300 tabular-nums">{segment.valueShare}</span>
                 </div>
                 {baseBySection.has(segment.key) && (
-                  <div className="text-muted-foreground mt-1 text-xs tabular-nums">
+                  <div className="mt-1 text-slate-300 tabular-nums">
                     {t("workspace.analysis.charts.tooltip_response_base", {
                       count: baseBySection.get(segment.key),
                     })}

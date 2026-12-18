@@ -1,6 +1,7 @@
 import "server-only";
 import { cache as reactCache } from "react";
 import { prisma } from "@formbricks/database";
+import { isPrismaKnownRequestError, isUniqueConstraintError } from "@formbricks/database/errors";
 import { Prisma } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
 import { ZId } from "@formbricks/types/common";
@@ -12,7 +13,6 @@ import {
   isMatrixRowCondition,
   withMatrixConditionIds,
 } from "@formbricks/types/surveys/matrix-conditions";
-import { isPrismaKnownRequestError, isUniqueConstraintError } from "@/lib/utils/prisma-error";
 import { validateInputs } from "@/lib/utils/validate";
 import { QuotaNameTakenError } from "@/modules/ee/quotas/lib/errors";
 
@@ -21,6 +21,7 @@ export const getQuota = reactCache(async (quotaId: string): Promise<TSurveyQuota
     validateInputs([quotaId, ZId]);
 
     const quota = await prisma.surveyQuota.findUnique({
+      omit: { screenedInCount: true },
       where: {
         id: quotaId,
       },
@@ -43,6 +44,7 @@ export const getQuotas = reactCache(async (surveyId: string): Promise<TSurveyQuo
 
   try {
     const quotas = await prisma.surveyQuota.findMany({
+      omit: { screenedInCount: true },
       where: {
         surveyId,
       },
@@ -129,6 +131,7 @@ export const syncQuotaMatrixConditions = async (
 export const createQuota = async (quota: TSurveyQuotaInput): Promise<TSurveyQuota> => {
   try {
     const newQuota = await prisma.surveyQuota.create({
+      omit: { screenedInCount: true },
       data: { ...quota, logic: await withQuotaMatrixIds(quota.logic, { id: quota.surveyId }) },
     });
 
@@ -148,6 +151,7 @@ export const updateQuota = async (quota: TSurveyQuotaInput, id: string): Promise
     // quota onto another tenant's survey, so it is stripped from the update payload.
     const { surveyId: _surveyId, ...quotaData } = quota;
     const updatedQuota = await prisma.surveyQuota.update({
+      omit: { screenedInCount: true },
       where: { id },
       // The survey the stored quota belongs to, never the caller's surveyId (ENG-1749 above).
       data: { ...quotaData, logic: await withQuotaMatrixIds(quotaData.logic, { quotas: { some: { id } } }) },
@@ -168,6 +172,7 @@ export const updateQuota = async (quota: TSurveyQuotaInput, id: string): Promise
 export const deleteQuota = async (quotaId: string): Promise<TSurveyQuota> => {
   try {
     const deletedQuota = await prisma.surveyQuota.delete({
+      omit: { screenedInCount: true },
       where: { id: quotaId },
     });
 

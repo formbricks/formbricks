@@ -1,11 +1,12 @@
 import { describe, expect, test } from "vitest";
 import {
   buildCreativeStatsSearchParams,
+  canChangeCreativeStatus,
   formatClickRate,
   formatStatsRange,
   getRowStatusActions,
+  getStatusChangeMessage,
   getStatusChangeOutcome,
-  getSummaryStatusControl,
   isWaitingForStart,
   toDailyChartRows,
 } from "./summary";
@@ -105,13 +106,9 @@ describe("formatStatsRange", () => {
   });
 });
 
-describe("getSummaryStatusControl", () => {
-  test("lets a writer switch a published creative between Active, Paused and Closed", () => {
-    expect(getSummaryStatusControl({ status: "paused", archivedAt: null }, false)).toEqual({
-      kind: "select",
-      value: "paused",
-      options: ["inProgress", "paused", "completed"],
-    });
+describe("canChangeCreativeStatus", () => {
+  test("lets a writer change a published creative's status", () => {
+    expect(canChangeCreativeStatus({ status: "paused", archivedAt: null }, false)).toBe(true);
   });
 
   test.each([
@@ -123,7 +120,7 @@ describe("getSummaryStatusControl", () => {
     ],
     ["a member who can only read", { status: "inProgress", archivedAt: null }, true],
   ] as const)("only shows the status for %s", (_case, creative, isReadOnly) => {
-    expect(getSummaryStatusControl(creative, isReadOnly)).toEqual({ kind: "pill" });
+    expect(canChangeCreativeStatus(creative, isReadOnly)).toBe(false);
   });
 });
 
@@ -212,5 +209,27 @@ describe("getStatusChangeOutcome", () => {
         displayStatusReason: "surveyNotActive",
       })
     ).toEqual({ kind: "notice", message: "surveyNotActive" });
+  });
+});
+
+describe("getStatusChangeMessage", () => {
+  const active = { kind: "success", message: "active" } as const;
+
+  test("repeats the verb that turned the creative back on", () => {
+    expect(getStatusChangeMessage(active, "paused")).toBe("resumed");
+    expect(getStatusChangeMessage(active, "completed")).toBe("reopened");
+  });
+
+  test("names the outcome when the caller doesn't know the status before", () => {
+    expect(getStatusChangeMessage(active)).toBe("active");
+  });
+
+  test.each([
+    [{ kind: "success", message: "scheduled" }, "paused", "scheduled"],
+    [{ kind: "success", message: "paused" }, "inProgress", "paused"],
+    [{ kind: "success", message: "closed" }, "paused", "closed"],
+    [{ kind: "notice", message: "surveyNotActive" }, "paused", "surveyNotActive"],
+  ] as const)("keeps %o from %s as %s", (outcome, from, message) => {
+    expect(getStatusChangeMessage(outcome, from)).toBe(message);
   });
 });

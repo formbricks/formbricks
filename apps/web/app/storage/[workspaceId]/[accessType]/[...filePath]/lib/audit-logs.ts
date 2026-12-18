@@ -35,6 +35,7 @@ export const logFileDeletion = async ({
     await queueAuditEvent({
       action: "deleted",
       targetType: "file",
+      // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty user id is logged as unknown
       userId: userId || UNKNOWN_DATA, // NOSONAR // We want to check for empty user IDs too
       userType: "user",
       targetId: `${workspaceId}:${accessType}`, // Generic target identifier

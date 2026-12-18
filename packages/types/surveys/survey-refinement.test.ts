@@ -1,6 +1,13 @@
 import { describe, expect, test } from "vitest";
 import { SURVEY_FLOW_FIXTURE_IDS, surveyFlowFixture } from "./test-fixtures/survey-flow-fixture";
-import { type TSurvey, TSurveyQuestionTypeEnum, ZSurvey } from "./types";
+import {
+  type TSurvey,
+  TSurveyQuestionTypeEnum,
+  ZSurvey,
+  getStoredCtaUrlCheck,
+  getZSurvey,
+  getZSurveyCreateInput,
+} from "./types";
 
 /**
  * The survey-level checks of `surveyRefinement` outside logic: the model, block and element labels
@@ -55,6 +62,55 @@ const expectElementIssue = (
 describe("survey refinement (blocks model)", () => {
   test("the fixture is valid", () => {
     expect(issuesOf(surveyFlowFixture)).toEqual([]);
+  });
+
+  test("an import keeps unfinished welcome card translations only while the survey is a draft", () => {
+    const language = (id: string, code: string, isDefault: boolean) => ({
+      default: isDefault,
+      enabled: true,
+      language: {
+        id,
+        code,
+        workspaceId: ids.workspace,
+        alias: null,
+        createdAt: surveyFlowFixture.createdAt,
+        updatedAt: surveyFlowFixture.updatedAt,
+      },
+    });
+    const survey = {
+      name: "Feedback",
+      languages: [language("english", "en-US", true), language("french", "fr-FR", false)],
+      welcomeCard: {
+        enabled: true,
+        headline: { default: "Welcome", "fr-FR": "Bienvenue" },
+        subheader: { default: "Tell us what you think", "fr-FR": "" },
+        buttonLabel: { default: "Start", "fr-FR": "" },
+      },
+      blocks: [
+        {
+          id: ids.blocks.overall,
+          name: "Feedback",
+          elements: [
+            {
+              id: "feedback",
+              type: "openText",
+              headline: { default: "Why?", "fr-FR": "Pourquoi ?" },
+              required: false,
+            },
+          ],
+        },
+      ],
+    };
+    const schema = getZSurveyCreateInput({ importDraft: true });
+    const draft = schema.parse({ ...survey, status: "draft" });
+    expect(draft.languages[1].enabled).toBe(true);
+    expect(draft.welcomeCard.subheader?.["fr-FR"]).toBe("");
+    expect(draft.welcomeCard.buttonLabel?.["fr-FR"]).toBe("");
+
+    const live = schema.safeParse({ ...survey, status: "inProgress" });
+    expect(live.error?.issues.map(({ path }) => path.join("."))).toEqual(
+      expect.arrayContaining(["welcomeCard.welcomeCardSubheader", "welcomeCard.buttonLabel"])
+    );
   });
 
   test("refuses a survey with neither questions nor elements", () => {
@@ -115,6 +171,124 @@ describe("survey refinement (blocks model)", () => {
       "buttonUrl",
       (where) => `Element ${where}: Button URL is required when external button is enabled`
     );
+  });
+
+  test.each(["http://example.com", "HTTPS://EXAMPLE.COM/path", "mailto:hello@example.com", "tel:+123456789"])(
+    "accepts an external CTA with the formatted button URL %s",
+    (buttonUrl) => {
+      const survey = fixtureWith((s) => {
+        const { element } = locate(s, "learn_more");
+        element.buttonExternal = true;
+        element.ctaButtonLabel = i18n("Read more");
+        element.buttonUrl = buttonUrl;
+      });
+      expect(issuesOf(survey)).toEqual([]);
+    }
+  );
+
+  test("refuses an external CTA with a malformed button URL", () => {
+    expectElementIssue(
+      "learn_more",
+      (element) => {
+        element.buttonExternal = true;
+        element.ctaButtonLabel = i18n("Read more");
+        element.buttonUrl = "tel:call-us";
+      },
+      "buttonUrl",
+      (where) => `Element ${where}: tel: link must include a valid phone number`
+    );
+  });
+
+  describe("a CTA URL the stored survey already holds (ENG-2586)", () => {
+    const withCtaUrl = (buttonUrl: string, status: TSurvey["status"] = "inProgress") =>
+      fixtureWith((s) => {
+        s.status = status;
+        const { element } = locate(s, "learn_more");
+        element.buttonExternal = true;
+        element.ctaButtonLabel = i18n("Read more");
+        element.buttonUrl = buttonUrl;
+      });
+    const issuesAgainst = (survey: TSurvey, stored: TSurvey) =>
+      (
+        getZSurvey({ isStoredCtaUrl: getStoredCtaUrlCheck(stored, survey.status) }).safeParse(survey).error
+          ?.issues ?? []
+      ).map(({ path }) => path.join("."));
+    const urlPath = () => {
+      const { blockIndex, elementIndex } = locate(surveyFlowFixture, "learn_more");
+      return `blocks.${String(blockIndex)}.elements.${String(elementIndex)}.buttonUrl`;
+    };
+
+    test("keeps an unchanged stored URL that fails today's format check", () => {
+      const stored = withCtaUrl("mailto:support");
+      expect(issuesAgainst(withCtaUrl("mailto:support"), stored)).toEqual([]);
+    });
+
+    test("refuses a changed URL", () => {
+      const stored = withCtaUrl("mailto:support");
+      expect(issuesAgainst(withCtaUrl("mailto:help"), stored)).toContain(urlPath());
+    });
+
+    test("refuses the stored URL moved onto another element", () => {
+      const stored = withCtaUrl("mailto:support");
+      const survey = withCtaUrl("mailto:support");
+      locate(survey, "learn_more").element.id = "learn_more_copy";
+      expect(issuesAgainst(survey, stored)).toContain(urlPath());
+    });
+
+    test("refuses it when the save publishes a draft", () => {
+      const stored = withCtaUrl("mailto:support", "draft");
+      expect(issuesAgainst(withCtaUrl("mailto:support", "inProgress"), stored)).toContain(urlPath());
+    });
+
+    test("keeps it on a draft saved as a draft", () => {
+      const stored = withCtaUrl("mailto:support", "draft");
+      expect(issuesAgainst(withCtaUrl("mailto:support", "draft"), stored)).toEqual([]);
+    });
+
+    test("still refuses an unsafe scheme the stored survey holds", () => {
+      const stored = withCtaUrl("javascript:alert(1)");
+      expect(issuesAgainst(withCtaUrl("javascript:alert(1)"), stored)).toContain(urlPath());
+    });
+
+    describe("on a survey stored in the v1 questions model", () => {
+      const withQuestionUrl = (buttonUrl: string, status: TSurvey["status"] = "inProgress") =>
+        ({
+          ...structuredClone(surveyFlowFixture),
+          status,
+          blocks: [],
+          endings: [],
+          questions: [
+            {
+              id: "learn_more",
+              type: "cta",
+              headline: i18n("Learn more"),
+              required: false,
+              buttonExternal: true,
+              buttonUrl,
+              buttonLabel: i18n("Read more"),
+            },
+          ],
+        }) as unknown as TSurvey;
+      const questionUrlIssues = (survey: TSurvey, stored: TSurvey) =>
+        issuesAgainst(survey, stored).filter((path) => path === "questions.0.buttonUrl");
+
+      test("keeps an unchanged stored URL", () => {
+        const stored = withQuestionUrl("mailto:support");
+        expect(questionUrlIssues(withQuestionUrl("mailto:support"), stored)).toEqual([]);
+      });
+
+      test("refuses a changed URL, a draft publish and an unsafe scheme", () => {
+        expect(
+          questionUrlIssues(withQuestionUrl("mailto:help"), withQuestionUrl("mailto:support"))
+        ).toHaveLength(1);
+        expect(
+          questionUrlIssues(withQuestionUrl("mailto:support"), withQuestionUrl("mailto:support", "draft"))
+        ).toHaveLength(1);
+        expect(
+          questionUrlIssues(withQuestionUrl("javascript:alert(1)"), withQuestionUrl("javascript:alert(1)"))
+        ).toHaveLength(1);
+      });
+    });
   });
 
   describe("Maximum ranked (ENG-7428)", () => {
@@ -319,6 +493,32 @@ describe("survey refinement (questions model)", () => {
     expect(issuesOf(survey)).toContainEqual({
       path: "blocks",
       message: "Survey cannot have both questions and blocks. Use one model.",
+    });
+  });
+
+  test.each(["http://example.com", "mailto:hello@example.com", "tel:+123456789"])(
+    "accepts a CTA question with the formatted button URL %s",
+    (buttonUrl) => {
+      const survey = legacy({
+        type: TSurveyQuestionTypeEnum.CTA,
+        buttonExternal: true,
+        buttonUrl,
+        ctaButtonLabel: i18n("Open"),
+      });
+      expect(issuesOf(survey)).toEqual([]);
+    }
+  );
+
+  test("refuses a CTA question with a malformed button URL", () => {
+    const survey = legacy({
+      type: TSurveyQuestionTypeEnum.CTA,
+      buttonExternal: true,
+      buttonUrl: "tel:call-us",
+      ctaButtonLabel: i18n("Open"),
+    });
+    expect(issuesOf(survey)).toContainEqual({
+      path: "questions.1.buttonUrl",
+      message: "Question 2: tel: link must include a valid phone number",
     });
   });
 });

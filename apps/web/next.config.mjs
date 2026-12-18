@@ -26,6 +26,14 @@ const nextConfig = {
   allowedDevOrigins: process.env.NODE_ENV === "production" ? undefined : LOOPBACK_HOSTS,
   basePath: process.env.BASE_PATH || undefined,
   output: "standalone",
+  // Inline a server-only constant. A release must never opt in via runtime environment variables.
+  compiler: {
+    defineServer: {
+      FORMBRICKS_DEVELOPMENT_LICENSES:
+        require("./package.json").version === "0.0.0" &&
+        (process.env.NODE_ENV === "development" || process.env.E2E_TESTING === "1"),
+    },
+  },
   // `pnpm build` runs type generation and every bounded TypeScript scope first. Repeating the
   // same source as one Next.js type-checking program exhausts the supported 8 GB build heap.
   typescript: { ignoreBuildErrors: true },
@@ -88,6 +96,10 @@ const nextConfig = {
     ],
   },
   turbopack: {},
+  // Memoizes components and hooks at build time (ENG-1271). A component it cannot prove safe is left as
+  // written. The react/* rules in oxlint.config.ts check the assumptions it makes about the rest.
+  // The memoization guarantee is pinned because its default can change between compiler versions.
+  reactCompiler: { environment: { enablePreserveExistingMemoizationGuarantees: true } },
   experimental: {
     // With patches/next@16.4.5.patch applied, Next clones no request body for proxy.ts or for an external
     // rewrite such as the PostHog /ingest proxy (ENG-3972), so this only bounds the body Next hands an

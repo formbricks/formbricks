@@ -96,7 +96,7 @@ describe("twoFactorVerifyBeforeHandler", () => {
       const ctx = hookContext("/two-factor/verify-totp", { code: await currentCode() }, "user_1", 0);
       const read = ctx.context.internalAdapter.findVerificationValue;
       const defaultRead = read.getMockImplementation()!;
-      read.mockImplementationOnce(defaultRead).mockImplementationOnce(async () => null);
+      read.mockImplementationOnce(defaultRead).mockResolvedValueOnce(null);
 
       expect(await twoFactorVerifyBeforeHandler(ctx)).toBeUndefined();
       expect(read).toHaveBeenCalledWith("2fa-attempts-2fa-identifier");

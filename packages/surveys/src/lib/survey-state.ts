@@ -17,6 +17,7 @@ export class SurveyState {
   userId: string | null = null;
   contactId: string | null = null;
   surveyId: string;
+  restoredFromProgress = false;
   shouldCreateResponseFromState = false;
   responseAcc: TResponseUpdate = { finished: false, data: {}, ttc: {}, variables: {} };
   singleUseId: string | null;
@@ -54,7 +55,7 @@ export class SurveyState {
       pinAuthToken: this.pinAuthToken,
       inviteToken: this.inviteToken,
     });
-    copyInstance.responseId = this.responseId;
+    copyInstance.restoredFromProgress = this.restoredFromProgress;
     copyInstance.responseAcc = this.responseAcc;
     return copyInstance;
   }
@@ -143,6 +144,7 @@ export class SurveyState {
    */
   clear() {
     this.responseId = null;
+    this.restoredFromProgress = false;
     this.shouldCreateResponseFromState = false;
     this.responseAcc = { finished: false, data: {}, ttc: {}, variables: {} };
   }

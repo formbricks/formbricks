@@ -2,13 +2,14 @@
 
 import { CheckIcon, LayoutGridIcon, OctagonMinusIcon } from "lucide-react";
 import { useState } from "react";
-import { Controller, type UseFormReturn } from "react-hook-form";
+import { Controller, type UseFormReturn, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import type { TWorkspaceStyling } from "@formbricks/types/workspace";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { AdvancedOptionToggle } from "@/modules/ui/components/advanced-option-toggle";
 import { Alert, AlertDescription, AlertTitle } from "@/modules/ui/components/alert";
 import { Button } from "@/modules/ui/components/button";
+import { EditorPanel } from "@/modules/ui/components/editor-panel";
 import { MultiSelect } from "@/modules/ui/components/multi-select";
 import { Skeleton } from "@/modules/ui/components/skeleton";
 import { TabToggle } from "@/modules/ui/components/tab-toggle";
@@ -16,7 +17,6 @@ import { useBrandKitWorkspaces } from "../../hooks/use-brand-kits";
 import { getInUseLines } from "../../lib/display";
 import type { TBrandKitUsage } from "../../lib/kit-errors";
 import type { TBrandKit, TBrandKitAvailabilityInput, TBrandKitWorkspaceRow } from "../../types";
-import { StylePanel } from "./style-panel";
 
 interface SettingsTabProps {
   organizationId: string;
@@ -44,11 +44,12 @@ export const SettingsTab = ({
   const { t } = useTranslation();
   const [openPanels, setOpenPanels] = useState({ workspaces: true, overrides: true });
   const rowsQuery = useBrandKitWorkspaces({ organizationId, brandKitId: kit.id });
-  const isLocked = form.watch("allowStyleOverwrite") === false;
+  // useWatch, not watch(): the React Compiler caches a watch() call on a form passed in as a prop.
+  const isLocked = useWatch({ control: form.control, name: "allowStyleOverwrite" }) === false;
 
   return (
     <>
-      <StylePanel
+      <EditorPanel
         title={t("workspace.settings.brand_kits.editor.workspaces")}
         icon={LayoutGridIcon}
         open={openPanels.workspaces}
@@ -83,13 +84,18 @@ export const SettingsTab = ({
             availabilityInUse={availabilityInUse}
           />
         )}
-      </StylePanel>
+      </EditorPanel>
 
-      <StylePanel
+      <EditorPanel
         title={t("workspace.look.survey_overrides")}
         icon={isLocked ? OctagonMinusIcon : CheckIcon}
         open={openPanels.overrides}
-        onOpenChange={(open) => setOpenPanels((current) => ({ ...current, overrides: open }))}>
+        onOpenChange={(open) => setOpenPanels((current) => ({ ...current, overrides: open }))}
+        summary={
+          isLocked
+            ? t("workspace.settings.brand_kits.editor.summary_overrides_locked")
+            : t("workspace.settings.brand_kits.editor.summary_overrides_allowed")
+        }>
         <Controller
           control={form.control}
           name="allowStyleOverwrite"
@@ -104,7 +110,7 @@ export const SettingsTab = ({
             />
           )}
         />
-      </StylePanel>
+      </EditorPanel>
     </>
   );
 };

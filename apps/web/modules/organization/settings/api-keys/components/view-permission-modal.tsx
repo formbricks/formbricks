@@ -214,7 +214,7 @@ export const ViewPermissionModal = ({
             disabled={isSubmitDisabled() || isUpdating}
             loading={isUpdating}
             onClick={handleSubmit(updateApiKey)}>
-            {t("common.update")}
+            {t("common.save")}
           </Button>
         </DialogFooter>
       </DialogContent>

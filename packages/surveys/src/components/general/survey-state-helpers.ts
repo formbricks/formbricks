@@ -19,6 +19,7 @@ export const restoreSurveyStateFromSnapshot = (
     currentVariables: TResponseVariables;
   }
 ): void => {
+  surveyState.restoredFromProgress = true;
   if (snapshot.responseId) surveyState.updateResponseId(snapshot.responseId);
   if (snapshot.displayId) surveyState.updateDisplayId(snapshot.displayId);
   if (snapshot.userId) surveyState.updateUserId(snapshot.userId);

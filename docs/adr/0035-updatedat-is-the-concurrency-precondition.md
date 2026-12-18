@@ -4,7 +4,7 @@ A survey PATCH that sends back the `updatedAt` it read is applied only if the su
 
 ## Considered Options
 
-- **A `revision` field with `ETag` / `If-Match` and 412**: the standard HTTP shape, and still the intended future for headers, but it needs a column every write path bumps.
+- **A `revision` field with `ETag` / `If-Match` and 412**: the standard HTTP shape, but it needs a column every write path bumps.
 - **Hard locks**: stale locks from abandoned tabs, blocked automations, and an unlock flow to build.
 
 ## Consequences

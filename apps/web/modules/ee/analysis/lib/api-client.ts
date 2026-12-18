@@ -1,9 +1,6 @@
 import type { TChartConfig, TChartQuery } from "@formbricks/types/analysis";
 import type { TV3ChartData, TV3ChartFieldCatalog, TV3ChartResource } from "@/app/api/v3/charts/lib/resources";
 import type {
-  TV3DashboardChartData,
-  TV3DashboardFilterFields,
-  TV3DashboardFilterValues,
   TV3DashboardListItem,
   TV3DashboardResource,
   TV3DashboardWidget,
@@ -15,23 +12,35 @@ import {
   sendApiRequest,
 } from "@/modules/api/lib/internal-api-client";
 import { V3ApiError } from "@/modules/api/lib/v3-client";
+import type { TLockedDashboardFilter } from "@/modules/ee/analysis/dashboards/lib/dashboard-filters";
+import type { AnalyticsResponse, TChartType, TDashboardWidget } from "@/modules/ee/analysis/types/analysis";
 import {
-  type TDashboardFilterState,
-  appendFilterParams,
-} from "@/modules/ee/analysis/dashboards/lib/dashboard-filter-state";
-import type {
-  TDashboardFilter,
-  TLockedDashboardFilter,
-} from "@/modules/ee/analysis/dashboards/lib/dashboard-filters";
-import { DEFAULT_IMAGE_CONTENT } from "@/modules/ee/analysis/dashboards/lib/widget-blocks";
-import type {
-  AnalyticsResponse,
-  TChartDataRow,
-  TChartType,
-  TChartWithCreator,
-  TDashboardPage,
-  TDashboardWidget,
-} from "@/modules/ee/analysis/types/analysis";
+  type TAppChart,
+  type TAppChartData,
+  type TChartDateRangeInput,
+  dateRangeSearchParams,
+  toAppChart,
+  toAppChartData,
+} from "./chart-resources";
+import {
+  DASHBOARDS_PATH,
+  type TAppDashboard,
+  dashboardPath,
+  requireAppWidget,
+  toAppDashboard,
+} from "./dashboard-reads";
+
+export { type TAppChart, type TAppChartData, type TChartDateRangeInput, toAppChart } from "./chart-resources";
+export {
+  type TAppDashboard,
+  type TAppDashboardChartData,
+  VIEW_AS_PARAM,
+  getDashboard,
+  getDashboardChartData,
+  listDashboardFilterFields,
+  listDashboardFilterValues,
+  toAppDashboard,
+} from "./dashboard-reads";
 
 /**
  * The app's client for the public chart and dashboard API (ADR 0002: the app goes through the same
@@ -40,51 +49,11 @@ import type {
  */
 
 const CHARTS_PATH = "/api/v3/charts";
-const DASHBOARDS_PATH = "/api/v3/dashboards";
-
-/** The query parameter View as (ENG-7484) is carried in, on the dashboard page and on its reads. */
-export const VIEW_AS_PARAM = "viewAs";
-
-/**
- * The member an Owner or Manager is viewing the dashboard as, from the page's URL, or `null`. Only the
- * dashboard reads carry it; the server refuses it on anything else. Starting or stopping View as reloads
- * the page, so no read cached for one viewer is ever shown for another.
- */
-export const getViewAsUserId = (): string | null =>
-  typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get(VIEW_AS_PARAM);
-
-/** `url` with the page's View as member, if any. */
-const withViewAs = (url: string): string => {
-  const viewAs = getViewAsUserId();
-  if (!viewAs) return url;
-  return `${url}${url.includes("?") ? "&" : "?"}${VIEW_AS_PARAM}=${encodeURIComponent(viewAs)}`;
-};
-
 /** A problem's `details` are typed `unknown`; the operations that set them put a JSON object there. */
 const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 export type TV3ListPage<T> = TApiListPage<T>;
-
-/**
- * A chart as the app's components use it. The public resource names its Feedback Dataset `datasetId`;
- * the builder and the rest of the analysis module still call it `feedbackDirectoryId`, so the translation
- * happens once, here at the boundary, instead of in every component.
- */
-export type TAppChart = TChartWithCreator & { dashboards: TV3ChartResource["dashboards"] };
-
-export const toAppChart = (resource: TV3ChartResource): TAppChart => ({
-  id: resource.id,
-  name: resource.name,
-  type: resource.type,
-  query: resource.query,
-  config: resource.config,
-  feedbackDirectoryId: resource.datasetId,
-  createdAt: new Date(resource.createdAt),
-  updatedAt: new Date(resource.updatedAt),
-  creator: resource.creator,
-  dashboards: resource.dashboards,
-});
 
 export type TChartListFilters = { nameContains?: string; datasetId?: string };
 
@@ -124,31 +93,6 @@ export const listCharts = async ({
 
 export const getChart = async (chartId: string, signal?: AbortSignal): Promise<TAppChart> =>
   toAppChart(await getApiData<TV3ChartResource>(`${CHARTS_PATH}/${encodeURIComponent(chartId)}`, { signal }));
-
-/** A chart query's result as the renderers take it. */
-export type TAppChartData = {
-  rows: TChartDataRow[];
-  /** Absent rather than empty, as the renderers expect: an empty map would still read as "present". */
-  optionLabels?: Record<string, string>;
-  fieldLabels?: Record<string, string>;
-  memberLabels?: Record<string, string>;
-  /** The query as it ran, after option grouping: what the rows' keys follow. */
-  query: TChartQuery;
-};
-
-const presentOrUndefined = (labels: Record<string, string> | undefined) =>
-  labels && Object.keys(labels).length > 0 ? labels : undefined;
-
-const toAppChartData = (data: TV3ChartData): TAppChartData => ({
-  rows: data.rows,
-  optionLabels: presentOrUndefined(data.optionLabels),
-  fieldLabels: presentOrUndefined(data.fieldLabels),
-  memberLabels: presentOrUndefined(data.memberLabels),
-  query: data.query,
-});
-
-/** A date range to read a chart for: a preset, `all-time`, or two ISO calendar dates. */
-export type TChartDateRangeInput = string | { from: string; to: string };
 
 /** Run an unsaved chart. Not a mutation — it saves nothing — so it takes the caller's abort signal. */
 export const previewChart = async ({
@@ -211,88 +155,6 @@ export const updateChart = async (chartId: string, update: Partial<TChartWriteIn
       body: update,
     })
   );
-
-/** A date range as the data route's query string spells it. */
-const dateRangeSearchParams = (dateRange?: TChartDateRangeInput): URLSearchParams => {
-  if (dateRange === undefined) return new URLSearchParams();
-  return typeof dateRange === "string"
-    ? new URLSearchParams({ dateRange })
-    : new URLSearchParams({ from: dateRange.from, to: dateRange.to });
-};
-
-/** A chart's rows read through its dashboard, and the picked filters its dataset cannot be narrowed by. */
-export type TAppDashboardChartData = TAppChartData & {
-  unfilterableFilters: TV3DashboardChartData["unfilterableFilters"];
-};
-
-/** The dashboard date range and filters a dashboard-bound read is set to. */
-const dashboardReadParams = (
-  dateRange: TChartDateRangeInput | undefined,
-  filters: readonly TDashboardFilterState[] | undefined
-): URLSearchParams => appendFilterParams(dateRangeSearchParams(dateRange), filters ?? []);
-
-/**
- * A widget's rows through its dashboard (ADR-0002): the dashboard date range replaces the chart's own, and
- * each filter is ANDed onto its saved filters.
- */
-export const getDashboardChartData = async ({
-  dashboardId,
-  chartId,
-  dateRange,
-  filters,
-  signal,
-}: {
-  dashboardId: string;
-  chartId: string;
-  dateRange?: TChartDateRangeInput;
-  filters?: readonly TDashboardFilterState[];
-  signal?: AbortSignal;
-}): Promise<TAppDashboardChartData> => {
-  const search = dashboardReadParams(dateRange, filters).toString();
-  const base = `${dashboardPath(dashboardId)}/charts/${encodeURIComponent(chartId)}/data`;
-  const data = await getApiData<TV3DashboardChartData>(withViewAs(search ? `${base}?${search}` : base), {
-    signal,
-  });
-  return { ...toAppChartData(data), unfilterableFilters: data.unfilterableFilters };
-};
-
-/**
- * Up to 100 values a field offers on a dashboard, narrowed by the date range, the `filters` already applied
- * and `search`. The field is asked as the first filter of the request, `f1`, with no values of its own.
- */
-export const listDashboardFilterValues = async ({
-  dashboardId,
-  field,
-  operator,
-  dateRange,
-  filters,
-  search,
-  signal,
-}: {
-  dashboardId: string;
-  field: string;
-  operator: TDashboardFilter["operator"];
-  dateRange?: TChartDateRangeInput;
-  filters?: readonly TDashboardFilterState[];
-  search?: string;
-  signal?: AbortSignal;
-}): Promise<TV3DashboardFilterValues> => {
-  const params = dashboardReadParams(dateRange, [{ field, operator, values: [] }, ...(filters ?? [])]);
-  if (search) params.set("search", search);
-  const query = params.toString();
-  const base = `${dashboardPath(dashboardId)}/filters/f1/values`;
-  return getApiData<TV3DashboardFilterValues>(withViewAs(query ? `${base}?${query}` : base), { signal });
-};
-
-/**
- * The embedded-data fields a filter on the dashboard can use: the keys of the Feedback Datasets its charts
- * read. A dashboard-bound read, so it answers a Dashboard viewer too, whom the field catalog refuses.
- */
-export const listDashboardFilterFields = async (
-  dashboardId: string,
-  signal?: AbortSignal
-): Promise<TV3DashboardFilterFields> =>
-  getApiData<TV3DashboardFilterFields>(withViewAs(`${dashboardPath(dashboardId)}/filter-fields`), { signal });
 
 /** A saved chart's rows, for its own date range or a requested one that narrows it. */
 export const getChartData = async ({
@@ -359,78 +221,6 @@ const toAppDashboardListItem = (item: TV3DashboardListItem): TAppDashboardListIt
   updatedAt: new Date(item.updatedAt),
 });
 
-/**
- * A dashboard as the page renders it. `updatedAt` stays the server's ISO string: it is what a full save
- * sends back for the stale-check, and a round trip through `Date` would be one more place to lose it.
- */
-export type TAppDashboard = Pick<TV3DashboardResource, "id" | "workspaceId" | "name" | "updatedAt"> & {
-  filters: TLockedDashboardFilter[];
-  /** In tab order. */
-  pages: TDashboardPage[];
-  widgets: TDashboardWidget[];
-  /** What the reader's Dashboard Viewer access leaves them (ENG-7478); only on a dashboard read. */
-  viewerAccess?: NonNullable<TV3DashboardResource["viewerAccess"]>;
-};
-
-/**
- * A widget as the page renders it, narrowed by kind. A chart widget whose chart did not come back (a row
- * the API could not read whole) is dropped by the caller rather than drawn without one.
- */
-const toAppDashboardWidget = (dashboardId: string, widget: TV3DashboardWidget): TDashboardWidget | null => {
-  const base = {
-    id: widget.id,
-    dashboardId,
-    pageId: widget.pageId,
-    layout: widget.layout,
-    order: widget.order,
-  };
-  switch (widget.kind) {
-    case "chart":
-      return widget.chart && widget.chartId
-        ? { ...base, kind: "chart", chartId: widget.chartId, chart: toAppChart(widget.chart), content: null }
-        : null;
-    case "image":
-      return {
-        ...base,
-        kind: "image",
-        chartId: null,
-        chart: null,
-        content: widget.content && "fit" in widget.content ? widget.content : { ...DEFAULT_IMAGE_CONTENT },
-      };
-    case "text":
-      return {
-        ...base,
-        kind: "text",
-        chartId: null,
-        chart: null,
-        content:
-          widget.content && "headline" in widget.content ? widget.content : { headline: "", description: "" },
-      };
-    case "separator":
-      return { ...base, kind: "separator", chartId: null, chart: null, content: null };
-  }
-};
-
-const requireAppWidget = (dashboardId: string, widget: TV3DashboardWidget): TDashboardWidget => {
-  const app = toAppDashboardWidget(dashboardId, widget);
-  if (!app) throw new Error("The widget has no chart.");
-  return app;
-};
-
-export const toAppDashboard = (resource: TV3DashboardResource): TAppDashboard => ({
-  id: resource.id,
-  workspaceId: resource.workspaceId,
-  name: resource.name,
-  updatedAt: resource.updatedAt,
-  filters: resource.filters,
-  pages: resource.pages,
-  viewerAccess: resource.viewerAccess,
-  widgets: resource.widgets.flatMap((widget) => {
-    const app = toAppDashboardWidget(resource.id, widget);
-    return app ? [app] : [];
-  }),
-});
-
 export type TDashboardListFilters = { nameContains?: string; chartId?: string };
 
 export const listDashboards = async ({
@@ -455,18 +245,6 @@ export const listDashboards = async ({
   const page = await getApiPage<TV3DashboardListItem>(`${DASHBOARDS_PATH}?${params.toString()}`, { signal });
   return { data: page.data.map(toAppDashboardListItem), meta: page.meta };
 };
-
-export const getDashboard = async (dashboardId: string, signal?: AbortSignal): Promise<TAppDashboard> =>
-  toAppDashboard(
-    await getApiData<TV3DashboardResource>(
-      withViewAs(`${DASHBOARDS_PATH}/${encodeURIComponent(dashboardId)}`),
-      {
-        signal,
-      }
-    )
-  );
-
-const dashboardPath = (dashboardId: string) => `${DASHBOARDS_PATH}/${encodeURIComponent(dashboardId)}`;
 
 export const createDashboard = async ({
   workspaceId,

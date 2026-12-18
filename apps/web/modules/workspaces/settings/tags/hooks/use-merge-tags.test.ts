@@ -43,7 +43,9 @@ describe("useMergeTags", () => {
     result.current.mutate({ tagId: "cltt1234567890123456789012", newTagId: "clyy1234567890123456789012" });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(vi.mocked(global.fetch).mock.calls[0][0]).toBe("/api/v3/tags/cltt1234567890123456789012/merge");
+    expect(vi.mocked(global.fetch).mock.calls[0][0]).toBe(
+      "/api/internal/tags/cltt1234567890123456789012/merge"
+    );
     expect(vi.mocked(global.fetch).mock.calls[0][1]).toMatchObject({ method: "POST" });
     // The exact tuple matters: a key that does not match `useTags` leaves the table showing stale rows,
     // which is the whole reason this replaced `router.refresh()`.

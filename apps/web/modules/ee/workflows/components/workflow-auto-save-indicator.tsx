@@ -12,7 +12,7 @@ import {
   workflowLastSavedAtAtom,
   workflowSaveErrorAtom,
 } from "@/modules/ee/workflows/state/editor";
-import { InfoTooltipRenderer } from "@/modules/ui/components/info-tooltip";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 
 const SAVED_FLASH_MS = 3000;
 
@@ -103,7 +103,7 @@ export const WorkflowAutoSaveIndicator = () => {
   const hasTooltip = hasFailed || isBlocked;
 
   return (
-    <InfoTooltipRenderer shouldRender={hasTooltip} tooltipContent={tooltipContent}>
+    <TooltipRenderer shouldRender={hasTooltip} tooltipContent={tooltipContent}>
       {/* A live region because this pill is the whole report: autosave never toasts, so a failure
           that is only a colour change is a failure nobody is told about. Polite, not assertive —
           it should not interrupt someone mid-edit. The detail rides along as screen-reader-only
@@ -118,6 +118,6 @@ export const WorkflowAutoSaveIndicator = () => {
         {label}
         {hasTooltip ? <span className="sr-only">. {tooltipContent}</span> : null}
       </output>
-    </InfoTooltipRenderer>
+    </TooltipRenderer>
   );
 };

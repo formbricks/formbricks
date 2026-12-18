@@ -66,6 +66,7 @@ const isSameHost = (origin: string, headers: Headers): boolean => {
   }
   if (!originHost) return false;
   const forwardedHost = headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty forwarded host falls back to the Host header
   return originHost === (forwardedHost || headers.get("host") || "").toLowerCase();
 };
 

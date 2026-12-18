@@ -23,10 +23,7 @@ describe("Services", () => {
       } as unknown as PrismaSurveyFindFirst);
 
       const result = await fetchWorkspaceId("response-id", true);
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toEqual({ workspaceId: "workspace-id" });
-      }
+      expect(result).toEqual({ ok: true, data: { workspaceId: "workspace-id" } });
     });
 
     test("should return workspaceId for surveyId", async () => {
@@ -36,50 +33,35 @@ describe("Services", () => {
       } as unknown as PrismaSurveyFindFirst);
 
       const result = await fetchWorkspaceId("survey-id", false);
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toEqual({ workspaceId: "workspace-id" });
-      }
+      expect(result).toEqual({ ok: true, data: { workspaceId: "workspace-id" } });
     });
 
     test("should return error if response is not found", async () => {
       vi.mocked(prisma.survey.findFirst).mockResolvedValue(null);
 
       const result = await fetchWorkspaceId("invalid-id", true);
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect((result.error as { type: string }).type).toBe("not_found");
-      }
+      expect(result).toMatchObject({ ok: false, error: { type: "not_found" } });
     });
 
     test("should return error if survey is not found", async () => {
       vi.mocked(prisma.survey.findFirst).mockResolvedValue(null);
 
       const result = await fetchWorkspaceId("invalid-id", false);
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect((result.error as { type: string }).type).toBe("not_found");
-      }
+      expect(result).toMatchObject({ ok: false, error: { type: "not_found" } });
     });
 
     test("should return internal_server_error if prisma query fails for responseId", async () => {
       vi.mocked(prisma.survey.findFirst).mockRejectedValue(new Error("Internal server error"));
 
       const result = await fetchWorkspaceId("response-id", true);
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect((result.error as { type: string }).type).toBe("internal_server_error");
-      }
+      expect(result).toMatchObject({ ok: false, error: { type: "internal_server_error" } });
     });
 
     test("should return internal_server_error if prisma query fails for surveyId", async () => {
       vi.mocked(prisma.survey.findFirst).mockRejectedValue(new Error("Internal server error"));
 
       const result = await fetchWorkspaceId("survey-id", false);
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect((result.error as { type: string }).type).toBe("internal_server_error");
-      }
+      expect(result).toMatchObject({ ok: false, error: { type: "internal_server_error" } });
     });
   });
 
@@ -90,10 +72,7 @@ describe("Services", () => {
         { workspaceId: "ws-2" },
       ] as unknown as PrismaSurveyFindMany);
       const result = await fetchWorkspaceIdFromSurveyIds(["survey1", "survey2"]);
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toEqual(["ws-1", "ws-2"]);
-      }
+      expect(result).toEqual({ ok: true, data: ["ws-1", "ws-2"] });
     });
 
     test("should return not_found error if any survey is missing", async () => {
@@ -101,19 +80,13 @@ describe("Services", () => {
         { workspaceId: "ws-1" },
       ] as unknown as PrismaSurveyFindMany);
       const result = await fetchWorkspaceIdFromSurveyIds(["survey1", "survey2"]);
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect((result.error as { type: string }).type).toBe("not_found");
-      }
+      expect(result).toMatchObject({ ok: false, error: { type: "not_found" } });
     });
 
     test("should return internal_server_error if prisma query fails", async () => {
       vi.mocked(prisma.survey.findMany).mockRejectedValue(new Error("Query failed"));
       const result = await fetchWorkspaceIdFromSurveyIds(["survey1", "survey2"]);
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect((result.error as { type: string }).type).toBe("internal_server_error");
-      }
+      expect(result).toMatchObject({ ok: false, error: { type: "internal_server_error" } });
     });
   });
 });

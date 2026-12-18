@@ -85,6 +85,21 @@ describe("Contact Survey Link", () => {
     });
   });
 
+  describe("buildContactSurveyLink", () => {
+    test("builds the link, single-use params included, from the given survey", () => {
+      const result = contactSurveyLink.buildContactSurveyLink(mockContactId, {
+        id: mockSurveyId,
+        singleUse: { enabled: true, isEncrypted: true },
+      });
+
+      expect(mockedGenerateSurveySingleUseLinkParams).toHaveBeenCalledWith(mockSurveyId, true);
+      expect(result).toEqual({
+        ok: true,
+        data: `${getPublicDomain()}/c/${mockToken}?suId=single-use-id&suToken=signed-token`,
+      });
+    });
+  });
+
   describe("getContactSurveyLink", () => {
     test("creates a survey link with encrypted contact and survey IDs", async () => {
       const result = await contactSurveyLink.getContactSurveyLink(mockContactId, mockSurveyId);

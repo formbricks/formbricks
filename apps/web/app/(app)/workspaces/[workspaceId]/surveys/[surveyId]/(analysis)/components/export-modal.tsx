@@ -413,6 +413,7 @@ const ExportModalBody = ({
       case "total":
         return t("workspace.surveys.export.count_total", { count: part.count });
     }
+    throw new Error("Unhandled export count part", { cause: part satisfies never });
   };
 
   const visibleAdvanced = EXPORT_ADVANCED_OPTIONS.filter((option) =>

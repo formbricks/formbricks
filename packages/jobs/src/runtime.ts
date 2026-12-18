@@ -45,6 +45,18 @@ const getSingleWorkerQueueConcurrency = (
     [WORKFLOW_RUNS_QUEUE_NAME]: workflowRunsConcurrency,
   }) as Record<TSingleWorkerQueueName, number>;
 
+/**
+ * The host's hooks on worker events, for its metrics: this package records none itself. Each gets the
+ * queue the worker serves, never a job id. A hook that throws is ignored, so it can never change what
+ * happens to a job.
+ */
+export interface JobsRuntimeWorkerEventHooks {
+  /** A job attempt on `queueName` completed or failed. */
+  onJobFinished?: (queueName: TJobsQueueName) => void;
+  /** BullMQ found a job on `queueName` stalled: its lock expired while it was active. */
+  onJobStalled?: (queueName: TJobsQueueName) => void;
+}
+
 export interface JobsRuntimeOptions {
   redisUrl: string;
   /** The embedding HTTP server owns shutdown when false. */
@@ -60,6 +72,7 @@ export interface JobsRuntimeOptions {
    */
   isStopping?: () => boolean;
   jobHandlerOverrides?: JobHandlerOverrides;
+  workerEventHooks?: JobsRuntimeWorkerEventHooks;
 }
 
 export interface JobsRuntimeHandle {
@@ -90,7 +103,30 @@ const getPositiveInteger = (value: number, label: string): number => {
   return value;
 };
 
-const registerWorkerLogging = (worker: Worker, queueName: TJobsQueueName, workerNumber: number): void => {
+const callHook = (hook: ((queueName: TJobsQueueName) => void) | undefined, queueName: TJobsQueueName) => {
+  try {
+    hook?.(queueName);
+  } catch {
+    // A host's telemetry never changes what happens to a job.
+  }
+};
+
+/** The stalled job's name, read back by id; undefined when it is gone or Redis can't be read. */
+const getJobName = async (queue: Queue | undefined, jobId: string): Promise<string | undefined> => {
+  try {
+    return (await queue?.getJob(jobId))?.name;
+  } catch {
+    return undefined;
+  }
+};
+
+const registerWorkerLogging = (
+  worker: Worker,
+  queueName: TJobsQueueName,
+  workerNumber: number,
+  queue: Queue | undefined,
+  hooks: JobsRuntimeWorkerEventHooks | undefined
+): void => {
   worker.on("error", (error) => {
     logger.error({ err: error, queueName, workerNumber }, "BullMQ worker error");
   });
@@ -107,6 +143,16 @@ const registerWorkerLogging = (worker: Worker, queueName: TJobsQueueName, worker
       },
       "BullMQ job failed"
     );
+    callHook(hooks?.onJobFinished, queueName);
+  });
+
+  // BullMQ moves a stalled job back to waiting (or fails it past `maxStalledCount`): its worker died or
+  // blocked the event loop past the lock. The event carries only the id.
+  worker.on("stalled", (jobId) => {
+    callHook(hooks?.onJobStalled, queueName);
+    void getJobName(queue, jobId).then((jobName) => {
+      logger.warn({ jobId, jobName, queueName, workerNumber }, "BullMQ job stalled");
+    });
   });
 
   worker.on("completed", (job) => {
@@ -120,6 +166,7 @@ const registerWorkerLogging = (worker: Worker, queueName: TJobsQueueName, worker
       },
       "BullMQ job completed"
     );
+    callHook(hooks?.onJobFinished, queueName);
   });
 };
 
@@ -132,6 +179,7 @@ export const startJobsRuntime = async ({
   workflowRunsConcurrency = DEFAULT_WORKFLOW_RUNS_CONCURRENCY,
   isStopping: isHostStopping,
   jobHandlerOverrides,
+  workerEventHooks,
 }: JobsRuntimeOptions): Promise<JobsRuntimeHandle> => {
   const resolvedConcurrency = getPositiveInteger(concurrency, "BullMQ worker concurrency");
   const resolvedWorkerCount = getPositiveInteger(workerCount, "BullMQ worker count");
@@ -262,7 +310,7 @@ export const startJobsRuntime = async ({
       }
     );
 
-    registerWorkerLogging(worker, queueName, workerNumber);
+    registerWorkerLogging(worker, queueName, workerNumber, queues?.[queueName], workerEventHooks);
     return worker;
   };
 

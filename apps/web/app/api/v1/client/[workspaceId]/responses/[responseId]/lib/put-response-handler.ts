@@ -97,6 +97,8 @@ const validateResponse = (
       ),
     };
   }
+
+  return undefined;
 };
 
 const getExistingResponse = async (responseId: string): Promise<TExistingResponseResult> => {

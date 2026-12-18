@@ -236,7 +236,7 @@ test("an administrator manages business context, assignments and integration acc
     await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(dialog).toBeHidden();
     await expect(
-      page.getByRole("dialog", { name: "Default Knowledge Graph Settings", exact: true })
+      page.getByRole("dialog", { name: "Default Knowledge Graph settings", exact: true })
     ).toBeVisible();
     await clickUntilVisible(archive, dialog);
     await expect(dialog.getByText("Retained comments", { exact: true })).toBeVisible();

@@ -5,7 +5,7 @@ import { requireV3ContactDirectoryContents } from "@/app/api/v3/lib/contact-dire
 import { mapV3ThrownError } from "@/app/api/v3/lib/errors";
 import { problemBadRequest, successResponse } from "@/app/api/v3/lib/response";
 import type { TV3Authentication } from "@/app/api/v3/lib/types";
-import { whereDirectoryAttributeKey } from "@/modules/ee/contacts/lib/attribute-key-scope";
+import { whereDirectoryAttributeKey } from "@/lib/contacts/attribute-key-scope";
 import { buildAttributeValuesQuery } from "@/modules/ee/contacts/lib/attribute-values-query";
 import type { TV3ContactAttributeValuesQuery } from "./schemas";
 

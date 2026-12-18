@@ -1,6 +1,11 @@
 import { prisma } from "@/lib/__mocks__/database";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { type TAuthzedRelationship, type TAuthzedRelationshipUpdate, getAuthzedClient } from "./client";
+import {
+  type TAuthzedClient,
+  type TAuthzedRelationship,
+  type TAuthzedRelationshipUpdate,
+  getAuthzedClient,
+} from "./client";
 import { isAuthzedEnabled } from "./config";
 import {
   dashboardPageRelationshipsOnDashboardFilter,
@@ -17,9 +22,9 @@ import {
 import { AUTHZED_ERROR_CODES, AuthzedError } from "./errors";
 
 const clientMocks = {
-  deleteRelationships: vi.fn(),
-  readRelationships: vi.fn(),
-  writeRelationships: vi.fn(),
+  deleteRelationships: vi.fn<TAuthzedClient["deleteRelationships"]>(),
+  readRelationships: vi.fn<TAuthzedClient["readRelationships"]>(),
+  writeRelationships: vi.fn<TAuthzedClient["writeRelationships"]>(),
 };
 
 vi.mock("@formbricks/logger", () => ({ logger: { debug: vi.fn(), warn: vi.fn() } }));
@@ -62,16 +67,13 @@ const pageRow = (teamIds: ReadonlyArray<string>, teamLimited = teamIds.length > 
 
 /** The graph's current edges for one resource, as `readRelationships` pages them. */
 const setGraph = (relationships: ReadonlyArray<TAuthzedRelationship>): void => {
-  clientMocks.readRelationships.mockImplementation(
-    async ({ filter }: { filter: { resourceId: string; resourceType: string } }) => ({
-      cursor: null,
-      relationships: relationships.filter(
-        ({ resource }) =>
-          resource.objectId === filter.resourceId && resource.objectType === filter.resourceType
-      ),
-      snapshot: null,
-    })
-  );
+  clientMocks.readRelationships.mockImplementation(async ({ filter }) => ({
+    cursor: null,
+    relationships: relationships.filter(
+      ({ resource }) => resource.objectId === filter.resourceId && resource.objectType === filter.resourceType
+    ),
+    snapshot: null,
+  }));
 };
 
 const writtenUpdates = (): ReadonlyArray<TAuthzedRelationshipUpdate> =>

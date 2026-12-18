@@ -45,8 +45,7 @@ describe("sendResponseFinishedEmail", () => {
   // logo are resolved once by the job and passed in, so no recipient re-reads them.
   test("uses the organization and logo it is given and reads neither per recipient", async () => {
     await sendResponseFinishedEmail(
-      "ada@example.com",
-      "en-US",
+      { email: "ada@example.com", locale: "en-US" },
       "workspace",
       { id: "org-of-job", logo: { logoUrl: "https://cdn.example.com/kit-logo.png", hideLogo: false } },
       survey,
@@ -79,5 +78,21 @@ describe("sendResponseFinishedEmail", () => {
         to: "ada@example.com",
       })
     );
+  });
+
+  // ENG-7965: the job's pooled SMTP transport reaches sendEmail, so N alerts share its connections.
+  test("sends through the pooled SMTP transport it is given", async () => {
+    const transport = { pool: "smtp-pool" } as unknown as Parameters<typeof sendResponseFinishedEmail>[6];
+    await sendResponseFinishedEmail(
+      { email: "ada@example.com", locale: "en-US" },
+      "workspace",
+      { id: "org-of-job", logo: { logoUrl: undefined, hideLogo: false } },
+      survey,
+      response,
+      3,
+      transport
+    );
+
+    expect(mocks.sendEmail).toHaveBeenCalledWith(expect.objectContaining({ transport }));
   });
 });

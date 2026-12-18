@@ -149,7 +149,8 @@ describe("brand kit delete", () => {
         logo: { url: file("logo.png") },
         faviconUrl: file("shared.ico"),
         linkPreviewImageUrl: file("survey-bg.jpg"),
-        styling: { background: { bg: file("workspace-logo.png"), image: file("copied-bg.jpg") } },
+        styling: { allowStyleOverwrite: true, background: { bg: file("workspace-logo.png") } },
+        email: { logo: { type: "custom", url: file("copied-bg.jpg") } },
       },
     });
     // Another kit shows one file, a survey of the workspace another, the workspace's legacy logo a third.

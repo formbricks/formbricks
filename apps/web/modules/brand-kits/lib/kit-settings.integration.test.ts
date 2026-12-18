@@ -6,6 +6,7 @@ import { BRAND_KIT_ORGANIZATION_LIMIT } from "../types";
 import {
   BrandKitAvailabilityInUseError,
   BrandKitLimitReachedError,
+  BrandKitNotFoundError,
   BrandKitWorkspaceNotFoundError,
 } from "./kit-errors";
 import {
@@ -200,7 +201,7 @@ describe("brand kit settings", () => {
       data: Array.from({ length: BRAND_KIT_ORGANIZATION_LIMIT }, (_, index) => ({
         name: `Kit ${index}`,
         organizationId,
-        styling: {},
+        styling: { allowStyleOverwrite: true },
       })),
     });
 
@@ -219,7 +220,9 @@ describe("brand kit settings", () => {
     const other = (await prisma.organization.create({ data: { name: "Other" } })).id;
     const elsewhere = await newWorkspace(other, "Elsewhere");
 
-    await expect(setOrganizationDefaultBrandKit(organizationId, await kitOf(elsewhere.id))).rejects.toThrow();
+    await expect(setOrganizationDefaultBrandKit(organizationId, await kitOf(elsewhere.id))).rejects.toThrow(
+      BrandKitNotFoundError
+    );
     expect(
       (await prisma.organization.findUniqueOrThrow({ where: { id: organizationId } })).defaultBrandKitId
     ).toBeNull();

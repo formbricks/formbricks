@@ -9,7 +9,7 @@ export const TagsPage = async (props: { readonly params: Promise<{ workspaceId: 
   const params = await props.params;
   const t = await getTranslate();
 
-  // The tags themselves are fetched client-side through `/api/v3/tags`, so this page only resolves the
+  // The tags themselves are fetched client-side through `/api/internal/tags`, so this page only resolves the
   // permission that decides whether the actions column renders.
   const { isReadOnly } = await getWorkspaceAuth(params.workspaceId);
 

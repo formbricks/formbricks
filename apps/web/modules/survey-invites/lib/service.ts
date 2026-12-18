@@ -223,10 +223,9 @@ const planRows = async (
         });
   const existingByReference = new Map(existingInvites.map((invite) => [invite.externalReference, invite]));
   const existingOf = (row: TCreateSurveyInviteRow, index: number) =>
-    (referenceIssues[index] === null &&
-      row.externalReference !== undefined &&
-      existingByReference.get(row.externalReference)) ||
-    null;
+    referenceIssues[index] === null && row.externalReference !== undefined
+      ? (existingByReference.get(row.externalReference) ?? null)
+      : null;
 
   const findContact = await resolveSurveyInviteContacts(
     survey.workspaceId,

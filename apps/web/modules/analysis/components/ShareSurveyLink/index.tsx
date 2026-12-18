@@ -69,7 +69,6 @@ export const ShareSurveyLink = ({
         <Button
           disabled={!surveyUrl}
           variant="secondary"
-          title={t("workspace.surveys.copy_survey_link_to_clipboard")}
           aria-label={t("workspace.surveys.copy_survey_link_to_clipboard")}
           onClick={async () => {
             if (await copyToClipboard(surveyUrl)) {
@@ -82,7 +81,6 @@ export const ShareSurveyLink = ({
           <Copy />
         </Button>
         <Button
-          title={t("workspace.surveys.preview_survey_in_a_new_tab")}
           aria-label={t("workspace.surveys.preview_survey_in_a_new_tab")}
           disabled={!surveyUrl}
           onClick={async () => {

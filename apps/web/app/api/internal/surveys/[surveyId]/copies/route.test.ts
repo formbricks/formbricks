@@ -8,6 +8,10 @@ import {
 } from "@formbricks/types/errors";
 import { SAME_ORIGIN_REQUEST_HEADERS } from "@/app/api/v3/lib/test-utils";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
+import {
+  RESTRICTED_SURVEY_IN_SEGMENT_MESSAGE,
+  SegmentRuleRefusedError,
+} from "@/modules/ee/contacts/segments/lib/segment-errors";
 import { POST } from "./route";
 
 const mocks = vi.hoisted(() => ({
@@ -240,6 +244,21 @@ describe("POST /api/internal/surveys/{surveyId}/copies", () => {
 
     expect(response.status).toBe(422);
     expect((await response.json()).detail).toBe("Invalid image URL in block");
+  });
+
+  test("answers 400 with the reason for a copy whose segment names a Restricted survey (ENG-7539)", async () => {
+    mocks.copySurveyToOtherWorkspace.mockRejectedValue(
+      new SegmentRuleRefusedError(RESTRICTED_SURVEY_IN_SEGMENT_MESSAGE)
+    );
+
+    const response = await copy();
+
+    expect(response.status).toBe(400);
+    const body = await response.json();
+    expect(body.detail).toBe(RESTRICTED_SURVEY_IN_SEGMENT_MESSAGE);
+    expect(body.invalid_params).toEqual([
+      { name: "segment.filters", reason: RESTRICTED_SURVEY_IN_SEGMENT_MESSAGE },
+    ]);
   });
 
   test.each([

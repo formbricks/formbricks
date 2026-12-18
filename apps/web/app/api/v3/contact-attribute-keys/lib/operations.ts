@@ -6,7 +6,7 @@ import { requireV3ContactDirectoryContents } from "@/app/api/v3/lib/contact-dire
 import { mapV3ThrownError } from "@/app/api/v3/lib/errors";
 import { problemBadRequest, successListResponse } from "@/app/api/v3/lib/response";
 import type { TV3Authentication } from "@/app/api/v3/lib/types";
-import { whereAttributeKeysOfDirectory } from "@/modules/ee/contacts/lib/attribute-key-scope";
+import { whereAttributeKeysOfDirectory } from "@/lib/contacts/attribute-key-scope";
 import { selectContactAttributeKey } from "@/modules/ee/contacts/lib/contact-attribute-keys";
 import { serializeV3ContactAttributeKey } from "../serializers";
 import { listContactAttributeKeysPage } from "./list";

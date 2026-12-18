@@ -123,6 +123,40 @@ describe("getSchemaIssues", () => {
     expect(getSchemaIssues(survey, t, "en-US")).toEqual([]);
   });
 
+  // ENG-7539 (CodeRabbit 4928619133): the editor holds a locked rule without the surveys it can't see; Save
+  // and Publish must not flag it, as the server puts them back.
+  test("finds nothing in a locked targeting rule that holds no survey the editor sees", () => {
+    const lockedRule = {
+      id: "clf01234567890123456789012",
+      connector: null,
+      resource: {
+        id: "clf11234567890123456789012",
+        root: { type: "surveyInteraction" },
+        qualifier: { operator: "haveCompleted" },
+        value: {
+          surveyScope: "specific",
+          surveyIds: [],
+          within: { amount: 30, unit: "days" },
+          hiddenSurveyCount: 1,
+        },
+      },
+    };
+    const survey = buildSurvey([block([openText({ default: "Name?", de: "Name?" })])], {
+      segment: {
+        id: "clsegment0000000000000001",
+        title: "cl9dsxhzt0000qz0h5z6z6z61",
+        description: null,
+        isPrivate: true,
+        filters: [lockedRule],
+        workspaceId: "cl9dsxhzt0000qz0h5z6z6z62",
+        surveys: [],
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+    });
+    expect(getSchemaIssues(survey, t, "en-US")).toEqual([]);
+  });
+
   test("puts an empty question on its headline, with where it is and what to do", () => {
     const survey = buildSurvey([block([openText({ default: "", de: "Name?" })])]);
 
@@ -1075,6 +1109,50 @@ describe("collectEditorIssues", () => {
       expect(
         collectEditorIssues({ ...lockContext({ default: "Pro", de: "Basis" }), publishedLock: undefined }, t)
       ).toEqual([]);
+    });
+  });
+
+  describe("a CTA URL the stored survey already holds (ENG-2586)", () => {
+    const cta = (buttonUrl: string) => ({
+      id: "cta1",
+      type: "cta",
+      headline: { default: "Find out more", de: "Mehr erfahren" },
+      required: false,
+      buttonExternal: true,
+      buttonUrl,
+      ctaButtonLabel: { default: "Open", de: "Öffnen" },
+    });
+    const ctaContext = (buttonUrl: string, storedStatus: "draft" | "inProgress") => ({
+      ...context,
+      survey: buildSurvey([block([cta(buttonUrl)])], { status: storedStatus }),
+      publishedLock: {
+        storedSurvey: buildSurvey([block([cta("mailto:support")])], { status: storedStatus }),
+        unlockedOptionTexts: [],
+      },
+    });
+
+    test("does not flag the stored URL on a survey that has left draft", () => {
+      expect(collectEditorIssues(ctaContext("mailto:support", "inProgress"), t)).toEqual([]);
+    });
+
+    test("flags a changed URL", () => {
+      expect(collectEditorIssues(ctaContext("mailto:help", "inProgress"), t)).toEqual([
+        expect.objectContaining({ targetId: "cta1", field: "buttonUrl" }),
+      ]);
+    });
+
+    test("flags the stored URL when the draft is being published", () => {
+      expect(collectEditorIssues(ctaContext("mailto:support", "draft"), t)).toEqual([
+        expect.objectContaining({ targetId: "cta1", field: "buttonUrl" }),
+      ]);
+    });
+
+    // A save just replaced the stored URL; the `survey` prop has not caught up with it yet (ENG-7503).
+    test("checks against the latest successful save, not the stale stored survey", () => {
+      const savedFix = buildSurvey([block([cta("https://example.com/support")])], { status: "inProgress" });
+      expect(
+        collectEditorIssues({ ...ctaContext("mailto:support", "inProgress"), persistedSurvey: savedFix }, t)
+      ).toEqual([expect.objectContaining({ targetId: "cta1", field: "buttonUrl" })]);
     });
   });
 });

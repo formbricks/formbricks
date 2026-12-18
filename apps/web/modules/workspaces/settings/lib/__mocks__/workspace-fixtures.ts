@@ -21,6 +21,7 @@ export const { BRAND_KIT_ORGANIZATION_LIMIT } = await import("@/modules/brand-ki
 export const { requestEmailAuditErasureRequired } =
   await import("@/modules/email/lib/email-audit-maintenance");
 export const { deleteWorkspaceFilesBestEffort } = await import("@/modules/storage/service");
+export const { invalidateWorkspaceStates } = await import("@/lib/cache/invalidate-workspace-states");
 export const { createWorkspace, deleteWorkspace, deleteWorkspaceIfNotLast, updateWorkspace } =
   await import("../workspace");
 
@@ -120,6 +121,8 @@ vi.mock("@formbricks/database", () => ({
 // `any` casts, so the fixture can't silently drift from the query's shape.
 const mockOrgTeams = (...ids: string[]) =>
   ids.map((id) => ({ id })) as unknown as Awaited<ReturnType<typeof prisma.team.findMany>>;
+
+vi.mock("@/lib/cache/invalidate-workspace-states", () => ({ invalidateWorkspaceStates: vi.fn() }));
 
 vi.mock("@/lib/authzed/team-workspace", () => ({
   reconcileTeamWorkspaceRelationships: vi.fn(),

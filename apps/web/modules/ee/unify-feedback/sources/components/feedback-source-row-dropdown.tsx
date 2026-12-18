@@ -214,7 +214,7 @@ export function FeedbackSourceRowDropdown({
       <ConfirmationModal
         open={isReimportDialogOpen}
         setOpen={setIsReimportDialogOpen}
-        title={t("workspace.unify.reimport_historic_data")}
+        title={t("workspace.unify.reimport_historic_data_question")}
         // ConfirmationModal falls back to "This action cannot be undone." when given no
         // description, which is the opposite of what a re-import does: it reconciles, so running
         // it again is the remedy rather than the risk.

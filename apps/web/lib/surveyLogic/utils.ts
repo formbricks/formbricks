@@ -690,9 +690,7 @@ export const performActions = (
         requiredElementIds.push(action.target);
         break;
       case "jumpToBlock":
-        if (!jumpTarget) {
-          jumpTarget = action.target;
-        }
+        jumpTarget ??= action.target;
         break;
     }
   });
@@ -735,6 +733,7 @@ const applyCalculationOperator = (
     case "concat":
       return String(currentValue) + String(operandValue);
   }
+  return undefined;
 };
 
 const performCalculation = (

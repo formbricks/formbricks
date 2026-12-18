@@ -7,6 +7,7 @@ import {
   deleteWorkspace,
   deleteWorkspaceFilesBestEffort,
   deleteWorkspaceIfNotLast,
+  invalidateWorkspaceStates,
   prisma,
   reconcileFeedbackDirectoryRelationships,
   reconcileTeamWorkspaceRelationships,
@@ -44,6 +45,8 @@ describe("workspace lib", () => {
         baseWorkspace,
         new Set(["ws/public/kept.png"])
       );
+      // ENG-3703: the client routes serve a cached state without the workspace lookup, so the deletion clears it.
+      expect(invalidateWorkspaceStates).toHaveBeenCalledWith(["p1"], "workspace deletion");
     });
 
     test("deletes the kits the workspace leaves available nowhere and used by nothing, with their images", async () => {
@@ -116,8 +119,9 @@ describe("workspace lib", () => {
     });
 
     test("throws unknown error", async () => {
-      vi.mocked(prisma.workspace.delete).mockRejectedValueOnce(new Error("fail"));
-      await expect(deleteWorkspace("p1")).rejects.toThrow("fail");
+      const error = new Error("fail");
+      vi.mocked(prisma.workspace.delete).mockRejectedValueOnce(error);
+      await expect(deleteWorkspace("p1")).rejects.toBe(error);
     });
 
     test("deletes a workspace while another workspace remains", async () => {

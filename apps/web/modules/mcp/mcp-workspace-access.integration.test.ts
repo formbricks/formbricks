@@ -229,6 +229,7 @@ const seedWorkspace = async (
       name: `${name} workflow`,
       workspaceId,
       definition: {
+        schemaVersion: 1,
         entryNodeId: "trigger",
         trigger: {
           id: "trigger",
@@ -690,7 +691,7 @@ describe("organization & workspace access on MCP calls", () => {
           },
           isDashboardViewer: false,
         })
-      ).rejects.toThrow();
+      ).rejects.toThrow("SpiceDB is down");
     } finally {
       spicedbWrites.failing = false;
     }
@@ -732,7 +733,7 @@ describe("organization & workspace access on MCP calls", () => {
           },
           isDashboardViewer: false,
         })
-      ).rejects.toThrow();
+      ).rejects.toThrow(/terminating connection due to administrator command|not queryable/);
     } finally {
       spicedbWrites.failing = false;
       spicedbWrites.afterNext = null;

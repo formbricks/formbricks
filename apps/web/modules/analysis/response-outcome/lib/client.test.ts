@@ -15,7 +15,7 @@ describe("setOutcomeInBatches", () => {
   const ids = Array.from({ length: 230 }, (_, index) => `id${index}`);
 
   test("sends one call per 100 ids and totals what the server updated", async () => {
-    const send = vi.fn(async (chunk: string[]) => ({ updated: chunk.length }));
+    const send = vi.fn((chunk: string[]) => Promise.resolve({ updated: chunk.length }));
     const result = await setOutcomeInBatches(ids, send);
     expect(send.mock.calls.map(([chunk]) => chunk.length)).toEqual([100, 100, 30]);
     expect(result).toEqual({ doneIds: ids, updated: 230 });

@@ -5,6 +5,7 @@ import { SurveyAnalysisNavigation } from "@/app/(app)/workspaces/[workspaceId]/s
 import { ResponsePage } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/responses/components/ResponsePage";
 import { loadLinkedResponse } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/responses/lib/linked-response";
 import { SurveyAnalysisCTA } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/summary/components/SurveyAnalysisCTA";
+import { SurveyAnalysisTitle } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/components/SurveyAnalysisTitle";
 import { getAISmartToolsUnavailableReason, getOrganizationAIConfig } from "@/lib/ai/service";
 import { IS_FORMBRICKS_CLOUD, IS_STORAGE_CONFIGURED, RESPONSES_PER_PAGE } from "@/lib/constants";
 import { getPublicDomain } from "@/lib/getPublicUrl";
@@ -14,7 +15,7 @@ import { getUserVisibleSurveyWhere } from "@/lib/survey/visibility/actor-context
 import { getTagsByWorkspaceId } from "@/lib/tag/service";
 import { getUser } from "@/lib/user/service";
 import { getTranslate } from "@/lingodotdev/server";
-import { getSegments } from "@/modules/ee/contacts/segments/lib/segments";
+import { getSegments, redactSurveySegmentForViewer } from "@/modules/ee/contacts/segments/lib/segments";
 import { hasLinkedCreatives } from "@/modules/ee/creatives/lib/linked-creatives";
 import { getIsQuotasEnabled } from "@/modules/ee/license-check/lib/utils";
 import { getQuotas } from "@/modules/ee/quotas/lib/quotas";
@@ -41,8 +42,14 @@ const Page = async (
     params.surveyId
   );
 
+  // ENG-7539: the survey's segment reaches the browser, so its filters name only surveys this viewer sees.
+  const visibleSurveyWherePromise = getUserVisibleSurveyWhere(session.user.id, organization.id);
   const [survey, user, tags, contactsAccess, responseCount, isOpenedByCreatives] = await Promise.all([
-    getSurvey(params.surveyId),
+    Promise.all([getSurvey(params.surveyId), visibleSurveyWherePromise]).then(
+      ([storedSurvey, visibleSurveyWhere]) =>
+        storedSurvey &&
+        redactSurveySegmentForViewer(storedSurvey, { workspaceId: workspace.id, visibleSurveyWhere })
+    ),
     getUser(session.user.id),
     getTagsByWorkspaceId(workspace.id),
     getFeatureAccess(organization.id, "contacts"),
@@ -64,9 +71,7 @@ const Page = async (
 
   // ENG-3282: segments reach the browser, so their survey references name only surveys this viewer sees.
   const segments =
-    contactsAccess === "on"
-      ? await getSegments(workspace.id, await getUserVisibleSurveyWhere(session.user.id, organization.id))
-      : [];
+    contactsAccess === "on" ? await getSegments(workspace.id, await visibleSurveyWherePromise) : [];
 
   const publicDomain = getPublicDomain();
 
@@ -109,7 +114,7 @@ const Page = async (
     <PageContentWrapper>
       <PageHeader
         wrapCta
-        pageTitle={survey.name}
+        pageTitle={<SurveyAnalysisTitle />}
         cta={
           <SurveyAnalysisCTA
             isReadOnly={isReadOnly}

@@ -58,6 +58,7 @@ export const SingleContactPage = async (props: {
     return attributesWithKeyInfo.find((attr) => attr.key === key)?.value;
   };
 
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty email falls back to the userId
   const contactIdentifier = getAttributeValue("email") || getAttributeValue("userId") || "";
 
   const t = await getTranslate();

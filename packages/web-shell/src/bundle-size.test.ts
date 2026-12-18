@@ -57,8 +57,14 @@ import { buildWebShellFile } from "@/tests/build";
  * Raised to 33,100 by the third fetch-on-demand review round (33,038 B gz, to the next 100): a survey whose
  * fetch fails hands over to the next survey on the same trigger, and a creative's press called off while
  * its fetch is out is forgotten (~100 B together).
+ *
+ * Raised to 33,300 by the setup signals (ENG-7017, 33,208 B gz, to the next 100): `formbricks_setup_failed`
+ * with its reason, and a late `formbricks_setup_successful` subscriber called at once (~170 B together).
+ *
+ * Raised to 33,400 by the final-answer rule for the 60 s recovery check (ENG-8122, 33,303 B gz, to the next
+ * 100): a saved-data refresh answered with a 4xx other than 408 and 429 is not retried every minute (~20 B).
  */
-const WEB_SHELL_MAX_GZIP_BYTES = 33_100;
+const WEB_SHELL_MAX_GZIP_BYTES = 33_400;
 
 describe("bundle size", () => {
   test("web.umd.cjs stays within its budget", async () => {

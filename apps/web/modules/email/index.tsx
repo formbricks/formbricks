@@ -43,13 +43,13 @@ import { sendSsoRecoveryEmail } from "@/modules/email/lib/account-security-email
 import { toEmailDisplayText } from "@/modules/email/lib/email-display-text";
 import type { TEmailRateLimitContext } from "@/modules/email/lib/email-rate-limits";
 import { legalProps } from "@/modules/email/lib/legal-props";
-import { sendEmail } from "@/modules/email/lib/send-email";
+import { type TPooledSmtpTransport, sendEmail } from "@/modules/email/lib/send-email";
 import { buildVerifiedLinkSurveyUrl } from "@/modules/email/lib/verified-link-survey-url";
 import { resolveStorageUrl } from "@/modules/storage/utils";
 
 export { IS_SMTP_CONFIGURED } from "@/lib/constants";
 export type { TAttachmentExportFailureReason };
-export { sendEmail } from "@/modules/email/lib/send-email";
+export { sendEmail, withPooledSmtpTransport } from "@/modules/email/lib/send-email";
 
 export type TResponseFinishedEmailSurvey = TElementResponseMappingSurvey &
   // `variables` / `hiddenFields` are the resolver's fallback; `embeddedFields` carries the joined
@@ -541,13 +541,13 @@ export const sendInviteAcceptedEmail = async (
 export type TResponseFinishedEmailOrganization = { id: string; logo: TTeamEmailLogo };
 
 export const sendResponseFinishedEmail = async (
-  email: string,
-  locale: TUserLocale,
+  { email, locale }: { email: string; locale: TUserLocale },
   workspaceId: string,
   organization: TResponseFinishedEmailOrganization,
   survey: TResponseFinishedEmailSurvey,
   response: TResponse,
-  responseCount: number
+  responseCount: number,
+  transport?: TPooledSmtpTransport
 ): Promise<void> => {
   const t = await getTranslate(locale);
   const personEmail = response.contactAttributes?.email;
@@ -601,6 +601,7 @@ export const sendResponseFinishedEmail = async (
     replyTo: personEmail?.toString() ?? MAIL_FROM,
     html,
     rateLimit: { organizationId: organization.id },
+    transport,
   });
 };
 
