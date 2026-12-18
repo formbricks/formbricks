@@ -43,6 +43,7 @@ const getSurveyState: () => SurveyState = () => ({
   pinAuthToken: null,
   inviteToken: null,
   restoredFromProgress: false,
+  responseOwnerUnproven: false,
   shouldCreateResponseFromState: false,
   responseAcc: { finished: false, data: {}, ttc: {}, variables: {} },
   updateResponseId: vi.fn(),

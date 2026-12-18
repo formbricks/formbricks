@@ -21,6 +21,7 @@ export const restoreSurveyStateFromSnapshot = (
 ): void => {
   surveyState.restoredFromProgress = true;
   if (snapshot.responseId) surveyState.updateResponseId(snapshot.responseId);
+  if (snapshot.ownerUnproven) surveyState.responseOwnerUnproven = true;
   if (snapshot.displayId) surveyState.updateDisplayId(snapshot.displayId);
   if (snapshot.userId) surveyState.updateUserId(snapshot.userId);
   if (snapshot.contactId) surveyState.updateContactId(snapshot.contactId);

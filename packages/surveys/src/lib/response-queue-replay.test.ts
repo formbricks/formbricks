@@ -9,6 +9,7 @@ import { SurveyState } from "./survey-state";
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   _syncLocks.clear();
 });
 
@@ -253,5 +254,44 @@ test("an ID created by an unattributable page stays unproven when its finishing 
   expect(update).toHaveBeenLastCalledWith(
     expect.objectContaining({ responseId: "other-run-response", finished: true })
   );
+  expect(onFinishedResponseAcknowledged).not.toHaveBeenCalled();
+});
+
+test("the live run's own finishing save never releases an ID an unattributable page created", async () => {
+  const surveyId = "ambiguous-restored-live-finish";
+  await addPendingResponse({
+    surveyId,
+    responseUpdate: { data: { other: "run" }, finished: false },
+    surveyStateSnapshot: serializeSurveyState(new SurveyState(surveyId)),
+    createdAt: 1,
+  });
+  const live = new SurveyState(surveyId);
+  live.restoredFromProgress = true;
+  const onFinishedResponseAcknowledged = vi.fn();
+  const onResponseSendingFinished = vi.fn();
+  const config = {
+    appUrl: "http://localhost",
+    workspaceId: "ws1",
+    retryAttempts: 1,
+    persistOffline: true,
+    surveyId,
+    onFinishedResponseAcknowledged,
+    onResponseSendingFinished,
+  };
+  vi.spyOn(ApiClient.prototype, "createResponse").mockResolvedValue(
+    ok({ id: "other-run-response", quotaFull: false })
+  );
+  vi.spyOn(ApiClient.prototype, "updateResponse").mockResolvedValue(ok({ quotaFull: false }));
+
+  const queue = new ResponseQueue(config, live);
+  expect(await queue.syncPersistedResponses()).toEqual({ success: true, syncedCount: 1 });
+  expect(live.responseId).toBe("other-run-response");
+  expect(serializeSurveyState(live)).toMatchObject({ ownerUnproven: true });
+
+  _syncLocks.clear();
+  vi.stubGlobal("navigator", { onLine: true });
+  queue.add({ data: { mine: "answer" }, finished: true });
+  await vi.waitFor(() => expect(onResponseSendingFinished).toHaveBeenCalled());
+
   expect(onFinishedResponseAcknowledged).not.toHaveBeenCalled();
 });

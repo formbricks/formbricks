@@ -386,6 +386,7 @@ export class ResponseQueue {
   ): Promise<Result<boolean | TQuotaFullResponse, ApiErrorResponse>> {
     if (entry.surveyStateSnapshot.responseId) {
       state.updateResponseId(entry.surveyStateSnapshot.responseId);
+      if (entry.surveyStateSnapshot.ownerUnproven) state.responseOwnerUnproven = true;
     }
 
     const result = await this.sendResponse(entry.responseUpdate, state, { acknowledgeFinished });
@@ -529,8 +530,8 @@ export class ResponseQueue {
   }
 
   private acknowledgeFinishedResponse() {
-    const { responseId } = this.surveyState;
-    if (responseId) this.config.onFinishedResponseAcknowledged?.(responseId);
+    const { responseId, responseOwnerUnproven } = this.surveyState;
+    if (responseId && !responseOwnerUnproven) this.config.onFinishedResponseAcknowledged?.(responseId);
   }
 
   private handleFailedResponse(
@@ -593,6 +594,8 @@ export class ResponseQueue {
         }
 
         state.updateResponseId(response.data.id);
+        // A response created for a page whose owner is unproven stays unproven for every later save.
+        state.responseOwnerUnproven = !acknowledgeFinished;
         state.disableBootstrapResponseCreate();
         if (state === this.surveyState) {
           this.config.onResponseCreated?.(response.data.id);

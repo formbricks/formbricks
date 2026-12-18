@@ -41,5 +41,6 @@ export function serializeSurveyState(state: SurveyState): SerializedSurveyState 
     userId: state.userId,
     contactId: state.contactId,
     responseAcc: { ...state.responseAcc },
+    ...(state.responseOwnerUnproven ? { ownerUnproven: true } : {}),
   };
 }
