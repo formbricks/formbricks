@@ -20,6 +20,7 @@ import {
   getIngestedStorageKeys,
   getLogicVariableValue,
   getSurveyEmbeddedFields,
+  isEndingReadableEntry,
   listDisplayableReservedFields,
   listEndingReservedEntries,
   listMidSurveyReservedEntries,
@@ -2449,6 +2450,39 @@ describe("listEndingReservedEntries", () => {
     const midSurvey = listMidSurveyReservedEntries(RESERVED_FIELD_CATALOG, []).map((entry) => entry.name);
 
     expect(names([]).sort()).toStrictEqual([...midSurvey, "responseId"].sort());
+  });
+
+  test("an ending recalls only what its picker offers, from one rule", () => {
+    // The picker lists entries and the renderer projects values; both apply isEndingReadableEntry,
+    // so a server entry gaining readOnEnding shows up in both or neither.
+    const custom: TReservedFieldCatalogEntry[] = [
+      ...RESERVED_FIELD_CATALOG,
+      {
+        name: "acked_extra",
+        dataType: "string",
+        availability: "server",
+        privacy: "keep",
+        display: "none",
+        capturedWhen: { kind: "always" },
+        read: () => "never",
+        readOnEnding: () => "extra",
+      },
+    ];
+    const atEnding: TClientEmbeddedValueResponse = {
+      surveyId: "clx0000000000000000000s2",
+      language: "de",
+      data: {},
+      variables: {},
+      ttc: {},
+      meta: { source: "link", url: "https://example.com/pricing" },
+    };
+    const offered = listEndingReservedEntries(custom, []).map((entry) => entry.name);
+    const projected = Object.keys(projectEndingReservedValues(custom, atEnding, "clx0000000000000000000r9"));
+
+    expect(offered).toContain("acked_extra");
+    expect(projected).toContain("acked_extra");
+    expect(projected.filter((name) => !offered.includes(name))).toStrictEqual([]);
+    expect(custom.filter(isEndingReadableEntry).map((entry) => entry.name)).toStrictEqual(offered);
   });
 
   test("keeps every other server-derived field out, surveyId included", () => {

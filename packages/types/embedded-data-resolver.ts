@@ -1181,6 +1181,22 @@ export const projectClientReservedValues = (
   );
 
 /**
+ * How an **ending** reads one reserved entry (ENG-6864), or `undefined` when an ending may not read it:
+ * a client entry through its own `read` (the ending slice extends the client one), a `server` entry
+ * only through `readOnEnding`. The single source of "an ending may read this entry", shared by
+ * {@link isEndingReadableEntry}, {@link listEndingReservedEntries} and
+ * {@link projectEndingReservedValues}, so the picker and the renderer cannot drift apart.
+ */
+const getEndingAccessor = (
+  entry: TReservedFieldCatalogEntry
+): ((response: TEndingEmbeddedValueResponse) => TReservedFieldRawValue) | undefined =>
+  entry.availability === "server" ? entry.readOnEnding : entry.read;
+
+/** Whether an ending may offer and recall this reserved entry (see {@link getEndingAccessor}). */
+export const isEndingReadableEntry = (entry: TReservedFieldCatalogEntry): boolean =>
+  getEndingAccessor(entry) !== undefined;
+
+/**
  * The **ending** counterpart of {@link projectClientReservedValues} (ENG-6864): everything a client
  * projects mid-survey, plus each `server` entry's `readOnEnding` value read from the id the server
  * acknowledged for **this** response.
@@ -1198,16 +1214,13 @@ export const projectEndingReservedValues = (
   response: TClientEmbeddedValueResponse,
   acknowledgedResponseId: string | null | undefined
 ): Record<string, string | number> => {
-  const clientValues = projectClientReservedValues(entries, response);
-  if (!acknowledgedResponseId) return clientValues;
+  if (!acknowledgedResponseId) return projectClientReservedValues(entries, response);
 
-  const endingEntries = entries.flatMap((entry) =>
-    entry.availability === "server" && entry.readOnEnding ? [{ ...entry, read: entry.readOnEnding }] : []
-  );
-  return {
-    ...clientValues,
-    ...projectEntries(endingEntries, { ...response, id: acknowledgedResponseId }),
-  };
+  const endingEntries = entries.flatMap((entry) => {
+    const read = getEndingAccessor(entry);
+    return read ? [{ ...entry, read }] : [];
+  });
+  return projectEntries(endingEntries, { ...response, id: acknowledgedResponseId });
 };
 
 /**
@@ -1394,18 +1407,16 @@ export const listMidSurveyReservedEntries = (
  * (today only `responseId`). The same shadow gate applies, so a survey declaring its own
  * `responseId` keeps recalling its declared value.
  *
- * Shared by the editor picker (ending cards and redirect-URL endings only) and the renderer, so the
- * two cannot disagree on what an ending can resolve. Logic, variables, the welcome card and question
+ * Used by the editor picker (ending cards and redirect-URL endings only). The renderer projects the
+ * values with {@link projectEndingReservedValues}; both go through {@link isEndingReadableEntry}'s rule,
+ * so the two cannot disagree on what an ending can resolve. Logic, variables, the welcome card and question
  * copy keep using {@link listMidSurveyReservedEntries}: the id can arrive after the next block renders.
  */
 export const listEndingReservedEntries = (
   entries: readonly TReservedFieldCatalogEntry[],
   declaredStorageKeys: readonly string[]
 ): TReservedFieldCatalogEntry[] =>
-  dropShadowedReservedEntries(
-    entries.filter((entry) => entry.availability !== "server" || entry.readOnEnding !== undefined),
-    declaredStorageKeys
-  );
+  dropShadowedReservedEntries(entries.filter(isEndingReadableEntry), declaredStorageKeys);
 
 /** One referenceable field, carrying the key a consumer must use to address it. */
 export interface TReadableField {
