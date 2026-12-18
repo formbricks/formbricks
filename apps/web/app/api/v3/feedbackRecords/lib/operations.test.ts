@@ -2035,7 +2035,7 @@ describe("feedback record mutation role (ENG-1770)", () => {
   });
 
   test("refuses an update from a workspace member who is not an owner or manager", async () => {
-    vi.mocked(can).mockImplementation(async (_actor, action) => action !== "organization.manage");
+    vi.mocked(can).mockImplementation((_actor, action) => Promise.resolve(action !== "organization.manage"));
 
     const response = await updateV3FeedbackRecord(updateArgs);
 
@@ -2046,7 +2046,7 @@ describe("feedback record mutation role (ENG-1770)", () => {
   });
 
   test("refuses a delete from a workspace member who is not an owner or manager", async () => {
-    vi.mocked(can).mockImplementation(async (_actor, action) => action !== "organization.manage");
+    vi.mocked(can).mockImplementation((_actor, action) => Promise.resolve(action !== "organization.manage"));
 
     const response = await deleteV3FeedbackRecord(deleteArgs);
 

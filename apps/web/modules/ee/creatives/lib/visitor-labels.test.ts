@@ -5,7 +5,7 @@ vi.mock("server-only", () => ({}));
 
 // The dashboard's own translator, stubbed so each word says which locale and key it came from.
 vi.mock("@/lingodotdev/server", () => ({
-  getTranslate: vi.fn(async (locale: string) => (key: string) => `${locale}|${key}`),
+  getTranslate: vi.fn((locale: string) => Promise.resolve((key: string) => `${locale}|${key}`)),
 }));
 
 describe("toLabelLocale", () => {

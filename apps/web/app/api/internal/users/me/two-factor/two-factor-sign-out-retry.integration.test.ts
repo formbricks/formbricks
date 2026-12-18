@@ -14,9 +14,9 @@ const enqueued = vi.hoisted(() => ({ jobs: [] as TTwoFactorSessionRevocationJobD
 // The queue is BullMQ's; what the suite checks is what the job does with what the route hands it.
 vi.mock("@formbricks/jobs", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@formbricks/jobs")>()),
-  enqueueTwoFactorSessionRevocationJob: async (data: TTwoFactorSessionRevocationJobData) => {
+  enqueueTwoFactorSessionRevocationJob: (data: TTwoFactorSessionRevocationJobData) => {
     enqueued.jobs.push(data);
-    return { id: `job-${enqueued.jobs.length}` };
+    return Promise.resolve({ id: `job-${enqueued.jobs.length}` });
   },
 }));
 // An instance whose jobs run, whatever this machine's worker settings.

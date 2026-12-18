@@ -228,7 +228,7 @@
     "saml_connection_error": "Bir sorun oluştu. Daha fazla bilgi için uygulama konsolunuzu kontrol edin.",
     "signup": {
       "captcha_failed": "Captcha başarısız oldu",
-      "company_email_required": "Lütfen şirket e-posta adresinizle kaydolun.",
+      "email_domain_not_allowed": "Bu e-posta alan adıyla kaydolamazsın. Bunun bir hata olduğunu düşünüyorsan Formbricks destek ekibiyle iletişime geç.",
       "have_an_account": "Hesabınız var mı?",
       "log_in": "Giriş yap",
       "password_requirements": "Şifre gereksinimleri",

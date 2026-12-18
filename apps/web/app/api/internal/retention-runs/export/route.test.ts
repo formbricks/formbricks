@@ -80,7 +80,7 @@ describe("GET /api/internal/retention-runs/export", () => {
     mockIsEnabled.mockResolvedValue(true);
     mockCount.mockResolvedValue(1);
     mockIterate.mockImplementation(async function* () {
-      yield { run, item: null };
+      yield Promise.resolve({ run, item: null });
     });
     mockQueueAuditEvent.mockResolvedValue(undefined);
     mockQueueAuditEventWithoutRequest.mockResolvedValue(undefined);
@@ -143,7 +143,9 @@ describe("GET /api/internal/retention-runs/export", () => {
 
   test("asks for organization.manage: a member, who can read the organization, gets a 403", async () => {
     // A member passes a read check and fails only the manage one, so this fails if the route asks for less.
-    mockCan.mockImplementation(async (_actor: unknown, action: string) => action !== "organization.manage");
+    mockCan.mockImplementation((_actor: unknown, action: string) =>
+      Promise.resolve(action !== "organization.manage")
+    );
 
     const response = await get(`organizationId=${ORG_ID}`);
 

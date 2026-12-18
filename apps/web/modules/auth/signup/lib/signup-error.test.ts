@@ -21,7 +21,7 @@ describe("getSignupErrorPlacement", () => {
   test("field-level rejections go under the input that caused them", () => {
     expect(getSignupErrorPlacement(SIGNUP_EMAIL_DOMAIN_BLOCKED_ERROR_CODE, t)).toEqual({
       field: "email",
-      message: "t:auth.signup.company_email_required",
+      message: "t:auth.signup.email_domain_not_allowed",
     });
     expect(getSignupErrorPlacement(PASSWORD_COMPROMISED_ERROR_CODE, t)).toEqual({
       field: "password",

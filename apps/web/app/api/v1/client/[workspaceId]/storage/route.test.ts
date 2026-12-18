@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { MAX_FILE_UPLOAD_SIZES } from "@/lib/constants";
 import { generateSurveySingleUseSignature } from "@/lib/utils/single-use-surveys";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
+import type { getSignedUrlForUpload } from "@/modules/storage/service";
 import { POST } from "./route";
 
 const mocks = vi.hoisted(() => ({
@@ -9,7 +10,7 @@ const mocks = vi.hoisted(() => ({
   isFeatureOn: vi.fn(),
   getOrganization: vi.fn(),
   getOrganizationIdFromWorkspaceId: vi.fn(),
-  getSignedUrlForUpload: vi.fn(),
+  getSignedUrlForUpload: vi.fn<typeof getSignedUrlForUpload>(),
   getSurvey: vi.fn(),
   resolveClientApiIds: vi.fn(),
   validateSurveyAllowsUpload: vi.fn(),
@@ -323,7 +324,11 @@ describe("POST /api/v1/client/[workspaceId]/storage — survey lifecycle gates (
     mocks.isFeatureOn.mockResolvedValue(false);
     mocks.getSignedUrlForUpload.mockResolvedValue({
       ok: true,
-      data: { signedUrl: "https://s3.test/signed", fileUrl: "/storage/survey/private/file.png" },
+      data: {
+        signedUrl: "https://s3.test/signed",
+        fileUrl: "/storage/survey/private/file.png",
+        presignedFields: {},
+      },
     });
   });
 
@@ -355,7 +360,11 @@ describe("POST /api/v1/client/[workspaceId]/storage — survey lifecycle gates (
 
     expect(result.response.status).toBe(200);
     await expect(result.response.json()).resolves.toEqual({
-      data: { signedUrl: "https://s3.test/signed", fileUrl: "/storage/survey/private/file.png" },
+      data: {
+        signedUrl: "https://s3.test/signed",
+        fileUrl: "/storage/survey/private/file.png",
+        presignedFields: {},
+      },
     });
     expect(mocks.applyRateLimit).toHaveBeenCalledWith(
       rateLimitConfigs.storage.uploadPerWorkspace,

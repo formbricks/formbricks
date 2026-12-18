@@ -27,7 +27,7 @@ describe("createPreviewLanguages", () => {
     );
     const createWorkspaceLanguage = vi
       .fn()
-      .mockImplementation(async (code: string) => languageOf(code))
+      .mockImplementation((code: string) => Promise.resolve(languageOf(code)))
       .mockRejectedValueOnce(new Error("conflict"));
 
     const result = await createPreviewLanguages({ preview, createWorkspaceLanguage });

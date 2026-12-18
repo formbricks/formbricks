@@ -17,10 +17,12 @@ vi.mock("@/modules/ee/license-check/lib/utils", () => ({
 }));
 vi.mock("@/lib/membership/service", () => ({ getMembershipByUserIdOrganizationId: vi.fn() }));
 vi.mock("./workspace-context", () => ({
-  resolveV3WorkspaceContext: vi.fn(async (workspaceId: string) => ({
-    workspaceId,
-    organizationId: "clorg00000000000000000001",
-  })),
+  resolveV3WorkspaceContext: vi.fn((workspaceId: string) =>
+    Promise.resolve({
+      workspaceId,
+      organizationId: "clorg00000000000000000001",
+    })
+  ),
 }));
 vi.mock("./auth", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./auth")>()),

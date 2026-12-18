@@ -125,18 +125,21 @@ const withoutRequestId = async (response: Response) => {
 };
 /** Refuse exactly one authorization action. */
 const refuse = (refused: string) =>
-  mocks.assertCan.mockImplementation(async (_actor: unknown, action: string) => {
-    if (action === refused) throw new AuthorizationError("Not authorized");
+  mocks.assertCan.mockImplementation((_actor: unknown, action: string) => {
+    if (action === refused) return Promise.reject(new AuthorizationError("Not authorized"));
+    return Promise.resolve();
   });
 
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.getSession.mockResolvedValue({ user: { id: USER_ID } });
   mocks.assertCan.mockResolvedValue(undefined);
-  mocks.resolveWorkspace.mockImplementation(async (workspaceId: string) => ({
-    workspaceId,
-    organizationId: ORG_ID,
-  }));
+  mocks.resolveWorkspace.mockImplementation((workspaceId: string) =>
+    Promise.resolve({
+      workspaceId,
+      organizationId: ORG_ID,
+    })
+  );
   mocks.findDataset.mockResolvedValue({
     organizationId: ORG_ID,
     workspaces: [{ workspaceId: WORKSPACE_ID }],
