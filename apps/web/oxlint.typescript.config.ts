@@ -40,6 +40,16 @@ export const typescriptOverrides: OxlintOverride[] = [
     rules: { "typescript/require-await": "error" },
   },
   {
+    // Enforce require-await in v3 tests as the backlog clears (ENG-7998).
+    files: TEST_FILES.map((glob) => `app/api/v3/${glob}`),
+    excludeFiles: [
+      "app/api/v3/{action-classes,brand-kits,charts,contact-attribute-keys,contacts,creatives,dashboards}/**",
+      // 43 sites remain in these three directories.
+      "app/api/v3/{contact-directories,taxonomy,workflows}/**",
+    ],
+    rules: { "typescript/require-await": "error" },
+  },
+  {
     files: TEST_FILES.map((glob) => `modules/{account,ai,analysis,auth,billing}/${glob}`),
     rules: { "typescript/require-await": "error" },
   },

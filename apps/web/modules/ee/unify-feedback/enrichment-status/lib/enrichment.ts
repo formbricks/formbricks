@@ -45,6 +45,16 @@ export type TEnrichmentStatusResponse = {
 /** Poll cadence while enrichment work is still outstanding. */
 export const ENRICHMENT_POLL_INTERVAL_MS = 5000;
 
+/**
+ * How long the pending total may sit unchanged before the indicator stops polling and offers a Refresh
+ * instead (ENG-8009). A residual that never drains — records that existed before an enrichment was
+ * switched on — would otherwise keep the poll going in every open tab for as long as it stays open.
+ */
+export const ENRICHMENT_STALL_WINDOW_MS = 2 * 60 * 1000;
+
+/** Consecutive unchanged reads, after the first, that make up the stall window. */
+export const ENRICHMENT_STALL_POLLS = Math.round(ENRICHMENT_STALL_WINDOW_MS / ENRICHMENT_POLL_INTERVAL_MS);
+
 export const totalPendingEnrichments = (enrichments: TEnrichmentProgress[]): number =>
   enrichments.reduce((sum, enrichment) => sum + enrichment.pending, 0);
 
@@ -56,3 +66,20 @@ export const totalPendingEnrichments = (enrichments: TEnrichmentProgress[]): num
  */
 export const totalFailedTerminalEnrichments = (enrichments: TEnrichmentProgress[]): number =>
   enrichments.reduce((sum, enrichment) => sum + enrichment.failedTerminal, 0);
+
+/**
+ * What the indicator above the records table shows (ENG-2128, ENG-2375, ENG-8009):
+ * - `hidden` — nothing pending and nothing failed, so there is no job to report;
+ * - `in-progress` — work is pending and the poll is still watching it (spinner);
+ * - `stalled` — work is pending but the total stopped moving, so the poll stopped (Refresh button);
+ * - `failed` — only permanently-failed records are left.
+ */
+export type TEnrichmentIndicatorState = "hidden" | "in-progress" | "stalled" | "failed";
+
+export const getEnrichmentIndicatorState = (
+  enrichments: TEnrichmentProgress[],
+  isStalled: boolean
+): TEnrichmentIndicatorState => {
+  if (totalPendingEnrichments(enrichments) > 0) return isStalled ? "stalled" : "in-progress";
+  return totalFailedTerminalEnrichments(enrichments) > 0 ? "failed" : "hidden";
+};

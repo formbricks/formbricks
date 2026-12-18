@@ -1,5 +1,8 @@
 import { NextRequest } from "next/server";
 
+/** Each handler call needs a fresh response body. */
+export const okResponse = () => Promise.resolve(Response.json({ ok: true }));
+
 /**
  * Headers a browser sends on a same-origin `fetch`. Session-authenticated and pre-login requests without
  * them are refused by the cross-origin check (`origin-check.ts`), so a route test that drives a write

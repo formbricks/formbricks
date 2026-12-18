@@ -198,7 +198,7 @@ checksums:
     auth/password_compromised: d4ab0f66aaed039f956c2515328ed1c9
     auth/saml_connection_error: 03c69c534e7eaafcb2c22b7daf9f3efc
     auth/signup/captcha_failed: 4e1ed87800585b8c1da1514fa86ab943
-    auth/signup/company_email_required: 997bf11a31512cedf4ab8acb7b4f56c3
+    auth/signup/email_domain_not_allowed: d5bd7e97cd70381b35d6586ec22cfd6a
     auth/signup/have_an_account: 6f9c2d441e93cb6df9ef7dc898e80e05
     auth/signup/log_in: 9fb886eff8d1d67d8bb79f5c3f78edde
     auth/signup/password_requirements: 58d15c4e16b28c51b83977d0c2af17bc
@@ -2709,7 +2709,7 @@ checksums:
     workspace/creatives/editor/issue_name_missing: 3afbf65c2f859c592cf3bb356b2f97b6
     workspace/creatives/editor/issue_survey_missing: d982511b3e54031989fe6bc6929e38fc
     workspace/creatives/editor/label_placeholder: 8d2ff9c5a45bcb05ec24dab70cc900ef
-    workspace/creatives/editor/languages_description: b79db7e5592c68576c25f58b46276d71
+    workspace/creatives/editor/languages_description: 214583a2d2af3490db54b9eeb63208ee
     workspace/creatives/editor/languages_title: 2d2a54a7cbbf640ba2aff643a8a3c7c1
     workspace/creatives/editor/layout: 8ab849bdcd801c13e7e85474299e4ee8
     workspace/creatives/editor/layout_bottom_overlay: e9039298101ca137f8c58f27ded2e7cf
@@ -4613,8 +4613,8 @@ checksums:
     workspace/surveys/edit/auto_save_paused: 4ad5421129c7c3de5ef8f42947c5eb14
     workspace/surveys/edit/auto_save_paused_tooltip: c0d0134308df7fc2ff393def0d1a4d68
     workspace/surveys/edit/auto_save_stopped_tooltip: 7534f81c28c0b8966c7b0b5f319ec1e7
-    workspace/surveys/edit/auto_select_browser_language: 9364ba68ec62070addcf38e6911a96c1
-    workspace/surveys/edit/auto_select_browser_language_description: 36a1c099c0accb1d686bad528b7b4a24
+    workspace/surveys/edit/auto_select_browser_language: 32aa14b61a7cf134c168bb8be32832ff
+    workspace/surveys/edit/auto_select_browser_language_description: 9a4777eaef04ccb812bc84db9e4edb42
     workspace/surveys/edit/automatically_close_survey_after_n_seconds_if_no_response: 7f8ea038a731a792f744d79fabba4aa9
     workspace/surveys/edit/automatically_close_the_survey_after_a_certain_number_of_responses: 2beee129dca506f041e5d1e6a1688310
     workspace/surveys/edit/automatically_close_the_survey_if_the_user_does_not_respond_after_certain_number_of_seconds: 1be3819ffa1db67385357ae933d69a7b

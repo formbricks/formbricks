@@ -58,6 +58,7 @@ vi.mock("@formbricks/database", () => ({
       findUniqueOrThrow: vi.fn(),
     },
     $queryRaw: vi.fn(),
+    $executeRaw: vi.fn(),
     // The transaction runs on the same mocked client.
     $transaction: vi.fn(async (run: (tx: unknown) => unknown) =>
       run((await import("@formbricks/database")).prisma)
@@ -894,7 +895,7 @@ describe("Contacts Lib", () => {
         clientVersion: "5.0.0",
       });
 
-      vi.mocked(prisma.contact.findMany).mockRejectedValue(prismaError);
+      vi.mocked(prisma.contactAttributeKey.findMany).mockRejectedValueOnce(prismaError);
 
       await expect(
         createContactsFromCSV(csvData, mockWorkspaceId, mockDirectory, "skip", attributeMap)
