@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
-import { findWorkspaceByIdOrLegacyEnvId, resolveClientApiIds } from "./resolve-client-id";
+import {
+  findWorkspaceByIdOrLegacyEnvId,
+  getRememberedClientWorkspaceId,
+  resolveClientApiIds,
+} from "./resolve-client-id";
 
 vi.mock("server-only", () => ({}));
 
@@ -53,6 +57,36 @@ describe("resolveClientApiIds", () => {
 
     expect(result).toBeNull();
     expect(prisma.workspace.findFirst).toHaveBeenCalledTimes(1);
+  });
+});
+
+// ENG-3703: the hint the client routes use to read a cached payload without the lookup.
+describe("getRememberedClientWorkspaceId", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  test("remembers the workspace an id resolved to, and forgets it once the id no longer resolves", async () => {
+    expect(getRememberedClientWorkspaceId("env-remembered")).toBeUndefined();
+
+    vi.mocked(prisma.workspace.findFirst, { partial: true }).mockResolvedValue({ id: "ws-remembered" });
+    await resolveClientApiIds("env-remembered");
+    expect(getRememberedClientWorkspaceId("env-remembered")).toBe("ws-remembered");
+
+    vi.mocked(prisma.workspace.findFirst).mockResolvedValue(null);
+    await resolveClientApiIds("env-remembered");
+    expect(getRememberedClientWorkspaceId("env-remembered")).toBeUndefined();
+  });
+
+  test("holds at most 10,000 ids, dropping the oldest first", async () => {
+    vi.mocked(prisma.workspace.findFirst, { partial: true }).mockResolvedValue({ id: "ws-bound" });
+    for (let i = 0; i <= 10_000; i++) {
+      await resolveClientApiIds(`bound-${i}`);
+    }
+
+    expect(getRememberedClientWorkspaceId("bound-0")).toBeUndefined();
+    expect(getRememberedClientWorkspaceId("bound-1")).toBe("ws-bound");
+    expect(getRememberedClientWorkspaceId("bound-10000")).toBe("ws-bound");
   });
 });
 

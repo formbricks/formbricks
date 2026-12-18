@@ -250,7 +250,7 @@ export const WorkflowRunsTable = ({ workspaceId, workflowId }: Readonly<Workflow
           onClearFilters={tableState.clearFilters}
           onRowClick={(row) => openRun(row.original)}
           emptyContent={<p className="text-slate-400">{t("common.no_results")}</p>}
-          hasNextPage={listFilters !== null && Boolean(hasNextPage)}
+          hasNextPage={listFilters !== null && hasNextPage}
           isFetchingNextPage={isFetchingNextPage}
           onLoadMore={() => void fetchNextPage()}
         />

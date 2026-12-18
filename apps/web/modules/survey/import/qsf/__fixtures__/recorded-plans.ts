@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { toError } from "@/lib/utils/to-error";
 import type { TQsfPlanGenerate, TQsfPlanRequest } from "../ai-plan";
 
 const PLAN_DIR = join(dirname(fileURLToPath(import.meta.url)), "plans");
@@ -46,7 +47,7 @@ export const recordedGenerate =
   (plan: TRecordedPlan, onCall?: (request: TQsfPlanRequest) => void): TQsfPlanGenerate =>
   (request) => {
     onCall?.(request);
-    if (request.abortSignal.aborted) return Promise.reject(request.abortSignal.reason);
+    if (request.abortSignal.aborted) return Promise.reject(toError(request.abortSignal.reason));
     const object = planForRefs(plan, refsInPrompt(request.prompt));
     const outputTokens = Math.ceil(JSON.stringify(object).length / 4);
     return Promise.resolve({
@@ -71,7 +72,7 @@ export const timedGenerate =
   (request) => {
     const refs = refsInPrompt(request.prompt);
     const latency = latencyFor(refs);
-    if (request.abortSignal.aborted) return Promise.reject(request.abortSignal.reason);
+    if (request.abortSignal.aborted) return Promise.reject(toError(request.abortSignal.reason));
     return new Promise((resolve, reject) => {
       const settle = (outcome: () => void) => {
         clearTimeout(answer);
@@ -80,7 +81,7 @@ export const timedGenerate =
         outcome();
       };
       // eslint-disable-next-line sonarjs/no-nested-functions -- every outcome runs inside `settle`, after its shared cleanup
-      const onAbort = () => settle(() => reject(request.abortSignal.reason));
+      const onAbort = () => settle(() => reject(toError(request.abortSignal.reason)));
       const answer = Number.isFinite(latency)
         ? // eslint-disable-next-line sonarjs/no-nested-functions -- every outcome runs inside `settle`, after its shared cleanup
           setTimeout(() => settle(() => resolve(recordedGenerate(plan)(request))), latency)

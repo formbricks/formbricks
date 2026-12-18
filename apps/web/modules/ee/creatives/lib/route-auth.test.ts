@@ -26,15 +26,12 @@ describe("getCreativesRouteAuth", () => {
     vi.mocked(getWorkspaceAuth).mockResolvedValue(auth);
   });
 
-  test.each(["full", "windDown"] as const)(
-    "hands the page the workspace auth and %s access",
-    async (access) => {
-      vi.mocked(getCreativesAccess).mockResolvedValue(access);
+  test("hands the page the workspace auth when the workspace has Creatives", async () => {
+    vi.mocked(getCreativesAccess).mockResolvedValue("full");
 
-      expect(await getCreativesRouteAuth(workspaceId)).toMatchObject({ ...auth, creativesAccess: access });
-      expect(getCreativesAccess).toHaveBeenCalledWith({ organizationId, workspaceId });
-    }
-  );
+    expect(await getCreativesRouteAuth(workspaceId)).toEqual(auth);
+    expect(getCreativesAccess).toHaveBeenCalledWith({ organizationId, workspaceId });
+  });
 
   test("is a 404 when the workspace has no access to Creatives", async () => {
     vi.mocked(getCreativesAccess).mockResolvedValue("none");

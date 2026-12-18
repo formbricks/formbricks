@@ -21,6 +21,32 @@ export const findWorkspaceByIdOrLegacyEnvId = async (
 };
 
 /**
+ * Most client ids one process remembers (ENG-3703). An entry is an id and a workspace id, so the bound
+ * holds the map near 1 MB; past it the oldest entry goes. Only ids that resolved to a workspace enter it.
+ */
+const MAX_REMEMBERED_CLIENT_IDS = 10_000;
+
+/** The workspace each client id resolved to in this process, oldest first (ENG-3703). */
+const resolvedClientIds = new Map<string, string>();
+
+const rememberResolvedClientId = (id: string, workspaceId: string): void => {
+  resolvedClientIds.delete(id);
+  if (resolvedClientIds.size >= MAX_REMEMBERED_CLIENT_IDS) {
+    const oldest = resolvedClientIds.keys().next().value;
+    if (oldest !== undefined) resolvedClientIds.delete(oldest);
+  }
+  resolvedClientIds.set(id, workspaceId);
+};
+
+/**
+ * The workspace a client id (a workspace id or a legacy environment id) last resolved to in this process,
+ * without a database read (ENG-3703). A hint, not a check: a workspace deleted since still shows here, so
+ * a caller only uses it to find a cached payload that deleting the workspace clears, and resolves the id
+ * through `resolveClientApiIds` whenever that payload is missing.
+ */
+export const getRememberedClientWorkspaceId = (id: string): string | undefined => resolvedClientIds.get(id);
+
+/**
  * Resolves a URL parameter that may be a workspaceId or a legacy environmentId.
  *
  * - Looks up the id in the Workspace table by primary key first.
@@ -31,8 +57,10 @@ export const resolveClientApiIds = reactCache(async (id: string): Promise<TResol
   const workspace = await findWorkspaceByIdOrLegacyEnvId(id);
 
   if (workspace) {
+    rememberResolvedClientId(id, workspace.id);
     return { workspaceId: workspace.id };
   }
 
+  resolvedClientIds.delete(id);
   return null;
 });

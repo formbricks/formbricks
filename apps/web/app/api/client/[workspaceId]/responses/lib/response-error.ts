@@ -1,11 +1,11 @@
-import { Prisma } from "@formbricks/database/prisma";
+import {
+  getUniqueConstraintFields,
+  isPrismaKnownRequestError,
+  isUniqueConstraintError,
+} from "@formbricks/database/errors";
 import type { PrismaClientKnownRequestError } from "@formbricks/database/prisma";
 import { DatabaseError, InvalidInputError, UniqueConstraintError } from "@formbricks/types/errors";
 import { DISPLAY_REJECTED_MESSAGE } from "@/lib/display/errors";
-import { getUniqueConstraintFields, isUniqueConstraintError } from "@/lib/utils/prisma-constraint";
-
-export const isPrismaKnownRequestError = (error: unknown): error is PrismaClientKnownRequestError =>
-  error instanceof Prisma.PrismaClientKnownRequestError;
 
 export const isSingleUseIdUniqueConstraintError = (error: PrismaClientKnownRequestError): boolean =>
   isUniqueConstraintError(error) && getUniqueConstraintFields(error).includes("singleUseId");

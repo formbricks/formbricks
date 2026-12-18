@@ -140,6 +140,26 @@ const rawCreateBody = {
 
 const createBody = ZV3CreateSurveyBody.parse(rawCreateBody);
 
+const withCtaButtonUrl = (buttonUrl: string) => ({
+  ...rawCreateBody,
+  blocks: [
+    {
+      ...rawCreateBody.blocks[0],
+      elements: [
+        {
+          id: "cta",
+          type: "cta",
+          headline: { "en-US": "Continue", "de-DE": "Weiter" },
+          required: false,
+          buttonExternal: true,
+          buttonUrl,
+          ctaButtonLabel: { "en-US": "Open", "de-DE": "\u00d6ffnen" },
+        },
+      ],
+    },
+  ],
+});
+
 const createdSurvey = {
   id: "clsv1234567890123456789012",
   workspaceId,
@@ -605,74 +625,32 @@ describe("createV3Survey", () => {
     });
   });
 
-  // ENG-2587. Driven through the real `ZSurveyCreateInput`/`surveyRefinement` rather than a
-  // synthetic schema, so it also fails if the refinement's issue path moves, or if the CTA branch
-  // stops firing (it is gated on `buttonExternal`). `createSurvey` is mocked, so no DB is involved.
-  test("rejects a CTA buttonUrl scheme the request schema admits but the write schema does not", async () => {
-    vi.mocked(getExternalUrlsPermission).mockResolvedValue(true);
-    const body = ZV3CreateSurveyBody.parse({
-      ...rawCreateBody,
-      blocks: [
-        {
-          ...rawCreateBody.blocks[0],
-          elements: [
-            {
-              id: "tel_cta",
-              type: "cta",
-              headline: { "en-US": "Call us", "de-DE": "Ruf uns an" },
-              required: false,
-              buttonExternal: true,
-              buttonUrl: "tel:+123456789",
-              ctaButtonLabel: { "en-US": "Call", "de-DE": "Anrufen" },
-            },
-          ],
-        },
-      ],
-    });
+  // ENG-2586: the element schema and the write schema share one scheme set, so each supported scheme
+  // reaches the service when properly formatted.
+  test.each([
+    "https://example.com",
+    "http://example.com/docs",
+    "mailto:support@example.com",
+    "tel:+123456789",
+  ])("accepts a formatted CTA buttonUrl %s", async (buttonUrl) => {
+    const body = ZV3CreateSurveyBody.parse(withCtaButtonUrl(buttonUrl));
 
-    const error = await createV3Survey(body, null, "req_eng2587").catch((err: unknown) => err);
-
-    expect(error).toBeInstanceOf(V3SurveyInputValidationError);
-    expect((error as V3SurveyInputValidationError).invalidParams).toEqual(
-      expect.arrayContaining([expect.objectContaining({ name: "blocks.0.elements.0.buttonUrl" })])
-    );
-    // The whole point of pre-write validation: nothing was written.
-    expect(createSurvey).not.toHaveBeenCalled();
+    await expect(createV3Survey(body, null, "req_cta_ok")).resolves.toBeDefined();
+    expect(createSurvey).toHaveBeenCalled();
   });
 
-  // Found in review on #8991: a second case the request schema admits and the write schema rejects, so
-  // it used to be a 500 too. Same path as the CTA case above, different refinement — worth pinning
-  // because the description claims this case is covered, and a live check alone would not keep it so.
-  // The other case the request schema admits and the write schema rejects: `isSafeLinkUrl` allows
-  // `http:`, `safeUrlRefinement` allows only `https://` and `http://localhost`. Per review this is the
-  // most common of the three in practice, so it gets its own assertion rather than riding on `tel:`.
-  test("rejects a plain http CTA buttonUrl the request schema admits", async () => {
-    vi.mocked(getExternalUrlsPermission).mockResolvedValue(true);
-    const body = ZV3CreateSurveyBody.parse({
-      ...rawCreateBody,
-      blocks: [
-        {
-          ...rawCreateBody.blocks[0],
-          elements: [
-            {
-              id: "http_cta",
-              type: "cta",
-              headline: { "en-US": "Docs", "de-DE": "Doku" },
-              required: false,
-              buttonExternal: true,
-              buttonUrl: "http://example.com",
-              ctaButtonLabel: { "en-US": "Open", "de-DE": "Oeffnen" },
-            },
-          ],
-        },
-      ],
-    });
+  test.each([
+    ["https://google", "URL must be a valid web address, like https://example.com"],
+    ["tel:call-us", "tel: link must include a valid phone number"],
+    ["mailto:not-an-email", "mailto: link must include a valid email address"],
+  ])("rejects a malformed CTA buttonUrl %s before writing", async (buttonUrl, reason) => {
+    const body = ZV3CreateSurveyBody.parse(withCtaButtonUrl(buttonUrl));
 
-    const error = await createV3Survey(body, null, "req_http_cta").catch((err: unknown) => err);
+    const error = await createV3Survey(body, null, "req_cta_bad").catch((err: unknown) => err);
 
-    expect(error).toBeInstanceOf(V3SurveyInputValidationError);
-    expect((error as V3SurveyInputValidationError).invalidParams).toEqual(
-      expect.arrayContaining([expect.objectContaining({ name: "blocks.0.elements.0.buttonUrl" })])
+    expect(error).toBeInstanceOf(V3SurveyReferenceValidationError);
+    expect((error as V3SurveyReferenceValidationError).invalidParams).toEqual(
+      expect.arrayContaining([expect.objectContaining({ name: "blocks.0.elements.0.buttonUrl", reason })])
     );
     expect(createSurvey).not.toHaveBeenCalled();
   });
@@ -743,32 +721,6 @@ describe("createV3Survey", () => {
       expect(createSurvey).not.toHaveBeenCalled();
     }
   );
-
-  test("accepts an https CTA buttonUrl through the same path", async () => {
-    vi.mocked(getExternalUrlsPermission).mockResolvedValue(true);
-    const body = ZV3CreateSurveyBody.parse({
-      ...rawCreateBody,
-      blocks: [
-        {
-          ...rawCreateBody.blocks[0],
-          elements: [
-            {
-              id: "https_cta",
-              type: "cta",
-              headline: { "en-US": "Continue", "de-DE": "Weiter" },
-              required: false,
-              buttonExternal: true,
-              buttonUrl: "https://example.com",
-              ctaButtonLabel: { "en-US": "Open", "de-DE": "\u00d6ffnen" },
-            },
-          ],
-        },
-      ],
-    });
-
-    await expect(createV3Survey(body, null, "req_eng2587_ok")).resolves.toBeDefined();
-    expect(createSurvey).toHaveBeenCalled();
-  });
 
   test("a condition equal to 0 passes validate and create alike", async () => {
     const raw = {
@@ -1195,7 +1147,9 @@ describe("createV3Survey", () => {
       vi.mocked(createSurvey).mockRejectedValueOnce(new Error("segment write failed"));
       const body = buildAppBody({ targeting: { filters: attributeFilters } });
 
-      await expect(createV3Survey(body, null, "req_app_targeting_fail", "org_1")).rejects.toThrow();
+      await expect(createV3Survey(body, null, "req_app_targeting_fail", "org_1")).rejects.toThrow(
+        "segment write failed"
+      );
       expect(getSurveyWithCustomCss).not.toHaveBeenCalled();
     });
 

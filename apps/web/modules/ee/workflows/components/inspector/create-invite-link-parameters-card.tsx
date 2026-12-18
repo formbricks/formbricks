@@ -31,6 +31,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/modules/ui/components/select";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 
 /**
  * The Create invite panel's Extra link parameters card: fixed keys and question prefills added to the
@@ -146,16 +147,18 @@ export const CreateInviteLinkParametersCard = ({
                   onChange={(value) => setParameter(index, { ...parameter, value })}
                 />
               </div>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                className="shrink-0 text-slate-500"
-                disabled={!isEditable}
-                aria-label={t("workspace.workflows.http_request_remove_row")}
-                onClick={() => removeParameter(index)}>
-                <Trash2Icon />
-              </Button>
+              <TooltipRenderer tooltipContent={t("workspace.workflows.http_request_remove_row")}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  className="shrink-0 text-slate-500"
+                  disabled={!isEditable}
+                  aria-label={t("workspace.workflows.http_request_remove_row")}
+                  onClick={() => removeParameter(index)}>
+                  <Trash2Icon />
+                </Button>
+              </TooltipRenderer>
             </div>
             {error ? (
               <WorkflowFieldError id={`workflow-invite-parameter-${index.toString()}-error`}>

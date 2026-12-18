@@ -66,7 +66,10 @@ describe("betterAuthLogger — OAuth state errors (ENG-2471)", () => {
     expect(Sentry.captureException).not.toHaveBeenCalled();
     // Still visible in the application log — suppression is Sentry-only. A burst of these is how a
     // Redis eviction would present, since verification records live in Redis only.
-    expect(contextLoggerMock.error).toHaveBeenCalledWith({ errorType: "Error" }, message);
+    expect(contextLoggerMock.error).toHaveBeenCalledWith(
+      expect.objectContaining({ errName: "BetterAuthError" }),
+      message
+    );
   });
 
   /**

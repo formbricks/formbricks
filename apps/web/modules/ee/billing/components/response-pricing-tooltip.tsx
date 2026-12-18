@@ -30,7 +30,7 @@ const ResponsePricingTable = ({
   return (
     <table className="w-full text-left text-xs">
       <thead>
-        <tr className="border-b border-slate-200 text-slate-500">
+        <tr className="border-b border-slate-700 text-slate-300">
           <th className="pr-4 pb-2 font-medium">
             {t("workspace.settings.billing.dynamic_pricing_first_unit")}
           </th>
@@ -42,7 +42,7 @@ const ResponsePricingTable = ({
       </thead>
       <tbody>
         {overage.tiers.map((tier) => (
-          <tr key={`${tier.firstUnit}-${tier.lastUnit ?? "unlimited"}`} className="text-slate-700">
+          <tr key={`${tier.firstUnit}-${tier.lastUnit ?? "unlimited"}`}>
             <td className="py-1 pr-4 tabular-nums">{formatTierUnit(tier.firstUnit, locale)}</td>
             <td className="py-1 pr-4 tabular-nums">
               {tier.lastUnit === null
@@ -74,7 +74,7 @@ const PricingTiersTooltip = ({
   locale,
   children,
 }: Readonly<{ overage: TResponseOverageDisplay; locale: string; children?: ReactNode }>) => (
-  <TooltipProvider delayDuration={0}>
+  <TooltipProvider>
     <Tooltip>
       <TooltipTrigger asChild>
         <button type="button" className="cursor-help border-b border-dotted border-slate-400">
@@ -110,26 +110,6 @@ export const PlanResponseFeature = ({ plan, locale, overage, t }: Readonly<PlanR
 
   return (
     <Trans i18nKey={i18nKey} components={{ dynamicPricing: dynamicPricingComponent(overage, locale) }} />
-  );
-};
-
-interface ResponseOverageNoteProps {
-  limit: number;
-  locale: string;
-  overage: TResponseOverageDisplay;
-}
-
-// Shown under the Responses usage bar on plans with metered overage, so the bar's limit reads as an
-// included volume rather than a hard cap.
-export const ResponseOverageNote = ({ limit, locale, overage }: Readonly<ResponseOverageNoteProps>) => {
-  return (
-    <p className="text-sm text-slate-500">
-      <Trans
-        i18nKey="workspace.settings.billing.responses_above_limit_billed_per_response"
-        values={{ limit: limit.toLocaleString(locale) }}
-        components={{ dynamicPricing: dynamicPricingComponent(overage, locale) }}
-      />
-    </p>
   );
 };
 

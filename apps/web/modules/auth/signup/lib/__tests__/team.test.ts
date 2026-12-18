@@ -42,7 +42,7 @@ vi.mock("react", async () => {
   const actual = await vi.importActual("react");
   return {
     ...actual,
-    cache: vi.fn().mockImplementation((fn) => fn),
+    cache: vi.fn(<T>(fn: T) => fn),
   };
 });
 

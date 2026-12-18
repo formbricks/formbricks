@@ -1,6 +1,8 @@
 import { cleanup, fireEvent, waitFor } from "@testing-library/preact";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { SurveyContainerProps } from "@formbricks/types/formbricks-surveys";
+import { serializeSurveyState } from "@/lib/response-payload";
+import { SurveyState } from "@/lib/survey-state";
 import {
   ENDING_ID,
   buildSurvey,
@@ -270,6 +272,58 @@ describe("Response ID on endings", () => {
 
       expect(await screen.findByText("Your ID: none")).toBeTruthy();
       expect(screen.getByText("common.response_saved_offline")).toBeTruthy();
+    });
+  });
+
+  describe("a completed offline response reloaded with its saved ID", () => {
+    const resumeOnEnding = (surveyId: string) => {
+      const snapshot = serializeSurveyState(new SurveyState(surveyId, { responseId: "response-saved" }));
+      storage.getSurveyProgress.mockResolvedValue({
+        surveyId,
+        blockId: ENDING_ID,
+        responseData: { how: "great" },
+        ttc: {},
+        currentVariables: {},
+        history: ["block-0"],
+        selectedLanguage: "default",
+        surveyStateSnapshot: snapshot,
+        updatedAt: Date.now(),
+      });
+      storage.countPendingResponses.mockResolvedValue(1);
+      storage.getPendingResponses.mockResolvedValue([
+        {
+          id: 1,
+          surveyId,
+          responseUpdate: { finished: true, data: { how: "great" }, ttc: {}, variables: {} },
+          surveyStateSnapshot: snapshot,
+          createdAt: Date.now(),
+        },
+      ]);
+    };
+
+    test("shows the ID once the reconnect sync has updated the response", async () => {
+      const survey = oneQuestion(endScreenEnding);
+      resumeOnEnding(survey.id);
+      renderSurvey(survey, live({ offlineSupport: true }));
+
+      expect(await screen.findByText("Your ID: response-saved")).toBeTruthy();
+      expect(api.updateResponse).toHaveBeenCalledWith(
+        expect.objectContaining({ responseId: "response-saved", finished: true })
+      );
+      expect(api.createResponse).not.toHaveBeenCalled();
+    });
+
+    test("keeps the fallback while the server has not taken the update", async () => {
+      api.updateResponse.mockResolvedValue({ ok: false, error: { status: 500, message: "down" } });
+      const survey = oneQuestion(endScreenEnding);
+      resumeOnEnding(survey.id);
+      // No acknowledgment gate, so the ending shows while the sync fails.
+      renderSurvey(survey, live({ offlineSupport: true, getSetIsResponseSendingFinished: undefined }));
+
+      // The restored snapshot names the ID, but only the server's acceptance acknowledges it.
+      await waitFor(() => expect(api.updateResponse).toHaveBeenCalled());
+      expect(await screen.findByText("Your ID: none")).toBeTruthy();
+      expect(screen.queryByText("Your ID: response-saved")).toBeNull();
     });
   });
 

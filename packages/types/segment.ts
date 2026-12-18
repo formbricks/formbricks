@@ -139,22 +139,57 @@ export type TRelativeDateValue = z.infer<typeof ZRelativeDateValue>;
 // The base object is kept separate from the refined schema so the exported TYPE is inferred from a
 // plain ZodObject (spreadable in consumers); the refinement only adds runtime validation and does not
 // change the output shape.
+/** Most survey ids one survey-interaction filter may name; also bounds its `hiddenSurveyCount`. */
+export const MAX_SURVEY_INTERACTION_FILTER_SURVEY_IDS = 100;
 const ZSegmentSurveyInteractionFilterValueBase = z.object({
   surveyScope: z.enum(["any", "specific"]),
   // Bounded to cap the payload from an untrusted client (no unbounded array). 100 surveys is far
   // beyond any realistic single-filter selection. Ownership is still enforced at write time by
   // assertSurveyInteractionSurveyIds (checks the ids exist in the workspace).
-  surveyIds: z.array(ZId).max(100),
+  surveyIds: z.array(ZId).max(MAX_SURVEY_INTERACTION_FILTER_SURVEY_IDS),
   within: z.object({
     amount: z.number().int().min(1).max(999),
     unit: ZSurveyInteractionTimeUnit,
   }),
 });
+const SELECT_AT_LEAST_ONE_SURVEY = "Select at least one survey";
 export const ZSegmentSurveyInteractionFilterValue = ZSegmentSurveyInteractionFilterValueBase.refine(
   (value) => value.surveyScope === "any" || value.surveyIds.length > 0,
-  { error: "Select at least one survey" }
+  { error: SELECT_AT_LEAST_ONE_SURVEY }
 );
-export type TSegmentSurveyInteractionFilterValue = z.infer<typeof ZSegmentSurveyInteractionFilterValueBase>;
+export type TSegmentSurveyInteractionFilterValue = z.infer<
+  typeof ZSegmentSurveyInteractionFilterValueBase
+> & {
+  /**
+   * ENG-7539: read model only. How many of the filter's stored survey ids the viewer can't see and were
+   * taken out of `surveyIds` (the app shows the rule locked). Never written: the write schemas strip it,
+   * and the server restores the hidden ids by filter id.
+   */
+  hiddenSurveyCount?: number;
+};
+
+/**
+ * ENG-7539: a survey-interaction value as the app sends it back after reading a redacted tree: a
+ * `specific` filter may hold no survey id the viewer sees, as long as it says some were hidden. Only
+ * accepted at the app's internal edit boundary, whose server puts the hidden ids back and then validates
+ * the result with `ZSegmentFilters`; `hiddenSurveyCount` is never stored.
+ */
+const ZEditedSegmentSurveyInteractionFilterValue = ZSegmentSurveyInteractionFilterValueBase.extend({
+  hiddenSurveyCount: z.number().int().min(1).max(MAX_SURVEY_INTERACTION_FILTER_SURVEY_IDS).optional(),
+}).refine(
+  (value) => value.surveyScope === "any" || value.surveyIds.length > 0 || (value.hiddenSurveyCount ?? 0) > 0,
+  { error: SELECT_AT_LEAST_ONE_SURVEY }
+);
+
+/**
+ * ENG-7539: a survey-interaction value as a public client sends it back after reading a redacted tree: a
+ * `specific` filter whose surveys were all hidden from the caller reads with no survey id, and has to be
+ * accepted back as read. Unlike {@link ZEditedSegmentSurveyInteractionFilterValue} the public read model
+ * carries no `hiddenSurveyCount`, so an empty `specific` filter passes here and the server decides: it is
+ * kept only when its filter id names a stored filter whose surveys are all hidden from the caller, whose
+ * ids are put back before the result is validated with `ZSegmentFilters`.
+ */
+const ZRedactedSegmentSurveyInteractionFilterValue = ZSegmentSurveyInteractionFilterValueBase;
 
 export const ZSegmentFilterValue = z.union([
   z.string(),
@@ -240,120 +275,138 @@ export const ZSegmentSurveyInteractionFilter = z.object({
 export type TSegmentSurveyInteractionFilter = z.infer<typeof ZSegmentSurveyInteractionFilter>;
 
 // A segment filter is a union of all the different filter types
-export const ZSegmentFilter = z
-  .union([
+const ZSegmentFilterUnion = z.union([
+  ZSegmentAttributeFilter,
+  ZSegmentPersonFilter,
+  ZSegmentSegmentFilter,
+  ZSegmentDeviceFilter,
+  ZSegmentSurveyInteractionFilter,
+]);
+
+type TSegmentFilterShape = z.infer<typeof ZSegmentFilterUnion>;
+
+/** The rules every segment filter is held to, on top of its type's shape. */
+const withSegmentFilterRules = <T extends z.ZodType<TSegmentFilterShape>>(schema: T) =>
+  schema
+    // we need to refine the filter to make sure that the filter is valid
+    .refine(
+      (filter: TSegmentFilterShape) => {
+        // survey interaction filters carry a structured value validated by their own schema
+        if (filter.root.type === "surveyInteraction") {
+          return true;
+        }
+
+        // if the operator is an arithmentic operator, the value must be a number
+        if (
+          ARITHMETIC_OPERATORS.includes(filter.qualifier.operator as (typeof ARITHMETIC_OPERATORS)[number]) &&
+          typeof filter.value !== "number"
+        ) {
+          return false;
+        }
+
+        // if the operator is a string operator, the value must be a string
+        if (
+          STRING_OPERATORS.includes(filter.qualifier.operator as (typeof STRING_OPERATORS)[number]) &&
+          typeof filter.value !== "string"
+        ) {
+          return false;
+        }
+
+        // if the operator is a relative date operator (isOlderThan, isNewerThan), value must be an object with amount and unit
+        if (
+          (filter.qualifier.operator === "isOlderThan" || filter.qualifier.operator === "isNewerThan") &&
+          (typeof filter.value !== "object" || !("amount" in filter.value) || !("unit" in filter.value))
+        ) {
+          return false;
+        }
+
+        // if the operator is an absolute date operator (isBefore, isAfter, isSameDay), value must be a string
+        if (
+          (filter.qualifier.operator === "isBefore" ||
+            filter.qualifier.operator === "isAfter" ||
+            filter.qualifier.operator === "isSameDay") &&
+          typeof filter.value !== "string"
+        ) {
+          return false;
+        }
+
+        // if the operator is isBetween, value must be a tuple of two strings
+        if (filter.qualifier.operator === "isBetween" && !Array.isArray(filter.value)) {
+          return false;
+        }
+
+        return true;
+      },
+      {
+        error:
+          "Value must be a string for string operators, a number for arithmetic operators, and an object for relative date operators",
+      }
+    )
+    .refine(
+      (filter: TSegmentFilterShape) => {
+        const { value, qualifier } = filter;
+        const { operator } = qualifier;
+
+        // survey interaction filters carry a structured value validated by their own schema
+        if (filter.root.type === "surveyInteraction") {
+          return true;
+        }
+
+        // if the operator is "isSet" or "isNotSet", the value doesn't matter
+        if (operator === "isSet" || operator === "isNotSet") {
+          return true;
+        }
+
+        // for relative date operators, validate the object structure
+        if (operator === "isOlderThan" || operator === "isNewerThan") {
+          if (typeof value === "object" && "amount" in value && "unit" in value) {
+            return value.amount > 0 && TIME_UNITS.includes(value.unit);
+          }
+          return false;
+        }
+
+        // for isBetween, validate we have a tuple with two non-empty strings
+        if (operator === "isBetween") {
+          if (!Array.isArray(value)) return false;
+          return (
+            typeof value[0] === "string" &&
+            typeof value[1] === "string" &&
+            value[0].length > 0 &&
+            value[1].length > 0
+          );
+        }
+
+        // for absolute date operators, validate we have a non-empty string
+        if (operator === "isBefore" || operator === "isAfter" || operator === "isSameDay") {
+          return typeof value === "string" && value.length > 0;
+        }
+
+        // for string values, check they're not empty
+        if (typeof value === "string") {
+          return value.length > 0;
+        }
+
+        return true;
+      },
+      {
+        error: "Invalid value for filters: please check your filter values",
+      }
+    );
+
+export const ZSegmentFilter = withSegmentFilterRules(ZSegmentFilterUnion);
+
+export type TSegmentFilter = z.infer<typeof ZSegmentFilter>;
+
+/** `ZSegmentFilter`, with a survey-interaction filter read as `ZEditedSegmentSurveyInteractionFilterValue`. */
+const ZEditedSegmentFilter = withSegmentFilterRules(
+  z.union([
     ZSegmentAttributeFilter,
     ZSegmentPersonFilter,
     ZSegmentSegmentFilter,
     ZSegmentDeviceFilter,
-    ZSegmentSurveyInteractionFilter,
+    ZSegmentSurveyInteractionFilter.extend({ value: ZEditedSegmentSurveyInteractionFilterValue }),
   ])
-  // we need to refine the filter to make sure that the filter is valid
-  .refine(
-    (filter) => {
-      // survey interaction filters carry a structured value validated by their own schema
-      if (filter.root.type === "surveyInteraction") {
-        return true;
-      }
-
-      // if the operator is an arithmentic operator, the value must be a number
-      if (
-        ARITHMETIC_OPERATORS.includes(filter.qualifier.operator as (typeof ARITHMETIC_OPERATORS)[number]) &&
-        typeof filter.value !== "number"
-      ) {
-        return false;
-      }
-
-      // if the operator is a string operator, the value must be a string
-      if (
-        STRING_OPERATORS.includes(filter.qualifier.operator as (typeof STRING_OPERATORS)[number]) &&
-        typeof filter.value !== "string"
-      ) {
-        return false;
-      }
-
-      // if the operator is a relative date operator (isOlderThan, isNewerThan), value must be an object with amount and unit
-      if (
-        (filter.qualifier.operator === "isOlderThan" || filter.qualifier.operator === "isNewerThan") &&
-        (typeof filter.value !== "object" || !("amount" in filter.value) || !("unit" in filter.value))
-      ) {
-        return false;
-      }
-
-      // if the operator is an absolute date operator (isBefore, isAfter, isSameDay), value must be a string
-      if (
-        (filter.qualifier.operator === "isBefore" ||
-          filter.qualifier.operator === "isAfter" ||
-          filter.qualifier.operator === "isSameDay") &&
-        typeof filter.value !== "string"
-      ) {
-        return false;
-      }
-
-      // if the operator is isBetween, value must be a tuple of two strings
-      if (filter.qualifier.operator === "isBetween" && !Array.isArray(filter.value)) {
-        return false;
-      }
-
-      return true;
-    },
-    {
-      error:
-        "Value must be a string for string operators, a number for arithmetic operators, and an object for relative date operators",
-    }
-  )
-  .refine(
-    (filter) => {
-      const { value, qualifier } = filter;
-      const { operator } = qualifier;
-
-      // survey interaction filters carry a structured value validated by their own schema
-      if (filter.root.type === "surveyInteraction") {
-        return true;
-      }
-
-      // if the operator is "isSet" or "isNotSet", the value doesn't matter
-      if (operator === "isSet" || operator === "isNotSet") {
-        return true;
-      }
-
-      // for relative date operators, validate the object structure
-      if (operator === "isOlderThan" || operator === "isNewerThan") {
-        if (typeof value === "object" && "amount" in value && "unit" in value) {
-          return value.amount > 0 && TIME_UNITS.includes(value.unit);
-        }
-        return false;
-      }
-
-      // for isBetween, validate we have a tuple with two non-empty strings
-      if (operator === "isBetween") {
-        if (!Array.isArray(value)) return false;
-        return (
-          typeof value[0] === "string" &&
-          typeof value[1] === "string" &&
-          value[0].length > 0 &&
-          value[1].length > 0
-        );
-      }
-
-      // for absolute date operators, validate we have a non-empty string
-      if (operator === "isBefore" || operator === "isAfter" || operator === "isSameDay") {
-        return typeof value === "string" && value.length > 0;
-      }
-
-      // for string values, check they're not empty
-      if (typeof value === "string") {
-        return value.length > 0;
-      }
-
-      return true;
-    },
-    {
-      error: "Invalid value for filters: please check your filter values",
-    }
-  );
-
-export type TSegmentFilter = z.infer<typeof ZSegmentFilter>;
+);
 
 export const ZSegmentConnector = z.enum(["and", "or"]).nullable();
 
@@ -581,37 +634,70 @@ export const getSegmentFilterTreeBoundsViolation = (raw: unknown): string | null
   return null;
 };
 
-// The filters can be nested, so we need to use z.lazy to define the type
-// more on recusrsive types -> https://zod.dev/?id=recursive-types
-const ZSegmentFiltersInner: z.ZodType<TBaseFilters> = z
-  .array(
-    z.object({
-      id: ZId,
-      connector: ZSegmentConnector,
-      resource: z.union([ZSegmentFilter, z.lazy(() => ZSegmentFiltersInner)]),
+const buildSegmentFiltersSchema = (filter: z.ZodType<TSegmentFilter>): z.ZodType<TBaseFilters> => {
+  // The filters can be nested, so we need to use z.lazy to define the type
+  // more on recusrsive types -> https://zod.dev/?id=recursive-types
+  const inner: z.ZodType<TBaseFilters> = z
+    .array(
+      z.object({
+        id: ZId,
+        connector: ZSegmentConnector,
+        resource: z.union([filter, z.lazy(() => inner)]),
+      })
+    )
+    .refine(refineFilters, {
+      error: "Invalid filters applied",
+    });
+
+  // Bounds gate + recursive parse. The bounds MUST run on the raw value before the recursive parse:
+  // a deep enough tree overflows the call stack inside the parse itself, throwing a RangeError that
+  // even safeParse does not catch — so a post-parse refine could never see it. `.pipe` short-circuits
+  // on failure, so the recursive inner schema never sees a tree that failed the bounds check.
+  return z
+    .unknown()
+    .superRefine((raw, ctx) => {
+      const violation = getSegmentFilterTreeBoundsViolation(raw);
+      if (violation) {
+        ctx.addIssue({ code: "custom", message: violation });
+      }
     })
+    .pipe(inner);
+};
+
+export const ZSegmentFilters: z.ZodType<TBaseFilters> = buildSegmentFiltersSchema(ZSegmentFilter);
+
+/**
+ * ENG-7539: a filter tree as the app sends it back after reading it redacted (`ZSegmentFilters`, except
+ * that a `specific` survey-interaction filter whose surveys were all hidden from the viewer, which says so
+ * with `hiddenSurveyCount`, may hold no survey id). Only for the app's internal edit boundary and its
+ * client-side checks: the server restores the hidden ids by filter id, then validates what it stores with
+ * `ZSegmentFilters`. Every public write keeps `ZSegmentFilters`.
+ */
+export const ZEditedSegmentFilters: z.ZodType<TBaseFilters> = buildSegmentFiltersSchema(ZEditedSegmentFilter);
+
+/**
+ * ENG-7539: a filter tree as a v3 client sends it back after reading it redacted (`ZSegmentFilters`, except
+ * that a `specific` survey-interaction filter may hold no survey id). Only for the v3 segment PATCH, whose
+ * operation puts the hidden ids back by filter id and then validates what it stores with
+ * `ZSegmentFilters`, so an empty `specific` filter that isn't a stored locked one is still refused.
+ */
+export const ZRedactedSegmentFilters: z.ZodType<TBaseFilters> = buildSegmentFiltersSchema(
+  withSegmentFilterRules(
+    z.union([
+      ZSegmentAttributeFilter,
+      ZSegmentPersonFilter,
+      ZSegmentSegmentFilter,
+      ZSegmentDeviceFilter,
+      ZSegmentSurveyInteractionFilter.extend({ value: ZRedactedSegmentSurveyInteractionFilterValue }),
+    ])
   )
-  .refine(refineFilters, {
-    error: "Invalid filters applied",
-  });
+);
 
-// Bounds gate + recursive parse. The bounds MUST run on the raw value before the recursive parse:
-// a deep enough tree overflows the call stack inside the parse itself, throwing a RangeError that
-// even safeParse does not catch — so a post-parse refine could never see it. `.pipe` short-circuits
-// on failure, so the recursive inner schema never sees a tree that failed the bounds check.
-export const ZSegmentFilters: z.ZodType<TBaseFilters> = z
-  .unknown()
-  .superRefine((raw, ctx) => {
-    const violation = getSegmentFilterTreeBoundsViolation(raw);
-    if (violation) {
-      ctx.addIssue({ code: "custom", message: violation });
-    }
-  })
-  .pipe(ZSegmentFiltersInner);
+/** A segment needs at least one filter; shared by every schema that requires filters. */
+export const requireAtLeastOneSegmentFilter = <T extends z.ZodType<TBaseFilters>>(schema: T) =>
+  schema.refine((filters) => filters.length > 0, { error: "At least one filter is required" });
 
-const ZRequiredSegmentFilters = ZSegmentFilters.refine((filters) => filters.length > 0, {
-  error: "At least one filter is required",
-});
+const ZRequiredSegmentFilters = requireAtLeastOneSegmentFilter(ZSegmentFilters);
 
 /**
  * Maximum number of surveys a single segment may be linked to. The links are supplied by the client

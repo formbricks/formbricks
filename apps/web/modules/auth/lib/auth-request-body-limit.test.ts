@@ -18,7 +18,7 @@ const LIMIT = AUTH_REQUEST_BODY_LIMIT_BYTES;
 const ok = (_request?: Request) => new Response("ok", { status: 200 });
 
 /** A POST whose body streams in `chunkBytes` pieces with no Content-Length, like a chunked upload. */
-const chunkedRequest = (totalBytes: number, chunkBytes = 16 * 1024, headers: HeadersInit = {}) => {
+const chunkedRequest = (totalBytes: number, chunkBytes = 16 * 1024, headers: Record<string, string> = {}) => {
   let sent = 0;
   const state = { pulls: 0, cancelled: false };
   const request = new Request("http://localhost/api/auth/sign-in/email", {
@@ -240,7 +240,7 @@ describe("withAuthRequestBodyLimit", () => {
   });
 
   test("drops the framing headers that described the stream it consumed", async () => {
-    const seen = vi.fn(async (_request: Request) => ok());
+    const seen = vi.fn((_request: Request) => Promise.resolve(ok()));
     const { request } = chunkedRequest(1024, 512, {
       "content-length": "1024",
       "transfer-encoding": "chunked",
@@ -298,7 +298,7 @@ describe("withAuthRequestBodyLimit", () => {
   });
 
   test("carries the abort signal, so a client disconnect still cancels the handler", async () => {
-    const seen = vi.fn(async (_request: Request) => ok());
+    const seen = vi.fn((_request: Request) => Promise.resolve(ok()));
     const controller = new AbortController();
     const request = new Request("http://localhost/api/auth/sign-in/email", {
       method: "POST",
@@ -317,7 +317,9 @@ describe("withAuthRequestBodyLimit", () => {
   });
 
   test("keeps a NextRequest a NextRequest when it rebuilds the body", async () => {
-    const seen = vi.fn(async (request: NextRequest) => Response.json({ path: request.nextUrl.pathname }));
+    const seen = vi.fn((request: NextRequest) =>
+      Promise.resolve(Response.json({ path: request.nextUrl.pathname }))
+    );
     const request = new NextRequest("http://localhost/api/auth/saml/token?x=1", {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },

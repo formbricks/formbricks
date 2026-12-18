@@ -3,17 +3,28 @@ import type { TResolvedEmailStyle } from "@formbricks/email";
 import { TooManyRequestsError } from "@formbricks/types/errors";
 import type { TResponse } from "@formbricks/types/responses";
 import type { TSurvey } from "@formbricks/types/surveys/types";
-import type { TWorkflowRunContext, TWorkflowSendEmailActionNode } from "@formbricks/workflows";
+import {
+  type TWorkflowRunContext,
+  type TWorkflowSendEmailActionNode,
+  WORKFLOW_RENDER_LIMITS,
+  WORKFLOW_TRUNCATION_MARKER,
+} from "@formbricks/workflows";
+import { parseRecallInfoIntoHtml } from "@/lib/utils/recall";
+import { sanitizeEmailHtml } from "@/modules/email/lib/survey-response-email";
 import type { WorkflowRunEffects } from "../effects";
 import type { WorkflowRunEnvironment } from "../run-environment";
 import { sendEmailStepExecutor } from "./send-email";
 
-const { buildResponseHtml, buildFixedHtml } = vi.hoisted(() => ({
+const { buildResponseHtml, buildFixedHtml, loggerWarn } = vi.hoisted(() => ({
   buildResponseHtml: vi.fn(async () => "<html>response</html>"),
   buildFixedHtml: vi.fn(async () => "<html>fixed</html>"),
+  loggerWarn: vi.fn(),
 }));
 
 vi.mock("server-only", () => ({}));
+vi.mock("@formbricks/logger", () => ({
+  logger: { warn: loggerWarn, error: vi.fn(), info: vi.fn(), debug: vi.fn() },
+}));
 vi.mock("@/modules/email/lib/survey-response-email", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/modules/email/lib/survey-response-email")>();
   return {
@@ -25,7 +36,10 @@ vi.mock("@/modules/email/lib/survey-response-email", async (importOriginal) => {
 
 // What an earlier Create invite step gave the run (in a Test run, the placeholder link).
 const inviteLink = "https://surveys.example.com/i/AbCdEfGhIjKlMnOpQrStUv?lang=de&source=crm";
+// In the sent email, once the cleaner decoded it.
 const inviteLinkHtml = "https://surveys.example.com/i/AbCdEfGhIjKlMnOpQrStUv?lang=de&amp;source=crm";
+// In the body the step hands the email builder: escaped, `:` too, so survey recall reads it as text (ENG-7941).
+const inviteLinkInBody = inviteLinkHtml.replace("https:", "https&colon;");
 
 const node = (
   config: Partial<TWorkflowSendEmailActionNode["config"]> = {}
@@ -133,6 +147,32 @@ describe("send_email in its brand kit (ADR 0097)", () => {
   });
 });
 
+describe("send_email values past the fill-in limit (ENG-7940)", () => {
+  test("cuts them with the marker, still sends, and logs a warning that names the run, never a value", async () => {
+    const long = "a".repeat(WORKFLOW_RENDER_LIMITS.maxInsertedTextLength + 1);
+    const context = webhookContext({ email: "lena@example.com", note: long });
+
+    const outcome = await run(node({ body: "<p>#recall:payload.customer.note/fallback:#</p>" }), context);
+
+    expect(outcome).toMatchObject({ status: "succeeded" });
+    expect(buildFixedHtml).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: `<p>${"a".repeat(WORKFLOW_RENDER_LIMITS.maxInsertedTextLength)}${WORKFLOW_TRUNCATION_MARKER}</p>`,
+      })
+    );
+    expect(loggerWarn).toHaveBeenCalledWith(
+      { runId: "run_1", workflowId: "wf_1", limit: WORKFLOW_RENDER_LIMITS.maxInsertedTextLength },
+      "Variables in a workflow email were cut at the fill-in limit"
+    );
+  });
+
+  test("values within the limit log nothing", async () => {
+    await run(node(), webhookContext({ email: "lena@example.com" }));
+
+    expect(loggerWarn).not.toHaveBeenCalled();
+  });
+});
+
 describe("send_email to an address from the payload (ENG-7180)", () => {
   test("a Webhook run emails the payload address its invite link behind the author's text", async () => {
     const outcome = await run(node(), webhookContext({ email: "lena@example.com" }));
@@ -150,7 +190,7 @@ describe("send_email to an address from the payload (ENG-7180)", () => {
     });
     expect(buildFixedHtml).toHaveBeenCalledWith(
       expect.objectContaining({
-        body: `<p>Thanks for calling. <a href="${inviteLinkHtml}">Start the survey</a></p>`,
+        body: `<p>Thanks for calling. <a href="${inviteLinkInBody}">Start the survey</a></p>`,
       })
     );
     expect(sendEmail).toHaveBeenCalledWith(
@@ -205,7 +245,7 @@ describe("send_email to an address from the payload (ENG-7180)", () => {
 
     expect(buildFixedHtml).toHaveBeenCalledWith(
       expect.objectContaining({
-        body: `<p>Your survey: <a href="${inviteLinkHtml}">${inviteLinkHtml}</a></p>`,
+        body: `<p>Your survey: <a href="${inviteLinkInBody}">${inviteLinkInBody}</a></p>`,
       })
     );
   });
@@ -269,7 +309,9 @@ describe("send_email with a survey response", () => {
     );
 
     expect(buildResponseHtml).toHaveBeenCalledWith(
-      expect.objectContaining({ body: `<p><a href="${built}">Open it</a></p>` })
+      expect.objectContaining({
+        body: `<p><a href="${built.replace("https:", "https&colon;")}">Open it</a></p>`,
+      })
     );
   });
 
@@ -285,5 +327,65 @@ describe("send_email with a survey response", () => {
     );
 
     expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({ subject: "Feedback yes" }));
+  });
+});
+
+describe("send_email with a step's output that spells a recall tag (ENG-7941)", () => {
+  const survey = { id: "survey_1" } as TSurvey;
+  const response = {
+    id: "response_1",
+    surveyId: "survey_1",
+    data: { email: "private@example.com" },
+    variables: {},
+    language: null,
+  } as unknown as TResponse;
+
+  /** The body the step built, through stage 2 as the real email builder runs it: recall, then the cleaner. */
+  const sendAndClean = async (body: string, httpBody: string): Promise<string> => {
+    await run(
+      node({ to: "team@example.com", body }),
+      {
+        steps: { http: { status: 200, body: httpBody }, invite: { surveyInviteLink: inviteLink } },
+        response: { data: response.data },
+      },
+      environment({ surveyResponse: { survey, response } })
+    );
+    const [{ body: built }] = buildResponseHtml.mock.calls[0] as unknown as [{ body: string }];
+    const { html } = parseRecallInfoIntoHtml(built, response.data, response.variables, "en-US");
+    return sanitizeEmailHtml(html);
+  };
+
+  test("survey recall reads the output as text and never resolves it to another field of the response", async () => {
+    // An answer an HTTP step's endpoint reflected back, inserted in the body as the step's output.
+    const sent = await sendAndClean(
+      "<p>Endpoint said: #recall:steps.http.body/fallback:#</p>",
+      "#recall:email/fallback:x#"
+    );
+
+    expect(sent).not.toContain("private@example.com");
+    expect(sent).toBe("<p>Endpoint said: #recall:email/fallback:x#</p>");
+  });
+
+  test("the output can't finish a tag the author's own # starts", async () => {
+    const sent = await sendAndClean(
+      "<p>Order ##recall:steps.http.body/fallback:#</p>",
+      "recall:email/fallback:x's"
+    );
+
+    expect(sent).not.toContain("private@example.com");
+    expect(sent).toBe("<p>Order #recall:email/fallback:x's</p>");
+  });
+
+  test("the output can't finish a tag the author's own #recall: opens around its token", async () => {
+    const sent = await sendAndClean("<p>#recall:#recall:steps.http.body/fallback:#/fallback:x#</p>", "email");
+
+    expect(sent).not.toContain("private@example.com");
+    expect(sent).toBe("<p>#recall:email/fallback:x#</p>");
+  });
+
+  test("an invite link still reaches the email as its address", async () => {
+    const sent = await sendAndClean("<p>#recall:steps.invite.surveyInviteLink/fallback:#</p>", "");
+
+    expect(sent).toBe(`<p><a href="${inviteLinkHtml}">${inviteLinkHtml}</a></p>`);
   });
 });

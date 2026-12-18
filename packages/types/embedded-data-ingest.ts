@@ -90,7 +90,8 @@ export interface TIngestResult {
 
 /** The canonical stored form of one value, plus the reason it will not read back cleanly. */
 export interface TNormalizedIngestValue {
-  value: TResponseDataValue;
+  /** A scalar: no data type normalizes to a list or a map. */
+  value: string | number;
   flag?: TIngestFlagReason;
 }
 
@@ -301,7 +302,7 @@ const normalizeDate = (scalar: TIngestableScalar): string | undefined => {
 const normalizeScalar = (
   scalar: TIngestableScalar,
   dataType: TEmbeddedDataType
-): TResponseDataValue | undefined => {
+): string | number | undefined => {
   switch (dataType) {
     case "string":
       // Every scalar has a lossless text form, so a string field never fails to coerce. `""` is kept:
@@ -315,6 +316,7 @@ const normalizeScalar = (
     case "date":
       return normalizeDate(scalar);
   }
+  return undefined;
 };
 
 /**

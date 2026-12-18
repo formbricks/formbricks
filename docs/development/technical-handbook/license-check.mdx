@@ -1,15 +1,59 @@
 ---
 title: "Local License Testing"
-description: "Test Enterprise license features against a license server running on your machine"
+description: "Test enterprise features with a staging development key or a local license server"
 icon: "key"
 ---
 
+## Import Boundary
+
+`apps/web/modules/ee/**` is Enterprise Edition code under its own licence (`apps/web/modules/ee/LICENSE`).
+`apps/web/modules/api/**` reaches it only through `apps/web/modules/ee/license-check/**`, the sanctioned
+boundary that holds the entitlement gates and the thin entry points for EE features the OSS API has to call.
+
+- Shared logic with no entitlement check in it belongs in OSS `lib/` (or the owning OSS module); the EE
+  side imports it. EE feature endpoints and their helpers live under `modules/ee`.
+- `apps/web/modules/api/**` is enforced by `no-restricted-imports` in `apps/web/oxlint.config.ts` and
+  pinned by `scripts/ee-import-boundary-lint.test.ts`. A feature endpoint that belongs to an EE feature
+  belongs under `modules/ee`; a runtime-gated EE capability the API must call gets a boundary entry in
+  `modules/ee/license-check/lib/`.
+- Other OSS paths still carry legacy direct imports; new code follows the same rule.
+
 ## How Features Are Gated
 
-- **Defined:** the feature flags of a license are the schema in `apps/web/modules/ee/license-check/types/enterprise-license.ts`, mirrored by the response schema in `lib/license.ts`.
-- **Fetched:** `lib/license.ts` posts the key to the license server's `/api/licenses/check`, caches the answer in Valkey (24 hours, 10 minutes after a failed check) and keeps it in process memory for a minute.
+- **Defined:** the feature flags of a license are the schema in `apps/web/modules/ee/license-check/types/enterprise-license.ts`, shared with the response parser in `lib/license-fetch.ts`.
+- **Customer licenses:** `lib/license-fetch.ts` posts the key to the license server's `/api/licenses/check`, caches the answer in Valkey (24 hours, 10 minutes after a failed check) and keeps it in process memory for a minute.
 - **Read:** feature code asks the helpers in `lib/utils.ts` (`getIsDashboardsEnabled`, `getIsCreativesEnabled`, …) rather than reading the license itself.
 - A flag added after the first release (`dashboards`, `workflows`, `creatives`, …) defaults to **off** when the server's answer omits it, so a license server that predates the flag never unlocks the feature.
+
+## Use a development key on several machines
+
+Ask a Formbricks license administrator for a personal, expiring development key from staging. In
+`apps/web/.env.development.local` or the sandbox's secret store, set these two values and restart
+`next dev`. Keep the key out of git, logs and images. Leave `ENTERPRISE_LICENSE_SERVER_URL` unset.
+
+```bash
+ENVIRONMENT=staging
+ENTERPRISE_LICENSE_KEY=<your development key>
+```
+
+The same key works across disposable instances. Create the first organization before checking
+the license. The server requires its hashed instance ID. A valid staging response enables every
+boolean in this checkout's license schema and removes the workspace limit. Roles, Cloud plans
+and feature-specific setup still apply. Use a regular key to test restricted access.
+
+The app checks staging again after one hour. During an outage, a running process can keep its
+last grant until the earlier of license expiry or 24 hours after the last successful check.
+A refusal clears access immediately on receipt. Restarting requires a live check. Official release
+builds cannot use these keys.
+
+### Factory and trusted CI
+
+Issue separate revocable keys for Factory and CI. Configure Factory as above. After the staging
+server supports development keys, set the GitHub Actions secret `DEVELOPMENT_LICENSE_KEY` to the
+CI key. The E2E and API contract workflows use it with a real instance ID. They retain the
+existing `ENTERPRISE_LICENSE_KEY` fallback during rollout. Confirm that the Workflows probe
+returns 200 before retiring the old secret on branches that support this protocol. Never
+provide either secret to fork builds.
 
 ## Point the App at a Local License Server
 
@@ -69,4 +113,4 @@ The organization's **Enterprise License** settings page shows the status and fea
 
 ## Cloud Mode
 
-Set `IS_FORMBRICKS_CLOUD=1` in the same `.env.development.local` and restart. On Cloud, most features come from the organization's Stripe plan; the instance license only guards a subset of them (`LICENSE_GUARDED_ENTITLEMENTS` in `modules/entitlements/lib/checks.ts`). Creatives are always off on Cloud.
+Set `IS_FORMBRICKS_CLOUD=1` in the same `.env.development.local` and restart. On Cloud, most features come from the organization's Stripe plan; the instance license only guards a subset of them (`LICENSE_GUARDED_ENTITLEMENTS` in `modules/entitlements/lib/checks.ts`). Creatives follow the plan's `creatives` feature on Cloud.

@@ -88,6 +88,7 @@ export const getMissingRequiredCsvFieldMappings = (
 
   for (const requiredId of CSV_REQUIRED_UI_FIELDS) {
     const mapping = fieldMappings?.find((item) => item.targetFieldId === requiredId);
+    // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty source field id or blank static value is not a mapping
     const resolved = Boolean(mapping?.sourceFieldId || mapping?.staticValue?.trim());
 
     if (!resolved) {

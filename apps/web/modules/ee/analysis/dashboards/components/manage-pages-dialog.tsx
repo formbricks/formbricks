@@ -35,6 +35,7 @@ import {
 import { InfoTooltip } from "@/modules/ui/components/info-tooltip";
 import { MultiSelect } from "@/modules/ui/components/multi-select";
 import { TabToggle } from "@/modules/ui/components/tab-toggle";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { PageNameInput } from "./page-name-input";
 
 interface ManagePagesDialogProps {
@@ -114,13 +115,16 @@ function PageRow({
             onCancel={() => setIsRenaming(false)}
           />
         ) : (
-          <button
-            type="button"
-            title={t("common.rename")}
-            className="mt-1.5 max-w-full truncate rounded px-1 text-left text-sm font-medium text-slate-800 hover:bg-slate-100"
-            onClick={() => setIsRenaming(true)}>
-            {page.name}
-          </button>
+          <TooltipRenderer tooltipContent={t("common.rename")} triggerClass="flex max-w-full">
+            <Button
+              type="button"
+              variant="ghost"
+              className="mt-1.5 block h-auto max-w-full truncate rounded px-1 py-0 text-left text-sm font-medium text-slate-800 hover:bg-slate-100"
+              aria-label={t("workspace.analysis.dashboards.rename_page", { page: page.name })}
+              onClick={() => setIsRenaming(true)}>
+              {page.name}
+            </Button>
+          </TooltipRenderer>
         )}
       </td>
       <td className="py-2 pr-2 align-top">
@@ -168,16 +172,27 @@ function PageRow({
         </div>
       </td>
       <td className="w-10 py-2 pr-2 align-top">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="mt-0.5"
-          disabled={!canDelete}
-          aria-label={t("workspace.analysis.dashboards.delete_page", { page: page.name })}
-          onClick={() => onDeletePage(page.id)}>
-          <TrashIcon />
-        </Button>
+        {/* The last page can't be deleted: the button stays, disabled, and the tooltip says why. */}
+        <TooltipRenderer
+          tooltipContent={
+            canDelete
+              ? t("workspace.analysis.dashboards.delete_page", { page: page.name })
+              : t("workspace.analysis.dashboards.cannot_delete_last_page")
+          }>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="mt-0.5"
+            // aria-disabled, not disabled: the button keeps its focus, so keyboard users reach the reason.
+            aria-disabled={!canDelete}
+            aria-label={t("workspace.analysis.dashboards.delete_page", { page: page.name })}
+            onClick={() => {
+              if (canDelete) onDeletePage(page.id);
+            }}>
+            <TrashIcon />
+          </Button>
+        </TooltipRenderer>
       </td>
     </tr>
   );

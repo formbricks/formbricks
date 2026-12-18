@@ -1,0 +1,39 @@
+{
+  "groups": [
+    {
+      "group": "Overview",
+      "pages": ["workflows/overview", "workflows/build"]
+    },
+    {
+      "group": "Workflow Steps",
+      "pages": [
+        {
+          "group": "Triggers",
+          "icon": "bolt",
+          "pages": ["workflows/response-completed", "workflows/webhook-trigger", "workflows/schedule-trigger"]
+        },
+        {
+          "group": "Logic",
+          "icon": "code-branch",
+          "pages": ["workflows/if-else", "workflows/filter", "workflows/switch"]
+        },
+        {
+          "group": "Actions",
+          "icon": "play",
+          "pages": ["workflows/send-email", "workflows/http-request", "workflows/create-invite"]
+        }
+      ]
+    },
+    {
+      "group": "General Features",
+      "pages": [
+        "workflows/variables",
+        "workflows/test-runs",
+        "workflows/manage-and-monitor",
+        "workflows/webhooks-vs-workflows",
+        "workflows/limits"
+      ]
+    }
+  ],
+  "tab": "Workflows (Act)"
+}

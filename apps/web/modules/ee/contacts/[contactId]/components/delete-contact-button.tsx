@@ -10,6 +10,7 @@ import { deleteContact } from "@/modules/ee/contacts/lib/api-client";
 import { getTranslatedContactDeleteError } from "@/modules/ee/contacts/lib/contact-delete-errors";
 import { Button } from "@/modules/ui/components/button";
 import { DeleteDialog } from "@/modules/ui/components/delete-dialog";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 
 interface DeleteContactButtonProps {
   readonly contactId: string;
@@ -56,18 +57,21 @@ export const DeleteContactButton = ({
 
   return (
     <>
-      <Button
-        variant="destructive"
-        size="icon"
-        onClick={() => {
-          setDeleteDialogOpen(true);
-        }}>
-        <TrashIcon />
-      </Button>
+      <TooltipRenderer tooltipContent={t("common.delete")}>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={t("common.delete")}
+          onClick={() => {
+            setDeleteDialogOpen(true);
+          }}>
+          <TrashIcon />
+        </Button>
+      </TooltipRenderer>
       <DeleteDialog
         open={deleteDialogOpen}
         setOpen={setDeleteDialogOpen}
-        deleteWhat={t("common.person")}
+        deleteWhat={t("common.mid_sentence.contact")}
         onDelete={handleDeletePerson}
         isDeleting={isDeletingPerson}
         text={

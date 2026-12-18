@@ -24,8 +24,7 @@ interface InternalQueueItem {
 export class CommandQueue {
   private queue: InternalQueueItem[] = [];
   private running = false;
-  private resolvePromise: (() => void) | null = null;
-  private commandPromise: Promise<void> | null = null;
+  private drainWaiters: (() => void)[] = [];
   private static instance: CommandQueue | null = null;
 
   public static getInstance(): CommandQueue {
@@ -50,12 +49,7 @@ export class CommandQueue {
 
         this.queue.push(newItem);
 
-        if (!this.running) {
-          this.commandPromise = new Promise((resolve) => {
-            this.resolvePromise = resolve;
-            void this.run();
-          });
-        }
+        if (!this.running) void this.run();
 
         addResolve({ ok: true, data: undefined });
       } catch (error) {
@@ -64,10 +58,15 @@ export class CommandQueue {
     });
   }
 
-  public async wait(): Promise<void> {
-    if (this.running) {
-      await this.commandPromise;
-    }
+  /**
+   * Resolves once every queued command has run, or right away when the queue is idle. Also works from
+   * inside a running command, which is how the update queue holds a send until a burst of calls is in.
+   */
+  public wait(): Promise<void> {
+    if (!this.running) return Promise.resolve();
+    return new Promise((resolve) => {
+      this.drainWaiters.push(resolve);
+    });
   }
 
   private async run(): Promise<void> {
@@ -80,11 +79,9 @@ export class CommandQueue {
     }
 
     this.running = false;
-    if (this.resolvePromise) {
-      this.resolvePromise();
-      this.resolvePromise = null;
-      this.commandPromise = null;
-    }
+    const drainWaiters = this.drainWaiters;
+    this.drainWaiters = [];
+    for (const resolveDrain of drainWaiters) resolveDrain();
   }
 }
 
@@ -100,7 +97,12 @@ const executeQueueItem = async (item: InternalQueueItem): Promise<void> => {
     const updateQueue = UpdateQueue.getInstance();
     if (!updateQueue.isEmpty()) {
       console.log("🧱 Formbricks - Waiting for pending updates to complete before executing command");
-      await updateQueue.processUpdates();
+      // Send now: an update waiting for the queue to drain would wait on this very command.
+      try {
+        await updateQueue.flushNow();
+      } catch {
+        // Logged by the update queue. A failed send must not skip this command or wedge the queue.
+      }
     }
   }
 

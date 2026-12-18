@@ -9,6 +9,7 @@ import {
   WORKFLOW_RUN_RECONCILE_BATCH_SIZE,
 } from "./reconcile-constants";
 import { WORKFLOW_RUN_WAITED_TOO_LONG_ERROR } from "./run-errors";
+import { recordWorkflowRunFinished } from "./run-metrics";
 
 interface AgedOutOrphan {
   id: string;
@@ -58,6 +59,14 @@ const failAgedOutOrphan = async (
     },
   });
   if (failed.count === 0) return false;
+  // Still queued, so it never started: no duration. The scan reads only real runs.
+  recordWorkflowRunFinished({
+    status: "failed",
+    triggerType: orphan.triggerType,
+    isDryRun: false,
+    startedAt: null,
+    finishedAt: now,
+  });
 
   logger.warn(
     { ...runLogContext, createdAt: orphan.createdAt },
@@ -163,7 +172,7 @@ export const reconcileOrphanedWorkflowRuns = async ({
       createdAt: true,
       dispatchedAt: true,
       nextAttemptAt: true,
-      // Only for the failure analytics below; the re-dispatch itself needs neither.
+      // Only for the failure analytics and metrics below; the re-dispatch itself needs neither.
       triggerType: true,
       attempt: true,
     },

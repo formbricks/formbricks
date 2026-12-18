@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
-import { DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
+import { DatabaseError, OperationNotAllowedError, ResourceNotFoundError } from "@formbricks/types/errors";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { getSurvey } from "@/lib/survey/service";
@@ -15,8 +15,15 @@ import {
   unlinkSurveyCreatives,
 } from "@/modules/ee/creatives/lib/linked-creatives";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
-import { getSurveyPurgeEligibleWhere } from "@/modules/survey/archive/lib/purge-eligibility";
+import { SURVEY_PURGE_ROW_BATCH_SIZE } from "@/modules/survey/archive/lib/constants";
+import {
+  deleteSurveyInvitesInBatches,
+  deleteSurveyRowsInBatches,
+  markSurveyDeleting,
+  markSurveyPurging,
+} from "@/modules/survey/archive/lib/purge-survey-data";
 import { restartSurveyRetention } from "@/modules/survey/archive/lib/retention-restart";
+import { SurveyPurgingError } from "@/modules/survey/archive/lib/survey-purging-error";
 import { archiveSurvey, deleteSurvey, restoreSurvey } from "./surveys";
 
 vi.mock("@/lib/utils/validate", () => ({
@@ -26,11 +33,9 @@ vi.mock("@/lib/utils/validate", () => ({
 vi.mock("@formbricks/database", () => ({
   prisma: {
     $transaction: vi.fn(),
-    response: {
-      findMany: vi.fn(),
-    },
     survey: {
       findFirst: vi.fn(),
+      findUnique: vi.fn(),
       update: vi.fn(),
     },
   },
@@ -42,6 +47,13 @@ vi.mock("@/lib/survey/service", () => ({
 
 vi.mock("@/modules/deletion-cleanup/lib/enqueue", () => ({
   enqueueSurveyDeletionCleanups: vi.fn(),
+}));
+
+vi.mock("@/modules/survey/archive/lib/purge-survey-data", () => ({
+  markSurveyPurging: vi.fn(),
+  markSurveyDeleting: vi.fn(),
+  deleteSurveyRowsInBatches: vi.fn(),
+  deleteSurveyInvitesInBatches: vi.fn(),
 }));
 
 vi.mock("@/modules/deletion-cleanup/lib/drain", () => ({
@@ -123,18 +135,35 @@ describe("deleteSurvey", () => {
   const otherSurveyFileUrl = (name: string) =>
     `/storage/${workspaceId}/private/surveys/clq5n7p1q0000m7z0h5p6g3r9/elements/${fileUploadElementId}/${name}`;
 
-  /** A transaction whose lock finds the survey (or not) and whose eligibility re-check says `eligible`. */
+  /** The responses that landed after the batches, which the transaction deletes, returning their `data`. */
+  const lateResponses = [
+    {
+      data: { [fileUploadElementId]: [fileUrl("a.png"), flatFileUrl("b.pdf"), otherSurveyFileUrl("c.png")] },
+    },
+    { data: { other: "not a file" } },
+  ];
+  const isResponseDelete = (strings: TemplateStringsArray) =>
+    strings.join("?").includes(`DELETE FROM "Response"`);
+
+  /**
+   * A transaction whose lock finds the survey (or not), whose purge re-check finds the mark (`marked`),
+   * and whose response delete returns `lateResponses`.
+   */
   const mockTransaction = ({
     deleted = mockDeletedSurveyLink,
     locked = true,
-    eligible = true,
-  }: { deleted?: object; locked?: boolean; eligible?: boolean } = {}) => {
+    marked = true,
+  }: { deleted?: object; locked?: boolean; marked?: boolean } = {}) => {
     const tx = {
-      $queryRaw: vi.fn().mockResolvedValue(locked ? [{ workspaceId, organizationId }] : []),
+      $queryRaw: vi.fn(async (strings: TemplateStringsArray) => {
+        if (isResponseDelete(strings)) return lateResponses;
+        return locked ? [{ workspaceId, organizationId }] : [];
+      }),
       survey: {
-        findFirst: vi.fn().mockResolvedValue(eligible ? { id: surveyId } : null),
+        findFirst: vi.fn().mockResolvedValue(marked ? { id: surveyId } : null),
         delete: vi.fn().mockResolvedValue(deleted),
       },
+      response: { findFirst: vi.fn().mockResolvedValue(null) },
       segment: { delete: vi.fn() },
       $executeRaw: vi.fn().mockResolvedValue(1),
     };
@@ -146,27 +175,31 @@ describe("deleteSurvey", () => {
     vi.clearAllMocks();
     vi.mocked(requestEmailAuditErasureRequired).mockResolvedValue(undefined);
     vi.mocked(getSurvey).mockResolvedValue(surveyWithFileUpload);
-    vi.mocked(prisma.survey.findFirst).mockResolvedValue({ id: surveyId } as never);
-    vi.mocked(prisma.response.findMany).mockResolvedValue([
-      {
-        id: "response-1",
-        createdAt: new Date("2026-06-01T00:00:00.000Z"),
-        data: {
-          [fileUploadElementId]: [fileUrl("a.png"), flatFileUrl("b.pdf"), otherSurveyFileUrl("c.png")],
-          other: "not a file",
-        },
-      },
-    ] as never);
     vi.mocked(enqueueSurveyDeletionCleanups).mockResolvedValue({ drainNowIds: ["cleanup-1"] });
     vi.mocked(drainDeletionCleanups).mockResolvedValue({ done: 1, again: 0, failed: 0 });
     vi.mocked(findLinkedCreatives).mockResolvedValue([]);
     vi.mocked(unlinkSurveyCreatives).mockResolvedValue([]);
+    vi.mocked(markSurveyPurging).mockResolvedValue(undefined);
+    vi.mocked(markSurveyDeleting).mockResolvedValue(undefined);
+    vi.mocked(deleteSurveyRowsInBatches).mockResolvedValue({ responses: 0, displays: 0 });
+    vi.mocked(deleteSurveyInvitesInBatches).mockResolvedValue(0);
   });
 
-  test("locks the survey, queues its cleanup, deletes it, then drains the storage cleanup", async () => {
+  test("marks the survey, deletes its rows in batches, then deletes it guarded on the mark", async () => {
     const callOrder: string[] = [];
+    vi.mocked(markSurveyDeleting).mockImplementation(async () => {
+      callOrder.push("mark");
+    });
+    vi.mocked(deleteSurveyRowsInBatches).mockImplementation(async () => {
+      callOrder.push("batches");
+      return { responses: 0, displays: 0 };
+    });
     const tx = mockTransaction();
-    tx.$queryRaw.mockImplementation(async () => {
+    tx.$queryRaw.mockImplementation(async (strings: TemplateStringsArray) => {
+      if (isResponseDelete(strings)) {
+        callOrder.push("late responses");
+        return [];
+      }
       callOrder.push("lock");
       return [{ workspaceId, organizationId }];
     });
@@ -174,10 +207,10 @@ describe("deleteSurvey", () => {
       callOrder.push("delete");
       return mockDeletedSurveyLink;
     });
-    vi.mocked(prisma.response.findMany).mockImplementation((async () => {
-      callOrder.push("scan");
-      return [];
-    }) as never);
+    vi.mocked(deleteSurveyInvitesInBatches).mockImplementation(async () => {
+      callOrder.push("invites");
+      return 0;
+    });
     vi.mocked(enqueueSurveyDeletionCleanups).mockImplementation(async () => {
       callOrder.push("enqueue");
       return { drainNowIds: ["cleanup-1"] };
@@ -189,9 +222,27 @@ describe("deleteSurvey", () => {
 
     const deleted = await deleteSurvey(surveyId);
 
-    // The URLs live only in response.data, which the cascade takes with it, so the scan comes first,
-    // outside the transaction; the cleanup is queued in the delete's transaction and drained after it.
-    expect(callOrder).toEqual(["scan", "lock", "enqueue", "delete", "drain"]);
+    // Nothing may link the survey after the mark, so the batches that commit on their own come after it.
+    // A response that landed after them is deleted under the lock, its flat keys queued with the delete.
+    // The cleanup is drained after commit.
+    expect(callOrder).toEqual([
+      "mark",
+      "batches",
+      "invites",
+      "lock",
+      "late responses",
+      "enqueue",
+      "delete",
+      "drain",
+    ]);
+    expect(markSurveyDeleting).toHaveBeenCalledWith(surveyId, expect.any(Function));
+    expect(markSurveyPurging).not.toHaveBeenCalled();
+    expect(deleteSurveyRowsInBatches).toHaveBeenCalledWith(surveyId);
+    expect(deleteSurveyInvitesInBatches).toHaveBeenCalledWith(surveyId);
+    expect(tx.survey.findFirst).toHaveBeenCalledWith({
+      where: { id: surveyId, purgingAt: { not: null } },
+      select: { id: true },
+    });
     expect(enqueueSurveyDeletionCleanups).toHaveBeenCalledWith(tx, {
       organizationId,
       workspaceId,
@@ -202,16 +253,54 @@ describe("deleteSurvey", () => {
     expect(deleted).toEqual(mockDeletedSurveyLink);
   });
 
-  test("queues only the flat keys one by one, leaving survey-filed keys to the folder delete", async () => {
+  test("queues only the flat keys of the responses it deletes, leaving survey-filed keys to the folder delete", async () => {
     const tx = mockTransaction();
 
     await deleteSurvey(surveyId);
+
+    const responseDelete = tx.$queryRaw.mock.calls.find(([strings]) => isResponseDelete(strings));
+    expect(responseDelete?.[0].join("?")).toContain(`RETURNING "data"`);
+    expect(responseDelete?.[0].join("?")).toContain("LIMIT ?");
+    expect(responseDelete?.slice(1)).toEqual([surveyId, SURVEY_PURGE_ROW_BATCH_SIZE + 1]);
 
     // This survey's own uploads go with its folder; the other survey's upload is never ours to delete.
     expect(enqueueSurveyDeletionCleanups).toHaveBeenCalledWith(
       tx,
       expect.objectContaining({ fileUrls: [flatFileUrl("b.pdf")] })
     );
+  });
+
+  test("rolls back the final transaction when late responses exceed a batch so a retry can drain them", async () => {
+    const tx = mockTransaction();
+    tx.$queryRaw.mockImplementation(async (strings: TemplateStringsArray) =>
+      isResponseDelete(strings)
+        ? Array.from({ length: SURVEY_PURGE_ROW_BATCH_SIZE + 1 }, () => lateResponses[0])
+        : [{ workspaceId, organizationId }]
+    );
+
+    await expect(deleteSurvey(surveyId)).rejects.toThrow("late responses");
+    expect(tx.survey.delete).not.toHaveBeenCalled();
+    expect(enqueueSurveyDeletionCleanups).not.toHaveBeenCalled();
+    expect(drainDeletionCleanups).not.toHaveBeenCalled();
+  });
+
+  test("bounds the late response cascade even when the survey has no uploads", async () => {
+    vi.mocked(getSurvey).mockResolvedValue({ ...surveyWithFileUpload, blocks: [] });
+    const tx = mockTransaction();
+    tx.response.findFirst.mockResolvedValueOnce({ id: "extra-response" });
+
+    await expect(deleteSurvey(surveyId)).rejects.toThrow("late responses");
+    expect(tx.response.findFirst).toHaveBeenCalledWith({
+      where: { surveyId },
+      orderBy: { createdAt: "asc" },
+      skip: SURVEY_PURGE_ROW_BATCH_SIZE,
+      select: { id: true },
+    });
+    expect(tx.survey.delete).not.toHaveBeenCalled();
+
+    await deleteSurvey(surveyId);
+    expect(tx.survey.delete).toHaveBeenCalledTimes(1);
+    expect(tx.$queryRaw.mock.calls.some(([strings]) => isResponseDelete(strings))).toBe(false);
   });
 
   test("deletes a private segment for app surveys", async () => {
@@ -287,22 +376,37 @@ describe("deleteSurvey", () => {
       { id: "clcr1234567890123456789013", name: "Promo banner" },
     ];
 
-    test("refuses while linked creatives open it, naming them, and queues and deletes nothing", async () => {
-      const tx = mockTransaction();
-      vi.mocked(findLinkedCreatives).mockResolvedValue(linked);
+    test("refuses while linked creatives open it, before anything is deleted", async () => {
+      vi.mocked(markSurveyDeleting).mockRejectedValue(new SurveyLinkedCreativesError("delete", linked));
 
       const refusal = await deleteSurvey(surveyId).catch((error: unknown) => error);
 
       expect(refusal).toBeInstanceOf(SurveyLinkedCreativesError);
       expect(refusal).toMatchObject({ statusCode: 409, blockedChange: "delete", creatives: linked });
-      // Checked under the row lock a link also takes, so a creative linked meanwhile can't slip past.
-      expect(findLinkedCreatives).toHaveBeenCalledWith(tx, { surveyId, workspaceId });
-      expect(unlinkSurveyCreatives).not.toHaveBeenCalled();
-      expect(enqueueSurveyDeletionCleanups).not.toHaveBeenCalled();
-      expect(tx.survey.delete).not.toHaveBeenCalled();
+      expect(deleteSurveyRowsInBatches).not.toHaveBeenCalled();
+      expect(deleteSurveyInvitesInBatches).not.toHaveBeenCalled();
+      expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 
-    test("unlinks its archived creatives before the delete and hands them over once it commits", async () => {
+    test("the mark's guard refuses on the client it is given while linked creatives open the survey", async () => {
+      mockTransaction();
+      await deleteSurvey(surveyId);
+      const refuse = vi.mocked(markSurveyDeleting).mock.calls[0][1];
+      const client = { creative: {} } as never;
+
+      vi.mocked(findLinkedCreatives).mockResolvedValue(linked);
+      await expect(refuse(client, { surveyId, workspaceId })).rejects.toMatchObject({
+        statusCode: 409,
+        blockedChange: "delete",
+        creatives: linked,
+      });
+      expect(findLinkedCreatives).toHaveBeenCalledWith(client, { surveyId, workspaceId });
+
+      vi.mocked(findLinkedCreatives).mockResolvedValue([]);
+      await expect(refuse(client, { surveyId, workspaceId })).resolves.toBeUndefined();
+    });
+
+    test("unlinks the creatives still pointing at it before the delete and hands them over once it commits", async () => {
       const callOrder: string[] = [];
       const tx = mockTransaction();
       vi.mocked(unlinkSurveyCreatives).mockImplementation(async () => {
@@ -319,11 +423,8 @@ describe("deleteSurvey", () => {
 
       await deleteSurvey(surveyId, { onCreativesUnlinked });
 
-      expect(unlinkSurveyCreatives).toHaveBeenCalledWith(tx, {
-        surveyId,
-        workspaceId,
-        include: "archived",
-      });
+      // Only archived ones can be left: the mark refused linked creatives, and nothing links a marked survey.
+      expect(unlinkSurveyCreatives).toHaveBeenCalledWith(tx, { surveyId, workspaceId, include: "all" });
       expect(onCreativesUnlinked).toHaveBeenCalledWith([linked[0]], { organizationId });
       expect(callOrder).toEqual(["unlink", "delete", "unlinked"]);
     });
@@ -350,51 +451,69 @@ describe("deleteSurvey", () => {
       await deleteSurvey(surveyId, { purgeCutoff: cutoff, onCreativesUnlinked });
 
       expect(unlinkSurveyCreatives).toHaveBeenCalledWith(tx, { surveyId, workspaceId, include: "all" });
+      expect(findLinkedCreatives).not.toHaveBeenCalled();
       expect(tx.survey.delete).toHaveBeenCalled();
       expect(onCreativesUnlinked).toHaveBeenCalledWith(linked, { organizationId });
     });
   });
 
-  describe("the archive purge's guard", () => {
-    test("skips a survey no longer eligible before scanning its files", async () => {
-      vi.mocked(prisma.survey.findFirst).mockResolvedValue(null);
+  describe("the archive purge", () => {
+    test("marks the survey, deletes its rows in batches, then deletes it guarded on the mark", async () => {
+      const callOrder: string[] = [];
+      vi.mocked(markSurveyPurging).mockImplementation(async () => {
+        callOrder.push("mark");
+      });
+      vi.mocked(deleteSurveyRowsInBatches).mockImplementation(async () => {
+        callOrder.push("batches");
+        return { responses: 0, displays: 0 };
+      });
+      vi.mocked(deleteSurveyInvitesInBatches).mockImplementation(async () => {
+        callOrder.push("invites");
+        return 0;
+      });
+      const tx = mockTransaction();
+      tx.survey.delete.mockImplementation(async () => {
+        callOrder.push("delete");
+        return mockDeletedSurveyLink;
+      });
 
-      await expect(deleteSurvey(surveyId, { purgeCutoff: cutoff })).rejects.toThrow(ResourceNotFoundError);
-      expect(prisma.survey.findFirst).toHaveBeenCalledWith({
-        where: { id: surveyId, ...getSurveyPurgeEligibleWhere(cutoff) },
+      await expect(deleteSurvey(surveyId, { purgeCutoff: cutoff })).resolves.toEqual(mockDeletedSurveyLink);
+
+      expect(markSurveyPurging).toHaveBeenCalledWith(surveyId, cutoff);
+      expect(markSurveyDeleting).not.toHaveBeenCalled();
+      expect(deleteSurveyRowsInBatches).toHaveBeenCalledWith(surveyId);
+      expect(callOrder).toEqual(["mark", "batches", "invites", "delete"]);
+      expect(tx.survey.findFirst).toHaveBeenCalledWith({
+        where: { id: surveyId, purgingAt: { not: null } },
         select: { id: true },
       });
-      expect(prisma.response.findMany).not.toHaveBeenCalled();
+    });
+
+    test("skips a survey it can't mark, deleting nothing", async () => {
+      vi.mocked(markSurveyPurging).mockRejectedValue(new ResourceNotFoundError("Survey", surveyId));
+
+      await expect(deleteSurvey(surveyId, { purgeCutoff: cutoff })).rejects.toThrow(ResourceNotFoundError);
+      expect(deleteSurveyRowsInBatches).not.toHaveBeenCalled();
+      expect(deleteSurveyInvitesInBatches).not.toHaveBeenCalled();
       expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 
-    test("re-checks under the lock, and a survey restored or held in between is neither deleted nor queued", async () => {
-      const tx = mockTransaction({ eligible: false });
+    test("leaves a survey whose mark is gone under the lock, queueing nothing", async () => {
+      const tx = mockTransaction({ marked: false });
 
       await expect(deleteSurvey(surveyId, { purgeCutoff: cutoff })).rejects.toThrow(ResourceNotFoundError);
-      expect(tx.survey.findFirst).toHaveBeenCalledWith({
-        where: { id: surveyId, ...getSurveyPurgeEligibleWhere(cutoff) },
-        select: { id: true },
-      });
       expect(enqueueSurveyDeletionCleanups).not.toHaveBeenCalled();
       expect(tx.survey.delete).not.toHaveBeenCalled();
       expect(drainDeletionCleanups).not.toHaveBeenCalled();
     });
 
-    test("deletes a survey still eligible under the lock", async () => {
-      const tx = mockTransaction();
+    test("a manual delete of a survey that doesn't exist deletes nothing", async () => {
+      vi.mocked(markSurveyDeleting).mockRejectedValue(new ResourceNotFoundError("Survey", surveyId));
 
-      await expect(deleteSurvey(surveyId, { purgeCutoff: cutoff })).resolves.toEqual(mockDeletedSurveyLink);
-      expect(tx.survey.delete).toHaveBeenCalled();
-    });
-
-    test("checks no eligibility for a manual delete", async () => {
-      const tx = mockTransaction();
-
-      await deleteSurvey(surveyId);
-
-      expect(prisma.survey.findFirst).not.toHaveBeenCalled();
-      expect(tx.survey.findFirst).not.toHaveBeenCalled();
+      await expect(deleteSurvey(surveyId)).rejects.toThrow(ResourceNotFoundError);
+      expect(deleteSurveyRowsInBatches).not.toHaveBeenCalled();
+      expect(deleteSurveyInvitesInBatches).not.toHaveBeenCalled();
+      expect(prisma.$transaction).not.toHaveBeenCalled();
     });
   });
 });
@@ -426,7 +545,7 @@ describe("archiveSurvey", () => {
       previous: { id: surveyId, status: "inProgress", archivedAt: null },
     });
 
-    const statement = String(tx.$queryRaw.mock.calls[0][0].join("?"));
+    const statement = (tx.$queryRaw.mock.calls[0][0] as TemplateStringsArray).join("?");
     expect(statement).toContain('FROM "Survey"');
     expect(statement).toContain("FOR UPDATE");
     expect(tx.survey.update).toHaveBeenCalledWith({
@@ -489,7 +608,9 @@ describe("restoreSurvey", () => {
   const organizationId = "clq5n7p1q0000m7z0h5p6g3r9";
   const restored = { id: surveyId, status: "paused", archivedAt: null };
   const restoreTx = (
-    locked: { status?: string; archivedAt: Date | null; organizationId: string } | undefined
+    locked:
+      | { status?: string; archivedAt: Date | null; purgingAt?: Date | null; organizationId: string }
+      | undefined
   ) => {
     const tx = {
       $queryRaw: vi.fn().mockResolvedValue(locked ? [{ status: "paused", ...locked }] : []),
@@ -515,8 +636,9 @@ describe("restoreSurvey", () => {
       previous: { id: surveyId, status: "paused", archivedAt },
     });
 
-    const statement = String(tx.$queryRaw.mock.calls[0][0].join("?"));
+    const statement = (tx.$queryRaw.mock.calls[0][0] as TemplateStringsArray).join("?");
     expect(statement).toContain('FROM "Survey"');
+    expect(statement).toContain('s."purgingAt"');
     expect(statement).toContain("FOR UPDATE");
     expect(tx.survey.update).toHaveBeenCalledWith({
       where: { id: surveyId },
@@ -540,6 +662,21 @@ describe("restoreSurvey", () => {
       previous: { id: surveyId, status: "paused", archivedAt: null },
     });
     // An update would bump updated_at, which the surveys policy's "no changes" reads.
+    expect(tx.survey.update).not.toHaveBeenCalled();
+    expect(restartSurveyRetention).not.toHaveBeenCalled();
+  });
+
+  test("refuses a survey the archive purge has started on, and writes nothing", async () => {
+    // Part of its data is already gone, so restoring it would bring back a partial survey.
+    const tx = restoreTx({
+      archivedAt: new Date("2030-01-01T00:00:00.000Z"),
+      purgingAt: new Date("2030-02-01T00:00:00.000Z"),
+      organizationId,
+    });
+
+    const restore = restoreSurvey(surveyId, { restoredById: "user-1" });
+    await expect(restore).rejects.toThrow(SurveyPurgingError);
+    await expect(restore).rejects.toThrow(OperationNotAllowedError);
     expect(tx.survey.update).not.toHaveBeenCalled();
     expect(restartSurveyRetention).not.toHaveBeenCalled();
   });

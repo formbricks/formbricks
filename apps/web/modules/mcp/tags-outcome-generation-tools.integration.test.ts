@@ -201,7 +201,7 @@ describe("tag tools", () => {
     expect(await prisma.tag.findUnique({ where: { id: setup.duplicateTagId } })).not.toBeNull();
   });
 
-  test("an API key has no tag access, as on /api/v3/tags", async () => {
+  test("an API key has no tag access, as on /api/internal/tags", async () => {
     const { actualKey } = await createApiKey(setup.organizationId, setup.userId, {
       label: "mcp",
       workspacePermissions: [{ workspaceId: setup.workspaceId, permission: "manage" }],

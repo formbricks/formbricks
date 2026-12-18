@@ -1,20 +1,26 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
-import { ValidationError } from "@formbricks/types/errors";
+import { InvalidInputError, ValidationError } from "@formbricks/types/errors";
 import { forbidOnRefusal, refusalResponse } from "@/app/api/internal/lib/refusal";
 import type { TRequestContext } from "@/app/api/internal/lib/types";
 import { requireWorkspaceActionAccess } from "@/app/api/internal/lib/workspace-access";
 import { applyRateLimitOrRespond } from "@/app/api/v3/lib/operation-rate-limit";
 import {
   noContentResponse,
+  problemBadRequest,
   problemForbidden,
   problemUnprocessableContent,
   successResponse,
 } from "@/app/api/v3/lib/response";
 import { can } from "@/lib/authorization";
 import { capturePostHogEvent } from "@/lib/posthog";
+import { getUserVisibleSurveyWhere } from "@/lib/survey/visibility/actor-context";
 import { getOrganizationIdFromWorkspaceId, getWorkspaceIdFromSurveyId } from "@/lib/utils/helper";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
+import {
+  decodeContactActivityCursor,
+  getContactActivityPage,
+} from "@/modules/ee/contacts/[contactId]/lib/activity-page";
 import { CONTACT_IN_SHARED_DIRECTORY_ERROR_CODE } from "@/modules/ee/contacts/lib/contact-delete-errors";
 import {
   ContactDirectoryMissingError,
@@ -30,10 +36,16 @@ import { createContactsFromCSV } from "@/modules/ee/contacts/lib/contacts-csv-up
 import { ensureContactsEnabled } from "@/modules/ee/contacts/lib/contacts-entitlement";
 import { CONTACT_SURVEY_WORKSPACE_MISMATCH_ERROR_CODE } from "@/modules/ee/contacts/lib/personal-link-errors";
 import { updateContactAttributes } from "@/modules/ee/contacts/lib/update-contact-attributes";
-import type { TContactAttributesBody, TContactImportBody, TContactPersonalLinkBody } from "../schemas";
+import type {
+  TContactActivityQuery,
+  TContactAttributesBody,
+  TContactImportBody,
+  TContactPersonalLinkBody,
+} from "../schemas";
 import {
   type TContactAttributesResource,
   type TContactPersonalLinkResource,
+  serializeContactActivityPage,
   serializeContactImport,
 } from "../serializers";
 
@@ -96,6 +108,54 @@ async function requireContactWrite(
     auditLog.targetId = contactId;
   }
   return { userId: access.userId, organizationId, workspaceId };
+}
+
+/**
+ * `GET /api/internal/contacts/{contactId}/activity?workspaceId=&order=&cursor=`: the next page of the contact
+ * page's activity timeline (ENG-7962). The contact page's own check: read access to the workspace and the
+ * contact in its directory (the uniform 403 otherwise, as for a contact that doesn't exist). Every page goes
+ * through the caller's survey visibility (ENG-3282). A cursor that is malformed, or was issued for another
+ * contact, workspace or order, is a 400 naming `cursor`. Not audited: a read.
+ */
+export async function listContactActivityOperation({
+  contactId,
+  query,
+  ...context
+}: TRequestContext & { contactId: string; query: TContactActivityQuery }): Promise<Response> {
+  const { authentication, requestId, instance } = context;
+  const { workspaceId, order } = query;
+
+  const access = await requireWorkspaceActionAccess({
+    authentication,
+    workspaceId,
+    action: "workspace.read",
+    requestId,
+    instance,
+  });
+  if (access instanceof Response) return access;
+
+  if (!(await getContactInWorkspace(contactId, workspaceId))) {
+    return problemForbidden(requestId, undefined, instance);
+  }
+
+  let after: ReturnType<typeof decodeContactActivityCursor> | null = null;
+  if (query.cursor) {
+    try {
+      after = decodeContactActivityCursor(query.cursor, { contactId, workspaceId, order });
+    } catch (error) {
+      if (!(error instanceof InvalidInputError)) throw error;
+      return problemBadRequest(requestId, error.message, {
+        instance,
+        invalid_params: [{ name: "cursor", reason: error.message }],
+      });
+    }
+  }
+
+  const organizationId = await getOrganizationIdFromWorkspaceId(workspaceId);
+  const visibleSurveyWhere = await getUserVisibleSurveyWhere(access.userId, organizationId);
+  const page = await getContactActivityPage({ contactId, workspaceId, visibleSurveyWhere, order, after });
+
+  return successResponse(serializeContactActivityPage(page), { requestId });
 }
 
 /**
@@ -216,6 +276,7 @@ export async function createContactPersonalLinkOperation({
     if (result.error.type === "not_found") return problemForbidden(requestId, undefined, instance);
     const fallback =
       result.error.type === "bad_request" ? "Invalid request" : "Failed to generate personal survey link";
+    // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty issue falls back to the generic message
     return problemUnprocessableContent(requestId, result.error.details?.[0]?.issue || fallback, { instance });
   }
 

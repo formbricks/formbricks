@@ -55,7 +55,7 @@ import {
   SelectValue,
 } from "@/modules/ui/components/select";
 import { Switch } from "@/modules/ui/components/switch";
-import { Tooltip, TooltipProvider, TooltipTrigger } from "@/modules/ui/components/tooltip";
+import { Tooltip, TooltipProvider, TooltipRenderer, TooltipTrigger } from "@/modules/ui/components/tooltip";
 
 interface WorkflowHttpRequestFormProps {
   node: TWorkflowHttpRequestActionNode;
@@ -237,19 +237,21 @@ export const WorkflowHttpRequestForm = ({
                   })
                 }
               />
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                className="shrink-0 text-slate-500"
-                disabled={!isEditable}
-                aria-label={t("workspace.workflows.http_request_remove_row")}
-                onClick={() => {
-                  queryRowKeys.remove(index);
-                  updateConfig({ queryParameters: config.queryParameters.filter((_, i) => i !== index) });
-                }}>
-                <Trash2Icon />
-              </Button>
+              <TooltipRenderer tooltipContent={t("workspace.workflows.http_request_remove_row")}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  className="shrink-0 text-slate-500"
+                  disabled={!isEditable}
+                  aria-label={t("workspace.workflows.http_request_remove_row")}
+                  onClick={() => {
+                    queryRowKeys.remove(index);
+                    updateConfig({ queryParameters: config.queryParameters.filter((_, i) => i !== index) });
+                  }}>
+                  <Trash2Icon />
+                </Button>
+              </TooltipRenderer>
             </div>
           ))}
           {isEditable ? (
@@ -296,7 +298,7 @@ export const WorkflowHttpRequestForm = ({
                 />
                 {renderHeaderValue(header, index, kind)}
                 {/* What the lock does, in the Flow editor's dark tooltip. */}
-                <TooltipProvider delayDuration={80}>
+                <TooltipProvider>
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <Button

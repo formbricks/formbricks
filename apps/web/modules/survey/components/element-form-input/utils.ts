@@ -30,6 +30,72 @@ const RECALL_EXCLUDED_ELEMENT_TYPES = new Set<TSurveyElementTypeEnum>([
 export const isRecallExcludedElementType = (element: Pick<TSurveyElement, "type">): boolean =>
   RECALL_EXCLUDED_ELEMENT_TYPES.has(element.type);
 
+/** Whether a question's Required switch is locked: always for a CTA, and for an address or contact info question by its fields. */
+export const isRequiredToggleDisabled = (currentElement: TSurveyElement | undefined): boolean => {
+  if (!currentElement) return false;
+
+  // CTA elements should always have the required toggle disabled
+  if (currentElement.type === TSurveyElementTypeEnum.CTA) {
+    return true;
+  }
+
+  if (currentElement.type === TSurveyElementTypeEnum.Address) {
+    const allFieldsAreOptional = [
+      currentElement.addressLine1,
+      currentElement.addressLine2,
+      currentElement.city,
+      currentElement.state,
+      currentElement.zip,
+      currentElement.country,
+    ]
+      .filter((field) => field.show)
+      .every((field) => !field.required);
+
+    if (allFieldsAreOptional) {
+      return true;
+    }
+
+    return [
+      currentElement.addressLine1,
+      currentElement.addressLine2,
+      currentElement.city,
+      currentElement.state,
+      currentElement.zip,
+      currentElement.country,
+    ]
+      .filter((field) => field.show)
+      .some((condition) => condition.required === true);
+  }
+
+  if (currentElement.type === TSurveyElementTypeEnum.ContactInfo) {
+    const allFieldsAreOptional = [
+      currentElement.firstName,
+      currentElement.lastName,
+      currentElement.email,
+      currentElement.phone,
+      currentElement.company,
+    ]
+      .filter((field) => field.show)
+      .every((field) => !field.required);
+
+    if (allFieldsAreOptional) {
+      return true;
+    }
+
+    return [
+      currentElement.firstName,
+      currentElement.lastName,
+      currentElement.email,
+      currentElement.phone,
+      currentElement.company,
+    ]
+      .filter((field) => field.show)
+      .some((condition) => condition.required === true);
+  }
+
+  return false;
+};
+
 /**
  * The reserved entries the recall picker offers for the text being edited under `elementId`.
  *
@@ -120,6 +186,12 @@ export const determineImageUploaderVisibility = (questionIdx: number, questions:
     }
   }
 };
+
+/** The uploader toggle is named for what a press does next, so a screen reader announces the action. */
+export const getImageUploaderToggleLabel = (isUploaderOpen: boolean, t: TFunction) =>
+  isUploaderOpen
+    ? t("workspace.surveys.edit.hide_photo_or_video")
+    : t("workspace.surveys.edit.add_photo_or_video");
 
 export const getPlaceHolderById = (id: string, t: TFunction) => {
   switch (id) {

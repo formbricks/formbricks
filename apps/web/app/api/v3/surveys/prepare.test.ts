@@ -8,6 +8,7 @@ import type { TSurvey } from "@formbricks/types/surveys/types";
 import { prepareV3SurveyCreate, prepareV3SurveyCreateInput, prepareV3SurveyPatchInput } from "./prepare";
 import { type TV3SurveyDocument, ZV3CreateSurveyBody } from "./schemas";
 import { serializeV3SurveyResource } from "./serializers";
+import { V3_SURVEY_DOCUMENT_MAX_BYTES } from "./stored-size";
 import { getV3SurveyIntroducedMediaInvalidParams } from "./validation";
 
 // ENG-3282: marker off, a session user — every survey reads as workspace-visible, no controls.
@@ -152,6 +153,26 @@ describe("v3 survey preparation", () => {
     expect(preparation.languageRequests).toEqual([
       { code: "en-US", default: true, enabled: true },
       { code: "de-DE", default: false, enabled: true },
+    ]);
+  });
+
+  test("refuses a create whose stored survey would pass the editor-saveable size (ENG-7264)", () => {
+    const [block] = createBody.blocks;
+    const [element] = block.elements;
+    const oversized = {
+      ...createBody,
+      blocks: [
+        {
+          ...block,
+          elements: [{ ...element, headline: { "en-US": "x".repeat(V3_SURVEY_DOCUMENT_MAX_BYTES) } }],
+        },
+      ],
+    } as typeof createBody;
+
+    const preparation = prepareV3SurveyCreate(oversized);
+
+    expect(!preparation.ok && preparation.validation.invalidParams).toEqual([
+      expect.objectContaining({ name: "blocks", code: "limit_exceeded" }),
     ]);
   });
 
@@ -737,7 +758,9 @@ describe("v3 survey preparation", () => {
 
     expect(prepareV3SurveyPatchInput(withAlias, resource, { reportedVisibility: resource }).ok).toBe(true);
 
-    const german = resource.languages.findIndex((language: { code: string }) => language.code === "de-DE");
+    const german = (resource.languages as { code: string }[]).findIndex(
+      (language) => language.code === "de-DE"
+    );
     resource.languages[german].alias = "Deutsch";
     const changed = prepareV3SurveyPatchInput(withAlias, resource);
 
@@ -1040,6 +1063,180 @@ describe("prepareV3SurveyPatchInput with a semantically invalid stored survey", 
         expect.objectContaining({ name: "endings.0.headline" }),
       ])
     );
+  });
+
+  describe("when the patch only moves the item that carries the stored issue (ENG-2586)", () => {
+    const welcomeEnding = {
+      id: "clend00000000000000000000",
+      type: "endScreen",
+      headline: { "en-US": "Thanks", "de-DE": "Danke" },
+    };
+    // Missing its German headline: a stored issue at `endings.1.headline`.
+    const untranslatedEnding = {
+      id: "clend11111111111111111111",
+      type: "endScreen",
+      headline: { "en-US": "Bye" },
+    };
+    const translatedBlock = {
+      id: "clbk0000000000000000000000",
+      name: "Intro",
+      buttonLabel: { "en-US": "Next", "de-DE": "Weiter" },
+      elements: [
+        {
+          id: "intro",
+          type: "openText",
+          headline: { "en-US": "Intro", "de-DE": "Einleitung" },
+          required: false,
+        },
+      ],
+    };
+    const storedWithEndings = {
+      ...storedInvalidSurvey,
+      endings: [welcomeEnding, untranslatedEnding],
+    } as unknown as TSurvey;
+
+    test("accepts removing an earlier ending, which shifts the stored issue's index", () => {
+      const result = prepareV3SurveyPatchInput(storedWithEndings, { endings: [untranslatedEnding] });
+
+      expect(result.ok).toBe(true);
+    });
+
+    test("refuses a different ending landing on the old index with the same problem", () => {
+      const result = prepareV3SurveyPatchInput(storedWithEndings, {
+        endings: [welcomeEnding, { ...untranslatedEnding, id: "clend22222222222222222222" }],
+      });
+
+      expect(result.ok).toBe(false);
+      if (result.ok) return;
+      expect(result.origin).toBe("request");
+      expect(result.validation.invalidParams).toEqual(
+        expect.arrayContaining([expect.objectContaining({ name: "endings.1.headline" })])
+      );
+    });
+
+    test("refuses a new copy of an id the stored survey already duplicates", () => {
+      // Every copy of a duplicated id shares one location key, so each stored occurrence may excuse at
+      // most one patched one.
+      const storedDuplicated = {
+        ...storedInvalidSurvey,
+        endings: [welcomeEnding, welcomeEnding],
+      } as unknown as TSurvey;
+
+      const result = prepareV3SurveyPatchInput(storedDuplicated, {
+        endings: [welcomeEnding, welcomeEnding, welcomeEnding],
+      });
+
+      expect(result.ok).toBe(false);
+      if (result.ok) return;
+      expect(result.origin).toBe("request");
+      expect(result.validation.invalidParams).toEqual(
+        expect.arrayContaining([expect.objectContaining({ code: "duplicate_identifier" })])
+      );
+    });
+
+    describe("with duplicated choice ids, which the patch path does not refuse", () => {
+      const choiceBlock = (labels: Record<string, string>[]) => ({
+        id: "clbk3333333333333333333333",
+        name: "Choices",
+        elements: [
+          {
+            id: "pick",
+            type: "multipleChoiceSingle",
+            headline: { "en-US": "Pick", "de-DE": "Wähle" },
+            required: false,
+            choices: [
+              { id: "other", label: { "en-US": "No", "de-DE": "Nein" } },
+              ...labels.map((label) => ({ id: "dup", label })),
+            ],
+          },
+        ],
+      });
+      const untranslated = { "en-US": "Yes" };
+      const storedWithChoice = {
+        ...storedInvalidSurvey,
+        blocks: [
+          ...(storedInvalidSurvey as unknown as { blocks: unknown[] }).blocks,
+          choiceBlock([untranslated]),
+        ],
+      } as unknown as TSurvey;
+
+      test("refuses new copies of a stored choice issue beyond the one stored", () => {
+        const stored = storedWithChoice as unknown as { blocks: unknown[] };
+        const result = prepareV3SurveyPatchInput(storedWithChoice, {
+          blocks: [stored.blocks[0], choiceBlock([untranslated, untranslated, untranslated])],
+        });
+
+        expect(result.ok).toBe(false);
+        if (result.ok) return;
+        expect(result.origin).toBe("request");
+      });
+    });
+
+    describe("on a block field", () => {
+      // Missing its German button label: a stored issue on the block itself, not on an element.
+      const untranslatedBlock = {
+        id: "clbk1111111111111111111111",
+        name: "Outro",
+        buttonLabel: { "en-US": "Next" },
+        elements: [
+          {
+            id: "outro",
+            type: "openText",
+            headline: { "en-US": "Outro", "de-DE": "Schluss" },
+            required: false,
+          },
+        ],
+      };
+      const storedWithBlocks = {
+        ...storedInvalidSurvey,
+        blocks: [translatedBlock, untranslatedBlock],
+      } as unknown as TSurvey;
+
+      test("the stored survey reports the block-level issue", () => {
+        const result = prepareV3SurveyPatchInput(storedWithBlocks, { status: "inProgress" });
+
+        expect(result.ok).toBe(false);
+        if (result.ok) return;
+        expect(result.validation.invalidParams).toEqual(
+          expect.arrayContaining([expect.objectContaining({ name: "blocks.1.buttonLabel" })])
+        );
+      });
+
+      test("accepts removing an earlier block, which shifts the stored issue's index", () => {
+        const result = prepareV3SurveyPatchInput(storedWithBlocks, { blocks: [untranslatedBlock] });
+
+        expect(result.ok).toBe(true);
+      });
+
+      test("refuses a different block landing on the old index with the same problem", () => {
+        const result = prepareV3SurveyPatchInput(storedWithBlocks, {
+          blocks: [
+            translatedBlock,
+            {
+              ...untranslatedBlock,
+              id: "clbk2222222222222222222222",
+              elements: [{ ...untranslatedBlock.elements[0], id: "outro2" }],
+            },
+          ],
+        });
+
+        expect(result.ok).toBe(false);
+        if (result.ok) return;
+        expect(result.origin).toBe("request");
+        expect(result.validation.invalidParams).toEqual(
+          expect.arrayContaining([expect.objectContaining({ name: "blocks.1.buttonLabel" })])
+        );
+      });
+    });
+
+    test("accepts inserting a block before the element that carries the stored issue", () => {
+      const stored = storedInvalidSurvey as unknown as { blocks: unknown[] };
+      const result = prepareV3SurveyPatchInput(storedInvalidSurvey, {
+        blocks: [translatedBlock, ...stored.blocks],
+      });
+
+      expect(result.ok).toBe(true);
+    });
   });
 
   test("refuses to publish a draft whose enabled language has blank text (ENG-7037)", () => {
@@ -1880,6 +2077,23 @@ describe("typed Embedded Data on the v3 document (ENG-6930)", () => {
 
   test("refuses a computed field the legacy variables leave out, at its embeddedFields entry", () => {
     const preparation = prepareV3SurveyPatchInput(survey, { embeddedFields: [scoreField], variables: [] });
+
+    expect(preparation.ok).toBe(false);
+    if (preparation.ok) return;
+    expect(preparation.validation.invalidParams.map((param) => param.name)).toEqual(["embeddedFields.0"]);
+  });
+
+  test("refuses a computed number field whose storage key is not a legacy variable id", () => {
+    // A computed number or string field's storageKey is also its legacy variable id, which must be
+    // lowercase a–z and 0–9: the schema admits `sales_score`, preparation refuses it (ENG-7264 docs).
+    const preparation = prepareV3SurveyCreate(
+      ZV3CreateSurveyBody.parse({
+        ...rawCreateBody,
+        embeddedFields: [
+          { name: "sales", source: "computed", dataType: "number", storageKey: "sales_score" },
+        ],
+      })
+    );
 
     expect(preparation.ok).toBe(false);
     if (preparation.ok) return;
@@ -2740,5 +2954,177 @@ describe("Maximum ranked on the v3 survey document (ENG-7428)", () => {
     expect(preparation.validation.invalidParams.map((param) => param.name)).toContain(
       "blocks.0.elements.0.validation.rules.1.params.max"
     );
+  });
+});
+
+describe("prepareV3SurveyPatchInput with CTA button URLs (ENG-2586)", () => {
+  const storedCtaSurvey = (buttonUrl: string): TSurvey =>
+    ({
+      ...survey,
+      languages: survey.languages.filter((language) => language.default),
+      blocks: [
+        {
+          id: "clbk1234567890123456789012",
+          name: "Main Block",
+          elements: [
+            {
+              id: "cta1",
+              type: "cta",
+              headline: { default: "Continue" },
+              required: false,
+              buttonExternal: true,
+              buttonUrl,
+              ctaButtonLabel: { default: "Open" },
+            },
+          ],
+        },
+      ],
+    }) as unknown as TSurvey;
+
+  const ctaPatch = (buttonUrl: string) => ({
+    blocks: [
+      {
+        id: "clbk1234567890123456789012",
+        name: "Main Block",
+        elements: [
+          {
+            id: "cta1",
+            type: "cta",
+            headline: { "en-US": "Continue" },
+            required: false,
+            buttonExternal: true,
+            buttonUrl,
+            ctaButtonLabel: { "en-US": "Open" },
+          },
+        ],
+      },
+    ],
+  });
+
+  test.each([
+    "https://example.com",
+    "http://example.com/docs",
+    "mailto:support@example.com",
+    "tel:+123456789",
+  ])("accepts a patch setting the formatted CTA buttonUrl %s", (buttonUrl) => {
+    const preparation = prepareV3SurveyPatchInput(
+      storedCtaSurvey("https://example.com"),
+      ctaPatch(buttonUrl)
+    );
+
+    expect(preparation.ok).toBe(true);
+  });
+
+  test.each([
+    ["https://google", "URL must be a valid web address, like https://example.com"],
+    ["mailto:not-an-email", "mailto: link must include a valid email address"],
+    ["tel:call-us", "tel: link must include a valid phone number"],
+  ])("refuses a patch introducing a malformed CTA buttonUrl %s", (buttonUrl, reason) => {
+    const preparation = prepareV3SurveyPatchInput(
+      storedCtaSurvey("https://example.com"),
+      ctaPatch(buttonUrl)
+    );
+
+    expect(preparation.ok).toBe(false);
+    if (preparation.ok) return;
+    expect(preparation.origin).toBe("request");
+    expect(preparation.validation.invalidParams).toEqual([
+      expect.objectContaining({ name: "blocks.0.elements.0.buttonUrl", reason }),
+    ]);
+  });
+
+  test("still requires a URL when a patch sets buttonExternal without one", () => {
+    const { buttonUrl: _buttonUrl, ...withoutUrl } = ctaPatch("https://example.com").blocks[0].elements[0];
+    const preparation = prepareV3SurveyPatchInput(storedCtaSurvey("https://example.com"), {
+      blocks: [{ ...ctaPatch("https://example.com").blocks[0], elements: [withoutUrl] }],
+    });
+
+    expect(preparation.ok).toBe(false);
+    if (preparation.ok) return;
+    expect(preparation.validation.invalidParams).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: "blocks.0.elements.0.buttonUrl",
+          reason: "Button URL is required when external button is enabled",
+        }),
+      ])
+    );
+  });
+
+  test("accepts a rename that leaves a stored malformed CTA buttonUrl untouched (ENG-3975)", () => {
+    const preparation = prepareV3SurveyPatchInput(storedCtaSurvey("tel:call-us"), { name: "Renamed" });
+
+    expect(preparation.ok).toBe(true);
+  });
+
+  describe("when the patch moves the element carrying a stored malformed CTA buttonUrl", () => {
+    const openTextBlock = {
+      id: "clbk0000000000000000000000",
+      name: "Intro Block",
+      elements: [{ id: "intro1", type: "openText", headline: { default: "Intro" }, required: false }],
+    };
+    const storedTwoBlockSurvey = (): TSurvey => {
+      const stored = storedCtaSurvey("tel:call-us");
+      return { ...stored, blocks: [openTextBlock, ...stored.blocks] } as unknown as TSurvey;
+    };
+    const patchOpenTextBlock = {
+      ...openTextBlock,
+      elements: [{ ...openTextBlock.elements[0], headline: { "en-US": "Intro" } }],
+    };
+
+    test("accepts a reorder that leaves the URL untouched", () => {
+      const preparation = prepareV3SurveyPatchInput(storedTwoBlockSurvey(), {
+        blocks: [...ctaPatch("tel:call-us").blocks, patchOpenTextBlock],
+      });
+
+      expect(preparation.ok).toBe(true);
+    });
+
+    test("accepts removing an earlier block, which shifts the URL's index", () => {
+      const preparation = prepareV3SurveyPatchInput(storedTwoBlockSurvey(), ctaPatch("tel:call-us"));
+
+      expect(preparation.ok).toBe(true);
+    });
+
+    test("still refuses a moved element whose URL the patch changed to another malformed one", () => {
+      const preparation = prepareV3SurveyPatchInput(storedTwoBlockSurvey(), {
+        blocks: [...ctaPatch("tel:call-them").blocks, patchOpenTextBlock],
+      });
+
+      expect(preparation.ok).toBe(false);
+      if (preparation.ok) return;
+      expect(preparation.origin).toBe("request");
+      expect(preparation.validation.invalidParams).toEqual([
+        expect.objectContaining({ name: "blocks.0.elements.0.buttonUrl" }),
+      ]);
+    });
+
+    test("still refuses a different element landing on the old index with a malformed URL", () => {
+      const [ctaBlock] = ctaPatch("tel:call-us").blocks;
+      const preparation = prepareV3SurveyPatchInput(storedTwoBlockSurvey(), {
+        blocks: [patchOpenTextBlock, { ...ctaBlock, elements: [{ ...ctaBlock.elements[0], id: "cta2" }] }],
+      });
+
+      expect(preparation.ok).toBe(false);
+      if (preparation.ok) return;
+      expect(preparation.origin).toBe("request");
+      expect(preparation.validation.invalidParams).toEqual([
+        expect.objectContaining({ name: "blocks.1.elements.0.buttonUrl" }),
+      ]);
+    });
+  });
+
+  test("refuses publishing a draft with a stored malformed CTA buttonUrl", () => {
+    const preparation = prepareV3SurveyPatchInput(storedCtaSurvey("tel:call-us"), { status: "inProgress" });
+
+    expect(preparation.ok).toBe(false);
+    if (preparation.ok) return;
+    expect(preparation.origin).toBe("storedSurvey");
+    expect(preparation.validation.invalidParams).toEqual([
+      expect.objectContaining({
+        name: "blocks.0.elements.0.buttonUrl",
+        reason: "tel: link must include a valid phone number",
+      }),
+    ]);
   });
 });

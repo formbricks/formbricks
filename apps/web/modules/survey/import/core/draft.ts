@@ -32,11 +32,15 @@ export interface TDraftElementBase {
   headline: TSurveyImportLocaleText;
   required: boolean;
   isDraft: true;
+  /** The question code, set by `applyImportCodes` (ADR 0106). */
+  code?: string;
 }
 
 export interface TDraftChoice {
   id: string;
   label: TSurveyImportLocaleText;
+  /** The answer code, set by `applyImportCodes` (ADR 0106). */
+  code?: string;
 }
 
 export interface TDraftToggleInput {

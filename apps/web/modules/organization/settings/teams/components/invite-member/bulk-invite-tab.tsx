@@ -29,12 +29,11 @@ import {
   toBulkAttributeRows,
 } from "@/modules/organization/settings/teams/lib/member-csv-import";
 import { ZInvitees } from "@/modules/organization/settings/teams/types/invites";
-import { organizationSettingsPath } from "@/modules/settings/lib/routes";
 import { Alert, AlertDescription } from "@/modules/ui/components/alert";
 import { Button } from "@/modules/ui/components/button";
 import { CsvTable } from "@/modules/ui/components/csv-table";
 import { DialogFooter } from "@/modules/ui/components/dialog";
-import { ModalButton, UpgradePrompt } from "@/modules/ui/components/upgrade-prompt";
+import { UpsellInline } from "@/modules/upsell/components/upsell-inline";
 
 interface BulkInviteTabProps {
   setOpen: (v: boolean) => void;
@@ -46,9 +45,11 @@ interface BulkInviteTabProps {
   isAccessControlAllowed: boolean;
   isFormbricksCloud: boolean;
   isDashboardViewerRoleEnabled: boolean;
-  isBulkInviteAllowed: boolean;
+  /** "on" imports the file, "upsell" shows the inline upsell. The modal has no Bulk tab when hidden. */
+  bulkInviteAccess: "on" | "upsell";
+  /** Only an Owner or Manager can buy: everyone else sees the upsell without the button. */
+  isOwnerOrManager: boolean;
   membershipRole?: TOrganizationRole;
-  enterpriseLicenseRequestFormUrl: string;
   /**
    * Member attributes are on and the inviter may set them (ENG-7475): the file then also updates existing
    * members' and invites' attributes, through the v3 bulk endpoint.
@@ -222,9 +223,9 @@ const BulkInviteTabBody = ({
   isAccessControlAllowed,
   isFormbricksCloud,
   isDashboardViewerRoleEnabled,
-  isBulkInviteAllowed,
+  bulkInviteAccess,
+  isOwnerOrManager,
   membershipRole,
-  enterpriseLicenseRequestFormUrl,
   attributeContext,
 }: Readonly<BulkInviteTabProps & { attributeContext: TAttributeImportContext | null }>) => {
   const { t } = useTranslation();
@@ -331,7 +332,7 @@ const BulkInviteTabBody = ({
     if (
       !csvFile ||
       !previewRows.length ||
-      !isBulkInviteAllowed ||
+      bulkInviteAccess !== "on" ||
       isImporting ||
       attributeContext?.isLoading
     ) {
@@ -397,26 +398,14 @@ const BulkInviteTabBody = ({
 
   const previewCount = previewRows.length;
 
-  if (!isBulkInviteAllowed) {
-    const upgradeButtons: [ModalButton, ModalButton] = [
-      {
-        text: isFormbricksCloud ? t("common.upgrade_plan") : t("common.request_trial_license"),
-        href: isFormbricksCloud
-          ? organizationSettingsPath(organizationId, "billing")
-          : enterpriseLicenseRequestFormUrl,
-      },
-      {
-        text: t("common.learn_more"),
-        href: "https://formbricks.com/docs/self-hosting/license",
-      },
-    ];
-
+  if (bulkInviteAccess === "upsell") {
     return (
-      <UpgradePrompt
-        title={t("workspace.settings.teams.bulk_invite_scale_only_title")}
-        description={t("workspace.settings.teams.bulk_invite_scale_only_description")}
-        buttons={upgradeButtons}
+      <UpsellInline
         feature="bulk-invite"
+        organizationId={organizationId}
+        isFormbricksCloud={isFormbricksCloud}
+        isOwnerOrManager={isOwnerOrManager}
+        description={t("workspace.settings.teams.bulk_invite_upsell_description")}
       />
     );
   }

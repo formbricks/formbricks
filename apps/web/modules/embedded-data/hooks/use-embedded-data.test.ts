@@ -5,7 +5,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { type ReactNode, createElement } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { createQueryWrapper, jsonResponse as json, routeFetch } from "@/modules/api/lib/hook-test-utils";
+import {
+  createQueryWrapper,
+  jsonResponse as json,
+  requestJsonBody,
+  routeFetch,
+} from "@/modules/api/lib/hook-test-utils";
 import { embeddedDataKeys } from "../lib/query";
 import {
   useCreateEmbeddedData,
@@ -196,7 +201,7 @@ describe("embedded data hooks", () => {
     });
 
     const patch = vi.mocked(global.fetch).mock.calls.find(([, init]) => init?.method === "PATCH");
-    expect(JSON.parse(String(patch?.[1]?.body))).toEqual({
+    expect(requestJsonBody(patch?.[1])).toEqual({
       dataType: "number",
       acknowledgeExistingResponses: true,
     });

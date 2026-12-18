@@ -41,7 +41,7 @@ function ImageLightbox({
   // A layout effect, so the dialog is modal before the first paint instead of flashing in place.
   React.useLayoutEffect(() => {
     const dialog = dialogRef.current;
-    if (!isOpen || !dialog) return;
+    if (!isOpen || !dialog) return undefined;
 
     // Browsers restore focus to the opener when a modal dialog closes; not all versions do, and the
     // dialog can also unmount while open (the card changes), so restore it explicitly.

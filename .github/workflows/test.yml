@@ -4,8 +4,9 @@ on:
     inputs:
       coverage:
         description: >
-          Collect coverage and upload it for the SonarQube scan. Off for backport pull requests
-          (base `release/*`), which carry no tests and tell Sonar to ignore coverage.
+          Collect coverage, check the web app's thresholds against the whole suite, and upload the
+          lcov reports for the SonarQube scan. Off for backport pull requests (base `release/*`),
+          which carry no tests and tell Sonar to ignore coverage.
         type: boolean
         default: true
       save-build-cache:
@@ -17,9 +18,10 @@ permissions:
 
 # The suite runs once per pull request (ENG-7529). The packages and the web app's shards run in
 # parallel; `Unit Tests` gates on all of them, so branch protection and `PR Check Summary` still see
-# one result whatever the shard count. With `coverage`, each job uploads what the SonarQube job needs:
-# the packages' lcov reports and one Vitest blob report per web shard, which that job merges (and
-# checks the coverage thresholds of) before it scans.
+# one result whatever the shard count. With `coverage`, the packages upload their lcov reports and each
+# web shard a Vitest blob report; `Unit Tests (web coverage)` merges the shards, checks the coverage
+# thresholds and uploads the web app's lcov report. The thresholds are part of this required check, so
+# they gate the merge queue too, which runs no SonarQube scan (see pr.yml).
 jobs:
   packages:
     name: Unit Tests (packages)
@@ -29,7 +31,7 @@ jobs:
       contents: read
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -78,7 +80,7 @@ jobs:
         shard: [1, 2, 3]
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -100,8 +102,8 @@ jobs:
         run: pnpm turbo run build --filter='@formbricks/web^...'
 
       # A third of the web app's test files. The blob reporter records this shard's results and
-      # coverage for the SonarQube job; apps/web/vite.config.mts skips the coverage thresholds and
-      # reports on a shard.
+      # coverage for `Unit Tests (web coverage)`; apps/web/vite.config.mts skips the coverage
+      # thresholds and reports on a shard.
       - name: Test
         run: >
           pnpm --filter @formbricks/web run ${{ inputs.coverage && 'test:coverage' || 'test' }}
@@ -127,25 +129,76 @@ jobs:
           path: .turbo/cache
           key: turbo-unit-${{ runner.os }}-web-${{ github.sha }}
 
+  # One combined report for the web app: every shard's results, and the coverage of all of them,
+  # written to apps/web/coverage/lcov.info. The coverage thresholds in apps/web/vite.config.mts are
+  # checked here, where the whole suite's coverage is known. Skipped when a shard failed (the default
+  # `success()`), and without `coverage`.
+  web-coverage:
+    name: Unit Tests (web coverage)
+    needs: web
+    if: inputs.coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/dangerous-git-checkout
+
+      # The merge loads apps/web/vite.config.mts but builds nothing, so no build cache is restored.
+      - uses: ./.github/actions/setup-unit-tests
+        with:
+          cache-scope: web
+          restore-build-cache: "false"
+
+      - name: Download the web shards' blob reports
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: unit-test-blob-web-*
+          path: apps/web/.vitest-reports
+          merge-multiple: true
+
+      - name: Merge the web shards' reports and check the coverage thresholds
+        working-directory: apps/web
+        run: pnpm exec vitest run --merge-reports --coverage
+
+      - name: Upload coverage
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unit-test-coverage-web
+          path: apps/web/coverage/lcov.info
+          if-no-files-found: error
+          retention-days: 1
+
   # The required check (`Run Unit Tests / Unit Tests`). `always()`, not the default: a job whose
   # `needs` failed is skipped, and branch protection counts a skipped check as passing.
   unit-tests:
     name: Unit Tests
-    needs: [packages, web]
+    needs: [packages, web, web-coverage]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
-      - name: Fail unless the packages and every web shard passed
+      # The coverage job must pass wherever coverage is collected; without `coverage` it is skipped.
+      - name: Fail unless the packages, every web shard and the coverage thresholds passed
         env:
           PACKAGES: ${{ needs.packages.result }}
           WEB: ${{ needs.web.result }}
+          WEB_COVERAGE: ${{ needs.web-coverage.result }}
+          EXPECTED_WEB_COVERAGE: ${{ inputs.coverage && 'success' || 'skipped' }}
         run: |
-          echo "packages: $PACKAGES, web shards: $WEB"
-          [[ "$PACKAGES" == "success" && "$WEB" == "success" ]]
+          echo "packages: $PACKAGES, web shards: $WEB, web coverage: $WEB_COVERAGE (expected $EXPECTED_WEB_COVERAGE)"
+          [[ "$PACKAGES" == "success" && "$WEB" == "success" && "$WEB_COVERAGE" == "$EXPECTED_WEB_COVERAGE" ]]

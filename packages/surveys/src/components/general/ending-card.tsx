@@ -99,8 +99,9 @@ export function EndingCard({
     </div>
   );
 
+  /** Navigates to the URL once recall has filled it in; returns whether it did (a safe URL). */
   const processAndRedirect = useCallback(
-    (urlString: string) => {
+    (urlString: string): boolean => {
       try {
         const url = replaceRecallInfo(urlString, responseData, variablesData, languageCode, "text");
         // The scheme has to be constrained, not just parseable: `new URL()` accepts `javascript:`, which
@@ -113,12 +114,14 @@ export function EndingCard({
           } else {
             window.top?.location.replace(url);
           }
+          return true;
         } else if (url) {
           console.error("Refusing to redirect to an unsafe URL after recall processing");
         }
       } catch (error) {
         console.error("Invalid URL after recall processing:", error);
       }
+      return false;
     },
     [languageCode, onOpenExternalURL, responseData, variablesData]
   );
@@ -134,6 +137,8 @@ export function EndingCard({
   // and the response ID can arrive after the redirect already left with its fallback (ENG-6864): a
   // second navigation would hand the respondent to the target twice. Keyed by ending id, because this
   // card is not remounted when another ending takes its place, and that ending must still redirect.
+  // Recorded only once a safe URL is dispatched: a URL the safety check refuses until the ID arrives
+  // (`https://#recall:responseId/fallback:#`) must still redirect when the ID makes it valid.
   const autoRedirectedEndingIdRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -145,8 +150,7 @@ export function EndingCard({
       endingCard.url &&
       isResponseSendingFinished
     ) {
-      autoRedirectedEndingIdRef.current = endingCard.id;
-      processAndRedirect(endingCard.url);
+      if (processAndRedirect(endingCard.url)) autoRedirectedEndingIdRef.current = endingCard.id;
     }
 
     const handleEnter = (e: KeyboardEvent) => {

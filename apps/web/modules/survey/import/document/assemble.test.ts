@@ -93,8 +93,8 @@ const assemble = (
     ...params,
   });
 
-type TElement = Record<string, unknown> & { id: string; type: string };
-type TChoice = { id: string; label: Record<string, string> };
+type TElement = Record<string, unknown> & { id: string; type: string; code?: string };
+type TChoice = { id: string; label: Record<string, string>; code?: string };
 type TCondition = {
   id: string;
   connector?: string;
@@ -107,35 +107,51 @@ type TCondition = {
 const elementsOf = (document: TSurveyImportDraft) =>
   document.blocks.flatMap((block) => block.elements) as unknown as TElement[];
 
-const elementById = (document: TSurveyImportDraft, id: string): TElement => {
-  const found = elementsOf(document).find((element) => element.id === id);
-  if (!found) throw new Error(`No element ${id}`);
+/** An element by the label the file gives it, which is its question code lowercased (ADR 0106). */
+const elementByCode = (document: TSurveyImportDraft, label: string): TElement => {
+  const found = elementsOf(document).find((element) => element.code === label.toLowerCase());
+  if (!found) throw new Error(`No element coded ${label}`);
   return found;
 };
+
+/** Each element id's question code: tests name elements by code, since ids are random. */
+const codeOfId = (document: TSurveyImportDraft, id: unknown): unknown =>
+  elementsOf(document).find((element) => element.id === id)?.code ?? id;
 
 /** Where a logic action jumps, or `undefined` for an action that does not jump. */
 const jumpTarget = (action: { objective: string; target?: string }): string | undefined =>
   action.objective === "jumpToBlock" ? action.target : undefined;
 
-const blockOf = (document: TSurveyImportDraft, id: string) => {
-  const index = document.blocks.findIndex((block) => block.elements.some((element) => element.id === id));
+const blockOf = (document: TSurveyImportDraft, label: string) => {
+  const index = document.blocks.findIndex((block) =>
+    block.elements.some((element) => element.code === label.toLowerCase())
+  );
   return { index, block: document.blocks[index] };
 };
 
 const choiceId = (document: TSurveyImportDraft, elementId: string, label: string): string | undefined =>
-  (elementById(document, elementId).choices as TChoice[]).find((choice) => choice.label["en-US"] === label)
+  (elementByCode(document, elementId).choices as TChoice[]).find((choice) => choice.label["en-US"] === label)
     ?.id;
 
-/** A rule's conditions, flattened to `[element, operator, value]` (a nested group as a list of those). */
-const conditionsOf = (logic: { conditions: unknown }): unknown[] =>
-  ((logic.conditions as TCondition).conditions ?? []).map((condition) =>
-    condition.conditions
-      ? [
-          condition.connector,
-          condition.conditions.map((inner) => [inner.operator, inner.rightOperand?.value]),
-        ]
-      : [condition.leftOperand?.value, condition.operator, condition.rightOperand?.value]
-  );
+/**
+ * A rule's conditions, flattened to `[element code, operator, value]` (a nested group as a list of
+ * those).
+ */
+const conditionsOf =
+  (document: TSurveyImportDraft) =>
+  (logic: { conditions: unknown }): unknown[] =>
+    ((logic.conditions as TCondition).conditions ?? []).map((condition) =>
+      condition.conditions
+        ? [
+            condition.connector,
+            condition.conditions.map((inner) => [inner.operator, inner.rightOperand?.value]),
+          ]
+        : [
+            codeOfId(document, condition.leftOperand?.value),
+            condition.operator,
+            condition.rightOperand?.value,
+          ]
+    );
 
 const issueCodes = (issues: { code: string }[]) => issues.map((issue) => issue.code);
 
@@ -159,7 +175,7 @@ describe("assembleDocumentDraft: texts", () => {
       { languages: BILINGUAL }
     );
 
-    const element = elementById(document, "Q1");
+    const element = elementByCode(document, "Q1");
     expect(element.headline).toEqual({
       "en-US": "Which day did you visit?",
       "de-DE": "An welchem Tag waren Sie da?",
@@ -274,34 +290,86 @@ describe("assembleDocumentDraft: elements", () => {
       entry("R15", { kind: "cta", label: "note" }),
     ]);
 
-    const byId = new Map(elementsOf(document).map((element) => [element.id, element]));
-    expect(byId.get("open")).toMatchObject({ type: "openText", inputType: "email", longAnswer: false });
-    expect(byId.get("long")).toMatchObject({ type: "openText", inputType: "text", longAnswer: true });
-    expect(byId.get("single")).toMatchObject({ type: "multipleChoiceSingle", displayType: "dropdown" });
-    expect(byId.get("multi")).toMatchObject({ type: "multipleChoiceMulti", displayType: "list" });
-    expect(byId.get("rank")).toMatchObject({ type: "ranking", shuffleOption: "none" });
-    expect(byId.get("grid")).toMatchObject({
+    const byCode = new Map(elementsOf(document).map((element) => [element.code, element]));
+    expect(byCode.get("open")).toMatchObject({ type: "openText", inputType: "email", longAnswer: false });
+    expect(byCode.get("long")).toMatchObject({ type: "openText", inputType: "text", longAnswer: true });
+    expect(byCode.get("single")).toMatchObject({ type: "multipleChoiceSingle", displayType: "dropdown" });
+    expect(byCode.get("multi")).toMatchObject({ type: "multipleChoiceMulti", displayType: "list" });
+    expect(byCode.get("rank")).toMatchObject({ type: "ranking", shuffleOption: "none" });
+    expect(byCode.get("grid")).toMatchObject({
       type: "matrix",
       rows: [{ label: { "en-US": "Staff" } }],
       columns: [{ label: { "en-US": "Poor" } }, { label: { "en-US": "Good" } }],
     });
-    expect(byId.get("nps")).toMatchObject({
+    expect(byCode.get("nps")).toMatchObject({
       type: "nps",
       lowerLabel: { "en-US": "Poor" },
       upperLabel: { "en-US": "Excellent" },
     });
-    expect(byId.get("stars")).toMatchObject({ type: "rating", scale: "star", range: 7 });
+    expect(byCode.get("stars")).toMatchObject({ type: "rating", scale: "star", range: 7 });
     // A scale with no range planned gets five points.
-    expect(byId.get("csat")).toMatchObject({ type: "csat", scale: "smiley", range: 5 });
-    expect(byId.get("csat")).not.toHaveProperty("lowerLabel");
-    expect(byId.get("ces")).toMatchObject({ type: "ces", range: 7 });
-    expect(byId.get("when")).toMatchObject({ type: "date", format: "y-M-d" });
-    expect(byId.get("file")).toMatchObject({ type: "fileUpload", allowMultipleFiles: false });
+    expect(byCode.get("csat")).toMatchObject({ type: "csat", scale: "smiley", range: 5 });
+    expect(byCode.get("csat")).not.toHaveProperty("lowerLabel");
+    expect(byCode.get("ces")).toMatchObject({ type: "ces", range: 7 });
+    expect(byCode.get("when")).toMatchObject({ type: "date", format: "y-M-d" });
+    expect(byCode.get("file")).toMatchObject({ type: "fileUpload", allowMultipleFiles: false });
     // The text to agree to is the checkbox's label, not a description above it as well.
-    expect(byId.get("agree")).toMatchObject({ type: "consent", label: { "en-US": "I agree to the terms." } });
-    expect(byId.get("agree")).not.toHaveProperty("subheader");
-    expect(byId.get("agree2")).toMatchObject({ type: "consent", label: { "en-US": "I agree." } });
-    expect(byId.get("note")).toMatchObject({ type: "cta", buttonExternal: false });
+    expect(byCode.get("agree")).toMatchObject({
+      type: "consent",
+      label: { "en-US": "I agree to the terms." },
+    });
+    expect(byCode.get("agree")).not.toHaveProperty("subheader");
+    expect(byCode.get("agree2")).toMatchObject({ type: "consent", label: { "en-US": "I agree." } });
+    // A CTA takes no code, so it is found by its type.
+    expect(elementsOf(document).find((element) => element.type === "cta")).toMatchObject({
+      buttonExternal: false,
+    });
+    expect(elementsOf(document).find((element) => element.type === "cta")).not.toHaveProperty("code");
+    expect(checkImportDraft(document)).toEqual([]);
+  });
+
+  test("a consent entry with its checkbox text keeps it as the label in every language, with no warning", async () => {
+    const { document, issues } = await assemble(
+      [
+        entry("R12", {
+          kind: "consent",
+          label: "terms",
+          headline: text(
+            "Do you agree to the terms and conditions?",
+            "Stimmen Sie den Allgemeinen Geschäftsbedingungen zu?"
+          ),
+          subheader: text("I agree", "Ich stimme zu"),
+        }),
+      ],
+      { languages: BILINGUAL }
+    );
+
+    expect(elementByCode(document, "terms")).toMatchObject({
+      type: "consent",
+      label: { "en-US": "I agree", "de-DE": "Ich stimme zu" },
+    });
+    expect(issueCodes(issues)).not.toContain("consent_label_from_headline");
+  });
+
+  test("a consent entry with no checkbox text keeps the question, labelled with its text, and warns to check it", async () => {
+    const headline = text(
+      "Do you agree to the terms and conditions?",
+      "Stimmen Sie den Allgemeinen Geschäftsbedingungen zu?"
+    );
+    const { document, issues } = await assemble(
+      [entry("R12", { kind: "consent", label: "terms", headline, subheader: null })],
+      { languages: BILINGUAL }
+    );
+
+    // The draft stays editable: the question is kept, its text standing in for the label.
+    expect(elementByCode(document, "terms")).toMatchObject({
+      type: "consent",
+      headline: Object.fromEntries(headline),
+      label: Object.fromEntries(headline),
+    });
+    expect(issues.filter((issue) => issue.code === "consent_label_from_headline")).toEqual([
+      { code: "consent_label_from_headline", severity: "warning", questionTag: "terms", questionRef: "R12" },
+    ]);
     expect(checkImportDraft(document)).toEqual([]);
   });
 
@@ -320,13 +388,13 @@ describe("assembleDocumentDraft: elements", () => {
       entry("R2", { kind: "contactInfo", label: "contact", options: [field("E-mail", "email")] }),
     ]);
 
-    expect(elementById(document, "addr")).toMatchObject({
+    expect(elementByCode(document, "addr")).toMatchObject({
       type: "address",
       addressLine1: { show: true, required: true, placeholder: { "en-US": "Street" } },
       city: { show: true, required: true, placeholder: { "en-US": "Town" } },
       country: { show: false, required: false, placeholder: { "en-US": "" } },
     });
-    expect(elementById(document, "contact")).toMatchObject({
+    expect(elementByCode(document, "contact")).toMatchObject({
       type: "contactInfo",
       email: { show: true, required: false, placeholder: { "en-US": "E-mail" } },
       firstName: { show: false },
@@ -334,8 +402,8 @@ describe("assembleDocumentDraft: elements", () => {
     expect(checkImportDraft(document)).toEqual([]);
   });
 
-  test("keeps a question's required flag, and names elements by the file's IDs, else in order", async () => {
-    const { document, elementRefs } = await assemble([
+  test("keeps a question's required flag, codes elements by the file's IDs, else by default, ids random", async () => {
+    const { document, elementRefs, issues } = await assemble([
       entry("R2", { label: "VIS01", required: true }),
       entry("R3"),
       entry("R4", { label: "VIS01" }),
@@ -343,10 +411,21 @@ describe("assembleDocumentDraft: elements", () => {
 
     const elements = elementsOf(document);
     expect(elements.map((element) => element.required)).toEqual([true, false, false]);
-    expect(elements[0].id).toBe("VIS01");
-    expect(elements[1].id).toBe("q2");
+    expect(elements.map((element) => element.code)).toEqual(["vis01", "q1", "q2"]);
+    expect(elements.every((element) => /^[a-z0-9]{24,}$/.test(element.id))).toBe(true);
     expect(new Set(elements.map((element) => element.id)).size).toBe(3);
     expect(elementRefs.flat()).toEqual(["R2", "R3", "R4"]);
+    // The second VIS01 falls back and says so; R3 has no label of the file's, so no line.
+    expect(issues.filter((issue) => issue.code === "code_not_kept")).toEqual([
+      {
+        code: "code_not_kept",
+        severity: "warning",
+        questionTag: "VIS01",
+        questionRef: "R4",
+        params: { label: "VIS01", code: "q2", cause: "taken" },
+      },
+    ]);
+    expect(checkImportDraft(document)).toEqual([]);
   });
 
   test("puts an 'Other' choice last under its fixed id, and routing still finds it by its place in the file", async () => {
@@ -360,14 +439,14 @@ describe("assembleDocumentDraft: elements", () => {
       entry("R4", { label: "Q3" }),
     ]);
 
-    const choices = elementById(document, "Q1").choices as TChoice[];
+    const choices = elementByCode(document, "Q1").choices as TChoice[];
     expect(choices.map((choice) => [choice.id === "other", choice.label["en-US"]])).toEqual([
       [false, "Red"],
       [false, "Blue"],
       [true, "Other"],
     ]);
     const logic = blockOf(document, "Q2").block.logic ?? [];
-    expect(conditionsOf(logic[0])).toEqual([["Q1", "equals", "other"]]);
+    expect(conditionsOf(document)(logic[0])).toEqual([["q1", "equals", "other"]]);
     expect(logicIssues(issues)).toEqual([["Q2", "logic_imported"]]);
   });
 
@@ -384,8 +463,8 @@ describe("assembleDocumentDraft: elements", () => {
       }),
     ]);
 
-    expect(elementById(document, "many").choices).toHaveLength(SURVEY_IMPORT_MAX_OPTIONS_PER_QUESTION);
-    expect((elementById(document, "rank").choices as TChoice[]).map((choice) => choice.id)).not.toContain(
+    expect(elementByCode(document, "many").choices).toHaveLength(SURVEY_IMPORT_MAX_OPTIONS_PER_QUESTION);
+    expect((elementByCode(document, "rank").choices as TChoice[]).map((choice) => choice.id)).not.toContain(
       "other"
     );
   });
@@ -395,7 +474,9 @@ describe("assembleDocumentDraft: elements", () => {
       entry("R2", { kind: "multipleChoiceSingle", label: "Q1", options: [option("Yes"), option("Yes")] }),
     ]);
 
-    const labels = (elementById(document, "Q1").choices as TChoice[]).map((choice) => choice.label["en-US"]);
+    const labels = (elementByCode(document, "Q1").choices as TChoice[]).map(
+      (choice) => choice.label["en-US"]
+    );
     expect(new Set(labels).size).toBe(2);
     expect(issues).toContainEqual({
       code: "choice_label_renamed",
@@ -411,7 +492,7 @@ describe("assembleDocumentDraft: elements", () => {
       { excludedRefs: new Set(["R2"]) }
     );
 
-    expect(elementsOf(document).map((element) => element.id)).toEqual(["Q2"]);
+    expect(elementsOf(document).map((element) => element.code)).toEqual(["q2"]);
     expect(elementRefs).toEqual([["R3"]]);
   });
 });
@@ -504,14 +585,14 @@ describe("assembleDocumentDraft: blocks", () => {
       entry("R6", { label: "C1", section: "Visit" }),
     ]);
 
-    expect(document.blocks.map((block) => [block.name, block.elements.map((element) => element.id)])).toEqual(
-      [
-        ["About you", ["A1", "A2"]],
-        ["Block 2", ["B1"]],
-        ["Block 3", ["B2"]],
-        ["Visit", ["C1"]],
-      ]
-    );
+    expect(
+      document.blocks.map((block) => [block.name, block.elements.map((element) => element.code)])
+    ).toEqual([
+      ["About you", ["a1", "a2"]],
+      ["Block 2", ["b1"]],
+      ["Block 3", ["b2"]],
+      ["Visit", ["c1"]],
+    ]);
   });
 
   test("a section split by routing keeps its name on every part, numbered", async () => {
@@ -570,12 +651,14 @@ describe("assembleDocumentDraft: skips", () => {
     expect(source.block.logic).toHaveLength(1);
     // The rule is Q2's: it goes with Q2 if the draft must be cut.
     expect(ruleOwners?.get(source.block.logic![0].id)).toEqual(["R3"]);
-    expect(conditionsOf(source.block.logic![0])).toEqual([["Q1", "equals", choiceId(document, "Q1", "No")]]);
+    expect(conditionsOf(document)(source.block.logic![0])).toEqual([
+      ["q1", "equals", choiceId(document, "Q1", "No")],
+    ]);
     expect(source.block.logic![0].actions).toEqual([
       { id: expect.any(String), objective: "jumpToBlock", target: target.block.id },
     ]);
     // The question jumped to starts its own block, so the jump skips only what lies between.
-    expect(target.block.elements.map((element) => element.id)).toEqual(["Q4"]);
+    expect(target.block.elements.map((element) => element.code)).toEqual(["q4"]);
     expect(issues).toContainEqual({
       code: "logic_imported",
       severity: "warning",
@@ -587,29 +670,29 @@ describe("assembleDocumentDraft: skips", () => {
   });
 
   test.each([
-    ["equals, by code", "multipleChoiceSingle", "equals", ["2"], [["Q1", "equals", ["No"]]]],
+    ["equals, by code", "multipleChoiceSingle", "equals", ["2"], [["q1", "equals", ["No"]]]],
     [
       "isAnyOf, by code and text",
       "multipleChoiceSingle",
       "isAnyOf",
       ["1", "no"],
-      [["Q1", "equalsOneOf", ["Yes", "No"]]],
+      [["q1", "equalsOneOf", ["Yes", "No"]]],
     ],
-    ["doesNotEqual one", "multipleChoiceSingle", "doesNotEqual", ["Yes"], [["Q1", "doesNotEqual", ["Yes"]]]],
-    ["multi equals", "multipleChoiceMulti", "equals", ["Yes"], [["Q1", "includesOneOf", ["Yes"]]]],
+    ["doesNotEqual one", "multipleChoiceSingle", "doesNotEqual", ["Yes"], [["q1", "doesNotEqual", ["Yes"]]]],
+    ["multi equals", "multipleChoiceMulti", "equals", ["Yes"], [["q1", "includesOneOf", ["Yes"]]]],
     [
       "multi isAnyOf",
       "multipleChoiceMulti",
       "isAnyOf",
       ["Yes", "No"],
-      [["Q1", "includesOneOf", ["Yes", "No"]]],
+      [["q1", "includesOneOf", ["Yes", "No"]]],
     ],
     [
       "multi doesNotEqual",
       "multipleChoiceMulti",
       "doesNotEqual",
       ["No"],
-      [["Q1", "doesNotIncludeOneOf", ["No"]]],
+      [["q1", "doesNotIncludeOneOf", ["No"]]],
     ],
   ] as const)(
     "a choice condition (%s) names the question's choices",
@@ -621,7 +704,7 @@ describe("assembleDocumentDraft: skips", () => {
       const ids = (labels: readonly string[]) => labels.map((label) => choiceId(document, "Q1", label));
       const [[element, op, labels]] = expected;
       const value = op === "equals" || op === "doesNotEqual" ? ids(labels)[0] : ids(labels);
-      expect(conditionsOf(blockOf(document, "Q2").block.logic![0])).toEqual([[element, op, value]]);
+      expect(conditionsOf(document)(blockOf(document, "Q2").block.logic![0])).toEqual([[element, op, value]]);
       expect(logicIssues(issues)).toEqual([["Q2", "logic_imported"]]);
       expect(checkImportDraft(document)).toEqual([]);
     }
@@ -646,7 +729,7 @@ describe("assembleDocumentDraft: skips", () => {
   });
 
   test.each([
-    ["isAnyOf one score", "nps", "isAnyOf", ["10"], [["Q1", "equals", 10]]],
+    ["isAnyOf one score", "nps", "isAnyOf", ["10"], [["q1", "equals", 10]]],
     [
       "isAnyOf scores",
       "rating",
@@ -662,9 +745,9 @@ describe("assembleDocumentDraft: skips", () => {
         ],
       ],
     ],
-    ["a comparison", "csat", "isGreaterThan", ["3"], [["Q1", "isGreaterThan", 3]]],
-    ["equals", "ces", "equals", ["2"], [["Q1", "equals", 2]]],
-    ["a number answer", "openText", "isLessThan", ["18"], [["Q1", "isLessThan", 18]]],
+    ["a comparison", "csat", "isGreaterThan", ["3"], [["q1", "isGreaterThan", 3]]],
+    ["equals", "ces", "equals", ["2"], [["q1", "equals", 2]]],
+    ["a number answer", "openText", "isLessThan", ["18"], [["q1", "isLessThan", 18]]],
   ] as const)(
     "a numeric condition (%s) compares the answer with numbers",
     async (_name, kind, operator, values, expected) => {
@@ -675,7 +758,7 @@ describe("assembleDocumentDraft: skips", () => {
         )
       );
 
-      expect(conditionsOf(blockOf(document, "Q2").block.logic![0])).toEqual(expected);
+      expect(conditionsOf(document)(blockOf(document, "Q2").block.logic![0])).toEqual(expected);
       expect(logicIssues(issues)).toEqual([["Q2", "logic_imported"]]);
       expect(checkImportDraft(document)).toEqual([]);
     }
@@ -702,14 +785,14 @@ describe("assembleDocumentDraft: skips", () => {
 
   test("whether a question was answered is tested on any answerable question, never a skip of a required one", async () => {
     const answered = await assemble(skipping({}, { operator: "isSubmitted" }));
-    expect(conditionsOf(blockOf(answered.document, "Q2").block.logic![0])).toEqual([
-      ["Q1", "isSubmitted", undefined],
+    expect(conditionsOf(answered.document)(blockOf(answered.document, "Q2").block.logic![0])).toEqual([
+      ["q1", "isSubmitted", undefined],
     ]);
 
     const skippedOptional = await assemble(skipping({}, { operator: "isSkipped" }));
-    expect(conditionsOf(blockOf(skippedOptional.document, "Q2").block.logic![0])).toEqual([
-      ["Q1", "isSkipped", undefined],
-    ]);
+    expect(
+      conditionsOf(skippedOptional.document)(blockOf(skippedOptional.document, "Q2").block.logic![0])
+    ).toEqual([["q1", "isSkipped", undefined]]);
 
     const skippedRequired = await assemble(skipping({ required: true }, { operator: "isSkipped" }));
     expect(logicIssues(skippedRequired.issues)).toEqual([["Q2", "logic_not_imported"]]);
@@ -757,8 +840,8 @@ describe("assembleDocumentDraft: skips", () => {
       entry("R4", { label: "Q3" }),
     ]);
 
-    expect(conditionsOf(blockOf(document, "Q1").block.logic![0])).toEqual([
-      ["Q1", "equals", choiceId(document, "Q1", "No")],
+    expect(conditionsOf(document)(blockOf(document, "Q1").block.logic![0])).toEqual([
+      ["q1", "equals", choiceId(document, "Q1", "No")],
     ]);
     expect(logicIssues(issues)).toEqual([["Q1", "logic_imported"]]);
   });
@@ -786,7 +869,9 @@ describe("assembleDocumentDraft: questions asked only if", () => {
     const gated = blockOf(document, "Q2");
     const before = document.blocks[gated.index - 1];
     expect(gated.block.elements).toHaveLength(1);
-    expect(before.logic?.map(conditionsOf)).toEqual([[["Q1", "equals", choiceId(document, "Q1", "Yes")]]]);
+    expect(before.logic?.map(conditionsOf(document))).toEqual([
+      [["q1", "equals", choiceId(document, "Q1", "Yes")]],
+    ]);
     expect(before.logic?.[0].actions[0]).toMatchObject({ target: gated.block.id });
     expect(before.logicFallback).toBe(blockOf(document, "Q3").block.id);
     expect(issues).toContainEqual({
@@ -817,13 +902,13 @@ describe("assembleDocumentDraft: questions asked only if", () => {
     expect(blockOf(document, "Q2").block.logic?.map((logic) => jumpTarget(logic.actions[0]))).toEqual(
       run.slice(1)
     );
-    expect(logicIssues(issues).sort()).toEqual(
+    expect(logicIssues(issues).sort((a, b) => a.join().localeCompare(b.join()))).toEqual(
       [
         ["Q2", "logic_imported"],
         ["Q3", "logic_imported"],
         ["Q4", "logic_imported"],
         ["Q4", "logic_not_imported"],
-      ].sort()
+      ].sort((a, b) => a.join().localeCompare(b.join()))
     );
     const ids = document.blocks.flatMap((block) =>
       (block.logic ?? []).flatMap((logic) => {
@@ -874,5 +959,84 @@ describe("options the import's per-question cap leaves out", () => {
       questionRef: "R1",
       params: { count: 2, options: "Option 201, Option 202" },
     });
+  });
+});
+
+describe("assembleDocumentDraft: codes from the file (ENG-8078)", () => {
+  const notKept = (issues: { code: string }[]) => issues.filter((issue) => issue.code === "code_not_kept");
+
+  test("an option's code (`1 = Very satisfied`) becomes its answer code, and routing still reads it", async () => {
+    const { document, issues } = await assemble([
+      entry("R2", {
+        kind: "multipleChoiceSingle",
+        label: "SAT 1",
+        options: [
+          option("Very satisfied", { code: "1" }),
+          option("Not satisfied", { code: "2" }),
+          option("Other", { code: "99", isOther: true }),
+        ],
+      }),
+      entry("R3", { label: "Q2", rules: [rule({ question: "sat 1", values: ["2"], target: "Q4" })] }),
+      entry("R4", { label: "Q3" }),
+      entry("R5", { label: "Q4" }),
+    ]);
+
+    const sat = elementByCode(document, "sat_1");
+    expect((sat.choices as TChoice[]).map((choice) => [choice.label["en-US"], choice.code])).toEqual([
+      ["Very satisfied", "1"],
+      ["Not satisfied", "2"],
+      ["Other", "99"],
+    ]);
+    expect(conditionsOf(document)(blockOf(document, "Q2").block.logic![0])).toEqual([
+      ["sat_1", "equals", choiceId(document, "sat_1", "Not satisfied")],
+    ]);
+    expect(logicIssues(issues)).toEqual([["Q2", "logic_imported"]]);
+    expect(notKept(issues)).toEqual([]);
+    expect(checkImportDraft(document)).toEqual([]);
+  });
+
+  test("letter codes are lowercased, a matrix's columns take theirs and its rows keep the defaults", async () => {
+    const { document } = await assemble([
+      yesNo("R2", "Q1", { options: [option("Yes", { code: "A" }), option("No", { code: "B" })] }),
+      entry("R3", {
+        kind: "matrix",
+        label: "Q2",
+        options: [option("Staff", { code: "S" }), option("Shop", { code: "T" })],
+        columns: [option("Good", { code: "5" }), option("Poor", { code: "1" })],
+      }),
+    ]);
+
+    expect((elementByCode(document, "Q1").choices as TChoice[]).map((choice) => choice.code)).toEqual([
+      "a",
+      "b",
+    ]);
+    const matrix = elementByCode(document, "Q2");
+    expect((matrix.rows as TChoice[]).map((row) => row.code)).toEqual(["1", "2"]);
+    expect((matrix.columns as TChoice[]).map((column) => column.code)).toEqual(["5", "1"]);
+    expect(checkImportDraft(document)).toEqual([]);
+  });
+
+  test("a label that is no valid code falls back and is reported; an option code too, by its value", async () => {
+    const { document, issues } = await assemble([
+      entry("R2", { label: "Q1" }),
+      entry("R3", {
+        kind: "multipleChoiceSingle",
+        label: "1. Age",
+        options: [option("Under 18", { code: "1" }), option("Refused", { code: "-9" })],
+      }),
+      entry("R4"),
+    ]);
+
+    expect(elementsOf(document).map((element) => element.code)).toEqual(["q1", "q2", "q3"]);
+    expect(notKept(issues)).toEqual([
+      {
+        code: "code_not_kept",
+        severity: "warning",
+        questionTag: "1. Age",
+        questionRef: "R3",
+        params: { label: "1. Age", code: "q2", cause: "invalid", values: "-9", codes: "2" },
+      },
+    ]);
+    expect(checkImportDraft(document)).toEqual([]);
   });
 });

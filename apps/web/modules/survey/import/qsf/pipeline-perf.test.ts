@@ -204,7 +204,7 @@ function buildLanguageVariantsQsf(variants: number) {
       reads.ownKeys += 1;
       return Reflect.ownKeys(target);
     },
-    get: (target, key, receiver) => {
+    get: (target, key, receiver): unknown => {
       reads.get += 1;
       return Reflect.get(target, key, receiver);
     },
@@ -581,8 +581,8 @@ describe("a draft too large for the create's request body", () => {
       expect(cut.map((issue) => issue.questionTag)).toEqual(
         Array.from({ length: cut.length }, (_, index) => `Q${200 - cut.length + index + 1}`)
       );
-      expect(result.payload.blocks.flatMap((block) => block.elements).at(-1)?.id).toBe(
-        `Q${200 - cut.length}`
+      expect(result.payload.blocks.flatMap((block) => block.elements).at(-1)?.code).toBe(
+        `q${200 - cut.length}`
       );
       expect(checkImportDraft(result.payload)).toEqual([]);
     }
@@ -642,12 +642,12 @@ describe("a draft too large for the create's request body", () => {
       expect(endText).toContain(
         `Cut Q118 said [${QSF_RECALL_FALLBACK}], cut Q120 said [${QSF_RECALL_FALLBACK}]`
       );
-      expect(endText).toContain("kept Q2 said [#recall:Q2/fallback:...#]");
-      const q70 = result.payload.blocks
-        .flatMap((block) => block.elements)
-        .find((element) => element.id === "Q70");
+      const imported = result.payload.blocks.flatMap((block) => block.elements);
+      const q2Id = imported.find((element) => element.code === "q2")?.id;
+      expect(endText).toContain(`kept Q2 said [#recall:${q2Id}/fallback:...#]`);
+      const q70 = imported.find((element) => element.code === "q70");
       expect(q70?.headline["en-US"]).toContain(
-        `Recall of kept Q2: [#recall:Q2/fallback:...#] and of cut Q118: [${QSF_RECALL_FALLBACK}].`
+        `Recall of kept Q2: [#recall:${q2Id}/fallback:...#] and of cut Q118: [${QSF_RECALL_FALLBACK}].`
       );
       expect(result.report.issues).toEqual(
         expect.arrayContaining([

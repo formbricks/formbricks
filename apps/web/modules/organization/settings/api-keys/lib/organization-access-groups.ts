@@ -12,6 +12,7 @@ import {
 export const ORGANIZATION_ACCESS_GROUPS = [
   OrganizationAccess.AccessControl,
   OrganizationAccess.ContactDirectories,
+  OrganizationAccess.KnowledgeGraphs,
 ] as const;
 
 export type TOrganizationAccessGroup = (typeof ORGANIZATION_ACCESS_GROUPS)[number];
@@ -22,6 +23,7 @@ const NO_ACCESS: TOrganizationAccessFlags = { read: false, write: false };
 export const NO_ORGANIZATION_ACCESS: TOrganizationAccess = {
   accessControl: NO_ACCESS,
   contactDirectories: NO_ACCESS,
+  knowledgeGraphs: NO_ACCESS,
 };
 
 /** One group's flags. A key minted before the group existed has no entry for it: no access. */

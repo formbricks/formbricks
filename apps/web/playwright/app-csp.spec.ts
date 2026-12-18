@@ -1,5 +1,5 @@
 import { type Page, type Response, expect } from "@playwright/test";
-import { type Prisma } from "@formbricks/database/prisma";
+import { SENTRY_CLIENT_RUNTIME_CONFIG_KEY } from "@/lib/sentry/client-runtime-config";
 import {
   EMBED_SURVEY_PREVIEW_HEADLINE,
   createEmbedSurveyPreviewEmailSurvey,
@@ -54,14 +54,14 @@ test.describe("App CSP", () => {
 
         // Hydrated: the page's own scripts ran under the policy.
         await expect(
-          page.getByRole("button", { name: /Log in with Email|Continue with Email|Reset/ }).first()
+          page.getByRole("button", { name: /Log in with email|Continue with email|Reset/ }).first()
         ).toBeVisible();
         await expectNoCspViolations(page, cspConsoleMessages);
       });
     }
   });
 
-  test("a signed-in journey through a survey's summary, distribute dialog and email preview raises no violation", async ({
+  test("a signed-in journey through a survey's summary, distribute dialog and embed previews raises no violation", async ({
     page,
     users,
   }) => {
@@ -81,8 +81,8 @@ test.describe("App CSP", () => {
       elements: "none",
       data: {
         welcomeCard: fixture.welcomeCard,
-        blocks: fixture.blocks as unknown as Prisma.InputJsonValue[],
-        endings: fixture.endings as unknown as Prisma.InputJsonValue[],
+        blocks: fixture.blocks,
+        endings: fixture.endings,
       },
     });
 
@@ -98,6 +98,21 @@ test.describe("App CSP", () => {
       const previewFrame = page.frameLocator('[data-testid="email-preview-frame"]');
       await expect(previewFrame.getByText("Apples", { exact: true })).toBeVisible();
       await expect(previewFrame.locator("body")).toHaveCSS("margin-top", "0px");
+      await expectNoCspViolations(page, cspConsoleMessages);
+    });
+
+    await test.step("the sandboxed website preview loads the first question with Sentry enabled", async () => {
+      // CI has no Sentry DSN. Exercise its real fetch instrumentation in the preview only.
+      await page.addInitScript<typeof SENTRY_CLIENT_RUNTIME_CONFIG_KEY>((key) => {
+        if (window !== window.top && location.pathname.startsWith("/s/")) {
+          window[key] = { dsn: "https://fixture@sentry.invalid/1" };
+        }
+      }, SENTRY_CLIENT_RUNTIME_CONFIG_KEY);
+      await page.getByRole("button", { name: "Website embed" }).click();
+      const preview = page.frameLocator('iframe[title="Preview"]');
+      const question = preview.getByText(EMBED_SURVEY_PREVIEW_HEADLINE);
+      await expect(question).toBeVisible();
+      expect(await question.evaluate(() => window.origin)).toBe("null");
       await expectNoCspViolations(page, cspConsoleMessages);
     });
 

@@ -8,9 +8,9 @@ import {
 import { resetDb } from "@/integration/reset-db";
 import { getDisplaysByContactId } from "@/lib/display/service";
 import { getResponsesByContactId } from "@/lib/response/service";
-import { getContactAttributeKeys as getV2ContactAttributeKeys } from "@/modules/api/v2/management/contact-attribute-keys/lib/contact-attribute-key";
 import { getContactAttributeKeys as getV1ContactAttributeKeys } from "@/modules/ee/contacts/api/v1/management/contact-attribute-keys/lib/contact-attribute-keys";
 import { getContacts as getV1Contacts } from "@/modules/ee/contacts/api/v1/management/contacts/lib/contacts";
+import { getContactAttributeKeys as getV2ContactAttributeKeys } from "@/modules/ee/contacts/api/v2/management/contact-attribute-keys/lib/contact-attribute-key";
 import {
   getContactAttributeKeyById,
   getContactAttributeKeys,
@@ -98,6 +98,9 @@ const seed = async (): Promise<TLayout> => {
   };
 };
 
+// The v1 routes page their reads; one page holds every row these layouts seed.
+const V1_PAGE_SIZE = 100;
+
 let layout: TLayout;
 
 beforeEach(async () => {
@@ -170,7 +173,7 @@ describe("attribute key reads", () => {
     ].sort((a, b) => a.id.localeCompare(b.id));
     const workspaceIds = [layout.workspaceB, layout.workspaceA, layout.workspaceC];
 
-    const v1 = await getV1ContactAttributeKeys(workspaceIds);
+    const v1 = await getV1ContactAttributeKeys(workspaceIds, V1_PAGE_SIZE, 0);
     expect(
       v1.map(({ id, workspaceId }) => ({ id, workspaceId })).sort((a, b) => a.id.localeCompare(b.id))
     ).toEqual(expected);
@@ -196,7 +199,7 @@ describe("attribute key reads", () => {
 
 describe("v1 GET /contacts (decision 9)", () => {
   test("returns the old shape through an explicit select, each contact once", async () => {
-    const contacts = await getV1Contacts([layout.workspaceA, layout.workspaceB]);
+    const contacts = await getV1Contacts([layout.workspaceA, layout.workspaceB], V1_PAGE_SIZE, 0);
 
     expect(contacts.map(({ id }) => id).sort()).toEqual(
       [layout.contactFromA, layout.contactWithoutOrigin].sort()
@@ -342,11 +345,12 @@ describe("a contact's responses and displays (decision 16)", () => {
       await prisma.display.create({ data: { surveyId, contactId: layout.contactFromA } });
     }
 
-    const responsesInB = await getResponsesByContactId(layout.contactFromA, layout.workspaceB, {});
-    const displaysInB = await getDisplaysByContactId(layout.contactFromA, layout.workspaceB, {});
+    const firstPage = { take: 25, order: "desc" as const, after: null };
+    const responsesInB = await getResponsesByContactId(layout.contactFromA, layout.workspaceB, {}, firstPage);
+    const displaysInB = await getDisplaysByContactId(layout.contactFromA, layout.workspaceB, {}, firstPage);
 
     expect(responsesInB.map(({ surveyId }) => surveyId)).toEqual([surveyOfB]);
     expect(displaysInB.map(({ surveyId }) => surveyId)).toEqual([surveyOfB]);
-    expect(await getResponsesByContactId(layout.contactFromA, layout.workspaceC, {})).toEqual([]);
+    expect(await getResponsesByContactId(layout.contactFromA, layout.workspaceC, {}, firstPage)).toEqual([]);
   });
 });

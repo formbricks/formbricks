@@ -9,6 +9,7 @@ const MCP_RESOURCE_PATH = "/api/mcp";
 const MCP_PROTECTED_RESOURCE_METADATA_PATH = "/.well-known/oauth-protected-resource/api/mcp";
 
 const normalizeConfiguredUrl = (value: string | undefined, fallback = DEFAULT_WEBAPP_URL): URL => {
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- a blank configured URL falls back too
   const configured = value?.trim() || fallback;
   const url = new URL(configured);
   url.hash = "";
@@ -138,6 +139,7 @@ export const MCP_SCOPE_FAMILIES = [
   "feedbackRecords",
   "responses",
   "dashboards",
+  "knowledgeGraphs",
   // ENG-7151 added it read-only; ENG-7746 gave it `audience:write` for the contact write tools.
   "audience",
   // ENG-7479 added it read-only; ENG-7746 gave it `organization:write` for the contact directory writes.

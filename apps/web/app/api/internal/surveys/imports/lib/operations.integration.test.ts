@@ -1,6 +1,10 @@
 import { createId } from "@paralleldrive/cuid2";
 import { beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
+import type { TActionClassNoCodeConfig } from "@formbricks/types/action-classes";
+import type { TBaseFilter, TSegmentConnector, TSegmentFilter } from "@formbricks/types/segment";
+import type { TSurveyBlock, TSurveyBlockLogic } from "@formbricks/types/surveys/blocks";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import { exportSurveyOperation } from "@/app/api/internal/surveys/[surveyId]/export/lib/operations";
 import { streamSurveyImport } from "@/app/api/internal/surveys/import/lib/operations";
 import type { TV3AuditLog } from "@/app/api/v3/lib/types";
@@ -89,11 +93,16 @@ vi.mock("@/lingodotdev/server", async () => {
     key
       .split(".")
       .reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], enUS);
+  /** The en-US message under `key`, or the key itself when there is none. */
+  const messageAt = (key: string): string => {
+    const message = lookup(key);
+    return typeof message === "string" ? message : key;
+  };
   return {
     getTranslate:
       async () =>
       (key: string, options: Record<string, unknown> = {}) =>
-        String(lookup(key) ?? key).replaceAll(/\{(\w+)\}/g, (match, name: string) =>
+        messageAt(key).replaceAll(/\{(\w+)\}/g, (match, name: string) =>
           name in options ? String(options[name]) : match
         ),
   };
@@ -106,16 +115,19 @@ let exportedFile: Record<string, unknown>;
 const ENDING_ID = createId();
 const BLOCK_ID = createId();
 const VARIABLE_ID = createId();
-const PRICING_CONFIG = { type: "pageView", urlFilters: [{ rule: "contains", value: "/pricing" }] };
+const PRICING_CONFIG: TActionClassNoCodeConfig = {
+  type: "pageView",
+  urlFilters: [{ rule: "contains", value: "/pricing" }],
+};
 
-const BLOCKS = [
+const BLOCKS: TSurveyBlock[] = [
   {
     id: BLOCK_ID,
     name: "Block 1",
     elements: [
       {
         id: "satisfaction",
-        type: "openText",
+        type: TSurveyElementTypeEnum.OpenText,
         headline: { default: "What should we improve?", "de-DE": "Was sollen wir verbessern?" },
         required: true,
         inputType: "text",
@@ -124,7 +136,7 @@ const BLOCKS = [
       },
       {
         id: "nps",
-        type: "nps",
+        type: TSurveyElementTypeEnum.NPS,
         headline: { default: "How likely are you to recommend us?", "de-DE": "Wie wahrscheinlich?" },
         required: true,
         lowerLabel: { default: "Not likely", "de-DE": "Unwahrscheinlich" },
@@ -153,15 +165,10 @@ const BLOCKS = [
   },
 ];
 
-const filterLeaf = (
-  root: Record<string, unknown>,
-  qualifier: string,
-  value: unknown,
-  connector: string | null
-) => ({
+const filterLeaf = (resource: TSegmentFilter, connector: TSegmentConnector): TBaseFilter => ({
   id: createId(),
   connector,
-  resource: { id: createId(), root, qualifier: { operator: qualifier }, value },
+  resource,
 });
 
 /** The users' session, with the owner made an owner of the foreign organization too. */
@@ -289,12 +296,31 @@ beforeAll(async () => {
       isPrivate: true,
       workspaceId,
       filters: [
-        filterLeaf({ type: "attribute", contactAttributeKey: "plan" }, "equals", "pro", null),
-        filterLeaf({ type: "segment", segmentId: otherSegment.id }, "userIsIn", otherSegment.id, "and"),
         filterLeaf(
-          { type: "surveyInteraction" },
-          "haveCompleted",
-          { surveyScope: "specific", surveyIds: [createId()], within: { amount: 30, unit: "days" } },
+          {
+            id: createId(),
+            root: { type: "attribute", contactAttributeKey: "plan" },
+            qualifier: { operator: "equals" },
+            value: "pro",
+          },
+          null
+        ),
+        filterLeaf(
+          {
+            id: createId(),
+            root: { type: "segment", segmentId: otherSegment.id },
+            qualifier: { operator: "userIsIn" },
+            value: otherSegment.id,
+          },
+          "and"
+        ),
+        filterLeaf(
+          {
+            id: createId(),
+            root: { type: "surveyInteraction" },
+            qualifier: { operator: "haveCompleted" },
+            value: { surveyScope: "specific", surveyIds: [createId()], within: { amount: 30, unit: "days" } },
+          },
           "and"
         ),
       ],
@@ -357,7 +383,7 @@ beforeAll(async () => {
     requestId: "req_export",
     instance: `/api/internal/surveys/${sourceSurveyId}/export`,
   });
-  expect(exported.status).toBe(200);
+  if (exported.status !== 200) throw new Error(`fixture export failed with status ${exported.status}`);
   exportedFile = (await exported.json()) as Record<string, unknown>;
 }, 120_000);
 
@@ -647,7 +673,12 @@ describe("a Formbricks file imported into another organization", () => {
 describe("the action classes a Formbricks file brings", () => {
   /** A fresh workspace in the foreign organization, holding these action classes. */
   const workspaceWith = async (
-    actionClasses: { name: string; type: "code" | "noCode"; key?: string; noCodeConfig?: object }[]
+    actionClasses: {
+      name: string;
+      type: "code" | "noCode";
+      key?: string;
+      noCodeConfig?: TActionClassNoCodeConfig;
+    }[]
   ) => {
     const { organizationId } = await prisma.workspace.findUniqueOrThrow({
       where: { id: fixture.foreignWorkspaceId },
@@ -1142,7 +1173,7 @@ describe("a Formbricks file with the flow editor's typed Embedded Data and start
     const workspaceId = fixture.workspaceId;
     const sharedKey = `segment_code_${createId().slice(0, 8)}`;
     const dateStorageKey = createId();
-    const startRule = {
+    const startRule: TSurveyBlockLogic = {
       id: createId(),
       conditions: { id: createId(), connector: "and", conditions: [] },
       actions: [

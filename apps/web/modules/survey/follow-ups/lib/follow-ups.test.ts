@@ -1,6 +1,5 @@
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, assert, beforeEach, describe, expect, test, vi } from "vitest";
 import type { TResolvedEmailStyle } from "@formbricks/email";
-import { TOrganization } from "@formbricks/types/organizations";
 import { TResponse } from "@formbricks/types/responses";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { getOrganizationByWorkspaceId } from "@/lib/organization/service";
@@ -90,21 +89,6 @@ describe("Follow-ups", () => {
     ],
   } as unknown as TSurvey;
 
-  const mockOrganization = {
-    id: "org1",
-    billing: {
-      limits: {
-        monthly: { responses: 1000 },
-        workspaces: 3,
-      },
-      usageCycleAnchor: new Date(),
-      stripeCustomerId: "cus123",
-    },
-    whitelabel: {
-      logoUrl: "https://example.com/logo.png",
-    },
-  } as unknown as TOrganization;
-
   // The survey's kit email style (ADR 0099), with the organization's respondent-email branding (ADR 0098).
   const mockEmailStyle: TResolvedEmailStyle = {
     brandColor: "#cc0000",
@@ -122,9 +106,6 @@ describe("Follow-ups", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(getSurveyEmailStyle).mockResolvedValue(mockEmailStyle);
-    vi.mocked(getResponse).mockResolvedValue(mockResponse);
-    vi.mocked(getSurvey).mockResolvedValue(mockSurvey);
-    vi.mocked(getOrganizationByWorkspaceId).mockResolvedValue(mockOrganization);
     vi.mocked(getSurveyFollowUpsPermission).mockResolvedValue(true);
     vi.mocked(sendFollowUpEmail).mockResolvedValue(undefined);
     vi.mocked(applyRateLimit).mockResolvedValue({ allowed: true });
@@ -134,89 +115,73 @@ describe("Follow-ups", () => {
     vi.resetAllMocks();
   });
 
+  // The response pipeline hands over what its job already loaded (ENG-7960).
+  const send = (
+    overrides: Partial<Parameters<typeof sendFollowUpsForResponse>[0]> = {}
+  ): ReturnType<typeof sendFollowUpsForResponse> =>
+    sendFollowUpsForResponse({
+      response: mockResponse,
+      survey: mockSurvey,
+      organizationId: "org1",
+      ...overrides,
+    });
+
   describe("sendFollowUpsForResponse", () => {
     test("should successfully send follow-up emails", async () => {
-      const result = await sendFollowUpsForResponse("response1");
+      const result = await send();
+
+      assert.isTrue(result.ok);
+      expect(result.data).toHaveLength(1);
+      expect(result.data[0]).toEqual({
+        followUpId: "followup1",
+        status: "success",
+      });
+      expect(sendFollowUpEmail).toHaveBeenCalledWith({
+        followUp: mockSurvey.followUps[0],
+        to: "test@example.com",
+        replyTo: "noreply@example.com",
+        survey: mockSurvey,
+        response: mockResponse,
+        attachResponseData: true,
+        emailStyle: mockEmailStyle,
+        // The respondent typed this address in, so it is also capped per recipient (ENG-3823).
+        rateLimit: { organizationId: "org1", actorUserId: "owner-1", externalRecipient: true },
+      });
+    });
+
+    test("reads no response, survey or organization of its own", async () => {
+      const result = await send();
 
       expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toHaveLength(1);
-        expect(result.data[0]).toEqual({
-          followUpId: "followup1",
-          status: "success",
-        });
-        expect(sendFollowUpEmail).toHaveBeenCalledWith({
-          followUp: mockSurvey.followUps[0],
-          to: "test@example.com",
-          replyTo: "noreply@example.com",
-          survey: mockSurvey,
-          response: mockResponse,
-          attachResponseData: true,
-          emailStyle: mockEmailStyle,
-          // The respondent typed this address in, so it is also capped per recipient (ENG-3823).
-          rateLimit: { organizationId: "org1", actorUserId: "owner-1", externalRecipient: true },
-        });
-      }
+      expect(getResponse).not.toHaveBeenCalled();
+      expect(getSurvey).not.toHaveBeenCalled();
+      expect(getOrganizationByWorkspaceId).not.toHaveBeenCalled();
+      expect(getSurveyFollowUpsPermission).toHaveBeenCalledWith("org1");
     });
 
-    test("should return error when response is not found", async () => {
-      vi.mocked(getResponse).mockResolvedValue(null);
+    test("refuses a response that belongs to another survey", async () => {
+      const result = await send({ response: { ...mockResponse, surveyId: "other-survey" } });
 
-      const result = await sendFollowUpsForResponse("nonexistentresponse");
-
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error).toEqual({
-          code: FollowUpSendError.RESPONSE_NOT_FOUND,
-          message: "Response not found",
-          meta: { responseId: "nonexistentresponse" },
-        });
-      }
-    });
-
-    test("should return error when survey is not found", async () => {
-      vi.mocked(getSurvey).mockResolvedValue(null);
-
-      const result = await sendFollowUpsForResponse("response1");
-
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error).toEqual({
-          code: FollowUpSendError.SURVEY_NOT_FOUND,
-          message: "Survey not found",
-          meta: { responseId: "response1", surveyId: "survey1" },
-        });
-      }
-    });
-
-    test("should return error when organization is not found", async () => {
-      vi.mocked(getOrganizationByWorkspaceId).mockResolvedValue(null);
-
-      const result = await sendFollowUpsForResponse("response1");
-
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error).toEqual({
-          code: FollowUpSendError.ORG_NOT_FOUND,
-          message: "Organization not found",
-          meta: { responseId: "response1", surveyId: "survey1", workspaceId: "ws1" },
-        });
-      }
+      assert.isFalse(result.ok);
+      expect(result.error).toEqual({
+        code: FollowUpSendError.RESPONSE_SURVEY_MISMATCH,
+        message: "Response does not belong to the survey",
+        meta: { responseId: "response1", surveyId: "survey1" },
+      });
+      expect(sendFollowUpEmail).not.toHaveBeenCalled();
     });
 
     test("should return error when follow-ups are not allowed", async () => {
       vi.mocked(getSurveyFollowUpsPermission).mockResolvedValue(false);
 
-      const result = await sendFollowUpsForResponse("response1");
+      const result = await send();
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error).toEqual({
-          code: FollowUpSendError.FOLLOW_UP_NOT_ALLOWED,
-          message: "Survey follow-ups are not allowed for this organization",
-          meta: { responseId: "response1", surveyId: "survey1", organizationId: "org1" },
-        });
-      }
+      assert.isFalse(result.ok);
+      expect(result.error).toEqual({
+        code: FollowUpSendError.FOLLOW_UP_NOT_ALLOWED,
+        message: "Survey follow-ups are not allowed for this organization",
+        meta: { responseId: "response1", surveyId: "survey1", organizationId: "org1" },
+      });
     });
 
     test("should skip follow-up when ending ID doesn't match", async () => {
@@ -225,20 +190,16 @@ describe("Follow-ups", () => {
         endingId: "different-ending",
       };
 
-      vi.mocked(getResponse).mockResolvedValue(modifiedResponse);
+      const result = await send({ response: modifiedResponse });
 
-      const result = await sendFollowUpsForResponse("response1");
+      assert.isTrue(result.ok);
+      expect(result.data).toHaveLength(1);
+      expect(result.data[0]).toEqual({
+        followUpId: "followup1",
+        status: "skipped",
+      });
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toHaveLength(1);
-        expect(result.data[0]).toEqual({
-          followUpId: "followup1",
-          status: "skipped",
-        });
-
-        expect(sendFollowUpEmail).not.toHaveBeenCalled();
-      }
+      expect(sendFollowUpEmail).not.toHaveBeenCalled();
     });
 
     test("should handle direct email address in follow-up", async () => {
@@ -258,30 +219,26 @@ describe("Follow-ups", () => {
         ],
       };
 
-      vi.mocked(getSurvey).mockResolvedValue(modifiedSurvey);
+      const result = await send({ survey: modifiedSurvey });
 
-      const result = await sendFollowUpsForResponse("response1");
+      assert.isTrue(result.ok);
+      expect(result.data).toHaveLength(1);
+      expect(result.data[0]).toEqual({
+        followUpId: "followup1",
+        status: "success",
+      });
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toHaveLength(1);
-        expect(result.data[0]).toEqual({
-          followUpId: "followup1",
-          status: "success",
-        });
-
-        expect(sendFollowUpEmail).toHaveBeenCalledWith({
-          followUp: modifiedSurvey.followUps[0],
-          to: "direct@example.com",
-          replyTo: "noreply@example.com",
-          survey: modifiedSurvey,
-          response: mockResponse,
-          attachResponseData: true,
-          emailStyle: mockEmailStyle,
-          // A member of the organization: its own mail, not counted against the external budget.
-          rateLimit: { organizationId: "org1", actorUserId: "owner-1", externalRecipient: false },
-        });
-      }
+      expect(sendFollowUpEmail).toHaveBeenCalledWith({
+        followUp: modifiedSurvey.followUps[0],
+        to: "direct@example.com",
+        replyTo: "noreply@example.com",
+        survey: modifiedSurvey,
+        response: mockResponse,
+        attachResponseData: true,
+        emailStyle: mockEmailStyle,
+        // A member of the organization: its own mail, not counted against the external budget.
+        rateLimit: { organizationId: "org1", actorUserId: "owner-1", externalRecipient: false },
+      });
     });
 
     test("should handle invalid email address in response data", async () => {
@@ -292,20 +249,16 @@ describe("Follow-ups", () => {
         },
       };
 
-      vi.mocked(getResponse).mockResolvedValue(modifiedResponse);
+      const result = await send({ response: modifiedResponse });
 
-      const result = await sendFollowUpsForResponse("response1");
-
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toHaveLength(1);
-        expect(result.data[0]).toEqual({
-          followUpId: "followup1",
-          status: "error",
-          error: "Email address is not valid for followup: followup1",
-        });
-        expect(sendFollowUpEmail).not.toHaveBeenCalled();
-      }
+      assert.isTrue(result.ok);
+      expect(result.data).toHaveLength(1);
+      expect(result.data[0]).toEqual({
+        followUpId: "followup1",
+        status: "error",
+        error: "Email address is not valid for followup: followup1",
+      });
+      expect(sendFollowUpEmail).not.toHaveBeenCalled();
     });
 
     test("should handle missing email value in response data", async () => {
@@ -314,7 +267,7 @@ describe("Follow-ups", () => {
         data: {},
       };
 
-      vi.mocked(getSurvey).mockResolvedValue({
+      const survey: TSurvey = {
         ...mockSurvey,
         followUps: [
           {
@@ -335,27 +288,23 @@ describe("Follow-ups", () => {
             },
           },
         ],
-      } as unknown as TSurvey);
+      } as unknown as TSurvey;
 
-      vi.mocked(getResponse, { partial: true }).mockResolvedValue(modifiedResponse);
+      const result = await send({ survey, response: modifiedResponse });
 
-      const result = await sendFollowUpsForResponse("response1");
-
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toHaveLength(1);
-        expect(result.data[0]).toEqual({
-          followUpId: "followup1",
-          status: "error",
-          error: "To value not found in response data for followup: followup1",
-        });
-        expect(sendFollowUpEmail).not.toHaveBeenCalled();
-      }
+      assert.isTrue(result.ok);
+      expect(result.data).toHaveLength(1);
+      expect(result.data[0]).toEqual({
+        followUpId: "followup1",
+        status: "error",
+        error: "To value not found in response data for followup: followup1",
+      });
+      expect(sendFollowUpEmail).not.toHaveBeenCalled();
     });
 
     // The author can type any address, so one outside the organization is counted like a respondent's.
     test("counts a literal follow-up address outside the organization as external", async () => {
-      vi.mocked(getSurvey, { partial: true }).mockResolvedValue({
+      const survey: TSurvey = {
         ...mockSurvey,
         followUps: [
           {
@@ -366,9 +315,9 @@ describe("Follow-ups", () => {
             },
           },
         ],
-      });
+      };
 
-      await sendFollowUpsForResponse("response1");
+      await send({ survey });
 
       expect(sendFollowUpEmail).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -382,12 +331,7 @@ describe("Follow-ups", () => {
     });
 
     test("sends in the survey's kit email style, not the organization's email customization", async () => {
-      vi.mocked(getOrganizationByWorkspaceId).mockResolvedValue({
-        ...mockOrganization,
-        whitelabel: { logoUrl: null, hideLogo: true },
-      });
-
-      await sendFollowUpsForResponse("response1");
+      await send();
 
       expect(getSurveyEmailStyle).toHaveBeenCalledWith("survey1", "org1");
       const [emailArgs] = vi.mocked(sendFollowUpEmail).mock.calls[0];
@@ -398,9 +342,9 @@ describe("Follow-ups", () => {
 
     // A survey created with an API key has no owner; its organization's owner is charged instead.
     test("charges the organization's owner for a survey without an owner", async () => {
-      vi.mocked(getSurvey, { partial: true }).mockResolvedValue({ ...mockSurvey, ownerId: null });
+      const survey: TSurvey = { ...mockSurvey, ownerId: null };
 
-      await sendFollowUpsForResponse("response1");
+      await send({ survey });
 
       expect(sendFollowUpEmail).toHaveBeenCalledWith(
         expect.objectContaining({ rateLimit: expect.objectContaining({ actorUserId: "org-owner" }) })
@@ -408,7 +352,7 @@ describe("Follow-ups", () => {
     });
 
     test("should handle email sending error", async () => {
-      vi.mocked(getSurvey).mockResolvedValue({
+      const survey: TSurvey = {
         ...mockSurvey,
         followUps: [
           {
@@ -429,21 +373,19 @@ describe("Follow-ups", () => {
             },
           },
         ],
-      } as unknown as TSurvey);
+      } as unknown as TSurvey;
 
       vi.mocked(sendFollowUpEmail).mockRejectedValue(new Error("Failed to send email"));
 
-      const result = await sendFollowUpsForResponse("response1");
+      const result = await send({ survey });
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toHaveLength(1);
-        expect(result.data[0]).toEqual({
-          followUpId: "followup1",
-          status: "error",
-          error: "Failed to send email",
-        });
-      }
+      assert.isTrue(result.ok);
+      expect(result.data).toHaveLength(1);
+      expect(result.data[0]).toEqual({
+        followUpId: "followup1",
+        status: "error",
+        error: "Failed to send email",
+      });
     });
 
     test("should return empty array when no follow-ups are configured", async () => {
@@ -452,15 +394,11 @@ describe("Follow-ups", () => {
         followUps: [],
       } as unknown as TSurvey;
 
-      vi.mocked(getSurvey).mockResolvedValue(modifiedSurvey);
+      const result = await send({ survey: modifiedSurvey });
 
-      const result = await sendFollowUpsForResponse("response1");
-
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toEqual([]);
-        expect(sendFollowUpEmail).not.toHaveBeenCalled();
-      }
+      assert.isTrue(result.ok);
+      expect(result.data).toEqual([]);
+      expect(sendFollowUpEmail).not.toHaveBeenCalled();
     });
   });
 });

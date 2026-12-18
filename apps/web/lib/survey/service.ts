@@ -2,11 +2,11 @@ import "server-only";
 import { isDeepStrictEqual } from "node:util";
 import { cache as reactCache } from "react";
 import { prisma } from "@formbricks/database";
+import { isPrismaKnownRequestError, isUniqueConstraintError } from "@formbricks/database/errors";
 import { Prisma, type Survey as TPrismaSurveyRow } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
 import { logger } from "@formbricks/logger";
 import { ZId, ZOptionalNumber } from "@formbricks/types/common";
-import type { TCustomCssStored } from "@formbricks/types/custom-css";
 import {
   linkedToDesiredEmbeddedFields,
   toLegacyEmbeddedFields,
@@ -17,10 +17,13 @@ import {
   InvalidInputError,
   OperationNotAllowedError,
   ResourceNotFoundError,
+  ValidationError,
 } from "@formbricks/types/errors";
 import {
   MAX_SEGMENT_SURVEYS,
   TBaseFilters,
+  ZEditedSegmentFilters,
+  ZSegment,
   ZSegmentFilters,
   ZSegmentSurveyIds,
   getSegmentFilterTreeBoundsViolation,
@@ -44,9 +47,10 @@ import {
   TSurveyCreateInput,
   TSurveyVariables,
   ZStoredSurveyVariables,
-  ZSurvey,
-  ZSurveyCreateInput,
   ZSurveyHiddenFields,
+  getStoredCtaUrlCheck,
+  getZSurveyCreateInput,
+  getZSurveyWithEditedSegment,
 } from "@formbricks/types/surveys/types";
 import type { TAuthorizationActor } from "@/lib/authorization";
 import { lockSurveyVisibility } from "@/lib/authzed/survey";
@@ -67,13 +71,16 @@ import { hasResponsesLockingDateFormats } from "@/lib/survey/date-format-lock";
 import { fillSurveyBlockCodes } from "@/lib/survey/fill-codes";
 import { isOwnPrivateSegment } from "@/lib/survey/segment-ownership";
 import type { TSurveyCreationFacts } from "@/lib/survey/visibility/creation";
-import { andVisibleSurveys, buildHiddenSurveyWhere } from "@/lib/survey/visibility/predicate";
+import {
+  andVisibleSurveys,
+  buildHiddenSurveyWhere,
+  buildVisibleSurveyWhere,
+} from "@/lib/survey/visibility/predicate";
 import {
   SURVEY_WRITE_TRANSACTION_OPTIONS,
   SurveyWriteAfterCommitError,
-  type TSurveyWriteTransaction,
 } from "@/lib/survey/write-transaction";
-import { isPrismaKnownRequestError } from "@/lib/utils/prisma-error";
+import { isDeadlockError, retryOnDeadlock } from "@/lib/utils/prisma-deadlock";
 import { assertCanUseBrandKit } from "@/modules/brand-kits/lib/authorization";
 import { lockBrandKitForUse } from "@/modules/brand-kits/lib/kit-use";
 import {
@@ -87,6 +94,7 @@ import {
   getWorkspaceContactDirectoryId,
 } from "@/modules/ee/contacts/lib/contact-directory";
 import { holdSegmentFilterAttributeKeys } from "@/modules/ee/contacts/segments/lib/attribute-key-use";
+import { stripHiddenSurveyCounts } from "@/modules/ee/contacts/segments/lib/filter-survey-ids";
 import {
   assertAddedSegmentSurveyFiltersVisible,
   assertNoAddedPrivateSegmentReferences,
@@ -94,8 +102,15 @@ import {
   assertSegmentSurveyFiltersVisible,
   checkReferencedSegmentsForRecursion,
   getAddedSegmentSurveyIds,
+  restoreHiddenSegmentSurveyIds,
 } from "@/modules/ee/contacts/segments/lib/helper";
+import {
+  SURVEY_ID_TITLE_HELD_BY_OTHER_SEGMENT_MESSAGE,
+  SegmentSurveysChangedError,
+} from "@/modules/ee/contacts/segments/lib/segment-errors";
 import { privateSegmentKey } from "@/modules/ee/contacts/segments/lib/segment-scope";
+import { lockSavedSegmentTarget } from "@/modules/ee/contacts/segments/lib/segment-target-lock";
+import { isSurveyIdTitleHeldByOtherSegment } from "@/modules/ee/contacts/segments/lib/segment-titles";
 import { deletePrivateSegmentIfUnused } from "@/modules/ee/contacts/segments/lib/segments";
 import {
   assertNoLinkedCreatives,
@@ -104,6 +119,7 @@ import {
 import { isAppSurveyBlockedFromPublishing } from "@/modules/ee/creatives/lib/survey-publish";
 import { getIsContactsEnabled, getIsQuotasEnabled } from "@/modules/ee/license-check/lib/utils";
 import { hasMatrixElement, syncQuotaMatrixConditions } from "@/modules/ee/quotas/lib/quotas";
+import { getSurveyNotDeletingWhere } from "@/modules/survey/archive/lib/purge-eligibility";
 import { handleTriggerUpdates } from "@/modules/survey/lib/trigger-updates";
 import {
   isSurveySchedulingDue,
@@ -114,6 +130,7 @@ import { getActionClasses, getActionClassesInTransaction } from "../actionClass/
 import { ITEMS_PER_PAGE } from "../constants";
 import { loggableError } from "../utils/loggable-error";
 import { validateInputs } from "../utils/validate";
+import type { TCreateSurveyOptions } from "./create-options";
 import { APP_SURVEY_TRIGGER_REQUIRED_MESSAGE, isAppSurveyMissingTriggersToPublish } from "./publish-rule";
 import {
   checkForInvalidImagesInQuestions,
@@ -123,6 +140,8 @@ import {
   validateMediaAndPrepareBlocks,
 } from "./utils";
 import type { TSurveyActorContext } from "./visibility/actor-context";
+
+export type { TCreateSurveyOptions } from "./create-options";
 
 /**
  * ENG-1839 / ENG-2933 / ENG-3142: refuse a reserved name, or a name a hidden field shares with a
@@ -489,6 +508,46 @@ export const getSurveys = reactCache(
   }
 );
 
+/**
+ * ENG-7961: the surveys a known set of ids references (e.g. a contact's activity), with the same workspace,
+ * archive and visibility filters as `getSurveys`, so the caller never loads the workspace's whole list.
+ */
+export const getSurveysByIds = reactCache(
+  async (
+    workspaceId: string,
+    surveyIds: string[],
+    /** ENG-3282: the caller's survey-visibility clause; see `lib/survey/visibility/predicate.ts`. */
+    visibleSurveyWhere: Prisma.SurveyWhereInput
+  ): Promise<TSurvey[]> => {
+    validateInputs([workspaceId, ZId], [surveyIds, ZId.array()]);
+
+    if (surveyIds.length === 0) return [];
+
+    try {
+      const surveysPrisma = await prisma.survey.findMany({
+        where: {
+          id: { in: surveyIds },
+          workspaceId,
+          archivedAt: null,
+          ...andVisibleSurveys(visibleSurveyWhere),
+        },
+        select: selectSurvey,
+        orderBy: {
+          updatedAt: "desc",
+        },
+      });
+
+      return surveysPrisma.map((surveyPrisma) => transformPrismaSurvey<TSurvey>(surveyPrisma));
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError) {
+        logger.error(loggableError(error), "Error getting surveys by ids");
+        throw new DatabaseError(error.message);
+      }
+      throw error;
+    }
+  }
+);
+
 export const getSurveyCount = reactCache(async (workspaceId: string): Promise<number> => {
   validateInputs([workspaceId, ZId]);
   try {
@@ -692,6 +751,18 @@ const getIsQuotasEnabledForWorkspace = async (workspaceId: string): Promise<bool
   return organization ? getIsQuotasEnabled(organization.id) : false;
 };
 
+/**
+ * ENG-6934: the blocks to sync into the quotas' matrix conditions, or undefined when the save writes no
+ * matrix element or the workspace isn't licensed for quotas. Resolved outside the transaction.
+ */
+const blocksNeedingQuotaMatrixSync = async (
+  blocks: unknown,
+  workspaceId: string
+): Promise<readonly unknown[] | undefined> =>
+  Array.isArray(blocks) && hasMatrixElement(blocks) && (await getIsQuotasEnabledForWorkspace(workspaceId))
+    ? blocks
+    : undefined;
+
 /** Every segment id named by a (possibly half-built) filter tree, read without assuming its shape. */
 const collectReferencedSegmentIds = (node: unknown, found: Set<string> = new Set()): Set<string> => {
   // Iterative: the draft save bounds the tree's arrays, but not a chain of `resource` objects, and a
@@ -776,6 +847,36 @@ const assertAppTargetingFiltersAllowed = async (
     );
     await assertContactsLicence(currentSurvey.workspaceId);
   }
+};
+
+/**
+ * ENG-7539: the segment a save acts on, with its own private segment's filters as they would be stored. A
+ * signed-in editor only ever held the tree without the survey ids they can't see (`redactSegmentsForViewer`),
+ * so those ids are put back into the rules they came from, as an edit through the segment endpoints does
+ * (`restoreHiddenSegmentSurveyIds`, which refuses a locked rule whose operator, scope or `within` changed);
+ * otherwise the save would narrow a positive rule and widen a negative one, and a rule that named only
+ * hidden surveys would fail validation. Runs before every check, so they all see the tree the save stores.
+ * The read model's `hiddenSurveyCount` is dropped. Any other caller sent the tree as stored.
+ */
+const withHiddenSurveyIdsRestored = async <T extends TAppTargetingSegment>(
+  currentSurvey: TTargetingSurvey,
+  type: TSurvey["type"],
+  segment: T,
+  actor: TSurveyActorContext | undefined
+): Promise<T> => {
+  if (type !== "app" || !segment?.id || !isOwnPrivateSegment(currentSurvey, segment.id)) return segment;
+  // A draft is not parsed: a tree that is not a list, or past the bounds, is refused by the checks below,
+  // before anything walks it recursively.
+  if (!Array.isArray(segment.filters) || getSegmentFilterTreeBoundsViolation(segment.filters)) return segment;
+  const filters = stripHiddenSurveyCounts(segment.filters);
+  if (actor?.kind !== "user" || !buildHiddenSurveyWhere(actor)) return { ...segment, filters };
+  const restored = await restoreHiddenSegmentSurveyIds(
+    filters as TBaseFilters,
+    currentSurvey.segment.filters ?? [],
+    currentSurvey.workspaceId,
+    buildVisibleSurveyWhere(actor)
+  );
+  return { ...segment, filters: restored };
 };
 
 /**
@@ -1107,8 +1208,13 @@ const planAppSurveySegmentUpdate = async (
     throw new InvalidInputError(boundsViolation);
   }
 
-  // parse the segment filters:
-  const parsedFilters = ZSegmentFilters.safeParse(segment.filters);
+  // parse the segment filters. ENG-7539: only the survey's own private segment has its filters written,
+  // so only it is held to the stored form. A shared segment is only linked, and its filters may come back
+  // redacted (a locked rule with no survey id the caller sees).
+  const filtersSchema = isOwnPrivateSegment(currentSurvey, segment.id)
+    ? ZSegmentFilters
+    : ZEditedSegmentFilters;
+  const parsedFilters = filtersSchema.safeParse(segment.filters);
   if (!skipValidation && !parsedFilters.success) {
     throw new InvalidInputError("Invalid user segment filters");
   }
@@ -1141,25 +1247,42 @@ const planAppSurveySegmentCreation = async (
   const workspaceId = currentSurvey.workspaceId;
   const directoryId = await getWorkspaceContactDirectoryId(workspaceId);
   return afterSurveyRow(async (client) => {
-    await client.survey.update({
-      where: {
-        id: surveyId,
-      },
-      data: {
-        segment: {
-          connectOrCreate: {
-            where: privateSegmentKey(workspaceId, directoryId, surveyId),
-            create: {
-              title: surveyId,
-              isPrivate: true,
-              filters: [],
-              workspaceId,
-              directoryId,
+    // ENG-7561: only this survey's own private segment is its targeting. Another segment holding the title
+    // (a shared one, or a private one other surveys use) is refused before the write, so the survey is
+    // never linked to a segment someone else controls; the `where` below repeats the rule for the write.
+    if (await isSurveyIdTitleHeldByOtherSegment(client, { surveyId, workspaceId, directoryId })) {
+      throw new InvalidInputError(SURVEY_ID_TITLE_HELD_BY_OTHER_SEGMENT_MESSAGE);
+    }
+    try {
+      await client.survey.update({
+        where: {
+          id: surveyId,
+        },
+        data: {
+          segment: {
+            connectOrCreate: {
+              where: {
+                ...privateSegmentKey(workspaceId, directoryId, surveyId),
+                isPrivate: true,
+                surveys: { every: { id: surveyId } },
+              },
+              create: {
+                title: surveyId,
+                isPrivate: true,
+                filters: [],
+                workspaceId,
+                directoryId,
+              },
             },
           },
         },
-      },
-    });
+      });
+    } catch (error) {
+      // Saves of this survey queue on its row, so a clash after the read is another writer taking the
+      // title meanwhile (a segment create or a copy): answered as a concurrent change; a retry gets the refusal (422).
+      if (isUniqueConstraintError(error)) throw new SurveySegmentChangedError();
+      throw error;
+    }
   });
 };
 
@@ -1307,6 +1430,15 @@ const buildSurveyWriteData = ({
   return writeData;
 };
 
+/** Whether the survey is gone or being deleted (`purgingAt` set), so a save that missed it finds no survey. */
+const isSurveyGoneOrDeleting = async (
+  tx: Prisma.TransactionClient,
+  scope: Pick<TSurvey, "id" | "workspaceId">
+): Promise<boolean> => {
+  const survey = await tx.survey.findUnique({ where: scope, select: { purgingAt: true } });
+  return !survey || Boolean(survey.purgingAt);
+};
+
 /** The survey row's write in `updateSurveyInternal`, on the guards that call explains. */
 const writeSurveyRow = async (
   tx: Prisma.TransactionClient,
@@ -1321,20 +1453,22 @@ const writeSurveyRow = async (
   // first, and may already hold answers, must not lose its texts to this one.
   const writesLiveSurvey = currentSurvey.status !== "draft" || (data.status ?? "draft") !== "draft";
   const guardsEarlierTexts = writesLiveSurvey && Array.isArray(data.blocks);
+  const scope = { id: surveyId, workspaceId: currentSurvey.workspaceId };
+  // Keep the upload elements the delete uses to identify flat file keys throughout the batches (ENG-7803).
+  const writable = { ...scope, ...getSurveyNotDeletingWhere() };
   try {
     await tx.survey.update({
       where: skipValidation
-        ? { id: surveyId, workspaceId: currentSurvey.workspaceId, status: "draft", archivedAt: null }
-        : {
-            id: surveyId,
-            workspaceId: currentSurvey.workspaceId,
-            ...(guardsEarlierTexts ? { updatedAt: currentSurvey.updatedAt } : {}),
-          },
+        ? { ...writable, status: "draft", archivedAt: null }
+        : { ...writable, ...(guardsEarlierTexts ? { updatedAt: currentSurvey.updatedAt } : {}) },
       data,
       select: { id: true },
     });
   } catch (error) {
     const matchedNoRow = isPrismaKnownRequestError(error, PrismaErrorType.RecordNotFound);
+    if (matchedNoRow && (await isSurveyGoneOrDeleting(tx, scope))) {
+      throw new ResourceNotFoundError("Survey", surveyId);
+    }
     if (skipValidation && matchedNoRow) {
       throw new OperationNotAllowedError("Only draft surveys can be updated without validation");
     }
@@ -1343,6 +1477,43 @@ const writeSurveyRow = async (
     }
     throw error;
   }
+};
+
+/**
+ * ENG-7539: the second validation pass of a full save. Only the survey's own private segment has its
+ * filters written, so only it is held to the stored-form `ZSegment` once its hidden survey ids are back.
+ * A shared segment is only linked: its filters may stay redacted (a locked rule with no survey id the
+ * caller sees) and are never stored from this payload.
+ */
+const validateStoredSegment = (currentSurvey: TSurvey, segment: TSurvey["segment"]): void => {
+  if (!segment?.id || !isOwnPrivateSegment(currentSurvey, segment.id)) return;
+  validateInputs([segment, ZSegment]);
+};
+
+/**
+ * A save checked in full against the survey it replaces: a CTA URL the stored survey already holds may
+ * stay (ENG-2586), and a legacy write is checked against the rows it leaves the survey with (ENG-6935).
+ * ENG-7539: the first of two passes. The segment's filters are read as the app's editor sends back a
+ * redacted tree (a locked rule may hold no survey id it sees); once its hidden survey ids are put back, the
+ * segment is held to `ZSegment` (`validateStoredSegment`).
+ */
+const validateSurveyUpdate = (
+  updatedSurvey: TSurvey,
+  currentSurvey: TSurvey,
+  isLegacyWrite: boolean
+): void => {
+  const schema = getZSurveyWithEditedSegment({
+    isStoredCtaUrl: getStoredCtaUrlCheck(currentSurvey, updatedSurvey.status),
+  });
+  validateInputs([
+    isLegacyWrite
+      ? {
+          ...updatedSurvey,
+          embeddedFields: getLegacyWriteEmbeddedFields(currentSurvey.embeddedFields ?? [], updatedSurvey),
+        }
+      : updatedSurvey,
+    schema,
+  ]);
 };
 
 export const updateSurveyInternal = async (
@@ -1354,9 +1525,6 @@ export const updateSurveyInternal = async (
   // are read, against the rows it will leave the survey with: logic may set or read a computed date
   // the legacy keys can't say (ENG-6935).
   const isLegacyWrite = updatedSurvey.embeddedFields === undefined;
-  if (!skipValidation && !isLegacyWrite) {
-    validateInputs([updatedSurvey, ZSurvey]);
-  }
 
   try {
     const surveyId = updatedSurvey.id;
@@ -1368,15 +1536,7 @@ export const updateSurveyInternal = async (
       throw new ResourceNotFoundError("Survey", surveyId);
     }
 
-    if (!skipValidation && isLegacyWrite) {
-      validateInputs([
-        {
-          ...updatedSurvey,
-          embeddedFields: getLegacyWriteEmbeddedFields(currentSurvey.embeddedFields ?? [], updatedSurvey),
-        },
-        ZSurvey,
-      ]);
-    }
+    if (!skipValidation) validateSurveyUpdate(updatedSurvey, currentSurvey, isLegacyWrite);
 
     assertSurveyIsEditable(currentSurvey, updatedSurvey, options.unlockedOptionTexts);
 
@@ -1390,8 +1550,16 @@ export const updateSurveyInternal = async (
     // ENG-3228/ENG-2404: Embedded Data reaches the rows through `reconcileEmbeddedData` alone, and
     // ENG-2949: custom CSS through the shared custom CSS service, so a caller's compiled CSS or
     // processor version is never stored.
-    const { triggers, segment, languages, type, embeddedFields, variables, hiddenFields, customCss } =
-      updatedSurvey;
+    const { triggers, languages, type, embeddedFields, variables, hiddenFields, customCss } = updatedSurvey;
+    // ENG-7539: the second validation pass: the segment as it will be stored, with `ZSurvey`'s own
+    // segment schema.
+    const segment = await withHiddenSurveyIdsRestored(
+      currentSurvey,
+      type,
+      updatedSurvey.segment,
+      options.targetingActor
+    );
+    if (!skipValidation) validateStoredSegment(currentSurvey, segment);
 
     // **Every Embedded Data refusal, before anything is written.** All four refusals are spent here: the two pure ones, the workspace lookup behind the
     // shared links, and the derived legacy projection. The reconcile re-runs the first two inside the
@@ -1479,12 +1647,7 @@ export const updateSurveyInternal = async (
 
     data = buildSurveyWriteData({ data, updatedSurvey, currentSurvey, customCssWrite });
 
-    // ENG-6934: the quotas' matrix conditions follow a row or column reorder only where quotas are
-    // licensed, as every other quota write is. The license is resolved here, outside the transaction.
-    const syncsQuotaMatrix =
-      Array.isArray(data.blocks) &&
-      hasMatrixElement(data.blocks) &&
-      (await getIsQuotasEnabledForWorkspace(currentSurvey.workspaceId));
+    const quotaMatrixBlocks = await blocksNeedingQuotaMatrixSync(data.blocks, currentSurvey.workspaceId);
 
     const persistedSurvey = await prisma.$transaction(
       async (tx) => {
@@ -1538,7 +1701,7 @@ export const updateSurveyInternal = async (
         await runSegmentWriteIn("afterSurveyRow", segmentWrite, tx);
 
         // ENG-6934: the quotas' matrix conditions follow a row or column reorder, as the blocks' do.
-        if (syncsQuotaMatrix) await syncQuotaMatrixConditions(tx, surveyId, data.blocks);
+        if (quotaMatrixBlocks) await syncQuotaMatrixConditions(tx, surveyId, quotaMatrixBlocks);
 
         // ENG-1978: write the saved fields into the EmbeddedData tables in the same transaction, so a
         // survey never commits without them. ENG-2412: from the PAYLOAD — the rows are the only place
@@ -1595,11 +1758,13 @@ export const updateSurveyInternal = async (
       workspaceId: updatedSurvey.workspaceId,
     });
   } catch (error) {
-    logger.error(error, "Error updating survey");
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      logger.error({ ...loggableError(error), prismaCode: error.code }, "Error updating survey");
       throw new DatabaseError(error.message);
     }
 
+    // A refused survey is the caller's to fix, not a fault: no error log for it.
+    if (!(error instanceof ValidationError)) logger.error(loggableError(error), "Error updating survey");
     throw error;
   }
 };
@@ -1850,6 +2015,9 @@ const planAppSurveySegmentWrite = async (
           });
         } catch (error) {
           logger.error(loggableError(error), "Error updating survey");
+          // The message of a failed segment write can quote the segment filters, and `reportApiError`
+          // reports every cause's message, so the raw error stays off the thrown one.
+          // oxlint-disable-next-line eslint/preserve-caught-error -- see the comment above
           throw new Error("Error updating survey");
         }
         if (written.count === 0) {
@@ -2100,39 +2268,6 @@ const createPrivateSegmentForSurvey = async (
   });
 };
 
-export type TCreateSurveyOptions = Readonly<{
-  /**
-   * ENG-3282: visibility and owner, from `resolveSurveyCreationFacts` — never spread from the request
-   * body. A create body can only ask for a visibility (ENG-7508); the facts decide the stored value.
-   * Required so no creation path can forget it.
-   */
-  creationFacts: TSurveyCreationFacts;
-  privateSegmentFilters?: TBaseFilters;
-  /**
-   * ENG-6870: who is creating the survey. Its targeting — `privateSegmentFilters`, or the segment the body
-   * connects — may only read surveys this actor can see. Required so no creation path can forget it.
-   */
-  targetingActor: TSurveyActorContext;
-  /**
-   * ENG-2949: custom CSS already resolved by the shared custom CSS service (plan checked, processed).
-   * `ZSurveyCreateInput` strips `customCss` from the body, so this is the only way a create stores it.
-   */
-  customCss?: TCustomCssStored | null;
-  /**
-   * ENG-7670: the brand kit the survey starts with, already checked usable in the workspace by the
-   * caller (`assertCanUseBrandKit`). Omitted, the database gives it the Workspace default kit.
-   */
-  brandKitId?: string;
-  /**
-   * ENG-6845: a transaction the caller opened, for a create that must land together with the caller's
-   * own writes (an import's References) or not at all. The writes, and the reads of the References the
-   * caller may have created in it, go through it; the work this create runs after its commit waits for
-   * the caller's — see {@link TSurveyWriteTransaction}.
-   * Omitted, the create opens and commits its own transaction, as it always has.
-   */
-  transaction?: TSurveyWriteTransaction;
-}>;
-
 /**
  * A nullable JSON column's value as Prisma writes it: `null` is stored as SQL NULL (`Prisma.DbNull`).
  * Not `??`: `undefined` must stay `undefined`, which leaves the column to its default.
@@ -2147,6 +2282,7 @@ export const createSurvey = async (
   surveyBody: TSurveyCreateInput,
   {
     creationFacts,
+    importDraft,
     privateSegmentFilters = [],
     customCss,
     brandKitId,
@@ -2156,7 +2292,7 @@ export const createSurvey = async (
 ): Promise<TSurvey> => {
   const [parsedWorkspaceId, parsedSurveyBody] = validateInputs(
     [workspaceId, ZId],
-    [surveyBody, ZSurveyCreateInput]
+    [surveyBody, getZSurveyCreateInput({ importDraft })]
   );
 
   try {
@@ -2383,7 +2519,19 @@ export const createSurvey = async (
   }
 };
 
-export const loadNewSegmentInSurvey = async (surveyId: string, newSegmentId: string): Promise<TSurvey> => {
+/**
+ * "Load segment": makes the survey target a shared segment of its workspace's contact directory, dropping
+ * its own private segment when nothing else uses it. ENG-7798: the caller's sight of every survey the
+ * segment's filters read was checked before this call; the write holds the segment and the segments it
+ * nests and repeats that check under the locks ({@link lockSavedSegmentTarget}), so a filter edit landing in
+ * between can't attach filters `actor` can't use. A deadlock with such an edit re-runs the whole write; one
+ * that outlasts the retries throws `SegmentSurveysChangedError`.
+ */
+export const loadNewSegmentInSurvey = async (
+  surveyId: string,
+  newSegmentId: string,
+  actor: TSurveyActorContext
+): Promise<TSurvey> => {
   validateInputs([surveyId, ZId], [newSegmentId, ZId]);
   try {
     const currentSurvey = await getSurvey(surveyId);
@@ -2417,24 +2565,36 @@ export const loadNewSegmentInSurvey = async (surveyId: string, newSegmentId: str
       throw new InvalidInputError(SHARED_SEGMENT_ONLY_MESSAGE);
     }
 
-    const prismaSurvey = await prisma.survey.update({
-      where: { id: surveyId, workspaceId: currentSurvey.workspaceId },
-      select: selectSurvey,
-      data: {
-        segment: {
-          // `isPrivate` and `directoryId` repeat the checks in the write.
-          connect: { id: newSegmentId, isPrivate: false, directoryId },
-        },
-      },
-    });
+    const { workspaceId } = currentSurvey;
+    const prismaSurvey = await retryOnDeadlock(
+      () =>
+        prisma.$transaction(async (tx) => {
+          await lockSavedSegmentTarget(tx, { workspaceId, segmentId: newSegmentId, directoryId, actor });
 
-    if (currentSurveySegment?.isPrivate && currentSurveySegment.title === currentSurvey.id) {
-      // Only once no survey uses it any more (ENG-6957) and no other segment nests it (ENG-7269).
-      await deletePrivateSegmentIfUnused(currentSurveySegment.id, currentSurvey.workspaceId);
-    }
+          const updated = await tx.survey.update({
+            where: { id: surveyId, workspaceId },
+            select: selectSurvey,
+            data: {
+              segment: {
+                // `isPrivate` and `directoryId` repeat the checks in the write.
+                connect: { id: newSegmentId, isPrivate: false, directoryId },
+              },
+            },
+          });
+
+          if (currentSurveySegment?.isPrivate && currentSurveySegment.title === currentSurvey.id) {
+            // Only once no survey uses it any more (ENG-6957) and no other segment nests it (ENG-7269).
+            await deletePrivateSegmentIfUnused(currentSurveySegment.id, workspaceId, tx);
+          }
+          return updated;
+        }),
+      { operation: "loadNewSegmentInSurvey", surveyId, segmentId: newSegmentId }
+    );
 
     return transformPrismaSurvey<TSurvey>(prismaSurvey);
   } catch (error) {
+    // Still deadlocked with a segment write after the retries: the segment changed meanwhile.
+    if (isDeadlockError(error)) throw new SegmentSurveysChangedError();
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
       throw new DatabaseError(error.message);
     }

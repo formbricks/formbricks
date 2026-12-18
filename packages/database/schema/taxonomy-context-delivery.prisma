@@ -1,0 +1,28 @@
+/// Durable delivery metadata, owned by the dataset. Failure never pauses classification.
+model TaxonomyContextDelivery {
+  feedbackDirectoryId  String            @id
+  feedbackDirectory    FeedbackDirectory @relation(fields: [feedbackDirectoryId], references: [id], onDelete: Cascade)
+  desiredVersion       Int               @default(1)
+  desiredGraphId       String
+  desiredGraphRevision Int
+  appliedVersion       Int               @default(0)
+  appliedGraphId       String?
+  appliedGraphRevision Int?
+  appliedContentHash   String?
+  attempts             Int               @default(0)
+  nextAttemptAt        DateTime          @default(now())
+  leaseToken           String?
+  leaseExpiresAt       DateTime?
+  correlationId        String            @default(dbgenerated("(gen_random_uuid())::text"))
+  lastFailureCategory  String?
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @default(now()) @updatedAt
+
+  // Pending-work partial index lives in SQL; Prisma cannot represent its predicate.
+}
+
+/// One instance-level cursor bounds repair scans; it carries no context or answer content.
+model TaxonomyContextDeliveryCursor {
+  id            Int     @id @default(1)
+  lastDatasetId String?
+}

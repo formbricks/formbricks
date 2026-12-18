@@ -15,7 +15,11 @@ const redirectTo = (id: string, url: string): TSurveyRedirectUrlCard => ({
   label: id,
 });
 
-const ending = (endingCard: TSurveyRedirectUrlCard, onOpenExternalURL: (url: string) => void) => (
+const ending = (
+  endingCard: TSurveyRedirectUrlCard,
+  onOpenExternalURL: (url: string) => void,
+  responseData: Record<string, string> = {}
+) => (
   <EndingCard
     survey={buildSurvey()}
     endingCard={endingCard}
@@ -24,7 +28,7 @@ const ending = (endingCard: TSurveyRedirectUrlCard, onOpenExternalURL: (url: str
     autoFocusEnabled={false}
     isCurrent
     languageCode="default"
-    responseData={{}}
+    responseData={responseData}
     variablesData={{}}
     onOpenExternalURL={onOpenExternalURL}
     isPreviewMode={false}
@@ -45,5 +49,18 @@ describe("EndingCard auto-redirect", () => {
       ["https://example.com/a"],
       ["https://example.com/b"],
     ]);
+  });
+
+  test("an ending whose URL is unsafe until the ID arrives redirects once the ID makes it valid", () => {
+    // Without the ID the URL resolves to `https://`, which the safety check refuses (ENG-6864).
+    const onOpenExternalURL = vi.fn();
+    const endingCard = redirectTo("ending-a", "https://#recall:responseId/fallback:#");
+    const { rerender } = render(ending(endingCard, onOpenExternalURL));
+    expect(onOpenExternalURL).not.toHaveBeenCalled();
+
+    rerender(ending(endingCard, onOpenExternalURL, { responseId: "r1" }));
+    rerender(ending(endingCard, onOpenExternalURL, { responseId: "r2" }));
+
+    expect(onOpenExternalURL.mock.calls).toStrictEqual([["https://r1"]]);
   });
 });

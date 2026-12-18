@@ -24,13 +24,20 @@ import { getResponseCountBySurveyId } from "@/lib/response/service";
 import { isSurveyOutboundAllowed, surveyOutboundVisibilitySelect } from "@/lib/survey/visibility/outbound";
 import { sendTelemetryEvents } from "@/lib/telemetry/usage-update";
 import { isNewReleaseWorkEnabled } from "@/lib/upgrade/compatibility";
+import { loggableError } from "@/lib/utils/loggable-error";
+import { getTeamEmailLogo } from "@/modules/brand-kits/lib/team-email-logo";
 import { queueAuditEventWithoutRequest } from "@/modules/ee/audit-logs/lib/handler";
 import { type TAuditStatus, UNKNOWN_DATA } from "@/modules/ee/audit-logs/types/audit-log";
 import { recordResponseCreatedMeterEvent } from "@/modules/ee/billing/lib/metering";
 import { dispatchWorkflowRunViaJobs } from "@/modules/ee/workflows/lib/runner/dispatch";
 import { enqueueResponseCompletedWorkflowRuns } from "@/modules/ee/workflows/lib/runner/enqueue-response-completed-runs";
-import { sendResponseFinishedEmail } from "@/modules/email";
+import {
+  type TResponseFinishedEmailOrganization,
+  sendResponseFinishedEmail,
+  withPooledSmtpTransport,
+} from "@/modules/email";
 import { captureSurveyResponsePostHogEvent } from "@/modules/response-pipeline/lib/posthog";
+import { countSurveyResponseForPostHog } from "@/modules/response-pipeline/lib/posthog-response-count";
 import { sendFollowUpsForResponse } from "@/modules/survey/follow-ups/lib/follow-ups";
 import { FollowUpSendError } from "@/modules/survey/follow-ups/types/follow-up";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
@@ -66,6 +73,8 @@ const pipelineSurveySelect = {
   // (ENG-2404) the source the legacy `variables` / `hiddenFields` keys are derived from.
   embeddedDataLinks: selectSurveyEmbeddedDataLinks,
   followUps: true,
+  // ENG-7960: follow-ups charge their email limits to the survey's owner.
+  ownerId: true,
   autoComplete: true,
   languages: {
     select: {
@@ -484,10 +493,12 @@ const getUsersWithNotifications = async ({
 const handleFollowUpsSafely = async ({
   data,
   logContext,
+  organizationId,
   survey,
 }: {
   data: TResponsePipelineJobData;
   logContext: ReturnType<typeof getPipelineLogContext>;
+  organizationId: string;
   survey: TPipelineSurvey;
 }): Promise<void> => {
   if (!survey.followUps?.length) {
@@ -495,7 +506,27 @@ const handleFollowUpsSafely = async ({
   }
 
   try {
-    const followUpsResult = await sendFollowUpsForResponse(data.response.id, data.locale);
+    // The job carries the response as it was when it was queued. A response deleted since then sends no
+    // follow-ups, as when follow-ups read the row themselves (ENG-7960). Scoped to the job's survey, which
+    // the job already checked belongs to its workspace.
+    const stillExists = await prisma.response.findFirst({
+      where: { id: data.response.id, surveyId: survey.id },
+      select: { id: true },
+    });
+    if (!stillExists) {
+      logger.info(
+        logContext,
+        "Response pipeline skipped follow-ups for a response deleted since it was queued"
+      );
+      return;
+    }
+
+    const followUpsResult = await sendFollowUpsForResponse({
+      response: data.response,
+      survey,
+      organizationId,
+      locale: data.locale,
+    });
     if (!followUpsResult.ok && followUpsResult.error.code !== FollowUpSendError.FOLLOW_UP_NOT_ALLOWED) {
       logger.error(
         {
@@ -519,6 +550,7 @@ const handleFollowUpsSafely = async ({
 const sendNotificationEmailsSafely = async ({
   data,
   logContext,
+  organizationId,
   responseCount,
   survey,
   usersWithNotifications,
@@ -526,6 +558,7 @@ const sendNotificationEmailsSafely = async ({
 }: {
   data: TResponsePipelineJobData;
   logContext: ReturnType<typeof getPipelineLogContext>;
+  organizationId: string;
   responseCount: number | null;
   survey: TPipelineSurvey;
   usersWithNotifications: Array<{ email: string; locale: TUserLocale }>;
@@ -545,25 +578,48 @@ const sendNotificationEmailsSafely = async ({
     return;
   }
 
-  await Promise.all(
-    usersWithNotifications.map(async (user) => {
-      try {
-        await sendResponseFinishedEmail(
-          user.email,
-          user.locale,
-          workspaceId,
-          survey,
-          data.response,
-          responseCount
-        );
-      } catch (error) {
-        logger.error(
-          // No address: a capped notification lands here too, at volume, and addresses do not belong in logs.
-          { ...logContext, err: error },
-          "Response pipeline notification email failed"
-        );
-      }
-    })
+  if (usersWithNotifications.length === 0) return;
+
+  // ENG-7964: resolved once for every recipient, not once per recipient.
+  let organization: TResponseFinishedEmailOrganization;
+  try {
+    organization = { id: organizationId, logo: await getTeamEmailLogo(organizationId) };
+  } catch (error) {
+    // Transient pool exhaustion retries the job, as the workflow runner's does; anything else only costs
+    // this response's alerts, like a failed per-recipient send.
+    if (isDatabasePoolExhaustionError(error)) {
+      throw error;
+    }
+    logger.error(
+      { ...logContext, err: loggableError(error), notificationRecipientCount: usersWithNotifications.length },
+      "Response pipeline notification emails skipped because the email logo could not be loaded"
+    );
+    return;
+  }
+
+  // ENG-7965: one pooled SMTP transport for every alert of this job, closed when the step ends.
+  await withPooledSmtpTransport((transport) =>
+    Promise.all(
+      usersWithNotifications.map(async (user) => {
+        try {
+          await sendResponseFinishedEmail(
+            user,
+            workspaceId,
+            organization,
+            survey,
+            data.response,
+            responseCount,
+            transport
+          );
+        } catch (error) {
+          logger.error(
+            // No address: a capped notification lands here too, at volume, and addresses do not belong in logs.
+            { ...logContext, err: loggableError(error) },
+            "Response pipeline notification email failed"
+          );
+        }
+      })
+    )
   );
 };
 
@@ -665,6 +721,7 @@ const runOutboundResponseFinishedEffects = async ({
   displayTimeZone,
   integrations,
   logContext,
+  organizationId,
   outboundAllowed,
   survey,
   workspaceId,
@@ -673,6 +730,7 @@ const runOutboundResponseFinishedEffects = async ({
   displayTimeZone: string | null;
   integrations: Awaited<ReturnType<typeof loadIntegrationsSafely>>;
   logContext: ReturnType<typeof getPipelineLogContext>;
+  organizationId: string;
   outboundAllowed: boolean;
   survey: TPipelineSurvey;
   workspaceId: string;
@@ -719,6 +777,7 @@ const runOutboundResponseFinishedEffects = async ({
   await handleFollowUpsSafely({
     data,
     logContext,
+    organizationId,
     survey,
   });
 };
@@ -782,6 +841,7 @@ const runResponseFinishedSideEffects = async ({
     displayTimeZone,
     integrations,
     logContext,
+    organizationId,
     outboundAllowed,
     survey,
     workspaceId,
@@ -790,6 +850,7 @@ const runResponseFinishedSideEffects = async ({
   await sendNotificationEmailsSafely({
     data,
     logContext,
+    organizationId,
     responseCount: await responseCountPromise,
     survey,
     usersWithNotifications,
@@ -861,7 +922,7 @@ const runResponseCreatedSideEffects = async ({
 
   if (POSTHOG_KEY) {
     try {
-      const responseCount = await getResponseCountBySurveyId(data.surveyId);
+      const responseCount = await countSurveyResponseForPostHog(data.surveyId);
       captureSurveyResponsePostHogEvent({
         organizationId,
         surveyId: data.surveyId,
@@ -893,15 +954,40 @@ const runResponseCreatedSideEffects = async ({
   }
 };
 
+type TPipelineJobInputs = {
+  organization: TPipelineOrganization | null;
+  survey: TPipelineSurvey | null;
+  webhooks: TPipelineWebhook[];
+};
+
+/**
+ * Loads what the job needs. Webhook delivery is a `responseUpdated` job's only side effect, and one
+ * fires on almost every partial save, so that event reads the webhooks first and returns `null` when
+ * none listens, before the survey and organization reads (ENG-7958).
+ */
+const loadPipelineJobInputs = async (data: TResponsePipelineJobData): Promise<TPipelineJobInputs | null> => {
+  const loadWebhooks = () => getWebhooksForPipeline(data.workspaceId, data.event, data.surveyId);
+  const webhooksFirst = data.event === "responseUpdated" ? await loadWebhooks() : undefined;
+  if (webhooksFirst?.length === 0) return null;
+
+  const [organization, survey, webhooks] = await Promise.all([
+    getOrganizationForPipeline(data.workspaceId),
+    getSurveyForPipeline(data.surveyId),
+    webhooksFirst ?? loadWebhooks(),
+  ]);
+  return { organization, survey, webhooks };
+};
+
 export const processResponsePipelineJob: JobHandler<TResponsePipelineJobData> = async (data, context) => {
   const logContext = getPipelineLogContext(data, context);
 
   try {
-    const [organization, survey, webhooks] = await Promise.all([
-      getOrganizationForPipeline(data.workspaceId),
-      getSurveyForPipeline(data.surveyId),
-      getWebhooksForPipeline(data.workspaceId, data.event, data.surveyId),
-    ]);
+    const inputs = await loadPipelineJobInputs(data);
+    if (!inputs) {
+      logger.debug(logContext, "Response pipeline skipped responseUpdated job: no webhook listens");
+      return;
+    }
+    const { organization, survey, webhooks } = inputs;
 
     if (!survey) {
       throw new UnrecoverableError(`Survey ${data.surveyId} not found`);

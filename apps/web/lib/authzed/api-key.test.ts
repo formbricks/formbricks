@@ -1,128 +1,24 @@
+import {
+  API_KEY_ID,
+  AUTHZED_ERROR_CODES,
+  AUTHZED_MAX_PARALLEL_RELATIONSHIP_DELETES,
+  AuthzedError,
+  ORGANIZATION_ID,
+  WORKSPACE_ID,
+  clientMocks,
+  createSnapshot,
+  getAuthzedClient,
+  isAuthzedEnabled,
+  logger,
+  prisma,
+  reconcileApiKeyRelationships,
+  resetApiKeyProjectionMocks,
+  setStableSnapshot,
+} from "./__mocks__/api-key-fixtures";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { prisma } from "@formbricks/database";
-import { logger } from "@formbricks/logger";
-import { reconcileApiKeyRelationships } from "./api-key";
-import { type TAuthzedRelationshipUpdate, getAuthzedClient } from "./client";
-import { isAuthzedEnabled } from "./config";
-import { AUTHZED_MAX_PARALLEL_RELATIONSHIP_DELETES } from "./constants";
-import { AUTHZED_ERROR_CODES, AuthzedError } from "./errors";
-
-const clientMocks = {
-  deleteRelationships: vi.fn(),
-  writeRelationships: vi.fn(),
-};
-
-vi.mock("@formbricks/database", () => ({
-  prisma: {
-    apiKey: {
-      findMany: vi.fn(),
-    },
-  },
-}));
-
-vi.mock("@formbricks/logger", () => ({
-  logger: {
-    debug: vi.fn(),
-    warn: vi.fn(),
-  },
-}));
-
-vi.mock("./client", () => ({
-  getAuthzedClient: vi.fn(),
-}));
-
-vi.mock("./config", () => ({
-  isAuthzedEnabled: vi.fn(),
-}));
-
-const API_KEY_ID = "api-key-private-id";
-const ORGANIZATION_ID = "organization-private-id";
-const WORKSPACE_ID = "workspace-private-id";
-
-const createSnapshot = ({
-  apiKeyId = API_KEY_ID,
-  organizationAccess = {
-    accessControl: {
-      read: false,
-      write: false,
-    },
-  },
-  permission = "read",
-  workspaceId = WORKSPACE_ID,
-}: Readonly<{
-  apiKeyId?: string;
-  organizationAccess?: unknown;
-  permission?: "manage" | "read" | "write" | null;
-  workspaceId?: string;
-}> = {}) => ({
-  apiKeyWorkspaces:
-    permission === null
-      ? []
-      : [
-          {
-            permission,
-            workspaceId,
-          },
-        ],
-  id: apiKeyId,
-  organizationAccess,
-  organizationId: ORGANIZATION_ID,
-});
-
-const setStableSnapshot = (
-  options: Parameters<typeof createSnapshot>[0] = {}
-): ReturnType<typeof createSnapshot> => {
-  const snapshot = createSnapshot(options);
-  vi.mocked(prisma.apiKey.findMany).mockResolvedValue([snapshot] as never);
-  return snapshot;
-};
 
 describe("API key relationship projection", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.mocked(isAuthzedEnabled).mockReturnValue(true);
-    vi.mocked(getAuthzedClient).mockReturnValue(
-      clientMocks as unknown as ReturnType<typeof getAuthzedClient>
-    );
-    clientMocks.deleteRelationships.mockResolvedValue(undefined);
-    clientMocks.writeRelationships.mockResolvedValue(undefined);
-    setStableSnapshot();
-  });
-
-  test("reads only authorization-bearing API key fields", async () => {
-    await reconcileApiKeyRelationships({ apiKeyIds: [API_KEY_ID] });
-
-    expect(prisma.apiKey.findMany).toHaveBeenCalledWith({
-      where: {
-        id: {
-          in: [API_KEY_ID],
-        },
-      },
-      select: {
-        apiKeyWorkspaces: {
-          select: {
-            permission: true,
-            workspaceId: true,
-          },
-          orderBy: {
-            workspaceId: "asc",
-          },
-        },
-        id: true,
-        organizationAccess: true,
-        organizationId: true,
-      },
-      orderBy: {
-        id: "asc",
-      },
-    });
-
-    const serializedQuery = JSON.stringify(vi.mocked(prisma.apiKey.findMany).mock.calls[0]);
-    expect(serializedQuery).not.toContain("hashedKey");
-    expect(serializedQuery).not.toContain("lookupHash");
-    expect(serializedQuery).not.toContain("lastUsedAt");
-    expect(serializedQuery).not.toContain("createdBy");
-  });
+  beforeEach(resetApiKeyProjectionMocks);
 
   test("projects the API key organization parent", async () => {
     await reconcileApiKeyRelationships({ apiKeyIds: [API_KEY_ID] });
@@ -227,7 +123,7 @@ describe("API key relationship projection", () => {
       clientMocks.deleteRelationships.mockImplementation(async (filter: { relation?: string }) => {
         if (namesAddedRelation(filter.relation)) throw missingRelation(filter.relation);
       });
-      clientMocks.writeRelationships.mockImplementation(async (batch: TAuthzedRelationshipUpdate[]) => {
+      clientMocks.writeRelationships.mockImplementation(async (batch) => {
         const added = batch.find(({ relationship }) => namesAddedRelation(relationship.relation));
         if (added) throw missingRelation(added.relationship.relation);
       });
@@ -236,17 +132,18 @@ describe("API key relationship projection", () => {
 
       expect(result).toMatchObject({ status: "projected" });
       const landed = clientMocks.writeRelationships.mock.calls
-        .flatMap(([batch]) => batch as TAuthzedRelationshipUpdate[])
+        .flatMap(([batch]) => batch)
         .filter(({ relationship }) => !namesAddedRelation(relationship.relation))
         .filter(({ operation }) => operation === "touch")
         .map(({ relationship }) => relationship.relation);
       expect(landed).toEqual(expect.arrayContaining(["organization", "api_key_reader", "reader"]));
       // Every batch naming a contact directory relation names nothing else.
-      for (const [batch] of clientMocks.writeRelationships.mock.calls) {
-        const relations = (batch as TAuthzedRelationshipUpdate[]).map(
-          ({ relationship }) => relationship.relation
-        );
-        if (relations.some(namesAddedRelation)) expect(new Set(relations).size).toBe(1);
+      const contactDirectoryBatches = clientMocks.writeRelationships.mock.calls
+        .map(([batch]) => batch.map(({ relationship }) => relationship.relation))
+        .filter((relations) => relations.some(namesAddedRelation));
+      expect(contactDirectoryBatches).not.toHaveLength(0);
+      for (const relations of contactDirectoryBatches) {
+        expect(new Set(relations).size).toBe(1);
       }
       expect(logger.warn).toHaveBeenCalled();
     });
@@ -258,7 +155,7 @@ describe("API key relationship projection", () => {
           contactDirectories: { read: true, write: false },
         },
       });
-      clientMocks.writeRelationships.mockImplementation(async (batch: TAuthzedRelationshipUpdate[]) => {
+      clientMocks.writeRelationships.mockImplementation(async (batch) => {
         if (batch.some(({ relationship }) => namesAddedRelation(relationship.relation))) {
           throw missingRelation("api_key_reader");
         }
@@ -383,8 +280,7 @@ describe("API key relationship projection", () => {
       status: "projected",
     });
 
-    const secondPassUpdates = clientMocks.writeRelationships.mock
-      .calls[1][0] as ReadonlyArray<TAuthzedRelationshipUpdate>;
+    const secondPassUpdates = clientMocks.writeRelationships.mock.calls[1][0];
     const workspaceUpdates = secondPassUpdates.filter(
       ({ relationship }) => relationship.resource.objectType === "workspace"
     );
@@ -429,8 +325,8 @@ describe("API key relationship projection", () => {
       status: "projected",
     });
 
-    // Parent, four organization access relations by filter, and the three cleanup filters of the miss.
-    expect(clientMocks.deleteRelationships).toHaveBeenCalledTimes(8);
+    // Parent, six organization access relations by filter, and the three cleanup filters of the miss.
+    expect(clientMocks.deleteRelationships).toHaveBeenCalledTimes(10);
     expect(clientMocks.writeRelationships).toHaveBeenCalledTimes(1);
     expect(clientMocks.writeRelationships.mock.calls[0][0]).toEqual(
       expect.arrayContaining([
@@ -502,8 +398,7 @@ describe("API key relationship projection", () => {
     expect(clientMocks.writeRelationships).toHaveBeenCalledTimes(2);
     expect(clientMocks.writeRelationships.mock.calls[0][0]).toHaveLength(1_000);
     expect(clientMocks.writeRelationships.mock.calls[1][0]).toHaveLength(2);
-    const finalBatch = clientMocks.writeRelationships.mock
-      .calls[1][0] as ReadonlyArray<TAuthzedRelationshipUpdate>;
+    const finalBatch = clientMocks.writeRelationships.mock.calls[1][0];
     expect(finalBatch.every(({ relationship }) => relationship.resource.objectType === "organization")).toBe(
       true
     );

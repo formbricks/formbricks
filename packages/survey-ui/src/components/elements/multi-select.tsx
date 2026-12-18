@@ -565,7 +565,7 @@ function MultiSelect({
   const errorAria = getElementErrorAria(inputId, errorMessage);
 
   React.useEffect(() => {
-    if (!isOtherSelected || disabled) return;
+    if (!isOtherSelected || disabled) return undefined;
 
     // Delay focus to win against focus restoration when dropdown closes / checkbox receives focus.
     const timeoutId = globalThis.setTimeout(() => {
@@ -577,6 +577,7 @@ function MultiSelect({
     return () => {
       globalThis.clearTimeout(timeoutId);
     };
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- each variant renders its own Other input, which needs the focus again
   }, [isOtherSelected, disabled, variant]);
 
   const handleOptionAdd = (optionId: string): void => {

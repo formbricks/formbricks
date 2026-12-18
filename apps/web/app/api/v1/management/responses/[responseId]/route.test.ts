@@ -85,5 +85,8 @@ describe("PUT /api/v1/management/responses/[responseId]", () => {
     expect(response.status).toBe(200);
     expect(mocks.validateResponseData).toHaveBeenCalledOnce();
     expect(mocks.updateResponseWithQuotaEvaluation).toHaveBeenCalledOnce();
+    // The survey the route loaded goes along, so quota evaluation doesn't read it again (ENG-7972).
+    const survey = await mocks.getSurvey.mock.results[0].value;
+    expect(mocks.updateResponseWithQuotaEvaluation.mock.calls[0][3]).toBe(survey);
   });
 });

@@ -176,7 +176,7 @@ const describeStaticValue = (
 
   if (isDateOperand(condition.leftOperand, survey)) {
     if (typeof value === "string") return describeDateValue(value, format);
-    if (Array.isArray(value)) return value.map((item) => describeDateValue(String(item), format)).join(", ");
+    if (Array.isArray(value)) return value.map((item) => describeDateValue(item, format)).join(", ");
   }
 
   const choices = getOptionItems(element, "choices");

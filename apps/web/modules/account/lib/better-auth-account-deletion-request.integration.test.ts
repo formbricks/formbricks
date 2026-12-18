@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
+import { AuthenticationError } from "@formbricks/types/errors";
 import { resetDb } from "@/integration/reset-db";
 import {
   ACCOUNT_DELETED_PATH,
@@ -84,7 +85,7 @@ describe("requestSsoAccountDeletionEmail (real Postgres)", () => {
   test("throws when there is no authenticated session", async () => {
     getSessionMock.mockResolvedValue(null);
 
-    await expect(requestSsoAccountDeletionEmail()).rejects.toThrow();
+    await expect(requestSsoAccountDeletionEmail()).rejects.toThrow(AuthenticationError);
     expect(sendDeleteAccountConfirmationEmailMock).not.toHaveBeenCalled();
   });
 

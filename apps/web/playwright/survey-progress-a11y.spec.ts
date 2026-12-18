@@ -1,6 +1,5 @@
 import { createId } from "@paralleldrive/cuid2";
 import { type Locator, type Page, expect } from "@playwright/test";
-import { Prisma } from "@formbricks/database/prisma";
 import { test } from "./lib/fixtures";
 import { type TLegacyQuestions, seedPublishedSurvey } from "./utils/seed";
 
@@ -91,7 +90,7 @@ const seedProgressSurvey = async (workspaceId: string, createdBy: string): Promi
         headline: i18nValue("Welcome"),
         timeToFinish: false,
         showResponseCount: false,
-      } as unknown as Prisma.InputJsonValue,
+      },
     },
   });
   return survey.id;

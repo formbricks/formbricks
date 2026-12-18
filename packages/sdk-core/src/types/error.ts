@@ -61,6 +61,11 @@ export interface NetworkError {
   url: string;
   responseMessage: string;
 }
+/** The server refused the workspace: a wrong workspace ID or app URL. Same fields as a network error. */
+export interface ForbiddenError extends Omit<NetworkError, "code"> {
+  code: "forbidden";
+}
+
 export interface NotSetupError {
   code: "not_setup";
   message: string;

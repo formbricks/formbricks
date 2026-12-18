@@ -161,7 +161,7 @@ export const DisableTwoFactorModal = ({ onClose }: DisableTwoFactorModalProps) =
                 <Button variant="secondary" type="button" onClick={onClose} disabled={isPending}>
                   {t("common.cancel")}
                 </Button>
-                <Button variant="destructive" type="submit" loading={isPending}>
+                <Button type="submit" loading={isPending}>
                   {t("workspace.settings.profile.two_factor.turn_off")}
                 </Button>
               </div>

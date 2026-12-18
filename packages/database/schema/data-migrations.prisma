@@ -1,0 +1,38 @@
+enum DataMigrationStatus {
+  pending
+  applied
+  failed
+}
+
+/// Tracks database schema migrations.
+/// Used to manage and track the state of data structure changes.
+///
+/// @property id - Unique identifier for the migration
+/// @property name - Name of the migration
+/// @property status - Current state of the migration (pending, applied, failed)
+/// @property startedAt - When the migration began
+/// @property finishedAt - When the migration completed
+model DataMigration {
+  id         String              @id @default(cuid())
+  startedAt  DateTime            @default(now()) @map(name: "started_at")
+  finishedAt DateTime?           @map(name: "finished_at")
+  name       String              @unique
+  status     DataMigrationStatus
+}
+
+// Durable checkpoints for the supported 6.0 -> 6.1 online upgrade.
+model OnlineUpgradeState {
+  release              String    @id
+  targetImage          String
+  phase                String
+  completedPhases      String[]  @default([])
+  surveyCursor         String?
+  surveyCount          BigInt    @default(0)
+  baselineCompletedAt  DateTime?
+  forwardOnlyAt        DateTime?
+  queuePausedAt        DateTime?
+  queuePauseDeadlineAt DateTime?
+  queueResumedAt       DateTime?
+  activatedAt          DateTime?
+  updatedAt            DateTime  @default(now()) @updatedAt
+}

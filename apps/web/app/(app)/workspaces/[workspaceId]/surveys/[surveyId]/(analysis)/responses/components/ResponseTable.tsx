@@ -2,6 +2,7 @@
 
 import { arrayMove } from "@dnd-kit/sortable";
 import { type Row, VisibilityState, getCoreRowModel, useReactTable } from "@tanstack/react-table";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { TSurveyQuota } from "@formbricks/types/quota";
@@ -14,16 +15,16 @@ import {
   type TResponseToolbarState,
 } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/components/ResponseToolbar";
 import { ExportModal } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/components/export-modal";
+import { useResponseFilter } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/components/response-filter-context";
 import {
   ResponseCardModal,
   type TResponseCardModalHandle,
 } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/responses/components/ResponseCardModal";
 import { generateResponseTableColumns } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/responses/components/ResponseTableColumns";
 import { readLocalStorage, writeLocalStorage } from "@/lib/localStorage";
-import { deleteResponse as deleteResponseRequest } from "@/modules/analysis/components/SingleResponseCard/lib/api-client";
+import { deleteResponses } from "@/modules/analysis/components/SingleResponseCard/lib/delete-responses";
 import { BulkOutcomeActions } from "@/modules/analysis/response-outcome/components/bulk-outcome-actions";
 import type { TOutcomeActions } from "@/modules/analysis/response-outcome/lib/outcome";
-import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { SelectedRowSettings } from "@/modules/ui/components/data-table/components/selected-row-settings";
 import { ListTable } from "@/modules/ui/components/table-toolbar";
 import { useColumnSizing } from "@/modules/ui/components/table-toolbar/hooks/use-table-column-state";
@@ -91,6 +92,8 @@ export const ResponseTable = ({
   onResponseClosed,
 }: Readonly<ResponseTableProps>) => {
   const { t } = useTranslation();
+  const router = useRouter();
+  const { refreshAnalysisData } = useResponseFilter();
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
   const [rowSelection, setRowSelection] = useState({});
   // The modal owns which response is open: a row click re-renders the modal, not this table's cells.
@@ -185,13 +188,25 @@ export const ResponseTable = ({
     }
   }, [survey.id, defaultColumnOrder, isOpenedByCreatives]);
 
-  const deleteResponse = async (responseId: string, params?: { decrementQuotas?: boolean }) => {
-    try {
-      await deleteResponseRequest(responseId, { decrementQuotas: params?.decrementQuotas ?? false });
-    } catch (error) {
-      // The bulk delete toasts the error's message, so it carries the server's reason or a fallback.
-      throw new Error(getV3ApiErrorMessage(error, t("common.something_went_wrong_please_try_again")));
-    }
+  // One batch-delete per 100 rows. A batch that deleted fewer than it was sent can't say which rows went,
+  // so the list is reloaded from the server rather than guessed at.
+  const deleteSelectedResponses = async (
+    responseIds: string[],
+    { decrementQuotas }: { decrementQuotas: boolean }
+  ) => {
+    const result = await deleteResponses({
+      workspaceId: survey.workspaceId,
+      ids: responseIds,
+      decrementQuotas,
+    });
+    if (!result.isShort) return result;
+    // Awaited, so the dialog stays open until the list shows what the server holds. The reload replaces
+    // the rows and refetches the match count, so the bar gets no ids to pass to `updateResponseList`,
+    // which would count a second time. Only the server-rendered survey total (example responses, the
+    // edit warning) is left to refresh.
+    await refreshAnalysisData();
+    router.refresh();
+    return { ...result, deleted: [] };
   };
 
   // The selected-rows Download opens the Export modal scoped to the selection.
@@ -236,7 +251,7 @@ export const ResponseTable = ({
               table={table}
               updateRowList={updateResponseList}
               type="response"
-              deleteAction={deleteResponse}
+              deleteRowsAction={deleteSelectedResponses}
               downloadRowsAction={openExportForSelection}
               isQuotasAllowed={isQuotasAllowed}
               renderExtraActions={(selectionTable) =>

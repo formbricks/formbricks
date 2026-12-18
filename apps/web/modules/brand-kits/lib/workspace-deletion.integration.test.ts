@@ -33,7 +33,7 @@ describe("deleting a workspace", () => {
       data: {
         organizationId,
         name,
-        styling: {},
+        styling: { allowStyleOverwrite: true },
         availability: "workspaces",
         workspaces: { create: { workspaceId } },
       },
@@ -58,7 +58,12 @@ describe("deleting a workspace", () => {
     const alsoAustria = await kitOnlyIn("Also Austria", germany.id);
     await prisma.brandKitWorkspace.create({ data: { brandKitId: alsoAustria.id, workspaceId: austria.id } });
     const everywhere = await prisma.brandKit.create({
-      data: { organizationId, name: "Everywhere", styling: {}, availability: "all" },
+      data: {
+        organizationId,
+        name: "Everywhere",
+        styling: { allowStyleOverwrite: true },
+        availability: "all",
+      },
     });
 
     await deleteWorkspace(germany.id);
@@ -88,7 +93,10 @@ describe("deleting a workspace", () => {
       where: { id: upgraded.id },
       data: {
         logo: { url: `https://app.example.com/storage/${germany.id}/public/logo--fid--1.png` },
-        styling: { background: { bg: `/storage/${germany.id}/public/bg--fid--2.jpg`, bgType: "upload" } },
+        styling: {
+          allowStyleOverwrite: true,
+          background: { bg: `/storage/${germany.id}/public/bg--fid--2.jpg`, bgType: "upload" },
+        },
       },
     });
     // A kit deleted with Germany shows a file that therefore goes.
@@ -195,7 +203,12 @@ describe("deleting a workspace", () => {
       const germany = await createWorkspace(organizationId, { name: "Germany" }, { workspaceLimit: null });
       await createWorkspace(organizationId, { name: "Austria" }, { workspaceLimit: null });
       const kit = await prisma.brandKit.create({
-        data: { organizationId, name: "Everywhere", styling: {}, availability: "all" },
+        data: {
+          organizationId,
+          name: "Everywhere",
+          styling: { allowStyleOverwrite: true },
+          availability: "all",
+        },
       });
       const survey = await prisma.survey.create({
         data: { name: "Germany survey", workspaceId: germany.id },
@@ -226,7 +239,12 @@ describe("deleting a workspace", () => {
       const germany = await createWorkspace(organizationId, { name: "Germany" }, { workspaceLimit: null });
       await createWorkspace(organizationId, { name: "Austria" }, { workspaceLimit: null });
       const kit = await prisma.brandKit.create({
-        data: { organizationId, name: "Everywhere", styling: {}, availability: "all" },
+        data: {
+          organizationId,
+          name: "Everywhere",
+          styling: { allowStyleOverwrite: true },
+          availability: "all",
+        },
       });
       const file = `${germany.id}/public/logo--fid--9.png`;
       // The save takes the workspace row FOR KEY SHARE, then waits on the kit row held here.
@@ -253,7 +271,12 @@ describe("deleting a workspace", () => {
 
     test("a file of another organization's workspace is refused", async () => {
       const kit = await prisma.brandKit.create({
-        data: { organizationId, name: "Everywhere", styling: {}, availability: "all" },
+        data: {
+          organizationId,
+          name: "Everywhere",
+          styling: { allowStyleOverwrite: true },
+          availability: "all",
+        },
       });
       const other = (await prisma.organization.create({ data: { name: "Other" } })).id;
       const elsewhere = await createWorkspace(other, { name: "Elsewhere" }, { workspaceLimit: null });

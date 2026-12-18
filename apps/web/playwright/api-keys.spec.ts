@@ -41,12 +41,12 @@ test.describe("Organization API keys settings", () => {
     await test.step("mint a key with read access to the workspace", async () => {
       // The first click on the page: retried, since one that lands before hydration is dropped.
       const labelInput = page.getByPlaceholder("e.g. GitHub, PostHog, Slack");
-      await clickUntilVisible(page.getByRole("button", { name: "Add API Key" }), labelInput);
+      await clickUntilVisible(page.getByRole("button", { name: "Create API key" }), labelInput);
       await labelInput.fill(label);
       await page.getByTestId("add_permission__button__test").click();
       await page.locator("#workspace-permission-select-0").click();
       await page.getByRole("option", { name: "Read", exact: true }).click();
-      await page.getByRole("button", { name: "Add API Key" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Create API key" }).click();
 
       // The plaintext is shown once, in the new row, and nowhere else.
       const plaintext = rowNamed(label).getByText(/^fbk_/);
@@ -84,7 +84,7 @@ test.describe("Organization API keys settings", () => {
       await rowNamed(label).click();
       const field = page.getByTestId("api-key-label");
       await field.fill(renamed);
-      await page.getByRole("button", { name: "Update" }).click();
+      await page.getByRole("button", { name: "Save", exact: true }).click();
 
       await expect(rowNamed(renamed)).toBeVisible({ timeout: 15000 });
       await expect
@@ -94,7 +94,7 @@ test.describe("Organization API keys settings", () => {
 
     await test.step("revoke the key: it leaves the table, the database and the API", async () => {
       await rowNamed(renamed).getByRole("button", { name: "Delete" }).click();
-      await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Delete API key" }).click();
 
       await expect(rowNamed(renamed)).toHaveCount(0, { timeout: 15000 });
       await expect.poll(() => prisma.apiKey.findUnique({ where: { id: apiKeyId } })).toBeNull();

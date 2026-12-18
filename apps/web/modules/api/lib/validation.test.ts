@@ -15,15 +15,15 @@ const mockGetElementsFromBlocks = vi.fn();
 const mockValidateBlockResponses = vi.fn();
 
 vi.mock("@/app/lib/api/survey-transformation", () => ({
-  transformQuestionsToBlocks: (...args: unknown[]) => mockTransformQuestionsToBlocks(...args),
+  transformQuestionsToBlocks: (...args: unknown[]): unknown => mockTransformQuestionsToBlocks(...args),
 }));
 
 vi.mock("@/lib/survey/utils", () => ({
-  getElementsFromBlocks: (...args: unknown[]) => mockGetElementsFromBlocks(...args),
+  getElementsFromBlocks: (...args: unknown[]): unknown => mockGetElementsFromBlocks(...args),
 }));
 
 vi.mock("@formbricks/surveys/validation", () => ({
-  validateBlockResponses: (...args: unknown[]) => mockValidateBlockResponses(...args),
+  validateBlockResponses: (...args: unknown[]): unknown => mockValidateBlockResponses(...args),
 }));
 
 // Survey patterns must never reach the backtracking RegExp on the server (ENG-7109).
@@ -38,7 +38,10 @@ describe("validateResponseData", () => {
 
     validateResponseData([{ id: "b1" }], { q1: "x" }, "en");
 
-    const { matchPattern } = mockValidateBlockResponses.mock.calls[0][3];
+    const {
+      matchPattern,
+    }: { matchPattern: (pattern: string, flags: string | undefined, value: string) => boolean } =
+      mockValidateBlockResponses.mock.calls[0][3];
     // The backtracking engine would not return on this input within any test timeout.
     expect(matchPattern("^(a+)+$", undefined, `${"a".repeat(64)}!`)).toBe(false);
   });

@@ -299,7 +299,9 @@ describe("Cache Index", () => {
 
     test("runs a raw Redis operation through the cache service", async () => {
       const redis = { ping: vi.fn().mockResolvedValue("PONG") };
-      mockCacheService.runRedisOperation.mockImplementation((operation) => operation(redis));
+      mockCacheService.runRedisOperation.mockImplementation((operation: (client: typeof redis) => unknown) =>
+        operation(redis)
+      );
 
       const result = await cache.runRedisOperation((client) => client.ping());
 

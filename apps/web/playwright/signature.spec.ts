@@ -9,7 +9,6 @@ import {
 } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { prisma } from "@formbricks/database";
-import { type Prisma } from "@formbricks/database/prisma";
 import { type TSurveyBlock } from "@formbricks/types/surveys/blocks";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { type UsersFixture } from "./fixtures/users";
@@ -88,10 +87,8 @@ const createSurvey = async (
     elements: "none",
     data: {
       welcomeCard: { enabled: false, timeToFinish: false, showResponseCount: false },
-      blocks: data.blocks as unknown as Prisma.InputJsonValue[],
-      endings: [
-        { id: createId(), type: "endScreen", headline: i18nValue("Thank you!") },
-      ] as unknown as Prisma.InputJsonValue[],
+      blocks: data.blocks,
+      endings: [{ id: createId(), type: "endScreen", headline: i18nValue("Thank you!") }],
     },
   });
 
@@ -275,9 +272,9 @@ const inspectPixels = (page: Page, png: Buffer) =>
     return { corner: Array.from(data.slice(0, 4)), inkPixels };
   }, png.toString("base64"));
 
-/** A fetched signature must be the exported PNG: 900x300, opaque white page, dark ink. */
+/** A fetched signature must be the exported PNG: 900x450, opaque white page, dark ink. */
 const expectSignaturePng = async (page: Page, png: Buffer) => {
-  expect(readPngSize(png)).toEqual({ width: 900, height: 300 });
+  expect(readPngSize(png)).toEqual({ width: 900, height: 450 });
   const { corner, inkPixels } = await inspectPixels(page, png);
   expect(corner, "opaque white background").toEqual([255, 255, 255, 255]);
   expect(inkPixels, "the signature has ink").toBeGreaterThan(100);

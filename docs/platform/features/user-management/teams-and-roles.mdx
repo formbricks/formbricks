@@ -7,7 +7,7 @@ icon: "users"
 Team-level roles provide more granular permissions within specific teams and workspaces. These roles work alongside organization-level roles to create a flexible permission system.
 
 <Note>
-  Team-level roles are a feature of the [Enterprise Edition](/self-hosting/advanced/license). In the Community Edition, all members are Organisation-level "Owners".
+  Team-level roles are part of the [Experience Suite](/self-hosting/advanced/license#the-experience-suite). Without them, all members are organization-level "Owners".
 </Note>
 
 ## Understanding the role hierarchy
@@ -26,6 +26,12 @@ Formbricks uses a two-tier permission system:
 Teams live under **Settings → Organization → Teams**, below the member list.
 
 ![The Teams card, listing each team and its size](/images/platform/features/user-management/teams-and-roles/teams.webp)
+
+A team can have access to workspaces without having any members yet.
+
+For members whose organization role is Dashboard Viewer, a team's settings also hold **Dashboard Viewer role
+settings**, which limit the team to selected dashboards. See
+[Access for Dashboard Viewers](/unify-feedback/dashboards-charts#access-for-dashboard-viewers).
 
 ## Team-level roles
 
@@ -68,7 +74,7 @@ Within each workspace, team members can have one of three permission levels:
 - Read & write access to all resources including settings in the workspace
 - Full workspace control including settings
 - Can manage API keys and integrations
-- Can configure workspace-level settings like recontact options and styling
+- Can configure workspace-level settings like recontact options and the default brand kit
 - Can manage workspace tags and actions
 
 ## Permission examples

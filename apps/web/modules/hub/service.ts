@@ -3,6 +3,7 @@ import { createCacheKey } from "@formbricks/cache";
 import * as hub from "@formbricks/hub";
 import { logger } from "@formbricks/logger";
 import { cache } from "@/lib/cache";
+import { mapWithConcurrency } from "@/lib/utils/map-with-concurrency";
 import { getHubClient } from "./hub-client";
 import { assertSerializableHubQuery } from "./hub-query-guard";
 import type {
@@ -421,8 +422,17 @@ export const getFeedbackRecordTenant = async (recordId: string): Promise<Feedbac
 };
 
 /**
- * Create multiple feedback records in the Hub in parallel.
- * Returns an array of results (data or error) per input; logs failures.
+ * How many Hub creates `createFeedbackRecordsBatch` keeps in flight at once.
+ *
+ * The Hub has no bulk-create endpoint yet (ENG-1672), so a batch is one request per record. Historical
+ * and CSV imports send hundreds at a time, and an unbounded fan-out would put all of them in flight and
+ * invite rate-limiting. Same limit as conflict reconciliation (`RECONCILE_CONCURRENCY` in reconcile.ts).
+ */
+const CREATE_BATCH_CONCURRENCY = 8;
+
+/**
+ * Create multiple feedback records in the Hub, at most CREATE_BATCH_CONCURRENCY requests at a time.
+ * Returns one result (data or error) per input, in input order; logs failures.
  */
 export const createFeedbackRecordsBatch = async (
   inputs: FeedbackRecordCreateParams[]
@@ -434,11 +444,13 @@ export const createFeedbackRecordsBatch = async (
     };
   }
 
-  const results = await Promise.all(
-    inputs.map(async (input) => {
+  const results = await mapWithConcurrency(
+    inputs,
+    CREATE_BATCH_CONCURRENCY,
+    async (input): Promise<HubFeedbackRecordResult> => {
       try {
         const { data } = await hub.createFeedbackRecord({ client, body: input, throwOnError: true });
-        return { data, error: null as HubFeedbackRecordResult["error"] };
+        return { data, error: null };
       } catch (err) {
         logger.warn(
           { err, fieldId: input.field_id, hint: getHubErrorHint(err) },
@@ -446,7 +458,7 @@ export const createFeedbackRecordsBatch = async (
         );
         return createHubResultFromError<FeedbackRecordData>(err);
       }
-    })
+    }
   );
   return { results };
 };

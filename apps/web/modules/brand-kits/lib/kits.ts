@@ -1,9 +1,9 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
+import { isForeignKeyConstraintError, isUniqueConstraintError } from "@formbricks/database/errors";
 import { type BrandKitGetPayload, Prisma } from "@formbricks/database/prisma";
 import type { TCustomCssInput, TCustomCssStored, TCustomCssWarning } from "@formbricks/types/custom-css";
 import type { TLogo, TWorkspaceStyling } from "@formbricks/types/workspace";
-import { isUniqueConstraintError } from "@/lib/utils/prisma-error";
 import {
   classifyCustomCssChange,
   isSameStoredCustomCss,
@@ -169,7 +169,7 @@ const toName = (name: string): string => {
 /**
  * Create a kit, available in all workspaces (decision ENG-7128) with Formbricks' default theme and the
  * organization's whitelabel favicon, as a workspace's fresh kit gets. Every plan has one kit: when the
- * organization already has one, another needs `isMultipleKitsAllowed` (`getMultipleBrandKitsPermission`).
+ * organization already has one, another needs `isMultipleKitsAllowed` (the `brand-kits` feature).
  * An organization holds at most `BRAND_KIT_ORGANIZATION_LIMIT` kits (`BrandKitLimitReachedError`). The
  * organization row is locked so two creates can't both be the first kit, or both pass the limit.
  */
@@ -640,7 +640,7 @@ export const deleteBrandKit = async (
       };
     });
   } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") {
+    if (isForeignKeyConstraintError(error)) {
       const usage = await readUsage(prisma, {
         organizationId,
         brandKitId,

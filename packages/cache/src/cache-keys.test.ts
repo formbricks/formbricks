@@ -81,6 +81,11 @@ describe("@formbricks/cache cacheKeys", () => {
         expect(key).toBe("fb:org:org-123:monthly-response-count:1793491200000");
       });
 
+      test("should create the PostHog response counter key scoped to the survey", () => {
+        const key = createCacheKey.response.postHogResponseCount("survey-123");
+        expect(key).toBe("fb:response:survey-123:posthog-count");
+      });
+
       test("should handle complex organization IDs", () => {
         const key = createCacheKey.organization.billing("org-enterprise-team_123");
         expect(key).toBe("fb:org:org-enterprise-team_123:billing");
@@ -233,12 +238,52 @@ describe("@formbricks/cache cacheKeys", () => {
           "Invalid Cache key: Parts cannot be empty"
         );
       });
+
+      test("keys the enrichment-status aggregate on the workspace", () => {
+        expect(createCacheKey.hub.enrichmentStatus("workspace-1")).toBe(
+          "fb:hub:workspace-1:enrichment_status"
+        );
+      });
+    });
+
+    describe("posthog namespace", () => {
+      test("keys a feature flag variant by flag and distinct id", () => {
+        expect(createCacheKey.posthog.featureFlag("a-b_flag", "user-1")).toBe(
+          "fb:posthog:feature-flag:a-b_flag:user-1"
+        );
+      });
+
+      test("adds each group id the flag was evaluated with", () => {
+        expect(
+          createCacheKey.posthog.featureFlag("a-b_flag", "user-1", {
+            organizationId: "org-1",
+            workspaceId: "ws-1",
+          })
+        ).toBe("fb:posthog:feature-flag:a-b_flag:user-1:org:org-1:ws:ws-1");
+        expect(createCacheKey.posthog.featureFlag("a-b_flag", "user-1", { workspaceId: "ws-1" })).toBe(
+          "fb:posthog:feature-flag:a-b_flag:user-1:ws:ws-1"
+        );
+      });
+
+      test("keeps evaluations for different groups apart", () => {
+        expect(
+          createCacheKey.posthog.featureFlag("a-b_flag", "user-1", { organizationId: "org-1" })
+        ).not.toBe(createCacheKey.posthog.featureFlag("a-b_flag", "user-1", { organizationId: "org-2" }));
+      });
     });
 
     describe("survey import namespace", () => {
       test("scopes an idempotency key to the user who sent it", () => {
         expect(createCacheKey.surveyImport.idempotency("user-1", "abc123")).toBe(
           "fb:survey_import:user-1:idempotency:abc123"
+        );
+      });
+    });
+
+    describe("feedback source namespace", () => {
+      test("keys a historical import's progress by its job id", () => {
+        expect(createCacheKey.feedbackSource.importProgress("job-1")).toBe(
+          "fb:feedback_source_import:job-1:progress"
         );
       });
     });

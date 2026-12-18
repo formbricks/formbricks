@@ -93,27 +93,25 @@ describe.each(operationIds)("operation %s", (operationId) => {
   test.each(["query", "path"] as const)("its %s parameters match the contract", (location) => {
     const spec = parametersAsObjectSchema(bundle, operationId, location);
     const schema = exports.get(`z${pascal(operationId)}${location === "query" ? "Query" : "Path"}`);
-    if (!spec) {
-      expect(schema).toBeUndefined();
-      return;
-    }
-    expect(schema).toBeDefined();
-    if (schema) expect(diffAgainstSpec(bundle, spec, schema)).toEqual([]);
+    // No parameters in this location means no generated schema; otherwise one that matches the spec.
+    const diffs = spec && schema ? diffAgainstSpec(bundle, spec, schema) : [];
+    expect({ generated: schema !== undefined, diffs }).toEqual({ generated: spec !== undefined, diffs: [] });
   });
 
   test("its request body is the referenced component, or matches the contract", () => {
     const spec = requestBodySchema(bundle, operationId);
     const schema = exports.get(`z${pascal(operationId)}Body`);
-    if (spec === undefined) {
-      expect(schema).toBeUndefined();
-      return;
-    }
     const ref =
       isJsonObject(spec) && typeof spec.$ref === "string" ? schemaNameFromRef(spec.$ref) : undefined;
     // A referenced body is the component itself — the same instance — so the component diff covers it.
-    if (ref) expect(schema).toBe(components.get(ref));
-    else if (schema) expect(diffAgainstSpec(bundle, spec, schema)).toEqual([]);
-    else expect.unreachable(`no generated body for ${operationId}`);
+    const isComponent = ref === undefined || schema === components.get(ref);
+    const diffs =
+      spec !== undefined && ref === undefined && schema ? diffAgainstSpec(bundle, spec, schema) : [];
+    expect({ generated: schema !== undefined, isComponent, diffs }).toEqual({
+      generated: spec !== undefined,
+      isComponent: true,
+      diffs: [],
+    });
   });
 });
 

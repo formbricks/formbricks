@@ -159,7 +159,7 @@ export const SingleResponseCard = ({
         <DeleteDialog
           open={deleteDialogOpen}
           setOpen={setDeleteDialogOpen}
-          deleteWhat={t("common.response")}
+          deleteWhat={t("common.mid_sentence.response")}
           onDelete={handleDeleteResponse}
           isDeleting={isDeleting}
           text={t("workspace.surveys.responses.delete_response_confirmation")}>

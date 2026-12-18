@@ -1,5 +1,6 @@
 import { DelayedError, WaitingError } from "bullmq";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { ZodError } from "zod";
 import { JOB_NAMES } from "./constants";
 import { type JobPutBack, putJobBackFirst, putJobBackLater } from "./contracts";
 import { getBackgroundJobDefinition } from "./definitions";
@@ -149,6 +150,44 @@ describe("@formbricks/jobs processor registry", () => {
       }),
       "BullMQ workflow run processor override is not registered"
     );
+  });
+
+  test("registers the historical feedback import job, which fails fast until the app wires its handler", async () => {
+    const data = {
+      feedbackSourceId: "cm8cmpnjj000108jfdr9fsrc1",
+      surveyId: "cm8cmpnjj000108jfdr9srvy1",
+      workspaceId: "cm8cmpnjj000108jfdr9wksp1",
+    };
+
+    expect(ONE_SHOT_JOB_NAMES.feedbackSourceImport).toBe(JOB_NAMES.feedbackSourceImport);
+    await expect(
+      processJob({
+        attemptsMade: 0,
+        data,
+        id: "job-import",
+        name: JOB_NAMES.feedbackSourceImport,
+        opts: { attempts: 3 },
+        queueName: "background-jobs",
+      } as never)
+    ).rejects.toThrow("BullMQ feedback source import processor override missing");
+
+    expect(mockError).toHaveBeenCalledWith(
+      expect.objectContaining({ ...data, jobId: "job-import", jobName: JOB_NAMES.feedbackSourceImport }),
+      "BullMQ feedback source import processor override is not registered"
+    );
+  });
+
+  test("rejects a historical feedback import job without all three ids", async () => {
+    await expect(
+      processJob({
+        attemptsMade: 0,
+        data: { feedbackSourceId: "cm8cmpnjj000108jfdr9fsrc1", surveyId: "cm8cmpnjj000108jfdr9srvy1" },
+        id: "job-import",
+        name: JOB_NAMES.feedbackSourceImport,
+        opts: { attempts: 3 },
+        queueName: "background-jobs",
+      } as never)
+    ).rejects.toThrow(ZodError);
   });
 
   test("fails fast for the unimplemented webhook delivery processor without logging the payload", async () => {
@@ -343,6 +382,7 @@ describe("@formbricks/jobs processor registry", () => {
 
   // One factory backs every recurring fallback, so they are covered together.
   test.each([
+    [JOB_NAMES.taxonomyContextDelivery, "taxonomy context delivery"],
     [JOB_NAMES.authzedProjectionDelivery, "AuthZed projection delivery"],
     [JOB_NAMES.authzedReconciliationAudit, "AuthZed reconciliation audit"],
     [JOB_NAMES.authzedSurveyAudit, "AuthZed survey audit"],
@@ -410,7 +450,7 @@ describe("@formbricks/jobs processor registry", () => {
         opts: { attempts: 3 },
         queueName: "background-jobs",
       } as never)
-    ).rejects.toThrow();
+    ).rejects.toThrow(ZodError);
 
     expect(mockWarn).not.toHaveBeenCalled();
   });

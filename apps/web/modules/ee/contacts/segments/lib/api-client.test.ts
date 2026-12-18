@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { jsonResponse as json, routeFetch } from "@/modules/api/lib/hook-test-utils";
+import { jsonResponse as json, requestJsonBody, routeFetch } from "@/modules/api/lib/hook-test-utils";
 import { V3ApiError } from "@/modules/api/lib/v3-client";
 import {
   attachSurveySegment,
@@ -7,6 +7,7 @@ import {
   createSegment,
   deleteSegment,
   getContactAttributeKeyValues,
+  getSegment,
   listSegmentFilterSurveys,
   resetSurveySegment,
   updateSegment,
@@ -31,7 +32,7 @@ const resource = {
 };
 const segment = { ...resource, createdAt: new Date(ISO), updatedAt: new Date(ISO) };
 
-const sentBody = () => JSON.parse(String(vi.mocked(global.fetch).mock.calls[0][1]?.body));
+const sentBody = () => requestJsonBody(vi.mocked(global.fetch).mock.calls[0][1]);
 
 describe("segments API client", () => {
   beforeEach(() => {
@@ -40,6 +41,14 @@ describe("segments API client", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  test("GETs a segment as the edit modal opens it, naming the workspace, with dates (ENG-7539)", async () => {
+    routeFetch({
+      [`GET /api/internal/segments/${SEGMENT_ID}?workspaceId=${WORKSPACE_ID}`]: [json({ data: resource })],
+    });
+
+    expect(await getSegment(SEGMENT_ID, WORKSPACE_ID)).toEqual(segment);
   });
 
   test("POSTs a segment, leaving out an empty survey id, and answers it with dates", async () => {

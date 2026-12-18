@@ -52,7 +52,7 @@ vi.mock("./guard-permissions", () => ({
 // annotations under test do not depend on them.
 vi.mock("@/app/api/v3/responses/lib/operations", () => ({}));
 vi.mock("@/app/api/v3/responses/lib/validate-operations", () => ({}));
-vi.mock("@/app/api/v3/tags/lib/operations", () => ({}));
+vi.mock("@/app/api/internal/tags/lib/operations", () => ({}));
 
 /** A tool named with one of these verbs overwrites or removes something. */
 const DESTRUCTIVE_VERBS = [
@@ -109,6 +109,8 @@ const loadRegistrations = async (): Promise<TRegistration[]> => {
   (await import("./member-attributes")).registerMemberAttributeTools(server);
   (await import("./contact-directories")).registerContactDirectoryTools(server);
   (await import("./access-settings")).registerAccessSettingsTools(server);
+  (await import("./knowledge-graphs")).registerKnowledgeGraphTools(server);
+  (await import("./taxonomy")).registerTaxonomyTools(server);
   (await import("./invites")).registerSurveyInviteTools(server);
   (await import("./brand-kits")).registerBrandKitTools(server);
   return registrations;

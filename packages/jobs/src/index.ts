@@ -24,17 +24,20 @@ export {
   upsertRecurringTestLogJobSchedule,
 } from "./queue";
 export { processAttachmentExportJob } from "./processors/attachment-export";
+export { processFeedbackSourceImportJob } from "./processors/feedback-source-import";
 export { processResponsePipelineJob } from "./processors/response-pipeline";
 export { processTestLogJob } from "./processors/test-log";
 export { processWebhookDeliveryJob } from "./processors/webhook-delivery";
 export { processWorkflowRunJob } from "./processors/workflow-run";
 export { processWorkflowHttpRequestDeliveryJob } from "./processors/workflow-http-request-delivery";
+export { JOBS_QUEUE_NAMES } from "./constants";
+export type { TJobsQueueName } from "./constants";
 export { openJobsUpgradeQueue } from "./upgrade";
 export type { JobsUpgradeQueue } from "./upgrade";
 export { startJobsRuntime } from "./runtime";
 export type { JobsQueueHandle, RecurringJobHandle } from "./queue";
 export type { TRecurringJobKey } from "./recurring";
-export type { JobsRuntimeHandle, JobsRuntimeOptions } from "./runtime";
+export type { JobsRuntimeHandle, JobsRuntimeOptions, JobsRuntimeWorkerEventHooks } from "./runtime";
 export type { TRecurringBackgroundJobSchedule } from "./schedules";
 export {
   ZAttachmentExportJobData,
@@ -42,6 +45,7 @@ export {
   ZCreativeStatsFlushJobData,
   ZDataRetentionSweepJobData,
   ZDeletionCleanupDrainJobData,
+  ZFeedbackSourceImportJobData,
   ZGlobalScopeJobData,
   ZResponsePipelineEvent,
   ZResponsePipelineJobData,
@@ -62,6 +66,7 @@ export type {
   TCreativeStatsFlushJobData,
   TDataRetentionSweepJobData,
   TDeletionCleanupDrainJobData,
+  TFeedbackSourceImportJobData,
   TGlobalScopeJobData,
   TResponsePipelineEvent,
   TResponsePipelineJobData,
