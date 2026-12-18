@@ -1,4 +1,4 @@
-import { FILE_PICK_EVENT } from "@/lib/constants";
+import { FILE_LIMIT, FILE_PICK_EVENT } from "@/lib/constants";
 
 const DATA_URL_PREFIX = /^data:[^,]*,/;
 
@@ -25,10 +25,13 @@ const toFile = (entry: unknown): File | null => {
   return new File([bytes], name, { type: typeof type === "string" ? type : "" });
 };
 
-/** The files in a `formbricks:onFilePick` event's `detail`, skipping malformed entries. */
+/**
+ * The files in a `formbricks:onFilePick` event's `detail`, skipping malformed entries. Entries past
+ * FILE_LIMIT are not read: no answer holds more, so decoding them is wasted work.
+ */
 export const filesFromNativePick = (detail: unknown): File[] => {
   if (!Array.isArray(detail)) return [];
-  return detail.flatMap((entry: unknown) => {
+  return detail.slice(0, FILE_LIMIT).flatMap((entry: unknown) => {
     const file = toFile(entry);
     return file ? [file] : [];
   });
@@ -44,6 +47,7 @@ interface TSubscriber {
   onFiles: (files: File[]) => void;
 }
 
+// Module-wide, so two surveys on one page share them: the tap decides which element takes the files.
 const subscribers: TSubscriber[] = [];
 let claimedSubscriber: TSubscriber | null = null;
 

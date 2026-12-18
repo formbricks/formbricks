@@ -4,6 +4,7 @@ import { FileUpload, type UploadedFile } from "@formbricks/survey-ui";
 import { FILE_UPLOAD_ERROR_NAMES } from "@formbricks/types/errors";
 import { type TResponseData, type TResponseTtc } from "@formbricks/types/responses";
 import type { TSurveyFileUploadElement } from "@formbricks/types/surveys/elements";
+import { FILE_LIMIT } from "@/lib/constants";
 import { prepareFilesForUpload } from "@/lib/file-upload-selection";
 import { getLocalizedValue } from "@/lib/i18n";
 import { type TNativeFilePickSubscription, subscribeToNativeFilePick } from "@/lib/native-file-pick";
@@ -24,8 +25,6 @@ interface FileUploadElementProps {
   currentElementId: string;
   errorMessage?: string;
 }
-
-const FILE_LIMIT = 25;
 
 export function FileUploadElement({
   element,

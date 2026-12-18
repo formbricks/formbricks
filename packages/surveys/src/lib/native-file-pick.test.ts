@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { FILE_PICK_EVENT } from "./constants";
+import { FILE_LIMIT, FILE_PICK_EVENT } from "./constants";
 import { prepareFilesForUpload } from "./file-upload-selection";
 import {
   type TNativeFilePickSubscription,
@@ -185,6 +185,21 @@ describe("filesFromNativePick", () => {
 
     expect(file.name).toBe("scan.pdf");
     expect(file.type).toBe("");
+  });
+
+  test("reads no more entries than a File Upload question takes, so a huge event isn't decoded", () => {
+    const entries = Array.from({ length: FILE_LIMIT + 5 }, (_, index) => ({
+      name: `IMG_${index}.jpg`,
+      type: "image/jpeg",
+      base64: "aGVsbG8=",
+    }));
+    const atob = vi.spyOn(globalThis, "atob");
+
+    const files = filesFromNativePick(entries);
+
+    expect(FILE_LIMIT).toBe(25);
+    expect(files.map((file) => file.name)).toEqual(entries.slice(0, 25).map((entry) => entry.name));
+    expect(atob).toHaveBeenCalledTimes(25);
   });
 
   test("returns no files when the event carries no list", () => {
