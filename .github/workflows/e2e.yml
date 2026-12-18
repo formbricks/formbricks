@@ -174,8 +174,10 @@ jobs:
             rustfs/rc:v0.1.36@sha256:ab024bfebee49a750ce886b4c70963ccd9ddaa03f491704a90710641d7a26699 \
             /tmp/rustfs-init.sh
 
-      # Only the web dependencies come from main. Build the E2E app on this runner.
-      - uses: ./.github/actions/restore-package-builds
+      # The checked-out PR head may predate this optional action. Older heads build from scratch.
+      - name: Restore package builds for the web app
+        if: hashFiles('.github/actions/restore-package-builds/action.yml') != ''
+        uses: ./.github/actions/restore-package-builds
         with:
           cache-scope: web
 
