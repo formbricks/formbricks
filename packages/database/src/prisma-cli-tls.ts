@@ -6,7 +6,6 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { logger } from "@formbricks/logger";
 import {
-  SSLACCEPT_CONFLICT_MESSAGE,
   type TConnectionUrlParts,
   hasConflictingValues,
   joinConnectionUrl,
@@ -115,12 +114,13 @@ const assertKnownTlsValues = (params: URLSearchParams, urlMode: string | undefin
     // libpq rejects an empty sslmode; pg reads every empty TLS value as unset, while Prisma reads some of them.
     if (params.getAll(name).includes("")) {
       throw new PrismaCliTlsConfigError(
-        `${name} is empty in the database URL; give it a value or remove it.`
+        `${name} is empty in the database URL; give it a value or remove it.`,
+        "emptyTlsParameter"
       );
     }
   }
   if (hasConflictingValues(params, "sslaccept")) {
-    throw new PrismaCliTlsConfigError(SSLACCEPT_CONFLICT_MESSAGE);
+    throw PrismaCliTlsConfigError.withHint("conflictingSslAccept");
   }
   assertKnownSslMode(urlMode, "unsupportedUrlSslMode");
   const ssl = lastParam(params, "ssl");
@@ -158,7 +158,8 @@ const readTlsRequest = (params: URLSearchParams, env: NodeJS.ProcessEnv): TTlsRe
   if (sslRootCert === SYSTEM_ROOT_CERT && configuredMode !== undefined && configuredMode !== VERIFY_FULL) {
     const source = urlMode === undefined ? "PGSSLMODE" : "the database URL";
     throw new PrismaCliTlsConfigError(
-      `sslrootcert=system requires sslmode=verify-full, but ${source} sets sslmode=${configuredMode}.`
+      `sslrootcert=system requires sslmode=verify-full, but ${source} sets sslmode=${configuredMode}.`,
+      "systemRootCertRequiresVerifyFull"
     );
   }
 
@@ -195,7 +196,8 @@ const mergeEnvMode = (
   if (fromEnv < fromUrl) {
     throw new PrismaCliTlsConfigError(
       `PGSSLMODE=${envMode} would make migrations weaker than the TLS that the other settings in the database URL ` +
-        "ask for; set sslmode in the database URL instead."
+        "ask for; set sslmode in the database URL instead.",
+      "weakerEnvSslMode"
     );
   }
   return fromEnv > fromUrl ? envMode : urlImplied;

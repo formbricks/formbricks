@@ -274,7 +274,8 @@ are under "API Design", caps on what a caller sends under "Input Limits", and te
   never its message. A message can carry prompts, file text, OAuth codes or respondent answers, so a new
   `logger.*({ error })` on a path that handles such content is a finding. The pre-commit hook fails a new
   raw log inside a `catch` (`formbricks/loggable-error`); review still catches the ones it cannot see,
-  such as an error passed to a helper that logs it.
+  such as an error passed to a helper that logs it. The migration runner may append a fixed diagnostic from
+  `PrismaCliTlsConfigError.logHint` through `failureSummary`.
 
 ## Performance in Review
 
