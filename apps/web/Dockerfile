@@ -9,7 +9,7 @@
 # releases (a new .nvmrc version), not as OS package upgrades. Node trusts its bundled list, not the OS
 # store; that list also blocks the compromised eMudhra intermediates (ENG-4065), and NODE_EXTRA_CA_CERTS
 # adds private CAs on top.
-FROM node:26.15.0-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS base
+FROM node:26.15.1-trixie-slim@sha256:733cc443cf6497f7bbaa3e522c0367f36a806b53713eae68cbc28bfbc5e8849b AS base
 
 # The runtime gets only the node binary: no npm, npx, corepack or yarn. libatomic1 is the one library the
 # binary links that Debian's slim image lacks. Prisma's schema engine, which runs the migrations, is a
@@ -29,7 +29,7 @@ RUN apt-get update \
 COPY --from=base /usr/local/bin/node /usr/local/bin/node
 # The official image drops Node's license file, which redistributing the binary requires.
 ADD --checksum=sha256:8e603aa87c70d36e497004f0dec63111511cb61b7d65ace12e10ea791599286c \
-    https://raw.githubusercontent.com/nodejs/node/v26.15.0/LICENSE /usr/local/share/doc/node/LICENSE
+    https://raw.githubusercontent.com/nodejs/node/v26.15.1/LICENSE /usr/local/share/doc/node/LICENSE
 RUN chmod 644 /usr/local/share/doc/node/LICENSE
 COPY apps/web/scripts/docker/verify-runtime.mjs /tmp/verify-runtime.mjs
 RUN node /tmp/verify-runtime.mjs && rm /tmp/verify-runtime.mjs
