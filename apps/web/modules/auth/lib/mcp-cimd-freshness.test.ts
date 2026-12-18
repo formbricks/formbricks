@@ -6,7 +6,7 @@ const isRecent = (date: string | null) => Math.abs(Date.now() - Date.parse(date 
 const URL_ = "https://vscode.dev/oauth/client-metadata.json";
 
 const through = async (response: Response) => {
-  const wrapped = withMinimumDocumentFreshness(async () => response);
+  const wrapped = withMinimumDocumentFreshness(() => Promise.resolve(response));
   return wrapped(URL_, {});
 };
 
@@ -25,6 +25,7 @@ describe("withMinimumDocumentFreshness", () => {
     ["s-maxage=60, max-age=3600", {}],
     ["max-age=600", { age: "400" }],
     ["max-age=600, max-age=600", {}],
+    [`max-age=${MIN_DOCUMENT_FRESHNESS_SECONDS}`, {}],
     ["max-age=99999999999999999999", {}],
     ["max-age=abc", {}],
     [", , max-age=60", {}],
@@ -49,7 +50,7 @@ describe("withMinimumDocumentFreshness", () => {
   });
 
   test.each([
-    [{ "cache-control": `public, max-age=${MIN_DOCUMENT_FRESHNESS_SECONDS}` }],
+    [{ "cache-control": `public, ${FLOOR}` }],
     [{ "cache-control": "no-transform, max-age=3600, s-maxage=3600" }],
     [{ "cache-control": "max-age=3600", age: "100" }],
     [{ "cache-control": "max-age=3600", date: new Date().toUTCString() }],
@@ -118,9 +119,9 @@ describe("withMinimumDocumentFreshness", () => {
   test("hands the request to the wrapped transport unchanged", async () => {
     const seen: unknown[] = [];
     const init = { headers: new Headers({ accept: "application/json" }), redirect: "manual" as const };
-    const wrapped = withMinimumDocumentFreshness(async (input, requestInit) => {
+    const wrapped = withMinimumDocumentFreshness((input, requestInit) => {
       seen.push(input, requestInit);
-      return respond({});
+      return Promise.resolve(respond({}));
     });
 
     await wrapped(URL_, init);

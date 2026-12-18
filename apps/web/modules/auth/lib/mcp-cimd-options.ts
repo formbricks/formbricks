@@ -17,7 +17,7 @@ type TFetchClientMetadataResource = CimdOptions["fetchClientMetadataResource"];
  * non-public address, pinning the connection and refusing redirects cannot be done by wrapping `fetch`
  * (the plugin's own warning on `CimdOptions.fetchClientMetadataResource`).
  *
- * What the plugin enforces on its own, verified against 1.7.30 and pinned by mcp-cimd.test.ts: an https
+ * What the plugin enforces on its own, verified against 1.7.30 and pinned by mcp-cimd-*.test.ts: an https
  * `client_id` with a path and no credentials, fragment or dot segment, on a public host; a 5 s timeout; a
  * 5 KB body cap; a JSON content type; a `client_id` equal to the document's URL; no symmetric client
  * authentication; no back-channel logout; PKCE; per-client, per-origin and global fetch budgets; and a

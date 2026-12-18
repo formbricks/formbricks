@@ -13,8 +13,9 @@ type TFetchClientMetadataResource = CimdOptions["fetchClientMetadataResource"];
  */
 export const MIN_DOCUMENT_FRESHNESS_SECONDS = 300;
 
-// One second over the floor: the `Date` set below has one-second granularity.
-const FLOOR_CACHE_CONTROL = `max-age=${MIN_DOCUMENT_FRESHNESS_SECONDS + 1}`;
+// One second over the floor: `Date` has one-second granularity, and the plugin measures age a moment later.
+const FLOOR_SECONDS = MIN_DOCUMENT_FRESHNESS_SECONDS + 1;
+const FLOOR_CACHE_CONTROL = `max-age=${FLOOR_SECONDS}`;
 
 /** Cache-Control parsed exactly as the plugin parses it (`parseCacheControl` in @better-auth/cimd). */
 const parseCacheControl = (value: string | null) => {
@@ -58,11 +59,11 @@ const isFreshForFloor = (headers: Headers, isRevalidation: boolean): boolean => 
   const { directives, duplicates } = parseCacheControl(headers.get("cache-control"));
   if (directives.has("no-store") || directives.has("private") || directives.has("no-cache")) return false;
   const applicable = directives.has("s-maxage") ? "s-maxage" : "max-age";
-  // No max-age: an Expires date decides, else the plugin's own `metadataRevalidationInterval` (60 minutes).
+  // A 200 without max-age: Expires decides, else the plugin's `metadataRevalidationInterval` (60 minutes).
   if (!directives.has(applicable)) return !isRevalidation && headers.get("expires") === null;
   const maxAge = duplicates.has(applicable) ? null : parseSeconds(directives.get(applicable));
   if (maxAge === null) return false;
-  return maxAge - currentAgeSeconds(headers) >= MIN_DOCUMENT_FRESHNESS_SECONDS;
+  return maxAge - currentAgeSeconds(headers) >= FLOOR_SECONDS;
 };
 
 /**
