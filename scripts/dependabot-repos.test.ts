@@ -324,20 +324,41 @@ describe("syncing every repository", () => {
     unstubGated();
   });
 
+  test("a Done js backport is replaced while release/5.3 still resolves the version", async () => {
+    const done = {
+      id: "b-js",
+      identifier: "ENG-50",
+      title: "Backport to js release/5.3: [Dependabot js#7] ws — x",
+      description: "- **Dependabot alerts:** js#7",
+      state: { id: "d", name: "Done", type: "completed" },
+      parent: { id: "id-0" },
+    };
+    const linear = linearWith(["[Dependabot js#7] ws — x"], [done]);
+    stubGated("js", "5.3.0", linear);
+
+    const counts = await syncRepository(config("formbricks/js"), "lin", "gh");
+
+    expect(counts).toMatchObject({ held: 1, backportsOpened: 1, failed: 0 });
+    const description = String(linear.createInputs[0].description);
+    expect(description).toContain("- **Dependabot alerts:** js#7");
+    expect(description).toContain("- **Replaces:** ENG-50, closed as Done");
+    unstubGated();
+  });
+
   test("formbricks keeps its bare sub-ticket title, the backport label and the deployed-image text", async () => {
     const linear = linearWith(["[Dependabot #7] ws — x"]);
-    const gated = stubGated("formbricks", "6.2.7", linear);
+    const gated = stubGated("formbricks", "6.3.0", linear);
 
     const counts = await syncRepository(config(gated.repo), "lin", "gh", {
       now: new Date("2026-12-21T12:00:00Z"),
     });
 
     expect(counts).toMatchObject({ held: 1, backportsOpened: 1, failed: 0 });
-    expect(gated.branches()).toEqual(["release/6.2", "release/6.1", "release/6.0"]);
-    expect(linear.created).toEqual(["Backport to release/6.2: [Dependabot #7] ws — x"]);
-    expect(linear.labelQueries).toEqual(["backport-6.2", "security", "High"]);
+    expect(gated.branches()).toEqual(["release/6.3", "release/6.2", "release/6.1", "release/6.0"]);
+    expect(linear.created).toEqual(["Backport to release/6.3: [Dependabot #7] ws — x"]);
+    expect(linear.labelQueries).toEqual(["backport-6.3", "security", "High"]);
     expect(linear.createInputs[0]).toMatchObject({
-      labelIds: ["label:backport-6.2", "label:security", "label:High"],
+      labelIds: ["label:backport-6.3", "label:security", "label:High"],
     });
     const description = String(linear.createInputs[0].description);
     expect(description).toContain("Hygiene backport for [ENG-0]");
@@ -347,11 +368,11 @@ describe("syncing every repository", () => {
   });
 
   test("a line past its end date is not read by the sync", async () => {
-    const gated = stubGated("formbricks", "6.2.7", linearWith(["[Dependabot #7] ws — x"]));
+    const gated = stubGated("formbricks", "6.3.0", linearWith(["[Dependabot #7] ws — x"]));
 
     await syncRepository(config(gated.repo), "lin", "gh", { now: new Date("2026-12-22T00:00:00Z") });
 
-    expect(gated.branches()).toEqual(["release/6.2", "release/6.1"]);
+    expect(gated.branches()).toEqual(["release/6.3", "release/6.2", "release/6.1"]);
     unstubGated();
   });
 

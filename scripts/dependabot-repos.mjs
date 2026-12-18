@@ -7,8 +7,9 @@ import { FETCH_TIMEOUT_MS, GITHUB_API_ORIGIN } from "./release-line-gate.mjs";
 // sub-ticket's text as information, never labelled or held. `supportedUntil` is the last day (UTC) the
 // line gets fixes, from its changelog entry in docs/platform/changelog.mdx; null means no end is known.
 // A line past its date is not read (supportedOlderLines), so the list never has to be edited on the day.
-// When a new minor ships, add the newly deployed minor's predecessor (5.4 left 26 Nov 2026).
+// When a new minor ships, add the newly deployed minor's predecessor (6.2 when 6.3 shipped, 16 Dec 2026).
 const OLDER_SUPPORTED_LINES = [
+  { branch: "release/6.2", supportedUntil: "2027-02-13" },
   { branch: "release/6.1", supportedUntil: "2027-01-19" },
   { branch: "release/6.0", supportedUntil: "2026-12-21" },
 ];
@@ -66,7 +67,7 @@ const shortName = (config) => config.repo.split("/")[1];
 
 const ticketStemFor = (config) => `[Dependabot ${config.bareTitlePrefix ? "" : shortName(config)}#`;
 
-// How the gate shapes this repository's backport sub-ticket (see PRODUCT_BACKPORT in release-line-gate).
+// How the gate shapes this repository's backport sub-ticket (see PRODUCT_BACKPORT in backport-description).
 function backportShapeFor(config) {
   return {
     repoName: config.bareTitlePrefix ? null : shortName(config),

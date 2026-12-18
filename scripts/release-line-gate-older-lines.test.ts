@@ -1,9 +1,8 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { PRODUCT_BACKPORT, backportDescription } from "./backport-description.mjs";
 import { OLDER_SUPPORTED_LINES, supportedOlderLines } from "./dependabot-repos.mjs";
 import { alert, json, lockfile, releaseLine, withOlder } from "./dependabot-to-linear.fixtures";
 import {
-  PRODUCT_BACKPORT,
-  backportDescription,
   loadReleaseLine,
   mergedOlderExposures,
   olderLineExposures,
@@ -107,18 +106,19 @@ describe("loadReleaseLine reads the older lines", () => {
 });
 
 describe("older supported lines list", () => {
-  test("names 6.1 and 6.0 with their end dates, without out-of-support 5.4", () => {
+  test("names 6.2, 6.1 and 6.0 with their end dates, without out-of-support 5.4", () => {
     expect(OLDER_SUPPORTED_LINES).toEqual([
+      { branch: "release/6.2", supportedUntil: "2027-02-13" },
       { branch: "release/6.1", supportedUntil: "2027-01-19" },
       { branch: "release/6.0", supportedUntil: "2026-12-21" },
     ]);
   });
 
   test.each([
-    ["the day before its end date", "2026-12-20T23:59:59Z", ["release/6.1", "release/6.0"]],
-    ["on its end date", "2026-12-21T23:59:59Z", ["release/6.1", "release/6.0"]],
-    ["the day after its end date", "2026-12-22T00:00:00Z", ["release/6.1"]],
-    ["after every end date", "2027-01-20T00:00:00Z", []],
+    ["the day before its end date", "2026-12-20T23:59:59Z", ["release/6.2", "release/6.1", "release/6.0"]],
+    ["on its end date", "2026-12-21T23:59:59Z", ["release/6.2", "release/6.1", "release/6.0"]],
+    ["the day after its end date", "2026-12-22T00:00:00Z", ["release/6.2", "release/6.1"]],
+    ["after every end date", "2027-02-14T00:00:00Z", []],
   ])("a line is read %s", (_name, now, branches) => {
     expect(supportedOlderLines(OLDER_SUPPORTED_LINES, new Date(now))).toEqual(branches);
   });

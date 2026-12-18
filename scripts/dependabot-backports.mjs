@@ -1,5 +1,6 @@
 // Backport sub-tickets of the release-line gate: which backports are a package's, and create, hold,
 // close or skip one for the deployed line. Split from dependabot-to-linear.mjs, which drives the sync.
+import { backportAlertRefs, backportDescription } from "./backport-description.mjs";
 import { titlePrefixFor } from "./dependabot-repos.mjs";
 import {
   LINEAR_TODO_STATE_ID,
@@ -10,8 +11,6 @@ import {
   setIssueState,
 } from "./linear-issues.mjs";
 import {
-  backportAlertRefs,
-  backportDescription,
   backportLabelFor,
   backportTitleFor,
   isBackportFor,

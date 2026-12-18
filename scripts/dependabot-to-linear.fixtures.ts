@@ -127,7 +127,9 @@ const ticketIndexPage = (tickets: NonNullable<Stub["tickets"]>, query: string, v
     if (!query.includes(` ${field} `)) throw new Error(`ticket index does not select ${field}`);
   }
   // `Needs Human` on a ticket decides the backport's label: unread labels must fail, not read as none.
-  if (!query.includes("labels { nodes { name } }")) throw new Error("ticket index does not select labels");
+  // A nested connection without `first` costs 50x in Linear's complexity score: 250 tickets would pass the cap.
+  if (!query.includes('labels(filter: { name: { eq: "Needs Human" } }, first: 1) { nodes { name } }'))
+    throw new Error("ticket index does not read Needs Human with a bounded label page");
   const found = Object.values(tickets);
   if (found.includes("fail")) return json({ errors: [{ message: "index boom" }] });
   const nodes = found.filter(Boolean);
