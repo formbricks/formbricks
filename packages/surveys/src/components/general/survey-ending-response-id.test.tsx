@@ -215,6 +215,24 @@ describe("Response ID on endings", () => {
     expect(onOpenExternalURL.mock.calls).toStrictEqual([["https://example.com/thanks?rid=none"]]);
   });
 
+  test("a redirect URL that is unsafe until the ID arrives redirects once the ID makes it valid", async () => {
+    const create = deferred<{ ok: true; data: { id: string } }>();
+    api.createResponse.mockReturnValueOnce(create.promise);
+    // Without the ID the URL resolves to `https://`, which the safety check refuses.
+    const unsafeUntilId = { ...redirectEnding, url: "https://#recall:responseId/fallback:#" };
+    const props = live({ getSetIsResponseSendingFinished: undefined });
+    renderSurvey(oneQuestion(unsafeUntilId), props);
+
+    await answerAndFinish();
+    await waitFor(() => expect(api.createResponse).toHaveBeenCalled());
+    expect(props.onOpenExternalURL).not.toHaveBeenCalled();
+
+    create.resolve({ ok: true, data: { id: "response-late" } });
+
+    await waitFor(() => expect(props.onOpenExternalURL).toHaveBeenCalledWith("https://response-late"));
+    expect(props.onOpenExternalURL).toHaveBeenCalledTimes(1);
+  });
+
   test("an ending shown before the ID arrives renders the fallback, then the late ID", async () => {
     const create = deferred<{ ok: true; data: { id: string } }>();
     api.createResponse.mockReturnValueOnce(create.promise);

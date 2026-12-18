@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "preact/hooks";
+import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { useTranslation } from "react-i18next";
 import { isSafeLinkUrl } from "@formbricks/survey-ui";
 import { type TJsWorkspaceStateSurvey } from "@formbricks/types/js";
@@ -10,6 +10,7 @@ import { Headline } from "@/components/general/headline";
 import { LoadingSpinner } from "@/components/general/loading-spinner";
 import { Subheader } from "@/components/general/subheader";
 import { ScrollableContainer } from "@/components/wrappers/scrollable-container";
+import { createEndingRedirects } from "@/lib/ending-redirect";
 import { getLocalizedValue } from "@/lib/i18n";
 import { getI18nLanguage } from "@/lib/i18n-utils";
 import { replaceRecallInfo } from "@/lib/recall";
@@ -133,24 +134,19 @@ export function EndingCard({
     }
   }, [endingCard, isOfflineWithPending, isRedirectDisabled, processAndRedirect]);
 
-  // The auto-redirect fires once per ending. The effect below re-runs whenever the recall map changes,
-  // and the response ID can arrive after the redirect already left with its fallback (ENG-6864): a
-  // second navigation would hand the respondent to the target twice. Keyed by ending id, because this
-  // card is not remounted when another ending takes its place, and that ending must still redirect.
-  // Recorded only once a safe URL is dispatched: a URL the safety check refuses until the ID arrives
-  // (`https://#recall:responseId/fallback:#`) must still redirect when the ID makes it valid.
-  const autoRedirectedEndingIdRef = useRef<string | null>(null);
+  // Each ending auto-redirects at most once, however often the recall map changes (ENG-6864).
+  const [endingRedirects] = useState(createEndingRedirects);
 
   useEffect(() => {
     if (
       isCurrent &&
-      autoRedirectedEndingIdRef.current !== endingCard.id &&
       !isRedirectDisabled &&
       endingCard.type === "redirectToUrl" &&
       endingCard.url &&
       isResponseSendingFinished
     ) {
-      if (processAndRedirect(endingCard.url)) autoRedirectedEndingIdRef.current = endingCard.id;
+      const url = endingCard.url;
+      endingRedirects.redirectOnce(endingCard.id, () => processAndRedirect(url));
     }
 
     const handleEnter = (e: KeyboardEvent) => {
@@ -170,6 +166,7 @@ export function EndingCard({
     };
   }, [
     endingCard,
+    endingRedirects,
     handleSubmit,
     isCurrent,
     isRedirectDisabled,
