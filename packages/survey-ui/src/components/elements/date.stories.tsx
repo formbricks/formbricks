@@ -1,4 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react";
+import * as dateFnsLocales from "date-fns/locale";
+import { ON_DEMAND_DATE_FNS_LOCALE_KEYS } from "../../lib/date-fns-locale-keys";
+import { registerDateFnsLocale } from "../../lib/locale";
 import {
   type BaseStylingOptions,
   type InputLayoutStylingOptions,
@@ -9,6 +12,12 @@ import {
   surveyStylingArgTypes,
 } from "../../lib/story-helpers";
 import { DateElement, type DateElementProps } from "./date";
+
+// Only English is bundled: the survey runtime loads the others on demand. Storybook has no runtime to
+// load them, so the stories register every locale the `locale` control offers up front.
+for (const key of ON_DEMAND_DATE_FNS_LOCALE_KEYS) {
+  registerDateFnsLocale(key, dateFnsLocales[key]);
+}
 
 type StoryProps = DateElementProps &
   Partial<BaseStylingOptions & Pick<InputLayoutStylingOptions, "inputBorderRadius">> &

@@ -15,8 +15,8 @@ export const typescriptOverrides: OxlintOverride[] = [
       // 1,446, nearly all in tests.
       "typescript/no-unsafe-member-access": "off",
       // 394 when counted, nearly all in tests. Source files (ENG-7873), tests under modules/
-      // (ENG-7874) and tests outside modules/ and app/api/ (ENG-7875) enforce it in the overrides
-      // below; modules/ee/ tests are ENG-8011, app/api/ tests ENG-8012.
+      // (ENG-7874) and tests outside modules/ (ENG-7875, ENG-8012) enforce it in the overrides
+      // below. Tests in modules/ee/ (ENG-8011) and app/api/internal/ remain.
       "typescript/no-unsafe-return": "off",
       // 226.
       "typescript/no-unsafe-argument": "off",
@@ -32,6 +32,16 @@ export const typescriptOverrides: OxlintOverride[] = [
       // (ENG-7970, ENG-7976, ENG-7977).
       "typescript/prefer-nullish-coalescing": "off",
     },
+  },
+  {
+    // Enforce require-await in v3 tests as the backlog clears (ENG-7998).
+    files: TEST_FILES.map((glob) => `app/api/v3/${glob}`),
+    excludeFiles: [
+      "app/api/v3/{action-classes,brand-kits,charts,contact-attribute-keys,contacts,creatives,dashboards}/**",
+      // 43 sites remain in these three directories.
+      "app/api/v3/{contact-directories,taxonomy,workflows}/**",
+    ],
+    rules: { "typescript/require-await": "error" },
   },
   {
     files: TEST_FILES.map((glob) => `modules/{account,ai,analysis,auth,billing}/${glob}`),
@@ -66,6 +76,14 @@ export const typescriptOverrides: OxlintOverride[] = [
     rules: { "typescript/prefer-nullish-coalescing": "error" },
   },
   {
+    // Enforce require-await in these EE tests while the rest of apps/web still has a backlog (ENG-8002).
+    files: ["**/*.test.{ts,tsx}", "**/__tests__/**", "**/__mocks__/**"].map(
+      (pattern) =>
+        `modules/ee/{ai-translation,analysis,audit-logs,auth,billing,creatives,dashboard-access}/${pattern}`
+    ),
+    rules: { "typescript/require-await": "error" },
+  },
+  {
     // Returning an `any` from a typed signature hides a wrong shape from every caller (ENG-7873).
     // Tests are enforced separately as each group reaches zero.
     files: ["**/*.{ts,tsx,mts,cts}"],
@@ -76,7 +94,7 @@ export const typescriptOverrides: OxlintOverride[] = [
     // An `async` function that neither awaits nor returns a promise wraps a plain value in one for
     // no reason. A stub whose signature requires a promise returns `Promise.resolve(…)`. A hook or
     // handler a library types as async, or a guard that blocks by rejecting, keeps `async` with an
-    // inline disable that says so. The separate override above covers tests by directory.
+    // inline disable that says so. Separate overrides cover tests by directory.
     files: ["**/*.{ts,tsx,mts,cts}"],
     excludeFiles: [...TEST_FILES, "**/playwright/**", "integration/**"],
     rules: { "typescript/require-await": "error" },
@@ -89,10 +107,17 @@ export const typescriptOverrides: OxlintOverride[] = [
     rules: { "typescript/no-unsafe-return": "error" },
   },
   {
-    // The same rule for tests outside `modules/` (ENG-7875). `app/api/` is ENG-8012.
+    // Tests outside modules/ (ENG-7875, ENG-8012). Only app/api/internal/ still has unsafe returns.
     files: TEST_FILES,
-    excludeFiles: ["modules/**", "app/api/**", "**/playwright/**"],
+    excludeFiles: ["modules/**", "app/api/internal/**", "**/playwright/**"],
     rules: { "typescript/no-unsafe-return": "error" },
+  },
+  {
+    // Enforce require-await as each group of tests clears its backlog (ENG-7997).
+    files: TEST_FILES.map(
+      (glob) => `app/api/v3/{brand-kits,charts,contact-attribute-keys,contacts,creatives,dashboards}/${glob}`
+    ),
+    rules: { "typescript/require-await": "error" },
   },
   {
     // A function that returns a value on one path and nothing on another (ENG-7872). `modules/`

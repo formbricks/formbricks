@@ -416,8 +416,6 @@ export async function assertSignupAdmissible(
 
   const { isBootstrapAdmin } = await assertSignupPolicyAllows(inviteToken, inviteMatch, input.setupToken);
 
-  // Formbricks Cloud only: reject personal/free/disposable email domains before any user is created.
-  // Invited users are exempt unless SIGNUP_DOMAIN_CHECK_ON_INVITES is enabled.
   if (await isSignupEmailDomainBlocked(input.email, () => Promise.resolve(inviteMatch === "valid"))) {
     throw new InvalidInputError(SIGNUP_EMAIL_DOMAIN_BLOCKED_ERROR_CODE);
   }

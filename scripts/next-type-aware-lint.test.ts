@@ -33,9 +33,16 @@ const fixtures: Record<string, string> = {
 const fileFor = (rule: string) => `modules/next-type-aware/${rule.split("/")[1]}.ts`;
 const TEST_FILE = "modules/next-type-aware/unbound-method.test.ts";
 const ASYNC_MOCK_FILE = "modules/next-type-aware/require-await.test.ts";
-const REQUIRE_AWAIT_TEST_FILES = ["account", "ai", "analysis", "auth", "billing"].map(
-  (directory) => `modules/${directory}/require-await.test.ts`
-);
+const REQUIRE_AWAIT_TEST_FILES = [
+  "modules/account",
+  "modules/ai",
+  "modules/analysis",
+  "modules/auth",
+  "modules/billing",
+  "modules/ee/audit-logs",
+  "app/api/v3/contacts",
+  "app/api/v3/surveys",
+].map((directory) => `${directory}/require-await.test.ts`);
 
 let results: Record<string, FixtureDiagnostic[]>;
 
