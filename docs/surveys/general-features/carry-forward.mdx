@@ -4,7 +4,7 @@ description: "Offer only the options a respondent picked in an earlier question,
 icon: "arrow-right-to-bracket"
 ---
 
-**Carry forward** fills a question with the options a respondent picked in an earlier one. Each respondent sees only their own picks.
+**Carry forward** fills a question with the options a respondent picked in an earlier one. Each respondent sees only their own picks. A **None** picked in the earlier question is not carried, so add your own option for it if the question needs one.
 
 Use it to narrow a list step by step. For example:
 
@@ -28,13 +28,13 @@ The earlier question's options now come first in the list.
 ## How carried options behave
 
 * Each carried option is tagged **From** and the earlier question's code, and is shown only if the respondent picked it there.
-* You change carried options in the earlier question. Added, renamed or removed options follow it, so the two never drift apart.
-* Add your own options, such as "None of these", below the carried ones. They are always shown.
+* You change carried options in the earlier question. Added and renamed options follow it. Removed options follow it on a draft; on a published survey, a removed option stays in this question until you delete it there.
+* Add your own options, such as "None of these", below the carried ones. They are shown to everyone, unless you give them a [show if](/surveys/general-features/show-if) or hide them.
 * When the earlier question has "Other" and the respondent typed text there, that text takes the place of this question's own "Other", ready to pick. Picking it stores the text, so results read it as Other plus that text.
 
 ## Turn it off
 
-Switch **Carry forward** off. The options stay, as the question's own, and are shown to everyone.
+Switch **Carry forward** off. The options stay, as the question's own, and are no longer tied to what was picked. An option you hid stays hidden, and any other show-if stays.
 
 ## In results
 
