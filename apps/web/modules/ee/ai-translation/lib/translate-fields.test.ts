@@ -1,5 +1,5 @@
 import { LEAKY_AI_ERRORS, findPlantedContent } from "@/lib/ai/__mocks__/leaky-ai-errors";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { assert, beforeEach, describe, expect, test, vi } from "vitest";
 import { AIOutputTokenLimitError } from "@formbricks/ai";
 import { InvalidInputError, TooManyRequestsError } from "@formbricks/types/errors";
 import {
@@ -88,13 +88,11 @@ describe("translation action field limit", () => {
       { path: "long", defaultText: "x".repeat(AI_TRANSLATION_MAX_FIELD_CHARS + 1), isRichText: false },
     ]);
 
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(result.error.issues[0]).toMatchObject({
-        path: [],
-        message: AI_TRANSLATION_FIELD_TOO_LONG,
-      });
-    }
+    assert.isFalse(result.success);
+    expect(result.error.issues[0]).toMatchObject({
+      path: [],
+      message: AI_TRANSLATION_FIELD_TOO_LONG,
+    });
   });
 
   test("rejects a direct action call above the field-count limit", () => {
@@ -108,13 +106,11 @@ describe("translation action field limit", () => {
       ZAITranslationFields.safeParse(fields.slice(0, AI_TRANSLATION_MAX_FIELDS_PER_ACTION)).success
     ).toBe(true);
     const result = ZAITranslationFields.safeParse(fields);
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(result.error.issues[0]).toMatchObject({
-        path: [],
-        message: AI_TRANSLATION_TOO_MANY_FIELDS,
-      });
-    }
+    assert.isFalse(result.success);
+    expect(result.error.issues[0]).toMatchObject({
+      path: [],
+      message: AI_TRANSLATION_TOO_MANY_FIELDS,
+    });
   });
 });
 
