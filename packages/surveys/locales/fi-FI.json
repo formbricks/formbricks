@@ -58,7 +58,6 @@
     "file_input": {
       "duplicate_files": "Seuraavat tiedostot on jo ladattu: {duplicateNames}. Tiedostojen kaksoiskappaleet eivät ole sallittuja.",
       "file_size_exceeded": "Seuraavat tiedostot ylittävät enimmäiskoon {maxSizeInMB} MB ja ne poistettiin: {fileNames}",
-      "file_size_exceeded_alert": "Tiedoston tulee olla alle {maxSizeInMB} Mt",
       "invalid_file_name": "Tiedostonimi sisältää virheellisiä merkkejä. Nimeä tiedosto uudelleen ja yritä uudelleen.",
       "no_valid_file_types_selected": "Kelvollista tiedostotyyppiä ei ole valittu. Valitse kelvollinen tiedostotyyppi.",
       "only_one_file_can_be_uploaded_at_a_time": "Vain yksi tiedosto voidaan ladata kerrallaan.",

@@ -58,7 +58,6 @@
     "file_input": {
       "duplicate_files": "Die folgenden Dateien sind bereits hochgeladen: {duplicateNames}. Doppelte Dateien sind nicht erlaubt.",
       "file_size_exceeded": "Die folgenden Dateien überschreiten die maximale Größe von {maxSizeInMB} MB und wurden entfernt: {fileNames}",
-      "file_size_exceeded_alert": "Die Datei sollte kleiner als {maxSizeInMB} MB sein",
       "invalid_file_name": "Der Dateiname enthält ungültige Zeichen. Bitte benennen Sie die Datei um und versuchen Sie es erneut.",
       "no_valid_file_types_selected": "Keine gültigen Dateitypen ausgewählt. Bitte wählen Sie einen gültigen Dateityp.",
       "only_one_file_can_be_uploaded_at_a_time": "Es kann nur eine Datei gleichzeitig hochgeladen werden.",

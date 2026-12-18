@@ -58,7 +58,6 @@
     "file_input": {
       "duplicate_files": "Các tệp sau đã được tải lên: {duplicateNames}. Không cho phép tệp trùng lặp.",
       "file_size_exceeded": "Các tệp sau vượt quá kích thước tối đa {maxSizeInMB} MB và đã bị xóa: {fileNames}",
-      "file_size_exceeded_alert": "Tệp phải nhỏ hơn {maxSizeInMB} MB",
       "invalid_file_name": "Tên tệp chứa ký tự không hợp lệ. Vui lòng đổi tên tệp và thử lại.",
       "no_valid_file_types_selected": "Không có loại tệp hợp lệ nào được chọn. Vui lòng chọn loại tệp hợp lệ.",
       "only_one_file_can_be_uploaded_at_a_time": "Chỉ có thể tải lên một tệp tại một thời điểm.",

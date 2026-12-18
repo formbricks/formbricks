@@ -56,7 +56,6 @@ checksums:
     errors/file_extension_must_not_be: bd21065a4201d9a29b126586aecd8f29
     errors/file_input/duplicate_files: 198dd29e67beb6abc5b2534ede7d7f68
     errors/file_input/file_size_exceeded: 072045b042a39fa1df76200f8fa36dd4
-    errors/file_input/file_size_exceeded_alert: d8e482a2ff05e78bbacaed9e9db9b5eb
     errors/file_input/invalid_file_name: 9f9a632eaf77ef92552f755f43e7b25d
     errors/file_input/no_valid_file_types_selected: 795acdedcffbcf06e57ea93fc16771ce
     errors/file_input/only_one_file_can_be_uploaded_at_a_time: 1eda42bd46887f9702049e23fa7cb127

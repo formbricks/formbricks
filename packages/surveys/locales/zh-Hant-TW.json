@@ -58,7 +58,6 @@
     "file_input": {
       "duplicate_files": "以下檔案已上傳：{duplicateNames}。不允許重複的檔案。",
       "file_size_exceeded": "以下檔案超過 {maxSizeInMB} MB 的大小上限，已被移除：{fileNames}",
-      "file_size_exceeded_alert": "檔案大小應小於 {maxSizeInMB} MB",
       "invalid_file_name": "檔案名稱包含無效字元。請重新命名檔案後再試一次。",
       "no_valid_file_types_selected": "未選擇有效的檔案類型。請選擇有效的檔案類型。",
       "only_one_file_can_be_uploaded_at_a_time": "一次只能上傳一個檔案。",
