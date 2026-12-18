@@ -193,10 +193,18 @@ describe("stripComments", () => {
 
 describe("extractKeysFromContent", () => {
   test("runs in linear time on unclosed i18nKey blocks", () => {
-    const hostile = "i18nKey={{a".repeat(100_000);
-    const started = performance.now();
-    expect(extractKeysFromContent(hostile)).toEqual([]);
-    expect(performance.now() - started).toBeLessThan(1_000);
+    // Compare growth, not a fixed budget: coverage instrumentation and shared CI runners slow every
+    // run alike. Quadrupling the input costs ~4x when linear and ~16x when quadratic.
+    const timeFor = (repeats: number): number => {
+      const hostile = "i18nKey={{a".repeat(repeats);
+      const started = performance.now();
+      expect(extractKeysFromContent(hostile)).toEqual([]);
+      return performance.now() - started;
+    };
+    timeFor(25_000); // warm up the JIT so the first measured run isn't inflated
+    const small = timeFor(50_000);
+    const large = timeFor(200_000);
+    expect(large / Math.max(small, 1)).toBeLessThan(10);
   });
 
   test('extracts keys from t("key") pattern with double quotes', () => {
