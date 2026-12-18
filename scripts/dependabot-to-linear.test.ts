@@ -32,7 +32,7 @@ describe("reconcileResolved with Linear stubbed", () => {
       parentId: "issue-1005",
       stateId: LINEAR_TODO_STATE_ID,
       estimate: 2,
-      labelIds: ["label-id:backport-6.2", "label-id:security", "label-id:Critical"],
+      labelIds: ["label-id:security", "label-id:Critical"],
       priority: 1,
     });
     expect(String(input.description)).toContain(
@@ -223,7 +223,7 @@ describe("reconcileResolved with Linear stubbed", () => {
     expect(created(unread)).toHaveLength(0);
   });
 
-  test("a dry run writes nothing but still fails on a missing line label", async () => {
+  test("a dry run writes nothing but still fails on a missing Needs Human label", async () => {
     const dry = stubLinear({ tickets: { 1005: ticket(1005), 1100: ticket(1100) } });
     const counts = await reconcile([alert(), alert({ number: 1100 })], cleanLine, { dryRun: true });
     expect(counts).toEqual({ ...newCounts(), closed: 2 });
@@ -234,7 +234,8 @@ describe("reconcileResolved with Linear stubbed", () => {
     });
     expect(dry).toHaveLength(0);
 
-    const missing = stubLinear({ tickets: { 1005: ticket(1005) }, missingLabels: ["backport-6.2"] });
+    const flagged = { ...ticket(1005), labels: { nodes: [{ name: "Needs Human" }] } };
+    const missing = stubLinear({ tickets: { 1005: flagged }, missingLabels: ["Needs Human"] });
     expect(await reconcile([alert()], releaseLine, { dryRun: true })).toEqual({
       ...newCounts(),
       held: 1,
@@ -407,18 +408,13 @@ describe("reconcileResolved with Linear stubbed", () => {
     expect(mutations).toHaveLength(0);
   });
 
-  test("no line label: no sub-ticket, the run fails and retries", async () => {
-    const mutations = stubLinear({
-      tickets: { 1005: ticket(1005) },
-      labels: [{ id: "x", team: { id: "another-team" } }],
-    });
+  test("no per-release label: the line is the title's, and no backport-X.Y label is read or set", async () => {
+    const mutations = stubLinear({ tickets: { 1005: ticket(1005) }, missingLabels: ["backport-6.2"] });
 
-    expect(await reconcile([alert()])).toEqual({ ...newCounts(), held: 1, failed: 1 });
-    expect(created(mutations)).toHaveLength(0);
-
-    const retry = stubLinear({ tickets: { 1005: ticket(1005) } });
     expect(await reconcile([alert()])).toEqual({ ...newCounts(), held: 1, backportsOpened: 1 });
-    expect(created(retry)[0].labelIds).toHaveLength(3);
+    const [input] = created(mutations);
+    expect(input.title).toBe(hazelTitle(1005));
+    expect(input.labelIds).toEqual(["label-id:security", "label-id:Critical"]);
   });
 
   test("a deleted backport decides nothing", async () => {

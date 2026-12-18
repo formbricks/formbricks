@@ -142,7 +142,6 @@ export function releaseLineHold(alert, releaseLine) {
 export const isClosedState = (state) => state.type === "completed" || state.type === "canceled";
 
 export const BACKPORT_TITLE_STEM = "Backport to release/";
-export const backportLabelFor = (branch) => `backport-${branch.replace("release/", "")}`;
 // Hazel names a backport sub-ticket after its parent: `Backport to release/X.Y: <parent title>`. The
 // factory's backport lane reads the line from that title and the fix from the parent. With no parent,
 // the package stands in for the parent title.

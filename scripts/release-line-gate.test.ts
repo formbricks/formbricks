@@ -2,7 +2,6 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import {
   backportAlertNumbers,
   backportDescription,
-  backportLabelFor,
   backportTitleFor,
   isInVulnerableRange,
   loadReleaseLine,
@@ -335,8 +334,7 @@ describe("releaseLineGroups", () => {
 });
 
 describe("backport sub-ticket", () => {
-  test("names the backport label and title after the branch", () => {
-    expect(backportLabelFor("release/6.2")).toBe("backport-6.2");
+  test("names the backport title after the branch", () => {
     expect(backportTitleFor("release/6.2", "cross-spawn")).toBe("Backport to release/6.2: cross-spawn");
   });
 

@@ -9,7 +9,7 @@
 //
 // Release-line gate: a package with fixed critical/high runtime npm alerts that
 // the deployed release branch still resolves gets one backport sub-ticket for
-// that line (`Backport to release/X.Y: <parent title>`, Todo, `backport-X.Y`), even
+// that line (`Backport to release/X.Y: <parent title>`, Todo), even
 // when its Dependabot tickets are already closed. Open Dependabot tickets stay
 // open while their backport is open. See release-line-gate.mjs.
 //
