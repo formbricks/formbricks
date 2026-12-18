@@ -4,20 +4,19 @@ import tsconfigPaths from "vite-tsconfig-paths";
 
 export default defineConfig({
   build: {
-    lib: {
-      entry: resolve(__dirname, "openapi-document.ts"),
-      name: "openapiDocument",
-      fileName: "openapi-document",
-      formats: ["cjs"],
-    },
+    copyPublicDir: false,
+    emptyOutDir: true,
+    outDir: "dist/openapi",
     rollupOptions: {
-      external: ["@formbricks/database/prisma", "yaml", "zod", "zod-openapi"],
       output: {
-        exports: "named",
+        entryFileNames: "openapi-document.mjs",
       },
     },
-    outDir: "dist",
-    emptyOutDir: true,
+    ssr: resolve(__dirname, "openapi-document.ts"),
+    target: "node26",
   },
   plugins: [tsconfigPaths()],
+  ssr: {
+    noExternal: [/^@formbricks\//],
+  },
 });

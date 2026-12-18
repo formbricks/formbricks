@@ -5,10 +5,6 @@ export const ZWebhookIdSchema = z
   .cuid2()
   .meta({
     id: "webhookId",
-    param: {
-      name: "id",
-      in: "path",
-    },
   })
   .describe("The ID of the webhook");
 

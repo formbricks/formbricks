@@ -40,8 +40,9 @@ const questionSnapshot = (headline: string) => ({
 
 /** Drive the hook with a scripted event sequence, as the real stream would. */
 const emitEvents = (events: TSurveyGenerationStreamEvent[]) => {
-  vi.mocked(streamSurveyGeneration).mockImplementation(async (_body, { onEvent }) => {
+  vi.mocked(streamSurveyGeneration).mockImplementation((_body, { onEvent }) => {
     events.forEach(onEvent);
+    return Promise.resolve();
   });
 };
 
@@ -69,9 +70,7 @@ const submitWithPrompt = async (
   prompt = "  create an onboarding survey  "
 ) => {
   act(() => result.current.setPrompt(prompt));
-  await act(async () => {
-    result.current.handleGenerate(submitEvent);
-  });
+  await act(() => Promise.resolve(result.current.handleGenerate(submitEvent)));
 };
 
 beforeEach(() => {
@@ -196,7 +195,7 @@ describe("useCreateSurveyWithAI", () => {
     await submitWithPrompt(result);
     await waitFor(() => expect(result.current.status).toBe("review"));
 
-    await act(async () => {
+    act(() => {
       result.current.handleOpenInEditor();
     });
 

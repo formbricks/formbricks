@@ -39,8 +39,8 @@ const makeTx = (tenantIds: string[]) => {
     feedbackDirectory: { findMany: vi.fn().mockResolvedValue(tenantIds.map((id) => ({ id }))) },
     outboundEmailAudit: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
     deletionCleanup: {
-      createManyAndReturn: vi.fn(async ({ data }: { data: unknown[] }) =>
-        data.map(() => ({ id: `cln-${++next}` }))
+      createManyAndReturn: vi.fn(({ data }: { data: unknown[] }) =>
+        Promise.resolve(data.map(() => ({ id: `cln-${++next}` })))
       ),
       createMany: vi.fn(),
       deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
@@ -420,13 +420,13 @@ describe("enqueueResponseOutcomeCleanups", () => {
   test("cancels what is still pending for those responses first, so a restore cannot be undone by an older row", async () => {
     const tx = makeTx(["dir-a"]);
     const order: string[] = [];
-    tx.deletionCleanup.deleteMany.mockImplementation(async () => {
+    tx.deletionCleanup.deleteMany.mockImplementation(() => {
       order.push("cancel");
-      return { count: 1 };
+      return Promise.resolve({ count: 1 });
     });
-    tx.deletionCleanup.createManyAndReturn.mockImplementation(async () => {
+    tx.deletionCleanup.createManyAndReturn.mockImplementation(() => {
       order.push("insert");
-      return [{ id: "cln-1" }, { id: "cln-2" }];
+      return Promise.resolve([{ id: "cln-1" }, { id: "cln-2" }]);
     });
 
     await enqueueResponseOutcomeCleanups(tx as never, {

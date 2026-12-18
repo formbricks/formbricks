@@ -2,6 +2,7 @@ import { z } from "zod";
 import { Prisma } from "@formbricks/database/prisma";
 import { ZId } from "@formbricks/types/common";
 import { whereAfterCreatedAt } from "@/lib/utils/created-at-keyset";
+import { throwIfCancelled } from "@/lib/utils/export-cancelled";
 
 /** The last response of a batch sorted by `createdAt desc, id desc`; the next batch starts after it. */
 export const ZResponseCursor = z.object({ id: ZId, createdAt: z.date() });
@@ -30,3 +31,26 @@ export const whereAfterResponseCursor = (
 
   return { AND: [where, whereAfterCreatedAt("desc", cursor)] };
 };
+
+/**
+ * The batches of a read in `createdAt desc, id desc` order, one `fetchBatch` call at a time: each starts
+ * after the last response of the one before, and the loop ends on a short batch. The caller holds one
+ * batch at a time, so a read of any size costs one batch of memory. With a `signal`, an aborted request
+ * stops the read before the next query (`ExportCancelledError`).
+ */
+export async function* responseBatches<T extends { id: string; createdAt: Date }>(
+  fetchBatch: (cursor: TResponseCursor | undefined) => Promise<T[]>,
+  batchSize: number,
+  signal?: AbortSignal
+): AsyncGenerator<T[]> {
+  let cursor: TResponseCursor | undefined;
+  while (true) {
+    throwIfCancelled(signal);
+    const batch = await fetchBatch(cursor);
+    if (batch.length > 0) yield batch;
+
+    const last = batch.at(-1);
+    if (!last || batch.length < batchSize) return;
+    cursor = { id: last.id, createdAt: last.createdAt };
+  }
+}

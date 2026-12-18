@@ -19,7 +19,7 @@ type TSurveyDetails = Pick<
 /**
  * The Standard export's columns as the Include columns list shows them: one entry per fixed column, per
  * metadata field, per question (its Option ID column goes with it), per Embedded Data field. Flattened in order they are exactly
- * the header row of today's file, which is what `getResponseDownloadFile` writes.
+ * the header row of today's file, which is what `openStandardExport` writes.
  *
  * The contact attribute columns (`person.*`) come from the responses read, so a list made without responses
  * has none and the export always keeps them.

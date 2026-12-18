@@ -1,4 +1,3 @@
-import { createInMemoryResponseFindMany } from "./__mocks__/response-find-many.mock";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
@@ -9,18 +8,16 @@ import { TClientResponseUpdateInput } from "@formbricks/types/responses";
 import { drainDeletionCleanups } from "@/modules/deletion-cleanup/lib/drain";
 import { enqueueResponsesDeletionCleanups } from "@/modules/deletion-cleanup/lib/enqueue";
 import { enqueueReplacedSignatureFileCleanup } from "@/modules/storage/lib/replaced-signature-files";
-import { getOrganization } from "../organization/service";
 import { getSurvey } from "../survey/service";
 import { getSurveyFilteringValues } from "./filtering-values";
 import {
   deleteResponse,
-  getResponseDownloadFile,
   getResponseFilteringValues,
   lockResponseForUpdate,
   responseSelection,
   updateResponse,
 } from "./service";
-import { calculateTtcTotal, getResponsesJson } from "./utils";
+import { calculateTtcTotal } from "./utils";
 
 vi.mock("@formbricks/database", () => ({
   prisma: {
@@ -51,14 +48,6 @@ vi.mock("./utils", async (importOriginal) => {
       ...ttc,
       _total: Object.values(ttc).reduce((a, b) => a + b, 0),
     })),
-    extractSurveyDetails: vi.fn(() => ({
-      metaDataFields: [],
-      elements: [],
-      hiddenFields: [],
-      variables: [],
-      userAttributes: [],
-    })),
-    getResponsesJson: vi.fn(() => []),
   };
 });
 
@@ -83,22 +72,6 @@ vi.mock("../survey/service", () => ({
   ),
 }));
 
-vi.mock("@/modules/survey/lib/organization", () => ({
-  getOrganizationIdFromWorkspaceId: vi.fn(() => Promise.resolve("org-123")),
-}));
-
-vi.mock("@/modules/survey/lib/survey", () => ({
-  getOrganizationBilling: vi.fn(() => Promise.resolve({ limits: {} })),
-}));
-
-vi.mock("@/modules/ee/license-check/lib/utils", () => ({
-  getIsQuotasEnabled: vi.fn(() => Promise.resolve(false)),
-}));
-
-vi.mock("../organization/service", () => ({
-  getOrganization: vi.fn(),
-}));
-
 vi.mock("@/modules/deletion-cleanup/lib/enqueue", () => ({
   enqueueResponsesDeletionCleanups: vi.fn(),
 }));
@@ -109,11 +82,6 @@ vi.mock("@/modules/deletion-cleanup/lib/drain", () => ({
 
 vi.mock("@/modules/storage/lib/replaced-signature-files", () => ({
   enqueueReplacedSignatureFileCleanup: vi.fn(),
-}));
-
-vi.mock("../utils/file-conversion", () => ({
-  convertToCsv: vi.fn(() => Promise.resolve("csv-content")),
-  convertToXlsxBuffer: vi.fn(() => Buffer.from("xlsx-content")),
 }));
 
 const mockResponseId = "response-123";
@@ -736,102 +704,6 @@ describe("deleteResponse", () => {
     await expect(deleteResponse(mockResponseId)).rejects.toThrow("queue unavailable");
 
     expect(drainDeletionCleanups).not.toHaveBeenCalled();
-  });
-});
-
-describe("getResponseDownloadFile", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.mocked(prisma.response.findMany, { partial: true }).mockResolvedValue([]);
-  });
-
-  test("forwards the organization display time zone to getResponsesJson", async () => {
-    vi.mocked(getOrganization, { partial: true }).mockResolvedValue({ displayTimeZone: "Asia/Manila" });
-
-    await getResponseDownloadFile("survey-123", "csv");
-
-    expect(getResponsesJson).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.anything(),
-      expect.anything(),
-      expect.anything(),
-      false,
-      "Asia/Manila"
-    );
-  });
-
-  test("defaults to UTC when the organization has no display time zone", async () => {
-    vi.mocked(getOrganization, { partial: true }).mockResolvedValue({ displayTimeZone: null });
-
-    await getResponseDownloadFile("survey-123", "csv");
-
-    expect(getResponsesJson).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.anything(),
-      expect.anything(),
-      expect.anything(),
-      false,
-      "UTC"
-    );
-  });
-
-  test("exports every response once across batches when ids differ from createdAt order", async () => {
-    // 3,100 responses, so the export needs two 3,000-row batches. Ids follow insertion order but
-    // createdAt does not, as with imported responses.
-    const start = Date.UTC(2026, 0, 1);
-    const rows = Array.from({ length: 3100 }, (_, i) => ({
-      id: `response-${String(i).padStart(4, "0")}`,
-      createdAt: new Date(start + ((i * 7919) % 3100) * 1000),
-      contact: null,
-      tags: [],
-      quotaLinks: [],
-    }));
-    vi.mocked(prisma.response.findMany).mockImplementation(createInMemoryResponseFindMany(rows) as never);
-
-    await getResponseDownloadFile("survey-123", "csv");
-
-    const exportedIds = vi.mocked(getResponsesJson).mock.calls[0][1].map((response) => response.id);
-    expect(prisma.response.findMany).toHaveBeenCalledTimes(2);
-    expect(exportedIds).toHaveLength(rows.length);
-    expect(new Set(exportedIds).size).toBe(rows.length);
-  });
-
-  // Decision 8: the contact's current userId belongs to the directory it sits in.
-  test("exports no current userId for a contact the workspace no longer reaches", async () => {
-    const contactIn = (id: string, directoryId: string) => ({
-      id,
-      directoryId,
-      attributes: [{ attributeKey: { key: "userId" }, value: `user-of-${id}` }],
-    });
-    vi.mocked(prisma.response.findMany, { partial: true }).mockResolvedValue([
-      {
-        id: "response-reached",
-        createdAt: new Date("2026-11-02T00:00:00Z"),
-        contact: contactIn("contact-reached", "directory-current"),
-        contactAttributes: { userId: "saved-reached" },
-        tags: [],
-        quotaLinks: [],
-      },
-      {
-        id: "response-left",
-        createdAt: new Date("2026-11-01T00:00:00Z"),
-        contact: contactIn("contact-left", "directory-old"),
-        contactAttributes: { userId: "saved-left" },
-        tags: [],
-        quotaLinks: [],
-      },
-    ] as never);
-
-    await getResponseDownloadFile("survey-123", "csv");
-
-    const exported = vi.mocked(getResponsesJson).mock.calls[0][1];
-    expect(exported.map(({ contact, contactAttributes }) => ({ contact, contactAttributes }))).toEqual([
-      {
-        contact: { id: "contact-reached", userId: "user-of-contact-reached" },
-        contactAttributes: { userId: "saved-reached" },
-      },
-      { contact: { id: "contact-left", unavailable: true }, contactAttributes: { userId: "saved-left" } },
-    ]);
   });
 });
 

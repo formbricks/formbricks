@@ -432,11 +432,7 @@ describe("withPooledSmtpTransport", () => {
 
   test("closes the pool when the email step fails, and passes the failure on", async () => {
     const failure = new Error("step failed");
-    await expect(
-      withPooledSmtpTransport(async () => {
-        throw failure;
-      })
-    ).rejects.toBe(failure);
+    await expect(withPooledSmtpTransport(() => Promise.reject(failure))).rejects.toBe(failure);
     expect(mocks.close).toHaveBeenCalledOnce();
   });
 
