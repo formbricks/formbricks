@@ -6,7 +6,7 @@ import {
   MegaphoneIcon,
   MessageCircleIcon,
   MessageSquareIcon,
-  PanelTopDashedIcon,
+  PanelTopIcon,
   SparklesIcon,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -23,7 +23,7 @@ const ICON_TYPES: Record<CreativeTypeZodType, TCreativeType> = {
 
 export const CREATIVE_TYPE_ICONS: Record<TCreativeType, LucideIcon> = {
   feedback_button: MessageSquareIcon,
-  banner: PanelTopDashedIcon,
+  banner: PanelTopIcon,
   popup: AppWindowIcon,
 };
 
