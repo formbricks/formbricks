@@ -5,6 +5,7 @@ import {
   codeAction,
   inMinutes,
   makeSurvey,
+  makeUserState,
   makeWorkspaceState,
   pageViewAction,
 } from "@/tests/fixtures";
@@ -28,6 +29,33 @@ afterEach(() => {
 });
 
 describe("setup", () => {
+  test.each(["setup", "setAttributes"])(
+    "reports an Identify conflict from %s to the web application",
+    async (method) => {
+      const page = await openPage({ workspace: workspaceWith(), user: makeUserState({ userId: "user-1" }) });
+      const failed = vi.fn();
+      page.formbricks.on("formbricks_user_update_failed", failed);
+      if (method === "setAttributes") await page.setup({ userId: "user-1" });
+      vi.stubGlobal(
+        "fetch",
+        vi.fn((url: string, init?: { method?: string; body?: string }) =>
+          url.endsWith("/user")
+            ? Promise.resolve(new Response("{}", { status: 409 }))
+            : page.server.fetch(url, init)
+        )
+      );
+
+      const attributes = { plan: "pro" };
+      const submitted =
+        method === "setup"
+          ? page.setup({ userId: "user-1", attributes })
+          : page.formbricks.setAttributes(attributes);
+
+      await expect(submitted).resolves.toBeUndefined();
+      expect(failed).toHaveBeenCalledExactlyOnceWith({ reason: "conflict" });
+    }
+  );
+
   test("fetches the workspace, saves it under formbricks-js and announces readiness", async () => {
     const page = await openPage({ workspace: workspaceWith() });
     const onSetUp = vi.fn();

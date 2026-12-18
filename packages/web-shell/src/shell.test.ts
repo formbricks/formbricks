@@ -340,33 +340,6 @@ describe("page views", () => {
 });
 
 describe("events", () => {
-  test.each(["setup", "setAttributes"])(
-    "reports an Identify conflict from %s to the web application",
-    async (method) => {
-      const page = await openPage({ workspace: workspaceWith(), user: makeUserState({ userId: "user-1" }) });
-      const failed = vi.fn();
-      page.formbricks.on("formbricks_user_update_failed", failed);
-      if (method === "setAttributes") await page.setup({ userId: "user-1" });
-      vi.stubGlobal(
-        "fetch",
-        vi.fn((url: string, init?: { method?: string; body?: string }) =>
-          url.endsWith("/user")
-            ? Promise.resolve(new Response("{}", { status: 409 }))
-            : page.server.fetch(url, init)
-        )
-      );
-
-      const attributes = { plan: "pro" };
-      const submitted =
-        method === "setup"
-          ? page.setup({ userId: "user-1", attributes })
-          : page.formbricks.setAttributes(attributes);
-
-      await expect(submitted).resolves.toBeUndefined();
-      expect(failed).toHaveBeenCalledExactlyOnceWith({ reason: "conflict" });
-    }
-  );
-
   test("off() stops a handler, and a throwing handler does not stop the next one", async () => {
     window.formbricksSurveys = createFakeRenderer();
     const page = await openPage({ workspace: workspaceWith() });
