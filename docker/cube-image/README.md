@@ -30,12 +30,14 @@ Change the tag whenever the image changes:
   edit, a lockfile refresh.
 - Reset `REVISION` to `1` when the Cube version changes.
 
-Then point `docker/docker-compose.yml`, `cube.image.tag` in `charts/formbricks/values.yaml`,
-`cube.image.tag` in `charts/formbricks/defaults/02-envoy.yaml` and `CUBE_IMAGE` in `scripts/start-cube-ci.sh`
-(tag and index digest, from `docker buildx imagetools inspect ghcr.io/formbricks/cube:<tag>`) at the new tag
-in the same pull request, and, when the Cube version changed, `docker-compose.dev.yml` at
-`cubejs/cube:v<Cube version>`. A unit test in `docker/__tests__/formbricks-script.test.ts` fails while any of
-the five does not match. Dependabot ignores
+Then point `docker/docker-compose.yml`, `cube.image.tag` in `charts/formbricks/values.yaml` and
+`cube.image.tag` in `charts/formbricks/defaults/02-envoy.yaml` at the new tag in the same pull request, and,
+when the Cube version changed, `docker-compose.dev.yml` at `cubejs/cube:v<Cube version>`. A unit test in
+`docker/__tests__/formbricks-script.test.ts` fails while any of the four does not match.
+
+`CUBE_IMAGE` in `scripts/start-cube-ci.sh` moves in a follow-up pull request. The v3 contract job pulls
+that image, and `cube-image.yml` publishes the new tag only once the bump reaches `main`. Once it is
+published, set the tag and its index digest (`docker buildx imagetools inspect ghcr.io/formbricks/cube:<tag>`). Dependabot ignores
 the Cube images in the Compose files, so the version moves only through the monthly `@cubejs-backend/*` PR.
 
 Dependabot security updates for `package-lock.json` need the same `REVISION` bump before they can merge.
@@ -81,7 +83,7 @@ before it fails in Kubernetes.
    Cross-check them against the digests GitHub recorded for the release assets:
    `gh release view "v${version}" --repo cube-js/cube --json assets --jq '.assets[] | "\(.digest) \(.name)"'`.
 
-3. Reset `REVISION` to `1`, update the five image references above, and read the Cube changelog for
+3. Reset `REVISION` to `1`, update the four image references above, and read the Cube changelog for
    breaking changes that reach `apps/web/modules/ee/analysis` or `docker/cube`.
 
 4. Check whether each `overrides` entry in `package.json` is still needed: drop an entry once the
