@@ -10,9 +10,13 @@ import { type ProgressOwner, type SerializedSurveyState, getSurveyProgress } fro
 import { isFinishedBlockId } from "@/lib/survey-navigation";
 import { SurveyState } from "@/lib/survey-state";
 
-/** Whether a saved response ID must stay off the ending: marked unproven, or saved before ownership was tracked. */
+/**
+ * Whether a saved response ID, or one later recovered from the saved display, must stay off the
+ * ending: marked unproven, or saved before ownership was tracked (ENG-6864).
+ */
 const isSnapshotOwnerUnproven = (snapshot: SerializedSurveyState): boolean =>
-  snapshot.ownerUnproven === true || (Boolean(snapshot.responseId) && snapshot.ownerTracked !== true);
+  snapshot.ownerUnproven === true ||
+  ((Boolean(snapshot.responseId) || Boolean(snapshot.displayId)) && snapshot.ownerTracked !== true);
 
 export const restoreSurveyStateFromSnapshot = (
   surveyState: SurveyState,

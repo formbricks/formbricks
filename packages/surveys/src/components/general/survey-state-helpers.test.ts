@@ -31,6 +31,18 @@ describe("restoreSurveyStateFromSnapshot", () => {
     expect(restored.responseOwnerUnproven).toBe(true);
   });
 
+  test("progress an older renderer saved with only a display keeps any ID recovered for it unproven", () => {
+    const saved = new SurveyState("survey");
+    saved.updateDisplayId("older-renderer-display");
+    const { ownerTracked: _tracked, ...olderSnapshot } = serializeSurveyState(saved);
+    const restored = new SurveyState("survey");
+
+    restoreSurveyStateFromSnapshot(restored, olderSnapshot, progress);
+
+    expect(restored.displayId).toBe("older-renderer-display");
+    expect(restored.responseOwnerUnproven).toBe(true);
+  });
+
   test("a response ID saved without the marker stays proven", () => {
     const saved = new SurveyState("survey");
     saved.updateResponseId("own-response");
