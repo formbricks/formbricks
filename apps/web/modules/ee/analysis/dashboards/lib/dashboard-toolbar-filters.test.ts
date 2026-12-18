@@ -457,9 +457,10 @@ describe("buildToolbarProperties: topic fields (ENG-6990)", () => {
 
   test("a response topic offers only is, is not set and is set", () => {
     const properties = build([{ name: "FeedbackRecords.responseTopic" }]);
-    expect(properties.find(({ id }) => id === "FeedbackRecords.responseTopic")?.ruleOperators).toEqual(
-      getToolbarRuleOperators("FeedbackRecords.responseTopic")
-    );
-    expect(getToolbarRuleOperators("FeedbackRecords.responseTopic")).toHaveLength(3);
+    expect(properties.find(({ id }) => id === "FeedbackRecords.responseTopic")?.ruleOperators).toEqual([
+      "equals",
+      "isSet",
+      "isNotSet",
+    ]);
   });
 });

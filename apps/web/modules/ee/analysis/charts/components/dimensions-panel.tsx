@@ -5,7 +5,10 @@ import { useTranslation } from "react-i18next";
 import { EmbeddedFieldRenameButton } from "@/modules/ee/analysis/charts/components/embedded-field-rename-button";
 import { TopicPairingHints } from "@/modules/ee/analysis/charts/components/topic-pairing-hint";
 import type { TTopicFilterField } from "@/modules/ee/analysis/charts/lib/filter-conditions";
-import { getTopicPairingHints } from "@/modules/ee/analysis/charts/lib/topic-fields";
+import {
+  getListedTopicFieldNames,
+  getTopicPairingHints,
+} from "@/modules/ee/analysis/charts/lib/topic-fields";
 import { getEmbeddedFieldDisplayName } from "@/modules/ee/analysis/lib/embedded-field-label-limits";
 import type { TEmbeddedChartField } from "@/modules/ee/analysis/lib/field-catalog";
 import {
@@ -70,6 +73,7 @@ export function DimensionsPanel({
     selectedDimensions.includes(VALUE_TEXT_DIMENSION_ID) &&
     !selectedDimensions.includes(VALUE_ID_DIMENSION_ID);
 
+  const topicFieldNames = getListedTopicFieldNames(topicFields, selectedDimensions);
   const dimensionOptions = FEEDBACK_FIELDS.dimensions.map((d) => ({
     value: d.id,
     label: getTranslatedFieldLabel(d.id, t),
@@ -77,14 +81,14 @@ export function DimensionsPanel({
     icon: d.isGenerated ? <AiIcon /> : undefined,
     // Headed only beside a second group, as the filter field picker does.
     group:
-      embeddedFields.length > 0 || topicFields.length > 0
+      embeddedFields.length > 0 || topicFieldNames.length > 0
         ? t("workspace.analysis.charts.dimensions")
         : undefined,
   }));
-  const topicOptions = topicFields.map((field) => ({
-    value: field.name,
-    label: getTranslatedFieldLabel(field.name, t),
-    description: getTranslatedFieldDescription(field.name, getFieldById(field.name)?.description, t),
+  const topicOptions = topicFieldNames.map((name) => ({
+    value: name,
+    label: getTranslatedFieldLabel(name, t),
+    description: getTranslatedFieldDescription(name, getFieldById(name)?.description, t),
     group: t("workspace.analysis.charts.topics"),
   }));
   // Under one "Embedded data" heading, as the filter field picker groups them (U15).

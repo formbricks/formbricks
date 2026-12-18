@@ -3,10 +3,8 @@
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import type { TTopicPairingHint } from "@/modules/ee/analysis/charts/lib/topic-fields";
-import {
-  getTranslatedFieldLabel,
-  isResponseTopicDimensionId,
-} from "@/modules/ee/analysis/lib/schema-definition";
+import { getTranslatedFieldLabel } from "@/modules/ee/analysis/lib/schema-definition";
+import { isResponseTopicDimensionId } from "@/modules/ee/analysis/lib/topic-field-definitions";
 import { Alert, AlertDescription } from "@/modules/ui/components/alert";
 
 const getHintText = (

@@ -4,7 +4,7 @@ import type { FilterNode } from "@/modules/ee/analysis/lib/query-builder";
 import { EMOTIONS_DIMENSION_ID } from "@/modules/ee/analysis/lib/schema-definition";
 import {
   CHART_FILTER_ROOT_ID,
-  collectFilterFieldIds,
+  collectValueRequiringFieldIds,
   getAnswerOperatorOptions,
   getDefaultFilterOperator,
   getFilterFieldOptions,
@@ -258,12 +258,10 @@ describe("topic fields in the filter editor (ENG-6990)", () => {
     expect(groups.some((group) => group.value === "topics")).toBe(false);
   });
 
-  test("a response topic offers only equals, set and not set, read from the catalog field", () => {
-    expect(getFilterOperatorsForField("FeedbackRecords.responseTopic", catalogTopicFields)).toEqual([
-      "equals",
-      "set",
-      "notSet",
-    ]);
+  test("a topic field takes its operators from the catalog field when the catalog lists one", () => {
+    // A list the fallback never answers, so this fails if the catalog is not read.
+    const narrowed = [{ name: "FeedbackRecords.responseTopic", filterOperators: ["equals"] }];
+    expect(getFilterOperatorsForField("FeedbackRecords.responseTopic", narrowed)).toEqual(["equals"]);
   });
 
   test("a response topic keeps those operators where no catalog is loaded, as on a dashboard", () => {
@@ -313,16 +311,20 @@ describe("topic filter values and field collection (ENG-6990)", () => {
     expect(toConditionGroup(filters, "and").conditions[0]).toMatchObject({ rightOperand: { value: "A" } });
   });
 
-  test("collects the fields of every rule, groups included", () => {
+  test("collects the fields of every rule that needs a value there, groups included", () => {
     const filters: FilterNode[] = [
       { id: "a", field: "FeedbackRecords.topic", operator: "set", values: null },
       {
         id: "g",
         logic: "or",
-        children: [{ id: "b", field: "FeedbackRecords.responseTopic", operator: "equals", values: ["X"] }],
+        children: [
+          { id: "b", field: "FeedbackRecords.responseTopic", operator: "equals", values: ["X"] },
+          { id: "c", field: "FeedbackRecords.subtopic", operator: "notSet", values: null },
+        ],
       },
+      { id: "d", field: "FeedbackRecords.sourceName", operator: "notEquals", values: ["Web"] },
     ];
-    expect(collectFilterFieldIds(filters)).toEqual([
+    expect(collectValueRequiringFieldIds(filters)).toEqual([
       "FeedbackRecords.topic",
       "FeedbackRecords.responseTopic",
     ]);

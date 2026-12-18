@@ -3,10 +3,9 @@ import {
   EMOTIONS_DIMENSION_ID,
   FEEDBACK_FIELDS,
   SENTIMENT_DIMENSION_ID,
-  SUBTOPIC_DIMENSION_ID,
-  TOPIC_DIMENSION_ID,
   getResponseBaseFamily,
 } from "@/modules/ee/analysis/lib/schema-definition";
+import { SUBTOPIC_DIMENSION_ID, TOPIC_DIMENSION_ID } from "@/modules/ee/analysis/lib/topic-field-definitions";
 import { NO_VALUE_PICK, type TDashboardFilter, type TDashboardFilterOperator } from "./dashboard-filters";
 
 /**

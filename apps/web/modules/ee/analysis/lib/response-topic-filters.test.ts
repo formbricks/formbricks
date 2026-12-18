@@ -29,16 +29,50 @@ describe("responseTopicConditionsClash", () => {
     ).toBe(false);
   });
 
-  test("refuses a Response topic and a Response subtopic condition together: they read the same rows", () => {
-    const subtopic = { member: SUBTOPIC, operator: "equals", values: ["Billing › Refunds"] };
-    expect(responseTopicConditionsClash([is("Billing"), subtopic])).toBe(true);
+  test("lets a Response subtopic condition through beside a Response topic condition naming its topic", () => {
+    const subtopic = (...values: string[]) => ({ member: SUBTOPIC, operator: "equals", values });
+    expect(responseTopicConditionsClash([is("Billing"), subtopic("Billing › Refunds")])).toBe(false);
+    expect(
+      responseTopicConditionsClash([is("Billing", "Login"), subtopic("Billing › Refunds", "Login › 2FA")])
+    ).toBe(false);
+    // Under Billing only by prefix: "Billing plans › Tiers" is not a subtopic of Billing.
+    expect(responseTopicConditionsClash([is("Billing"), subtopic("Billing plans › Tiers")])).toBe(true);
   });
 
-  test("lets an `or` group through alone, and refuses it ANDed with another condition", () => {
+  test("refuses a Response subtopic condition beside a Response topic condition missing its topic", () => {
+    const subtopic = (...values: string[]) => ({ member: SUBTOPIC, operator: "equals", values });
+    // One row is never under Login and in Billing › Refunds.
+    expect(responseTopicConditionsClash([is("Login"), subtopic("Billing › Refunds")])).toBe(true);
+    // A response mentioning Login › 2FA and Billing passes both for a reader; no single row does.
+    expect(responseTopicConditionsClash([is("Billing"), subtopic("Billing › Refunds", "Login › 2FA")])).toBe(
+      true
+    );
+    // Subtopic lists still have to nest among themselves.
+    expect(
+      responseTopicConditionsClash([
+        is("Billing"),
+        subtopic("Billing › Refunds"),
+        subtopic("Billing › Invoices"),
+      ])
+    ).toBe(true);
+  });
+
+  test("reads an `or` of equals on one field, with or without its notSet, as one list", () => {
     const either = { or: [is("Payments"), is("Login")] };
+    const orNoValue = { or: [is("Payments"), { member: TOPIC, operator: "notSet" }] };
     expect(responseTopicConditionsClash([either])).toBe(false);
+    expect(responseTopicConditionsClash([either, is("Payments")])).toBe(false);
+    // A pick of Payments and "(No value)" on a chart saved for Payments keeps the Payments rows.
+    expect(responseTopicConditionsClash([is("Payments"), orNoValue])).toBe(false);
+    expect(responseTopicConditionsClash([is("Login"), orNoValue])).toBe(true);
+    expect(responseTopicConditionsClash([either, is("Shipping")])).toBe(true);
+  });
+
+  test("lets any other `or` group through alone, and refuses it ANDed with another condition", () => {
+    const mixed = { or: [is("Payments"), { member: SUBTOPIC, operator: "equals", values: ["Login › 2FA"] }] };
+    expect(responseTopicConditionsClash([mixed])).toBe(false);
+    expect(responseTopicConditionsClash([mixed, is("Payments")])).toBe(true);
     expect(responseTopicConditionsClash([{ or: [is("Payments"), negative] }, is("Login")])).toBe(true);
-    expect(responseTopicConditionsClash([either, is("Payments")])).toBe(true);
     // An `or` group without a topic condition is no condition on the topics.
     expect(responseTopicConditionsClash([{ or: [negative, negative] }, is("Login")])).toBe(false);
     // A clash inside an `or` branch is a clash.

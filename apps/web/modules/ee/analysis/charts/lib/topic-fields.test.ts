@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { FIELD_VALUE_LOOKUP_LIMIT } from "@/modules/ee/analysis/lib/dimension-value-lookup";
 import {
   findStaleTopicValues,
+  getListedTopicFieldNames,
   getTopicPairingHints,
   getTopicValueGroups,
   splitTopicPath,
@@ -160,5 +161,25 @@ describe("toTopicFilterFields", () => {
   test("is empty for a catalog without topics, and for none", () => {
     expect(toTopicFilterFields([{ name: "FeedbackRecords.sourceName", filterOperators: [] }])).toEqual([]);
     expect(toTopicFilterFields(undefined)).toEqual([]);
+  });
+});
+
+describe("getListedTopicFieldNames", () => {
+  test("lists the dataset's topic fields", () => {
+    expect(getListedTopicFieldNames([{ name: "FeedbackRecords.topic" }], [])).toEqual([
+      "FeedbackRecords.topic",
+    ]);
+  });
+
+  test("keeps a topic field the chart uses when the dataset's topics could not be loaded", () => {
+    expect(
+      getListedTopicFieldNames([], ["FeedbackRecords.sourceName", "FeedbackRecords.responseTopic"])
+    ).toEqual(["FeedbackRecords.responseTopic"]);
+  });
+
+  test("lists a field once when the dataset has it and the chart uses it", () => {
+    expect(getListedTopicFieldNames([{ name: "FeedbackRecords.topic" }], ["FeedbackRecords.topic"])).toEqual([
+      "FeedbackRecords.topic",
+    ]);
   });
 });

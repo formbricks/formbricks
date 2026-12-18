@@ -42,7 +42,7 @@ import { runChartQuery } from "@/modules/ee/analysis/lib/run-chart-query";
 import type { TChartType } from "@/modules/ee/analysis/types/analysis";
 import { type TV3ChartOperationContext, loadAuthorizedChart } from "./access";
 import { loadDatasetChartFields } from "./dataset-fields";
-import { refuseChartQuery } from "./problems";
+import { refuseChartQuery, refuseTopicsUnavailable } from "./problems";
 import type { TV3ChartData } from "./resources";
 import type { TV3ChartDataQuery, TV3ChartPreviewBody } from "./schemas";
 
@@ -193,6 +193,8 @@ export async function runV3ChartQuery({
     extraFilters.length === 0 ? query : withExtraFilters(query, extraFilters),
     { checkTopics }
   );
+  const topicsUnavailable = refuseTopicsUnavailable(dataset, context);
+  if (topicsUnavailable) return topicsUnavailable;
   const validated = validateChartQuery(query, { timeBuckets: false, legacyDateRanges: true, dataset });
   // The data route takes the range as query parameters; the preview takes it as one body field.
   const requested = parseRequestedDateRange(dateRange, dateRangeNames);

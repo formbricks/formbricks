@@ -12,7 +12,7 @@ import {
 import {
   CHART_FILTER_ROOT_ID,
   type TDatasetFilterFields,
-  collectFilterFieldIds,
+  collectValueRequiringFieldIds,
   createDefaultFilterRow,
   getAnswerOperatorOptions,
   getFilterFieldOptions,
@@ -331,7 +331,7 @@ export function FiltersPanel({
       <div className="mt-2 space-y-2 empty:hidden">
         <TopicPairingHints
           context="filters"
-          hints={getTopicPairingHints(selectedMeasures, collectFilterFieldIds(shownFilters))}
+          hints={getTopicPairingHints(selectedMeasures, collectValueRequiringFieldIds(shownFilters))}
         />
       </div>
     </div>

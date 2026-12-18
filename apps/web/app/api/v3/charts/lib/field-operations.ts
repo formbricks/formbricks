@@ -36,7 +36,7 @@ import {
   getChartFieldCatalog,
 } from "@/modules/ee/analysis/lib/field-catalog";
 import type { TDatasetQuestion } from "@/modules/ee/analysis/lib/question-filter";
-import { isSubtopicDimensionId, isTopicDimensionId } from "@/modules/ee/analysis/lib/schema-definition";
+import { isSubtopicDimensionId, isTopicDimensionId } from "@/modules/ee/analysis/lib/topic-field-definitions";
 import { applyChartQueryRateLimit, withChartQuerySlot } from "./data-operations";
 import type { TV3ChartFieldCatalog } from "./resources";
 import type { TV3ChartFieldValuesQuery } from "./schemas";

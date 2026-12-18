@@ -8,7 +8,6 @@ import {
   AXIS_LABEL_MAX_LINES,
   AXIS_TICK_GAP,
   ROTATED_LABEL_ANGLE,
-  fitWrappedLabel,
   formatCellValue,
   formatXAxisTick,
   getCategoryAxisWidth,
@@ -26,6 +25,7 @@ import {
   getTimeAxisTickLabels,
   getTimeAxisTickLayout,
 } from "@/modules/ee/analysis/charts/lib/time-axis";
+import { fitWrappedLabel } from "@/modules/ee/analysis/charts/lib/wrapped-label";
 import { type YAxisScale, computeYAxis } from "@/modules/ee/analysis/charts/lib/y-axis-scale";
 import type { TimeGranularity } from "@/modules/ee/analysis/lib/schema-definition";
 import type { TChartDataRow } from "@/modules/ee/analysis/types/analysis";

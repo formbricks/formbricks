@@ -12,13 +12,15 @@ import {
   FILTER_OPERATORS,
   type FieldDefinition,
   type MeasureDefinition,
+} from "./schema-definition";
+import {
   RESPONSE_SUBTOPIC_DIMENSION_ID,
   RESPONSE_TOPIC_DIMENSION_ID,
   RESPONSE_TOPIC_FILTER_OPERATORS,
   SUBTOPIC_DIMENSION_ID,
   TOPIC_DIMENSION_ID,
   TOPIC_PATH_SEPARATOR,
-} from "./schema-definition";
+} from "./topic-field-definitions";
 
 const CUBE_NAME = "FeedbackRecords";
 

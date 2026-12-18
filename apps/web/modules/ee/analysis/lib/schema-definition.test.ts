@@ -11,7 +11,6 @@ import {
   MEASURE_GROUP_ORDER,
   SELECTABLE_VALUE_DIMENSION_IDS,
   SENTIMENT_MEASURE_ORDER,
-  TOPIC_FIELDS,
   VALUE_BAND_VALUES,
   formatCubeColumnHeader,
   getFieldById,
@@ -31,6 +30,7 @@ import {
   sortMeasureIdsForCategoryAxis,
   sortRowsByEnumDimension,
 } from "./schema-definition";
+import { TOPIC_FIELDS } from "./topic-field-definitions";
 
 const chartCubeSchemaPath = fileURLToPath(
   new URL("../../../../../../charts/formbricks/cube/schema/FeedbackRecords.js", import.meta.url)

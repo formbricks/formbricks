@@ -16,8 +16,8 @@ import {
   FEEDBACK_DIMENSION_IDS,
   FEEDBACK_MEASURE_IDS,
   FEEDBACK_TIME_DIMENSION_IDS,
-  TOPIC_DIMENSION_IDS,
 } from "@/modules/ee/analysis/lib/schema-definition";
+import { TOPIC_DIMENSION_IDS } from "@/modules/ee/analysis/lib/topic-field-definitions";
 import { type TChartType, ZChartType } from "@/modules/ee/analysis/types/analysis";
 import { resolveAIDateRange } from "./ai-chart-date-range";
 import { AI_CHART_PROMPT_ERROR_CODE } from "./ai-chart-errors";

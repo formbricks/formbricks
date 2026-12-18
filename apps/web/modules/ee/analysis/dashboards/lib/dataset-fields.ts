@@ -5,7 +5,7 @@ import {
 } from "@/modules/ee/analysis/lib/dataset-embedded-keys";
 import { getDatasetTopics } from "@/modules/ee/analysis/lib/dataset-topics";
 import { isEmbeddedMemberName } from "@/modules/ee/analysis/lib/embedded-data-fields";
-import { isTopicDimensionId } from "@/modules/ee/analysis/lib/schema-definition";
+import { isTopicDimensionId } from "@/modules/ee/analysis/lib/topic-field-definitions";
 import { getDashboardFilterField } from "./dashboard-filters";
 
 /**

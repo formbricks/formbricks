@@ -11,7 +11,7 @@ import {
   topicValuesToVerify,
 } from "@/modules/ee/analysis/charts/lib/topic-fields";
 import { QUESTION_LABEL_DIMENSION_ID } from "@/modules/ee/analysis/lib/dimension-value-lookup";
-import { isTopicDimensionId } from "@/modules/ee/analysis/lib/schema-definition";
+import { isTopicDimensionId } from "@/modules/ee/analysis/lib/topic-field-definitions";
 import { FieldTypeIcon } from "@/modules/ee/unify-feedback/lib/field-type-icons";
 import { formatFieldTypeLabel } from "@/modules/ee/unify-feedback/lib/utils";
 import { Alert, AlertDescription } from "@/modules/ui/components/alert";

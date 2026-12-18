@@ -4,17 +4,19 @@ import { NO_CONFIG_ERROR } from "@/modules/hub/utils";
 import { collectTopicLabels, getDatasetTopics, invalidateDatasetTopics } from "./dataset-topics";
 
 const mocks = vi.hoisted(() => ({
-  getIsFeedbackDirectoriesEnabled: vi.fn(),
+  getIsTopicLabelingEnabled: vi.fn(),
   getActiveTaxonomyTree: vi.fn(),
   withCache: vi.fn(),
   del: vi.fn(),
+  warn: vi.fn(),
 }));
 
-vi.mock("@/modules/ee/license-check/lib/utils", () => ({
-  getIsFeedbackDirectoriesEnabled: mocks.getIsFeedbackDirectoriesEnabled,
+vi.mock("@/modules/ee/unify-feedback/topics-subtopics/lib/entitlement", () => ({
+  getIsTopicLabelingEnabled: mocks.getIsTopicLabelingEnabled,
 }));
 vi.mock("@/modules/hub/service", () => ({ getActiveTaxonomyTree: mocks.getActiveTaxonomyTree }));
 vi.mock("@/lib/cache", () => ({ cache: { withCache: mocks.withCache, del: mocks.del } }));
+vi.mock("@formbricks/logger", () => ({ logger: { warn: mocks.warn } }));
 
 let nextId = 0;
 const node = (
@@ -113,7 +115,7 @@ describe("collectTopicLabels", () => {
 describe("getDatasetTopics", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.getIsFeedbackDirectoriesEnabled.mockResolvedValue(true);
+    mocks.getIsTopicLabelingEnabled.mockResolvedValue(true);
     mocks.withCache.mockImplementation((fn: () => Promise<unknown>) => fn());
   });
 
@@ -135,8 +137,8 @@ describe("getDatasetTopics", () => {
     );
   });
 
-  test("is forbidden without the Feedback Directories feature, and does not ask Hub", async () => {
-    mocks.getIsFeedbackDirectoriesEnabled.mockResolvedValue(false);
+  test("is forbidden without the Topics entitlement, the gate every taxonomy read uses, and does not ask Hub", async () => {
+    mocks.getIsTopicLabelingEnabled.mockResolvedValue(false);
 
     await expect(getDatasetTopics(SCOPE)).resolves.toEqual({ status: "forbidden" });
     expect(mocks.getActiveTaxonomyTree).not.toHaveBeenCalled();
@@ -174,5 +176,20 @@ describe("invalidateDatasetTopics", () => {
 
     await invalidateDatasetTopics("dir-1");
     expect(mocks.del).toHaveBeenCalledWith(["fb:hub:dir-1:directory_topic_labels"]);
+    expect(mocks.warn).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ["reports a failure", () => mocks.del.mockResolvedValue({ ok: false, error: { code: "redis_error" } })],
+    ["throws", () => mocks.del.mockRejectedValue(new Error("connection reset"))],
+  ])("logs, and does not throw, when the cache %s", async (_label, arrange) => {
+    mocks.warn.mockClear();
+    arrange();
+
+    await expect(invalidateDatasetTopics("dir-1")).resolves.toBeUndefined();
+    expect(mocks.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ datasetId: "dir-1" }),
+      expect.stringContaining("cached topic labels")
+    );
   });
 });

@@ -23,8 +23,10 @@ import {
   isFilterOnlyField,
 } from "./field-catalog";
 import { RESPONSE_TOPIC_CLASH_REASON, responseTopicConditionsClash } from "./response-topic-filters";
-import { TIME_GRANULARITIES, isSubtopicDimensionId, isTopicDimensionId } from "./schema-definition";
+import { TIME_GRANULARITIES } from "./schema-definition";
 import { MAX_TIME_BUCKETS, countTimeBuckets } from "./time-buckets";
+import { isTopicDimensionId } from "./topic-field-definitions";
+import { findUnknownTopicValue } from "./topic-value-check";
 
 /**
  * The chart query validator (ADR 0001). The public chart query is the Cube query, so before one is
@@ -534,7 +536,11 @@ const checkCondition = (
 
   const values = checkConditionValues(entry.values, operator, `${path}.values`, issues);
   if (!values || !field) return undefined;
-  if (!checkTopicValues(field.name, operator, values, `${path}.values`, issues)) return undefined;
+  const unknownTopic = findUnknownTopicValue(field.name, operator, values, issues.topics);
+  if (unknownTopic) {
+    issues.add(`${path}.values[${unknownTopic.index}]`, unknownTopic.reason, "invalid_reference");
+    return undefined;
+  }
   if (field.name === ANSWER_MEMBER) {
     budget.answerRules += 1;
     // Without the dataset's questions a rule is refused, not checked for its shape alone: an unknown
@@ -548,46 +554,6 @@ const checkCondition = (
     }
   }
   return values.length === 0 ? { member: field.name, operator } : { member: field.name, operator, values };
-};
-
-/** Most labels a refused topic value lists; the values lookup lists them all. */
-const LISTED_TOPIC_LABELS = 20;
-
-/**
- * Whether the values of a condition on a topic field are current labels of the dataset's taxonomy,
- * recording the problem if not (ENG-6989). Only checked where the labels were loaded, and only for the
- * operators that compare whole labels: a `contains` value is a fragment.
- */
-const checkTopicValues = (
-  member: string,
-  operator: string,
-  values: readonly string[],
-  path: string,
-  issues: IssueCollector
-): boolean => {
-  if (!isTopicDimensionId(member) || issues.topics?.status !== "active") return true;
-  if (operator !== "equals" && operator !== "notEquals") return true;
-
-  const subtopic = isSubtopicDimensionId(member);
-  const labels = subtopic ? issues.topics.labels.subtopics : issues.topics.labels.topics;
-  const known = new Set(labels);
-  const unknown = values.findIndex((value) => !known.has(value));
-  if (unknown === -1) return true;
-
-  const kind = subtopic ? "subtopic" : "topic";
-  const listed = labels.slice(0, LISTED_TOPIC_LABELS).join(", ");
-  const more =
-    labels.length > LISTED_TOPIC_LABELS
-      ? `, and ${labels.length - LISTED_TOPIC_LABELS} more (GET /api/v3/charts/fields/${member}/values lists them all)`
-      : "";
-  issues.add(
-    `${path}[${unknown}]`,
-    labels.length === 0
-      ? `Not a current ${kind} of this dataset: its taxonomy has none.`
-      : `Not a current ${kind} of this dataset. Current ${kind}s: ${listed}${more}.`,
-    "invalid_reference"
-  );
-  return false;
 };
 
 /**

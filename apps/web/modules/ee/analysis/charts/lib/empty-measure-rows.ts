@@ -5,8 +5,8 @@ import {
   getResponseBaseFamily,
   getResponseBaseMeasureId,
   isRatioMeasure,
-  isResponseTopicDimensionId,
 } from "@/modules/ee/analysis/lib/schema-definition";
+import { isResponseTopicDimensionId } from "@/modules/ee/analysis/lib/topic-field-definitions";
 import type { TChartDataRow } from "@/modules/ee/analysis/types/analysis";
 
 /**
@@ -99,6 +99,10 @@ export const withOptionIdFilter = (query: TChartQuery): TChartQuery => {
  * - without a dimension or time granularity the result is one row either way;
  * - with dimensions, no time granularity, and only scores and averages (`isRatioMeasure`), such a group
  *   would hold only empty cells, which `dropEmptyMeasureRows` drops.
+ *
+ * With a `limit` the second case can still change the chart, for the better: Cube applies the limit before
+ * empty rows are dropped, so unnarrowed, an empty group takes a slot and the chart shows fewer groups than
+ * the limit allows. Narrowed, that slot goes to the next group with answers.
  *
  * A count reads 0 for such a group and keeps its row, and an empty time bucket is information, so those
  * queries run as they are. Execution only, like `withOptionIdFilter`.

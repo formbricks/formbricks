@@ -9,14 +9,16 @@ import {
   FEEDBACK_FIELDS,
   FILTER_OPERATORS,
   type FilterOperator,
-  RESPONSE_TOPIC_FILTER_OPERATORS,
   SELECTABLE_VALUE_DIMENSION_IDS,
   TIME_GRANULARITIES,
-  TOPIC_FIELDS,
   type TimeGranularity,
+} from "./schema-definition";
+import {
+  RESPONSE_TOPIC_FILTER_OPERATORS,
+  TOPIC_FIELDS,
   isResponseTopicDimensionId,
   isTopicDimensionId,
-} from "./schema-definition";
+} from "./topic-field-definitions";
 
 /**
  * The field catalog (ADR 0001): the fields a chart query may use, published to API and MCP callers and

@@ -8,7 +8,7 @@ import { mapWithConcurrency } from "@/lib/utils/map-with-concurrency";
 import { getNumericEmbeddedFields } from "@/modules/ee/analysis/dashboards/lib/embedded-field-types";
 import { getDatasetChartFields } from "@/modules/ee/analysis/lib/dataset-chart-fields";
 import type { TEmbeddedChartField } from "@/modules/ee/analysis/lib/field-catalog";
-import { TOPIC_FIELDS } from "@/modules/ee/analysis/lib/schema-definition";
+import { TOPIC_FIELDS } from "@/modules/ee/analysis/lib/topic-field-definitions";
 import { authorizeDashboardRead, refuseUnlessDashboardDatasetReadable } from "./chart-data-operations";
 import { getReadablePageIdsCached } from "./dashboard-read-access";
 import type { TV3DashboardFilterFields } from "./resources";
@@ -42,7 +42,8 @@ const mergeFields = (
 };
 
 /**
- * `GET /api/v3/dashboards/{dashboardId}/filter-fields` → 200 `{ data: { fields: [{ name, key, label, type }] } }`.
+ * `GET /api/v3/dashboards/{dashboardId}/filter-fields` → 200
+ * `{ data: { fields: [{ name, key, label, type }], topicFields: [{ name, label }] } }`.
  *
  * The embedded-data fields a filter on this dashboard can use: the keys of the Feedback Datasets its charts
  * read, and of no other dataset. A dashboard-bound read (ADR-0025), so a Dashboard viewer may make it: it is

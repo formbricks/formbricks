@@ -203,6 +203,17 @@ describe("chart queries within budget", () => {
       expect(runChartQuery).not.toHaveBeenCalled();
     });
 
+    test("answers 502 when Hub could not load the topics a previewed query names", async () => {
+      const query = { measures: ["FeedbackRecords.npsScore"], dimensions: ["FeedbackRecords.responseTopic"] };
+      vi.mocked(loadDatasetChartFields).mockResolvedValueOnce({
+        embeddedFields: [],
+        topics: { status: "unavailable" },
+      });
+
+      expect((await preview({ query })).status).toBe(502);
+      expect(runChartQuery).not.toHaveBeenCalled();
+    });
+
     test("names each embedded-data member the query groups by with its key's own name", async () => {
       const plan = "FeedbackRecords.ed_plan_64879f7d";
       vi.mocked(loadDatasetChartFields).mockResolvedValueOnce({

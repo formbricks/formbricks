@@ -3,7 +3,7 @@ import { isEmbeddedMemberName } from "@/modules/ee/analysis/lib/embedded-data-fi
 import { getEmbeddedFieldDisplayName } from "@/modules/ee/analysis/lib/embedded-field-label-limits";
 import type { TEmbeddedChartField } from "@/modules/ee/analysis/lib/field-catalog";
 import { type FilterNode, isFilterGroup } from "@/modules/ee/analysis/lib/query-builder";
-import { isTopicDimensionId } from "@/modules/ee/analysis/lib/schema-definition";
+import { isTopicDimensionId } from "@/modules/ee/analysis/lib/topic-field-definitions";
 
 /** A field as the public field catalog (`GET /api/v3/charts/fields`) lists it. */
 type TCatalogField = { name: string; label: string; key?: string };

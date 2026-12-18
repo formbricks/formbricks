@@ -298,6 +298,19 @@ describe("createV3Chart", () => {
     expect(createChartRow).not.toHaveBeenCalled();
   });
 
+  test("answers 502 when Hub could not load the topics a new chart names: the caller may retry", async () => {
+    const query = { measures: ["FeedbackRecords.count"], dimensions: ["FeedbackRecords.topic"] };
+    vi.mocked(loadDatasetChartFields).mockResolvedValueOnce({
+      embeddedFields: [],
+      topics: { status: "unavailable" },
+    });
+
+    const response = await create({ query });
+
+    expect(response.status).toBe(502);
+    expect(createChartRow).not.toHaveBeenCalled();
+  });
+
   test("creates the chart in the authorized workspace, audited, with a Location", async () => {
     const auditLog = {} as TV3AuditLog;
 
@@ -478,6 +491,17 @@ describe("updateV3Chart", () => {
       { checkTopics: true }
     );
     expect(response.status).toBe(422);
+    expect(updateChartRow).not.toHaveBeenCalled();
+  });
+
+  test("answers 502 when Hub could not load the topics a changed query names", async () => {
+    const query = { measures: ["FeedbackRecords.count"], dimensions: ["FeedbackRecords.responseTopic"] };
+    vi.mocked(loadDatasetChartFields).mockResolvedValueOnce({
+      embeddedFields: [],
+      topics: { status: "unavailable" },
+    });
+
+    expect((await update({ query })).status).toBe(502);
     expect(updateChartRow).not.toHaveBeenCalled();
   });
 

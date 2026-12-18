@@ -1,12 +1,14 @@
 import "server-only";
 import { createCacheKey } from "@formbricks/cache";
+import { logger } from "@formbricks/logger";
 import { cache } from "@/lib/cache";
-import { getIsFeedbackDirectoriesEnabled } from "@/modules/ee/license-check/lib/utils";
+import { loggableError } from "@/lib/utils/loggable-error";
+import { getIsTopicLabelingEnabled } from "@/modules/ee/unify-feedback/topics-subtopics/lib/entitlement";
 import { getActiveTaxonomyTree } from "@/modules/hub/service";
 import type { TaxonomyNode } from "@/modules/hub/types";
 import { isHubNotConfigured } from "@/modules/hub/utils";
 import type { TDatasetTopics, TDatasetTopicsState } from "./field-catalog";
-import { TOPIC_PATH_SEPARATOR } from "./schema-definition";
+import { TOPIC_PATH_SEPARATOR } from "./topic-field-definitions";
 
 export type TDatasetTopicsScope = { datasetId: string; organizationId: string };
 
@@ -76,13 +78,14 @@ const loadTopicLabels = async (datasetId: string): Promise<TCachedTopicLabels> =
 
 /**
  * A dataset's current topic labels, from its active directory taxonomy in Hub (ENG-6989). Checking the
- * caller's access to the dataset's directory is the caller's job; this adds the taxonomy entitlement.
+ * caller's access to the dataset's directory is the caller's job; this adds the taxonomy entitlement, the
+ * same gate as every other taxonomy read (`getIsTopicLabelingEnabled`).
  */
 export const getDatasetTopics = async ({
   datasetId,
   organizationId,
 }: TDatasetTopicsScope): Promise<TDatasetTopicsState> => {
-  if (!(await getIsFeedbackDirectoriesEnabled(organizationId))) return { status: "forbidden" };
+  if (!(await getIsTopicLabelingEnabled(organizationId))) return { status: "forbidden" };
   try {
     const cached = await cache.withCache(
       () => loadTopicLabels(datasetId),
@@ -96,7 +99,16 @@ export const getDatasetTopics = async ({
   }
 };
 
-/** Forgets a directory's cached labels, after a change to its taxonomy made through the app. */
+/**
+ * Forgets a directory's cached labels, after a change to its taxonomy made through the app. Best-effort: a
+ * failed clear is logged and only keeps the old labels for the rest of their 60 s.
+ */
 export const invalidateDatasetTopics = async (datasetId: string): Promise<void> => {
-  await cache.del([createCacheKey.hub.directoryTopicLabels(datasetId)]);
+  const message = "Could not clear a directory's cached topic labels after a topic change";
+  try {
+    const result = await cache.del([createCacheKey.hub.directoryTopicLabels(datasetId)]);
+    if (!result.ok) logger.warn({ datasetId }, message);
+  } catch (error) {
+    logger.warn({ err: loggableError(error), datasetId }, message);
+  }
 };

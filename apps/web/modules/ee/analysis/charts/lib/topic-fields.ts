@@ -1,6 +1,6 @@
 import { FIELD_VALUE_LOOKUP_LIMIT } from "@/modules/ee/analysis/lib/dimension-value-lookup";
+import { FEEDBACK_FIELDS } from "@/modules/ee/analysis/lib/schema-definition";
 import {
-  FEEDBACK_FIELDS,
   RESPONSE_SUBTOPIC_DIMENSION_ID,
   RESPONSE_TOPIC_DIMENSION_ID,
   SUBTOPIC_DIMENSION_ID,
@@ -9,7 +9,7 @@ import {
   isResponseTopicDimensionId,
   isSubtopicDimensionId,
   isTopicDimensionId,
-} from "@/modules/ee/analysis/lib/schema-definition";
+} from "@/modules/ee/analysis/lib/topic-field-definitions";
 
 /**
  * Logic behind the topic fields in the chart builder (ENG-6990): which pairing of measure and topic field
@@ -60,6 +60,18 @@ export const getTopicPairingHints = (
   }
   return hints;
 };
+
+/**
+ * The topic fields a field picker lists: the dataset's, plus any topic field the chart already uses that the
+ * dataset does not list right now (its topics could not be loaded, or its taxonomy is gone). A saved topic
+ * grouping then still shows as picked and can be removed, instead of vanishing from the chart's settings.
+ */
+export const getListedTopicFieldNames = (
+  datasetTopicFields: readonly { name: string }[],
+  usedFields: readonly string[]
+): string[] => [
+  ...new Set([...datasetTopicFields.map(({ name }) => name), ...usedFields.filter(isTopicDimensionId)]),
+];
 
 /** A subtopic value, "Topic › Subtopic", in its two parts; a topic has no subtopic. */
 export const splitTopicPath = (value: string): { topic: string; subtopic?: string } => {

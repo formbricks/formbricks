@@ -26,13 +26,15 @@ import {
   EMOTIONS_DIMENSION_ID,
   FEEDBACK_FIELDS,
   type FieldDefinition,
-  RESPONSE_TOPIC_FILTER_OPERATORS,
   getFieldById,
   getFilterOperatorsForType,
   getTranslatedFieldLabel,
+} from "@/modules/ee/analysis/lib/schema-definition";
+import {
+  RESPONSE_TOPIC_FILTER_OPERATORS,
   isResponseTopicDimensionId,
   isTopicDimensionId,
-} from "@/modules/ee/analysis/lib/schema-definition";
+} from "@/modules/ee/analysis/lib/topic-field-definitions";
 import { AiGlyph } from "@/modules/ui/components/ai";
 import type {
   TGenericCondition,
@@ -293,9 +295,16 @@ export function getFilterOperatorLabel(operator: string, t: TFunction): string {
   }
 }
 
-/** The field of every rule in the tree, groups walked into. */
-export const collectFilterFieldIds = (nodes: readonly FilterNode[]): string[] =>
-  nodes.flatMap((node) => (isFilterGroup(node) ? collectFilterFieldIds(node.children) : [node.field]));
+/**
+ * The field of every rule in the tree that keeps only records with a value there (`equals`, `set`), groups
+ * walked into. The topic pairing hints read these: "not set" and "not equal to" keep the records without a
+ * topic, such as every score, so they never empty a chart.
+ */
+export const collectValueRequiringFieldIds = (nodes: readonly FilterNode[]): string[] =>
+  nodes.flatMap((node) => {
+    if (isFilterGroup(node)) return collectValueRequiringFieldIds(node.children);
+    return node.operator === "equals" || node.operator === "set" ? [node.field] : [];
+  });
 
 /** Whether the rule's value control picks several values: `equals` / `notEquals` on a topic field. */
 export const isMultiValueTopicRule = (field: string, operator: string): boolean =>

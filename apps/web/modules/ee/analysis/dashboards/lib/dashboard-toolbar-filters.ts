@@ -15,8 +15,8 @@ import {
   VALUE_BAND_DIMENSION_ID,
   VALUE_BAND_VALUES,
   getTranslatedDimensionValueLabel,
-  isTopicDimensionId,
 } from "@/modules/ee/analysis/lib/schema-definition";
+import { isTopicDimensionId } from "@/modules/ee/analysis/lib/topic-field-definitions";
 import type {
   TAvailableValues,
   TFilterOption,

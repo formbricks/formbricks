@@ -254,7 +254,7 @@ describe("resolvePicksForDataset", () => {
       });
     });
 
-    test("marks a Response subtopic pick unfilterable beside a saved Response topic condition", () => {
+    test("marks a Response subtopic pick unfilterable beside a saved Response topic condition of another topic", () => {
       const subtopic: TDashboardFilter = {
         ...topicFilter,
         field: "FeedbackRecords.responseSubtopic",
@@ -263,6 +263,25 @@ describe("resolvePicksForDataset", () => {
       expect(resolveOn(savedForPayments, ["Login › Two-factor"], [subtopic]).unfilterable).toEqual([
         subtopic,
       ]);
+    });
+
+    test("applies a Response subtopic pick under the chart's own topic", () => {
+      const subtopic: TDashboardFilter = {
+        ...topicFilter,
+        field: "FeedbackRecords.responseSubtopic",
+        label: "Response subtopic",
+      };
+      expect(resolveOn(savedForPayments, ["Payments › Refunds"], [subtopic])).toEqual({
+        rules: [
+          { member: "FeedbackRecords.responseSubtopic", operator: "equals", values: ["Payments › Refunds"] },
+        ],
+        unfilterable: [],
+      });
+    });
+
+    test("applies a pick of the chart's topic and (No value): a response with a topic has no empty row", () => {
+      expect(resolveOn(savedForPayments, ["Payments", NO_VALUE_PICK]).unfilterable).toEqual([]);
+      expect(resolveOn(savedForPayments, ["Login", NO_VALUE_PICK]).unfilterable).toEqual([topicFilter]);
     });
 
     test("leaves picks on other fields alone", () => {
