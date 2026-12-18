@@ -28,8 +28,8 @@ vi.mock("@/lib/constants", async (importOriginal) => ({
 // before state validation ran.
 vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/license-check/lib/utils")>()),
-  getIsSsoEnabled: vi.fn(async () => true),
-  getIsSamlSsoEnabled: vi.fn(async () => true),
+  getIsSsoEnabled: vi.fn().mockResolvedValue(true),
+  getIsSamlSsoEnabled: vi.fn().mockResolvedValue(true),
 }));
 
 const BASE = "http://localhost:3000";
@@ -91,14 +91,16 @@ beforeEach(() => {
   tokenExchangeAttempts = 0;
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(SIGN_IN_STARTED_AT);
-  vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
-    const requested = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-    if (requested.endsWith("/api/auth/saml/token")) {
-      tokenExchangeAttempts += 1;
-      throw new Error("token exchange is stubbed: reaching it means the state was accepted");
-    }
-    throw new Error(`unexpected outbound fetch: ${requested}`);
-  });
+  vi.spyOn(globalThis, "fetch").mockImplementation((input) =>
+    Promise.try(() => {
+      const requested = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (requested.endsWith("/api/auth/saml/token")) {
+        tokenExchangeAttempts += 1;
+        throw new Error("token exchange is stubbed: reaching it means the state was accepted");
+      }
+      throw new Error(`unexpected outbound fetch: ${requested}`);
+    })
+  );
 });
 
 afterEach(() => {
