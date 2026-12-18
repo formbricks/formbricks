@@ -1,7 +1,7 @@
 name: "Check PR"
 
 # PR Label Sync uses this hint to find the PR even when workflow_run.pull_requests is empty.
-run-name: "PR #${{ github.event.pull_request.number }} (${{ github.event.action }})"
+run-name: "PR #${{ github.event.pull_request.number }} ${{ github.event.pull_request.title }}"
 
 on:
   pull_request:
@@ -25,7 +25,8 @@ jobs:
         with:
           egress-policy: audit
 
-      - uses: amannn/action-semantic-pull-request@66e72920af32222769c386d81f89656ebcb6d6d5 # v6.1.4
+      - name: Validate PR title
+        uses: amannn/action-semantic-pull-request@66e72920af32222769c386d81f89656ebcb6d6d5 # v6.1.4
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
