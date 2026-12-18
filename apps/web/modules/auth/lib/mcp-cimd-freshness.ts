@@ -48,14 +48,18 @@ const currentAgeSeconds = (headers: Headers): number => {
 const variesByEverything = (headers: Headers): boolean =>
   (headers.get("vary") ?? "").split(",").some((field) => field.trim() === "*");
 
-/** Whether the plugin's `computeExpiresAt` keeps these headers fresh for at least the floor on its own. */
-const isFreshForFloor = (headers: Headers): boolean => {
+/**
+ * Whether the plugin's `computeExpiresAt` keeps these headers fresh for at least the floor on its own. A 304
+ * counts only with its own max-age: the plugin fills every header a 304 leaves out (`Cache-Control`,
+ * `Expires`) from the stored 200, which the wrapper never sees, so anything else could shorten the entry.
+ */
+const isFreshForFloor = (headers: Headers, isRevalidation: boolean): boolean => {
   if (variesByEverything(headers)) return false;
   const { directives, duplicates } = parseCacheControl(headers.get("cache-control"));
   if (directives.has("no-store") || directives.has("private") || directives.has("no-cache")) return false;
   const applicable = directives.has("s-maxage") ? "s-maxage" : "max-age";
   // No max-age: an Expires date decides, else the plugin's own `metadataRevalidationInterval` (60 minutes).
-  if (!directives.has(applicable)) return headers.get("expires") === null;
+  if (!directives.has(applicable)) return !isRevalidation && headers.get("expires") === null;
   const maxAge = duplicates.has(applicable) ? null : parseSeconds(directives.get(applicable));
   if (maxAge === null) return false;
   return maxAge - currentAgeSeconds(headers) >= MIN_DOCUMENT_FRESHNESS_SECONDS;
@@ -72,11 +76,13 @@ export const withMinimumDocumentFreshness =
     const response = await fetchClientMetadataResource(input, init);
     // A redirected response is refused by the plugin; rebuilding it would hide `redirected`.
     if ((response.status !== 200 && response.status !== 304) || response.redirected) return response;
-    const fresh = isFreshForFloor(response.headers);
+    const fresh = isFreshForFloor(response.headers, response.status === 304);
     if (fresh && response.status === 200) return response;
 
     // On a 304 the plugin takes every caching header the 304 leaves out from the stored 200, so `Date` and
-    // `Age` are pinned rather than dropped: an old stored `Date` would otherwise expire the entry at once.
+    // `Age` are pinned rather than dropped: an old stored `Date` would otherwise expire the entry at once. A
+    // stored `Expires` or `Vary` can still be inherited; with max-age set the plugin ignores `Expires`, and a
+    // stored `Vary: *` would never have been cached.
     const headers = new Headers(response.headers);
     const now = new Date().toUTCString();
     if (fresh) {

@@ -75,6 +75,17 @@ describe("withMinimumDocumentFreshness", () => {
     expect(isRecent(result.headers.get("date"))).toBe(true);
   });
 
+  test.each([[{ "cache-control": "public" }], [{ age: "3500" }], [{}]])(
+    "raises a 304 without its own max-age %j, since the plugin would fill the rest from the stored 200",
+    async (headers: Record<string, string>) => {
+      const result = await through(respond({ ...headers, etag: '"v1"' }, 304));
+
+      expect(result.headers.get("cache-control")).toBe(FLOOR);
+      expect(result.headers.get("age")).toBe("0");
+      expect(isRecent(result.headers.get("date"))).toBe(true);
+    }
+  );
+
   test("gives a fresh 304 that omits Date and Age the current ones, so the stored 200's are not reused", async () => {
     const result = await through(respond({ "cache-control": "max-age=3600", etag: '"v1"' }, 304));
 
