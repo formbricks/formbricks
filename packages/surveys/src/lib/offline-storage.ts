@@ -310,25 +310,36 @@ export const getSurveyProgress = async (surveyId: string): Promise<SurveyProgres
 };
 
 /**
+ * The run a progress patch belongs to (ENG-6864): the display it holds and, when given, the response
+ * ID it holds. Without a response ID, the patch's own response ID is expected.
+ */
+export interface ProgressOwner {
+  displayId: string | null;
+  responseId?: string | null;
+}
+
+/**
  * Progress is kept per survey, so two runs in one browser share it. With `owner` (the run that made
  * the patch, ENG-6864), the patch lands only on that run's progress, never replaces a response ID it
- * already has, and marks the ID unproven when no display tells the runs apart.
+ * already has, and marks a new response ID unproven when no display tells the runs apart.
  */
 const patchFor = (
   existing: SerializedSurveyState,
   snapshotPatch: Partial<SerializedSurveyState>,
-  owner?: { displayId: string | null }
+  owner?: ProgressOwner
 ): Partial<SerializedSurveyState> | null => {
   if (!owner) return snapshotPatch;
   if (existing.displayId !== owner.displayId) return null;
-  if (existing.responseId && existing.responseId !== snapshotPatch.responseId) return null;
-  return owner.displayId === null ? { ...snapshotPatch, ownerUnproven: true } : snapshotPatch;
+  const expectedResponseId = owner.responseId === undefined ? snapshotPatch.responseId : owner.responseId;
+  if (existing.responseId && existing.responseId !== expectedResponseId) return null;
+  const unproven = owner.displayId === null && Boolean(snapshotPatch.responseId);
+  return unproven ? { ...snapshotPatch, ownerUnproven: true } : snapshotPatch;
 };
 
 export const patchSurveyProgressSnapshot = async (
   surveyId: string,
   snapshotPatch: Partial<SerializedSurveyState>,
-  owner?: { displayId: string | null }
+  owner?: ProgressOwner
 ): Promise<void> => {
   try {
     const db = await openDb();

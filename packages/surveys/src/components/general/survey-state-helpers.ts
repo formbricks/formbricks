@@ -6,7 +6,7 @@ import { SurveyContainerProps } from "@formbricks/types/formbricks-surveys";
 import { type TJsWorkspaceStateSurvey } from "@formbricks/types/js";
 import type { TResponseData, TResponseTtc, TResponseVariables } from "@formbricks/types/responses";
 import { ApiClient } from "@/lib/api-client";
-import { type SerializedSurveyState, getSurveyProgress } from "@/lib/offline-storage";
+import { type ProgressOwner, type SerializedSurveyState, getSurveyProgress } from "@/lib/offline-storage";
 import { isFinishedBlockId } from "@/lib/survey-navigation";
 import { SurveyState } from "@/lib/survey-state";
 
@@ -70,7 +70,7 @@ export const recoverResponseIdFromDisplay = async (
   apiClient: ApiClient | null,
   persistSurveyStateSnapshot: (
     snapshotPatch: Partial<SerializedSurveyState>,
-    owner?: { displayId: string | null }
+    owner?: ProgressOwner
   ) => Promise<void>
 ): Promise<void> => {
   if (!displayId || !apiClient) {

@@ -369,7 +369,7 @@ describe("Survey offline restore", () => {
     expect(offlineStorageMocks.patchSurveyProgressSnapshot).toHaveBeenCalledWith(
       baseSurvey.id,
       { displayId: "display-created" },
-      undefined
+      { displayId: null, responseId: null }
     );
   });
 

@@ -318,6 +318,44 @@ describe("offline-storage (IndexedDB)", () => {
         expect(snapshot?.responseId).toBe("response-1");
         expect(snapshot?.ownerUnproven).toBe(true);
       });
+
+      test("a new display claims only progress that has none and holds the run's own response ID", async () => {
+        await saveRun(null, "response-1");
+
+        await patchSurveyProgressSnapshot(
+          "survey-1",
+          { displayId: "display-1" },
+          { displayId: null, responseId: "response-1" }
+        );
+
+        const snapshot = (await getSurveyProgress("survey-1"))?.surveyStateSnapshot;
+        expect(snapshot?.displayId).toBe("display-1");
+        expect(snapshot?.ownerUnproven).toBeUndefined();
+      });
+
+      test("a new display never lands on progress that holds another run's response ID", async () => {
+        await saveRun(null, "response-2");
+
+        await patchSurveyProgressSnapshot(
+          "survey-1",
+          { displayId: "display-1" },
+          { displayId: null, responseId: null }
+        );
+
+        expect((await getSurveyProgress("survey-1"))?.surveyStateSnapshot.displayId).toBeNull();
+      });
+
+      test("a new display never replaces another run's display", async () => {
+        await saveRun("display-2");
+
+        await patchSurveyProgressSnapshot(
+          "survey-1",
+          { displayId: "display-1" },
+          { displayId: null, responseId: null }
+        );
+
+        expect((await getSurveyProgress("survey-1"))?.surveyStateSnapshot.displayId).toBe("display-2");
+      });
     });
 
     test("patchSurveyProgressSnapshot is a no-op when survey progress does not exist", async () => {
