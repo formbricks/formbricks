@@ -155,6 +155,16 @@ export const FileUploadSettings = ({
         </label>
       </AdvancedOptionToggle>
 
+      {/* ADR 0108: off unless the author turns it on; a missing value means off. */}
+      <AdvancedOptionToggle
+        isChecked={element.optimizePhotos === true}
+        onToggle={(checked: boolean) => updateElement(elementIdx, { optimizePhotos: checked })}
+        htmlId={`optimizePhotos-${element.id}`}
+        title={t("workspace.surveys.edit.optimize_photos")}
+        description={t("workspace.surveys.edit.optimize_photos_description")}
+        customContainerClass="p-0"
+      />
+
       {/* Files up to 1 GB, while they are for sale (ADR 0103). It renders only for "upsell". */}
       <FeatureUpsellInline
         feature="uploads-1gb"
