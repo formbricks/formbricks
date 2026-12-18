@@ -197,10 +197,10 @@ report_compose_file_left_aside() {
   return "$left"
 }
 
-# Puts <file> at <target> only while nothing else is there: a hard link, which fails on an existing target, or a
-# rename onto a still-free path where the filesystem refuses hard links.
+# Never replace a save that took the target while it was set aside. On filesystems without hard links,
+# use a no-clobber rename. GNU mv -n can report success when it skipped the move, leaving the source in place.
 place_compose_file_if_free() {
-  ln "$1" "$2" 2>/dev/null || { [[ ! -e "$2" ]] && mv "$1" "$2"; }
+  ln -T "$1" "$2" 2>/dev/null || { mv -nT "$1" "$2" && [[ ! -e "$1" ]]; }
 }
 
 # The trap of restore_compose_file_if_unedited: puts the set-aside file back while its path is still free, says what

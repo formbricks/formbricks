@@ -1949,10 +1949,10 @@ report_compose_file_left_aside() {
   return "$left"
 }
 
-# Puts <file> at <target> only while nothing else is there: a hard link, which fails on an existing target, or a
-# rename onto a still-free path where the filesystem refuses hard links.
+# Never replace a save that took the target while it was set aside. On filesystems without hard links,
+# use a no-clobber rename. GNU mv -n can report success when it skipped the move, leaving the source in place.
 place_compose_file_if_free() {
-  ln "$1" "$2" 2>/dev/null || { [[ ! -e "$2" ]] && mv "$1" "$2"; }
+  ln -T "$1" "$2" 2>/dev/null || { mv -nT "$1" "$2" && [[ ! -e "$1" ]]; }
 }
 
 # The trap of restore_compose_file_if_unedited: puts the set-aside file back while its path is still free, says what
@@ -2160,7 +2160,7 @@ rendered_formbricks_migrate_start() {
 }
 
 # Whether a service that starts what rendered_formbricks_migrate_start printed can start in the 6.4 image: Node, one
-# of the image's own commands, or the image's CMD. formbricks-migrate takes no arguments, so it passes only alone.
+# of the image's own commands. formbricks-migrate takes no arguments, so it passes only alone.
 # With `rewritten`, only the outcome of the rewrite below passes: the image's command as the whole entrypoint.
 # Sets formbricks_migrate_program to the program the service starts.
 formbricks_migrate_start_fits_image() {
@@ -2182,7 +2182,6 @@ formbricks_migrate_start_fits_image() {
     [[ ${#entrypoint[@]} -eq 1 && "$formbricks_migrate_program" == "formbricks-migrate" && ${#command[@]} -eq 0 ]]
     return
   fi
-  [[ ${#entrypoint[@]} -gt 0 || ${#command[@]} -gt 0 ]] || return 0
   if [[ "$formbricks_migrate_program" =~ ^(/usr/local/bin/)?formbricks-migrate$ ]]; then
     [[ $((${#entrypoint[@]} + ${#command[@]})) -eq 1 ]]
     return
@@ -2228,13 +2227,12 @@ migrate_formbricks_migrate_command() {
 
   local start formbricks_migrate_program
   if ! start=$(rendered_formbricks_migrate_start "$compose_file" 2>/dev/null); then
-    # Compose refuses to render a service the project does not have. Such a project has no migration command to
-    # judge; the update fails on that as it did before.
-    local services
-    if services=$(render_compose_project "$compose_file" --services) && ! grep -qx 'formbricks-migrate' <<<"$services"; then
-      return 0
-    fi
     echo "❌ Could not read the formbricks-migrate service from the Compose project. $compose_file is unchanged."
+    return 1
+  fi
+  # The update runs this service in the foreground after shutdown. The default CMD starts the web server.
+  if [[ -z "$start" || "$start" == service ]]; then
+    echo "❌ The Compose project needs a formbricks-migrate service with a migration command. See $migrate_command_upgrade_note_url"
     return 1
   fi
   # The usual case from the second 6.4 update on, and for every new installation.

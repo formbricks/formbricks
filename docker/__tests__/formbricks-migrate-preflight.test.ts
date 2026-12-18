@@ -90,6 +90,28 @@ describe("./formbricks.sh update", () => {
   const update = (scenario: TScenario = {}) =>
     run(composeWith(service62), { ...scenario, script: updateFormbricksWithoutIpv6 });
 
+  test.each([
+    { name: "a missing service", file: composeWith("") },
+    { name: "the web server default", file: composeWith("  formbricks-migrate:\n    image: app\n") },
+    {
+      name: "no migration in the rendered project",
+      file: composeWith(service62),
+      rendered: '{"services":{}}',
+    },
+    {
+      name: "an override that clears both keys",
+      file: composeWith(service62),
+      rendered: JSON.stringify({ services: { "formbricks-migrate": { entrypoint: [], command: [] } } }),
+    },
+  ])("stops before shutdown for $name", ({ file, rendered }) => {
+    const { result, commands, unchanged } = run(file, { rendered, script: updateFormbricksWithoutIpv6 });
+
+    expect(result.status).toBe(1);
+    expect(commands).toContain(renderCommand);
+    expect(commands).not.toContain("docker compose down");
+    expect(unchanged).toBe(true);
+  });
+
   test("moves the service to the image's command after the pull and before it stops the stack", () => {
     const { result, commands, after } = update();
 

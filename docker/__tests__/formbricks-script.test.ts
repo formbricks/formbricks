@@ -22,6 +22,7 @@ import {
   getDockerComposeProcessEnv,
   getRenderedServiceEnvironment,
   getServiceBlock,
+  migrateConfigCase,
   removeTempDirs,
   runDockerCompose,
   updateFormbricksWithoutIpv6,
@@ -862,7 +863,7 @@ describe("docker/formbricks.sh AuthZed setup", () => {
     writeFileSync(join(installationDir, ".env"), "FORMBRICKS_AUTHZED_V6_MIGRATION_ACKNOWLEDGED=true\n");
     writeFileSync(
       join(binDir, "sudo"),
-      '#!/bin/sh\nprintf "%s\\n" "$*" >> "$COMMAND_LOG"\ncase "$*" in *"config --services") printf "authzed-ops\\nspicedb\\n" ;; esac\n',
+      `#!/bin/sh\nprintf "%s\\n" "$*" >> "$COMMAND_LOG"\ncase "$*" in ${migrateConfigCase} *"config --services") printf "authzed-ops\\nspicedb\\n" ;; esac\n`,
       { mode: 0o700 }
     );
 
@@ -979,7 +980,15 @@ describe("docker/formbricks.sh AuthZed setup", () => {
       writeFileSync(join(installationDir, ".env"), "FORMBRICKS_AUTHZED_V6_MIGRATION_ACKNOWLEDGED=true\n");
       writeFileSync(
         join(binDir, "sudo"),
-        '#!/bin/sh\nprintf "%s\\n" "$*" >> "$COMMAND_LOG"\ncase "$*" in *"config --services") printf "authzed-ops\\nhub-worker\\nspicedb\\n" ;; *"upgrade check") exit "$CHECK_EXIT_CODE" ;; *"run --rm --no-deps formbricks-migrate") exit "$MIGRATION_EXIT_CODE" ;; esac\n',
+        `#!/bin/sh
+printf "%s\\n" "$*" >> "$COMMAND_LOG"
+case "$*" in
+  ${migrateConfigCase}
+  *"config --services") printf "authzed-ops\\nhub-worker\\nspicedb\\nformbricks-migrate\\n" ;;
+  *"upgrade check") exit "$CHECK_EXIT_CODE" ;;
+  *"run --rm --no-deps formbricks-migrate") exit "$MIGRATION_EXIT_CODE" ;;
+esac
+`,
         {
           mode: 0o700,
         }
@@ -1033,7 +1042,7 @@ describe("docker/formbricks.sh AuthZed setup", () => {
     writeFileSync(join(installationDir, ".env"), "FORMBRICKS_AUTHZED_V6_MIGRATION_ACKNOWLEDGED=true\n");
     writeFileSync(
       join(binDir, "sudo"),
-      `#!/bin/sh\ncase "$*" in *"config --services") printf "authzed-ops\\nhub-worker\\nspicedb\\n" ;; *"upgrade check") echo '${checkOutput}'; exit "$CHECK_EXIT_CODE" ;; esac\n`,
+      `#!/bin/sh\ncase "$*" in ${migrateConfigCase} *"config --services") printf "authzed-ops\\nhub-worker\\nspicedb\\n" ;; *"upgrade check") echo '${checkOutput}'; exit "$CHECK_EXIT_CODE" ;; esac\n`,
       { mode: 0o700 }
     );
     return spawnSync("bash", ["-c", updateFormbricksWithoutIpv6, "bash", formbricksScriptPath], {
@@ -1537,6 +1546,7 @@ describe("docker/formbricks.sh loopback-only app port (ENG-3983)", () => {
       `#!/bin/sh
 printf "%s\\n" "$*" >> "$COMMAND_LOG"
 case "$*" in
+  ${migrateConfigCase}
   *"config --services") printf "authzed-ops\\nspicedb\\nhub-worker\\nformbricks\\n" ;;
   "docker compose config")
     [ "$EDIT_DURING_VALIDATION" = "1" ] && printf "# saved during the check\\n" >> docker-compose.yml
@@ -2195,6 +2205,7 @@ describe("docker/formbricks.sh Cube model refresh (ENG-3951)", () => {
         "#!/bin/sh",
         'printf "%s\\n" "$*" >> "$COMMAND_LOG"',
         'case "$*" in',
+        migrateConfigCase,
         '  *"config --services") printf "authzed-ops\\nhub-worker\\nspicedb\\n" ;;',
         '  *"config --images") printf "pgvector/pgvector:pg18\\n%s\\n%s\\n" "$FORMBRICKS_IMAGE" "$FORMBRICKS_IMAGE" ;;',
         "esac",
@@ -2436,6 +2447,7 @@ describe("docker/formbricks.sh RustFS bootstrap rewrite on update (ENG-7042)", (
         "#!/bin/sh",
         'printf "%s\\n" "$*" >> "$COMMAND_LOG"',
         'case "$*" in',
+        migrateConfigCase,
         '  *"config --services") printf "authzed-ops\\nhub-worker\\nrustfs\\nspicedb\\n" ;;',
         '  *"config --images") printf "ghcr.io/formbricks/formbricks:latest\\n" ;;',
         "esac",
@@ -2958,6 +2970,7 @@ volumes:
       `#!/bin/sh
 printf "%s\\n" "$*" >> "$COMMAND_LOG"
 case "$*" in
+  ${migrateConfigCase}
   *"config --services") printf "authzed-ops\\nspicedb\\nhub-worker\\nformbricks\\n" ;;
   *"docker version"*) printf "%s\\n" "$ENGINE_VERSION" ;;
   *"config --format json")

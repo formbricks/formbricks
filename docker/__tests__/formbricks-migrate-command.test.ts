@@ -158,7 +158,6 @@ describe("the formbricks-migrate service of an existing Compose file", () => {
       keys: '    entrypoint: ["node", "packages/database/dist/scripts/apply-migrations.js"]\n',
     },
     { name: "the image's command as a plain string", keys: "    entrypoint: formbricks-migrate\n" },
-    { name: "the image's default command", keys: "" },
   ])("is left alone, with nothing run in a container, when it starts $name", ({ keys }) => {
     const service = `  formbricks-migrate:\n    image: ghcr.io/formbricks/formbricks:latest\n${keys}`;
     const { result, commands, unchanged } = run(composeWith(service));
@@ -316,14 +315,6 @@ describe("the formbricks-migrate service of an existing Compose file", () => {
     expect(migrate.post_start).toEqual([{ command: ["node", "-e", "0"] }]);
   });
 
-  test("has nothing to judge in a project without the service", () => {
-    const { result, commands, unchanged } = run(composeWith(""));
-
-    expect(result.status).toBe(0);
-    expect(commands).toEqual([renderCommand, "docker compose config --services"]);
-    expect(unchanged).toBe(true);
-  });
-
   test("stops the update when the project does not render", () => {
     const { result, unchanged } = run("services:\n  formbricks-migrate: [\n");
 
@@ -387,7 +378,6 @@ describe("the formbricks-migrate service of an existing Compose file", () => {
   test.each([
     { name: "the image's command", service: { command: null, entrypoint: ["formbricks-migrate"] } },
     { name: "Node from the command alone", service: { command: ["node", "x.js"], entrypoint: null } },
-    { name: "the image's CMD", service: { command: null, entrypoint: null } },
   ])("goes on with COMPOSE_FILE in .env when the rendered service starts $name", ({ service }) => {
     const { result, commands, unchanged } = run(composeWith(service62), {
       extraFiles: { ".env": "COMPOSE_FILE=docker-compose.yml:custom.yml\n" },

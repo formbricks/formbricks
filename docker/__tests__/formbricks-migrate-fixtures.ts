@@ -198,7 +198,7 @@ exec /bin/mv "$@"
     writeFileSync(
       join(binDir, "ln"),
       `#!/bin/sh
-if [ "$2" = docker-compose.yml ] && [ ! -e "$2" ]; then printf "# a new file from the editor\\n" > "$2"; fi
+if [ "$3" = docker-compose.yml ] && [ ! -e "$3" ]; then printf "# a new file from the editor\\n" > "$3"; fi
 exec /bin/ln "$@"
 `,
       { mode: 0o700 }
