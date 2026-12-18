@@ -7,28 +7,41 @@ export interface TFileUploadSelection {
   noValidType: boolean;
   /** Names of the files over the question's max file size. */
   sizeRejectedFiles: string[];
+  /** Names of the files whose upload name is already in the answer. */
+  duplicateFiles: string[];
 }
 
 /**
  * The checks between a respondent picking files and their upload: file type, then photo optimization
  * when the question has it on, then the max file size. The size check comes last so it applies to the
  * file that actually uploads: a 12 MB photo that shrinks to 1.5 MB passes a 5 MB limit.
+ *
+ * `existingFileNames` are the names already in the answer. Optimizing renames a HEIC or WebP to `.jpg`,
+ * so the duplicate check runs on the name each file uploads under: `IMG_1.heic` that becomes
+ * `IMG_1.jpg` is left out next to an `IMG_1.jpg` already uploaded.
  */
 export const prepareFilesForUpload = async (
   files: readonly File[],
   element: Pick<TSurveyFileUploadElement, "allowedFileExtensions" | "maxSizeInMB" | "optimizePhotos">,
-  optimize: (files: File[]) => Promise<File[]>
+  optimize: (files: File[]) => Promise<File[]>,
+  existingFileNames: readonly string[] = []
 ): Promise<TFileUploadSelection> => {
   const validFiles = files.filter((file) => isFileTypeAllowed(file.name, element.allowedFileExtensions));
-  if (validFiles.length === 0) return { filesToUpload: [], noValidType: true, sizeRejectedFiles: [] };
+  if (validFiles.length === 0) {
+    return { filesToUpload: [], noValidType: true, sizeRejectedFiles: [], duplicateFiles: [] };
+  }
 
   const candidates = element.optimizePhotos ? await optimize(validFiles) : validFiles;
+  const existing = new Set(existingFileNames.map((name) => name.toLowerCase()));
+  const isDuplicate = (file: File): boolean => existing.has(file.name.toLowerCase());
   const { maxSizeInMB } = element;
   const fits = (file: File): boolean => !maxSizeInMB || file.size / (1024 * 1024) <= maxSizeInMB;
+  const unique = candidates.filter((file) => !isDuplicate(file));
 
   return {
-    filesToUpload: candidates.filter(fits),
+    filesToUpload: unique.filter(fits),
     noValidType: false,
-    sizeRejectedFiles: candidates.filter((file) => !fits(file)).map((file) => file.name),
+    sizeRejectedFiles: unique.filter((file) => !fits(file)).map((file) => file.name),
+    duplicateFiles: candidates.filter(isDuplicate).map((file) => file.name),
   };
 };

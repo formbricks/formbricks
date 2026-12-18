@@ -133,17 +133,19 @@ export function FileUploadElement({
       reader.onerror = reject;
     });
 
+  /** Names of the files already in the answer. */
+  const getExistingFileNames = useCallback(
+    (): string[] => (value || []).map((url) => fileNames[url] || (url.split("/").pop() ?? "")),
+    [value, fileNames]
+  );
+
   /**
-   * Filter duplicate files
+   * Filter duplicate files by the names picked. `prepareFilesForUpload` checks again on the names
+   * they upload under, after optimizing renames a photo to `.jpg`.
    */
   const filterDuplicateFiles = useCallback(
     (files: File[]): { filteredFiles: File[]; duplicateFiles: File[] } => {
-      const existingFileNames = new Set(
-        (value || []).map((url) => {
-          const fileName = fileNames[url] || (url.split("/").pop() ?? "");
-          return fileName.toLowerCase();
-        })
-      );
+      const existingFileNames = new Set(getExistingFileNames().map((name) => name.toLowerCase()));
 
       const duplicateFiles = files.filter((file) => existingFileNames.has(file.name.toLowerCase()));
 
@@ -156,7 +158,7 @@ export function FileUploadElement({
 
       return { filteredFiles, duplicateFiles };
     },
-    [value, fileNames, t]
+    [getExistingFileNames, t]
   );
 
   /**
@@ -203,13 +205,20 @@ export function FileUploadElement({
    */
   const validateAndFilterFiles = useCallback(
     async (files: File[]): Promise<{ filesToUpload: File[]; sizeRejectedFiles: string[] }> => {
-      const { filesToUpload, noValidType, sizeRejectedFiles } = await prepareFilesForUpload(
+      const { filesToUpload, noValidType, sizeRejectedFiles, duplicateFiles } = await prepareFilesForUpload(
         files,
         element,
-        optimizeWhileUploading
+        optimizeWhileUploading,
+        getExistingFileNames()
       );
       if (noValidType) {
         setFileErrorMessage(t("errors.file_input.no_valid_file_types_selected"));
+      }
+
+      if (duplicateFiles.length > 0) {
+        setFileErrorMessage(
+          t("errors.file_input.duplicate_files", { duplicateNames: duplicateFiles.join(", ") })
+        );
       }
 
       if (sizeRejectedFiles.length > 0 && element.maxSizeInMB) {
@@ -224,7 +233,7 @@ export function FileUploadElement({
 
       return { filesToUpload, sizeRejectedFiles };
     },
-    [element, optimizeWhileUploading, t]
+    [element, optimizeWhileUploading, getExistingFileNames, t]
   );
 
   /**

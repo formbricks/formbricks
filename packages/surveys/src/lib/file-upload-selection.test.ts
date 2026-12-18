@@ -19,7 +19,12 @@ describe("prepareFilesForUpload", () => {
     const result = await prepareFilesForUpload([source], { maxSizeInMB: 5, optimizePhotos: true }, optimize);
 
     expect(optimize).toHaveBeenCalledWith([source]);
-    expect(result).toEqual({ filesToUpload: [optimized], noValidType: false, sizeRejectedFiles: [] });
+    expect(result).toEqual({
+      filesToUpload: [optimized],
+      noValidType: false,
+      sizeRejectedFiles: [],
+      duplicateFiles: [],
+    });
   });
 
   test("rejects a photo that stays over the max file size, by the name it would upload under", async () => {
@@ -32,7 +37,12 @@ describe("prepareFilesForUpload", () => {
       optimize
     );
 
-    expect(result).toEqual({ filesToUpload: [], noValidType: false, sizeRejectedFiles: ["IMG_0042.jpg"] });
+    expect(result).toEqual({
+      filesToUpload: [],
+      noValidType: false,
+      sizeRejectedFiles: ["IMG_0042.jpg"],
+      duplicateFiles: [],
+    });
   });
 
   test("optimizes only the files that pass the file type check", async () => {
@@ -58,7 +68,12 @@ describe("prepareFilesForUpload", () => {
       optimize
     );
 
-    expect(result).toEqual({ filesToUpload: [], noValidType: true, sizeRejectedFiles: [] });
+    expect(result).toEqual({
+      filesToUpload: [],
+      noValidType: true,
+      sizeRejectedFiles: [],
+      duplicateFiles: [],
+    });
     expect(optimize).not.toHaveBeenCalled();
   });
 
@@ -72,9 +87,34 @@ describe("prepareFilesForUpload", () => {
       const result = await prepareFilesForUpload([big, small], { maxSizeInMB: 5, optimizePhotos }, optimize);
 
       expect(optimize).not.toHaveBeenCalled();
-      expect(result).toEqual({ filesToUpload: [small], noValidType: false, sizeRejectedFiles: ["big.jpg"] });
+      expect(result).toEqual({
+        filesToUpload: [small],
+        noValidType: false,
+        sizeRejectedFiles: ["big.jpg"],
+        duplicateFiles: [],
+      });
     }
   );
+
+  test("leaves out a photo whose optimized name is already uploaded, like IMG_1.heic next to IMG_1.jpg", async () => {
+    const optimized = sizedFile("IMG_1.jpg", MB);
+    const other = sizedFile("IMG_2.jpg", MB);
+    const optimize = vi.fn(() => Promise.resolve([optimized, other]));
+
+    const result = await prepareFilesForUpload(
+      [sizedFile("IMG_1.heic", 3 * MB), sizedFile("IMG_2.heic", 3 * MB)],
+      { optimizePhotos: true },
+      optimize,
+      ["img_1.JPG"]
+    );
+
+    expect(result).toEqual({
+      filesToUpload: [other],
+      noValidType: false,
+      sizeRejectedFiles: [],
+      duplicateFiles: ["IMG_1.jpg"],
+    });
+  });
 
   test("takes any size when the question sets no max file size", async () => {
     const big = sizedFile("big.jpg", 200 * MB);
