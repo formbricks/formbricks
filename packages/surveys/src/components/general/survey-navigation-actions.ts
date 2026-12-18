@@ -30,7 +30,7 @@ import type { MutableRef } from "./survey-runtime-types";
 import type { useSurveyStartState } from "./survey-start-state";
 
 /** What saved progress keeps of the state, including a response ID's unproven owner (ENG-6864). */
-const getProgressSnapshot = (
+export const getProgressSnapshot = (
   surveyState: SurveyState | null | undefined,
   surveyId: string
 ): SerializedSurveyState => ({
@@ -42,6 +42,7 @@ const getProgressSnapshot = (
   contactId: surveyState?.contactId ?? null,
   responseAcc: surveyState?.responseAcc ?? { finished: false, data: {}, ttc: {}, variables: {} },
   ...(surveyState?.responseOwnerUnproven ? { ownerUnproven: true } : {}),
+  ownerTracked: true,
 });
 
 type TCreateSurveyNavigationActionsInputs = Readonly<{

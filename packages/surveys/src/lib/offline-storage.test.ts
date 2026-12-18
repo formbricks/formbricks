@@ -319,7 +319,7 @@ describe("offline-storage (IndexedDB)", () => {
         expect(snapshot?.ownerUnproven).toBe(true);
       });
 
-      test("a new display claims only progress that has none and holds the run's own response ID", async () => {
+      test("a new display claims only progress that has none and holds the run's own response ID, marking it unproven", async () => {
         await saveRun(null, "response-1");
 
         await patchSurveyProgressSnapshot(
@@ -330,7 +330,27 @@ describe("offline-storage (IndexedDB)", () => {
 
         const snapshot = (await getSurveyProgress("survey-1"))?.surveyStateSnapshot;
         expect(snapshot?.displayId).toBe("display-1");
-        expect(snapshot?.ownerUnproven).toBeUndefined();
+        // Nothing proves the progress was this run's before the display: another run's answers may be on it.
+        expect(snapshot?.ownerUnproven).toBe(true);
+      });
+
+      test("a response ID saved after a display claim stays unproven", async () => {
+        await saveRun(null);
+
+        await patchSurveyProgressSnapshot(
+          "survey-1",
+          { displayId: "display-1" },
+          { displayId: null, responseId: null }
+        );
+        await patchSurveyProgressSnapshot(
+          "survey-1",
+          { responseId: "response-1" },
+          { displayId: "display-1" }
+        );
+
+        const snapshot = (await getSurveyProgress("survey-1"))?.surveyStateSnapshot;
+        expect(snapshot?.responseId).toBe("response-1");
+        expect(snapshot?.ownerUnproven).toBe(true);
       });
 
       test("a new display never lands on progress that holds another run's response ID", async () => {

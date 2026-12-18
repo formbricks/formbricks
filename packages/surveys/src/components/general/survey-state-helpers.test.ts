@@ -1,6 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 import { serializeSurveyState } from "@/lib/response-payload";
 import { SurveyState } from "@/lib/survey-state";
+import { getProgressSnapshot } from "./survey-navigation-actions";
 import { recoverResponseIdFromDisplay, restoreSurveyStateFromSnapshot } from "./survey-state-helpers";
 
 const progress = { responseData: {}, ttc: {}, currentVariables: {} };
@@ -18,6 +19,18 @@ describe("restoreSurveyStateFromSnapshot", () => {
     expect(restored.responseOwnerUnproven).toBe(true);
   });
 
+  test("a response ID saved by a renderer that did not track ownership stays unproven", () => {
+    const saved = new SurveyState("survey");
+    saved.updateResponseId("older-renderer-response");
+    const { ownerTracked: _tracked, ...olderSnapshot } = serializeSurveyState(saved);
+    const restored = new SurveyState("survey");
+
+    restoreSurveyStateFromSnapshot(restored, olderSnapshot, progress);
+
+    expect(restored.responseId).toBe("older-renderer-response");
+    expect(restored.responseOwnerUnproven).toBe(true);
+  });
+
   test("a response ID saved without the marker stays proven", () => {
     const saved = new SurveyState("survey");
     saved.updateResponseId("own-response");
@@ -25,6 +38,19 @@ describe("restoreSurveyStateFromSnapshot", () => {
 
     restoreSurveyStateFromSnapshot(restored, serializeSurveyState(saved), progress);
 
+    expect(restored.responseOwnerUnproven).toBe(false);
+  });
+});
+
+describe("getProgressSnapshot (ENG-6864)", () => {
+  test("saved progress records that its response ID's ownership was tracked, so a restore can release it", () => {
+    const run = new SurveyState("survey");
+    run.updateResponseId("own-response");
+    const restored = new SurveyState("survey");
+
+    restoreSurveyStateFromSnapshot(restored, getProgressSnapshot(run, "survey"), progress);
+
+    expect(restored.responseId).toBe("own-response");
     expect(restored.responseOwnerUnproven).toBe(false);
   });
 });

@@ -28,6 +28,11 @@ export interface SerializedSurveyState {
    * live display (ENG-6864): that id proves nothing about who owns the page.
    */
   ownerUnproven?: boolean;
+  /**
+   * Written by a renderer that records `ownerUnproven` (ENG-6864). A response ID in a snapshot
+   * without it came from an older renderer, which never checked ownership, so it stays unproven.
+   */
+  ownerTracked?: true;
 }
 
 export interface PendingResponseEntry {
@@ -332,7 +337,10 @@ const patchFor = (
   if (existing.displayId !== owner.displayId) return null;
   const expectedResponseId = owner.responseId === undefined ? snapshotPatch.responseId : owner.responseId;
   if (existing.responseId && existing.responseId !== expectedResponseId) return null;
-  const unproven = owner.displayId === null && Boolean(snapshotPatch.responseId);
+  // A run with no display yet cannot tell its progress from another run's: a response ID or a
+  // display it adds proves nothing, and the marker stays for every later patch.
+  const unproven =
+    owner.displayId === null && (Boolean(snapshotPatch.responseId) || Boolean(snapshotPatch.displayId));
   return unproven ? { ...snapshotPatch, ownerUnproven: true } : snapshotPatch;
 };
 
