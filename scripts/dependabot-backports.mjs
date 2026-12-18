@@ -36,9 +36,10 @@ function hasNeedsHuman(ticket) {
 
 /**
  * Creates the package's backport sub-ticket for the line in the shape Hazel gives one at triage:
- * `Backport to release/X.Y: <parent title>`, in Todo, size S, labelled `security` and the severity, under a Dependabot ticket of the package, and listing the alerts it covers. Its priority is the
- * parent's, which Hazel sets from our own rating; the upstream severity stands in when the parent has none. One request, so a
- * failure leaves no half-created ticket; the next run finds a created one under its parent and never
+ * `Backport to release/X.Y: <parent title>`, in Todo, size S, labelled `security` and the severity, under
+ * a Dependabot ticket of the package, and listing the alerts it covers. Its priority is the parent's,
+ * which Hazel sets from our own rating; the upstream severity stands in when the parent has none. One
+ * request, so a failure leaves no half-created ticket; the next run finds a created one under its parent and never
  * creates a second. Without any Dependabot ticket (all archived) the package stands in for the parent
  * title, and the sub-ticket has no parent.
  */
