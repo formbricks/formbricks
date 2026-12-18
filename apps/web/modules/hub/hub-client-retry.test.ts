@@ -32,12 +32,13 @@ const respondWith = (
   status: number,
   { code, headers = { "retry-after": "0" } }: { code?: string; headers?: Record<string, string> } = {}
 ) => {
-  const fetchStub = vi.fn(
-    async (_request: Request) =>
+  const fetchStub = vi.fn((_request: Request) =>
+    Promise.resolve(
       new Response(JSON.stringify({ detail: "stubbed", ...(code ? { code } : {}) }), {
         status,
         headers: { "content-type": "application/problem+json", ...headers },
       })
+    )
   );
   vi.stubGlobal("fetch", fetchStub);
   return fetchStub;
@@ -147,7 +148,7 @@ describe("Hub client retries, through the SDK's real request path", () => {
   test("a read retried through a body-teeing fetch, as Next's is, completes", async () => {
     const cachedBranches: ReadableStream[] = [];
     let attempt = 0;
-    const fetchStub = vi.fn(async (_request: Request) => {
+    const fetchStub = vi.fn((_request: Request) => {
       attempt++;
       const upstream =
         attempt === 1
@@ -158,7 +159,7 @@ describe("Hub client retries, through the SDK's real request path", () => {
           : Response.json({ id: "rec-1" });
       const [returned, cached] = upstream.body!.tee();
       cachedBranches.push(cached); // held unread, like Next's cache entry
-      return new Response(returned, { status: upstream.status, headers: upstream.headers });
+      return Promise.resolve(new Response(returned, { status: upstream.status, headers: upstream.headers }));
     });
     vi.stubGlobal("fetch", fetchStub);
     const client = await getClient();

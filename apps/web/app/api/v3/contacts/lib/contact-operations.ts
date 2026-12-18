@@ -26,7 +26,7 @@ import {
   createDirectoryContact,
   updateDirectoryContact,
 } from "@/modules/ee/contacts/lib/directory-contact-writes";
-import { getContactIdentityValueIssue } from "@/modules/ee/contacts/types/contact";
+import { getContactIdentityValueIssue } from "@/modules/ee/contacts/types/contact-api-requests";
 import { type TV3ContactResource, V3_CONTACT_SELECT, serializeV3Contact } from "../serializers";
 import {
   type TV3ContactOperationContext,

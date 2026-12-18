@@ -23,7 +23,7 @@ vi.mock("node:crypto", async (importOriginal) => await importOriginal<typeof imp
 vi.mock("crypto", async (importOriginal) => await importOriginal<typeof import("crypto")>());
 
 /** Every `getRedisClient` call gets the real client, unless `isDown` says Redis is unavailable for it. */
-const redisOutage = vi.hoisted(() => ({ isDown: async (): Promise<boolean> => false }));
+const redisOutage = vi.hoisted(() => ({ isDown: (): Promise<boolean> => Promise.resolve(false) }));
 vi.mock("@/lib/cache", async (importOriginal) => {
   const { cache } = await importOriginal<typeof import("@/lib/cache")>();
   return {
@@ -90,7 +90,7 @@ const stored = async (creativeId: string, workspaceId: string, day = TODAY) => (
 const byPage = (pages: { page: string }[]) => [...pages].sort((a, b) => (a.page < b.page ? -1 : 1));
 
 beforeEach(async () => {
-  redisOutage.isDown = async () => false;
+  redisOutage.isDown = () => Promise.resolve(false);
   await resetDb();
   await clearCounters();
 });

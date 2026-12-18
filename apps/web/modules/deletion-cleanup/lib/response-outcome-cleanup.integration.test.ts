@@ -90,33 +90,37 @@ describe("response outcome and the Hub (real Postgres, mocked Hub client)", () =
     vi.clearAllMocks();
     held.clear();
     hubDown = false;
-    vi.mocked(createFeedbackRecordsBatch).mockImplementation(async (inputs: unknown[]) => ({
-      results: inputs.map(() => (hubDown ? hubError(503) : hubOk({ id: "created" }))),
-    }));
-    vi.mocked(listFeedbackRecords).mockImplementation((async (params: {
+    vi.mocked(createFeedbackRecordsBatch).mockImplementation((inputs: unknown[]) =>
+      Promise.resolve({
+        results: inputs.map(() => (hubDown ? hubError(503) : hubOk({ id: "created" }))),
+      })
+    );
+    vi.mocked(listFeedbackRecords).mockImplementation(((params: {
       tenant_id: string;
       source_id: string[];
       submission_id?: string[];
       limit: number;
     }) =>
-      hubDown
-        ? hubError(503)
-        : hubOk({
-            data: (params.submission_id ?? [])
-              .flatMap(heldOf)
-              .slice(0, params.limit)
-              .map((id) => ({
-                id,
-                tenant_id: params.tenant_id,
-                source_type: "formbricks_survey",
-                source_id: params.source_id[0],
-                submission_id: id.split(":")[0],
-              })),
-          })) as never);
-    vi.mocked(deleteFeedbackRecord).mockImplementation(async (id: string) => {
-      if (hubDown) return hubError(503);
+      Promise.resolve(
+        hubDown
+          ? hubError(503)
+          : hubOk({
+              data: (params.submission_id ?? [])
+                .flatMap(heldOf)
+                .slice(0, params.limit)
+                .map((id) => ({
+                  id,
+                  tenant_id: params.tenant_id,
+                  source_type: "formbricks_survey",
+                  source_id: params.source_id[0],
+                  submission_id: id.split(":")[0],
+                })),
+            })
+      )) as never);
+    vi.mocked(deleteFeedbackRecord).mockImplementation((id: string) => {
+      if (hubDown) return Promise.resolve(hubError(503));
       held.delete(id);
-      return hubOk({ deleted: true });
+      return Promise.resolve(hubOk({ deleted: true }));
     });
     vi.mocked(updateFeedbackRecord).mockResolvedValue(hubOk({ id: "existing" }));
     await resetDb();
@@ -267,9 +271,11 @@ describe("response outcome and the Hub (real Postgres, mocked Hub client)", () =
     await mark([r1], "lowQuality");
     vi.mocked(listFeedbackRecords).mockClear();
     const logged = vi.spyOn(logger, "error");
-    vi.mocked(createFeedbackRecordsBatch).mockImplementation(async (inputs: unknown[]) => ({
-      results: inputs.map(() => hubError(409, "tenant_write_conflict")),
-    }));
+    vi.mocked(createFeedbackRecordsBatch).mockImplementation((inputs: unknown[]) =>
+      Promise.resolve({
+        results: inputs.map(() => hubError(409, "tenant_write_conflict")),
+      })
+    );
 
     await mark([r1], null);
 

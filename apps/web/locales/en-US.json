@@ -228,7 +228,7 @@
     "saml_connection_error": "Something went wrong. Please check your app console for more details.",
     "signup": {
       "captcha_failed": "Captcha failed",
-      "company_email_required": "Please sign up with your company email address.",
+      "email_domain_not_allowed": "You can’t sign up with this email domain. If you think this is a mistake, contact Formbricks support.",
       "have_an_account": "Have an account?",
       "log_in": "Log in",
       "password_requirements": "Password requirements",
