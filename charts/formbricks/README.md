@@ -530,6 +530,11 @@ Each deliberate run requires a new `runId`; start with `countOnly: true`, then u
 `/app/backfill-embeddings` (a release containing [formbricks/hub#121](https://github.com/formbricks/hub/pull/121));
 older images cannot run this Job.
 
+The Job name uses the first 20 characters of the normalized `runId`. Use a
+distinct value after lowercasing and replacing runs outside `a-z`, `0-9`, and `-`
+with a hyphen. The chart rejects IDs that would be truncated when
+`hub.embeddingBackfill.extraVolumeMounts` is set.
+
 Hub exports the durable missing-record count as
 `hub_enrichment_pending_records{enrichment="taxonomy_embedding"}`. Alert when it remains above zero
 while `hub_river_queue_depth{queue="embeddings"}` remains zero for 15 minutes; that detects a
@@ -1130,6 +1135,7 @@ These don't, and need a namespace exemption or a less strict level:
 | hub.env                                                            | object | `{}`                                                                        |                                                           |
 | hub.embeddingBackfill.countOnly                                    | bool   | `true`                                                                      | Preview missing records without enqueueing.               |
 | hub.embeddingBackfill.enabled                                      | bool   | `false`                                                                     |                                                           |
+| hub.embeddingBackfill.extraVolumeMounts                            | list   | `[]`                                                                        | Mounts from `hub.extraVolumes` for the backfill Job.       |
 | hub.embeddingBackfill.maxRecords                                   | int    | `0`                                                                         | Zero means unlimited.                                     |
 | hub.embeddingBackfill.runId                                        | string | `""`                                                                        | Required unique identifier for each enabled Job run.      |
 | hub.embeddingBackfill.taxonomy                                     | bool   | `false`                                                                     | Use taxonomy-translated embedding input.                  |
@@ -1161,8 +1167,10 @@ These don't, and need a namespace exemption or a less strict level:
 | hub.image.tag                                                      | string | `"0.15.0"`                                                                  | Fallback when digest is empty.                            |
 | hub.migration.activeDeadlineSeconds                                | int    | `3600`                                                                      | All attempts together; Helm's `--timeout` also applies.   |
 | hub.migration.backoffLimit                                         | int    | `3`                                                                         |                                                           |
+| hub.migration.extraVolumeMounts                                    | list   | `[]`                                                                        | Mounts from `hub.extraVolumes` for Hub migrations.        |
 | hub.migration.ttlSecondsAfterFinished                              | int    | `300`                                                                       |                                                           |
 | hub.migration.waitForFormbricksMigration.enabled                   | bool   | `true`                                                                      |                                                           |
+| hub.migration.waitForFormbricksMigration.extraVolumeMounts          | list   | `[]`                                                                        | Mounts from `hub.extraVolumes` for the wait container.     |
 | hub.migration.waitForFormbricksMigration.intervalSeconds           | int    | `5`                                                                         |                                                           |
 | hub.migration.waitForFormbricksMigration.maxAttempts               | int    | `180`                                                                       |                                                           |
 | hub.migration.waitForFormbricksMigration.missingJobMaxAttempts     | int    | `12`                                                                        | Consecutive missing Job reads before using DB markers.    |

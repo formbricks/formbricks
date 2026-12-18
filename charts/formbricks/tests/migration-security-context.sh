@@ -21,8 +21,8 @@ fail() {
 }
 
 expect_writable_job() {
-  if grep -qE '^          securityContext:|^ +(volumes|volumeMounts):$' <<<"$1"; then
-    fail "Migration containers must not inherit the web security context or staging mounts"
+  if grep -qE '^          securityContext:' <<<"$1"; then
+    fail "Migration containers must not inherit the web security context"
   fi
   grep -q 'packages/database/dist/scripts/apply-migrations.js' <<<"$1" \
     || fail "Expected the application migration command"
@@ -30,6 +30,9 @@ expect_writable_job() {
 
 default_render="$(render)"
 expect_writable_job "${default_render}"
+if grep -qE '^ +(volumes|volumeMounts):$' <<<"${default_render}"; then
+  fail "Default migrations must not acquire web staging mounts"
+fi
 grep -q 'packages/database/dist/scripts/wait-for-database.js' <<<"${default_render}" \
   || fail "Expected database readiness to run before migrations"
 
@@ -43,6 +46,19 @@ override_render="$(render \
   --set 'deployment.extraVolumeMounts[0].mountPath=/tmp')"
 [[ "${default_render}" == "${override_render}" ]] \
   || fail "Web container settings must leave the migration Job unchanged"
+
+# Custom database CAs must be readable by both the wait and migration processes.
+ca_render="$(render \
+  --set 'migration.extraVolumes[0].name=database-ca' \
+  --set 'migration.extraVolumes[0].configMap.name=qa-database-ca' \
+  --set 'migration.extraVolumeMounts[0].name=database-ca' \
+  --set 'migration.extraVolumeMounts[0].mountPath=/etc/database-ca' \
+  --set 'migration.extraVolumeMounts[0].readOnly=true')"
+expect_writable_job "${ca_render}"
+[[ "$(grep -c 'mountPath: /etc/database-ca' <<<"${ca_render}")" == 2 ]] \
+  || fail "Both migration containers must mount the database CA"
+grep -q 'name: qa-database-ca' <<<"${ca_render}" \
+  || fail "Expected the configured CA ConfigMap volume"
 
 # The Job still honors an explicitly configured image-compatible Pod identity.
 # This checks rendering only; it does not establish arbitrary-UID runtime support.
