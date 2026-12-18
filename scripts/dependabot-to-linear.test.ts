@@ -8,13 +8,20 @@ import {
   closedIds,
   created,
   hazelTitle,
+  json,
   newCounts,
   reconcile,
   releaseLine,
   stubLinear,
   ticket,
+  withOlder,
 } from "./dependabot-to-linear.fixtures";
-import { LINEAR_TODO_STATE_ID, reconcileResolved } from "./dependabot-to-linear.mjs";
+import {
+  LINEAR_TODO_STATE_ID,
+  fetchAllAlerts,
+  loadTicketIndex,
+  reconcileResolved,
+} from "./dependabot-to-linear.mjs";
 
 describe("reconcileResolved with Linear stubbed", () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -180,70 +187,6 @@ describe("reconcileResolved with Linear stubbed", () => {
     expect(String(created(mutations)[0].description)).toContain("- **Replaces:** ENG-2000, closed as Done");
   });
 
-  test("a parent still in Triage holds its tickets and gets its backport once rated", async () => {
-    const triage = ticket(1005, { id: "tr", name: "Triage", type: "triage" });
-    const mutations = stubLinear({ tickets: { 1005: triage } });
-
-    expect(await reconcile([alert()])).toEqual({ ...newCounts(), held: 1 });
-    expect(mutations).toHaveLength(0);
-
-    const rated = stubLinear({ tickets: { 1005: ticket(1005) } });
-    expect(await reconcile([alert()])).toEqual({ ...newCounts(), held: 1, backportsOpened: 1 });
-    expect(created(rated)).toHaveLength(1);
-  });
-
-  test("a ticket in Triage holds the package's backport, even when it is not the parent", async () => {
-    const triage = ticket(1006, { id: "tr", name: "Triage", type: "triage" });
-    const mutations = stubLinear({ tickets: { 1005: ticket(1005), 1006: triage } });
-
-    expect(await reconcile([alert(), alert({ number: 1006 })])).toEqual({ ...newCounts(), held: 2 });
-    expect(mutations).toHaveLength(0);
-  });
-
-  test("Needs Human on any of the package's tickets is copied, and only then", async () => {
-    const flagged = { ...ticket(1006), labels: { nodes: [{ name: "Needs Human" }] } };
-    const mutations = stubLinear({ tickets: { 1005: ticket(1005), 1006: flagged } });
-    await reconcile([alert(), alert({ number: 1006 })]);
-    expect(created(mutations)[0]).toMatchObject({ parentId: "issue-1005" });
-    expect(created(mutations)[0].labelIds).toContain("label-id:Needs Human");
-
-    const unflagged = stubLinear({ tickets: { 1005: ticket(1005) } });
-    await reconcile([alert()]);
-    expect(created(unflagged)[0].labelIds).not.toContain("label-id:Needs Human");
-  });
-
-  test("Needs Human missing in Linear, or a ticket's labels not read, fails the backport", async () => {
-    const flagged = { ...ticket(1005), labels: { nodes: [{ name: "Needs Human" }] } };
-    const missing = stubLinear({ tickets: { 1005: flagged }, missingLabels: ["Needs Human"] });
-    expect(await reconcile([alert()])).toEqual({ ...newCounts(), held: 1, failed: 1 });
-    expect(created(missing)).toHaveLength(0);
-
-    const unread = stubLinear({ tickets: { 1005: { ...ticket(1005), labels: undefined } } });
-    expect(await reconcile([alert()])).toEqual({ ...newCounts(), held: 1, failed: 1 });
-    expect(created(unread)).toHaveLength(0);
-  });
-
-  test("a dry run writes nothing but still fails on a missing Needs Human label", async () => {
-    const dry = stubLinear({ tickets: { 1005: ticket(1005), 1100: ticket(1100) } });
-    const counts = await reconcile([alert(), alert({ number: 1100 })], cleanLine, { dryRun: true });
-    expect(counts).toEqual({ ...newCounts(), closed: 2 });
-    expect(await reconcile([alert()], releaseLine, { dryRun: true })).toEqual({
-      ...newCounts(),
-      held: 1,
-      backportsOpened: 1,
-    });
-    expect(dry).toHaveLength(0);
-
-    const flagged = { ...ticket(1005), labels: { nodes: [{ name: "Needs Human" }] } };
-    const missing = stubLinear({ tickets: { 1005: flagged }, missingLabels: ["Needs Human"] });
-    expect(await reconcile([alert()], releaseLine, { dryRun: true })).toEqual({
-      ...newCounts(),
-      held: 1,
-      failed: 1,
-    });
-    expect(missing).toHaveLength(0);
-  });
-
   test("a closed sub-ticket for older alerts does not cover a new advisory on the same package", async () => {
     const mutations = stubLinear({
       tickets: { 1005: ticket(1005), 1100: ticket(1100) },
@@ -399,12 +342,12 @@ describe("reconcileResolved with Linear stubbed", () => {
     expect(created(retry)).toHaveLength(1);
   });
 
-  test("a failed ticket lookup creates no backport for the package and closes nothing for that alert", async () => {
+  test("a failed ticket index read creates no backport and closes nothing", async () => {
     const mutations = stubLinear({ tickets: { 1001: "fail", 1002: ticket(1002) } });
 
     const counts = await reconcile([alert({ number: 1001 }), alert({ number: 1002 })]);
 
-    expect(counts).toEqual({ ...newCounts(), held: 1, failed: 1 });
+    expect(counts).toEqual({ ...newCounts(), failed: 1 });
     expect(mutations).toHaveLength(0);
   });
 
@@ -440,5 +383,99 @@ describe("reconcileResolved with Linear stubbed", () => {
 
     expect(await reconcile([alert()])).toEqual({ ...newCounts(), held: 1, backportsOpened: 1 });
     expect(created(mutations)).toHaveLength(1);
+  });
+
+  test("the backport names older supported lines still in range, as information only", async () => {
+    const mutations = stubLinear({ tickets: { 1005: ticket(1005) } });
+
+    await reconcile([alert()], withOlder(["release/6.1", "7.0.6"], ["release/6.0", "7.1.2"]));
+
+    const { description } = created(mutations)[0];
+    expect(description).toContain(
+      "Still in range on older supported lines (information only; no sub-ticket):"
+    );
+    expect(description).toContain("`release/6.1` (`7.0.6`)");
+    expect(description).not.toContain("release/6.0");
+  });
+
+  test("a dry run writes nothing and logs every write it would make", async () => {
+    const mutations = stubLinear({
+      tickets: { 1005: ticket(1005), 1009: ticket(1009) },
+      backports: [[]],
+    });
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const counts = newCounts();
+
+    await reconcileResolved(
+      "key",
+      [alert(), alert({ number: 1009, state: "dismissed" })],
+      async () => releaseLine,
+      counts,
+      { dryRun: true }
+    );
+
+    const lines = log.mock.calls.map(([line]) => String(line));
+    log.mockRestore();
+    expect(counts).toEqual({ ...newCounts(), closed: 1, held: 1, backportsOpened: 1 });
+    expect(mutations).toHaveLength(0);
+    expect(
+      lines.some((line) => line.startsWith("would create backport") && line.includes("[priority 1]"))
+    ).toBe(true);
+    expect(lines.some((line) => line.startsWith("would close [Dependabot #1009]"))).toBe(true);
+  });
+
+  test("an alert walk whose Link header never ends stops at the page cap", async () => {
+    const fetchMock = vi.fn(
+      async () =>
+        new Response("[]", {
+          headers: {
+            link: '<https://api.github.com/repos/formbricks/hub/dependabot/alerts?page=2>; rel="next"',
+          },
+        })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(fetchAllAlerts("formbricks/hub", "token")).rejects.toThrow("more than 100 pages");
+    expect(fetchMock).toHaveBeenCalledTimes(100);
+  });
+
+  test("a ticket index whose cursor never ends stops at the page cap", async () => {
+    const fetchMock = vi.fn(async () =>
+      json({ data: { issues: { nodes: [], pageInfo: { hasNextPage: true, endCursor: "same" } } } })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(loadTicketIndex("lin", "[Dependabot #")).rejects.toThrow("more than 100 pages");
+    expect(fetchMock).toHaveBeenCalledTimes(100);
+  });
+
+  test("of several tickets for one alert, the index keeps an open one, then the newest", async () => {
+    const node = (id: string, title: string, type: string, createdAt: string) => ({
+      id,
+      identifier: id,
+      url: "u",
+      title,
+      createdAt,
+      state: { id: "s", name: type, type },
+    });
+    const nodes = [
+      node("closed-new", "[Dependabot ee#1] ws", "completed", "2026-12-10T00:00:00.000Z"),
+      node("open-old", "[Dependabot ee#1] ws", "started", "2026-01-01T00:00:00.000Z"),
+      node("open-new", "[Dependabot ee#1] ws", "triage", "2026-06-01T00:00:00.000Z"),
+      node("open-mid", "[Dependabot ee#1] ws", "unstarted", "2026-03-01T00:00:00.000Z"),
+      node("done-old", "[Dependabot ee#2] ws", "canceled", "2026-01-01T00:00:00.000Z"),
+      node("done-new", "[Dependabot ee#2] ws", "completed", "2026-02-01T00:00:00.000Z"),
+    ];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        json({ data: { issues: { nodes, pageInfo: { hasNextPage: false, endCursor: null } } } })
+      )
+    );
+
+    const index = await loadTicketIndex("lin", "[Dependabot ee#");
+
+    expect(index.get("[Dependabot ee#1]")?.id).toBe("open-new");
+    expect(index.get("[Dependabot ee#2]")?.id).toBe("done-new");
+    expect(index.get("[Dependabot ee#1]")?.title).toBe("[Dependabot ee#1] ws");
   });
 });

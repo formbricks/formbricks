@@ -1,8 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { alert, lockfile, releaseLine } from "./dependabot-to-linear.fixtures";
 import {
-  backportAlertNumbers,
-  backportDescription,
-  backportTitleFor,
   isInVulnerableRange,
   loadReleaseLine,
   lockfileVersions,
@@ -11,55 +9,6 @@ import {
   releaseLineGroups,
   releaseLineHold,
 } from "./release-line-gate.mjs";
-
-const lockfile = `lockfileVersion: '9.0'
-
-overrides:
-  cross-spawn@7: 7.1.2
-  dompurify: 3.5.0
-
-packages:
-
-  '@scope/pkg@1.2.3':
-    resolution: {integrity: sha512-a}
-
-  cross-spawn@7.0.6:
-    resolution: {integrity: sha512-b}
-
-  cross-spawn-extra@7.0.1:
-    resolution: {integrity: sha512-c}
-
-  dompurify@3.5.0:
-    resolution: {integrity: sha512-d}
-
-snapshots:
-
-  '@scope/pkg@1.2.3(react@19.0.0)':
-    dependencies:
-      cross-spawn: 7.0.6
-
-  cross-spawn@7.0.6:
-    dependencies:
-      which: 2.0.2
-`;
-
-const alert = (overrides: Record<string, unknown> = {}) => ({
-  number: 1005,
-  state: "fixed",
-  dependency: {
-    scope: "runtime",
-    manifest_path: "pnpm-lock.yaml",
-    package: { name: "cross-spawn", ecosystem: "npm" },
-  },
-  security_vulnerability: {
-    severity: "critical",
-    vulnerable_version_range: ">= 7.0.0, < 7.1.0",
-    first_patched_version: { identifier: "7.1.0" },
-  },
-  ...overrides,
-});
-
-const releaseLine = { branch: "release/6.2", tag: "6.2.7", lockfile };
 
 describe("releaseBranchFor", () => {
   test("maps a stable tag to its release branch", () => {
@@ -94,6 +43,17 @@ describe("isInVulnerableRange", () => {
   test("returns null when the range or version cannot be read", () => {
     expect(isInVulnerableRange("7.0.6", "~> 7.0")).toBeNull();
     expect(isInVulnerableRange("7.0.6", "")).toBeNull();
+    // A partial bound covers the whole major or minor in npm's reading: unknown, never "clean".
+    expect(isInVulnerableRange("7.0.6", "<= 7")).toBeNull();
+    expect(isInVulnerableRange("7.0.6", ">= 6.0.0, <= 7.x")).toBeNull();
+    expect(isInVulnerableRange("7.0.6", "> 7")).toBeNull();
+    expect(isInVulnerableRange("7.0.6", "< 7.x")).toBeNull();
+  });
+
+  test("a partial bound on < or >= is padded with zeros, which is exact for those two", () => {
+    expect(isInVulnerableRange("7.0.6", "< 7.1")).toBe(true);
+    expect(isInVulnerableRange("16.0.0", ">= 13.0, < 14.2.30")).toBe(false);
+    expect(isInVulnerableRange("14.0.0", ">= 0, < 15.3.0")).toBe(true);
     expect(isInVulnerableRange("latest", "< 7.1.0")).toBeNull();
   });
 
@@ -293,10 +253,15 @@ describe("releaseLineGroups", () => {
     expect(groups.get("dompurify")).toEqual({
       pkg: "dompurify",
       branch: "release/6.2",
-      alerts: [1004],
+      alerts: ["#1004"],
       holds: [],
     });
-    expect(groups.get("cross-spawn")?.alerts).toEqual([1003, 1002, 1001]);
+    expect(groups.get("cross-spawn")?.alerts).toEqual(["#1003", "#1002", "#1001"]);
+  });
+
+  test("keys a group's alerts by the repository's alert reference", () => {
+    const groups = releaseLineGroups([alert()], releaseLine, (number: number) => `js#${number}`);
+    expect(groups.get("cross-spawn")?.alerts).toEqual(["js#1005"]);
   });
 
   test("is empty when the gate is off", () => {
@@ -333,148 +298,6 @@ describe("releaseLineGroups", () => {
   });
 });
 
-describe("backport sub-ticket", () => {
-  test("names the backport title after the branch", () => {
-    expect(backportTitleFor("release/6.2", "cross-spawn")).toBe("Backport to release/6.2: cross-spawn");
-  });
-
-  test("the description names the parent, the branch, the versions, the range and the upstream severity", () => {
-    const hold = releaseLineHold(alert(), releaseLine);
-    const body = backportDescription(alert(), hold, {
-      identifier: "ENG-1005",
-      url: "https://linear.app/formbricks/issue/ENG-1005",
-    });
-    expect(body).toContain(
-      "[ENG-1005](https://linear.app/formbricks/issue/ENG-1005): the Dependabot alert is fixed on `main`"
-    );
-    expect(body).toContain("`release/6.2` (latest release 6.2.7)");
-    expect(body).toContain("`cross-spawn`");
-    expect(body).toContain("`7.0.6`");
-    expect(body).toContain("`>= 7.0.0, < 7.1.0` (patched in 7.1.0)");
-    expect(body).toContain("**Upstream severity:** critical");
-    expect(body).toContain("hygiene backport");
-  });
-
-  test("the description names the advisory range that matches the release version, not main's range", () => {
-    const otherMajor = alert({
-      security_vulnerability: {
-        severity: "high",
-        vulnerable_version_range: ">= 8.0.0, < 8.0.2",
-        first_patched_version: { identifier: "8.0.2" },
-      },
-      security_advisory: {
-        vulnerabilities: [
-          {
-            package: { name: "cross-spawn", ecosystem: "npm" },
-            vulnerable_version_range: ">= 8.0.0, < 8.0.2",
-            first_patched_version: { identifier: "8.0.2" },
-          },
-          {
-            package: { name: "cross-spawn", ecosystem: "npm" },
-            vulnerable_version_range: ">= 7.0.0, < 7.1.0",
-            first_patched_version: { identifier: "7.1.0" },
-          },
-        ],
-      },
-    });
-    const hold = releaseLineHold(otherMajor, releaseLine);
-    const body = backportDescription(otherMajor, hold, { identifier: "ENG-1005", url: "u" });
-    expect(body).toContain("`>= 7.0.0, < 7.1.0` (patched in 7.1.0)");
-    expect(body).not.toContain("8.0.2");
-  });
-
-  test("an advisory range without its own patched version shows none, not main's patched version", () => {
-    const other = alert({
-      security_vulnerability: {
-        severity: "high",
-        vulnerable_version_range: ">= 8.0.0, < 8.0.2",
-        first_patched_version: { identifier: "8.0.2" },
-      },
-      security_advisory: {
-        vulnerabilities: [
-          {
-            package: { name: "cross-spawn", ecosystem: "npm" },
-            vulnerable_version_range: ">= 8.0.0, < 8.0.2",
-            first_patched_version: { identifier: "8.0.2" },
-          },
-          {
-            package: { name: "cross-spawn", ecosystem: "npm" },
-            vulnerable_version_range: ">= 7.0.0, < 8.0.0",
-          },
-        ],
-      },
-    });
-    const hold = releaseLineHold(other, releaseLine);
-    const body = backportDescription(other, hold, { identifier: "ENG-1005", url: "u" });
-    expect(body).toContain("`>= 7.0.0, < 8.0.0` (patched in none)");
-    expect(body).not.toContain("8.0.2");
-  });
-
-  test("the description lists every matching range when more than one applies", () => {
-    const multi = alert({
-      security_advisory: {
-        vulnerabilities: [
-          {
-            package: { name: "cross-spawn", ecosystem: "npm" },
-            vulnerable_version_range: ">= 7.0.0, < 7.1.0",
-            first_patched_version: { identifier: "7.1.0" },
-          },
-          {
-            package: { name: "cross-spawn", ecosystem: "npm" },
-            vulnerable_version_range: ">= 6.0.0, < 8.0.0",
-            first_patched_version: { identifier: "8.0.0" },
-          },
-        ],
-      },
-    });
-    const hold = releaseLineHold(multi, releaseLine);
-    const body = backportDescription(multi, hold, { identifier: "ENG-1005", url: "u" });
-    expect(body).toContain("`>= 7.0.0, < 7.1.0` (patched in 7.1.0)");
-    expect(body).toContain("`>= 6.0.0, < 8.0.0` (patched in 8.0.0)");
-  });
-
-  test("the description lists every alert when one sub-ticket covers several", () => {
-    const hold = { branch: "release/6.2", tag: "6.2.7", pkg: "cross-spawn", versions: ["7.0.6"], ranges: [] };
-    const body = backportDescription(
-      alert(),
-      { ...hold, ranges: [{ range: "< 7.1.0", patched: "7.1.0" }] },
-      null,
-      [1001, 1005]
-    );
-    expect(body).toContain("Hygiene backport for the Dependabot ticket:");
-    expect(body).toContain("- **Dependabot alerts:** #1001, #1005");
-    const single = backportDescription(
-      alert(),
-      { ...hold, ranges: [{ range: "< 7.1.0", patched: "7.1.0" }] },
-      null
-    );
-    expect(single).toContain("- **Dependabot alerts:** #1005");
-    expect(backportAlertNumbers({ description: body })).toEqual([1001, 1005]);
-    expect(backportAlertNumbers({ description: single })).toEqual([1005]);
-  });
-
-  test("backportAlertNumbers reads nothing from a description without the alerts line", () => {
-    expect(
-      backportAlertNumbers({ description: "- **Package:** `tar`\n- **Still resolved:** 7.4.3" })
-    ).toEqual([]);
-    expect(backportAlertNumbers({ description: undefined })).toEqual([]);
-    const note = "- **Dependabot alerts:** #1005 (see ENG-7862, fixed in 6.2.11)";
-    expect(backportAlertNumbers({ description: note })).toEqual([1005]);
-  });
-
-  test("backportAlertNumbers also reads the alerts the parent title names", () => {
-    expect(
-      backportAlertNumbers({ title: "Backport to release/6.2: [Dependabot #1005] cross-spawn — ReDoS" })
-    ).toEqual([1005]);
-    expect(
-      backportAlertNumbers({
-        title: "Backport to release/6.2: [Dependabot #1025, #1026] ws — DoS",
-        description: "- **Dependabot alerts:** #1025",
-      })
-    ).toEqual([1025, 1026]);
-  });
-});
-
 describe("loadReleaseLine with the network stubbed", () => {
   afterEach(() => vi.unstubAllGlobals());
 
@@ -488,6 +311,7 @@ describe("loadReleaseLine with the network stubbed", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     await expect(loadReleaseLine("formbricks/formbricks", "token")).resolves.toEqual(releaseLine);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(fetchMock.mock.calls[2][0]).toBe(
       "https://api.github.com/repos/formbricks/formbricks/contents/pnpm-lock.yaml?ref=release%2F6.2"
     );

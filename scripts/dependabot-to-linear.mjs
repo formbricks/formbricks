@@ -1,58 +1,55 @@
 #!/usr/bin/env node
-// Syncs GitHub Dependabot alerts into Linear issues, in BOTH directions.
-// Runs daily in CI (.github/workflows/dependabot-to-linear.yml).
+// Syncs GitHub Dependabot alerts into Linear issues, in BOTH directions, for every repository in
+// REPOSITORIES. Runs daily in CI (.github/workflows/dependabot-to-linear.yml).
 //
-// Create pass: for each OPEN alert, one Engineering issue in Triage (if not
-// already present), with the `vulnerability` label and a priority from severity.
-// Reconcile pass: for each RESOLVED alert, close the matching issue (unless
-// already completed/canceled).
+// Create pass: for each OPEN alert, one Engineering issue in Triage (if not already present), with the
+// `vulnerability` label and a priority from severity; a closed one is reopened to Triage.
+// Reconcile pass: for each RESOLVED alert, close the matching issue (unless already completed/canceled).
 //
-// Release-line gate: a package with fixed critical/high runtime npm alerts that
-// the deployed release branch still resolves gets one backport sub-ticket for
-// that line (`Backport to release/X.Y: <parent title>`, Todo), even
-// when its Dependabot tickets are already closed. Open Dependabot tickets stay
-// open while their backport is open. See release-line-gate.mjs.
+// Release-line gate (repositories with `releaseGate`): a package whose fixed critical/high runtime npm
+// alerts the latest release's branch still resolves gets one backport sub-ticket in Hazel's shape, and
+// its open tickets stay open meanwhile. Older lines are only named in its text. See release-line-gate.mjs.
 //
-// Both passes are idempotent: issues are matched by a stable
-// `[Dependabot #<number>]` title prefix, so re-running never creates duplicates
-// and never re-closes an already-closed ticket.
+// A failing repository does not stop the others. Both passes are idempotent, matching issues by title
+// prefix (`[Dependabot #N]` for formbricks/formbricks, `[Dependabot <repo>#N]` for the rest).
 //
 // Env:
-//   GITHUB_REPOSITORY      "owner/repo" (provided automatically in Actions)
-//   DEPENDABOT_ALERTS_TOKEN  token with "Dependabot alerts: read" (the default
-//                            GITHUB_TOKEN cannot read this API)
-//   GITHUB_TOKEN           reads the latest release and its branch's lockfile
-//                            for the release-line gate. Without it the reconcile
-//                            pass fails and closes nothing.
-//   LINEAR_API_KEY | LINEAR_ACCESS_KEY  Linear personal API key with BOTH
-//                            `read` (to dedupe against existing issues) and
-//                            `write` / `issues:create` (to create new ones).
-//                            Generated at Settings → API → Personal API keys.
+//   DEPENDABOT_ALERTS_TOKEN  "Dependabot alerts: read" on EVERY repository in REPOSITORIES (the default
+//                            GITHUB_TOKEN cannot read this API). Sent only to api.github.com.
+//   GITHUB_TOKEN           reads the latest release and its branches' lockfile for the gate (public
+//                            repositories only). Without it a gated repository's reconcile pass fails
+//                            and closes nothing.
+//   LINEAR_API_KEY | LINEAR_ACCESS_KEY  Linear personal API key with `read` and `write`.
 // Flags:
-//   --dry-run  log what would be created without writing to Linear
+//   --dry-run  log what would be written without writing to Linear
 import { pathToFileURL } from "node:url";
 import { openBackportNote, syncBackport } from "./dependabot-backports.mjs";
+import {
+  PENDING_ACCESS,
+  REPOSITORIES,
+  alertRefFor,
+  backportShapeFor,
+  buildIssue,
+  fetchAllAlerts,
+  supportedOlderLines,
+  ticketStemFor,
+  titlePrefixFor,
+} from "./dependabot-repos.mjs";
 import {
   LINEAR_TEAM_ID,
   LINEAR_TODO_STATE_ID,
   LINEAR_TRIAGE_STATE_ID,
-  PRIORITY_BY_SEVERITY,
   createIssue,
-  findIssue,
   linearRequest,
   loadBackportTickets,
+  loadTicketIndex,
   resolveDoneStateId,
   setIssueState,
 } from "./linear-issues.mjs";
-import {
-  FETCH_TIMEOUT_MS,
-  backportTitleFor,
-  isClosedState,
-  loadReleaseLine,
-  releaseLineGroups,
-} from "./release-line-gate.mjs";
+import { backportTitleFor, isClosedState, loadReleaseLine, releaseLineGroups } from "./release-line-gate.mjs";
 
-const DRY_RUN = process.argv.includes("--dry-run");
+// Dry run is an option, read from the command line in main only, so importing this module never sets it.
+const dryRunFromArgv = () => process.argv.includes("--dry-run");
 
 function requireEnv(name, ...fallbacks) {
   for (const key of [name, ...fallbacks]) {
@@ -61,101 +58,25 @@ function requireEnv(name, ...fallbacks) {
   throw new Error(`Missing required env var: ${[name, ...fallbacks].join(" or ")}`);
 }
 
-// The Dependabot alerts endpoint uses cursor pagination (`before`/`after`),
-// not `?page=`. The next-page cursor is returned in the response `Link` header
-// as `<url>; rel="next"`. Walk that until there's no next link.
-function parseNextLink(linkHeader) {
-  if (!linkHeader) return null;
-  for (const part of linkHeader.split(",")) {
-    const match = part.match(/<([^>]+)>\s*;\s*rel="next"/);
-    if (match) return match[1];
-  }
-  return null;
-}
-
-// Fetch every alert (all states) in one paginated walk, then partition in
-// code. Cheaper than a separate request per state, and keeps the create and
-// reconcile passes working off a single consistent snapshot.
-async function fetchAllAlerts(repo, token) {
-  const alerts = [];
-  let url = `https://api.github.com/repos/${repo}/dependabot/alerts?per_page=100`;
-  while (url) {
-    const res = await fetch(url, {
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-      headers: {
-        Authorization: `Bearer ${token}`,
-        Accept: "application/vnd.github+json",
-        "X-GitHub-Api-Version": "2022-11-28",
-        "User-Agent": "formbricks-dependabot-to-linear",
-      },
-    });
-    if (!res.ok) {
-      const body = await res.text();
-      throw new Error(`GitHub API ${res.status} fetching Dependabot alerts: ${body.slice(0, 500)}`);
-    }
-    const batch = await res.json();
-    alerts.push(...batch);
-    url = parseNextLink(res.headers.get("link"));
-  }
-  return alerts;
-}
-
-function buildIssue(alert) {
-  const number = alert.number;
-  const severity = alert.security_vulnerability?.severity ?? "medium";
-  const priority = PRIORITY_BY_SEVERITY[severity] ?? 3;
-  const pkg = alert.dependency?.package?.name ?? "unknown package";
-  const ecosystem = alert.dependency?.package?.ecosystem ?? "";
-  const ecosystemNote = ecosystem ? ` (${ecosystem})` : "";
-  const advisory = alert.security_advisory ?? {};
-  const vuln = alert.security_vulnerability ?? {};
-  const summary = advisory.summary ?? "Security vulnerability";
-  const ghsa = advisory.ghsa_id ?? "";
-  const cve = advisory.cve_id ?? "";
-  const patched = vuln.first_patched_version?.identifier ?? "no patched version yet";
-  const range = vuln.vulnerable_version_range ?? "unknown";
-
-  const titlePrefix = `[Dependabot #${number}]`;
-  const title = `${titlePrefix} ${pkg} — ${summary}`;
-
-  const description = [
-    `**Dependabot alert [#${number}](${alert.html_url})**`,
-    "",
-    `- **Package:** \`${pkg}\`${ecosystemNote}`,
-    `- **Severity:** ${severity}`,
-    ghsa ? `- **Advisory:** ${ghsa}` : null,
-    cve ? `- **CVE:** ${cve}` : null,
-    `- **Affected versions:** ${range}`,
-    `- **Patched version:** ${patched}`,
-    "",
-    advisory.description ? advisory.description : null,
-  ]
-    .filter((line) => line !== null)
-    .join("\n");
-
-  return { titlePrefix, title, description, priority };
-}
-
 /**
- * Create pass for one open alert: a new Linear issue (idempotent by title prefix). Every alert here is
- * `state === "open"`, so a matching ticket that's already closed (completed/canceled) means the
- * vulnerability is still live without an active ticket — reopen it to Triage rather than skipping.
+ * Create pass for one open alert (idempotent by title prefix). The alert is open, so a matching ticket
+ * that's already closed means the vulnerability is live without an active ticket: reopen it to Triage.
  * Active matches are left untouched so re-runs don't churn. Returns what it did, for the tally.
  */
-async function syncOpenAlert(linearKey, issue) {
-  const existing = await findIssue(linearKey, issue.titlePrefix);
+async function syncOpenAlert(linearKey, issue, find, { dryRun = false } = {}) {
+  const existing = await find(issue.titlePrefix);
   const isClosed = existing && isClosedState(existing.state);
 
   if (existing && !isClosed) {
     console.log(`skip   ${issue.titlePrefix} (already in Linear)`);
     return "skipped";
   }
-  if (DRY_RUN) {
+  if (dryRun) {
     if (isClosed) {
       console.log(`would reopen ${issue.titlePrefix} (alert open; was "${existing.state.name}")`);
       return "reopened";
     }
-    console.log(`would create ${issue.title} [priority ${issue.priority}]`);
+    console.log(`would create ${JSON.stringify(issue.title)} [priority ${issue.priority}]`);
     return "created";
   }
   if (isClosed) {
@@ -168,22 +89,6 @@ async function syncOpenAlert(linearKey, issue) {
   return "created";
 }
 
-// The Dependabot ticket of every resolved alert, looked up one by one. A failed lookup is counted and that
-// alert is left out of the pass: nothing is closed, and no backport is created for its package, this run.
-async function findTickets(linearKey, alerts, counts) {
-  const tickets = new Map();
-  for (const alert of alerts) {
-    const titlePrefix = `[Dependabot #${alert.number}]`;
-    try {
-      tickets.set(alert.number, await findIssue(linearKey, titlePrefix));
-    } catch (err) {
-      counts.failed += 1;
-      console.error(`error  ${titlePrefix}: ${err.message}`);
-    }
-  }
-  return tickets;
-}
-
 /**
  * Closes one resolved alert's open Dependabot ticket, unless a backport holds it. Tickets already
  * completed/canceled are skipped (no churn on re-runs). Returns "closed", "held", or null when there was
@@ -191,8 +96,8 @@ async function findTickets(linearKey, alerts, counts) {
  */
 async function closeResolvedTicket(linearKey, alert, ticket, ctx) {
   if (!ticket || isClosedState(ticket.state)) return null;
-  const titlePrefix = `[Dependabot #${alert.number}]`;
-  const note = ctx.held.get(alert.number) ?? openBackportNote(ticket, ctx.backports);
+  const titlePrefix = titlePrefixFor(ctx.config, alert.number);
+  const note = ctx.held.get(ctx.refFor(alert.number)) ?? openBackportNote(ticket, ctx.backports);
   if (note) {
     console.log(`hold   ${titlePrefix} (${note})`);
     return "held";
@@ -208,24 +113,41 @@ async function closeResolvedTicket(linearKey, alert, ticket, ctx) {
 }
 
 /**
- * The reconcile pass. It runs after the create pass, so a failure while loading the release line or the
- * backport tickets never stops new alerts from being ticketed. On that failure nothing is closed: closing
- * unchecked is what the gate exists to stop. Backports are synced first, one per package, then each
- * resolved alert's ticket is closed or held.
+ * The reconcile pass for one repository. It runs after the create pass, so a failure while loading the
+ * release line, the ticket index or the backport tickets never stops new alerts from being ticketed. On
+ * that failure nothing is closed: closing unchecked is what the gate exists to stop. Backports are synced
+ * first, one per package, then each resolved alert's ticket is closed or held. `tickets` is the index the
+ * create pass read. The backport tickets are read here, per repository, so a later repository never acts
+ * on a list read before an earlier one's pass (a person may have canceled or added one meanwhile).
  */
-async function reconcileResolved(linearKey, resolvedAlerts, loadLine, counts, { dryRun = DRY_RUN } = {}) {
+async function reconcileResolved(linearKey, resolvedAlerts, loadLine, counts, options = {}) {
+  const { config = REPOSITORIES[0], dryRun = false } = options;
+  if (resolvedAlerts.length === 0) return; // nothing to close or gate
   let releaseLine;
   let backports;
+  let index;
   try {
     releaseLine = await loadLine();
     backports = await loadBackportTickets(linearKey);
+    index = options.tickets ?? (await loadTicketIndex(linearKey, ticketStemFor(config)));
   } catch (err) {
     counts.failed += 1;
-    console.error(`error  release-line gate: ${err.message}; skipping the reconcile pass`);
+    console.error(`error  ${config.repo} reconcile: ${err.message}; skipping the reconcile pass`);
     return;
   }
-  const tickets = await findTickets(linearKey, resolvedAlerts, counts);
+  counts.failed += releaseLine?.olderUnread?.length ?? 0;
+  const refFor = (number) => alertRefFor(config, number);
+  const tickets = new Map(
+    resolvedAlerts.map((alert) => [
+      refFor(alert.number),
+      index.get(titlePrefixFor(config, alert.number)) ?? null,
+    ])
+  );
   const ctx = {
+    config,
+    refFor,
+    shape: backportShapeFor(config),
+    releaseLine,
     tickets,
     backports,
     doneState: { id: null },
@@ -234,73 +156,158 @@ async function reconcileResolved(linearKey, resolvedAlerts, loadLine, counts, { 
     counts,
     dryRun,
   };
-  for (const group of releaseLineGroups(resolvedAlerts, releaseLine).values()) {
+  const groups = [...releaseLineGroups(resolvedAlerts, releaseLine, refFor).values()];
+  // Every alert the line was checked clean for, whatever its package: a backport's other alerts count.
+  ctx.checkedClean = new Set(
+    groups.flatMap(({ alerts, holds }) => {
+      const held = new Set(holds.map(({ alert }) => refFor(alert.number)));
+      return alerts.filter((ref) => !held.has(ref));
+    })
+  );
+  for (const group of groups) {
     try {
       await syncBackport(linearKey, group, ctx);
     } catch (err) {
       counts.failed += 1;
-      console.error(`error  ${backportTitleFor(group.branch, group.pkg)}: ${err.message}`);
+      console.error(
+        `error  ${backportTitleFor(group.branch, group.pkg, ctx.shape.repoName)}: ${err.message}`
+      );
       for (const { alert } of group.holds)
-        ctx.held.set(alert.number, "its backport failed; retried next run");
+        ctx.held.set(refFor(alert.number), "its backport failed; retried next run");
     }
   }
   for (const alert of resolvedAlerts) {
-    if (!tickets.has(alert.number)) continue; // the lookup failed and was counted
     try {
-      const outcome = await closeResolvedTicket(linearKey, alert, tickets.get(alert.number), ctx);
+      const outcome = await closeResolvedTicket(linearKey, alert, tickets.get(refFor(alert.number)), ctx);
       if (outcome) counts[outcome] += 1;
     } catch (err) {
       counts.failed += 1;
-      console.error(`error  [Dependabot #${alert.number}]: ${err.message}`);
+      console.error(`error  ${titlePrefixFor(config, alert.number)}: ${err.message}`);
     }
   }
+}
+
+const emptyCounts = () => ({
+  created: 0,
+  reopened: 0,
+  skipped: 0,
+  closed: 0,
+  held: 0,
+  backportsOpened: 0,
+  backportsClosed: 0,
+  pending: 0,
+  failed: 0,
+});
+
+const accessDenied = (err) => err.status === 403 || err.status === 404;
+
+// The release line of a gated repository with its older supported lines, or null (gate off) otherwise.
+function releaseLineLoader(config, now) {
+  if (!config.releaseGate) {
+    return async () => {
+      console.log("Release-line gate off: not configured for this repository.");
+      return null;
+    };
+  }
+  const olderLines = supportedOlderLines(config.releaseGate.olderLines, now);
+  return () => loadReleaseLine(config.repo, process.env.GITHUB_TOKEN, olderLines);
+}
+
+/**
+ * Syncs one repository. A repository the token cannot read is a failure (or `pending` while it is on
+ * PENDING_ACCESS) and never throws, so the others still run. Returns its counts. `now` decides which
+ * older lines are still supported.
+ */
+async function syncRepository(config, linearKey, ghToken, options = {}) {
+  const { dryRun = false, now = new Date() } = options;
+  const { repo } = config;
+  const counts = emptyCounts();
+  console.log(`::group::${repo}`);
+  try {
+    console.log(`Fetching Dependabot alerts for ${repo}${dryRun ? " (dry run)" : ""}…`);
+    let alerts;
+    try {
+      alerts = await fetchAllAlerts(repo, ghToken);
+    } catch (err) {
+      if (PENDING_ACCESS.has(repo) && accessDenied(err)) {
+        counts.pending += 1;
+        console.log(`::warning::${repo}: ${err.message}; access is pending, not synced`);
+      } else {
+        counts.failed += 1;
+        console.error(`error  ${repo}: ${err.message}`);
+      }
+      return counts;
+    }
+    const openAlerts = alerts.filter((a) => a.state === "open");
+    const resolvedAlerts = alerts.filter((a) => a.state !== "open");
+    console.log(`Found ${openAlerts.length} open and ${resolvedAlerts.length} resolved alert(s).`);
+
+    let tickets;
+    try {
+      tickets = await loadTicketIndex(linearKey, ticketStemFor(config));
+    } catch (err) {
+      counts.failed += 1;
+      console.error(`error  ${repo}: reading existing Linear tickets: ${err.message}`);
+      return counts;
+    }
+    const find = async (prefix) => tickets.get(prefix) ?? null;
+    for (const alert of openAlerts) {
+      const issue = buildIssue(alert, config);
+      try {
+        counts[await syncOpenAlert(linearKey, issue, find, { dryRun })] += 1;
+      } catch (err) {
+        counts.failed += 1;
+        console.error(`error  ${issue.titlePrefix}: ${err.message}`);
+      }
+    }
+    await reconcileResolved(linearKey, resolvedAlerts, releaseLineLoader(config, now), counts, {
+      config,
+      tickets,
+      dryRun,
+    });
+    return counts;
+  } finally {
+    console.log("::endgroup::");
+  }
+}
+
+const formatCounts = (c) =>
+  `created=${c.created} reopened=${c.reopened} skipped=${c.skipped} closed=${c.closed} held=${c.held} backports opened=${c.backportsOpened} closed=${c.backportsClosed} pending=${c.pending} failed=${c.failed}`;
+
+// Runs every repository in turn; whatever one throws counts as a failure and the next still runs. Each
+// repository's counts are logged as it finishes, so a timeout leaves a record. Returns the summed counts.
+async function syncAll(repositories, linearKey, ghToken, options = {}) {
+  const total = emptyCounts();
+  for (const config of repositories) {
+    let counts;
+    try {
+      counts = await syncRepository(config, linearKey, ghToken, options);
+    } catch (err) {
+      counts = { ...emptyCounts(), failed: 1 };
+      console.error(`error  ${config.repo}: ${err.message}`);
+    }
+    console.log(`${config.repo}: ${formatCounts(counts)}`);
+    for (const key of Object.keys(total)) total[key] += counts[key];
+  }
+  return total;
 }
 
 async function main() {
-  const repo = requireEnv("GITHUB_REPOSITORY");
   const ghToken = requireEnv("DEPENDABOT_ALERTS_TOKEN");
   const linearKey = requireEnv("LINEAR_API_KEY", "LINEAR_ACCESS_KEY");
-
-  console.log(`Fetching Dependabot alerts for ${repo}${DRY_RUN ? " (dry run)" : ""}…`);
-  const alerts = await fetchAllAlerts(repo, ghToken);
-  const openAlerts = alerts.filter((a) => a.state === "open");
-  const resolvedAlerts = alerts.filter((a) => a.state !== "open");
-  console.log(`Found ${openAlerts.length} open and ${resolvedAlerts.length} resolved alert(s).`);
-
-  const counts = {
-    created: 0,
-    reopened: 0,
-    skipped: 0,
-    closed: 0,
-    held: 0,
-    backportsOpened: 0,
-    backportsClosed: 0,
-    failed: 0,
-  };
-
-  for (const alert of openAlerts) {
-    const issue = buildIssue(alert);
-    try {
-      counts[await syncOpenAlert(linearKey, issue)] += 1;
-    } catch (err) {
-      counts.failed += 1;
-      console.error(`error  ${issue.titlePrefix}: ${err.message}`);
-    }
-  }
-
-  await reconcileResolved(
-    linearKey,
-    resolvedAlerts,
-    () => loadReleaseLine(repo, process.env.GITHUB_TOKEN),
-    counts
-  );
-
-  const { created, reopened, skipped, closed, held, backportsOpened, backportsClosed, failed } = counts;
-  console.log(
-    `Done. created=${created} reopened=${reopened} skipped=${skipped} closed=${closed} held=${held} backports opened=${backportsOpened} closed=${backportsClosed} failed=${failed}${DRY_RUN ? " (dry run)" : ""}`
-  );
-  if (failed > 0) process.exit(1);
+  const dryRun = dryRunFromArgv();
+  const total = await syncAll(REPOSITORIES, linearKey, ghToken, { dryRun });
+  console.log(`Done. ${formatCounts(total)}${dryRun ? " (dry run)" : ""}`);
+  if (total.failed > 0) process.exit(1);
 }
+
+export {
+  OLDER_SUPPORTED_LINES,
+  REPOSITORIES,
+  supportedOlderLines,
+  titlePrefixFor,
+  buildIssue,
+} from "./dependabot-repos.mjs";
 
 // Shared by the container scanner; importing this module must never start a sync.
 export {
@@ -311,6 +318,10 @@ export {
   LINEAR_TEAM_ID,
   LINEAR_TRIAGE_STATE_ID,
   LINEAR_TODO_STATE_ID,
+  loadTicketIndex,
+  fetchAllAlerts,
+  syncRepository,
+  syncAll,
   reconcileResolved,
 };
 

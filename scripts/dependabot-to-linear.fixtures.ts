@@ -2,7 +2,9 @@
 import { vi } from "vitest";
 import { reconcileResolved } from "./dependabot-to-linear.mjs";
 
-export const lockfile = `overrides:
+const lockfile = `lockfileVersion: '9.0'
+
+overrides:
   cross-spawn@7: 7.1.2
   dompurify: 3.5.0
 
@@ -31,7 +33,7 @@ snapshots:
       which: 2.0.2
 `;
 
-export const alert = (overrides: Record<string, unknown> = {}) => ({
+const alert = (overrides: Record<string, unknown> = {}) => ({
   number: 1005,
   state: "fixed",
   dependency: {
@@ -47,14 +49,24 @@ export const alert = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-export const releaseLine = { branch: "release/6.2", tag: "6.2.7", lockfile };
-export const cleanLine = { ...releaseLine, lockfile: lockfile.replaceAll("7.0.6", "7.1.2") };
+const releaseLine = {
+  branch: "release/6.2",
+  tag: "6.2.7",
+  lockfile,
+  older: [] as { branch: string; lockfile: string }[],
+  olderUnread: [] as string[],
+};
+const withOlder = (...lines: [string, string][]) => ({
+  ...releaseLine,
+  older: lines.map(([branch, version]) => ({ branch, lockfile: lockfile.replaceAll("7.0.6", version) })),
+});
+const cleanLine = { ...releaseLine, lockfile: lockfile.replaceAll("7.0.6", "7.1.2") };
 
-export const OPEN = { id: "s", name: "In Review", type: "started" };
-export const DONE = { id: "d", name: "Done", type: "completed" };
-export const CANCELED = { id: "c", name: "Canceled", type: "canceled" };
+const OPEN = { id: "s", name: "In Review", type: "started" };
+const DONE = { id: "d", name: "Done", type: "completed" };
+const CANCELED = { id: "c", name: "Canceled", type: "canceled" };
 
-export type Ticket = {
+type Ticket = {
   id: string;
   identifier: string;
   url: string;
@@ -63,7 +75,7 @@ export type Ticket = {
   state: typeof OPEN;
   labels?: { nodes: { name: string }[] };
 };
-export type Backport = {
+type Backport = {
   id: string;
   identifier: string;
   title: string;
@@ -71,9 +83,10 @@ export type Backport = {
   state: typeof OPEN;
   parent: { id: string } | null;
   trashed?: boolean;
+  archivedAt?: string | null;
 };
 
-export const ticket = (number: number, state = OPEN): Ticket => ({
+const ticket = (number: number, state = OPEN): Ticket => ({
   id: `issue-${number}`,
   identifier: `ENG-${number}`,
   url: `https://linear.app/formbricks/issue/ENG-${number}`,
@@ -82,9 +95,8 @@ export const ticket = (number: number, state = OPEN): Ticket => ({
   state,
   labels: { nodes: [] },
 });
-export const hazelTitle = (number: number) =>
-  `Backport to release/6.2: [Dependabot #${number}] cross-spawn — ReDoS`;
-export const backport = (overrides: Partial<Backport> = {}): Backport => ({
+const hazelTitle = (number: number) => `Backport to release/6.2: [Dependabot #${number}] cross-spawn — ReDoS`;
+const backport = (overrides: Partial<Backport> = {}): Backport => ({
   id: "backport-id",
   identifier: "ENG-2000",
   title: "Backport to release/6.2: cross-spawn",
@@ -94,10 +106,10 @@ export const backport = (overrides: Partial<Backport> = {}): Backport => ({
   ...overrides,
 });
 
-export const json = (body: unknown, status = 200) =>
+const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
-export type Stub = {
+type Stub = {
   tickets?: Record<number, Ticket | null | "fail">;
   backports?: Backport[][];
   labels?: unknown[];
@@ -106,31 +118,49 @@ export type Stub = {
   failBackports?: boolean;
 };
 
-const backportPage = (pages: Backport[][], query: string, after: string | null, fail: boolean) => {
+type Mutation = { name: string; variables: Record<string, unknown> };
+type Vars = Record<string, string | undefined>;
+
+const ticketIndexPage = (tickets: NonNullable<Stub["tickets"]>, query: string, variables: Vars) => {
+  if (variables.stem !== "[Dependabot #") throw new Error(`unexpected stem ${variables.stem}`);
+  // The parent's priority and link reach the backport: a query that stops selecting them must fail here.
+  for (const field of ["title", "url", "priority", "state"]) {
+    if (!query.includes(` ${field} `)) throw new Error(`ticket index does not select ${field}`);
+  }
+  // `Needs Human` on a ticket decides the backport's label: unread labels must fail, not read as none.
+  // A nested connection without `first` costs 50x in Linear's complexity score: 250 tickets would pass the cap.
+  if (!query.includes('labels(filter: { name: { eq: "Needs Human" } }, first: 1) { nodes { name } }'))
+    throw new Error("ticket index does not read Needs Human with a bounded label page");
+  const found = Object.values(tickets);
+  if (found.includes("fail")) return json({ errors: [{ message: "index boom" }] });
+  const nodes = found.filter(Boolean);
+  return json({ data: { issues: { nodes, pageInfo: { hasNextPage: false, endCursor: null } } } });
+};
+
+const backportPage = (backports: Backport[][], failBackports: boolean, query: string, variables: Vars) => {
   if (!query.includes("includeArchived: true")) throw new Error("backport read skips archived tickets");
-  if (fail) return json({ errors: [{ message: "backports boom" }] });
-  const page = after ? Number(after) : 0;
-  const hasNextPage = page + 1 < pages.length;
+  // An archived open backport is ignored: a query that stops selecting archivedAt would read it as open.
+  if (!query.includes(" archivedAt ")) throw new Error("backport read does not select archivedAt");
+  if (failBackports) return json({ errors: [{ message: "backports boom" }] });
+  const page = variables.after ? Number(variables.after) : 0;
+  const hasNextPage = page + 1 < backports.length;
   const pageInfo = { hasNextPage, endCursor: hasNextPage ? String(page + 1) : null };
-  return json({ data: { issues: { nodes: pages[page], pageInfo } } });
+  return json({ data: { issues: { nodes: backports[page], pageInfo } } });
 };
 
 const mutationResult = (name: string, failCreate: boolean) => {
   if (name !== "CreateIssue") {
-    const issue = { identifier: "ENG-1", url: "https://linear.app/x" };
-    return json({ data: { issueUpdate: { success: true, issue } } });
+    return json({
+      data: { issueUpdate: { success: true, issue: { identifier: "ENG-1", url: "https://linear.app/x" } } },
+    });
   }
   if (failCreate) return json({ errors: [{ message: "create boom" }] });
   const issue = { id: "new-id", identifier: "ENG-3000", url: "https://linear.app/b" };
   return json({ data: { issueCreate: { success: true, issue } } });
 };
 
-const DONE_STATES = {
-  data: { team: { states: { nodes: [{ id: "done-id", name: "Done", type: "completed" }] } } },
-};
-
 // Routes Linear GraphQL calls by operation name and records the mutations. `backports` is a list of pages.
-export const stubLinear = ({
+const stubLinear = ({
   tickets = {},
   backports = [[]],
   labels = [{ id: "label-id", team: null }],
@@ -138,24 +168,24 @@ export const stubLinear = ({
   failCreate = false,
   failBackports = false,
 }: Stub) => {
-  const mutations: { name: string; variables: Record<string, unknown> }[] = [];
+  const mutations: Mutation[] = [];
+  const doneStates = { team: { states: { nodes: [{ id: "done-id", name: "Done", type: "completed" }] } } };
   vi.stubGlobal(
     "fetch",
     vi.fn(async (_url: string, init: RequestInit) => {
       const { query, variables } = JSON.parse(init.body as string);
-      if (query.includes("query ExistingIssue")) {
-        const found = tickets[Number(/#(\d+)\]/.exec(variables.prefix)?.[1])];
-        if (found === "fail") return json({ errors: [{ message: "lookup boom" }] });
-        return json({ data: { issues: { nodes: found ? [found] : [] } } });
-      }
+      if (query.includes("query TicketIndex")) return ticketIndexPage(tickets, query, variables);
       if (query.includes("query BackportTickets"))
-        return backportPage(backports, query, variables.after, failBackports);
+        return backportPage(backports, failBackports, query, variables);
       if (query.includes("query Label")) {
-        const found = missingLabels.includes(variables.name) ? [] : labels;
-        const nodes = found.map((label) => ({ ...label, id: `${label.id}:${variables.name}` }));
+        const found = missingLabels.includes(variables.name ?? "") ? [] : labels;
+        const nodes = found.map((label) => ({
+          ...(label as object),
+          id: `${(label as { id: string }).id}:${variables.name}`,
+        }));
         return json({ data: { issueLabels: { nodes } } });
       }
-      if (query.includes("query TeamStates")) return json(DONE_STATES);
+      if (query.includes("query TeamStates")) return json({ data: doneStates });
       const name = /mutation (\w+)/.exec(query)?.[1] ?? "unknown";
       mutations.push({ name, variables });
       return mutationResult(name, failCreate);
@@ -164,9 +194,9 @@ export const stubLinear = ({
   return mutations;
 };
 
-export const newCounts = () => ({ closed: 0, held: 0, backportsOpened: 0, backportsClosed: 0, failed: 0 });
+const newCounts = () => ({ closed: 0, held: 0, backportsOpened: 0, backportsClosed: 0, failed: 0 });
 
-export const reconcile = async (
+const reconcile = async (
   alerts: unknown[],
   line: typeof releaseLine | null = releaseLine,
   { dryRun = false } = {}
@@ -176,7 +206,28 @@ export const reconcile = async (
   return counts;
 };
 
-export const created = (mutations: { name: string; variables: Record<string, unknown> }[]) =>
+const created = (mutations: { name: string; variables: Record<string, unknown> }[]) =>
   mutations.filter((m) => m.name === "CreateIssue").map((m) => m.variables.input as Record<string, unknown>);
-export const closedIds = (mutations: { name: string; variables: Record<string, unknown> }[]) =>
+const closedIds = (mutations: { name: string; variables: Record<string, unknown> }[]) =>
   mutations.filter((m) => m.name === "SetIssueState").map((m) => m.variables.id);
+
+export {
+  lockfile,
+  alert,
+  releaseLine,
+  withOlder,
+  cleanLine,
+  OPEN,
+  DONE,
+  CANCELED,
+  ticket,
+  hazelTitle,
+  backport,
+  json,
+  stubLinear,
+  newCounts,
+  reconcile,
+  created,
+  closedIds,
+};
+export type { Ticket, Backport, Stub };

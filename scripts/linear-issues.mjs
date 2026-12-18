@@ -1,7 +1,7 @@
-// Linear GraphQL helpers for the Dependabot-to-Linear sync: issue lookup, backport sub-ticket index,
+// Linear GraphQL helpers for the Dependabot-to-Linear sync: ticket index, backport sub-ticket index,
 // workflow states, issue creation and label lookup. Shared with the container scanner through
 // dependabot-to-linear.mjs.
-import { BACKPORT_TITLE_STEM, FETCH_TIMEOUT_MS } from "./release-line-gate.mjs";
+import { BACKPORT_TITLE_STEM, FETCH_TIMEOUT_MS, isClosedState } from "./release-line-gate.mjs";
 
 const LINEAR_TEAM_ID = "272e6dd2-fcab-4270-be37-1626dce35d2c"; // Engineering
 const LINEAR_TRIAGE_STATE_ID = "724f5409-72a6-44ba-a0ad-7f94e025d52f"; // Triage
@@ -22,74 +22,171 @@ const PRIORITY_BY_SEVERITY = {
 
 const LINEAR_API_URL = "https://api.linear.app/graphql";
 
-async function linearRequest(apiKey, query, variables) {
-  const res = await fetch(LINEAR_API_URL, {
-    method: "POST",
-    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    headers: {
-      Authorization: apiKey,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ query, variables }),
+// A read Linear refuses for a moment is retried: a 429 (rate limit), a 5xx, or a network error. Linear
+// sends `Retry-After` in seconds on a 429; a longer wait than the last delay below fails the read instead,
+// as does a timeout (a hung API will not answer in seconds, and the job has 10 minutes). A mutation is
+// never retried: a create that reached Linear before the error would be made twice.
+const RETRY_DELAYS_MS = [1000, 3000];
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+class TransientLinearError extends Error {
+  constructor(message, retryAfterMs) {
+    super(message);
+    this.retryAfterMs = retryAfterMs;
+  }
+}
+
+async function linearAttempt(apiKey, query, variables) {
+  let res;
+  try {
+    res = await fetch(LINEAR_API_URL, {
+      method: "POST",
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      headers: {
+        Authorization: apiKey,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ query, variables }),
+    });
+  } catch (err) {
+    if (err.name === "TimeoutError") throw err;
+    throw new TransientLinearError(`Linear API unreachable: ${err.message}`);
+  }
+  const json = await res.json().catch((err) => {
+    if (err.name === "TimeoutError") throw err;
+    return null;
   });
-  const json = await res.json();
-  if (!res.ok || json.errors) {
-    throw new Error(`Linear API error: ${JSON.stringify(json.errors ?? json).slice(0, 500)}`);
+  const rateLimited = json?.errors?.some((e) => e.extensions?.code === "RATELIMITED");
+  if (res.status === 429 || res.status >= 500 || rateLimited) {
+    const seconds = Number(res.headers.get("retry-after"));
+    const message = `Linear API ${res.status}: ${JSON.stringify(json?.errors ?? json).slice(0, 500)}`;
+    throw new TransientLinearError(message, Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : null);
+  }
+  if (!res.ok || !json || json.errors) {
+    throw new Error(`Linear API error: ${JSON.stringify(json?.errors ?? json).slice(0, 500)}`);
   }
   return json.data;
 }
 
-// Returns the matching issue (id, workflow state) for a `[Dependabot #N]` prefix, or null. Used by
-// both passes: the create pass skips when non-null, the reconcile pass inspects the state before
-// closing. Archived issues are left out: one is never reopened, closed or given a backport.
-async function findIssue(apiKey, titlePrefix) {
-  const data = await linearRequest(
-    apiKey,
-    `query ExistingIssue($teamId: ID!, $prefix: String!) {
-      issues(filter: { team: { id: { eq: $teamId } }, title: { startsWith: $prefix } }, first: 1) {
-        nodes { id identifier url title priority state { id name type } labels { nodes { name } } }
-      }
-    }`,
-    { teamId: LINEAR_TEAM_ID, prefix: titlePrefix }
-  );
-  return data.issues.nodes[0] ?? null;
+// An attempt that took longer than this before failing is not retried: three slow failures per read
+// across ten repositories would spend the job's 10 minutes.
+const SLOW_ATTEMPT_MS = 5000;
+
+async function linearRequest(apiKey, query, variables) {
+  const delays = query.trimStart().startsWith("query") ? RETRY_DELAYS_MS : [];
+  for (let attempt = 0; ; attempt += 1) {
+    const started = Date.now();
+    try {
+      return await linearAttempt(apiKey, query, variables);
+    } catch (err) {
+      const wait = err.retryAfterMs ?? delays[attempt];
+      const quick = Date.now() - started < SLOW_ATTEMPT_MS;
+      const retryable = err instanceof TransientLinearError && attempt < delays.length && quick;
+      if (!retryable || wait > RETRY_DELAYS_MS.at(-1)) throw err;
+      console.log(`retry  ${err.message}; again in ${wait} ms`);
+      await sleep(wait);
+    }
+  }
 }
 
-// Every `Backport to release/…` ticket of the team, open, closed or archived, with its parent and its
+// Every ticket of one repository's alerts, keyed by its title prefix, read in a few pages instead of one
+// query per alert: ~1,600 alerts across the repositories would take most of the job's time budget one by
+// one. `stem` is `[Dependabot #` or `[Dependabot ee#`; the key is the full `[Dependabot ee#12]`, so `#1`
+// never matches `#10`. Archived tickets are left out: one is never reopened, closed or given a backport.
+const TICKET_PREFIX = /^\[Dependabot [^\]#]*#\d+\]/;
+
+// A cursor that never advances must not spin until the job times out: 100 pages of 250 is 25,000 tickets.
+const MAX_PAGES = 100;
+const nextCursor = (pageInfo, page, what) => {
+  if (!pageInfo.hasNextPage) return null;
+  if (page + 1 >= MAX_PAGES) throw new Error(`${what}: more than ${MAX_PAGES} pages, stopping`);
+  return pageInfo.endCursor;
+};
+
+// When several tickets carry one alert's prefix, the sync acts on an open one before a closed one, and on
+// the newest within each: a closed duplicate must not hide the ticket people are working on.
+const isBetterMatch = (candidate, current) => {
+  const closed = isClosedState(candidate.state);
+  if (closed !== isClosedState(current.state)) return !closed;
+  return (candidate.createdAt ?? "") > (current.createdAt ?? "");
+};
+
+async function loadTicketIndex(apiKey, stem) {
+  const index = new Map();
+  let after = null;
+  let page = 0;
+  do {
+    const data = await linearRequest(
+      apiKey,
+      `query TicketIndex($teamId: ID!, $stem: String!, $after: String) {
+        issues(filter: { team: { id: { eq: $teamId } }, title: { startsWith: $stem } }, first: 250, after: $after) {
+          nodes { id identifier url title priority createdAt state { id name type } labels(filter: { name: { eq: "Needs Human" } }, first: 1) { nodes { name } } }
+          pageInfo { hasNextPage endCursor }
+        }
+      }`,
+      { teamId: LINEAR_TEAM_ID, stem, after }
+    );
+    for (const issue of data.issues.nodes) {
+      const key = TICKET_PREFIX.exec(issue.title)?.[0];
+      if (key && (!index.has(key) || isBetterMatch(issue, index.get(key)))) index.set(key, issue);
+    }
+    after = nextCursor(data.issues.pageInfo, page++, "ticket index");
+  } while (after);
+  return index;
+}
+
+// Every `Backport to …` ticket of the team, open, closed or archived, with its parent and its
 // description (which names the alerts it covers): one paginated read per run, so the gate can find a
 // package's backport whatever state its Dependabot ticket is in. A few pages at most; `first: 250` with
-// these fields stays well under Linear's 10,000-point complexity cap. Past MAX_BACKPORT_PAGES the read
-// fails, and with it the reconcile pass, rather than deciding on a partial list.
-const MAX_BACKPORT_PAGES = 20;
+// these fields stays well under Linear's 10,000-point complexity cap. Past MAX_PAGES the read fails, and
+// with it the reconcile pass, rather than deciding on a partial list.
+// An open backport someone archived is left out, with a warning: it no longer holds its Dependabot
+// ticket, and it is no decision either, so a line that is still vulnerable gets a new backport. Only a
+// cancel records "leave the line as it is"; an archive may come from Linear itself.
+const isArchivedOpen = (ticket) => Boolean(ticket.archivedAt) && !isClosedState(ticket.state);
+// Every repository reads the backports again; one warning per ticket per run is enough (GitHub shows ten
+// warning annotations per step, and repeats would push out the others).
+const warnedArchived = new Set();
+
+// A GitHub Actions warning annotation. Text from Linear (identifiers, state names) is escaped as the
+// workflow-command format asks, so a newline in it cannot start a command of its own.
+const annotate = (message) =>
+  console.log(
+    `::warning::${String(message).replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A")}`
+  );
 
 async function loadBackportTickets(apiKey) {
   const tickets = [];
   let after = null;
-  let pages = 0;
+  let page = 0;
   do {
-    if (++pages > MAX_BACKPORT_PAGES)
-      throw new Error(`more than ${MAX_BACKPORT_PAGES} pages of backport tickets`);
     const data = await linearRequest(
       apiKey,
       `query BackportTickets($teamId: ID!, $stem: String!, $after: String) {
         issues(filter: { team: { id: { eq: $teamId } }, title: { startsWith: $stem } }, first: 250, after: $after, includeArchived: true) {
-          nodes { id identifier url title description trashed state { id name type } parent { id } }
+          nodes { id identifier url title description trashed archivedAt state { id name type } parent { id } }
           pageInfo { hasNextPage endCursor }
         }
       }`,
       { teamId: LINEAR_TEAM_ID, stem: BACKPORT_TITLE_STEM, after }
     );
     // `includeArchived` also returns deleted tickets; a deleted backport decides nothing.
-    tickets.push(...data.issues.nodes.filter((ticket) => !ticket.trashed));
-    after = data.issues.pageInfo.hasNextPage ? data.issues.pageInfo.endCursor : null;
+    for (const ticket of data.issues.nodes.filter((node) => !node.trashed)) {
+      if (!isArchivedOpen(ticket)) tickets.push(ticket);
+      else if (!warnedArchived.has(ticket.id)) {
+        warnedArchived.add(ticket.id);
+        annotate(`${ticket.identifier} is archived while ${ticket.state.name}; ignored`);
+      }
+    }
+    after = nextCursor(data.issues.pageInfo, page++, "backport tickets");
   } while (after);
   return tickets;
 }
 
-// Resolve the team's target "done" state dynamically rather than hardcoding an
-// ID: pick the first `completed`-type state (preferring one literally named
-// "Done"). Falls back to a `canceled`-type state if the team has no completed
-// state configured.
+// Resolve the team's target "done" state dynamically rather than hardcoding an ID: the first
+// `completed`-type state, preferring one named "Done". There is no fallback to a canceled state: the gate
+// reads a canceled backport as a person's decision to leave the line as it is, so the sync must never
+// write one itself.
 async function resolveDoneStateId(apiKey) {
   const data = await linearRequest(
     apiKey,
@@ -100,11 +197,8 @@ async function resolveDoneStateId(apiKey) {
   );
   const states = data.team?.states?.nodes ?? [];
   const completed = states.filter((s) => s.type === "completed");
-  const done =
-    completed.find((s) => s.name.toLowerCase() === "done") ??
-    completed[0] ??
-    states.find((s) => s.type === "canceled");
-  if (!done) throw new Error("No completed/canceled workflow state found for the Engineering team");
+  const done = completed.find((s) => s.name.toLowerCase() === "done") ?? completed[0];
+  if (!done) throw new Error("No completed workflow state found for the Engineering team");
   return done.id;
 }
 
@@ -197,8 +291,9 @@ export {
   LINEAR_TRIAGE_STATE_ID,
   LINEAR_TODO_STATE_ID,
   PRIORITY_BY_SEVERITY,
+  annotate,
   linearRequest,
-  findIssue,
+  loadTicketIndex,
   loadBackportTickets,
   resolveDoneStateId,
   setIssueState,

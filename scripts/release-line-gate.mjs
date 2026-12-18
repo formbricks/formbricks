@@ -1,14 +1,15 @@
 // Release-line gate: Dependabot only reads the default branch, so "fixed" means fixed on main. The
 // image Cloud deploys is built from the latest release's `release/X.Y` branch, and the image scanners
 // (AWS Inspector, Oneleet) count a package there at its upstream severity. This module decides which
-// fixed alerts that branch's lockfile still resolves, and describes the backport sub-ticket the sync
-// creates for them. Kept apart from the sync script so each file stays under the size limit.
+// fixed alerts that branch's lockfile still resolves, names the older supported lines still in range
+// as information, and describes the backport sub-ticket the sync creates for the deployed line. Kept
+// apart from the sync script so each file stays under the size limit.
+
+export const GITHUB_API_ORIGIN = "https://api.github.com";
+export const FETCH_TIMEOUT_MS = 30000;
 
 const GATED_SEVERITIES = new Set(["critical", "high"]);
 const LOCKFILE = "pnpm-lock.yaml";
-const GITHUB_API_ORIGIN = "https://api.github.com";
-
-export const FETCH_TIMEOUT_MS = 30000;
 
 // Dependabot names the manifest it matched: `pnpm-lock.yaml` for a transitive dependency and the
 // workspace's `package.json` (root, apps/*, docker, packages/*) for a direct one. Both resolve through the root
@@ -44,6 +45,10 @@ function compareVersions(a, b) {
   return a.pre ? -1 : 1;
 }
 
+const FULL_VERSION = /^v?\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$/;
+const PARTIAL_VERSION = /^v?\d+(\.\d+)?$/;
+const PADDABLE = new Set(["<", ">="]);
+
 const COMPARATORS = {
   "<": (c) => c < 0,
   "<=": (c) => c <= 0,
@@ -62,7 +67,12 @@ export function isInVulnerableRange(version, range) {
   if (!parsed || !range) return null;
   for (const part of range.split(",")) {
     const match = /^\s*(<=|>=|<|>|=)\s*(\S+)\s*$/.exec(part);
-    const bound = match && parseVersion(match[2]);
+    // A partial bound padded with zeros is exact for `<` and `>=` (`< 7.1` is `< 7.1.0`). For `<=`, `>`
+    // and `=` it means the whole major or minor in npm's reading: `<= 7` parsed as 7.0.0 would read
+    // 7.0.6 as clean, so it is unknown and the ticket holds. `7.x` is never padded.
+    const exact =
+      match && (FULL_VERSION.test(match[2]) || (PADDABLE.has(match[1]) && PARTIAL_VERSION.test(match[2])));
+    const bound = exact && parseVersion(match[2]);
     const order = bound ? compareVersions(parsed, bound) : null;
     if (order === null) return null;
     if (!COMPARATORS[match[1]](order)) return false;
@@ -139,24 +149,44 @@ export function releaseLineHold(alert, releaseLine) {
   return { branch: releaseLine.branch, tag: releaseLine.tag, pkg: gated.pkg, versions, ranges };
 }
 
+/**
+ * The older supported lines whose lockfile still resolves a vulnerable version. They are only named in
+ * the backport sub-ticket's text as information: no sub-ticket, no hold. Returns
+ * `{ branch, versions }[]`.
+ */
+export function olderLineExposures(alert, releaseLine) {
+  const gated = releaseLine && gatedAlert(alert);
+  if (!gated) return [];
+  return (releaseLine.older ?? []).flatMap(({ branch, lockfile }) => {
+    const versions = vulnerableVersions(gated, lockfile);
+    return versions ? [{ branch, versions }] : [];
+  });
+}
+
 export const isClosedState = (state) => state.type === "completed" || state.type === "canceled";
 
-export const BACKPORT_TITLE_STEM = "Backport to release/";
+// Covers both title shapes below: `Backport to release/…` and `Backport to <repo> release/…`.
+export const BACKPORT_TITLE_STEM = "Backport to ";
 // Hazel names a backport sub-ticket after its parent: `Backport to release/X.Y: <parent title>`. The
-// factory's backport lane reads the line from that title and the fix from the parent. With no parent,
-// the package stands in for the parent title.
-export const backportTitleFor = (branch, subject) => `Backport to ${branch}: ${subject}`;
-export const isBackportFor = (ticket, branch) => ticket.title.startsWith(`Backport to ${branch}: `);
+// factory's backport lane reads the line from that title and the fix from the parent. Another repository
+// is named before the line (`Backport to js release/5.3: …`), so its line is never read as formbricks'.
+// With no parent, the package stands in for the parent title.
+const backportStem = (branch, repoName) => ["Backport to", repoName, `${branch}: `].filter(Boolean).join(" ");
+export const backportTitleFor = (branch, subject, repoName = null) =>
+  `${backportStem(branch, repoName)}${subject}`;
+export const isBackportFor = (ticket, branch, repoName = null) =>
+  ticket.title.startsWith(backportStem(branch, repoName));
 
 const SEVERITY_RANK = { critical: 0, high: 1 };
 
 /**
  * Groups the fixed alerts the gate checks by package: a line gets one backport sub-ticket per package,
  * however many alerts name it (a single `tar` bump fixes all sixteen of its alerts). Returns a Map from
- * package to `{ pkg, branch, alerts, holds }`: `alerts` holds every checked alert number, `holds` is
+ * package to `{ pkg, branch, alerts, holds }`: `alerts` holds every checked alert's reference (`#12`,
+ * `js#12`: numbers repeat across repositories), `holds` is
  * `[{ alert, hold }]` for the alerts the branch still resolves, most severe first, then lowest alert number. A package checked and found clean has no holds.
  */
-export function releaseLineGroups(alerts, releaseLine) {
+export function releaseLineGroups(alerts, releaseLine, refFor = (number) => `#${number}`) {
   const groups = new Map();
   if (!releaseLine) return groups;
   for (const alert of alerts) {
@@ -164,7 +194,7 @@ export function releaseLineGroups(alerts, releaseLine) {
     if (!gated) continue;
     if (!groups.has(gated.pkg))
       groups.set(gated.pkg, { pkg: gated.pkg, branch: releaseLine.branch, alerts: [], holds: [] });
-    groups.get(gated.pkg).alerts.push(alert.number);
+    groups.get(gated.pkg).alerts.push(refFor(alert.number));
     const hold = releaseLineHold(alert, releaseLine);
     if (hold) groups.get(gated.pkg).holds.push({ alert, hold });
   }
@@ -191,54 +221,15 @@ export function mergedHold(holds) {
   return { ...holds[0].hold, versions, ranges };
 }
 
-function advisoryLine(alert, hold) {
-  const vuln = alert.security_vulnerability ?? {};
-  if (hold.ranges.length === 1) {
-    const { range } = hold.ranges[0];
-    const patched =
-      range === vuln.vulnerable_version_range
-        ? (vuln.first_patched_version?.identifier ?? hold.ranges[0].patched)
-        : hold.ranges[0].patched;
-    return `- **Advisory covers:** \`${range}\` (patched in ${patched})`;
+// The older lines still in range for any of the group's alerts, one entry per line with every version.
+export function mergedOlderExposures(holds, releaseLine) {
+  const byBranch = new Map();
+  for (const { alert } of holds) {
+    for (const { branch, versions } of olderLineExposures(alert, releaseLine)) {
+      byBranch.set(branch, [...new Set([...(byBranch.get(branch) ?? []), ...versions])]);
+    }
   }
-  const parts = hold.ranges.map(({ range, patched }) => `\`${range}\` (patched in ${patched})`);
-  return `- **Advisory covers:** ${parts.join("; ")}`;
-}
-
-// The Dependabot alert numbers a backport ticket was created for, read back from its description. The
-// gate keys "a person already decided" on these, not on the ticket's parent: a closed backport must not
-// stand in for a later advisory on the same package, and a backport without a parent is still decided.
-// The title adds the alerts its parent names, `[Dependabot #N]` or `[Dependabot #N, #M]`: the only link
-// Hazel's backports have to the alerts, and one that survives the parent being archived.
-export function backportAlertNumbers({ title = "", description }) {
-  const line = /Dependabot alerts:\*\*([^\n]*)/.exec(description ?? "")?.[1] ?? "";
-  const titled = /\[Dependabot (#[\d, #]+)\]/.exec(title)?.[1] ?? "";
-  // Only `#N`: other numbers a person adds to the line (a ticket id, a version) are not alerts.
-  return [...new Set([...`${line} ${titled}`.matchAll(/#(\d+)/g)].map((m) => Number(m[1])))];
-}
-
-export function backportDescription(alert, hold, parent, alertNumbers = [alert.number], replaces = []) {
-  const vuln = alert.security_vulnerability ?? {};
-  const versions = hold.versions.map((v) => "`" + v + "`").join(", ");
-  const parentLink = parent?.identifier ? `[${parent.identifier}](${parent.url})` : "the Dependabot ticket";
-  return [
-    `Hygiene backport for ${parentLink}: the Dependabot alert is fixed on \`main\`, but \`${hold.branch}\` (latest release ${hold.tag}) still resolves a vulnerable version.`,
-    "",
-    `- **Package:** \`${hold.pkg}\``,
-    `- **Dependabot alerts:** #${alertNumbers.join(", #")}`,
-    `- **Still resolved on \`${hold.branch}\`:** ${versions}`,
-    advisoryLine(alert, hold),
-    `- **Upstream severity:** ${vuln.severity}`,
-    ...(replaces.length
-      ? [
-          `- **Replaces:** ${replaces.join(", ")}, closed as Done while \`${hold.branch}\` still resolved a vulnerable version. To leave the line as it is, cancel this ticket rather than closing it as Done.`,
-        ]
-      : []),
-    "",
-    `Bump \`${hold.pkg}\` on \`${hold.branch}\`. Image scanners (AWS Inspector, Oneleet) count this at the upstream severity whatever our own rating is, and their SLA clock runs on the deployed image. This is a hygiene backport: release notes only, no Security Updates mail unless our rating calls for one.`,
-    "",
-    `Open the backport PR with \`Fixes\` for this ticket. If \`${hold.branch}\` no longer resolves a vulnerable version and this ticket is still open, the next sync closes it; the Dependabot tickets it holds then close too.`,
-  ].join("\n");
+  return [...byBranch].map(([branch, versions]) => ({ branch, versions }));
 }
 
 async function githubRequest(token, path, accept = "application/vnd.github+json") {
@@ -254,31 +245,12 @@ async function githubRequest(token, path, accept = "application/vnd.github+json"
   return res;
 }
 
-// lockfileVersions reads pnpm 9 keys under `packages:`. Any other shape would read as "no vulnerable
-// version" and close tickets unchecked, so it fails closed like an unreadable lockfile.
-export function assertReadableLockfile(lockfile, branch) {
-  if (!/^lockfileVersion: '?9\.\d+'?\s*$/m.test(lockfile) || !/^packages:\s*$/m.test(lockfile)) {
-    throw new Error(`${LOCKFILE} on ${branch} is not a pnpm 9 lockfile with a packages section`);
-  }
-}
-
-/**
- * The branch behind the latest stable release and its lockfile. Anything else throws: a missing token,
- * a missing release, a latest release whose tag is not SemVer, no `release/X.Y` branch for it, any other
- * API failure, or a branch without a readable lockfile. formbricks/formbricks always releases from a
- * release branch, so each of these is a failure to read the line, and closing tickets with the gate
- * silently off is the failure this gate exists to stop.
- */
-export async function loadReleaseLine(repo, token) {
-  if (!token) throw new Error("GITHUB_TOKEN is not set, so the release line cannot be read");
-  const latest = await githubRequest(token, `repos/${repo}/releases/latest`);
-  // formbricks/formbricks always has a published release, so a 404 means the token cannot read it.
-  if (!latest.ok) throw new Error(`GitHub API ${latest.status} reading the latest release`);
-  const tag = (await latest.json()).tag_name;
-  const branch = releaseBranchFor(tag);
-  if (!branch) throw new Error(`the latest release "${tag}" is not a SemVer tag`);
+// The lockfile of one release branch, or null when the branch does not exist. A branch without the
+// lockfile, or any API error, throws: closing tickets with the gate silently off is the failure this
+// gate exists to stop.
+async function readBranchLockfile(repo, token, branch) {
   const ref = await githubRequest(token, `repos/${repo}/branches/${encodeURIComponent(branch)}`);
-  if (ref.status === 404) throw new Error(`no ${branch} branch for the latest release ${tag}`);
+  if (ref.status === 404) return null;
   if (!ref.ok) throw new Error(`GitHub API ${ref.status} reading the ${branch} branch`);
   const file = await githubRequest(
     token,
@@ -289,6 +261,52 @@ export async function loadReleaseLine(repo, token) {
   if (!file.ok) throw new Error(`GitHub API ${file.status} reading ${LOCKFILE} on ${branch}`);
   const lockfile = await file.text();
   assertReadableLockfile(lockfile, branch);
+  return lockfile;
+}
+
+// lockfileVersions reads pnpm 9 keys under `packages:`. Any other shape would read as "no vulnerable
+// version" and close tickets unchecked, so it fails closed like an unreadable lockfile.
+export function assertReadableLockfile(lockfile, branch) {
+  if (!/^lockfileVersion: '?9\.\d+'?\s*$/m.test(lockfile) || !/^packages:\s*$/m.test(lockfile)) {
+    throw new Error(`${LOCKFILE} on ${branch} is not a pnpm 9 lockfile with a packages section`);
+  }
+}
+
+/**
+ * The branch behind the latest stable release and its lockfile, plus the lockfile of each older
+ * supported branch that exists (for the sub-ticket's text only). For the deployed line anything else
+ * throws: a missing token, a missing release, a latest release whose tag is not SemVer, no `release/X.Y`
+ * branch for it, any other API failure, or a branch without a readable lockfile. Only repositories that
+ * release from a release branch have a gate, so each of these is a failure to read the line, and closing
+ * tickets with the gate silently off is the failure this gate exists to stop. An older line that fails
+ * to load is listed in `olderUnread`; one whose branch does not exist is skipped.
+ */
+export async function loadReleaseLine(repo, token, olderBranches = []) {
+  if (!token) throw new Error("GITHUB_TOKEN is not set, so the release line cannot be read");
+  const latest = await githubRequest(token, `repos/${repo}/releases/latest`);
+  // Only repositories with a release gate get here, and each has published releases, so a 404 means the
+  // token cannot read the repository.
+  if (!latest.ok) throw new Error(`GitHub API ${latest.status} reading the latest release`);
+  const tag = (await latest.json()).tag_name;
+  const branch = releaseBranchFor(tag);
+  if (!branch) throw new Error(`the latest release "${tag}" is not a SemVer tag`);
+  const lockfile = await readBranchLockfile(repo, token, branch);
+  if (lockfile === null) throw new Error(`no ${branch} branch for the latest release ${tag}`);
   console.log(`Release-line gate on: ${branch} (latest release ${tag}).`);
-  return { branch, tag, lockfile };
+  const older = [];
+  const olderUnread = [];
+  for (const olderBranch of olderBranches.filter((name) => name !== branch)) {
+    // Older lines are information only in the sub-ticket text, so an error reading one must not stop the
+    // deployed line's gate: it is logged and counted as a failure (the run stays red), named as unread in
+    // a backport created this run, and the other lines still load.
+    try {
+      const olderLockfile = await readBranchLockfile(repo, token, olderBranch);
+      if (olderLockfile === null) console.log(`Older line skipped: no ${olderBranch} branch.`);
+      else older.push({ branch: olderBranch, lockfile: olderLockfile });
+    } catch (err) {
+      olderUnread.push(olderBranch);
+      console.error(`error  older line ${olderBranch}: ${err.message}; not named this run`);
+    }
+  }
+  return { branch, tag, lockfile, older, olderUnread };
 }
