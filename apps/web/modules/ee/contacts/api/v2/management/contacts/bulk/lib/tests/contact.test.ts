@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { assert, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { upsertBulkContacts } from "@/modules/ee/contacts/api/v2/management/contacts/bulk/lib/contact";
 
@@ -32,6 +32,12 @@ describe("upsertBulkContacts", () => {
   const mockWorkspaceId = "workspace_123";
   const mockDirectory = { id: "directory_123", matchingKey: "email" as const };
 
+  const existingAttributeKeys = [
+    { id: "attr-key-email", key: "email", workspaceId: mockWorkspaceId, name: "Email" },
+    { id: "attr-key-userId", key: "userId", workspaceId: mockWorkspaceId, name: "User ID" },
+    { id: "attr-key-name", key: "name", workspaceId: mockWorkspaceId, name: "Name" },
+  ];
+
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(prisma.workspace.findUnique, { partial: true }).mockResolvedValue({
@@ -63,13 +69,8 @@ describe("upsertBulkContacts", () => {
     // Mock: no existing userIds in DB
     vi.mocked(prisma.contactAttribute.findMany).mockResolvedValueOnce([]);
     // Mock: all attribute keys already exist
-    const mockAttributeKeys = [
-      { id: "attr-key-email", key: "email", workspaceId: mockWorkspaceId, name: "Email" },
-      { id: "attr-key-userId", key: "userId", workspaceId: mockWorkspaceId, name: "User ID" },
-      { id: "attr-key-name", key: "name", workspaceId: mockWorkspaceId, name: "Name" },
-    ];
     vi.mocked(prisma.contactAttributeKey.findMany, { partial: true, deep: true }).mockResolvedValueOnce(
-      mockAttributeKeys
+      existingAttributeKeys
     );
     // Mock: no existing contacts by email
     vi.mocked(prisma.contact.findMany).mockResolvedValueOnce([]);
@@ -226,14 +227,8 @@ describe("upsertBulkContacts", () => {
       mockExistingUserIds
     );
 
-    // Mock attribute keys
-    const mockAttributeKeys = [
-      { id: "attr-key-email", key: "email", workspaceId: mockWorkspaceId },
-      { id: "attr-key-userId", key: "userId", workspaceId: mockWorkspaceId },
-      { id: "attr-key-name", key: "name", workspaceId: mockWorkspaceId },
-    ];
     vi.mocked(prisma.contactAttributeKey.findMany, { partial: true, deep: true }).mockResolvedValueOnce(
-      mockAttributeKeys
+      existingAttributeKeys
     );
 
     // Mock existing contacts (none for this test case)
@@ -242,62 +237,59 @@ describe("upsertBulkContacts", () => {
     // Execute the function
     const result = await upsertBulkContacts(mockContacts, mockWorkspaceId, mockDirectory);
 
-    if (result.ok) {
-      // Assertions - verify that the function correctly identified contacts with conflicting user IDs
-      expect(result.data.contactIdxWithConflictingUserIds).toEqual([1, 3]);
+    assert.isTrue(result.ok);
+    expect(result.data.contactIdxWithConflictingUserIds).toEqual([1, 3]);
 
-      // Verify that the function checked for existing user IDs
-      expect(prisma.contactAttribute.findMany).toHaveBeenCalledWith({
-        where: {
-          attributeKey: { key: "userId", directoryId: "directory_123" },
-          value: {
-            in: ["user-123", "existing-user-1", "existing-user-2"],
+    // Verify that the function checked for existing user IDs
+    expect(prisma.contactAttribute.findMany).toHaveBeenCalledWith({
+      where: {
+        attributeKey: { key: "userId", directoryId: "directory_123" },
+        value: {
+          in: ["user-123", "existing-user-1", "existing-user-2"],
+        },
+      },
+      select: {
+        value: true,
+      },
+    });
+
+    expect(prisma.contactAttributeKey.findMany).toHaveBeenCalled();
+
+    // Verify that the function checked for existing contacts by email
+    expect(prisma.contact.findMany).toHaveBeenCalledWith({
+      where: {
+        directoryId: "directory_123",
+        attributes: {
+          some: {
+            attributeKey: { key: "email", directoryId: "directory_123" },
+            value: { in: mockParsedEmails },
           },
         },
-        select: {
-          value: true,
-        },
-      });
-
-      // Verify that the function fetched attribute keys for the filtered contacts (without conflicting userIds)
-      expect(prisma.contactAttributeKey.findMany).toHaveBeenCalled();
-
-      // Verify that the function checked for existing contacts by email
-      expect(prisma.contact.findMany).toHaveBeenCalledWith({
-        where: {
-          directoryId: "directory_123",
-          attributes: {
-            some: {
-              attributeKey: { key: "email", directoryId: "directory_123" },
-              value: { in: mockParsedEmails },
-            },
+      },
+      select: {
+        attributes: {
+          select: {
+            attributeKey: { select: { key: true } },
+            createdAt: true,
+            id: true,
+            value: true,
           },
         },
-        select: {
-          attributes: {
-            select: {
-              attributeKey: { select: { key: true } },
-              createdAt: true,
-              id: true,
-              value: true,
-            },
-          },
-          id: true,
-        },
-        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-      });
+        id: true,
+      },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    });
 
-      // Verify that only non-conflicting contacts were processed
-      expect(prisma.contact.createMany).toHaveBeenCalledWith({
-        data: [
-          { id: "mock-id", directoryId: "directory_123", workspaceId: mockWorkspaceId },
-          { id: "mock-id", directoryId: "directory_123", workspaceId: mockWorkspaceId },
-        ],
-      });
+    // Verify that only non-conflicting contacts were processed
+    expect(prisma.contact.createMany).toHaveBeenCalledWith({
+      data: [
+        { id: "mock-id", directoryId: "directory_123", workspaceId: mockWorkspaceId },
+        { id: "mock-id", directoryId: "directory_123", workspaceId: mockWorkspaceId },
+      ],
+    });
 
-      // Verify that the transaction was executed
-      expect(prisma.$transaction).toHaveBeenCalled();
-    }
+    // Verify that the transaction was executed
+    expect(prisma.$transaction).toHaveBeenCalled();
   });
 
   test("should create missing attribute keys when they are not found in the database", async () => {
@@ -375,21 +367,18 @@ describe("upsertBulkContacts", () => {
     ]);
 
     const result = await upsertBulkContacts(mockContacts, mockWorkspaceId, mockDirectory);
-    expect(result.ok).toBe(false);
     expect(prisma.contact.createMany).not.toHaveBeenCalled();
-
-    if (!result.ok) {
-      expect(result.error).toStrictEqual({
-        type: "bad_request",
-        details: [
-          {
-            field: "attributes",
-            issue:
-              "Reserved attribute key(s): user_id. These keys are reserved for the v5.1 safe-identifier default attribute migration and cannot be created as custom attributes.",
-          },
-        ],
-      });
-    }
+    assert.isFalse(result.ok);
+    expect(result.error).toStrictEqual({
+      type: "bad_request",
+      details: [
+        {
+          field: "attributes",
+          issue:
+            "Reserved attribute key(s): user_id. These keys are reserved for the v5.1 safe-identifier default attribute migration and cannot be created as custom attributes.",
+        },
+      ],
+    });
   });
 
   test("should update attribute key names when they change", async () => {

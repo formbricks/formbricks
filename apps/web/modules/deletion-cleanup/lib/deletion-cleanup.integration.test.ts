@@ -395,8 +395,10 @@ describe("deletion cleanup (real Postgres)", () => {
         },
       });
       const notDue = await queueHubSurvey("clgonesurvey0000000000004", { nextAttemptAt: daysAgo(-1) });
-      vi.mocked(deleteFile).mockImplementation((async (_id: string, _access: string, name: string) =>
-        name === "b.png" ? { ok: false, error: { code: "s3_client_error" } } : { ok: true }) as never);
+      vi.mocked(deleteFile).mockImplementation(((_id: string, _access: string, name: string) =>
+        Promise.resolve(
+          name === "b.png" ? { ok: false, error: { code: "s3_client_error" } } : { ok: true }
+        )) as never);
 
       await expect(drainDeletionCleanups()).resolves.toEqual({ done: 0, again: 0, failed: 1 });
 
@@ -415,17 +417,18 @@ describe("deletion cleanup (real Postgres)", () => {
       const first = await queueHubSurvey("clgonesurvey0000000000005", { nextAttemptAt: daysAgo(2) });
       const second = await queueHubSurvey("clgonesurvey0000000000006", { nextAttemptAt: daysAgo(1) });
       // Every listing is a full page, as for a survey with far more records than one run can delete.
-      vi.mocked(listFeedbackRecords).mockImplementation((async (params: {
+      vi.mocked(listFeedbackRecords).mockImplementation(((params: {
         tenant_id: string;
         source_id: string[];
-      }) => ({
-        data: {
-          data: Array.from({ length: 100 }, (_, i) =>
-            hubRecord(`r${i}`, params.tenant_id, params.source_id[0])
-          ),
-        },
-        error: null,
-      })) as never);
+      }) =>
+        Promise.resolve({
+          data: {
+            data: Array.from({ length: 100 }, (_, i) =>
+              hubRecord(`r${i}`, params.tenant_id, params.source_id[0])
+            ),
+          },
+          error: null,
+        })) as never);
 
       await expect(drainDeletionCleanups()).resolves.toEqual({ done: 0, again: 1, failed: 0 });
 

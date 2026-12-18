@@ -415,7 +415,7 @@ describe("rateLimitConfigs", () => {
       }
     });
 
-    test("should properly configure storage upload rate limit", async () => {
+    test("should properly configure storage upload rate limit", () => {
       const config = rateLimitConfigs.storage.upload;
 
       // Verify configuration values
@@ -424,7 +424,7 @@ describe("rateLimitConfigs", () => {
       expect(config.namespace).toBe("storage:upload");
     });
 
-    test("should properly configure storage upload per workspace rate limit", async () => {
+    test("should properly configure storage upload per workspace rate limit", () => {
       const config = rateLimitConfigs.storage.uploadPerWorkspace;
 
       // Verify configuration values
@@ -433,7 +433,7 @@ describe("rateLimitConfigs", () => {
       expect(config.namespace).toBe("storage:upload:workspace");
     });
 
-    test("should properly configure storage delete rate limit", async () => {
+    test("should properly configure storage delete rate limit", () => {
       const config = rateLimitConfigs.storage.delete;
 
       // Verify configuration values
@@ -442,7 +442,7 @@ describe("rateLimitConfigs", () => {
       expect(config.namespace).toBe("storage:delete");
     });
 
-    test("should properly configure client environment rate limit", async () => {
+    test("should properly configure client environment rate limit", () => {
       const config = rateLimitConfigs.api.clientEnvironment;
 
       expect(config.interval).toBe(60);
@@ -450,7 +450,7 @@ describe("rateLimitConfigs", () => {
       expect(config.namespace).toBe("api:client:environment");
     });
 
-    test("should properly configure v3 survey generation rate limit", async () => {
+    test("should properly configure v3 survey generation rate limit", () => {
       const config = rateLimitConfigs.api.v3SurveyGenerate;
 
       expect(config.interval).toBe(60);

@@ -1,6 +1,6 @@
 import { ZodOpenApiOperationObject, ZodOpenApiPathsObject } from "zod-openapi";
-import { ZApiKeyData } from "@formbricks/database/zod/api-keys";
-import { makePartialSchema } from "@/modules/api/v2/types/openapi-response";
+import { ZMeResponse } from "@/modules/api/v2/me/types/me";
+import { makePartialSchema, responseSchema } from "@/modules/api/v2/types/openapi-response";
 
 export const getMeEndpoint: ZodOpenApiOperationObject = {
   operationId: "me",
@@ -12,7 +12,7 @@ export const getMeEndpoint: ZodOpenApiOperationObject = {
       description: "API key information retrieved successfully.",
       content: {
         "application/json": {
-          schema: makePartialSchema(ZApiKeyData),
+          schema: responseSchema(makePartialSchema(ZMeResponse)),
         },
       },
     },

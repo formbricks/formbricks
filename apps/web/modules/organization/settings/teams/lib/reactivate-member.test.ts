@@ -29,8 +29,10 @@ const transaction = ({
   actorRole = "owner" as TMembership["role"] | null,
 } = {}) => {
   const tx = {
-    $queryRaw: vi.fn(async (...args: unknown[]) =>
-      statement(args).text.includes("clock_timestamp()") ? [{ now: DB_NOW }] : user ? [user] : []
+    $queryRaw: vi.fn((...args: unknown[]) =>
+      Promise.resolve(
+        statement(args).text.includes("clock_timestamp()") ? [{ now: DB_NOW }] : user ? [user] : []
+      )
     ),
     membership: {
       findMany: vi.fn().mockResolvedValue(memberships),
