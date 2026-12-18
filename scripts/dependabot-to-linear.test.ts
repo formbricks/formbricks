@@ -358,6 +358,23 @@ describe("reconcileResolved with Linear stubbed", () => {
     const [input] = created(mutations);
     expect(input.title).toBe(hazelTitle(1005));
     expect(input.labelIds).toEqual(["label-id:security", "label-id:Critical"]);
+    const bodies = vi.mocked(fetch).mock.calls.map(([, init]) => (init?.body as string) ?? "");
+    expect(bodies.some((body) => body.includes("backport-"))).toBe(false);
+  });
+
+  test("a Needs Human label of another team only: no sub-ticket, the run fails and retries", async () => {
+    const flagged = { ...ticket(1005), labels: { nodes: [{ name: "Needs Human" }] } };
+    const mutations = stubLinear({
+      tickets: { 1005: flagged },
+      labels: [{ id: "x", team: { id: "another-team" } }],
+    });
+
+    expect(await reconcile([alert()])).toEqual({ ...newCounts(), held: 1, failed: 1 });
+    expect(created(mutations)).toHaveLength(0);
+
+    const retry = stubLinear({ tickets: { 1005: flagged } });
+    expect(await reconcile([alert()])).toEqual({ ...newCounts(), held: 1, backportsOpened: 1 });
+    expect(created(retry)[0].labelIds).toContain("label-id:Needs Human");
   });
 
   test("a deleted backport decides nothing", async () => {
@@ -374,7 +391,9 @@ describe("reconcileResolved with Linear stubbed", () => {
     await reconcile([alert()], withOlder(["release/6.1", "7.0.6"], ["release/6.0", "7.1.2"]));
 
     const { description } = created(mutations)[0];
-    expect(description).toContain("Still in range on older supported lines (information only; no sub-ticket):");
+    expect(description).toContain(
+      "Still in range on older supported lines (information only; no sub-ticket):"
+    );
     expect(description).toContain("`release/6.1` (`7.0.6`)");
     expect(description).not.toContain("release/6.0");
   });

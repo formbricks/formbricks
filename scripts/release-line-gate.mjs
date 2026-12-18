@@ -142,7 +142,7 @@ export function releaseLineHold(alert, releaseLine) {
 
 /**
  * The older supported lines whose lockfile still resolves a vulnerable version. They are only named in
- * the backport sub-ticket's text as information: no label, no sub-ticket, no hold. Returns
+ * the backport sub-ticket's text as information: no sub-ticket, no hold. Returns
  * `{ branch, versions }[]`.
  */
 export function olderLineExposures(alert, releaseLine) {
