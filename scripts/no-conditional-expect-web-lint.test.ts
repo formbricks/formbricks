@@ -99,7 +99,19 @@ const cases: Record<string, { file: string; severity: "error" | undefined }> = {
     file: "modules/ee/knowledge-graphs/no-conditional-expect.test.ts",
     severity: undefined,
   },
-  "modules (not yet)": { file: "modules/survey/no-conditional-expect.test.ts", severity: undefined },
+  "modules/survey (ENG-7989)": { file: "modules/survey/no-conditional-expect.test.ts", severity: "error" },
+  "modules/survey, nested": {
+    file: "modules/survey/editor/lib/no-conditional-expect.test.ts",
+    severity: "error",
+  },
+  "modules/survey source file": {
+    file: "modules/survey/editor/lib/no-conditional-expect.ts",
+    severity: undefined,
+  },
+  "unlisted module starting with survey": {
+    file: "modules/survey-tools/no-conditional-expect.test.ts",
+    severity: undefined,
+  },
   "modules, a name that starts with auth (not yet)": {
     file: "modules/authorization/no-conditional-expect.test.ts",
     severity: undefined,

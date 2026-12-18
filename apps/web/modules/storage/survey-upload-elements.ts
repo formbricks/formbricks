@@ -101,7 +101,7 @@ export const uploadElementKinds = {
     // `signature.png` as the runtime names its export (`SIGNATURE_PNG_FILE_NAME`), then the id the upload adds.
     uploadFileName: "signature.png",
     fileNamePattern: /^signature--fid--[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.png$/,
-    // A 900x300 export is about 35 KB; 1 MB leaves headroom without letting a public upload route hold
+    // A 900x450 export is about 40 KB; 1 MB leaves headroom without letting a public upload route hold
     // the general limit (up to 1 GB on enterprise) for a file the owner views as a thumbnail.
     maxFileSizeBytes: 1024 * 1024,
   },

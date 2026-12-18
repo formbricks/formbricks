@@ -4,9 +4,11 @@ import {
   type TBaseFilters,
   type TSegmentFilter,
   type TSegmentFilterValue,
+  ZEditedSegmentFilters,
   ZSegmentCreateInput,
   ZSegmentSurveyIds,
   ZSegmentUpdateInput,
+  requireAtLeastOneSegmentFilter,
 } from "@formbricks/types/segment";
 import { ATTRIBUTE_KEY_MAX_LENGTH } from "@/app/api/internal/contact-attribute-keys/schemas";
 import { FILTER_TEXT_MAX_LENGTH } from "@/app/api/internal/lib/limits";
@@ -137,13 +139,18 @@ export type TSegmentCreateBody = z.infer<typeof ZSegmentCreateBody>;
  * `PATCH /api/internal/segments/{segmentId}` body: `ZSegmentUpdateInput`, strict and bounded. `isPrivate` has no
  * default here, unlike the shared schema: a field the body leaves out stays as stored, so saving a shared
  * segment's filters from the survey editor keeps it shared (the server action made it private).
+ *
+ * ENG-7539: the filters are read as the editor sends back a redacted tree (`ZEditedSegmentFilters`): a
+ * locked rule whose surveys were all hidden from the caller holds no survey id. The operation puts the
+ * hidden ids back and validates the merged tree with `ZSegmentFilters` before it stores anything, and
+ * `hiddenSurveyCount` is dropped there.
  */
 export const ZSegmentUpdateBody = z
   .object({
     title: ZStoredText(SEGMENT_TITLE_MAX_LENGTH).optional(),
     description: ZStoredText(SEGMENT_DESCRIPTION_MAX_LENGTH).nullable().optional(),
     isPrivate: z.boolean().optional(),
-    filters: ZSegmentUpdateInput.shape.filters,
+    filters: requireAtLeastOneSegmentFilter(ZEditedSegmentFilters).optional(),
     surveys: ZSegmentUpdateInput.shape.surveys,
   })
   .strict()
