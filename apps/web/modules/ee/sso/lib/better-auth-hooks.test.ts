@@ -61,7 +61,9 @@ vi.mock("@/modules/auth/lib/credential-signup-backstop", () => ({
 }));
 
 vi.mock("@/lib/constants", () => ({ WEBAPP_URL: "http://localhost:3000" }));
-vi.mock("@/lib/instance/service", () => ({ markInstanceSetupCompleted: vi.fn(async () => undefined) }));
+vi.mock("@/lib/instance/service", () => ({
+  markInstanceSetupCompleted: vi.fn(() => Promise.resolve(undefined)),
+}));
 vi.mock("@/modules/ee/license-check/lib/utils", () => ({
   getIsSsoEnabled: vi.fn(),
   getIsSamlSsoEnabled: vi.fn(),
@@ -1025,23 +1027,27 @@ describe("SSO sign-up persists the IdP's email_verified claim (real Better Auth,
     // `verified` flag is the IdP's actual attestation — the value under test.
     vi.stubGlobal(
       "fetch",
-      vi.fn(async (input: string | URL | Request) => {
+      vi.fn((input: string | URL | Request) => {
         const requested = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
         if (requested.startsWith("https://github.com/login/oauth/access_token")) {
-          return Response.json({ access_token: "gh-token", token_type: "bearer" });
+          return Promise.resolve(Response.json({ access_token: "gh-token", token_type: "bearer" }));
         }
         if (requested.startsWith("https://api.github.com/user/emails")) {
-          return Response.json([{ email: "squatter@corp.test", primary: true, verified: verifiedAtIdp }]);
+          return Promise.resolve(
+            Response.json([{ email: "squatter@corp.test", primary: true, verified: verifiedAtIdp }])
+          );
         }
         if (requested.startsWith("https://api.github.com/user")) {
-          return Response.json({
-            id: 4242,
-            login: "squatter",
-            name: "Squatter",
-            email: "squatter@corp.test",
-          });
+          return Promise.resolve(
+            Response.json({
+              id: 4242,
+              login: "squatter",
+              name: "Squatter",
+              email: "squatter@corp.test",
+            })
+          );
         }
-        throw new Error(`unexpected outbound fetch: ${requested}`);
+        return Promise.reject(new Error(`unexpected outbound fetch: ${requested}`));
       })
     );
 
