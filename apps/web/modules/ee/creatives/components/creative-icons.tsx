@@ -1,12 +1,12 @@
 "use client";
 
 import {
-  Layers2Icon,
+  AppWindowIcon,
   type LucideIcon,
   MegaphoneIcon,
   MessageCircleIcon,
   MessageSquareIcon,
-  PanelTopIcon,
+  PanelTopDashedIcon,
   SparklesIcon,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -23,9 +23,8 @@ const ICON_TYPES: Record<CreativeTypeZodType, TCreativeType> = {
 
 export const CREATIVE_TYPE_ICONS: Record<TCreativeType, LucideIcon> = {
   feedback_button: MessageSquareIcon,
-  banner: PanelTopIcon,
-  // Two stacked layers: a window over the page, told apart from the Banner's bar at list size.
-  popup: Layers2Icon,
+  banner: PanelTopDashedIcon,
+  popup: AppWindowIcon,
 };
 
 export const CREATIVE_CONTENT_ICONS: Record<TCreativeIcon, LucideIcon> = {
