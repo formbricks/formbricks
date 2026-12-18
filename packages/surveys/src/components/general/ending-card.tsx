@@ -132,19 +132,20 @@ export function EndingCard({
 
   // The auto-redirect fires once per ending. The effect below re-runs whenever the recall map changes,
   // and the response ID can arrive after the redirect already left with its fallback (ENG-6864): a
-  // second navigation would hand the respondent to the target twice.
-  const hasAutoRedirectedRef = useRef(false);
+  // second navigation would hand the respondent to the target twice. Keyed by ending id, because this
+  // card is not remounted when another ending takes its place, and that ending must still redirect.
+  const autoRedirectedEndingIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (
       isCurrent &&
-      !hasAutoRedirectedRef.current &&
+      autoRedirectedEndingIdRef.current !== endingCard.id &&
       !isRedirectDisabled &&
       endingCard.type === "redirectToUrl" &&
       endingCard.url &&
       isResponseSendingFinished
     ) {
-      hasAutoRedirectedRef.current = true;
+      autoRedirectedEndingIdRef.current = endingCard.id;
       processAndRedirect(endingCard.url);
     }
 

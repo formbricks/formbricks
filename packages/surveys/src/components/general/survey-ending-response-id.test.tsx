@@ -47,10 +47,13 @@ vi.mock("@/lib/offline-storage", () => ({
   removePendingResponseStrict: storage.removePendingResponse,
 }));
 
-vi.mock("@/lib/use-online-status", () => ({ useOnlineStatus: () => true }));
+const network = vi.hoisted(() => ({ online: true }));
+
+vi.mock("@/lib/use-online-status", () => ({ useOnlineStatus: () => network.online }));
 
 beforeEach(() => {
   vi.clearAllMocks();
+  network.online = true;
   storage.addPendingResponse.mockResolvedValue(1);
   storage.countPendingResponses.mockResolvedValue(0);
   storage.getPendingResponses.mockResolvedValue([]);
@@ -67,6 +70,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
 });
 
 const QUESTION = "How was it?";
@@ -187,7 +191,12 @@ describe("Response ID on endings", () => {
     const create = deferred<{ ok: true; data: { id: string } }>();
     api.createResponse.mockReturnValueOnce(create.promise);
     // No acknowledgment gate: the ending is shown, and the redirect fires, before the server answers.
-    const props = live({ getSetIsResponseSendingFinished: undefined });
+    const onOpenExternalURL = vi.fn();
+    const props = live({
+      getSetIsResponseSendingFinished: undefined,
+      onResponseCreated: vi.fn(),
+      onOpenExternalURL,
+    });
     renderSurvey(oneQuestion(redirectEnding), props);
 
     await answerAndFinish();
@@ -197,10 +206,11 @@ describe("Response ID on endings", () => {
     );
 
     create.resolve({ ok: true, data: { id: "response-late" } });
-    // Let the acknowledgment land and the ending re-render with the ID.
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    // The host hears of the acknowledgment from the same handler that hands the ID to the ending;
+    // waitFor runs inside act, so the ending's re-render and effects are flushed when it returns.
+    await waitFor(() => expect(props.onResponseCreated).toHaveBeenCalledWith("response-late"));
 
-    expect(props.onOpenExternalURL).toHaveBeenCalledTimes(1);
+    expect(onOpenExternalURL.mock.calls).toStrictEqual([["https://example.com/thanks?rid=none"]]);
   });
 
   test("an ending shown before the ID arrives renders the fallback, then the late ID", async () => {
@@ -230,6 +240,37 @@ describe("Response ID on endings", () => {
 
     expect(await screen.findByText("Your ID: none")).toBeTruthy();
     expect(screen.queryByText("Your ID: response-created")).toBeNull();
+  });
+
+  describe("offline, with offline support", () => {
+    // The response is kept in IndexedDB and no acknowledgment can arrive: the ending must not wait
+    // for the ID, even on a host that gates the ending on the server's acknowledgment.
+    beforeEach(() => {
+      network.online = false;
+      vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+      api.createResponse.mockReturnValue(new Promise(() => {}));
+    });
+
+    test("the redirect fires at once with the fallback", async () => {
+      const props = live({ offlineSupport: true });
+      renderSurvey(oneQuestion(redirectEnding), props);
+
+      await answerAndFinish();
+
+      await waitFor(() =>
+        expect(props.onOpenExternalURL).toHaveBeenCalledWith("https://example.com/thanks?rid=none")
+      );
+      expect(props.onOpenExternalURL).toHaveBeenCalledTimes(1);
+    });
+
+    test("the ending renders at once with the fallback", async () => {
+      renderSurvey(oneQuestion(endScreenEnding), live({ offlineSupport: true }));
+
+      await answerAndFinish();
+
+      expect(await screen.findByText("Your ID: none")).toBeTruthy();
+      expect(screen.getByText("common.response_saved_offline")).toBeTruthy();
+    });
   });
 
   test("the preview always shows the fallback", async () => {
@@ -264,12 +305,16 @@ describe("Response ID on endings", () => {
       elements: [textQuestion("how", QUESTION), textQuestion("more", `More for ${TOKEN}?`)],
       endings: [endScreenEnding],
     });
-    renderSurvey(survey, live());
+    const props = live({ onResponseCreated: vi.fn() });
+    renderSurvey(survey, props);
 
     fireEvent.input(await field(QUESTION), { target: { value: "great" } });
     fireEvent.click(navButton("common.next"));
-    await waitFor(() => expect(api.createResponse).toHaveBeenCalled());
+    // The acknowledgment lands (and, inside waitFor's act, re-renders the survey) before the headline
+    // is read, so a block given the ending's recall map would show the ID by now.
+    await waitFor(() => expect(props.onResponseCreated).toHaveBeenCalledWith("response-created"));
 
-    expect(await screen.findByText("More for none?")).toBeTruthy();
+    expect((await screen.findAllByText("More for none?")).length).toBeGreaterThan(0);
+    expect(screen.queryByText("More for response-created?")).toBeNull();
   });
 });
