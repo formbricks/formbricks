@@ -1,0 +1,92 @@
+import { FILE_PICK_EVENT } from "@/lib/constants";
+
+const DATA_URL_PREFIX = /^data:[^,]*,/;
+
+/**
+ * One entry of the Android SDK's `formbricks:onFilePick` event, `{ name, type, base64 }`, as a File.
+ * Shipped SDKs send `base64` as a data URL, and write `data:<type>;base64,null` when they can't read
+ * the picked file. Anything that isn't a named file with real bytes gives `null`.
+ */
+const toFile = (entry: unknown): File | null => {
+  if (typeof entry !== "object" || entry === null) return null;
+  const { name, type, base64 } = entry as Record<string, unknown>;
+  if (typeof name !== "string" || name === "" || typeof base64 !== "string") return null;
+
+  const payload = base64.replace(DATA_URL_PREFIX, "");
+  if (payload === "" || payload === "null") return null;
+
+  let binary: string;
+  try {
+    binary = atob(payload);
+  } catch {
+    return null;
+  }
+  const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+  return new File([bytes], name, { type: typeof type === "string" ? type : "" });
+};
+
+/** The files in a `formbricks:onFilePick` event's `detail`, skipping malformed entries. */
+export const filesFromNativePick = (detail: unknown): File[] => {
+  if (!Array.isArray(detail)) return [];
+  return detail.flatMap((entry: unknown) => {
+    const file = toFile(entry);
+    return file ? [file] : [];
+  });
+};
+
+export interface TNativeFilePickSubscription {
+  /** Marks this element as the one the respondent tapped last. */
+  claim: () => void;
+  unsubscribe: () => void;
+}
+
+interface TSubscriber {
+  onFiles: (files: File[]) => void;
+}
+
+const subscribers: TSubscriber[] = [];
+let claimedSubscriber: TSubscriber | null = null;
+
+/*
+ * Which File Upload element takes the files. The Android SDK opens its file chooser from a tap on a
+ * file input and later dispatches one global event that names no element, while a page can hold several
+ * mounted File Upload elements: two questions in one block, or the copies the stacked card renderer
+ * keeps mounted. So the element whose file input was tapped last takes the files. With nothing tapped,
+ * a lone element still takes them; with several and no tap, nobody does, rather than every element
+ * uploading the same files.
+ */
+const pickSubscriber = (): TSubscriber | null => {
+  if (claimedSubscriber) return claimedSubscriber;
+  return subscribers.length === 1 ? subscribers[0] : null;
+};
+
+const handleNativeFilePick = (event: Event): void => {
+  const subscriber = pickSubscriber();
+  if (!subscriber || !(event instanceof CustomEvent)) return;
+  const files = filesFromNativePick(event.detail);
+  if (files.length > 0) subscriber.onFiles(files);
+};
+
+/**
+ * Listens for the Android SDK's `formbricks:onFilePick` event (dispatched by `onFilePick` in
+ * src/index.ts) on behalf of one mounted File Upload element. One window listener serves every
+ * element and goes away with the last one.
+ */
+export const subscribeToNativeFilePick = (onFiles: (files: File[]) => void): TNativeFilePickSubscription => {
+  const subscriber: TSubscriber = { onFiles };
+  if (subscribers.length === 0) globalThis.addEventListener(FILE_PICK_EVENT, handleNativeFilePick);
+  subscribers.push(subscriber);
+
+  return {
+    claim: () => {
+      claimedSubscriber = subscriber;
+    },
+    unsubscribe: () => {
+      const index = subscribers.indexOf(subscriber);
+      if (index === -1) return;
+      subscribers.splice(index, 1);
+      if (claimedSubscriber === subscriber) claimedSubscriber = null;
+      if (subscribers.length === 0) globalThis.removeEventListener(FILE_PICK_EVENT, handleNativeFilePick);
+    },
+  };
+};
