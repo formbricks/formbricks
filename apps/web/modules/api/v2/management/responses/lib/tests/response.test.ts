@@ -277,10 +277,7 @@ describe("Response Lib", () => {
       vi.mocked(prisma.response.create).mockRejectedValue(new Error("Internal server error"));
 
       const result = await createResponse(responseInput, resolvedContext);
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.type).toEqual("internal_server_error");
-      }
+      expect(result).toMatchObject({ ok: false, error: { type: "internal_server_error" } });
     });
   });
 

@@ -51,8 +51,9 @@ describe("development license checks", () => {
     const license = await getEnterpriseLicense();
     expect(license.active).toBe(true);
     expect(license.features?.workspaces).toBeNull();
-    for (const key of ZEnterpriseLicenseDetails.shape.features.keyof().options) {
-      if (key !== "workspaces") expect(license.features?.[key], key).toBe(true);
+    const booleanFeatures = ZEnterpriseLicenseDetails.shape.features.omit({ workspaces: true });
+    for (const key of booleanFeatures.keyof().options) {
+      expect(license.features?.[key], key).toBe(true);
     }
     expect(request).toHaveBeenCalledWith(
       "https://staging.ee.formbricks.com/api/licenses/check",
