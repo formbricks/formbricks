@@ -7,17 +7,18 @@
 #   "spacy==3.8.21",
 #   "transformers==5.18.0",
 #   "en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl",
-#   "soundfile",
-#   "numpy",
-#   "huggingface-hub",
+#   "soundfile==0.14.0",
+#   "numpy==2.5.5",
+#   "huggingface-hub==2.8.0",
+#   "mlx==0.33.0",
 # ]
 # ///
 """Render every scene's voiceover with Kokoro (on Apple Silicon, through MLX), one WAV per scene.
 
 usage: uv run voiceover.py LINES_JSON OUT_DIR [--voice af_heart] [--speed 0.9] [--scenes 3,4]
 
-LINES_JSON is a list of {"scene": 1, "name": "title", "lines": ["One sentence.", …]}. An optional top-level
-form {"say": {"CSS": "C S S"}, "scenes": […]} adds spoken forms for words the voice reads oddly.
+LINES_JSON is {"say": {"CSS": "C S S"}, "scenes": [{"scene": 1, "name": "title", "lines": ["One sentence.", …]}]}.
+`say` gives spoken forms for words the voice reads oddly.
 
 Writes OUT_DIR/scene-NN.wav and OUT_DIR/timings.json: when each line starts in its scene, and the scene
 length. The recorder times every beat off that file, so render the voice before recording.
@@ -46,7 +47,7 @@ parser.add_argument("--scenes", default="")
 args = parser.parse_args()
 
 doc = json.load(open(args.lines_json))
-scenes, say = (doc["scenes"], doc.get("say", {})) if isinstance(doc, dict) else (doc, {})
+scenes, say = doc["scenes"], doc.get("say", {})
 wanted = {s for s in args.scenes.split(",") if s}
 os.makedirs(args.out_dir, exist_ok=True)
 

@@ -4,6 +4,8 @@
 //
 // A scene gets the recorder, the second each voiceover line starts at, and the scene's length. It shows
 // the first frame with snap(), then for each line waits with at(L[i]) and acts. RECORDER.md has the API.
+// For a scene on a visitor's website, load its local address and pass run() a `hold` selector for what
+// appears there on its own.
 import { APP, run } from "../../../.agents/skills/demo-video/scripts/record.mjs";
 
 const scenes = {

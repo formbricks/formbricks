@@ -1,0 +1,35 @@
+<!doctype html>
+<!-- A visitor's website for site scenes: copy it into the video's working folder (site/index.html), give it
+     content that suits the story, and serve it with scripts/serve.mjs. It loads the website SDK from the
+     local app; ?ws=<workspaceId> picks another workspace than the seed one. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Example Store</title>
+    <style>
+      body { margin: 0; font-family: system-ui, sans-serif; color: #0f172a; background: #f8fafc; }
+      header { background: #0f3d6e; color: #fff; padding: 18px 48px; font-weight: 700; }
+      main { max-width: 880px; margin: 40px auto; padding: 0 24px; }
+      .card { background: #fff; border-radius: 12px; padding: 24px; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12); }
+    </style>
+  </head>
+  <body>
+    <header>Example Store</header>
+    <main>
+      <h1>Your orders</h1>
+      <div class="card">
+        <p>Order 1042 is on its way.</p>
+        <!-- A code action: the site reports what the visitor did, and the app can show something on it. -->
+        <button onclick="window.formbricks?.track('order_tracked')">Track the order</button>
+      </div>
+    </main>
+    <script>
+      const appUrl = "http://localhost:3000";
+      const workspaceId = new URLSearchParams(location.search).get("ws") ?? "clseedworkspace000000000";
+      const script = document.createElement("script");
+      script.src = appUrl + "/js/sdk/web.umd.cjs";
+      script.onload = () => window.formbricks.setup({ workspaceId, appUrl });
+      document.head.append(script);
+    </script>
+  </body>
+</html>

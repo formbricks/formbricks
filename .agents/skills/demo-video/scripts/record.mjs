@@ -1,4 +1,4 @@
-// Frame recorder for demo videos. It renders a 1920×1080 stage in headless Chrome (2× for sharp text): a
+// Frame recorder for demo videos. It renders the stage (stage.mjs) in headless Chrome, 2× for sharp text: a
 // caption band, and under it a real page (the local app, signed in, or any local site) in an iframe. It
 // takes a JPEG only when something changes and writes an ffmpeg concat list with each frame's duration, so
 // video time is scripted, not real time: a slow page costs recording time, never video time.
@@ -7,9 +7,11 @@
 // documents the API. Run the scenes file from the video's working folder, inside the repo checkout.
 import { createRequire } from "node:module";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { PAGE_BOX, PAGE_CSS, STAGE, holdUntilRevealed, stageHtml } from "./stage.mjs";
 
-const REPO = new URL("../../../../", import.meta.url).pathname;
+export const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 
 export function loadPlaywright() {
   for (const base of [process.cwd(), join(REPO, "apps/web")]) {
@@ -22,89 +24,24 @@ export function loadPlaywright() {
   throw new Error("playwright not found: run from inside a checkout that has node_modules installed");
 }
 
-export const FPS = 30;
 export const APP = process.env.DEMO_VIDEO_APP_URL ?? "http://localhost:3000";
 const ease = (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
 
-// Where the framed page sits on the stage: a 1408×880 box under the caption band. loadPage sets w, h and s.
-export const BOX = { x: 256, y: 168, W: 1408, H: 880, w: 1440, h: 900, s: 1408 / 1440 };
+// The framed page's place on the stage (x, y, W, H) and its own layout (w, h) with the scale between them
+// (s). loadPage sets w, h and s for the layout width a scene asks for.
+export const pageBox = { x: PAGE_BOX.x, y: PAGE_BOX.y, W: PAGE_BOX.width, H: PAGE_BOX.height, w: 1440, h: 900, s: PAGE_BOX.width / 1440 };
 
 /** A rectangle given in the framed page's own layout pixels, as a rectangle on the stage. */
 export const rect = (x, y, w, h, pad = 0) => ({
-  x: BOX.x + x * BOX.s - pad,
-  y: BOX.y + y * BOX.s - pad,
-  w: w * BOX.s + 2 * pad,
-  h: h * BOX.s + 2 * pad,
+  x: pageBox.x + x * pageBox.s - pad,
+  y: pageBox.y + y * pageBox.s - pad,
+  w: w * pageBox.s + 2 * pad,
+  h: h * pageBox.s + 2 * pad,
 });
 
 // The stage is served from the app's own origin, so the app allows being framed (its X-Frame-Options is
 // SAMEORIGIN) and its session cookie reaches the frame.
 const STAGE_URL = `${APP}/__demo-video-stage`;
-
-const STAGE_CSS = `
-  * { box-sizing: border-box; margin: 0; }
-  html, body { width: 1920px; height: 1080px; overflow: hidden; }
-  body { background: #faf9f5; color: #0f172a; font-family: -apple-system, BlinkMacSystemFont, "Inter", sans-serif; position: relative; }
-  .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 10px; background: #00c4b8; z-index: 5; }
-  .frame { position: absolute; inset: 0; padding: 96px 120px; display: flex; flex-direction: column; }
-  .center { justify-content: center; }
-  .kicker { font-size: 26px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #038178; }
-  h1 { font-size: 76px; line-height: 1.1; font-weight: 700; letter-spacing: -.02em; margin-top: 20px; max-width: 1500px; }
-  h2 { font-size: 52px; line-height: 1.2; font-weight: 650; letter-spacing: -.01em; margin-top: 18px; max-width: 1640px; }
-  .sub { font-size: 34px; line-height: 1.45; color: #475569; margin-top: 28px; max-width: 1400px; }
-  .rv { opacity: 0; }
-  #band { position: absolute; left: 256px; right: 256px; top: 40px; height: 112px; display: flex; flex-direction: column; justify-content: center; }
-  #band .kicker { font-size: 22px; }
-  #caption { position: relative; height: 56px; margin-top: 8px; }
-  #caption div { position: absolute; left: 0; top: 0; font-size: 38px; font-weight: 650; letter-spacing: -.01em; white-space: nowrap; }
-  #pagebox { position: absolute; left: ${BOX.x}px; top: ${BOX.y}px; width: ${BOX.W}px; height: ${BOX.H}px;
-    border-radius: 16px; overflow: hidden; box-shadow: 0 24px 70px rgba(15,23,42,.20); background: #fff; }
-  #page { border: 0; transform-origin: 0 0; }
-  #fx { position: absolute; inset: 0; pointer-events: none; z-index: 20; }
-  .hl { position: absolute; border: 4px solid #00c4b8; border-radius: 14px; box-shadow: 0 0 24px rgba(0,196,184,.45); opacity: 0; }
-  .pill { position: absolute; padding: 12px 22px; border-radius: 999px; background: #0f172a; color: #fff; font-size: 26px; font-weight: 600;
-    white-space: nowrap; opacity: 0; box-shadow: 0 10px 30px rgba(15,23,42,.25); }
-  .pill.teal { background: #038178; }
-  #cursor { position: absolute; left: 0; top: 0; width: 34px; height: 34px; z-index: 30; opacity: 0; pointer-events: none;
-    filter: drop-shadow(0 3px 4px rgba(0,0,0,.3)); }
-  #ripple { position: absolute; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; background: rgba(0,196,184,.45);
-    z-index: 29; opacity: 0; pointer-events: none; }
-`;
-
-const CURSOR_SVG = `<svg id="cursor" viewBox="0 0 24 24"><path d="M4 2 L4 19 L8.6 14.8 L11.6 21.6 L14.6 20.3 L11.6 13.6 L18 13.6 Z" fill="#0f172a" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
-
-const stageHtml = (css) => `<!doctype html><html><head><meta charset="utf-8"><style>${STAGE_CSS}${css}</style></head>
-  <body><div id="stage"></div><div id="fx"></div><div id="ripple"></div>${CURSOR_SVG}<div class="bar"></div></body></html>`;
-
-// Hidden in every framed page: the Next.js dev badge and the text caret (it would blink between frames).
-const PAGE_CSS = `nextjs-portal { display: none !important; } * { caret-color: transparent !important; }`;
-
-// Runs in every frame before its own scripts. It keeps the elements matching `selectors` invisible from the
-// moment they mount (as light DOM, or inside the shadow root of a child of <body>, where website SDKs put
-// their widgets) until the scene calls revealHeld. An entrance that real time decides (a delay, a fetch)
-// then lands on the voiceover instead.
-const HOLD = (selectors) => {
-  if (!selectors.length || window.top === window) return;
-  window.__hold = true;
-  window.__heldOpacity = 1;
-  const held = () => {
-    const out = [];
-    for (const sel of selectors) {
-      out.push(...document.querySelectorAll(sel));
-      for (const host of document.body?.children ?? []) if (host.shadowRoot?.querySelector(sel)) out.push(host);
-    }
-    return out;
-  };
-  window.__heldCount = () => held().length;
-  const tick = () => {
-    for (const el of held()) {
-      el.style.opacity = window.__hold ? "0" : String(window.__heldOpacity);
-      el.style.pointerEvents = window.__hold ? "none" : "";
-    }
-    requestAnimationFrame(tick);
-  };
-  requestAnimationFrame(tick);
-};
 
 export class Rec {
   constructor(page, dir, pageCss) {
@@ -134,17 +71,17 @@ export class Rec {
     else if (this.t - T > 0.25) console.warn(`  late by ${(this.t - T).toFixed(2)}s for ${T.toFixed(2)} ${label}`);
   }
   async tween(dur, fn) {
-    const n = Math.max(1, Math.round(dur * FPS));
+    const n = Math.max(1, Math.round(dur * STAGE.fps));
     for (let i = 1; i <= n; i++) {
       await fn(ease(i / n), i / n);
       await this.snap();
-      this.hold(1 / FPS);
+      this.hold(1 / STAGE.fps);
     }
   }
   async step(fn) {
     await fn();
     await this.snap();
-    this.hold(1 / FPS);
+    this.hold(1 / STAGE.fps);
   }
   async settle(ms = 500, shown = 0.2) {
     await this.page.waitForTimeout(ms);
@@ -153,8 +90,9 @@ export class Rec {
   }
   write(total) {
     if (total > this.t) this.hold(total - this.t);
-    const lines = this.frames.flatMap((f) => [`file '${f.file}'`, `duration ${f.d.toFixed(4)}`]);
-    lines.push(`file '${this.frames.at(-1).file}'`);
+    const entry = (file) => `file '${file.replaceAll("'", "'\\''")}'`;
+    const lines = this.frames.flatMap((f) => [entry(f.file), `duration ${f.d.toFixed(4)}`]);
+    lines.push(entry(this.frames.at(-1).file));
     writeFileSync(join(this.dir, "list.txt"), lines.join("\n") + "\n");
     return this.t;
   }
@@ -186,14 +124,14 @@ export class Rec {
 
   // ---- the framed page ----
   async loadPage(url, { width = 1440, kicker = "", wait = 1500 } = {}) {
-    BOX.w = width;
-    BOX.s = BOX.W / width;
-    BOX.h = Math.round(BOX.H / BOX.s);
+    pageBox.w = width;
+    pageBox.s = pageBox.W / width;
+    pageBox.h = Math.round(pageBox.H / pageBox.s);
     await this.ev(([b]) => {
       document.getElementById("stage").innerHTML =
         `<div id="band"><div class="kicker" id="kick"></div><div id="caption"></div></div><div id="pagebox"><iframe id="page"></iframe></div>`;
       Object.assign(document.getElementById("page").style, { width: b.w + "px", height: b.h + "px", transform: `scale(${b.s})` });
-    }, [BOX]);
+    }, [pageBox]);
     if (kicker) await this.kicker(kicker);
     this.frame = await (await this.page.waitForSelector("#page")).contentFrame();
     await this.nav(url, wait);
@@ -329,18 +267,19 @@ export class Rec {
 }
 
 /**
- * Records the scenes of a video. `scenes` maps a scene number to `async (rec, lineStarts, duration) => {}`.
- * Reads vo/timings.json and writes frames/scene-NN/ in `dir` (default: the current folder). Scene numbers
- * on the command line pick which to record; none means all.
- *
- * Options: `auth` — a Playwright storage-state file for the signed-in app (default: auth.json in `dir`, if
- * there); `hold` — selectors of elements kept invisible until revealHeld (see HOLD above); `pageCss` — CSS
- * added to every framed page; `stageCss` — CSS added to the stage, for a video's own slide layouts.
+ * Records the scenes of a video: `scenes` maps a scene number to `async (rec, lineStarts, duration) => {}`.
+ * It reads vo/timings.json and writes frames/scene-NN/ in `dir`. Scene numbers on the command line pick
+ * which to record; none means all. RECORDER.md lists the options.
  */
 export async function run(scenes, { dir = process.cwd(), auth, hold = [], pageCss = "", stageCss = "" } = {}) {
   const { chromium } = loadPlaywright();
   const timings = JSON.parse(readFileSync(join(dir, "vo/timings.json"), "utf8"));
   const authFile = auth ?? join(dir, "auth.json");
+  mkdirSync(join(dir, "frames"), { recursive: true });
+  writeFileSync(
+    join(dir, "frames/stage.env"),
+    `WIDTH=${STAGE.width}\nHEIGHT=${STAGE.height}\nFPS=${STAGE.fps}\nBACKGROUND=0x${STAGE.background.slice(1)}\n`
+  );
   const wanted = process.argv.slice(2).map(Number);
   for (const n of wanted.length ? wanted : Object.keys(scenes).map(Number)) {
     const tm = timings[String(n)];
@@ -354,11 +293,11 @@ export async function run(scenes, { dir = process.cwd(), auth, hold = [], pageCs
     mkdirSync(out, { recursive: true });
     const browser = await chromium.launch({ channel: "chrome" });
     const context = await browser.newContext({
-      viewport: { width: 1920, height: 1080 },
+      viewport: { width: STAGE.width, height: STAGE.height },
       deviceScaleFactor: 2,
       storageState: existsSync(authFile) ? authFile : undefined,
     });
-    await context.addInitScript(HOLD, hold);
+    await context.addInitScript(holdUntilRevealed, hold);
     await context.route(STAGE_URL, (route) => route.fulfill({ contentType: "text/html", body: stageHtml(stageCss) }));
     const page = await context.newPage();
     await page.goto(STAGE_URL);

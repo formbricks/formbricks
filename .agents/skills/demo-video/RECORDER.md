@@ -26,8 +26,8 @@ their holds, or give the scene more narration.
 
 The stage is a 1920×1080 page. A scene fills it with a slide or with a framed real page.
 
-- `r.setStage(html)` puts a slide on it. Classes: `frame` (padded full-size column), `center`, `kicker`,
-  `h1`, `h2`, `sub`, and `rv` (starts invisible). `r.reveal(".a", dur)` fades and lifts `rv` elements in;
+- `r.setStage(html)` puts a slide on it. It styles `<h1>` and `<h2>` and the classes `frame` (padded
+  full-size column), `center`, `kicker`, `sub` and `rv` (starts invisible). `r.reveal(".a", dur)` fades and lifts `rv` elements in;
   `r.fade(sel, to, dur)` changes an opacity. A video's own slide layouts go in `run`'s `stageCss`.
 - `r.loadPage(url, { width, kicker, wait })` frames a real page in the box under the caption band.
   `width` is the page's layout width (1440 by default); the box scales it. The app shows its
@@ -46,7 +46,8 @@ The stage is a 1920×1080 page. A scene fills it with a slide or with a framed r
   `r.union([a, b], pad)` gives the rectangle around several.
 - A text locator's box is as wide as the text. To frame a whole card or row, take the union of its first
   and last texts, then set `x` and `w` to the panel's own: `rect(x, y, w, h)` converts the page's layout
-  pixels to the stage.
+  pixels to the stage. `pageBox` holds the box's place on the stage (`x`, `y`, `W`, `H`) and the scale
+  (`s`).
 - `r.hl(box)` fades in a highlight and returns its id; `r.pill(text, x, y, "teal")` a label;
   `r.setPill(id, text)` changes one (a countdown); `r.off(id, …)` fades them out.
 - `r.showCursor(x, y)`, `r.moveTo(x, y)`, `r.hideCursor()` move the drawn cursor.
@@ -64,15 +65,15 @@ countdown pill before it stands in for the real wait. Held elements stay hidden 
 
 ## `run` options
 
-`dir` (working folder, default the current one), `auth` (storage-state file, default `auth.json` there),
-`hold` (above), `pageCss` (CSS added to every framed page, for hiding a dev-only box), `stageCss`.
+`dir` (working folder, default the current one), `auth` (a Playwright storage-state file, default
+`auth.json` there, used when it exists), `hold` (above), `pageCss` (CSS added to every framed page, for
+hiding a dev-only box), `stageCss` (CSS added to the stage, for a video's own slide layouts).
 
 ## Traps
 
 - **One browser per scene.** Each scene starts with empty site storage and only the sign-in from
   `auth.json`, so "already seen" state never leaks between scenes, and a scene cannot build on the one
   before it.
-- **Real effects.** Clicks, form submissions and widget impressions are real; see the skill's guardrails.
 - **The app is framed from its own origin.** The stage is served at a made-up path of the app's origin so
   the app accepts the frame and its session cookie. Another local site frames fine unless it sends its
   own `X-Frame-Options`.
@@ -82,5 +83,7 @@ countdown pill before it stands in for the real wait. Held elements stay hidden 
   `locator.scrollIntoViewIfNeeded()`, both before the scene's first `snap`.
 - **Menus and dialogs** need a real moment to open: give `r.click` a `settle` of 700 or more, and check
   the contact sheet for a half-open one.
+- **Renumbering.** A scene's number names its voice, frames and clip. After removing or renumbering a
+  scene, delete its `frames/scene-NN/` folder, or the old recording is joined in.
 - **Slow first load.** The dev server compiles a route on its first visit; a scene that fails on a
   timeout often passes when recorded again.
