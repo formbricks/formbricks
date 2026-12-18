@@ -530,6 +530,11 @@ Each deliberate run requires a new `runId`; start with `countOnly: true`, then u
 `/app/backfill-embeddings` (a release containing [formbricks/hub#121](https://github.com/formbricks/hub/pull/121));
 older images cannot run this Job.
 
+The Job name uses the first 20 characters of the normalized `runId`. Use a
+distinct value after lowercasing and replacing runs outside `a-z`, `0-9`, and `-`
+with a hyphen. The chart rejects IDs that would be truncated when
+`hub.embeddingBackfill.extraVolumeMounts` is set.
+
 Hub exports the durable missing-record count as
 `hub_enrichment_pending_records{enrichment="taxonomy_embedding"}`. Alert when it remains above zero
 while `hub_river_queue_depth{queue="embeddings"}` remains zero for 15 minutes; that detects a

@@ -84,6 +84,10 @@ database URL via `hub.existingSecret`. Set `hub.extraVolumeMounts` and
 
 ## Before upgrading
 
+If the upgrade adds CA mounts to an existing Formbricks migration Job, let the
+Job finish. Wait for TTL cleanup or remove the completed Job before upgrading.
+Helm cannot patch its Pod template to add the mounts.
+
 Apply the ConfigMap before the migration Job starts. On a Helm upgrade, the
 AuthZed initialization hook reads the app Secret and the Hub migration hook
 reads the Hub Secret before Helm updates those resources. Stage each changed
@@ -101,10 +105,21 @@ If an embedding backfill Job is using the old URL, let it finish before switchin
 the URL, or stop it deliberately and account for the work it already enqueued.
 Retire that Job before launching another run. Job volume mounts are immutable,
 so set `hub.embeddingBackfill.extraVolumeMounts` to the CA mount from
-`hub.extraVolumes` and choose a new `hub.embeddingBackfill.runId` for the next run.
-The new ID starts a separate run. You can also use a Hub worker that already has
-the CA mounted to run the backfill manually.
+`hub.extraVolumes` for the next run. Use a distinct `hub.embeddingBackfill.runId`
+of at most 20 characters after lowercasing and replacing runs outside `a-z`,
+`0-9`, and `-` with a hyphen. Compare the rendered Job name with existing Jobs. The
+new ID starts a separate run. You can also run the backfill manually from a Hub
+worker that already has the CA mounted.
 
 Permission-preparation Jobs outside Helm must mount the CA, set `NODE_EXTRA_CA_CERTS` to its path,
 and use `sslmode=verify-full` and `sslrootcert=/etc/database-ca/ca.pem` in the
 database URL they connect with.
+
+## If you roll back
+
+Use a chart revision that mounts the CA wherever the current database URLs
+refer to it. If the older chart cannot mount that CA, restore working, verified
+URLs in the app and Hub Secrets before starting Pods on that revision. A Helm
+rollback leaves independently managed Secrets in place. Check that the
+previous endpoints and trust settings are still usable before restoring them.
+Migrations that have already committed remain applied.

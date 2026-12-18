@@ -82,15 +82,25 @@ backfill_args=(
 [[ "$(render hub-embedding-backfill-job.yaml "${backfill_args[@]}")" == \
    "$(render hub-embedding-backfill-job.yaml "${backfill_args[@]}" "${hub_ca_args[@]}")" ]] ||
   fail "Migration mounts must leave an existing embedding backfill Job unchanged"
-backfill_with_ca="$(render hub-embedding-backfill-job.yaml "${backfill_args[@]}" "${hub_ca_args[@]}" \
-  --set 'hub.embeddingBackfill.extraVolumeMounts[0].name=hub-database-ca' \
-  --set 'hub.embeddingBackfill.extraVolumeMounts[0].mountPath=/etc/hub-database-ca' \
-  --set 'hub.embeddingBackfill.extraVolumeMounts[0].readOnly=true')"
+backfill_mount_args=(
+  --set 'hub.embeddingBackfill.extraVolumeMounts[0].name=hub-database-ca'
+  --set 'hub.embeddingBackfill.extraVolumeMounts[0].mountPath=/etc/hub-database-ca'
+  --set 'hub.embeddingBackfill.extraVolumeMounts[0].readOnly=true'
+)
+backfill_with_ca="$(render hub-embedding-backfill-job.yaml "${backfill_args[@]}" "${hub_ca_args[@]}" "${backfill_mount_args[@]}")"
 grep -q 'mountPath: /etc/hub-database-ca' <<<"${backfill_with_ca}" || fail "Hub's backfill Job must mount its database CA"
 grep -q 'name: qa-hub-database-ca' <<<"${backfill_with_ca}" || fail "Expected the backfill CA ConfigMap volume"
 if grep -q 'qa-hub-runtime-pvc' <<<"${backfill_with_ca}"; then
   fail "Hub's backfill Job must omit volumes it does not mount"
 fi
+# Existing long run IDs keep their Job names. A new run with mounts may not silently truncate its ID.
+long_id=(--set hub.embeddingBackfill.runId=embeddings-backfill-canary)
+render hub-embedding-backfill-job.yaml "${backfill_args[@]}" "${long_id[@]}" >/dev/null
+if backfill_error="$(render hub-embedding-backfill-job.yaml "${backfill_args[@]}" "${hub_ca_args[@]}" \
+  "${backfill_mount_args[@]}" "${long_id[@]}" 2>&1)"; then
+  fail "A backfill Job with custom mounts must reject an ID that would be truncated"
+fi
+grep -q 'must fit in 20 characters after normalization' <<<"${backfill_error}" || fail "Expected a run ID length error"
 
 render hub-deployment.yaml >"${tmp}/hub.yaml"
 node - "${tmp}/hub.yaml" "${tmp}/wait.js" <<'JS'
