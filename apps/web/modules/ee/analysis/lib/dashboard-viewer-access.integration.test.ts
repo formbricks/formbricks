@@ -225,19 +225,13 @@ beforeEach(() => {
 });
 
 describe("SpiceDB denies a Dashboard viewer everything but dashboard reads", () => {
-  test.each([
-    ["organization.read", () => ({ type: "organization", id: fixture.organizationId })],
-    ["organization.read_access", () => ({ type: "organization", id: fixture.organizationId })],
+  const editorReads = [
     ["workspace.read", () => ({ type: "workspace", id: fixture.workspaceId })],
-    ["workspace.write", () => ({ type: "workspace", id: fixture.workspaceId })],
-    ["workspace.manage", () => ({ type: "workspace", id: fixture.workspaceId })],
-    ["workspace.share", () => ({ type: "workspace", id: fixture.workspaceId })],
     ["survey.read", () => ({ type: "survey", id: ids.survey })],
     ["survey.response_read", () => ({ type: "survey", id: ids.survey })],
     ["survey.response_export", () => ({ type: "survey", id: ids.survey })],
     ["response.read", () => ({ type: "response", id: ids.response })],
     ["response.export", () => ({ type: "response", id: ids.response })],
-    ["dashboard.write", () => ({ type: "dashboard", id: ids.dashboard })],
     [
       "feedbackDirectoryAssignment.read",
       () => ({
@@ -247,18 +241,28 @@ describe("SpiceDB denies a Dashboard viewer everything but dashboard reads", () 
       }),
     ],
     ["feedbackDirectory.read", () => ({ type: "feedbackDirectory", id: fixture.datasetId })],
+  ] as const;
+
+  test.each([
+    ["organization.read", () => ({ type: "organization", id: fixture.organizationId })],
+    ["organization.read_access", () => ({ type: "organization", id: fixture.organizationId })],
+    ["workspace.write", () => ({ type: "workspace", id: fixture.workspaceId })],
+    ["workspace.manage", () => ({ type: "workspace", id: fixture.workspaceId })],
+    ["workspace.share", () => ({ type: "workspace", id: fixture.workspaceId })],
+    ["dashboard.write", () => ({ type: "dashboard", id: ids.dashboard })],
+    ...editorReads,
   ] as const)("%s is denied, even with a Manage team grant", async (action, resource) => {
     for (const userId of [ids.viewer, ids.manageViewer]) {
       // The resource factory and the action are paired by the table above.
       await expect(can({ type: "user", id: userId }, action, resource() as never)).resolves.toBe(false);
     }
-    // Control: the read & write member is allowed every read, so a refusal above is the role's.
-    const isReadAction = !["write", "manage", "share"].some((level) => action.endsWith(level));
-    if (isReadAction && !action.startsWith("organization")) {
-      await expect(
-        can({ type: "user", id: fixture.users.editor }, action, resource() as never)
-      ).resolves.toBe(true);
-    }
+  });
+
+  // Positive control for the same resources denied to viewers.
+  test.each(editorReads)("%s is allowed for a read and write member", async (action, resource) => {
+    await expect(can({ type: "user", id: fixture.users.editor }, action, resource() as never)).resolves.toBe(
+      true
+    );
   });
 });
 
