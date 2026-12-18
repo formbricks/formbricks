@@ -612,6 +612,6 @@ Runtime settings: [docker-compose.yml](docker-compose.yml).
 # Extra exact https client_id URLs (Client ID Metadata Documents) MCP clients may identify with,
 # comma-separated. Claude, Claude Code, ChatGPT and VS Code are built in. Each URL must be canonical
 # (lowercase host, no default port, no dot segments) or the app will not start. Only add a document
-# owned by the client's vendor. Set it in .env or export it in the shell; empty means only the built-in
-# ones.
+# owned by the client's vendor. Set it in the .env next to docker-compose.yml or export it in the shell
+# (with --env-file pointing elsewhere, set it there); empty means only the built-in ones.
 ```
