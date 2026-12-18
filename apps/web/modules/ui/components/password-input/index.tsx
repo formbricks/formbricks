@@ -4,6 +4,7 @@ import { EyeIcon, EyeOff } from "lucide-react";
 import { forwardRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
+import { useTypedValueReplay } from "@/modules/ui/lib/replay-typed-value";
 
 export interface PasswordInputProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "type"> {
   readonly containerClassName?: string;
@@ -11,6 +12,7 @@ export interface PasswordInputProps extends Omit<React.InputHTMLAttributes<HTMLI
 
 const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
   ({ className, containerClassName, ...rest }, ref) => {
+    const inputRef = useTypedValueReplay(ref, rest.value);
     const [showPassword, setShowPassword] = useState(false);
     const { t } = useTranslation();
 
@@ -20,7 +22,7 @@ const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
     return (
       <div className={cn("relative", containerClassName)}>
         <input
-          ref={ref}
+          ref={inputRef}
           type={showPassword ? "text" : "password"}
           className={cn(
             // text-base below sm keeps iOS Safari from zooming the viewport on focus (ENG-2428);

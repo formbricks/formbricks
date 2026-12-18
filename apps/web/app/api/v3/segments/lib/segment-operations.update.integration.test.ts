@@ -304,6 +304,45 @@ describe("survey ids the caller can't see", () => {
     );
   });
 
+  test("ENG-7539: a filter whose surveys are all hidden reads empty and is kept when sent back as read", async () => {
+    const hidden = [layout.surveyARestricted, layout.surveyC];
+    const id = await insertSegment(layout.directoryD, layout.workspaceA, [interactionFilter(hidden)]);
+    const auth = keyAuth("writeA");
+
+    const read = await dataOf(await get(auth, layout.directoryD, id));
+    expect(read.filters[0].resource.value.surveyIds).toEqual([]);
+
+    const response = await patch(auth, layout.directoryD, id, {
+      filters: [...read.filters, { ...attributeFilter("plan", "pro"), connector: "and" }],
+    });
+
+    expect(response.status).toBe(200);
+    const stored = (await prisma.segment.findUniqueOrThrow({ where: { id } })).filters as unknown as {
+      resource: { value: { surveyIds: string[] } };
+    }[];
+    expect(stored).toHaveLength(2);
+    expect([...stored[0].resource.value.surveyIds].sort()).toEqual([...hidden].sort());
+  });
+
+  test("ENG-7539: any other survey-interaction filter naming no survey answers 422, and nothing changes", async () => {
+    const id = await insertSegment(layout.directoryD, layout.workspaceA, [
+      interactionFilter([layout.surveyA, layout.surveyARestricted]),
+    ]);
+    const auth = keyAuth("writeA");
+    const [filter] = (await dataOf(await get(auth, layout.directoryD, id))).filters;
+    const before = await prisma.segment.findUniqueOrThrow({ where: { id } });
+
+    // A new filter with no survey, and the stored filter whose visible survey is dropped.
+    for (const filters of [
+      [filter, { ...interactionFilter([]), connector: "and" }],
+      [{ ...filter, resource: { ...filter.resource, value: { ...filter.resource.value, surveyIds: [] } } }],
+    ]) {
+      const response = await patch(auth, layout.directoryD, id, { filters });
+      expect(response.status).toBe(422);
+    }
+    expect((await prisma.segment.findUniqueOrThrow({ where: { id } })).filters).toEqual(before.filters);
+  });
+
   test("ENG-6955: editing the filter that holds them is refused, as the app refuses it", async () => {
     const id = await insertSegment(layout.directoryD, layout.workspaceA, [
       interactionFilter([layout.surveyA, layout.surveyARestricted]),

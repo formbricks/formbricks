@@ -22,10 +22,7 @@ const makeAuth = (withGate: boolean, db: Record<string, unknown[]> = emptyDb()) 
     ...(withGate
       ? {
           hooks: {
-            before: createAuthMiddleware(async (ctx) => {
-              const patch = trustDeviceBeforeHandler(ctx);
-              if (patch) return patch;
-            }),
+            before: createAuthMiddleware((ctx) => Promise.try(trustDeviceBeforeHandler, ctx)),
           },
         }
       : {}),
@@ -178,7 +175,7 @@ describe("trustDeviceBeforeHandler", () => {
       ...extra,
     }) as never;
 
-  test("ignores unrelated paths and bodies", async () => {
+  test("ignores unrelated paths and bodies", () => {
     expect(trustDeviceBeforeHandler(ctx("/two-factor/verify-totp"))).toBeUndefined();
     expect(trustDeviceBeforeHandler(ctx("/get-session"))).toBeUndefined();
     expect(
@@ -195,14 +192,14 @@ describe("trustDeviceBeforeHandler", () => {
     }
   );
 
-  test("strips only the prefixed trust cookie from a sign-in request", async () => {
+  test("strips only the prefixed trust cookie from a sign-in request", () => {
     const headers = new Headers({ cookie: "a=1; __Secure-trust_device=tok!id; b=2" });
     const patch = trustDeviceBeforeHandler(ctx("/sign-in/email", { headers }));
     expect(patch?.context.headers.get("cookie")).toBe("a=1; b=2");
     expect(headers.get("cookie")).toContain("trust_device");
   });
 
-  test("strips duplicates, and a header holding only the trust cookie", async () => {
+  test("strips duplicates, and a header holding only the trust cookie", () => {
     const dup = new Headers({ cookie: "__Secure-trust_device=a; x=1; __Secure-trust_device=b" });
     expect(
       trustDeviceBeforeHandler(ctx("/sign-in/email", { headers: dup }))?.context.headers.get("cookie")
@@ -218,13 +215,13 @@ describe("trustDeviceBeforeHandler", () => {
     ["a tab", "__Secure-trust_device\t=tok"],
     ["a no-break space", "__Secure-trust_device\u00a0=tok"],
     ["leading whitespace", "  __Secure-trust_device=tok"],
-  ])("strips the trust cookie when its name carries %s (ENG-7559)", async (_, pair) => {
+  ])("strips the trust cookie when its name carries %s (ENG-7559)", (_, pair) => {
     const headers = new Headers({ cookie: `a=1; ${pair}; b=2` });
     const patch = trustDeviceBeforeHandler(ctx("/sign-in/email", { headers }));
     expect(patch?.context.headers.get("cookie")).toBe("a=1; b=2");
   });
 
-  test("leaves a sign-in without the cookie untouched", async () => {
+  test("leaves a sign-in without the cookie untouched", () => {
     const headers = new Headers({ cookie: "a=1" });
     expect(trustDeviceBeforeHandler(ctx("/sign-in/email", { headers }))).toBeUndefined();
     expect(trustDeviceBeforeHandler(ctx("/sign-in/email"))).toBeUndefined();

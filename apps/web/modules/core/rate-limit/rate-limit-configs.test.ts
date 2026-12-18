@@ -370,10 +370,7 @@ describe("rateLimitConfigs", () => {
       const config = rateLimitConfigs.auth.loginFailuresPerAccount;
       const result = await checkRateLimit(config, "test-identifier");
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data.allowed).toBe(true);
-      }
+      expect(result).toMatchObject({ ok: true, data: { allowed: true } });
     });
 
     test("should work with applyRateLimit helper", async () => {

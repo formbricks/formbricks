@@ -65,11 +65,11 @@ describe("signed rule", () => {
     expect(isSignatureSigned(value({ strokes: dots }))).toBe(false);
   });
 
-  test("a vertical movement counts for what it measures on the 3:1 pad", () => {
-    // 0.15 of the pad's height is 0.05 of its width.
+  test("a vertical movement counts for what it measures on the 2:1 pad", () => {
+    // 0.1 of the pad's height is 0.05 of its width.
     const vertical: SignatureStroke = [
       { x: 0.5, y: 0.2 },
-      { x: 0.5, y: 0.35 },
+      { x: 0.5, y: 0.3 },
     ];
     expect(strokeLength(vertical)).toBeCloseTo(0.05, 6);
     expect(isSignificantStroke(vertical)).toBe(true);
