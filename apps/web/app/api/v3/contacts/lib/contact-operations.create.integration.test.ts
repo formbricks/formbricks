@@ -17,7 +17,7 @@ import { createDirectoryContact } from "@/modules/ee/contacts/lib/directory-cont
 const entitlement = vi.hoisted(() => ({ contacts: true }));
 vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/license-check/lib/utils")>()),
-  getIsContactsEnabled: vi.fn(async () => entitlement.contacts),
+  getIsContactsEnabled: vi.fn(() => Promise.resolve(entitlement.contacts)),
 }));
 
 beforeAll(seed, 120_000);
@@ -154,7 +154,7 @@ describe("the v2 create's lenient typing (shared write, mode lenient)", () => {
       workspaceId: layout.workspaceC,
       attributes: { email: uniqueEmail(), seats: "42" },
       mode: "lenient",
-      read: async (_tx, contactId) => contactId,
+      read: (_tx, contactId) => Promise.resolve(contactId),
     });
 
     expect(result.ok).toBe(true);

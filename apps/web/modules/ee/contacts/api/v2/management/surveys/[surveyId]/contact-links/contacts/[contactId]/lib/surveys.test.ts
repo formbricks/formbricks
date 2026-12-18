@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { assert, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { getSurvey } from "./surveys";
 
@@ -37,27 +37,25 @@ describe("getSurvey", () => {
         type: true,
       },
     });
-    if (result.ok) {
-      expect(result.data).toEqual(mockSurvey);
-    }
+    assert.isTrue(result.ok);
+    expect(result.data).toEqual(mockSurvey);
   });
 
-  test("returns null when survey not found", async () => {
+  test("returns not_found when the survey is missing", async () => {
     vi.mocked(prisma.survey.findUnique).mockResolvedValue(null);
 
     const result = await getSurvey(mockSurveyId);
 
     expect(prisma.survey.findUnique).toHaveBeenCalled();
-    if (!result.ok) {
-      expect(result.error).toEqual({
-        details: [
-          {
-            field: "survey",
-            issue: "not found",
-          },
-        ],
-        type: "not_found",
-      });
-    }
+    assert.isFalse(result.ok);
+    expect(result.error).toEqual({
+      details: [
+        {
+          field: "survey",
+          issue: "not found",
+        },
+      ],
+      type: "not_found",
+    });
   });
 });

@@ -3,11 +3,9 @@ import { AsyncLocalStorage } from "node:async_hooks";
 
 interface SignupRequestStore {
   /**
-   * Set by the sign-up route (`POST /api/internal/signups`) once its personal-email domain policy (Cloud gate + invite exemption)
-   * has passed, immediately before it calls `auth.api.signUpEmail`. `user.create.before` reads it to
-   * know the credential sign-up already went through the action; its ABSENCE means some other caller
-   * reached Better Auth's native `/sign-up/email`, so the hook re-enforces the block there. Since
-   * ENG-3988 that endpoint is closed over HTTP, so such a caller can only be in-process.
+   * POST /api/internal/signups sets this after the Cloud domain check and before calling
+   * `auth.api.signUpEmail`. Without it, `user.create.before` repeats the check for in-process
+   * callers. The native `/sign-up/email` endpoint is closed over HTTP (ENG-3988).
    */
   domainAllowed?: boolean;
   /**

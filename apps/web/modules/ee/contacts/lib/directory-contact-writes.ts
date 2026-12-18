@@ -21,7 +21,7 @@ import {
   formatValidationError,
   validateAndParseAttributeValue,
 } from "@/modules/ee/contacts/lib/validate-attribute-type";
-import { getUniqueValueKey } from "@/modules/ee/contacts/types/contact";
+import { getUniqueValueKey } from "@/modules/ee/contacts/types/contact-api-requests";
 import { upsertAttributesInBatches } from "./directory-contact-bulk-sql";
 
 /**

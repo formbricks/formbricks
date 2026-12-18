@@ -1,18 +1,8 @@
 import { z } from "zod";
 
 export const ZContactLinkParams = z.object({
-  surveyId: z
-    .cuid2()
-    .meta({
-      param: { name: "surveyId", in: "path" },
-    })
-    .describe("The ID of the survey"),
-  contactId: z
-    .cuid2()
-    .meta({
-      param: { name: "contactId", in: "path" },
-    })
-    .describe("The ID of the contact"),
+  surveyId: z.cuid2().describe("The ID of the survey"),
+  contactId: z.cuid2().describe("The ID of the contact"),
 });
 
 export const ZContactLinkQuery = z.object({

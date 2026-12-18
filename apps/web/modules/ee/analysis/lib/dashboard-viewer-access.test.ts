@@ -13,7 +13,7 @@ vi.mock("@formbricks/database", () => ({
   prisma: {
     organization: { findMany: vi.fn() },
     workspace: { findMany: vi.fn() },
-    dashboard: { groupBy: vi.fn(async () => []) },
+    dashboard: { groupBy: vi.fn(() => Promise.resolve([])) },
     membership: { findUnique: vi.fn(), findMany: vi.fn() },
   },
 }));
@@ -21,7 +21,7 @@ vi.mock("@/lib/authorization", () => ({ can: vi.fn() }));
 vi.mock("@/lib/membership/service", () => ({ getMembershipByUserIdOrganizationId: vi.fn() }));
 vi.mock("@/lib/authorization/resource-list", () => ({
   lookupAuthorizedWorkspaceIds: vi.fn(),
-  lookupReadableDashboardIds: vi.fn(async () => []),
+  lookupReadableDashboardIds: vi.fn(() => Promise.resolve([])),
 }));
 vi.mock("@/modules/ee/license-check/lib/utils", () => ({ getIsDashboardViewerRoleEnabled: vi.fn() }));
 
@@ -33,7 +33,7 @@ describe("listDashboardViewerWorkspacesForUser", () => {
   test("asks SpiceDB once and PostgreSQL once, however many viewer organizations there are", async () => {
     const organizations = Array.from({ length: 25 }, (_unused, index) => ({ id: `org-${index}`, name: "O" }));
     vi.mocked(prisma.organization.findMany).mockResolvedValue(organizations as never);
-    vi.mocked(getIsDashboardViewerRoleEnabled).mockImplementation(async (id) => id !== "org-3");
+    vi.mocked(getIsDashboardViewerRoleEnabled).mockImplementation((id) => Promise.resolve(id !== "org-3"));
     vi.mocked(lookupAuthorizedWorkspaceIds).mockResolvedValue(["ws-1", "ws-2"]);
     vi.mocked(prisma.workspace.findMany).mockResolvedValue([
       { id: "ws-1", name: "A", organizationId: "org-1", contactDirectoryId: "dir-1" },
@@ -98,10 +98,11 @@ describe("listDashboardViewerWorkspaces", () => {
       { id: "ws-open", name: "Open" },
     ] as never);
     vi.mocked(lookupReadableDashboardIds).mockResolvedValue(["dash-open"]);
-    vi.mocked(prisma.dashboard.groupBy).mockImplementation((async ({ where }: { where: { id?: unknown } }) =>
-      where.id
-        ? [{ workspaceId: "ws-open" }]
-        : [{ workspaceId: "ws-open" }, { workspaceId: "ws-closed" }]) as never);
+    vi.mocked(prisma.dashboard.groupBy, { partial: true, deep: true }).mockImplementation(({ where }) =>
+      Promise.resolve(
+        where?.id ? [{ workspaceId: "ws-open" }] : [{ workspaceId: "ws-open" }, { workspaceId: "ws-closed" }]
+      )
+    );
 
     await expect(listDashboardViewerWorkspaces("user-1", "org-1")).resolves.toEqual([
       { id: "ws-empty", name: "Empty" },
