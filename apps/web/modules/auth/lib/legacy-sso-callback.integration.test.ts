@@ -36,7 +36,7 @@ vi.mock("@/lib/constants", async (importOriginal) => ({
 const BASE = "http://localhost:3000";
 const QUERY = "code=integration-code&state=integration-state";
 
-const summarize = async (response: Response) => ({
+const summarize = (response: Response) => ({
   status: response.status,
   location: response.headers.get("location"),
 });

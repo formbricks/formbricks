@@ -72,27 +72,25 @@ describe("tag lib", () => {
       vi.mocked(prisma.tag.delete).mockRejectedValueOnce(prismaError);
 
       const result = await deleteTag(baseTag.id);
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error).toStrictEqual({
+      expect(result).toStrictEqual({
+        ok: false,
+        error: {
           code: TagError.TAG_NOT_FOUND,
           message: "Tag not found",
-        });
-      }
+        },
+      });
     });
 
     test("throws error on prisma error", async () => {
       vi.mocked(prisma.tag.delete).mockRejectedValueOnce(new Error("fail"));
       const result = await deleteTag(baseTag.id);
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error).toStrictEqual({
+      expect(result).toStrictEqual({
+        ok: false,
+        error: {
           code: "unexpected_error",
           message: "fail",
-        });
-      }
+        },
+      });
     });
   });
 
@@ -101,11 +99,7 @@ describe("tag lib", () => {
       vi.mocked(prisma.tag.update).mockResolvedValueOnce(baseTag);
 
       const result = await updateTagName(baseTag.id, "Tag1");
-      expect(result.ok).toBe(true);
-
-      if (result.ok) {
-        expect(result.data).toEqual(baseTag);
-      }
+      expect(result).toEqual({ ok: true, data: baseTag });
 
       expect(prisma.tag.update).toHaveBeenCalledWith({
         where: { id: baseTag.id },
@@ -121,28 +115,26 @@ describe("tag lib", () => {
       vi.mocked(prisma.tag.update).mockRejectedValueOnce(prismaError);
 
       const result = await updateTagName(baseTag.id, "Tag1");
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error).toStrictEqual({
+      expect(result).toStrictEqual({
+        ok: false,
+        error: {
           code: TagError.TAG_NAME_ALREADY_EXISTS,
           message: "Tag with this name already exists",
-        });
-      }
+        },
+      });
     });
 
     test("returns internal_server_error on unknown error", async () => {
       vi.mocked(prisma.tag.update).mockRejectedValueOnce(new Error("fail"));
 
       const result = await updateTagName(baseTag.id, "Tag1");
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error).toStrictEqual({
+      expect(result).toStrictEqual({
+        ok: false,
+        error: {
           code: "unexpected_error",
           message: "fail",
-        });
-      }
+        },
+      });
     });
   });
 
@@ -172,39 +164,36 @@ describe("tag lib", () => {
     test("throws if original tag not found", async () => {
       vi.mocked(prisma.tag.findUnique).mockResolvedValueOnce(null);
       const result = await mergeTags(baseTag.id, newTag.id);
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error).toStrictEqual({
+      expect(result).toStrictEqual({
+        ok: false,
+        error: {
           code: "tag_not_found",
           message: "Tag not found",
-        });
-      }
+        },
+      });
     });
     test("throws if new tag not found", async () => {
       vi.mocked(prisma.tag.findUnique, { partial: true, deep: true })
         .mockResolvedValueOnce(baseTag)
         .mockResolvedValueOnce(null);
       const result = await mergeTags(baseTag.id, newTag.id);
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error).toStrictEqual({
+      expect(result).toStrictEqual({
+        ok: false,
+        error: {
           code: "tag_not_found",
           message: "Tag not found",
-        });
-      }
+        },
+      });
     });
     test("returns error when merging a tag into itself", async () => {
       const result = await mergeTags(baseTag.id, baseTag.id);
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error).toStrictEqual({
+      expect(result).toStrictEqual({
+        ok: false,
+        error: {
           code: "merge_same_tag",
           message: "Cannot merge a tag into itself",
-        });
-      }
+        },
+      });
 
       expect(prisma.tag.findUnique).not.toHaveBeenCalled();
       expect(prisma.$transaction).not.toHaveBeenCalled();
@@ -212,14 +201,13 @@ describe("tag lib", () => {
     test("throws on prisma error", async () => {
       vi.mocked(prisma.tag.findUnique).mockRejectedValueOnce(new Error("fail"));
       const result = await mergeTags(baseTag.id, newTag.id);
-      expect(result.ok).toBe(false);
-
-      if (!result.ok) {
-        expect(result.error).toStrictEqual({
+      expect(result).toStrictEqual({
+        ok: false,
+        error: {
           code: "unexpected_error",
           message: "fail",
-        });
-      }
+        },
+      });
     });
   });
 });

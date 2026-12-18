@@ -331,11 +331,13 @@ describe("accepted content types, against what reads them downstream", async () 
       body: z.any(),
       metadata: { allowedMediaTypes: ["application/x-www-form-urlencoded", "application/json"] },
     },
-    async (ctx) =>
-      ctx.json({
-        parsedAsJson: Array.isArray(ctx.body),
-        parsedAsForm: (ctx.body as Record<string, unknown> | undefined)?.a === "1",
-      })
+    (ctx) =>
+      Promise.try(() =>
+        ctx.json({
+          parsedAsJson: Array.isArray(ctx.body),
+          parsedAsForm: (ctx.body as Record<string, unknown> | undefined)?.a === "1",
+        })
+      )
   );
   const router = createRouter({ echo });
   const read = async (contentType: string, body: string) => {
