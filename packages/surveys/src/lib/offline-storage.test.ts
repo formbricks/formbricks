@@ -264,6 +264,62 @@ describe("offline-storage (IndexedDB)", () => {
       expect(result?.surveyStateSnapshot.displayId).toBe("display-1");
     });
 
+    describe("patchSurveyProgressSnapshot with the creating run's display (ENG-6864)", () => {
+      const saveRun = async (displayId: string | null, responseId: string | null = null) =>
+        saveSurveyProgress({
+          surveyId: "survey-1",
+          ...makeProgress({ surveyStateSnapshot: makeSurveyStateSnapshot({ responseId, displayId }) }),
+        });
+
+      test("records the ID when the saved progress is that run's", async () => {
+        await saveRun("display-1");
+
+        await patchSurveyProgressSnapshot(
+          "survey-1",
+          { responseId: "response-1" },
+          { displayId: "display-1" }
+        );
+
+        const snapshot = (await getSurveyProgress("survey-1"))?.surveyStateSnapshot;
+        expect(snapshot?.responseId).toBe("response-1");
+        expect(snapshot?.ownerUnproven).toBeUndefined();
+      });
+
+      test("leaves another run's saved progress alone", async () => {
+        await saveRun("display-2");
+
+        await patchSurveyProgressSnapshot(
+          "survey-1",
+          { responseId: "response-1" },
+          { displayId: "display-1" }
+        );
+
+        expect((await getSurveyProgress("survey-1"))?.surveyStateSnapshot.responseId).toBeNull();
+      });
+
+      test("never replaces a response ID the saved progress already has", async () => {
+        await saveRun("display-1", "response-2");
+
+        await patchSurveyProgressSnapshot(
+          "survey-1",
+          { responseId: "response-1" },
+          { displayId: "display-1" }
+        );
+
+        expect((await getSurveyProgress("survey-1"))?.surveyStateSnapshot.responseId).toBe("response-2");
+      });
+
+      test("marks the ID unproven when neither run has a display to tell them apart", async () => {
+        await saveRun(null);
+
+        await patchSurveyProgressSnapshot("survey-1", { responseId: "response-1" }, { displayId: null });
+
+        const snapshot = (await getSurveyProgress("survey-1"))?.surveyStateSnapshot;
+        expect(snapshot?.responseId).toBe("response-1");
+        expect(snapshot?.ownerUnproven).toBe(true);
+      });
+    });
+
     test("patchSurveyProgressSnapshot is a no-op when survey progress does not exist", async () => {
       await expect(patchSurveyProgressSnapshot("missing-survey", { responseId: "response-1" })).resolves.toBe(
         undefined

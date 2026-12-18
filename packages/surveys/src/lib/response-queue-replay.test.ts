@@ -359,5 +359,8 @@ test("a response created for an unattributable page is reported to onResponseCre
 
   await new ResponseQueue(config, live).syncPersistedResponses();
 
-  expect(onResponseCreated).toHaveBeenCalledWith("other-run-response", { ownerUnproven: true });
+  expect(onResponseCreated).toHaveBeenCalledWith("other-run-response", {
+    ownerUnproven: true,
+    displayId: null,
+  });
 });

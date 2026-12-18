@@ -293,9 +293,11 @@ describe("Survey offline restore", () => {
 
     expect(apiClientMocks.createResponse).not.toHaveBeenCalled();
     expect(apiClientMocks.createDisplay).not.toHaveBeenCalled();
-    expect(offlineStorageMocks.patchSurveyProgressSnapshot).toHaveBeenCalledWith(baseSurvey.id, {
-      responseId: "response-recovered",
-    });
+    expect(offlineStorageMocks.patchSurveyProgressSnapshot).toHaveBeenCalledWith(
+      baseSurvey.id,
+      { responseId: "response-recovered" },
+      undefined
+    );
   });
 
   test("bootstraps create from restored progress when display lookup returns no response", async () => {
@@ -319,9 +321,12 @@ describe("Survey offline restore", () => {
 
     expect(apiClientMocks.updateResponse).not.toHaveBeenCalled();
     expect(apiClientMocks.createDisplay).not.toHaveBeenCalled();
-    expect(offlineStorageMocks.patchSurveyProgressSnapshot).toHaveBeenCalledWith(baseSurvey.id, {
-      responseId: "response-created",
-    });
+    // Only the creating run's saved progress may take the ID (ENG-6864).
+    expect(offlineStorageMocks.patchSurveyProgressSnapshot).toHaveBeenCalledWith(
+      baseSurvey.id,
+      { responseId: "response-created" },
+      { displayId: expect.any(String) }
+    );
   });
 
   test("creates a new display and bootstraps from restored progress when no ids are saved", async () => {
@@ -361,9 +366,11 @@ describe("Survey offline restore", () => {
       );
     });
 
-    expect(offlineStorageMocks.patchSurveyProgressSnapshot).toHaveBeenCalledWith(baseSurvey.id, {
-      displayId: "display-created",
-    });
+    expect(offlineStorageMocks.patchSurveyProgressSnapshot).toHaveBeenCalledWith(
+      baseSurvey.id,
+      { displayId: "display-created" },
+      undefined
+    );
   });
 
   test("sends the first ending id when the survey falls off the last block without a jump target", async () => {

@@ -253,12 +253,13 @@ export function Survey({
               setBlockId(quotaInfo.endingCardId);
             }
           },
-          onResponseCreated: (responseId, { ownerUnproven }) => {
-            // Saved progress keeps the ID's unproven owner with it, or a reload would trust the ID.
-            void persistSurveyStateSnapshot({
-              responseId,
-              ...(ownerUnproven ? { ownerUnproven: true } : {}),
-            });
+          onResponseCreated: (responseId, { ownerUnproven, displayId }) => {
+            // Saved progress keeps the ID's unproven owner with it, or a reload would trust the ID, and
+            // only the creating run's progress takes the ID: another tab may have saved over it.
+            void persistSurveyStateSnapshot(
+              { responseId, ...(ownerUnproven ? { ownerUnproven: true } : {}) },
+              { displayId }
+            );
             try {
               triggerResponseCreatedOnce(responseId);
             } catch (error) {

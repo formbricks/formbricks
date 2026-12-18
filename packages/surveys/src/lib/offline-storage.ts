@@ -309,9 +309,26 @@ export const getSurveyProgress = async (surveyId: string): Promise<SurveyProgres
   }
 };
 
+/**
+ * Progress is kept per survey, so two runs in one browser share it. With `owner` (the run that made
+ * the patch, ENG-6864), the patch lands only on that run's progress, never replaces a response ID it
+ * already has, and marks the ID unproven when no display tells the runs apart.
+ */
+const patchFor = (
+  existing: SerializedSurveyState,
+  snapshotPatch: Partial<SerializedSurveyState>,
+  owner?: { displayId: string | null }
+): Partial<SerializedSurveyState> | null => {
+  if (!owner) return snapshotPatch;
+  if (existing.displayId !== owner.displayId) return null;
+  if (existing.responseId && existing.responseId !== snapshotPatch.responseId) return null;
+  return owner.displayId === null ? { ...snapshotPatch, ownerUnproven: true } : snapshotPatch;
+};
+
 export const patchSurveyProgressSnapshot = async (
   surveyId: string,
-  snapshotPatch: Partial<SerializedSurveyState>
+  snapshotPatch: Partial<SerializedSurveyState>,
+  owner?: { displayId: string | null }
 ): Promise<void> => {
   try {
     const db = await openDb();
@@ -322,7 +339,8 @@ export const patchSurveyProgressSnapshot = async (
 
       getRequest.onsuccess = () => {
         const existing = getRequest.result as SurveyProgressEntry | undefined;
-        if (!existing) {
+        const patch = existing && patchFor(existing.surveyStateSnapshot, snapshotPatch, owner);
+        if (!existing || !patch) {
           resolve();
           return;
         }
@@ -331,7 +349,7 @@ export const patchSurveyProgressSnapshot = async (
           ...existing,
           surveyStateSnapshot: {
             ...existing.surveyStateSnapshot,
-            ...snapshotPatch,
+            ...patch,
           },
           updatedAt: Date.now(),
         });
