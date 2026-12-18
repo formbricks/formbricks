@@ -5,6 +5,7 @@ import {
   authorizeAnonymously,
   reachesLogin,
 } from "./mcp-cimd-flow-test-utils";
+import { PLUGIN_FETCH_DEADLINE_SECONDS } from "./mcp-cimd-freshness";
 import {
   CLAUDE_DOCUMENT,
   CLAUDE_DOCUMENT_URL,
@@ -128,7 +129,8 @@ describe("how the document is fetched", () => {
     }
   });
 
-  test("gives up on a document that never arrives, by aborting the request at 5 s", async () => {
+  // The freshness floor counts this deadline (PLUGIN_FETCH_DEADLINE_SECONDS); a plugin bump that moves it fails here.
+  test("gives up on a document that never arrives, by aborting the request at the plugin's deadline", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
     try {
       let aborted = false;
@@ -148,7 +150,7 @@ describe("how the document is fetched", () => {
       const pending = authorizeAnonymously(auth, CLAUDE_DOCUMENT_URL, CLAUDE_CALLBACK).finally(() => {
         settled = true;
       });
-      await vi.advanceTimersByTimeAsync(4_900);
+      await vi.advanceTimersByTimeAsync(PLUGIN_FETCH_DEADLINE_SECONDS * 1_000 - 100);
       expect(settled).toBe(false);
       await vi.advanceTimersByTimeAsync(200);
       expect(aborted).toBe(true);

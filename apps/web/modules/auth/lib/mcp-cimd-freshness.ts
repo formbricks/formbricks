@@ -7,7 +7,8 @@ type TFetchClientMetadataResource = CimdOptions["fetchClientMetadataResource"];
  * (ENG-2395). Every listed client_id can be sent to `/authorize` by anyone, so a document the plugin
  * may not cache (vscode.dev sends `no-store`) would cost one fetch per anonymous request, and about 30 a
  * minute would hold that origin's fetch budget and refuse real sign-ins. With this floor a document is
- * fetched at most once per window per replica, however many requests name it. The CIMD draft allows
+ * fetched at most once per window per replica, however many requests name it. The lifetime the wrapper
+ * actually generates is a little longer: see `DOCUMENT_FRESHNESS_FLOOR_SECONDS`. The CIMD draft allows
  * fetching "less often than requested by the cache headers" for this (draft-03 §6.2). Five minutes is
  * the max-age claude.ai and chatgpt.com send.
  */
@@ -16,9 +17,10 @@ export const MIN_DOCUMENT_FRESHNESS_SECONDS = 300;
 /**
  * The plugin's deadline for the whole fetch, body read included (`FETCH_TIMEOUT_MS` in @better-auth/cimd
  * 1.7.30, not exported). The wrapper stamps `Date` when the headers arrive, but the plugin computes the
- * entry's expiry only after it has read and validated the body, which can take until this deadline.
+ * entry's expiry only after it has read and validated the body, which can take until this deadline
+ * (assuming its abort timer fires on time). `mcp-cimd-fetch.test.ts` checks the plugin against this value.
  */
-const PLUGIN_FETCH_DEADLINE_SECONDS = 5;
+export const PLUGIN_FETCH_DEADLINE_SECONDS = 5;
 
 /**
  * The lifetime the wrapper requires and generates: the floor, plus the longest body read, plus one second
@@ -27,8 +29,7 @@ const PLUGIN_FETCH_DEADLINE_SECONDS = 5;
  */
 export const DOCUMENT_FRESHNESS_FLOOR_SECONDS =
   MIN_DOCUMENT_FRESHNESS_SECONDS + PLUGIN_FETCH_DEADLINE_SECONDS + 1;
-const FLOOR_SECONDS = DOCUMENT_FRESHNESS_FLOOR_SECONDS;
-const FLOOR_CACHE_CONTROL = `max-age=${FLOOR_SECONDS}`;
+const FLOOR_CACHE_CONTROL = `max-age=${DOCUMENT_FRESHNESS_FLOOR_SECONDS}`;
 
 /** Cache-Control parsed exactly as the plugin parses it (`parseCacheControl` in @better-auth/cimd). */
 const parseCacheControl = (value: string | null) => {
@@ -90,11 +91,11 @@ const isFreshForFloor = (headers: Headers, isRevalidation: boolean): boolean => 
     // A 200 without max-age: Expires decides, else the plugin's `metadataRevalidationInterval` (60 minutes).
     const expires = headers.get("expires");
     const lifetime = expires === null ? null : expiresLifetimeSeconds(headers, expires);
-    return lifetime === null || lifetime >= FLOOR_SECONDS;
+    return lifetime === null || lifetime >= DOCUMENT_FRESHNESS_FLOOR_SECONDS;
   }
   const maxAge = duplicates.has(applicable) ? null : parseSeconds(directives.get(applicable));
   if (maxAge === null) return false;
-  return maxAge - currentAgeSeconds(headers) >= FLOOR_SECONDS;
+  return maxAge - currentAgeSeconds(headers) >= DOCUMENT_FRESHNESS_FLOOR_SECONDS;
 };
 
 /**
