@@ -214,3 +214,44 @@ test("a finished entry that only a restored form's flag ties to the live display
   expect(create).toHaveBeenCalledWith(expect.objectContaining({ finished: true }));
   expect(onFinishedResponseAcknowledged).not.toHaveBeenCalled();
 });
+
+test("an ID created by an unattributable page stays unproven when its finishing page is retried", async () => {
+  const surveyId = "ambiguous-restored-retry";
+  const otherRun = new SurveyState(surveyId);
+  for (const page of [1, 2]) {
+    await addPendingResponse({
+      surveyId,
+      responseUpdate: { data: { page }, finished: page === 2 },
+      surveyStateSnapshot: serializeSurveyState(otherRun),
+      createdAt: page,
+    });
+  }
+  const live = new SurveyState(surveyId);
+  live.restoredFromProgress = true;
+  const onFinishedResponseAcknowledged = vi.fn();
+  const config = {
+    appUrl: "http://localhost",
+    workspaceId: "ws1",
+    retryAttempts: 1,
+    persistOffline: true,
+    surveyId,
+    onFinishedResponseAcknowledged,
+  };
+  vi.spyOn(ApiClient.prototype, "createResponse").mockResolvedValue(
+    ok({ id: "other-run-response", quotaFull: false })
+  );
+  const update = vi
+    .spyOn(ApiClient.prototype, "updateResponse")
+    .mockResolvedValueOnce(err({ code: "internal_server_error", message: "Unavailable", status: 503 }))
+    .mockResolvedValue(ok({ quotaFull: false }));
+
+  const queue = new ResponseQueue(config, live);
+  expect(await queue.syncPersistedResponses()).toEqual({ success: false, syncedCount: 1 });
+  _syncLocks.clear();
+  expect(await queue.syncPersistedResponses()).toEqual({ success: true, syncedCount: 1 });
+
+  expect(update).toHaveBeenLastCalledWith(
+    expect.objectContaining({ responseId: "other-run-response", finished: true })
+  );
+  expect(onFinishedResponseAcknowledged).not.toHaveBeenCalled();
+});

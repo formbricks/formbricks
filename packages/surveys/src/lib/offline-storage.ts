@@ -23,6 +23,11 @@ export interface SerializedSurveyState {
   userId: string | null;
   contactId: string | null;
   responseAcc: TResponseUpdate;
+  /**
+   * Set on a page whose response id an earlier page created during a replay that nothing tied to the
+   * live display (ENG-6864): that id proves nothing about who owns the page.
+   */
+  ownerUnproven?: boolean;
 }
 
 export interface PendingResponseEntry {
@@ -190,6 +195,8 @@ export const getPendingResponses = async (surveyId: string): Promise<PendingResp
 export interface NextReplayPage {
   id: number;
   responseId: string;
+  /** The response id came from a replay whose owner was unproven; the next page inherits that. */
+  ownerUnproven?: boolean;
 }
 
 // Commit both changes together so a retry can never see the first page removed without its
@@ -210,6 +217,7 @@ export const removePendingResponseStrict = async (id: number, nextPage?: NextRep
       const pending = request.result as PendingResponseEntry | undefined;
       if (!pending || pending.surveyStateSnapshot.responseId) return;
       pending.surveyStateSnapshot.responseId = nextPage.responseId;
+      if (nextPage.ownerUnproven) pending.surveyStateSnapshot.ownerUnproven = true;
       store.put(pending);
     };
   });

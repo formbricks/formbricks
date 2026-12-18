@@ -431,7 +431,7 @@ export class ResponseQueue {
         removeTrackedDbIdOnSuccess: false,
         nextPage:
           result.ok && nextPageId !== undefined && state.responseId
-            ? { id: nextPageId, responseId: state.responseId }
+            ? { id: nextPageId, responseId: state.responseId, ownerUnproven }
             : undefined,
       }
     );

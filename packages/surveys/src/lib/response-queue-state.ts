@@ -185,7 +185,9 @@ export function prepareReplay(
     }
 
     if (previous?.state === state && !snapshot.responseId) previous.nextPageId = entry.id;
-    const page: ReplayEntry = { entry, state, ownerUnproven: liveMatch === "restored" };
+    // A response id an unproven page created and handed on is no proof of ownership either.
+    const ownerUnproven = liveMatch === "restored" || (chain === "live" && snapshot.ownerUnproven === true);
+    const page: ReplayEntry = { entry, state, ownerUnproven };
     unfinished[chain] = entry.responseUpdate.finished ? undefined : page;
     return page;
   });
