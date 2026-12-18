@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -125,8 +125,12 @@ export function buildLinkSurveyLocaleSubset(messages) {
 }
 
 /**
- * Write the link-survey subset of every `<lang>.json` in `localesDir` to `outDir`, replacing whatever the
- * folder held before so a removed locale leaves no stale file.
+ * Write the link-survey subset of every `<lang>.json` in `localesDir` to `outDir`, removing any other
+ * file there so a removed locale leaves no stale file.
+ *
+ * Never destructive to a reader: `pnpm dev`, `pnpm build` and the unit suite may regenerate the folder
+ * while another process imports from it. An unchanged file is left alone, and a changed one is written
+ * beside it and renamed into place, so a reader sees the old file or the new one, never a gap.
  * @param {string} [localesDir]
  * @param {string} [outDir]
  * @returns {string[]} the locales written
@@ -148,11 +152,20 @@ export function writeLinkSurveyLocaleSubsets(localesDir = LOCALES_DIR, outDir = 
     }
   });
 
-  rmSync(outDir, { recursive: true, force: true });
   mkdirSync(outDir, { recursive: true });
   locales.forEach((locale, index) => {
-    writeFileSync(path.join(outDir, `${locale}.json`), `${JSON.stringify(subsets[index])}\n`);
+    const file = path.join(outDir, `${locale}.json`);
+    const content = `${JSON.stringify(subsets[index])}\n`;
+    if (existsSync(file) && readFileSync(file, "utf-8") === content) return;
+    const staging = `${file}.${process.pid.toString()}.tmp`;
+    writeFileSync(staging, content);
+    renameSync(staging, file);
   });
+  const wanted = new Set(locales.map((locale) => `${locale}.json`));
+  for (const file of readdirSync(outDir)) {
+    // Another run's staging file is its own to rename; only finished files that no locale owns go.
+    if (!wanted.has(file) && file.endsWith(".json")) rmSync(path.join(outDir, file), { force: true });
+  }
   return locales;
 }
 

@@ -2,6 +2,40 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { I18N_NAMESPACE } from "@/lingodotdev/create-i18n";
+import { loadLinkSurveyLocaleMessages } from "@/lingodotdev/load-link-survey-locale-messages";
+
+type TAppI18n = ReturnType<typeof useTranslation>["i18n"];
+
+/**
+ * The request this hook last made to i18next, until it settles. Module-level because i18next is one
+ * singleton: a gate and the survey behind it supersede each other's switches too. Tracked by identity,
+ * not by locale: two requests for the same locale can share one pending subset load, and the cancelled
+ * one must not stand down the latest.
+ */
+let requestInFlight: { locale: string } | undefined;
+
+/**
+ * Switch i18next to `language` on its link-survey subset. A switch overtaken before it reaches i18next —
+ * by this caller's next locale, or another caller's switch, while a subset loads or fails to — is
+ * dropped, so the language last asked for wins (ENG-3170).
+ */
+const switchToLinkSurveyLocale = async (
+  i18nInstance: TAppI18n,
+  language: string,
+  isWanted: () => boolean
+): Promise<void> => {
+  if (!i18nInstance.hasResourceBundle(language, I18N_NAMESPACE)) {
+    const messages = await loadLinkSurveyLocaleMessages(language);
+    if (!i18nInstance.hasResourceBundle(language, I18N_NAMESPACE)) {
+      i18nInstance.addResourceBundle(language, I18N_NAMESPACE, messages);
+    }
+  }
+  // Checked whether or not anything loaded: the en-US fallback runs after a failed load, which is time
+  // enough for another caller's switch to have landed.
+  if (!isWanted()) return;
+  await i18nInstance.changeLanguage(language);
+};
 
 /**
  * Switches the app's i18n language for a link survey, and reports when that language is live.
@@ -19,15 +53,14 @@ import { useTranslation } from "react-i18next";
  * Once the first requested locale is live the flag stays `true`: a later switch (the in-survey
  * language picker) re-points i18n without blanking the screen behind it.
  *
+ * The bundle it fetches is the locale's link-survey subset, not the whole web-app locale (ENG-3376):
+ * a link page renders a few dozen keys, so it loads only those. The subset goes into i18next before the
+ * switch, so the app instance's own `changeLanguage` (`createI18n`) finds the locale loaded and skips
+ * its full-file import. A locale already loaded in full (the root layout's) is used as it is.
+ *
  * @param locale The locale to translate in, already resolved by the caller
  * @returns Whether a locale has been applied, so a gate screen can wait for it
  */
-/**
- * The locale this hook last asked i18next for, until that request settles. Module-level because
- * i18next is one singleton: a gate and the survey behind it supersede each other's switches too.
- */
-let localeInFlight: string | undefined;
-
 export const useAppLocale = (locale: string): boolean => {
   const { i18n } = useTranslation();
 
@@ -53,22 +86,29 @@ export const useAppLocale = (locale: string): boolean => {
     // Already on the locale is only "nothing to do" while no other switch is still loading: i18next
     // applies a requested language once its bundle arrives unless a later `changeLanguage` call
     // superseded it, so skipping the call here lets an abandoned switch land after all (ENG-3170).
-    if (i18nInstance.language === locale && (localeInFlight === undefined || localeInFlight === locale)) {
+    if (
+      i18nInstance.language === locale &&
+      (requestInFlight === undefined || requestInFlight.locale === locale)
+    ) {
       setIsLocaleReady(true);
       return;
     }
 
     let isCurrent = true;
     const applyLocale = async () => {
-      localeInFlight = locale;
+      const request = { locale };
+      requestInFlight = request;
+      const isWanted = () => isCurrent && requestInFlight === request;
       try {
-        await i18nInstance.changeLanguage(locale);
+        await switchToLinkSurveyLocale(i18nInstance, locale, isWanted);
       } catch {
         // A locale with no bundle would otherwise leave the UI on the previous language mid-render.
         // A superseded request must not fall back over the switch that replaced it.
-        if (isCurrent) await i18nInstance.changeLanguage("en-US").catch(() => undefined);
+        if (isCurrent) {
+          await switchToLinkSurveyLocale(i18nInstance, "en-US", isWanted).catch(() => undefined);
+        }
       } finally {
-        if (localeInFlight === locale) localeInFlight = undefined;
+        if (requestInFlight === request) requestInFlight = undefined;
         // Settled either way: a caller waiting on this must not be left with nothing to paint.
         if (isCurrent) setIsLocaleReady(true);
       }
