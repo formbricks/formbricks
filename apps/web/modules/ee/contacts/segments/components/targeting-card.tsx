@@ -1,9 +1,9 @@
 "use client";
 
-import { AlertCircle, ChevronDownIcon, ChevronUpIcon, PencilIcon, UsersIcon } from "lucide-react";
+import { AlertCircle, ChevronDownIcon, ChevronUpIcon, LockIcon, PencilIcon, UsersIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useId, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { Trans, useTranslation } from "react-i18next";
 import { TContactAttributeKey } from "@formbricks/types/contact-attribute-key";
@@ -25,6 +25,7 @@ import {
   resetSurveySegment,
   updateSegment,
 } from "@/modules/ee/contacts/segments/lib/api-client";
+import { hasLockedSurveyInteractionRule } from "@/modules/ee/contacts/segments/lib/survey-interaction-rule";
 import { useSettingsCardIssues, useSettingsCardOpen } from "@/modules/survey/editor/hooks/use-settings-card";
 import { getTargetingSummary } from "@/modules/survey/editor/lib/settings-cards";
 import {
@@ -40,6 +41,7 @@ import { LoadSegmentModal } from "@/modules/ui/components/load-segment-modal";
 import { SaveAsNewSegmentModal } from "@/modules/ui/components/save-as-new-segment-modal";
 import { SegmentTitle } from "@/modules/ui/components/segment-title";
 import { TargetingIndicator } from "@/modules/ui/components/targeting-indicator";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { AddFilterModal } from "./add-filter-modal";
 import { SegmentEditor } from "./segment-editor";
 
@@ -93,6 +95,9 @@ export function TargetingCard({
   const { workspace } = useWorkspace();
   const workspaceBasePath = `/workspaces/${workspace?.id}`;
   const [segment, setSegment] = useState<TSegment | null>(localSurvey.segment);
+  const hasLockedRule = hasLockedSurveyInteractionRule(segment?.filters ?? []);
+  const saveAsNewLockedHintId = useId();
+  const cloneLockedHintId = useId();
 
   const [addFilterModalOpen, setAddFilterModalOpen] = useState(false);
   const [saveAsNewSegmentModalOpen, setSaveAsNewSegmentModalOpen] = useState(false);
@@ -343,9 +348,30 @@ export function TargetingCard({
         </Button>
 
         {isSegmentUsedInOtherSurveys ? (
-          <Button onClick={() => handleCloneSegment()} size="sm" variant="secondary">
-            {t("workspace.segments.clone_and_edit_segment")}
-          </Button>
+          // ENG-7539: a copy names every survey of the source anew, and a locked rule's hidden ones are
+          // Restricted surveys no new segment may name, so the server would refuse the copy.
+          <TooltipRenderer
+            shouldRender={hasLockedRule}
+            tooltipContent={t("workspace.segments.clone_and_edit_segment_locked_hint")}>
+            <Button
+              className="flex items-center gap-2"
+              aria-disabled={hasLockedRule || undefined}
+              aria-describedby={hasLockedRule ? cloneLockedHintId : undefined}
+              onClick={() => {
+                if (hasLockedRule) return;
+                void handleCloneSegment();
+              }}
+              size="sm"
+              variant="secondary">
+              {hasLockedRule ? <LockIcon className="size-4" aria-hidden="true" /> : null}
+              {t("workspace.segments.clone_and_edit_segment")}
+            </Button>
+            {hasLockedRule ? (
+              <span id={cloneLockedHintId} className="sr-only">
+                {t("workspace.segments.clone_and_edit_segment_locked_hint")}
+              </span>
+            ) : null}
+          </TooltipRenderer>
         ) : null}
         {!isSegmentUsedInOtherSurveys && (
           <Button
@@ -447,15 +473,30 @@ export function TargetingCard({
           )}
 
           {isSegmentEditorOpen && Boolean(segment?.filters.length) ? (
-            <Button
-              className="flex items-center gap-2"
-              onClick={() => {
-                setSaveAsNewSegmentModalOpen(true);
-              }}
-              size="sm"
-              variant="secondary">
-              {t("workspace.segments.save_as_new_segment")}
-            </Button>
+            // ENG-7539: a locked rule would lose the surveys the viewer can't see in a new segment.
+            <TooltipRenderer
+              shouldRender={hasLockedRule}
+              tooltipContent={t("workspace.segments.save_as_new_segment_locked_hint")}>
+              <Button
+                className="flex items-center gap-2"
+                // aria-disabled, not disabled: the button keeps its focus, so keyboard users reach the reason.
+                aria-disabled={hasLockedRule || undefined}
+                aria-describedby={hasLockedRule ? saveAsNewLockedHintId : undefined}
+                onClick={() => {
+                  if (hasLockedRule) return;
+                  setSaveAsNewSegmentModalOpen(true);
+                }}
+                size="sm"
+                variant="secondary">
+                {hasLockedRule ? <LockIcon className="size-4" aria-hidden="true" /> : null}
+                {t("workspace.segments.save_as_new_segment")}
+              </Button>
+              {hasLockedRule ? (
+                <span id={saveAsNewLockedHintId} className="sr-only">
+                  {t("workspace.segments.save_as_new_segment_locked_hint")}
+                </span>
+              ) : null}
+            </TooltipRenderer>
           ) : null}
 
           <AlertDialog

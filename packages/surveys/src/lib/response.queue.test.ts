@@ -4,6 +4,7 @@ import { err, ok } from "@formbricks/types/error-handlers";
 import { RESPONSE_ALREADY_FINISHED_ERROR_CODE } from "@formbricks/types/errors";
 import { TResponseUpdate } from "@formbricks/types/responses";
 import { TResponseErrorCodesEnum } from "@/types/response-error-codes";
+import { serializeSurveyState } from "./response-payload";
 import { ResponseQueue, _syncLocks, delay } from "./response-queue";
 import { SurveyState } from "./survey-state";
 
@@ -41,6 +42,7 @@ const getSurveyState: () => SurveyState = () => ({
   singleUseId: "single1",
   pinAuthToken: null,
   inviteToken: null,
+  restoredFromProgress: false,
   shouldCreateResponseFromState: false,
   responseAcc: { finished: false, data: {}, ttc: {}, variables: {} },
   updateResponseId: vi.fn(),
@@ -923,6 +925,36 @@ describe("ResponseQueue", () => {
       "Formbricks: Failed to sync persisted responses from IndexedDB",
       expect.objectContaining({ error, surveyId: "s1" })
     );
+  });
+
+  test("offline pages share the replayed response id without claiming the current display", async () => {
+    const { getPendingResponsesStrict } = await import("./offline-storage");
+    const previous = new SurveyState("s1");
+    previous.updateDisplayId("previous-display");
+    vi.mocked(getPendingResponsesStrict).mockResolvedValueOnce(
+      [1, 2].map((page) => ({
+        id: page,
+        surveyId: "s1",
+        responseUpdate: { data: { page }, finished: page === 2 },
+        surveyStateSnapshot: serializeSurveyState(previous),
+        createdAt: page,
+      }))
+    );
+
+    const current = new SurveyState("s1");
+    current.updateDisplayId("current-display");
+    const offlineQueue = new ResponseQueue(getConfig({ persistOffline: true, surveyId: "s1" }), current);
+    vi.mocked(offlineQueue.api.createResponse).mockResolvedValue(ok({ id: "replayed", quotaFull: false }));
+    vi.mocked(offlineQueue.api.updateResponse).mockResolvedValue(ok({ quotaFull: false }));
+
+    expect(await offlineQueue.syncPersistedResponses()).toEqual({ success: true, syncedCount: 2 });
+    expect(offlineQueue.api.createResponse).toHaveBeenCalledWith(
+      expect.objectContaining({ displayId: "previous-display", data: { page: 1 } })
+    );
+    expect(offlineQueue.api.updateResponse).toHaveBeenCalledWith(
+      expect.objectContaining({ responseId: "replayed", data: { page: 2 } })
+    );
+    expect(current.responseId).toBeNull();
   });
 
   test("syncPersistedResponses sends entries and clears queue on success", async () => {

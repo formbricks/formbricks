@@ -16,4 +16,9 @@ required:
 properties:
   filters:
     $ref: ./SegmentFilters.yml
+    description: >-
+      The survey's own targeting filters. Naming a Restricted survey in a `surveyInteraction` filter's
+      `value.surveyIds` is deprecated: it is still accepted here, but the app no longer lets anyone add a
+      Restricted survey to a segment, so don't rely on it. A survey's filters may always name the survey
+      itself.
 additionalProperties: false

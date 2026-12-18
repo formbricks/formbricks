@@ -86,6 +86,7 @@ const storedQuota = (overrides: Record<string, unknown> = {}) => ({
   id: QUOTA_ID,
   createdAt: new Date("2026-10-01T10:00:00.000Z"),
   updatedAt: new Date("2026-10-01T10:00:00.000Z"),
+  screenedInCount: 7,
   ...quotaBody(),
   ...overrides,
 });
@@ -262,7 +263,7 @@ describe("PUT /api/internal/quotas/{quotaId}", () => {
     const response = await update(body);
 
     expect(response.status).toBe(200);
-    expect((await response.json()).data).toEqual(expect.objectContaining({ id: QUOTA_ID, name: "Under 25" }));
+    expect((await response.json()).data).toEqual({ id: QUOTA_ID, ...body });
     expect(checkedActions()).toEqual([["survey.write", { type: "survey", id: SURVEY_ID }]]);
     expect(mocks.getOrganizationIdFromSurveyId).toHaveBeenCalledWith(SURVEY_ID);
     expect(mocks.updateQuota).toHaveBeenCalledWith(body, QUOTA_ID);
