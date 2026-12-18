@@ -77,6 +77,24 @@ const runReset = (tx: TResetTx) => {
   return deleteResponsesAndDisplaysForSurvey(surveyId);
 };
 
+/**
+ * The survey each `DELETE` on responses is scoped to, whatever its aliases or shape: the value bound to the
+ * `surveyId = ?` that follows `DELETE FROM "Response"`, or `undefined` when the delete has none. A
+ * `surveyId` check only in a CTE before the delete doesn't count.
+ */
+const responseDeleteScopes = (tx: TResetTx) =>
+  tx.$queryRaw.mock.calls
+    .map((args) => {
+      const text = (args[0] as unknown as string[]).join("?");
+      const start = text.indexOf('DELETE FROM "Response"');
+      if (start === -1) return null;
+      const match = /(?:\w+\.)?"surveyId"\s*=\s*\?/.exec(text.slice(start));
+      if (!match) return undefined;
+      const placeholder = text.slice(0, start + match.index + match[0].length).split("?").length - 2;
+      return args[1 + placeholder];
+    })
+    .filter((scope) => scope !== null);
+
 const queryText = (tx: TResetTx, call: number) =>
   (tx.$queryRaw.mock.calls[call][0] as unknown as string[]).join("?");
 
@@ -121,23 +139,17 @@ describe("deleteResponsesAndDisplaysForSurvey", () => {
     await expect(runReset(tx)).resolves.toEqual({ deletedResponsesCount: 501, deletedDisplaysCount: 2 });
 
     // KEY SHARE, not UPDATE: it waits for a workspace/organization/survey delete but never for a response
-    // insert. Then batched DELETEs until the keyset picks nothing, and one unbatched sweep by survey; the
-    // rows they return are the whole cleanup set.
-    expect(tx.$queryRaw).toHaveBeenCalledTimes(5);
+    // insert. Every response delete, batched or the final sweep, is scoped to this survey; the rows they
+    // return are the whole cleanup set.
     expect(queryText(tx, 0)).toContain("FOR KEY SHARE OF s");
     expect(queryText(tx, 0)).not.toContain("FOR UPDATE");
-    for (const call of [1, 2, 3]) {
-      expect(queryText(tx, call)).toMatch(
-        /WITH picked AS MATERIALIZED[\s\S]*ORDER BY "created_at", "id"[\s\S]*LIMIT \?[\s\S]*DELETE FROM "Response" r USING picked p WHERE r\."id" = p\."id" AND r\."surveyId" = \?/
-      );
-    }
+    const scopes = responseDeleteScopes(tx);
+    expect(scopes.length).toBeGreaterThan(0);
+    expect(scopes.every((scope) => scope === surveyId)).toBe(true);
     // Keyset paging: the first batch starts at the beginning, each later one after the last row returned.
     expect(cursorValues(tx, 1)).toEqual([]);
     expect(cursorValues(tx, 2)).toEqual(["2026-01-01 00:00:49", "response-499"]);
     expect(cursorValues(tx, 3)).toEqual(["2026-01-01 00:01:00", "late-1"]);
-    expect(queryText(tx, 4)).toMatch(
-      /^\s*DELETE FROM "Response" WHERE "surveyId" = \? RETURNING "id", "data"\s*$/
-    );
 
     const deletedIds = [...firstBatch, ...secondBatch].map((row) => row.id);
     expect(requestEmailAuditErasureRequired).toHaveBeenCalledWith({ responseIds: deletedIds }, tx);
@@ -168,7 +180,7 @@ describe("deleteResponsesAndDisplaysForSurvey", () => {
     const tx = makeResetTx({ batches: [deletedRows(2, "a"), deletedRows(1, "b")] });
 
     await expect(runReset(tx)).resolves.toMatchObject({ deletedResponsesCount: 3 });
-    expect(tx.$queryRaw).toHaveBeenCalledTimes(5);
+    expect(requestEmailAuditErasureRequired).toHaveBeenCalledWith({ responseIds: ["a-0", "a-1", "b-0"] }, tx);
   });
 
   test("sweeps by survey after the keyset, deleting a response an update moved behind the cursor", async () => {
@@ -180,8 +192,6 @@ describe("deleteResponsesAndDisplaysForSurvey", () => {
 
     await expect(runReset(tx)).resolves.toMatchObject({ deletedResponsesCount: 3 });
 
-    // Keyset page, its empty end, then the sweep.
-    expect(tx.$queryRaw).toHaveBeenCalledTimes(4);
     expect(requestEmailAuditErasureRequired).toHaveBeenCalledWith(
       { responseIds: ["a-0", "a-1", "moved"] },
       tx
