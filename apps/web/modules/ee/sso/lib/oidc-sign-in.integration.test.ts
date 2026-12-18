@@ -15,7 +15,7 @@ import { canonicalAccountIssuer } from "@/modules/ee/sso/lib/constants";
  * Auth with its discovery, state, PKCE, nonce and id_token verification, our hooks, Postgres and Redis.
  * The identity provider is integration/oidc-provider.ts on a loopback port, and the browser is a cookie
  * jar that follows the redirects. Only the license is faked, the same way as the other SSO integration
- * tests: production licensing code and the per-callback SSO gate still run.
+ * tests: the per-callback SSO gate still runs, with its license check stubbed.
  */
 
 const idp = vi.hoisted(() => ({ issuer: "", clientId: "", clientSecret: "" }));
@@ -37,7 +37,6 @@ vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
   getIsSsoEnabled: vi.fn(async () => true),
 }));
 
-const BASE = "http://localhost:3000";
 const PINNED_CALLBACK_PATH = "/api/auth/oauth2/callback/openid";
 const SUBJECT = { sub: "oidc-subject-1234", email: "existing@example.com", name: "Existing User" };
 
@@ -48,6 +47,10 @@ let GET: TRouteHandler;
 let POST: TRouteHandler;
 let deleteSessions: (userId: string) => Promise<void>;
 let seededUserId: string | undefined;
+// Derived from the configured app URL (AUTH_URL / WEBAPP_URL), as the app derives them, so the suite
+// passes on any stack, not only on http://localhost:3000.
+let appOrigin: string;
+let pinnedCallbackUrl: string;
 
 beforeAll(async () => {
   provider = await startOidcProvider();
@@ -64,6 +67,9 @@ beforeAll(async () => {
       `openid provider not registered against the loopback IdP (OIDC_ISSUER=${String(OIDC_ISSUER)}, OIDC_OAUTH_ENABLED=${String(OIDC_OAUTH_ENABLED)})`
     );
   }
+  const { getSsoCallbackUrl } = await import("@/modules/auth/lib/oauth-urls");
+  pinnedCallbackUrl = getSsoCallbackUrl("openid");
+  appOrigin = new URL(pinnedCallbackUrl).origin;
   const route = await import("@/app/api/auth/[...all]/route");
   GET = route.GET;
   POST = route.POST;
@@ -121,9 +127,9 @@ const seedExistingSsoUser = async (issuer: string | null): Promise<string> => {
 const signInThroughBrowser = async () => {
   let cookie = "";
   const start = await POST(
-    new Request(`${BASE}/api/auth/sign-in/social`, {
+    new Request(`${appOrigin}/api/auth/sign-in/social`, {
       method: "POST",
-      headers: { "content-type": "application/json", origin: BASE },
+      headers: { "content-type": "application/json", origin: appOrigin },
       body: JSON.stringify({ provider: "openid", callbackURL: "/", errorCallbackURL: "/auth/login" }),
     })
   );
@@ -145,7 +151,7 @@ const signInThroughBrowser = async () => {
 };
 
 const getSession = async (cookie: string) => {
-  const response = await GET(new Request(`${BASE}/api/auth/get-session`, { headers: { cookie } }));
+  const response = await GET(new Request(`${appOrigin}/api/auth/get-session`, { headers: { cookie } }));
   expect(response.status).toBe(200);
   return (await response.json()) as { user?: { id: string; email: string } } | null;
 };
@@ -161,15 +167,15 @@ describe("generic OIDC sign-in for an existing linked user (ENG-2445)", () => {
 
     // The pinned URL is what the IdP saw on both legs, and what the browser came back to.
     expect(provider.redirectUris()).toEqual({
-      authorize: [`${BASE}${PINNED_CALLBACK_PATH}`],
-      token: [`${BASE}${PINNED_CALLBACK_PATH}`],
+      authorize: [pinnedCallbackUrl],
+      token: [pinnedCallbackUrl],
     });
     expect(callbackUrl.pathname).toBe(PINNED_CALLBACK_PATH);
     expect(provider.exchangedCodes()).toBe(1);
 
     // A redirect alone proves too little: it must land on the callbackURL, carrying a session.
     expect(callback.status).toBe(302);
-    const location = new URL(callback.headers.get("location") ?? "", BASE);
+    const location = new URL(callback.headers.get("location") ?? "", appOrigin);
     expect(location.searchParams.get("error")).toBeNull();
     expect(location.pathname).toBe("/");
     expect(cookie).toMatch(/session_token=/);
@@ -196,7 +202,9 @@ describe("generic OIDC sign-in for an existing linked user (ENG-2445)", () => {
     // The handshake reached the token exchange, so it is the id_token check that refused it.
     expect(provider.exchangedCodes()).toBe(1);
     expect(callback.status).toBe(302);
-    expect(new URL(callback.headers.get("location") ?? "", BASE).searchParams.get("error")).not.toBeNull();
+    expect(
+      new URL(callback.headers.get("location") ?? "", appOrigin).searchParams.get("error")
+    ).not.toBeNull();
     expect(cookie).not.toMatch(/session_token=/);
     expect(await getSession(cookie)).toBeNull();
     expect(await prisma.session.count()).toBe(0);
