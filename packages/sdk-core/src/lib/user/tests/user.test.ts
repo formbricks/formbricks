@@ -171,6 +171,46 @@ describe("Identify write reconciliation (ENG-3728)", () => {
     expect(userCalls(harness).at(-1)).toEqual({ userId: "user-1", attributes: { plan: "max" } });
   });
 
+  test("a later successful batch cannot hide the conflict from a command in the first batch", async () => {
+    const harness = await setUp();
+    await harness.run("setUserId", { userId: "user-1" });
+    harness.route(isUserRequest, () => "hang");
+
+    const first = harness.command("setAttributes", { attributes: { plan: "pro" } });
+    await harness.advance(500);
+    const request = harness.requests(isUserRequest).at(-1);
+    if (!request) throw new Error("Identify did not send the first batch");
+
+    const later = harness.command("setAttributes", { attributes: { seat: 2 } });
+    harness.route(isUserRequest, () => ({
+      status: 200,
+      body: userBody(makeUserState({ userId: "user-1" }, inMinutes(30))),
+    }));
+    harness.respond(request.id, { status: 409, body: "{}" });
+    await harness.advance(1_000);
+
+    expect(harness.resultOf(first)).toMatchObject({ error: { code: "network_error", status: 409 } });
+    expect(harness.resultOf(later)).toMatchObject({ ok: true });
+    expect(userCalls(harness).slice(1)).toEqual([
+      { userId: "user-1", attributes: { plan: "pro" } },
+      { userId: "user-1", attributes: { seat: 2 } },
+    ]);
+  });
+
+  test.each(["{}", "not JSON"])(
+    "a 200 with an invalid response (%s) does not confirm a write",
+    async (body) => {
+      const harness = await setUp();
+      await harness.run("setUserId", { userId: "user-1" });
+      harness.route(isUserRequest, () => ({ status: 200, body }));
+
+      expect(await harness.run("setAttributes", { attributes: { plan: "pro" } })).toMatchObject({
+        error: { code: "network_error", message: "The user update could not be confirmed." },
+      });
+      expect(userCalls(harness)).toHaveLength(2);
+    }
+  );
+
   test("a timed-out write is neither retried nor replayed on the next user request", async () => {
     const harness = await setUp();
     await harness.run("setUserId", { userId: "user-1" });

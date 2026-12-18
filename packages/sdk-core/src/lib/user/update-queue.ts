@@ -25,9 +25,9 @@ const mergeUpdates = (older: TUpdates | null, newer: TUpdates | null): TUpdates 
   };
 };
 
-/** An ambiguous failure is only replayable if the call carried no attribute values. */
-const isWorthResending = ({ status }: ApiErrorResponse, updates: TUpdates): boolean =>
-  status === 429 || (status >= 500 && Object.keys(updates.attributes ?? {}).length === 0);
+/** A 2xx error result means the server's success response could not be read. */
+const isUnconfirmed = (status: number): boolean =>
+  (status >= 200 && status < 300) || status === 408 || status >= 500;
 
 /**
  * Every `/user` call goes through here (ENG-7620 #13): `setUserId`, `setAttributes`, `setLanguage`, setup,
@@ -128,9 +128,11 @@ export class UpdateQueue {
 
   private flushPending(now: boolean): Promise<TFlushOutcome> {
     if (this.pendingFlush) {
-      if (now) this.startPendingFlushNow?.();
-      // Updates queued while this call was on its way go out right after it.
-      if (!this.updates) return this.pendingFlush;
+      const startScheduled = this.startPendingFlushNow;
+      if (now) startScheduled?.();
+      // Before the debounce ends, the scheduled send carries all queued updates.
+      if (startScheduled || !this.updates) return this.pendingFlush;
+      // Once that send started, new updates belong to the following batch.
       return this.pendingFlush.then((outcome) => {
         if (this.pendingFlush) return this.pendingFlush;
         return this.updates ? this.flushPending(now) : outcome;
@@ -178,7 +180,9 @@ export class UpdateQueue {
     }
 
     if (typeof outcome === "string") return outcome;
-    if (isWorthResending(outcome, payload)) {
+    const { status } = outcome;
+    const unconfirmed = isUnconfirmed(status);
+    if (status === 429 || (unconfirmed && Object.keys(payload.attributes ?? {}).length === 0)) {
       if (isCurrent()) {
         // Updates queued meanwhile are newer and win when the next call goes out.
         this.parked = payload;
@@ -187,13 +191,9 @@ export class UpdateQueue {
       return "dropped";
     }
 
-    const reason =
-      outcome.status === 409
-        ? "conflict"
-        : outcome.status === 408 || outcome.status >= 500
-          ? "unconfirmed"
-          : "dropped";
-    if (reason !== "dropped" && isCurrent() && getStartInfo()?.platform === "web-shell") {
+    if (status !== 409 && !unconfirmed) return "dropped";
+    const reason = status === 409 ? "conflict" : "unconfirmed";
+    if (isCurrent() && getStartInfo()?.platform === "web-shell") {
       emitFormbricksEvent(FORMBRICKS_EVENTS.userUpdateFailed, { reason });
     }
     return reason;

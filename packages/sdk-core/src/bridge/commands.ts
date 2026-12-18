@@ -51,14 +51,19 @@ const toAttributes = (
     ])
   );
 
-/**
- * A command that queued a user update answers once that update has gone out: the queue coalesces a
- * burst of them into one `/user` call, so this waits outside the command queue. A failed command queued
- * nothing, so it answers at once.
- */
-const afterUserUpdates = async (result: TCommandResult): Promise<TCommandResult> => {
+/** Capture the batch in the queue, then wait outside it so later commands can join the debounce. */
+const runUserCommand = async <T>(
+  command: (input: T) => Promise<TCommandResult>,
+  input: T
+): Promise<TCommandResult> => {
+  let settlement: ReturnType<UpdateQueue["waitForUserUpdate"]> | undefined;
+  const result = await queue().add(() => {
+    const execution = command(input);
+    settlement = UpdateQueue.getInstance().waitForUserUpdate();
+    return execution;
+  }, CommandType.UserAction);
   if (!result.ok) return result;
-  const outcome = await UpdateQueue.getInstance().waitForUserUpdate();
+  const outcome = await settlement;
   if (outcome === "conflict") {
     return err({
       code: "network_error",
@@ -114,23 +119,19 @@ const handlers: Record<Exclude<TCommandName, TMobileCommandName>, TCommandHandle
     } as TConfigInput;
     return queue().add(Setup.setup, CommandType.Setup, false, configInput);
   },
-  setUserId: async (args) => {
+  setUserId: (args) => {
     if (typeof args.userId !== "string") return invalidInput("setUserId needs a string `userId`");
-    return afterUserUpdates(await queue().add(User.setUserId, CommandType.UserAction, true, args.userId));
+    return runUserCommand(User.setUserId, args.userId);
   },
-  setAttributes: async (args) => {
+  setAttributes: (args) => {
     if (!isAttributeRecord(args.attributes)) {
       return invalidInput("setAttributes needs `attributes` with string, number or boolean values");
     }
-    return afterUserUpdates(
-      await queue().add(Attribute.setAttributes, CommandType.UserAction, true, toAttributes(args.attributes))
-    );
+    return runUserCommand(Attribute.setAttributes, toAttributes(args.attributes));
   },
-  setLanguage: async (args) => {
+  setLanguage: (args) => {
     if (typeof args.language !== "string") return invalidInput("setLanguage needs a string `language`");
-    return afterUserUpdates(
-      await queue().add(Attribute.setAttributes, CommandType.UserAction, true, { language: args.language })
-    );
+    return runUserCommand(Attribute.setAttributes, { language: args.language });
   },
   // Not queued, so it works before setup, and an open survey switches in place.
   setAppearance: (args) => {
