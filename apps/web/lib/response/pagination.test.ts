@@ -14,9 +14,9 @@ const drain = async <T>(batches: AsyncIterable<T[]>) => {
 describe("responseBatches", () => {
   test("pages from the last response of each batch and ends on a short one", async () => {
     const data = rows(0, 25);
-    const fetchBatch = vi.fn(async (cursor) => {
+    const fetchBatch = vi.fn((cursor) => {
       const start = cursor ? data.findIndex((r) => r.id === cursor.id) + 1 : 0;
-      return data.slice(start, start + 10);
+      return Promise.resolve(data.slice(start, start + 10));
     });
 
     const batches = await drain(responseBatches(fetchBatch, 10));
@@ -28,7 +28,7 @@ describe("responseBatches", () => {
   });
 
   test("a read that ends on a full batch asks once more, and an empty batch is not yielded", async () => {
-    const fetchBatch = vi.fn(async (cursor) => (cursor ? [] : rows(0, 10)));
+    const fetchBatch = vi.fn((cursor) => Promise.resolve(cursor ? [] : rows(0, 10)));
 
     const batches = await drain(responseBatches(fetchBatch, 10));
 
@@ -37,11 +37,11 @@ describe("responseBatches", () => {
   });
 
   test("nothing to read yields nothing", async () => {
-    expect(await drain(responseBatches(async () => [], 10))).toEqual([]);
+    expect(await drain(responseBatches(() => Promise.resolve([]), 10))).toEqual([]);
   });
 
   test("reads lazily: the next query waits for the consumer", async () => {
-    const fetchBatch = vi.fn(async (cursor) => (cursor ? rows(10, 15) : rows(0, 10)));
+    const fetchBatch = vi.fn((cursor) => Promise.resolve(cursor ? rows(10, 15) : rows(0, 10)));
     const iterator = responseBatches(fetchBatch, 10);
 
     await iterator.next();
@@ -52,7 +52,7 @@ describe("responseBatches", () => {
 
   test("an aborted request stops before the first query and before each next one", async () => {
     const controller = new AbortController();
-    const fetchBatch = vi.fn(async () => rows(0, 10));
+    const fetchBatch = vi.fn(() => Promise.resolve(rows(0, 10)));
     const iterator = responseBatches(fetchBatch, 10, controller.signal);
 
     await iterator.next();
@@ -70,10 +70,6 @@ describe("responseBatches", () => {
   });
 
   test("an error of a query ends the read with that error", async () => {
-    await expect(
-      responseBatches(async () => {
-        throw new Error("boom");
-      }, 10).next()
-    ).rejects.toThrow("boom");
+    await expect(responseBatches(() => Promise.reject(new Error("boom")), 10).next()).rejects.toThrow("boom");
   });
 });

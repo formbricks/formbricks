@@ -178,8 +178,9 @@ describe("forEachRelationshipPage", () => {
     });
     const pageSizes: number[] = [];
 
-    const snapshot = await forEachRelationshipPage(client, filter, async (relationships) => {
+    const snapshot = await forEachRelationshipPage(client, filter, (relationships) => {
       pageSizes.push(relationships.length);
+      return Promise.resolve();
     });
 
     expect(pageSizes).toEqual([AUTHZED_MAX_RELATIONSHIP_READS, 1]);
@@ -213,9 +214,7 @@ describe("forEachRelationshipPage", () => {
     readRelationships.mockResolvedValueOnce(fullPage("first", "cursor-1"));
 
     await expect(
-      forEachRelationshipPage(client, filter, async () => {
-        throw new Error("classification failed");
-      })
+      forEachRelationshipPage(client, filter, () => Promise.reject(new Error("classification failed")))
     ).rejects.toThrow("classification failed");
   });
 

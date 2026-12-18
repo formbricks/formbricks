@@ -548,13 +548,13 @@ describe("Organization Service", () => {
         order.push("commit");
         return result;
       });
-      vi.mocked(enqueueOrganizationDeletionCleanups).mockImplementation(async () => {
+      vi.mocked(enqueueOrganizationDeletionCleanups).mockImplementation(() => {
         order.push("enqueue");
-        return { drainNowIds: ["dc_1", "dc_2"] };
+        return Promise.resolve({ drainNowIds: ["dc_1", "dc_2"] });
       });
-      vi.mocked(drainDeletionCleanups).mockImplementation(async () => {
+      vi.mocked(drainDeletionCleanups).mockImplementation(() => {
         order.push("drain");
-        return { done: 2, again: 0, failed: 0 };
+        return Promise.resolve({ done: 2, again: 0, failed: 0 });
       });
       vi.mocked(prisma.organization.delete).mockResolvedValue({
         id: "org1",
