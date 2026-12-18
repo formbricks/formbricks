@@ -1,0 +1,1 @@
+{ "compilerOptions": { "target": "ES2022", "module": "ESNext", "lib": ["ES2022", "WebWorker"], "strict": false, "skipLibCheck": true } }

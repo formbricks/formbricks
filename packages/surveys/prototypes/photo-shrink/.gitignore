@@ -1,0 +1,5 @@
+node_modules
+public/pr-worker.js
+public/libheif.js
+public/sizes.json
+results

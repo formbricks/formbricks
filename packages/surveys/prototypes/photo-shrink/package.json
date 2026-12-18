@@ -1,0 +1,15 @@
+{
+  "name": "prototype-photo-shrink-eng-8292",
+  "private": true,
+  "type": "module",
+  "description": "PROTOTYPE, throwaway (ENG-8292): compare a native-canvas photo shrink with PR #10633's worker. Not part of the build.",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node build.mjs && node server.mjs"
+  },
+  "devDependencies": {
+    "exifreader": "4.58.0",
+    "libheif-js": "1.23.7",
+    "vite": "7.3.7"
+  }
+}

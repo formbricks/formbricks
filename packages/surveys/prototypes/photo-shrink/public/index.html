@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PROTOTYPE ENG-8292: photo shrink, lean vs PR #10633</title>
+<style>
+  body { font: 14px/1.4 system-ui, sans-serif; margin: 12px; color: #111; }
+  h1 { font-size: 17px; margin: 0 0 4px; }
+  .banner { background: #fff4d6; border: 1px solid #e8c66a; padding: 6px 10px; border-radius: 6px; margin-bottom: 10px; }
+  fieldset { border: 1px solid #ddd; border-radius: 6px; margin: 0 0 10px; }
+  label { margin-right: 12px; white-space: nowrap; }
+  input[type=number] { width: 70px; }
+  button { padding: 6px 12px; margin: 2px 4px 2px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 12px; }
+  th, td { border: 1px solid #ddd; padding: 3px 5px; vertical-align: top; text-align: left; }
+  th { background: #f5f5f5; position: sticky; top: 0; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .ok { color: #08702a; } .orig { color: #8a5a00; } .err { color: #b00020; font-weight: 600; }
+  img.thumb { max-width: 90px; max-height: 90px; display: block; margin-top: 2px; background: repeating-conic-gradient(#ddd 0 25%, #fff 0 50%) 0 0/10px 10px; }
+  #spinner { display: inline-block; width: 14px; height: 14px; border: 3px solid #08702a; border-top-color: transparent; border-radius: 50%; animation: spin 0.8s linear infinite; vertical-align: middle; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #status { margin: 6px 0; }
+  pre { background: #f7f7f7; padding: 6px; font-size: 12px; overflow: auto; }
+</style>
+</head>
+<body>
+<h1>Photo shrink: lean (canvas, no worker) vs PR #10633 (worker + libheif)</h1>
+<div class="banner">PROTOTYPE for ENG-8292, throwaway. Lean falls back to the original on any failure; the PR shows the respondent an error.</div>
+
+<fieldset>
+  <legend>Lean settings (PR is fixed at 2560 px, quality 0.9, 32 MB source, 30 s)</legend>
+  <label>Long edge px <input id="longEdge" type="number" value="2560" /></label>
+  <label>JPEG quality <input id="quality" type="number" step="0.05" value="0.9" /></label>
+  <label>Source cap MB <input id="sourceCap" type="number" value="50" /></label>
+  <label>Timeout s <input id="timeout" type="number" value="30" /></label>
+  <label><input id="runPr" type="checkbox" checked /> also run PR</label>
+</fieldset>
+
+<div>
+  <button id="runSamples">Run sample set (from Mac)</button>
+  <label>or pick photos <input id="picker" type="file" accept="image/*,.heic" multiple /></label>
+  <label>Device label <input id="label" placeholder="e.g. iphone15-safari" /></label>
+  <button id="send" disabled>Send results to Mac</button>
+</div>
+<div id="status"><span id="spinner"></span> <span id="statusText">Idle. The spinner stalls if the page freezes.</span></div>
+
+<table>
+  <thead>
+    <tr>
+      <th>File</th><th>Source</th>
+      <th>Lean (page)</th><th>bytes</th><th>ms</th><th>max freeze ms</th>
+      <th>Lean (in-memory worker)</th><th>bytes</th><th>ms</th><th>max freeze ms</th>
+      <th>PR #10633</th><th>bytes</th><th>ms</th><th>max freeze ms</th>
+    </tr>
+  </thead>
+  <tbody id="rows"></tbody>
+  <tfoot id="totals"></tfoot>
+</table>
+
+<h3>Code and assets</h3>
+<pre id="sizes">loading…</pre>
+<h3>Raw results</h3>
+<pre id="raw"></pre>
+
+<script type="module">
+import { leanOptimize } from "./lean.js";
+import { prOptimize } from "./pr.js";
+import { leanWorkerOptimize } from "./lean-worker.js";
+
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => (n == null ? "–" : n >= 1048576 ? (n / 1048576).toFixed(2) + " MB" : (n / 1024).toFixed(0) + " KB");
+const results = [];
+
+fetch("sizes.json").then((r) => r.json()).then((s) => ($("sizes").textContent = JSON.stringify(s, null, 2))).catch(() => {});
+
+// Freeze meter: the longest gap between animation frames while a step runs.
+let maxGap = 0, last = 0, metering = false;
+const tick = (t) => {
+  if (metering && last) maxGap = Math.max(maxGap, t - last);
+  last = t;
+  requestAnimationFrame(tick);
+};
+requestAnimationFrame(tick);
+
+const measure = async (fn) => {
+  await new Promise((r) => setTimeout(r, 150));
+  maxGap = 0; last = 0; metering = true;
+  const start = performance.now();
+  const result = await fn();
+  const ms = Math.round(performance.now() - start);
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  metering = false;
+  return { ...result, ms, freezeMs: Math.round(maxGap) };
+};
+
+const hasExif = async (file) => {
+  if (!file) return null;
+  const head = new Uint8Array(await file.slice(0, 65536).arrayBuffer());
+  for (let i = 0; i + 6 < head.length; i++)
+    if (head[i] === 0x45 && head[i + 1] === 0x78 && head[i + 2] === 0x69 && head[i + 3] === 0x66 && head[i + 4] === 0) return true;
+  return false;
+};
+
+const imageSize = (file) =>
+  new Promise((resolve) => {
+    if (!file) return resolve(null);
+    const img = new Image();
+    img.onload = () => resolve({ w: img.naturalWidth, h: img.naturalHeight, url: img.src });
+    img.onerror = () => resolve(null);
+    img.src = URL.createObjectURL(file);
+  });
+
+const cell = (r) => {
+  const cls = r.outcome === "optimized" ? "ok" : r.outcome === "error" ? "err" : "orig";
+  const label = r.outcome === "error" ? `ERROR (${r.reason})` : r.outcome === "original" ? `original (${r.reason})` : "optimized";
+  const dims = r.out ? `${r.out.w}×${r.out.h}` : "";
+  const exif = r.exif == null ? "" : r.exif ? " · EXIF kept" : " · no EXIF";
+  const thumb = r.out && r.outcome === "optimized" ? `<img class="thumb" src="${r.out.url}" />` : "";
+  return `<td class="${cls}">${label}<br>${r.type ?? ""} ${dims}${exif}${thumb}</td>`;
+};
+
+const params = new URLSearchParams(location.search);
+const describe = async (r) => {
+  const out = r.outcome === "optimized" ? await imageSize(r.file) : null;
+  return { outcome: r.outcome, reason: r.reason, steps: r.steps, bytes: r.file?.size ?? null, type: r.file?.type, ms: r.ms, freezeMs: r.freezeMs, out, exif: r.outcome === "optimized" ? await hasExif(r.file) : null, blob: r.outcome === "optimized" ? r.file : undefined };
+};
+
+const runOne = async (file) => {
+  const options = {
+    longEdge: Number($("longEdge").value),
+    quality: Number($("quality").value),
+    sourceCapBytes: Number($("sourceCap").value) * 1048576,
+    timeoutMs: Number($("timeout").value) * 1000,
+  };
+  $("statusText").textContent = `Lean: ${file.name}`;
+  const lean = await describe(await measure(() => leanOptimize(file, options)));
+  $("statusText").textContent = `Lean worker: ${file.name}`;
+  const leanWorker = await describe(await measure(() => leanWorkerOptimize(file, options)));
+  let pr = null;
+  if ($("runPr").checked) {
+    $("statusText").textContent = `PR: ${file.name}`;
+    pr = await describe(await measure(() => prOptimize(file)));
+  }
+  if (params.has("saveOutputs"))
+    for (const [approach, r] of [["lean", lean], ["leanworker", leanWorker], ["pr", pr]])
+      if (r?.outcome === "optimized")
+        await fetch(`/output?label=${encodeURIComponent($("label").value)}&name=${approach}-${encodeURIComponent(file.name)}.jpg`, { method: "POST", body: r.blob });
+  const row = { name: file.name, size: file.size, lean, leanWorker, pr, options };
+  results.push(row);
+  const prCells = pr ? `${cell(pr)}<td class="num">${fmt(pr.bytes)}</td><td class="num">${pr.ms}</td><td class="num">${pr.freezeMs}</td>` : "<td colspan=4>skipped</td>";
+  $("rows").insertAdjacentHTML(
+    "beforeend",
+    `<tr><td>${file.name}</td><td class="num">${fmt(file.size)}</td>${cell(lean)}<td class="num">${fmt(lean.bytes)}</td><td class="num">${lean.ms}</td><td class="num">${lean.freezeMs}</td>${cell(leanWorker)}<td class="num">${fmt(leanWorker.bytes)}</td><td class="num">${leanWorker.ms}</td><td class="num">${leanWorker.freezeMs}</td>${prCells}</tr>`
+  );
+  renderTotals();
+};
+
+const renderTotals = () => {
+  const sum = (f) => results.reduce((a, r) => a + (f(r) ?? 0), 0);
+  // What reaches storage: lean always uploads something; PR uploads nothing on error.
+  const src = sum((r) => r.size);
+  const lean = sum((r) => r.lean.bytes);
+  const pr = sum((r) => r.pr?.bytes);
+  const lw = sum((r) => r.leanWorker.bytes);
+  const prErrors = results.filter((r) => r.pr?.outcome === "error").length;
+  const leanFallbacks = results.filter((r) => r.lean.outcome === "original").length;
+  $("totals").innerHTML = `<tr><th>Total (${results.length})</th><th class="num">${fmt(src)}</th><th colspan=2>${fmt(lean)} uploaded (${((1 - lean / src) * 100).toFixed(0)}% saved), ${leanFallbacks} sent as original</th><th class="num">${sum((r) => r.lean.ms)}</th><th></th><th colspan=2>${fmt(lw)} uploaded</th><th class="num">${sum((r) => r.leanWorker.ms)}</th><th></th><th colspan=2>${fmt(pr)} uploaded, ${prErrors} errors (nothing uploaded)</th><th class="num">${sum((r) => r.pr?.ms)}</th><th></th></tr>`;
+  $("raw").textContent = JSON.stringify({ userAgent: navigator.userAgent, results }, (k, v) => (k === "url" || k === "blob" ? undefined : v), 2);
+  $("send").disabled = false;
+};
+
+const runAll = async (files) => {
+  for (const file of files) await runOne(file);
+  $("statusText").textContent = `Done: ${results.length} files.`;
+  if (new URLSearchParams(location.search).has("autosend")) await send();
+};
+
+const send = async () => {
+  const label = $("label").value || navigator.userAgent.slice(0, 60);
+  await fetch(`/report?label=${encodeURIComponent(label)}`, { method: "POST", body: $("raw").textContent });
+  $("statusText").textContent = `Sent to Mac as "${label}".`;
+};
+
+$("runSamples").onclick = async () => {
+  const list = await (await fetch("/samples.json")).json();
+  const only = new URLSearchParams(location.search).get("only");
+  // Fetch one at a time so a phone never holds the whole 100 MB set at once.
+  for (const { name } of list.filter((f) => !only || f.name.includes(only))) {
+    $("statusText").textContent = `Downloading ${name}…`;
+    const blob = await (await fetch(`/samples/${encodeURIComponent(name)}`)).blob();
+    await runOne(new File([blob], name, { type: blob.type, lastModified: Date.now() }));
+  }
+  $("statusText").textContent = `Done: ${results.length} files.`;
+  if (new URLSearchParams(location.search).has("autosend")) await send();
+};
+$("picker").onchange = (e) => runAll([...e.target.files]);
+$("send").onclick = send;
+if (new URLSearchParams(location.search).has("label")) $("label").value = new URLSearchParams(location.search).get("label");
+if (new URLSearchParams(location.search).has("autorun")) $("runSamples").click();
+</script>
+</body>
+</html>
