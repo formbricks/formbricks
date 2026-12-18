@@ -9,7 +9,7 @@
 # releases (a new .nvmrc version), not as OS package upgrades. Node trusts its bundled list, not the OS
 # store; that list also blocks the compromised eMudhra intermediates (ENG-4065), and NODE_EXTRA_CA_CERTS
 # adds private CAs on top.
-FROM node:26.15.0-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS base
+FROM node:26.15.1-trixie-slim@sha256:733cc443cf6497f7bbaa3e522c0367f36a806b53713eae68cbc28bfbc5e8849b AS base
 
 # The runtime is distroless: glibc, libstdc++, OpenSSL (libssl3t64), CA certificates and tzdata, with no
 # shell, package manager or coreutils (ENG-7336). Nothing can therefore run a shell command in this image:
@@ -31,8 +31,8 @@ RUN apt-get update \
 COPY --from=distroless /etc/passwd /etc/group /rootfs/etc/
 # The official image drops Node's license file, which redistributing the binary requires.
 # Fetched outside /rootfs: ADD would give the directories it creates there the file's own mode.
-ADD --checksum=sha256:8e603aa87c70d36e497004f0dec63111511cb61b7d65ace12e10ea791599286c \
-    https://raw.githubusercontent.com/nodejs/node/v26.15.0/LICENSE /tmp/node-LICENSE
+ADD --checksum=sha256:1566d3e45ef9276ddbf693d9eb7e4fa60d25261c13f9feebb800158294d88cc8 \
+    https://raw.githubusercontent.com/nodejs/node/v26.15.1/LICENSE /tmp/node-LICENSE
 # - libatomic1 is the one library the Node binary links that the distroless image lacks. It is copied with
 #   its dpkg record, in the form distroless keeps them, so image scanners still see the package.
 # - Prisma's schema engine, which runs the migrations, verifies database TLS against the OS CA bundle; Node

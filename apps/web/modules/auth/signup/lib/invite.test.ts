@@ -40,10 +40,10 @@ const mockInvite = {
   },
 };
 
-// Mock prisma methods
+const tx = vi.hoisted(() => ({ invite: { deleteMany: vi.fn() } }));
 vi.mock("@formbricks/database", () => ({
   prisma: {
-    $transaction: vi.fn(),
+    $transaction: vi.fn((callback: (client: typeof tx) => Promise<unknown>) => Promise.try(callback, tx)),
     invite: {
       findUnique: vi.fn(),
     },
@@ -74,11 +74,7 @@ describe("Invite Management", () => {
 
   describe("acceptInviteInTransaction", () => {
     const VALUES = [{ attributeKeyId: "key-1", value: "Berlin", normalizedValue: "berlin" }];
-    const tx = { invite: { deleteMany: vi.fn() } };
-
     beforeEach(() => {
-      vi.mocked(prisma.$transaction).mockImplementation((async (callback: (client: unknown) => unknown) =>
-        callback(tx)) as never);
       vi.mocked(readInviteAttributeValues).mockResolvedValue(VALUES);
       tx.invite.deleteMany.mockResolvedValue({ count: 1 });
       vi.mocked(createTeamMembership).mockResolvedValue(["team-1"]);

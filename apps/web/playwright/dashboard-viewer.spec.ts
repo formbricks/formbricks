@@ -8,6 +8,7 @@ import {
   setupDashboard,
   waitForOutboxDelivered,
 } from "./utils/dashboards";
+import { createHubRecords, deleteHubTenant, isHubAndCubeReachable } from "./utils/hub";
 
 // ENG-6896 user stories, "Dashboard viewer role": a Dashboard viewer lands on the dashboards of the
 // workspaces its teams can access, is kept out of the rest of the product, reads charts and cannot edit a
@@ -78,6 +79,13 @@ test.describe("Dashboard viewer", () => {
 // ENG-7472 / ENG-7478 / ENG-7484 (Dashboard Access Control): a team dashboard limit, a page team limit and
 // a dataset's Dashboard Viewer access narrow what a Dashboard Viewer sees; an owner checks it with View as.
 test.describe("Dashboard Viewer access", () => {
+  let seededDatasetId: string | undefined;
+
+  test.afterEach(async () => {
+    if (seededDatasetId) await deleteHubTenant(seededDatasetId);
+    seededDatasetId = undefined;
+  });
+
   test("a viewer sees only what their limits and attributes allow, and an owner views as them", async ({
     page,
     users,
@@ -138,19 +146,49 @@ test.describe("Dashboard Viewer access", () => {
         attributeKeyId: region.id,
       },
     });
+    // With a live record check, an empty dataset replaces the restricted view with the no-match
+    // screen. Give the viewer a matching record so the locked chips stay visible after that check.
+    if (await isHubAndCubeReachable()) {
+      seededDatasetId = setup.feedbackDirectoryId;
+      await createHubRecords([
+        {
+          tenant_id: seededDatasetId,
+          submission_id: "web-response",
+          source_type: "formbricks",
+          source_id: setup.dashboardId,
+          source_name: "Web",
+          field_id: "rating",
+          field_type: "rating",
+          value_number: 4,
+        },
+      ]);
+    }
     for (const id of [setup.dashboardId, hidden.id, setup.teamId, managers.id]) {
       await waitForOutboxDelivered(id);
     }
 
     // The viewer lands on the dashboard list, so read it there.
     await viewer.login({ openApp: true });
+    // The list can walk past empty pages. Wait for a row or a final empty/error state before checking access.
+    await page
+      .locator(`a[href^="/workspaces/${setup.workspaceId}/dashboards/"]`)
+      .or(page.getByText("No dashboards yet", { exact: true }))
+      .or(page.getByRole("button", { name: "Retry", exact: true }))
+      .first()
+      .waitFor();
+
     // A row's link also reads out its chart count, creator and dates, so find it by the name's title.
     const dashboardLink = (name: string) =>
       page.getByRole("link").filter({ has: page.getByTitle(name, { exact: true }) });
     await expect(dashboardLink(setup.dashboardName)).toBeVisible();
     await expect(dashboardLink(hidden.name)).toHaveCount(0);
 
-    await page.goto(dashboardUrl(setup.workspaceId, setup.dashboardId));
+    // A shared View as link must load the viewer's own restricted dashboard on the first read.
+    const firstRead = page.waitForRequest(
+      (request) => new URL(request.url()).pathname === `/api/v3/dashboards/${setup.dashboardId}`
+    );
+    await page.goto(`${dashboardUrl(setup.workspaceId, setup.dashboardId)}?viewAs=${viewer.id}`);
+    expect(new URL((await firstRead).url()).searchParams.has("viewAs")).toBe(false);
     await expect(page.getByText(setup.chartName)).toBeVisible();
     await expect(page.getByRole("button", { name: "Managers only" })).toHaveCount(0);
     const chips = filterChips(page);

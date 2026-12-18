@@ -4,14 +4,18 @@ import { recordDeletionCandidate, recordPostCommit, trackPostCommit } from "./po
 
 describe("trackPostCommit", () => {
   test("reports a value, and no commit when nothing was recorded", async () => {
-    expect(await trackPostCommit(async () => 7)).toEqual({ ok: true, value: 7, committed: undefined });
+    expect(await trackPostCommit(() => Promise.resolve(7))).toEqual({
+      ok: true,
+      value: 7,
+      committed: undefined,
+    });
   });
 
   test("reports a commit recorded inside the call, even when the call then throws", async () => {
     const failure = new Error("cache cleanup failed");
-    const outcome = await trackPostCommit(async () => {
+    const outcome = await trackPostCommit(() => {
       recordPostCommit({ kind: "account-deletion", userId: "user_1" });
-      throw failure;
+      return Promise.reject(failure);
     });
 
     expect(outcome).toEqual({
@@ -40,12 +44,12 @@ describe("trackPostCommit", () => {
     recordDeletionCandidate({ id: "nobody" } as User);
     const failure = new Error("active-sessions read failed");
 
-    const outcome = await trackPostCommit(async () => {
+    const outcome = await trackPostCommit(() => {
       recordDeletionCandidate(user);
-      throw failure;
+      return Promise.reject(failure);
     });
 
     expect(outcome).toEqual({ ok: false, error: failure, deletionCandidate: user });
-    expect((await trackPostCommit(async () => 1)).deletionCandidate).toBeUndefined();
+    expect((await trackPostCommit(() => Promise.resolve(1))).deletionCandidate).toBeUndefined();
   });
 });

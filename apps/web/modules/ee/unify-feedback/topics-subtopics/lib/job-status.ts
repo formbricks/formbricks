@@ -21,7 +21,7 @@ export type TTopicJobStatus = {
   resumable: boolean;
   /** A draft that must be built again: out of date, or stopped by failed records. */
   needsDraftRebuild: boolean;
-  /** Records it could not finish: unread sample records in discovery, failed ones after. */
+  /** Failed records, or the unread sample when discovery stops without a failure count. */
   unfinished: number;
   notice: TTopicJobNotice;
 };
@@ -37,14 +37,15 @@ const getNotice = (
     draftOutOfDate: boolean;
     draftFailed: boolean;
     paused: boolean;
-    recoverable: boolean;
+    showUnfinished: boolean;
     unfinished: number;
   }>
 ): TTopicJobNotice => {
   if (status.draftOutOfDate) return "draft_out_of_date";
   if (status.draftFailed) return "draft_records_unfinished";
   if (status.paused) return "budget_paused";
-  if (status.recoverable) return status.unfinished > 0 ? "records_unfinished" : "records_unfinished_unknown";
+  if (status.showUnfinished)
+    return status.unfinished > 0 ? "records_unfinished" : "records_unfinished_unknown";
   return "outcome";
 };
 
@@ -59,12 +60,14 @@ export const getTopicJobStatus = (job: TTopicJob, needsRebuild: boolean): TTopic
   const paused = job.state === "incomplete" && job.reason === "processing_budget";
   // Older Hub versions provide no eligibility metadata; only a budget pause promises Resume.
   const retryAllowed = job.resumable ?? paused;
+  const isUpdate = job.kind === "refresh" || job.kind === "incoming" || job.kind === "weekly";
   const recoverable =
+    isUpdate &&
     retryAllowed &&
-    (job.state === "failed" || job.state === "unsupported" || job.state === "incomplete") &&
-    (job.kind === "refresh" || job.kind === "incoming" || job.kind === "weekly");
+    (job.state === "failed" || job.state === "unsupported" || job.state === "incomplete");
+  const hasFailedRecords = isUpdate && job.state === "failed" && job.failed_count > 0;
   const unfinished =
-    job.phase === "discovery"
+    job.phase === "discovery" && !hasFailedRecords
       ? Math.max(0, job.discovery_record_count - job.discovery_completed_count)
       : job.failed_count;
   const isDraft = job.kind === "draft" || job.kind === "draft_catchup";
@@ -75,7 +78,13 @@ export const getTopicJobStatus = (job: TTopicJob, needsRebuild: boolean): TTopic
     resumable: retryAllowed && (paused || recoverable) && !draftOutOfDate,
     needsDraftRebuild: draftOutOfDate || draftFailed,
     unfinished,
-    notice: getNotice({ draftOutOfDate, draftFailed, paused, recoverable, unfinished }),
+    notice: getNotice({
+      draftOutOfDate,
+      draftFailed,
+      paused,
+      showUnfinished: recoverable || hasFailedRecords,
+      unfinished,
+    }),
   };
 };
 
@@ -87,7 +96,7 @@ export const getTopicJobProgress = (job: TTopicJob): number => {
   if (job.state === "completed") return 1;
   const discoveryTotal = job.discovery_record_count;
   const discoveryDone = job.phase === "discovery" ? job.discovery_completed_count : discoveryTotal;
-  const classificationDone = job.phase === "discovery" ? 0 : job.completed_count + job.failed_count;
+  const classificationDone = getTopicJobProcessedRecords(job);
   const total = discoveryTotal + job.record_count;
   return total > 0 ? Math.min(1, (discoveryDone + classificationDone) / total) : 0;
 };
@@ -96,5 +105,5 @@ export const getTopicJobProgress = (job: TTopicJob): number => {
 export const getTopicJobProcessedRecords = (job: TTopicJob): number => {
   if (job.state === "completed") return job.record_count;
   if (job.phase === "discovery") return 0;
-  return Math.min(job.record_count, job.completed_count + job.failed_count);
+  return Math.min(job.record_count, job.completed_count);
 };

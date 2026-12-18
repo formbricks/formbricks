@@ -1,9 +1,12 @@
 import { type SignatureContext2D, renderSignatureImage } from "./signature-draw";
-import { type SignatureValue, resolveSignatureContent } from "./signature-model";
+import { SIGNATURE_ASPECT_RATIO, type SignatureValue, resolveSignatureContent } from "./signature-model";
 
-/** The exported PNG is always this size, whatever the device, pad size or pixel ratio. */
+/**
+ * The exported PNG is always this size, whatever the device, pad size or pixel ratio. Its height comes
+ * from the pad's ratio, so strokes stored as fractions of the pad land on the image unstretched.
+ */
 export const SIGNATURE_EXPORT_WIDTH = 900;
-export const SIGNATURE_EXPORT_HEIGHT = 300;
+export const SIGNATURE_EXPORT_HEIGHT = SIGNATURE_EXPORT_WIDTH / SIGNATURE_ASPECT_RATIO;
 export const SIGNATURE_PNG_FILE_NAME = "signature.png";
 export const SIGNATURE_PNG_MIME_TYPE = "image/png";
 
@@ -24,9 +27,9 @@ export interface ExportSignatureOptions {
 const createDocumentCanvas = (): SignatureExportCanvas => document.createElement("canvas");
 
 /**
- * Renders the signature to a 900 x 300 PNG and returns it as a data URL, or `null` when the value is
+ * Renders the signature to a 900 x 450 PNG and returns it as a data URL, or `null` when the value is
  * not signed. The image has an opaque white background and near-black ink. Drawn strokes are stored
- * as fractions of a pad that is always 3:1, so they scale onto the 3:1 image unchanged and the PNG shows
+ * as fractions of a pad that is always 2:1, so they scale onto the 2:1 image unchanged and the PNG shows
  * exactly what the respondent drew; a typed name is auto-fitted and centred.
  */
 export const exportSignaturePng = async (

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { getDatasetChartFieldCatalog, getDatasetChartFields } from "./dataset-chart-fields";
 
 const { mockGetKeys, mockResolve, mockGetAnswerQuestions, mockGetLabels } = vi.hoisted(() => ({
-  mockGetLabels: vi.fn(async () => new Map<string, string>()),
+  mockGetLabels: vi.fn(() => Promise.resolve(new Map<string, string>())),
   mockGetKeys: vi.fn(),
   mockResolve: vi.fn(),
   mockGetAnswerQuestions: vi.fn(),
@@ -70,7 +70,7 @@ describe("getDatasetChartFields (ENG-6893)", () => {
 
     const fields = await getDatasetChartFields(scope, { query: { dimensions: [PLAN, RARE] } });
 
-    expect(mockResolve).toHaveBeenCalledWith(scope, [RARE]);
+    expect(mockResolve).toHaveBeenCalledWith(scope, [RARE], { refreshOnMiss: true });
     expect(fields.embeddedFields).toEqual([
       { name: PLAN, key: "plan" },
       { name: RARE, key: "rare" },

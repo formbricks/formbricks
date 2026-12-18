@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, assert, beforeEach, describe, expect, test, vi } from "vitest";
 import type { TResolvedEmailStyle } from "@formbricks/email";
 import { TResponse } from "@formbricks/types/responses";
 import { TSurvey } from "@formbricks/types/surveys/types";
@@ -130,25 +130,23 @@ describe("Follow-ups", () => {
     test("should successfully send follow-up emails", async () => {
       const result = await send();
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toHaveLength(1);
-        expect(result.data[0]).toEqual({
-          followUpId: "followup1",
-          status: "success",
-        });
-        expect(sendFollowUpEmail).toHaveBeenCalledWith({
-          followUp: mockSurvey.followUps[0],
-          to: "test@example.com",
-          replyTo: "noreply@example.com",
-          survey: mockSurvey,
-          response: mockResponse,
-          attachResponseData: true,
-          emailStyle: mockEmailStyle,
-          // The respondent typed this address in, so it is also capped per recipient (ENG-3823).
-          rateLimit: { organizationId: "org1", actorUserId: "owner-1", externalRecipient: true },
-        });
-      }
+      assert.isTrue(result.ok);
+      expect(result.data).toHaveLength(1);
+      expect(result.data[0]).toEqual({
+        followUpId: "followup1",
+        status: "success",
+      });
+      expect(sendFollowUpEmail).toHaveBeenCalledWith({
+        followUp: mockSurvey.followUps[0],
+        to: "test@example.com",
+        replyTo: "noreply@example.com",
+        survey: mockSurvey,
+        response: mockResponse,
+        attachResponseData: true,
+        emailStyle: mockEmailStyle,
+        // The respondent typed this address in, so it is also capped per recipient (ENG-3823).
+        rateLimit: { organizationId: "org1", actorUserId: "owner-1", externalRecipient: true },
+      });
     });
 
     test("reads no response, survey or organization of its own", async () => {
@@ -164,14 +162,12 @@ describe("Follow-ups", () => {
     test("refuses a response that belongs to another survey", async () => {
       const result = await send({ response: { ...mockResponse, surveyId: "other-survey" } });
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error).toEqual({
-          code: FollowUpSendError.RESPONSE_SURVEY_MISMATCH,
-          message: "Response does not belong to the survey",
-          meta: { responseId: "response1", surveyId: "survey1" },
-        });
-      }
+      assert.isFalse(result.ok);
+      expect(result.error).toEqual({
+        code: FollowUpSendError.RESPONSE_SURVEY_MISMATCH,
+        message: "Response does not belong to the survey",
+        meta: { responseId: "response1", surveyId: "survey1" },
+      });
       expect(sendFollowUpEmail).not.toHaveBeenCalled();
     });
 
@@ -180,14 +176,12 @@ describe("Follow-ups", () => {
 
       const result = await send();
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error).toEqual({
-          code: FollowUpSendError.FOLLOW_UP_NOT_ALLOWED,
-          message: "Survey follow-ups are not allowed for this organization",
-          meta: { responseId: "response1", surveyId: "survey1", organizationId: "org1" },
-        });
-      }
+      assert.isFalse(result.ok);
+      expect(result.error).toEqual({
+        code: FollowUpSendError.FOLLOW_UP_NOT_ALLOWED,
+        message: "Survey follow-ups are not allowed for this organization",
+        meta: { responseId: "response1", surveyId: "survey1", organizationId: "org1" },
+      });
     });
 
     test("should skip follow-up when ending ID doesn't match", async () => {
@@ -198,16 +192,14 @@ describe("Follow-ups", () => {
 
       const result = await send({ response: modifiedResponse });
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toHaveLength(1);
-        expect(result.data[0]).toEqual({
-          followUpId: "followup1",
-          status: "skipped",
-        });
+      assert.isTrue(result.ok);
+      expect(result.data).toHaveLength(1);
+      expect(result.data[0]).toEqual({
+        followUpId: "followup1",
+        status: "skipped",
+      });
 
-        expect(sendFollowUpEmail).not.toHaveBeenCalled();
-      }
+      expect(sendFollowUpEmail).not.toHaveBeenCalled();
     });
 
     test("should handle direct email address in follow-up", async () => {
@@ -229,26 +221,24 @@ describe("Follow-ups", () => {
 
       const result = await send({ survey: modifiedSurvey });
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toHaveLength(1);
-        expect(result.data[0]).toEqual({
-          followUpId: "followup1",
-          status: "success",
-        });
+      assert.isTrue(result.ok);
+      expect(result.data).toHaveLength(1);
+      expect(result.data[0]).toEqual({
+        followUpId: "followup1",
+        status: "success",
+      });
 
-        expect(sendFollowUpEmail).toHaveBeenCalledWith({
-          followUp: modifiedSurvey.followUps[0],
-          to: "direct@example.com",
-          replyTo: "noreply@example.com",
-          survey: modifiedSurvey,
-          response: mockResponse,
-          attachResponseData: true,
-          emailStyle: mockEmailStyle,
-          // A member of the organization: its own mail, not counted against the external budget.
-          rateLimit: { organizationId: "org1", actorUserId: "owner-1", externalRecipient: false },
-        });
-      }
+      expect(sendFollowUpEmail).toHaveBeenCalledWith({
+        followUp: modifiedSurvey.followUps[0],
+        to: "direct@example.com",
+        replyTo: "noreply@example.com",
+        survey: modifiedSurvey,
+        response: mockResponse,
+        attachResponseData: true,
+        emailStyle: mockEmailStyle,
+        // A member of the organization: its own mail, not counted against the external budget.
+        rateLimit: { organizationId: "org1", actorUserId: "owner-1", externalRecipient: false },
+      });
     });
 
     test("should handle invalid email address in response data", async () => {
@@ -261,16 +251,14 @@ describe("Follow-ups", () => {
 
       const result = await send({ response: modifiedResponse });
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toHaveLength(1);
-        expect(result.data[0]).toEqual({
-          followUpId: "followup1",
-          status: "error",
-          error: "Email address is not valid for followup: followup1",
-        });
-        expect(sendFollowUpEmail).not.toHaveBeenCalled();
-      }
+      assert.isTrue(result.ok);
+      expect(result.data).toHaveLength(1);
+      expect(result.data[0]).toEqual({
+        followUpId: "followup1",
+        status: "error",
+        error: "Email address is not valid for followup: followup1",
+      });
+      expect(sendFollowUpEmail).not.toHaveBeenCalled();
     });
 
     test("should handle missing email value in response data", async () => {
@@ -304,16 +292,14 @@ describe("Follow-ups", () => {
 
       const result = await send({ survey, response: modifiedResponse });
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toHaveLength(1);
-        expect(result.data[0]).toEqual({
-          followUpId: "followup1",
-          status: "error",
-          error: "To value not found in response data for followup: followup1",
-        });
-        expect(sendFollowUpEmail).not.toHaveBeenCalled();
-      }
+      assert.isTrue(result.ok);
+      expect(result.data).toHaveLength(1);
+      expect(result.data[0]).toEqual({
+        followUpId: "followup1",
+        status: "error",
+        error: "To value not found in response data for followup: followup1",
+      });
+      expect(sendFollowUpEmail).not.toHaveBeenCalled();
     });
 
     // The author can type any address, so one outside the organization is counted like a respondent's.
@@ -393,15 +379,13 @@ describe("Follow-ups", () => {
 
       const result = await send({ survey });
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toHaveLength(1);
-        expect(result.data[0]).toEqual({
-          followUpId: "followup1",
-          status: "error",
-          error: "Failed to send email",
-        });
-      }
+      assert.isTrue(result.ok);
+      expect(result.data).toHaveLength(1);
+      expect(result.data[0]).toEqual({
+        followUpId: "followup1",
+        status: "error",
+        error: "Failed to send email",
+      });
     });
 
     test("should return empty array when no follow-ups are configured", async () => {
@@ -412,11 +396,9 @@ describe("Follow-ups", () => {
 
       const result = await send({ survey: modifiedSurvey });
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toEqual([]);
-        expect(sendFollowUpEmail).not.toHaveBeenCalled();
-      }
+      assert.isTrue(result.ok);
+      expect(result.data).toEqual([]);
+      expect(sendFollowUpEmail).not.toHaveBeenCalled();
     });
   });
 });
