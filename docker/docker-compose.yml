@@ -305,11 +305,9 @@ services:
     env_file:
       - path: .env
         required: false
-    entrypoint: ["sh", "-c"]
-    command:
-      [
-        "node /home/nextjs/validate-env.mjs && if command -v timeout >/dev/null 2>&1; then timeout 300 node packages/database/dist/scripts/apply-migrations.js; else node packages/database/dist/scripts/apply-migrations.js; fi",
-      ]
+    # The image has no shell. Its own command validates the environment, then runs the migrations with a
+    # 300 second limit.
+    entrypoint: ["formbricks-migrate"]
     depends_on:
       postgres:
         condition: service_healthy

@@ -60,8 +60,16 @@ describe("migration runner TLS wiring", () => {
 
     expect(assertPrismaCliTlsSupported).toHaveBeenCalledWith(process.env.MIGRATE_DATABASE_URL);
     expect(runPrismaCli).toHaveBeenCalledTimes(1);
-    const [, args, options] = runPrismaCli.mock.calls[0] as [string, string[], { databaseUrl: string }];
-    expect(args.slice(0, 2)).toEqual(["migrate", "deploy"]);
+    const [command, args, options] = runPrismaCli.mock.calls[0] as [
+      string,
+      string[],
+      { databaseUrl: string },
+    ];
+    // The app image has no shell and no /usr/bin/env (ENG-7336), so the CLI's `#!/usr/bin/env node` line cannot
+    // start it there: the runner starts its script with the Node it runs on.
+    expect(command).toBe(process.execPath);
+    expect(args[0]).toMatch(/node_modules[/\\]prisma[/\\]build[/\\]index\.js$/);
+    expect(args.slice(1, 3)).toEqual(["migrate", "deploy"]);
     expect(options.databaseUrl).toBe(process.env.MIGRATE_DATABASE_URL);
   });
 

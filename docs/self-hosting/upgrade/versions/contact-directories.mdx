@@ -42,7 +42,7 @@ directory needs neither.
 | Who | What to do |
 | --- | --- |
 | Everyone | The migration writes the directory onto every contact, in batches. On a large contacts table this takes a while, so allow extra time. |
-| Docker Compose and one-click | The migration service stops after 300 seconds. If you have many contacts, run the migrations once without that limit: `docker compose run --rm --no-deps formbricks-migrate "node packages/database/dist/scripts/apply-migrations.js"`. An interrupted run carries on where it stopped. |
+| Docker Compose and one-click | The migration service stops after 300 seconds. If you have many contacts, run the migrations once without that limit: `docker compose run --rm --no-deps --entrypoint node formbricks-migrate packages/database/dist/scripts/apply-migrations.js`. An interrupted run carries on where it stopped. |
 | Kubernetes with `upgrade.mode: online` | Online mode only accepts a 6.0 source. From 6.2, set `upgrade.mode: maintenance`. |
 | Scripts that create workspaces | Set up a directory for each new workspace before the script identifies anyone, in the app or with the API, as described above. |
 | Integrations on API v3 or MCP | Read [API and MCP changes](#api-and-mcp-changes). The v3 contact and segment reads moved under the contact directory. |

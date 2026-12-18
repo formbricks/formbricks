@@ -92,11 +92,38 @@ docker run --rm --network none --entrypoint node REPOSITORY@sha256:DIGEST \
 Assertion failures report their specific reason and affected file paths, without actual/expected
 configuration values. Unexpected errors, including malformed JSON, retain a generic diagnostic.
 
+## Runtime base
+
+The runtime stage is `gcr.io/distroless/cc-debian13` with the official Node binary copied in: glibc, libstdc++,
+OpenSSL, CA certificates and tzdata, and no shell, package manager or coreutils (ENG-7336). A small Debian stage
+prepares what the base lacks and what takes a shell to produce (`libatomic1` with its dpkg record, the CA bundle,
+the `nextjs` user, the directories the app writes to and the command links) and the runtime copies it in one
+step. It is the `cc` image, not distroless' `nodejs` one, because that image ships whichever Node release its
+digest was built with: the Node version would then follow the base image instead of `.nvmrc`.
+
+In the runtime stage of `apps/web/Dockerfile`:
+
+- every `RUN` is in exec form and starts `node`;
+- ownership and modes are set with `COPY --chown --chmod`;
+- a script in the image is a Node script with `#!/usr/local/bin/node` as its first line.
+
+The image's commands (`start.mjs`, the CMD, plus `formbricks-migrate`, `formbricks-authzed` and
+`formbricks-authzed-prepare`, linked into `/usr/local/bin`) live in
+`apps/web/scripts/docker`. `verify-runtime.mjs` fails the build if a shell comes back, and
+`docker-build-validation.yml` checks it again on the built image.
+
+To look inside a running container, start `node` instead of a shell:
+
+```sh
+docker exec -it CONTAINER node -e 'console.log(require("node:fs").readdirSync("/home/nextjs"))'
+```
+
 ## CA trust
 
 Node trusts the Mozilla root list compiled into its official binary (the default
-`--use-bundled-ca`), not the OS CA store. The OS bundle (Debian's `ca-certificates`) is
-there for Prisma's schema engine, which runs the migrations (see the end of this section).
+`--use-bundled-ca`), not the OS CA store. The OS bundle (Debian's `ca-certificates`, which replaces the
+distroless base's own copy) is there for Prisma's schema engine, which runs the migrations (see the end of
+this section).
 TLS and CA fixes therefore arrive as Node security releases: the eMudhra incident (ENG-4065)
 was fixed upstream in Node 24.22.1 and 26.12.1, which drop the affected emSign roots and
 block the compromised intermediates' keys. Moving `.nvmrc` to a new Node release is how such a

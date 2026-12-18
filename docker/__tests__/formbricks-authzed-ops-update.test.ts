@@ -16,6 +16,7 @@ import {
   createTempDir,
   formbricksScriptPath,
   getServiceBlock,
+  migrateConfigCase,
   removeTempDirs,
   updateFormbricksWithoutIpv6,
 } from "./formbricks-script-helpers";
@@ -69,6 +70,7 @@ describe("docker/formbricks.sh update_formbricks: authzed-ops environment migrat
       `#!/bin/sh
 printf "%s\\n" "$*" >> "$COMMAND_LOG"
 case "$*" in
+  ${migrateConfigCase}
   *"config --services") printf "authzed-ops\\nspicedb\\nhub-worker\\nformbricks\\n" ;;
   *"--profile authzed-ops config"*)
     [ "$EDIT_DURING_RENDER" = "1" ] && printf "# saved during the render\\n" >> docker-compose.yml

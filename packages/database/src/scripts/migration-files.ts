@@ -26,16 +26,18 @@ export const REPO_ROOT_DIR = path.resolve(DATABASE_PACKAGE_DIR, "../..");
 
 export const PRISMA_CONFIG_PATH = path.join(DATABASE_PACKAGE_DIR, "prisma.config.ts");
 
-const LOCAL_PRISMA_BIN = path.join(REPO_ROOT_DIR, "node_modules", ".bin", "prisma");
+const LOCAL_PRISMA_CLI = path.join(REPO_ROOT_DIR, "node_modules", "prisma", "build", "index.js");
 
-// Prefer the workspace-local prisma binary; fall back to PATH for Docker
-// runtimes where prisma is installed globally and node_modules/.bin is absent.
-export const resolvePrismaBin = async (): Promise<string> => {
+// The command that starts the Prisma CLI, and the arguments that come before the CLI's own. The installed
+// CLI is started as a script of the Node this runs on, never through node_modules/.bin: the app image has no
+// shell and no /usr/bin/env (ENG-7336), so neither a shim nor the script's `#!/usr/bin/env node` line can
+// start there. Falls back to a `prisma` on PATH for runtimes where it is installed globally.
+export const resolvePrismaCommand = async (): Promise<{ command: string; baseArgs: string[] }> => {
   try {
-    await fs.access(LOCAL_PRISMA_BIN);
-    return LOCAL_PRISMA_BIN;
+    await fs.access(LOCAL_PRISMA_CLI);
+    return { command: process.execPath, baseArgs: [LOCAL_PRISMA_CLI] };
   } catch {
-    return "prisma";
+    return { command: "prisma", baseArgs: [] };
   }
 };
 

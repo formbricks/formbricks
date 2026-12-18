@@ -88,7 +88,9 @@ deployment:
 
   # Optional app container lifecycle hooks
   lifecycle: {}
-  # Native sleep requires Kubernetes >= 1.29; use an exec handler on older clusters
+  # Native sleep is on by default from Kubernetes 1.30 (1.29 needs the PodLifecycleSleepAction feature gate). The
+  # app image has no shell or `sleep` binary, so an exec handler has to start Node:
+  # ["node", "-e", "setTimeout(() => {}, 20000)"]
   #   preStop:
   #     sleep:
   #       seconds: 20

@@ -11,6 +11,9 @@ export const formbricksScriptPath = fileURLToPath(new URL("../formbricks.sh", im
 
 export const dockerComposeTemplatePath = fileURLToPath(new URL("../docker-compose.yml", import.meta.url));
 
+// Shell case for update suites that exercise another service and leave the migration command unchanged.
+export const migrateConfigCase = `*"config --format json formbricks-migrate") echo '{"services":{"formbricks-migrate":{"entrypoint":["formbricks-migrate"]}}}' ;;`;
+
 const tempDirs: string[] = [];
 
 const dockerComposeOverrideKeys = [

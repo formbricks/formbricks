@@ -52,7 +52,7 @@ describe("container environment preflight", () => {
   });
 
   test("fails before reporting success when no auth secret is set", () => {
-    // The container entrypoint (scripts/docker/next-start.sh) runs this before migrations and before
+    // The container entrypoint (scripts/docker/start.mjs) runs this before migrations and before
     // the server, so a fresh install that set neither BETTER_AUTH_SECRET nor the legacy NEXTAUTH_SECRET
     // stops here rather than signing in and then failing to mint invites and verification links.
     const result = validate({

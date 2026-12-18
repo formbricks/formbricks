@@ -305,22 +305,31 @@ jobs:
           IMAGE: formbricks-test:${{ github.sha }}
         run: bash apps/web/scripts/docker/verify-tls-image.sh "$IMAGE"
 
-      - name: Verify Runtime Image Excludes npm
+      # The runtime is distroless (ENG-7336): the checks run in Node, the one program the image can start.
+      - name: Verify Runtime Image Has No Shell, Package Manager or npm
         shell: bash
         run: |
           set -euo pipefail
 
-          docker run --rm --entrypoint sh "formbricks-test:$GITHUB_SHA" -c '
-            set -eu
-            test ! -d /usr/local/lib/node_modules/npm
-            for tool in npm npx; do
-              if command -v "$tool" >/dev/null 2>&1; then
-                echo "Expected the runtime image to ship without $tool" >&2
-                exit 1
-              fi
-            done
-            node --version
+          IMAGE="formbricks-test:$GITHUB_SHA"
+          docker run --rm --network none --entrypoint node "$IMAGE" -e '
+            const { existsSync } = require("node:fs");
+            const present = [
+              "/bin/sh", "/bin/bash", "/bin/busybox", "/usr/bin/env", "/usr/bin/apt-get", "/usr/bin/dpkg",
+              "/usr/local/lib/node_modules/npm", "/usr/local/bin/npm", "/usr/local/bin/npx",
+              "/usr/local/bin/corepack", "/usr/local/bin/yarn",
+            ].filter((path) => existsSync(path));
+            if (present.length > 0) throw new Error(`The runtime image must not contain ${present.join(", ")}`);
+            console.log(process.version);
           '
+
+          # No shell anywhere on PATH either: Docker itself must fail to start one.
+          for shell in sh bash ash dash; do
+            if docker run --rm --network none --entrypoint "$shell" "$IMAGE" -c true 2>/dev/null; then
+              echo "The runtime image started $shell"
+              exit 1
+            fi
+          done
 
       - name: Verify Release-Matched AuthZed Operator CLI
         shell: bash
@@ -330,12 +339,12 @@ jobs:
           set -euo pipefail
 
           IMAGE="formbricks-test:$GITHUB_SHA"
-          docker run --rm --entrypoint sh "$IMAGE" -c '
-            set -eu
-            test "$(id -u)" != "0"
-            test -x /usr/local/bin/formbricks-authzed
-            test -r /home/nextjs/authzed-cli/index.mjs
-            test -r /home/nextjs/authzed-cli/schema.zed
+          docker run --rm --network none --entrypoint node "$IMAGE" -e '
+            const { accessSync, constants } = require("node:fs");
+            if (process.getuid() === 0) throw new Error("The image must not run as root");
+            accessSync("/usr/local/bin/formbricks-authzed", constants.X_OK);
+            accessSync("/home/nextjs/authzed-cli/index.mjs", constants.R_OK);
+            accessSync("/home/nextjs/authzed-cli/schema.zed", constants.R_OK);
           '
 
           AUTHZED_CLI_ENV=(

@@ -57,6 +57,22 @@ describe("restore_compose_file_if_unedited", () => {
     expect(leftovers()).toEqual([]);
   });
 
+  test("keeps an editor save just before the fallback rename when hard links are unavailable", () => {
+    const result = restore(`
+      ln() { return 1; }
+      mv() {
+        if [[ "\${!#}" == docker-compose.yml ]]; then
+          printf '%s' '${SAVED}' > docker-compose.yml
+        fi
+        command mv "$@"
+      }
+    `);
+
+    expect(result.status).toBe("4");
+    expect(compose()).toBe(SAVED);
+    expect(leftovers()).toEqual([]);
+  });
+
   test("leaves a file saved before the restore as saved, beside its backup", () => {
     writeFileSync(join(dir, "docker-compose.yml"), SAVED);
 

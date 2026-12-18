@@ -97,4 +97,13 @@ describe("Docker validation without repository secrets", () => {
       rmSync(directory, { recursive: true, force: true });
     }
   });
+
+  // The app image is distroless (ENG-7336): a step that starts `sh` in it can only fail.
+  test("no step starts a fixed shell in the built image", () => {
+    const shellSteps = job.steps
+      .filter((step) => /--entrypoint\s+["']?(?:\/bin\/)?(?:ba|da|a)?sh\b/.test(step.run ?? ""))
+      .map((step) => step.name);
+
+    expect(shellSteps).toEqual([]);
+  });
 });

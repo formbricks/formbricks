@@ -8,10 +8,12 @@ import {
   sign,
   verify,
 } from "node:crypto";
-import { readFileSync, readdirSync } from "node:fs";
+import { accessSync, constants, existsSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
+import { userInfo } from "node:os";
 import { join } from "node:path";
 import tls from "node:tls";
+import { pathToFileURL } from "node:url";
 import { deflateSync, inflateSync } from "node:zlib";
 
 const atLeast = (actual, minimum) => {
@@ -56,8 +58,12 @@ assert.ok(
 );
 
 // Prisma's schema engine verifies database TLS against the OS bundle instead. The Dockerfile deselects every
-// emSign root from it, since Debian still ships roots Mozilla has dropped or distrusts.
-const osRoots = readFileSync("/etc/ssl/certs/ca-certificates.crt", "utf8").match(
+// emSign root from it, since Debian still ships roots Mozilla has dropped or distrusts. The distroless base
+// has no OpenSSL directory to find the bundle through, so its SSL_CERT_FILE must keep naming it.
+const OS_CA_BUNDLE = "/etc/ssl/certs/ca-certificates.crt";
+// eslint-disable-next-line turbo/no-undeclared-env-vars -- Set by the base image, read while the image is built.
+assert.equal(process.env.SSL_CERT_FILE, OS_CA_BUNDLE, "SSL_CERT_FILE must name the OS CA bundle");
+const osRoots = readFileSync(OS_CA_BUNDLE, "utf8").match(
   /-----BEGIN CERTIFICATE-----[^-]+-----END CERTIFICATE-----/g
 );
 assert.ok(osRoots?.length > 100, "OS CA bundle must be present");
@@ -79,6 +85,10 @@ const encrypted = Buffer.concat([cipher.update(message), cipher.final()]);
 const decipher = createDecipheriv("aes-256-gcm", key, iv);
 decipher.setAuthTag(cipher.getAuthTag());
 assert.deepEqual(Buffer.concat([decipher.update(encrypted), decipher.final()]), message);
+// The runtime is distroless: a shell, a package manager or coreutils coming back means the base changed.
+for (const path of ["/bin/sh", "/bin/bash", "/usr/bin/env", "/usr/bin/apt-get", "/usr/bin/dpkg"]) {
+  assert.ok(!existsSync(path), `${path} must stay outside the runtime image`);
+}
 console.log("Runtime crypto, compression, locales, CA trust and patched dependency versions verified");
 
 if (process.argv.includes("--dependencies")) {
@@ -126,6 +136,12 @@ if (process.argv.includes("--dependencies")) {
     );
   }
 
+  // Runtime migrations import uuid v7 from the database package's own install, not the hoisted version.
+  const { v7 } = await import(
+    pathToFileURL(createRequire(join(process.cwd(), "package.json")).resolve("uuid")).href
+  );
+  assert.equal(typeof v7, "function", "uuid v7 missing in runtime image");
+
   const { DataSource } = require("typeorm");
   const dataSource = new DataSource({
     type: "postgres",
@@ -133,4 +149,76 @@ if (process.argv.includes("--dependencies")) {
   });
   assert.equal(dataSource.options.type, "postgres");
   console.log("SAML PostgreSQL driver loads without SQL Server dependencies");
+}
+
+// The finished image, checked as the user the container runs as.
+if (process.argv.includes("--image")) {
+  const root = process.cwd();
+  // UID 1001 and GID 101 match the earlier images, so existing upload volumes keep their ownership.
+  const { uid, gid, username, homedir } = userInfo();
+  assert.deepEqual(
+    { uid, gid, username, homedir },
+    { uid: 1001, gid: 101, username: "nextjs", homedir: "/home/nextjs" },
+    "The image must run as nextjs (1001:101)"
+  );
+  // The migration runner replaces its staging directory, and uploads and SAML connections are volumes.
+  for (const path of [
+    "packages/database",
+    "packages/database/.prisma-migrations",
+    "apps/web/uploads",
+    "apps/web/saml-connection",
+  ]) {
+    accessSync(join(root, path), constants.W_OK);
+  }
+  // The commands Compose, the chart and operators start by name. Each is a link to a script that names
+  // Node in its first line, since nothing else in the image could start it.
+  for (const command of ["formbricks-authzed", "formbricks-authzed-prepare", "formbricks-migrate"]) {
+    const script = realpathSync(join("/usr/local/bin", command));
+    assert.equal(script, join(root, "bin", `${command}.mjs`), `${command} must link to its script`);
+    accessSync(script, constants.X_OK);
+    assert.ok(
+      readFileSync(script, "utf8").startsWith("#!/usr/local/bin/node\n"),
+      `${command} must name Node`
+    );
+  }
+  // The migration runner starts the Prisma CLI this way. Its schema engine is a native binary that links the
+  // base image's OpenSSL, so naming the engine proves the CLI and the engine both start without a shell.
+  const prismaVersion = execFileSync(process.execPath, ["node_modules/prisma/build/index.js", "--version"], {
+    cwd: root,
+    encoding: "utf8",
+    env: { ...process.env, DATABASE_URL: "postgresql://smoke:smoke@127.0.0.1:5432/smoke" },
+  });
+  assert.match(
+    prismaVersion,
+    /^Schema Engine\s*: schema-engine-cli [0-9a-f]{40} /m,
+    "Prisma's schema engine must start"
+  );
+
+  // Pino loads transport code in worker threads via dynamic require(), which Next's file tracing misses.
+  // Load the OpenTelemetry transport the way the app does, from apps/web, and fail on any transport error.
+  process.env.OTEL_EXPORTER_OTLP_ENDPOINT = "http://127.0.0.1:4318";
+  process.chdir(join(root, "apps/web"));
+  const pino = createRequire(join(root, "apps/web/package.json"))("pino");
+  const fail = (error) => {
+    console.error(error);
+    process.exit(1);
+  };
+  process.on("uncaughtException", fail);
+  process.on("unhandledRejection", fail);
+  const logger = pino({
+    transport: {
+      target: join(root, "node_modules/pino-opentelemetry-transport/lib/pino-opentelemetry-transport.js"),
+      options: {
+        loggerName: "formbricks-build-smoke",
+        serviceVersion: "0.0.0",
+        resourceAttributes: { "service.name": "formbricks-build-smoke", "service.version": "0.0.0" },
+      },
+    },
+  });
+  logger[pino.symbols.streamSym]?.on?.("error", fail);
+  logger.info("pino otel transport smoke check");
+  setTimeout(() => {
+    console.log("Runtime user, writable paths, commands and log transport verified");
+    process.exit(0);
+  }, 1000);
 }

@@ -1,0 +1,112 @@
+---
+title: "6.4: The app image has no shell"
+description: "The app image runs on a distroless base from 6.4: what to change in Docker Compose, in your own commands and in images built on it."
+icon: "arrow-up-right-dots"
+---
+
+**Applies to:** the upgrade to 6.4. Check it if you run Docker Compose or the one-click setup, start commands in
+the app container, or build your own image on `ghcr.io/formbricks/formbricks`.
+**Upgrade impact: Action required for Docker Compose, and for anything that starts a shell in the app container.**
+
+## What changes
+
+The 6.3 image ran on Debian 13 with a shell. The 6.4 image holds Node, the app and the libraries they need. It
+has no shell, no package manager and no tools such as `wget`, `timeout` or `ls`. Anything that starts `sh` in the
+app container fails with `exec: "sh": executable file not found in $PATH`. The `nextjs` user keeps UID 1001 and
+GID 101, so your volumes keep their ownership.
+
+The image's own commands run without a shell: `node`, `formbricks-authzed`, `formbricks-authzed-prepare` and the
+new `formbricks-migrate`, which checks the environment and then runs the database migrations with a 300-second
+limit.
+
+## Before you upgrade
+
+| Who | What to do |
+| --- | --- |
+| Docker Compose | Give your `formbricks-migrate` service the image's own command when you set the 6.4 image on it. See [the migration service](#the-formbricks-migrate-service). |
+| One-click | Nothing, unless you changed the `formbricks-migrate` service yourself. See [the migration service](#the-formbricks-migrate-service). |
+| Kubernetes | Nothing for the chart's own workloads. Check your own `command`, `args` and lifecycle hooks below. |
+| Anyone who starts commands in the app container | Start the command itself, not a shell. See [commands in the container](#commands-in-the-container). |
+| Your own image `FROM ghcr.io/formbricks/formbricks` | A `RUN` line needs a shell, so `apt-get install` no longer works. Build what you need in an earlier stage and `COPY` it into the image. |
+
+## The `formbricks-migrate` service
+
+Every Compose file up to 6.3 starts the migration with `sh -c`, which the 6.4 image cannot run.
+
+### Docker Compose
+
+Replace the service's `entrypoint` and `command` with the image's command, and keep the rest of the service:
+
+```yaml
+formbricks-migrate:
+  entrypoint: ["formbricks-migrate"]
+```
+
+Make the change together with the 6.4 image reference on that service: a 6.3 image doesn't have the command.
+`formbricks-migrate` takes no arguments, so remove the `command` key.
+
+### One-click
+
+`./formbricks.sh update` makes this change for you once it has pulled the 6.4 image, and keeps the old file as
+`docker-compose.yml.before-migrate-command`. It leaves the service alone in these cases:
+
+- **You gave the service a command of your own that starts `node` or one of the image's commands.**
+  `formbricks-migrate` has to be the whole entrypoint, with no `command`.
+- **Your image is pinned to a release before 6.4**, which still has a shell.
+
+The update stops before shutdown if the service is missing or has neither an entrypoint nor a command.
+The image's default command starts the web server.
+
+The update reads what the service starts from the project as Docker Compose loads it, so an override file,
+a merge key or `COMPOSE_FILE` counts. For any other command of your own, such as a shell, it stops before it
+touches the running stack and asks you to make the change above by hand. It also stops, without rewriting
+anything, when the service still starts a shell and `.env` sets `COMPOSE_FILE` or a `compose.yaml` sits beside
+`docker-compose.yml`: it cannot tell which file holds the service then.
+
+### Rolling back to a release before 6.4
+
+An image before 6.4 doesn't have the `formbricks-migrate` command, so the changed service cannot start there.
+Put the old service back before you start the older image:
+
+- **One-click**: restore the old `entrypoint` and `command` for `formbricks-migrate` from
+  `docker-compose.yml.before-migrate-command`, then pin the older image. Keep later changes to the rest of
+  `docker-compose.yml`, including any restriction of port 3000 to `127.0.0.1`. Copying the whole backup over
+  the current file can expose that port again.
+- **Docker Compose**: give the service back the `entrypoint` and `command` it had.
+
+## Commands in the container
+
+Start the command itself:
+
+```bash
+docker compose exec formbricks formbricks-authzed health
+kubectl exec deploy/formbricks -- formbricks-authzed health
+```
+
+For a one-off check, use Node:
+
+```bash
+docker compose exec formbricks node -e "fetch('http://rustfs:9000/health').then((r) => { console.log(r.status); process.exitCode = r.ok ? 0 : 1; })"
+```
+
+Check every `command`, `entrypoint`, health check and lifecycle hook of your own:
+
+- **One that starts `/home/nextjs/start.sh`:** the script is gone. Remove the override, or start the new one with
+  `["node", "/home/nextjs/bin/start.mjs"]`, which is the image's default.
+- **One that starts `sh`, `wget` or `sleep`:** rewrite it to start Node or one of the image's commands.
+- **A `preStop` delay on Kubernetes:** use the native `sleep` action. It is on by default from Kubernetes 1.30;
+  on 1.29 it needs the `PodLifecycleSleepAction` feature gate. Without it, start Node instead:
+
+  ```yaml
+  lifecycle:
+    preStop:
+      exec:
+        command: ["node", "-e", "setTimeout(() => {}, 20000)"]
+  ```
+
+To run the migrations without the 300-second limit, start the runner with Node:
+
+```bash
+docker compose run --rm --no-deps --entrypoint node formbricks-migrate \
+  packages/database/dist/scripts/apply-migrations.js
+```

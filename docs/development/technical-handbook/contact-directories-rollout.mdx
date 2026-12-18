@@ -24,7 +24,7 @@ The v2 bulk contact route upserts keys with `ON CONFLICT ("directoryId", "key")`
 
 ## Cloud Deploy Order
 
-The app reads contacts only by `directoryId` and has no fallback for a contact without one. So a new pod must not take traffic before the backfill has finished. Docker is safe (`next-start.sh` exits on a failed or timed-out migration), and so is Helm under Argo CD, where the migration Job is a sync hook in wave -1. A plain `helm upgrade` has no such order.
+The app reads contacts only by `directoryId` and has no fallback for a contact without one. So a new pod must not take traffic before the backfill has finished. Docker is safe (`start.mjs` exits on a failed or timed-out migration), and so is Helm under Argo CD, where the migration Job is a sync hook in wave -1. A plain `helm upgrade` has no such order.
 
 **Open question for the Cloud deploy owner:** does Cloud deploy the chart through Argo CD, so the migration Job finishes before the new web pods roll?
 

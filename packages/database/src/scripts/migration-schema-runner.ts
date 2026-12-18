@@ -8,7 +8,7 @@ import {
   PRISMA_CONFIG_PATH,
   PRISMA_MIGRATIONS_DIR,
   REPO_ROOT_DIR,
-  resolvePrismaBin,
+  resolvePrismaCommand,
 } from "./migration-files";
 import { requireMigrationDatabaseUrl } from "./migration-runtime";
 import { type RunnableMigration } from "./migration-types";
@@ -67,8 +67,8 @@ export const runSchemaMigrationBatch = async (
     // env("DATABASE_URL"), so this is how MIGRATE_DATABASE_URL reaches the
     // subprocess without leaking into the parent's env. The URL's libpq TLS
     // settings are translated first: the CLI ignores verify-ca/verify-full.
-    const prismaBin = await resolvePrismaBin();
-    await runPrismaCli(prismaBin, ["migrate", "deploy", "--config", PRISMA_CONFIG_PATH], {
+    const { command, baseArgs } = await resolvePrismaCommand();
+    await runPrismaCli(command, [...baseArgs, "migrate", "deploy", "--config", PRISMA_CONFIG_PATH], {
       cwd: REPO_ROOT_DIR,
       databaseUrl: requireMigrationDatabaseUrl(),
     });

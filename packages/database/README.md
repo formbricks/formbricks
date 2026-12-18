@@ -122,11 +122,11 @@ cleanly.
 **Deployment time limits still apply.** Opting out removes the runner's 30-minute transaction, not the limits
 around the whole migration step:
 
-| Deployment                                                                                        | Limit on the migration step         |
-| ------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| Docker Compose (`formbricks-migrate`) and the app container's startup migration (`next-start.sh`) | 300 seconds                         |
-| Helm online upgrade (`apps/web/lib/upgrade/online/runtime.ts`; only 6.0.x → 6.1 today)            | 30 minutes                          |
-| Helm maintenance upgrade (migration Job)                                                          | none; the Job retries up to 3 times |
+| Deployment                                                                                    | Limit on the migration step         |
+| --------------------------------------------------------------------------------------------- | ----------------------------------- |
+| Docker Compose (`formbricks-migrate`) and the app container's startup migration (`start.mjs`) | 300 seconds                         |
+| Helm online upgrade (`apps/web/lib/upgrade/online/runtime.ts`; only 6.0.x → 6.1 today)        | 30 minutes                          |
+| Helm maintenance upgrade (migration Job)                                                      | none; the Job retries up to 3 times |
 
 A run cut off by one of these resumes on the next deploy, but that deploy has failed first. On Docker the update
 stops until someone runs `docker compose up` again, and the Hub waits for the migration until then.

@@ -20,3 +20,7 @@ apps/web/modules/survey/import/qsf/__fixtures__/plans/** linguist-generated=true
 # The document import's CSV fixtures test decoding byte for byte (Windows-1252, UTF-16, CRLF): never
 # converted on checkout.
 apps/web/modules/survey/import/document/__fixtures__/*.csv -text
+
+# The stable one-click download is assembled by bash docker/one-click/build.sh.
+docker/one-click/**/*.sh eol=lf
+docker/formbricks.sh linguist-generated=true eol=lf
