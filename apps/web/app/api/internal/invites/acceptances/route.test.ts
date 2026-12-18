@@ -132,26 +132,26 @@ beforeEach(() => {
   mocks.verifyInviteToken.mockReturnValue({ inviteId: INVITE_ID, email: "invitee@example.com" });
   mocks.getInvite.mockResolvedValue(invite());
   mocks.getUser.mockResolvedValue(user);
-  mocks.deleteInvites.mockImplementation(async () => {
+  mocks.deleteInvites.mockImplementation(() => {
     mocks.log.push("deleteInvite");
-    return { count: 1 };
+    return Promise.resolve({ count: 1 });
   });
   mocks.findMembership.mockResolvedValue(null);
-  mocks.readInviteAttributeValues.mockImplementation(async () => {
+  mocks.readInviteAttributeValues.mockImplementation(() => {
     mocks.log.push("readInviteAttributeValues");
-    return [];
+    return Promise.resolve([]);
   });
-  mocks.copyInviteAttributeValuesToMembership.mockImplementation(async () => {
+  mocks.copyInviteAttributeValuesToMembership.mockImplementation(() => {
     mocks.log.push("copyInviteAttributeValues");
-    return 0;
+    return Promise.resolve(0);
   });
-  mocks.createMembership.mockImplementation(async (organizationId: string, userId: string, data: object) => {
+  mocks.createMembership.mockImplementation((organizationId: string, userId: string, data: object) => {
     mocks.log.push("createMembership");
-    return { organizationId, userId, ...data };
+    return Promise.resolve({ organizationId, userId, ...data });
   });
-  mocks.createTeamMembership.mockImplementation(async (target: { teamIds: string[] }) => {
+  mocks.createTeamMembership.mockImplementation((target: { teamIds: string[] }) => {
     mocks.log.push("createTeamMembership");
-    return target.teamIds;
+    return Promise.resolve(target.teamIds);
   });
   mocks.transaction.mockImplementation(async (callback: (tx: typeof TX) => Promise<unknown>) => {
     try {
@@ -163,13 +163,13 @@ beforeEach(() => {
       throw error;
     }
   });
-  mocks.reconcileOrganizationMembership.mockImplementation(async () => {
+  mocks.reconcileOrganizationMembership.mockImplementation(() => {
     mocks.log.push("reconcileOrganization");
-    return 1;
+    return Promise.resolve(1);
   });
-  mocks.reconcileTeamWorkspaceRelationships.mockImplementation(async () => {
+  mocks.reconcileTeamWorkspaceRelationships.mockImplementation(() => {
     mocks.log.push("reconcileTeams");
-    return 1;
+    return Promise.resolve(1);
   });
   mocks.sendInviteAcceptedEmail.mockResolvedValue(undefined);
   mocks.updateUser.mockResolvedValue(user);

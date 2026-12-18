@@ -100,7 +100,9 @@ const remove = (body: unknown = { confirmationName: "acme workspace" }, options:
 
 /** Grant exactly these actions. */
 const allow = (...actions: string[]) =>
-  mocks.can.mockImplementation(async (_actor: unknown, action: string) => actions.includes(action));
+  mocks.can.mockImplementation((_actor: unknown, action: string) =>
+    Promise.resolve(actions.includes(action))
+  );
 
 const checks = () => mocks.can.mock.calls.map(([actor, action, resource]) => ({ actor, action, resource }));
 
@@ -115,8 +117,8 @@ beforeEach(() => {
   allow("workspace.manage", "organization.manage");
   mocks.applyRateLimit.mockResolvedValue(undefined);
   mocks.getWorkspace.mockResolvedValue(workspace());
-  mocks.updateWorkspace.mockImplementation(async (_id: string, data: Record<string, unknown>) =>
-    workspace({ ...data, updatedAt: new Date("2026-10-02T10:00:00.000Z") })
+  mocks.updateWorkspace.mockImplementation((_id: string, data: Record<string, unknown>) =>
+    Promise.resolve(workspace({ ...data, updatedAt: new Date("2026-10-02T10:00:00.000Z") }))
   );
   mocks.deleteWorkspaceIfNotLast.mockResolvedValue(workspace());
   mocks.resolvePostWorkspaceDeletionDestination.mockResolvedValue({
@@ -183,8 +185,11 @@ describe("PATCH /api/internal/workspaces/{workspaceId}", () => {
     expect((await patch({ recontactDays: 3 })).status).toBe(200);
     expect(stateMutationCalls()).toEqual([[expect.anything(), WORKSPACE_ID]]);
 
-    mocks.applyRateLimit.mockImplementation(async (config: { namespace: string }) => {
-      if (config.namespace === STATE_MUTATION_NAMESPACE) throw new TooManyRequestsError("Slow down", 30);
+    mocks.applyRateLimit.mockImplementation((config: { namespace: string }) => {
+      if (config.namespace === STATE_MUTATION_NAMESPACE) {
+        return Promise.reject(new TooManyRequestsError("Slow down", 30));
+      }
+      return Promise.resolve();
     });
     const limited = await patch({ recontactDays: 3 });
 
