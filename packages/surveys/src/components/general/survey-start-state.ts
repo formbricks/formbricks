@@ -18,7 +18,11 @@ import {
 } from "@/lib/browser-context";
 import { continueResponse, getContinuedLanguage } from "@/lib/continue-response";
 import { INGEST_DROP_MESSAGES, logIngestResult } from "@/lib/ingest-logging";
-import { type SerializedSurveyState, patchSurveyProgressSnapshot } from "@/lib/offline-storage";
+import {
+  type ProgressOwner,
+  type SerializedSurveyState,
+  patchSurveyProgressSnapshot,
+} from "@/lib/offline-storage";
 import { startSurvey } from "@/lib/start-survey";
 import { findBlockByElementId, getDefaultLanguageCode, getElementsFromSurveyBlocks } from "@/lib/utils";
 import { seedComputedVariables } from "./survey-state-helpers";
@@ -216,9 +220,9 @@ export function useSurveyStartState(inputs: TUseSurveyStartStateInputs) {
   const offlinePersistEnabled = offlineSupport && isLinkSurvey && !isPreviewMode && !!appUrl && !!workspaceId;
 
   const persistSurveyStateSnapshot = useCallback(
-    async (snapshotPatch: Partial<SerializedSurveyState>) => {
+    async (snapshotPatch: Partial<SerializedSurveyState>, owner?: ProgressOwner) => {
       if (!offlinePersistEnabled) return;
-      await patchSurveyProgressSnapshot(survey.id, snapshotPatch);
+      await patchSurveyProgressSnapshot(survey.id, snapshotPatch, owner);
     },
     [offlinePersistEnabled, survey.id]
   );

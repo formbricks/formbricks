@@ -18,6 +18,7 @@ import {
   getWelcomeCardText,
   isRequiredToggleDisabled,
   isValueIncomplete,
+  listRecallPickerReservedEntries,
   segmentRecallChips,
 } from "./utils";
 
@@ -607,5 +608,40 @@ describe("isRequiredToggleDisabled", () => {
     expect(isRequiredToggleDisabled(address(true, false))).toBe(true);
     expect(isRequiredToggleDisabled(address(false, true))).toBe(true);
     expect(isRequiredToggleDisabled(address(true, true, true))).toBe(true);
+  });
+});
+
+describe("listRecallPickerReservedEntries", () => {
+  // One endScreen and one redirect-URL ending: both are endings, so both may recall the response ID.
+  const survey: Pick<TSurvey, "endings"> = {
+    endings: [
+      { id: "end-screen", type: "endScreen" },
+      { id: "redirect", type: "redirectToUrl", url: "https://example.com" },
+    ],
+  };
+  const names = (elementId: string, declared: string[] = []) =>
+    listRecallPickerReservedEntries(survey, elementId, declared).map((entry) => entry.name);
+
+  test("offers Response ID on an ending card", () => {
+    expect(names("end-screen")).toContain("responseId");
+  });
+
+  test("offers Response ID on a redirect-URL ending", () => {
+    expect(names("redirect")).toContain("responseId");
+  });
+
+  test("does not offer Response ID outside an ending, but still offers the mid-survey fields", () => {
+    // A question id, the welcome card, and a workflow email node id (which is no element either, so
+    // a "not a question" check would have counted it as an ending).
+    for (const elementId of ["question-1", "start", "workflow-node-1"]) {
+      expect(names(elementId)).not.toContain("responseId");
+      expect(names(elementId)).toContain("url");
+    }
+  });
+
+  test("does not offer Response ID on an ending when the survey declares its own responseId", () => {
+    // A legacy hidden field named responseId keeps owning the name, so the picker would otherwise
+    // show two rows with the same label.
+    expect(names("end-screen", ["responseId"])).not.toContain("responseId");
   });
 });

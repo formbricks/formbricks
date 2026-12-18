@@ -16,9 +16,22 @@ export interface QueueConfig {
    * for one display (a rebuild on a changed host callback) pass the same id and keep sharing.
    */
   displayKey?: string;
-  onResponseCreated?: (responseId: string) => void;
+  /**
+   * `ownerUnproven`: the response holds a replayed page nothing tied to this display (ENG-6864).
+   * `displayId`: the display of the run that created it, so saved progress is patched only if it is that run's.
+   */
+  onResponseCreated?: (
+    responseId: string,
+    details: { ownerUnproven: boolean; displayId: string | null }
+  ) => void;
   onResponseSendingFailed?: (responseUpdate: TResponseUpdate, errorCode?: TResponseErrorCodesEnum) => void;
   onResponseSendingFinished?: () => void;
+  /**
+   * The server accepted a write that finishes this queue's live response, under the ID it names: a
+   * finishing update, or a create carrying `finished: true`. Also fired when a reconnect sync replays
+   * that write, but never for an older response the replay sends on its own state (ENG-6864).
+   */
+  onFinishedResponseAcknowledged?: (responseId: string) => void;
   onQuotaFull?: (quotaInfo: TQuotaFullResponse) => void;
   setSurveyState?: (state: SurveyState) => void;
 }
@@ -126,17 +139,24 @@ export function removePendingDbId(pendingDbIds: Map<TResponseUpdate, number>, db
   }
 }
 
-function belongsToLiveResponse(snapshot: SerializedSurveyState, live: SurveyState): boolean {
-  if (snapshot.responseId && live.responseId) return snapshot.responseId === live.responseId;
-  if (snapshot.displayId) return snapshot.displayId === live.displayId;
+/** "id" when an id ties the entry to the live display; "restored" when only the restored-form flag does. */
+function matchLiveResponse(snapshot: SerializedSurveyState, live: SurveyState): "id" | "restored" | false {
+  if (snapshot.responseId && live.responseId) return snapshot.responseId === live.responseId && "id";
+  if (snapshot.displayId) return snapshot.displayId === live.displayId && "id";
   // A restored form can have queued answers from before either id was assigned.
-  return live.restoredFromProgress;
+  return live.restoredFromProgress && "restored";
 }
 
 export interface ReplayEntry {
   entry: PendingResponseEntry;
   state: SurveyState;
   nextPageId?: number;
+  /**
+   * Replayed on the live state although nothing proves it is the live display's: another offline run
+   * of this survey could have queued it before either had an id. Its response ID must not reach the
+   * mounted ending (ENG-6864).
+   */
+  ownerUnproven?: boolean;
 }
 
 /** IndexedDB holds answers for the whole survey, while the live queue belongs to one display. */
@@ -151,10 +171,9 @@ export function prepareReplay(
 
   return entries.map((entry) => {
     const snapshot = entry.surveyStateSnapshot;
-    const chain =
-      (entry.id !== undefined && liveIds.has(entry.id)) || belongsToLiveResponse(snapshot, live)
-        ? "live"
-        : "isolated";
+    const queuedHere = entry.id !== undefined && liveIds.has(entry.id);
+    const liveMatch = queuedHere || matchLiveResponse(snapshot, live);
+    const chain = liveMatch ? "live" : "isolated";
     const previous = unfinished[chain];
 
     let state: SurveyState;
@@ -173,7 +192,9 @@ export function prepareReplay(
     }
 
     if (previous?.state === state && !snapshot.responseId) previous.nextPageId = entry.id;
-    const page = { entry, state };
+    // A response id an unproven page created and handed on is no proof of ownership either.
+    const ownerUnproven = liveMatch === "restored" || (chain === "live" && snapshot.ownerUnproven === true);
+    const page: ReplayEntry = { entry, state, ownerUnproven };
     unfinished[chain] = entry.responseUpdate.finished ? undefined : page;
     return page;
   });

@@ -43,6 +43,7 @@ const getSurveyState: () => SurveyState = () => ({
   pinAuthToken: null,
   inviteToken: null,
   restoredFromProgress: false,
+  responseOwnerUnproven: false,
   shouldCreateResponseFromState: false,
   responseAcc: { finished: false, data: {}, ttc: {}, variables: {} },
   updateResponseId: vi.fn(),
@@ -464,7 +465,7 @@ describe("ResponseQueue", () => {
 
     await queue.sendResponse(responseUpdate);
 
-    expect(onResponseCreated).toHaveBeenCalledWith("newid");
+    expect(onResponseCreated).toHaveBeenCalledWith("newid", { ownerUnproven: false, displayId: "display1" });
   });
 
   test("sendResponse returns err if createResponse fails", async () => {

@@ -381,13 +381,15 @@ export class ResponseQueue {
    */
   private async sendPersistedEntry(
     entry: PendingResponseEntry,
-    state: SurveyState
+    state: SurveyState,
+    acknowledgeFinished: boolean
   ): Promise<Result<boolean | TQuotaFullResponse, ApiErrorResponse>> {
     if (entry.surveyStateSnapshot.responseId) {
       state.updateResponseId(entry.surveyStateSnapshot.responseId);
+      if (!acknowledgeFinished || entry.surveyStateSnapshot.ownerUnproven) state.responseOwnerUnproven = true;
     }
 
-    const result = await this.sendResponse(entry.responseUpdate, state);
+    const result = await this.sendResponse(entry.responseUpdate, state, { acknowledgeFinished });
 
     // If updateResponse returned 404, the original createResponse likely never reached
     // the server. Reset responseId and retry as a fresh createResponse.
@@ -396,7 +398,7 @@ export class ResponseQueue {
       if (entry.surveyStateSnapshot.displayId) {
         state.updateDisplayId(entry.surveyStateSnapshot.displayId);
       }
-      return this.sendResponse(entry.responseUpdate, state);
+      return this.sendResponse(entry.responseUpdate, state, { acknowledgeFinished });
     }
     return result;
   }
@@ -408,10 +410,14 @@ export class ResponseQueue {
    * entry stays for the next attempt, or an entry IndexedDB would not let go of.
    */
   private async syncPersistedEntry(
-    { entry, state, nextPageId }: ReplayEntry,
+    { entry, state, nextPageId, ownerUnproven }: ReplayEntry,
     processedDbIds: Set<number>
   ): Promise<"synced" | "skipped" | "stop"> {
-    const result = await this.sendPersistedEntry(entry, state);
+    const acknowledgeFinished = !ownerUnproven;
+    const result = await this.sendPersistedEntry(entry, state, acknowledgeFinished);
+    if (result.ok && acknowledgeFinished && entry.responseUpdate.finished && state === this.surveyState) {
+      this.acknowledgeFinishedResponse();
+    }
 
     const isTerminal = !result.ok && Boolean(result.error) && isTerminalClientError(result.error);
     if (!result.ok && (entry.id === undefined || !isTerminal)) return "stop";
@@ -426,7 +432,7 @@ export class ResponseQueue {
         removeTrackedDbIdOnSuccess: false,
         nextPage:
           result.ok && nextPageId !== undefined && state.responseId
-            ? { id: nextPageId, responseId: state.responseId }
+            ? { id: nextPageId, responseId: state.responseId, ownerUnproven }
             : undefined,
       }
     );
@@ -510,6 +516,7 @@ export class ResponseQueue {
 
   private handleSuccessfulResponse(responseUpdate: TResponseUpdate, quotaFullResponse?: TQuotaFullResponse) {
     if (responseUpdate.finished) {
+      this.acknowledgeFinishedResponse();
       this.config.onResponseSendingFinished?.();
     }
 
@@ -520,6 +527,11 @@ export class ResponseQueue {
     }
 
     this.processQueueInBackground("Failed to process next queued response");
+  }
+
+  private acknowledgeFinishedResponse() {
+    const { responseId, responseOwnerUnproven } = this.surveyState;
+    if (responseId && !responseOwnerUnproven) this.config.onFinishedResponseAcknowledged?.(responseId);
   }
 
   private handleFailedResponse(
@@ -542,7 +554,8 @@ export class ResponseQueue {
 
   async sendResponse(
     responseUpdate: TResponseUpdate,
-    state = this.surveyState
+    state = this.surveyState,
+    { acknowledgeFinished = true }: { acknowledgeFinished?: boolean } = {}
   ): Promise<Result<boolean | TQuotaFullResponse, ApiErrorResponse>> {
     try {
       let response;
@@ -581,10 +594,18 @@ export class ResponseQueue {
         }
 
         state.updateResponseId(response.data.id);
+        // A response created for a page whose owner is unproven stays unproven for every later save.
+        state.responseOwnerUnproven = !acknowledgeFinished;
         state.disableBootstrapResponseCreate();
         if (state === this.surveyState) {
-          this.config.onResponseCreated?.(response.data.id);
+          this.config.onResponseCreated?.(response.data.id, {
+            ownerUnproven: state.responseOwnerUnproven,
+            displayId: state.displayId,
+          });
           this.config.setSurveyState?.(state);
+          // A bootstrap create sends the accumulated `finished`, which can be true while this
+          // update's own flag is false: the server has then accepted the finished write.
+          if (acknowledgeFinished && createPayload.finished) this.acknowledgeFinishedResponse();
         }
       }
 
