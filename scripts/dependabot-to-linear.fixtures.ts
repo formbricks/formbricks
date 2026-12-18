@@ -139,7 +139,7 @@ const ticketIndexPage = (tickets: NonNullable<Stub["tickets"]>, query: string, v
 
 const backportPage = (backports: Backport[][], failBackports: boolean, query: string, variables: Vars) => {
   if (!query.includes("includeArchived: true")) throw new Error("backport read skips archived tickets");
-  // An archived open backport reads as canceled: a query that stops selecting it would read it as open.
+  // An archived open backport is ignored: a query that stops selecting archivedAt would read it as open.
   if (!query.includes(" archivedAt ")) throw new Error("backport read does not select archivedAt");
   if (failBackports) return json({ errors: [{ message: "backports boom" }] });
   const page = variables.after ? Number(variables.after) : 0;

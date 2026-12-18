@@ -5,6 +5,7 @@ import { titlePrefixFor } from "./dependabot-repos.mjs";
 import {
   LINEAR_TODO_STATE_ID,
   PRIORITY_BY_SEVERITY,
+  annotate,
   createIssue,
   findLabelIds,
   resolveDoneStateId,
@@ -127,8 +128,8 @@ async function closeCleanBackports(linearKey, openFound, group, ctx) {
   for (const { ticket, covers } of openFound) {
     const unchecked = [...covers].filter((ref) => !ctx.checkedClean.has(ref));
     if (unchecked.length > 0) {
-      console.log(
-        `::warning::${ticket.identifier} kept open: ${group.branch} is clean for ${group.pkg}, but it also covers ${unchecked.join(", ")}, not checked clean this run. Close it by hand if that needs no backport.`
+      annotate(
+        `${ticket.identifier} kept open: ${group.branch} is clean for ${group.pkg}, but it also covers ${unchecked.join(", ")}, not checked clean this run. Close it by hand if that needs no backport.`
       );
       continue;
     }
@@ -169,7 +170,7 @@ export async function syncBackport(linearKey, group, ctx) {
     // One open backport per package and line carries the bump; if its fix misses an alert it does not
     // list, that alert gets its own backport once this one closes.
     if (unlisted.length > 0)
-      console.log(`::warning::${open.identifier} holds ${unlisted.join(", ")} too, which it does not list`);
+      annotate(`${open.identifier} holds ${unlisted.join(", ")} too, which it does not list`);
     hold(group.holds, `backport ${open.identifier}`);
     return;
   }

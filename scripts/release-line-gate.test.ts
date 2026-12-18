@@ -46,7 +46,14 @@ describe("isInVulnerableRange", () => {
     // A partial bound covers the whole major or minor in npm's reading: unknown, never "clean".
     expect(isInVulnerableRange("7.0.6", "<= 7")).toBeNull();
     expect(isInVulnerableRange("7.0.6", ">= 6.0.0, <= 7.x")).toBeNull();
-    expect(isInVulnerableRange("7.0.6", "< 7.1")).toBeNull();
+    expect(isInVulnerableRange("7.0.6", "> 7")).toBeNull();
+    expect(isInVulnerableRange("7.0.6", "< 7.x")).toBeNull();
+  });
+
+  test("a partial bound on < or >= is padded with zeros, which is exact for those two", () => {
+    expect(isInVulnerableRange("7.0.6", "< 7.1")).toBe(true);
+    expect(isInVulnerableRange("16.0.0", ">= 13.0, < 14.2.30")).toBe(false);
+    expect(isInVulnerableRange("14.0.0", ">= 0, < 15.3.0")).toBe(true);
     expect(isInVulnerableRange("latest", "< 7.1.0")).toBeNull();
   });
 

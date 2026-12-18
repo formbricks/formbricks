@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { linearRequest, loadBackportTickets, resolveDoneStateId } from "./linear-issues.mjs";
+import { annotate, linearRequest, loadBackportTickets, resolveDoneStateId } from "./linear-issues.mjs";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -119,4 +119,30 @@ test("closing never falls back to a canceled state, which the gate reads as a pe
     vi.fn(async () => reply({ data: { team: { states: { nodes: states } } } }))
   );
   await expect(resolveDoneStateId("key")).rejects.toThrow("No completed workflow state");
+});
+
+test("a warning escapes text from Linear, so a newline in it cannot start a workflow command", () => {
+  const log = vi.spyOn(console, "log").mockImplementation(() => {});
+  annotate("ENG-1 is archived while Todo\n::error::x 100%");
+  expect(log).toHaveBeenCalledWith("::warning::ENG-1 is archived while Todo%0A::error::x 100%25");
+});
+
+test("an archived open backport is left out, and warned about once per run", async () => {
+  const archived = {
+    id: "a1",
+    identifier: "ENG-9",
+    title: "Backport to release/6.2: x",
+    archivedAt: "2026-12-01",
+    state: { name: "Todo", type: "unstarted" },
+  };
+  const page = { data: { issues: { nodes: [archived], pageInfo: { hasNextPage: false, endCursor: null } } } };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => reply(page))
+  );
+  const log = vi.spyOn(console, "log").mockImplementation(() => {});
+
+  expect(await loadBackportTickets("key")).toEqual([]);
+  expect(await loadBackportTickets("key")).toEqual([]);
+  expect(log.mock.calls.filter(([line]) => String(line).startsWith("::warning::ENG-9"))).toHaveLength(1);
 });

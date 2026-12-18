@@ -144,6 +144,16 @@ async function loadTicketIndex(apiKey, stem) {
 // ticket, and it is no decision either, so a line that is still vulnerable gets a new backport. Only a
 // cancel records "leave the line as it is"; an archive may come from Linear itself.
 const isArchivedOpen = (ticket) => Boolean(ticket.archivedAt) && !isClosedState(ticket.state);
+// Every repository reads the backports again; one warning per ticket per run is enough (GitHub shows ten
+// warning annotations per step, and repeats would push out the others).
+const warnedArchived = new Set();
+
+// A GitHub Actions warning annotation. Text from Linear (identifiers, state names) is escaped as the
+// workflow-command format asks, so a newline in it cannot start a command of its own.
+const annotate = (message) =>
+  console.log(
+    `::warning::${String(message).replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A")}`
+  );
 
 async function loadBackportTickets(apiKey) {
   const tickets = [];
@@ -163,7 +173,10 @@ async function loadBackportTickets(apiKey) {
     // `includeArchived` also returns deleted tickets; a deleted backport decides nothing.
     for (const ticket of data.issues.nodes.filter((node) => !node.trashed)) {
       if (!isArchivedOpen(ticket)) tickets.push(ticket);
-      else console.log(`::warning::${ticket.identifier} is archived while ${ticket.state.name}; ignored`);
+      else if (!warnedArchived.has(ticket.id)) {
+        warnedArchived.add(ticket.id);
+        annotate(`${ticket.identifier} is archived while ${ticket.state.name}; ignored`);
+      }
     }
     after = nextCursor(data.issues.pageInfo, page++, "backport tickets");
   } while (after);
@@ -278,6 +291,7 @@ export {
   LINEAR_TRIAGE_STATE_ID,
   LINEAR_TODO_STATE_ID,
   PRIORITY_BY_SEVERITY,
+  annotate,
   linearRequest,
   loadTicketIndex,
   loadBackportTickets,
