@@ -7,6 +7,7 @@ import {
   createSegment,
   deleteSegment,
   getContactAttributeKeyValues,
+  getSegment,
   listSegmentFilterSurveys,
   resetSurveySegment,
   updateSegment,
@@ -40,6 +41,14 @@ describe("segments API client", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  test("GETs a segment as the edit modal opens it, naming the workspace, with dates (ENG-7539)", async () => {
+    routeFetch({
+      [`GET /api/internal/segments/${SEGMENT_ID}?workspaceId=${WORKSPACE_ID}`]: [json({ data: resource })],
+    });
+
+    expect(await getSegment(SEGMENT_ID, WORKSPACE_ID)).toEqual(segment);
   });
 
   test("POSTs a segment, leaving out an empty survey id, and answers it with dates", async () => {

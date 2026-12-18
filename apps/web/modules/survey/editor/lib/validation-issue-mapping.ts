@@ -1,6 +1,11 @@
 import { TFunction } from "i18next";
 import { getLanguageLabel } from "@formbricks/i18n-utils/utils";
-import { TSurvey, type TSurveyRefinementOptions, ZSurvey, getZSurvey } from "@formbricks/types/surveys/types";
+import {
+  TSurvey,
+  type TSurveyRefinementOptions,
+  ZSurveyWithEditedSegment,
+  getZSurveyWithEditedSegment,
+} from "@formbricks/types/surveys/types";
 import { withPageDates } from "@/modules/survey/editor/lib/survey-dates";
 import { describeCodeIssueAtPath } from "./code-messages";
 import { isConditionalLogicMessage, toFlowTabMessage, withoutFlowPrefix } from "./flow-error-message";
@@ -402,7 +407,9 @@ const isRepeatedShowIf = (found: TEditorIssue, kept: TEditorIssue[]): boolean =>
 
 /**
  * Everything the survey schema objects to, in the editor's words. `isStoredCtaUrl` names the CTA URLs the
- * stored survey already holds, which the save keeps (ENG-2586).
+ * stored survey already holds, which the save keeps (ENG-2586). ENG-7539: the segment's filters are read
+ * as the editor holds them (`ZSurveyWithEditedSegment`): a locked rule may name no survey this viewer sees,
+ * and the save puts the hidden ones back.
  */
 export const getSchemaIssues = (
   survey: TSurvey,
@@ -410,7 +417,7 @@ export const getSchemaIssues = (
   locale: string,
   isStoredCtaUrl?: TSurveyRefinementOptions["isStoredCtaUrl"]
 ): TEditorIssue[] => {
-  const schema = isStoredCtaUrl ? getZSurvey({ isStoredCtaUrl }) : ZSurvey;
+  const schema = isStoredCtaUrl ? getZSurveyWithEditedSegment({ isStoredCtaUrl }) : ZSurveyWithEditedSegment;
   const parsed = schema.safeParse(withPageDates(survey));
   if (parsed.success) return [];
 
