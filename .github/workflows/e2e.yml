@@ -23,9 +23,9 @@ permissions:
 jobs:
   build:
     name: Run E2E Tests
-    # Forks stay on GitHub (no third-party access or paid minutes). Playwright uses one worker per CPU.
-    # E2E_RUNNER overrides the default for non-fork runs. Set it to ubuntu-24.04 to use GitHub-hosted runners.
-    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || vars.E2E_RUNNER || 'blacksmith-8vcpu-ubuntu-2404' }}
+    # Forks always use GitHub-hosted runners. For other runs, set E2E_RUNNER to
+    # blacksmith-8vcpu-ubuntu-2404 to roll back. Playwright defaults to one worker per CPU.
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || vars.E2E_RUNNER || 'ubuntu-24.04' }}
     # Let the 12-minute build and 15-minute suite hit their named deadlines first.
     # Run 31169882088 measured 122s of additional setup on a GitHub-hosted runner.
     timeout-minutes: 30
