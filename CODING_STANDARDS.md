@@ -374,11 +374,9 @@ Principles:
 - Confidence over coverage. Test behavior and outcomes; avoid brittle implementation-detail tests.
 - Prove a behavior at the cheapest level that can fail on it. An E2E test is not a stronger unit test; it
   has a different subject — the journey, not the logic.
-- **Every E2E test runs on every full-suite PR.** In December 2026, 37 green Blacksmith jobs
-  had a median runtime of 10m06s, including 3m15s in Playwright. The same 152 tests on a
-  [GitHub-hosted runner with cached packages](https://github.com/formbricks/formbricks/actions/runs/50323754878)
-  took 17m39s in one trial, including 6m53s in Playwright and 23 browser-minutes across workers.
-  A long test can delay the whole PR. Weigh that cost before adding one.
+- **A slow E2E test can delay every PR.** In December 2026 the full suite took 10m06s on Blacksmith
+  (median of 37 green jobs) and [17m39s in a GitHub-hosted trial](https://github.com/formbricks/formbricks/actions/runs/50323754878).
+  Weigh that cost before adding a test.
 
 Which level, concretely:
 

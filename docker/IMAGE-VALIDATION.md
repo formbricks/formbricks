@@ -50,8 +50,8 @@ the existing ECR push role for cloud builds or a `packages: write` token for GHC
 plus the Sentry upload token when configured. These credentials are not limited
 to candidate tags; they can also update release or deployment tags. The workflow
 gates normal promotion, but those gates are not an IAM restriction on the builder.
-`harden-runner` does not run on these Blacksmith VMs. This extends trust in
-Blacksmith beyond the existing E2E workload and must be considered at cutover.
+`harden-runner` does not run on these Blacksmith VMs. Consider this
+trust in Blacksmith at cutover regardless of which runner hosts E2E tests.
 Preparation receives only a Sentry-presence flag; the actual token is used by
 the build job. PR validation uses public disposable fixtures and no publish credentials.
 
