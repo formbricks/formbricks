@@ -19,6 +19,11 @@ const toApiError = (refusal: TDirectoryContactWriteRefusal): ApiErrorResponseV2 
         type: "bad_request",
         details: [{ field: "attributes", issue: `${refusal.key} attribute is required` }],
       };
+    case "identity_too_long":
+      return {
+        type: "bad_request",
+        details: [{ field: `attributes.${refusal.key}`, issue: refusal.message }],
+      };
     case "value_taken":
       return {
         type: "conflict",

@@ -126,6 +126,7 @@ export type TContactCSVRecords = z.infer<typeof ZContactCSVRecords>;
 /** CSV rows for a directory: each row has the identity column, filled and unique, and userIds are unique. */
 export const getContactCSVUploadSchema = (identityKey: TContactDirectoryMatchingKey) =>
   ZContactCSVRecords.superRefine((data, ctx) => {
+    // Identity length depends on which stored contact the row matches.
     for (const record of data) {
       if (!Object.keys(record).includes(identityKey)) {
         ctx.addIssue({

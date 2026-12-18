@@ -15,6 +15,7 @@ import {
   removeCustomCss,
   syncCustomCssNonce,
 } from "@/lib/custom-css";
+import { setDateFnsLocaleBaseUrl } from "@/lib/date-fns-locale-loader";
 import { getI18nLanguage } from "@/lib/i18n-utils";
 import { setLocaleBaseUrl } from "@/lib/i18n.config";
 import { getPreviewPortalContainer } from "@/lib/preview-boundary";
@@ -70,6 +71,8 @@ export const renderSurvey = (hostProps: SurveyContainerProps) => {
 
   // Where the on-demand locale bundles live, beside the renderer itself.
   setLocaleBaseUrl(appUrl);
+  // And the date question's date-fns locale, loaded with the survey language's strings.
+  setDateFnsLocaleBaseUrl(appUrl);
   // And the typed-signature font, fetched only if a respondent opens a Signature's Type tab.
   setFontBaseUrl(appUrl);
 

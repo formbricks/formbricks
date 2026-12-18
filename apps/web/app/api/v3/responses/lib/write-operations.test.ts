@@ -6,8 +6,10 @@ import { can } from "@/lib/authorization";
 import { createV3Response, updateV3Response } from "./operations";
 
 // Exercise response writes with an authorized actor; denial behavior is covered in visibility.test.ts.
-vi.mock("@/lib/authzed/scope-readiness", () => ({ isSurveyVisibilityReady: vi.fn(async () => false) }));
-vi.mock("@/lib/authorization", () => ({ can: vi.fn(async () => true) }));
+vi.mock("@/lib/authzed/scope-readiness", () => ({
+  isSurveyVisibilityReady: vi.fn(() => Promise.resolve(false)),
+}));
+vi.mock("@/lib/authorization", () => ({ can: vi.fn(() => Promise.resolve(true)) }));
 vi.mock("server-only", () => ({}));
 vi.mock("node:crypto", async (importOriginal) => await importOriginal<typeof import("node:crypto")>());
 vi.mock("crypto", async (importOriginal) => await importOriginal<typeof import("crypto")>());
@@ -41,7 +43,7 @@ vi.mock("@/app/api/v3/lib/auth", () => ({
   getV3AuthorizationActor: () => ({ type: "apiKey", id: "key" }),
 }));
 vi.mock("@/modules/api/lib/validation", () => ({ validateResponseData: mockValidateResponseData }));
-vi.mock("@/lib/workspace/service", () => ({ getWorkspaceLegacyStoragePrefixes: async () => [] }));
+vi.mock("@/lib/workspace/service", () => ({ getWorkspaceLegacyStoragePrefixes: () => Promise.resolve([]) }));
 vi.mock("./serializers", () => ({
   createV3ResponseSerializer: () => ({ toResource: mockToResource, toListItem: vi.fn() }),
 }));
@@ -131,8 +133,8 @@ describe("createV3Response — authorization", () => {
     // The foreign case must build its 403 through the real rejection path, not through the same
     // object the missing branch constructs — otherwise this asserts the mock rather than the code.
     mockGetSurveyForWrite.mockResolvedValueOnce(survey({ workspaceId: "clws000000000000000000002" }));
-    mockRequireAccess.mockImplementationOnce(async (_auth, _ws, _perm, requestId, instance) =>
-      problemForbidden(requestId, "You are not authorized to access this resource", instance)
+    mockRequireAccess.mockImplementationOnce((_auth, _ws, _perm, requestId, instance) =>
+      Promise.resolve(problemForbidden(requestId, "You are not authorized to access this resource", instance))
     );
     const foreign = await createV3Response({
       ...params,
@@ -203,12 +205,13 @@ describe("createV3Response — the happy path and its side effects", () => {
 
   test("the pipeline is dispatched after the write, never before", async () => {
     const order: string[] = [];
-    mockCreate.mockImplementationOnce(async () => {
+    mockCreate.mockImplementationOnce(() => {
       order.push("write");
-      return { ok: true, responseId: RESPONSE_ID };
+      return Promise.resolve({ ok: true, responseId: RESPONSE_ID });
     });
-    mockDispatch.mockImplementationOnce(async () => {
+    mockDispatch.mockImplementationOnce(() => {
       order.push("dispatch");
+      return Promise.resolve();
     });
 
     await createV3Response({ ...params, body: { surveyId: SURVEY_ID, finished: true, data: {} } });

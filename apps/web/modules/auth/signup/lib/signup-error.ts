@@ -23,7 +23,7 @@ export const getSignupErrorPlacement = (
 ): TSignupErrorPlacement => {
   switch (errorCode) {
     case SIGNUP_EMAIL_DOMAIN_BLOCKED_ERROR_CODE:
-      return { field: "email", message: t("auth.signup.company_email_required") };
+      return { field: "email", message: t("auth.signup.email_domain_not_allowed") };
     case PASSWORD_COMPROMISED_ERROR_CODE:
       return { field: "password", message: t("auth.password_compromised") };
     case SETUP_TOKEN_INVALID_ERROR_CODE:
