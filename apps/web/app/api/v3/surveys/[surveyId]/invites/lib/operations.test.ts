@@ -141,11 +141,13 @@ const json = async (response: Response) => ({ status: response.status, body: awa
 beforeEach(() => {
   vi.clearAllMocks();
   grant("workspace.read", "workspace.write", "survey.response_read", "survey.write");
-  vi.mocked(can).mockImplementation(async (_actor, action) => granted.has(action));
-  vi.mocked(requireV3WorkspaceAccess).mockImplementation(async (_auth, workspaceId, level) =>
-    granted.has(level === "read" ? "workspace.read" : "workspace.write")
-      ? { workspaceId, organizationId: "org_1" }
-      : Response.json({ status: 403 }, { status: 403 })
+  vi.mocked(can).mockImplementation((_actor, action) => Promise.resolve(granted.has(action)));
+  vi.mocked(requireV3WorkspaceAccess).mockImplementation((_auth, workspaceId, level) =>
+    Promise.resolve(
+      granted.has(level === "read" ? "workspace.read" : "workspace.write")
+        ? { workspaceId, organizationId: "org_1" }
+        : Response.json({ status: 403 }, { status: 403 })
+    )
   );
   vi.mocked(getSurveyInviteSurvey).mockResolvedValue(SURVEY);
   vi.mocked(applyRateLimit).mockResolvedValue(undefined as never);

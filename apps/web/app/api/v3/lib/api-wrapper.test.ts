@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { z } from "zod";
 import { ResourceNotFoundError, TooManyRequestsError } from "@formbricks/types/errors";
-import { SAME_ORIGIN_HEADERS } from "@/app/api/v3/lib/test-utils";
+import { SAME_ORIGIN_HEADERS, okResponse } from "@/app/api/v3/lib/test-utils";
 import { reportApiError } from "@/app/lib/api/api-error-reporter";
 import { ConcurrencyLimiter } from "@/app/lib/api/concurrency-limiter";
 import { DEFAULT_REQUEST_BODY_LIMIT_BYTES } from "@/app/lib/api/request-body";
@@ -17,7 +17,7 @@ const { mockAuthenticateRequest, mockGetSession } = vi.hoisted(() => ({
 }));
 
 const { mockQueueAuditEvent, mockBuildAuditLogBaseObject } = vi.hoisted(() => ({
-  mockQueueAuditEvent: vi.fn().mockImplementation(async () => undefined),
+  mockQueueAuditEvent: vi.fn(() => Promise.resolve()),
   mockBuildAuditLogBaseObject: vi.fn((action: string, targetType: string, apiUrl: string) => ({
     action,
     targetType,
@@ -86,7 +86,7 @@ describe("withV3ApiWrapper", () => {
       expires: "2026-01-01",
     });
 
-    const handler = vi.fn(async ({ auditLog }) => {
+    const handler = vi.fn(({ auditLog }) => {
       expect(auditLog).toEqual(
         expect.objectContaining({
           action: "deleted",
@@ -103,7 +103,7 @@ describe("withV3ApiWrapper", () => {
         auditLog.oldObject = { id: "survey_1" };
       }
 
-      return Response.json({ ok: true });
+      return okResponse();
     });
 
     const wrapped = withV3ApiWrapper({
@@ -151,12 +151,12 @@ describe("withV3ApiWrapper", () => {
       auth: "both",
       action: "deleted",
       targetType: "survey",
-      handler: async ({ auditLog }) => {
+      handler: ({ auditLog }) => {
         if (auditLog) {
           auditLog.targetId = "survey_2";
         }
 
-        return new Response("forbidden", { status: 403 });
+        return Promise.resolve(new Response("forbidden", { status: 403 }));
       },
     });
 
@@ -193,11 +193,11 @@ describe("withV3ApiWrapper", () => {
       expires: "2026-01-01",
     });
 
-    const handler = vi.fn(async ({ authentication, requestId, instance }) => {
+    const handler = vi.fn(({ authentication, requestId, instance }) => {
       expect(authentication).toMatchObject({ user: { id: "user_1" } });
       expect(requestId).toBe("req-1");
       expect(instance).toBe("/api/v3/surveys");
-      return Response.json({ ok: true });
+      return okResponse();
     });
 
     const wrapped = withV3ApiWrapper({
@@ -228,7 +228,7 @@ describe("withV3ApiWrapper", () => {
       user: { id: "user_1", name: "Test", email: "t@example.com" },
       expires: "2026-01-01",
     });
-    const wrapped = withV3ApiWrapper({ auth: "session", handler: async () => Response.json({ ok: true }) });
+    const wrapped = withV3ApiWrapper({ auth: "session", handler: okResponse });
 
     const response = await wrapped(new NextRequest("http://localhost/api/internal/tags"), {});
 
@@ -263,9 +263,9 @@ describe("withV3ApiWrapper", () => {
       workspacePermissions: [],
     });
 
-    const handler = vi.fn(async ({ authentication }) => {
+    const handler = vi.fn(({ authentication }) => {
       expect(authentication).toMatchObject({ apiKeyId: "key_1" });
-      return Response.json({ ok: true });
+      return okResponse();
     });
 
     const wrapped = withV3ApiWrapper({
@@ -303,9 +303,9 @@ describe("withV3ApiWrapper", () => {
 
     const wrapped = withV3ApiWrapper({
       auth: "both",
-      handler: async ({ authentication }) => {
+      handler: ({ authentication }) => {
         expect(authentication).toMatchObject({ apiKeyId: "key_2" });
-        return Response.json({ ok: true });
+        return okResponse();
       },
     });
 
@@ -326,7 +326,7 @@ describe("withV3ApiWrapper", () => {
 
     const wrapped = withV3ApiWrapper({
       auth: "both",
-      handler: vi.fn(async () => Response.json({ ok: true })),
+      handler: vi.fn(okResponse),
     });
 
     const response = await wrapped(
@@ -352,9 +352,9 @@ describe("withV3ApiWrapper", () => {
       workspacePermissions: [],
     });
 
-    const handler = vi.fn(async ({ authentication }) => {
+    const handler = vi.fn(({ authentication }) => {
       expect(authentication).toMatchObject({ apiKeyId: "key_org", workspacePermissions: [] });
-      return Response.json({ ok: true });
+      return okResponse();
     });
 
     const wrapped = withV3ApiWrapper({
@@ -379,7 +379,7 @@ describe("withV3ApiWrapper", () => {
   });
 
   test("returns 401 problem response when authentication is required but missing", async () => {
-    const handler = vi.fn(async () => Response.json({ ok: true }));
+    const handler = vi.fn(okResponse);
     const wrapped = withV3ApiWrapper({
       auth: "both",
       handler,
@@ -408,7 +408,7 @@ describe("withV3ApiWrapper", () => {
   test("a 401 on a bearer-accepting route carries the challenge", async () => {
     const wrapped = withV3ApiWrapper({
       auth: "both",
-      handler: vi.fn(async () => Response.json({ ok: true })),
+      handler: vi.fn(okResponse),
     });
 
     const response = await wrapped(new NextRequest("http://localhost/api/v3/surveys"), {});
@@ -421,7 +421,7 @@ describe("withV3ApiWrapper", () => {
     mockGetSession.mockResolvedValue(null);
     const wrapped = withV3ApiWrapper({
       auth: "session",
-      handler: vi.fn(async () => Response.json({ ok: true })),
+      handler: vi.fn(okResponse),
     });
 
     const response = await wrapped(new NextRequest("http://localhost/api/v3/tags"), {});
@@ -436,7 +436,7 @@ describe("withV3ApiWrapper", () => {
       expires: "2026-01-01",
     });
 
-    const handler = vi.fn(async () => Response.json({ ok: true }));
+    const handler = vi.fn(okResponse);
     const wrapped = withV3ApiWrapper({
       auth: "both",
       schemas: {
@@ -471,20 +471,22 @@ describe("withV3ApiWrapper", () => {
   });
 
   test("parses body, repeated query params, and async route params", async () => {
-    const handler = vi.fn(async ({ parsedInput }) => {
+    const handler = vi.fn(({ parsedInput }) => {
       expect(parsedInput).toEqual({
         body: { name: "Survey API" },
         query: { tag: ["a", "b"] },
         params: { workspaceId: "ws_123" },
       });
 
-      return Response.json(
-        { ok: true },
-        {
-          headers: {
-            "X-Request-Id": "handler-request-id",
-          },
-        }
+      return Promise.resolve(
+        Response.json(
+          { ok: true },
+          {
+            headers: {
+              "X-Request-Id": "handler-request-id",
+            },
+          }
+        )
       );
     });
 
@@ -523,7 +525,7 @@ describe("withV3ApiWrapper", () => {
   });
 
   test("returns 400 problem response for malformed JSON input", async () => {
-    const handler = vi.fn(async () => Response.json({ ok: true }));
+    const handler = vi.fn(okResponse);
     const wrapped = withV3ApiWrapper({
       auth: "none",
       schemas: {
@@ -566,7 +568,7 @@ describe("withV3ApiWrapper", () => {
   });
 
   test("returns 413 problem response for oversized JSON input", async () => {
-    const handler = vi.fn(async () => Response.json({ ok: true }));
+    const handler = vi.fn(okResponse);
     const wrapped = withV3ApiWrapper({
       auth: "none",
       schemas: {
@@ -605,7 +607,7 @@ describe("withV3ApiWrapper", () => {
   });
 
   test("returns 400 problem response for invalid route params", async () => {
-    const handler = vi.fn(async () => Response.json({ ok: true }));
+    const handler = vi.fn(okResponse);
     const wrapped = withV3ApiWrapper({
       auth: "none",
       schemas: {
@@ -631,7 +633,7 @@ describe("withV3ApiWrapper", () => {
   });
 
   test("preserves machine-readable validation metadata from Zod issues", async () => {
-    const handler = vi.fn(async () => Response.json({ ok: true }));
+    const handler = vi.fn(okResponse);
     const wrapped = withV3ApiWrapper({
       auth: "none",
       schemas: {
@@ -678,7 +680,7 @@ describe("withV3ApiWrapper", () => {
 
     const wrapped = withV3ApiWrapper({
       auth: "both",
-      handler: async () => Response.json({ ok: true }),
+      handler: okResponse,
     });
 
     const response = await wrapped(new NextRequest("http://localhost/api/v3/surveys"), {});
@@ -697,7 +699,7 @@ describe("withV3ApiWrapper", () => {
     });
     vi.mocked(applyRateLimit).mockRejectedValueOnce(new TooManyRequestsError("Too many requests", 60));
 
-    const handler = vi.fn(async () => Response.json({ ok: true }));
+    const handler = vi.fn(okResponse);
     const wrapped = withV3ApiWrapper({
       auth: "both",
       schemas: {
@@ -731,9 +733,7 @@ describe("withV3ApiWrapper", () => {
 
     const wrapped = withV3ApiWrapper({
       auth: "both",
-      handler: async () => {
-        throw new Error("boom");
-      },
+      handler: () => Promise.reject(new Error("boom")),
     });
 
     const response = await wrapped(
@@ -760,9 +760,7 @@ describe("withV3ApiWrapper", () => {
 
     const wrapped = withV3ApiWrapper({
       auth: "both",
-      handler: async () => {
-        throw new ResourceNotFoundError("Survey", "survey_secret");
-      },
+      handler: () => Promise.reject(new ResourceNotFoundError("Survey", "survey_secret")),
     });
 
     const response = await wrapped(
@@ -787,9 +785,7 @@ describe("withV3ApiWrapper", () => {
       auth: "both",
       action: "created",
       targetType: "survey",
-      handler: async () => {
-        throw new Error("boom");
-      },
+      handler: () => Promise.reject(new Error("boom")),
     });
 
     await wrapped(
@@ -827,7 +823,7 @@ describe("cross-origin protection (ENG-3380, ENG-3984)", () => {
     new NextRequest("http://localhost/api/internal/things", { method, headers });
 
   test("lets a server call an allowCrossOrigin pre-login route with no Origin, as a webhook sender does", async () => {
-    const handler = vi.fn(async () => Response.json({ ok: true }));
+    const handler = vi.fn(okResponse);
     const wrapped = withV3ApiWrapper({ auth: "none", allowCrossOrigin: true, rateLimit: false, handler });
 
     const response = await wrapped(write({}), {});
@@ -840,13 +836,13 @@ describe("cross-origin protection (ENG-3380, ENG-3984)", () => {
     "refuses allowCrossOrigin on an auth: %s route when the module loads",
     (auth) => {
       expect(() =>
-        withV3ApiWrapper({ auth, allowCrossOrigin: true, handler: async () => Response.json({}) })
+        withV3ApiWrapper({ auth, allowCrossOrigin: true, handler: () => Promise.resolve(Response.json({})) })
       ).toThrow("allowCrossOrigin is only for auth");
     }
   );
 
   test("refuses a cross-site pre-login write before reading its body, however large", async () => {
-    const handler = vi.fn(async () => Response.json({ ok: true }));
+    const handler = vi.fn(okResponse);
     let bodyRead = false;
     const request = new NextRequest("http://localhost/api/internal/password-resets", {
       method: "POST",
@@ -882,7 +878,7 @@ describe("cross-origin protection (ENG-3380, ENG-3984)", () => {
     async (_label, headers) => {
       const { applyRateLimit } = await import("@/modules/core/rate-limit/helpers");
       mockGetSession.mockResolvedValue(SESSION);
-      const handler = vi.fn(async () => Response.json({ ok: true }));
+      const handler = vi.fn(okResponse);
       const wrapped = withV3ApiWrapper({ auth: "session", action: "deleted", targetType: "survey", handler });
 
       const response = await wrapped(write({ "x-request-id": "req-csrf", ...headers }), {});
@@ -903,7 +899,7 @@ describe("cross-origin protection (ENG-3380, ENG-3984)", () => {
 
   test("lets a same-origin session write through", async () => {
     mockGetSession.mockResolvedValue(SESSION);
-    const handler = vi.fn(async () => Response.json({ ok: true }));
+    const handler = vi.fn(okResponse);
     const wrapped = withV3ApiWrapper({ auth: "session", handler });
 
     const response = await wrapped(write(SAME_ORIGIN_HEADERS), {});
@@ -914,7 +910,7 @@ describe("cross-origin protection (ENG-3380, ENG-3984)", () => {
 
   test("lets a session read through with no browser headers at all", async () => {
     mockGetSession.mockResolvedValue(SESSION);
-    const handler = vi.fn(async () => Response.json({ ok: true }));
+    const handler = vi.fn(okResponse);
     const wrapped = withV3ApiWrapper({ auth: "session", handler });
 
     const response = await wrapped(new NextRequest("http://localhost/api/internal/things"), {});
@@ -924,7 +920,7 @@ describe("cross-origin protection (ENG-3380, ENG-3984)", () => {
 
   test("applies to a session caller on a route that also takes API keys", async () => {
     mockGetSession.mockResolvedValue(SESSION);
-    const handler = vi.fn(async () => Response.json({ ok: true }));
+    const handler = vi.fn(okResponse);
     const wrapped = withV3ApiWrapper({ auth: "both", handler });
 
     const response = await wrapped(write({ "sec-fetch-site": "cross-site" }, "PATCH"), {});
@@ -940,7 +936,7 @@ describe("cross-origin protection (ENG-3380, ENG-3984)", () => {
       organizationId: "org_1",
       workspacePermissions: [],
     });
-    const handler = vi.fn(async () => Response.json({ ok: true }));
+    const handler = vi.fn(okResponse);
     const wrapped = withV3ApiWrapper({ auth: "both", handler });
 
     const response = await wrapped(write({ "x-api-key": "fbk_test" }, "DELETE"), {});
@@ -950,7 +946,7 @@ describe("cross-origin protection (ENG-3380, ENG-3984)", () => {
   });
 
   test("applies to unauthenticated pre-login routes too (login CSRF)", async () => {
-    const handler = vi.fn(async () => Response.json({ ok: true }));
+    const handler = vi.fn(okResponse);
     const wrapped = withV3ApiWrapper({ auth: "none", handler });
 
     const refused = await wrapped(write({ "sec-fetch-site": "cross-site" }), {});
@@ -962,7 +958,7 @@ describe("cross-origin protection (ENG-3380, ENG-3984)", () => {
   });
 
   test("still answers 401, not 403, when a session route gets no session at all", async () => {
-    const handler = vi.fn(async () => Response.json({ ok: true }));
+    const handler = vi.fn(okResponse);
     const wrapped = withV3ApiWrapper({ auth: "session", handler });
 
     const response = await wrapped(write({ "sec-fetch-site": "cross-site" }), {});
@@ -987,7 +983,7 @@ describe("5xx reporting", () => {
   test("reports a 500 the handler returned rather than threw", async () => {
     const route = withV3ApiWrapper({
       auth: "session",
-      handler: async () => Response.json({ title: "Internal Server Error" }, { status: 500 }),
+      handler: () => Promise.resolve(Response.json({ title: "Internal Server Error" }, { status: 500 })),
     });
 
     const response = await route(new NextRequest("http://localhost/api/v3/things"), {});
@@ -1005,9 +1001,7 @@ describe("5xx reporting", () => {
     const boom = new Error("kaboom");
     const route = withV3ApiWrapper({
       auth: "session",
-      handler: async () => {
-        throw boom;
-      },
+      handler: () => Promise.reject(boom),
     });
 
     const response = await route(new NextRequest("http://localhost/api/v3/things"), {});
@@ -1030,7 +1024,7 @@ describe("5xx reporting", () => {
   ])("stays silent on %s — Sentry is for 5xx only", async (_label, status) => {
     const route = withV3ApiWrapper({
       auth: "session",
-      handler: async () => new Response(null, { status }),
+      handler: () => Promise.resolve(new Response(null, { status })),
     });
 
     await route(new NextRequest("http://localhost/api/v3/things"), {});
@@ -1045,7 +1039,7 @@ describe("5xx reporting", () => {
   test("still reports a 502 — an outage is a fault, unlike a 503", async () => {
     const route = withV3ApiWrapper({
       auth: "session",
-      handler: async () => Response.json({ title: "Bad Gateway" }, { status: 502 }),
+      handler: () => Promise.resolve(Response.json({ title: "Bad Gateway" }, { status: 502 })),
     });
 
     await route(new NextRequest("http://localhost/api/v3/things"), {});
@@ -1062,7 +1056,7 @@ describe("5xx reporting", () => {
     const route = withV3ApiWrapper({
       auth: "session",
       // Deliberately 502, not 503: a 503 never reaches the reporter now, so this would assert nothing.
-      handler: async () => Response.json({ x: 1 }, { status: 502 }),
+      handler: () => Promise.resolve(Response.json({ x: 1 }, { status: 502 })),
     });
 
     const response = await route(new NextRequest("http://localhost/api/v3/things"), {});
@@ -1189,7 +1183,7 @@ describe("formatZodIssues — the unknown-key expansion", () => {
 describe("request array budget (ENG-3384)", () => {
   test("refuses an oversized array with one invalid_param before the body schema runs", async () => {
     let schemaRan = false;
-    const handler = vi.fn(async () => Response.json({ ok: true }));
+    const handler = vi.fn(okResponse);
     const wrapped = withV3ApiWrapper({
       auth: "none",
       schemas: {
@@ -1238,7 +1232,7 @@ describe("request array budget (ENG-3384)", () => {
     // has to hold on the raw text.
     const deep = `{"a":${"[".repeat(V3_REQUEST_MAX_DEPTH)}0${"]".repeat(V3_REQUEST_MAX_DEPTH)}}`;
     const parse = vi.spyOn(JSON, "parse");
-    const handler = vi.fn(async () => Response.json({ ok: true }));
+    const handler = vi.fn(okResponse);
 
     const response = await withV3ApiWrapper({ auth: "none", schemas: { body: z.unknown() }, handler })(
       new NextRequest("http://localhost/api/v3/surveys", {
@@ -1268,7 +1262,7 @@ describe("request array budget (ENG-3384)", () => {
   // the wrapper checks a clone and leaves the handler's stream intact.
   describe("a route without a body schema", () => {
     test("still refuses an oversized array before the handler reads the body", async () => {
-      const handler = vi.fn(async () => Response.json({ ok: true }));
+      const handler = vi.fn(okResponse);
 
       const response = await withV3ApiWrapper({ auth: "none", handler })(
         new NextRequest("http://localhost/api/v3/workflows", {
@@ -1289,7 +1283,7 @@ describe("request array budget (ENG-3384)", () => {
     });
 
     test("answers 413 to a body without content-length that exceeds the limit", async () => {
-      const handler = vi.fn(async () => Response.json({ ok: true }));
+      const handler = vi.fn(okResponse);
       const oversized = new TextEncoder().encode(`{"a":"${"x".repeat(DEFAULT_REQUEST_BODY_LIMIT_BYTES)}"}`);
 
       const response = await withV3ApiWrapper({ auth: "none", handler })(
@@ -1325,7 +1319,7 @@ describe("request array budget (ENG-3384)", () => {
     ])(
       "answers 413 to an over-limit body whose source never closes, and releases the source ($limitSeenIn)",
       async ({ contentLength, sent }) => {
-        const handler = vi.fn(async () => Response.json({ ok: true }));
+        const handler = vi.fn(okResponse);
         let sourceCancelled = false;
         // The source's shutdown stays pending until the test ends, so a 413 that waited on it never comes.
         let finishSourceShutdown = (): void => undefined;
@@ -1414,7 +1408,7 @@ describe("per-route array budget (arrayBudget)", () => {
       body: JSON.stringify(body),
     });
   const zeros = (length: number) => Array.from({ length }, () => 0);
-  const echo = vi.fn(async () => Response.json({ ok: true }));
+  const echo = vi.fn(okResponse);
   const withBudget = (schemas?: { body: z.ZodType }) =>
     withV3ApiWrapper({ auth: "none", schemas, arrayBudget: ROUTE_BUDGET, handler: echo });
 
@@ -1495,7 +1489,7 @@ describe("per-route array budget (arrayBudget)", () => {
     { maxItems: 10, maxTotalElements: Number.POSITIVE_INFINITY },
   ])("refuses to build a route with arrayBudget %o", (arrayBudget) => {
     expect(() =>
-      withV3ApiWrapper({ auth: "none", arrayBudget, handler: async () => new Response(null) })
+      withV3ApiWrapper({ auth: "none", arrayBudget, handler: () => Promise.resolve(new Response(null)) })
     ).toThrow(/arrayBudget\.\w+ must be a positive integer/);
   });
 });
@@ -1533,7 +1527,7 @@ describe("per-route body limit (bodyLimitBytes)", () => {
   });
 
   test("a route without bodyLimitBytes still caps a streamed body at the 2 MB default", async () => {
-    const handler = vi.fn(async () => Response.json({ ok: true }));
+    const handler = vi.fn(okResponse);
 
     const response = await declaredBodyRoute(handler)(
       streamedPost(jsonBodyOfSize(DEFAULT_REQUEST_BODY_LIMIT_BYTES + 1)),
@@ -1545,7 +1539,9 @@ describe("per-route body limit (bodyLimitBytes)", () => {
   });
 
   test("accepts a body above the default when the route allows it", async () => {
-    const handler = vi.fn(async ({ parsedInput }) => Response.json({ length: parsedInput.body.a.length }));
+    const handler = vi.fn(({ parsedInput }) =>
+      Promise.resolve(Response.json({ length: parsedInput.body.a.length }))
+    );
     const body = jsonBodyOfSize(DEFAULT_REQUEST_BODY_LIMIT_BYTES + 1024);
 
     const response = await declaredBodyRoute(handler, ROUTE_LIMIT)(streamedPost(body), {});
@@ -1555,7 +1551,7 @@ describe("per-route body limit (bodyLimitBytes)", () => {
   });
 
   test("refuses a streamed body one byte over the route's limit, naming that limit", async () => {
-    const handler = vi.fn(async () => Response.json({ ok: true }));
+    const handler = vi.fn(okResponse);
 
     const response = await declaredBodyRoute(handler, ROUTE_LIMIT)(
       streamedPost(jsonBodyOfSize(ROUTE_LIMIT + 1)),
@@ -1571,7 +1567,7 @@ describe("per-route body limit (bodyLimitBytes)", () => {
   });
 
   test("refuses from the Content-Length header before reading the body", async () => {
-    const handler = vi.fn(async () => Response.json({ ok: true }));
+    const handler = vi.fn(okResponse);
 
     const response = await declaredBodyRoute(handler, ROUTE_LIMIT)(
       new NextRequest("http://localhost/api/internal/surveys/import/stream", {
@@ -1610,7 +1606,7 @@ describe("per-route body limit (bodyLimitBytes)", () => {
     "refuses to build a route with bodyLimitBytes %s",
     (bodyLimitBytes) => {
       expect(() =>
-        withV3ApiWrapper({ auth: "none", bodyLimitBytes, handler: async () => new Response(null) })
+        withV3ApiWrapper({ auth: "none", bodyLimitBytes, handler: () => Promise.resolve(new Response(null)) })
       ).toThrow(/bodyLimitBytes must be a positive integer/);
     }
   );
@@ -1645,7 +1641,7 @@ describe("per-route concurrency limit", () => {
   test("answers 429 with Retry-After when the caller already holds its share, while others still get in", async () => {
     const limiter = new ConcurrencyLimiter(3, { maxPerKey: 1 });
     const mine = limiter.tryAcquire("user_1");
-    const handler = vi.fn(async () => Response.json({ ok: true }));
+    const handler = vi.fn(okResponse);
 
     const response = await limitedRoute(limiter, handler)(postJson('{"a":"x"}'), {});
 
@@ -1661,7 +1657,7 @@ describe("per-route concurrency limit", () => {
   test("takes no slot, and is never refused for one, when appliesTo says the request is cheap", async () => {
     const limiter = new ConcurrencyLimiter(1);
     const held = limiter.tryAcquire("someone_else");
-    const handler = vi.fn(async () => Response.json({ ok: true }));
+    const handler = vi.fn(okResponse);
     const route = withV3ApiWrapper({
       auth: "session",
       schemas: { body: z.object({ a: z.string() }) },
@@ -1688,7 +1684,7 @@ describe("per-route concurrency limit", () => {
   test("does not take a slot for an unauthenticated or rate-limited request", async () => {
     const { applyRateLimit } = await import("@/modules/core/rate-limit/helpers");
     const limiter = new ConcurrencyLimiter(1);
-    const route = limitedRoute(limiter, async () => Response.json({ ok: true }));
+    const route = limitedRoute(limiter, okResponse);
 
     mockGetSession.mockResolvedValueOnce(null);
     expect((await route(postJson('{"a":"x"}'), {})).status).toBe(401);
@@ -1707,10 +1703,7 @@ describe("per-route concurrency limit", () => {
     const held = limiter.tryAcquire("someone_else");
     vi.mocked(applyRateLimit).mockRejectedValueOnce(new TooManyRequestsError("slow down", 60));
 
-    const response = await limitedRoute(limiter, async () => Response.json({ ok: true }))(
-      postJson('{"a":"x"}'),
-      {}
-    );
+    const response = await limitedRoute(limiter, okResponse)(postJson('{"a":"x"}'), {});
 
     expect(response.status).toBe(429);
     await expect(response.json()).resolves.toMatchObject({ code: "too_many_requests" });
@@ -1719,7 +1712,7 @@ describe("per-route concurrency limit", () => {
 
   test("frees the slot after a plain response, and after a request that fails validation", async () => {
     const limiter = new ConcurrencyLimiter(1);
-    const route = limitedRoute(limiter, async () => Response.json({ ok: true }));
+    const route = limitedRoute(limiter, okResponse);
 
     const ok = await route(postJson('{"a":"x"}'), {});
     await ok.text();
@@ -1732,9 +1725,7 @@ describe("per-route concurrency limit", () => {
 
   test("frees the slot when the handler throws", async () => {
     const limiter = new ConcurrencyLimiter(1);
-    const route = limitedRoute(limiter, async () => {
-      throw new Error("boom");
-    });
+    const route = limitedRoute(limiter, () => Promise.reject(new Error("boom")));
 
     const response = await route(postJson('{"a":"x"}'), {});
 
@@ -1745,9 +1736,8 @@ describe("per-route concurrency limit", () => {
   test("keeps the slot while a streamed body is still being sent, and frees it at the end", async () => {
     const limiter = new ConcurrencyLimiter(1);
     let finish: (() => void) | undefined;
-    const route = limitedRoute(
-      limiter,
-      async () =>
+    const route = limitedRoute(limiter, () =>
+      Promise.resolve(
         new Response(
           new ReadableStream<Uint8Array>({
             start(controller) {
@@ -1756,6 +1746,7 @@ describe("per-route concurrency limit", () => {
             },
           })
         )
+      )
     );
 
     const streaming = await route(postJson('{"a":"x"}'), {});
@@ -1770,9 +1761,8 @@ describe("per-route concurrency limit", () => {
 
   test("frees the slot when the client cancels the stream", async () => {
     const limiter = new ConcurrencyLimiter(1);
-    const route = limitedRoute(
-      limiter,
-      async () => new Response(new ReadableStream<Uint8Array>({ pull() {} }))
+    const route = limitedRoute(limiter, () =>
+      Promise.resolve(new Response(new ReadableStream<Uint8Array>({ pull() {} })))
     );
 
     const streaming = await route(postJson('{"a":"x"}'), {});
@@ -1787,9 +1777,8 @@ describe("per-route concurrency limit", () => {
     // nor cancels it. The request signal is the only thing that fires.
     const limiter = new ConcurrencyLimiter(1);
     const client = new AbortController();
-    const route = limitedRoute(
-      limiter,
-      async () => new Response(new ReadableStream<Uint8Array>({ pull() {} }))
+    const route = limitedRoute(limiter, () =>
+      Promise.resolve(new Response(new ReadableStream<Uint8Array>({ pull() {} })))
     );
 
     const response = await route(
@@ -1851,12 +1840,12 @@ describe("per-route concurrency limit", () => {
   test("frees the slot when the response cannot be handed to its body", async () => {
     // A locked body cannot be wrapped. Rare, but the slot would otherwise stay taken until a restart.
     const limiter = new ConcurrencyLimiter(1);
-    const route = limitedRoute(limiter, async () => {
+    const route = limitedRoute(limiter, () => {
       const locked = new Response(new ReadableStream<Uint8Array>({ pull() {} }), {
         headers: { "X-Request-Id": "req_locked" },
       });
       locked.body?.getReader();
-      return locked;
+      return Promise.resolve(locked);
     });
 
     const response = await route(postJson('{"a":"x"}'), {});
@@ -1868,7 +1857,7 @@ describe("per-route concurrency limit", () => {
   test("a disconnect after the body settled releases nothing twice", async () => {
     const limiter = new ConcurrencyLimiter(1);
     const client = new AbortController();
-    const route = limitedRoute(limiter, async () => Response.json({ ok: true }));
+    const route = limitedRoute(limiter, okResponse);
 
     const response = await route(
       new NextRequest("http://localhost/api/internal/surveys/import/stream", {
@@ -1892,7 +1881,7 @@ describe("per-route concurrency limit", () => {
       withV3ApiWrapper({
         auth: "session",
         concurrency: { limiter: new ConcurrencyLimiter(1), retryAfterSeconds },
-        handler: async () => new Response(null),
+        handler: () => Promise.resolve(new Response(null)),
       })
     ).toThrow(/retryAfterSeconds must be a positive integer/);
   });
@@ -1974,7 +1963,7 @@ describe("multipart form bodies (schemas.formData)", () => {
     ["a urlencoded form", "application/x-www-form-urlencoded"],
     ["no Content-Type", null],
   ])("answers 415 for %s, saying what it takes", async (_label, contentType) => {
-    const handler = vi.fn(async () => Response.json({ ok: true }));
+    const handler = vi.fn(okResponse);
 
     const response = await uploadRoute(handler)(
       new NextRequest(URL_PATH, {
@@ -2021,7 +2010,7 @@ describe("multipart form bodies (schemas.formData)", () => {
       "workspaceId",
     ],
   ])("answers 400 for %s, naming the field", async (_label, fields, name) => {
-    const handler = vi.fn(async () => Response.json({ ok: true }));
+    const handler = vi.fn(okResponse);
     const { bytes, contentType } = await encodeForm(form(fields));
 
     const response = await uploadRoute(handler)(streamedPost(bytes, { "Content-Type": contentType }), {});
@@ -2035,7 +2024,7 @@ describe("multipart form bodies (schemas.formData)", () => {
   });
 
   test("answers 400 for a multipart body that does not parse", async () => {
-    const handler = vi.fn(async () => Response.json({ ok: true }));
+    const handler = vi.fn(okResponse);
 
     const response = await uploadRoute(handler)(
       streamedPost(new TextEncoder().encode("--other\r\nnot a part\r\n"), {
@@ -2049,7 +2038,7 @@ describe("multipart form bodies (schemas.formData)", () => {
   });
 
   test("refuses from Content-Length before reading, and while streaming past the limit without one", async () => {
-    const handler = vi.fn(async () => Response.json({ ok: true }));
+    const handler = vi.fn(okResponse);
     const { bytes, contentType } = await encodeForm(
       form([
         ["workspaceId", "ws_1"],
@@ -2086,7 +2075,7 @@ describe("multipart form bodies (schemas.formData)", () => {
       withV3ApiWrapper({
         auth: "none",
         schemas: { body: z.object({}), formData: ZUpload },
-        handler: async () => new Response(null),
+        handler: () => Promise.resolve(new Response(null)),
       })
     ).toThrow(/either a body or a formData schema/);
   });
@@ -2097,7 +2086,7 @@ describe("cross-origin session writes (ENG-3380)", () => {
   const body = z.object({ a: z.string() });
 
   const call = (headers: Record<string, string>, method = "POST", rawBody: string | null = '{"a":"b"}') => {
-    const handler = vi.fn(async () => Response.json({ ok: true }));
+    const handler = vi.fn(okResponse);
     const wrapped = withV3ApiWrapper({ auth: "both", schemas: { body }, handler });
     const req = new NextRequest("http://localhost/api/v3/things", {
       method,
@@ -2151,7 +2140,7 @@ describe("cross-origin session writes (ENG-3380)", () => {
   });
 
   test("a session GET is never checked", async () => {
-    const handler = vi.fn(async () => Response.json({ ok: true }));
+    const handler = vi.fn(okResponse);
     const wrapped = withV3ApiWrapper({ auth: "both", handler });
     const res = await wrapped(
       new NextRequest("http://localhost/api/v3/things", { headers: { "sec-fetch-site": "cross-site" } }),

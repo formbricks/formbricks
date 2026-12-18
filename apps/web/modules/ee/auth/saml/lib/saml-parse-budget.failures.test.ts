@@ -28,9 +28,9 @@ class FakePort extends EventEmitter {
 
 class FakeWorker extends EventEmitter {
   port: FakePort;
-  terminate = vi.fn(async () => {
+  terminate = vi.fn(() => {
     this.emit("exit", 1);
-    return 1;
+    return Promise.resolve(1);
   });
   constructor(_url: URL, options: { workerData: { port: FakePort } }) {
     super();

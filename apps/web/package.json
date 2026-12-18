@@ -4,9 +4,9 @@
   "private": true,
   "scripts": {
     "clean": "rimraf .turbo node_modules .next coverage",
-    "dev": "next dev -p 3000 --turbopack",
-    "go": "next dev -p 3000 --turbopack",
-    "build": "pnpm typecheck && cross-env NODE_OPTIONS=--max-old-space-size=8192 next build && pnpm build:env-validator && pnpm build:authzed-cli",
+    "dev": "pnpm locales:link-survey && next dev -p 3000 --turbopack",
+    "go": "pnpm locales:link-survey && next dev -p 3000 --turbopack",
+    "build": "pnpm locales:link-survey && pnpm typecheck && cross-env NODE_OPTIONS=--max-old-space-size=8192 next build && pnpm build:env-validator && pnpm build:authzed-cli",
     "build:authzed-cli": "vite build --config vite.authzed-cli.config.mts",
     "build:env-validator": "vite build --config vite.env-validation.config.mts",
     "build:dev": "pnpm run build",
@@ -23,6 +23,7 @@
     "generate-api-specs": "./scripts/openapi/generate.sh",
     "merge-client-endpoints": "tsx ./scripts/openapi/merge-client-endpoints.ts",
     "generate-and-merge-api-specs": "pnpm run generate-api-specs && pnpm run merge-client-endpoints",
+    "locales:link-survey": "node scripts/link-survey-locales.mjs",
     "i18n:generate": "dotenv -e ../../.env -- npx lingo.dev@latest run && dotenv -e ../../.env -- npx lingo.dev@latest lockfile --force"
   },
   "dependencies": {
