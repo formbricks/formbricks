@@ -9,7 +9,7 @@ import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audi
 import { deleteResponseFileUrls } from "@/modules/storage/lib/delete-response-files";
 import { deleteWorkspace } from "@/modules/workspaces/settings/lib/workspace";
 import { CLEANUP_SETTLE_MS } from "./constants";
-import { enqueueWorkspaceDeletionCleanups } from "./enqueue";
+import { enqueueResponsesDeletionCleanups, enqueueWorkspaceDeletionCleanups } from "./enqueue";
 
 // Post-commit side effects outside the database.
 vi.mock("@/lib/authzed/projection-boundary", () => ({ runPostCommitProjection: vi.fn() }));
@@ -54,8 +54,26 @@ vi.mock("@/modules/email/lib/email-audit-maintenance", async (importOriginal) =>
 // Real enqueue, wrapped so a test can make a later statement fail after it queued its rows.
 vi.mock("@/modules/deletion-cleanup/lib/enqueue", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/modules/deletion-cleanup/lib/enqueue")>();
-  return { ...actual, enqueueWorkspaceDeletionCleanups: vi.fn(actual.enqueueWorkspaceDeletionCleanups) };
+  return {
+    ...actual,
+    enqueueResponsesDeletionCleanups: vi.fn(actual.enqueueResponsesDeletionCleanups),
+    enqueueWorkspaceDeletionCleanups: vi.fn(actual.enqueueWorkspaceDeletionCleanups),
+  };
 });
+
+/** Let the next responses enqueue write its rows for real, then fail the transaction after it. */
+const failAfterQueueingResponses = () => {
+  let queued = 0;
+  vi.mocked(enqueueResponsesDeletionCleanups).mockImplementationOnce(async (tx, input) => {
+    const actual = await vi.importActual<typeof import("@/modules/deletion-cleanup/lib/enqueue")>(
+      "@/modules/deletion-cleanup/lib/enqueue"
+    );
+    await actual.enqueueResponsesDeletionCleanups(tx, input);
+    queued = await tx.deletionCleanup.count();
+    throw new Error("a later statement failed");
+  });
+  return { queuedBeforeRollback: () => queued };
+};
 
 const settledAfter = () => Date.now() + CLEANUP_SETTLE_MS - 60_000;
 
@@ -184,6 +202,41 @@ describe("deleting a workspace (real Postgres)", () => {
     expect(await prisma.survey.findUnique({ where: { id: surveyId } })).not.toBeNull();
     expect(await cleanupRows()).toEqual([]);
   });
+
+  test("a response submitted while the delete holds its surveys waits, then fails", async () => {
+    const { organizationId, workspaceId } = await createOrganizationAndWorkspace();
+    await prisma.feedbackDirectory.create({ data: { name: "Main", organizationId } });
+    const surveyId = await createSurvey(workspaceId);
+    const markAudit = vi.mocked(requestEmailAuditErasureRequired).getMockImplementation();
+    if (!markAudit) throw new Error("the audit mock lost its real implementation");
+    let releaseDelete = () => {};
+    const deleteReleased = new Promise<void>((resolve) => (releaseDelete = resolve));
+    let signalHeld = () => {};
+    const held = new Promise<void>((resolve) => (signalHeld = resolve));
+    // Pause after the surveys are locked and before the workspace row (and its cascade) is deleted, so only
+    // the survey lock can make the insert wait.
+    vi.mocked(requestEmailAuditErasureRequired).mockImplementationOnce(async (...args) => {
+      signalHeld();
+      await deleteReleased;
+      return markAudit(...args);
+    });
+
+    const deletion = deleteWorkspace(workspaceId);
+    let inserted: Promise<unknown> = Promise.resolve();
+    try {
+      await held;
+      inserted = createResponse(surveyId);
+      inserted.catch(() => {});
+      await waitForLockWait('"Response"');
+    } finally {
+      releaseDelete();
+    }
+
+    await deletion;
+    await expect(inserted).rejects.toMatchObject({ code: "P2003" });
+    expect(await prisma.response.count({ where: { surveyId } })).toBe(0);
+    expect((await cleanupRows()).map((row) => [row.kind, row.surveyId])).toEqual([["hubSurvey", surveyId]]);
+  });
 });
 
 describe("single response deletes (real Postgres)", () => {
@@ -271,13 +324,14 @@ describe("single response deletes (real Postgres)", () => {
     await expectHubCleanup({ responseId, ...scope });
   });
 
-  test("a failed email erasure rolls the delete back and queues nothing", async () => {
+  test("a failure after queueing rolls the delete back and its queued cleanup with it", async () => {
     const scope = await setup();
     const responseId = await createResponse(scope.surveyId);
-    vi.mocked(requestEmailAuditErasureRequired).mockRejectedValueOnce(new Error("audit unavailable"));
+    const { queuedBeforeRollback } = failAfterQueueingResponses();
 
-    await expect(deleteV1Response(responseId)).rejects.toThrow("audit unavailable");
+    await expect(deleteV1Response(responseId)).rejects.toThrow("a later statement failed");
 
+    expect(queuedBeforeRollback()).toBeGreaterThan(0);
     expect(await prisma.response.findUnique({ where: { id: responseId } })).not.toBeNull();
     expect(await cleanupRows()).toEqual([]);
   });
@@ -581,12 +635,13 @@ describe("survey reset (real Postgres)", () => {
     expect((await cleanupRows()).map((row) => row.kind)).toEqual(["hubResponses"]);
   });
 
-  test("a failed transaction rolls the reset back and queues nothing", async () => {
+  test("a failure after queueing rolls the reset back and its queued cleanup with it", async () => {
     const { surveyId } = await setup(2);
-    vi.mocked(requestEmailAuditErasureRequired).mockRejectedValueOnce(new Error("audit unavailable"));
+    const { queuedBeforeRollback } = failAfterQueueingResponses();
 
-    await expect(deleteResponsesAndDisplaysForSurvey(surveyId)).rejects.toThrow("audit unavailable");
+    await expect(deleteResponsesAndDisplaysForSurvey(surveyId)).rejects.toThrow("a later statement failed");
 
+    expect(queuedBeforeRollback()).toBeGreaterThan(0);
     expect(await prisma.response.count({ where: { surveyId } })).toBe(2);
     expect(await cleanupRows()).toEqual([]);
   });
