@@ -619,7 +619,7 @@ describe("provisionSsoUserMemberships", () => {
         role: "manager",
       });
       await provisionSsoUserMemberships(defaultOrgArgs);
-      expect(ensureDefaultOrganization).toHaveBeenCalledWith("Ada");
+      expect(ensureDefaultOrganization).toHaveBeenCalledWith({ userId: "u1", userName: "Ada" });
       expect(createMembership).toHaveBeenCalledWith(
         "default-org",
         "u1",
@@ -674,7 +674,7 @@ describe("provisionSsoUserMemberships", () => {
 
     test("falls back to the email local part when the IdP gave no name", async () => {
       await provisionSsoUserMemberships({ ...defaultOrgArgs, name: null });
-      expect(ensureDefaultOrganization).toHaveBeenCalledWith("new");
+      expect(ensureDefaultOrganization).toHaveBeenCalledWith({ userId: "u1", userName: "new" });
     });
 
     test("skips the org writes but still syncs analytics when the org cannot be resolved", async () => {

@@ -25,8 +25,11 @@ export interface SignatureValue {
   typedName: string;
 }
 
-/** The pad is always three times as wide as it is tall, whatever the card width. */
-export const SIGNATURE_ASPECT_RATIO = 3;
+/**
+ * The pad is always twice as wide as it is tall, whatever the card width. 3:1 left a phone pad about
+ * 100 px tall, too short to sign with a finger (ENG-7076). The exported PNG has the same shape.
+ */
+export const SIGNATURE_ASPECT_RATIO = 2;
 
 /**
  * The smallest stroke that counts as a signature, as a fraction of the pad's width (about 18 px on a

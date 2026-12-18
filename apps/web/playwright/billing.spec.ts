@@ -1,13 +1,14 @@
-import { createId } from "@paralleldrive/cuid2";
 import { type Page, expect } from "@playwright/test";
 import Stripe from "stripe";
 import { prisma } from "@formbricks/database";
-import type { Prisma } from "@formbricks/database/prisma";
-import type {
-  TOrganizationBillingPlanLimits,
-  TOrganizationStripeBilling,
-} from "@formbricks/types/organizations";
 import { test } from "./lib/fixtures";
+import {
+  DAY_MS,
+  createCloudOrganization,
+  hobbyStripeState,
+  paidStripeState,
+  trialStripeState,
+} from "./utils/billing-seed";
 import { clickUntilVisible } from "./utils/click-until";
 import { requireLicensedFeature } from "./utils/helper";
 import { SAME_ORIGIN_HEADERS } from "./utils/same-origin";
@@ -31,8 +32,6 @@ import {
  * payment: a completed checkout for an organization staging doesn't know makes staging's webhook fail.
  */
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 const STRIPE_SECRET_KEY = process.env.STRIPE_SECRET_KEY;
 const stripe = STRIPE_SECRET_KEY ? new Stripe(STRIPE_SECRET_KEY) : null;
 
@@ -44,79 +43,6 @@ const requireStripeSandbox = (): Stripe => {
     throw new Error(`${message} CI must pass the sandbox key to the Cloud server and tests.`);
   test.skip(true, message);
   throw new Error(message);
-};
-
-const defaultLimits: TOrganizationBillingPlanLimits = {
-  workspaces: 3,
-  monthly: { responses: 2000, workflowRuns: null },
-};
-
-/** Pro of the catalog on sale (Q4_26); Scale and a Pro without a catalog are legacy plans (ENG-7848). */
-const paidStripeState = (
-  plan: "pro" | "scale",
-  extra: Partial<TOrganizationStripeBilling> = {}
-): TOrganizationStripeBilling => ({
-  plan,
-  ...(plan === "pro" ? { catalog: "Q4_26" as const } : {}),
-  interval: "monthly",
-  subscriptionStatus: "active",
-  subscriptionId: `sub_e2e_${createId()}`,
-  hasPaymentMethod: true,
-  features: ["dashboards", "bulk-invite", "follow-ups", "custom-links-in-surveys", "custom-redirect-url"],
-  lastSyncedAt: new Date().toISOString(),
-  ...extra,
-});
-
-const hobbyStripeState = (): TOrganizationStripeBilling => ({
-  plan: "hobby",
-  features: [],
-  lastSyncedAt: new Date().toISOString(),
-});
-
-const trialStripeState = (daysLeft: number, plan: "pro" | "scale" = "pro"): TOrganizationStripeBilling =>
-  paidStripeState(plan, {
-    subscriptionStatus: "trialing",
-    hasPaymentMethod: false,
-    trialStart: new Date(Date.now() - DAY_MS).toISOString(),
-    // A minute short of whole days, so the page's ceil() shows exactly `daysLeft` however long the test runs.
-    trialEnd: new Date(Date.now() + daysLeft * DAY_MS - 60_000).toISOString(),
-  });
-
-/**
- * An organization the user owns, with one workspace and the given billing row. Created before the user
- * signs in, so `login` waits for its memberships to reach SpiceDB.
- */
-const createCloudOrganization = async ({
-  userId,
-  name,
-  stripeCustomerId = `cus_e2e_${createId()}`,
-  stripeState,
-  limits = defaultLimits,
-}: {
-  userId: string;
-  name: string;
-  stripeCustomerId?: string;
-  stripeState: TOrganizationStripeBilling;
-  limits?: TOrganizationBillingPlanLimits;
-}): Promise<{ organizationId: string; workspaceId: string }> => {
-  const organization = await prisma.organization.create({
-    data: {
-      name,
-      billing: {
-        create: {
-          stripeCustomerId,
-          limits: limits as unknown as Prisma.InputJsonValue,
-          stripe: stripeState as unknown as Prisma.InputJsonValue,
-          // A day back, so responses seeded now fall inside the current usage cycle.
-          usageCycleAnchor: new Date(Date.now() - DAY_MS),
-        },
-      },
-      memberships: { create: { userId, role: "owner", accepted: true } },
-      workspaces: { create: { name: `${name} workspace` } },
-    },
-    select: { id: true, workspaces: { select: { id: true } } },
-  });
-  return { organizationId: organization.id, workspaceId: organization.workspaces[0].id };
 };
 
 const billingPath = (organizationId: string) => `/organizations/${organizationId}/settings/billing`;
@@ -159,7 +85,7 @@ test.describe("Billing on Formbricks Cloud", () => {
       await test.step("Analyze and Act are Hidden: not in the navigation, their addresses not found", async () => {
         await page.goto(`/workspaces/${workspaceId}/surveys`);
         await expect(page.getByRole("link", { name: "Surveys" })).toBeVisible();
-        await expect(page.getByRole("link", { name: "Feedback Data" })).toHaveCount(0);
+        await expect(page.getByRole("link", { name: "Feedback data" })).toHaveCount(0);
         await expect(page.getByRole("link", { name: "Workflows" })).toHaveCount(0);
 
         for (const path of ["dashboards", "charts", "unify/sources", "workflows"]) {
@@ -209,8 +135,12 @@ test.describe("Billing on Formbricks Cloud", () => {
       });
 
       await test.step("Choosing Pro opens a Stripe Checkout Session for Pro monthly", async () => {
-        // The hand-off is the redirect itself; loading Stripe's hosted page would only add flake.
-        await page.route("https://checkout.stripe.com/**", (route) => route.abort());
+        // Aborting Checkout can leave Chromium navigating to its error page during the return.
+        // Commit an inert document at the real Checkout URL without loading Stripe's payment form.
+        const checkoutUrl = "https://checkout.stripe.com/**";
+        await page.route(checkoutUrl, (route) =>
+          route.fulfill({ contentType: "text/html", body: "<!doctype html>" })
+        );
         // Both waits are bounded: unbounded, a failed session request (ENG-8036: a 500 when Postgres ran
         // out of connections) left the redirect pending until the 120s test timeout, naming nothing.
         const handOffTimeout = 30_000;
@@ -222,14 +152,11 @@ test.describe("Billing on Formbricks Cloud", () => {
             ),
           { timeout: handOffTimeout }
         );
-        const checkoutRequest = page.waitForRequest(
-          (request) => request.url().startsWith("https://checkout.stripe.com/"),
-          { timeout: handOffTimeout }
-        );
+        const checkoutCommit = page.waitForURL(checkoutUrl, { waitUntil: "commit", timeout: handOffTimeout });
         // Each is awaited below, and only after the step before it succeeded; these keep an earlier
         // failure from also reporting the wait it never reached as an unhandled rejection.
         sessionResponse.catch(() => undefined);
-        checkoutRequest.catch(() => undefined);
+        checkoutCommit.catch(() => undefined);
         await planCard(page, "Pro").getByRole("button", { name: "Upgrade now" }).click();
 
         const response = await sessionResponse;
@@ -239,7 +166,8 @@ test.describe("Billing on Formbricks Cloud", () => {
           const body = await response.text().catch(() => "<body unavailable>");
           throw new Error(`POST checkout-sessions answered ${response.status()}: ${body}`);
         }
-        checkoutSessionId = /\/(cs_test_[A-Za-z0-9]+)/.exec((await checkoutRequest).url())?.[1] ?? null;
+        await checkoutCommit;
+        checkoutSessionId = /\/(cs_test_[A-Za-z0-9]+)/.exec(new URL(page.url()).pathname)?.[1] ?? null;
         expect(checkoutSessionId, "the Checkout URL names its session").not.toBeNull();
 
         const session = await stripeClient.checkout.sessions.retrieve(checkoutSessionId!, {
@@ -388,7 +316,7 @@ test.describe("Billing on Formbricks Cloud", () => {
       await page.goto(`/organizations/${organizationId}/settings/teams`);
       const inviteDialog = page.getByRole("dialog");
       await clickUntilVisible(page.getByRole("button", { name: "Invite member" }), inviteDialog);
-      await inviteDialog.getByText("Bulk Invite", { exact: true }).click();
+      await inviteDialog.getByText("Bulk invite", { exact: true }).click();
       return inviteDialog;
     };
     const bulkInvitePaywall = (dialog: ReturnType<Page["getByRole"]>) =>

@@ -190,7 +190,9 @@ export const WorkflowBranchNode = memo(
             }}
             title={deleteTitle}
             body={deleteBody}
-            buttonText={t("common.delete")}
+            buttonText={
+              isSwitch ? t("workspace.workflows.delete_switch") : t("workspace.workflows.delete_if_else")
+            }
             buttonVariant="destructive"
             onConfirm={() => {
               trackWorkflowEvent(WORKFLOW_CLIENT_EVENTS.nodeDeleted, { node_type: data.nodeType });

@@ -1,11 +1,9 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 
-// The migration entry point runs on import and logs a failure without its message, except for the errors
-// failureSummary lets through (see there for why) (ENG-8218).
-const { applyMigrations, fatal } = vi.hoisted(() => ({
-  applyMigrations: vi.fn(),
-  fatal: vi.fn<(fields: object, msg: string) => void>(),
-}));
+// The migration entry point runs on import and logs a failure as loggableError does, which drops messages
+// because they can quote row values or the database URL (ENG-8218). A TLS setting the migrations cannot honour
+// is the exception: its message is the only thing that says what to fix.
+const { applyMigrations, fatal } = vi.hoisted(() => ({ applyMigrations: vi.fn(), fatal: vi.fn() }));
 
 vi.mock("@formbricks/logger", () => ({ logger: { fatal } }));
 vi.mock("./migration-runner", () => ({ applyMigrations }));
@@ -27,7 +25,7 @@ const runEntryPoint = async (
   await import("./apply-migrations");
   await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(1));
   expect(fatal).toHaveBeenCalledTimes(1);
-  const [fields, msg] = fatal.mock.calls[0];
+  const [fields, msg] = fatal.mock.calls[0] as [object, string];
   return { fields, msg };
 };
 
@@ -56,6 +54,17 @@ describe("apply-migrations", () => {
 
     expect(msg).toMatch(/^Migration failed: Unsupported sslmode in the database URL; use one of disable, /);
     expect(msg).not.toContain(PASSWORD);
+  });
+
+  test("explains an unreadable CA without logging the configured path", async () => {
+    const { fields, msg } = await runEntryPoint((tls) =>
+      tls.assertPrismaCliTlsSupported("postgresql://u@127.0.0.1:1/x?sslmode=verify-full", {
+        PGSSLROOTCERT: "/private-ca-path-for-this-test/formbricks/ca.pem",
+      })
+    );
+
+    expect(msg).toContain("The configured root certificate file is unreadable");
+    expect(JSON.stringify([fields, msg])).not.toContain("private-ca-path-for-this-test");
   });
 
   test("logs any other error by name and frames only, never its message", async () => {

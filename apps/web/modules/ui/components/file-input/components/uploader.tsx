@@ -32,7 +32,7 @@ export const Uploader = ({
   handleUpload,
   uploadMore = false,
   disabled = false,
-  isStorageConfigured = true,
+  isStorageConfigured,
 }: UploaderProps) => {
   const { t } = useTranslation();
   return (
@@ -118,7 +118,7 @@ export const Uploader = ({
               return;
             }
 
-            const selectedFiles = Array.from(e.target?.files || []);
+            const selectedFiles = Array.from(e.target?.files ?? []);
             handleUpload(selectedFiles);
           }}
         />

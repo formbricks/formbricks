@@ -182,6 +182,42 @@ describe("ZV3PatchSegmentBody", () => {
   });
 });
 
+describe("a survey-interaction filter naming no survey (ENG-7539)", () => {
+  const emptySpecific = [
+    {
+      id: "lxqj7f0m3k2a9b8c7d6e5f4h",
+      connector: null,
+      resource: {
+        id: "m3k2a9b8c7d6e5f4glxqj7f1",
+        root: { type: "surveyInteraction" },
+        qualifier: { operator: "haveSeen" },
+        value: { surveyScope: "specific", surveyIds: [], within: { amount: 30, unit: "days" } },
+      },
+    },
+  ];
+
+  test("passes a patch's schema, as a filter whose surveys are all hidden reads; the operation decides", () => {
+    expect(ZV3PatchSegmentBody.safeParse({ filters: emptySpecific }).success).toBe(true);
+  });
+
+  test("is refused by create, which has no stored filter to keep", () => {
+    expect(issuePaths(ZV3CreateSegmentBody, { title: "T", filters: emptySpecific })).toContain(
+      "filters.0.resource.value"
+    );
+  });
+
+  test("a patch still refuses an unknown key in it, such as the app's hiddenSurveyCount", () => {
+    const [filter] = emptySpecific;
+    const withCount = [
+      {
+        ...filter,
+        resource: { ...filter.resource, value: { ...filter.resource.value, hiddenSurveyCount: 1 } },
+      },
+    ];
+    expect(issuePaths(ZV3PatchSegmentBody, { filters: withCount })).toContain("filters.0.resource.value");
+  });
+});
+
 describe("ZV3SegmentIdParams", () => {
   test("is strict and takes cuid2 ids", () => {
     expect(ZV3SegmentIdParams.safeParse({ contactDirectoryId: CUID, segmentId: CUID }).success).toBe(true);

@@ -631,6 +631,7 @@ export const getWorkflowInviteLinkTargets = (
   // As the @ picker lists them: under the step's heading, each with the Variable's own label and icon.
   const inviteLinks = getInviteLinkVariableGroups(groups).flatMap((group) => {
     if (group.kind !== "step") return [];
+    // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty step label falls back to the group label
     const stepName = group.stepLabel || getWorkflowStepGroupLabel(group, t);
     return group.options.map((option) => ({
       url: toWorkflowVariableToken(option.path),

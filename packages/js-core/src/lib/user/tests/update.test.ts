@@ -79,10 +79,7 @@ describe("sendUpdatesToBackend", () => {
       updates: { userId: mockUserId, attributes: mockAttributes },
     });
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data.state.data).toEqual({ userId: mockUserId, attributes: mockAttributes });
-    }
+    expect(result.ok && result.data.state.data).toEqual({ userId: mockUserId, attributes: mockAttributes });
   });
 
   test("returns network error if API call fails", async () => {
@@ -103,11 +100,10 @@ describe("sendUpdatesToBackend", () => {
       updates: mockUpdates,
     });
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error.code).toBe("network_error");
-      expect(result.error.message).toBe("Error updating user with userId user_123");
-    }
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: "network_error", message: "Error updating user with userId user_123" },
+    });
   });
 
   test("returns error if network request fails", async () => {
@@ -125,11 +121,7 @@ describe("sendUpdatesToBackend", () => {
       updates: mockUpdates,
     });
 
-    expect(result.ok).toBe(false);
-
-    if (!result.ok) {
-      expect(result.error.code).toBe("network_error");
-    }
+    expect(result).toMatchObject({ ok: false, error: { code: "network_error" } });
   });
 });
 
@@ -175,10 +167,7 @@ describe("sendUpdates", () => {
 
     const result = await sendUpdates({ updates: { userId: mockUserId, attributes: mockAttributes } });
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data.hasWarnings).toBe(false);
-    }
+    expect(result).toMatchObject({ ok: true, data: { hasWarnings: false } });
     // New eligible surveys: the next route change re-evaluates page-view actions on the same URL.
     expect(resetPageUrlCheck).toHaveBeenCalledTimes(1);
     // ENG-3776: a survey that identify made eligible gets its bundle prefetched before its trigger.
@@ -209,10 +198,7 @@ describe("sendUpdates", () => {
 
     const result = await sendUpdates({ updates: { userId: mockUserId, attributes: mockAttributes } });
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error.code).toBe("invalid_request");
-    }
+    expect(result).toMatchObject({ ok: false, error: { code: "invalid_request" } });
     expect(resetPageUrlCheck).not.toHaveBeenCalled();
     expect(prefetchSurveysScriptIfEligible).not.toHaveBeenCalled();
   });
@@ -226,10 +212,6 @@ describe("sendUpdates", () => {
 
     const result = await sendUpdates({ updates: { userId: mockUserId, attributes: mockAttributes } });
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error.code).toBe("network_error");
-      expect(result.error.status).toBe(500);
-    }
+    expect(result).toMatchObject({ ok: false, error: { code: "network_error", status: 500 } });
   });
 });

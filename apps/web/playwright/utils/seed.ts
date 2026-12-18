@@ -1,10 +1,11 @@
 import { createId } from "@paralleldrive/cuid2";
 import { prisma } from "@formbricks/database";
 import {
-  Prisma,
   type ResponseUncheckedCreateInput,
   type SurveyUncheckedCreateInput,
 } from "@formbricks/database/prisma";
+import { type TResponseData } from "@formbricks/types/responses";
+import { type TBaseFilters } from "@formbricks/types/segment";
 import { type TSurveyEnding } from "@formbricks/types/surveys/types";
 import { transformQuestionsToBlocks } from "@/app/lib/api/survey-transformation";
 import { buildKitchenSinkQuestions, i18nValue } from "./kitchen-sink";
@@ -64,6 +65,19 @@ const resolveQuestions = (
   }
   return buildOpenTextQuestions() as unknown as TLegacyQuestions;
 };
+
+export const emailSegmentFilters = (email: string): TBaseFilters => [
+  {
+    id: createId(),
+    connector: null,
+    resource: {
+      id: createId(),
+      root: { type: "attribute", contactAttributeKey: "email" },
+      qualifier: { operator: "equals" },
+      value: email,
+    },
+  },
+];
 
 /** The private segment `lib/survey/service.ts` `createPrivateSegmentForSurvey` gives a new app survey. */
 const createPrivateSegment = async (workspaceId: string): Promise<string> => {
@@ -181,8 +195,8 @@ export const seedPublishedSurvey = async (options: SeedPublishedSurveyOptions): 
       name,
       type,
       status,
-      blocks: blocks as unknown as Prisma.InputJsonValue[],
-      endings: endings as unknown as Prisma.InputJsonValue[],
+      blocks,
+      endings,
       ...appFields,
       ...data,
       workspaceId,
@@ -205,7 +219,7 @@ export const seedPublishedSurvey = async (options: SeedPublishedSurveyOptions): 
 export interface SeedResponseOptions {
   surveyId: string;
   /** Answers keyed by element id. Defaults to none. */
-  data?: Record<string, Prisma.InputJsonValue>;
+  data?: TResponseData;
   /** `true` (default) for a complete response, `false` for a partial one. */
   finished?: boolean;
   /** Any other response column (contact, language, meta, createdAt). */

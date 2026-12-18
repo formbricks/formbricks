@@ -3,6 +3,7 @@ import { generateSync } from "otplib";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
+import { migrationPrisma } from "@/integration/migration-context";
 import { resetDb } from "@/integration/reset-db";
 import { AUTH_SECRET, ENCRYPTION_KEY } from "@/lib/constants";
 import { symmetricEncrypt } from "@/lib/crypto";
@@ -22,7 +23,7 @@ import { startWhileLocked } from "./postgres-locks";
  * `TwoFactor` table insert-only, and Better Auth reads what it wrote (the parity guarantee of ADR 0066).
  */
 const KEYS = { encryptionKey: ENCRYPTION_KEY, betterAuthSecret: AUTH_SECRET };
-const runCopy = () => copyLegacyTwoFactor(prisma, KEYS);
+const runCopy = () => copyLegacyTwoFactor(migrationPrisma, KEYS);
 
 const challenge = async (email: string): Promise<string> => {
   const res = await auth.api.signInEmail({ body: { email, password: PASSWORD }, asResponse: true });
@@ -280,7 +281,7 @@ describe("legacy 2FA copy (real Postgres)", () => {
       )
     );
 
-    const stats = await copyLegacyTwoFactor(prisma, { ...KEYS, encryptionKey: "f".repeat(64) });
+    const stats = await copyLegacyTwoFactor(migrationPrisma, { ...KEYS, encryptionKey: "f".repeat(64) });
 
     expect(stats).toEqual({ candidates: 2, copied: 0, skipped: 0, unreadable: 2 });
     expect(await prisma.twoFactor.count()).toBe(0);

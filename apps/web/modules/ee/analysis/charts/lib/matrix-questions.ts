@@ -53,6 +53,7 @@ export const collectMatrixQuestions = (mappings: TMappingRef[], surveys: TSurvey
     );
     if (element?.type !== TSurveyElementTypeEnum.Matrix) continue;
 
+    // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty custom label falls back to the headline
     const label = mapping.customFieldLabel || getDefaultHeadline(element.headline);
     const existing = byLabel.get(label);
     const rowCount = element.rows?.length ?? 0;

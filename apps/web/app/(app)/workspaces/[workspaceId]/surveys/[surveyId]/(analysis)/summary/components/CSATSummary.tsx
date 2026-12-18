@@ -30,6 +30,7 @@ export const CSATSummary = ({ elementSummary, survey, setFilter }: CSATSummaryPr
     if (scale === "number") return <CircleSlash2 className="size-4" />;
     else if (scale === "star") return <StarIcon fill="rgb(250 204 21)" className="size-4 text-yellow-400" />;
     else if (scale === "smiley") return <SmileIcon className="size-4" />;
+    return null;
   }, [elementSummary.element.scale]);
 
   return (
@@ -46,7 +47,7 @@ export const CSATSummary = ({ elementSummary, survey, setFilter }: CSATSummaryPr
             </div>
           </div>
 
-          <TooltipProvider delayDuration={150}>
+          <TooltipProvider>
             <Tooltip>
               <TooltipTrigger asChild>
                 <div className="flex items-center gap-x-2 rounded-lg bg-slate-100 p-2">

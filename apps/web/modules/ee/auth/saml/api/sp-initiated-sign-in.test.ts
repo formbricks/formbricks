@@ -63,7 +63,7 @@ const base64url = (buffer: Buffer) => buffer.toString("base64url");
 const spPublicKey = async () => {
   const instance = await jackson();
   const privateKey = await instance!.getDecryptionKey();
-  return createPublicKey(privateKey).export({ type: "spki", format: "pem" }).toString();
+  return createPublicKey(privateKey).export({ type: "spki", format: "pem" });
 };
 
 interface SignedXmlVerifier {

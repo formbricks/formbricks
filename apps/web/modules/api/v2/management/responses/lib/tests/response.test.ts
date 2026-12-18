@@ -27,7 +27,7 @@ import type { ApiErrorResponseV2 } from "@/modules/api/v2/types/api-error";
 import {
   evaluateResponseQuotas,
   loadQuotaEvaluationContext,
-} from "@/modules/ee/quotas/lib/evaluation-service";
+} from "@/modules/ee/license-check/lib/quotas-api";
 import {
   type TCreateResponseContext,
   createResponse,
@@ -45,7 +45,7 @@ vi.mock("@/modules/api/v2/management/responses/lib/contact", () => ({
   getContactByUserId: vi.fn(),
 }));
 
-vi.mock("@/modules/ee/quotas/lib/evaluation-service", () => ({
+vi.mock("@/modules/ee/license-check/lib/quotas-api", () => ({
   evaluateResponseQuotas: vi.fn(),
   loadQuotaEvaluationContext: vi.fn(),
 }));
@@ -277,10 +277,7 @@ describe("Response Lib", () => {
       vi.mocked(prisma.response.create).mockRejectedValue(new Error("Internal server error"));
 
       const result = await createResponse(responseInput, resolvedContext);
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.type).toEqual("internal_server_error");
-      }
+      expect(result).toMatchObject({ ok: false, error: { type: "internal_server_error" } });
     });
   });
 

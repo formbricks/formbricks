@@ -206,6 +206,7 @@ function isLanguageOnlySelector(code: string): boolean {
 }
 
 function getV3SurveyLanguageAlias(alias: string | null | undefined): string | null {
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- a whitespace-only alias reads as no alias
   return alias?.trim() || null;
 }
 

@@ -134,7 +134,7 @@ export const DeleteAccountModal = ({
     <DeleteDialog
       open={open}
       setOpen={handleOpenChange}
-      deleteWhat={t("common.account")}
+      deleteWhat={t("common.mid_sentence.account")}
       onDelete={() => deleteAccount()}
       text={t("workspace.settings.profile.account_deletion_consequences_warning")}
       isDeleting={deleting}

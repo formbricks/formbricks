@@ -85,7 +85,7 @@ export const CreativeListActions = ({ workspaceId, creative }: Readonly<Creative
   // A draft's Publish opens the editor, which checks it before it goes live.
   const runStatusAction = (item: TRowStatusAction) => {
     if (item.action === "publish") router.push(editPath);
-    else statusChange.changeStatus(item.status);
+    else statusChange.changeStatus(item.status, creative.status);
   };
 
   const handleDuplicate = () =>

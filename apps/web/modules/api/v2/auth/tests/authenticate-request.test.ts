@@ -60,9 +60,9 @@ describe("authenticateRequest", () => {
 
     const result = await authenticateRequest(request);
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data).toEqual({
+    expect(result).toEqual({
+      ok: true,
+      data: {
         type: "apiKey",
         workspacePermissions: [
           {
@@ -84,8 +84,8 @@ describe("authenticateRequest", () => {
             write: false,
           },
         },
-      });
-    }
+      },
+    });
 
     expect(getApiKeyWithPermissions).toHaveBeenCalledWith("fbk_validApiKeySecret123");
   });
@@ -116,9 +116,9 @@ describe("authenticateRequest", () => {
 
     const result = await authenticateRequest(request, { allowOrganizationOnlyApiKey: true });
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data).toEqual({
+    expect(result).toEqual({
+      ok: true,
+      data: {
         type: "apiKey",
         workspacePermissions: [],
         apiKeyId: "org-api-key-id",
@@ -129,8 +129,8 @@ describe("authenticateRequest", () => {
             write: true,
           },
         },
-      });
-    }
+      },
+    });
 
     expect(getApiKeyWithPermissions).toHaveBeenCalledWith("fbk_orgLevelApiKey456");
   });
@@ -143,10 +143,7 @@ describe("authenticateRequest", () => {
 
     const result = await authenticateRequest(request);
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error).toEqual({ type: "unauthorized" });
-    }
+    expect(result).toEqual({ ok: false, error: { type: "unauthorized" } });
 
     expect(getApiKeyWithPermissions).toHaveBeenCalledWith("fbk_invalidApiKeySecret");
   });
@@ -156,10 +153,7 @@ describe("authenticateRequest", () => {
 
     const result = await authenticateRequest(request);
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error).toEqual({ type: "unauthorized" });
-    }
+    expect(result).toEqual({ ok: false, error: { type: "unauthorized" } });
 
     // Should not call getApiKeyWithPermissions if header is missing
     expect(getApiKeyWithPermissions).not.toHaveBeenCalled();
@@ -172,10 +166,7 @@ describe("authenticateRequest", () => {
 
     const result = await authenticateRequest(request);
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error).toEqual({ type: "unauthorized" });
-    }
+    expect(result).toEqual({ ok: false, error: { type: "unauthorized" } });
 
     // Should not call getApiKeyWithPermissions for empty string
     expect(getApiKeyWithPermissions).not.toHaveBeenCalled();
@@ -205,9 +196,9 @@ describe("authenticateRequest", () => {
 
     const result = await authenticateRequest(request, { allowOrganizationOnlyApiKey: true });
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data).toEqual({
+    expect(result).toEqual({
+      ok: true,
+      data: {
         type: "apiKey",
         workspacePermissions: [],
         apiKeyId: "bearer-api-key-id",
@@ -218,8 +209,8 @@ describe("authenticateRequest", () => {
             write: true,
           },
         },
-      });
-    }
+      },
+    });
 
     expect(getApiKeyWithPermissions).toHaveBeenCalledWith("fbk_validBearerKey123");
   });

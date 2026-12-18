@@ -48,6 +48,7 @@ const getCookieHeader = (headers: TRequestHeaders): string | null => {
     return cookie.length > 0 ? cookie.join("; ") : null;
   }
 
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty cookie header reads as no cookie
   return cookie || null;
 };
 

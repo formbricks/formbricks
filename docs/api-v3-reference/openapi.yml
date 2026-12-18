@@ -1853,7 +1853,7 @@ paths:
           $ref: '#/components/responses/V3BrandKitNotFound'
         '422':
           description: |-
-            Unprocessable Content — the document passed schema validation but failed a cross-reference check that requires stored state to detect: duplicate stable ids, dangling logic/jump references, undeclared locale keys used in content, invalid media URLs, a `distribution.triggers[].actionClassId` referencing an action class that does not exist in the workspace (discover valid ids via `GET /api/v3/action-classes`), or a `targeting.filters` entry that cannot resolve in the workspace — an unknown contact-attribute key or segment, an unsupported person identifier, an unknown device value, or a nested segment that is another survey's own (private) targeting segment. Also returned when the document passes this endpoint's request schema but is rejected by the stricter validation the survey service applies on write — for example a CTA `buttonUrl` whose scheme the service does not accept. The `invalid_params` array pinpoints each issue (e.g. `code: invalid_reference` with the offending `identifier`).
+            Unprocessable Content — the document passed schema validation but failed a cross-reference check that requires stored state to detect: duplicate stable ids, dangling logic/jump references, undeclared locale keys used in content, invalid media URLs, a `distribution.triggers[].actionClassId` referencing an action class that does not exist in the workspace (discover valid ids via `GET /api/v3/action-classes`), or a `targeting.filters` entry that cannot resolve in the workspace — an unknown contact-attribute key or segment, an unsupported person identifier, an unknown device value, or a nested segment that is another survey's own (private) targeting segment. Also returned when the document passes this endpoint's request schema but is rejected by the stricter validation the survey service applies on write — for example a CTA `buttonUrl` that is not a properly formatted `http(s)`, `mailto:` or `tel:` URL. The `invalid_params` array pinpoints each issue (e.g. `code: invalid_reference` with the offending `identifier`).
             Also returned when `customCss` cannot be processed (a syntax error, the 20 000-byte survey budget, a complexity limit): `invalid_params` names `customCss.light` / `customCss.dark` and `details.errors` carries the processor's located errors. Nothing is created.
             Also returned with `code: workspace_survey_limit_reached` when the workspace already holds the maximum number of surveys. That problem carries no `invalid_params`; instead `details` is `{ count, limit }` — the workspace's current survey count and the limit it has reached — so a client can tell the user how many surveys to archive or delete before retrying.
             Also returned with `code: visibility_change_not_allowed` when the create asks for `visibility: restricted` from an API key (or any caller that can own no survey): a survey without an author cannot be restricted, and nothing is written. Send `visibility: workspace`, or create the survey from the app as a signed-in user.
@@ -2542,7 +2542,7 @@ paths:
 
         Server-owned fields that `GET` returns (`id`, `workspaceId`, `type`, `createdAt`, `archivedAt`, `defaultLanguage`, `languages[].alias`) are accepted and verified, so the output of a `GET` can be sent straight back. Echoing the value you were given is a no-op; changing one is a **422** `read_only_field`.
 
-        A round-tripped `updatedAt` acts as an optimistic-concurrency precondition: the write is applied only if the survey has not changed since your read, and is otherwise rejected with **409**. Omit it and overlapping writes remain last-write-wins. Header-based preconditions (`ETag` / `If-Match`) are still future work.
+        A round-tripped `updatedAt` acts as an optimistic-concurrency precondition: the write is applied only if the survey has not changed since your read, and is otherwise rejected with **409**. Omit it and overlapping writes remain last-write-wins. Header-based preconditions (`ETag` / `If-Match`) are not supported; send the echoed `updatedAt` in the body instead.
       tags:
         - V3 Surveys
       parameters:
@@ -2678,7 +2678,7 @@ paths:
           description: |-
             Unprocessable Content — the request cannot be processed against stored state. Five cases:
             1. The target survey is archived (soft-deleted) and therefore read-only; restore it before editing. The `invalid_params` entry reports `name: archivedAt` with the reason `This survey is archived. Restore it before editing.`
-            2. The patched document passed schema validation but failed a cross-reference check that requires stored state to detect: an undeclared locale key used in content, a duplicate stable id, an immutable element-id change on a published survey, a change to a question code, answer code, question type or option text of a published survey, or the deletion of an option that existed at launch (`immutable_question_code`, `immutable_answer_code`, `immutable_question_type`, `immutable_option_text`, `immutable_option_deletion`; reverting the survey to `draft` lifts the lock), a change to the order of a date question once the survey has responses (`immutable_date_format`), a dangling logic/jump reference, an invalid media URL, a `distribution.triggers[].actionClassId` referencing an action class that does not exist in the workspace (discover valid ids via `GET /api/v3/action-classes`), or a `targeting.filters` entry that cannot resolve in the workspace — an unknown contact-attribute key or segment, an unsupported person identifier, or an unknown device value. A survey targeted with a saved segment that is sent `targeting.filters` leaves that segment for a private segment of its own holding those filters; the saved segment is never changed, so this is refused at `name: targeting.filters` only when the survey's own private segment is used by another survey or nested in another segment. A patch may not add a filter that nests another survey's own (private) targeting segment, and a survey whose own segment another segment nests can't change its filters. `targeting` with both `filters` and `segmentId` is refused at `name: targeting`. A `targeting.segmentId` that names no saved segment of the survey's contact directory (another directory's, or one that doesn't exist), a private segment (another survey's own targeting), or a segment whose filters read a survey you can't see is refused with `code: invalid_reference` at `name: targeting.segmentId`. An app survey set to any status but `draft` needs a trigger of its own or a non-archived creative that opens it; with neither it is refused at `name: triggers`. The `invalid_params` array pinpoints each issue (e.g. `code: invalid_reference` with the offending `identifier`). A patch that newly *introduces* a forward reference — a recall of an answer not yet given, a logic condition reading a later block, or a `requireAnswer` target that is not in a later block — is refused with `code: misordered_reference`; a survey that already contains one stays patchable, only newly created violations are rejected. A patch that newly *introduces* a loop in the conditional logic — jumps, fallbacks and next blocks leading back on themselves, so a respondent could never reach an ending — is refused the same way, reported at the `logic` of each block a new looping step leaves ("Cyclic logic detected in block N"). A survey that already loops stays patchable, and blocks that only lead into a loop are fine.
+            2. The patched document passed schema validation but failed a cross-reference check that requires stored state to detect: an undeclared locale key used in content, a duplicate stable id, an immutable element-id change on a published survey, a change to a question code, answer code, question type or option text of a published survey, or the deletion of an option that existed at launch (`immutable_question_code`, `immutable_answer_code`, `immutable_question_type`, `immutable_option_text`, `immutable_option_deletion`; reverting the survey to `draft` lifts the lock), a change to the order of a date question once the survey has responses (`immutable_date_format`), a dangling logic/jump reference, an invalid media URL, a CTA `buttonUrl` that is not a properly formatted `http(s)`, `mailto:` or `tel:` URL, a `distribution.triggers[].actionClassId` referencing an action class that does not exist in the workspace (discover valid ids via `GET /api/v3/action-classes`), or a `targeting.filters` entry that cannot resolve in the workspace — an unknown contact-attribute key or segment, an unsupported person identifier, or an unknown device value. A survey targeted with a saved segment that is sent `targeting.filters` leaves that segment for a private segment of its own holding those filters; the saved segment is never changed, so this is refused at `name: targeting.filters` only when the survey's own private segment is used by another survey or nested in another segment. A patch may not add a filter that nests another survey's own (private) targeting segment, and a survey whose own segment another segment nests can't change its filters. `targeting` with both `filters` and `segmentId` is refused at `name: targeting`. A `targeting.segmentId` that names no saved segment of the survey's contact directory (another directory's, or one that doesn't exist), a private segment (another survey's own targeting), or a segment whose filters read a survey you can't see is refused with `code: invalid_reference` at `name: targeting.segmentId`. An app survey set to any status but `draft` needs a trigger of its own or a non-archived creative that opens it; with neither it is refused at `name: triggers`. The `invalid_params` array pinpoints each issue (e.g. `code: invalid_reference` with the offending `identifier`). A patch that newly *introduces* a forward reference — a recall of an answer not yet given, a logic condition reading a later block, or a `requireAnswer` target that is not in a later block — is refused with `code: misordered_reference`; a survey that already contains one stays patchable, only newly created violations are rejected. A patch that newly *introduces* a loop in the conditional logic — jumps, fallbacks and next blocks leading back on themselves, so a respondent could never reach an ending — is refused the same way, reported at the `logic` of each block a new looping step leaves ("Cyclic logic detected in block N"). A survey that already loops stays patchable, and blocks that only lead into a loop are fine.
 
             3. A server-owned field was echoed back with a different value — `code: read_only_field`, with the submitted value in `identifier`. Sending the value `GET` returned is always a no-op.
 
@@ -9488,242 +9488,6 @@ paths:
         - sessionAuth: []
         - apiKeyAuth: []
         - bearerAuth: []
-  /api/v3/tags:
-    get:
-      operationId: listTagsV3
-      x-excluded: true
-      summary: List tags
-      description: |
-        Returns a workspace's response tags, each with the number of responses currently carrying it.
-
-        Session cookie only. Tags are managed from the Formbricks app (Workspace settings → Tags); these
-        endpoints back that screen, so they do not accept `x-api-key`.
-      tags:
-        - V3 Tags
-      parameters:
-        - in: query
-          name: workspaceId
-          required: true
-          schema:
-            type: string
-            format: cuid2
-          description: |
-            Workspace identifier. This is the canonical container ID for v3 APIs.
-      responses:
-        '200':
-          description: Tags retrieved successfully
-          headers:
-            X-Request-Id:
-              required: true
-              schema:
-                type: string
-              description: Request correlation ID
-            Cache-Control:
-              required: true
-              schema:
-                type: string
-                enum:
-                  - private, no-store
-              example: private, no-store
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - data
-                properties:
-                  data:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/TagResource'
-        '400':
-          $ref: '#/components/responses/V3BadRequest'
-        '401':
-          $ref: '#/components/responses/V3UnauthorizedSession'
-        '403':
-          $ref: '#/components/responses/V3Forbidden'
-        '429':
-          $ref: '#/components/responses/V3TooManyRequests'
-        '500':
-          $ref: '#/components/responses/V3InternalServerError'
-      security:
-        - sessionAuth: []
-  /api/v3/tags/{tagId}:
-    patch:
-      operationId: renameTagV3
-      x-excluded: true
-      summary: Rename a tag
-      description: |
-        Renames a tag. The workspace is resolved from the tag itself, so the caller cannot choose which scope
-        it is authorized against. Requires organization owner/manager, or a workspace team membership with
-        read-write permission.
-
-        An unknown `tagId` answers `403`, not `404`, so tag ids cannot be probed for existence. A name that
-        collides with another tag in the same workspace answers `422`.
-      tags:
-        - V3 Tags
-      parameters:
-        - in: path
-          name: tagId
-          required: true
-          schema:
-            type: string
-            format: cuid2
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              required:
-                - name
-              properties:
-                name:
-                  type: string
-                  minLength: 1
-                  maxLength: 255
-                  description: New label. Trimmed; must not be empty.
-      responses:
-        '200':
-          description: Tag renamed successfully
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - data
-                properties:
-                  data:
-                    $ref: '#/components/schemas/TagResource'
-        '400':
-          $ref: '#/components/responses/V3BadRequest'
-        '401':
-          $ref: '#/components/responses/V3UnauthorizedSession'
-        '403':
-          $ref: '#/components/responses/V3Forbidden'
-        '422':
-          $ref: '#/components/responses/V3UnprocessableContent'
-        '429':
-          $ref: '#/components/responses/V3TooManyRequests'
-        '500':
-          $ref: '#/components/responses/V3InternalServerError'
-      security:
-        - sessionAuth: []
-    delete:
-      operationId: deleteTagV3
-      x-excluded: true
-      summary: Delete a tag
-      description: |
-        Deletes a tag and removes it from every response carrying it. Same authorization as rename.
-      tags:
-        - V3 Tags
-      parameters:
-        - in: path
-          name: tagId
-          required: true
-          schema:
-            type: string
-            format: cuid2
-      responses:
-        '200':
-          description: Tag deleted successfully
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - data
-                properties:
-                  data:
-                    type: object
-                    required:
-                      - id
-                    properties:
-                      id:
-                        type: string
-                        format: cuid2
-                        description: The deleted tag's id.
-        '400':
-          $ref: '#/components/responses/V3BadRequest'
-        '401':
-          $ref: '#/components/responses/V3UnauthorizedSession'
-        '403':
-          $ref: '#/components/responses/V3Forbidden'
-        '429':
-          $ref: '#/components/responses/V3TooManyRequests'
-        '500':
-          $ref: '#/components/responses/V3InternalServerError'
-      security:
-        - sessionAuth: []
-  /api/v3/tags/{tagId}/merge:
-    post:
-      operationId: mergeTagsV3
-      x-excluded: true
-      summary: Merge a tag into another
-      description: |
-        Moves every response tagged `{tagId}` onto `newTagId`, then deletes `{tagId}`.
-
-        Both tags must belong to the same workspace — a cross-workspace merge answers `403`, since it would
-        move responses across a tenant boundary. It is the same `403` as for a `newTagId` that names no tag,
-        so a merge can't tell whether a tag exists in another workspace. Same authorization as rename.
-
-        Merging a tag into itself answers `400`.
-      tags:
-        - V3 Tags
-      parameters:
-        - in: path
-          name: tagId
-          required: true
-          schema:
-            type: string
-            format: cuid2
-          description: The tag being merged away.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              required:
-                - newTagId
-              properties:
-                newTagId:
-                  type: string
-                  format: cuid2
-                  description: The surviving tag.
-      responses:
-        '200':
-          description: Tags merged successfully
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - data
-                properties:
-                  data:
-                    type: object
-                    required:
-                      - id
-                    properties:
-                      id:
-                        type: string
-                        format: cuid2
-                        description: The surviving tag's id.
-        '400':
-          $ref: '#/components/responses/V3BadRequest'
-        '401':
-          $ref: '#/components/responses/V3UnauthorizedSession'
-        '403':
-          $ref: '#/components/responses/V3Forbidden'
-        '429':
-          $ref: '#/components/responses/V3TooManyRequests'
-        '500':
-          $ref: '#/components/responses/V3InternalServerError'
-      security:
-        - sessionAuth: []
   /api/v3/workspaces:
     get:
       operationId: listWorkspacesV3
@@ -12273,8 +12037,8 @@ paths:
         A segment's `surveys`, `activeSurveys` and `inactiveSurveys` only list surveys of the linked
         workspaces the caller can read, and only those the caller may see. The `surveyIds` of its
         survey-interaction filters follow the same rule, with one exception: they also keep, by id only, the
-        surveys of linked workspaces the caller can't read, since a shared segment can target them. Any other
-        survey id is taken out. Requires the Contacts entitlement (**403** without it). The cursor is bound to
+        surveys of linked workspaces the caller can't read that the caller may see, since a shared segment can
+        target them. Any other survey id is taken out, including a Restricted survey the caller may not see. Requires the Contacts entitlement (**403** without it). The cursor is bound to
         `sortBy` and `filter[title][contains]`; changing either while paging → **400** naming `cursor`. Unknown query
         parameters → **400**. `x-api-key` or a Bearer token.
       tags:
@@ -12431,7 +12195,7 @@ paths:
       operationId: getSegmentV3
       summary: Get a segment
       description: |
-        Returns one shared segment of the contact directory, with its filters and the surveys that use it, under the rules of the segment list: `surveys`, `activeSurveys` and `inactiveSurveys` only list surveys of the linked workspaces you can read that you may see, and the survey ids of its survey-interaction filters also keep, by id only, the surveys of linked workspaces you can't read. Read on any workspace linked to the directory. An unknown directory, one you can't reach, a segment that does not exist or belongs to another directory, and a survey's own private targeting segment all answer **403**. Requires the Contacts entitlement (**403** without it). Takes no query parameters: any query parameter answers **400**.
+        Returns one shared segment of the contact directory, with its filters and the surveys that use it, under the rules of the segment list: `surveys`, `activeSurveys` and `inactiveSurveys` only list surveys of the linked workspaces you can read that you may see, and the survey ids of its survey-interaction filters also keep, by id only, the surveys of linked workspaces you can't read that you may see. Read on any workspace linked to the directory. An unknown directory, one you can't reach, a segment that does not exist or belongs to another directory, and a survey's own private targeting segment all answer **403**. Requires the Contacts entitlement (**403** without it). Takes no query parameters: any query parameter answers **400**.
       tags:
         - V3 Segments
       parameters:
@@ -12510,7 +12274,7 @@ paths:
       description: |
         Changes a shared segment's title, description or filters (see `PatchSegmentRequest`). Every survey that uses the segment is targeted with the change. Write on any workspace linked to the directory; an unknown directory, one you can't write, a segment that does not exist or belongs to another directory, and a survey's own private targeting segment all answer **403**. So does a segment that targets a survey you can't write in a workspace you can write. Requires the Contacts entitlement (**403** without it). Counts against the per-workspace segment write limit the app applies (**429**).
 
-        A title another segment holds answers **409** `segment_title_taken`. Filters that refer back to the segment, or name an attribute key, segment or survey you can't use, answer **422**. Send `expectedUpdatedAt` to have the change refused with **409** `conflict` when the segment changed since your read; a survey connected to the segment, or its filters changed, while the request ran also answer **409** `conflict`. Each change, an empty one excepted, moves `updatedAt`.
+        A title another segment holds answers **409** `segment_title_taken`. Filters that refer back to the segment, or name an attribute key, segment or survey you can't use, answer **422**. A survey-interaction filter that names surveys you can't see (your read leaves them out) is locked: send it back as you read it to keep them, or leave it out to remove it with them; changing its operator, survey scope, time window or surveys answers **422**. One whose surveys are all hidden reads as a `specific` filter with no `surveyIds`; any other `specific` filter with no `surveyIds` answers **422**. Send `expectedUpdatedAt` to have the change refused with **409** `conflict` when the segment changed since your read; a survey connected to the segment, or its filters changed, while the request ran also answer **409** `conflict`. Each change, an empty one excepted, moves `updatedAt`.
       tags:
         - V3 Segments
       parameters:
@@ -13595,6 +13359,8 @@ paths:
           $ref: '#/components/responses/FeedbackRecordsUnauthorized'
         '403':
           $ref: '#/components/responses/FeedbackRecordsForbidden'
+        '429':
+          $ref: '#/components/responses/FeedbackRecordsTooManyRequests'
         '500':
           $ref: '#/components/responses/FeedbackRecordsInternalServerError'
         '503':
@@ -13707,6 +13473,8 @@ paths:
           $ref: '#/components/responses/FeedbackRecordsConflict'
         '413':
           $ref: '#/components/responses/FeedbackRecordsPayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/FeedbackRecordsTooManyRequests'
         '500':
           $ref: '#/components/responses/FeedbackRecordsInternalServerError'
         '503':
@@ -13768,6 +13536,8 @@ paths:
           $ref: '#/components/responses/FeedbackRecordsForbidden'
         '409':
           $ref: '#/components/responses/FeedbackRecordsWriteConflict'
+        '429':
+          $ref: '#/components/responses/FeedbackRecordsTooManyRequests'
         '500':
           $ref: '#/components/responses/FeedbackRecordsInternalServerError'
         '503':
@@ -13832,6 +13602,8 @@ paths:
           $ref: '#/components/responses/FeedbackRecordsForbidden'
         '413':
           $ref: '#/components/responses/FeedbackRecordsPayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/FeedbackRecordsTooManyRequests'
         '500':
           $ref: '#/components/responses/FeedbackRecordsInternalServerError'
         '503':
@@ -13909,6 +13681,8 @@ paths:
           $ref: '#/components/responses/FeedbackRecordsForbidden'
         '404':
           $ref: '#/components/responses/FeedbackRecordsRecordNotFound'
+        '429':
+          $ref: '#/components/responses/FeedbackRecordsTooManyRequests'
         '500':
           $ref: '#/components/responses/FeedbackRecordsInternalServerError'
         '503':
@@ -13990,6 +13764,8 @@ paths:
           $ref: '#/components/responses/FeedbackRecordsWriteConflict'
         '413':
           $ref: '#/components/responses/FeedbackRecordsPayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/FeedbackRecordsTooManyRequests'
         '500':
           $ref: '#/components/responses/FeedbackRecordsInternalServerError'
         '503':
@@ -14021,6 +13797,8 @@ paths:
           $ref: '#/components/responses/FeedbackRecordsRecordNotFound'
         '409':
           $ref: '#/components/responses/FeedbackRecordsWriteConflict'
+        '429':
+          $ref: '#/components/responses/FeedbackRecordsTooManyRequests'
         '500':
           $ref: '#/components/responses/FeedbackRecordsInternalServerError'
         '503':
@@ -14072,6 +13850,8 @@ paths:
           $ref: '#/components/responses/FeedbackRecordsForbidden'
         '404':
           $ref: '#/components/responses/FeedbackRecordsNotFound'
+        '429':
+          $ref: '#/components/responses/FeedbackRecordsTooManyRequests'
         '500':
           $ref: '#/components/responses/FeedbackRecordsInternalServerError'
         '503':
@@ -16226,6 +16006,7 @@ components:
               default: false
             buttonUrl:
               type: string
+              description: Destination for the button when `buttonExternal` is true. Accepts properly formatted `http://`, `https://`, `mailto:` and `tel:` URLs with a literal host (or recipient/number). Recall placeholders are not supported here.
             ctaButtonLabel:
               $ref: '#/components/schemas/TranslatableText'
         - if:
@@ -17725,7 +17506,7 @@ components:
               $ref: '#/components/schemas/SegmentFilterValue'
           additionalProperties: false
         - title: SurveyInteractionFilter
-          description: Matches on how the contact interacted with surveys within a time window. `surveyIds` names the surveys of the listed workspace the caller may see, and surveys of other workspaces on the same contact directory (ids only); ids of other surveys the segment targets are left out.
+          description: Matches on how the contact interacted with surveys within a time window. `surveyIds` names the surveys of the listed workspace the caller may see, and surveys of other workspaces on the same contact directory that the caller may see (ids only); ids of other surveys the segment targets are left out.
           type: object
           required:
             - id
@@ -17838,6 +17619,7 @@ components:
       properties:
         filters:
           $ref: '#/components/schemas/SegmentFilters'
+          description: 'The survey''s own targeting filters. Naming a Restricted survey in a `surveyInteraction` filter''s `value.surveyIds` is deprecated: it is still accepted here, but the app no longer lets anyone add a Restricted survey to a segment, so don''t rely on it. A survey''s filters may always name the survey itself.'
       additionalProperties: false
     SurveySegmentTargeting:
       type: object
@@ -20286,7 +20068,7 @@ components:
     ResponseTag:
       type: object
       description: |
-        A tag applied to a response, as a lightweight reference. Deliberately **not** the full `TagResource`: that shape carries a `count` of how many responses hold the tag, which would mean an extra aggregate per tag on every row of every page. Read tags in full — with counts and timestamps — from `GET /api/v3/tags`.
+        A tag applied to a response, as a lightweight reference: its id and name. Tags themselves are managed in the Formbricks app, not through this API.
       required:
         - id
         - name
@@ -20614,7 +20396,7 @@ components:
           type: array
           uniqueItems: true
           maxItems: 100
-          description: Tag ids to apply, so a tagged response can be created in one call rather than a create followed by a patch. Tags must already exist in the same workspace — create them via `POST /api/v3/tags`. Applied in the same transaction as the response.
+          description: Tag ids to apply, so a tagged response can be created in one call rather than a create followed by a patch. Tags must already exist in the same workspace — they are created in the Formbricks app. Applied in the same transaction as the response.
           items:
             type: string
             format: cuid2
@@ -20924,7 +20706,7 @@ components:
         tags:
           type: array
           maxItems: 100
-          description: Complete set of tag ids for this response, replacing whatever is currently applied. Repeats are allowed and collapse, because the set is applied as a set. Tags must already exist in the same workspace — create them via `POST /api/v3/tags`.
+          description: Complete set of tag ids for this response, replacing whatever is currently applied. Repeats are allowed and collapse, because the set is applied as a set. Tags must already exist in the same workspace — they are created in the Formbricks app.
           items:
             type: string
             format: cuid2
@@ -26177,35 +25959,6 @@ components:
             - 'null'
           description: Code-action key for code-type action classes; null for no-code actions.
       additionalProperties: false
-    TagResource:
-      type: object
-      required:
-        - id
-        - name
-        - workspaceId
-        - createdAt
-        - updatedAt
-        - count
-      properties:
-        id:
-          type: string
-          format: cuid2
-        name:
-          type: string
-          description: Tag label as shown in the app. Unique within a workspace.
-        workspaceId:
-          type: string
-          format: cuid2
-        createdAt:
-          type: string
-          format: date-time
-        updatedAt:
-          type: string
-          format: date-time
-        count:
-          type: integer
-          minimum: 0
-          description: Responses currently carrying this tag. `0` when the tag exists but has never been applied.
     WorkspaceListItem:
       type: object
       additionalProperties: false
@@ -27464,7 +27217,7 @@ components:
       additionalProperties: false
     ContactAttributesInput:
       type: object
-      description: 'Attribute values keyed by attribute key: a string, or a JSON number for a `number` key. At most 250 keys.'
+      description: 'Attribute values keyed by attribute key: a string, or a JSON number for a `number` key. At most 250 keys. A string over 500 characters is stored cut to its first 500 characters, except a `userId` or `email`, which is refused with 400 instead.'
       maxProperties: 250
       additionalProperties:
         oneOf:
@@ -29223,7 +28976,7 @@ components:
           schema:
             type: string
           example: Bearer realm="formbricks"
-          description: 'Authentication scheme challenge. RFC 9110 §15.5.2 asks a 401 for a challenge "applicable to the target resource", and Bearer is applicable here because these operations accept the API key as `Authorization: Bearer <key>` as well as `x-api-key`. Session-cookie-only operations send no challenge — see `V3UnauthorizedSession`. The MCP endpoints send a richer OAuth challenge carrying `resource_metadata` and `scope`.'
+          description: 'Authentication scheme challenge. RFC 9110 §15.5.2 asks a 401 for a challenge "applicable to the target resource", and Bearer is applicable here because these operations accept the API key as `Authorization: Bearer <key>` as well as `x-api-key`. The MCP endpoints send a richer OAuth challenge carrying `resource_metadata` and `scope`.'
         X-Request-Id:
           required: true
           schema:
@@ -29764,25 +29517,6 @@ components:
                 detail: Creatives is not available on this instance
                 code: creatives_not_entitled
                 requestId: req_01j8z4
-    V3UnauthorizedSession:
-      description: Not authenticated (no valid session).
-      headers:
-        X-Request-Id:
-          required: true
-          schema:
-            type: string
-          description: Request correlation ID
-        Cache-Control:
-          required: true
-          schema:
-            type: string
-            enum:
-              - private, no-store
-          example: private, no-store
-      content:
-        application/problem+json:
-          schema:
-            $ref: '#/components/schemas/Problem'
     V3DefaultBrandKitStale:
       description: 'Conflict — `expectedUpdatedAt` did not match: the resource changed since your read, and nothing was written. `code` is `conflict`; `details` carries `expectedUpdatedAt` and the live `currentUpdatedAt`, so a client can re-read and retry without guessing.'
       headers:
@@ -30082,6 +29816,18 @@ components:
           schema:
             type: string
           example: Forbidden
+    FeedbackRecordsTooManyRequests:
+      description: Too Many Requests (`text/plain`). The request exceeded the shared `api.v3` limit of 100 requests per minute per API key or user. The gateway checks the limit after authentication and before authorization, so it answers this without resolving the dataset, checking entitlements or running permission checks. Carries `Retry-After`, in seconds, when the limiter can estimate the wait.
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+          description: Seconds until the current rate-limit window resets.
+      content:
+        text/plain:
+          schema:
+            type: string
+          example: Too Many Requests
     FeedbackRecordsInternalServerError:
       description: 'Internal Server Error from the feedback store (`application/problem+json`, `code: internal_server_error`).'
       content:

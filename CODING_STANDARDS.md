@@ -274,9 +274,8 @@ are under "API Design", caps on what a caller sends under "Input Limits", and te
   never its message. A message can carry prompts, file text, OAuth codes or respondent answers, so a new
   `logger.*({ error })` on a path that handles such content is a finding. The pre-commit hook fails a new
   raw log inside a `catch` (`formbricks/loggable-error`); review still catches the ones it cannot see,
-  such as an error passed to a helper that logs it. One exception: the migration runner appends a
-  `PrismaCliTlsConfigError`'s message through `failureSummary`, since it is built only from fixed text,
-  parameter names, validated sslmode values and the `sslrootcert` path.
+  such as an error passed to a helper that logs it. The migration runner may append a fixed diagnostic from
+  `PrismaCliTlsConfigError.logHint` through `failureSummary`.
 
 ## Performance in Review
 
@@ -339,6 +338,16 @@ raises them too — but that is a second pair of eyes, and its silence is not a 
 - A query on a model with an `isActive` or `deletedAt` column filters on that column, unless it is meant to
   read inactive or deleted rows.
 - `prisma.response.count()` takes a `where` only, never `skip` or `offset`.
+- Prisma errors are classified by the guards in `@formbricks/database/errors`
+  (`isPrismaKnownRequestError(error, PrismaErrorType.X)`, `isUniqueConstraintError`,
+  `isForeignKeyConstraintError`, `getUniqueConstraintFields`, `prismaErrorMetaIncludes`), never by a
+  standalone `error.code === "P2002"` or a `meta` read: `error.meta` is not public Prisma API and its shape
+  differs by engine and adapter, so the guards are the one place that reads it. A branch on `error.code`
+  inside an `instanceof Prisma.PrismaClientKnownRequestError` block that also handles the other codes may
+  stay. Import Prisma only through `@formbricks/database/prisma`: a second `@prisma/client` copy makes every
+  `instanceof` guard answer `false`, and oxlint's `no-restricted-imports` rejects the import outside
+  `packages/database`. A package that must stay free of the client (`packages/workflows`) keeps its own
+  duck-typed check, since importing the guards would create a build cycle.
 - When stored data contradicts its type (a legacy row, a loosely typed draft), parse it where it is read
   from the database, with the read schema ("Input Limits"), so the type holds for every caller. A `?? []`
   guard at a call site that needs a lint-disable comment, because the type says the value is never

@@ -57,8 +57,8 @@ export function DashboardEditDialogs({
         body={t("workspace.analysis.dashboards.delete_page_confirmation", {
           name: editor.pageToDelete?.name ?? "",
         })}
-        buttonText={t("common.delete")}
-        cancelButtonText={t("common.cancel")}
+        buttonText={t("common.delete_what", { deleteWhat: t("common.mid_sentence.page") })}
+        buttonVariant="destructive"
         onConfirm={editor.handleConfirmDeletePage}
       />
     </>

@@ -8,6 +8,7 @@ import {
   createdAtRangeIssues,
 } from "@/app/api/v3/lib/created-at-range";
 import { computeFilterFingerprint, decodeKeysetCursor } from "@/app/api/v3/lib/keyset-cursor";
+import { readTrimmedQueryParam } from "@/app/api/v3/lib/query-params";
 import type { InvalidParam } from "@/app/api/v3/lib/response";
 import { collectMultiValueQueryParam } from "@/app/api/v3/surveys/parse-v3-surveys-list-query";
 import { zPostgresText } from "@/lib/utils/postgres-text";
@@ -108,7 +109,7 @@ export const parseV3SurveyInvitesListQuery = (
     };
   }
 
-  const single = (key: string) => searchParams.get(key)?.trim() || undefined;
+  const single = (key: string) => readTrimmedQueryParam(searchParams, key);
   const parsed = ZRawQuery.safeParse({
     limit: searchParams.get("limit") ?? undefined,
     cursor: single("cursor"),

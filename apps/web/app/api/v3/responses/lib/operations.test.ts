@@ -122,7 +122,7 @@ const params = {
 
 const wire = async (res: Response) => ({
   status: res.status,
-  headers: Object.fromEntries([...res.headers.entries()].sort()),
+  headers: Object.fromEntries([...res.headers.entries()].sort(([a], [b]) => a.localeCompare(b))),
   body: res.status === 204 ? null : await res.json(),
 });
 

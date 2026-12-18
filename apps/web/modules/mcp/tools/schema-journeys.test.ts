@@ -150,8 +150,9 @@ describe("Mark as low quality discoverability (ENG-6933)", () => {
 describe("validation rule discoverability (ENG-7264)", () => {
   test("the blocks description lists every element type's rule types from the shared map", () => {
     const description = surveyAndFeedbackSchemas.ZMcpCreateSurveyInput.shape.blocks.description ?? "";
-    for (const [elementType, rules] of Object.entries(APPLICABLE_RULES)) {
-      if (rules.length > 0) expect(description).toContain(`${elementType}: ${rules.join(", ")}`);
+    const applicable = Object.entries(APPLICABLE_RULES).filter(([, rules]) => rules.length > 0);
+    for (const [elementType, rules] of applicable) {
+      expect(description).toContain(`${elementType}: ${rules.join(", ")}`);
     }
     expect(description).toContain("ranking: minRanked, maxRanked, rankAll");
   });
@@ -335,7 +336,8 @@ describe("embeddedFields entries (ENG-6930)", () => {
 // A client shows the `confirm` description when it asks the user, so it must name the step being agreed to:
 // archiving, sharing or merging is not a deletion.
 describe("confirm names the action it agrees to", () => {
-  const confirmDescription = (schema: z.ZodObject) => schema.shape.confirm.description ?? "";
+  const confirmDescription = (schema: z.ZodObject<{ confirm: z.ZodType }>) =>
+    schema.shape.confirm.description ?? "";
 
   test.each([
     ["archive_survey", surveyAndFeedbackSchemas.ZMcpArchiveSurveyInput, "archiving this survey"],

@@ -1,7 +1,8 @@
 import { defineConfig } from "oxlint";
-import { compose, denyWarnings, jsPlugins } from "@formbricks/config-oxlint/base";
+import { compose, denyWarnings, jsPlugins, prismaClientRestriction } from "@formbricks/config-oxlint/base";
 import next, { nextCacheRestriction } from "@formbricks/config-oxlint/next";
 import { TEST_FILES, stagedSeverity } from "@formbricks/config-oxlint/sonar-parity";
+import { typescriptOverrides } from "./oxlint.typescript.config.ts";
 
 /*
  * Environment access goes through the validated env module (ENG-1685).
@@ -36,6 +37,35 @@ const SERVED_CODE_RESTRICTED_IMPORTS = [
     message: "Test-only entry point; import the generated schemas from @formbricks/api-v3-schemas.",
   },
 ];
+
+// The contact directory save is internal to the directory service (ENG-7746): everything else changes
+// a directory through its wrappers.
+const DIRECTORY_SAVE_IMPORT_RESTRICTION = {
+  group: ["**/directory-save"],
+  message:
+    "Internal to the contact directory service: use updateContactDirectory, linkWorkspaceToContactDirectory or unlinkWorkspaceFromContactDirectory.",
+};
+
+/*
+ * Enterprise Edition code under `modules/ee` is separately licensed (`modules/ee/LICENSE`). OSS code
+ * under `modules/api` may reach it only through `modules/ee/license-check`, the sanctioned entitlement
+ * boundary (ENG-2295, ENG-2577). Shared logic without an entitlement check lives in OSS `lib/` and the
+ * EE side imports it; EE feature endpoints live under `modules/ee`. Enforced for `modules/api/**` by
+ * `scripts/ee-import-boundary-lint.test.ts`; other OSS paths still carry legacy direct imports.
+ */
+const EE_IMPORT_RESTRICTION = {
+  // The first two entries allow the boundary itself; the traversal entries catch a path that
+  // names `ee/license-check` but walks back out of it with `..` before resolving.
+  group: [
+    "**/ee/**",
+    "!**/ee/license-check/**",
+    "!**/ee/license-check",
+    "**/ee/**/../**",
+    "**/ee/license-check/..**",
+  ],
+  message:
+    "Enterprise Edition code is separately licensed. Import it from `@/modules/ee/license-check/...` (the sanctioned boundary), or move shared logic to OSS `lib/` and let the EE side import it.",
+};
 
 const PROCESS_ENV_ACCESS = '[object.object.name="process"][object.property.name="env"]';
 
@@ -95,6 +125,29 @@ const SHARED_UI_COMPONENTS = {
     "`Table` (@/modules/ui/components/table), `SettingsTable` (@/modules/ui/components/settings-table) or `ListTable` (@/modules/ui/components/table-toolbar)",
   dialog: "`Dialog` (@/modules/ui/components/dialog)",
 };
+
+/*
+ * The lines of docs/agents/ui-components.md "Rules" that one file can show (formbricks/ui-rules): dialog
+ * footer buttons, destructive only on a dialog's confirm, tooltips on icon-only buttons, toast actions.
+ * The shared components, which draw these on purpose, and stories and tests are outside it. A file that
+ * departs from a rule for a reason the guide names goes into UI_RULE_EXCEPTIONS with that reason.
+ */
+const UI_RULE_EXCEPTIONS: string[] = [];
+
+const uiRules = () => [
+  {
+    files: ["app/**/*.{ts,tsx}", "modules/**/*.{ts,tsx}"],
+    excludeFiles: [
+      "modules/ui/**",
+      "modules/email/**",
+      "app/api/**",
+      "**/stories.tsx",
+      ...TEST_FILES,
+      ...UI_RULE_EXCEPTIONS,
+    ],
+    rules: { "formbricks/ui-rules": "error" as const },
+  },
+];
 
 const sharedUiControl = () => {
   const severity = stagedSeverity();
@@ -166,16 +219,18 @@ export default defineConfig(
         rules: {
           // runtime-only env read in integration/gen-boolean-client.mjs; hashing it in turbo.json is tracked separately (ENG-1682)
           "turbo/no-undeclared-env-vars": ["error", { allowList: ["PATH"] }],
+          // Web tests opt in by path below (ENG-7405).
+          "vitest/no-conditional-expect": "off",
           /*
            * React Compiler-era react-hooks rules (ENG-2366), implemented natively by oxlint under
            * `react/`. Each carries the strongest severity its remaining violation count allows, on the
            * same per-rule ratchet as the typescript-eslint baseline (ENG-2264).
            *
-           * Note the app does NOT run the React Compiler (there is no `reactCompiler` in
-           * next.config.mjs and no babel plugin), which is what splits these two groups apart.
+           * The app runs the React Compiler (`reactCompiler` in next.config.mjs, ENG-1271), which assumes
+           * the components it compiles follow these rules.
            */
 
-          // Real bug classes in plain React, so worth enforcing whether or not the compiler is on.
+          // Real bug classes in plain React, and the compiler's own safety assumptions.
           // At zero and enforced: `purity`, `refs` and `use-memo` come from flat.recommended and are
           // deliberately not listed here — nothing to opt out of.
           "react/error-boundaries": "error",
@@ -187,18 +242,21 @@ export default defineConfig(
           // carries an inline disable with its reason.
           "react/set-state-in-effect": "error",
 
-          // Off (ENG-7401). It reports a component the React Compiler would skip, and the app does not
-          // run the compiler, so it flags no defect here. Its 28 sites are react-hook-form's `watch()`
-          // and TanStack Table's `useReactTable`, both used on purpose. A disable comment at each site
-          // would carry the same reason 28 times. Turn it back on with the compiler.
+          // Off (ENG-7401). It reports a component the React Compiler skips: one that calls `useReactTable`,
+          // or `watch` from its own `useForm`, which the compiler leaves unoptimized. Its 28 sites are used
+          // on purpose, and a disable comment at each would carry the same reason 28 times.
+          // The rule misses every other read of those objects, whose identity never changes, and the
+          // compiler caches them: `getValues()` during render, and `form.watch()` or `table.get*()` in a
+          // child that receives `form` or `table` as a prop or through `useFormContext`. Read form values
+          // there with `useWatch`, and start a table child with the `"use no memo"` directive.
           "react/incompatible-library": "off",
 
           // On in every other workspace. apps/web's source turns it on in an override below (ENG-7868); its
           // tests keep it off until ENG-7869.
           "eslint/no-shadow": "off",
 
-          // On in every other workspace. apps/web keeps it off until ENG-7406's two apps/web pieces (modules/,
-          // then the rest) fix its sites.
+          // On in every other workspace, and in apps/web outside `modules/` through an override below
+          // (ENG-7872). `modules/` keeps it off until ENG-7871 fixes its sites.
           "typescript/consistent-return": "off",
 
           // The main guard against stale closures. Upstream ships it at "warn"; it is at zero here, so
@@ -221,44 +279,7 @@ export default defineConfig(
           "jsx-a11y/prefer-tag-over-role": "error",
         },
         overrides: [
-          {
-            /*
-             * The type-aware half of typescript-eslint's recommendedTypeChecked runs here at "error"
-             * (the `next` tier). The rules below that are "off" still have a backlog, counted when they
-             * were turned on (ENG-7329); each is promoted when its count reaches zero.
-             */
-            files: ["**/*.{ts,tsx,mts,cts}"],
-            rules: {
-              // 1,807: mostly test mocks typed through vi.fn() without a signature.
-              "typescript/no-unsafe-assignment": "off",
-              // 1,446, nearly all in tests.
-              "typescript/no-unsafe-member-access": "off",
-              // 394 when counted, nearly all in tests; source files enforce it in the override below
-              // (ENG-7873), tests are ENG-7874 and ENG-7875.
-              "typescript/no-unsafe-return": "off",
-              // 226.
-              "typescript/no-unsafe-argument": "off",
-              // 1,143, 1,071 of them async mocks in tests. Dropping `async` changes what a function
-              // returns, so each needs a look rather than an autofix.
-              "typescript/require-await": "off",
-              // Async JSX event handlers (`onClick={async () => …}`) are React's convention, so they stay
-              // allowed. Any other promise passed where a void callback is expected handles its own
-              // rejection (ENG-7412).
-              "typescript/no-misused-promises": ["error", { checksVoidReturn: { attributes: false } }],
-              // The Sonar-parity type-aware rule (`sonarParityTyped()` in the `next` tier) with a
-              // backlog, counted outside tests on 2026-12-09 (ENG-7882).
-              // 361, S6606 (ENG-7415, parked).
-              "typescript/prefer-nullish-coalescing": "off",
-            },
-          },
-          {
-            // Returning an `any` from a typed signature hides a wrong shape from every caller (ENG-7873).
-            // Tests still have a backlog (ENG-7874, ENG-7875). `integration/` is test support outside
-            // tsconfig.json, so its imports resolve to `any` here.
-            files: ["**/*.{ts,tsx,mts,cts}"],
-            excludeFiles: [...TEST_FILES, "**/playwright/**", "integration/**"],
-            rules: { "typescript/no-unsafe-return": "error" },
-          },
+          ...typescriptOverrides,
           {
             // A shadowed name makes a closure read a different variable than it appears to (ENG-7868).
             // Tests still have a backlog (ENG-7869), so they keep the "off" set for apps/web above. The
@@ -268,11 +289,22 @@ export default defineConfig(
             rules: { "eslint/no-shadow": "error" },
           },
           {
-            // `integration/` is test support outside tsconfig.json, so its imports resolve to `any` and
-            // every call through them is "unsafe" (775 when ENG-7880 turned the rule on everywhere else).
-            // ENG-7923 puts it in a TypeScript program and removes this override.
-            files: ["integration/**"],
-            rules: { "typescript/no-unsafe-call": "off" },
+            // Outside modules/, only six survey tests remain (ENG-8249).
+            files: TEST_FILES,
+            excludeFiles: [
+              "modules/**",
+              "app/api/v3/surveys/{parse-v3-surveys-list-query,prepare,reference-validation,schemas,serializers,targeting}.test.ts",
+            ],
+            rules: { "vitest/no-conditional-expect": "error" },
+          },
+          {
+            // Tests in selected modules (ENG-7986, ENG-7988, ENG-7989, ENG-7992).
+            files: TEST_FILES.flatMap((pattern) => [
+              `modules/{account,ai,analysis,api,auth,billing,brand-kits,core,custom-css,deletion-cleanup,email,embedded-data,entitlements,envoy-auth,gateway-auth,hub,integrations,mcp,organization,response-pipeline,settings,setup,show-conditions,storage,survey,survey-invites,traefik-auth,ui,workspaces}/${pattern}`,
+              `modules/ee/{dashboard-access,data-retention,feedback-directory,license-check,mailing,member-attributes,quotas,role-management,sso,teams,two-factor-auth,unify-feedback,whitelabel,workflows}/${pattern}`,
+            ]),
+            excludeFiles: ["modules/api/v2/{organizations,roles}/**"],
+            rules: { "vitest/no-conditional-expect": "error" },
           },
           {
             // `expect(mock.fn).toHaveBeenCalled()` passes a method unbound by design. typescript-eslint
@@ -300,6 +332,7 @@ export default defineConfig(
             },
           },
           ...sharedUiControl(),
+          ...uiRules(),
           {
             files: ["**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"],
             excludeFiles: PROCESS_ENV_EXEMPT_FILES,
@@ -310,7 +343,12 @@ export default defineConfig(
             // code takes the generated schemas from the package root.
             files: ["**/*.{ts,tsx,mts,mjs,js}"],
             excludeFiles: ["**/*.test.{ts,tsx}", "**/__mocks__/**", "integration/**", "scripts/**"],
-            rules: { "no-restricted-imports": ["error", { paths: SERVED_CODE_RESTRICTED_IMPORTS }] },
+            rules: {
+              "no-restricted-imports": [
+                "error",
+                { paths: SERVED_CODE_RESTRICTED_IMPORTS, patterns: [prismaClientRestriction] },
+              ],
+            },
           },
           {
             // The contact directory save is internal to the directory service (ENG-7746): everything
@@ -329,12 +367,27 @@ export default defineConfig(
                 "error",
                 {
                   paths: SERVED_CODE_RESTRICTED_IMPORTS,
+                  patterns: [prismaClientRestriction, DIRECTORY_SAVE_IMPORT_RESTRICTION],
+                },
+              ],
+            },
+          },
+          {
+            // The Enterprise Edition import boundary for the API modules (ENG-2577). A later override
+            // replaces an earlier one's options, so it repeats the served-code paths, the Prisma
+            // client ban and the directory-save pattern. Tests mock EE modules directly; build-only OpenAPI assembly lives
+            // in `scripts/openapi/`.
+            files: ["modules/api/**"],
+            excludeFiles: [...TEST_FILES],
+            rules: {
+              "no-restricted-imports": [
+                "error",
+                {
+                  paths: SERVED_CODE_RESTRICTED_IMPORTS,
                   patterns: [
-                    {
-                      group: ["**/directory-save"],
-                      message:
-                        "Internal to the contact directory service: use updateContactDirectory, linkWorkspaceToContactDirectory or unlinkWorkspaceFromContactDirectory.",
-                    },
+                    prismaClientRestriction,
+                    DIRECTORY_SAVE_IMPORT_RESTRICTION,
+                    EE_IMPORT_RESTRICTION,
                   ],
                 },
               ],

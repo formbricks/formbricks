@@ -75,6 +75,24 @@ function Survey() {
 | `ElementHeader` | Question headline + description                                    |
 | `ElementMedia`  | Image/video display                                                |
 
+### Date locales
+
+Only English (`enUS`) ships with the package, so it stays small. To show `DateElement` and `Calendar` in
+another language, register its date-fns locale once before rendering. Until a locale is registered,
+`getDateFnsLocale` and the date components use English.
+
+```tsx
+import { de, ptBR } from "date-fns/locale";
+import { getDateFnsLocaleKey, registerDateFnsLocale } from "@formbricks/survey-ui";
+
+registerDateFnsLocale("de", de); // serves "de", "de-DE", "de-AT", …
+registerDateFnsLocale(getDateFnsLocaleKey("pt-BR"), ptBR);
+```
+
+`ON_DEMAND_DATE_FNS_LOCALE_KEYS` lists every key the package maps a language code to, by its
+`date-fns/locale` export name. The Formbricks survey runtime (`@formbricks/surveys`) loads the locale a
+survey needs on its own.
+
 ## Theming
 
 Customize the appearance by overriding CSS variables inside `#fbjs`:

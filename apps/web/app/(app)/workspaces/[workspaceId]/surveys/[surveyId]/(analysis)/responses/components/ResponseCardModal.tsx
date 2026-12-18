@@ -1,6 +1,7 @@
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { type Ref, startTransition, useCallback, useImperativeHandle, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { TResponse } from "@formbricks/types/responses";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { TTag } from "@formbricks/types/tags";
@@ -20,6 +21,7 @@ import {
   DialogFooter,
   DialogTitle,
 } from "@/modules/ui/components/dialog";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 
 /** How the table opens a response in the modal. */
 export interface TResponseCardModalHandle {
@@ -61,6 +63,7 @@ export const ResponseCardModal = ({
   initialResponseId = null,
   onResponseClosed,
 }: ResponseCardModalProps) => {
+  const { t } = useTranslation();
   const [selectedResponseId, setSelectedResponseId] = useState<string | null>(initialResponseId);
   const moveSelection = useCallback((id: string | null) => {
     startTransition(() => setSelectedResponseId(id));
@@ -149,20 +152,26 @@ export const ResponseCardModal = ({
           </div>
         </DialogBody>
         <DialogFooter>
-          <Button
-            onClick={handleBack}
-            disabled={currentIndex === 0 || isNavigating}
-            variant="outline"
-            size="icon">
-            <ChevronLeft />
-          </Button>
-          <Button
-            onClick={handleNext}
-            disabled={currentIndex === responses.length - 1 || isNavigating}
-            variant="outline"
-            size="icon">
-            <ChevronRight />
-          </Button>
+          <TooltipRenderer tooltipContent={t("workspace.surveys.responses.previous_response")}>
+            <Button
+              onClick={handleBack}
+              disabled={currentIndex === 0 || isNavigating}
+              variant="outline"
+              size="icon"
+              aria-label={t("workspace.surveys.responses.previous_response")}>
+              <ChevronLeft />
+            </Button>
+          </TooltipRenderer>
+          <TooltipRenderer tooltipContent={t("workspace.surveys.responses.next_response")}>
+            <Button
+              onClick={handleNext}
+              disabled={currentIndex === responses.length - 1 || isNavigating}
+              variant="outline"
+              size="icon"
+              aria-label={t("workspace.surveys.responses.next_response")}>
+              <ChevronRight />
+            </Button>
+          </TooltipRenderer>
         </DialogFooter>
       </DialogContent>
     </Dialog>

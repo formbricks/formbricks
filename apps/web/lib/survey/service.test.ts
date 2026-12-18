@@ -19,6 +19,8 @@ import {
   MAX_SEGMENT_SURVEYS,
   TBaseFilters,
 } from "@formbricks/types/segment";
+import { TSurveyBlock } from "@formbricks/types/surveys/blocks";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { TSurveyFollowUp } from "@formbricks/types/surveys/follow-up";
 import { TSurvey, TSurveyCreateInput, TSurveyQuestionTypeEnum } from "@formbricks/types/surveys/types";
 import { getActionClasses } from "@/lib/actionClass/service";
@@ -35,7 +37,11 @@ import {
   getWorkspaceContactDirectoryId,
 } from "@/modules/ee/contacts/lib/contact-directory";
 import { holdSegmentFilterAttributeKeys } from "@/modules/ee/contacts/segments/lib/attribute-key-use";
-import { SURVEY_ID_TITLE_HELD_BY_OTHER_SEGMENT_MESSAGE } from "@/modules/ee/contacts/segments/lib/segment-errors";
+import {
+  SURVEY_ID_TITLE_HELD_BY_OTHER_SEGMENT_MESSAGE,
+  SegmentSurveysChangedError,
+} from "@/modules/ee/contacts/segments/lib/segment-errors";
+import { lockSavedSegmentTarget } from "@/modules/ee/contacts/segments/lib/segment-target-lock";
 import { getIsContactsEnabled, getIsQuotasEnabled } from "@/modules/ee/license-check/lib/utils";
 import { handleTriggerUpdates } from "@/modules/survey/lib/trigger-updates";
 import { testInputValidation } from "@/vitestSetup";
@@ -110,6 +116,10 @@ vi.mock("@/modules/ee/contacts/segments/lib/attribute-key-use", () => ({
   holdSegmentFilterAttributeKeys: vi.fn(async () => undefined),
 }));
 
+vi.mock("@/modules/ee/contacts/segments/lib/segment-target-lock", () => ({
+  lockSavedSegmentTarget: vi.fn(),
+}));
+
 vi.mock("@/lib/actionClass/service", () => ({
   getActionClasses: vi.fn(),
 }));
@@ -177,7 +187,7 @@ beforeEach(() => {
   // each test's own fixture for what got persisted.
   vi.mocked(prisma.survey.findUniqueOrThrow).mockImplementation((async () => {
     for (const result of [...vi.mocked(prisma.survey.update).mock.results].reverse()) {
-      const value = result.value instanceof Promise ? await result.value : result.value;
+      const value: unknown = result.value instanceof Promise ? await result.value : result.value;
       if (value) return value;
     }
     return undefined;
@@ -586,6 +596,7 @@ describe("Tests for updateSurvey", () => {
       expect(updateArg?.where).toEqual({
         id: updateSurveyInput.id,
         workspaceId: mockSurveyOutput.workspaceId,
+        purgingAt: null,
         updatedAt: mockSurveyOutput.updatedAt,
       });
     });
@@ -1877,7 +1888,7 @@ describe("Tests for updateSurvey", () => {
 
         const queries = vi.mocked(prisma.$queryRaw).mock;
         const surveyLockedAt = queries.calls
-          .map((call, index) => [String((call[0] as unknown as string[]).join("")), index] as const)
+          .map((call, index) => [(call[0] as unknown as string[]).join(""), index] as const)
           .filter(([sql]) => sql.includes("FOR UPDATE"))
           .map(([, index]) => queries.invocationCallOrder[index]);
         expect(surveyLockedAt).toHaveLength(1);
@@ -2115,8 +2126,21 @@ describe("Tests for updateSurvey", () => {
       // still stored: a partial update that omits blocks leaves them untouched in the database
       // (see the `updatedSurvey.blocks?.length` guard above), so its empty payload must not be read
       // as "this survey has no questions".
-      const persistedBlocks = [
-        { id: "persisted-block", name: "Persisted", elements: [{ id: "el-persisted", type: "openText" }] },
+      const persistedBlocks: TSurveyBlock[] = [
+        {
+          id: "persisted-block",
+          name: "Persisted",
+          elements: [
+            {
+              id: "el-persisted",
+              type: TSurveyElementTypeEnum.OpenText,
+              headline: { default: "Persisted" },
+              required: false,
+              inputType: "text",
+              charLimit: { enabled: false },
+            },
+          ],
+        },
       ];
 
       test("reconciles against the persisted blocks, not the caller's payload", async () => {
@@ -2396,6 +2420,60 @@ describe("Tests for updateSurvey", () => {
 
     await expect(updateSurvey(dangling)).rejects.toThrow(ValidationError);
     expect(prisma.survey.update).not.toHaveBeenCalled();
+  });
+
+  // ENG-2586: a CTA URL the stored survey already holds stays savable, though today's format check refuses
+  // it; a new or changed one, and publishing a draft that holds one, are still refused.
+  describe("a CTA URL the stored survey already holds", () => {
+    const ctaBlock = (buttonUrl: string) => ({
+      id: "clctablock0000000000000001",
+      name: "CTA",
+      elements: [
+        {
+          id: "cta_link",
+          type: "cta",
+          headline: { default: "Find out more" },
+          required: false,
+          buttonExternal: true,
+          buttonUrl,
+          ctaButtonLabel: { default: "Open" },
+        },
+      ],
+    });
+    const withCta = <T extends { blocks: unknown[] }>(survey: T, buttonUrl: string, status?: string): T => ({
+      ...survey,
+      ...(status ? { status } : {}),
+      blocks: [...survey.blocks, ctaBlock(buttonUrl)],
+    });
+
+    test("keeps an unchanged stored URL on an unrelated save", async () => {
+      prisma.survey.findUnique.mockResolvedValueOnce(withCta(mockSurveyOutput, "mailto:support") as never);
+      prisma.survey.update.mockResolvedValueOnce(mockSurveyOutput);
+
+      await updateSurvey({ ...withCta(updateSurveyInput, "mailto:support"), name: "Renamed" });
+
+      expect(prisma.survey.update).toHaveBeenCalled();
+    });
+
+    test("refuses a changed URL", async () => {
+      prisma.survey.findUnique.mockResolvedValueOnce(withCta(mockSurveyOutput, "mailto:support") as never);
+
+      await expect(updateSurvey(withCta(updateSurveyInput, "mailto:help"))).rejects.toThrow(
+        expect.objectContaining({ name: "ValidationError", message: expect.stringContaining("buttonUrl") })
+      );
+      expect(prisma.survey.update).not.toHaveBeenCalled();
+    });
+
+    test("refuses publishing a draft that holds one", async () => {
+      prisma.survey.findUnique.mockResolvedValueOnce(
+        withCta(mockSurveyOutput, "mailto:support", "draft") as never
+      );
+
+      await expect(updateSurvey(withCta(updateSurveyInput, "mailto:support"))).rejects.toThrow(
+        expect.objectContaining({ name: "ValidationError", message: expect.stringContaining("buttonUrl") })
+      );
+      expect(prisma.survey.update).not.toHaveBeenCalled();
+    });
   });
 
   describe("reserved names for newly declared fields", () => {
@@ -2805,8 +2883,9 @@ describe("Tests for createSurvey", () => {
     // mock has to answer that read too. Echoing whatever the test made `survey.create` resolve to
     // keeps each test's own fixture the single source of truth for the created shape.
     prisma.survey.findUniqueOrThrow.mockImplementation((async () => {
-      const created = prisma.survey.create.mock.results.at(-1)?.value;
-      return created instanceof Promise ? await created : created;
+      const created: unknown = prisma.survey.create.mock.results.at(-1)?.value;
+      const value: unknown = created instanceof Promise ? await created : created;
+      return value;
     }) as never);
   });
 
@@ -3781,6 +3860,7 @@ describe("Tests for createSurvey", () => {
 });
 
 describe("Tests for loadNewSegmentInSurvey", () => {
+  const loadActor = { enforced: true, isOrganizationAdmin: false, kind: "user", userId: "user_1" } as const;
   const mockSurveyId = mockId;
   const mockNewSegmentId = "segment456";
   const mockCurrentSegmentId = "segment-123";
@@ -3808,7 +3888,7 @@ describe("Tests for loadNewSegmentInSurvey", () => {
         ...mockSurveyOutput,
         segmentId: mockNewSegmentId,
       });
-      const result = await loadNewSegmentInSurvey(mockSurveyId, mockNewSegmentId);
+      const result = await loadNewSegmentInSurvey(mockSurveyId, mockNewSegmentId, loadActor);
       expect(prisma.segment.findFirst).toHaveBeenCalledWith({
         where: { id: mockNewSegmentId, directoryId: mockDirectoryId },
         select: { isPrivate: true },
@@ -3874,7 +3954,7 @@ describe("Tests for loadNewSegmentInSurvey", () => {
         },
       } as Survey);
 
-      await loadNewSegmentInSurvey(mockSurveyId, mockNewSegmentId);
+      await loadNewSegmentInSurvey(mockSurveyId, mockNewSegmentId, loadActor);
 
       // ENG-6957 / ENG-7269: deleted only once no survey uses it and no other segment nests it.
       expect(prisma.$executeRaw).toHaveBeenCalledOnce();
@@ -3886,13 +3966,13 @@ describe("Tests for loadNewSegmentInSurvey", () => {
   });
 
   describe("Sad Path", () => {
-    testInputValidation(loadNewSegmentInSurvey, "123#", "123#");
+    testInputValidation(loadNewSegmentInSurvey, "123#", "123#", loadActor);
 
     // ENG-6957: re-loading the survey's current segment writes nothing.
     test("re-loading the survey's current segment returns it and writes nothing", async () => {
       prisma.survey.findUnique.mockResolvedValueOnce(draftSurveyWithOwnPrivateSegment());
 
-      const result = await loadNewSegmentInSurvey(updateSurveyInput.id, OWN_PRIVATE_SEGMENT.id);
+      const result = await loadNewSegmentInSurvey(updateSurveyInput.id, OWN_PRIVATE_SEGMENT.id, loadActor);
 
       expect(result.segment?.id).toBe(OWN_PRIVATE_SEGMENT.id);
       expect(prisma.segment.findFirst).not.toHaveBeenCalled();
@@ -3903,7 +3983,7 @@ describe("Tests for loadNewSegmentInSurvey", () => {
     test("throws ResourceNotFoundError when survey not found", async () => {
       prisma.survey.findUnique.mockResolvedValueOnce(null);
 
-      await expect(loadNewSegmentInSurvey(mockSurveyId, mockNewSegmentId)).rejects.toThrow(
+      await expect(loadNewSegmentInSurvey(mockSurveyId, mockNewSegmentId, loadActor)).rejects.toThrow(
         ResourceNotFoundError
       );
     });
@@ -3922,9 +4002,66 @@ describe("Tests for loadNewSegmentInSurvey", () => {
         description: null,
       });
 
-      await expect(loadNewSegmentInSurvey(mockSurveyId, mockNewSegmentId)).rejects.toThrow(InvalidInputError);
+      await expect(loadNewSegmentInSurvey(mockSurveyId, mockNewSegmentId, loadActor)).rejects.toThrow(
+        InvalidInputError
+      );
       expect(prisma.survey.update).not.toHaveBeenCalled();
       expect(prisma.segment.deleteMany).not.toHaveBeenCalled();
+    });
+
+    // ENG-7798: the attach holds the segment and repeats the caller's sight check inside its transaction.
+    test("locks the segment and re-checks it inside the write's transaction, before connecting", async () => {
+      prisma.survey.findUnique.mockResolvedValueOnce({ ...mockSurveyOutput });
+      vi.mocked(prisma.segment.findFirst, { partial: true }).mockResolvedValueOnce({ isPrivate: false });
+      const order: string[] = [];
+      vi.mocked(lockSavedSegmentTarget).mockImplementationOnce(async () => {
+        order.push("lock");
+      });
+      prisma.survey.update.mockImplementationOnce((async () => {
+        order.push("update");
+        return { ...mockSurveyOutput, segmentId: mockNewSegmentId };
+      }) as never);
+
+      // A client of its own, so the lock is seen to take the transaction's, not the global one.
+      const tx = { survey: prisma.survey, segment: prisma.segment, $executeRaw: prisma.$executeRaw };
+      vi.mocked(prisma.$transaction).mockImplementationOnce(async (callback) => callback(tx as never));
+
+      await loadNewSegmentInSurvey(mockSurveyId, mockNewSegmentId, loadActor);
+
+      expect(lockSavedSegmentTarget).toHaveBeenCalledWith(tx, {
+        workspaceId: mockSurveyOutput.workspaceId,
+        segmentId: mockNewSegmentId,
+        directoryId: mockDirectoryId,
+        actor: loadActor,
+      });
+      expect(order).toEqual(["lock", "update"]);
+    });
+
+    test("connects nothing when the locked segment's filters read a survey the caller can't see", async () => {
+      prisma.survey.findUnique.mockResolvedValueOnce({ ...mockSurveyOutput });
+      vi.mocked(prisma.segment.findFirst, { partial: true }).mockResolvedValueOnce({ isPrivate: false });
+      vi.mocked(lockSavedSegmentTarget).mockRejectedValueOnce(
+        new InvalidInputError("You can't target a survey you can't see")
+      );
+
+      await expect(loadNewSegmentInSurvey(mockSurveyId, mockNewSegmentId, loadActor)).rejects.toThrow(
+        InvalidInputError
+      );
+      expect(prisma.survey.update).not.toHaveBeenCalled();
+      expect(prisma.$executeRaw).not.toHaveBeenCalled();
+    });
+
+    test("answers a deadlock with a segment write that outlasts the retries as a changed segment", async () => {
+      prisma.survey.findUnique.mockResolvedValueOnce({ ...mockSurveyOutput });
+      vi.mocked(prisma.segment.findFirst, { partial: true }).mockResolvedValueOnce({ isPrivate: false });
+      vi.mocked(lockSavedSegmentTarget).mockRejectedValue(new Error("deadlock detected"));
+
+      await expect(loadNewSegmentInSurvey(mockSurveyId, mockNewSegmentId, loadActor)).rejects.toThrow(
+        SegmentSurveysChangedError
+      );
+      expect(lockSavedSegmentTarget).toHaveBeenCalledTimes(3);
+      expect(prisma.survey.update).not.toHaveBeenCalled();
+      vi.mocked(lockSavedSegmentTarget).mockReset();
     });
 
     test("throws ResourceNotFoundError when segment not found", async () => {
@@ -3936,7 +4073,7 @@ describe("Tests for loadNewSegmentInSurvey", () => {
       // Segment not found
       vi.mocked(prisma.segment.findFirst, { partial: true }).mockResolvedValueOnce(null);
 
-      await expect(loadNewSegmentInSurvey(mockSurveyId, mockNewSegmentId)).rejects.toThrow(
+      await expect(loadNewSegmentInSurvey(mockSurveyId, mockNewSegmentId, loadActor)).rejects.toThrow(
         ResourceNotFoundError
       );
     });
@@ -3967,7 +4104,9 @@ describe("Tests for loadNewSegmentInSurvey", () => {
 
       prisma.survey.update.mockRejectedValueOnce(mockError);
 
-      await expect(loadNewSegmentInSurvey(mockSurveyId, mockNewSegmentId)).rejects.toThrow(DatabaseError);
+      await expect(loadNewSegmentInSurvey(mockSurveyId, mockNewSegmentId, loadActor)).rejects.toThrow(
+        DatabaseError
+      );
     });
   });
 });
@@ -4121,6 +4260,7 @@ describe("updateSurveyDraftAction", () => {
             workspaceId: mockDraftSurveyOutput.workspaceId,
             status: "draft",
             archivedAt: null,
+            purgingAt: null,
           },
         })
       );
@@ -4153,9 +4293,29 @@ describe("updateSurveyDraftAction", () => {
 
       expect(prisma.survey.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: updateSurveyInput.id, workspaceId: mockSurveyOutput.workspaceId },
+          where: { id: updateSurveyInput.id, workspaceId: mockSurveyOutput.workspaceId, purgingAt: null },
         })
       );
+    });
+
+    // ENG-7803: a survey being deleted keeps the upload elements its delete reads flat file keys by.
+    test("answers a save that misses a survey being deleted as not found", async () => {
+      prisma.survey.findUnique.mockResolvedValueOnce({ ...mockSurveyOutput, status: "draft" });
+      vi.mocked(prisma.survey.findUnique, { partial: true }).mockResolvedValueOnce({ purgingAt: new Date() });
+      prisma.survey.update.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError("Record to update not found.", {
+          code: PrismaErrorType.RecordNotFound,
+          clientVersion: "0.0.1",
+        })
+      );
+
+      await expect(updateSurvey({ ...updateSurveyInput, status: "draft" })).rejects.toBeInstanceOf(
+        ResourceNotFoundError
+      );
+      expect(prisma.survey.findUnique).toHaveBeenLastCalledWith({
+        where: { id: updateSurveyInput.id, workspaceId: mockSurveyOutput.workspaceId },
+        select: { purgingAt: true },
+      });
     });
 
     test("keeps a P2025 on the validated path a database error", async () => {
@@ -4403,6 +4563,8 @@ describe("app survey targeting on save only reads surveys the saver can see (ENG
     vi.clearAllMocks();
     vi.mocked(getActionClasses).mockResolvedValueOnce([mockActionClass] as TActionClass[]);
     vi.mocked(getOrganizationByWorkspaceId).mockResolvedValueOnce(mockOrganizationOutput);
+    // ENG-7539: which stored filter surveys the saver sees, read to put back the ones they don't; none here.
+    vi.mocked(prisma.survey.findMany).mockResolvedValue([]);
   });
 
   test("refuses a member adding a restricted survey to the targeting", async () => {
@@ -4504,11 +4666,227 @@ describe("app survey targeting on save only reads surveys the saver can see (ENG
     const visibleId = "clvisible000000000000000001";
     const stored = interaction([visibleId, restrictedId]);
     storeSegment(stored);
+    vi.mocked(prisma.survey.findMany).mockResolvedValue([{ id: visibleId }] as never);
     vi.mocked(prisma.survey.findFirst, { partial: true }).mockResolvedValueOnce({ id: restrictedId });
 
     await expect(
       save(interaction([restrictedId]), { targetingActor: MEMBER_TARGETING_ACTOR })
     ).rejects.toThrow(InvalidInputError);
+  });
+
+  // ENG-7539: the editor only held the tree without the surveys the saver can't see.
+  test("puts the hidden surveys back into a locked rule the member saved unchanged", async () => {
+    storeSegment(interaction([restrictedId]));
+    const [base] = interaction([]);
+    const redacted = [
+      { ...base, resource: { ...base.resource, value: { ...base.resource.value, hiddenSurveyCount: 1 } } },
+    ];
+
+    await save(redacted, { targetingActor: MEMBER_TARGETING_ACTOR });
+
+    expect(prisma.survey.findFirst).not.toHaveBeenCalled();
+    expect(prisma.segment.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { filters: interaction([restrictedId]) } })
+    );
+  });
+
+  // CodeRabbit 4928619069: a full save is held to `ZSurvey`, which a locked rule holding no visible survey
+  // fails until its hidden surveys are back. Goes through the real validation, not a draft save.
+  test.each([
+    ["a legacy write", {}],
+    ["a write with its Embedded Data", { embeddedFields: [] }],
+  ])(
+    "a full save (%s) takes back a locked rule holding no survey the member sees, then holds it to ZSurvey",
+    async (_label, extra) => {
+      storeSegment(interaction([restrictedId]));
+      // The stored survey is live, like the save.
+      prisma.survey.findUnique.mockReset();
+      prisma.survey.findUnique.mockResolvedValueOnce({
+        ...mockSurveyOutput,
+        status: "inProgress",
+        segment: {
+          id: segmentId,
+          title: "seg",
+          description: null,
+          isPrivate: true,
+          filters: interaction([restrictedId]),
+          workspaceId: updateSurveyInput.workspaceId,
+          surveys: [],
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      } as never);
+      const [base] = interaction([]);
+      const redacted = [
+        { ...base, resource: { ...base.resource, value: { ...base.resource.value, hiddenSurveyCount: 1 } } },
+      ];
+      const fullSave = (filters: unknown) =>
+        updateSurveyInternal(
+          {
+            ...updateSurveyInput,
+            ...extra,
+            status: "inProgress",
+            type: "app",
+            segment: {
+              id: segmentId,
+              title: "seg",
+              description: null,
+              isPrivate: true,
+              filters,
+              workspaceId: updateSurveyInput.workspaceId,
+              surveys: [],
+              createdAt: new Date(),
+              updatedAt: new Date(),
+            },
+          } as Parameters<typeof updateSurveyInternal>[0],
+          false,
+          { targetingActor: MEMBER_TARGETING_ACTOR }
+        );
+
+      await fullSave(redacted);
+
+      expect(prisma.segment.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { filters: interaction([restrictedId]) } })
+      );
+    }
+  );
+
+  // A shared segment is only linked by a survey save, never written from it, so its redacted locked rule
+  // (no survey the member sees) must not fail the stored-form check.
+  test("a full save keeps a shared segment whose locked rule holds no survey the member sees", async () => {
+    storeSegment(interaction([restrictedId]));
+    const [base] = interaction([]);
+    const redacted = [
+      { ...base, resource: { ...base.resource, value: { ...base.resource.value, hiddenSurveyCount: 1 } } },
+    ];
+    const sharedSegment = {
+      id: segmentId,
+      title: "Shared segment",
+      description: null,
+      isPrivate: false,
+      workspaceId: updateSurveyInput.workspaceId,
+      surveys: [],
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    prisma.survey.findUnique.mockReset();
+    prisma.survey.findUnique.mockResolvedValueOnce({
+      ...mockSurveyOutput,
+      status: "inProgress",
+      segment: { ...sharedSegment, filters: interaction([restrictedId]) },
+    } as never);
+
+    await expect(
+      updateSurveyInternal(
+        {
+          ...updateSurveyInput,
+          embeddedFields: [],
+          status: "inProgress",
+          type: "app",
+          segment: { ...sharedSegment, filters: redacted },
+        } as Parameters<typeof updateSurveyInternal>[0],
+        false,
+        { targetingActor: MEMBER_TARGETING_ACTOR }
+      )
+    ).resolves.toBeDefined();
+    expect(prisma.segment.updateMany).not.toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ filters: expect.anything() }) })
+    );
+  });
+
+  test("a full save refuses a rule that holds no survey and isn't a stored locked rule", async () => {
+    storeSegment([]);
+    const [base] = interaction([]);
+    const forged = [
+      { ...base, resource: { ...base.resource, value: { ...base.resource.value, hiddenSurveyCount: 1 } } },
+    ];
+
+    await expect(
+      updateSurveyInternal(
+        {
+          ...updateSurveyInput,
+          status: "inProgress",
+          type: "app",
+          segment: {
+            id: segmentId,
+            title: "seg",
+            description: null,
+            isPrivate: true,
+            filters: forged,
+            workspaceId: updateSurveyInput.workspaceId,
+            surveys: [],
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          },
+        } as Parameters<typeof updateSurveyInternal>[0],
+        false,
+        { targetingActor: MEMBER_TARGETING_ACTOR }
+      )
+    ).rejects.toThrow(ValidationError);
+    expect(prisma.segment.updateMany).not.toHaveBeenCalled();
+  });
+
+  test("restores a locked mixed rule saved unchanged, without counting its hidden survey as added", async () => {
+    const visibleId = "clvisible000000000000000001";
+    storeSegment(interaction([visibleId, restrictedId]));
+    vi.mocked(prisma.survey.findMany).mockResolvedValue([{ id: visibleId }] as never);
+    const [base] = interaction([visibleId]);
+    const redacted = [
+      { ...base, resource: { ...base.resource, value: { ...base.resource.value, hiddenSurveyCount: 1 } } },
+    ];
+
+    await save(redacted, { targetingActor: MEMBER_TARGETING_ACTOR });
+
+    expect(prisma.survey.findFirst).not.toHaveBeenCalled();
+    expect(prisma.segment.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { filters: interaction([visibleId, restrictedId]) } })
+    );
+  });
+
+  test("refuses a member who changes the visible surveys of a locked mixed rule", async () => {
+    const visibleId = "clvisible000000000000000001";
+    const otherVisibleId = "clvisible000000000000000002";
+    storeSegment(interaction([visibleId, restrictedId]));
+    vi.mocked(prisma.survey.findMany).mockResolvedValue([{ id: visibleId }, { id: otherVisibleId }] as never);
+    const [base] = interaction([otherVisibleId]);
+    const edited = [
+      { ...base, resource: { ...base.resource, value: { ...base.resource.value, hiddenSurveyCount: 1 } } },
+    ];
+
+    await expect(save(edited, { targetingActor: MEMBER_TARGETING_ACTOR })).rejects.toThrow(
+      `The rule ${base.id} uses surveys you can't see`
+    );
+    expect(prisma.segment.updateMany).not.toHaveBeenCalled();
+  });
+
+  test("refuses a member who changes the operator of a locked rule, naming the rule", async () => {
+    storeSegment(interaction([restrictedId]));
+    const [base] = interaction([]);
+    const edited = [
+      {
+        ...base,
+        resource: {
+          ...base.resource,
+          qualifier: { operator: "haveNotCompleted" },
+          value: { ...base.resource.value, hiddenSurveyCount: 1 },
+        },
+      },
+    ];
+
+    await expect(save(edited, { targetingActor: MEMBER_TARGETING_ACTOR })).rejects.toThrow(
+      `The rule ${base.id} uses surveys you can't see`
+    );
+    expect(prisma.segment.updateMany).not.toHaveBeenCalled();
+  });
+
+  test("lets a member remove a locked rule", async () => {
+    storeSegment(interaction([restrictedId]));
+
+    await save([], { targetingActor: MEMBER_TARGETING_ACTOR });
+
+    expect(prisma.segment.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { filters: [] } })
+    );
   });
 
   test("lets an organization owner change a filter holding a restricted survey", async () => {

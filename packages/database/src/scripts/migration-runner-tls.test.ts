@@ -79,19 +79,22 @@ describe("migration runner TLS wiring", () => {
     expect(runPrismaCli).not.toHaveBeenCalled();
   });
 
-  test("logs why the TLS settings stopped a schema batch", async () => {
+  test("logs a fixed hint when a root certificate error stops a schema batch", async () => {
     const reason = 'Root certificate file "/ca.pem" from sslrootcert could not be read (EACCES).';
     queryRaw.mockResolvedValueOnce([]).mockResolvedValueOnce([{ count: 0n }]);
     executeRaw.mockResolvedValue(0);
-    runPrismaCli.mockRejectedValueOnce(new PrismaCliTlsConfigError(reason));
+    runPrismaCli.mockRejectedValueOnce(new PrismaCliTlsConfigError(reason, "unreadableRootCert"));
 
     await expect(applyMigrations()).rejects.toThrow(reason);
 
     expect(logger.error).toHaveBeenCalledTimes(1);
     expect(logger.error).toHaveBeenCalledWith(
       expect.objectContaining({ errName: "PrismaCliTlsConfigError" }),
-      expect.stringMatching(/^Schema migration batch failed: .+: Root certificate file "\/ca\.pem"/)
+      expect.stringMatching(
+        /^Schema migration batch failed: [^:]+: The configured root certificate file is unreadable\. Check the certificate mount and permissions\.$/
+      )
     );
+    expect(JSON.stringify(vi.mocked(logger.error).mock.calls)).not.toContain("/ca.pem");
   });
 
   test("logs any other schema batch error without its message", async () => {
@@ -106,5 +109,6 @@ describe("migration runner TLS wiring", () => {
       expect.objectContaining({ errName: "Error" }),
       expect.stringMatching(/^Schema migration batch failed: [^:]+$/)
     );
+    expect(JSON.stringify(vi.mocked(logger.error).mock.calls)).not.toContain("secret-row");
   });
 });

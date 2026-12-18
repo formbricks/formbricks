@@ -1,7 +1,7 @@
 import { SignJWT, exportJWK, generateKeyPair } from "jose";
 import { type Server, createServer } from "node:http";
 import { type AddressInfo } from "node:net";
-import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
+import { afterAll, assert, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import {
   GRANT_ROWS,
   MCP_AUDIENCE,
@@ -121,10 +121,8 @@ describe("MCP OAuth JWKS loading against the real Better Auth verifier", () => {
   ])("logs $failure as a JWKS failure", async ({ path, errorName, errorCode }) => {
     const result = await authenticateAgainst(path === null ? unreachableUrl : `${origin}${path}`);
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.response.status).toBe(401);
-    }
+    assert.isFalse(result.ok);
+    expect(result.response.status).toBe(401);
     // Exactly this context and nothing else: the raw error, whose message can name internal hosts,
     // never reaches the log.
     expect(warnMock).toHaveBeenCalledTimes(1);

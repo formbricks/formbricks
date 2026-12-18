@@ -62,14 +62,11 @@ describe("assertSurveyWithinDraftSize", () => {
 
   test(`takes a survey of ${SURVEY_IMPORT_MAX_DRAFT_BYTES} bytes and refuses one byte more with a 413 naming it`, () => {
     expect(() => assertSurveyWithinDraftSize(ofBytes(SURVEY_IMPORT_MAX_DRAFT_BYTES), null)).not.toThrow();
-    try {
-      assertSurveyWithinDraftSize(ofBytes(SURVEY_IMPORT_MAX_DRAFT_BYTES + 1), "file");
-      expect.unreachable("expected a refusal");
-    } catch (error) {
-      expect(error).toBeInstanceOf(SurveyImportFileTooLargeError);
-      expect((error as SurveyImportFileTooLargeError).invalidParams).toEqual([
-        expect.objectContaining({ name: "file.survey", identifier: "survey_size" }),
-      ]);
-    }
+    expect(() => assertSurveyWithinDraftSize(ofBytes(SURVEY_IMPORT_MAX_DRAFT_BYTES + 1), "file")).toThrow(
+      expect.objectContaining({
+        constructor: SurveyImportFileTooLargeError,
+        invalidParams: [expect.objectContaining({ name: "file.survey", identifier: "survey_size" })],
+      })
+    );
   });
 });

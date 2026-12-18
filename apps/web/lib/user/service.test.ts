@@ -3,7 +3,7 @@ import { prisma } from "@formbricks/database";
 import { IdentityProvider, Prisma } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
 import { DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
-import { TUserLocale, TUserUpdateInput } from "@formbricks/types/user";
+import { TUserLocale, TUserNotificationSettings, TUserUpdateInput } from "@formbricks/types/user";
 import { publicUserSelect } from "./public-user";
 import { getUser, getUserByEmail, getUserLocale, getUsersWithOrganization, updateUser } from "./service";
 
@@ -26,6 +26,7 @@ describe("User Service", () => {
   // Shaped as the `publicUserSelect` payload the service actually returns (no sensitive
   // columns). Asserted to the full Prisma `User` row so the select-unaware vitest mocks accept
   // it, while keeping the sensitive keys absent so the `not.toHaveProperty` checks below hold.
+  const notificationSettings: TUserNotificationSettings = { alert: {}, unsubscribedOrganizationIds: [] };
   const mockPrismaUser = {
     id: "user1",
     name: "Test User",
@@ -35,11 +36,7 @@ describe("User Service", () => {
     updatedAt: new Date(),
     twoFactorEnabled: false,
     identityProvider: IdentityProvider.email,
-    notificationSettings: {
-      alert: {},
-
-      unsubscribedOrganizationIds: [],
-    },
+    notificationSettings,
     locale: "en-US" as TUserLocale,
     lastLoginAt: new Date(),
     isActive: true,
@@ -201,7 +198,9 @@ describe("User Service", () => {
     });
 
     test("returns undefined for a stored locale the app does not support, so callers fall back", async () => {
-      vi.mocked(prisma.user.findUnique).mockResolvedValue({ locale: "xx-XX" } as Awaited<
+      // Typed `string`, not a locale literal: the column only holds supported locales, and this row is a corrupt one.
+      const unsupportedLocale: string = "xx-XX";
+      vi.mocked(prisma.user.findUnique).mockResolvedValue({ locale: unsupportedLocale } as Awaited<
         ReturnType<typeof prisma.user.findUnique>
       >);
 

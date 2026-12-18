@@ -326,6 +326,21 @@ describe("remapBlockInvalidParamPath", () => {
     });
   });
 
+  test("rewrites an element buttonUrl issue into the op that produced the block", () => {
+    expect(
+      remapBlockInvalidParamPath(
+        {
+          name: "blocks.1.elements.0.buttonUrl",
+          reason: "tel: link must include a valid phone number",
+        },
+        origins
+      )
+    ).toEqual({
+      name: "ops.3.block.elements.0.buttonUrl",
+      reason: "tel: link must include a valid phone number",
+    });
+  });
+
   test("leaves untouched blocks and non-block paths alone", () => {
     expect(remapBlockInvalidParamPath({ name: "blocks.0.logic.0", reason: "r" }, origins).name).toBe(
       "blocks.0.logic.0"

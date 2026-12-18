@@ -10,13 +10,14 @@ import type { TSurveyStatus, TSurveyVisibility } from "@formbricks/types/surveys
 import type { TUserLocale } from "@formbricks/types/user";
 import { timeSince } from "@/lib/time";
 import { formatDateForDisplay } from "@/lib/utils/datetime";
+import { getSurveyBadgeStatus } from "@/modules/survey/lib/status-change";
 import { SurveyTypeIndicator } from "@/modules/survey/list/components/survey-type-indicator";
 import type { surveyKeys } from "@/modules/survey/list/lib/query";
 import type { TSurveyListItem } from "@/modules/survey/list/types/survey-overview";
 import { getRestrictedAuthor } from "@/modules/survey/visibility/lib/collaborate";
 import type { TSurveyVisibilityUiGate } from "@/modules/survey/visibility/lib/state";
 import type { TSurveyVisibilityBlocker } from "@/modules/survey/visibility/types";
-import { SurveyStatusPill } from "@/modules/ui/components/survey-status-indicator";
+import { StatusBadge } from "@/modules/ui/components/survey-status-indicator";
 import { ListTable } from "@/modules/ui/components/table-toolbar";
 import type { useTableColumnState } from "@/modules/ui/components/table-toolbar/hooks/use-table-column-state";
 import type { TColumnLabel } from "@/modules/ui/components/table-toolbar/lib/column-settings";
@@ -140,16 +141,7 @@ const getSurveyColumns = ({
     header: t("common.status"),
     meta: { label: t("common.status") },
     size: 185,
-    cell: ({ row }) => {
-      const state = rowStates.get(row.original.id);
-      return (
-        <SurveyStatusPill
-          status={row.original.status}
-          isArchived={state?.isArchived ?? false}
-          isScheduled={state?.isScheduled ?? false}
-        />
-      );
-    },
+    cell: ({ row }) => <StatusBadge status={getSurveyBadgeStatus(row.original)} />,
   },
   {
     id: "responses",

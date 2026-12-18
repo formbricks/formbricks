@@ -166,7 +166,7 @@ const toEnqueuedJob = (
   }
 
   return {
-    jobId: String(job.id),
+    jobId: job.id,
     jobName: job.name,
     queueName: job.queueName,
   };
@@ -531,6 +531,7 @@ export const recurringJobs = Object.freeze(
  */
 export const ONE_SHOT_JOB_NAMES = Object.freeze({
   attachmentExport: JOB_NAMES.attachmentExport,
+  feedbackSourceImport: JOB_NAMES.feedbackSourceImport,
   responsePipeline: JOB_NAMES.responsePipeline,
   twoFactorSessionRevocation: JOB_NAMES.twoFactorSessionRevocation,
   webhookDelivery: JOB_NAMES.webhookDelivery,

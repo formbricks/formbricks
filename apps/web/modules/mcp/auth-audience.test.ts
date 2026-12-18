@@ -1,5 +1,5 @@
 import { SignJWT, generateKeyPair, jwtVerify } from "jose";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { assert, beforeEach, describe, expect, test, vi } from "vitest";
 import {
   GRANT_ROWS,
   MCP_AUDIENCE,
@@ -104,12 +104,10 @@ describe("MCP OAuth access token audience binding", () => {
 
     const result = await authenticateWithAudience(foreignAudience);
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.response.status).toBe(401);
-      // Same opaque refusal as any other bad token — the caller learns nothing about why.
-      expect(await result.response.json()).toMatchObject({ detail: "Invalid OAuth access token" });
-    }
+    assert.isFalse(result.ok);
+    expect(result.response.status).toBe(401);
+    // Same opaque refusal as any other bad token — the caller learns nothing about why.
+    expect(await result.response.json()).toMatchObject({ detail: "Invalid OAuth access token" });
     expect(applyIPRateLimit).toHaveBeenCalledWith(expect.objectContaining({ namespace: "api:mcp:auth" }));
     expect(applyRateLimit).not.toHaveBeenCalled();
   });
@@ -117,18 +115,14 @@ describe("MCP OAuth access token audience binding", () => {
   test("rejects a token minted for a different resource server", async () => {
     const result = await authenticateWithAudience("https://other.example.com/api");
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.response.status).toBe(401);
-    }
+    assert.isFalse(result.ok);
+    expect(result.response.status).toBe(401);
   });
 
   test("rejects a token carrying no audience at all", async () => {
     const result = await authenticateWithAudience(undefined);
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.response.status).toBe(401);
-    }
+    assert.isFalse(result.ok);
+    expect(result.response.status).toBe(401);
   });
 });

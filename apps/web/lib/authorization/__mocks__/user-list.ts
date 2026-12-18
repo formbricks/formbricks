@@ -1,6 +1,7 @@
 import { beforeEach, vi } from "vitest";
+import type { TAuthzedResourceLookupClient } from "@/lib/authzed/client";
 
-export const batch = vi.fn();
+export const batch = vi.fn<TAuthzedResourceLookupClient["checkPermissionBatch"]>();
 export const freshness = vi.fn();
 export const readiness = vi.fn();
 export const decisionMetric = vi.fn();
@@ -14,7 +15,7 @@ vi.mock("../context", () => ({
 vi.mock("../metrics", () => ({ recordAuthorizationDecision: decisionMetric }));
 
 beforeEach(() => {
-  batch.mockReset().mockImplementation(async (checks: unknown[]) => checks.map(() => true));
+  batch.mockReset().mockImplementation(async (checks) => checks.map(() => true));
   freshness.mockReset().mockResolvedValue(undefined);
   readiness.mockReset().mockResolvedValue(false);
   decisionMetric.mockReset();

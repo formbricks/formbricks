@@ -94,10 +94,11 @@ export const EditWorkspaceNameForm: React.FC<EditWorkspaceNameProps> = ({ worksp
 
           <Button
             type="submit"
+            variant="secondary"
             size="sm"
             loading={isSubmitting}
             disabled={isSubmitting || !isDirty || isReadOnly}>
-            {t("common.update")}
+            {t("common.save")}
           </Button>
         </form>
       </FormProvider>

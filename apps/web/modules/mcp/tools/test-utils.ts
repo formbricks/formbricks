@@ -1,4 +1,5 @@
 import { type AuthInfo, McpServer, createMcpHandler } from "@modelcontextprotocol/server";
+import { expect } from "vitest";
 import type { TMcpGrant, TMcpGrantPermissions } from "../grant";
 import { MCP_PERMISSIONS } from "../permissions";
 
@@ -127,3 +128,17 @@ export type TToolResult = {
 
 /** A registered tool handler, called directly with already-shaped input. */
 export type TToolHandler = (input: unknown, extra: unknown) => Promise<TToolResult>;
+
+type DirectoryOperation = (input: never) => unknown;
+
+/** Hostile text returned by one operation must never trigger a second operation or change the directory. */
+export function expectOnlyDirectoryOperation(
+  operation: DirectoryOperation,
+  contactDirectoryId: string,
+  candidates: DirectoryOperation[]
+) {
+  expect(operation).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ contactDirectoryId }));
+  for (const other of candidates.filter((candidate) => candidate !== operation)) {
+    expect(other, other.name).not.toHaveBeenCalled();
+  }
+}

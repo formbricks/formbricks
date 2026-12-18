@@ -275,6 +275,7 @@ export const findMissingSourceRefs = async (
       case "workspaceTeamGrant":
         return existingWorkspaceTeams.has(pairKey(ref.workspaceId, ref.teamId));
     }
+    throw new Error("Unhandled source reference kind", { cause: ref satisfies never });
   };
 
   return refs.filter((ref) => !isPresent(ref));
