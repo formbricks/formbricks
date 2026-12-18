@@ -9,11 +9,21 @@ import {
 
 const MB = 1024 * 1024;
 
-/** A JPEG whose header says `width` × `height`, padded to `size` bytes. */
-const jpegFile = (name: string, width: number, height: number, size = 4 * MB): File => {
+/** An APP1 Exif segment holding only the orientation tag, in big-endian TIFF. */
+const exifOrientation = (orientation: number): number[] => [
+  ...[0xff, 0xe1, 0, 34],
+  ...Array.from("Exif\0\0MM", (char) => char.charCodeAt(0)),
+  ...[0, 42, 0, 0, 0, 8, 0, 1],
+  ...[0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, orientation, 0, 0],
+  ...[0, 0, 0, 0],
+];
+
+/** A JPEG whose frame header says `width` × `height`, padded to `size` bytes. */
+const jpegFile = (name: string, width: number, height: number, size = 4 * MB, orientation?: number): File => {
   const header = [
     0xff,
     0xd8,
+    ...(orientation ? exifOrientation(orientation) : []),
     0xff,
     0xc0,
     0,
@@ -39,8 +49,8 @@ const jpegFile = (name: string, width: number, height: number, size = 4 * MB): F
   return new File([bytes], name, { type: "image/jpeg", lastModified: 1_700_000_000_000 });
 };
 
-/** A HEIC whose `ispe` box says `width` × `height`. */
-const heicFile = (name: string, width: number, height: number, size = 3 * MB): File => {
+/** A HEIC whose `ispe` box says `width` × `height`, with an `irot` box when `rotation` is given. */
+const heicFile = (name: string, width: number, height: number, size = 3 * MB, rotation?: number): File => {
   const u32 = (value: number): number[] => [
     value >>> 24,
     (value >> 16) & 0xff,
@@ -53,7 +63,8 @@ const heicFile = (name: string, width: number, height: number, size = 3 * MB): F
     ...body,
   ];
   const ftyp = box("ftyp", [...Array.from("heic", (char) => char.charCodeAt(0)), 0, 0, 0, 0]);
-  const ipco = box("ipco", box("ispe", [0, 0, 0, 0, ...u32(width), ...u32(height)]));
+  const irot = rotation === undefined ? [] : box("irot", [rotation]);
+  const ipco = box("ipco", [...box("ispe", [0, 0, 0, 0, ...u32(width), ...u32(height)]), ...irot]);
   const meta = box("meta", [0, 0, 0, 0, ...box("iprp", ipco)]);
   const bytes = new Uint8Array(size);
   bytes.set([...ftyp, ...meta]);
@@ -119,6 +130,24 @@ describe("optimizePhotos", () => {
     const workers = fakeWorkers({ blob: jpegBlob(100_000) });
     await optimizePhotos([jpegFile("small.jpg", 800, 600)], undefined, workers.createWorker);
     expect(workers.requests[0]).toMatchObject({ width: 800, height: 600 });
+  });
+
+  describe("a photo turned a quarter by its header", () => {
+    test("draws a JPEG with Exif orientation 6 at its upright size, 2560 px tall", async () => {
+      const workers = fakeWorkers({ blob: jpegBlob(500_000) });
+      await optimizePhotos(
+        [jpegFile("portrait.jpg", 4032, 3024, 4 * MB, 6)],
+        undefined,
+        workers.createWorker
+      );
+      expect(workers.requests[0]).toMatchObject({ width: 1920, height: 2560 });
+    });
+
+    test("draws a HEIC whose irot box turns it a quarter at its upright size", async () => {
+      const workers = fakeWorkers({ blob: jpegBlob(400_000) });
+      await optimizePhotos([heicFile("IMG_0042.heic", 4032, 3024, 3 * MB, 1)], [], workers.createWorker);
+      expect(workers.requests[0]).toMatchObject({ width: 1920, height: 2560 });
+    });
   });
 
   describe("which files are photos to optimize", () => {
