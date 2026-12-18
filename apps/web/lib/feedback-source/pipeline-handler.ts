@@ -3,6 +3,7 @@ import { logger } from "@formbricks/logger";
 import { TFeedbackSourceWithMappings } from "@formbricks/types/feedback-source";
 import { TResponse } from "@formbricks/types/responses";
 import type { FeedbackRecordCreateParams } from "@/modules/hub";
+import { isHubNotConfigured } from "@/modules/hub/utils";
 import { type TReconcileFailure, isTransientReconcileFailure, reconcileFeedbackRecords } from "./reconcile";
 import { getFeedbackSourcesBySurveyId, updateFeedbackSource } from "./service";
 import { type TFeedbackRecordSurvey, transformResponseToFeedbackRecords } from "./transform";
