@@ -54,7 +54,7 @@ describe("the AuthZed install hook", () => {
   });
 
   test("retries the preparation every five seconds until SpiceDB answers", async () => {
-    const result = await execute([starting, { exitCode: 1 }, ok, ok]);
+    const result = await execute([starting, { exitCode: 1, result: { retryable: true } }, ok, ok]);
 
     expect(result.exitCode).toBe(0);
     expect(result.calls).toEqual(["upgrade prepare", "upgrade prepare", "upgrade prepare", "upgrade check"]);
@@ -78,6 +78,8 @@ describe("the AuthZed install hook", () => {
   });
 
   test.each([
+    { name: "a CLI that fails to start", outcome: { exitCode: 127 } },
+    { name: "a CLI that exits without a result", outcome: { exitCode: 1 } },
     {
       name: "a token SpiceDB rejects",
       outcome: {

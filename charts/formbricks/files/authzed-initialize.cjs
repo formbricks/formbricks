@@ -31,7 +31,7 @@ const runAuthzed = (args) =>
             .findLast((line) => line.startsWith("{")) ?? "null"
         );
       } catch {
-        // Not a result line: the exit code alone decides.
+        // Without a CLI result there is no evidence of a transient SpiceDB failure.
       }
       resolve({ exitCode: code ?? 1, result: result ?? undefined });
     });
@@ -46,7 +46,10 @@ const sleep = (milliseconds) => new Promise((resolve) => setTimeout(resolve, mil
  * hook then fails at once with the command's own result as its last line.
  */
 const isPermanent = (result) =>
-  result?.retryable === false || result?.health?.retryable === false || result?.outbox?.deadLettered > 0;
+  !result ||
+  result.retryable === false ||
+  result.health?.retryable === false ||
+  result.outbox?.deadLettered > 0;
 
 /**
  * Returns the exit code. Each command prints its own JSON result; when every attempt failed, one more
