@@ -14,6 +14,7 @@ import { IS_FORMBRICKS_CLOUD } from "@/lib/constants";
 import { updateUser } from "@/lib/user/service";
 import { getWorkspaces } from "@/lib/workspace/service";
 import { drainDeletionCleanups } from "@/modules/deletion-cleanup/lib/drain";
+import { POST_COMMIT_DRAIN_WAIT_MS } from "@/modules/deletion-cleanup/lib/drain-after-commit";
 import { enqueueOrganizationDeletionCleanups } from "@/modules/deletion-cleanup/lib/enqueue";
 import {
   cleanupStripeCustomer,
@@ -678,6 +679,38 @@ describe("Organization Service", () => {
       );
       // The storage cleanup after it still runs.
       expect(deleteWorkspaceFilesBestEffort).toHaveBeenCalledTimes(1);
+    });
+
+    test("stops waiting for a hung Hub purge and still completes the delete", async () => {
+      vi.useFakeTimers();
+      try {
+        vi.mocked(enqueueOrganizationDeletionCleanups).mockResolvedValueOnce({ drainNowIds: ["dc_1"] });
+        vi.mocked(drainDeletionCleanups).mockReturnValueOnce(new Promise(() => {}));
+        vi.mocked(prisma.organization.delete).mockResolvedValue({
+          id: "org1",
+          billing: null,
+          memberships: [],
+          workspaces: [{ id: "workspace-1", legacyEnvironmentId: null }],
+          teams: [],
+          apiKeys: [],
+          feedbackDirectories: [{ id: "frd_1", workspaces: [] }],
+        } as unknown as Awaited<ReturnType<typeof prisma.organization.delete>>);
+
+        let settled = false;
+        const deletion = deleteOrganization("org1").then(() => {
+          settled = true;
+        });
+        await vi.advanceTimersByTimeAsync(POST_COMMIT_DRAIN_WAIT_MS - 1);
+        expect(settled).toBe(false);
+        await vi.advanceTimersByTimeAsync(1);
+        await deletion;
+
+        expect(drainDeletionCleanups).toHaveBeenCalledWith({ ids: ["dc_1"] });
+        // The storage cleanup after it still runs.
+        expect(deleteWorkspaceFilesBestEffort).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     // ENG-3197: the cascade wipes the workspace rows, so anything left in the bucket afterwards is
