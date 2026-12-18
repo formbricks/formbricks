@@ -628,7 +628,7 @@ asyncModule(async () => {
       responseSubtopic: {
         sql: `${ResponseTopic.subtopic}`,
         type: `string`,
-        description: `Current level-2 subtopics of the classified open-text answers in the same response, written "Topic › Subtopic". An answer whose topic has no level below it adds none.`,
+        description: `Current level-2 subtopics of the classified open-text answers in the same response, written "Topic › Subtopic". An answer whose topic has no level below it has no subtopic, so its response also counts under the empty value.`,
       },
 
       collectedAt: {

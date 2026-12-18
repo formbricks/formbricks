@@ -23,37 +23,32 @@ const OUTLIER_LEAF_LABEL = "Uncategorized Feedback";
 
 const isVisible = (node: TaxonomyNode): boolean => !node.removed_at;
 
+/**
+ * Whether a node's label never reaches a chart: only the outlier's leaf, since charts leave outliers out.
+ * Every branch is kept, the one the taxonomy service made for the outliers ("Uncategorized") too: Hub lets a
+ * record be assigned to any node, and one assigned to a branch is no outlier, so Cube shows the branch as
+ * its topic. A branch that only holds the outlier leaf is then listed with no record, as any other topic
+ * without records is.
+ */
 const isOutlierLeaf = (node: TaxonomyNode): boolean =>
   node.node_type === "leaf" && (node.original_label ?? node.label) === OUTLIER_LEAF_LABEL;
-
-/**
- * Whether a node can only hold outliers: the outlier's leaf, or a branch whose visible children all can.
- * Charts leave outliers out, so a branch the taxonomy service made only for them ("Uncategorized") never
- * has a record to show. A branch with no visible children is kept: Hub assigns records to any topic, one
- * made by hand with nothing below it included.
- */
-const holdsOnlyOutliers = (node: TaxonomyNode): boolean => {
-  if (node.node_type === "leaf") return isOutlierLeaf(node);
-  const children = (node.children ?? []).filter(isVisible);
-  return children.length > 0 && children.every(holdsOnlyOutliers);
-};
 
 const uniqueSorted = (labels: string[]): string[] => [...new Set(labels)].sort((a, b) => a.localeCompare(b));
 
 /**
  * The labels of an active tree's level-1 (topic) and level-2 (subtopic) nodes, leaf or branch, as Hub's
  * `taxonomy_current_record_topics` view reads them: a record's topic is the level-1 node on its path and
- * its subtopic the level-2 one, whichever node the record is assigned to. Removed nodes and nodes that can
- * only hold outliers are left out. Subtopics are written "Topic › Subtopic", as Cube writes them.
+ * its subtopic the level-2 one, whichever node the record is assigned to. Removed nodes and the outlier
+ * leaf are left out. Subtopics are written "Topic › Subtopic", as Cube writes them.
  */
 export const collectTopicLabels = (root: TaxonomyNode | null): TDatasetTopics => {
   const topics: string[] = [];
   const subtopics: string[] = [];
   for (const topic of (root?.children ?? []).filter(isVisible)) {
-    if (holdsOnlyOutliers(topic)) continue;
+    if (isOutlierLeaf(topic)) continue;
     topics.push(topic.label);
     for (const subtopic of (topic.children ?? []).filter(isVisible)) {
-      if (!holdsOnlyOutliers(subtopic)) {
+      if (!isOutlierLeaf(subtopic)) {
         subtopics.push(`${topic.label}${TOPIC_PATH_SEPARATOR}${subtopic.label}`);
       }
     }

@@ -693,6 +693,15 @@ describe("category label truncation", () => {
   const CLARITY_SCREENING = "CSAT With clarity of screening procedures";
   const CLARITY_INFO = "CSAT with clarity of information";
 
+  test("never cuts through an emoji, which is two UTF-16 units", () => {
+    const loneSurrogate = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+    for (const label of [`${"😀".repeat(10)} › Refunds`, "😀".repeat(30), `a${"😀".repeat(30)}`]) {
+      for (const width of [14, 28, 112, 140]) {
+        expect(truncateLabelToBox(label, width, 1)).not.toMatch(loneSurrogate);
+      }
+    }
+  });
+
   test("leaves a label that already fits alone", () => {
     expect(truncateLabelToBox("Gender", BOX_WIDTH, 1)).toBe("Gender");
   });

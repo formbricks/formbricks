@@ -66,6 +66,28 @@ describe("fitWrappedLabel", () => {
     expect(countLines(cut)).toBeLessThanOrEqual(2);
   });
 
+  test("never cuts through an emoji, which is two UTF-16 units", () => {
+    const loneSurrogate = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+    for (const label of [
+      "😀".repeat(12),
+      `${"😀".repeat(12)} › Refunds`,
+      `Billing 😀😀😀😀😀😀 ${"x".repeat(40)}`,
+    ]) {
+      for (const lines of [1, 2, 3]) {
+        expect(fitWrappedLabel(label, SLOT, lines)).not.toMatch(loneSurrogate);
+      }
+    }
+  });
+
+  test("fits a label thousands of characters long by trying only cuts that could fill the slot", () => {
+    // 100,000 characters: scanning every prefix, each a pass over the label, would outlast the test's timeout.
+    const long = `${"word ".repeat(10_000)}› ${"Sub ".repeat(12_500)}`;
+    const cut = fitWrappedLabel(long, SLOT, 3);
+
+    expect(cut).toContain("…");
+    expect(countLines(cut)).toBeLessThanOrEqual(3);
+  });
+
   test("returns the label untouched without a usable box", () => {
     expect(fitWrappedLabel("Unclassified", 0, 3)).toBe("Unclassified");
   });

@@ -25,7 +25,7 @@ import {
 import { RESPONSE_TOPIC_CLASH_REASON, responseTopicConditionsClash } from "./response-topic-filters";
 import { TIME_GRANULARITIES } from "./schema-definition";
 import { MAX_TIME_BUCKETS, countTimeBuckets } from "./time-buckets";
-import { isTopicDimensionId } from "./topic-field-definitions";
+import { TOPIC_PATH_SEPARATOR, isTopicDimensionId } from "./topic-field-definitions";
 import { findUnknownTopicValue } from "./topic-value-check";
 
 /**
@@ -81,6 +81,11 @@ export const MAX_FILTER_DEPTH = 3;
 export const MAX_FILTER_VALUES = 100;
 /** Longest filter value. */
 export const MAX_FILTER_VALUE_LENGTH = 1000;
+/**
+ * Longest value of a topic field: a subtopic path of two labels as long as Hub's taxonomy accepts (2048
+ * characters each) and the separator, so every current label can be filtered by.
+ */
+export const MAX_TOPIC_FILTER_VALUE_LENGTH = 2 * 2048 + TOPIC_PATH_SEPARATOR.length;
 /** Most order entries. */
 export const MAX_ORDER_ENTRIES = 10;
 /** Largest `limit`: enough rows for any chart, far below what makes Cube or a browser struggle. */
@@ -534,7 +539,13 @@ const checkCondition = (
     return undefined;
   }
 
-  const values = checkConditionValues(entry.values, operator, `${path}.values`, issues);
+  const values = checkConditionValues(
+    entry.values,
+    operator,
+    `${path}.values`,
+    issues,
+    field && isTopicDimensionId(field.name) ? MAX_TOPIC_FILTER_VALUE_LENGTH : MAX_FILTER_VALUE_LENGTH
+  );
   if (!values || !field) return undefined;
   const unknownTopic = findUnknownTopicValue(field.name, operator, values, issues.topics);
   if (unknownTopic) {
@@ -564,7 +575,8 @@ const checkConditionValues = (
   values: unknown,
   operator: string,
   path: string,
-  issues: IssueCollector
+  issues: IssueCollector,
+  maxLength = MAX_FILTER_VALUE_LENGTH
 ): string[] | undefined => {
   if (VALUELESS_OPERATORS.has(operator)) {
     if (values === undefined || (Array.isArray(values) && values.length === 0)) return [];
@@ -580,11 +592,9 @@ const checkConditionValues = (
     issues.add(path, `At most ${MAX_FILTER_VALUES} values are allowed.`);
     return undefined;
   }
-  const badValue = values.findIndex(
-    (value) => typeof value !== "string" || value.length > MAX_FILTER_VALUE_LENGTH
-  );
+  const badValue = values.findIndex((value) => typeof value !== "string" || value.length > maxLength);
   if (badValue !== -1) {
-    issues.add(`${path}[${badValue}]`, `Must be a string of at most ${MAX_FILTER_VALUE_LENGTH} characters.`);
+    issues.add(`${path}[${badValue}]`, `Must be a string of at most ${maxLength} characters.`);
     return undefined;
   }
   return values as string[];

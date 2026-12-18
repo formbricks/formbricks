@@ -93,7 +93,7 @@ describe("collectTopicLabels", () => {
     });
   });
 
-  test("leaves out a branch that only holds the outlier leaf, even after it was renamed", () => {
+  test("leaves out the outlier leaf, even after it was renamed, but keeps every branch", () => {
     const root = node("root", "Feedback", [
       topic("Uncategorized", { "Uncategorized Feedback": [leaf("Uncategorized Feedback")] }),
       leaf("Uncategorized Feedback"),
@@ -103,8 +103,13 @@ describe("collectTopicLabels", () => {
       }),
     ]);
 
-    // "Other › Shipping" keeps its place: it has a classified leaf next to the outlier.
-    expect(collectTopicLabels(root)).toEqual({ topics: ["Other"], subtopics: ["Other › Shipping"] });
+    // A record assigned to a branch is no outlier and shows the branch, so the branches stay, those the
+    // taxonomy service made for the outliers included (here a level-2 branch named like the leaf). Only the
+    // outlier leaves go.
+    expect(collectTopicLabels(root)).toEqual({
+      topics: ["Other", "Uncategorized"],
+      subtopics: ["Other › Misc", "Other › Shipping", "Uncategorized › Uncategorized Feedback"],
+    });
   });
 
   test("has no labels without a tree", () => {

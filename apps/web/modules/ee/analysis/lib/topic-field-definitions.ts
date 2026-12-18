@@ -51,7 +51,7 @@ export const TOPIC_FIELDS: readonly FieldDefinition[] = [
     id: RESPONSE_SUBTOPIC_DIMENSION_ID,
     label: "Response subtopic",
     type: "string",
-    description: `The current subtopics of the open-text answers in the same response, written "Topic${TOPIC_PATH_SEPARATOR}Subtopic". Counts and filters like Response topic, and its conditions must fit one topic with those on Response topic.`,
+    description: `The current subtopics of the open-text answers in the same response, written "Topic${TOPIC_PATH_SEPARATOR}Subtopic". An answer whose topic has no subtopic counts its response under the empty value too. Counts and filters like Response topic, and its conditions must fit one topic with those on Response topic.`,
   },
 ];
 

@@ -1,5 +1,5 @@
 import { TOPIC_PATH_SEPARATOR } from "@/modules/ee/analysis/lib/topic-field-definitions";
-import { AXIS_CHAR_WIDTH, ELLIPSIS } from "./chart-utils";
+import { AXIS_CHAR_WIDTH, ELLIPSIS, headOf } from "./chart-utils";
 
 /**
  * Han, kana, Hangul and full-width forms. A browser may wrap between any two of them, as Chinese, Japanese
@@ -29,7 +29,7 @@ const clampWords = (text: string, cap: number): string =>
     .map((word) =>
       wordPieces(word)
         .map((piece) =>
-          textUnits(piece) > cap ? piece.slice(0, Math.max(1, cap - ELLIPSIS.length)) + ELLIPSIS : piece
+          textUnits(piece) > cap ? headOf(piece, Math.max(1, cap - ELLIPSIS.length)) + ELLIPSIS : piece
         )
         .join("")
     )
@@ -56,13 +56,25 @@ const countWrappedLines = (text: string, cap: number): number => {
   return lines;
 };
 
+/**
+ * The most UTF-16 units a text that fits `lines` lines of `cap` can have: every piece is at most `cap` wide
+ * once `clampWords` has cut it, and a line break drops at most one space. The scans below start there, so
+ * a label thousands of characters long costs no more than one that fills the slot.
+ */
+const longestFitting = (cap: number, lines: number): number => Math.ceil(lines) * (cap + 1);
+
 /** A "Topic › Subtopic" label with the end of its topic cut until `fits`, the subtopic whole. */
-const fitTopicPath = (label: string, cap: number, fits: (text: string) => boolean): string | undefined => {
+const fitTopicPath = (
+  label: string,
+  cap: number,
+  lines: number,
+  fits: (text: string) => boolean
+): string | undefined => {
   const at = label.indexOf(TOPIC_PATH_SEPARATOR);
   if (at <= 0) return undefined;
   const tail = clampWords(label.slice(at), cap);
-  for (let kept = at - 1; kept >= 1; kept--) {
-    const head = clampWords(label.slice(0, kept).trimEnd(), cap);
+  for (let kept = Math.min(at - 1, longestFitting(cap, lines) - tail.length); kept >= 1; kept--) {
+    const head = clampWords(headOf(label, kept).trimEnd(), cap);
     // A word already cut to the slot carries the mark; a second would read as two.
     const candidate = (head.endsWith(ELLIPSIS) ? head : head + ELLIPSIS) + tail;
     if (fits(candidate)) return candidate;
@@ -83,12 +95,12 @@ export const fitWrappedLabel = (label: string, boxWidth: number, lines: number):
   const clamped = clampWords(label, cap);
   if (fits(clamped)) return clamped;
 
-  const pathFit = fitTopicPath(label, cap, fits);
+  const pathFit = fitTopicPath(label, cap, lines, fits);
   if (pathFit) return pathFit;
-  for (let kept = clamped.length - 1; kept >= 1; kept--) {
-    const head = clamped.slice(0, kept).trimEnd();
+  for (let kept = Math.min(clamped.length - 1, longestFitting(cap, lines)); kept >= 1; kept--) {
+    const head = headOf(clamped, kept).trimEnd();
     const candidate = head.endsWith(ELLIPSIS) ? head : head + ELLIPSIS;
     if (fits(candidate)) return candidate;
   }
-  return clamped.slice(0, 1) + ELLIPSIS;
+  return headOf(clamped, 1) + ELLIPSIS;
 };

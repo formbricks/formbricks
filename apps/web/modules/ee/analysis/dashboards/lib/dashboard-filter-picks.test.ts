@@ -284,6 +284,22 @@ describe("resolvePicksForDataset", () => {
       expect(resolveOn(savedForPayments, ["Login", NO_VALUE_PICK]).unfilterable).toEqual([topicFilter]);
     });
 
+    test("applies a Response subtopic pick with (No value) only where all of it can apply", () => {
+      const subtopic: TDashboardFilter = {
+        ...topicFilter,
+        field: "FeedbackRecords.responseSubtopic",
+        label: "Response subtopic",
+      };
+      // Payments answers in Refunds or without a subtopic.
+      expect(
+        resolveOn(savedForPayments, ["Payments › Refunds", NO_VALUE_PICK], [subtopic]).unfilterable
+      ).toEqual([]);
+      // No Payments answer is in Login › Two-factor: only the "(No value)" half could apply, so it says so.
+      expect(
+        resolveOn(savedForPayments, ["Login › Two-factor", NO_VALUE_PICK], [subtopic]).unfilterable
+      ).toEqual([subtopic]);
+    });
+
     test("leaves picks on other fields alone", () => {
       const source: TDashboardFilter = { id: A, field: SOURCE, operator: "equals", label: "Source" };
       expect(resolveOn(savedForPayments, ["Web"], [source]).unfilterable).toEqual([]);

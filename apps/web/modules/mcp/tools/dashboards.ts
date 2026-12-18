@@ -427,7 +427,7 @@ export function registerDashboardTools(server: McpServer): void {
     {
       title: "List chart field values",
       description:
-        "List up to 100 distinct stored values of a field marked valueLookup in list_chart_fields, optionally narrowed by a search term, so a filter uses a value that really occurs.",
+        "List up to 100 distinct stored values of a field marked valueLookup in list_chart_fields, optionally narrowed by a search term, so a filter uses a value that really occurs. A topic field lists the dataset's current topic labels instead, including labels no record has yet.",
       inputSchema: ZMcpListChartFieldValuesInput,
       outputSchema: ZMcpChartFieldValuesOutput,
       annotations: READ_ANNOTATIONS,

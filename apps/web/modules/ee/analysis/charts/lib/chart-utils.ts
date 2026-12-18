@@ -512,6 +512,23 @@ export const getCategoryLabelLineClamp = (): number => CATEGORY_AXIS_LABEL_LINES
 /** Marks where the middle of a label was dropped. One character wide for the capacity arithmetic. */
 export const ELLIPSIS = "…";
 
+const isHighSurrogate = (code: number): boolean => code >= 0xd800 && code <= 0xdbff;
+
+/**
+ * The first `end` UTF-16 units of `text`, moved by one where the cut would split a character written as
+ * two (an emoji): back, or forward when going back would leave nothing.
+ */
+export const headOf = (text: string, end: number): string => {
+  if (end <= 0 || end >= text.length || !isHighSurrogate(text.charCodeAt(end - 1))) return text.slice(0, end);
+  return text.slice(0, end > 1 ? end - 1 : end + 1);
+};
+
+/** `text` from UTF-16 unit `start`, one unit later where the cut would split a character written as two. */
+export const tailFrom = (text: string, start: number): string =>
+  text.slice(
+    start > 0 && start < text.length && isHighSurrogate(text.charCodeAt(start - 1)) ? start + 1 : start
+  );
+
 /**
  * A "Topic › Subtopic" label cut to `capacity` characters by shortening the topic and keeping the
  * subtopic whole: a cut through the middle can drop the separator and read as one run-on word. Undefined
@@ -524,7 +541,7 @@ const truncateTopicPath = (label: string, capacity: number): string | undefined 
   const topicRoom = capacity - tail.length;
   // Keep at least two characters of the topic besides the mark.
   if (topicRoom < ELLIPSIS.length + 2) return undefined;
-  return label.slice(0, topicRoom - ELLIPSIS.length) + ELLIPSIS + tail;
+  return headOf(label, topicRoom - ELLIPSIS.length) + ELLIPSIS + tail;
 };
 
 /**
@@ -546,7 +563,7 @@ export const truncateLabelToBox = (label: string, boxWidth: number, lines: numbe
   if (label.length <= capacity) return label;
   // Too little room to say anything from both ends: one end plus the mark reads better than two
   // single characters around it.
-  if (capacity <= ELLIPSIS.length + 1) return label.slice(0, capacity - ELLIPSIS.length) + ELLIPSIS;
+  if (capacity <= ELLIPSIS.length + 1) return headOf(label, capacity - ELLIPSIS.length) + ELLIPSIS;
 
   const topicPathCut = truncateTopicPath(label, capacity);
   if (topicPathCut) return topicPathCut;
@@ -554,7 +571,7 @@ export const truncateLabelToBox = (label: string, boxWidth: number, lines: numbe
   const kept = capacity - ELLIPSIS.length;
   const head = Math.ceil(kept / 2);
   const tail = kept - head;
-  return label.slice(0, head) + ELLIPSIS + label.slice(label.length - tail);
+  return headOf(label, head) + ELLIPSIS + tailFrom(label, label.length - tail);
 };
 
 /** Ceiling (px) for the value-label gutter — enough for a grouped number like "1,234,567". */

@@ -103,7 +103,9 @@ export const withOptionIdFilter = (query: TChartQuery): TChartQuery => {
  *
  * With a `limit` the second case can still change the chart, for the better: Cube applies the limit before
  * empty rows are dropped, so unnarrowed, an empty group takes a slot and the chart shows fewer groups than
- * the limit allows. Narrowed, that slot goes to the next group with answers.
+ * the limit allows. Narrowed, that slot goes to the next group with answers. An `offset` is different: it
+ * counts the groups it skips, so narrowed, a page would start at another group than the one the caller
+ * asked for. A query with one runs as it is.
  *
  * A count reads 0 for such a group and keeps its row, and an empty time bucket is information, so those
  * queries run as they are. So does a query that filters or orders by a measure of another kind: Cube
@@ -121,6 +123,7 @@ export const withResponseTopicFieldTypeFilter = (query: TChartQuery): TChartQuer
   const family = base ? getResponseBaseFamily(base) : undefined;
   if (!family) return query;
   if (query.timeDimensions?.some((timeDimension) => Boolean(timeDimension.granularity))) return query;
+  if ((query.offset ?? 0) > 0) return query;
   if ((query.dimensions?.length ?? 0) > 0 && !measures.every(isRatioMeasure)) return query;
 
   const narrowed = (query.filters ?? []).some(

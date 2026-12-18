@@ -21,8 +21,15 @@ import {
  * subtopic sits under one of the topics: a response that mentions "Payments › Refunds" mentions Payments.
  * `set` and `notSet` never clash: a row passes or fails them together with any value. An `or` of `equals`
  * on one field, with or without its `notSet`, is one list: that is how a dashboard pick of several values,
- * "(No value)" among them, reaches the query, and a response with a topic has no row without one. Any
- * other `or` holding a topic condition clashes with every other condition.
+ * "(No value)" among them, reaches the query. Its `notSet` adds no clash on Response topic, since a
+ * response with a topic has no row without one. On Response subtopic it does match rows, those of a topic
+ * with no level below it, but the listed subtopics must still sit under the topics: "Login › Two-factor"
+ * or "(No value)" on a chart for Payments could only keep Payments answers without a subtopic, so half of
+ * the pick would not apply, and the chart says so rather than showing that half. Any other `or` holding a
+ * topic condition clashes with every other condition.
+ *
+ * Conditions ANDed inside a nested `and` group are judged together with the ones around it, as Cube reads
+ * them. Each branch of an `or` is judged on its own.
  *
  * The validator refuses a query whose conditions clash, and a dashboard pick that would make a chart's
  * conditions clash leaves the chart unfilterable (`resolvePicksForDataset`), so a chart never shows
@@ -45,12 +52,17 @@ type TTopicConditions = {
 
 const NONE: TTopicConditions = { conditions: [], opaque: 0, clashes: false };
 
-/** The list of `field`'s conditions that is within all the others, or `null` when none is. */
+/**
+ * The list of `field`'s conditions that is within all the others, or `null` when none is. Compared as sets:
+ * a value listed twice is still one value.
+ */
 const innermostList = (conditions: readonly TTopicCondition[], field: string): readonly string[] | null => {
-  const lists = conditions.filter((condition) => condition.field === field).map(({ values }) => values);
-  // A list within every other is no longer than any of them.
-  const shortest = lists.reduce((min, list) => (list.length < min.length ? list : min), lists[0]);
-  return lists.every((list) => shortest.every((value) => list.includes(value))) ? shortest : null;
+  const lists = conditions
+    .filter((condition) => condition.field === field)
+    .map(({ values }) => [...new Set(values)]);
+  return (
+    lists.find((candidate) => lists.every((list) => candidate.every((value) => list.includes(value)))) ?? null
+  );
 };
 
 /**
@@ -93,25 +105,33 @@ const readOrAsList = (branches: readonly unknown[]): TTopicCondition | null => {
   return field !== null && values.length > 0 ? { field, values } : null;
 };
 
-const readRules = (rules: readonly unknown[]): TTopicConditions => {
+/** ANDed rules, nested `and` groups flattened into them, not yet judged together. */
+const collectRules = (rules: readonly unknown[]): TTopicConditions => {
   const parts = rules.map(readRule);
-  const merged = {
+  return {
     conditions: parts.flatMap((part) => part.conditions),
     opaque: parts.reduce((total, part) => total + part.opaque, 0),
+    clashes: parts.some((part) => part.clashes),
   };
-  return { ...merged, clashes: parts.some((part) => part.clashes) || !holdTogether(merged) };
+};
+
+/** ANDed rules judged together: whether they clash, nested groups included. */
+const judgeRules = (rules: readonly unknown[]): boolean => {
+  const collected = collectRules(rules);
+  return collected.clashes || !holdTogether(collected);
 };
 
 /** One filter rule, read defensively: a stored query is JSON. */
 const readRule = (rule: unknown): TTopicConditions => {
   if (typeof rule !== "object" || rule === null) return NONE;
   const { member, operator, values, and, or } = rule as Record<string, unknown>;
-  if (Array.isArray(and)) return readRules(and);
+  // Cube ANDs a nested group with what is around it, so its conditions are judged with those.
+  if (Array.isArray(and)) return collectRules(and);
   if (Array.isArray(or)) {
     const list = readOrAsList(or);
     if (list) return { conditions: [list], opaque: 0, clashes: false };
-    const branches = or.map(readRule);
-    const holdsOne = branches.some((branch) => branch.conditions.length > 0 || branch.opaque > 0);
+    const branches = or.map((branch) => ({ part: readRule(branch), clashes: judgeRules([branch]) }));
+    const holdsOne = branches.some(({ part }) => part.conditions.length > 0 || part.opaque > 0);
     return { conditions: [], opaque: holdsOne ? 1 : 0, clashes: branches.some((branch) => branch.clashes) };
   }
   if (typeof member !== "string" || !isResponseTopicDimensionId(member)) return NONE;
@@ -122,7 +142,7 @@ const readRule = (rule: unknown): TTopicConditions => {
 
 /** Whether `filters`, ANDed as a query's are, hold response-topic conditions that clash. */
 export const responseTopicConditionsClash = (filters: readonly unknown[] | undefined): boolean =>
-  readRules(filters ?? []).clashes;
+  judgeRules(filters ?? []);
 
 /** Whether ANDing `rule` onto `filters` makes their response-topic conditions clash where they did not. */
 export const ruleAddsResponseTopicClash = (filters: readonly unknown[], rule: unknown): boolean =>

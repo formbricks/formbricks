@@ -230,6 +230,11 @@ describe("withResponseTopicFieldTypeFilter (ENG-6989)", () => {
       "a measure of no family",
       { measures: ["FeedbackRecords.uniqueResponses"], dimensions: [RESPONSE_TOPIC] },
     ],
+    // Narrowing removes empty groups before Cube skips `offset` of them: a page would start elsewhere.
+    [
+      "a page after the first",
+      { measures: [NPS_SCORE], dimensions: [RESPONSE_TOPIC], offset: 1, limit: 100 },
+    ],
     [
       "a filter on a measure of another kind",
       {

@@ -331,7 +331,10 @@ export function FiltersPanel({
       <div className="mt-2 space-y-2 empty:hidden">
         <TopicPairingHints
           context="filters"
-          hints={getTopicPairingHints(selectedMeasures, collectValueRequiringFieldIds(shownFilters))}
+          hints={getTopicPairingHints(
+            selectedMeasures,
+            collectValueRequiringFieldIds(shownFilters, filterLogic)
+          )}
         />
       </div>
     </div>

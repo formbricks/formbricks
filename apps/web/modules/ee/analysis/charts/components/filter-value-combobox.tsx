@@ -1,15 +1,12 @@
 "use client";
 
-import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { CheckIcon, ChevronDownIcon, TriangleAlertIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { chartFieldValuesQuery } from "@/modules/ee/analysis/charts/hooks/chart-field-values-query";
-import {
-  findStaleTopicValues,
-  getTopicValueGroups,
-  topicValuesToVerify,
-} from "@/modules/ee/analysis/charts/lib/topic-fields";
+import { useStaleTopicValues } from "@/modules/ee/analysis/charts/hooks/use-stale-topic-values";
+import { getTopicValueGroups } from "@/modules/ee/analysis/charts/lib/topic-fields";
 import { QUESTION_LABEL_DIMENSION_ID } from "@/modules/ee/analysis/lib/dimension-value-lookup";
 import { isTopicDimensionId } from "@/modules/ee/analysis/lib/topic-field-definitions";
 import { FieldTypeIcon } from "@/modules/ee/unify-feedback/lib/field-type-icons";
@@ -80,30 +77,13 @@ export function FilterValueCombobox(props: Readonly<FilterValueComboboxProps>) {
   const isTopicField = isTopicDimensionId(dimension);
   const picked = getPickedValues(props);
 
-  // The whole first page, unnarrowed by the search, is what a picked topic is checked against.
-  const { data: currentValues } = useQuery(
-    chartFieldValuesQuery({
-      workspaceId,
-      datasetId: feedbackDirectoryId,
-      field: dimension,
-      enabled: isTopicField,
-    })
-  );
-  const current = currentValues?.map((item) => item.value);
-  // A long taxonomy's first page may not reach a picked topic: it is searched for by its own name.
-  const toVerify = isTopicField ? topicValuesToVerify(picked, current) : [];
-  const verified = useQueries({
-    queries: toVerify.map((value) =>
-      chartFieldValuesQuery({ workspaceId, datasetId: feedbackDirectoryId, field: dimension, search: value })
-    ),
-  }).map((result) => result.data?.map((item) => item.value));
-  const verifiedByValue = new Map(
-    toVerify.flatMap((value, index) => {
-      const found = verified[index];
-      return found ? [[value, found] as const] : [];
-    })
-  );
-  const staleValues = isTopicField ? findStaleTopicValues(picked, current, verifiedByValue) : [];
+  const staleValues = useStaleTopicValues({
+    workspaceId,
+    datasetId: feedbackDirectoryId,
+    field: dimension,
+    picked,
+    enabled: isTopicField,
+  });
   const onPick = (item: string) => {
     if (!props.multiple) {
       props.onChange(item);

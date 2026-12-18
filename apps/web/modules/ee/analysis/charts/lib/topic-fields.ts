@@ -124,7 +124,9 @@ export const topicValuesToVerify = (
  * filter was saved. `current` is the values lookup's first page, undefined until it has answered. When that
  * page is cut at the limit, `verified` holds what the lookup answered when searched for each value
  * (`topicValuesToVerify`); a value is flagged once its own search does not list it, and not before it
- * answers. The server still refuses a stale value when the chart is saved or previewed.
+ * answers. A search cut at the limit proves nothing either: the value may be among the matches it left
+ * out ("Z" among a hundred "AZ…" labels). The server still refuses a stale value when the chart is saved or
+ * previewed.
  */
 export const findStaleTopicValues = (
   picked: readonly string[],
@@ -137,7 +139,7 @@ export const findStaleTopicValues = (
     if (shown.has(value)) return false;
     if (!isCut(current)) return true;
     const found = verified.get(value);
-    return found !== undefined && !found.includes(value);
+    return found !== undefined && !isCut(found) && !found.includes(value);
   });
 };
 

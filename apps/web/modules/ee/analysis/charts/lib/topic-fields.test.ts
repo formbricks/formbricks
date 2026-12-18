@@ -139,6 +139,15 @@ describe("findStaleTopicValues", () => {
     expect(findStaleTopicValues(["Beyond"], capped, verified)).toEqual([]);
   });
 
+  test("in a long taxonomy, flags nothing when the search for it was cut at the limit too", () => {
+    // "Z" is a current label, but a hundred "AZ…" labels fill the search for it before it.
+    const crowded = Array.from(
+      { length: FIELD_VALUE_LOOKUP_LIMIT },
+      (_, i) => `AZ${String(i).padStart(3, "0")}`
+    );
+    expect(findStaleTopicValues(["Z"], capped, new Map([["Z", crowded]]))).toEqual([]);
+  });
+
   test("in a long taxonomy, flags nothing until the search has answered", () => {
     expect(findStaleTopicValues(["Beyond"], capped, new Map())).toEqual([]);
   });

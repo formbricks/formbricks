@@ -296,15 +296,24 @@ export function getFilterOperatorLabel(operator: string, t: TFunction): string {
 }
 
 /**
- * The field of every rule in the tree that keeps only records with a value there (`equals`, `set`), groups
- * walked into. The topic pairing hints read these: "not set" and "not equal to" keep the records without a
- * topic, such as every score, so they never empty a chart.
+ * The fields every record the filters keep must have a value in: those of the rules that need one
+ * (`equals`, `set`), wherever `logic` makes them unavoidable. ANDed, each rule's field is; in an `or`, only
+ * a field every branch needs, since a branch without it keeps records that have none. The topic pairing
+ * hints read these: "not set" and "not equal to" keep the records without a topic, such as every score, so
+ * they never empty a chart, and neither does a topic rule with an alternative beside it.
  */
-export const collectValueRequiringFieldIds = (nodes: readonly FilterNode[]): string[] =>
-  nodes.flatMap((node) => {
-    if (isFilterGroup(node)) return collectValueRequiringFieldIds(node.children);
+export const collectValueRequiringFieldIds = (
+  nodes: readonly FilterNode[],
+  logic: "and" | "or" = "and"
+): string[] => {
+  const perNode = nodes.map((node) => {
+    if (isFilterGroup(node)) return collectValueRequiringFieldIds(node.children, node.logic);
     return node.operator === "equals" || node.operator === "set" ? [node.field] : [];
   });
+  if (logic === "and") return [...new Set(perNode.flat())];
+  const [first = [], ...rest] = perNode;
+  return first.filter((field) => rest.every((fields) => fields.includes(field)));
+};
 
 /** Whether the rule's value control picks several values: `equals` / `notEquals` on a topic field. */
 export const isMultiValueTopicRule = (field: string, operator: string): boolean =>

@@ -29,6 +29,19 @@ describe("responseTopicConditionsClash", () => {
     ).toBe(false);
   });
 
+  test("compares topic lists as sets, a value listed twice counting once", () => {
+    expect(responseTopicConditionsClash([is("Billing", "Login"), is("Billing", "Billing")])).toBe(false);
+    expect(responseTopicConditionsClash([is("Login", "Login"), is("Billing", "Billing")])).toBe(true);
+  });
+
+  test("judges a nested `and` group together with the conditions around it", () => {
+    const group = { and: [is("Billing", "Login"), is("Billing", "Shipping")] };
+    // The same three conditions as above, the first two grouped: Billing is within all of them.
+    expect(responseTopicConditionsClash([group, is("Billing")])).toBe(false);
+    expect(responseTopicConditionsClash([group])).toBe(true);
+    expect(responseTopicConditionsClash([{ and: [group, is("Billing")] }])).toBe(false);
+  });
+
   test("lets a Response subtopic condition through beside a Response topic condition naming its topic", () => {
     const subtopic = (...values: string[]) => ({ member: SUBTOPIC, operator: "equals", values });
     expect(responseTopicConditionsClash([is("Billing"), subtopic("Billing › Refunds")])).toBe(false);
@@ -66,6 +79,23 @@ describe("responseTopicConditionsClash", () => {
     expect(responseTopicConditionsClash([is("Payments"), orNoValue])).toBe(false);
     expect(responseTopicConditionsClash([is("Login"), orNoValue])).toBe(true);
     expect(responseTopicConditionsClash([either, is("Shipping")])).toBe(true);
+  });
+
+  test('reads a Response subtopic pick with "(No value)" as its list beside the chart\'s topic', () => {
+    const subtopicOrNoValue = (...values: string[]) => ({
+      or: [
+        { member: SUBTOPIC, operator: "equals", values },
+        { member: SUBTOPIC, operator: "notSet" },
+      ],
+    });
+    // Payments answers with Refunds or no subtopic: the whole pick applies.
+    expect(responseTopicConditionsClash([is("Payments"), subtopicOrNoValue("Payments › Refunds")])).toBe(
+      false
+    );
+    // No Payments answer is in Login › Two-factor, so only the "(No value)" half could apply.
+    expect(responseTopicConditionsClash([is("Payments"), subtopicOrNoValue("Login › Two-factor")])).toBe(
+      true
+    );
   });
 
   test("lets any other `or` group through alone, and refuses it ANDed with another condition", () => {

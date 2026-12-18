@@ -9,6 +9,7 @@ import {
   MAX_MEASURES,
   MAX_OFFSET,
   MAX_ORDER_ENTRIES,
+  MAX_TOPIC_FILTER_VALUE_LENGTH,
   checkTimeBucketLimit,
   countFilterConditions,
   legacyRangeBounds,
@@ -688,6 +689,30 @@ describe("topic fields (ENG-6989)", () => {
       expect.objectContaining({
         name: "query.filters[0].values[0]",
         reason: expect.stringContaining("Current subtopics: Billing › Invoices"),
+      }),
+    ]);
+  });
+
+  test("accepts a current subtopic of two labels as long as Hub allows, and no longer value", () => {
+    const longest = `${"T".repeat(2048)} › ${"S".repeat(2048)}`;
+    expect(longest).toHaveLength(MAX_TOPIC_FILTER_VALUE_LENGTH);
+    const dataset = {
+      embeddedFields: [],
+      topics: { status: "active" as const, labels: { topics: ["T".repeat(2048)], subtopics: [longest] } },
+    };
+
+    expect(
+      issuesOf({ measures: [NPS], filters: [condition(RESPONSE_SUBTOPIC, "equals", [longest])] }, dataset)
+    ).toEqual([]);
+    expect(
+      issuesOf(
+        { measures: [NPS], filters: [condition(RESPONSE_SUBTOPIC, "equals", [`${longest}x`])] },
+        dataset
+      )
+    ).toEqual([
+      expect.objectContaining({
+        name: "query.filters[0].values[0]",
+        reason: `Must be a string of at most ${MAX_TOPIC_FILTER_VALUE_LENGTH} characters.`,
       }),
     ]);
   });

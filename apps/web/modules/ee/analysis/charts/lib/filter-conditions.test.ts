@@ -324,9 +324,36 @@ describe("topic filter values and field collection (ENG-6990)", () => {
       },
       { id: "d", field: "FeedbackRecords.sourceName", operator: "notEquals", values: ["Web"] },
     ];
-    expect(collectValueRequiringFieldIds(filters)).toEqual([
+    // The `or` group keeps records without a response topic through its notSet branch.
+    expect(collectValueRequiringFieldIds(filters)).toEqual(["FeedbackRecords.topic"]);
+  });
+
+  test("collects a field from an `or` only when every branch needs it, the root connector included", () => {
+    const topic = (id: string, value: string): FilterNode => ({
+      id,
+      field: "FeedbackRecords.topic",
+      operator: "equals",
+      values: [value],
+    });
+    const npsAnswers: FilterNode = {
+      id: "n",
+      field: "FeedbackRecords.fieldType",
+      operator: "equals",
+      values: ["nps"],
+    };
+
+    // Topic Billing OR NPS answers: the second branch keeps the scores.
+    expect(collectValueRequiringFieldIds([topic("a", "Billing"), npsAnswers], "or")).toEqual([]);
+    expect(
+      collectValueRequiringFieldIds([{ id: "g", logic: "or", children: [topic("a", "Billing"), npsAnswers] }])
+    ).toEqual([]);
+    // Billing OR Login: every record kept has a topic.
+    expect(collectValueRequiringFieldIds([topic("a", "Billing"), topic("b", "Login")], "or")).toEqual([
       "FeedbackRecords.topic",
-      "FeedbackRecords.responseTopic",
+    ]);
+    expect(collectValueRequiringFieldIds([topic("a", "Billing"), npsAnswers], "and")).toEqual([
+      "FeedbackRecords.topic",
+      "FeedbackRecords.fieldType",
     ]);
   });
 });

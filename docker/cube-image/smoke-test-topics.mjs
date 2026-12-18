@@ -371,11 +371,14 @@ export const checkTopics = async (composeJsonPath, baseUrl, postgresContainer) =
     [NO_TOPIC]: [4, 0],
   });
 
-  // Since Hub 0.15.0 a branch can stop at its topic: an answer assigned there has no subtopic.
+  // Since Hub 0.15.0 a branch can stop at its topic: an answer assigned there has no subtopic. topic-s3
+  // has one answer in Billing › Invoices and one in Welcome.
   const shallowRunId = randomUUID();
   changeTaxonomy([
     ...topicRunSql(TOPIC_TENANT, shallowRunId, [
       [topicRecordSql(TOPIC_TENANT, "topic-s5", "q_text1"), "Welcome"],
+      [topicRecordSql(TOPIC_TENANT, "topic-s3", "q_text1"), "Billing/Invoices"],
+      [topicRecordSql(TOPIC_TENANT, "topic-s3", "q_text2"), "Welcome"],
     ]),
     activateTopicRunSql(TOPIC_TENANT, shallowRunId),
   ]);
@@ -387,6 +390,14 @@ export const checkTopics = async (composeJsonPath, baseUrl, postgresContainer) =
       dimensions: ["FeedbackRecords.subtopic"],
       filters: [{ member: "FeedbackRecords.topic", operator: "equals", values: ["Welcome"] }],
     },
-    { [NO_TOPIC]: [1] }
+    { [NO_TOPIC]: [2] }
+  );
+  // The Welcome answer's row has no subtopic, so topic-s3 counts under Billing › Invoices and under no
+  // subtopic, beside the responses with no topic at all (topic-s1, s2, s4) and topic-s5.
+  await expectTable(
+    "a response with an answer under a topic with no subtopics also counts under no subtopic",
+    TOPIC_TENANT,
+    { measures: NPS, dimensions: ["FeedbackRecords.responseSubtopic"] },
+    { "Billing › Invoices": [1, 100], [NO_TOPIC]: [5, 0] }
   );
 };
