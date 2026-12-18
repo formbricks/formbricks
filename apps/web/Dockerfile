@@ -28,7 +28,7 @@ RUN apt-get update \
     && update-ca-certificates --fresh > /dev/null
 COPY --from=base /usr/local/bin/node /usr/local/bin/node
 # The official image drops Node's license file, which redistributing the binary requires.
-ADD --checksum=sha256:8e603aa87c70d36e497004f0dec63111511cb61b7d65ace12e10ea791599286c \
+ADD --checksum=sha256:1566d3e45ef9276ddbf693d9eb7e4fa60d25261c13f9feebb800158294d88cc8 \
     https://raw.githubusercontent.com/nodejs/node/v26.15.1/LICENSE /usr/local/share/doc/node/LICENSE
 RUN chmod 644 /usr/local/share/doc/node/LICENSE
 COPY apps/web/scripts/docker/verify-runtime.mjs /tmp/verify-runtime.mjs
