@@ -1,6 +1,4 @@
-import type { TLocaleMessages } from "./create-i18n";
-
-const pending = new Map<string, Promise<TLocaleMessages>>();
+import { createMemoisedLocaleLoader } from "./memoised-locale-loader";
 
 /**
  * The link-survey subset of one locale's messages: only the keys the link-survey screens render
@@ -14,14 +12,6 @@ const pending = new Map<string, Promise<TLocaleMessages>>();
  * Memoised per locale, so switching back and forth fetches each subset once. A failed load is dropped
  * so the next switch retries.
  */
-export const loadLinkSurveyLocaleMessages = (locale: string): Promise<TLocaleMessages> => {
-  let messages = pending.get(locale);
-  if (!messages) {
-    messages = import(`./link-survey-locales/${locale}.json`).then(
-      (module: { default: TLocaleMessages }) => module.default
-    );
-    messages.catch(() => pending.delete(locale));
-    pending.set(locale, messages);
-  }
-  return messages;
-};
+export const loadLinkSurveyLocaleMessages = createMemoisedLocaleLoader(
+  (locale) => import(`./link-survey-locales/${locale}.json`)
+);
