@@ -16,9 +16,8 @@ vi.mock("@/modules/ee/contacts/lib/contact-directory", () => ({
 }));
 // Storage keys become absolute URLs, so the test sees that both paths resolve them.
 vi.mock("@/modules/storage/utils", () => ({
-  resolveStorageUrlsInObject: vi.fn(
-    <T>(obj: T): T =>
-      JSON.parse(JSON.stringify(obj).replaceAll("/storage/", "https://cdn.example.com/storage/"))
+  resolveStorageUrlsInObject: vi.fn((obj: unknown): unknown =>
+    JSON.parse(JSON.stringify(obj).replaceAll("/storage/", "https://cdn.example.com/storage/"))
   ),
 }));
 // Compiles each stored CSS to a marker naming whose it is, so the test sees which CSS reaches which survey.

@@ -4,6 +4,7 @@ import {
   DEFAULT_SURVEY_LANGUAGE_CODE,
   SURVEY_RUNTIME_LANGUAGE_CODES,
 } from "@formbricks/i18n-utils/survey-runtime-languages";
+import { hasDateFnsLocaleSettled, loadDateFnsLocale } from "./date-fns-locale-loader";
 import i18n, {
   hasLanguageLoaded,
   loadLanguage,
@@ -11,6 +12,13 @@ import i18n, {
   setLocaleBaseUrl,
   toI18nLanguage,
 } from "./i18n.config";
+
+// The date question's locale loads beside the strings; its own behaviour is covered in
+// date-fns-locale-loader.test.ts, so here it only has to be asked for and answer.
+vi.mock("./date-fns-locale-loader", () => ({
+  loadDateFnsLocale: vi.fn(async () => undefined),
+  hasDateFnsLocaleSettled: vi.fn(() => true),
+}));
 
 // Locks down the locale-to-bundle fallback contract (ENG-1067). Bundles are keyed by each language's
 // canonical CLDR-default tag (`de-DE`, `pt-BR`, `zh-Hans-CN`); resolveFallbackBundles maps any requested
@@ -255,5 +263,22 @@ describe("hasLanguageLoaded", () => {
     expect(hasLanguageLoaded("de-AT")).toBe(true);
     i18n.removeResourceBundle("de-DE", "translation");
     expect(hasLanguageLoaded("de-AT")).toBe(false);
+  });
+
+  // ENG-7994: the date question's locale is part of a language being ready, or the provider would paint a
+  // date picker in English and swap.
+  test("is false until the language's date locale is in memory too", () => {
+    vi.mocked(hasDateFnsLocaleSettled).mockReturnValueOnce(false);
+    expect(hasLanguageLoaded("en-US")).toBe(false);
+    expect(hasLanguageLoaded("en-US")).toBe(true);
+  });
+});
+
+describe("loadLanguage and the date locale", () => {
+  test("loads the date locale for the requested tag alongside the strings, English included", async () => {
+    await loadLanguage("pt-PT");
+    await loadLanguage("en-US");
+    expect(loadDateFnsLocale).toHaveBeenCalledWith("pt-PT");
+    expect(loadDateFnsLocale).toHaveBeenCalledWith("en-US");
   });
 });

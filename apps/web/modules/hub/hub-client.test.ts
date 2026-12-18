@@ -22,7 +22,7 @@ const mutableEnv = env as unknown as Record<string, string>;
 const globalForHub = globalThis as unknown as { formbricksHubContextBoundedClient: unknown };
 
 const stubFetch = (respond: () => Response = () => Response.json({ data: [], limit: 50 })) => {
-  const fetchStub = vi.fn(async (_request: Request) => respond());
+  const fetchStub = vi.fn((_request: Request) => Promise.resolve(respond()));
   vi.stubGlobal("fetch", fetchStub);
   return fetchStub;
 };
@@ -51,48 +51,52 @@ afterEach(() => {
 });
 
 describe("getHubClient", () => {
-  test.each(["declared", "streamed"])(
-    "bounds %s context acknowledgements before the real SDK buffers JSON",
-    async (mode) => {
-      const pulls: number[] = [];
-      vi.stubGlobal(
-        "fetch",
-        vi.fn(async () => {
-          const index = pulls.push(0) - 1;
-          const body = new ReadableStream<Uint8Array>({
-            pull(controller) {
-              if (pulls[index] === 96) {
-                controller.close();
-                return;
-              }
-              pulls[index]++;
-              controller.enqueue(new Uint8Array(65536).fill(32));
-            },
-          });
-          const headers: Record<string, string> = { "Content-Type": "application/json" };
-          if (mode === "declared") headers["Content-Length"] = String(96 * 65536);
-          return new Response(body, { headers });
-        })
-      );
-      const client = await getClient();
-      const result = await client.put({
-        url: "/v1/taxonomy/context",
-        body: {},
-        parseAs: "stream",
-        signal: AbortSignal.timeout(4000),
-      });
-      if (mode === "declared") {
-        expect(result.error).toMatchObject({ name: "HubContextResponseLimitError" });
-      } else {
-        // The SDK returns its final attempt as a stream. Its first two attempts buffer/retry;
-        // the final body's consumer must receive the same limit error without buffering past it.
-        expect(result.response?.status).toBe(200);
-        await expect(result.response?.text()).rejects.toMatchObject({ name: "HubContextResponseLimitError" });
-      }
-      expect(pulls).toHaveLength(3);
-      expect(Math.max(...pulls)).toBeLessThan(mode === "declared" ? 3 : 36);
-    }
-  );
+  const putOversizedContext = async (mode: "declared" | "streamed") => {
+    const pulls: number[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => {
+        const index = pulls.push(0) - 1;
+        const body = new ReadableStream<Uint8Array>({
+          pull(controller) {
+            if (pulls[index] === 96) {
+              controller.close();
+              return;
+            }
+            pulls[index]++;
+            controller.enqueue(new Uint8Array(65536).fill(32));
+          },
+        });
+        const headers: Record<string, string> = { "Content-Type": "application/json" };
+        if (mode === "declared") headers["Content-Length"] = String(96 * 65536);
+        return Promise.resolve(new Response(body, { headers }));
+      })
+    );
+    const client = await getClient();
+    const result = await client.put({
+      url: "/v1/taxonomy/context",
+      body: {},
+      parseAs: "stream",
+      signal: AbortSignal.timeout(4000),
+    });
+    return { result, pulls };
+  };
+
+  test("bounds declared context acknowledgements before the real SDK buffers JSON", async () => {
+    const { result, pulls } = await putOversizedContext("declared");
+    expect(result.error).toMatchObject({ name: "HubContextResponseLimitError" });
+    expect(pulls).toHaveLength(3);
+    expect(Math.max(...pulls)).toBeLessThan(3);
+  });
+
+  test("bounds streamed context acknowledgements before the real SDK buffers JSON", async () => {
+    const { result, pulls } = await putOversizedContext("streamed");
+    // The SDK buffers and retries twice, then returns the final attempt as a stream.
+    expect(result.response?.status).toBe(200);
+    await expect(result.response?.text()).rejects.toMatchObject({ name: "HubContextResponseLimitError" });
+    expect(pulls).toHaveLength(3);
+    expect(Math.max(...pulls)).toBeLessThan(36);
+  });
 
   test("returns null when HUB_API_KEY is not set", async () => {
     mutableEnv.HUB_API_KEY = "";
@@ -235,12 +239,7 @@ describe("errors", () => {
   test("a connection failure passes through untouched, so the unreachable-Hub hint still fires", async () => {
     const refused = Object.assign(new Error("connect ECONNREFUSED 127.0.0.1:8080"), { code: "ECONNREFUSED" });
     const fetchFailed = new TypeError("fetch failed", { cause: refused });
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => {
-        throw fetchFailed;
-      })
-    );
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(fetchFailed));
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const client = await getClient();
 

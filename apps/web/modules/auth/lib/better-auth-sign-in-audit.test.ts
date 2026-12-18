@@ -312,22 +312,24 @@ describe("signInAuditPlugin — a real SSO callback that ends in a redirect (ENG
 
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
-      const url = input instanceof Request ? input.url : String(input);
-      if (url.startsWith(`${IDP}/token`)) {
-        return Response.json({ access_token: "access", token_type: "Bearer", expires_in: 3600 });
-      }
-      if (url.startsWith(`${IDP}/userinfo`)) {
-        // A plain OAuth provider (no discovery): the account subject is `id`, not OIDC's `sub`.
-        return Response.json({
-          id: "idp-user-1",
-          email: "ada@example.com",
-          name: "Ada",
-          email_verified: true,
-        });
-      }
-      throw new Error(`unexpected fetch ${url}`);
-    });
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) =>
+      Promise.try(() => {
+        const url = input instanceof Request ? input.url : String(input);
+        if (url.startsWith(`${IDP}/token`)) {
+          return Response.json({ access_token: "access", token_type: "Bearer", expires_in: 3600 });
+        }
+        if (url.startsWith(`${IDP}/userinfo`)) {
+          // A plain OAuth provider (no discovery): the account subject is `id`, not OIDC's `sub`.
+          return Response.json({
+            id: "idp-user-1",
+            email: "ada@example.com",
+            name: "Ada",
+            email_verified: true,
+          });
+        }
+        throw new Error(`unexpected fetch ${url}`);
+      })
+    );
   });
 
   afterEach(() => {

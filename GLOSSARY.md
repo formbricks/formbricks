@@ -71,6 +71,8 @@ programming or UI concepts, and no implementation details.
 
 **Default language** — A survey's fallback language, used wherever another language has no translation.
 
+**Preferred languages** — The languages a respondent's browser or device lists, most preferred first. A survey uses them only when Use the respondent's language by default is on and no language was set through the SDK. _Avoid_: browser language (only the web case), device language, locale.
+
 **Signature element** — An element where the respondent signs, by drawing or by typing their name, and the owner gets the signature as one image with the response. UI copy says "Signature". _Avoid_ (in code and domain talk): signature question, signature field, e-signature (it carries no legal-signature claim).
 
 **Signed** — A Signature element is signed when the tab the respondent is on holds a real signature; a bare tap or a blank name doesn't count. Logic conditions read "is signed" / "is not signed".
@@ -259,9 +261,11 @@ programming or UI concepts, and no implementation details.
 
 **Qualtrics import** — Importing a Qualtrics export (`.qsf`), read with AI.
 
+**File label** — The name a file gives a question: a Qualtrics export tag such as `Q1a`, or the number or name a Word, Excel or CSV questionnaire puts on it. An import uses it as the question's code when it can. _Avoid_: question label, export tag (outside Qualtrics), variable name.
+
 **Import report** — The warnings and notes an import shows before anything is created or updated: what was removed, changed or needs a check.
 
-**Skipped question** — In an import, a question of the file that the import could not bring over (not a respondent's skipped answer, see Not shown). The import report names it by its number or label in the file, the start of its text and a plain reason; the editor keeps listing it, in that browser, until dismissed. _Avoid_: unmapped question, dropped element.
+**Skipped question** — In an import, a question of the file that the import could not bring over (not a respondent's skipped answer, see Not shown). The import report names it by its file label, the start of its text and a plain reason; the editor keeps listing it, in that browser, until dismissed. _Avoid_: unmapped question, dropped element.
 
 **Excel export** — A survey written as a workbook for reviewers and translators: one row per question and option, one column per language, plus a Survey sheet of its properties. It is not a Formbricks file, but it names its survey: imported back, it matches that survey, its rows match the survey's texts by id, and it only changes and adds, never removes.
 

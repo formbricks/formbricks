@@ -19,6 +19,9 @@ const { db, tx } = vi.hoisted(() => {
 
 vi.mock("@formbricks/database", () => ({ prisma: db }));
 
+const { mockRecordWorkflowRunFinished } = vi.hoisted(() => ({ mockRecordWorkflowRunFinished: vi.fn() }));
+vi.mock("./run-metrics", () => ({ recordWorkflowRunFinished: mockRecordWorkflowRunFinished }));
+
 const NOW = new Date("2026-12-04T12:00:00.000Z");
 const HOUR = 60 * 60 * 1000;
 const ago = (ms: number) => new Date(NOW.getTime() - ms);
@@ -35,6 +38,8 @@ const queuedRun = (overrides: Record<string, unknown> = {}) => ({
   createdAt: ago(60_000),
   nextAttemptAt: null,
   updatedAt: ago(60_000),
+  triggerType: "webhook",
+  isDryRun: false,
   ...overrides,
 });
 
@@ -155,6 +160,10 @@ describe("admitWorkflowRun", () => {
         finishedAt: NOW,
       },
     });
+    // Counted once, as failed, after the transaction: it never started, so without a start.
+    expect(mockRecordWorkflowRunFinished.mock.calls).toEqual([
+      [{ status: "failed", triggerType: "webhook", isDryRun: false, startedAt: null, finishedAt: NOW }],
+    ]);
   });
 
   test("a run that waited 24 hours but left the queue meanwhile is not claimable", async () => {
@@ -163,6 +172,30 @@ describe("admitWorkflowRun", () => {
     tx.workflowRun.updateMany.mockResolvedValue({ count: 0 });
 
     expect(await admit()).toEqual({ kind: "not_claimable" });
+    expect(mockRecordWorkflowRunFinished).not.toHaveBeenCalled();
+  });
+
+  test("a failure the transaction could not commit is not counted", async () => {
+    slotsInUse(3);
+    tx.workflowRun.findFirst.mockResolvedValue(queuedRun({ createdAt: ago(24 * HOUR) }));
+    db.$transaction.mockImplementationOnce(async (fn: (client: typeof tx) => Promise<unknown>) => {
+      await fn(tx);
+      throw new Error("commit failed");
+    });
+
+    await expect(admit()).rejects.toThrow("commit failed");
+    expect(mockRecordWorkflowRunFinished).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ["admitted", 0],
+    ["told to wait", 3],
+  ])("a run that is %s is not counted as finished", async (_, runs) => {
+    slotsInUse(runs);
+
+    await admit();
+
+    expect(mockRecordWorkflowRunFinished).not.toHaveBeenCalled();
   });
 });
 

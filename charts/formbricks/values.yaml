@@ -1127,7 +1127,7 @@ cube:
   # repository and tag back at an upstream "cubejs/cube" release is supported.
   image:
     repository: "ghcr.io/formbricks/cube"
-    tag: "1.8.35-2"
+    tag: "1.8.40-2"
     digest: ""
     pullPolicy: IfNotPresent
 

@@ -287,6 +287,14 @@ describe("@formbricks/cache cacheKeys", () => {
       });
     });
 
+    describe("feedback source namespace", () => {
+      test("keys a historical import's progress by its job id", () => {
+        expect(createCacheKey.feedbackSource.importProgress("job-1")).toBe(
+          "fb:feedback_source_import:job-1:progress"
+        );
+      });
+    });
+
     describe("custom namespace", () => {
       test("should create custom key with subResource", () => {
         const key = createCacheKey.custom("analytics", "user-456", "daily-stats");

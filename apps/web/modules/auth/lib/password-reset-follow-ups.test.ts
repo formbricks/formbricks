@@ -15,7 +15,7 @@ const request = (
   verification: unknown = { value: "user_1", expiresAt: new Date(Date.now() + 60_000) }
 ) => {
   const authContext = {
-    internalAdapter: { findVerificationValue: vi.fn(async () => verification) },
+    internalAdapter: { findVerificationValue: vi.fn(() => Promise.resolve(verification)) },
   };
   const before = { path: "/reset-password", body, query: undefined, context: authContext };
   const db = { path: "/reset-password", context: authContext };

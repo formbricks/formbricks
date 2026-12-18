@@ -106,13 +106,15 @@ describe("POST /api/internal/workflows/{workflowId}/email-previews", () => {
   test("refuses a workflow of a workspace the caller has no access to, checking that workspace", async () => {
     const FOREIGN_WORKSPACE_ID = "cm9zr4mps000108l8foreign1";
     // The caller may edit their own workspace only.
-    mocks.requireV3WorkspaceAccess.mockImplementation(async (_authentication, workspaceId: string) =>
-      workspaceId === WORKSPACE_ID
-        ? { workspaceId, organizationId: "org_1" }
-        : Response.json(
-            { code: "forbidden" },
-            { status: 403, headers: { "Content-Type": "application/problem+json" } }
-          )
+    mocks.requireV3WorkspaceAccess.mockImplementation((_authentication, workspaceId: string) =>
+      Promise.resolve(
+        workspaceId === WORKSPACE_ID
+          ? { workspaceId, organizationId: "org_1" }
+          : Response.json(
+              { code: "forbidden" },
+              { status: 403, headers: { "Content-Type": "application/problem+json" } }
+            )
+      )
     );
     mocks.workflowFindUnique.mockResolvedValue({
       id: WORKFLOW_ID,

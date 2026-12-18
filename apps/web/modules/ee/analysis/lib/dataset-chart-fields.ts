@@ -50,7 +50,7 @@ export const getDatasetChartFields = async (
   const listed = new Set(embeddedFields.map(({ name }) => name));
   const outside = collectEmbeddedMemberNames(query).filter((name) => !listed.has(name));
   if (outside.length > 0) {
-    for (const [name, key] of await resolveEmbeddedMemberKeys(scope, outside)) {
+    for (const [name, key] of await resolveEmbeddedMemberKeys(scope, outside, { refreshOnMiss: true })) {
       embeddedFields.push({ name, key });
     }
   }

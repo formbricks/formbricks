@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { getSafeLinkUrlIssue } from "../common";
 
 // Field types for field-specific validation (address and contact info elements)
 export const ZAddressField = z.enum(["addressLine1", "addressLine2", "city", "state", "zip", "country"]);
@@ -545,5 +546,28 @@ export const getSurveyMaxRankedIssues = (
           message: MAX_RANKED_ISSUE_MESSAGES[issue],
         })
       );
+    })
+  );
+
+interface TCtaUrlBlock {
+  elements: { type: string; buttonExternal?: boolean; buttonUrl?: string }[];
+}
+
+/**
+ * A malformed CTA button URL for every external CTA button, at the path of its `buttonUrl`. Same check
+ * as the `getZSafeUrl` refinement the survey schema runs, for the write paths that skip `surveyRefinement`
+ * (v3 PATCH, the block routes, MCP), so every path refuses the same links. The required-but-empty case
+ * stays with the element schema and `surveyRefinement`.
+ */
+export const getSurveyCtaUrlIssues = (
+  blocks: readonly TCtaUrlBlock[]
+): { path: (string | number)[]; message: string }[] =>
+  blocks.flatMap((block, blockIndex) =>
+    block.elements.flatMap((element, elementIndex) => {
+      if (element.type !== "cta" || !element.buttonExternal || !element.buttonUrl?.trim()) return [];
+      const message = getSafeLinkUrlIssue(element.buttonUrl);
+      return message
+        ? [{ path: ["blocks", blockIndex, "elements", elementIndex, "buttonUrl"], message }]
+        : [];
     })
   );

@@ -1,7 +1,7 @@
 "use client";
 
 import { Terminal } from "lucide-react";
-import type { UseFormReturn } from "react-hook-form";
+import { type UseFormReturn, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import type { TActionClassInput } from "@formbricks/types/action-classes";
 import { Alert, AlertDescription, AlertTitle } from "@/modules/ui/components/alert";
@@ -14,7 +14,9 @@ interface CodeActionFormProps {
 }
 
 export const CodeActionForm = ({ form, isReadOnly }: CodeActionFormProps) => {
-  const { control, watch } = form;
+  const { control } = form;
+  // useWatch, not watch(): the React Compiler caches a watch() call on a form passed in as a prop.
+  const key = useWatch({ control, name: "key" });
   const { t } = useTranslation();
   return (
     <div data-testid="code-action-form" className="space-y-4">
@@ -49,7 +51,7 @@ export const CodeActionForm = ({ form, isReadOnly }: CodeActionFormProps) => {
         <AlertDescription>
           {t("workspace.actions.you_can_track_code_action_anywhere_in_your_app_using")}
           <span className="rounded-sm bg-slate-100 px-2 py-1 text-xs">
-            formbricks.track(&quot;{watch("key")}&quot;)
+            formbricks.track(&quot;{key}&quot;)
           </span>{" "}
           {t("workspace.actions.in_your_code_read_more_in_our")}{" "}
           <a

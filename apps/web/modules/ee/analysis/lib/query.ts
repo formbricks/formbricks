@@ -34,6 +34,9 @@ export const chartKeys = {
 };
 
 export const dashboardKeys = {
+  /** Keep ordinary reads under the keys updated by writes. View as gets its own entries. */
+  forViewer: (key: readonly unknown[], viewAs?: string | null) =>
+    viewAs ? ([...key, { viewAs }] as const) : key,
   all: ["dashboards"] as const,
   lists: () => [...dashboardKeys.all, "list"] as const,
   list: (input: { workspaceId: string; limit: number } & TDashboardListFilters) =>

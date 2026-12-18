@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { ZodOpenApiOperationObject, ZodOpenApiPathsObject } from "zod-openapi";
 import { ZSurveyWithoutQuestionType } from "@formbricks/database/zod/surveys";
-import { getPersonalizedSurveyLink } from "@/modules/api/v2/management/surveys/[surveyId]/contact-links/contacts/[contactId]/lib/openapi";
 import { ZGetSurveysFilter, ZSurveyInput } from "@/modules/api/v2/management/surveys/types/surveys";
 
 export const getSurveysEndpoint: ZodOpenApiOperationObject = {
@@ -50,6 +49,8 @@ export const createSurveyEndpoint: ZodOpenApiOperationObject = {
   },
 };
 
+// The contact-links paths belong to the EE contacts feature and are assembled in
+// `modules/ee/contacts/api/v2/management/surveys/**/lib/openapi.ts`.
 export const surveyPaths: ZodOpenApiPathsObject = {
   // "/management/surveys": {
   //   get: getSurveysEndpoint,
@@ -60,7 +61,4 @@ export const surveyPaths: ZodOpenApiPathsObject = {
   //   put: updateSurveyEndpoint,
   //   delete: deleteSurveyEndpoint,
   // },
-  "/management/surveys/{surveyId}/contact-links/contacts/{contactId}/": {
-    get: getPersonalizedSurveyLink,
-  },
 };

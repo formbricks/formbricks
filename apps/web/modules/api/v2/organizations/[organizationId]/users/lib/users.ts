@@ -1,4 +1,5 @@
 import { prisma } from "@formbricks/database";
+import { isUniqueConstraintError } from "@formbricks/database/errors";
 import { OrganizationRole, Prisma, TeamUserRole } from "@formbricks/database/prisma";
 import { TUser } from "@formbricks/database/zod/users";
 import { Result, err, ok } from "@formbricks/types/error-handlers";
@@ -7,7 +8,6 @@ import { reconcileOrganizationMembership } from "@/lib/authzed/organization-memb
 import { runPostCommitProjection } from "@/lib/authzed/projection-boundary";
 import { reconcileTeamWorkspaceRelationships } from "@/lib/authzed/team-workspace";
 import { lockUserActiveState, reactivateLockedUser } from "@/lib/user/reactivation";
-import { isUniqueConstraintError } from "@/lib/utils/prisma-constraint";
 import { getUsersQuery } from "@/modules/api/v2/organizations/[organizationId]/users/lib/utils";
 import {
   TGetUsersFilter,
@@ -52,18 +52,17 @@ const apiUserSelect = (organizationId: string) =>
 type TApiUserRow = Prisma.UserGetPayload<{ select: ReturnType<typeof apiUserSelect> }>;
 
 /** Field by field, so a column added to a query never reaches the response by accident. */
-const toApiUser = (user: TApiUserRow, teams: string[]): TUser =>
-  ({
-    id: user.id,
-    createdAt: user.createdAt,
-    updatedAt: user.updatedAt,
-    email: user.email,
-    name: user.name,
-    lastLoginAt: user.lastLoginAt,
-    isActive: user.isActive,
-    role: user.memberships[0]?.role,
-    teams,
-  }) as TUser;
+const toApiUser = (user: TApiUserRow, teams: string[]): TUser => ({
+  id: user.id,
+  createdAt: user.createdAt,
+  updatedAt: user.updatedAt,
+  email: user.email,
+  name: user.name,
+  lastLoginAt: user.lastLoginAt,
+  isActive: user.isActive,
+  role: user.memberships[0]?.role,
+  teams,
+});
 
 export const getUsers = async (
   organizationId: string,

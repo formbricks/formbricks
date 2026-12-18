@@ -4,6 +4,7 @@ import {
   ONE_SHOT_JOB_NAMES,
   type RecurringJobHandle,
   type TAttachmentExportJobData,
+  type TFeedbackSourceImportJobData,
   type TGlobalScopeJobData,
   type TRecurringBackgroundJobSchedule,
   type TRecurringJobKey,
@@ -19,6 +20,7 @@ import {
   processAuthzedScheduledReconciliationJob,
   processAuthzedSurveyAuditJob,
 } from "@/lib/authzed/scheduled-reconciliation";
+import { processFeedbackSourceImportJob } from "@/lib/feedback-source/import-job";
 import { toJobHandlerOverride } from "@/lib/jobs/handler-override";
 import { USAGE_TELEMETRY_DAILY_CRON_PATTERN, USAGE_TELEMETRY_TIME_ZONE } from "@/lib/telemetry/constants";
 import { processUsageTelemetryJob } from "@/lib/telemetry/process-usage-telemetry-job";
@@ -268,6 +270,9 @@ export const RECURRING_JOB_REGISTRATIONS: readonly RecurringJobRegistration[] = 
 export const getJobHandlerOverrides = (): JobHandlerOverrides => ({
   [ONE_SHOT_JOB_NAMES.attachmentExport]:
     toJobHandlerOverride<TAttachmentExportJobData>(processAttachmentExportJob),
+  [ONE_SHOT_JOB_NAMES.feedbackSourceImport]: toJobHandlerOverride<TFeedbackSourceImportJobData>(
+    processFeedbackSourceImportJob
+  ),
   [ONE_SHOT_JOB_NAMES.responsePipeline]:
     toJobHandlerOverride<TResponsePipelineJobData>(processResponsePipelineJob),
   [ONE_SHOT_JOB_NAMES.twoFactorSessionRevocation]: toJobHandlerOverride<TTwoFactorSessionRevocationJobData>(

@@ -34,7 +34,7 @@ import { changeV3SurveyVisibility, getV3SurveyVisibility } from "./operations";
 // The RBAC entitlement is a licence check; this suite is about enforcement, so it is granted.
 vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/license-check/lib/utils")>()),
-  getAccessControlPermission: vi.fn(async () => true),
+  getAccessControlPermission: vi.fn().mockResolvedValue(true),
 }));
 
 // Lets one test make the in-request fast path fail while the outbox keeps the real projector.

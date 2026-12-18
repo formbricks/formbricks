@@ -29,7 +29,7 @@ vi.mock("@/modules/ee/audit-logs/lib/request-metadata", () => ({
   getAuditRequestMetadata: mocks.getAuditRequestMetadata,
 }));
 vi.mock("next/headers", () => ({
-  headers: vi.fn(async () => new Headers({ "user-agent": "vitest" })),
+  headers: vi.fn(() => Promise.resolve(new Headers({ "user-agent": "vitest" }))),
 }));
 vi.mock("next/server", async (importOriginal) => ({
   ...(await importOriginal<typeof import("next/server")>()),

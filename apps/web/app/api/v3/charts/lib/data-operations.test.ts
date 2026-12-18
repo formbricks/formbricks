@@ -36,7 +36,7 @@ vi.mock("./dataset-fields", () => ({ loadDatasetChartFields: vi.fn().mockResolve
 vi.mock("./access", () => ({ loadAuthorizedChart: vi.fn() }));
 vi.mock("@/modules/ee/analysis/lib/run-chart-query", () => ({ runChartQuery: vi.fn() }));
 vi.mock("@/lib/organization/service", () => ({
-  getOrganization: vi.fn(async () => ({ displayTimeZone: "UTC" })),
+  getOrganization: vi.fn(() => Promise.resolve({ displayTimeZone: "UTC" })),
 }));
 vi.mock("@formbricks/logger", () => ({
   logger: {
@@ -122,12 +122,14 @@ describe("chart queries within budget", () => {
     });
     vi.mocked(requireDashboardsAccess).mockResolvedValue(access);
     vi.mocked(refuseUnlessFeedbackDatasetAccess).mockResolvedValue(null);
-    vi.mocked(runChartQuery).mockImplementation(async ({ query }) => ({
-      rows: [{ "FeedbackRecords.sourceName": "Web", "FeedbackRecords.count": 3 }],
-      optionLabels: undefined as never,
-      fieldLabels: { "FeedbackRecords.count": "Responses" },
-      effectiveQuery: query,
-    }));
+    vi.mocked(runChartQuery).mockImplementation(({ query }) =>
+      Promise.resolve({
+        rows: [{ "FeedbackRecords.sourceName": "Web", "FeedbackRecords.count": 3 }],
+        optionLabels: undefined as never,
+        fieldLabels: { "FeedbackRecords.count": "Responses" },
+        effectiveQuery: query,
+      })
+    );
   });
 
   describe("previewV3Chart", () => {

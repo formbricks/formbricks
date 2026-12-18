@@ -1,6 +1,11 @@
 import { z } from "zod";
 import { ZWebhook } from "@formbricks/database/zod/webhooks";
 import { ZGetFilter } from "@/modules/api/v2/types/api-filter";
+import {
+  refineWorkspaceIdOrAlias,
+  workspaceIdOrAliasFields,
+  workspaceIdOrAliasOpenApiMeta,
+} from "@/modules/api/v2/types/workspace-id-alias";
 
 export const ZGetWebhooksFilter = ZGetFilter.extend({
   surveyIds: z.array(z.cuid2()).optional(),
@@ -29,15 +34,17 @@ export const ZWebhookInput = ZWebhook.pick({
 
 export type TWebhookInput = z.infer<typeof ZWebhookInput>;
 
-// Route-level schema — workspaceId is required.
 export const ZWebhookCreateInput = ZWebhook.pick({
   name: true,
   url: true,
   source: true,
   triggers: true,
   surveyIds: true,
-}).extend({
-  workspaceId: z.cuid2(),
-});
+})
+  .extend({
+    ...workspaceIdOrAliasFields,
+  })
+  .superRefine(refineWorkspaceIdOrAlias)
+  .meta(workspaceIdOrAliasOpenApiMeta);
 
 export type TWebhookCreateInput = z.infer<typeof ZWebhookCreateInput>;

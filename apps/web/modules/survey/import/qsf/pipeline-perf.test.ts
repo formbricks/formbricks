@@ -1,10 +1,11 @@
-import { prisma } from "@/lib/__mocks__/database";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { longestStretchMs, seen } from "./__mocks__/pipeline-perf-setup";
+import { describe, expect, test } from "vitest";
 import { cpuMsSince } from "../core/__fixtures__/cpu-time";
 import { SurveyImportInputError } from "../core/errors";
 import { checkImportDraft } from "../core/final-gate";
 import { measureDraftBytes } from "../core/fit-draft";
 import { SURVEY_IMPORT_MAX_DRAFT_BYTES, SURVEY_IMPORT_MAX_TEXT_CHARS } from "../limits";
+import { buildLanguageVariantsQsf, buildQsf, translationCodes } from "./__fixtures__/large-surveys";
 import { loadQsfFixture } from "./__fixtures__/load-fixture";
 import {
   PAGE_BREAK,
@@ -17,120 +18,10 @@ import {
   resetFlowIds,
   survey as surveyExport,
 } from "./__fixtures__/qsf-builders";
-import { loadRecordedPlan, recordedGenerate, refsInPrompt } from "./__fixtures__/recorded-plans";
-import type { TQsfPlanGenerate } from "./ai-plan";
-import { fitQsfSurveyToCreateLimit } from "./fit-draft";
-import { normalizeQualtricsLanguageCode } from "./language-codes";
+import { answerAsMultipleChoice, loadRecordedPlan, recordedGenerate } from "./__fixtures__/recorded-plans";
 import { QSF_RECALL_FALLBACK } from "./piped-text";
 import { runQsfImport } from "./pipeline";
 import { prepareQsfImport } from "./prepare";
-import type { TQsfSurvey } from "./qsf-model";
-
-/**
- * What the stages are handed, recorded by pass-through spies. The wall-clock bounds below are coarse
- * sanity checks — another process on the machine stretches every one of them — so each test's real
- * guard is structural: what work reached a stage, or how often the import gave the event loop back.
- */
-const seen = vi.hoisted(() => ({
-  yields: 0,
-  /** This process's CPU time at the last yield, and the most it spent between two yields. */
-  cpuAtLastYield: 0,
-  longestStretchMs: 0,
-  /** Every raw code handed to the language-code normalizer. */
-  languageCodeInputs: [] as string[],
-  longestPipedScan: 0,
-  /** The last sanitized texts, which the plan and the assembly copy from. */
-  texts: null as Parameters<typeof import("./fit-draft").fitQsfSurveyToCreateLimit>[1] | null,
-  /** For each `planQsfImport` and `assembleQsfDraft` call: whether its survey already fit the body. */
-  stages: [] as { stage: "plan" | "assemble"; fits: boolean }[],
-}));
-
-vi.mock("server-only", () => ({}));
-// The draft's name is looked up in the workspace and suffixed in the user's language (English here).
-vi.mock("@/lib/user/locale", () => ({ getUserLocaleOrDefault: vi.fn(async () => "en-US") }));
-vi.mock("@/lingodotdev/server", () => import("../core/__fixtures__/lingodotdev-server-en-us"));
-vi.mock("@/modules/survey/lib/permission", () => ({ getExternalUrlsPermission: vi.fn(async () => true) }));
-vi.mock("node:timers/promises", async (importOriginal) => {
-  const original = await importOriginal<typeof import("node:timers/promises")>();
-  return {
-    ...original,
-    setImmediate: (...args: Parameters<typeof original.setImmediate>) => {
-      seen.yields += 1;
-      const { user, system } = process.cpuUsage();
-      seen.longestStretchMs = Math.max(seen.longestStretchMs, (user + system - seen.cpuAtLastYield) / 1000);
-      seen.cpuAtLastYield = user + system;
-      return original.setImmediate(...args);
-    },
-  };
-});
-vi.mock("./language-codes", async (importOriginal) => {
-  const original = await importOriginal<typeof import("./language-codes")>();
-  return {
-    ...original,
-    normalizeQualtricsLanguageCode: (raw: string) => {
-      seen.languageCodeInputs.push(raw);
-      return original.normalizeQualtricsLanguageCode(raw);
-    },
-  };
-});
-vi.mock("./piped-text", async (importOriginal) => {
-  const original = await importOriginal<typeof import("./piped-text")>();
-  return {
-    ...original,
-    collectEmbeddedDataReferences: (text: string) => {
-      seen.longestPipedScan = Math.max(seen.longestPipedScan, text.length);
-      return original.collectEmbeddedDataReferences(text);
-    },
-  };
-});
-
-/** Whether a survey, as a stage gets it, already fits the create's body on the fit's own bound. */
-const fitsTheBody = (survey: TQsfSurvey, texts: Parameters<typeof fitQsfSurveyToCreateLimit>[1]): boolean =>
-  fitQsfSurveyToCreateLimit(structuredClone(survey), texts).issues.length === 0;
-
-vi.mock("./sanitize-text", async (importOriginal) => {
-  const original = await importOriginal<typeof import("./sanitize-text")>();
-  return {
-    ...original,
-    sanitizeQsfTexts: async (...args: Parameters<typeof original.sanitizeQsfTexts>) => {
-      const texts = await original.sanitizeQsfTexts(...args);
-      seen.texts = texts;
-      return texts;
-    },
-  };
-});
-vi.mock("./ai-plan", async (importOriginal) => {
-  const original = await importOriginal<typeof import("./ai-plan")>();
-  return {
-    ...original,
-    planQsfImport: (params: Parameters<typeof original.planQsfImport>[0]) => {
-      seen.stages.push({
-        stage: "plan",
-        fits: seen.texts !== null && fitsTheBody(params.survey, seen.texts),
-      });
-      return original.planQsfImport(params);
-    },
-  };
-});
-vi.mock("./assemble", async (importOriginal) => {
-  const original = await importOriginal<typeof import("./assemble")>();
-  return {
-    ...original,
-    assembleQsfDraft: (params: Parameters<typeof original.assembleQsfDraft>[0]) => {
-      seen.stages.push({ stage: "assemble", fits: fitsTheBody(params.survey, params.texts) });
-      return original.assembleQsfDraft(params);
-    },
-  };
-});
-
-beforeEach(() => {
-  vi.mocked(prisma.survey.findMany).mockResolvedValue([]);
-  seen.yields = 0;
-  seen.languageCodeInputs = [];
-  seen.longestPipedScan = 0;
-  seen.texts = null;
-  seen.stages = [];
-});
 
 /**
  * What a synchronous call costs the thread that runs it, in milliseconds: the smaller of the process's
@@ -147,21 +38,6 @@ const cpuMs = (work: () => unknown): number => {
   return Math.min(cpuMsSince(start), performance.now() - startedAt);
 };
 
-/**
- * The most CPU time the import spends without giving the event loop back: the longest synchronous
- * stretch, which on the server stalls every other request on the pod for as long. Measured in this
- * process's CPU time between two yields rather than in wall time, so a loaded machine — whose other
- * processes stretch every wall-clock reading — does not move it.
- */
-const longestStretchMs = async (work: () => Promise<unknown>): Promise<number> => {
-  const start = process.cpuUsage();
-  seen.cpuAtLastYield = start.user + start.system;
-  seen.longestStretchMs = 0;
-  await work();
-  const end = process.cpuUsage();
-  return Math.max(seen.longestStretchMs, (end.user + end.system - seen.cpuAtLastYield) / 1000);
-};
-
 const runLarge = (prepared: ReturnType<typeof prepareQsfImport>) =>
   runQsfImport({
     prepared,
@@ -174,65 +50,8 @@ const runLarge = (prepared: ReturnType<typeof prepareQsfImport>) =>
     generate: recordedGenerate(loadRecordedPlan("large-150.qsf")),
   });
 
-/**
- * A hostile file: one question with 200 choices and 200 answers, and `variants` `Language` keys that
- * all spell German — `de`, `DE`, ` de`, `\tDe`, … — each with an empty translation of both lists. Case
- * and whitespace variants normalize to one language, so the language cap never fired on them, and
- * every key used to be checked against every choice and answer: ~9 s at 390,000 keys.
- *
- * The `Language` object comes back behind a Proxy that counts how the reader reaches it: `ownKeys`, one
- * listing of its keys, and `get`, one read of a key's value. It has no `getOwnPropertyDescriptor`
- * trap, so the enumerability check `Object.keys` makes on each key, and `Object.hasOwn`, are not
- * counted: those are V8 listing the keys, not the reader reading them.
- */
-function buildLanguageVariantsQsf(variants: number) {
-  const options = Object.fromEntries(
-    Array.from({ length: 200 }, (_, i) => [String(i + 1), { Display: `Option ${i + 1}` }])
-  );
-  const language: Record<string, unknown> = {};
-  const spellings = ["de", "dE", "De", "DE"];
-  const space = [" ", "\t", "\n", "\r"];
-  for (let index = 0; index * spellings.length < variants; index++) {
-    // `index` in base 4, written in whitespace, before each spelling: every key distinct.
-    let prefix = "";
-    for (let rest = index; rest > 0; rest = Math.floor(rest / 4)) prefix += space[rest % 4];
-    for (const spelling of spellings) language[`${prefix}${spelling}`] = { Choices: {}, Answers: {} };
-  }
-  const reads = { ownKeys: 0, get: 0 };
-  const countedLanguage = new Proxy(language, {
-    ownKeys: (target) => {
-      reads.ownKeys += 1;
-      return Reflect.ownKeys(target);
-    },
-    get: (target, key, receiver): unknown => {
-      reads.get += 1;
-      return Reflect.get(target, key, receiver);
-    },
-  });
-  const qsf = {
-    SurveyEntry: { SurveyName: "Variants", SurveyLanguage: "EN" },
-    SurveyElements: [
-      {
-        Element: "SQ",
-        PrimaryAttribute: "QID1",
-        Payload: {
-          QuestionText: "Rate each",
-          QuestionType: "Matrix",
-          Selector: "Likert",
-          Choices: options,
-          Answers: options,
-          Language: countedLanguage,
-        },
-      },
-      { Element: "BL", Payload: [{ ID: "BL_1", BlockElements: [{ Type: "Question", QuestionID: "QID1" }] }] },
-      { Element: "FL", Payload: { Flow: [{ Type: "Block", ID: "BL_1" }] } },
-    ],
-  };
-  return { qsf, reads, countedLanguage, firstKey: spellings[0] };
-}
-
 describe("event loop", () => {
-  test("prepareQsfImport never scans a 15 MB text for piped text", async () => {
+  test("prepareQsfImport never scans a 15 MB text for piped text", () => {
     // One question text of `${e://` repeated, no closing brace: every match attempt used to scan up to
     // 200 characters on, about 1.7 s for the whole text.
     const qsf = {
@@ -256,7 +75,7 @@ describe("event loop", () => {
     expect(seen.longestPipedScan).toBeLessThanOrEqual(SURVEY_IMPORT_MAX_TEXT_CHARS);
   });
 
-  test("prepareQsfImport scans piped text in time linear in the file, its noise spread over many texts", async () => {
+  test("prepareQsfImport scans piped text in time linear in the file, its noise spread over many texts", () => {
     // 302 texts of `${e://` repeated up to the sanitizer's length, no closing brace, in two questions'
     // texts and choices: about 15 MB. Each text is within the cap, so each is scanned; a pipe body that
     // ran up to 200 characters on from every `${` cost about 0.8 s over the file.
@@ -298,7 +117,7 @@ describe("event loop", () => {
     expect(used).toBeLessThanOrEqual(200);
   });
 
-  test("prepareQsfImport cuts every other long string from the file before it trims or matches it", async () => {
+  test("prepareQsfImport cuts every other long string from the file before it trims or matches it", () => {
     // Names cut before they are trimmed; codes, numbers, a message reference and a URL refused by
     // their length first.
     const pad = " ".repeat(3_000_000);
@@ -342,7 +161,7 @@ describe("event loop", () => {
   // counts at both sizes.
   test.each([20_000, 390_000])(
     "prepareQsfImport refuses %i Language key variants on their count, before reading any key",
-    async (variants) => {
+    (variants) => {
       const { qsf, reads, countedLanguage, firstKey } = buildLanguageVariantsQsf(variants);
       let refused: unknown;
 
@@ -366,7 +185,7 @@ describe("event loop", () => {
     }
   );
 
-  test("prepareQsfImport holds it for at most ~50 ms on the largest file", async () => {
+  test("prepareQsfImport holds it for at most ~50 ms on the largest file", () => {
     const qsf = loadQsfFixture("large-150.qsf");
 
     // Coarse, cold: ~7 ms on an idle laptop. Cold, the CPU time also counts the JIT compiling on other
@@ -409,109 +228,6 @@ describe("event loop", () => {
 // and a file's tests run one after another, so they never load the machine while an event-loop
 // measurement above runs.
 describe("a draft too large for the create's request body", () => {
-  /** 49 Qualtrics codes for distinct survey languages, from what the reader makes of them. */
-  const translationCodes = (): string[] => {
-    const seen = new Map<string, string>();
-    for (const region of ["", "-AT", "-CH", "-BE", "-US", "-GB"]) {
-      for (const code of [
-        "AR",
-        "BG",
-        "CS",
-        "DA",
-        "DE",
-        "EL",
-        "ES",
-        "ET",
-        "FI",
-        "FR",
-        "HE",
-        "HI",
-        "HR",
-        "HU",
-      ]) {
-        const normalized = normalizeQualtricsLanguageCode(`${code}${region}`);
-        if (normalized && normalized !== "en-US" && !seen.has(normalized))
-          seen.set(normalized, `${code}${region}`);
-      }
-    }
-    return [...seen.values()].slice(0, 49);
-  };
-
-  /** `questions` multiple choice questions of `options` options, on pages of 10, in `languages`. */
-  const buildQsf = (shape: {
-    questions: number;
-    options: number;
-    languages: string[];
-    textChars: number;
-  }) => {
-    const pad = "x".repeat(shape.textChars);
-    const refs = Array.from({ length: shape.questions }, (_, q) => `QID${q + 1}`);
-    const elements = refs.map((ref, q) => {
-      const choices = Object.fromEntries(
-        Array.from({ length: shape.options }, (_, i) => [
-          String(i + 1),
-          { Display: `Option ${i + 1} of ${q}` },
-        ])
-      );
-      const language = Object.fromEntries(
-        shape.languages.map((code) => [
-          code,
-          { QuestionText: `${code} question ${q} ${pad}`, Choices: choices },
-        ])
-      );
-      return {
-        Element: "SQ",
-        PrimaryAttribute: ref,
-        Payload: {
-          QuestionText: `Question ${q} ${pad}`,
-          DataExportTag: `Q${q + 1}`,
-          QuestionType: "MC",
-          Selector: "SAVR",
-          Choices: choices,
-          Language: language,
-        },
-      };
-    });
-    const blocks = Array.from({ length: Math.ceil(shape.questions / 10) }, (_, b) => ({
-      ID: `BL_${b}`,
-      Description: `Block ${b}`,
-      BlockElements: refs.slice(b * 10, b * 10 + 10).map((ref) => ({ Type: "Question", QuestionID: ref })),
-    }));
-    return {
-      SurveyEntry: { SurveyName: "Large", SurveyLanguage: "EN" },
-      SurveyElements: [
-        ...elements,
-        { Element: "BL", Payload: blocks },
-        { Element: "FL", Payload: { Flow: blocks.map((block) => ({ Type: "Block", ID: block.ID })) } },
-      ],
-    };
-  };
-
-  const answerAsMultipleChoice: TQsfPlanGenerate = async (request) => ({
-    object: {
-      questions: refsInPrompt(request.prompt).map((ref) => ({
-        ref,
-        type: "multipleChoiceSingle",
-        required: false,
-        choicesFrom: "choices",
-        rowsFrom: null,
-        columnsFrom: null,
-        otherChoiceKey: null,
-        noneChoiceKey: null,
-        labelKey: null,
-        excludedKeys: [],
-        contactFields: [],
-        inputType: null,
-        scale: null,
-        range: null,
-        format: null,
-        logicNotes: [],
-      })),
-      skipped: [],
-      pages: [],
-    },
-  });
-
   /** Run the import, measuring the longest the event loop is held once the stream is open. */
   const runQsf = async (qsf: Record<string, unknown>) => {
     const prepared = prepareQsfImport(qsf, "large.qsf");
@@ -581,8 +297,8 @@ describe("a draft too large for the create's request body", () => {
       expect(cut.map((issue) => issue.questionTag)).toEqual(
         Array.from({ length: cut.length }, (_, index) => `Q${200 - cut.length + index + 1}`)
       );
-      expect(result.payload.blocks.flatMap((block) => block.elements).at(-1)?.id).toBe(
-        `Q${200 - cut.length}`
+      expect(result.payload.blocks.flatMap((block) => block.elements).at(-1)?.code).toBe(
+        `q${200 - cut.length}`
       );
       expect(checkImportDraft(result.payload)).toEqual([]);
     }
@@ -642,12 +358,12 @@ describe("a draft too large for the create's request body", () => {
       expect(endText).toContain(
         `Cut Q118 said [${QSF_RECALL_FALLBACK}], cut Q120 said [${QSF_RECALL_FALLBACK}]`
       );
-      expect(endText).toContain("kept Q2 said [#recall:Q2/fallback:...#]");
-      const q70 = result.payload.blocks
-        .flatMap((block) => block.elements)
-        .find((element) => element.id === "Q70");
+      const imported = result.payload.blocks.flatMap((block) => block.elements);
+      const q2Id = imported.find((element) => element.code === "q2")?.id;
+      expect(endText).toContain(`kept Q2 said [#recall:${q2Id}/fallback:...#]`);
+      const q70 = imported.find((element) => element.code === "q70");
       expect(q70?.headline["en-US"]).toContain(
-        `Recall of kept Q2: [#recall:Q2/fallback:...#] and of cut Q118: [${QSF_RECALL_FALLBACK}].`
+        `Recall of kept Q2: [#recall:${q2Id}/fallback:...#] and of cut Q118: [${QSF_RECALL_FALLBACK}].`
       );
       expect(result.report.issues).toEqual(
         expect.arrayContaining([

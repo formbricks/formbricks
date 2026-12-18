@@ -1,7 +1,7 @@
 "use client";
 
 import { InfoIcon } from "lucide-react";
-import { UseFormReturn } from "react-hook-form";
+import { UseFormReturn, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { TActionClassInput } from "@formbricks/types/action-classes";
 import { Alert, AlertDescription, AlertTitle } from "@/modules/ui/components/alert";
@@ -19,7 +19,9 @@ interface NoCodeActionFormProps {
 }
 
 export const NoCodeActionForm = ({ form, isReadOnly }: NoCodeActionFormProps) => {
-  const { control, watch } = form;
+  const { control } = form;
+  // useWatch, not watch(): the React Compiler caches a watch() call on a form passed in as a prop.
+  const type = useWatch({ control, name: "noCodeConfig.type" });
   const { t } = useTranslation();
   return (
     <div data-testid="no-code-action-form">
@@ -55,7 +57,7 @@ export const NoCodeActionForm = ({ form, isReadOnly }: NoCodeActionFormProps) =>
       />
 
       <div className="mt-2">
-        {watch("noCodeConfig.type") === "click" && (
+        {type === "click" && (
           <FormField
             control={control}
             name="noCodeConfig.elementSelector"
@@ -72,7 +74,7 @@ export const NoCodeActionForm = ({ form, isReadOnly }: NoCodeActionFormProps) =>
             )}
           />
         )}
-        {watch("noCodeConfig.type") === "pageView" && (
+        {type === "pageView" && (
           <Alert>
             <InfoIcon className="size-4" />
             <AlertTitle>{t("workspace.actions.page_view")}</AlertTitle>
@@ -81,7 +83,7 @@ export const NoCodeActionForm = ({ form, isReadOnly }: NoCodeActionFormProps) =>
             </AlertDescription>
           </Alert>
         )}
-        {watch("noCodeConfig.type") === "exitIntent" && (
+        {type === "exitIntent" && (
           <Alert>
             <InfoIcon className="size-4" />
             <AlertTitle>{t("workspace.actions.exit_intent")}</AlertTitle>
@@ -90,7 +92,7 @@ export const NoCodeActionForm = ({ form, isReadOnly }: NoCodeActionFormProps) =>
             </AlertDescription>
           </Alert>
         )}
-        {watch("noCodeConfig.type") === "fiftyPercentScroll" && (
+        {type === "fiftyPercentScroll" && (
           <Alert>
             <InfoIcon className="size-4" />
             <AlertTitle>{t("workspace.actions.fifty_percent_scroll")}</AlertTitle>
@@ -101,7 +103,7 @@ export const NoCodeActionForm = ({ form, isReadOnly }: NoCodeActionFormProps) =>
             </AlertDescription>
           </Alert>
         )}
-        {watch("noCodeConfig.type") === "pageDwell" && (
+        {type === "pageDwell" && (
           <div className="flex flex-col gap-2">
             <Alert>
               <InfoIcon className="size-4" />
