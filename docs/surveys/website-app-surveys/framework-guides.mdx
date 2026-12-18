@@ -753,6 +753,16 @@ The renderer then loads when a survey is triggered. Omitting `prefetch` or setti
   integration for this option until the wrapper supports it.
 </Note>
 
+### Allowing photo optimization
+
+A File Upload question with **Optimize photos** on shrinks each photo in a worker that the survey renderer builds in memory, from a `blob:` URL. No extra script is loaded. On a strict page, allow it:
+
+```text
+worker-src blob:;
+```
+
+Without `worker-src`, the browser checks `child-src`, then `script-src`, then `default-src`. If none of them allows `blob:`, the worker is blocked and the respondent's original photo uploads instead, as if the setting were off. The survey still works; the photo is just not made smaller.
+
 ### Passing a nonce for survey styles
 
 Surveys are styled by two `<style>` elements the renderer appends to `<head>`: `formbricks__css` for the base stylesheet and `formbricks__css__custom` for your workspace and survey theme. `style-src` treats an injected `<style>` element as inline CSS, so a policy without `'unsafe-inline'` blocks both and surveys appear unstyled.
