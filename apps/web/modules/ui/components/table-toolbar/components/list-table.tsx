@@ -85,6 +85,9 @@ export const ListTable = <TData,>({
    */
   variant?: "default" | "embedded";
 }>) => {
+  // The React Compiler must not cache what this reads from `table`: TanStack Table mutates one object
+  // that keeps its identity, so a cached read keeps the first render's column sizes.
+  "use no memo";
   const containerRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLTableSectionElement>(null);
   const isEmbedded = variant === "embedded";

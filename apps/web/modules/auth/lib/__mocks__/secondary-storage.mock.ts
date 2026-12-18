@@ -9,25 +9,27 @@ export const createSecondaryStorageMock = () => {
 
   return {
     storage: {
-      get: vi.fn(async (key: string) => {
-        if (failReads) throw REDIS_ERROR;
-        return values.get(key) ?? null;
+      get: vi.fn((key: string) => {
+        if (failReads) return Promise.reject(REDIS_ERROR);
+        return Promise.resolve(values.get(key) ?? null);
       }),
-      getAndDelete: vi.fn(async (key: string) => {
+      getAndDelete: vi.fn((key: string) => {
         const value = values.get(key) ?? null;
         values.delete(key);
-        return value;
+        return Promise.resolve(value);
       }),
-      increment: vi.fn(async (key: string) => {
+      increment: vi.fn((key: string) => {
         const value = Number(values.get(key) ?? 0) + 1;
         values.set(key, String(value));
-        return value;
+        return Promise.resolve(value);
       }),
-      set: vi.fn(async (key: string, value: string) => {
+      set: vi.fn((key: string, value: string) => {
         values.set(key, value);
+        return Promise.resolve();
       }),
-      delete: vi.fn(async (key: string) => {
+      delete: vi.fn((key: string) => {
         values.delete(key);
+        return Promise.resolve();
       }),
     } satisfies BetterAuthOptions["secondaryStorage"],
     failReads: () => {
