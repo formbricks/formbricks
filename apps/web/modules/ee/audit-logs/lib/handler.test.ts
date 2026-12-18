@@ -65,7 +65,7 @@ vi.mock("./utils", async () => {
   const actualUtils = await vi.importActual("./utils");
   return {
     ...(actualUtils as object),
-    redactPII: vi.fn((obj) => obj), // Keep others as simple mocks or actuals if needed
+    redactPII: vi.fn(<T>(obj: T) => obj), // Keep others as simple mocks or actuals if needed
     deepDiff: vi.fn((_a: unknown, _b: unknown) => ({ diff: true })),
   };
 });

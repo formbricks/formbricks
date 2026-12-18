@@ -86,7 +86,7 @@ vi.mock("@/lib/survey/service", () => ({
 
 vi.mock("@/modules/ee/contacts/lib/contact-directory", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/modules/ee/contacts/lib/contact-directory")>();
-  const getWorkspaceContactDirectory = vi.fn();
+  const getWorkspaceContactDirectory = vi.fn<typeof actual.getWorkspaceContactDirectory>();
   return {
     ...actual,
     getWorkspaceContactDirectory,

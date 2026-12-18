@@ -14,9 +14,7 @@ export const typescriptOverrides: OxlintOverride[] = [
       "typescript/no-unsafe-assignment": "off",
       // 1,446, nearly all in tests.
       "typescript/no-unsafe-member-access": "off",
-      // 394 when counted, nearly all in tests. Source files (ENG-7873), tests under modules/
-      // (ENG-7874) and tests outside modules/ (ENG-7875, ENG-8012) enforce it in the overrides
-      // below. Tests in modules/ee/ (ENG-8011) and app/api/internal/ remain.
+      // 394 when counted. Only tests under app/api/internal/ still have a backlog.
       "typescript/no-unsafe-return": "off",
       // 226.
       "typescript/no-unsafe-argument": "off",
@@ -97,16 +95,9 @@ export const typescriptOverrides: OxlintOverride[] = [
     rules: { "typescript/no-unsafe-return": "error" },
   },
   {
-    // Tests under modules/ are at zero too (ENG-7874). modules/ee/** still has a backlog
-    // (ENG-8011).
-    files: TEST_FILES.map((glob) => `modules/${glob}`),
-    excludeFiles: ["modules/ee/**"],
-    rules: { "typescript/no-unsafe-return": "error" },
-  },
-  {
-    // Tests outside modules/ (ENG-7875, ENG-8012). Only app/api/internal/ still has unsafe returns.
+    // Enforce in tests everywhere except app/api/internal/.
     files: TEST_FILES,
-    excludeFiles: ["modules/**", "app/api/internal/**", "**/playwright/**"],
+    excludeFiles: ["app/api/internal/**", "**/playwright/**"],
     rules: { "typescript/no-unsafe-return": "error" },
   },
   {
