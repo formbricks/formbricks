@@ -554,12 +554,12 @@ describe("segmentRecallChips", () => {
 
 describe("listRecallPickerReservedEntries", () => {
   // One endScreen and one redirect-URL ending: both are endings, so both may recall the response ID.
-  const survey = {
+  const survey: Pick<TSurvey, "endings"> = {
     endings: [
       { id: "end-screen", type: "endScreen" },
       { id: "redirect", type: "redirectToUrl", url: "https://example.com" },
     ],
-  } as unknown as Pick<TSurvey, "endings">;
+  };
   const names = (elementId: string, declared: string[] = []) =>
     listRecallPickerReservedEntries(survey, elementId, declared).map((entry) => entry.name);
 
