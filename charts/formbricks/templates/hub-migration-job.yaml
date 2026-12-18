@@ -73,3 +73,11 @@ spec:
           envFrom:
             - secretRef:
                 name: {{ include "formbricks.hubSecretName" . }}
+          {{- with .Values.hub.migration.extraVolumeMounts }}
+          volumeMounts:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      {{- if and .Values.hub.migration.extraVolumeMounts .Values.hub.extraVolumes }}
+      volumes:
+        {{- toYaml .Values.hub.extraVolumes | nindent 8 }}
+      {{- end }}

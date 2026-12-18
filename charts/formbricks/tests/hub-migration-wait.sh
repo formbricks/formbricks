@@ -53,6 +53,22 @@ grep -q 'name: qa-app-database-ca' <<<"${with_ca}" || fail "Expected the configu
 [[ "$(grep -c 'mountPath: /etc/database-ca' <<<"${with_ca}")" == 1 ]] ||
   fail "The marker check's database CA mount must be scoped to the wait container"
 
+# Hub's Go migration containers may use a different database URL from the marker check.
+hub_ca_args=(
+  --set 'hub.extraVolumes[0].name=hub-database-ca'
+  --set 'hub.extraVolumes[0].configMap.name=qa-hub-database-ca'
+  --set 'hub.migration.extraVolumeMounts[0].name=hub-database-ca'
+  --set 'hub.migration.extraVolumeMounts[0].mountPath=/etc/hub-database-ca'
+  --set 'hub.migration.extraVolumeMounts[0].readOnly=true'
+)
+for template in hub-deployment.yaml hub-migration-job.yaml; do
+  hub_with_ca="$(render "${template}" "${hub_ca_args[@]}")"
+  hub_migrate="$(sed -n '/- name: hub-migrate$/,/^      [a-z]/p' <<<"${hub_with_ca}")"
+  grep -q 'mountPath: /etc/hub-database-ca' <<<"${hub_migrate}" ||
+    fail "Hub's migration container in ${template} must mount its database CA"
+  grep -q 'name: qa-hub-database-ca' <<<"${hub_with_ca}" || fail "Expected Hub's configured CA ConfigMap volume"
+done
+
 render hub-deployment.yaml >"${tmp}/hub.yaml"
 node - "${tmp}/hub.yaml" "${tmp}/wait.js" <<'JS'
 const fs = require("node:fs");

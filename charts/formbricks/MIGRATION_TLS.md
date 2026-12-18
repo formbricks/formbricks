@@ -1,6 +1,6 @@
 # Custom certificate authorities for migrations
 
-The web Deployment and migration Job need the same database trust configuration.
+In maintenance mode, the web Deployment and migration Job need the same database trust configuration.
 The Job reads `deployment.env`, but its writable filesystem and mounts are configured
 separately from the web container. Set `migration.extraVolumes` and
 `migration.extraVolumeMounts` to mount a custom CA for database readiness,
@@ -27,7 +27,8 @@ parameters there too. The Job uses `MIGRATE_DATABASE_URL` when set.
 The migration runner uses `sslrootcert` to pass the mounted CA to the Prisma
 schema engine. Keep `NODE_EXTRA_CA_CERTS` for Node processes.
 
-With a ConfigMap named `database-ca` containing `ca.pem`, use these Helm values:
+If Formbricks and Hub share the database URL, use these Helm values with a
+ConfigMap named `database-ca` containing `ca.pem`.
 
 ```yaml
 deployment:
@@ -55,7 +56,15 @@ hub:
     - name: database-ca
       configMap:
         name: database-ca
+  extraVolumeMounts:
+    - name: database-ca
+      mountPath: /etc/database-ca
+      readOnly: true
   migration:
+    extraVolumeMounts:
+      - name: database-ca
+        mountPath: /etc/database-ca
+        readOnly: true
     waitForFormbricksMigration:
       extraVolumeMounts:
         - name: database-ca
@@ -64,9 +73,9 @@ hub:
 ```
 
 The Hub wait container uses the app's `DATABASE_URL` to check migration markers
-after the migration Job is removed. Its separate mount lets it read the same CA.
-For Hub's own database connection, use the credentials and TLS settings in its
-own Secret via `hub.existingSecret` if it needs different settings from Formbricks.
+after the migration Job is removed. Keep its mount even if Hub uses a separate
+database URL via `hub.existingSecret`. Set `hub.extraVolumeMounts` and
+`hub.migration.extraVolumeMounts` to match the CA path in Hub's own URL.
 
 Apply the ConfigMap before the migration Job starts. Explicit permission-preparation
 Jobs outside Helm must also mount the CA, set `NODE_EXTRA_CA_CERTS` to its path,
