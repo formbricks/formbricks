@@ -129,42 +129,41 @@ const withRelations = (record: TCreativeRecord): TCreativeRecord => {
   return { ...record, survey: null };
 };
 
+function readStoredCreative(id: string, workspaceId: string) {
+  const record = store.get(id);
+  return Promise.resolve(record && record.workspaceId === workspaceId ? withRelations(record) : null);
+}
+
 vi.mock("@/modules/ee/creatives/lib/repository", () => ({
-  findCreativeWorkspaceId: vi.fn(async (id: string) => store.get(id)?.workspaceId ?? null),
-  findCreativeRecord: vi.fn(async (id: string, workspaceId: string) => {
-    const record = store.get(id);
-    return record && record.workspaceId === workspaceId ? withRelations(record) : null;
-  }),
+  findCreativeWorkspaceId: vi.fn((id: string) => Promise.resolve(store.get(id)?.workspaceId ?? null)),
+  findCreativeRecord: vi.fn(readStoredCreative),
   // The fake has no locks: the row read "under the lock" is simply what is stored when the write runs.
-  lockCreativeRecord: vi.fn(async (_tx: unknown, id: string, workspaceId: string) => {
-    const record = store.get(id);
-    return record && record.workspaceId === workspaceId ? withRelations(record) : null;
-  }),
-  findCreativeRecordsPage: vi.fn(async () => []),
+  lockCreativeRecord: vi.fn((_tx: unknown, id: string, workspaceId: string) =>
+    readStoredCreative(id, workspaceId)
+  ),
+  findCreativeRecordsPage: vi.fn(() => Promise.resolve([])),
   runInCreativeTransaction: vi.fn(async (fn: (tx: unknown) => Promise<unknown>) => fn({})),
-  lockDestinationSurvey: vi.fn(async (_tx: unknown, surveyId: string, workspaceId: string) => {
+  lockDestinationSurvey: vi.fn((_tx: unknown, surveyId: string, workspaceId: string) => {
     const survey = SURVEYS.get(surveyId);
-    if (survey?.workspaceId !== workspaceId) return null;
+    if (survey?.workspaceId !== workspaceId) return Promise.resolve(null);
     const { workspaceId: _workspaceId, ...facts } = survey;
-    return facts;
+    return Promise.resolve(facts);
   }),
-  findWorkspaceActionClassIds: vi.fn(async (_tx: unknown, _workspaceId: string, ids: string[]) =>
-    ids.filter((id) => ACTION_CLASS_IDS.has(id))
+  findWorkspaceActionClassIds: vi.fn((_tx: unknown, _workspaceId: string, ids: string[]) =>
+    Promise.resolve(ids.filter((id) => ACTION_CLASS_IDS.has(id)))
   ),
   ensureCreativeLanguages: vi.fn(
-    async (
-      _tx: unknown,
-      _workspaceId: string,
-      languages: { code: string; default: boolean; enabled: boolean }[]
-    ) =>
-      languages.map(({ code, default: isDefault, enabled }) => ({
-        languageId: `lang_${code}`,
-        default: isDefault,
-        enabled,
-      }))
+    (_tx: unknown, _workspaceId: string, languages: { code: string; default: boolean; enabled: boolean }[]) =>
+      Promise.resolve(
+        languages.map(({ code, default: isDefault, enabled }) => ({
+          languageId: `lang_${code}`,
+          default: isDefault,
+          enabled,
+        }))
+      )
   ),
   insertCreativeRecord: vi.fn(
-    async (
+    (
       _tx: unknown,
       input: {
         workspaceId: string;
@@ -189,38 +188,36 @@ vi.mock("@/modules/ee/creatives/lib/repository", () => ({
         survey: null,
       };
       store.set(record.id, record);
-      return withRelations(record);
+      return Promise.resolve(withRelations(record));
     }
   ),
-  replaceCreativeRecord: vi.fn(
-    async (_tx: unknown, id: string, workspaceId: string, data: TCreativeWriteData) => {
-      const current = store.get(id);
-      if (current?.workspaceId !== workspaceId) throw new Error("not found");
-      const record = {
-        ...current,
-        ...data.row,
-        showConditions: data.row.showConditions ?? null,
-        updatedAt: new Date(),
-        ...(data.actionClassIds && {
-          triggers: data.actionClassIds.map((actionClassId) => ({ actionClassId })),
-        }),
-        ...(data.languages && { languages: toLanguages(data.languages) }),
-      } as TCreativeRecord;
-      store.set(id, record);
-      return withRelations(record);
-    }
-  ),
+  replaceCreativeRecord: vi.fn((_tx: unknown, id: string, workspaceId: string, data: TCreativeWriteData) => {
+    const current = store.get(id);
+    if (current?.workspaceId !== workspaceId) return Promise.reject(new Error("not found"));
+    const record = {
+      ...current,
+      ...data.row,
+      showConditions: data.row.showConditions ?? null,
+      updatedAt: new Date(),
+      ...(data.actionClassIds && {
+        triggers: data.actionClassIds.map((actionClassId) => ({ actionClassId })),
+      }),
+      ...(data.languages && { languages: toLanguages(data.languages) }),
+    } as TCreativeRecord;
+    store.set(id, record);
+    return Promise.resolve(withRelations(record));
+  }),
   updateCreativeLifecycleColumns: vi.fn(
-    async (_tx: unknown, id: string, workspaceId: string, columns: Partial<TCreativeRecord>) => {
+    (_tx: unknown, id: string, workspaceId: string, columns: Partial<TCreativeRecord>) => {
       const current = store.get(id);
-      if (current?.workspaceId !== workspaceId) throw new Error("not found");
+      if (current?.workspaceId !== workspaceId) return Promise.reject(new Error("not found"));
       const record = { ...current, ...columns, updatedAt: new Date() } as TCreativeRecord;
       store.set(id, record);
-      return withRelations(record);
+      return Promise.resolve(withRelations(record));
     }
   ),
   // The selection itself is the database's; `repository.integration.test.ts` proves it against Postgres.
-  pauseSurveyCreativeRecords: vi.fn(async (_tx: unknown, surveyId: string, workspaceId: string) => {
+  pauseSurveyCreativeRecords: vi.fn((_tx: unknown, surveyId: string, workspaceId: string) => {
     const paused = [...store.values()].filter(
       (record) =>
         record.surveyId === surveyId &&
@@ -231,10 +228,11 @@ vi.mock("@/modules/ee/creatives/lib/repository", () => ({
     for (const record of paused) {
       store.set(record.id, { ...record, status: "paused", updatedAt: new Date() });
     }
-    return paused.map(({ id }) => id);
+    return Promise.resolve(paused.map(({ id }) => id));
   }),
-  deleteCreativeRecord: vi.fn(async (id: string) => {
+  deleteCreativeRecord: vi.fn((id: string) => {
     store.delete(id);
+    return Promise.resolve();
   }),
 }));
 
@@ -245,29 +243,28 @@ const storedDeviceCounts: TStoredDeviceCount[] = [];
 const storedPageCounts: TStoredPageCount[] = [];
 
 vi.mock("@/modules/ee/creatives/lib/stats-repository", () => ({
-  findCreativeDayDeviceCounts: vi.fn(
-    async (creativeId: string, _workspaceId: string, from: string, to: string) =>
+  findCreativeDayDeviceCounts: vi.fn((creativeId: string, _workspaceId: string, from: string, to: string) =>
+    Promise.resolve(
       storedDeviceCounts
         .filter((row) => row.creativeId === creativeId && row.date >= from && row.date <= to)
         .map(({ creativeId: _creativeId, ...row }) => row)
+    )
   ),
   // Sums each page over the range. The real query also folds everything past `limit` into `(other)`,
   // which the integration test proves against Postgres; these tests stay under the limit.
-  findCreativePageCounts: vi.fn(
-    async (creativeId: string, _workspaceId: string, from: string, to: string) => {
-      const byPage = new Map<string, TCreativePageCount>();
-      for (const row of storedPageCounts) {
-        if (row.creativeId !== creativeId || row.date < from || row.date > to) continue;
-        const sum = byPage.get(row.page) ?? { page: row.page, impressions: 0, clicks: 0 };
-        byPage.set(row.page, {
-          page: row.page,
-          impressions: sum.impressions + row.impressions,
-          clicks: sum.clicks + row.clicks,
-        });
-      }
-      return [...byPage.values()];
+  findCreativePageCounts: vi.fn((creativeId: string, _workspaceId: string, from: string, to: string) => {
+    const byPage = new Map<string, TCreativePageCount>();
+    for (const row of storedPageCounts) {
+      if (row.creativeId !== creativeId || row.date < from || row.date > to) continue;
+      const sum = byPage.get(row.page) ?? { page: row.page, impressions: 0, clicks: 0 };
+      byPage.set(row.page, {
+        page: row.page,
+        impressions: sum.impressions + row.impressions,
+        clicks: sum.clicks + row.clicks,
+      });
     }
-  ),
+    return Promise.resolve([...byPage.values()]);
+  }),
 }));
 
 const API_KEY: TV3Authentication = {
@@ -282,10 +279,23 @@ const SESSION: TV3Authentication = { user: { id: USER_ID }, expires: "2099-01-01
 const base = { authentication: API_KEY, requestId: "req_1", instance: "/api/v3/creatives" };
 
 const grantAccess = () =>
-  vi.mocked(requireV3WorkspaceAccess).mockImplementation(async (_auth, workspaceId) => ({
-    workspaceId,
-    organizationId: ORGANIZATION_ID,
-  }));
+  vi.mocked(requireV3WorkspaceAccess).mockImplementation((_auth, workspaceId) =>
+    Promise.resolve({
+      workspaceId,
+      organizationId: ORGANIZATION_ID,
+    })
+  );
+
+const grantReadOnlyAccess = () =>
+  vi
+    .mocked(requireV3WorkspaceAccess)
+    .mockImplementation((_auth, _workspaceId, permission) =>
+      Promise.resolve(
+        permission === "read"
+          ? { workspaceId: WORKSPACE_ID, organizationId: ORGANIZATION_ID }
+          : Response.json({ code: "forbidden" }, { status: 403 })
+      )
+    );
 
 const feedbackButton = (overrides: Record<string, unknown> = {}): TV3CreateCreativeBody =>
   ZV3CreateCreativeBody.parse({
@@ -902,11 +912,7 @@ describe("patchV3Creative", () => {
 
   test("needs read/write access", async () => {
     const { id } = await created(feedbackButton());
-    vi.mocked(requireV3WorkspaceAccess).mockImplementation(async (_auth, _workspaceId, permission) =>
-      permission === "read"
-        ? { workspaceId: WORKSPACE_ID, organizationId: ORGANIZATION_ID }
-        : Response.json({ code: "forbidden" }, { status: 403 })
-    );
+    grantReadOnlyAccess();
 
     const response = await patchV3Creative({ ...base, creativeId: id, body: patch({ name: "Renamed" }) });
 
@@ -1506,10 +1512,12 @@ describe("getV3CreativeStats", () => {
 
   test("needs read access, and an unknown creative answers the same 403", async () => {
     const { id } = await created(feedbackButton());
-    vi.mocked(requireV3WorkspaceAccess).mockImplementation(async (_auth, workspaceId, permission) =>
-      permission === "read"
-        ? { workspaceId, organizationId: ORGANIZATION_ID }
-        : Response.json({ code: "forbidden" }, { status: 403 })
+    vi.mocked(requireV3WorkspaceAccess).mockImplementation((_auth, workspaceId, permission) =>
+      Promise.resolve(
+        permission === "read"
+          ? { workspaceId, organizationId: ORGANIZATION_ID }
+          : Response.json({ code: "forbidden" }, { status: 403 })
+      )
     );
 
     expect((await stats(id)).status).toBe(200);
@@ -1611,11 +1619,7 @@ describe("pauseV3SurveyCreatives", () => {
 
   test("needs read/write access to the workspace: a read-only member is refused", async () => {
     const { id } = await created(feedbackButton({ status: "inProgress" }));
-    vi.mocked(requireV3WorkspaceAccess).mockImplementation(async (_auth, _workspaceId, permission) =>
-      permission === "read"
-        ? { workspaceId: WORKSPACE_ID, organizationId: ORGANIZATION_ID }
-        : Response.json({ code: "forbidden" }, { status: 403 })
-    );
+    grantReadOnlyAccess();
 
     const response = await pause();
 
@@ -1735,8 +1739,8 @@ describe("the licence gate (ENG-6602)", () => {
     expect(unknown.status).toBe(403);
     expect((await readBody(unknown)).code).toBe("forbidden");
 
-    vi.mocked(requireV3WorkspaceAccess).mockImplementation(async () =>
-      Response.json({ code: "forbidden" }, { status: 403 })
+    vi.mocked(requireV3WorkspaceAccess).mockImplementation(() =>
+      Promise.resolve(Response.json({ code: "forbidden" }, { status: 403 }))
     );
     for (const operation of ["get", "list", "create"] as const) {
       const response = await runOperation[operation](id);
