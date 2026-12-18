@@ -12,7 +12,7 @@ import {
  * several contacts (decision 5).
  */
 
-type TContactWithAttributeValues = {
+export type TContactWithAttributeValues = {
   attributes: { attributeKey: { key: string }; value: string }[];
 };
 
@@ -41,6 +41,12 @@ export const groupContactsByIdentity = <T extends TContactWithAttributeValues>(
   return groups;
 };
 
+export const hasIdentityValue = (
+  contact: TContactWithAttributeValues,
+  key: TContactIdentityAttributeKey,
+  value: string
+): boolean => contact.attributes.some((attr) => attr.attributeKey.key === key && attr.value === value);
+
 /**
  * The contact a CSV or bulk row updates when its identity value matches (spec decision 5): the one whose
  * `userId` equals the row's, otherwise the oldest. The other matches are left alone. `matches` must be
@@ -51,9 +57,7 @@ export const pickContactForRow = <T extends TContactWithAttributeValues>(
   rowUserId: string | undefined
 ): T | undefined => {
   if (rowUserId) {
-    const sameUserId = matches.find((contact) =>
-      contact.attributes.some((attr) => attr.attributeKey.key === "userId" && attr.value === rowUserId)
-    );
+    const sameUserId = matches.find((contact) => hasIdentityValue(contact, "userId", rowUserId));
     if (sameUserId) return sameUserId;
   }
 
@@ -68,11 +72,13 @@ export const findIdentityLengthIssue = (
 ): { index: number; key: TContactIdentityAttributeKey; message: string } | null => {
   for (const [index, row] of rows.entries()) {
     for (const key of CONTACT_IDENTITY_ATTRIBUTE_KEYS) {
-      const message = getContactIdentityAttributeLengthIssue(key, row[key]);
+      const value = row[key];
+      if (value === undefined) continue;
+      const message = getContactIdentityAttributeLengthIssue(key, value);
       if (!message) continue;
 
       const contact = pickContactForRow(matches.get(row[identityKey] ?? "") ?? [], row.userId);
-      if (!contact?.attributes.some((attr) => attr.attributeKey.key === key && attr.value === row[key])) {
+      if (!contact || !hasIdentityValue(contact, key, value)) {
         return { index, key, message };
       }
     }

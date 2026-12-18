@@ -121,16 +121,20 @@ describe.each([
 describe("attribute value length (ENG-1744)", () => {
   const overlong = "x".repeat(501);
 
-  test.each([
-    ["create", ZV3CreateContactBody, { attributes: { userId: overlong } }, ["attributes", "userId"]],
-    ["patch", ZV3PatchContactBody, { attributes: { email: overlong } }, ["attributes", "email"]],
-  ])("refuses an overlong identity in a %s, at that attribute", (_, schema, input, at) => {
-    const parsed = (schema as z.ZodType).safeParse(input);
-    expect(parsed.success).toBe(false);
-    expect(parsed.error?.issues).toContainEqual(
-      expect.objectContaining({ path: at, message: `${String(at.at(-1))} must be at most 500 characters` })
-    );
-  });
+  test.each(["userId", "email"])(
+    "create refuses an overlong %s and PATCH defers to the locked contact",
+    (key) => {
+      const input = { attributes: { [key]: overlong } };
+      const parsed = ZV3CreateContactBody.safeParse(input);
+      expect(parsed.error?.issues).toContainEqual(
+        expect.objectContaining({
+          path: ["attributes", key],
+          message: `${key} must be at most 500 characters`,
+        })
+      );
+      expect(ZV3PatchContactBody.safeParse(input).success).toBe(true);
+    }
+  );
 
   test("defers bulk identity length until the directory match is known", () => {
     const contacts = [{ attributes: { userId: overlong, plan: "paid" } }];

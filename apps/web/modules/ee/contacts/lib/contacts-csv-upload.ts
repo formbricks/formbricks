@@ -3,7 +3,7 @@ import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { ZId } from "@formbricks/types/common";
-import { getContactIdentityAttributeLengthIssue } from "@formbricks/types/contact-attribute";
+import { isContactAttributeValueTooLong } from "@formbricks/types/contact-attribute";
 import { TContactAttributeDataType } from "@formbricks/types/contact-attribute-key";
 import { DatabaseError, ValidationError } from "@formbricks/types/errors";
 import { formatSnakeCaseToTitleCase, isSafeIdentifier } from "@formbricks/types/safe-identifier";
@@ -468,14 +468,11 @@ const handleDuplicateContact = async (
   workspaceId: string,
   client: Prisma.TransactionClient
 ): Promise<TContact> => {
-  // Leave legacy identities in place, including a value restored after a uniqueness conflict.
+  // Keep every unchanged overlong value, including an identity restored after a uniqueness conflict.
   // Passing one through either storage path would truncate it.
   const preservedKeyIds: string[] = [];
   for (const { attributeKey, value } of existingContact.attributes) {
-    if (
-      recordToProcess[attributeKey.key] === value &&
-      getContactIdentityAttributeLengthIssue(attributeKey.key, value)
-    ) {
+    if (recordToProcess[attributeKey.key] === value && isContactAttributeValueTooLong(value)) {
       preservedKeyIds.push(attributeKey.id);
       delete recordToProcess[attributeKey.key];
     }

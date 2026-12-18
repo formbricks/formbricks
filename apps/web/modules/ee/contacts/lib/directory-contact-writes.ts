@@ -1,6 +1,7 @@
 import "server-only";
 import { createId } from "@paralleldrive/cuid2";
 import type { Prisma } from "@formbricks/database/prisma";
+import { getContactIdentityAttributeLengthIssue } from "@formbricks/types/contact-attribute";
 import type { TContactDirectoryMatchingKey } from "@/modules/ee/contacts/directories/types";
 import {
   whereAttributeKeysOfDirectory,
@@ -14,6 +15,10 @@ import {
   type TWorkspaceContactDirectory,
   withWorkspaceDirectory,
 } from "@/modules/ee/contacts/lib/contact-directory";
+import {
+  type TContactWithAttributeValues,
+  hasIdentityValue,
+} from "@/modules/ee/contacts/lib/contact-identity";
 import {
   formatValidationError,
   validateAndParseAttributeValue,
@@ -54,6 +59,7 @@ export type TDirectoryContactValueMode = "strict" | "lenient";
 export type TDirectoryContactWriteRefusal =
   /** The matching key is missing or empty (create), or set to null or empty (update). */
   | { reason: "identity_required"; key: TContactDirectoryMatchingKey }
+  | { reason: "identity_too_long"; key: TContactDirectoryMatchingKey; message: string }
   /** Another contact of the directory holds this `email` or `userId`. */
   | { reason: "value_taken"; key: TContactDirectoryMatchingKey }
   /** Keys the directory doesn't have, in request order. */
@@ -274,11 +280,12 @@ export const createDirectoryContact = async <T>({
  * the contact as `read` sees it under the lock, before the change, and after it.
  *
  * Refused, in this order, when the contact isn't in the directory, when it changed since
- * `expectedUpdatedAt`, when the matching key would be removed, when another contact holds an `email` or
- * `userId` sent, when a key isn't the directory's, or when a value isn't of its key's type. Throws
+ * `expectedUpdatedAt`, when a new or changed identity exceeds the length cap, when the matching key
+ * would be removed, when another contact holds an `email` or `userId` being set, when a key isn't
+ * the directory's, or when a value isn't of its key's type. Throws
  * `ContactDirectoryMissingError` when `directory` is no longer the workspace's.
  */
-export const updateDirectoryContact = async <T>({
+export const updateDirectoryContact = async <T extends TContactWithAttributeValues>({
   directory,
   workspaceId,
   contactId,
@@ -311,19 +318,32 @@ export const updateDirectoryContact = async <T>({
       }
       // Read under the lock, so `before` is exactly what this change replaced.
       const before = await read(tx, contactId);
-      if (Object.keys(attributes).length === 0) return { ok: true as const, data: { before, after: before } };
-
-      if (identityKey in attributes) {
-        const identityValue = attributes[identityKey];
-        if (identityValue === null || identityValue === "") {
-          return refuse<{ before: T; after: T }>({ reason: "identity_required", key: identityKey });
+      // Compare the full identity under the lock, before uniqueness checks or storage can truncate it.
+      const changes = { ...attributes };
+      for (const [key, value] of uniqueValues) {
+        const message = getContactIdentityAttributeLengthIssue(key, value);
+        if (!message) continue;
+        if (!hasIdentityValue(before, key, value)) {
+          return refuse<{ before: T; after: T }>({ reason: "identity_too_long", key, message });
         }
+        delete changes[key];
+      }
+      if (Object.keys(changes).length === 0) return { ok: true as const, data: { before, after: before } };
+
+      const identityValue = changes[identityKey];
+      if (identityValue === null || identityValue === "") {
+        return refuse<{ before: T; after: T }>({ reason: "identity_required", key: identityKey });
       }
 
-      const taken = await findTakenUniqueKey(tx, directory.id, uniqueValues, contactId);
+      const taken = await findTakenUniqueKey(
+        tx,
+        directory.id,
+        uniqueValuesOf(identityKey, changes),
+        contactId
+      );
       if (taken) return refuse<{ before: T; after: T }>({ reason: "value_taken", key: taken });
 
-      const resolved = await resolveValues(tx, directory.id, attributes, "strict");
+      const resolved = await resolveValues(tx, directory.id, changes, "strict");
       if (!resolved.ok) return refuse<{ before: T; after: T }>(resolved.refusal);
 
       if (resolved.removeKeyIds.length > 0) {

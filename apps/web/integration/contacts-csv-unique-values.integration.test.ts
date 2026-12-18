@@ -91,6 +91,29 @@ describe("a userId directory", () => {
     }
   );
 
+  test.each(["update", "overwrite"] as const)(
+    "a CSV %s preserves unchanged legacy notes and caps changes",
+    async (action) => {
+      const userId = "legacy";
+      const notes = "x".repeat(501);
+      const { id } = await prisma.contactAttributeKey.create({
+        data: { key: "notes", name: "Notes", workspaceId, directoryId: directory.id },
+      });
+      keyIds.notes = id;
+      const contactId = await seedContact({ userId, notes });
+      const row = () =>
+        prisma.contactAttribute.findFirstOrThrow({ where: { contactId, attributeKeyId: id } });
+      const original = await row();
+
+      await importRows([{ userId, notes, email: "new@example.com" }], action);
+      expect(await row()).toEqual(original);
+      expect(await valueOf(contactId, "email")).toBe("new@example.com");
+
+      await importRows([{ userId, notes: "y".repeat(501) }], action);
+      expect(await valueOf(contactId, "notes")).toBe("y".repeat(500));
+    }
+  );
+
   test("refuses a new overlong identity before creating keys or importing earlier rows", async () => {
     await expect(
       importRows([{ userId: "first", plan: "paid" }, { userId: "x".repeat(501) }])

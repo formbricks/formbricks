@@ -5,7 +5,10 @@ import {
   zGetContactV3Path,
   zPatchContactRequest,
 } from "@formbricks/api-v3-schemas";
-import { getContactIdentityAttributeLengthIssue } from "@formbricks/types/contact-attribute";
+import {
+  CONTACT_IDENTITY_ATTRIBUTE_KEYS,
+  getContactIdentityAttributeLengthIssue,
+} from "@formbricks/types/contact-attribute";
 import { V3_CONTACT_MAX_ATTRIBUTES, V3_CONTACT_MAX_ATTRIBUTE_KEY_LENGTH } from "./limits";
 
 /**
@@ -17,8 +20,8 @@ import { V3_CONTACT_MAX_ATTRIBUTES, V3_CONTACT_MAX_ATTRIBUTE_KEY_LENGTH } from "
  * - the attribute count (`maxProperties`, pinned in `EXPECTED_UNENFORCED`), and a key's length and
  *   non-emptiness, which the contract states in prose;
  * - no U+0000 anywhere, which PostgreSQL can't store in `text`;
- * - a `userId` or `email` of at most 500 characters on single writes (ENG-1744). Bulk checks this after
- *   matching so an unchanged legacy identity can still identify the contact.
+ * - a `userId` or `email` of at most 500 characters on create (ENG-1744). PATCH and bulk compare
+ *   overlong identities with the stored contact before deciding whether to refuse them.
  *
  * Other checks that need the directory (the matching key, unknown keys, a value's type, uniqueness) are
  * handled by the operations and answer 422 or 409.
@@ -59,14 +62,16 @@ const refineAttributes = (
         path: [...at, key],
       });
     }
-    const lengthIssue = bulkIndex === undefined && getContactIdentityAttributeLengthIssue(key, value);
-    if (lengthIssue) ctx.addIssue({ code: "custom", message: lengthIssue, path: [...at, key] });
   }
 };
 
-export const ZV3CreateContactBody = zCreateContactRequest.superRefine((body, ctx) =>
-  refineAttributes(body.attributes, ctx)
-);
+export const ZV3CreateContactBody = zCreateContactRequest.superRefine((body, ctx) => {
+  refineAttributes(body.attributes, ctx);
+  for (const key of CONTACT_IDENTITY_ATTRIBUTE_KEYS) {
+    const message = getContactIdentityAttributeLengthIssue(key, body.attributes[key]);
+    if (message) ctx.addIssue({ code: "custom", message, path: ["attributes", key] });
+  }
+});
 export type TV3CreateContactBody = z.infer<typeof ZV3CreateContactBody>;
 
 export const ZV3PatchContactBody = zPatchContactRequest.superRefine((body, ctx) =>
