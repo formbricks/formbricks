@@ -6,14 +6,29 @@ const STACK_OVERFLOW = "Maximum call stack size exceeded";
 const CHROME_IOS_USER_AGENT = /\b(?:CriOS|GSA)\//;
 
 // Leading segments allow a self-hosted BASE_PATH, e.g. /base/s/<surveyId>.
-const LINK_SURVEY_PATH = /^(?:\/[^/]+)*\/s\/[^/]+$/;
+const LINK_SURVEY_PATH = /(?:\/[^/]+)*(\/s\/[^/]+)$/;
 
-/** A frame's path: `app:///s/abc` and `https://host/s/abc?x=1` both give `/s/abc`. */
-const toPath = (filename: string): string =>
-  filename
-    .replace(/^app:\/\//, "")
-    .replace(/^https?:\/\/[^/]+/, "")
-    .split(/[?#]/)[0];
+const parseUrl = (url: string): URL | null => {
+  try {
+    return new URL(url);
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Whether a frame sits on the survey page itself. The SDK turns `<origin>/<base path>/s/abc` into
+ * `app:///s/abc` (origin and base path gone), so an `app://` frame may match either the full page path
+ * or just `/s/<id>`. A frame that still has its raw URL must also share the page's origin.
+ */
+const isOnPage = (filename: string, page: URL, surveyPath: string): boolean => {
+  if (filename.startsWith("app://")) {
+    const path = filename.slice("app://".length).split(/[?#]/)[0];
+    return path === page.pathname || path === surveyPath;
+  }
+  const frameUrl = parseUrl(filename);
+  return frameUrl?.origin === page.origin && frameUrl.pathname === page.pathname;
+};
 
 /**
  * A stack overflow that only Chrome for iOS and the Google app report on link surveys (ENG-3679, e.g.
@@ -30,18 +45,20 @@ export const isChromeIosLinkSurveyStackOverflow = (event: ErrorEvent): boolean =
   const values = event.exception?.values;
   if (!values?.length) return false;
 
-  if (!values.some((value) => value.type === "RangeError" && value.value?.includes(STACK_OVERFLOW))) {
+  // Every value must be the overflow: dropping the event drops all of its values.
+  if (!values.every((value) => value.type === "RangeError" && value.value?.includes(STACK_OVERFLOW))) {
     return false;
   }
 
   const userAgent = event.request?.headers?.["User-Agent"] ?? "";
   if (!CHROME_IOS_USER_AGENT.test(userAgent)) return false;
 
-  const pagePath = event.request?.url ? toPath(event.request.url) : "";
-  if (!LINK_SURVEY_PATH.test(pagePath)) return false;
+  const page = parseUrl(event.request?.url ?? "");
+  const surveyPath = page ? LINK_SURVEY_PATH.exec(page.pathname)?.[1] : undefined;
+  if (!page || !surveyPath) return false;
 
   const frames = values.flatMap((value) => value.stacktrace?.frames ?? []);
   if (!frames.length) return false;
 
-  return frames.every((frame) => toPath(frame.filename ?? frame.abs_path ?? "") === pagePath);
+  return frames.every((frame) => isOnPage(frame.filename ?? frame.abs_path ?? "", page, surveyPath));
 };

@@ -46,6 +46,11 @@ describe("isChromeIosLinkSurveyStackOverflow", () => {
     expect(isChromeIosLinkSurveyStackOverflow(event)).toBe(true);
   });
 
+  test("drops it under a base path once the SDK has stripped the base path from frames", () => {
+    const event = stackOverflow({ url: "https://host.example/base/s/cmtubxj5k0co901w847smo1bv" });
+    expect(isChromeIosLinkSurveyStackOverflow(event)).toBe(true);
+  });
+
   test("drops it in the Google app on iOS", () => {
     expect(isChromeIosLinkSurveyStackOverflow(stackOverflow({ userAgent: GOOGLE_APP }))).toBe(true);
   });
@@ -53,6 +58,21 @@ describe("isChromeIosLinkSurveyStackOverflow", () => {
   test("drops it when frames still carry the raw page URL", () => {
     const frames = [{ filename: "https://app.formbricks.com/s/cmtubxj5k0co901w847smo1bv", function: "Ck" }];
     expect(isChromeIosLinkSurveyStackOverflow(stackOverflow({ frames }))).toBe(true);
+  });
+
+  test("keeps it when a raw frame is on another origin", () => {
+    const frames = [{ filename: "https://other.example/s/cmtubxj5k0co901w847smo1bv", function: "Ck" }];
+    expect(isChromeIosLinkSurveyStackOverflow(stackOverflow({ frames }))).toBe(false);
+  });
+
+  test("keeps it when another exception rides along", () => {
+    const event = stackOverflow();
+    event.exception?.values?.push({
+      type: "TypeError",
+      value: "x is undefined",
+      stacktrace: { frames: [pageFrame("Ck")] },
+    });
+    expect(isChromeIosLinkSurveyStackOverflow(event)).toBe(false);
   });
 
   test("keeps it in Safari", () => {
