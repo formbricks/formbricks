@@ -174,8 +174,16 @@ jobs:
             rustfs/rc:v0.1.36@sha256:ab024bfebee49a750ce886b4c70963ccd9ddaa03f491704a90710641d7a26699 \
             /tmp/rustfs-init.sh
 
-      # Only browser downloads are reused across PR runs. The merge queue has a fresh branch,
-      # and caching .next/cache did not speed up the Turbo build.
+      # Restore the web dependencies built by test.yml on main. Turbo checks each package's
+      # inputs. The E2E web app still builds here, and this job never saves package builds.
+      - name: Restore the package build cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: turbo-unit-${{ runner.os }}-web-${{ github.sha }}
+          restore-keys: |
+            turbo-unit-${{ runner.os }}-web-
+
       - name: Cache Playwright browsers
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
