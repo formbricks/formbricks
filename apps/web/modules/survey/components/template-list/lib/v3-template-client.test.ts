@@ -57,24 +57,21 @@ describe("createSurveyFromTemplate", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
 
-    try {
-      await createSurveyFromTemplate({
-        workspaceId,
-        templateId: "missing",
-        source: "catalog",
-        surveyType: "app",
-        defaultLanguage: "en-US",
-      });
-      throw new Error("Expected createSurveyFromTemplate to reject");
-    } catch (error) {
-      expect(error).toBeInstanceOf(V3ApiError);
-      expect(getV3ApiErrorMessage(error, "fallback")).toBe("Template not found");
-      expect(error).toMatchObject({
-        status: 400,
-        code: "bad_request",
-        requestId: "req_123",
-        invalid_params: [{ name: "templateId", reason: "Unknown template for the requested source" }],
-      });
-    }
+    const request = createSurveyFromTemplate({
+      workspaceId,
+      templateId: "missing",
+      source: "catalog",
+      surveyType: "app",
+      defaultLanguage: "en-US",
+    });
+    await expect(request).rejects.toBeInstanceOf(V3ApiError);
+    const error = await request.catch((cause: unknown) => cause);
+    expect(getV3ApiErrorMessage(error, "fallback")).toBe("Template not found");
+    expect(error).toMatchObject({
+      status: 400,
+      code: "bad_request",
+      requestId: "req_123",
+      invalid_params: [{ name: "templateId", reason: "Unknown template for the requested source" }],
+    });
   });
 });

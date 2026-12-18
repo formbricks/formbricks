@@ -1,6 +1,6 @@
 import { createId } from "@paralleldrive/cuid2";
 import type { TLinkedEmbeddedField } from "@formbricks/types/embedded-data-resolver";
-import { ZSurveyCreateInput } from "@formbricks/types/surveys/types";
+import { getZSurveyCreateInput } from "@formbricks/types/surveys/types";
 import type { TSurveyCreateInput, TSurveyLanguage } from "@formbricks/types/surveys/types";
 import type { InvalidParam } from "@/app/api/v3/lib/response";
 import { v3DistributionToScalars } from "./distribution";
@@ -69,11 +69,14 @@ export function buildV3AppSurveyScalarFields(input: TV3CreateSurveyBody): Partia
 
 /**
  * What the survey service's write schema refuses in a create input, as v3 invalid params; empty when
- * it accepts it. This is what rejects, for instance, an empty label in any enabled language or two
- * choices with the same label — documents the v3 request schema admits.
+ * it accepts it. Imports can leave a translation blank on a draft. Duplicate choice labels are
+ * still rejected in every enabled language.
  */
-export function getV3SurveyCreateInputInvalidParams(input: TSurveyCreateInput): InvalidParam[] {
-  const parsed = ZSurveyCreateInput.safeParse(input);
+export function getV3SurveyCreateInputInvalidParams(
+  input: TSurveyCreateInput,
+  options: { importDraft?: boolean } = {}
+): InvalidParam[] {
+  const parsed = getZSurveyCreateInput(options).safeParse(input);
   return parsed.success ? [] : formatV3ZodInvalidParams(parsed.error, "body");
 }
 
@@ -100,8 +103,7 @@ export class V3SurveyCreateValidationDocumentNotPreparedError extends Error {
  *
  * `POST /api/v3/surveys/validate` with `operation: "create"` runs this after the v3 document checks
  * (ENG-7508). Without it, a dry run called a document valid that the create then refused with a 422:
- * duplicate choice labels and an unsafe CTA `buttonUrl` are documents the v3 request schema admits and
- * `surveyRefinement` rejects.
+ * duplicate choice labels are a document the v3 request schema admits and `surveyRefinement` rejects.
  *
  * The document must be the one `prepareV3SurveyCreate` returned; anything else throws
  * {@link V3SurveyCreateValidationDocumentNotPreparedError} rather than silently skipping a check.
@@ -113,15 +115,16 @@ export function getV3SurveyCreateInputInvalidParamsForDocument(
 }
 
 /**
- * The write-schema check without the create's I/O, shared by the validate dry run and the import's
- * final gate so the two cannot drift from each other or from the create: placeholder language rows
- * stand in for `ensureV3WorkspaceLanguages` (which upserts the same codes), and an app survey gets its
+ * The write-schema check without the create's I/O. The validate dry run uses ordinary create rules.
+ * Import preview opts into the same draft rules as import commit, allowing blank translations.
+ * Placeholder rows stand in for `ensureV3WorkspaceLanguages`, and an app survey gets its
  * distribution scalars, as the create applies them. Each caller decides how its Embedded Data becomes
  * `embeddedFields`, since only the dry run's document is guaranteed to be prepared.
  */
 export function checkV3SurveyCreateInputWithoutWriting(
   document: TV3CreateSurveyBody,
-  embeddedFields: TLinkedEmbeddedField[] | undefined
+  embeddedFields: TLinkedEmbeddedField[] | undefined,
+  options: { importDraft?: boolean } = {}
 ): InvalidParam[] {
   const now = new Date();
   const languages: TSurveyLanguage[] = deriveV3SurveyLanguageRequests(document).map((request) => ({
@@ -143,7 +146,8 @@ export function checkV3SurveyCreateInputWithoutWriting(
       createdBy: null,
       embeddedFields,
       overrides: buildV3AppSurveyScalarFields(document),
-    })
+    }),
+    options
   );
 }
 

@@ -272,9 +272,9 @@ const inspectPixels = (page: Page, png: Buffer) =>
     return { corner: Array.from(data.slice(0, 4)), inkPixels };
   }, png.toString("base64"));
 
-/** A fetched signature must be the exported PNG: 900x300, opaque white page, dark ink. */
+/** A fetched signature must be the exported PNG: 900x450, opaque white page, dark ink. */
 const expectSignaturePng = async (page: Page, png: Buffer) => {
-  expect(readPngSize(png)).toEqual({ width: 900, height: 300 });
+  expect(readPngSize(png)).toEqual({ width: 900, height: 450 });
   const { corner, inkPixels } = await inspectPixels(page, png);
   expect(corner, "opaque white background").toEqual([255, 255, 255, 255]);
   expect(inkPixels, "the signature has ink").toBeGreaterThan(100);

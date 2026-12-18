@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from "vitest";
+import { assert, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { TContactAttributes } from "@formbricks/types/contact-attribute";
 import { getContactByUserId } from "../contact";
@@ -64,13 +64,13 @@ describe("getContactByUserId", () => {
       },
     });
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data).toEqual({
+    expect(result).toEqual({
+      ok: true,
+      data: {
         id: contactId,
         attributes: expectedContactAttributes,
-      });
-    }
+      },
+    });
   });
 
   test("should return ok result with null when contact is not found", async () => {
@@ -101,10 +101,7 @@ describe("getContactByUserId", () => {
       },
     });
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data).toBeNull();
-    }
+    expect(result).toEqual({ ok: true, data: null });
   });
 
   test("should return error result when database throws an error", async () => {
@@ -113,13 +110,13 @@ describe("getContactByUserId", () => {
 
     const result = await getContactByUserId(workspaceId, userId);
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error).toEqual({
+    expect(result).toEqual({
+      ok: false,
+      error: {
         type: "internal_server_error",
         details: [{ field: "contact", issue: errorMessage }],
-      });
-    }
+      },
+    });
   });
 
   test("should correctly transform multiple attributes", async () => {
@@ -142,16 +139,14 @@ describe("getContactByUserId", () => {
 
     const result = await getContactByUserId(workspaceId, userId);
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data?.attributes).toEqual({
-        userId: "user123",
-        email: "multi@example.com",
-        firstName: "John",
-        lastName: "Doe",
-        company: "Acme Corp",
-      });
-    }
+    assert.isTrue(result.ok);
+    expect(result.data?.attributes).toEqual({
+      userId: "user123",
+      email: "multi@example.com",
+      firstName: "John",
+      lastName: "Doe",
+      company: "Acme Corp",
+    });
   });
 
   test("should handle contact with empty attributes array", async () => {
@@ -168,12 +163,12 @@ describe("getContactByUserId", () => {
 
     const result = await getContactByUserId(workspaceId, userId);
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data).toEqual({
+    expect(result).toEqual({
+      ok: true,
+      data: {
         id: contactId,
         attributes: {},
-      });
-    }
+      },
+    });
   });
 });

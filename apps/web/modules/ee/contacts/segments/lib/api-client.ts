@@ -27,6 +27,17 @@ const toSegment = (segment: TSegmentResource): TSegment => ({
   updatedAt: new Date(segment.updatedAt),
 });
 
+/**
+ * A segment as the edit modal opens it from `workspaceId` (ENG-7539): read when it opens, its filters
+ * redacted for the caller, a rule that hides surveys saying how many.
+ */
+export const getSegment = async (
+  segmentId: string,
+  workspaceId: string,
+  { signal }: { signal?: AbortSignal } = {}
+): Promise<TSegment> =>
+  toSegment(await getApiData<TSegmentResource>(segmentInWorkspacePath(segmentId, workspaceId), { signal }));
+
 /** Create a segment, for the survey `surveyId` names when it isn't empty. */
 export const createSegment = async ({ surveyId, ...input }: TSegmentCreateInput): Promise<TSegment> =>
   toSegment(

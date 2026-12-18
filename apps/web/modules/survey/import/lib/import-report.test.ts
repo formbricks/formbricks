@@ -381,6 +381,58 @@ describe("getSurveyImportIssueLine", () => {
   });
 });
 
+describe("code_not_kept (ENG-8078)", () => {
+  const line = (params: Record<string, string>) =>
+    getSurveyImportIssueLine(
+      { code: "code_not_kept", severity: "warning", questionTag: "1. Age", params },
+      t
+    );
+
+  test("names the label and the code the question got, by why it was not kept", () => {
+    expect(line({ label: "1. Age", code: "q9", cause: "invalid" })).toBe(
+      '1. Age: code_not_kept_invalid {"label":"1. Age","code":"q9"}'
+    );
+    expect(line({ label: "Q1", code: "q9", cause: "taken" })).toBe(
+      '1. Age: code_not_kept_taken {"label":"Q1","code":"q9"}'
+    );
+    expect(line({ label: "Q1", code: "q9", cause: "reset" })).toBe(
+      '1. Age: code_not_kept_reset {"label":"Q1","code":"q9"}'
+    );
+  });
+
+  test("names the option codes and the codes they got, after the label when both were not kept", () => {
+    expect(line({ values: "-99", codes: "6" })).toBe(
+      '1. Age: answer_code_not_kept {"values":"-99","codes":"6"}'
+    );
+    expect(line({ label: "1. Age", code: "q9", cause: "invalid", values: "-99", codes: "6" })).toBe(
+      '1. Age: code_not_kept_invalid {"label":"1. Age","code":"q9"} answer_code_not_kept {"values":"-99","codes":"6"}'
+    );
+  });
+
+  test("names several option codes in the plural, counted by the codes they got", () => {
+    expect(line({ values: "-99, 1,5", codes: "100, 101" })).toBe(
+      '1. Age: answer_codes_not_kept {"values":"-99, 1,5","codes":"100, 101"}'
+    );
+  });
+
+  test("counts the labels when several were folded into one line", () => {
+    expect(
+      getSurveyImportIssueLine(
+        {
+          code: "code_not_kept",
+          severity: "warning",
+          params: { cause: "invalid", count: 12, label: "01", code: "q1" },
+        },
+        t
+      )
+    ).toBe('code_not_kept_invalid_many {"count":12,"label":"01","code":"q1"}');
+  });
+
+  test("reads as an unknown line when it names nothing", () => {
+    expect(line({})).toBe("1. Age: unknown");
+  });
+});
+
 describe("every report code", () => {
   test.each([
     "image_dropped",

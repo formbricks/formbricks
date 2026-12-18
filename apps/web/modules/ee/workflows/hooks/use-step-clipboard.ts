@@ -5,7 +5,7 @@ import { useCallback, useEffect } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { type TWorkflowNode, WORKFLOW_LIMITS } from "@formbricks/workflows";
-import { isTypingTarget } from "@/modules/ee/workflows/lib/editor-history";
+import { isTypingTarget } from "@/lib/editor-history";
 import { getNodeRegistryEntry } from "@/modules/ee/workflows/lib/node-registry";
 import {
   type TPasteTarget,

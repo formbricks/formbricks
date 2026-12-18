@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useMemo, useState } from "preact/hooks";
 import { useTranslation } from "react-i18next";
 import { SingleSelect, type SingleSelectOption } from "@formbricks/survey-ui";
 import { type TResponseChoiceIds, type TResponseData, type TResponseTtc } from "@formbricks/types/responses";
@@ -35,7 +35,6 @@ export function MultipleChoiceSingleElement({
   errorMessage,
 }: Readonly<MultipleChoiceSingleElementProps>) {
   const [startTime, setStartTime] = useState(() => performance.now());
-  const [otherValue, setOtherValue] = useState("");
   const isCurrent = element.id === currentElementId;
   const isRequired = element.required;
   const { t } = useTranslation();
@@ -95,16 +94,10 @@ export function MultipleChoiceSingleElement({
     return true;
   }, [value, otherOption, elementChoices, languageCode, collectedChoiceIds]);
 
-  useEffect(() => {
-    if (isOtherSelected) setOtherValue(value ?? "");
-  }, [isOtherSelected, value]);
-
   const handleChange = (selectedValue: string | undefined) => {
     if (selectedValue === undefined) {
-      setOtherValue("");
       onChange({ [element.id]: undefined });
     } else if (selectedValue === otherOption?.id) {
-      setOtherValue("");
       onChange({ [element.id]: "" }, { [element.id]: [otherOption.id] });
     } else {
       const matchingOption = allOptions.find((opt) => opt.id === selectedValue);
@@ -115,7 +108,6 @@ export function MultipleChoiceSingleElement({
   };
 
   const handleOtherValueChange = (newOtherValue: string) => {
-    setOtherValue(newOtherValue);
     onChange({ [element.id]: newOtherValue }, { [element.id]: ["other"] });
   };
 
@@ -199,7 +191,7 @@ export function MultipleChoiceSingleElement({
             ? getLocalizedValue(element.otherOptionPlaceholder, languageCode)
             : "Please specify"
         }
-        otherValue={otherValue}
+        otherValue={isOtherSelected ? value : ""}
         onOtherValueChange={handleOtherValueChange}
         imageUrl={element.imageUrl}
         imageAltText={getLocalizedValue(element.imageAltText, languageCode)}

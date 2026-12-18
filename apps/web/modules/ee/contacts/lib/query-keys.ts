@@ -20,6 +20,12 @@ export const contactQueryKeys = {
     contactDirectoryId: string,
     params: readonly (readonly [string, string])[] | null
   ) => [...contactQueryKeys.all, "segments", workspaceId, contactDirectoryId, params] as const,
+  /**
+   * One segment as the edit modal opens it from the workspace. Under the workspace's segment keys, so the
+   * invalidation that follows a segment change reaches it.
+   */
+  segmentDetail: (workspaceId: string, segmentId: string) =>
+    [...contactQueryKeys.all, "segments", workspaceId, "detail", segmentId] as const,
   /** The values an attribute has, for the segment editor's value picker. */
   attributeKeyValues: (contactAttributeKeyId: string, workspaceId: string) =>
     [...contactQueryKeys.all, "attribute-key-values", contactAttributeKeyId, workspaceId] as const,

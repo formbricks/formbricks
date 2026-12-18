@@ -106,7 +106,10 @@ operation owns both — so the MCP surface follows the v3 API rather than growin
     calls them without the route wrapper. Three families differ: workflow tools call the `@formbricks/workflows`
     handlers through `app/api/v3/workflows/lib/context.ts`, feedback-record tools call operations over the
     Hub service while the REST route proxies straight to the Hub, and `import_survey_text` is MCP-only by
-    agreement (see its section), so none of them has a one-to-one REST twin.
+    agreement (see its section), so none of them has a one-to-one REST twin. The tag tools call the operations
+    in `app/api/internal/tags/lib/operations.ts`: tags are managed by signed-in users only, so their REST
+    routes are session-only, live under `/api/internal` and have no OpenAPI entry (ENG-2533). The tools'
+    contract is documented in [MCP responses](/development/technical-handbook/mcp-responses).
   </Step>
   <Step title="Declare the input">
     In `tools/schemas.ts` (or `tools/<resource>-schemas.ts`). Use `.strict()` on the object and

@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft, MailIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { FormProvider, useForm } from "react-hook-form";
+import { FormProvider, useForm, useWatch } from "react-hook-form";
 import { Toaster, toast } from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
@@ -61,6 +61,8 @@ export const VerifyEmail = ({
     },
     resolver: zodResolver(ZVerifyEmailInput),
   });
+  // Read through useWatch, not getValues(): the React Compiler caches a getValues() call made during render.
+  const enteredEmail = useWatch({ control: form.control, name: "email" });
 
   const localSurvey = useMemo(() => {
     return replaceHeadlineRecall(survey, "default");
@@ -209,7 +211,7 @@ export const VerifyEmail = ({
         {emailSent && (
           <div>
             <h1 className="mt-8 text-2xl font-bold lg:text-4xl">
-              {t("s.survey_sent_to", { email: form.getValues().email })}
+              {t("s.survey_sent_to", { email: enteredEmail })}
             </h1>
             <p className="mt-4 text-center text-sm text-slate-500 lg:text-base">
               {t("s.check_inbox_or_spam")}

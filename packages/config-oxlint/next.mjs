@@ -3,6 +3,7 @@ import {
   TYPESCRIPT_FILES,
   base,
   compose,
+  prismaClientRestriction,
   reactSettings,
   unusedVarsOptions,
 } from "./base.mjs";
@@ -64,7 +65,10 @@ export const next = compose(
       // The lifecycles React deprecated, `UNSAFE_` or not; eslint-plugin-react's `no-deprecated` covered
       // the unprefixed ones until the plugin was dropped (ENG-7401).
       "react/no-unsafe": ["error", { checkAliases: true }],
-      "no-restricted-imports": ["error", { paths: [nextCacheRestriction] }],
+      "no-restricted-imports": [
+        "error",
+        { paths: [nextCacheRestriction], patterns: [prismaClientRestriction] },
+      ],
       // eslint-config-next enables only six jsx-a11y rules; this adds the rest of the recommended
       // set, the floor the react/react-hooks tiers already enforce. Severities below the upstream
       // "error" are set per rule by the consumer (apps/web).

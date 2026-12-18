@@ -19,6 +19,10 @@ import type { TSurvey } from "@formbricks/types/surveys/types";
 import { SAME_ORIGIN_REQUEST_HEADERS } from "@/app/api/v3/lib/test-utils";
 import { SurveySegmentChangedError } from "@/lib/survey/service";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
+import {
+  RESTRICTED_SURVEY_IN_SEGMENT_MESSAGE,
+  SegmentRuleRefusedError,
+} from "@/modules/ee/contacts/segments/lib/segment-errors";
 import { SurveyLinkedCreativesError } from "@/modules/ee/creatives/lib/linked-creatives";
 import { buildSurveySavePayload } from "@/modules/survey/editor/lib/survey-save-payload";
 import { PUT as PUT_DRAFT } from "./draft/route";
@@ -56,6 +60,9 @@ const mocks = vi.hoisted(() => {
     updateSurveyDraft: vi.fn(),
     resolveSurveyActorContext: vi.fn(),
     getSurveyCount: vi.fn(),
+    getUserVisibleSurveyWhere: vi.fn(),
+    redactSurveySegmentForViewer: vi.fn(),
+    assertNoAddedRestrictedSurveyReferences: vi.fn(),
   };
 });
 
@@ -79,7 +86,14 @@ vi.mock("@/lib/utils/helper", () => ({
   getWorkspaceIdFromSurveyId: mocks.getWorkspaceIdFromSurveyId,
 }));
 vi.mock("@/lib/survey/visibility/actor-context", () => ({
+  getUserVisibleSurveyWhere: mocks.getUserVisibleSurveyWhere,
   resolveSurveyActorContext: mocks.resolveSurveyActorContext,
+}));
+vi.mock("@/modules/ee/contacts/segments/lib/segments", () => ({
+  redactSurveySegmentForViewer: mocks.redactSurveySegmentForViewer,
+}));
+vi.mock("@/modules/ee/contacts/segments/lib/helper", () => ({
+  assertNoAddedRestrictedSurveyReferences: mocks.assertNoAddedRestrictedSurveyReferences,
 }));
 vi.mock("@/modules/survey/lib/permission", () => ({
   checkSpamProtectionPermission: mocks.checkSpamProtectionPermission,
@@ -118,6 +132,7 @@ vi.mock("server-only", () => ({}));
 const USER_ID = "cluser1111111111111111111";
 const ORG_ID = "clorg11111111111111111111";
 const ACTOR_CONTEXT = { kind: "user", userId: USER_ID };
+const VISIBLE_WHERE = { OR: [{ visibility: "workspace" }, { ownerId: USER_ID }] };
 
 type TRoute = typeof PUT;
 
@@ -186,6 +201,9 @@ beforeEach(() => {
     updatedAt: new Date(),
   }));
   mocks.getSurveyCount.mockResolvedValue(2);
+  mocks.getUserVisibleSurveyWhere.mockResolvedValue(VISIBLE_WHERE);
+  mocks.redactSurveySegmentForViewer.mockImplementation(async (survey: TSurvey) => survey);
+  mocks.assertNoAddedRestrictedSurveyReferences.mockResolvedValue(undefined);
 });
 
 describe("PUT /api/internal/surveys/{surveyId}", () => {
@@ -216,6 +234,45 @@ describe("PUT /api/internal/surveys/{surveyId}", () => {
       })
     );
     expect(mocks.revalidatePath).toHaveBeenCalledWith(`/workspaces/${WORKSPACE_ID}/surveys/${SURVEY_ID}`);
+  });
+
+  // ENG-2586: the request schema leaves the CTA URL format to `updateSurvey`, which reads the stored
+  // survey and keeps a URL it already holds. The scheme gate still refuses here, before any write.
+  describe("a CTA button URL", () => {
+    const withCta = (buttonUrl: string) => {
+      const survey = buildSavedSurvey({ status: "inProgress" });
+      return {
+        ...survey,
+        blocks: [
+          ...survey.blocks,
+          {
+            id: "clctablock0000000000000001",
+            name: "CTA",
+            elements: [
+              {
+                id: "cta_link",
+                type: "cta",
+                headline: { default: "Find out more" },
+                required: false,
+                buttonExternal: true,
+                buttonUrl,
+                ctaButtonLabel: { default: "Open" },
+              },
+            ],
+          },
+        ],
+      };
+    };
+
+    test("hands a URL that fails today's format check to updateSurvey, which knows the stored survey", async () => {
+      expect((await save(withCta("mailto:support"))).status).toBe(200);
+      expect(mocks.updateSurvey).toHaveBeenCalled();
+    });
+
+    test("refuses an unsafe scheme before the write", async () => {
+      expect((await save(withCta("javascript:alert(1)"))).status).toBe(400);
+      expect(mocks.updateSurvey).not.toHaveBeenCalled();
+    });
   });
 
   test("revives every date the survey carries before ZSurvey and the write read it", async () => {
@@ -767,4 +824,118 @@ describe.each(ROUTES)("%s refusals", (_name, route, url) => {
       ]);
     });
   });
+});
+
+describe("Restricted surveys in the survey's targeting (ENG-7539)", () => {
+  const RESTRICTED_ID = "clsurvey99999999999999999";
+  const surveyRule = (surveyIds: string[], hidden: Record<string, number> = {}) => [
+    {
+      id: "clfilter0000000000000009",
+      connector: null,
+      resource: {
+        id: "clresource00000000000009",
+        root: { type: "surveyInteraction" as const },
+        qualifier: { operator: "haveCompleted" as const },
+        value: {
+          surveyScope: "specific" as const,
+          surveyIds,
+          within: { amount: 30, unit: "days" as const },
+          ...hidden,
+        },
+      },
+    },
+  ];
+  const appSurvey = (filters: unknown[], status: TSurvey["status"] = "inProgress") => {
+    const survey = buildSavedSurvey({ status, type: "app" });
+    return { ...survey, segment: { ...survey.segment!, filters } } as TSurvey;
+  };
+
+  test.each(ROUTES)(
+    "%s refuses a new Restricted survey in the survey's own private segment as a 400",
+    async (_label, route, url) => {
+      mocks.getSurvey.mockResolvedValue(storedSurvey({ type: "app" }));
+      mocks.assertNoAddedRestrictedSurveyReferences.mockRejectedValue(
+        new SegmentRuleRefusedError(RESTRICTED_SURVEY_IN_SEGMENT_MESSAGE)
+      );
+
+      const status = route === PUT ? "inProgress" : "draft";
+      const response = await send(route, url, appSurvey(surveyRule([RESTRICTED_ID]), status));
+
+      expect(response.status).toBe(400);
+      const body = await problem(response);
+      expect(body.detail).toBe(RESTRICTED_SURVEY_IN_SEGMENT_MESSAGE);
+      expect(body.invalid_params).toEqual([
+        { name: "segment.filters", reason: RESTRICTED_SURVEY_IN_SEGMENT_MESSAGE },
+      ]);
+      expect(mocks.assertNoAddedRestrictedSurveyReferences).toHaveBeenCalledWith(
+        surveyRule([RESTRICTED_ID]),
+        [],
+        { ownSurveyIds: [SURVEY_ID], workspaceIds: [WORKSPACE_ID] }
+      );
+      expect(mocks.updateSurvey).not.toHaveBeenCalled();
+      expect(mocks.updateSurveyDraft).not.toHaveBeenCalled();
+    }
+  );
+
+  test("checks the sent tree against the private segment's stored one", async () => {
+    const stored = surveyRule([SURVEY_ID]);
+    mocks.getSurvey.mockResolvedValue(appSurvey(stored));
+
+    const sent = surveyRule([SURVEY_ID, RESTRICTED_ID]);
+    expect((await save(appSurvey(sent))).status).toBe(200);
+
+    expect(mocks.assertNoAddedRestrictedSurveyReferences).toHaveBeenCalledWith(sent, stored, {
+      ownSurveyIds: [SURVEY_ID],
+      workspaceIds: [WORKSPACE_ID],
+    });
+  });
+
+  test("a save on a shared segment doesn't check it for Restricted surveys", async () => {
+    const shared = appSurvey(surveyRule([RESTRICTED_ID]));
+    const sharedSurvey = { ...shared, segment: { ...shared.segment!, isPrivate: false } } as TSurvey;
+    mocks.getSurvey.mockResolvedValue(sharedSurvey);
+
+    expect((await save(sharedSurvey)).status).toBe(200);
+
+    expect(mocks.assertNoAddedRestrictedSurveyReferences).not.toHaveBeenCalled();
+  });
+
+  test("a link survey's save doesn't check its segment for Restricted surveys", async () => {
+    expect((await save(buildSavedSurvey({ status: "inProgress", type: "link" }))).status).toBe(200);
+
+    expect(mocks.assertNoAddedRestrictedSurveyReferences).not.toHaveBeenCalled();
+  });
+
+  test("takes back a locked rule that holds no survey the editor sees", async () => {
+    mocks.getSurvey.mockResolvedValue(storedSurvey({ type: "app" }));
+
+    const response = await save(appSurvey(surveyRule([], { hiddenSurveyCount: 2 })));
+
+    expect(response.status).toBe(200);
+  });
+
+  test.each(ROUTES)(
+    "%s answers the saved survey with its segment redacted for the saver",
+    async (_l, route, url) => {
+      const redacted = surveyRule([], { hiddenSurveyCount: 1 });
+      mocks.redactSurveySegmentForViewer.mockImplementation(async (survey: TSurvey) => ({
+        ...survey,
+        segment: { ...survey.segment!, filters: redacted },
+      }));
+
+      const status = route === PUT ? "inProgress" : "draft";
+      const response = await send(route, url, buildSavedSurvey({ status }));
+
+      expect(response.status).toBe(200);
+      expect((await response.json()).data.segment.filters).toEqual(redacted);
+      expect(mocks.getUserVisibleSurveyWhere).toHaveBeenCalledWith(USER_ID, ORG_ID);
+      expect(mocks.redactSurveySegmentForViewer).toHaveBeenCalledWith(
+        expect.objectContaining({ id: SURVEY_ID }),
+        {
+          workspaceId: WORKSPACE_ID,
+          visibleSurveyWhere: VISIBLE_WHERE,
+        }
+      );
+    }
+  );
 });

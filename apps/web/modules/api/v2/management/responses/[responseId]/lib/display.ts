@@ -1,8 +1,8 @@
 import { prisma } from "@formbricks/database";
+import { hasPrismaErrorCode } from "@formbricks/database/errors";
 import { Prisma } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
 import { Result, err, ok } from "@formbricks/types/error-handlers";
-import { hasPrismaErrorCode } from "@/lib/utils/prisma-error";
 import { ApiErrorResponseV2 } from "@/modules/api/v2/types/api-error";
 
 export const deleteDisplay = async (displayId: string): Promise<Result<boolean, ApiErrorResponseV2>> => {

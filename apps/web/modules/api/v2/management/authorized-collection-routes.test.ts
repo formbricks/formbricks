@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { authenticatedApiClient } from "@/modules/api/v2/auth/authenticated-api-client";
-import { getContactAttributeKeys } from "./contact-attribute-keys/lib/contact-attribute-key";
-import { GET as getContactAttributeKeysRoute } from "./contact-attribute-keys/route";
+import { getContactAttributeKeys } from "@/modules/ee/contacts/api/v2/management/contact-attribute-keys/lib/contact-attribute-key";
+import { GET as getContactAttributeKeysRoute } from "@/modules/ee/contacts/api/v2/management/contact-attribute-keys/route";
 import { getAuthorizedApiKeyWorkspaceIds } from "./lib/authorized-workspace-ids";
 import { getResponses } from "./responses/lib/response";
 import { GET as getResponsesRoute } from "./responses/route";
@@ -50,7 +50,7 @@ vi.mock("@/modules/api/v2/management/responses/[responseId]/lib/survey", () => (
   getSurveyQuestions: vi.fn(),
 }));
 vi.mock("./lib/authorized-workspace-ids", () => ({ getAuthorizedApiKeyWorkspaceIds: vi.fn() }));
-vi.mock("./contact-attribute-keys/lib/contact-attribute-key", () => ({
+vi.mock("@/modules/ee/contacts/api/v2/management/contact-attribute-keys/lib/contact-attribute-key", () => ({
   createContactAttributeKey: vi.fn(),
   getContactAttributeKeys: vi.fn(),
 }));

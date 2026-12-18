@@ -4,7 +4,7 @@ import type { DOMConversionMap, DOMConversionOutput, DOMExportOutput, NodeKey, S
 import { $applyNodeReplacement, DecoratorNode } from "lexical";
 import { ReactNode } from "react";
 import { TSurveyRecallItem } from "@formbricks/types/surveys/types";
-import { getTextContentWithRecallTruncated } from "@/lib/utils/recall";
+import { getRecallItemDisplayLabel } from "@/lib/utils/recall-item-display-label";
 
 export interface RecallPayload {
   recallItem: TSurveyRecallItem;
@@ -139,16 +139,16 @@ export class RecallNode extends DecoratorNode<ReactNode> {
   }
 
   decorate(): ReactNode {
-    const displayLabel = getTextContentWithRecallTruncated(this.__recallItem.label);
+    const { text: displayLabel } = getRecallItemDisplayLabel(this.__recallItem);
 
     return (
       <span
-        className="recall-node z-30 inline-flex h-fit cursor-pointer items-baseline justify-center rounded-md border border-teal-200 bg-teal-50 px-1.5 text-sm whitespace-nowrap text-slate-800"
+        className="recall-node z-30 inline-flex h-fit max-w-full cursor-pointer items-baseline justify-center rounded-md border border-teal-200 bg-teal-50 px-1.5 text-sm whitespace-nowrap text-slate-800"
         aria-label={`Recall: ${displayLabel}`}
         title={displayLabel}
         data-recall-id={this.__recallItem.id}>
         <span className="mr-0.5 font-serif text-teal-600">@</span>
-        {displayLabel}
+        <span className="truncate">{displayLabel}</span>
       </span>
     );
   }

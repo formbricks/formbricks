@@ -54,6 +54,8 @@ export type TV3SurveyCreateOptions = {
    * of the external-URL gate; CTA buttons and ending links stay gated.
    */
   skipRichTextLinkPermissionCheck?: boolean;
+  /** Only the internal import routes accept unfinished translations on draft creation. */
+  importDraft?: boolean;
   surveyCreateInputOverrides?: Partial<TSurveyCreateInput>;
   /** Filled with the custom CSS warnings when the create processed custom CSS. */
   report?: TV3SurveyWriteReport;
@@ -74,8 +76,8 @@ export class V3SurveyCreatePermissionError extends Error {
 
 /**
  * The create document passed this route's request schema but failed the stricter schema the survey
- * service applies on write (`ZSurveyCreateInput` + `surveyRefinement`) — e.g. a CTA `buttonUrl`
- * scheme the element schema allows but the refinement rejects.
+ * service applies on write (`ZSurveyCreateInput` + `surveyRefinement`) — e.g. duplicate choice
+ * labels, which the refinement refuses but the v3 document validation does not check.
  *
  * This is raised from an explicit pre-write parse rather than by catching `ValidationError` in the
  * response mapper, and the distinction matters: `createSurvey` runs `validateInputs` again itself,
@@ -299,6 +301,7 @@ async function toV3SurveyCreateEmbeddedFields(
 }
 
 export async function executeV3SurveyCreate(params: {
+  importDraft?: boolean;
   input: TV3CreateSurveyBody;
   authentication: TV3Authentication;
   languageRequests: TV3SurveyLanguageRequest[];
@@ -385,11 +388,13 @@ export async function executeV3SurveyCreate(params: {
   });
 
   // Run the survey service's own write schema here, before any DB work, so a document this route's
-  // request schema admits but `surveyRefinement` rejects (a CTA `buttonUrl` of `tel:…` being the
-  // known case) fails with a typed error the route can answer 422. `createSurvey` validates this
+  // request schema admits but `surveyRefinement` rejects (duplicate choice labels are a known case)
+  // fails with a typed error the route can answer 422. `createSurvey` validates this
   // same input again; catching its `ValidationError` instead would be wrong, because it also throws
   // one from post-commit work where the survey row already exists. See V3SurveyInputValidationError.
-  const createInputInvalidParams = getV3SurveyCreateInputInvalidParams(surveyCreateInput);
+  const createInputInvalidParams = getV3SurveyCreateInputInvalidParams(surveyCreateInput, {
+    importDraft: params.importDraft,
+  });
   if (createInputInvalidParams.length > 0) {
     throw new V3SurveyInputValidationError(createInputInvalidParams);
   }
@@ -405,6 +410,7 @@ export async function executeV3SurveyCreate(params: {
   try {
     survey = await createSurvey(input.workspaceId, surveyCreateInput, {
       creationFacts,
+      importDraft: params.importDraft,
       privateSegmentFilters,
       customCss,
       targetingActor,
@@ -474,6 +480,7 @@ export async function createV3Survey(
     organizationId,
     requestId,
     surveyCreateInputOverrides: options.surveyCreateInputOverrides,
+    importDraft: options.importDraft,
     customCss: customCss.stored,
     ...(options.transaction ? { transaction: options.transaction } : {}),
   });

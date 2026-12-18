@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { assert, beforeEach, describe, expect, test, vi } from "vitest";
 import { TooManyRequestsError } from "@formbricks/types/errors";
 import {
   CHALLENGE_GRAMMAR,
@@ -42,18 +42,16 @@ describe("authenticateMcpRequest", () => {
       })
     );
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.response.status).toBe(403);
-      expect(result.response.headers.get("WWW-Authenticate")).toContain('error="insufficient_scope"');
-      // Deliberately the RESOURCE scopes, not the challenge scope: RFC 6750 `scope` names what the
-      // resource requires, and offline_access is not one of those. If this ever needs offline_access
-      // added, the baseline auth gate has been widened and MCP is accepting a token that grants no
-      // resource access.
-      expect(result.response.headers.get("WWW-Authenticate")).toContain(
-        'scope="surveys:read surveys:write workflows:read workflows:write feedbackRecords:read feedbackRecords:write responses:read responses:write dashboards:read dashboards:write knowledgeGraphs:read knowledgeGraphs:write audience:read audience:write organization:read organization:write"'
-      );
-    }
+    assert.isFalse(result.ok);
+    expect(result.response.status).toBe(403);
+    expect(result.response.headers.get("WWW-Authenticate")).toContain('error="insufficient_scope"');
+    // Deliberately the RESOURCE scopes, not the challenge scope: RFC 6750 `scope` names what the
+    // resource requires, and offline_access is not one of those. If this ever needs offline_access
+    // added, the baseline auth gate has been widened and MCP is accepting a token that grants no
+    // resource access.
+    expect(result.response.headers.get("WWW-Authenticate")).toContain(
+      'scope="surveys:read surveys:write workflows:read workflows:write feedbackRecords:read feedbackRecords:write responses:read responses:write dashboards:read dashboards:write knowledgeGraphs:read knowledgeGraphs:write audience:read audience:write organization:read organization:write"'
+    );
     expect(applyRateLimit).not.toHaveBeenCalled();
   });
 
@@ -74,11 +72,9 @@ describe("authenticateMcpRequest", () => {
       })
     );
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.response.status).toBe(403);
-      expect(result.response.headers.get("WWW-Authenticate")).toContain('error="insufficient_scope"');
-    }
+    assert.isFalse(result.ok);
+    expect(result.response.status).toBe(403);
+    expect(result.response.headers.get("WWW-Authenticate")).toContain('error="insufficient_scope"');
   });
 
   // Any single resource scope is enough to authenticate: a feedbackRecords-only grant is a legitimate
@@ -101,10 +97,8 @@ describe("authenticateMcpRequest", () => {
         })
       );
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.authInfo.scopes).toEqual([scope]);
-      }
+      assert.isTrue(result.ok);
+      expect(result.authInfo.scopes).toEqual([scope]);
     }
   );
 
@@ -127,11 +121,9 @@ describe("authenticateMcpRequest", () => {
       })
     );
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.response.status).toBe(401);
-      expect(await result.response.json()).toMatchObject({ detail: "Invalid OAuth access token" });
-    }
+    assert.isFalse(result.ok);
+    expect(result.response.status).toBe(401);
+    expect(await result.response.json()).toMatchObject({ detail: "Invalid OAuth access token" });
     expect(applyRateLimit).not.toHaveBeenCalled();
   });
 
@@ -151,11 +143,9 @@ describe("authenticateMcpRequest", () => {
       })
     );
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.response.status).toBe(429);
-      expect(result.response.headers.get("Retry-After")).toBe("45");
-    }
+    assert.isFalse(result.ok);
+    expect(result.response.status).toBe(429);
+    expect(result.response.headers.get("Retry-After")).toBe("45");
   });
 
   test("rejects OAuth bearer tokens without a user subject", async () => {
@@ -172,13 +162,11 @@ describe("authenticateMcpRequest", () => {
       })
     );
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.response.status).toBe(401);
-      expect(await result.response.json()).toMatchObject({
-        detail: "User OAuth access token required",
-      });
-    }
+    assert.isFalse(result.ok);
+    expect(result.response.status).toBe(401);
+    expect(await result.response.json()).toMatchObject({
+      detail: "User OAuth access token required",
+    });
     expect(applyIPRateLimit).toHaveBeenCalledWith(expect.objectContaining({ namespace: "api:mcp:auth" }));
   });
 
@@ -194,22 +182,20 @@ describe("authenticateMcpRequest", () => {
       })
     );
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.response.status).toBe(401);
-      // Auth-params are comma-separated (RFC 9110 `#auth-param`), so a strict client parser can read
-      // `resource_metadata` out of the challenge instead of choking on the whole tail. What this case is
-      // really about is the metadata URL being built from the configured origin, so assert that plus the
-      // grammar — not the scope list, which is pinned from the real constant elsewhere.
-      const challenge = result.response.headers.get("WWW-Authenticate");
-      expect(challenge).toMatch(CHALLENGE_GRAMMAR);
-      expect(challenge).toContain(
-        'resource_metadata="https://app.example.com/.well-known/oauth-protected-resource/api/mcp"'
-      );
-      expect(await result.response.json()).toMatchObject({
-        detail: "Invalid OAuth access token",
-      });
-    }
+    assert.isFalse(result.ok);
+    expect(result.response.status).toBe(401);
+    // Auth-params are comma-separated (RFC 9110 `#auth-param`), so a strict client parser can read
+    // `resource_metadata` out of the challenge instead of choking on the whole tail. What this case is
+    // really about is the metadata URL being built from the configured origin, so assert that plus the
+    // grammar — not the scope list, which is pinned from the real constant elsewhere.
+    const challenge = result.response.headers.get("WWW-Authenticate");
+    expect(challenge).toMatch(CHALLENGE_GRAMMAR);
+    expect(challenge).toContain(
+      'resource_metadata="https://app.example.com/.well-known/oauth-protected-resource/api/mcp"'
+    );
+    expect(await result.response.json()).toMatchObject({
+      detail: "Invalid OAuth access token",
+    });
     expect(applyIPRateLimit).toHaveBeenCalledWith(expect.objectContaining({ namespace: "api:mcp:auth" }));
     expect(warnMock).toHaveBeenCalledWith(
       {
@@ -238,11 +224,9 @@ describe("authenticateMcpRequest", () => {
       })
     );
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.response.status).toBe(429);
-      expect(result.response.headers.get("Retry-After")).toBe("30");
-    }
+    assert.isFalse(result.ok);
+    expect(result.response.status).toBe(429);
+    expect(result.response.headers.get("Retry-After")).toBe("30");
     expect(applyRateLimit).toHaveBeenCalledWith(
       expect.objectContaining({ namespace: "api:v3" }),
       "oauth:user_1"

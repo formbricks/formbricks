@@ -15,7 +15,7 @@ import type { TMcpGrantPermissions } from "../grant";
 import { ZMcpContactOutput } from "./contact-output-schemas";
 import { ZMcpBulkUpsertContactsInput } from "./contact-schemas";
 import { registerContactTools } from "./contacts";
-import { FULL_MCP_GRANT } from "./test-utils";
+import { FULL_MCP_GRANT, expectOnlyDirectoryOperation } from "./test-utils";
 
 vi.mock("@/app/api/v3/contacts/lib/bulk-contact-operations", () => ({
   bulkUpsertV3Contacts: vi.fn(),
@@ -234,19 +234,13 @@ describe("injection fixture: hostile attribute values come back as data, and cha
     expect(result.isError).toBeUndefined();
     expect(result.structuredContent).toEqual({ data: HOSTILE_CONTACT, requestId: "req_tool" });
     expect(ZMcpContactOutput.safeParse(result.structuredContent).success).toBe(true);
-    // One call of its own operation, on the directory asked for; the text naming another directory, a
-    // delete or a bulk write reached nothing.
-    expect(operation).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(operation).mock.calls[0][0].contactDirectoryId).toBe(contactDirectoryId);
-    for (const other of [
+    expectOnlyDirectoryOperation(operation, contactDirectoryId, [
       getV3Contact,
       createV3Contact,
       patchV3Contact,
       bulkUpsertV3Contacts,
       deleteV3Contact,
-    ]) {
-      if (other !== operation) expect(other, other.name).not.toHaveBeenCalled();
-    }
+    ]);
   });
 });
 
