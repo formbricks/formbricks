@@ -81,7 +81,6 @@ The Hub wait container uses the app's `DATABASE_URL` to check migration markers
 after the migration Job is removed. Keep its mount even if Hub uses a separate
 database URL via `hub.existingSecret`. Set `hub.extraVolumeMounts` and
 `hub.migration.extraVolumeMounts` to match the CA path in Hub's own URL.
-The optional Hub embedding backfill Job also uses `hub.migration.extraVolumeMounts`.
 
 ## Before upgrading
 
@@ -97,6 +96,14 @@ still works and before changing the URL.
 
 Argo CD applies the chart-managed app Secret before its sync hooks. If an external
 Secret supplies the URL, ensure it has synced first.
+
+If an embedding backfill Job is using the old URL, let it finish before switching
+the URL, or stop it deliberately and account for the work it already enqueued.
+Retire that Job before launching another run. Job volume mounts are immutable,
+so set `hub.embeddingBackfill.extraVolumeMounts` to the CA mount from
+`hub.extraVolumes` and choose a new `hub.embeddingBackfill.runId` for the next run.
+The new ID starts a separate run. You can also use a Hub worker that already has
+the CA mounted to run the backfill manually.
 
 Permission-preparation Jobs outside Helm must mount the CA, set `NODE_EXTRA_CA_CERTS` to its path,
 and use `sslmode=verify-full` and `sslrootcert=/etc/database-ca/ca.pem` in the

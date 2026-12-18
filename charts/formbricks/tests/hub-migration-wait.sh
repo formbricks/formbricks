@@ -74,10 +74,18 @@ for template in hub-deployment.yaml hub-migration-job.yaml; do
   fi
 done
 
-backfill_with_ca="$(render hub-embedding-backfill-job.yaml "${hub_ca_args[@]}" \
-  --set hub.embeddings.enabled=true \
-  --set hub.embeddingBackfill.enabled=true \
-  --set hub.embeddingBackfill.runId=qa-private-ca)"
+backfill_args=(
+  --set hub.embeddings.enabled=true
+  --set hub.embeddingBackfill.enabled=true
+  --set hub.embeddingBackfill.runId=qa-private-ca
+)
+[[ "$(render hub-embedding-backfill-job.yaml "${backfill_args[@]}")" == \
+   "$(render hub-embedding-backfill-job.yaml "${backfill_args[@]}" "${hub_ca_args[@]}")" ]] ||
+  fail "Migration mounts must leave an existing embedding backfill Job unchanged"
+backfill_with_ca="$(render hub-embedding-backfill-job.yaml "${backfill_args[@]}" "${hub_ca_args[@]}" \
+  --set 'hub.embeddingBackfill.extraVolumeMounts[0].name=hub-database-ca' \
+  --set 'hub.embeddingBackfill.extraVolumeMounts[0].mountPath=/etc/hub-database-ca' \
+  --set 'hub.embeddingBackfill.extraVolumeMounts[0].readOnly=true')"
 grep -q 'mountPath: /etc/hub-database-ca' <<<"${backfill_with_ca}" || fail "Hub's backfill Job must mount its database CA"
 grep -q 'name: qa-hub-database-ca' <<<"${backfill_with_ca}" || fail "Expected the backfill CA ConfigMap volume"
 if grep -q 'qa-hub-runtime-pvc' <<<"${backfill_with_ca}"; then

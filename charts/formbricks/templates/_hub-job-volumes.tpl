@@ -1,11 +1,11 @@
 {{/* Keep standalone Hub Jobs independent of volumes mounted only by the running Hub pods. */}}
 {{- define "formbricks.hubJobVolumes" -}}
 {{- $mountedNames := dict -}}
-{{- range .Values.hub.migration.extraVolumeMounts -}}
+{{- range .mounts -}}
   {{- $_ := set $mountedNames .name true -}}
 {{- end -}}
 {{- $volumes := list -}}
-{{- range .Values.hub.extraVolumes -}}
+{{- range .volumes -}}
   {{- if hasKey $mountedNames .name -}}
     {{- $volumes = append $volumes . -}}
   {{- end -}}

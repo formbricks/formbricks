@@ -1620,6 +1620,8 @@ hub:
   # for each preview or enqueue run so upgrades never execute it implicitly.
   embeddingBackfill:
     enabled: false
+    # Mounts from hub.extraVolumes for this backfill run. Use a new runId when changing Pod settings.
+    extraVolumeMounts: []
     runId: ""
     taxonomy: false
     tenantId: ""
@@ -1637,7 +1639,7 @@ hub:
   # Upgrade migration job runs goose + river before Helm upgrades Hub resources.
   # Fresh installs run the same migrations through the Hub deployment init container.
   migration:
-    # Mounts from hub.extraVolumes for Hub migrations and the optional embedding backfill Job.
+    # Mounts from hub.extraVolumes for the Hub migration init container and pre-upgrade Job.
     extraVolumeMounts: []
     ttlSecondsAfterFinished: 300
     backoffLimit: 3
