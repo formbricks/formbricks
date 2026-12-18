@@ -8,7 +8,7 @@ vi.mock("./repository", () => ({
   runInCreativeTransaction: vi.fn(async (run: (tx: unknown) => Promise<unknown>) => run({})),
   lockDestinationSurvey: vi.fn(),
   lockCreativeRecord: vi.fn(),
-  updateCreativeLifecycleColumns: vi.fn(async () => ({ id: CREATIVE_ID })),
+  updateCreativeLifecycleColumns: vi.fn(() => Promise.resolve({ id: CREATIVE_ID })),
 }));
 vi.mock("./creative-references", () => ({ getDestinationPopupIssue: vi.fn() }));
 // A banner's state is only its Destination here: the restore rules read nothing else of it.
@@ -47,8 +47,8 @@ describe("restoreCreative: an opener's Pop-up", () => {
 
   test("rechecks a Pop-up the opener was relinked to before its lock, and unlinks it when archived", async () => {
     vi.mocked(lockCreativeRecord).mockResolvedValue(archivedOpener("popup-b"));
-    vi.mocked(getDestinationPopupIssue).mockImplementation(async (_tx, popupId) =>
-      popupId === "popup-b" ? "archived" : null
+    vi.mocked(getDestinationPopupIssue).mockImplementation((_tx, popupId) =>
+      Promise.resolve(popupId === "popup-b" ? "archived" : null)
     );
 
     await restoreCreative(CREATIVE_ID, WORKSPACE_ID, null, "popup-a");

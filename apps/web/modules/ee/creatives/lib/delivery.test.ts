@@ -16,7 +16,9 @@ import { toStoredPopupContent } from "./popup";
 
 vi.mock("server-only", () => ({}));
 vi.mock("./visitor-labels", () => ({
-  getBannerLabels: vi.fn(async () => ({ "en-US": { siteNotice: "Site notice", dismiss: "Dismiss" } })),
+  getBannerLabels: vi.fn(() =>
+    Promise.resolve({ "en-US": { siteNotice: "Site notice", dismiss: "Dismiss" } })
+  ),
 }));
 vi.mock("@formbricks/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn() } }));
 

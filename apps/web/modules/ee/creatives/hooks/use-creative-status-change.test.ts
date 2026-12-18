@@ -23,7 +23,7 @@ const openers = vi.hoisted(() => ({ list: [] as unknown[] }));
 vi.mock("../lib/popup-opener-api", () => ({
   popupOpenersQuery: ({ popupId }: { popupId: string }) => ({
     queryKey: ["popupOpeners", popupId],
-    queryFn: async () => openers.list,
+    queryFn: () => Promise.resolve(openers.list),
   }),
 }));
 

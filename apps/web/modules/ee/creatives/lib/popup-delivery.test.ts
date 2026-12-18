@@ -15,18 +15,22 @@ import {
 vi.mock("server-only", () => ({}));
 vi.mock("@formbricks/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn() } }));
 vi.mock("./visitor-labels", () => ({
-  getPopupLabels: vi.fn(async (codes: string[]) => ({
-    close: Object.fromEntries(codes.map((code) => [code, `Close (${code})`])),
-  })),
+  getPopupLabels: vi.fn((codes: string[]) =>
+    Promise.resolve({ close: Object.fromEntries(codes.map((code) => [code, `Close (${code})`])) })
+  ),
 }));
 vi.mock("./custom-css", () => ({
-  compileCreativeCustomCss: vi.fn(async () => ({ light: ".fb-creative-popup{color:red!important}" })),
+  compileCreativeCustomCss: vi.fn(() =>
+    Promise.resolve({ light: ".fb-creative-popup{color:red!important}" })
+  ),
 }));
 vi.mock("@/modules/survey/link/lib/respondent-custom-css", () => ({
-  resolveRespondentCustomCss: vi.fn(async ({ kits }: { kits: { id: string }[] }) => ({
-    surveys: new Map(),
-    kits: new Map(kits.map(({ id }) => [id, { light: `#fbjs .${id}{}` }])),
-  })),
+  resolveRespondentCustomCss: vi.fn(({ kits }: { kits: { id: string }[] }) =>
+    Promise.resolve({
+      surveys: new Map(),
+      kits: new Map(kits.map(({ id }) => [id, { light: `#fbjs .${id}{}` }])),
+    })
+  ),
 }));
 vi.mock("@/modules/storage/utils", () => ({
   resolveStorageUrl: (url: string) =>

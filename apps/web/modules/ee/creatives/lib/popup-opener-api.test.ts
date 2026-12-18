@@ -14,13 +14,13 @@ const opener = (index: number) => ({
 /** `GET /api/v3/creatives?popupId=` as the API pages it: `limit` a page, a cursor while more follow. */
 const serveOpeners = (total: number, { endless = false } = {}) => {
   const openers = Array.from({ length: total }, (_, index) => opener(index));
-  const fetchMock = vi.fn(async (url: string) => {
+  const fetchMock = vi.fn((url: string) => {
     const params = new URL(url, "http://localhost").searchParams;
     const start = Number(params.get("cursor") ?? 0);
     const limit = Number(params.get("limit"));
     const end = start + limit;
     const nextCursor = endless || end < total ? String(end) : null;
-    return Response.json({ data: openers.slice(start, end), meta: { limit, nextCursor } });
+    return Promise.resolve(Response.json({ data: openers.slice(start, end), meta: { limit, nextCursor } }));
   });
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
@@ -58,10 +58,12 @@ describe("listPopupOpeners", () => {
 
 describe("readPopupStatuses", () => {
   test("reads each Pop-up's status now, over the one the editor knew", async () => {
-    const fetchMock = vi.fn(async (url: string) =>
-      url.endsWith("/stored")
-        ? Response.json({ data: { id: "stored", displayStatus: "active" } })
-        : Response.json({ data: { id: "picked", displayStatus: "paused" } })
+    const fetchMock = vi.fn((url: string) =>
+      Promise.resolve(
+        url.endsWith("/stored")
+          ? Response.json({ data: { id: "stored", displayStatus: "active" } })
+          : Response.json({ data: { id: "picked", displayStatus: "paused" } })
+      )
     );
     vi.stubGlobal("fetch", fetchMock);
     const statuses = await readPopupStatuses(new QueryClient(), ["stored", "picked", "stored"]);
@@ -78,10 +80,12 @@ describe("readPopupStatuses", () => {
   test("rejects when any read fails, so the Save stops instead of using an old status", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () =>
-        Response.json(
-          { title: "Not Found", status: 404, code: "not_found", detail: "Gone" },
-          { status: 404, headers: { "Content-Type": "application/problem+json" } }
+      vi.fn(() =>
+        Promise.resolve(
+          Response.json(
+            { title: "Not Found", status: 404, code: "not_found", detail: "Gone" },
+            { status: 404, headers: { "Content-Type": "application/problem+json" } }
+          )
         )
       )
     );

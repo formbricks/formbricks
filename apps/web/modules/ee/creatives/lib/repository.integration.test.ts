@@ -373,11 +373,13 @@ describe("Pop-ups", () => {
       creativeId: created.id,
       workspaceId,
       surveyIdToLink: pausedSurvey.id,
-      plan: async (current) =>
-        popupState(pausedSurvey.id, {
-          styling: current.styling,
-          distribution: { ...current.distribution, delaySeconds: 10 },
-        } as Partial<TCreativeState>),
+      plan: (current) =>
+        Promise.resolve(
+          popupState(pausedSurvey.id, {
+            styling: current.styling,
+            distribution: { ...current.distribution, delaySeconds: 10 },
+          } as Partial<TCreativeState>)
+        ),
     });
     const afterPatch = await readColumns(created.id);
     expect(afterPatch).toMatchObject({

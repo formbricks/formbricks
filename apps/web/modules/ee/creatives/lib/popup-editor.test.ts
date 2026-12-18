@@ -398,8 +398,8 @@ describe("createPopupUploadTracker", () => {
 
   test("lands an upload that is its target's latest, whatever other targets upload", async () => {
     const uploads = createPopupUploadTracker();
-    const image = await uploads.track("image-1", async () => ({ url: "/storage/ws/public/a.png" }));
-    await uploads.track("section-1", async () => ({ url: "/storage/ws/public/b.png" }));
+    const image = await uploads.track("image-1", () => Promise.resolve({ url: "/storage/ws/public/a.png" }));
+    await uploads.track("section-1", () => Promise.resolve({ url: "/storage/ws/public/b.png" }));
 
     expect(uploads.accepts("image-1", image.url)).toBe(true);
     // A file no tracked upload returned (a removal passes none) is never held back.
