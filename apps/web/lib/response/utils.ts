@@ -455,14 +455,14 @@ export const getResponsesJson = (
         Timestamp: getFormattedDateTimeString(response.createdAt, timeZone),
         Finished: response.finished ? "Yes" : "No",
         "Survey ID": response.surveyId,
-        "Formbricks ID (internal)": response.contact?.id || "",
-        "User ID": response.contact?.userId || "",
+        "Formbricks ID (internal)": response.contact?.id ?? "",
+        "User ID": response.contact?.userId ?? "",
         Tags: response.tags.map((tag) => tag.name).join(", "),
       })
     );
 
     if (isQuotasAllowed) {
-      jsonData[idx]["Quotas"] = response.quotas?.map((quota) => quota.name).join(", ") || "";
+      jsonData[idx]["Quotas"] = response.quotas?.map((quota) => quota.name).join(", ") ?? "";
     }
 
     // Reserved fields, through the same projection recall/logic read (coercion to the declared
@@ -505,6 +505,7 @@ export const getResponsesJson = (
 
         // Set the option IDs using the reusable function
         if (elementHeadline[1]) {
+          // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty language reads as the default
           const choiceIds = extractChoiceIdsFromResponse(answer, element, response.language || "default");
           jsonData[idx][elementHeadline[1]] = choiceIds.join(", ");
         }
@@ -523,7 +524,7 @@ export const getResponsesJson = (
     });
 
     userAttributes.forEach((attribute) => {
-      jsonData[idx][`person.${attribute}`] = response.contactAttributes?.[attribute] || "";
+      jsonData[idx][`person.${attribute}`] = response.contactAttributes?.[attribute] ?? "";
     });
 
     // Hidden fields, keyed by the same labels `extractSurveyDetails` put in the header row — derived

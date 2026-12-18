@@ -1,6 +1,7 @@
 import "server-only";
 import { cache as reactCache } from "react";
 import { prisma } from "@formbricks/database";
+import { isTransactionConflictError } from "@formbricks/database/errors";
 import { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { ZOptionalNumber, ZString } from "@formbricks/types/common";
@@ -13,7 +14,6 @@ import { reconcileTeamWorkspaceRelationships } from "@/lib/authzed/team-workspac
 import { ITEMS_PER_PAGE } from "@/lib/constants";
 import { hasOnlyDashboardViewerRoles } from "@/lib/membership/dashboard-viewer";
 import { lockUserActiveState } from "@/lib/user/reactivation";
-import { isTransactionConflictError } from "@/lib/utils/prisma-error";
 import { validateInputs } from "@/lib/utils/validate";
 import { finishRevokedMcpGrants, revokeAllUserOAuthGrants } from "@/modules/auth/lib/mcp-grant-revocation";
 import { TOrganizationMember } from "@/modules/ee/teams/team-list/types/team";

@@ -201,7 +201,7 @@ describe("brand kit settings", () => {
       data: Array.from({ length: BRAND_KIT_ORGANIZATION_LIMIT }, (_, index) => ({
         name: `Kit ${index}`,
         organizationId,
-        styling: {},
+        styling: { allowStyleOverwrite: true },
       })),
     });
 

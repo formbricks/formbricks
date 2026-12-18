@@ -1,5 +1,4 @@
 import "server-only";
-import { parse } from "csv-parse/sync";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
 import {
   CSV_AT_LEAST_ONE_ROW_ERROR_CODE,
@@ -9,8 +8,8 @@ import {
   CSV_INCONSISTENT_COLUMNS_ERROR_CODE,
   CSV_MAX_RECORDS_ERROR_CODE,
   CSV_PARSE_ERROR_CODE,
-  FEEDBACK_CSV_PARSE_OPTIONS,
   MAX_CSV_VALUES,
+  type TFeedbackCSVData,
   validateCsvRows,
 } from "@/modules/ee/unify-feedback/sources/types";
 import type { TImportResult } from "./import";
@@ -55,27 +54,24 @@ const assertValidCsvFile = (file: File): void => {
   }
 };
 
-const assertValidCsvRows = (rows: Record<string, string>[]): void => {
-  const issue = validateCsvRows(rows);
-  if (issue) {
-    const { code, ...options } = issue;
-    throw new CsvImportValidationError(code, options);
-  }
-};
-
-export const parseCsvImportFile = async (file: File): Promise<Record<string, string>[]> => {
+export const parseCsvImportFile = async (file: File): Promise<TFeedbackCSVData> => {
   assertValidCsvFile(file);
+  const { parseFeedbackCsv } = await import("@/modules/ee/unify-feedback/sources/parse-feedback-csv");
 
-  let rows: Record<string, string>[];
+  let data: TFeedbackCSVData;
   try {
-    rows = parse(await file.text(), FEEDBACK_CSV_PARSE_OPTIONS);
+    data = parseFeedbackCsv(await file.text());
   } catch {
     throw new CsvImportValidationError(CSV_PARSE_ERROR_CODE);
   }
 
-  assertValidCsvRows(rows);
+  const issue = validateCsvRows(data);
+  if (issue) {
+    const { code, ...options } = issue;
+    throw new CsvImportValidationError(code, options);
+  }
 
-  return rows;
+  return data;
 };
 
 export const importCsvFile = async ({
@@ -87,7 +83,7 @@ export const importCsvFile = async ({
   workspaceId: string;
   file: File;
 }): Promise<TImportResult> => {
-  const csvRows = await parseCsvImportFile(file);
+  const csvData = await parseCsvImportFile(file);
   const [{ importCsvData }, { getFeedbackSourceWithMappingsById, updateFeedbackSource }] = await Promise.all([
     import("./csv-import"),
     import("./service"),
@@ -98,7 +94,7 @@ export const importCsvFile = async ({
     throw new ResourceNotFoundError("FeedbackSource", feedbackSourceId);
   }
 
-  const result = await importCsvData(feedbackSource, csvRows);
+  const result = await importCsvData(feedbackSource, csvData);
 
   if (result.successes > 0) {
     await updateFeedbackSource(feedbackSourceId, workspaceId, {

@@ -8,7 +8,7 @@ import {
 } from "./mcp-oauth-dcr-test-utils";
 
 // As in mcp-oauth-dcr.test.ts: env-dependent URLs pinned, and the grant claim (PostgreSQL) stubbed.
-vi.mock("./mcp-grant-token-claim", () => ({ mcpGrantAccessTokenClaims: vi.fn(async () => ({})) }));
+vi.mock("./mcp-grant-token-claim", () => ({ mcpGrantAccessTokenClaims: vi.fn(() => Promise.resolve({})) }));
 vi.mock("@/lib/env", () => ({
   env: {
     WEBAPP_URL: "http://localhost:3000",

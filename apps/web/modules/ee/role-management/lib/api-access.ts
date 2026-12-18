@@ -2,10 +2,8 @@ import "server-only";
 import { OperationNotAllowedError, ResourceNotFoundError, ValidationError } from "@formbricks/types/errors";
 import type { TOrganizationRole } from "@formbricks/types/memberships";
 import { problemBadRequest, problemForbidden } from "@/app/api/v3/lib/response";
-import {
-  assertCanAssignRole,
-  checkRoleManagementPermission,
-} from "@/modules/ee/role-management/lib/permission";
+import { assertCanAssignRole } from "@/lib/membership/role-assignment";
+import { checkRoleManagementPermission } from "@/modules/ee/role-management/lib/permission";
 
 export const ROLE_MANAGEMENT_NOT_ALLOWED_DETAIL = "Role management is not allowed for this organization";
 

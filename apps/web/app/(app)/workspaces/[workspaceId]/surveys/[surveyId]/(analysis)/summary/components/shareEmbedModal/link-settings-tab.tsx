@@ -51,9 +51,9 @@ export const LinkSettingsTab = ({ isReadOnly, locale, isStorageConfigured }: Lin
   const hasMultipleLanguages = enabledLanguages.length > 1;
 
   // Set default language - use 'default' if no multi-language is set up
-  const defaultLanguageCode = hasMultipleLanguages
-    ? survey.languages.find((lang) => lang.default)?.language.code || "default"
-    : "default";
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty language code reads as the default
+  const surveyDefaultLanguageCode = survey.languages.find((lang) => lang.default)?.language.code || "default";
+  const defaultLanguageCode = hasMultipleLanguages ? surveyDefaultLanguageCode : "default";
 
   const languageCodes = useMemo(() => extractLanguageCodes(survey.languages), [survey.languages]);
 
@@ -72,9 +72,9 @@ export const LinkSettingsTab = ({ isReadOnly, locale, isStorageConfigured }: Lin
     };
 
     return {
-      title: metadata.title || createI18nString("", languageCodes),
-      description: metadata.description || createI18nString("", languageCodes),
-      ogImage: metadata.ogImage || "",
+      title: metadata.title ?? createI18nString("", languageCodes),
+      description: metadata.description ?? createI18nString("", languageCodes),
+      ogImage: metadata.ogImage ?? "",
     };
   }, [survey.metadata, languageCodes]);
 
@@ -124,6 +124,7 @@ export const LinkSettingsTab = ({ isReadOnly, locale, isStorageConfigured }: Lin
     const updatedSurveyMetadata: TSurveyMetadata = {
       title: updatedTitle,
       description: updatedDescription,
+      // eslint-disable-next-line typescript/prefer-nullish-coalescing -- a cleared image field stores no image
       ogImage: data.ogImage || undefined,
     };
 

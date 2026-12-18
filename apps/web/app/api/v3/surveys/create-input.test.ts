@@ -168,15 +168,29 @@ describe("getV3SurveyCreateInputInvalidParamsForDocument (ENG-7508)", () => {
     ]);
   });
 
-  test("reports a CTA buttonUrl scheme the create refuses", () => {
-    const document = parse([{ name: "Block", elements: [cta("tel:+123456789")] }]);
+  test.each([
+    "https://example.com",
+    "http://example.com/docs",
+    "mailto:support@example.com",
+    "tel:+123456789",
+  ])("accepts the formatted CTA buttonUrl %s the create accepts", (buttonUrl) => {
+    const document = parse([{ name: "Block", elements: [cta(buttonUrl)] }]);
+
+    expect(getV3SurveyCreateInputInvalidParamsForDocument(document)).toEqual([]);
+  });
+
+  // Routes reject a malformed CTA URL earlier in `validateV3SurveyDocument` (see create.test.ts and
+  // operations.test.ts); this pins that the write schema itself refuses it too, with the element
+  // location prefix `surveyRefinement` adds.
+  test("reports a malformed CTA buttonUrl the write schema refuses", () => {
+    const document = parse([{ name: "Block", elements: [cta("tel:call-us")] }]);
 
     const invalidParams = getV3SurveyCreateInputInvalidParamsForDocument(document);
 
     expect(invalidParams).toEqual([
       expect.objectContaining({
         name: "blocks.0.elements.0.buttonUrl",
-        reason: "Element 1 in block 1: URL must start with https:// or mailto:",
+        reason: "Element 1 in block 1: tel: link must include a valid phone number",
       }),
     ]);
     // No `code`: the write schema reports both through the refinement, as the create's 422 does.

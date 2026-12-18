@@ -1065,9 +1065,19 @@ test.describe("Publishing a survey with errors", () => {
     const headline = page.locator('[data-issue-field$=":headline"] .editor-input').first();
     const badge = page.getByRole("button", { name: helper.EDITOR_ERRORS_BADGE_NAME });
     const activate = page.getByRole("button", { name: "Activate", exact: true });
+    const seededHeadline = "What would you like to know?";
+    const previewHeadline = page
+      .getByTestId("fb__surveys__auto-close-wrapper-test")
+      .getByText(seededHeadline);
 
-    await test.step("a survey with no errors shows no badge", async () => {
-      await expect(headline).toBeVisible();
+    await test.step("the editor and its preview show the survey, with no badge", async () => {
+      // ENG-8246: the preview renders only once its renderer script has loaded, which can finish after the
+      // fill below. Until then the old headline is absent from it, so the next step's wait for it to go would
+      // pass at once, and Activate would be clicked before the edit reached the survey and check the unedited
+      // one. The editor wait is the same guard `fillRichTextEditor` has: it loads its text after it mounts,
+      // and a fill that lands before that is overwritten.
+      await expect(headline).toHaveText(seededHeadline);
+      await expect(previewHeadline).toBeVisible();
       await expect(badge).toBeHidden();
     });
 
@@ -1076,9 +1086,7 @@ test.describe("Publishing a survey with errors", () => {
       // The live preview re-renders after the edit, and may move focus to its own first control when it is
       // done. Waiting for it to show the empty headline settles that before anything below is clicked, and
       // the editor reads the survey as it was when the edit settled.
-      await expect(
-        page.getByTestId("fb__surveys__auto-close-wrapper-test").getByText("What would you like to know?")
-      ).toBeHidden();
+      await expect(previewHeadline).toBeHidden();
 
       // Nothing is flagged before an attempt: errors show only after a refused Activate.
       await expect(badge).toBeHidden();

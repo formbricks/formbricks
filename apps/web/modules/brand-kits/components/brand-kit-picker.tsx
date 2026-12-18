@@ -66,7 +66,7 @@ export const BrandKitPicker = ({
               </div>
             </div>
             <div className="flex items-center gap-2 p-3">
-              <RadioGroupItem value={kit.id} id={itemId} />
+              <RadioGroupItem value={kit.id} id={itemId} className="shrink-0" />
               {kit.logo?.url && (
                 // eslint-disable-next-line @next/next/no-img-element -- user-uploaded logos, any host
                 <img src={kit.logo.url} alt="" className="h-4 w-auto max-w-16 object-contain" />

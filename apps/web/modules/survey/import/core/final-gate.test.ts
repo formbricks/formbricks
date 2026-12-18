@@ -1,4 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
+import { getV3SurveyCreateInputInvalidParamsForDocument } from "@/app/api/v3/surveys/create-input";
 import { prepareV3SurveyCreateInput } from "@/app/api/v3/surveys/prepare";
 import type { TSurveyImportDraft } from "./draft";
 import { checkImportDraft, checkImportDraftInSlices, elementsAtFault } from "./final-gate";
@@ -28,9 +29,62 @@ const openText = (id: string, headline: string) => ({
   charLimit: { enabled: false },
 });
 
+const translatedDraft = (firstLabel: Record<string, string>) =>
+  draft(
+    [
+      {
+        id: "q1",
+        type: "multipleChoiceSingle",
+        headline: { "en-US": "Pick", "fr-FR": "Choisir" },
+        required: false,
+        isDraft: true,
+        choices: [
+          { id: "a", label: firstLabel },
+          { id: "b", label: { "en-US": "Blue", "fr-FR": "Bleu" } },
+        ],
+        shuffleOption: "none",
+        displayType: "list",
+      },
+    ],
+    {
+      languages: [
+        { code: "en-US", default: true, enabled: true },
+        { code: "fr-FR", default: false, enabled: true },
+      ],
+    }
+  );
+
 describe("checkImportDraft", () => {
   test("accepts a draft the create accepts", () => {
     expect(checkImportDraft(draft([openText("q1", "Hello")]))).toEqual([]);
+  });
+
+  test("accepts an empty choice translation in an enabled language on an import draft", async () => {
+    const document = translatedDraft({ "en-US": "Red", "fr-FR": "" });
+
+    expect(checkImportDraft(document)).toEqual([]);
+    expect(await checkImportDraftInSlices(document, async () => undefined)).toEqual([]);
+  });
+
+  test("still requires default text, locale keys and unique translated choices", () => {
+    expect(checkImportDraft(translatedDraft({ "en-US": "", "fr-FR": "Rouge" }))).toMatchObject([
+      { name: "blocks.0.elements.0.choices.0" },
+    ]);
+    expect(checkImportDraft(translatedDraft({ "en-US": "Red" }))).toMatchObject([
+      { code: "missing_translation" },
+    ]);
+    expect(checkImportDraft(translatedDraft({ "en-US": "Red", "fr-FR": "Bleu" }))).toMatchObject([
+      { name: "blocks.0.elements.0.choices" },
+    ]);
+  });
+
+  test("keeps the regular v3 create check strict for the same draft", () => {
+    const result = prepareV3SurveyCreateInput(translatedDraft({ "en-US": "Red", "fr-FR": "" }));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(getV3SurveyCreateInputInvalidParamsForDocument(result.document)).toMatchObject([
+      { name: "blocks.0.elements.0.choices.0" },
+    ]);
   });
 
   test("refuses duplicate choice labels, which the create's preparation alone lets through", () => {

@@ -1,6 +1,8 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
+import { isPrismaKnownRequestError, isUniqueConstraintError } from "@formbricks/database/errors";
 import { Prisma } from "@formbricks/database/prisma";
+import { PrismaErrorType } from "@formbricks/database/types/error";
 import { InvalidInputError, ResourceNotFoundError } from "@formbricks/types/errors";
 import type { TBaseFilters } from "@formbricks/types/segment";
 import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context";
@@ -11,9 +13,9 @@ import {
 } from "@/modules/ee/contacts/lib/contact-directory";
 import { assertActorCanTargetWithSegment } from "@/modules/ee/contacts/segments/lib/access";
 import { lockSegmentFilterAttributeKeys } from "@/modules/ee/contacts/segments/lib/attribute-key-use";
-import { collectNestedSegmentIds } from "@/modules/ee/contacts/segments/lib/helper";
 import { PRIVATE_SEGMENT_NESTED_ELSEWHERE_MESSAGE } from "@/modules/ee/contacts/segments/lib/segment-errors";
 import { privateSegmentKey } from "@/modules/ee/contacts/segments/lib/segment-scope";
+import { lockSavedSegmentTarget } from "@/modules/ee/contacts/segments/lib/segment-target-lock";
 import { isNestedByAnotherSegment } from "@/modules/ee/contacts/segments/lib/segments";
 import { V3SurveyReferenceValidationError } from "./reference-validation";
 import type { TV3SurveyTargetingFilters } from "./schemas";
@@ -157,8 +159,11 @@ export async function detachV3SurveyToOwnSegment(
   } catch (error) {
     // Another write took the key since the read: a concurrent detach created it, or a survey linked it.
     if (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      (error.code === "P2002" || error.code === "P2025")
+      isPrismaKnownRequestError(
+        error,
+        PrismaErrorType.UniqueConstraintViolation,
+        PrismaErrorType.RecordNotFound
+      )
     ) {
       throw new V3SurveyTargetingChangedError();
     }
@@ -209,7 +214,7 @@ export async function moveV3SurveyOwnSegment(
   } catch (error) {
     // A private segment keyed by the survey's id already sits in the new directory: lasting, so not a
     // "changed concurrently" 409 a retry would clear.
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+    if (isUniqueConstraintError(error)) {
       throw ownSegmentRefusal(OWN_SEGMENT_TAKEN_IN_DIRECTORY_MESSAGE);
     }
     throw error;
@@ -294,45 +299,11 @@ export async function assertV3SurveySegmentTarget({
   return { directoryId };
 }
 
-type TLockedSegment = { id: string; filters: TBaseFilters };
-
 /**
- * Holds `FOR SHARE` the segments of `directoryId` that `filters` nests, and those they nest in turn, one
- * level at a time (a parent before its children, each level in id order), so none of them changes or goes
- * until the commit: a segment write locks its row `FOR UPDATE` and waits. A segment reached twice is locked
- * once, so a cycle ends.
- */
-const lockNestedSegmentsForShare = async (
-  tx: Prisma.TransactionClient,
-  directoryId: string,
-  root: TLockedSegment
-): Promise<void> => {
-  const reached = new Set([root.id]);
-  let level = [root];
-  while (level.length > 0) {
-    const next = [
-      ...new Set(level.flatMap((segment) => [...collectNestedSegmentIds(segment.filters)])),
-    ].filter((id) => !reached.has(id));
-    if (next.length === 0) return;
-    for (const id of next) reached.add(id);
-    level = await tx.$queryRaw<TLockedSegment[]>`
-      SELECT "id", "filters" FROM "Segment"
-      WHERE "id" = ANY(${next}::text[]) AND "directoryId" = ${directoryId}
-      ORDER BY "id"
-      FOR SHARE`;
-  }
-};
-
-/**
- * ENG-7746: inside the write's transaction, holds the workspace on the directory the checks used, the
- * segment as a shared segment of it, and every segment its filters nest (`FOR SHARE`), until the survey is
- * connected; then repeats the caller's visibility check on the filters as locked. An unlink of the
- * workspace, a delete of the segment, or an edit of its filters or of a segment they nest, waits for the
- * commit; one that landed since the checks refuses the write the same way (a filter edit that now reads a
- * survey hidden from the caller: the 422 the checks give). The re-check reads through the pool, not `tx`:
- * the rows it reads are the ones held here, so no write can change them before the commit.
- *
- * A segment write that locks this segment and then one nesting it can deadlock with this; that is a 409.
+ * ENG-7746: inside the write's transaction, the locks and re-check of {@link lockSavedSegmentTarget}, the
+ * ones "Load segment" in the app takes too (ENG-7798), with each refusal the 422 the checks give on
+ * `targeting.segmentId`. A segment write that locks this segment and then one nesting it can deadlock with
+ * this; that is a 409.
  */
 export async function lockV3SurveySegmentTarget(
   tx: Prisma.TransactionClient,
@@ -343,25 +314,11 @@ export async function lockV3SurveySegmentTarget(
     actor,
   }: { workspaceId: string; segmentId: string; directoryId: string; actor: TSurveyActorContext }
 ): Promise<void> {
-  const directory = await lockWorkspaceDirectory(tx, workspaceId);
   try {
-    const [segment] =
-      directory?.id === directoryId
-        ? await tx.$queryRaw<TLockedSegment[]>`
-            SELECT "id", "filters" FROM "Segment"
-            WHERE "id" = ${segmentId} AND "directoryId" = ${directoryId} AND "isPrivate" = false
-            FOR SHARE`
-        : [];
-    if (!segment) throw segmentNotInDirectory(segmentId);
-    await lockNestedSegmentsForShare(tx, directoryId, segment);
-    // Through the transaction: the rows are the ones it holds, so no second pool connection is needed.
-    await assertActorMayTargetWith(
-      actor,
-      { id: segment.id, isPrivate: false, filters: segment.filters, surveys: [] },
-      workspaceId,
-      tx
-    );
+    await lockSavedSegmentTarget(tx, { workspaceId, segmentId, directoryId, actor });
   } catch (error) {
+    if (error instanceof ResourceNotFoundError) throw segmentNotInDirectory(segmentId);
+    if (error instanceof InvalidInputError) throw segmentTargetIssue(segmentId, error.message);
     if (isDeadlockError(error)) throw new V3SurveyTargetingChangedError();
     throw error;
   }

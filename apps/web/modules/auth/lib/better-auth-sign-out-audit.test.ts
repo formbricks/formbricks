@@ -1,3 +1,4 @@
+import { createSecondaryStorageMock } from "./__mocks__/secondary-storage.mock";
 import { betterAuth } from "better-auth";
 import { memoryAdapter } from "better-auth/adapters/memory";
 import { twoFactor } from "better-auth/plugins";
@@ -25,30 +26,6 @@ const EMAIL = "ada@example.com";
 const PASSWORD = "Passw0rd!long";
 const USER_AGENT = "sign-out-audit-test";
 
-/** Redis as production configures it (`auth.ts`): sessions in secondary storage, mirrored to the database. */
-const memorySecondaryStorage = () => {
-  const store = new Map<string, string>();
-  return {
-    get: async (key: string) => store.get(key) ?? null,
-    set: async (key: string, value: string) => {
-      store.set(key, value);
-    },
-    delete: async (key: string) => {
-      store.delete(key);
-    },
-    getAndDelete: async (key: string) => {
-      const value = store.get(key) ?? null;
-      store.delete(key);
-      return value;
-    },
-    increment: async (key: string) => {
-      const next = Number(store.get(key) ?? 0) + 1;
-      store.set(key, String(next));
-      return next;
-    },
-  };
-};
-
 const buildAuth = ({ withSecondaryStorage = false }: { withSecondaryStorage?: boolean } = {}) => {
   const db: Record<string, Record<string, unknown>[]> = {
     user: [],
@@ -66,13 +43,14 @@ const buildAuth = ({ withSecondaryStorage = false }: { withSecondaryStorage?: bo
     secret: "sign-out-audit-test-secret-0123456789abcdef",
     database: memoryAdapter(db),
     ...(withSecondaryStorage
-      ? { secondaryStorage: memorySecondaryStorage(), session: { storeSessionInDatabase: true } }
+      ? { secondaryStorage: createSecondaryStorageMock().storage, session: { storeSessionInDatabase: true } }
       : {}),
     emailAndPassword: {
       enabled: true,
       revokeSessionsOnPasswordReset: true,
-      sendResetPassword: async ({ token }) => {
+      sendResetPassword: ({ token }) => {
         resetTokens.push(token);
+        return Promise.resolve();
       },
     },
     plugins: [twoFactor()],

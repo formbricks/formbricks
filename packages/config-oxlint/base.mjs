@@ -80,7 +80,6 @@ const categoryRulesOff = {
     // Backlogs (ENG-7329).
     "typescript/no-unsafe-type-assertion": "off", // 7,059
     "vitest/require-mock-type-parameters": "off", // 6,910
-    "vitest/no-conditional-expect": "off", // 1,051
     "typescript/no-unsafe-enum-assignment": "off", // 86
     // Removing a template or a `=== true` trusts the static type at runtime boundaries, so each
     // site needs a look rather than the autofix (27, 22).
@@ -166,6 +165,22 @@ const ASSERTION_HELPERS = [
  * Turbo checks + test conventions + oxlint's correctness and suspicious categories + Sonar parity.
  * Every tier composes this first.
  */
+/*
+ * `@prisma/client` and `.prisma/client` are off limits outside `packages/database`. Every
+ * `instanceof Prisma.PrismaClientKnownRequestError` guard (`@formbricks/database/errors`) is only sound
+ * while the whole monorepo shares the one error class that `@formbricks/database/prisma` re-exports: a
+ * stray import resolves a second copy, and every guard then answers `false` for errors the real client
+ * threw (the duplicate-client `instanceof` hazard, prisma/prisma#17945).
+ *
+ * `no-restricted-imports` options are replaced, not merged, by a later override of the same rule, so
+ * every override that sets the rule has to carry this pattern too.
+ */
+export const prismaClientRestriction = {
+  group: ["@prisma/client", "@prisma/client/**", ".prisma/client", ".prisma/client/**"],
+  message:
+    "Import Prisma from @formbricks/database/prisma (client, types, errors) so the whole monorepo shares one error class; the guards in @formbricks/database/errors rely on it.",
+};
+
 export const base = compose(
   commonIgnores,
   {
@@ -206,6 +221,7 @@ export const base = compose(
       ],
       // A table-driven or wrapped test takes its title from a variable, which the rule cannot type.
       "vitest/valid-title": ["error", { allowArguments: true }],
+      "no-restricted-imports": ["error", { patterns: [prismaClientRestriction] }],
     },
   },
   categoryRulesOff,

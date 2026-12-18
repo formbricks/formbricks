@@ -281,6 +281,7 @@ export async function createContactPersonalLinkOperation({
     if (result.error.type === "not_found") return problemForbidden(requestId, undefined, instance);
     const fallback =
       result.error.type === "bad_request" ? "Invalid request" : "Failed to generate personal survey link";
+    // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty issue falls back to the generic message
     return problemUnprocessableContent(requestId, result.error.details?.[0]?.issue || fallback, { instance });
   }
 

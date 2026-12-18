@@ -426,12 +426,10 @@ describe("upload timeout and empty responses", () => {
     const result = await pending;
 
     expect(result.status).toBe("error");
-    if (result.status === "error") {
-      expect(getSignatureUploadError(result.error)).toEqual({
-        kind: "key",
-        key: "errors.file_input.upload_service_unavailable",
-      });
-    }
+    expect(getSignatureUploadError(result.status === "error" ? result.error : undefined)).toEqual({
+      kind: "key",
+      key: "errors.file_input.upload_service_unavailable",
+    });
   });
 
   test("an upload that finishes in time cancels the timer", async () => {

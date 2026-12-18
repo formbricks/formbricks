@@ -8,11 +8,8 @@ import {
 } from "@formbricks/types/contact-attribute";
 import { TJsPersonState } from "@formbricks/types/js";
 import { cache } from "@/lib/cache";
+import { uniqueAttributeKey, whereDirectoryAttributeKey } from "@/lib/contacts/attribute-key-scope";
 import { toLegacyLanguageCodes } from "@/lib/i18n/utils";
-import {
-  uniqueAttributeKey,
-  whereDirectoryAttributeKey,
-} from "@/modules/ee/contacts/lib/attribute-key-scope";
 import { formatAttributeMessage } from "@/modules/ee/contacts/lib/attribute-messages";
 import { ContactIdentityTooLongError, updateAttributes } from "@/modules/ee/contacts/lib/attributes";
 import { requireWorkspaceContactDirectory } from "@/modules/ee/contacts/lib/contact-directory";

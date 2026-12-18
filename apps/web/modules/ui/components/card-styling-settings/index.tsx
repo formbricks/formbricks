@@ -2,7 +2,7 @@
 
 import * as Collapsible from "@radix-ui/react-collapsible";
 import React from "react";
-import { UseFormReturn } from "react-hook-form";
+import { UseFormReturn, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { TSurveyStyling, TSurveyType } from "@formbricks/types/surveys/types";
 import { TWorkspaceStyling } from "@formbricks/types/workspace";
@@ -42,10 +42,13 @@ export const CardStylingSettings = ({
   const isAppSurvey = surveyType === "app";
   const surveyTypeDerived = isAppSurvey ? "App" : "Link";
 
-  const linkCardArrangement = form.watch("cardArrangement.linkSurveys") ?? "straight";
-  const appCardArrangement = form.watch("cardArrangement.appSurveys") ?? "straight";
-  const linkSurveyCardWidth = form.watch("linkSurveyCardWidth") ?? "default";
-  const hideProgressBar = form.watch("hideProgressBar");
+  // useWatch, not watch(): the React Compiler caches a watch() call on a form passed in as a prop.
+  // useWatch types its whole-form value as deep-partial; it holds the form's full values, as watch() did.
+  const styling = useWatch({ control: form.control }) as TWorkspaceStyling | TSurveyStyling;
+  const linkCardArrangement = styling.cardArrangement?.linkSurveys ?? "straight";
+  const appCardArrangement = styling.cardArrangement?.appSurveys ?? "straight";
+  const linkSurveyCardWidth = styling.linkSurveyCardWidth ?? "default";
+  const hideProgressBar = styling.hideProgressBar;
   // A cardless link survey draws no card: its background, border and highlight border have nothing to style.
   const isCardless = !isAppSurvey && linkCardArrangement === "cardless";
 
@@ -131,7 +134,7 @@ export const CardStylingSettings = ({
               name="cardBackgroundColor.light"
               label={t("workspace.surveys.edit.card_background_color")}
               description={t("workspace.surveys.edit.card_background_color_description")}
-              fallbackColor={STYLE_DEFAULTS.cardBackgroundColor?.light || "#ffffff"}
+              fallbackColor={STYLE_DEFAULTS.cardBackgroundColor?.light ?? "#ffffff"}
               containerClass={embedded ? undefined : "max-w-xs"}
             />
           )}
@@ -142,7 +145,7 @@ export const CardStylingSettings = ({
               name="cardBorderColor.light"
               label={t("workspace.surveys.edit.card_border_color")}
               description={t("workspace.surveys.edit.card_border_color_description")}
-              fallbackColor={STYLE_DEFAULTS.cardBorderColor?.light || "#f8fafc"}
+              fallbackColor={STYLE_DEFAULTS.cardBorderColor?.light ?? "#f8fafc"}
               containerClass={embedded ? undefined : "max-w-xs"}
             />
           )}
@@ -203,7 +206,7 @@ export const CardStylingSettings = ({
                           color={
                             appearance === "dark"
                               ? (field.value?.dark ??
-                                getDarkDisplayColor(form.watch(), "highlightBorderColor.light") ??
+                                getDarkDisplayColor(styling, "highlightBorderColor.light") ??
                                 "")
                               : (field.value?.light ?? STYLE_DEFAULTS.highlightBorderColor?.light)
                           }

@@ -2,7 +2,7 @@
 
 import { RotateCcwIcon } from "lucide-react";
 import Link from "next/link";
-import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import toast from "react-hot-toast";
 import { Trans, useTranslation } from "react-i18next";
@@ -23,7 +23,10 @@ import { brandKitEditorPath, brandKitsSettingsPath } from "@/modules/brand-kits/
 import { type TCustomCssValidationState } from "@/modules/custom-css/components/lib/validation";
 import { type TSurveyCustomCssEditorConfig } from "@/modules/custom-css/components/types";
 import { type TWorkspaceWithoutCustomCss } from "@/modules/custom-css/lib/types";
+import { useHistoryRevision } from "@/modules/survey/editor/components/history-revision-context";
 import { getEmailStyleNotice } from "@/modules/survey/editor/lib/email-style-notice";
+import { getKitResetStyling } from "@/modules/survey/editor/lib/kit-reset-styling";
+import { withFormStyling } from "@/modules/survey/editor/lib/styling-form-values";
 import { AdvancedOptionToggle } from "@/modules/ui/components/advanced-option-toggle";
 import { Alert, AlertButton, AlertDescription } from "@/modules/ui/components/alert";
 import { AlertDialog } from "@/modules/ui/components/alert-dialog";
@@ -123,9 +126,21 @@ export const StylingView = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only a kit switch reseeds the form
   }, [selectedBrandKit.id]);
 
+  // An undo or redo can change the survey's styling under the form, which holds its own copy: it starts
+  // again from the survey as restored.
+  const historyRevision = useHistoryRevision();
+  const seededRevisionRef = useRef(historyRevision);
+  useEffect(() => {
+    if (seededRevisionRef.current === historyRevision) return;
+    seededRevisionRef.current = historyRevision;
+    isReseedingRef.current = true;
+    form.reset(seedValues);
+    isReseedingRef.current = false;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only an undo or redo reseeds the form
+  }, [historyRevision]);
+
   const overwriteThemeStyling = form.watch("overwriteThemeStyling");
   const showPanels = !isKitLocked && !!overwriteThemeStyling;
-  const setOverwriteThemeStyling = (value: boolean) => form.setValue("overwriteThemeStyling", value);
   // A survey's own styling never reaches its emails (ADR-0099): they keep the kit's email style.
   const emailStyleNotice = getEmailStyleNotice({
     isCustomStylingOn: showPanels,
@@ -143,18 +158,18 @@ export const StylingView = ({
   // Only app surveys render dark (D4), so a link survey edits and previews base CSS only.
   const effectiveAppearance = localSurvey.type === "app" ? appearance : "light";
 
+  const replaceStyling = (nextStyling: TSurveyStyling) => {
+    // The form's watcher merges into the survey's styling, which would keep fields the kit leaves unset.
+    isReseedingRef.current = true;
+    form.reset(nextStyling);
+    isReseedingRef.current = false;
+    setLocalSurvey((prev) => ({ ...prev, styling: nextStyling }));
+    setStyling(nextStyling);
+  };
+
   const onResetThemeStyling = () => {
-    const { allowStyleOverwrite: _allowStyleOverwrite, ...baseStyling } = workspace.styling ?? {};
-
-    setStyling({
-      ...baseStyling,
-      overwriteThemeStyling: true,
-    });
-
-    form.reset({
-      ...baseStyling,
-      overwriteThemeStyling: true,
-    });
+    setLocalStylingChanges(null);
+    replaceStyling(getKitResetStyling(workspace.styling));
 
     setConfirmResetStylingModalOpen(false);
     toast.success(t("workspace.surveys.edit.styling_set_to_kit_styles"));
@@ -163,66 +178,28 @@ export const StylingView = ({
   useEffect(() => {
     const subscription = form.watch((data) => {
       if (isReseedingRef.current) return;
-      setLocalSurvey((prev) => ({
-        ...prev,
-        styling: {
-          ...prev.styling,
-          ...(data as TSurveyStyling),
-        },
-      }));
+      setLocalSurvey((prev) => withFormStyling(prev, data));
     });
 
     return () => subscription.unsubscribe();
   }, [form, setLocalSurvey]);
 
-  const defaultWorkspaceStyling = useMemo(() => {
-    const { styling: workspaceStyling } = workspace;
-    const { allowStyleOverwrite: _allowStyleOverwrite, ...baseStyling } = workspaceStyling ?? {};
-
-    return baseStyling;
-  }, [workspace]);
-
   const handleOverwriteToggle = (value: boolean) => {
-    // survey styling from the server is surveyStyling, it could either be set or not
-    // if its set and the toggle is turned off, we set the local styling to the server styling
-
-    setOverwriteThemeStyling(value);
-
-    // if the toggle is turned on, we set the local styling to the workspace styling
-    if (value) {
-      if (!styling) {
-        // copy the workspace styling to the survey styling
-        setStyling({
-          ...defaultWorkspaceStyling,
-          overwriteThemeStyling: true,
-        });
-        return;
-      }
-
-      // if there are local styling changes, we set the styling to the local styling changes that were previously stored
-      if (localStylingChanges) {
-        setStyling(localStylingChanges);
-      }
-      // if there are no local styling changes, we set the styling to the workspace styling
-      else {
-        setStyling({
-          ...defaultWorkspaceStyling,
-          overwriteThemeStyling: true,
-        });
-      }
-    }
-
-    // if the toggle is turned off, we store the local styling changes and set the styling to the workspace styling
-    else {
-      // copy the styling to localStylingChanges
+    if (!value) {
+      form.setValue("overwriteThemeStyling", false);
       setLocalStylingChanges(styling);
-
-      // copy the workspace styling to the survey styling
-      setStyling({
-        ...defaultWorkspaceStyling,
-        overwriteThemeStyling: false,
-      });
+      setStyling(getKitResetStyling(workspace.styling));
+      return;
     }
+
+    if (localStylingChanges) {
+      form.setValue("overwriteThemeStyling", true);
+      setStyling(localStylingChanges);
+      return;
+    }
+
+    // The kit may have changed since Reset. Start the form and draft from the selected kit together.
+    replaceStyling({ ...getKitResetStyling(workspace.styling), overwriteThemeStyling: true });
   };
 
   return (

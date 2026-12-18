@@ -1,4 +1,3 @@
-import { isDeepStrictEqual } from "node:util";
 import { normalizeLanguageCode } from "@formbricks/i18n-utils/canonical";
 import {
   type TPublishedLockViolation,
@@ -12,6 +11,7 @@ import type { InvalidParam } from "@/app/api/v3/lib/response";
 import { toCustomCssSource } from "@/modules/custom-css/lib/source";
 import { surveyToV3Distribution, surveyToV3Targeting } from "./distribution";
 import { settleV3EmbeddedFieldFormats, toV3SurveyEmbeddedFields } from "./embedded-fields";
+import { isPlainObject } from "./guards";
 import {
   getV3SurveyDefaultLanguage,
   getV3SurveyLanguages,
@@ -192,9 +192,59 @@ function parseStoredV3SurveyDocument(
   return { ok: true, document: documentResult.data };
 }
 
+const ARRAY_INDEX = /^\d+$/;
+
+/** The `id` of an array item, when it has one. */
+function getItemId(item: unknown): string | undefined {
+  if (typeof item !== "object" || item === null) return undefined;
+  const { id } = item as { id?: unknown };
+  return typeof id === "string" && id.length > 0 ? id : undefined;
+}
+
+/**
+ * Where an issue sits, keyed so it survives a move: every array index whose item carries an `id` (blocks,
+ * endings, choices, logic items…) is replaced by that id, so removing or reordering items does not make an
+ * untouched item's stored issue read as new, and a different item landing on the old index does not
+ * inherit it. Element ids are meant to be unique across the survey, so a path inside an element is
+ * anchored on the element alone and survives a move to another block; items that share an id share a key
+ * (see the matching in `getIntroducedIssues`). An index whose item has no id stays as it is.
+ */
+function getIssueLocationKey(document: TV3SurveyDocument, path: string): string {
+  const segments = path.split(".");
+  let key: string[] = [];
+  let value: unknown = document;
+  segments.forEach((segment, index) => {
+    const next =
+      isPlainObject(value) || Array.isArray(value) ? (value as Record<string, unknown>)[segment] : undefined;
+    const itemId = Array.isArray(value) && ARRAY_INDEX.test(segment) ? getItemId(next) : undefined;
+    // JSON-encoded so an id holding `.` or `]` cannot spell another item's key.
+    const anchor = itemId === undefined ? undefined : JSON.stringify(itemId);
+    if (anchor && index === 3 && segments[0] === "blocks" && segments[2] === "elements") {
+      key = [`element:${anchor}`];
+    } else {
+      key.push(anchor ? `[${anchor}]` : segment);
+    }
+    value = next;
+  });
+  return key.join(".");
+}
+
 /** Identity of a reported problem, stable across two validations of two documents. */
-function invalidParamSignature(param: InvalidParam): string {
-  return `${param.name}\u0000${param.code ?? ""}\u0000${param.identifier ?? ""}`;
+function invalidParamSignature(param: InvalidParam, document: TV3SurveyDocument): string {
+  return `${getIssueLocationKey(document, param.name)}\u0000${param.code ?? ""}\u0000${param.identifier ?? ""}`;
+}
+
+/** A JSON value serialized with object keys sorted, so two equal values serialize identically. */
+function toCanonicalJson(value: unknown): string {
+  if (value === undefined) return "\u0000undefined";
+  return JSON.stringify(value, (_key, item: unknown) =>
+    isPlainObject(item) ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => (a < b ? -1 : 1))) : item
+  );
+}
+
+/** The issue's signature plus the value at its path: equal only for the same issue on an unchanged value. */
+function getIssueMatchKey(param: InvalidParam, document: TV3SurveyDocument): string {
+  return `${invalidParamSignature(param, document)}\u0000${toCanonicalJson(getValueAtPath(document, param.name))}`;
 }
 
 /** The value a reported path points at, or `undefined` once the path leaves the document. */
@@ -227,9 +277,11 @@ function getValueAtPath(document: TV3SurveyDocument, path: string): unknown {
  *
  * Cost is one extra validation, and only on a path that is already returning an error.
  *
- * Known limit: a problem whose path shifts because the request moved an array element (a pre-existing
- * `blocks.1.x` becoming `blocks.0.x` after a remove) reads as new and is refused. That errs toward
- * refusing, which is the safer half.
+ * Array indices are matched by the item's id (`getIssueLocationKey`), so a block, ending, element or
+ * choice that the request only moved keeps its stored issues (ENG-2586). Known limits, both erring toward
+ * refusing, the safer half: an item without an id is still matched by index, and an issue reported on
+ * the later of two items — a duplicate question code sits on the second holder — moves to the other item
+ * when the request swaps them, so it reads as new.
  */
 function getIntroducedIssues(
   invalidParams: InvalidParam[],
@@ -240,11 +292,11 @@ function getIntroducedIssues(
   // The stored document is validated under the *same* policy shape the caller judges the patched one
   // with, and that matters. `introduced` filters precedence violations on `violation.key`, which is
   // `recall|<scopeKey>|<recallId>` — a scope, not a path — while `invalidParamSignature` is
-  // `<path>\0<code>\0<recallId>`. Two different lenses. Under `enforce` here, `preExisting` would
-  // carry the stored survey's own precedence violations keyed by path, and a violation the
-  // request genuinely introduced could match one of them: move a different element into the index the
-  // old one occupied, recalling the same target, and the new violation's (path, code, recallId) is
-  // identical to the old one's while its scope is not.
+  // `<location>\0<code>\0<recallId>` (location: the path, item-id anchored). Two different lenses.
+  // Under `enforce` here, `preExisting` would carry the stored survey's own precedence violations keyed
+  // by location, and a violation the request genuinely introduced could match one of them: move a
+  // different element into the index the old one occupied, recalling the same target, and the new
+  // violation's (path, code, recallId) is identical to the old one's while its scope is not.
   //
   // Validating the stored document against itself introduces nothing, so no precedence violation enters
   // `preExisting` at all. That is the correct set: an `introduced`-mode precedence finding is by
@@ -255,16 +307,23 @@ function getIntroducedIssues(
     { mode: "introduced", baseline: storedDocument },
     validationOptions
   );
-  const preExisting = new Set(storedValidation.invalidParams.map(invalidParamSignature));
+  // Each stored issue's value is read at its own path in the stored document, and each patched issue's at
+  // its path in the patched one, so a moved item is compared with itself. Counted as a multiset: items
+  // that share an id share a key, so one stored occurrence excuses at most one patched one — otherwise a
+  // stored duplicate id would excuse any number of new copies — and hashing keeps the match linear.
+  const preExisting = new Map<string, number>();
+  for (const param of storedValidation.invalidParams) {
+    const key = getIssueMatchKey(param, storedDocument);
+    preExisting.set(key, (preExisting.get(key) ?? 0) + 1);
+  }
 
-  return invalidParams.filter(
-    (param) =>
-      !preExisting.has(invalidParamSignature(param)) ||
-      !isDeepStrictEqual(
-        getValueAtPath(storedDocument, param.name),
-        getValueAtPath(patchedDocument, param.name)
-      )
-  );
+  return invalidParams.filter((param) => {
+    const key = getIssueMatchKey(param, patchedDocument);
+    const remaining = preExisting.get(key) ?? 0;
+    if (remaining === 0) return true;
+    preExisting.set(key, remaining - 1);
+    return false;
+  });
 }
 
 function mergeV3SurveyPatch(document: TV3SurveyDocument, patch: TV3PatchSurveyBody): TV3SurveyDocument {

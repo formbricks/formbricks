@@ -135,7 +135,7 @@ const SettingsNavLink = ({
             </li>
           </TooltipTrigger>
           <TooltipContent side="right">
-            {isDisabled ? disabledMessage || item.label : item.label}
+            {isDisabled ? (disabledMessage ?? item.label) : item.label}
           </TooltipContent>
         </Tooltip>
       </TooltipProvider>
@@ -159,7 +159,7 @@ const SettingsNavLink = ({
             </div>
           </PopoverTrigger>
           <PopoverContent className="w-fit max-w-72 px-3 py-2 text-sm text-slate-700">
-            {disabledMessage || item.label}
+            {disabledMessage ?? item.label}
           </PopoverContent>
         </Popover>
       </li>
@@ -293,6 +293,7 @@ export const SettingsSidebarContent = ({
       label: t("common.team_access"),
       href: workspaceSettingsPath(workspaceId, "teams"),
       icon: <UsersIcon className={iconClassName} />,
+      hidden: hiddenItems.teams,
       disabled: isBilling,
     },
     {
@@ -378,9 +379,9 @@ export const SettingsSidebarContent = ({
       hidden: !isOwnerOrManager,
     },
     {
-      id: "org-feedback-directories",
+      id: "org-feedback-datasets",
       label: t("workspace.settings.feedback_directories.nav_label"),
-      href: organizationSettingsPath(organizationId, "feedback-directories"),
+      href: organizationSettingsPath(organizationId, "feedback-datasets"),
       icon: <LayersIcon className={iconClassName} />,
       hidden: isMember || hiddenItems.feedbackDirectories,
       disabled: !isOwnerOrManager,

@@ -138,7 +138,7 @@ describe("brand kits CRUD", () => {
       data: Array.from({ length: BRAND_KIT_ORGANIZATION_LIMIT }, (_, index) => ({
         organizationId,
         name: `Kit ${index}`,
-        styling: {},
+        styling: { allowStyleOverwrite: true },
       })),
     });
 
@@ -158,7 +158,11 @@ describe("brand kits CRUD", () => {
 
   test("the v3 list pages the kits by name after the cursor's name", async () => {
     await prisma.brandKit.createMany({
-      data: ["Delta", "Alpha", "Charlie", "Bravo"].map((name) => ({ organizationId, name, styling: {} })),
+      data: ["Delta", "Alpha", "Charlie", "Bravo"].map((name) => ({
+        organizationId,
+        name,
+        styling: { allowStyleOverwrite: true },
+      })),
     });
 
     const first = await listBrandKitDetails(organizationId, { limit: 3 });

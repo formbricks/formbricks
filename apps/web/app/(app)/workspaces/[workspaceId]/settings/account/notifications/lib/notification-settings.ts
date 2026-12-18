@@ -20,7 +20,7 @@ export const completeNotificationSettings = (
 ): TUserNotificationSettings => {
   const newNotificationSettings: TUserNotificationSettings = {
     alert: {},
-    unsubscribedOrganizationIds: notificationSettings.unsubscribedOrganizationIds || [],
+    unsubscribedOrganizationIds: notificationSettings.unsubscribedOrganizationIds ?? [],
   };
   for (const membership of memberships) {
     for (const workspace of membership.organization.workspaces) {

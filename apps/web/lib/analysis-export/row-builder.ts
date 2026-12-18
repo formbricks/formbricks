@@ -633,6 +633,7 @@ type TNameRegistry = ReturnType<typeof createNameRegistry>;
 
 type TResponseColumn = { column: TAnalysisColumn; read: (ctx: TRowContext) => TAnalysisCell };
 
+// eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty list exports as null
 const joinOrNull = (items: string[] | undefined): string | null => items?.join(", ") || null;
 
 const readVerifiedEmail = ({ response }: TRowContext): TAnalysisCell => {

@@ -1,4 +1,5 @@
 import { type InstrumentationConfigMap } from "@opentelemetry/auto-instrumentations-node";
+import { isUntracedFetch } from "./lib/utils/outbound-tracing";
 
 export const nodeAutoInstrumentationConfig: InstrumentationConfigMap = {
   "@opentelemetry/instrumentation-fs": {
@@ -14,9 +15,12 @@ export const nodeAutoInstrumentationConfig: InstrumentationConfigMap = {
   "@opentelemetry/instrumentation-pg": {
     enabled: false,
   },
+  "@opentelemetry/instrumentation-undici": {
+    ignoreRequestHook: isUntracedFetch,
+  },
   "@opentelemetry/instrumentation-http": {
     ignoreIncomingRequestHook: (req) => {
-      const pathname = new URL(req.url || "/", "http://localhost").pathname;
+      const pathname = new URL(req.url ?? "/", "http://localhost").pathname;
       return (
         pathname === "/health" ||
         pathname === "/api/v2/health" ||

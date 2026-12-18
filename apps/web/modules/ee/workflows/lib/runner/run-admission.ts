@@ -8,6 +8,7 @@ import {
   WORKFLOW_RUN_ADMISSION_TRANSACTION_WAIT_MS,
   getNextWaitDelayMs,
 } from "./run-limits";
+import { recordWorkflowRunFinished } from "./run-metrics";
 
 /**
  * Run admission (ADR 0087): the check that gives a run its organization's slot or sends it back to wait.
@@ -84,6 +85,11 @@ export type TWorkflowRunAdmission =
   /** Not this delivery's to run: finished, claimed by another delivery, or gone. */
   | { kind: "not_claimable" };
 
+/** The transaction's decision; a run it failed carries what its metrics need. */
+type TAdmissionDecision =
+  | Exclude<TWorkflowRunAdmission, { kind: "waited_too_long" }>
+  | { kind: "waited_too_long"; failedRun: { triggerType: string; isDryRun: boolean } };
+
 /**
  * Gives a run its organization's slot, or records that it waits. A run already `running` passes
  * whatever the count: it holds its slot through a retry and a hand-over to another server. A run over
@@ -108,45 +114,67 @@ export const admitWorkflowRun = async ({
   const organizationId = await getWorkspaceOrganizationId(workspaceId);
   if (!organizationId) return { kind: "not_claimable" };
 
-  return withOrganizationSlotLock(organizationId, async (tx): Promise<TWorkflowRunAdmission> => {
-    const run = await tx.workflowRun.findFirst({
-      where: { id: runId, workspaceId },
-      select: { status: true, startedAt: true, createdAt: true, nextAttemptAt: true, updatedAt: true },
-    });
-    if (run?.status === "running") return { kind: "admitted", startedAt: run.startedAt ?? now };
-    if (run?.status !== "queued") return { kind: "not_claimable" };
-
-    if ((await countOrganizationSlotsInUse(tx, organizationId)) < organizationConcurrency) {
-      const claimed = await tx.workflowRun.updateMany({
-        where: { id: runId, workspaceId, status: "queued" },
-        data: { status: "running", startedAt: now, attempt, nextAttemptAt: null },
-      });
-      return claimed.count > 0 ? { kind: "admitted", startedAt: now } : { kind: "not_claimable" };
-    }
-
-    if (now.getTime() - run.createdAt.getTime() >= WORKFLOW_RUN_ORPHAN_MAX_AGE_MS) {
-      const failed = await tx.workflowRun.updateMany({
-        where: { id: runId, workspaceId, status: "queued" },
-        data: {
-          status: "failed",
-          error: WORKFLOW_RUN_WAITED_TOO_LONG_ERROR,
-          lastErrorAt: now,
-          finishedAt: now,
+  const admission = await withOrganizationSlotLock(
+    organizationId,
+    async (tx): Promise<TAdmissionDecision> => {
+      const run = await tx.workflowRun.findFirst({
+        where: { id: runId, workspaceId },
+        select: {
+          status: true,
+          startedAt: true,
+          createdAt: true,
+          nextAttemptAt: true,
+          updatedAt: true,
+          triggerType: true,
+          isDryRun: true,
         },
       });
-      return failed.count > 0 ? { kind: "waited_too_long" } : { kind: "not_claimable" };
-    }
+      if (run?.status === "running") return { kind: "admitted", startedAt: run.startedAt ?? now };
+      if (run?.status !== "queued") return { kind: "not_claimable" };
 
-    const previousDelayMs = run.nextAttemptAt ? run.nextAttemptAt.getTime() - run.updatedAt.getTime() : null;
-    const delayMs = getNextWaitDelayMs(previousDelayMs);
-    const nextCheckAt = new Date(now.getTime() + delayMs);
-    // `updatedAt` is set with it, so the next check reads this delay back from the two.
-    await tx.workflowRun.updateMany({
-      where: { id: runId, workspaceId, status: "queued" },
-      data: { nextAttemptAt: nextCheckAt, updatedAt: now },
-    });
-    return { kind: "wait", delayMs, nextCheckAt };
-  });
+      if ((await countOrganizationSlotsInUse(tx, organizationId)) < organizationConcurrency) {
+        const claimed = await tx.workflowRun.updateMany({
+          where: { id: runId, workspaceId, status: "queued" },
+          data: { status: "running", startedAt: now, attempt, nextAttemptAt: null },
+        });
+        return claimed.count > 0 ? { kind: "admitted", startedAt: now } : { kind: "not_claimable" };
+      }
+
+      if (now.getTime() - run.createdAt.getTime() >= WORKFLOW_RUN_ORPHAN_MAX_AGE_MS) {
+        const failed = await tx.workflowRun.updateMany({
+          where: { id: runId, workspaceId, status: "queued" },
+          data: {
+            status: "failed",
+            error: WORKFLOW_RUN_WAITED_TOO_LONG_ERROR,
+            lastErrorAt: now,
+            finishedAt: now,
+          },
+        });
+        return failed.count > 0
+          ? { kind: "waited_too_long", failedRun: { triggerType: run.triggerType, isDryRun: run.isDryRun } }
+          : { kind: "not_claimable" };
+      }
+
+      const previousDelayMs = run.nextAttemptAt
+        ? run.nextAttemptAt.getTime() - run.updatedAt.getTime()
+        : null;
+      const delayMs = getNextWaitDelayMs(previousDelayMs);
+      const nextCheckAt = new Date(now.getTime() + delayMs);
+      // `updatedAt` is set with it, so the next check reads this delay back from the two.
+      await tx.workflowRun.updateMany({
+        where: { id: runId, workspaceId, status: "queued" },
+        data: { nextAttemptAt: nextCheckAt, updatedAt: now },
+      });
+      return { kind: "wait", delayMs, nextCheckAt };
+    }
+  );
+
+  if (admission.kind === "waited_too_long") {
+    // Counted once the transaction that failed it has committed. It never started: no duration.
+    recordWorkflowRunFinished({ status: "failed", ...admission.failedRun, startedAt: null, finishedAt: now });
+    return { kind: "waited_too_long" };
+  }
+  return admission;
 };
 
 export type THttpRequestDeliveryAdmission =

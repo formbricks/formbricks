@@ -4,7 +4,7 @@ import { UsersIcon } from "lucide-react";
 import { useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
-import { TSegment, ZSegmentFilters } from "@formbricks/types/segment";
+import { TSegment, ZEditedSegmentFilters } from "@formbricks/types/segment";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { type TUserLocale } from "@formbricks/types/user";
 import { cn } from "@/lib/cn";
@@ -51,7 +51,7 @@ const SegmentDetail = ({
         return;
       }
 
-      const parsedFilters = ZSegmentFilters.safeParse(updatedSurvey?.segment?.filters);
+      const parsedFilters = ZEditedSegmentFilters.safeParse(updatedSurvey?.segment?.filters);
 
       if (!parsedFilters.success) {
         toast.error("Error loading survey");
@@ -63,7 +63,7 @@ const SegmentDetail = ({
 
       setSegment({
         ...updatedSurvey.segment,
-        description: updatedSurvey.segment.description || "",
+        description: updatedSurvey.segment.description ?? "",
         filters: parsedFilters.data,
         surveys: updatedSurvey.segment.surveys,
       });

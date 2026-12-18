@@ -152,6 +152,44 @@ describe("@formbricks/jobs processor registry", () => {
     );
   });
 
+  test("registers the historical feedback import job, which fails fast until the app wires its handler", async () => {
+    const data = {
+      feedbackSourceId: "cm8cmpnjj000108jfdr9fsrc1",
+      surveyId: "cm8cmpnjj000108jfdr9srvy1",
+      workspaceId: "cm8cmpnjj000108jfdr9wksp1",
+    };
+
+    expect(ONE_SHOT_JOB_NAMES.feedbackSourceImport).toBe(JOB_NAMES.feedbackSourceImport);
+    await expect(
+      processJob({
+        attemptsMade: 0,
+        data,
+        id: "job-import",
+        name: JOB_NAMES.feedbackSourceImport,
+        opts: { attempts: 3 },
+        queueName: "background-jobs",
+      } as never)
+    ).rejects.toThrow("BullMQ feedback source import processor override missing");
+
+    expect(mockError).toHaveBeenCalledWith(
+      expect.objectContaining({ ...data, jobId: "job-import", jobName: JOB_NAMES.feedbackSourceImport }),
+      "BullMQ feedback source import processor override is not registered"
+    );
+  });
+
+  test("rejects a historical feedback import job without all three ids", async () => {
+    await expect(
+      processJob({
+        attemptsMade: 0,
+        data: { feedbackSourceId: "cm8cmpnjj000108jfdr9fsrc1", surveyId: "cm8cmpnjj000108jfdr9srvy1" },
+        id: "job-import",
+        name: JOB_NAMES.feedbackSourceImport,
+        opts: { attempts: 3 },
+        queueName: "background-jobs",
+      } as never)
+    ).rejects.toThrow(ZodError);
+  });
+
   test("fails fast for the unimplemented webhook delivery processor without logging the payload", async () => {
     const webhookDeliveryJobData = {
       webhookId: "cm8cmpnjj000108jfdr9whk01",

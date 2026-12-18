@@ -21,7 +21,7 @@ const mocks = vi.hoisted(() => ({
   getSession: vi.fn(),
   applyRateLimit: vi.fn(),
   capturePostHogEvent: vi.fn(),
-  assertVisible: vi.fn(),
+  assertAttachable: vi.fn(),
   getOrganizationIdFromWorkspaceId: vi.fn(),
   getOrganizationIdFromWebhookId: vi.fn(),
   getWorkspaceIdFromWebhookId: vi.fn(),
@@ -39,7 +39,7 @@ vi.mock("@/lib/authorization", () => ({ can: mocks.can }));
 vi.mock("@/lib/posthog", () => ({ capturePostHogEvent: mocks.capturePostHogEvent }));
 vi.mock("@/lib/crypto", () => ({ generateWebhookSecret: mocks.generateWebhookSecret }));
 vi.mock("@/lib/survey/visibility/outbound", () => ({
-  assertNewlyAttachedSurveysWorkspaceVisible: mocks.assertVisible,
+  assertNewlyAttachedSurveysAttachable: mocks.assertAttachable,
 }));
 vi.mock("@/lib/utils/helper", () => ({
   getOrganizationIdFromWorkspaceId: mocks.getOrganizationIdFromWorkspaceId,
@@ -135,7 +135,7 @@ beforeEach(() => {
   mocks.getSession.mockResolvedValue({ user: { id: USER_ID } });
   mocks.can.mockResolvedValue(true);
   mocks.applyRateLimit.mockResolvedValue(undefined);
-  mocks.assertVisible.mockResolvedValue(undefined);
+  mocks.assertAttachable.mockResolvedValue(undefined);
   mocks.getOrganizationIdFromWorkspaceId.mockResolvedValue(ORG_ID);
   mocks.getOrganizationIdFromWebhookId.mockResolvedValue(ORG_ID);
   mocks.getWorkspaceIdFromWebhookId.mockResolvedValue(WORKSPACE_ID);
@@ -165,7 +165,7 @@ describe("POST /api/internal/webhooks", () => {
     });
     workspaceWriteOn(WORKSPACE_ID);
     expect(mocks.applyRateLimit).toHaveBeenCalledWith(rateLimitConfigs.actions.stateMutation, WORKSPACE_ID);
-    expect(mocks.assertVisible).toHaveBeenCalledWith([SURVEY_ID]);
+    expect(mocks.assertAttachable).toHaveBeenCalledWith(WORKSPACE_ID, [SURVEY_ID]);
     expect(mocks.createWebhook).toHaveBeenCalledWith(WORKSPACE_ID, settings, "whsec_tested");
     expect(mocks.capturePostHogEvent).toHaveBeenCalledWith(
       USER_ID,
@@ -216,12 +216,22 @@ describe("POST /api/internal/webhooks", () => {
   });
 
   test("refuses a newly attached survey that isn't workspace-visible, with the guard's reason", async () => {
-    mocks.assertVisible.mockRejectedValue(new OperationNotAllowedError("restricted survey"));
+    mocks.assertAttachable.mockRejectedValue(new OperationNotAllowedError("restricted survey"));
 
     const response = await create(settings);
 
     expect(response.status).toBe(403);
     expect((await response.json()).detail).toBe("restricted survey");
+    expect(mocks.createWebhook).not.toHaveBeenCalled();
+  });
+
+  test("refuses a survey of another workspace with the generic 403, and stores nothing (ENG-7147)", async () => {
+    mocks.assertAttachable.mockRejectedValue(new ResourceNotFoundError("Survey", null));
+
+    const response = await create(settings);
+
+    expect(response.status).toBe(403);
+    expect((await response.json()).detail).toBe("You are not authorized to access this resource");
     expect(mocks.createWebhook).not.toHaveBeenCalled();
   });
 
@@ -293,6 +303,16 @@ describe("POST /api/internal/webhooks", () => {
 });
 
 describe("PUT /api/internal/webhooks/{webhookId}", () => {
+  const tx = { survey: {} };
+  /** The service as it runs: the guard sees the row read under the save's lock, then the write happens. */
+  const saveWithStoredRow = (stored: { workspaceId: string; surveyIds: string[] }) =>
+    mocks.updateWebhook.mockImplementation(
+      async (_id: string, _body: unknown, guard: (t: unknown, s: typeof stored) => Promise<void>) => {
+        await guard(tx, stored);
+        return true;
+      }
+    );
+
   test("authorizes the webhook's own workspace, guards only new surveys and audits before and after", async () => {
     mocks.getWebhook
       .mockResolvedValueOnce({
@@ -301,13 +321,21 @@ describe("PUT /api/internal/webhooks/{webhookId}", () => {
       })
       .mockResolvedValueOnce({ ok: true, data: webhookWithoutSecret });
 
+    saveWithStoredRow({ workspaceId: WORKSPACE_ID, surveyIds: ["cllocked111111111111111"] });
+
     const response = await update(settings);
 
     expect(response.status).toBe(204);
     workspaceWriteOn(WORKSPACE_ID);
     expect(mocks.applyRateLimit).toHaveBeenCalledWith(rateLimitConfigs.actions.stateMutation, WORKSPACE_ID);
-    expect(mocks.assertVisible).toHaveBeenCalledWith([SURVEY_ID], ["clold1111111111111111111"]);
-    expect(mocks.updateWebhook).toHaveBeenCalledWith(WEBHOOK_ID, settings);
+    // The baseline is the locked row's ids, not the snapshot read for the audit log before the save.
+    expect(mocks.assertAttachable).toHaveBeenCalledWith(
+      WORKSPACE_ID,
+      [SURVEY_ID],
+      ["cllocked111111111111111"],
+      tx
+    );
+    expect(mocks.updateWebhook).toHaveBeenCalledWith(WEBHOOK_ID, settings, expect.any(Function));
     expect(lastAudit()).toEqual(
       expect.objectContaining({
         action: "updated",
@@ -330,6 +358,27 @@ describe("PUT /api/internal/webhooks/{webhookId}", () => {
     expect(mocks.can).not.toHaveBeenCalled();
     expect(mocks.updateWebhook).not.toHaveBeenCalled();
     expect(lastAudit()).toEqual(expect.objectContaining({ status: "failure", targetId: WEBHOOK_ID }));
+  });
+
+  test("checks new surveys against the stored webhook's workspace and refuses a foreign one (ENG-7147)", async () => {
+    mocks.getWorkspaceIdFromWebhookId.mockResolvedValue(OTHER_WORKSPACE_ID);
+    saveWithStoredRow({ workspaceId: OTHER_WORKSPACE_ID, surveyIds: [] });
+    mocks.assertAttachable.mockRejectedValue(new ResourceNotFoundError("Survey", null));
+
+    const response = await update(settings);
+
+    expect(response.status).toBe(403);
+    expect((await response.json()).detail).toBe("You are not authorized to access this resource");
+    expect(mocks.assertAttachable).toHaveBeenCalledWith(OTHER_WORKSPACE_ID, [SURVEY_ID], [], tx);
+  });
+
+  test("answers a webhook deleted before the save locked it with the uniform 403", async () => {
+    mocks.updateWebhook.mockRejectedValue(new ResourceNotFoundError("Webhook", WEBHOOK_ID));
+
+    const response = await update(settings);
+
+    expect(response.status).toBe(403);
+    expect((await response.json()).detail).toBe("You are not authorized to access this resource");
   });
 
   test("refuses a caller who can't write to the webhook's workspace", async () => {

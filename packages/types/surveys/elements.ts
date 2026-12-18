@@ -308,6 +308,9 @@ export const ZSurveyCTAElement = ZSurveyElementBase.extend({
       // constrained, not just parseable: the renderer hands this value to `window.open()`, so accepting
       // any `z.url()`-parseable value (which includes `javascript:`) made an editable survey field
       // stored XSS — on a link survey that executes on the Formbricks origin.
+      // This is the scheme safety gate only, shared with stored survey reads and summaries; the proper
+      // format of the URL is enforced on write by `surveyRefinement` and the v3 document validation, so
+      // a malformed value saved before that check stays readable and patchable.
       ctx.addIssue({
         code: "custom",
         message: "Please enter a valid http(s), mailto: or tel: URL",

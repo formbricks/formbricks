@@ -2,11 +2,11 @@ import "server-only";
 import { createId } from "@paralleldrive/cuid2";
 import type { Prisma } from "@formbricks/database/prisma";
 import { getContactIdentityAttributeLengthIssue } from "@formbricks/types/contact-attribute";
-import type { TContactDirectoryMatchingKey } from "@/modules/ee/contacts/directories/types";
 import {
   whereAttributeKeysOfDirectory,
   whereDirectoryAttributeKey,
-} from "@/modules/ee/contacts/lib/attribute-key-scope";
+} from "@/lib/contacts/attribute-key-scope";
+import type { TContactDirectoryMatchingKey } from "@/modules/ee/contacts/directories/types";
 import {
   type TAttributeStorageColumns,
   prepareLenientAttributeColumns,
