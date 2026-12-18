@@ -1,6 +1,10 @@
 import type { TFunction } from "i18next";
 import { HUB_EMOTION_VALUES, HUB_SENTIMENT_VALUES } from "@formbricks/types/feedback-source";
-import { getFilterFieldOptions } from "@/modules/ee/analysis/charts/lib/filter-conditions";
+import {
+  FILTER_FIELD_GROUP,
+  type TTopicFilterField,
+  getFilterFieldOptions,
+} from "@/modules/ee/analysis/charts/lib/filter-conditions";
 import type { TChartDateRangeInput } from "@/modules/ee/analysis/lib/api-client";
 import { isEmbeddedMemberName } from "@/modules/ee/analysis/lib/embedded-data-fields";
 import type { TEmbeddedChartField } from "@/modules/ee/analysis/lib/field-catalog";
@@ -12,6 +16,7 @@ import {
   VALUE_BAND_VALUES,
   getTranslatedDimensionValueLabel,
 } from "@/modules/ee/analysis/lib/schema-definition";
+import { isTopicDimensionId } from "@/modules/ee/analysis/lib/topic-field-definitions";
 import type {
   TAvailableValues,
   TFilterOption,
@@ -89,17 +94,28 @@ const getFixedValueOptions = (field: string, t: TFunction): TFilterOption[] | un
  */
 const noValueOptionOf = (field: string, t: TFunction): TFilterOption => ({
   value: NO_VALUE_PICK,
-  label:
-    field === LANGUAGE_DIMENSION_ID
-      ? t("workspace.analysis.dashboards.filter_no_value_language")
-      : t("workspace.analysis.dashboards.filter_no_value"),
+  label: noValueLabelOf(field, t),
 });
+
+const noValueLabelOf = (field: string, t: TFunction): string => {
+  if (field === LANGUAGE_DIMENSION_ID) return t("workspace.analysis.dashboards.filter_no_value_language");
+  // A record or response without a current topic is Unclassified, as the charts name that group.
+  if (isTopicDimensionId(field)) return t("workspace.analysis.charts.topic_value_unclassified");
+  return t("workspace.analysis.dashboards.filter_no_value");
+};
 
 /** How the toolbar takes a catalog field's values: a number, a day, or text. */
 const TOOLBAR_VALUE_TYPE: Partial<Record<string, TFilterProperty["valueType"]>> = {
   number: "number",
   time: "date",
 };
+
+/** The groups of the filter field options a dashboard filters by: not measures, not answer rules. */
+const TOOLBAR_FIELD_GROUPS: ReadonlySet<string> = new Set([
+  FILTER_FIELD_GROUP.dimensions,
+  FILTER_FIELD_GROUP.topics,
+  FILTER_FIELD_GROUP.embeddedData,
+]);
 
 /** The fields whose values are a fixed set: quick filters of the Filter menu. */
 const QUICK_FIELDS: ReadonlySet<string> = new Set([SENTIMENT_DIMENSION_ID, VALUE_BAND_DIMENSION_ID]);
@@ -356,6 +372,7 @@ export const disambiguateEmbeddedLabels = (
 export const buildToolbarProperties = ({
   t,
   embeddedFields,
+  topicFields = [],
   numericFields = new Set(),
   dashboardId,
   filters,
@@ -363,6 +380,11 @@ export const buildToolbarProperties = ({
 }: Readonly<{
   t: TFunction;
   embeddedFields: readonly TEmbeddedChartField[];
+  /**
+   * The topic fields of the dashboard's datasets (`GET …/filter-fields`, ENG-6990); none when no chart's
+   * dataset has an active taxonomy. A response topic offers only is / is not set / is set.
+   */
+  topicFields?: readonly TTopicFilterField[];
   /** The embedded-data keys that are numbers on this dashboard, by member. */
   numericFields?: ReadonlySet<string>;
   dashboardId: string;
@@ -370,8 +392,12 @@ export const buildToolbarProperties = ({
   dateRange: TChartDateRangeInput | null;
 }>): TFilterProperty[] => {
   const propertyScope: TPropertyScope = { t, dashboardId, filters, dateRange };
-  const properties = getFilterFieldOptions(t, { embeddedFields: [...embeddedFields], answerQuestions: [] })
-    .filter((group) => group.value === "dimensions" || group.value === "embeddedData")
+  const properties = getFilterFieldOptions(t, {
+    embeddedFields: [...embeddedFields],
+    answerQuestions: [],
+    topicFields,
+  })
+    .filter((group) => TOOLBAR_FIELD_GROUPS.has(String(group.value)))
     .flatMap((group) =>
       (group.options ?? []).flatMap<TFilterProperty>((option) => {
         const field = String(option.value);
