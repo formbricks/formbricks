@@ -1,5 +1,6 @@
 import { createElement } from "react";
 import { describe, expect, test } from "vitest";
+import { embeddedFieldsFromLegacyInput } from "@formbricks/types/embedded-data-mapping";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import {
   Body,
@@ -169,6 +170,19 @@ describe("translation threading", () => {
     expect(html).toContain(exampleData.responseFinishedEmail.survey.name);
     // The response that triggered the notification is not "more", so the CTA counts 14.
     expect(html).toContain("View 14 more responses");
+  });
+
+  test("identifies passed-in fields with translated text alongside the icon", async () => {
+    const { survey } = exampleData.responseFinishedEmail;
+    const html = await renderResponseFinishedEmail({
+      ...exampleData.responseFinishedEmail,
+      survey: { ...survey, embeddedFields: embeddedFieldsFromLegacyInput(survey) },
+      elements: responseFinishedElements,
+      t: (key, values) => (key === "emails.hidden_field" ? "Passed-in field" : t(key, values)),
+    });
+
+    expect(html).toContain("Passed-in field");
+    expect(html).toContain("user-abc-123");
   });
 
   test("falls back to the summary CTA when this is the only response", async () => {

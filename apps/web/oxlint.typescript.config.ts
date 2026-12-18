@@ -97,6 +97,15 @@ export const typescriptOverrides: OxlintOverride[] = [
     rules: { "typescript/no-unsafe-return": "error" },
   },
   {
+    // An `async` function that neither awaits nor returns a promise wraps a plain value in one for
+    // no reason. A stub whose signature requires a promise returns `Promise.resolve(…)`. A hook or
+    // handler a library types as async, or a guard that blocks by rejecting, keeps `async` with an
+    // inline disable that says so. Separate overrides cover tests by directory.
+    files: ["**/*.{ts,tsx,mts,cts}"],
+    excludeFiles: [...TEST_FILES, "**/playwright/**", "integration/**"],
+    rules: { "typescript/require-await": "error" },
+  },
+  {
     // Tests under modules/ are at zero too (ENG-7874). modules/ee/** still has a backlog
     // (ENG-8011).
     files: TEST_FILES.map((glob) => `modules/${glob}`),

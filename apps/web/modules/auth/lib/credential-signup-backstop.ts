@@ -36,7 +36,7 @@ export const enforceCredentialSignupBackstop = async (
       : undefined;
   }
 
-  if (await isSignupEmailDomainBlocked(email, async () => false)) {
+  if (await isSignupEmailDomainBlocked(email, () => Promise.resolve(false))) {
     return false;
   }
   // ENG-2293 BACKSTOP: closed-instance policy (SIGNUP_ENABLED / multi-org / fresh-instance), including

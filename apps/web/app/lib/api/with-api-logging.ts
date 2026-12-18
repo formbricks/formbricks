@@ -214,12 +214,7 @@ const logErrorDetails = (res: Response, req: NextRequest, error?: unknown): void
 /**
  * Handle response processing and logging
  */
-const processResponse = async (
-  res: Response,
-  req: NextRequest,
-  auditLog?: TApiAuditLog,
-  error?: unknown
-): Promise<void> => {
+const processResponse = (res: Response, req: NextRequest, auditLog?: TApiAuditLog, error?: unknown): void => {
   const correlationId = req.headers.get("x-request-id") ?? "";
 
   // Handle audit logging
@@ -324,7 +319,7 @@ export const withV1ApiWrapper = <TResult extends { response: Response; error?: u
     if (!authentication && routeType !== ApiV1RouteTypeEnum.Client) {
       if (unauthenticatedResponse) {
         const res = unauthenticatedResponse(req);
-        await processResponse(res, req, auditLog);
+        processResponse(res, req, auditLog);
         return res;
       }
       return responses.notAuthenticatedResponse();
@@ -367,7 +362,7 @@ export const withV1ApiWrapper = <TResult extends { response: Response; error?: u
     const reportedError = result.error ?? error;
 
     // === Response Processing & Logging ===
-    await processResponse(res, req, auditLog, reportedError);
+    processResponse(res, req, auditLog, reportedError);
 
     return res;
   };

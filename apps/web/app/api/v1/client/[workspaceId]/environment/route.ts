@@ -11,7 +11,7 @@ import { forOldSdk, readSdkClient } from "@/app/api/v1/client/[workspaceId]/envi
 import { responses } from "@/app/lib/api/response";
 import { THandlerParams, withV1ApiWrapper } from "@/app/lib/api/with-api-logging";
 
-export const OPTIONS = async (): Promise<Response> => {
+export const OPTIONS = (): Response => {
   return responses.successResponse(
     {},
     true,
