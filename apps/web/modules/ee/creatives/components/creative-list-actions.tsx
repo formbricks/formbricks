@@ -35,6 +35,7 @@ import type { TCreativeListItem } from "../lib/list-api";
 import { getCreativeEditPath } from "../lib/paths";
 import { type TRowStatusAction, getRowStatusActions } from "../lib/summary";
 import { LastOpenerConfirmationModal } from "./last-opener-confirmation-modal";
+import { PopupTakedownDialog } from "./popup-takedown-dialog";
 
 const STATUS_ACTION_ICONS: Record<TRowStatusAction["action"], LucideIcon> = {
   publish: ZapIcon,
@@ -67,7 +68,7 @@ export const CreativeListActions = ({ workspaceId, creative }: Readonly<Creative
   });
   const surveyName = getOpenedSurveyName(creative);
   const { duplicate, archive, restore, remove } = useCreativeRowActions();
-  const statusChange = useCreativeStatusChange(creative.id);
+  const statusChange = useCreativeStatusChange({ workspaceId, id: creative.id, type: creative.type });
   const isArchived = creative.displayStatus === "archived";
   const statusActions = getRowStatusActions(creative);
   const name = creative.name || t("workspace.creatives.untitled_creative");
@@ -104,13 +105,15 @@ export const CreativeListActions = ({ workspaceId, creative }: Readonly<Creative
     });
 
   // Archiving the last creative that opens a live app survey asks first.
-  const handleArchive = async () => {
+  const archiveUnlessLastOpener = async () => {
     if (await queryClient.fetchQuery(surveyLeftUnopenedQuery(workspaceId, creative))) {
       setIsArchiveWarningOpen(true);
     } else {
       archiveNow();
     }
   };
+  // So does archiving a Pop-up that creatives open: it takes them off the site.
+  const handleArchive = () => statusChange.confirmArchive(() => void archiveUnlessLastOpener());
 
   // Restoring always brings a creative back as a Draft; one whose survey was unlinked has nothing to open.
   const handleRestore = () =>
@@ -181,7 +184,7 @@ export const CreativeListActions = ({ workspaceId, creative }: Readonly<Creative
               <DropdownMenuItem
                 icon={<ArchiveIcon className="size-4" />}
                 disabled={archive.isPending}
-                onSelect={() => void handleArchive()}>
+                onSelect={handleArchive}>
                 {t("common.archive")}
               </DropdownMenuItem>
             )}
@@ -224,6 +227,8 @@ export const CreativeListActions = ({ workspaceId, creative }: Readonly<Creative
         isConfirming={archive.isPending}
         onConfirm={archiveNow}
       />
+
+      <PopupTakedownDialog {...statusChange.takedownDialog} />
     </>
   );
 };

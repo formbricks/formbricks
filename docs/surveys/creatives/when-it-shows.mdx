@@ -20,12 +20,15 @@ A creative shows on a page when all of these hold:
 3. Its **Show when** conditions match this page, visit and device.
 4. The visitor is in its **Share of visitors**.
 5. The visitor's language doesn't hide it (see [Languages](/surveys/creatives/overview#languages)).
-6. For a banner: the visitor hasn't closed it in this tab.
+6. For a banner, or a Pop-up without a survey: the visitor hasn't closed it in this tab. A Pop-up with a survey also needs the survey's Display & Recontact options to allow it; see [Pop-up](/surveys/creatives/pop-up#when-it-shows).
 
 ## Show on
 
 - **Every page view** (the default): the creative shows on every page where its other settings match. This is the right choice for an always-on feedback button or a site-wide notice.
 - **When an action fires:** pick one or more of the workspace's [actions](/surveys/website-app-surveys/actions), for example a click on "Download statement" or exit intent. The creative appears on the page where one of them fired and goes away on the next page view, a route change in a single-page app included. A change to only the query string or the `#hash` isn't a new page view.
+- **Only when a creative opens it** (Pop-ups only): the Pop-up never opens on its own, only when a feedback button or a banner that opens it is pressed. See [Opened by a feedback button or a banner](/surveys/creatives/pop-up#opened-by-a-feedback-button-or-a-banner).
+
+A Pop-up also has **Show after**, a wait of 0 to 3,600 seconds before it shows. Once open, a Pop-up stays across page changes until the visitor closes it.
 
 A creative set to show on actions with no action never shows; the list and its status tell you so. If the workspace has no actions yet, create one in **User Actions** first.
 
@@ -82,7 +85,7 @@ Formbricks sends each visitor's browser everything it needs to draw your creativ
 
 ## Several creatives on one page
 
-Every creative that matches a page shows on it. Banners on the same edge stack, the newest closest to the edge, and feedback buttons move aside so Overlay banners don't cover them. An open survey always sits on top of creatives.
+Every creative that matches a page shows on it. Banners on the same edge stack, the newest closest to the edge, and feedback buttons move aside so Overlay banners don't cover them. An open survey always sits on top of creatives. Pop-ups are the exception: only one shows at a time, the newest of those that match, and never while a survey is open.
 
 To catch overlaps before visitors do, the **Creatives** list flags active creatives that could collide on the same page, such as two feedback buttons at the same spot. See [Manage creatives](/surveys/creatives/overview#manage-creatives).
 
@@ -96,7 +99,8 @@ Check, in order:
 4. **Show on.** If it shows on actions, the action has to fire on the current page.
 5. **Show when and Share of visitors.** Check the conditions against the page, and remember that a visitor outside the share keeps not seeing it.
 6. **Language.** If it opens a multi-language app survey, visitors whose site language the survey lacks don't see it. The editor warns about this on the **Language** tab.
-7. **A closed banner** stays closed for the rest of the visit in that tab. Open the page in a new tab.
+7. **A closed banner** stays closed for the rest of the visit in that tab, and so does a Pop-up without a survey. Open the page in a new tab.
+8. **A Pop-up** also needs the current website script (see [Your website script](/surveys/creatives/pop-up#your-website-script)); with a survey, it shows only as often as that survey's Recontact options allow, and not while a survey is open.
 
 ---
 

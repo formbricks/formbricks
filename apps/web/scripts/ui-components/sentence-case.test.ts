@@ -65,6 +65,8 @@ const ALLOWED_CAPITALIZED_WORDS = new Set([
   "Graph",
   "Graphs",
   "Knowledge",
+  "Pop-up",
+  "Pop-ups",
   "Records",
   "Recall",
   "Secret",

@@ -29,10 +29,11 @@ import {
   setShowArchived,
   toCreativeListFilters,
 } from "../lib/list-filters";
+import { getCreativeOpens } from "../lib/list-opens";
 import { findCreativeOverlaps } from "../lib/overlap";
 import { getCreativeEditPath, getCreativeSummaryPath } from "../lib/paths";
 import { getUiLocale } from "../lib/ui-locale";
-import { CreativeTypeIcon } from "./creative-icons";
+import { CREATIVE_TYPE_ICONS, CreativeTypeIcon } from "./creative-icons";
 import { CreativeListActions } from "./creative-list-actions";
 import { CreativeRowWarnings } from "./creative-row-warnings";
 import { CreativeStatusPill } from "./creative-status-pill";
@@ -42,16 +43,34 @@ const CREATIVE_COLUMN_IDS = ["name", "status", "opens", "createdAt", "updatedAt"
 // One shared empty list, so a filter that matches nothing does not hand the table a new array each render.
 const NO_CREATIVES: TCreativeListItem[] = [];
 
-const OpensCell = ({ destination }: Readonly<{ destination: TCreativeListItem["destination"] }>) => {
+/**
+ * The survey a Pop-up holds, said first that it runs inside the Pop-up ("In Pop-up: <survey>"), so the
+ * cell still reads right when the narrow column cuts its end off; the full text is in the title.
+ */
+const HeldSurveyOpens = ({ surveyName }: Readonly<{ surveyName: string | null }>) => {
   const { t } = useTranslation();
-  if (!destination) return <span className="text-slate-400">—</span>;
-  const isLink = destination.type === "link";
-  const Icon = isLink ? LinkIcon : MessageCircleIcon;
-  const text = isLink
-    ? `${t("common.link")} · ${getLinkTargetLabel(destination.url)}`
-    : destination.surveyName;
+  const text = t("workspace.creatives.opens_held_survey", { name: surveyName ?? t("common.survey") });
   return (
-    <span className="flex min-w-0 items-center gap-1.5" title={isLink ? destination.url : undefined}>
+    <span className="flex min-w-0 items-center gap-1.5" title={text}>
+      <MessageCircleIcon className="size-4 shrink-0" />
+      <span className="truncate">{text}</span>
+    </span>
+  );
+};
+
+/** What the creative opens, or for a Pop-up with a Survey item, the survey that runs inside it. */
+const OpensCell = ({ creative }: Readonly<{ creative: TCreativeListItem }>) => {
+  const { t } = useTranslation();
+  const opens = getCreativeOpens(creative);
+  if (opens.kind === "none") return <span className="text-slate-400">—</span>;
+  if (opens.kind === "heldSurvey") return <HeldSurveyOpens surveyName={opens.surveyName} />;
+  const Icon = { link: LinkIcon, survey: MessageCircleIcon, popup: CREATIVE_TYPE_ICONS.popup }[opens.kind];
+  let text: string;
+  if (opens.kind === "link") text = `${t("common.link")} · ${getLinkTargetLabel(opens.url)}`;
+  else if (opens.kind === "survey") text = opens.surveyName;
+  else text = opens.popupName;
+  return (
+    <span className="flex min-w-0 items-center gap-1.5" title={opens.kind === "link" ? opens.url : undefined}>
       <Icon className="size-4 shrink-0" />
       <span className="truncate">{text}</span>
     </span>
@@ -99,7 +118,11 @@ const getCreativeColumns = ({
           className="min-w-0 truncate font-medium text-slate-900 hover:underline focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-hidden">
           {row.original.name || t("workspace.creatives.untitled_creative")}
         </Link>
-        <CreativeRowWarnings warnings={row.original.warnings} overlapNames={getOverlapNames(row.original)} />
+        <CreativeRowWarnings
+          warnings={row.original.warnings}
+          overlapNames={getOverlapNames(row.original)}
+          isPopup={row.original.type === "popup"}
+        />
       </div>
     ),
   },
@@ -119,7 +142,7 @@ const getCreativeColumns = ({
     size: 180,
     cell: ({ row }) => (
       <span className="min-w-0 text-slate-500">
-        <OpensCell destination={row.original.destination} />
+        <OpensCell creative={row.original} />
       </span>
     ),
   },
@@ -199,6 +222,7 @@ export const CreativesList = ({ workspaceId, isReadOnly }: Readonly<CreativesLis
   // search.
   const { overlaps, activeNames } = useMemo(
     () => ({
+      // Pop-ups compete only with each other: one shows at a time (`lib/overlap.ts`).
       overlaps: findCreativeOverlaps(activeCreatives ?? []),
       activeNames: new Map((activeCreatives ?? []).map((creative) => [creative.id, creative.name])),
     }),

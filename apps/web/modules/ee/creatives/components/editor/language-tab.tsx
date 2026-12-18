@@ -16,6 +16,7 @@ import {
   DropdownMenuTrigger,
 } from "@/modules/ui/components/dropdown-menu";
 import { Editor } from "@/modules/ui/components/editor";
+import { EditorPanelAttentionDot } from "@/modules/ui/components/editor-panel";
 import { Input } from "@/modules/ui/components/input";
 import {
   Select,
@@ -25,7 +26,7 @@ import {
   SelectValue,
 } from "@/modules/ui/components/select";
 import { Switch } from "@/modules/ui/components/switch";
-import { bannerHtmlToRuns, bannerRunsToHtml } from "../../lib/banner-text";
+import { BANNER_EXCLUDED_TOOLBAR_ITEMS, bannerHtmlToRuns, bannerRunsToHtml } from "../../lib/banner-text";
 import type { TDestinationSurveyOption } from "../../lib/destination-options";
 import type { TCreativeEditorForm, TCreativeTranslation } from "../../lib/editor-form";
 import {
@@ -39,25 +40,18 @@ import {
   makeDefaultLanguage,
   removeCreativeLanguage,
   setCreativeLanguageEnabled,
+  toDefaultTranslation,
   updateTranslation,
 } from "../../lib/languages-form";
+import { popupHasSurveyItem } from "../../lib/popup";
+import { getPopupOverLimitLanguages } from "../../lib/popup-editor";
 import { getUiLocale } from "../../lib/ui-locale";
-import { BANNER_EXCLUDED_TOOLBAR_ITEMS, MAX_TEXT_LENGTH } from "./content-tab";
+import { MAX_TEXT_LENGTH } from "./content-tab";
 import { EditorField, EditorPanel } from "./editor-primitives";
+import { PopupTranslationFields } from "./popup/popup-translation-fields";
 import { SurveyLanguageWarning } from "./survey-language-warning";
 
 type TSetForm = Dispatch<SetStateAction<TCreativeEditorForm>>;
-
-/** Each translatable text with the default language's value, as the translation fields show it. */
-const getDefaultTexts = (content: TCreativeEditorForm["content"]): TCreativeTranslation =>
-  content.type === "feedbackButton"
-    ? { ...EMPTY_TRANSLATION, label: content.label }
-    : {
-        ...EMPTY_TRANSLATION,
-        message: content.message,
-        buttonLabel: content.buttonLabel,
-        accessibleName: content.accessibleName,
-      };
 
 const TranslationFields = ({
   form,
@@ -68,7 +62,8 @@ const TranslationFields = ({
   const { t } = useTranslation();
   const ids = useId();
   const translation = form.languages.texts[code] ?? EMPTY_TRANSLATION;
-  const defaults = getDefaultTexts(form.content);
+  // Each translatable text with the default language's value, as the translation fields show it.
+  const defaults = toDefaultTranslation(form.content);
   const update = (patch: Partial<TCreativeTranslation>) =>
     setForm((current) => ({ ...current, languages: updateTranslation(current.languages, code, patch) }));
 
@@ -143,7 +138,17 @@ export const LanguageTab = ({
   const { t, i18n } = useTranslation();
   const locale = getUiLocale(i18n);
   const { languages } = form;
-  const [editingCode, setEditingCode] = useState<string | null>(languages.others[0]?.code ?? null);
+  // A language with a Text over its caps blocks Save: the tab opens on the first one.
+  const overLimitCodes =
+    form.content.type === "popup"
+      ? getPopupOverLimitLanguages(
+          form.content,
+          languages.others.map(({ code }) => code)
+        )
+      : [];
+  const [editingCode, setEditingCode] = useState<string | null>(
+    () => overLimitCodes[0] ?? languages.others[0]?.code ?? null
+  );
   const [removingCode, setRemovingCode] = useState<string | null>(null);
   const autoSelectId = useId();
   const nameOf = (code: string) => getLanguageLabel(code, locale) ?? code;
@@ -173,6 +178,9 @@ export const LanguageTab = ({
         title={t("workspace.creatives.editor.languages_title")}
         icon={LanguagesIcon}
         description={t("workspace.creatives.editor.languages_description")}>
+        {form.content.type === "popup" && popupHasSurveyItem(form.content) && (
+          <p className="text-xs text-slate-500">{t("workspace.creatives.popup.survey_languages_note")}</p>
+        )}
         <SurveyLanguageWarning languages={languages} survey={survey} />
         <div className="overflow-hidden rounded-lg border border-slate-200">
           <table className="w-full text-sm">
@@ -211,7 +219,10 @@ export const LanguageTab = ({
                     )}
                     onClick={() => setEditingCode(code)}>
                     <td className="px-3 py-2.5">
-                      <span className="block font-medium text-slate-800">{nameOf(code)}</span>
+                      <span className="flex items-center gap-1.5 font-medium text-slate-800">
+                        {nameOf(code)}
+                        {overLimitCodes.includes(code) && <EditorPanelAttentionDot kind="error" />}
+                      </span>
                       <span className="text-xs text-slate-500">{code}</span>
                     </td>
                     <td className="px-3 py-2.5 text-xs text-slate-600">
@@ -313,7 +324,16 @@ export const LanguageTab = ({
         </div>
       </EditorPanel>
 
-      {isEditing && editingCode && (
+      {isEditing && editingCode && form.content.type === "popup" && (
+        <PopupTranslationFields
+          content={form.content}
+          defaultLanguage={languages.defaultLanguage}
+          setForm={setForm}
+          code={editingCode}
+          languageName={nameOf(editingCode)}
+        />
+      )}
+      {isEditing && editingCode && form.content.type !== "popup" && (
         <TranslationFields
           form={form}
           setForm={setForm}

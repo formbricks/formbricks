@@ -19,6 +19,14 @@ vi.mock("react-i18next", () => {
   return { useTranslation: () => ({ t }) };
 });
 
+const openers = vi.hoisted(() => ({ list: [] as unknown[] }));
+vi.mock("../lib/popup-opener-api", () => ({
+  popupOpenersQuery: ({ popupId }: { popupId: string }) => ({
+    queryKey: ["popupOpeners", popupId],
+    queryFn: () => Promise.resolve(openers.list),
+  }),
+}));
+
 vi.mock("../lib/editor-api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../lib/editor-api")>()),
   patchCreative: vi.fn(),
@@ -33,7 +41,13 @@ const wrapper = ({ children }: { children: ReactNode }) =>
     children
   );
 
-const renderStatusChange = () => renderHook(() => useCreativeStatusChange(CREATIVE_ID), { wrapper });
+const renderStatusChange = (type = "banner") =>
+  renderHook(
+    () => useCreativeStatusChange({ workspaceId: "clws1234567890123456789012", id: CREATIVE_ID, type }),
+    {
+      wrapper,
+    }
+  );
 
 describe("useCreativeStatusChange", () => {
   beforeEach(() => {
@@ -80,5 +94,40 @@ describe("useCreativeStatusChange", () => {
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("The creative is archived"));
     expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  test("pausing a Pop-up that creatives open asks first, naming them, and pauses once confirmed", async () => {
+    openers.list = [
+      { id: "opener-1", name: "Savings Banner", type: "banner", state: { status: "active", reason: null } },
+    ];
+    vi.mocked(patchCreative, { partial: true }).mockResolvedValue({
+      displayStatus: "paused",
+      displayStatusReason: null,
+    });
+    const { result } = renderStatusChange("popup");
+
+    act(() => result.current.changeStatus("paused", "inProgress"));
+
+    await waitFor(() => expect(result.current.takedownDialog.open).toBe(true));
+    expect(result.current.takedownDialog.plan).toMatchObject({ kind: "pause", openers: openers.list });
+    expect(patchCreative).not.toHaveBeenCalled();
+
+    act(() => result.current.takedownDialog.onConfirm());
+
+    await waitFor(() => expect(patchCreative).toHaveBeenCalledWith(CREATIVE_ID, { status: "paused" }));
+  });
+
+  test("pausing a Pop-up no creative opens asks nothing", async () => {
+    openers.list = [];
+    vi.mocked(patchCreative, { partial: true }).mockResolvedValue({
+      displayStatus: "paused",
+      displayStatusReason: null,
+    });
+    const { result } = renderStatusChange("popup");
+
+    act(() => result.current.changeStatus("paused", "inProgress"));
+
+    await waitFor(() => expect(patchCreative).toHaveBeenCalledWith(CREATIVE_ID, { status: "paused" }));
+    expect(result.current.takedownDialog.open).toBe(false);
   });
 });

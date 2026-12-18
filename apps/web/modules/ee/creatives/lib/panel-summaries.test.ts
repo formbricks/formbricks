@@ -6,11 +6,18 @@ import {
   countShowConditions,
   getColorsSummary,
   getCustomCssSummary,
+  getPopupColorsSummary,
+  getPopupItemSummary,
+  getPopupLayoutSummary,
+  getPopupSectionSummary,
+  getPopupShapeSummary,
   getPositionSummary,
   getScheduleSummaryFormat,
   getShapeSummary,
 } from "./panel-summaries";
-import type { TCreativeStylingForm } from "./styling-form";
+import { DEFAULT_POPUP_STYLING } from "./popup";
+import { getPopupLook } from "./popup-look";
+import type { TCreativeStylingForm, TPopupStylingForm } from "./styling-form";
 
 const LIGHT: TCreativeColors = { backgroundColor: "#0f172a", textColor: "#ffffff", borderColor: null };
 const DARK: TCreativeColors = { backgroundColor: "#1e293b", textColor: "#f8fafc", borderColor: "#334155" };
@@ -158,5 +165,114 @@ describe("Schedule", () => {
   test("leaves the year out when it is the current one", () => {
     expect(getScheduleSummaryFormat(new Date(2026, 10, 3, 9), now)).not.toHaveProperty("year");
     expect(getScheduleSummaryFormat(new Date(2027, 0, 5, 9), now)).toMatchObject({ year: "numeric" });
+  });
+});
+
+describe("Pop-up rows", () => {
+  const context = {
+    language: "en-US",
+    destination: { type: "survey" as const, surveyId: "clsurvey0000000000000001" },
+    surveyName: (surveyId: string) => (surveyId === "clsurvey0000000000000001" ? "Website feedback" : null),
+  };
+
+  test("a Section says its background and where its content sits", () => {
+    expect(
+      getPopupSectionSummary({
+        id: "s1",
+        background: { type: "photo", url: "/storage/w/public/hero.png" },
+        contentPosition: "left",
+        contentBackground: { light: "#ffffff", dark: null },
+        items: [],
+      })
+    ).toEqual({ background: "photo", contentPosition: "left" });
+  });
+
+  test("an Image says its source or its file's name, without the storage id", () => {
+    const image = { id: "i", type: "image" as const, width: "full" as const, alt: null };
+    expect(getPopupItemSummary({ ...image, source: "brandKitLogo", url: null }, context)).toEqual({
+      kind: "brandKitLogo",
+    });
+    expect(
+      getPopupItemSummary(
+        { ...image, source: "upload", url: "/storage/w/public/team%20photo--fid--1234.gif" },
+        context
+      )
+    ).toEqual({ kind: "upload", fileName: "team photo.gif" });
+    expect(getPopupItemSummary({ ...image, source: "upload", url: null }, context)).toEqual({
+      kind: "upload",
+      fileName: null,
+    });
+  });
+
+  test("a Headline or Text says its first line; a Survey its name; a Button its label and where it leads", () => {
+    expect(
+      getPopupItemSummary({ id: "h", type: "headline", text: { "en-US": "Join our beta" } }, context)
+    ).toEqual({ kind: "text", text: "Join our beta" });
+    expect(
+      getPopupItemSummary(
+        { id: "t", type: "text", text: { "en-US": [{ text: "\nFirst line\nSecond" }] } },
+        context
+      )
+    ).toEqual({ kind: "text", text: "First line" });
+    expect(
+      getPopupItemSummary({ id: "s", type: "survey", surveyId: "clsurvey0000000000000001" }, context)
+    ).toEqual({ kind: "survey", name: "Website feedback" });
+    expect(getPopupItemSummary({ id: "s", type: "survey", surveyId: null }, context)).toEqual({
+      kind: "survey",
+      name: null,
+    });
+    const button = { id: "b", type: "button" as const, label: { "en-US": "Sign up" } };
+    expect(getPopupItemSummary(button, context)).toEqual({
+      kind: "button",
+      label: "Sign up",
+      target: { kind: "survey", name: "Website feedback" },
+    });
+    expect(
+      getPopupItemSummary(button, { ...context, destination: { type: "link", url: " https://example.com " } })
+    ).toEqual({ kind: "button", label: "Sign up", target: { kind: "link", url: "https://example.com" } });
+    expect(getPopupItemSummary(button, { ...context, destination: { type: "link", url: "" } })).toEqual({
+      kind: "button",
+      label: "Sign up",
+      target: { kind: "none" },
+    });
+  });
+});
+
+describe("a Pop-up's Styling summaries", () => {
+  const popup = (patch: Partial<TPopupStylingForm> = {}, customStyles = false): TPopupStylingForm => ({
+    type: "popup",
+    brandKitId: "clkit",
+    ...DEFAULT_POPUP_STYLING,
+    ...patch,
+    theme: {
+      ...DEFAULT_POPUP_STYLING.theme,
+      customStyles,
+      borderRadius: 12,
+      padding: { desktop: 32, phone: 8 },
+    },
+  });
+  const styleOf = (styling: TPopupStylingForm) =>
+    getPopupLook({ styling, kitStyling: {}, sections: [] }).style;
+
+  test("Layout says the width and the backdrop, a custom colour as Custom", () => {
+    expect(getPopupLayoutSummary(popup())).toEqual({ width: 480, overlay: "dark" });
+    expect(getPopupLayoutSummary(popup({ overlay: "light", overlayOpacity: 40 }))).toEqual({
+      width: 480,
+      overlay: "custom",
+    });
+  });
+
+  test("Colors and Shape & size follow the brand kit until custom styles are on", () => {
+    const off = popup();
+    expect(getPopupColorsSummary(off, styleOf(off), "light")).toEqual({ kind: "lookAndFeel" });
+    expect(getPopupShapeSummary(off, styleOf(off), "desktop")).toEqual({ kind: "lookAndFeel" });
+
+    const on = popup({}, true);
+    expect(getPopupShapeSummary(on, styleOf(on), "phone")).toEqual({
+      kind: "shape",
+      borderRadius: 12,
+      padding: 8,
+    });
+    expect(getPopupColorsSummary(on, styleOf(on), "light")).toMatchObject({ kind: "colors", ownCount: 0 });
   });
 });

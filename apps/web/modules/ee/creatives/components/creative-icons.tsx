@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  AppWindowIcon,
   type LucideIcon,
   MegaphoneIcon,
   MessageCircleIcon,
@@ -17,11 +18,13 @@ import type { TCreativeIcon, TCreativeType } from "../types";
 const ICON_TYPES: Record<CreativeTypeZodType, TCreativeType> = {
   feedbackButton: "feedback_button",
   banner: "banner",
+  popup: "popup",
 };
 
 export const CREATIVE_TYPE_ICONS: Record<TCreativeType, LucideIcon> = {
   feedback_button: MessageSquareIcon,
   banner: PanelTopIcon,
+  popup: AppWindowIcon,
 };
 
 export const CREATIVE_CONTENT_ICONS: Record<TCreativeIcon, LucideIcon> = {
@@ -44,6 +47,7 @@ export const CreativeTypeIcon = ({
   const labels: Record<CreativeTypeZodType, string> = {
     feedbackButton: t("workspace.creatives.type_feedback_button"),
     banner: t("workspace.creatives.type_banner"),
+    popup: t("workspace.creatives.type_popup"),
   };
   return (
     <>

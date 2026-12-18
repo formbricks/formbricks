@@ -106,7 +106,7 @@ export const SurveyDropDownMenu = ({
 }: Readonly<SurveyDropDownMenuProps>) => {
   const { workspace } = useWorkspace();
 
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [isDeleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [isArchiveDialogOpen, setArchiveDialogOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -507,7 +507,7 @@ export const SurveyDropDownMenu = ({
                   <AlertTitle>{t("workspace.creatives.survey_side.archive_note_title")}</AlertTitle>
                   <AlertDescription>
                     {t("workspace.creatives.survey_side.archive_note", {
-                      creatives: joinCreativeNames(archiveLinkedCreatives),
+                      creatives: joinCreativeNames(archiveLinkedCreatives, i18n.language),
                     })}
                   </AlertDescription>
                 </Alert>

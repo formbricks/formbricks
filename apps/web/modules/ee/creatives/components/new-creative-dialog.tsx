@@ -26,6 +26,7 @@ import { CREATIVE_TYPE_ICONS } from "./creative-icons";
 const TYPE_ICONS = {
   feedbackButton: CREATIVE_TYPE_ICONS.feedback_button,
   banner: CREATIVE_TYPE_ICONS.banner,
+  popup: CREATIVE_TYPE_ICONS.popup,
 } satisfies Record<TCreativeResourceType, unknown>;
 
 const TypeCard = ({
@@ -113,7 +114,7 @@ export const NewCreativeDialog = ({
           <div
             role="radiogroup"
             aria-label={t("common.type")}
-            className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <TypeCard
               type="feedbackButton"
               title={t("workspace.creatives.type_feedback_button")}
@@ -129,6 +130,14 @@ export const NewCreativeDialog = ({
               isSelected={type === "banner"}
               groupName={typeGroupName}
               onSelect={() => setType("banner")}
+            />
+            <TypeCard
+              type="popup"
+              title={t("workspace.creatives.type_popup")}
+              description={t("workspace.creatives.type_popup_description")}
+              isSelected={type === "popup"}
+              groupName={typeGroupName}
+              onSelect={() => setType("popup")}
             />
           </div>
         </DialogBody>

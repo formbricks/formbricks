@@ -82,7 +82,7 @@ const detailRow = (customCss: ReturnType<typeof css>) => ({
   availability: "all",
   defaultForOrganization: null,
   defaultForWorkspaces: [],
-  _count: { surveys: 0 },
+  _count: { surveys: 0, creatives: 0 },
   workspaces: [],
   customCss,
   linkPreviewImageUrl: null,
@@ -150,6 +150,8 @@ const NO_USAGE = {
   surveyCount: 0,
   workflows: [],
   workflowCount: 0,
+  popups: [],
+  popupCount: 0,
   workspaces: [],
   isOrganizationDefault: false,
 };
@@ -159,7 +161,11 @@ const knownError = (code: string) =>
 describe("reading kits", () => {
   test("lists the organization's kits by name as summaries", async () => {
     vi.mocked(prisma.brandKit.findMany).mockResolvedValue([
-      { ...detailRow(css("a{}")), defaultForOrganization: { id: "org-1" }, _count: { surveys: 3 } },
+      {
+        ...detailRow(css("a{}")),
+        defaultForOrganization: { id: "org-1" },
+        _count: { surveys: 3, creatives: 0 },
+      },
     ] as never);
     vi.mocked(countBrandKitWorkflows).mockResolvedValueOnce(new Map([["kit-1", 2]]));
 
@@ -175,6 +181,7 @@ describe("reading kits", () => {
         defaultForWorkspaces: [],
         surveyCount: 3,
         workflowCount: 2,
+        popupCount: 0,
       },
     ]);
     // One workflow count for the organization's kits, not one per kit.
@@ -610,7 +617,9 @@ describe("deleteBrandKit", () => {
       vi.mocked(prisma.brandKit.findUniqueOrThrow)
         .mockResolvedValueOnce(deletedRow as never)
         .mockResolvedValueOnce({ availability: "workspaces" } as never);
+      vi.mocked(prisma.creative.groupBy).mockResolvedValue([{ workspaceId: "ws-1" }] as never);
       vi.mocked(prisma.survey.updateMany).mockResolvedValue({ count: 400 });
+      vi.mocked(prisma.creative.updateMany).mockResolvedValue({ count: 3 });
       vi.mocked(prisma.workspace.updateMany).mockResolvedValue({ count: 2 });
       vi.mocked(prisma.organization.updateMany).mockResolvedValue({ count: 1 });
       vi.mocked(moveWorkflowSteps).mockResolvedValue({
@@ -631,10 +640,15 @@ describe("deleteBrandKit", () => {
           surveysMoved: 400,
           workflowsMoved: 2,
           workspacesMoved: 2,
+          popupsMoved: 3,
           organizationDefaultMoved: true,
         },
       });
       expect(prisma.survey.updateMany).toHaveBeenCalledWith({
+        where: { brandKitId: "kit-1" },
+        data: { brandKitId: "kit-2" },
+      });
+      expect(prisma.creative.updateMany).toHaveBeenCalledWith({
         where: { brandKitId: "kit-1" },
         data: { brandKitId: "kit-2" },
       });

@@ -6,6 +6,12 @@ import type { ViteUserConfig } from "vitest/config";
 import { copyCompiledAssetsPlugin } from "../vite-plugins/copy-compiled-assets";
 import { computeSurveyRendererHash } from "../vite-plugins/survey-renderer-hash";
 import { UMD_WITHOUT_AMD_OUTPUT } from "../vite-plugins/umd-without-amd";
+import {
+  POPUP_DRAWING_DIST_DIR,
+  POPUP_DRAWING_FILE_NAME,
+  hashPopupDrawing,
+  publishPopupDrawingPlugin,
+} from "./src/publish/publish-popup-drawing";
 
 type VitestPluginOption = NonNullable<ViteUserConfig["plugins"]>[number];
 
@@ -37,6 +43,50 @@ const debugPanelBuild = {
   },
 };
 
+/**
+ * The Pop-up's drawing code is its own file too (ADR 0110), built in a pass before the shell's
+ * (`vite build --mode popup-drawing`) into `dist/popup/`, which the copy plugin leaves alone. That pass
+ * publishes it as `apps/web/public/js/sdk/web-popup.js`, and the shell's pass inlines its content hash,
+ * which the shell sends as `?v=`. Every page loads the shell; only one that shows a Pop-up loads this.
+ */
+const POPUP_DRAWING_MODE = "popup-drawing";
+const POPUP_DRAWING_DIR = resolve(__dirname, "dist", POPUP_DRAWING_DIST_DIR);
+const POPUP_DRAWING_PATH = resolve(POPUP_DRAWING_DIR, POPUP_DRAWING_FILE_NAME);
+
+/** Where the Formbricks server serves `/js/sdk/` from. */
+const PUBLIC_SDK_DIR = resolve(__dirname, "../../apps/web/public/js/sdk");
+
+/** The drawing code's content hash, from the file its pass built. */
+const readPopupDrawingHash = (): string => {
+  let file: Buffer;
+  try {
+    file = readFileSync(POPUP_DRAWING_PATH);
+  } catch (error) {
+    throw new Error(
+      `The Pop-up's drawing code ${POPUP_DRAWING_PATH} is missing, so its hash cannot be inlined. ` +
+        "Run `pnpm build` in packages/web-shell, which builds it first.",
+      { cause: error }
+    );
+  }
+  return hashPopupDrawing(file);
+};
+
+const popupDrawingBuild = {
+  outDir: POPUP_DRAWING_DIR,
+  emptyOutDir: true,
+  lib: {
+    entry: resolve(__dirname, "src/popup-drawing/index.ts"),
+    name: "formbricksPopupDrawing",
+    formats: ["iife" as const],
+    fileName: () => "index-popup.js",
+  },
+};
+
+const BUILDS: Record<string, typeof debugPanelBuild & { outDir?: string }> = {
+  [DEBUG_PANEL_MODE]: debugPanelBuild,
+  [POPUP_DRAWING_MODE]: popupDrawingBuild,
+};
+
 const webShellBuild = {
   emptyOutDir: false,
   rollupOptions: {
@@ -52,13 +102,18 @@ const webShellBuild = {
 
 /**
  * One file, `dist/index.umd.cjs`, with SDK Core's web build inside, copied to
- * `apps/web/public/js/sdk/web.umd.cjs`, and the debug panel beside it (`web-debug.js`). The UMD wrapper
+ * `apps/web/public/js/sdk/web.umd.cjs`, and the Pop-up's drawing code (`web-popup.js`) and the
+ * debug panel (`web-debug.js`) beside it. The UMD wrapper
  * assigns the global `formbricks` like the old JS Core's file does; the shell has already claimed it by
  * then (`src/lib/global.ts`), and the same value written again is ignored quietly.
  */
 export default defineConfig(({ command, mode }) => ({
   define: {
     __WEB_SHELL_VERSION__: JSON.stringify(packageJson.version),
+    // Dev builds too, so a rebuilt drawing file is never served from a URL a browser cached before.
+    ...(command === "build" && (mode === "production" || mode === "dev")
+      ? { __FB_POPUP_DRAWING_HASH__: JSON.stringify(readPopupDrawingHash()) }
+      : {}),
     // Production builds only: dev builds and tests fall back to `?v=dev` (see `lib/renderer.ts`).
     ...(command === "build" && mode === "production"
       ? {
@@ -76,14 +131,16 @@ export default defineConfig(({ command, mode }) => ({
       "@": resolve(__dirname, "src"),
     },
   },
-  build: mode === DEBUG_PANEL_MODE ? debugPanelBuild : webShellBuild,
+  build: BUILDS[mode] ?? webShellBuild,
   plugins: [
-    copyCompiledAssetsPlugin({
-      filename: "web",
-      outputSubDir: "sdk",
-      distDir: resolve(__dirname, "dist"),
-      skipDirectoryCheck: true,
-    }) as VitestPluginOption,
+    mode === POPUP_DRAWING_MODE
+      ? (publishPopupDrawingPlugin(PUBLIC_SDK_DIR) as VitestPluginOption)
+      : (copyCompiledAssetsPlugin({
+          filename: "web",
+          outputSubDir: "sdk",
+          distDir: resolve(__dirname, "dist"),
+          skipDirectoryCheck: true,
+        }) as VitestPluginOption),
   ],
   test: {
     environment: "jsdom",

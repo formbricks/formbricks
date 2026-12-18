@@ -8,7 +8,7 @@ import { TActionClass } from "@formbricks/types/action-classes";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { getAccessFlags } from "@/lib/membership/utils";
 import { OpenedByCreatives } from "@/modules/ee/creatives/components/survey-side/opened-by-creatives";
-import type { TSurveyLinkedCreative } from "@/modules/ee/creatives/lib/survey-side";
+import { type TSurveyLinkedCreative, getPopupsShowingSurvey } from "@/modules/ee/creatives/lib/survey-side";
 import { getTeamPermissionFlags } from "@/modules/ee/teams/utils/teams";
 import { TTeamPermission } from "@/modules/ee/teams/workspace-teams/types/team";
 import { ShowConditionsBlock } from "@/modules/show-conditions/components/show-conditions-block";
@@ -190,7 +190,15 @@ export const WhenToSendCard = ({
 
   const getSummary = () => {
     const summary = getTriggerSummary(localSurvey, openedByCreatives.length);
-    const openedByCreativesLabel = t("workspace.surveys.edit.card_summary.opened_by_creatives");
+    // A Pop-up that holds the survey shows it rather than opening it on a click.
+    const showingPopups = getPopupsShowingSurvey(openedByCreatives).length;
+    const openedByCreativesLabel = [
+      showingPopups > 0 && t("workspace.surveys.edit.card_summary.shown_in_popup"),
+      showingPopups < openedByCreatives.length &&
+        t("workspace.surveys.edit.card_summary.opened_by_creatives"),
+    ]
+      .filter(Boolean)
+      .join(" · ");
     let shownBy = summary.openedByCreatives
       ? openedByCreativesLabel
       : t("workspace.surveys.edit.card_summary.no_trigger");

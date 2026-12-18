@@ -32,7 +32,8 @@ interface RecontactOptionsCardProps {
   setLocalSurvey: (survey: TSurvey) => void;
   /**
    * How creatives open the survey, if any. A click ignores these settings (ENG-3579): they are
-   * switched off when only creatives open it, and noted as popup-only when it has actions too.
+   * switched off when only creatives open it, and noted as popup-only when it has actions too. A Pop-up
+   * that shows the survey follows them, so they stay on whatever else opens it.
    */
   creativeOpenedMode?: TCreativeOpenedMode | null;
 }
@@ -47,6 +48,7 @@ export const RecontactOptionsCard = ({
   const creativeNote: Record<TCreativeOpenedMode, string> = {
     creativesOnly: t("workspace.creatives.survey_side.recontact_creatives_only"),
     creativesAndActions: t("workspace.creatives.survey_side.recontact_creatives_and_actions"),
+    shownByPopup: t("workspace.creatives.survey_side.recontact_shown_by_popup"),
   };
 
   const waitingTimeOptions: WaitingTimeOption[] = useMemo(
@@ -189,7 +191,8 @@ export const RecontactOptionsCard = ({
       attention={hasIssue ? "error" : undefined}
       description={t("workspace.surveys.edit.visibility_and_recontact_description")}>
       {creativeOpenedMode && (
-        <Alert variant="info" size="small" alertRole="status">
+        // The default size wraps: the small one cuts the sentence off at one line.
+        <Alert variant="info" alertRole="status">
           <AlertDescription>{creativeNote[creativeOpenedMode]}</AlertDescription>
         </Alert>
       )}

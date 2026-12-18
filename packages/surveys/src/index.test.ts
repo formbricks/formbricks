@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { useContext } from "preact/hooks";
+import { useContext, useLayoutEffect } from "preact/hooks";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { TRendererCustomCss } from "@formbricks/types/custom-css";
 import type { SurveyContainerProps } from "@formbricks/types/formbricks-surveys";
@@ -9,6 +9,7 @@ const seen = vi.hoisted(() => ({
   portalContainer: undefined as HTMLElement | null | undefined,
   onClose: undefined as (() => void) | undefined,
   customCssOwner: undefined as number | null | undefined,
+  unmounts: 0,
 }));
 
 vi.mock("@formbricks/survey-ui", async () => {
@@ -23,6 +24,12 @@ vi.mock("@/components/general/render-survey", async () => {
       seen.portalContainer = useContext(SurveyPortalContainerContext as never);
       seen.customCssOwner = useContext(CustomCssOwnerContext);
       seen.onClose = props.onClose;
+      useLayoutEffect(
+        () => () => {
+          seen.unmounts += 1;
+        },
+        []
+      );
       return null;
     },
   };
@@ -45,7 +52,7 @@ vi.mock("@/lib/i18n.config", () => ({ setLocaleBaseUrl: vi.fn() }));
 vi.mock("@/lib/i18n-utils", () => ({ getI18nLanguage: () => "en" }));
 vi.mock("@/lib/appearance", () => ({ setAppearance: vi.fn() }));
 
-const { renderSurvey, setNonce } = await import("./index");
+const { renderSurvey, setNonce, unmountSurvey } = await import("./index");
 const { applyCustomCss, releaseCustomCss, syncCustomCssNonce } = await import("@/lib/custom-css");
 const { setStyleNonce, addCustomThemeToDom } = await import("@/lib/styles");
 
@@ -70,6 +77,7 @@ beforeEach(() => {
   seen.portalContainer = undefined;
   seen.onClose = undefined;
   seen.customCssOwner = undefined;
+  seen.unmounts = 0;
   document.head.innerHTML = "";
   document.body.innerHTML = "";
 });
@@ -288,5 +296,21 @@ describe("renderSurvey dropdown portal container", () => {
     document.body.innerHTML = '<div id="survey-container"></div>';
     renderInline({ isPreviewMode: true });
     expect(seen.portalContainer).toBeNull();
+  });
+});
+
+describe("unmountSurvey", () => {
+  test("unmounts an inline survey's tree, so its effects clean up before the host drops the container", () => {
+    document.body.innerHTML = '<div id="survey-container"></div>';
+    renderInline();
+    expect(seen.unmounts).toBe(0);
+
+    unmountSurvey(document.getElementById("survey-container") as HTMLElement);
+
+    expect(seen.unmounts).toBe(1);
+    // Hosts that load the bundle reach it through the global.
+    expect((window.formbricksSurveys as Record<string, unknown> | undefined)?.unmountSurvey).toBe(
+      unmountSurvey
+    );
   });
 });
