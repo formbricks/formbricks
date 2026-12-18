@@ -16,7 +16,8 @@ export interface QueueConfig {
    * for one display (a rebuild on a changed host callback) pass the same id and keep sharing.
    */
   displayKey?: string;
-  onResponseCreated?: (responseId: string) => void;
+  /** `ownerUnproven`: the response holds a replayed page nothing tied to this display (ENG-6864). */
+  onResponseCreated?: (responseId: string, details: { ownerUnproven: boolean }) => void;
   onResponseSendingFailed?: (responseUpdate: TResponseUpdate, errorCode?: TResponseErrorCodesEnum) => void;
   onResponseSendingFinished?: () => void;
   /**

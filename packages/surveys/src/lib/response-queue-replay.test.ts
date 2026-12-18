@@ -295,3 +295,69 @@ test("the live run's own finishing save never releases an ID an unattributable p
 
   expect(onFinishedResponseAcknowledged).not.toHaveBeenCalled();
 });
+
+test("an unattributable page that already carries a response ID marks the live state unproven", async () => {
+  const surveyId = "ambiguous-restored-carried-id";
+  const otherRun = new SurveyState(surveyId);
+  otherRun.updateResponseId("other-run-response");
+  await addPendingResponse({
+    surveyId,
+    responseUpdate: { data: { other: "run" }, finished: false },
+    surveyStateSnapshot: serializeSurveyState(otherRun),
+    createdAt: 1,
+  });
+  const live = new SurveyState(surveyId);
+  live.restoredFromProgress = true;
+  const onFinishedResponseAcknowledged = vi.fn();
+  const onResponseSendingFinished = vi.fn();
+  const config = {
+    appUrl: "http://localhost",
+    workspaceId: "ws1",
+    retryAttempts: 1,
+    persistOffline: true,
+    surveyId,
+    onFinishedResponseAcknowledged,
+    onResponseSendingFinished,
+  };
+  vi.spyOn(ApiClient.prototype, "updateResponse").mockResolvedValue(ok({ quotaFull: false }));
+
+  const queue = new ResponseQueue(config, live);
+  expect(await queue.syncPersistedResponses()).toEqual({ success: true, syncedCount: 1 });
+  expect(live.responseId).toBe("other-run-response");
+  expect(live.responseOwnerUnproven).toBe(true);
+
+  _syncLocks.clear();
+  vi.stubGlobal("navigator", { onLine: true });
+  queue.add({ data: { mine: "answer" }, finished: true });
+  await vi.waitFor(() => expect(onResponseSendingFinished).toHaveBeenCalled());
+
+  expect(onFinishedResponseAcknowledged).not.toHaveBeenCalled();
+});
+
+test("a response created for an unattributable page is reported to onResponseCreated as unproven", async () => {
+  const surveyId = "ambiguous-restored-created-callback";
+  await addPendingResponse({
+    surveyId,
+    responseUpdate: { data: { other: "run" }, finished: false },
+    surveyStateSnapshot: serializeSurveyState(new SurveyState(surveyId)),
+    createdAt: 1,
+  });
+  const live = new SurveyState(surveyId);
+  live.restoredFromProgress = true;
+  const onResponseCreated = vi.fn();
+  const config = {
+    appUrl: "http://localhost",
+    workspaceId: "ws1",
+    retryAttempts: 1,
+    persistOffline: true,
+    surveyId,
+    onResponseCreated,
+  };
+  vi.spyOn(ApiClient.prototype, "createResponse").mockResolvedValue(
+    ok({ id: "other-run-response", quotaFull: false })
+  );
+
+  await new ResponseQueue(config, live).syncPersistedResponses();
+
+  expect(onResponseCreated).toHaveBeenCalledWith("other-run-response", { ownerUnproven: true });
+});

@@ -386,7 +386,7 @@ export class ResponseQueue {
   ): Promise<Result<boolean | TQuotaFullResponse, ApiErrorResponse>> {
     if (entry.surveyStateSnapshot.responseId) {
       state.updateResponseId(entry.surveyStateSnapshot.responseId);
-      if (entry.surveyStateSnapshot.ownerUnproven) state.responseOwnerUnproven = true;
+      if (!acknowledgeFinished || entry.surveyStateSnapshot.ownerUnproven) state.responseOwnerUnproven = true;
     }
 
     const result = await this.sendResponse(entry.responseUpdate, state, { acknowledgeFinished });
@@ -598,7 +598,7 @@ export class ResponseQueue {
         state.responseOwnerUnproven = !acknowledgeFinished;
         state.disableBootstrapResponseCreate();
         if (state === this.surveyState) {
-          this.config.onResponseCreated?.(response.data.id);
+          this.config.onResponseCreated?.(response.data.id, { ownerUnproven: state.responseOwnerUnproven });
           this.config.setSurveyState?.(state);
           // A bootstrap create sends the accumulated `finished`, which can be true while this
           // update's own flag is false: the server has then accepted the finished write.
