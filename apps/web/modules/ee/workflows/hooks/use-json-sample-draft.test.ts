@@ -11,7 +11,7 @@ const setup = () => {
   const saveSample = vi.fn<TSaveJsonSample>((payload, { onSuccess }) => {
     pending.push({ payload, finish: onSuccess });
   });
-  const { result } = renderHook(() => useJsonSampleDraft(saveSample));
+  const { result, unmount } = renderHook(() => useJsonSampleDraft(saveSample));
   const type = (text: string) => {
     act(() => result.current.edit(text));
   };
@@ -23,7 +23,7 @@ const setup = () => {
   const finishSave = (index = 0) => {
     act(() => pending[index].finish());
   };
-  return { result, saveSample, type, waitForSave, finishSave };
+  return { result, saveSample, type, waitForSave, finishSave, unmount };
 };
 
 describe("useJsonSampleDraft", () => {
@@ -32,6 +32,25 @@ describe("useJsonSampleDraft", () => {
   });
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  test("unmounting drops a save still waiting on its timer", () => {
+    const { saveSample, type, waitForSave, unmount } = setup();
+
+    type('{"a": 1}');
+    unmount();
+    waitForSave();
+
+    expect(saveSample).not.toHaveBeenCalled();
+  });
+
+  test("unmounting with nothing typed saves nothing", () => {
+    const { saveSample, waitForSave, unmount } = setup();
+
+    unmount();
+    waitForSave();
+
+    expect(saveSample).not.toHaveBeenCalled();
   });
 
   test("keeps the typed text in the editor after it saves", () => {

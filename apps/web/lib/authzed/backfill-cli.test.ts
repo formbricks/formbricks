@@ -253,6 +253,14 @@ describe("runAuthzedBackfillCli", () => {
     expect(dependencies.closeClient).toHaveBeenCalledOnce();
   });
 
+  test("exits 1 on a run status it has no exit code for", async () => {
+    const backfillResult = result({ status: "paused" as unknown as "failed" });
+    const dependencies = deps({ run: vi.fn().mockResolvedValue(backfillResult) });
+
+    await expect(runAuthzedBackfillCli(command(), dependencies)).resolves.toBe(1);
+    expect(dependencies.writeOutput).toHaveBeenCalledWith(expect.stringContaining('"status":"failed"'));
+  });
+
   test("refuses to run at all when AuthZed is disabled", async () => {
     // A per-unit `disabled` result would otherwise read as "not failed" and the run would claim to have
     // reconciled organizations it never touched.

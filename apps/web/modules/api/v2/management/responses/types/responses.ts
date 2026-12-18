@@ -28,7 +28,7 @@ export const ZGetResponsesFilter = ZGetFilter.extend({
   // An exact count is a plain `count(*)` on the largest table, bounded by nothing but the scope. Anchored
   // to a survey or a contact it is bounded by that; across every workspace a key can read it is not.
   // Truthiness, not `!== undefined`: `getResponsesQuery` skips an empty id, so `contactId=` anchors nothing.
-  .refine((data) => data.precision !== "exact" || Boolean(data.surveyId || data.contactId), {
+  .refine((data) => data.precision !== "exact" || Boolean(data.surveyId) || Boolean(data.contactId), {
     message: "precision=exact requires surveyId or contactId",
     path: ["precision"],
   });

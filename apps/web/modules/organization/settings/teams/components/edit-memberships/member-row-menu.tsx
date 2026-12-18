@@ -14,6 +14,7 @@ import {
   resendInvite,
 } from "@/modules/organization/settings/teams/lib/api-client";
 import type { TMemberTableRow } from "@/modules/organization/settings/teams/lib/member-table";
+import { Button } from "@/modules/ui/components/button";
 import { DeleteDialog } from "@/modules/ui/components/delete-dialog";
 import {
   DropdownMenu,
@@ -22,6 +23,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/modules/ui/components/dropdown-menu";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 
 type TMemberRowMenuProps = Readonly<{
   organizationId: string;
@@ -104,16 +106,20 @@ export const MemberRowMenu = ({
   return (
     <>
       <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <button
-            type="button"
-            className="rounded-md p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:outline-none"
-            aria-label={t("workspace.settings.members.member_actions", { name: row.name || row.email })}
-            data-testid="member-row-menu"
-            onClick={(event) => event.stopPropagation()}>
-            <MoreVertical className="size-4" aria-hidden="true" />
-          </button>
-        </DropdownMenuTrigger>
+        <TooltipRenderer tooltipContent={t("common.actions")}>
+          <DropdownMenuTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="text-slate-500"
+              aria-label={t("workspace.settings.members.member_actions", { name: row.name || row.email })}
+              data-testid="member-row-menu"
+              onClick={(event) => event.stopPropagation()}>
+              <MoreVertical aria-hidden="true" />
+            </Button>
+          </DropdownMenuTrigger>
+        </TooltipRenderer>
         <DropdownMenuContent align="end" onClick={(event) => event.stopPropagation()}>
           <DropdownMenuGroup>
             {canOpenSettings && (
@@ -149,12 +155,23 @@ export const MemberRowMenu = ({
       <DeleteDialog
         open={isDeleteOpen}
         setOpen={setIsDeleteOpen}
-        deleteWhat={t("workspace.settings.general.from_your_organization", {
-          memberName: row.name || row.email,
-        })}
+        deleteWhat={
+          invite
+            ? t("workspace.settings.members.invite_for", { email: row.email })
+            : t("workspace.settings.general.from_your_organization", { memberName: row.name || row.email })
+        }
+        buttonLabel={
+          invite
+            ? t("workspace.settings.members.delete_invite")
+            : t("workspace.settings.members.delete_member")
+        }
         onDelete={() => void handleDelete()}
         isDeleting={isDeleting}
-        text={t("workspace.settings.general.delete_member_confirmation")}
+        text={
+          invite
+            ? t("workspace.settings.members.delete_invite_confirmation")
+            : t("workspace.settings.general.delete_member_confirmation")
+        }
       />
       {shareToken && (
         <ShareInviteModal

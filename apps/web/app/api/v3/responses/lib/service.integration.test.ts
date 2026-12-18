@@ -111,7 +111,13 @@ describe("deleteScopedResponse quota effects, against real Postgres", () => {
       data: { name: "Quota Survey", workspaceId: workspace.id },
     });
     const quota = await prisma.surveyQuota.create({
-      data: { surveyId: survey.id, name: "Cap", limit: 3, logic: {}, action: "endSurvey" },
+      data: {
+        surveyId: survey.id,
+        name: "Cap",
+        limit: 3,
+        logic: { connector: "and", conditions: [] },
+        action: "endSurvey",
+      },
     });
 
     // Fill it: three screened-in responses against a limit of 3.
@@ -352,7 +358,13 @@ describe("deleteScopedResponses, against real Postgres", () => {
   test("never shrinks a quota's configured limit", async () => {
     const mine = await makeWorkspace("Mine");
     const quota = await prisma.surveyQuota.create({
-      data: { surveyId: mine.surveyId, name: "Cap", limit: 5, logic: {}, action: "endSurvey" },
+      data: {
+        surveyId: mine.surveyId,
+        name: "Cap",
+        limit: 5,
+        logic: { connector: "and", conditions: [] },
+        action: "endSurvey",
+      },
     });
     const ids = await addResponses(mine.surveyId, 3);
     for (const responseId of ids) {

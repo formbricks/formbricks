@@ -238,7 +238,17 @@ export const WebhookSettingsTab = ({
         {!isReadOnly && webhook.hasSecret && (
           <div className="col-span-1">
             <Label htmlFor="secret">{t("workspace.integrations.webhooks.signing_secret")}</Label>
-            <div className="mt-1 flex">
+            <p className="mt-1 text-xs text-slate-500">
+              {t("workspace.integrations.webhooks.secret_description")}
+            </p>
+            <Link
+              href="https://formbricks.com/docs/platform/features/integrations/webhooks#webhook-security-with-standard-webhooks"
+              target="_blank"
+              className="mt-1 inline-flex items-center gap-1 text-xs text-slate-600 underline hover:text-slate-800">
+              {t("workspace.integrations.webhooks.learn_to_verify")}
+              <ExternalLinkIcon className="size-3" />
+            </Link>
+            <div className="mt-2 flex">
               <div className="relative flex-1">
                 <Input
                   type="text"
@@ -277,16 +287,6 @@ export const WebhookSettingsTab = ({
                 )}
               </Button>
             </div>
-            <p className="mt-1 text-xs text-slate-500">
-              {t("workspace.integrations.webhooks.secret_description")}
-            </p>
-            <Link
-              href="https://formbricks.com/docs/platform/features/integrations/webhooks#webhook-security-with-standard-webhooks"
-              target="_blank"
-              className="mt-1 inline-flex items-center gap-1 text-xs text-slate-600 underline hover:text-slate-800">
-              {t("workspace.integrations.webhooks.learn_to_verify")}
-              <ExternalLinkIcon className="size-3" />
-            </Link>
           </div>
         )}
 
@@ -316,7 +316,7 @@ export const WebhookSettingsTab = ({
         <div className="flex justify-between gap-x-2">
           <div className="flex gap-x-2">
             {!isReadOnly && (
-              <Button type="button" variant="destructive" onClick={() => setOpenDeleteDialog(true)}>
+              <Button type="button" variant="secondary" onClick={() => setOpenDeleteDialog(true)}>
                 <TrashIcon />
                 {t("common.delete")}
               </Button>
@@ -334,7 +334,7 @@ export const WebhookSettingsTab = ({
           {!isReadOnly && (
             <div className="flex gap-x-2">
               <Button type="submit" loading={isUpdatingWebhook}>
-                {t("common.save_changes")}
+                {t("common.save")}
               </Button>
             </div>
           )}
@@ -343,7 +343,7 @@ export const WebhookSettingsTab = ({
       <DeleteDialog
         open={openDeleteDialog}
         setOpen={setOpenDeleteDialog}
-        deleteWhat={t("common.webhook")}
+        deleteWhat={t("common.mid_sentence.webhook")}
         text={t("workspace.integrations.webhooks.webhook_delete_confirmation")}
         onDelete={async () => {
           setOpen(false);

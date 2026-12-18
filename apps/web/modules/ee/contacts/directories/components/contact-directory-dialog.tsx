@@ -17,14 +17,20 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/modules/ui/components/dialog";
-import { FormControl, FormError, FormField, FormItem, FormLabel } from "@/modules/ui/components/form";
+import {
+  FormControl,
+  FormDescription,
+  FormError,
+  FormField,
+  FormItem,
+  FormLabel,
+} from "@/modules/ui/components/form";
 import { IdBadge } from "@/modules/ui/components/id-badge";
 import { Input } from "@/modules/ui/components/input";
 import { Label } from "@/modules/ui/components/label";
 import { MultiSelect } from "@/modules/ui/components/multi-select";
 import { TabToggle } from "@/modules/ui/components/tab-toggle";
 import { TooltipRenderer } from "@/modules/ui/components/tooltip";
-import { Muted } from "@/modules/ui/components/typography";
 import { useCreateContactDirectory, useUpdateContactDirectory } from "../hooks/use-contact-directories";
 import { CONTACT_DIRECTORY_SHARED_MIN_WORKSPACES } from "../lib/constants";
 import {
@@ -233,9 +239,9 @@ export const ContactDirectoryDialog = ({
                 <Label id={`${MATCHING_KEY_TOGGLE_ID}-toggle-label`}>
                   {t("workspace.settings.contact_directories.match_contacts_by")}
                 </Label>
-                <Muted className="block text-slate-500">
+                <p className="text-xs text-slate-500">
                   {t("workspace.settings.contact_directories.matching_key_help")}
-                </Muted>
+                </p>
                 {/* Fixed once the directory exists: disabled, with the chosen key still legible. */}
                 <TabToggle<TContactDirectoryMatchingKey>
                   id={MATCHING_KEY_TOGGLE_ID}
@@ -255,9 +261,9 @@ export const ContactDirectoryDialog = ({
                 render={({ fieldState: { error } }) => (
                   <FormItem className="space-y-2">
                     <FormLabel>{t("common.workspaces")}</FormLabel>
-                    <Muted className="block text-slate-500">
+                    <FormDescription>
                       {t("workspace.settings.contact_directories.workspaces_help")}
-                    </Muted>
+                    </FormDescription>
                     <MultiSelect
                       options={workspaceOptions}
                       value={workspaceIds}
@@ -293,7 +299,7 @@ export const ContactDirectoryDialog = ({
                     className="w-auto">
                     <Button
                       type="button"
-                      variant="destructive"
+                      variant="secondary"
                       aria-disabled={!canArchive || undefined}
                       disabled={isSaving}
                       onClick={archiveDirectory}>
@@ -302,7 +308,7 @@ export const ContactDirectoryDialog = ({
                   </TooltipRenderer>
                 </div>
               ) : null}
-              <Button type="button" variant="ghost" onClick={onClose}>
+              <Button type="button" variant="secondary" onClick={onClose}>
                 {t("common.cancel")}
               </Button>
               <Button type="submit" loading={isSaving && !pendingRemoval}>

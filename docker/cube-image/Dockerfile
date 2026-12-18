@@ -5,7 +5,7 @@
 # The build stage runs on the builder's own platform and only downloads files: npm is told the target
 # platform and the native module is fetched for the target architecture, so a multi-arch build needs
 # no emulation.
-FROM --platform=$BUILDPLATFORM node:24-trixie-slim@sha256:173f125896c3b47ddf056734c7ea789d04595a6a08769a8f78e0df642781fb66 AS build
+FROM --platform=$BUILDPLATFORM node:24-trixie-slim@sha256:dba4ec110a0d6a2f5c030319586a231e634325e344b80577e25f9cbf303aa6f7 AS build
 
 ARG TARGETARCH
 
@@ -41,7 +41,7 @@ RUN set -eu; \
   rm /tmp/native.tar.gz; \
   find node_modules -type f -name '*.map' -delete
 
-FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:205ca5a5517c7c6177471aa27774daa918e87e291796688877eded3b01e3f8b6
+FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:5fdb66b60fd1637afb585b529db7d4a3c58df77d6deecae93e6fb918844497fe
 
 LABEL org.opencontainers.image.source="https://github.com/formbricks/formbricks" \
   org.opencontainers.image.description="Cube API server for Formbricks analytics, on a distroless Node runtime"

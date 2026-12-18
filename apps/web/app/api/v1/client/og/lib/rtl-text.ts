@@ -31,6 +31,7 @@ const SEGMENT_SEPARATOR = " | ";
  * link titles never carry it, and hardcoding it here would put our brand on their cards.
  */
 export const getCardTitle = (name: string | null): string | null => {
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty name reads as no title
   if (!isRtlText(name)) return name || null;
   const kept = name!.split(SEGMENT_SEPARATOR).filter((segment) => segment.trim() && !isRtlText(segment));
   return kept.length > 0 ? kept.join(SEGMENT_SEPARATOR) : null;

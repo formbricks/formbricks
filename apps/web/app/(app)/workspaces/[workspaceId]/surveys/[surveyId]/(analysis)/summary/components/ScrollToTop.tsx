@@ -13,7 +13,7 @@ const ScrollToTop: React.FC<ScrollToTopProps> = ({ containerId }) => {
   useEffect(() => {
     const container = document.getElementById(containerId);
 
-    if (!container) return;
+    if (!container) return undefined;
 
     const handleScroll = () => {
       if (container.scrollTop > 300) {

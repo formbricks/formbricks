@@ -30,9 +30,10 @@ export const SurveyBgSelectorTab = ({
   bg,
   workspaceId,
   isUnsplashConfigured,
-  isStorageConfigured = true,
+  isStorageConfigured,
   imageUpload,
 }: SurveyBgSelectorTabProps) => {
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty type opens the color tab too
   const [activeTab, setActiveTab] = useState(bgType || "color");
   const { t } = useTranslation();
   const [parent] = useAutoAnimate();

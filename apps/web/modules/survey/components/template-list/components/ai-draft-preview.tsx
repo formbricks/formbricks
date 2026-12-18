@@ -163,6 +163,7 @@ export const AiDraftPreview = ({
     // The CSS reduced-motion kill-switch cannot reach a JS scroll option, so check it here.
     const prefersReducedMotion = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     element.scrollTo({ top: element.scrollHeight, behavior: prefersReducedMotion ? "auto" : "smooth" });
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- a new question is the trigger to follow it down
   }, [draft.questions.length, isGenerating]);
 
   const handleScroll = () => {

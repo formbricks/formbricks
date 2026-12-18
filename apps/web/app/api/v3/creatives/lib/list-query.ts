@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { zCreativeDisplayStatus, zCreativeType, zGetCreativesV3Query } from "@formbricks/api-v3-schemas";
 import { computeFilterFingerprint } from "@/app/api/v3/lib/keyset-cursor";
+import { readTrimmedQueryParam } from "@/app/api/v3/lib/query-params";
 import type { InvalidParam } from "@/app/api/v3/lib/response";
 import { collectMultiValueQueryParam } from "@/app/api/v3/surveys/parse-v3-surveys-list-query";
 import { zPostgresText } from "@/lib/utils/postgres-text";
@@ -35,6 +36,7 @@ const ZRawQuery = z.object({
   [FILTER_NAME]: zPostgresText()
     .max(512)
     .optional()
+    // eslint-disable-next-line typescript/prefer-nullish-coalescing -- a whitespace-only name filter reads as absent
     .transform((value) => value?.trim() || undefined),
   [FILTER_TYPE]: z.array(zCreativeType).optional(),
   [FILTER_DISPLAY_STATUS]: z.array(zCreativeDisplayStatus).optional(),
@@ -142,12 +144,12 @@ export const parseV3CreativesListQuery = (searchParams: URLSearchParams): TV3Cre
   const parsed = ZRawQuery.safeParse({
     workspaceId: searchParams.get("workspaceId") ?? undefined,
     limit: searchParams.get("limit") ?? undefined,
-    cursor: searchParams.get("cursor")?.trim() || undefined,
+    cursor: readTrimmedQueryParam(searchParams, "cursor"),
     [FILTER_NAME]: searchParams.get(FILTER_NAME) ?? undefined,
     [FILTER_TYPE]: multi(FILTER_TYPE),
     [FILTER_DISPLAY_STATUS]: multi(FILTER_DISPLAY_STATUS),
     surveyId: searchParams.get("surveyId") ?? undefined,
-    sortBy: searchParams.get("sortBy")?.trim() || undefined,
+    sortBy: readTrimmedQueryParam(searchParams, "sortBy"),
   });
   if (!parsed.success) {
     return {

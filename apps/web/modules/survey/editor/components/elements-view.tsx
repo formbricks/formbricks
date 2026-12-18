@@ -46,6 +46,7 @@ import {
 } from "@/modules/survey/editor/lib/blocks";
 import { syncCarriedForwardOptions } from "@/modules/survey/editor/lib/carry-forward";
 import { describeDeletionWarning } from "@/modules/survey/editor/lib/deletion-warning";
+import { breaksShowIfOrder } from "@/modules/survey/editor/lib/show-if-order";
 import {
   findBlockUsedInLogic,
   findElementUse,
@@ -102,7 +103,7 @@ export const ElementsView = ({
   isCxMode,
   locale,
   responseCount,
-  isStorageConfigured = true,
+  isStorageConfigured,
   quotas,
   isExternalUrlsAllowed,
   showLogicMovedNotice = false,
@@ -416,6 +417,19 @@ export const ElementsView = ({
     scrollElementCardIntoView(updatedElement.id);
   };
 
+  /**
+   * Applies a reordered survey unless it would leave a show-if using a question that is no longer
+   * above it, which save-time validation refuses (ENG-2439). Returns whether the move was applied.
+   */
+  const applyMove = (movedSurvey: TSurvey): boolean => {
+    if (breaksShowIfOrder(localSurvey, movedSurvey)) {
+      toast.error(t("workspace.surveys.edit.move_breaks_show_if_order"));
+      return false;
+    }
+    setLocalSurvey(movedSurvey);
+    return true;
+  };
+
   const moveElementToBlock = (elementId: string, targetBlockId: string) => {
     const updatedSurvey = structuredClone(localSurvey);
 
@@ -459,7 +473,7 @@ export const ElementsView = ({
 
     targetBlock.elements.push(elementToMove);
 
-    setLocalSurvey(updatedSurvey);
+    if (!applyMove(updatedSurvey)) return;
     setActiveElementId(elementId);
   };
 
@@ -495,7 +509,7 @@ export const ElementsView = ({
           return;
         }
 
-        setLocalSurvey(result.data);
+        applyMove(result.data);
         return;
       }
       // If we can't move within block, fall through to move the entire block
@@ -510,7 +524,7 @@ export const ElementsView = ({
       return;
     }
 
-    setLocalSurvey(result.data);
+    applyMove(result.data);
   };
 
   // Block-level operations
@@ -602,7 +616,7 @@ export const ElementsView = ({
       return;
     }
 
-    setLocalSurvey(result.data);
+    applyMove(result.data);
   };
 
   const sensors = useSensors(useSensor(PointerSensor, POINTER_SENSOR_OPTIONS));
@@ -623,7 +637,7 @@ export const ElementsView = ({
       const [movedBlock] = blocks.splice(sourceBlockIndex, 1);
       blocks.splice(destBlockIndex, 0, movedBlock);
 
-      setLocalSurvey({ ...localSurvey, blocks: renumberAutoNamedBlocks(blocks) });
+      applyMove({ ...localSurvey, blocks: renumberAutoNamedBlocks(blocks) });
     }
   };
 
@@ -775,6 +789,7 @@ export const ElementsView = ({
         title={deletionWarning.title}
         body={deletionWarning.body}
         buttonText={t("workspace.surveys.edit.delete_anyways")}
+        buttonVariant="destructive"
         onConfirm={() => {
           if (logicDeletionWarning.type === "element") {
             executeDeletion(logicDeletionWarning.elementIdx);

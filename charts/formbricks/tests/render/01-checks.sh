@@ -36,6 +36,7 @@ bash charts/formbricks/tests/postgresql-overrides.sh
 bash charts/formbricks/tests/cube-database.sh
 bash charts/formbricks/tests/authzed-operations.sh
 bash charts/formbricks/tests/client-ip-notes.sh
+bash charts/formbricks/tests/email-verification-notes.sh
 bash charts/formbricks/tests/authzed-security-context.sh
 bash charts/formbricks/tests/authzed-hook-job-failures.sh
 bash charts/formbricks/tests/embeddings-external.sh

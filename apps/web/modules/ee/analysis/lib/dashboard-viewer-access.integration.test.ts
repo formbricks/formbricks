@@ -917,7 +917,7 @@ describe("team dashboard limits, page team limits and Dashboard Viewer access (E
     expect(dashboard.widgets.map(({ chartId }) => chartId)).toEqual([limited.openChart]);
     expect(dashboard.viewerAccess).toEqual({
       status: "restricted",
-      chips: [{ label: "Source Name", values: ["Web"], attributeLabel: "Region" }],
+      chips: [{ label: "Source name", values: ["Web"], attributeLabel: "Region" }],
     });
   });
 

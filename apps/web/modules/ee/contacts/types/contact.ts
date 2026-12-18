@@ -1,4 +1,8 @@
 import { z } from "zod";
+import {
+  CONTACT_IDENTITY_ATTRIBUTE_KEYS,
+  getContactIdentityAttributeLengthIssue,
+} from "@formbricks/types/contact-attribute";
 import { TContactAttributeKey, ZContactAttributeDataType } from "@formbricks/types/contact-attribute-key";
 import type { TContactDirectoryMatchingKey } from "@/modules/ee/contacts/directories/types";
 import {
@@ -113,6 +117,18 @@ const identityKeyLabel = (identityKey: TContactDirectoryMatchingKey): string =>
   identityKey === "email" ? "Email" : identityKey;
 
 /**
+ * Why one of the identity attributes (`userId`, `email`) in `attributes` is too long, or null (ENG-1744).
+ * A custom value over the cap is let through: the write stores it truncated.
+ */
+const identityLengthIssueOf = (attributes: Record<string, unknown>): string | null => {
+  for (const key of CONTACT_IDENTITY_ATTRIBUTE_KEYS) {
+    const issue = getContactIdentityAttributeLengthIssue(key, attributes[key]);
+    if (issue) return issue;
+  }
+  return null;
+};
+
+/**
  * CSV rows as the import route accepts them, held to the import's caps; the identity column is checked once
  * the workspace's directory is known (`getContactCSVUploadSchema`).
  */
@@ -126,6 +142,7 @@ export type TContactCSVRecords = z.infer<typeof ZContactCSVRecords>;
 /** CSV rows for a directory: each row has the identity column, filled and unique, and userIds are unique. */
 export const getContactCSVUploadSchema = (identityKey: TContactDirectoryMatchingKey) =>
   ZContactCSVRecords.superRefine((data, ctx) => {
+    // Identity length depends on which stored contact the row matches.
     for (const record of data) {
       if (!Object.keys(record).includes(identityKey)) {
         ctx.addIssue({
@@ -394,8 +411,12 @@ export type TContactBulkUploadResponseSuccess = TContactBulkUploadResponseBase &
   failed: number;
 };
 
-// Schema for single contact creation - simplified with flat attributes
-const ZContactCreateAttributes = z.record(z.string(), z.string());
+// Schema for single contact creation - simplified with flat attributes. An identity over the cap is refused,
+// never truncated (ENG-1744).
+const ZContactCreateAttributes = z.record(z.string(), z.string()).superRefine((attributes, ctx) => {
+  const lengthIssue = identityLengthIssueOf(attributes);
+  if (lengthIssue) ctx.addIssue({ code: "custom", message: lengthIssue });
+});
 
 /** The create route's body. The identity attribute is checked once the workspace's directory is known. */
 export const ZContactCreateRequest = z.object({
@@ -456,7 +477,7 @@ export const ZEditContactAttributesForm = z.object({
       const keyOccurrences = new Map<string, number[]>();
       attributes.forEach((attr, index) => {
         if (attr.key) {
-          const indices = keyOccurrences.get(attr.key) || [];
+          const indices = keyOccurrences.get(attr.key) ?? [];
           indices.push(index);
           keyOccurrences.set(attr.key, indices);
         }

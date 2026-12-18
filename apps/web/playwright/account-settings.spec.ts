@@ -40,7 +40,8 @@ test.describe("Account settings", () => {
     const { workspaceId, organizationId } = user;
     if (!workspaceId || !organizationId) throw new Error("Workspace not seeded for the test user");
 
-    const survey = await seedPublishedSurvey({ workspaceId, userId: user.id, name: `Alert survey ${run}` });
+    const surveyName = "N".repeat(2000);
+    const survey = await seedPublishedSurvey({ workspaceId, userId: user.id, name: surveyName });
 
     await user.login();
 
@@ -66,11 +67,7 @@ test.describe("Account settings", () => {
       );
     });
 
-    const alertSwitch = () =>
-      page
-        .getByRole("row")
-        .filter({ hasText: `Alert survey ${run}` })
-        .getByRole("switch");
+    const alertSwitch = () => page.getByRole("row").filter({ hasText: surveyName }).getByRole("switch");
     const autoSubscribeSwitch = () =>
       page.getByRole("switch", { name: "toggle notification settings for unsubscribedOrganizationIds" });
 
@@ -78,6 +75,11 @@ test.describe("Account settings", () => {
       // `load`, not `domcontentloaded`: a click on the server-rendered switch before hydration does nothing.
       await page.goto("/account/settings/notifications", { waitUntil: "load" });
       await expect(alertSwitch()).not.toBeChecked();
+
+      // Check before clicking: Playwright would scroll an off-screen switch into view.
+      for (const toggle of await page.getByRole("switch").all()) {
+        await expect(toggle).toBeInViewport({ ratio: 1 });
+      }
 
       await alertSwitch().click();
       await expect(page.getByText("Notification settings updated")).toBeVisible();
@@ -113,7 +115,7 @@ test.describe("Account settings", () => {
     });
 
     await test.step("rename yourself", async () => {
-      // `load`: a value filled before hydration is reset by it, leaving the form clean and Update disabled.
+      // `load`: a value filled before hydration is reset by it, leaving the form clean and Save disabled.
       await page.goto("/account/settings/profile", { waitUntil: "load" });
       const nameInput = page.getByRole("textbox", { name: "Full name" });
       await expect(nameInput).toHaveValue(name);
@@ -121,7 +123,7 @@ test.describe("Account settings", () => {
       await nameInput.fill(`Renamed ${run}`);
       // The form reloads the page once the name is saved; wait for that before the next step fills it in.
       const reloaded = page.waitForEvent("load");
-      await page.getByRole("button", { name: "Update" }).click();
+      await page.getByRole("button", { name: "Save", exact: true }).click();
       await reloaded;
 
       await expect(page.getByRole("textbox", { name: "Full name" })).toHaveValue(`Renamed ${run}`);
@@ -131,13 +133,13 @@ test.describe("Account settings", () => {
     await test.step("change the email address, confirmed with the password", async () => {
       const newEmail = `account-changed-${run}@example.com`;
       await page.getByRole("textbox", { name: "Email" }).fill(newEmail);
-      await page.getByRole("button", { name: "Update" }).click();
+      await page.getByRole("button", { name: "Save", exact: true }).click();
 
       // The fixture's password is the user's original name.
       await page.getByPlaceholder("*******").fill(name);
       // With verification on, the form reloads the page once the link is sent; let it finish before leaving.
       const reloaded = page.waitForEvent("load");
-      await page.getByRole("button", { name: "Confirm" }).click();
+      await page.getByRole("button", { name: "Change email" }).click();
       await reloaded;
 
       // Email verification is on in the E2E stack: a link goes to the new address, and nothing changes until it

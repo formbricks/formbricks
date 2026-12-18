@@ -23,7 +23,7 @@ describe("getActionClasses", () => {
       description: "Test Description 1" as string | null,
       type: "code" as const,
       key: "test-key-1" as string | null,
-      noCodeConfig: {},
+      noCodeConfig: null,
       workspaceId: "ws1",
     },
     {
@@ -34,7 +34,7 @@ describe("getActionClasses", () => {
       description: "Test Description 2" as string | null,
       type: "noCode" as const,
       key: "test-key-2" as string | null,
-      noCodeConfig: {},
+      noCodeConfig: { type: "pageView" as const, urlFilters: [] },
       workspaceId: "ws2",
     },
   ];

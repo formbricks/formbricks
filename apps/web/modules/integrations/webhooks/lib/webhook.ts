@@ -1,5 +1,6 @@
 import { v7 as uuidv7 } from "uuid";
 import { prisma } from "@formbricks/database";
+import { isPrismaKnownRequestError } from "@formbricks/database/errors";
 import { Prisma, Webhook } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
 import { ZId } from "@formbricks/types/common";
@@ -10,7 +11,6 @@ import {
   UnknownError,
 } from "@formbricks/types/errors";
 import { generateWebhookSecret } from "@/lib/crypto";
-import { isPrismaKnownRequestError } from "@/lib/utils/prisma-error";
 import { validateInputs } from "@/lib/utils/validate";
 import { validateWebhookUrl } from "@/lib/utils/validate-webhook-url";
 import { getTranslate } from "@/lingodotdev/server";
@@ -52,25 +52,46 @@ const getWebhookTestErrorMessage = async (statusCode: number): Promise<string | 
   }
 };
 
+/** Checks a webhook save against the row as stored, inside the save's transaction. */
+export type TWebhookSaveGuard = (
+  tx: Prisma.TransactionClient,
+  stored: { workspaceId: string; surveyIds: string[] }
+) => Promise<void>;
+
+/**
+ * Saves a webhook's settings. `guard` runs on the stored row read `FOR UPDATE`, in the transaction that
+ * writes it (ENG-7147): a check against survey ids read before that, such as "only newly attached surveys
+ * need checking", could let a save restore an id that a concurrent save had removed meanwhile.
+ */
 export const updateWebhook = async (
   webhookId: string,
-  webhookInput: Partial<TWebhookInput>
+  webhookInput: Partial<TWebhookInput>,
+  guard?: TWebhookSaveGuard
 ): Promise<boolean> => {
+  // Resolves DNS: done before the transaction so the row lock is not held across a network lookup.
   if (webhookInput.url) {
     await validateWebhookUrl(webhookInput.url);
   }
 
   try {
-    await prisma.webhook.update({
-      where: {
-        id: webhookId,
-      },
-      data: {
-        name: webhookInput.name,
-        url: webhookInput.url,
-        triggers: webhookInput.triggers,
-        surveyIds: webhookInput.surveyIds || [],
-      },
+    await prisma.$transaction(async (tx) => {
+      const [stored] = await tx.$queryRaw<{ workspaceId: string; surveyIds: string[] }[]>`
+        SELECT "workspaceId", "surveyIds" FROM "Webhook" WHERE "id" = ${webhookId} FOR UPDATE
+      `;
+      if (!stored) throw new ResourceNotFoundError("Webhook", webhookId);
+      await guard?.(tx, stored);
+
+      await tx.webhook.update({
+        where: {
+          id: webhookId,
+        },
+        data: {
+          name: webhookInput.name,
+          url: webhookInput.url,
+          triggers: webhookInput.triggers,
+          surveyIds: webhookInput.surveyIds ?? [],
+        },
+      });
     });
 
     return true;
@@ -117,7 +138,7 @@ export const createWebhook = async (
     const webhook = await prisma.webhook.create({
       data: {
         ...webhookInput,
-        surveyIds: webhookInput.surveyIds || [],
+        surveyIds: webhookInput.surveyIds ?? [],
         secret: signingSecret,
         workspace: {
           connect: {

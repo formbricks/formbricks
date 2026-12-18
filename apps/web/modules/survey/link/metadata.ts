@@ -1,10 +1,10 @@
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { ResourceNotFoundError } from "@formbricks/types/errors";
 import { getRemoveBrandingPermission } from "@/modules/ee/license-check/lib/utils";
 import { resolveSurveyLook } from "@/modules/survey/lib/survey-look";
 import { type TLinkSurvey, getSurveyWithMetadata } from "@/modules/survey/link/lib/data";
 import { isLinkSurveyServable } from "@/modules/survey/link/lib/public-access";
+import { getServableLinkSurvey } from "@/modules/survey/link/lib/servable-survey";
 import type { TSingleUseSearchParam } from "@/modules/survey/link/lib/single-use-link";
 import { getUnansweredLinkSurveySingleUseAccess } from "@/modules/survey/link/lib/single-use-unanswered";
 import { getWorkspaceContextForLinkSurvey } from "@/modules/survey/link/lib/workspace";
@@ -97,17 +97,9 @@ export const getMetadataForLinkSurvey = async ({
   suId?: TSingleUseSearchParam;
   suToken?: TSingleUseSearchParam;
 }): Promise<Metadata> => {
-  // An unknown id takes the same notFound() path as a non-public one, so both get the same page title
-  // (ENG-4032). Their responses can still differ in size and timing, since a missing row loads faster.
-  const survey = await getSurveyWithMetadata(surveyId).catch((error: unknown) => {
-    if (error instanceof ResourceNotFoundError) {
-      notFound();
-    }
-    throw error;
-  });
-
-  // Same gate as the page: an archived survey's name must not reach <title> or og:title on its 404.
-  if (!isLinkSurveyServable(survey)) {
+  // Use the page's access gate so missing and non-public surveys get the same title (ENG-4032).
+  const survey = await getServableLinkSurvey(surveyId);
+  if (!survey) {
     notFound();
   }
 

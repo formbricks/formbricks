@@ -69,6 +69,9 @@ const ResponseBody = ({
     const reason = editor?.parsed && !editor.parsed.ok ? editor.parsed.reason : null;
     return (
       <div className="ph-no-capture p-3">
+        <p className="mb-1.5 text-xs text-slate-500">
+          {t("workspace.workflows.http_response_fields_json_hint")}
+        </p>
         <JsonEditor
           id={`workflow-http-response-fields-${stepId}`}
           label={t("workspace.workflows.http_response_fields")}
@@ -77,9 +80,6 @@ const ResponseBody = ({
           allowEmpty
           placeholder='{ "id": "tk_123", "status": "open" }'
         />
-        <p className="mt-1.5 text-xs text-slate-500">
-          {t("workspace.workflows.http_response_fields_json_hint")}
-        </p>
         {reason && reason !== "invalid_json" ? (
           <WorkflowFieldError id={`workflow-http-response-fields-${stepId}-error`}>
             {pasteErrorMessage(reason)}

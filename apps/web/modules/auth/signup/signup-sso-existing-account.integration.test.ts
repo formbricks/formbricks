@@ -19,8 +19,10 @@ import { sendInviteAcceptedEmail, sendVerificationLinkEmail } from "@/modules/em
  */
 
 vi.mock("next/headers", () => ({
-  cookies: vi.fn(async () => ({ get: () => undefined, set: () => undefined, delete: () => undefined })),
-  headers: vi.fn(async () => new Headers()),
+  cookies: vi.fn(() =>
+    Promise.resolve({ get: () => undefined, set: () => undefined, delete: () => undefined })
+  ),
+  headers: vi.fn(() => Promise.resolve(new Headers())),
 }));
 
 // `after()` needs a Next request scope. Sign-up defers the verification send and all new-account work
@@ -44,16 +46,16 @@ vi.mock("@/lib/constants", async (importOriginal) => ({
 
 vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/license-check/lib/utils")>()),
-  getIsMultiOrgEnabled: vi.fn(async () => true),
+  getIsMultiOrgEnabled: vi.fn().mockResolvedValue(true),
 }));
 
 vi.mock("@/modules/ee/mailing/lib/mailing-subscription", () => ({
-  subscribeUserToMailingList: vi.fn(async () => undefined),
+  subscribeUserToMailingList: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock("@/modules/ee/audit-logs/lib/handler", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/modules/ee/audit-logs/lib/handler")>();
-  return { ...actual, queueAuditEventBackground: vi.fn(async () => undefined) };
+  return { ...actual, queueAuditEventBackground: vi.fn().mockResolvedValue(undefined) };
 });
 
 /** The sign-up form's request, through the real `POST /api/internal/signups`. */

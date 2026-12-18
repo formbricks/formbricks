@@ -8,7 +8,7 @@ import {
   V3_TARGETING_DEVICE_VALUES,
   collectV3TargetingFilterReferences,
 } from "@/app/api/v3/surveys/targeting-references";
-import { whereAttributeKeysOfDirectory } from "@/modules/ee/contacts/lib/attribute-key-scope";
+import { whereAttributeKeysOfDirectory } from "@/lib/contacts/attribute-key-scope";
 import { lockDirectoryAttributeKeys } from "@/modules/ee/contacts/segments/lib/attribute-key-use";
 import { PRIVATE_SEGMENT_NESTED_MESSAGE } from "@/modules/ee/contacts/segments/lib/helper";
 

@@ -54,7 +54,7 @@ describe("copyUserLegacyTwoFactor", () => {
 
     // Whatever its position, the id is the one bound value that isn't the user's data.
     const known = new Set(["ba-secret", "ba-codes", "user_1", "enc-secret", "enc-codes"]);
-    const ids = prisma.$executeRaw.mock.calls.map(([, ...values]) =>
+    const ids = prisma.$executeRaw.mock.calls.map(([, ...values]: unknown[]) =>
       values.filter((value) => !known.has(value as string))
     );
     expect(ids).toEqual([[expect.any(String)], [expect.any(String)]]);

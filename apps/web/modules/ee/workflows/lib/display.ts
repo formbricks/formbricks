@@ -4,7 +4,6 @@ import {
   type TWorkflowRunLogStatus,
   type TWorkflowRunStatus,
   type TWorkflowRunSummary,
-  type TWorkflowStatus,
   type TWorkflowTriggerType,
   getBlankSendEmailContentFields,
 } from "@formbricks/workflows";
@@ -16,12 +15,17 @@ import {
   getEmailBodyProblem,
   workflowProblemFields,
 } from "@/modules/ee/workflows/state/editor";
+import type { TStatusBadge } from "@/modules/ui/components/survey-status-indicator";
 
-/** The colours a status badge, and the status dot that restates it, come in. */
-export type TBadgeType = "warning" | "success" | "error" | "gray";
+// A workflow's own status (draft, enabled, disabled, archived) is drawn by the shared `StatusBadge`. Its runs
+// and their steps are another kind of status: what happened when it ran. They read as outcomes (Completed,
+// Failed, Running, Skipped), need red for a failure and a mark before the word, and colour the status dots
+// in the Runs panels, so they keep their own map here.
 
-interface TStatusBadge {
-  label: string;
+/** The colours a run's status badge, and the status dot that restates it, come in: the shared ones and red. */
+export type TBadgeType = TStatusBadge["type"] | "error";
+
+interface TRunStatusBadge extends Omit<TStatusBadge, "type"> {
   type: TBadgeType;
   /**
    * A mark before the label: a green check, two for a completed run and one for a step that succeeded,
@@ -30,21 +34,7 @@ interface TStatusBadge {
   tick?: "single" | "double" | "skip";
 }
 
-export const getWorkflowStatusBadge = (status: TWorkflowStatus, t: TFunction): TStatusBadge => {
-  switch (status) {
-    case "enabled":
-      return { label: t("common.enabled"), type: "success" };
-    case "disabled":
-      return { label: t("common.disabled"), type: "gray" };
-    case "archived":
-      return { label: t("common.archived"), type: "gray" };
-    case "draft":
-    default:
-      return { label: t("common.draft"), type: "gray" };
-  }
-};
-
-export const getWorkflowRunStatusBadge = (status: TWorkflowRunStatus, t: TFunction): TStatusBadge => {
+export const getWorkflowRunStatusBadge = (status: TWorkflowRunStatus, t: TFunction): TRunStatusBadge => {
   switch (status) {
     case "completed":
       return { label: t("common.completed"), type: "success", tick: "double" };
@@ -77,7 +67,10 @@ export const getWorkflowRunQueuedReasonText = (
     : t("workspace.workflows.run_waiting_for_slot_detail");
 };
 
-export const getWorkflowRunLogStatusBadge = (status: TWorkflowRunLogStatus, t: TFunction): TStatusBadge => {
+export const getWorkflowRunLogStatusBadge = (
+  status: TWorkflowRunLogStatus,
+  t: TFunction
+): TRunStatusBadge => {
   switch (status) {
     case "succeeded":
       return { label: t("common.succeeded"), type: "success", tick: "single" };

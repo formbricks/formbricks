@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { computeFilterFingerprint } from "@/app/api/v3/lib/keyset-cursor";
+import { readTrimmedQueryParam } from "@/app/api/v3/lib/query-params";
 import { type TSortCursor, decodeSortCursor } from "@/app/api/v3/lib/sort-cursor";
 import { zPostgresText } from "@/lib/utils/postgres-text";
 
@@ -85,10 +86,10 @@ export function parseV3SegmentsListQuery(
 
   const parsed = ZQuery.safeParse({
     limit: searchParams.get("limit") ?? undefined,
-    cursor: searchParams.get("cursor")?.trim() || undefined,
-    includeTotalCount: searchParams.get("includeTotalCount")?.trim() || undefined,
+    cursor: readTrimmedQueryParam(searchParams, "cursor"),
+    includeTotalCount: readTrimmedQueryParam(searchParams, "includeTotalCount"),
     search: searchParams.get("filter[title][contains]") ?? undefined,
-    sortBy: searchParams.get("sortBy")?.trim() || undefined,
+    sortBy: readTrimmedQueryParam(searchParams, "sortBy"),
   });
 
   if (!parsed.success) {

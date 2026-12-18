@@ -145,6 +145,7 @@ const RunFlow = ({
       void fitView({ padding: WORKFLOW_CANVAS_FIT_PADDING, maxZoom: WORKFLOW_CANVAS_MAX_ZOOM, minZoom: 0.4 });
     }, 50);
     return () => clearTimeout(handle);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- each of these is a trigger to refit the view (see above)
   }, [areNodesMeasured, runId, definition, paneWidth, paneHeight, fitView]);
 
   return (

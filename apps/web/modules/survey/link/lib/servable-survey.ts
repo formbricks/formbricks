@@ -1,7 +1,7 @@
 import "server-only";
 import { logger } from "@formbricks/logger";
+import { loggableError } from "@formbricks/logger/loggable-error";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
-import { loggableError } from "@/lib/utils/loggable-error";
 import { type TLinkSurvey, getSurveyWithMetadata } from "@/modules/survey/link/lib/data";
 import { isLinkSurveyServable } from "@/modules/survey/link/lib/public-access";
 
@@ -13,9 +13,7 @@ import { isLinkSurveyServable } from "@/modules/survey/link/lib/public-access";
  * render (an invalid single-use link, "already responded") would otherwise confirm that a non-public survey
  * exists and show its workspace's branding (ENG-4032).
  *
- * Any other load failure (the database is down, the connection pool times out) is logged and rethrown, so the
- * page shows its error screen with a 5xx. Read as missing, it would tell respondents the survey does not
- * exist, and a CDN could cache that 404 (ENG-8217).
+ * Infrastructure failures are logged and propagate to the route's error boundary (ENG-8217).
  */
 export const getServableLinkSurvey = async (surveyId: string): Promise<TLinkSurvey | null> => {
   let survey: TLinkSurvey;

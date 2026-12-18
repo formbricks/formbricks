@@ -1,19 +1,19 @@
 "use client";
 
-import * as Collapsible from "@radix-ui/react-collapsible";
 import { TFunction } from "i18next";
-import { CheckIcon } from "lucide-react";
+import { PieChartIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
-import { TSurveyQuota, TSurveyQuotaInput } from "@formbricks/types/quota";
+import { TSurveyQuota } from "@formbricks/types/quota";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { createQuota, deleteQuota, getQuotaResponseCount } from "@/modules/ee/quotas/lib/api-client";
 import { Button } from "@/modules/ui/components/button";
 import { ConfirmationModal } from "@/modules/ui/components/confirmation-modal";
 import { DeleteDialog } from "@/modules/ui/components/delete-dialog";
+import { EditorPanel } from "@/modules/ui/components/editor-panel";
 import { QuotaList } from "./quota-list";
 import { QuotaModal } from "./quota-modal";
 
@@ -85,13 +85,8 @@ export const QuotasCard = ({ localSurvey, quotas, hasResponses }: QuotasCardProp
   };
 
   const duplicateQuota = async (quota: TSurveyQuota) => {
-    const { id: _id, createdAt: _createdAt, updatedAt: _updatedAt, ...rest } = quota;
-    const quotaInput: TSurveyQuotaInput = {
-      ...rest,
-      name: `${quota.name} (Copy)`,
-    };
     try {
-      await createQuota(quotaInput);
+      await createQuota({ ...quota, name: `${quota.name} (Copy)` });
       toast.success(t("workspace.surveys.edit.quotas.quota_duplicated_successfull_toast"));
       router.refresh();
     } catch (error) {
@@ -115,68 +110,36 @@ export const QuotasCard = ({ localSurvey, quotas, hasResponses }: QuotasCardProp
 
   return (
     <>
-      <Collapsible.Root
+      <EditorPanel
+        title={t("common.quotas")}
+        icon={PieChartIcon}
         open={open}
         onOpenChange={setOpen}
-        className="w-full rounded-lg border border-slate-300 bg-white">
-        <Collapsible.Trigger
-          asChild
-          className="h-full w-full cursor-pointer rounded-lg hover:bg-slate-50"
-          id="quotasCardTrigger">
-          <button type="button" className="inline-flex px-4 py-4 text-left">
-            <div className="flex items-center pr-5 pl-2">
-              <CheckIcon
-                strokeWidth={3}
-                className="size-7 rounded-full border border-green-300 bg-green-100 p-1.5 text-green-600"
-              />
-            </div>
-
-            <div>
-              <p className="font-semibold text-slate-800">{t("common.quotas")}</p>
-              <p className="mt-1 text-sm text-slate-500">{t("common.quotas_description")}</p>
-            </div>
-          </button>
-        </Collapsible.Trigger>
-
-        <Collapsible.Content className="flex flex-col overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down">
-          <hr className="py-1 text-slate-600" />
-          <div className="px-3 pt-1 pb-3">
-            <div className="space-y-4">
-              {hasQuotas ? (
-                <QuotaList
-                  quotas={quotas}
-                  onEdit={openEditQuotaModal}
-                  deleteQuota={setQuotaToDelete}
-                  duplicateQuota={duplicateQuota}
-                />
-              ) : (
-                <div className="rounded-lg border p-3 text-center">
-                  <p className="mb-4 text-sm text-slate-500">{t("common.quotas_description")}</p>
-                  <AddQuotaButton
-                    setIsQuotaModalOpen={setIsQuotaModalOpen}
-                    setActiveQuota={setActiveQuota}
-                    t={t}
-                    hasResponses={hasResponses}
-                    setOpenCreateQuotaConfirmationModal={setOpenCreateQuotaConfirmationModal}
-                  />
-                </div>
-              )}
-
-              {hasQuotas && (
-                <div>
-                  <AddQuotaButton
-                    setIsQuotaModalOpen={setIsQuotaModalOpen}
-                    setActiveQuota={setActiveQuota}
-                    t={t}
-                    hasResponses={hasResponses}
-                    setOpenCreateQuotaConfirmationModal={setOpenCreateQuotaConfirmationModal}
-                  />
-                </div>
-              )}
-            </div>
-          </div>
-        </Collapsible.Content>
-      </Collapsible.Root>
+        triggerId="quotasCardTrigger"
+        summary={
+          hasQuotas
+            ? t("workspace.surveys.edit.card_summary.quotas", { count: quotas.length })
+            : t("workspace.surveys.edit.card_summary.no_quotas")
+        }
+        description={t("common.quotas_description")}>
+        {hasQuotas && (
+          <QuotaList
+            quotas={quotas}
+            onEdit={openEditQuotaModal}
+            deleteQuota={setQuotaToDelete}
+            duplicateQuota={duplicateQuota}
+          />
+        )}
+        <div>
+          <AddQuotaButton
+            setIsQuotaModalOpen={setIsQuotaModalOpen}
+            setActiveQuota={setActiveQuota}
+            t={t}
+            hasResponses={hasResponses}
+            setOpenCreateQuotaConfirmationModal={setOpenCreateQuotaConfirmationModal}
+          />
+        </div>
+      </EditorPanel>
 
       <QuotaModal
         open={isQuotaModalOpen}
@@ -196,7 +159,7 @@ export const QuotasCard = ({ localSurvey, quotas, hasResponses }: QuotasCardProp
       <DeleteDialog
         open={!!quotaToDelete}
         setOpen={(isOpen) => !isOpen && setQuotaToDelete(null)}
-        deleteWhat={t("common.quota")}
+        deleteWhat={t("common.mid_sentence.quota")}
         text={t("workspace.surveys.edit.quotas.delete_quota_confirmation_text", {
           quotaName: `"${quotaToDelete?.name}"`,
         })}

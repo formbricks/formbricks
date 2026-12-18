@@ -116,7 +116,10 @@ export const useDraftCreation = <
   const queueSnapshot = useCallback(
     (snapshot: TSurveyGenerationDraftSnapshot) => {
       pendingSnapshotRef.current = snapshot;
-      frameRef.current ??= globalThis.requestAnimationFrame(flushSnapshot);
+      // One frame per batch: a later snapshot replaces the pending one. Not `??=`, whose right-hand side
+      // the dependency lint does not see, so it would ask to drop `flushSnapshot`.
+      if (frameRef.current !== null) return;
+      frameRef.current = globalThis.requestAnimationFrame(flushSnapshot);
     },
     [flushSnapshot]
   );

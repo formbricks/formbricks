@@ -52,22 +52,16 @@ describe("the creative route schemas match the contract", () => {
     "getCreativeStatsV3",
   ])("%s path parameters match the contract, closed", (operationId) => {
     const spec = parametersAsObjectSchema(bundle, operationId, "path");
-    expect(spec).toBeDefined();
-    if (spec) {
-      expect(diffAgainstSpec(bundle, spec, ZV3CreativeIdParams)).toEqual([
-        { path: "$", attr: "closed", spec: false, zod: true },
-      ]);
-    }
+    expect(spec && diffAgainstSpec(bundle, spec, ZV3CreativeIdParams)).toEqual([
+      { path: "$", attr: "closed", spec: false, zod: true },
+    ]);
   });
 
   test("getCreativeStatsV3 query parameters match the contract, closed", () => {
     const spec = parametersAsObjectSchema(bundle, "getCreativeStatsV3", "query");
-    expect(spec).toBeDefined();
-    if (spec) {
-      expect(diffAgainstSpec(bundle, spec, ZV3CreativeStatsQuery)).toEqual([
-        { path: "$", attr: "closed", spec: false, zod: true },
-      ]);
-    }
+    expect(spec && diffAgainstSpec(bundle, spec, ZV3CreativeStatsQuery)).toEqual([
+      { path: "$", attr: "closed", spec: false, zod: true },
+    ]);
   });
 
   const components = new Map<string, z.ZodType>([

@@ -90,13 +90,13 @@ Every file names its JSON Schema in `$schema`:
 
 It describes every key the format allows, every question type and the fields each one needs. Editors such as VS Code use it to check the file as you type. Give the address to an AI assistant and it can check its own output before you import.
 
-The schema can't express every rule. The import also checks that logic and recall point at questions, variables and passed-in fields that exist, that every text is in every language the survey declares, and that IDs are unique. Each problem it finds names the field, so you know where to look.
+The schema can't express every rule. The import also checks that logic and recall point at questions, variables and passed-in fields that exist, that every text has a key for each language the survey declares, and that IDs are unique. Each problem it finds names the field, so you know where to look.
 
 ## What you can edit
 
 Anything under `survey`. Some rules keep the file importable:
 
-- **Texts** are objects keyed by language code: `{ "en-US": "…", "de-DE": "…" }`. Give each text in every language listed in `languages`, and use no other codes.
+- **Texts** are objects keyed by language code: `{ "en-US": "…", "de-DE": "…" }`. Include every code listed in `languages` and use no other codes. When importing a draft, you can leave a non-default translation empty (`""`). Complete the translations for enabled languages before publishing.
 - **IDs.** Keep the IDs of what you don't change: logic, recall and existing responses point at them. A new question needs its own ID, unique in the survey, made of letters, numbers, `-` and `_`. A new block needs an ID of lowercase letters and numbers.
 - **Codes.** Questions and options carry the `code` the survey gave them, which exports use. Once a survey has left draft, an Update can't change a code, a question's type or an option's text, and can't remove an option.
 - **Logic and recall** point at questions by ID. Logic can only check a question in the same or an earlier block, and recall can only use a question shown before it.
