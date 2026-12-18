@@ -144,3 +144,40 @@ test("an aborted write keeps both pages and retries the response id transfer bef
   expect(await getPendingResponsesStrict(surveyId)).toEqual([]);
   expect(live.responseId).toBeNull();
 });
+
+test("a bootstrap create that already carries finished: true acknowledges the finished response", async () => {
+  const surveyId = "bootstrap-finished-replay";
+  const live = new SurveyState(surveyId);
+  live.updateDisplayId("live-display");
+  live.enableBootstrapResponseCreate();
+  for (const page of [1, 2]) {
+    const responseUpdate = { data: { page }, finished: page === 2 };
+    live.accumulateResponse(responseUpdate);
+    await addPendingResponse({
+      surveyId,
+      responseUpdate,
+      surveyStateSnapshot: serializeSurveyState(live),
+      createdAt: page,
+    });
+  }
+  const onFinishedResponseAcknowledged = vi.fn();
+  const config = {
+    appUrl: "http://localhost",
+    workspaceId: "ws1",
+    retryAttempts: 1,
+    persistOffline: true,
+    surveyId,
+    onFinishedResponseAcknowledged,
+  };
+  const create = vi
+    .spyOn(ApiClient.prototype, "createResponse")
+    .mockResolvedValue(ok({ id: "finished-response", quotaFull: false }));
+  vi.spyOn(ApiClient.prototype, "updateResponse").mockResolvedValue(
+    err({ code: "bad_request", message: "Response is already finished", status: 400 })
+  );
+
+  await new ResponseQueue(config, live).syncPersistedResponses();
+
+  expect(create).toHaveBeenCalledWith(expect.objectContaining({ finished: true }));
+  expect(onFinishedResponseAcknowledged).toHaveBeenCalledWith("finished-response");
+});

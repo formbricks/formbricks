@@ -594,6 +594,9 @@ export class ResponseQueue {
         if (state === this.surveyState) {
           this.config.onResponseCreated?.(response.data.id);
           this.config.setSurveyState?.(state);
+          // A bootstrap create sends the accumulated `finished`, which can be true while this
+          // update's own flag is false: the server has then accepted the finished write.
+          if (createPayload.finished) this.acknowledgeFinishedResponse();
         }
       }
 
