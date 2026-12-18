@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { toError } from "@/lib/utils/to-error";
 import type { TImportPlanGenerate, TImportPlanRequest } from "../../core/ai-plan";
 
 const PLAN_DIR = join(dirname(fileURLToPath(import.meta.url)), "plans");
@@ -51,7 +52,7 @@ export const recordedDocumentGenerate =
     onCall?: (request: TImportPlanRequest) => TRecordedDocumentPlan | undefined
   ): TImportPlanGenerate =>
   (request) => {
-    if (request.abortSignal.aborted) return Promise.reject(request.abortSignal.reason);
+    if (request.abortSignal.aborted) return Promise.reject(toError(request.abortSignal.reason));
     const object = onCall?.(request) ?? planForLines(plan, linesInPrompt(request.prompt));
     return Promise.resolve({
       object,

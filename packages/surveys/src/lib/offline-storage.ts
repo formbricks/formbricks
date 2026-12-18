@@ -1,4 +1,5 @@
 import {
+  type TResponseChoiceIds,
   TResponseData,
   TResponseTtc,
   TResponseUpdate,
@@ -36,6 +37,8 @@ export interface SurveyProgressEntry {
   surveyId: string;
   blockId: string;
   responseData: TResponseData;
+  /** Optional for entries written by an older survey bundle, whose choice identity is unknown. */
+  choiceIds?: TResponseChoiceIds;
   ttc: TResponseTtc;
   currentVariables: TResponseVariables;
   history: string[];
@@ -184,15 +187,31 @@ export const getPendingResponses = async (surveyId: string): Promise<PendingResp
   }
 };
 
-export const removePendingResponseStrict = async (id: number): Promise<void> => {
+export interface NextReplayPage {
+  id: number;
+  responseId: string;
+}
+
+// Commit both changes together so a retry can never see the first page removed without its
+// response id on the next page. Read the row again to avoid restoring one another tab removed.
+export const removePendingResponseStrict = async (id: number, nextPage?: NextReplayPage): Promise<void> => {
   const db = await openDb();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_PENDING_RESPONSES, "readwrite");
-    const store = tx.objectStore(STORE_PENDING_RESPONSES);
-    const request = store.delete(id);
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error ?? new Error("IndexedDB transaction aborted"));
 
-    request.onsuccess = () => resolve();
-    request.onerror = () => reject(request.error ?? new Error("IndexedDB request failed"));
+    const store = tx.objectStore(STORE_PENDING_RESPONSES);
+    store.delete(id);
+    if (!nextPage) return;
+
+    const request = store.get(nextPage.id);
+    request.onsuccess = () => {
+      const pending = request.result as PendingResponseEntry | undefined;
+      if (!pending || pending.surveyStateSnapshot.responseId) return;
+      pending.surveyStateSnapshot.responseId = nextPage.responseId;
+      store.put(pending);
+    };
   });
 };
 
@@ -268,7 +287,7 @@ export const saveSurveyProgress = async (progress: SurveyProgressEntry): Promise
 export const getSurveyProgress = async (surveyId: string): Promise<SurveyProgressEntry | undefined> => {
   try {
     const db = await openDb();
-    return new Promise((resolve, reject) => {
+    return await new Promise<SurveyProgressEntry | undefined>((resolve, reject) => {
       const tx = db.transaction(STORE_SURVEY_PROGRESS, "readonly");
       const store = tx.objectStore(STORE_SURVEY_PROGRESS);
       const request = store.get(surveyId);
@@ -288,7 +307,7 @@ export const patchSurveyProgressSnapshot = async (
 ): Promise<void> => {
   try {
     const db = await openDb();
-    return new Promise((resolve, reject) => {
+    await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(STORE_SURVEY_PROGRESS, "readwrite");
       const store = tx.objectStore(STORE_SURVEY_PROGRESS);
       const getRequest = store.get(surveyId);
@@ -323,7 +342,7 @@ export const patchSurveyProgressSnapshot = async (
 export const clearSurveyProgress = async (surveyId: string): Promise<void> => {
   try {
     const db = await openDb();
-    return new Promise((resolve, reject) => {
+    await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(STORE_SURVEY_PROGRESS, "readwrite");
       const store = tx.objectStore(STORE_SURVEY_PROGRESS);
       const request = store.delete(surveyId);

@@ -20,10 +20,7 @@ describe("validateSurveyInput", () => {
       questions: [{ id: "q1", type: TSurveyQuestionTypeEnum.OpenText }] as unknown as TSurveyQuestion[],
       blocks: [{ id: "b1", name: "Block 1", elements: [] }],
     });
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error).toBeInstanceOf(InvalidInputError);
-    }
+    expect(result).toMatchObject({ ok: false, error: expect.any(InvalidInputError) });
   });
 
   test("should return error when neither questions nor blocks are provided", () => {
@@ -31,10 +28,7 @@ describe("validateSurveyInput", () => {
       questions: [],
       blocks: [],
     });
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error).toBeInstanceOf(InvalidInputError);
-    }
+    expect(result).toMatchObject({ ok: false, error: expect.any(InvalidInputError) });
   });
 
   test("should return ok when only questions are provided", () => {
@@ -218,10 +212,7 @@ describe("transformQuestionsToBlocks", () => {
     const blocks = transformQuestionsToBlocks(questions, []);
 
     const action = blocks[0].logic![0].actions[0];
-    expect(action.objective).toBe("jumpToBlock");
-    if (action.objective === "jumpToBlock") {
-      expect(action.target).toBe(blocks[1].id);
-    }
+    expect(action).toMatchObject({ objective: "jumpToBlock", target: blocks[1].id });
   });
 
   test("should convert question type to element type in logic conditions", () => {
@@ -522,10 +513,7 @@ describe("transformBlocksToQuestions", () => {
     const questions = transformBlocksToQuestions(blocks, []);
 
     const action = questions[0].logic![0].actions[0];
-    expect(action.objective).toBe("jumpToQuestion");
-    if (action.objective === "jumpToQuestion" || action.objective === "requireAnswer") {
-      expect(action.target).toBe("q2");
-    }
+    expect(action).toMatchObject({ objective: "jumpToQuestion", target: "q2" });
   });
 
   test("keeps a Mark as low quality action, so the v1 questions view round-trips it (ENG-6933)", () => {
@@ -1175,10 +1163,7 @@ describe("Edge Cases", () => {
     const blocks = transformQuestionsToBlocks(questions, endings);
 
     const action = blocks[0].logic![0].actions[0];
-    expect(action.objective).toBe("jumpToBlock");
-    if (action.objective === "jumpToBlock") {
-      expect(action.target).toBe("end1");
-    }
+    expect(action).toMatchObject({ objective: "jumpToBlock", target: "end1" });
   });
 
   test("should handle jump to ending in reverse transformation", () => {
@@ -1226,10 +1211,7 @@ describe("Edge Cases", () => {
     const questions = transformBlocksToQuestions(blocks, endings);
 
     const action = questions[0].logic![0].actions[0];
-    expect(action.objective).toBe("jumpToQuestion");
-    if (action.objective === "jumpToQuestion" || action.objective === "requireAnswer") {
-      expect(action.target).toBe("end1");
-    }
+    expect(action).toMatchObject({ objective: "jumpToQuestion", target: "end1" });
   });
 
   test("should handle non-jumpToQuestion/jumpToBlock actions", () => {
@@ -1335,10 +1317,7 @@ describe("Edge Cases", () => {
 
     // Should still convert to jumpToBlock even if target is unknown
     const action = blocks[0].logic![0].actions[0];
-    expect(action.objective).toBe("jumpToBlock");
-    if (action.objective === "jumpToBlock") {
-      expect(action.target).toBe("unknown-target");
-    }
+    expect(action).toMatchObject({ objective: "jumpToBlock", target: "unknown-target" });
   });
 
   test("should handle unknown logicFallback target", () => {
@@ -1484,10 +1463,7 @@ describe("round-trip transformation", () => {
 
     expect(transformedQuestions[0].logic).toBeDefined();
     const action = transformedQuestions[0].logic![0].actions[0];
-    expect(action.objective).toBe("jumpToQuestion");
-    if (action.objective === "jumpToQuestion" || action.objective === "requireAnswer") {
-      expect(action.target).toBe("q2");
-    }
+    expect(action).toMatchObject({ objective: "jumpToQuestion", target: "q2" });
   });
 });
 

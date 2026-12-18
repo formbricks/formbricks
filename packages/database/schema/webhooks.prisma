@@ -1,0 +1,39 @@
+enum PipelineTriggers {
+  responseCreated
+  responseUpdated
+  responseFinished
+}
+
+enum WebhookSource {
+  user
+  zapier
+  make
+  n8n
+  activepieces
+}
+
+/// Represents a webhook endpoint for receiving survey-related events.
+/// Webhooks can be configured to receive notifications about response creation, updates, and completion.
+///
+/// @property id - Unique identifier for the webhook
+/// @property name - Optional display name for the webhook
+/// @property url - The endpoint URL where events will be sent
+/// @property source - Origin of the webhook (user, zapier, make, etc.)
+/// @property workspace - Associated workspace
+/// @property triggers - Types of events that trigger this webhook
+/// @property surveyIds - List of surveys this webhook is monitoring
+model Webhook {
+  id          String             @id @default(cuid())
+  name        String?
+  createdAt   DateTime           @default(now()) @map(name: "created_at")
+  updatedAt   DateTime           @default(now()) @updatedAt @map(name: "updated_at")
+  url         String
+  source      WebhookSource      @default(user)
+  workspace   Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspaceId String
+  triggers    PipelineTriggers[]
+  surveyIds   String[]
+  secret      String?
+
+  @@index([workspaceId])
+}

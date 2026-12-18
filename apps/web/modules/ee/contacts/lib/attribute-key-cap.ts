@@ -1,5 +1,5 @@
 import type { Prisma } from "@formbricks/database/prisma";
-import { whereAttributeKeysOfDirectory } from "./attribute-key-scope";
+import { whereAttributeKeysOfDirectory } from "@/lib/contacts/attribute-key-scope";
 
 const ATTRIBUTE_KEY_CAP_LOCK_PREFIX = "contact-attribute-key-cap:";
 

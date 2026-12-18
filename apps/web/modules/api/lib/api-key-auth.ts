@@ -1,6 +1,8 @@
 import { logger } from "@formbricks/logger";
 import { TAuthenticationApiKey } from "@formbricks/types/auth";
 import { parseApiKeyV2 } from "@/lib/crypto";
+import { getApiKeyKnowledgeGraphScopes } from "@/lib/knowledge-graphs/api-key-scopes";
+import { getApiKeyHeader } from "@/modules/api/lib/api-key-header";
 import { getApiKeyWithPermissions } from "@/modules/organization/settings/api-keys/lib/api-key";
 
 type THeadersLike = Pick<Headers, "get">;
@@ -22,7 +24,7 @@ export const getBearerTokenFromHeaders = (headers: THeadersLike): string | null 
   return token.length > 0 ? token : null;
 };
 export const getApiKeyFromHeaders = (headers: THeadersLike): string | null => {
-  const apiKeyHeader = headers.get("x-api-key")?.trim();
+  const apiKeyHeader = getApiKeyHeader(headers);
   if (apiKeyHeader) {
     return apiKeyHeader;
   }
@@ -37,6 +39,8 @@ export const getApiKeyFromHeaders = (headers: THeadersLike): string | null => {
 
 export type AuthenticateApiKeyOptions = {
   allowOrganizationOnlyApiKey?: boolean;
+  /** KG operations and MCP may accept a key with explicit graph rights and no workspace access. */
+  allowKnowledgeGraphOnlyApiKey?: boolean;
   /**
    * With {@link allowOrganizationOnlyApiKey}: admit only a key that holds no workspace grant at all, not
    * one whose every grant was dropped as cross-organization (ENG-1749). Such a key's rows still project
@@ -89,25 +93,28 @@ export const authenticateApiKeyFromHeaders = async (
   // (those routes opt in via allowOrganizationOnlyApiKey when an org-only key is acceptable).
   // Uses the filtered list so a key left with only cross-org (now-dropped) permissions is treated
   // as having no workspace access.
-  if (workspacePermissions.length === 0) {
-    if (!options.allowOrganizationOnlyApiKey) {
-      return null;
-    }
-
-    // A key whose grants were all dropped as cross-organization is not organization-only: its
-    // ApiKeyWorkspace rows still project into SpiceDB, and a `can()` check never sees the filtered
-    // list. Routes that authorize on the filtered list themselves can still opt in; a route that lets
-    // the key reach a workspace gate must refuse it here.
-    if (options.requireNoWorkspaceGrants && apiKeyWorkspaces.length > 0) {
-      return null;
-    }
+  if (workspacePermissions.length === 0 && options.requireNoWorkspaceGrants && apiKeyWorkspaces.length > 0) {
+    return null;
   }
-
-  return {
+  const authentication: TAuthenticationApiKey = {
     type: "apiKey",
     workspacePermissions,
     apiKeyId: apiKeyData.id,
     organizationId: apiKeyData.organizationId,
     organizationAccess: apiKeyData.organizationAccess,
   };
+  if (options.allowKnowledgeGraphOnlyApiKey) {
+    authentication.knowledgeGraphScopes = getApiKeyKnowledgeGraphScopes(authentication);
+  }
+  const hasOrganizationAccess = Object.values(authentication.organizationAccess).some(
+    (access) => access?.read === true || access?.write === true
+  );
+  if (
+    !(options.allowOrganizationOnlyApiKey && hasOrganizationAccess) &&
+    workspacePermissions.length === 0 &&
+    !authentication.knowledgeGraphScopes?.length
+  ) {
+    return null;
+  }
+  return authentication;
 };

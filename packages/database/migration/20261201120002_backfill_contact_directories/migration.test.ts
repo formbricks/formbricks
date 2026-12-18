@@ -63,7 +63,9 @@ describe("contact directory backfill", () => {
     const controller = new AbortController();
     controller.abort();
 
-    await expect(backfillContactDirectories.run({ prisma, signal: controller.signal })).rejects.toThrow();
+    await expect(backfillContactDirectories.run({ prisma, signal: controller.signal })).rejects.toThrow(
+      "This operation was aborted"
+    );
     expect(batchCalls).toHaveLength(0);
   });
 });

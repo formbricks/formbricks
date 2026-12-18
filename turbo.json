@@ -9,8 +9,6 @@
     "prisma.config.mjs",
     "turbo.json"
   ],
-  "globalEnv": ["MIGRATE_DATABASE_URL", "SHADOW_DATABASE_URL"],
-  "globalPassThroughEnv": ["SEED_API_KEY"],
   "tasks": {
     "//#lint:code": {
       "cache": false,
@@ -23,7 +21,8 @@
         "@formbricks/redis-config#build",
         "@formbricks/sdk-core#build",
         "@formbricks/storage#build",
-        "@formbricks/surveys#build"
+        "@formbricks/surveys#build",
+        "@formbricks/web#integration:client"
       ]
     },
     "//#test:root": {
@@ -73,12 +72,14 @@
     "@formbricks/database#db:migrate:dev": {
       "cache": false,
       "dependsOn": ["^build"],
-      "outputs": []
+      "outputs": [],
+      "passThroughEnv": ["MIGRATE_DATABASE_URL", "SHADOW_DATABASE_URL"]
     },
     "@formbricks/database#db:start": {
       "cache": false,
       "dependsOn": ["^build"],
-      "outputs": []
+      "outputs": [],
+      "passThroughEnv": ["MIGRATE_DATABASE_URL", "SHADOW_DATABASE_URL"]
     },
     "@formbricks/database#generate": {
       "dependsOn": ["^generate"],
@@ -87,12 +88,12 @@
     },
     "@formbricks/database#test": {
       "cache": false,
-      "dependsOn": ["@formbricks/i18n-utils#build"],
+      "dependsOn": ["@formbricks/i18n-utils#build", "@formbricks/database#build"],
       "env": ["ONLINE_UPGRADE_TEST_DATABASE_URL"]
     },
     "@formbricks/database#test:coverage": {
       "cache": false,
-      "dependsOn": ["@formbricks/i18n-utils#build"],
+      "dependsOn": ["@formbricks/i18n-utils#build", "@formbricks/database#build"],
       "env": ["ONLINE_UPGRADE_TEST_DATABASE_URL"]
     },
     "@formbricks/database#typecheck": {
@@ -112,6 +113,11 @@
     },
     "@formbricks/jobs#build": {
       "dependsOn": ["@formbricks/logger#build", "@formbricks/redis-config#build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/types/**/*.ts",
+        "$TURBO_ROOT$/packages/types/package.json"
+      ],
       "outputs": ["dist/**"]
     },
     "@formbricks/jobs#test": {
@@ -127,7 +133,12 @@
       "passThroughEnv": ["REDIS_TLS_CA"]
     },
     "@formbricks/jobs#typecheck": {
-      "dependsOn": ["@formbricks/logger#build", "@formbricks/redis-config#build"]
+      "dependsOn": ["@formbricks/logger#build", "@formbricks/redis-config#build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/types/**/*.ts",
+        "$TURBO_ROOT$/packages/types/package.json"
+      ]
     },
     "@formbricks/js-core#build": {
       "dependsOn": ["^build", "@formbricks/surveys#build"],
@@ -257,6 +268,12 @@
       ],
       "persistent": true
     },
+    "@formbricks/web#integration:client": {
+      "cache": false,
+      "dependsOn": ["@formbricks/database#generate"],
+      "env": ["DATABASE_URL"],
+      "outputs": []
+    },
     "@formbricks/web#test": {
       "cache": false,
       "dependsOn": [
@@ -297,6 +314,21 @@
         "@formbricks/surveys#build",
         "@formbricks/redis-config#build"
       ]
+    },
+    "@formbricks/web#typecheck:integration": {
+      "dependsOn": [
+        "@formbricks/ai#build",
+        "@formbricks/api-v3-schemas#typecheck",
+        "@formbricks/cache#build",
+        "@formbricks/database#build",
+        "@formbricks/jobs#build",
+        "@formbricks/logger#build",
+        "@formbricks/storage#build",
+        "@formbricks/surveys#build",
+        "@formbricks/redis-config#build",
+        "@formbricks/web#integration:client"
+      ],
+      "outputs": []
     },
     "@formbricks/web-shell#build": {
       "dependsOn": ["^build", "@formbricks/surveys#build"],
@@ -353,12 +385,8 @@
         "AUTHZED_ENABLED",
         "AUTHZED_ENDPOINT",
         "AUTHZED_INSECURE",
-        "AUTHZED_SYSTEM_KEY",
-        "AUTHZED_TOKEN",
         "BETTER_AUTH_TRUSTED_ORIGINS",
-        "DATABASE_URL",
         "DEBUG",
-        "ENCRYPTION_KEY",
         "ENVIRONMENT",
         "HTTP_PROXY",
         "HTTPS_PROXY",
@@ -366,7 +394,6 @@
         "NEXT_PHASE",
         "NEXT_RUNTIME",
         "OTEL_EXPORTER_OTLP_ENDPOINT",
-        "OTEL_EXPORTER_OTLP_HEADERS",
         "OTEL_EXPORTER_OTLP_PROTOCOL",
         "OTEL_LOGS_ENABLED",
         "OTEL_RESOURCE_ATTRIBUTES",
@@ -377,14 +404,10 @@
         "MCP_OAUTH_JWKS_URL",
         "PROMETHEUS_ENABLED",
         "PROMETHEUS_EXPORTER_PORT",
-        "REDIS_URL",
         "REDIS_TLS_CA",
-        "S3_ACCESS_KEY",
         "S3_BUCKET_NAME",
         "S3_FORCE_PATH_STYLE",
         "S3_REGION",
-        "S3_SECRET_KEY",
-        "SAML_DATABASE_URL",
         "SURVEY_VISIBILITY_FORCE_DISABLED",
         "FORMBRICKS_UPGRADE_MODE",
         "SURVEY_WORKSPACE_LIMIT",
@@ -407,28 +430,34 @@
     },
     "db:migrate:deploy": {
       "cache": false,
-      "outputs": []
+      "outputs": [],
+      "passThroughEnv": ["MIGRATE_DATABASE_URL"]
     },
     "db:migrate:dev": {
       "cache": false,
-      "outputs": []
+      "outputs": [],
+      "passThroughEnv": ["MIGRATE_DATABASE_URL", "SHADOW_DATABASE_URL"]
     },
     "db:push": {
       "cache": false,
-      "outputs": []
+      "outputs": [],
+      "passThroughEnv": ["SHADOW_DATABASE_URL"]
     },
     "db:seed": {
       "cache": false,
       "env": ["ALLOW_SEED", "DATABASE_URL"],
-      "outputs": []
+      "outputs": [],
+      "passThroughEnv": ["SEED_API_KEY"]
     },
     "db:setup": {
       "cache": false,
       "dependsOn": ["@formbricks/logger#build", "@formbricks/database#build"],
-      "outputs": []
+      "outputs": [],
+      "passThroughEnv": ["MIGRATE_DATABASE_URL", "SHADOW_DATABASE_URL"]
     },
     "db:start": {
-      "cache": false
+      "cache": false,
+      "passThroughEnv": ["MIGRATE_DATABASE_URL", "SHADOW_DATABASE_URL"]
     },
     "db:up": {
       "cache": false,

@@ -24,6 +24,7 @@ import {
   EXCEL_EXPORT_META_UPDATED_AT,
 } from "./format";
 import { createLogicRenderer } from "./logic";
+import { toTextSheet } from "./sheet";
 import { getSurveySheetRows } from "./survey-sheet";
 
 /**
@@ -76,12 +77,6 @@ const toSheetName = (name: string, fallback: string, taken: readonly string[]): 
  */
 type TLanguageColumn = { code: string; textKey: string; header: string };
 
-type TTypedTextCell = { t: "s"; v: string; z: "@" };
-
-/** A text as its cell holds it: without what xlsx cannot hold, and cut to fit. Idempotent. */
-const toCellText = (text: string, truncatedSuffix: string): string =>
-  fitCell(toXmlSafeText(text), truncatedSuffix);
-
 type TExportedCellInput = {
   text: TSurveyText;
   textKey: string;
@@ -110,29 +105,6 @@ export const getExportedCell = ({
 
 /** The cell `getExportedCell` writes. */
 export const toExportedCellText = (input: TExportedCellInput): string => getExportedCell(input).cell;
-
-const textCell = (text: string, truncatedSuffix: string): TTypedTextCell => ({
-  t: "s",
-  v: toCellText(text, truncatedSuffix),
-  z: "@",
-});
-
-/** A sheet of typed text cells only: never a formula, a number or a date, whatever the text looks like. */
-const toTextSheet = (rows: string[][], truncatedSuffix: string): XLSX.WorkSheet => {
-  const sheet: XLSX.WorkSheet = {};
-  let lastColumn = 0;
-  rows.forEach((row, rowIndex) => {
-    row.forEach((text, columnIndex) => {
-      sheet[XLSX.utils.encode_cell({ r: rowIndex, c: columnIndex })] = textCell(text, truncatedSuffix);
-    });
-    lastColumn = Math.max(lastColumn, row.length - 1);
-  });
-  sheet["!ref"] = XLSX.utils.encode_range({
-    s: { r: 0, c: 0 },
-    e: { r: Math.max(rows.length - 1, 0), c: lastColumn },
-  });
-  return sheet;
-};
 
 const getLanguageColumns = (survey: TSurvey, t: TFunction, locale: string): TLanguageColumn[] => {
   if (survey.languages.length === 0) {

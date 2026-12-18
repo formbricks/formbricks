@@ -73,17 +73,22 @@ Notes:
   (ENG-7329).
 - The React Compiler-era react-hooks rules are implemented natively by oxlint under `react/`, at the
   preset's severity in the `react` and `react-hooks` tiers. `apps/web/oxlint.config.ts` sets them
-  separately for the `next` tier, where `incompatible-library` is `off`: the app does not run the compiler,
-  and its sites are react-hook-form's `watch()` and TanStack Table, used on purpose.
+  separately for the `next` tier, where `incompatible-library` is `off`: the compiler skips a component that
+  calls `useReactTable`, or `watch` from its own `useForm`, and those sites are used on purpose. It caches
+  every other read of those objects: `getValues()` during render, and `form.watch()` or `table.get*()` in a
+  child that receives them. Read form values there with `useWatch`, and start a table child with the
+  `"use no memo"` directive.
 - `sonar-parity.mjs` mirrors the SonarCloud rules that surfaced issues on PRs after local lint passed
   (`sonarjs/cognitive-complexity` at 15, `regex-complexity` at 20, `max-switch-cases` at 30, `no-nested-functions`,
   `no-nested-conditional`, `no-nested-template-literals`, `prefer-string-raw`, `prefer-optional-chain`,
   `no-deprecated`, `prefer-nullish-coalescing`, and `vitest/prefer-to-have-length` for tests). They are
-  all errors in `pnpm lint` and CI, except `no-deprecated` and `prefer-nullish-coalescing` in apps/web,
-  which are `off` there with their backlog counts (ENG-7882). An exception takes an inline disable with its reason, or, for an
-  applied data migration, a per-file override in `packages/database/oxlint.config.ts`. A rule added with a
-  backlog can start in `stagedLinesRules`: `scripts/lint-staged-oxlint.mjs` then fails the commit on it
-  only inside the staged lines (`STAGED_LINES_RULE_IDS`), as Sonar judges a PR's new code. A backlog rule
+  all errors in `pnpm lint` and CI, except `prefer-nullish-coalescing` in apps/web, which is `off` there
+  with its backlog count (ENG-7882) only in `modules/survey`, the one directory not at zero yet
+  (ENG-7970, ENG-7976, ENG-7977). A consumer turning a typed rule on for a subtree reuses `SONAR_PARITY_TYPED_EXCLUDES`. An
+  exception takes an inline disable with its reason, or, for an applied data migration, a per-file
+  override in `packages/database/oxlint.config.ts`. A rule added with a backlog can start in
+  `stagedLinesRules`: `scripts/lint-staged-oxlint.mjs` then fails the commit on it only inside the
+  staged lines (`STAGED_LINES_RULE_IDS`), as Sonar judges a PR's new code. A backlog rule
   for one workspace's folders is listed in `WORKSPACE_STAGED_LINES_RULE_IDS` and turned on in that
   workspace's config at `stagedSeverity()`, as `formbricks/shared-ui-control` is in `apps/web`. A disable
   comment for a staged-lines rule is reported as unused by `pnpm lint`, where the rule is off; exempt the

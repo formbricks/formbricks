@@ -13,6 +13,7 @@ export function Progress({ progress }: Readonly<{ progress: number }>) {
     <div // NOSONAR(typescript:S6819) - a native <progress> cannot be themed from the survey's CSS variables
       className="progress-track h-2 w-full overflow-hidden rounded-none"
       data-fb-part={FB_PART.progress}
+      // eslint-disable-next-line jsx-a11y/prefer-tag-over-role -- the inner indicator div carries the theme and custom-CSS hooks; a native <progress> has no child to style
       role="progressbar"
       aria-label={t("common.survey_progress")}
       aria-valuemin={0}

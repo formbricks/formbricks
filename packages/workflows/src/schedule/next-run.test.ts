@@ -158,3 +158,13 @@ describe("missed firings", () => {
     ).toEqual({ dropped: null, next: at("2026-12-04T06:10:00.000Z") });
   });
 });
+
+describe("a schedule type the schema doesn't know", () => {
+  test("throws instead of returning no time", () => {
+    const config = {
+      timeZone: "UTC",
+      schedule: { type: "every_full_moon" },
+    } as unknown as TScheduleTriggerConfig;
+    expect(() => getNextScheduledTime(config, at("2026-01-01T00:00:00Z"))).toThrow("Unhandled schedule type");
+  });
+});

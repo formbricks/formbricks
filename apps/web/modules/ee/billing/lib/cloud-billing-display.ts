@@ -6,13 +6,16 @@ import {
   type TOrganizationStripeSubscriptionStatus,
 } from "@formbricks/types/organizations";
 import { getBillingUsageCycleWindow } from "@/lib/utils/billing";
+import { type TCloudBillingDisplayPlan, type TCloudPlanDisplay, getCloudPlanDisplay } from "./cloud-plan";
 import { getOrganizationBillingWithReadThroughSync } from "./organization-billing";
 
-export type TCloudBillingDisplayPlan = "hobby" | "pro" | "scale" | "custom" | "unknown";
+export type { TCloudBillingDisplayPlan };
 
 export type TCloudBillingDisplayContext = {
   organizationId: string;
+  // Free (legacy Hobby too), Pro, a legacy plan, custom or unknown; `legacyPlan` names the legacy plan.
   currentCloudPlan: TCloudBillingDisplayPlan;
+  legacyPlan: TCloudPlanDisplay["legacyPlan"];
   currentBillingInterval: TCloudBillingInterval | null;
   currentSubscriptionStatus: TOrganizationStripeSubscriptionStatus | null;
   pendingChange: TOrganizationStripePendingChange | null;
@@ -20,12 +23,6 @@ export type TCloudBillingDisplayContext = {
   usageCycleStart: Date;
   usageCycleEnd: Date;
   billing: NonNullable<Awaited<ReturnType<typeof getOrganizationBillingWithReadThroughSync>>>;
-};
-
-const resolveCurrentCloudPlan = (
-  billing: NonNullable<Awaited<ReturnType<typeof getOrganizationBillingWithReadThroughSync>>>
-): TCloudBillingDisplayPlan => {
-  return billing.stripe?.plan ?? "unknown";
 };
 
 const resolveCurrentSubscriptionStatus = (
@@ -72,10 +69,12 @@ export const getCloudBillingDisplayContext = async (
   }
 
   const usageCycleWindow = getBillingUsageCycleWindow(billing);
+  const planDisplay = getCloudPlanDisplay(billing.stripe);
 
   return {
     organizationId,
-    currentCloudPlan: resolveCurrentCloudPlan(billing),
+    currentCloudPlan: planDisplay.plan,
+    legacyPlan: planDisplay.legacyPlan,
     currentBillingInterval: resolveCurrentBillingInterval(billing),
     currentSubscriptionStatus: resolveCurrentSubscriptionStatus(billing),
     pendingChange: resolvePendingChange(billing),

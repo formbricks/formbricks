@@ -1,3 +1,4 @@
+import { Config } from "@/lib/common/config";
 import { removeCreatives } from "@/lib/creatives/creatives";
 import {
   addClickEventListener,
@@ -27,31 +28,34 @@ export const addEventListeners = (): void => {
   addScrollDepthListener();
 };
 
+// Named, so `removeCleanupEventListeners` removes the very listeners `addCleanupEventListeners` added: an
+// inline arrow there is a new function and removed nothing.
+const onBeforeUnload = (): void => {
+  clearWorkspaceStateExpiryCheckListener();
+  clearUserStateExpiryCheckListener();
+  removePageUrlEventListeners();
+  removeClickEventListener();
+  removeExitIntentListener();
+  removeScrollDepthListener();
+  clearTimeOnPageTimers();
+};
+
+// Changes kept in memory (the user state's expiry tick) are written once, as the page goes away.
+const onPageHide = (): void => {
+  Config.getInstance().save();
+};
+
 export const addCleanupEventListeners = (): void => {
   if (areRemoveEventListenersAdded) return;
-  window.addEventListener("beforeunload", () => {
-    clearWorkspaceStateExpiryCheckListener();
-    clearUserStateExpiryCheckListener();
-    removePageUrlEventListeners();
-    removeClickEventListener();
-    removeExitIntentListener();
-    removeScrollDepthListener();
-    clearTimeOnPageTimers();
-  });
+  window.addEventListener("beforeunload", onBeforeUnload);
+  window.addEventListener("pagehide", onPageHide);
   areRemoveEventListenersAdded = true;
 };
 
 export const removeCleanupEventListeners = (): void => {
   if (!areRemoveEventListenersAdded) return;
-  window.removeEventListener("beforeunload", () => {
-    clearWorkspaceStateExpiryCheckListener();
-    clearUserStateExpiryCheckListener();
-    removePageUrlEventListeners();
-    removeClickEventListener();
-    removeExitIntentListener();
-    removeScrollDepthListener();
-    clearTimeOnPageTimers();
-  });
+  window.removeEventListener("beforeunload", onBeforeUnload);
+  window.removeEventListener("pagehide", onPageHide);
   areRemoveEventListenersAdded = false;
 };
 

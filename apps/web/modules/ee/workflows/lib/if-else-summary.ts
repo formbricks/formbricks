@@ -116,7 +116,7 @@ const toValueText = (
     return value.choiceIds.map((id) => quote(choices?.get(id) ?? id)).join(", ");
   }
   // A list operator compares against a list of texts (ENG-7176).
-  if (Array.isArray(value)) return value.map((item) => quote(String(item))).join(", ");
+  if (Array.isArray(value)) return value.map((item) => quote(item)).join(", ");
   if (value !== null && typeof value === "object") return getVariableDisplayName(value.path, labels);
   return typeof value === "string" ? quote(value) : String(value);
 };

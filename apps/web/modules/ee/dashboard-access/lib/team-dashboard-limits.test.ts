@@ -1,9 +1,7 @@
 import { prisma } from "@/lib/__mocks__/database";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import type { Prisma } from "@formbricks/database/prisma";
 import {
   TeamDashboardLimitsInvalidError,
-  deleteTeamDashboardLimitsInWorkspaces,
   getTeamDashboardLimits,
   getTeamOrganizationId,
   listTeamDashboardOptions,
@@ -155,21 +153,5 @@ describe("replaceTeamDashboardLimits", () => {
     expect(prisma.team.update).not.toHaveBeenCalled();
     expect(prisma.teamDashboard.deleteMany).not.toHaveBeenCalled();
     expect(prisma.teamDashboard.createMany).not.toHaveBeenCalled();
-  });
-});
-
-describe("deleteTeamDashboardLimitsInWorkspaces", () => {
-  const tx = prisma as unknown as Prisma.TransactionClient;
-
-  test("does nothing for no workspaces", async () => {
-    await deleteTeamDashboardLimitsInWorkspaces(tx, TEAM, []);
-    expect(prisma.teamDashboard.deleteMany).not.toHaveBeenCalled();
-  });
-
-  test("removes the team's limits on dashboards of those workspaces", async () => {
-    await deleteTeamDashboardLimitsInWorkspaces(tx, TEAM, ["ws_1", "ws_2"]);
-    expect(prisma.teamDashboard.deleteMany).toHaveBeenCalledWith({
-      where: { teamId: TEAM, dashboard: { workspaceId: { in: ["ws_1", "ws_2"] } } },
-    });
   });
 });

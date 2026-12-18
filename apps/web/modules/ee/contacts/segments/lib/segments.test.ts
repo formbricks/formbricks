@@ -11,8 +11,10 @@ import {
   ValidationError,
 } from "@formbricks/types/errors";
 import {
+  TBaseFilter,
   TBaseFilters,
   TEvaluateSegmentUserData,
+  TSegment,
   TSegmentCreateInput,
   TSegmentUpdateInput,
 } from "@formbricks/types/segment";
@@ -23,7 +25,7 @@ import {
   getWorkspaceContactDirectory,
 } from "@/modules/ee/contacts/lib/contact-directory";
 import { compareValues, evaluateSegment } from "./evaluate-segment";
-import { SegmentSurveysChangedError } from "./segment-errors";
+import { SURVEY_ID_TITLE_HELD_BY_OTHER_SEGMENT_MESSAGE, SegmentSurveysChangedError } from "./segment-errors";
 import {
   ALL_SEGMENT_SURVEY_REFS,
   PrismaSegment,
@@ -34,6 +36,7 @@ import {
   getExistingWorkspaceSurveyIds,
   getOtherWorkspaceSurveyIds,
   getPrivateSegmentFilters,
+  getRestrictedSurveyIds,
   getSegment,
   getSegmentInWorkspace,
   getSegments,
@@ -41,7 +44,10 @@ import {
   getSegmentsByIds,
   getSurveyIdsTargetedThroughNesting,
   getSurveyWorkspaceIdMap,
+  getVisibleFilterSurveyIds,
   hasReachablePrivateSegment,
+  redactSegmentsForViewer,
+  redactSurveySegmentForViewer,
   resetSegmentInSurvey,
   selectSegment,
   transformPrismaSegment,
@@ -68,7 +74,7 @@ vi.mock("@formbricks/database", () => ({
       findMany: vi.fn(),
       findFirst: vi.fn(),
     },
-    $transaction: vi.fn((callback) => callback(prisma)), // Mock transaction to execute the callback
+    $transaction: vi.fn((callback: (tx: unknown) => unknown) => callback(prisma)), // Mock transaction to execute the callback
     $queryRaw: vi.fn(),
     $executeRaw: vi.fn(),
   },
@@ -140,6 +146,18 @@ const mockSegmentPrisma = {
   isPrivate: false,
   surveys: [{ id: surveyId, name: "Test Survey", status: "inProgress" }],
 };
+
+// An attribute filter the segment types accept, under the given filter id.
+const planFilter = (id: string): TBaseFilter => ({
+  id,
+  connector: null,
+  resource: {
+    id: createId(),
+    root: { type: "attribute", contactAttributeKey: "plan" },
+    qualifier: { operator: "equals" },
+    value: "premium",
+  },
+});
 
 const mockSegment: TSegmentWithDirectory = {
   ...mockSegmentPrisma,
@@ -588,6 +606,21 @@ describe("Segment Service Tests", () => {
       });
     });
 
+    test("reads through a transaction it is given (ENG-7797)", async () => {
+      const tx = { survey: { findMany: vi.fn().mockResolvedValue([{ id: "survey_known" }]) } };
+
+      await expect(
+        getExistingWorkspaceSurveyIds(
+          "ws_tx",
+          ["survey_known"],
+          ALL_SEGMENT_SURVEY_REFS,
+          tx as unknown as Prisma.TransactionClient
+        )
+      ).resolves.toEqual(new Set(["survey_known"]));
+      expect(tx.survey.findMany).toHaveBeenCalledOnce();
+      expect(prisma.survey.findMany).not.toHaveBeenCalled();
+    });
+
     test("short-circuits to an empty set without querying when no ids are given", async () => {
       const result = await getExistingWorkspaceSurveyIds("ws_1", [], ALL_SEGMENT_SURVEY_REFS);
 
@@ -985,7 +1018,10 @@ describe("Segment Service Tests", () => {
       ).rejects.toThrow(InvalidInputError);
 
       expect(prisma.survey.findFirst).toHaveBeenCalledWith({
-        where: { id: "other-survey-id", workspace: { contactDirectoryId: directoryId } },
+        where: {
+          id: "other-survey-id",
+          workspace: { organization: { contactDirectories: { some: { id: directoryId } } } },
+        },
         select: { id: true },
       });
       expect(prisma.segment.create).not.toHaveBeenCalled();
@@ -1112,7 +1148,8 @@ describe("Segment Service Tests", () => {
     });
 
     test("should throw ValidationError if filters are invalid", async () => {
-      const invalidFilterSegment = { ...mockSegmentPrisma, filters: "invalid" };
+      // Typed as a filter, but its id is no cuid2, so the stored filters fail to parse.
+      const invalidFilterSegment = { ...mockSegmentPrisma, filters: [planFilter("not a filter id")] };
       vi.mocked(prisma.segment.findUnique).mockResolvedValue(invalidFilterSegment);
       await expect(cloneSegment(segmentId, surveyId, surveyWorkspaceId)).rejects.toThrow(ValidationError);
     });
@@ -1274,6 +1311,30 @@ describe("Segment Service Tests", () => {
       );
     });
 
+    // ENG-7561: a segment that is not the survey's own holds its id as title, so the create clashes on it.
+    test("refuses, as input, when another segment holds the survey's id as title and the create clashes", async () => {
+      vi.mocked(prisma.segment.findFirst).mockResolvedValue(null);
+      vi.mocked(prisma.segment.create).mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError("Unique constraint failed", {
+          code: "P2002",
+          clientVersion: "test",
+        })
+      );
+
+      await expect(resetSegmentInSurvey(surveyId)).rejects.toThrow(
+        new InvalidInputError(SURVEY_ID_TITLE_HELD_BY_OTHER_SEGMENT_MESSAGE)
+      );
+    });
+
+    test("keeps any other failure of that create a database error", async () => {
+      vi.mocked(prisma.segment.findFirst).mockResolvedValue(null);
+      vi.mocked(prisma.segment.create).mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError("Timed out", { code: "P2024", clientVersion: "test" })
+      );
+
+      await expect(resetSegmentInSurvey(surveyId)).rejects.toThrow(DatabaseError);
+    });
+
     test("keeps a miss elsewhere in the reset a database error, not the shared-segment refusal", async () => {
       vi.mocked(prisma.survey.update).mockRejectedValue(
         new Prisma.PrismaClientKnownRequestError("No record found", { code: "P2025", clientVersion: "test" })
@@ -1285,7 +1346,7 @@ describe("Segment Service Tests", () => {
     test("refuses emptying a private segment another segment nests (ENG-7269)", async () => {
       vi.mocked(prisma.segment.findFirst).mockResolvedValue({
         ...privateSegmentPrisma,
-        filters: [{ id: "f1" }],
+        filters: [planFilter("f1")],
       });
       vi.mocked(prisma.$queryRaw).mockResolvedValue([{ nested: true }]);
 
@@ -1432,6 +1493,26 @@ describe("Segment Service Tests", () => {
       );
     });
 
+    test("guards a write on the privacy its Restricted check was judged by (ENG-7539)", async () => {
+      vi.mocked(prisma.segment.findUnique).mockResolvedValue(mockSegmentPrisma);
+
+      await updateSegment(segmentId, updateData, { expectedIsPrivate: true });
+
+      expect(prisma.segment.update).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: segmentId, isPrivate: true } })
+      );
+    });
+
+    test("guards a write on a shared segment staying shared (ENG-7539)", async () => {
+      vi.mocked(prisma.segment.findUnique).mockResolvedValue(mockSegmentPrisma);
+
+      await updateSegment(segmentId, updateData, { expectedIsPrivate: false });
+
+      expect(prisma.segment.update).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: segmentId, isPrivate: false } })
+      );
+    });
+
     test("answers a changed connected set with SegmentSurveysChangedError (ENG-7269)", async () => {
       vi.mocked(prisma.segment.findUnique).mockResolvedValue(mockSegmentPrisma);
       vi.mocked(prisma.segment.update).mockRejectedValue(
@@ -1515,7 +1596,10 @@ describe("Segment Service Tests", () => {
       await expect(updateSegment(segmentId, { title: "other-survey-id" })).rejects.toThrow(InvalidInputError);
 
       expect(prisma.survey.findFirst).toHaveBeenCalledWith({
-        where: { id: "other-survey-id", workspace: { contactDirectoryId: directoryId } },
+        where: {
+          id: "other-survey-id",
+          workspace: { organization: { contactDirectories: { some: { id: directoryId } } } },
+        },
         select: { id: true },
       });
       expect(prisma.segment.update).not.toHaveBeenCalled();
@@ -1546,13 +1630,16 @@ describe("Segment Service Tests", () => {
       await expect(updateSegment(segmentId, { isPrivate: false })).rejects.toBeInstanceOf(InvalidInputError);
 
       expect(prisma.survey.findFirst).toHaveBeenCalledWith({
-        where: { id: surveyId, workspace: { contactDirectoryId: directoryId } },
+        where: {
+          id: surveyId,
+          workspace: { organization: { contactDirectories: { some: { id: directoryId } } } },
+        },
         select: { id: true },
       });
       expect(prisma.segment.update).not.toHaveBeenCalled();
     });
 
-    test("should check a segment with no directory against its workspace's surveys (ENG-6956)", async () => {
+    test("should check a segment with no directory against its organization's surveys (ENG-6956, ENG-7561)", async () => {
       vi.mocked(prisma.segment.findUnique).mockResolvedValue({ ...mockSegmentPrisma, directoryId: null });
       vi.mocked(prisma.survey.findFirst, { partial: true, deep: true }).mockResolvedValueOnce({
         id: "other-survey-id",
@@ -1561,7 +1648,10 @@ describe("Segment Service Tests", () => {
       await expect(updateSegment(segmentId, { title: "other-survey-id" })).rejects.toThrow(InvalidInputError);
 
       expect(prisma.survey.findFirst).toHaveBeenCalledWith({
-        where: { id: "other-survey-id", workspaceId },
+        where: {
+          id: "other-survey-id",
+          workspace: { organization: { workspaces: { some: { id: workspaceId } } } },
+        },
         select: { id: true },
       });
       expect(prisma.segment.update).not.toHaveBeenCalled();
@@ -1847,6 +1937,29 @@ describe("Segment Service Tests", () => {
       });
     });
 
+    // ENG-7797: a write's re-check under its locks reads through its transaction, never the global client.
+    test("reads the directory and the surveys through a transaction it is given", async () => {
+      const tx = {
+        workspace: { findUnique: vi.fn().mockResolvedValue({ contactDirectory: { id: directoryId } }) },
+        survey: { findMany: vi.fn().mockResolvedValue([{ id: "s-other" }]) },
+      };
+
+      await expect(
+        getOtherWorkspaceSurveyIds(workspaceId, ["s-other"], tx as unknown as Prisma.TransactionClient)
+      ).resolves.toEqual(["s-other"]);
+      expect(tx.workspace.findUnique).toHaveBeenCalledWith({
+        where: { id: workspaceId },
+        select: { contactDirectory: { select: { id: true } } },
+      });
+      expect(tx.survey.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ workspace: { contactDirectoryId: directoryId } }),
+        })
+      );
+      expect(getWorkspaceContactDirectory).not.toHaveBeenCalled();
+      expect(prisma.survey.findMany).not.toHaveBeenCalled();
+    });
+
     test("asks nothing for no ids or a workspace with no directory", async () => {
       await expect(getOtherWorkspaceSurveyIds(workspaceId, [])).resolves.toEqual([]);
       vi.mocked(getWorkspaceContactDirectory).mockResolvedValue(null);
@@ -2078,7 +2191,7 @@ describe("Segment Service Tests", () => {
 
     test("should evaluate segment 'userIsIn' correctly (true)", async () => {
       const otherSegmentId = "other-segment-id";
-      const otherSegmentFilters = [
+      const otherSegmentFilters: TBaseFilters = [
         {
           id: createId(),
           connector: null,
@@ -2126,7 +2239,7 @@ describe("Segment Service Tests", () => {
 
     test("should evaluate segment 'userIsNotIn' correctly (true)", async () => {
       const otherSegmentId = "other-segment-id-2";
-      const otherSegmentFilters = [
+      const otherSegmentFilters: TBaseFilters = [
         {
           id: createId(),
           connector: null,
@@ -2622,5 +2735,158 @@ describe("Segment Service Tests", () => {
       expect(prisma.$transaction).not.toHaveBeenCalled();
       expect(prisma.$queryRaw).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe("what a viewer reads of a segment's survey filters (ENG-7539)", () => {
+  const VISIBLE = "clvisible0000000000000001";
+  const HIDDEN = "clhidden00000000000000001";
+  const WORKSPACE = "clworkspace00000000000001";
+  const DIRECTORY = "cldirectory0000000000001";
+  const visibleWhere = { OR: [{ visibility: "workspace" }] } as Prisma.SurveyWhereInput;
+  const rule = (surveyIds: string[]): TBaseFilters => [
+    {
+      id: "clfilter0000000000000001",
+      connector: null,
+      resource: {
+        id: "clresource00000000000001",
+        root: { type: "surveyInteraction" },
+        qualifier: { operator: "haveCompleted" },
+        value: { surveyScope: "specific", surveyIds, within: { amount: 30, unit: "days" } },
+      },
+    },
+  ];
+  const valueOf = (filters: TBaseFilters) =>
+    (filters[0].resource as { value: Record<string, unknown> }).value;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(prisma.survey.findMany).mockResolvedValue([{ id: VISIBLE }] as never);
+    vi.mocked(getWorkspaceContactDirectory).mockResolvedValue({
+      id: DIRECTORY,
+      matchingKey: "email",
+    } as never);
+  });
+
+  test("keeps the surveys the viewer sees and counts the rest on the rule", async () => {
+    const [segment] = await redactSegmentsForViewer([{ id: "s", filters: rule([VISIBLE, HIDDEN]) }], {
+      workspaceId: WORKSPACE,
+      visibleSurveyWhere: visibleWhere,
+    });
+
+    expect(valueOf(segment.filters)).toEqual(
+      expect.objectContaining({ surveyIds: [VISIBLE], hiddenSurveyCount: 1 })
+    );
+  });
+
+  test("leaves a rule whose surveys are all visible without a count", async () => {
+    const [segment] = await redactSegmentsForViewer([{ id: "s", filters: rule([VISIBLE]) }], {
+      workspaceId: WORKSPACE,
+      directoryId: DIRECTORY,
+      visibleSurveyWhere: visibleWhere,
+    });
+
+    expect(valueOf(segment.filters)).not.toHaveProperty("hiddenSurveyCount");
+    expect(getWorkspaceContactDirectory).not.toHaveBeenCalled();
+  });
+
+  test("reads nothing for a viewer who sees every survey", async () => {
+    const segments = [{ id: "s", filters: rule([HIDDEN]) }];
+
+    await expect(
+      redactSegmentsForViewer(segments, {
+        workspaceId: WORKSPACE,
+        visibleSurveyWhere: ALL_SEGMENT_SURVEY_REFS,
+      })
+    ).resolves.toBe(segments);
+    expect(prisma.survey.findMany).not.toHaveBeenCalled();
+  });
+
+  test("redacts the segment a survey is targeted with, and leaves a survey without one alone", async () => {
+    const survey = { id: "survey", segment: { filters: rule([HIDDEN]) } as unknown as TSegment };
+    const redacted = await redactSurveySegmentForViewer(survey, {
+      workspaceId: WORKSPACE,
+      visibleSurveyWhere: visibleWhere,
+    });
+
+    expect(valueOf(redacted.segment.filters)).toEqual(
+      expect.objectContaining({ surveyIds: [], hiddenSurveyCount: 1 })
+    );
+    const none = { id: "survey", segment: null };
+    await expect(
+      redactSurveySegmentForViewer(none, { workspaceId: WORKSPACE, visibleSurveyWhere: visibleWhere })
+    ).resolves.toBe(none);
+  });
+
+  // A Restricted survey of a sibling workspace the viewer can't see must not stay in what they read.
+  test("keeps another workspace's survey on the same directory only if the viewer may see it, in one query", async () => {
+    await getVisibleFilterSurveyIds([VISIBLE, HIDDEN, VISIBLE, "not an id"], {
+      workspaceIds: [WORKSPACE],
+      directoryId: DIRECTORY,
+      visibleSurveyWhere: visibleWhere,
+    });
+
+    expect(prisma.survey.findMany).toHaveBeenCalledTimes(1);
+    expect(prisma.survey.findMany).toHaveBeenCalledWith({
+      where: {
+        id: { in: [VISIBLE, HIDDEN] },
+        OR: [
+          { AND: [{ workspaceId: { in: [WORKSPACE] } }, visibleWhere] },
+          {
+            AND: [
+              { workspaceId: { notIn: [WORKSPACE] }, workspace: { contactDirectoryId: DIRECTORY } },
+              visibleWhere,
+            ],
+          },
+        ],
+      },
+      select: { id: true },
+    });
+  });
+
+  test("reads no other workspace's survey when the workspace has no directory", async () => {
+    await getVisibleFilterSurveyIds([VISIBLE], {
+      workspaceIds: [WORKSPACE],
+      directoryId: null,
+      visibleSurveyWhere: visibleWhere,
+    });
+
+    expect(vi.mocked(prisma.survey.findMany).mock.calls[0][0]?.where?.OR).toEqual([
+      { AND: [{ workspaceId: { in: [WORKSPACE] } }, visibleWhere] },
+    ]);
+  });
+
+  test("names the Restricted surveys among the ids, by their stored visibility, in the caller's scope", async () => {
+    vi.mocked(prisma.survey.findMany).mockResolvedValue([{ id: HIDDEN }] as never);
+    const scope = { workspaceIds: ["clworkspace00000000000001"], directoryId: "cldirectory0000000000001" };
+
+    await expect(getRestrictedSurveyIds([VISIBLE, HIDDEN, "not an id"], scope)).resolves.toEqual([HIDDEN]);
+    // CodeRabbit 4928619113: a survey of another organization or directory answers nothing about itself.
+    expect(prisma.survey.findMany).toHaveBeenCalledWith({
+      where: {
+        id: { in: [VISIBLE, HIDDEN] },
+        visibility: "restricted",
+        OR: [
+          { workspaceId: { in: ["clworkspace00000000000001"] } },
+          { workspace: { contactDirectoryId: "cldirectory0000000000001" } },
+        ],
+      },
+      select: { id: true },
+    });
+    await expect(getRestrictedSurveyIds([], scope)).resolves.toEqual([]);
+  });
+
+  test("without a directory, looks in the workspaces alone", async () => {
+    vi.mocked(prisma.survey.findMany).mockResolvedValue([] as never);
+
+    await getRestrictedSurveyIds([HIDDEN], {
+      workspaceIds: ["clworkspace00000000000001"],
+      directoryId: null,
+    });
+    expect(prisma.survey.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ OR: [{ workspaceId: { in: ["clworkspace00000000000001"] } }] }),
+      })
+    );
   });
 });

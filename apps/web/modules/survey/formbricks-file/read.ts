@@ -16,6 +16,7 @@ import {
   type TFormbricksFileSource,
   type TFormbricksFileSurveyInput,
   ZFormbricksFileContentV1Input,
+  ZFormbricksFileContentV1UpdateInput,
   ZFormbricksFileV1Input,
 } from "./envelope";
 import { FORMBRICKS_FILE_MAX_REPORTED_DROPPED_KEYS, FORMBRICKS_FILE_MAX_UNKNOWN_KEY_PASSES } from "./limits";
@@ -255,7 +256,10 @@ const findDanglingReferences = (
 };
 
 const readContent = (
-  schema: typeof ZFormbricksFileV1Input | typeof ZFormbricksFileContentV1Input,
+  schema:
+    | typeof ZFormbricksFileV1Input
+    | typeof ZFormbricksFileContentV1Input
+    | typeof ZFormbricksFileContentV1UpdateInput,
   input: Record<string, unknown>,
   prefix: string | null
 ): TFormbricksFileRead => {
@@ -310,3 +314,12 @@ export const readFormbricksFile = (file: Record<string, unknown>): TFormbricksFi
  */
 export const readFormbricksFileContent = (body: Record<string, unknown>): TFormbricksFileRead =>
   readContent(ZFormbricksFileContentV1Input, body, null);
+
+/**
+ * {@link readFormbricksFileContent} for a file that replaces a stored survey: ids are kept as sent,
+ * never minted over the live survey's (ENG-7264), so a dropped id is refused here, at read.
+ *
+ * @throws SurveyImportInputError — a 422 naming each field, nothing changed.
+ */
+export const readFormbricksFileUpdateContent = (body: Record<string, unknown>): TFormbricksFileRead =>
+  readContent(ZFormbricksFileContentV1UpdateInput, body, null);

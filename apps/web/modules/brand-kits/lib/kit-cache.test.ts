@@ -97,7 +97,7 @@ describe("invalidateBrandKitCaches", () => {
     await expect(invalidateBrandKitCaches("kit-1")).resolves.toBeUndefined();
     expect(logger.warn).toHaveBeenCalledWith(
       { brandKitId: "kit-1" },
-      "Could not invalidate the workspace states after a brand kit change"
+      "Could not invalidate the workspace state after a brand kit change"
     );
   });
 });

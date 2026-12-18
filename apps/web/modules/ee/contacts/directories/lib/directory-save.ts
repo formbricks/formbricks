@@ -1,6 +1,6 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
-import { isUniqueConstraintError, retryOnTransactionConflict } from "@/lib/utils/prisma-error";
+import { isUniqueConstraintError, retryOnTransactionConflict } from "@formbricks/database/errors";
 import {
   ContactDirectoryArchiveHasWorkspacesError,
   ContactDirectoryArchivedError,

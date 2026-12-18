@@ -347,7 +347,7 @@ export const startReferenceShell = (
           resolve({ error: { code: "dropped", message: "queue full" } });
           return;
         }
-        const oldest = faults.dropsSetupInQueue ? 0 : waiting.findIndex((call) => call.name !== "setup");
+        const oldest = faults.dropsSetupInQueue ? 0 : waiting.findIndex((queued) => queued.name !== "setup");
         const [dropped] = waiting.splice(Math.max(oldest, 0), 1);
         warnings.push(`Dropped "${dropped.name}": ${QUEUE_LIMIT.toString()} calls already wait for SDK Core`);
         dropped.resolve({ error: { code: "dropped", message: "queue full" } });

@@ -2,6 +2,7 @@ import "server-only";
 import { logger } from "@formbricks/logger";
 import { generateOrganizationAIObject } from "@/lib/ai/service";
 import { getAITimeoutMs } from "@/lib/ai/timeout";
+import type { AITracingContext } from "@/lib/posthog/ai-tracing";
 import { AI_TRACING_FEATURE } from "@/lib/posthog/ai-tracing-feature";
 import type { TImportPlanGenerate } from "../core/ai-plan";
 import type { TSurveyImportAssembly, TSurveyImportDraft } from "../core/draft";
@@ -44,12 +45,23 @@ import type { TPreparedDocumentImport } from "./prepare";
 /** A document lane's run, plus the model call an eval script or a test swaps in. */
 export interface TRunDocumentImportParams extends TSurveyImportRunParams<TPreparedDocumentImport> {
   generate?: TImportPlanGenerate;
+  /**
+   * Who the model calls are traced to, for a caller that is not the editor's signed-in user (an API
+   * key has no user). Defaults to the user, as the editor's `SurveyImport`.
+   */
+  aiTracing?: Omit<AITracingContext, "organizationId">;
 }
 
 function organizationGenerate(params: TRunDocumentImportParams): TImportPlanGenerate {
-  const aiTracing = params.userId
-    ? { distinctId: params.userId, feature: AI_TRACING_FEATURE.SurveyImport, workspaceId: params.workspaceId }
-    : undefined;
+  const aiTracing =
+    params.aiTracing ??
+    (params.userId
+      ? {
+          distinctId: params.userId,
+          feature: AI_TRACING_FEATURE.SurveyImport,
+          workspaceId: params.workspaceId,
+        }
+      : undefined);
   // Not strict: the plan schemas default the fields a JSON-object provider may leave out, which a
   // strict-decoding provider refuses. The answer is still validated against the schema, and the lane's
   // checks judge every field after it.

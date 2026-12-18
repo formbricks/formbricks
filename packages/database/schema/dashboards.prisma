@@ -1,0 +1,127 @@
+enum ChartType {
+  area
+  bar
+  pie
+  big_number
+  matrix
+}
+
+/// A workspace's display name for an imported (embedded-data) key of its Feedback Datasets, shown in
+/// place of the key in chart legends, headers and the chart builder's field pickers. One per key and
+/// workspace; clearing the name deletes the row, and the key shows as collected again. Built-in fields
+/// are never renamed here: they keep their translated names.
+///
+/// @property key - The embedded-data key exactly as collected, case included
+/// @property label - The name shown for the key across the workspace
+model EmbeddedFieldLabel {
+  id          String    @id @default(cuid())
+  createdAt   DateTime  @default(now()) @map(name: "created_at")
+  updatedAt   DateTime  @updatedAt @map(name: "updated_at")
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspaceId String
+  key         String
+  label       String
+
+  @@unique([workspaceId, key])
+}
+
+/// Represents a dashboard containing multiple charts.
+/// Dashboards aggregate analytics insights at the workspace level.
+///
+/// @property id - Unique identifier for the dashboard
+/// @property name - Display name of the dashboard
+/// @property workspace - The workspace this dashboard belongs to
+/// @property widgets - Charts on this dashboard
+/// @property filters - The dashboard filters pinned to its top bar, in order: `{ id, field, operator, label }`,
+///                     at most 10 (ADR-0026). Each viewer's picks live in their own browser, not here.
+/// @property createdBy - User who created the dashboard
+model Dashboard {
+  id          String            @id @default(cuid())
+  createdAt   DateTime          @default(now()) @map(name: "created_at")
+  updatedAt   DateTime          @updatedAt @map(name: "updated_at")
+  name        String
+  workspace   Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspaceId String
+  creator     User?             @relation("dashboardCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
+  createdBy   String?
+  widgets     DashboardWidget[]
+  filters     Json              @default("[]")
+  pages       DashboardPage[]
+  teamLimits  TeamDashboard[]
+
+  @@unique([workspaceId, name])
+  @@index([workspaceId, createdAt])
+}
+
+/// A Dashboard page (ENG-7467): a tab of a dashboard. Every dashboard has at least one. A page can be
+/// limited to selected teams; with no limit it is open to everyone who can open its dashboard. Limits
+/// bind Dashboard Viewers only and are enforced in SpiceDB (ADR-0060).
+///
+/// @property order - Sort key of the tab, ascending
+/// @property teamLimited - Whether the page is limited to its `teamLimits` teams. Stays true when the
+///                         page is limited to no team, as when its last limited team is deleted: such a
+///                         page is open to no Dashboard Viewer, never reopened to all of them.
+model DashboardPage {
+  id          String              @id @default(cuid())
+  createdAt   DateTime            @default(now()) @map(name: "created_at")
+  updatedAt   DateTime            @updatedAt @map(name: "updated_at")
+  dashboard   Dashboard           @relation(fields: [dashboardId], references: [id], onDelete: Cascade)
+  dashboardId String
+  name        String
+  order       Int                 @default(0)
+  teamLimited Boolean             @default(false)
+  widgets     DashboardWidget[]
+  teamLimits  DashboardPageTeam[]
+
+  @@index([dashboardId, order])
+}
+
+/// One team a Dashboard page is limited to.
+model DashboardPageTeam {
+  createdAt DateTime      @default(now()) @map(name: "created_at")
+  page      DashboardPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  pageId    String
+  team      Team          @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  teamId    String
+
+  @@id([pageId, teamId])
+  @@index([teamId])
+}
+
+enum DashboardWidgetKind {
+  chart
+  image
+  text
+  separator
+}
+
+/// A Widget: one block on one Dashboard page — a chart's placement, or a layout block (image, text,
+/// separator). Widgets are positioned on the page's 12-column grid.
+///
+/// @property kind - What the widget shows. Only `chart` widgets reference a chart.
+/// @property chart - The chart a `chart` widget shows. A chart sits on a page at most once, but can sit
+///                   on several pages of one dashboard.
+/// @property content - [DashboardWidgetContent] An image or text widget's own content; null otherwise
+/// @property layout - Grid layout configuration (x, y, width, height)
+/// @property order - Display order within the page
+model DashboardWidget {
+  id          String              @id @default(cuid())
+  createdAt   DateTime            @default(now()) @map(name: "created_at")
+  updatedAt   DateTime            @updatedAt @map(name: "updated_at")
+  dashboard   Dashboard           @relation(fields: [dashboardId], references: [id], onDelete: Cascade)
+  dashboardId String
+  page        DashboardPage       @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  pageId      String
+  kind        DashboardWidgetKind @default(chart)
+  chart       Chart?              @relation(fields: [chartId], references: [id], onDelete: Cascade)
+  chartId     String?
+  /// [DashboardWidgetContent]
+  content     Json?
+  /// [WidgetLayout] - Grid layout: { x, y, w, h }
+  layout      Json                @default("{\"x\":0,\"y\":0,\"w\":4,\"h\":12}")
+  order       Int                 @default(0)
+
+  @@unique([pageId, chartId])
+  @@index([dashboardId, order])
+  @@index([chartId])
+}

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { ZId } from "@formbricks/types/common";
 import { ZUnlockedOptionText } from "@formbricks/types/surveys/elements";
-import { ZSurvey } from "@formbricks/types/surveys/types";
+import { getZSurveyWithEditedSegment } from "@formbricks/types/surveys/types";
 import {
   checkEntriesMax,
   checkNumberRange,
@@ -87,9 +87,13 @@ const reviveAndBound = (body: unknown, ctx: z.RefinementCtx): unknown => {
  */
 const ZUnlockedOptionTextsField = z.object({ unlockedOptionTexts: z.array(ZUnlockedOptionText).optional() });
 
+// Every CTA URL is let through here and checked by `updateSurvey`, which reads the stored survey: a URL
+// that survey already holds may stay, though it fails today's format check (ENG-2586).
+const ZSavedSurvey = getZSurveyWithEditedSegment({ isStoredCtaUrl: () => true });
+
 export const ZSurveySaveBody = z.preprocess(
   reviveAndBound,
-  z.intersection(ZSurvey, ZUnlockedOptionTextsField)
+  z.intersection(ZSavedSurvey, ZUnlockedOptionTextsField)
 );
 
 /**

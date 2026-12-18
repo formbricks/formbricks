@@ -111,6 +111,7 @@ const bulkRefusalParams = (refusal: TBulkContactRefusal, rows: TBulkContactRow[]
         }))
       );
   }
+  throw new Error("Unhandled bulk contact refusal", { cause: refusal satisfies never });
 };
 
 const toResultRow = (outcome: TBulkContactRowOutcome, index: number): TV3BulkUpsertRow =>

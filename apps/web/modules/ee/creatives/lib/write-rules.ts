@@ -254,7 +254,7 @@ const getPublishProblems = (state: TCreativeState): InvalidParam[] => {
  * Whether the change pauses or closes a published creative and does nothing else. That takes it down,
  * which needs none of the publish rules: a creative can stop meeting them through no edit of its own
  * (its last action deleted, its survey unlinked by an archive purge), and taking it down must not wait
- * on repairs it may not even be allowed to make (wind-down). Anything changed alongside the status, and
+ * on repairs first. Anything changed alongside the status, and
  * a Draft being paused or closed (which publishes it), is checked as usual.
  */
 const isTakedown = (next: TCreativeState, previous: TCreativeState | null): boolean =>

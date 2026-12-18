@@ -10,6 +10,7 @@ import {
   ShareViaType,
 } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/summary/types/share";
 import { ShareSurveyLink } from "@/modules/analysis/components/ShareSurveyLink";
+import { Button } from "@/modules/ui/components/button";
 
 interface SuccessViewProps {
   readonly survey: TSurvey;
@@ -35,6 +36,8 @@ export const SuccessView: React.FC<SuccessViewProps> = ({
   isReadOnly,
 }) => {
   const { t } = useTranslation();
+  // Personal Links is hidden when Contacts is (ENG-7854), so find it by id rather than by position.
+  const personalLinksTab = tabs.find((tab) => tab.id === ShareViaType.PERSONAL_LINKS);
   const { workspace } = useWorkspace();
   return (
     <div className="flex h-full max-w-full flex-col overflow-hidden">
@@ -56,21 +59,25 @@ export const SuccessView: React.FC<SuccessViewProps> = ({
       )}
       <div className="flex h-full flex-col items-center justify-center gap-8 rounded-b-lg bg-slate-50 px-8 py-4">
         <p className="text-sm font-medium text-slate-900">{t("workspace.surveys.summary.whats_next")}</p>
-        <div className="grid grid-cols-4 gap-2">
-          <button
+        <div className={`grid gap-2 ${personalLinksTab ? "grid-cols-4" : "grid-cols-3"}`}>
+          <Button
+            variant="outline"
             type="button"
             onClick={() => handleViewChange("share")}
-            className="flex flex-col items-center gap-3 rounded-lg border border-slate-100 bg-white p-4 text-center text-sm text-slate-900 hover:border-slate-200 md:p-8">
+            className="flex h-auto flex-col items-center justify-start gap-3 rounded-lg border border-slate-100 bg-white p-4 text-center text-sm font-normal whitespace-normal text-slate-900 hover:border-slate-200 not-disabled:not-aria-disabled:hover:bg-white not-disabled:not-aria-disabled:hover:text-slate-900 md:p-8 [&_svg]:size-8">
             <Share2Icon className="size-8 stroke-1 text-slate-900" />
             {t("workspace.surveys.summary.share_survey")}
-          </button>
-          <button
-            type="button"
-            onClick={() => handleEmbedViewWithTab(tabs[1].id)}
-            className="flex flex-col items-center gap-3 rounded-lg border border-slate-100 bg-white p-4 text-center text-sm text-slate-900 hover:border-slate-200 md:p-8">
-            <UserIcon className="size-8 stroke-1 text-slate-900" />
-            {t("workspace.surveys.summary.use_personal_links")}
-          </button>
+          </Button>
+          {personalLinksTab && (
+            <Button
+              variant="outline"
+              type="button"
+              onClick={() => handleEmbedViewWithTab(personalLinksTab.id)}
+              className="flex h-auto flex-col items-center justify-start gap-3 rounded-lg border border-slate-100 bg-white p-4 text-center text-sm font-normal whitespace-normal text-slate-900 hover:border-slate-200 not-disabled:not-aria-disabled:hover:bg-white not-disabled:not-aria-disabled:hover:text-slate-900 md:p-8 [&_svg]:size-8">
+              <UserIcon className="size-8 stroke-1 text-slate-900" />
+              {t("workspace.surveys.summary.use_personal_links")}
+            </Button>
+          )}
           <Link
             href={`/account/settings/notifications`}
             className="flex flex-col items-center gap-3 rounded-lg border border-slate-100 bg-white p-4 text-center text-sm text-slate-900 hover:border-slate-200 md:p-8">

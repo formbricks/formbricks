@@ -1,10 +1,21 @@
 import { defineConfig, devices } from "@playwright/test";
+import { withPlaywrightWorkerPool } from "./scripts/e2e-database-pool";
 
 /**
  * Read environment variables from file.
  * https://github.com/motdotla/dotenv
  */
 require("dotenv").config({ path: ".env" });
+
+/**
+ * Each Playwright worker seeds fixtures through its own Prisma client. CI caps the three apps and
+ * the outbox worker at eight connections per pool. Cap each Playwright worker at four to stay within
+ * the Postgres budget (ENG-8036, ENG-8037). The runner and every worker load this file before a spec
+ * imports @formbricks/database, and the workers inherit the runner's environment. The budget is in
+ * scripts/e2e-database-pool.ts.
+ */
+const workerDatabaseUrl = withPlaywrightWorkerPool(process.env.DATABASE_URL);
+if (workerDatabaseUrl) process.env.DATABASE_URL = workerDatabaseUrl;
 
 /**
  * PW_WORKERS (the E2E_WORKERS repository variable in e2e.yml) overrides the worker count. Playwright

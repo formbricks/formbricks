@@ -1,5 +1,7 @@
 import "server-only";
+import { createId } from "@paralleldrive/cuid2";
 import { Prisma } from "@formbricks/database/prisma";
+import { surveysSharingTitles } from "@/modules/ee/contacts/segments/lib/segment-titles";
 import {
   ContactDirectoryWorkspacesInOtherDirectoryError,
   ContactDirectoryWorkspacesNotFoundError,
@@ -52,14 +54,42 @@ const mergeAttributeKey = async (tx: TClient, fromId: string, toId: string): Pro
 };
 
 /**
+ * Moves `segments` into the directory as `<title>-<random id>`, keeping their ids so the segments nesting
+ * them still resolve, in one statement. The suffix is a fresh cuid: no title anyone could hold or take
+ * meanwhile, in the directory or a joining workspace (both unique indexes), so no read is needed first and
+ * no other write can fail the join.
+ */
+const adoptRenamed = async (
+  tx: TClient,
+  directoryId: string,
+  segments: { id: string; title: string }[]
+): Promise<void> => {
+  if (segments.length === 0) return;
+  const rows = segments.map(({ id, title }) => {
+    const renamed = `${title}-${createId()}`;
+    return Prisma.sql`(${id}, ${renamed})`;
+  });
+  await tx.$executeRaw`
+    UPDATE "Segment" AS s
+    SET "title" = v.title, "directoryId" = ${directoryId}, "updated_at" = now()
+    FROM (VALUES ${Prisma.join(rows)}) AS v(id, title)
+    WHERE s.id = v.id
+  `;
+};
+
+/**
  * A workspace with no directory (made by a pod of the previous release during the rolling deploy) can
  * still have contacts, attribute keys and segments that pod wrote, all without a `directoryId`. Joining a
  * directory gives them that directory's id:
- * - contacts and private segments (titles are survey ids, so they can't clash) join as they are;
+ * - contacts and private segments join as they are: their titles are survey ids, which no shared segment
+ *   may take (ENG-7561), though one written before that check fails the join;
  * - a key joins unless the directory already has one by that name, which then takes over its attribute
  *   values and survey filters (the directory's own defaults always do: `email`, `userId`, ...);
- * - a public segment joins unless the directory already has one by that title; such a segment stays where
- *   it is, still linked to its surveys.
+ * - a public segment titled with a survey id of the organization joins renamed to `<title>-<random id>`:
+ *   that title is the survey's private-segment key (ENG-7561), joining keeps the segments that nest it
+ *   resolving, and the random suffix keeps two such segments of different workspaces apart;
+ * - any other public segment joins unless the directory already has one by that title; such a segment
+ *   stays where it is, still linked to its surveys.
  * Rows that already carry a directory (a workspace removed from one keeps them there) are left alone here;
  * {@link releaseOtherDirectoryRows} handles them.
  */
@@ -101,12 +131,29 @@ const adoptDirectorylessRows = async (
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
   });
   if (orphanSegments.length > 0) {
+    // ENG-7561: a title that is the id of a survey of the organization (the scope segment titles are checked
+    // in) is that survey's private-segment key; the segment joins renamed.
+    const surveysNamed = await tx.survey.findMany({
+      where: {
+        id: { in: [...new Set(orphanSegments.map(({ title }) => title))] },
+        ...surveysSharingTitles(directoryId, null),
+      },
+      select: { id: true },
+    });
+    const surveyIdTitles = new Set(surveysNamed.map(({ id }) => id));
+    await adoptRenamed(
+      tx,
+      directoryId,
+      orphanSegments.filter(({ title }) => surveyIdTitles.has(title))
+    );
+
+    const others = orphanSegments.filter(({ title }) => !surveyIdTitles.has(title));
     const taken = await tx.segment.findMany({
-      where: { directoryId, title: { in: orphanSegments.map(({ title }) => title) } },
+      where: { directoryId, title: { in: others.map(({ title }) => title) } },
       select: { title: true },
     });
     const takenTitles = new Set(taken.map(({ title }) => title));
-    const adopted = orphanSegments.filter(({ title }) => {
+    const adopted = others.filter(({ title }) => {
       if (takenTitles.has(title)) return false;
       takenTitles.add(title);
       return true;

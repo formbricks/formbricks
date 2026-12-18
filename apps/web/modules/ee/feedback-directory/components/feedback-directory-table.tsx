@@ -2,8 +2,8 @@
 
 import type { TFunction } from "i18next";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { TOrganizationRole } from "@formbricks/types/memberships";
@@ -30,6 +30,8 @@ interface FeedbackDirectoryTableProps {
   workspaceAccessByWorkspace: TWorkspaceFeedbackDirectoryAccess[];
   membershipRole: TOrganizationRole;
   isDashboardViewerAccessEnabled: boolean;
+  /** The organization's AI tools; off means topic automation can only be switched off. */
+  isAIEnabled: boolean;
 }
 
 /**
@@ -92,7 +94,7 @@ const getFeedbackDirectoryColumns = ({
       <div className="flex justify-end gap-2">
         {/* Never disabled: it is plain navigation with nothing to race. */}
         {!directory.isArchived && viewDataWorkspaceIdByDirectory.has(directory.id) && (
-          <Button size="sm" variant="ghost" asChild>
+          <Button size="sm" variant="secondary" asChild>
             <Link
               href={`/workspaces/${viewDataWorkspaceIdByDirectory.get(directory.id)}/unify/feedback-records`}>
               {t("workspace.settings.feedback_directories.view_data")}
@@ -133,6 +135,7 @@ export const FeedbackDirectoryTable = ({
   workspaceAccessByWorkspace,
   membershipRole,
   isDashboardViewerAccessEnabled,
+  isAIEnabled,
 }: Readonly<FeedbackDirectoryTableProps>) => {
   const { t } = useTranslation();
   const [openCreateModal, setOpenCreateModal] = useState(false);
@@ -161,6 +164,18 @@ export const FeedbackDirectoryTable = ({
       setLoadingDirectoryId(null);
     }
   };
+
+  // `?datasetId=` (e.g. from a dataset's Topics page) opens that dataset's settings once.
+  const searchParams = useSearchParams();
+  const linkedDatasetId = searchParams.get("datasetId");
+  const openedLinkedDataset = useRef(false);
+  useEffect(() => {
+    if (!linkedDatasetId || openedLinkedDataset.current) return;
+    if (!directories.some((directory) => directory.id === linkedDatasetId)) return;
+    openedLinkedDataset.current = true;
+    void handleManageDirectory(linkedDatasetId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- open once per link
+  }, [linkedDatasetId, directories]);
 
   const handleUnarchiveDirectory = async (directoryId: string) => {
     setLoadingDirectoryId(directoryId);
@@ -265,6 +280,7 @@ export const FeedbackDirectoryTable = ({
           workspaceAccessByWorkspace={workspaceAccessByWorkspace}
           membershipRole={membershipRole}
           isDashboardViewerAccessEnabled={isDashboardViewerAccessEnabled}
+          isAIEnabled={isAIEnabled}
         />
       )}
     </>

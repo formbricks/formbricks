@@ -342,7 +342,7 @@ describe("listUnreadableSurveyIds (run history follows its trigger survey, ENG-3
         workspaceId: "ws_1",
         organizationId: "org_1",
       })
-    ).rejects.toThrow();
+    ).rejects.toThrow("Survey visibility resolved without an authenticated actor");
   });
 });
 

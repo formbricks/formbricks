@@ -2,10 +2,15 @@ import { prisma } from "@formbricks/database";
 import type { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { ZId, ZString } from "@formbricks/types/common";
-import { TContactAttributesInput, ZContactAttributesInput } from "@formbricks/types/contact-attribute";
+import {
+  TContactAttributes,
+  TContactAttributesInput,
+  ZContactAttributesInput,
+} from "@formbricks/types/contact-attribute";
 import { ResourceNotFoundError, ValidationError } from "@formbricks/types/errors";
 import { formatSnakeCaseToTitleCase, isSafeIdentifier } from "@formbricks/types/safe-identifier";
 import { MAX_ATTRIBUTE_CLASSES_PER_ENVIRONMENT } from "@/lib/constants";
+import { whereAttributeKeysOfDirectory } from "@/lib/contacts/attribute-key-scope";
 import { NULL_BYTE_REASON, hasNullByte } from "@/lib/utils/postgres-text";
 import { retryOnDeadlock } from "@/lib/utils/prisma-deadlock";
 import { validateInputs } from "@/lib/utils/validate";
@@ -13,7 +18,6 @@ import {
   getReservedFutureDefaultAttributeKeyIssue,
   isReservedFutureDefaultAttributeKey,
 } from "@/modules/ee/contacts/lib/attribute-key-policy";
-import { whereAttributeKeysOfDirectory } from "@/modules/ee/contacts/lib/attribute-key-scope";
 import { TAttributeUpdateMessage } from "@/modules/ee/contacts/lib/attribute-messages";
 import { prepareNewSDKAttributeForStorage } from "@/modules/ee/contacts/lib/attribute-storage";
 import {
@@ -26,6 +30,11 @@ import {
   hasUserIdAttribute,
 } from "@/modules/ee/contacts/lib/contact-attributes";
 import { requireWorkspaceContactDirectory } from "@/modules/ee/contacts/lib/contact-directory";
+import {
+  TStoredContactAttribute,
+  selectChangedWrites,
+  toContactAttributes,
+} from "@/modules/ee/contacts/lib/stored-attributes";
 import {
   formatValidationError,
   validateAndParseAttributeValue,
@@ -92,9 +101,16 @@ type TExistingAttributeWrite = {
 };
 type TNewAttributeWrite = { key: string; value: string | number };
 
+/** The caller's loaded attributes as `getContactAttributes` returns them, or a fresh read without them. */
+const readCurrentAttributes = async (
+  contactId: string,
+  storedAttributes: TStoredContactAttribute[] | undefined
+): Promise<TContactAttributes> =>
+  storedAttributes ? toContactAttributes(storedAttributes) : getContactAttributes(contactId);
+
 /** `email` or `userId` as text, or null when the payload leaves it out. */
-const toOptionalString = (value: unknown): string | null =>
-  value === null || value === undefined ? null : String(value);
+const toOptionalString = (value: string | number | boolean | undefined): string | null =>
+  value === undefined ? null : String(value);
 
 /**
  * The attributes to write once the identity rules ran: an email or userId another contact already
@@ -128,8 +144,8 @@ const resolveIdentityAttributes = ({
   const emailWasSubmitted = "email" in contactAttributesParam;
   const userIdWasSubmitted = "userId" in contactAttributesParam;
 
-  const submittedEmail = emailWasSubmitted ? emailValue?.trim() || "" : null;
-  const submittedUserId = userIdWasSubmitted ? userIdValue?.trim() || "" : null;
+  const submittedEmail = emailWasSubmitted ? (emailValue?.trim() ?? "") : null;
+  const submittedUserId = userIdWasSubmitted ? (userIdValue?.trim() ?? "") : null;
 
   const currentEmail = currentAttributes.email || "";
   const currentUserId = currentAttributes.userId || "";
@@ -343,7 +359,11 @@ const assertNoNullByte = (key: string, value: unknown): void => {
 };
 
 /** A raced key vanished before the re-read; retried once. */
-class RacedKeyVanishedError extends Error {}
+class RacedKeyVanishedError extends Error {
+  constructor() {
+    super("A raced attribute key vanished before the re-read");
+  }
+}
 
 const NEW_KEYS_MAX_ATTEMPTS = 2;
 
@@ -452,13 +472,17 @@ const createAttributeKeysAndValues = async ({
  * @param contactAttributesParam - The attributes to update/create
  * @param deleteRemovedAttributes - When true, deletes attributes that exist in DB but are not in the payload.
  * Use this for UI forms where all attributes are submitted. Default is false (merge behavior) for API calls.
+ * @param storedAttributes - The contact's attribute values as the caller already loaded them (ENG-7955).
+ * When given, they are not read again, and a value whose typed columns equal the stored ones is not
+ * written. Pass every stored attribute of this contact, read in the same request.
  */
 export const updateAttributes = async (
   contactId: string,
   userId: string,
   workspaceId: string,
   contactAttributesParam: TContactAttributesInput,
-  deleteRemovedAttributes: boolean = false
+  deleteRemovedAttributes: boolean = false,
+  storedAttributes?: TStoredContactAttribute[]
 ): Promise<{
   success: boolean;
   messages?: TAttributeUpdateMessage[];
@@ -504,7 +528,7 @@ export const updateAttributes = async (
     existingUserIdAttribute,
   ] = await Promise.all([
     prisma.contact.findFirst({ where: { id: contactId, directoryId }, select: { id: true } }),
-    getContactAttributes(contactId),
+    readCurrentAttributes(contactId, storedAttributes),
     getContactAttributeKeysOfDirectory(directoryId),
     emailValue ? hasEmailAttribute(emailValue, directoryId, contactId) : Promise.resolve(null),
     userIdValue ? hasUserIdAttribute(userIdValue, directoryId, contactId) : Promise.resolve(null),
@@ -574,8 +598,11 @@ export const updateAttributes = async (
   // take the locks in the same order, so no cycle can form between identify calls. The bounded retry
   // covers what ordering can't: collisions with other write paths touching the same rows. Both are
   // safe because a deadlock rolls the whole transaction back and the upserts are idempotent.
-  if (existingAttributes.length > 0) {
-    await upsertExistingAttributes(contactId, workspaceId, existingAttributes);
+  //
+  // A value the caller loaded and that the write would leave as it is takes no row lock (ENG-7955).
+  const changedExistingAttributes = selectChangedWrites(existingAttributes, storedAttributes);
+  if (changedExistingAttributes.length > 0) {
+    await upsertExistingAttributes(contactId, workspaceId, changedExistingAttributes);
   }
 
   // Then create the new attributes, if any survived the checks

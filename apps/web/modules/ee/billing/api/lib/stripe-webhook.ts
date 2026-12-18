@@ -1,5 +1,6 @@
 import Stripe from "stripe";
 import { logger } from "@formbricks/logger";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { BILLING_WEBHOOK_SYNC_LOCK_WAIT_MS } from "@/modules/ee/billing/lib/billing-lock";
 import {
   findOrganizationIdByStripeCustomerId,
@@ -71,7 +72,7 @@ const handleSetupCheckoutCompleted = async (
       // update. The card is already the customer default, so don't fail (and retry) the whole webhook.
       if (!isCanceledSubscriptionUpdateError(error)) throw error;
       logger.warn(
-        { error, sessionId: session.id, subscriptionId },
+        { ...loggableError(error), sessionId: session.id, subscriptionId },
         "Could not attach the setup checkout card to its subscription; kept it as the customer default"
       );
     }
@@ -200,7 +201,7 @@ export const webhookHandler = async (requestBody: string, stripeSignature: strin
     stripe = getStripeClient();
     webhookSecret = getStripeWebhookSecret();
   } catch (err: unknown) {
-    logger.error(err, "Error getting Stripe client or webhook secret");
+    logger.error(loggableError(err), "Error getting Stripe client or webhook secret");
     logger.warn("Stripe webhook skipped: Stripe is not configured");
     return { status: 503, message: "Stripe webhook is not configured" };
   }
@@ -209,7 +210,7 @@ export const webhookHandler = async (requestBody: string, stripeSignature: strin
     event = stripe.webhooks.constructEvent(requestBody, stripeSignature, webhookSecret);
   } catch (err) {
     const errorMessage = err instanceof Error ? err.message : "Unknown error";
-    if (err instanceof Error) logger.error(err, "Error in Stripe webhook handler");
+    logger.error(loggableError(err), "Error in Stripe webhook handler");
     return { status: 400, message: `Webhook Error: ${errorMessage}` };
   }
 
@@ -255,7 +256,10 @@ export const webhookHandler = async (requestBody: string, stripeSignature: strin
       whenBusy: "syncUnlocked",
     });
   } catch (error) {
-    logger.error({ error, eventId: event.id, eventType: event.type }, "Failed to process Stripe webhook");
+    logger.error(
+      { ...loggableError(error), eventId: event.id, eventType: event.type },
+      "Failed to process Stripe webhook"
+    );
     return { status: 500, message: "Stripe webhook processing failed; please retry." };
   }
 

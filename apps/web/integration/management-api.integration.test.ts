@@ -26,6 +26,21 @@ import { POST as createV2Contact } from "@/modules/ee/contacts/api/v2/management
  * settings dialog.
  */
 
+type TResolveCallback = (error: NodeJS.ErrnoException | null, addresses: string[]) => void;
+
+// Only external DNS is deterministic: URL parsing and private-address rejection still run normally.
+vi.mock("node:dns", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:dns") & { default: typeof import("node:dns") }>();
+  return {
+    ...actual,
+    default: {
+      ...actual.default,
+      resolve: vi.fn((_host: string, callback: TResolveCallback) => callback(null, ["93.184.216.34"])),
+      resolve6: vi.fn((_host: string, callback: TResolveCallback) => callback(null, [])),
+    },
+  };
+});
+
 vi.mock("next/headers", async () => (await import("@/integration/next-headers")).nextHeadersMock);
 
 // The harness runs no BullMQ, and v1 awaits the enqueue that a response create makes. What the pipeline
@@ -195,8 +210,11 @@ describe("API v1 legacy environmentId", () => {
 
     const surveys = await callRoute(listV1Surveys, { path: "/api/v1/management/surveys", apiKey });
     expect(surveys.status).toBe(200);
-    const listed = surveys.body.data.find((item: { id: string }) => item.id === survey.id);
+    const listed = (surveys.body.data as { id: string; environmentId: string }[]).find(
+      (item) => item.id === survey.id
+    );
     expect(listed).toMatchObject({ workspaceId: owner.workspaceId, environmentId: expect.any(String) });
+    if (!listed) throw new Error("the created survey is not listed");
     expect(listed.environmentId).not.toBe("undefined");
     const environmentId: string = listed.environmentId;
 
@@ -218,7 +236,7 @@ describe("API v1 legacy environmentId", () => {
     const webhookId: string = created.body.data.id;
 
     const webhooks = await callRoute(listV1Webhooks, { path: "/api/v1/webhooks", apiKey });
-    expect(webhooks.body.data.find((item: { id: string }) => item.id === webhookId)).toMatchObject({
+    expect((webhooks.body.data as { id: string }[]).find((item) => item.id === webhookId)).toMatchObject({
       environmentId,
     });
 
@@ -238,6 +256,58 @@ describe("API v1 legacy environmentId", () => {
     });
     expect(deleted.status).toBe(200);
     expect(deleted.body.data.environmentId).toBe(environmentId);
+  });
+});
+
+// ENG-7147: v1 stored any survey id on a webhook, and its visibility check answered with the restricted
+// ids among them, so a key could learn whether another workspace's survey is restricted. A survey outside
+// the key's workspace now gets the same answer as one that doesn't exist, whatever its visibility.
+describe("POST /api/v1/webhooks with surveys outside the workspace", () => {
+  const subscribe = (surveyIds: string[]) =>
+    callRoute(createV1Webhook, {
+      method: "POST",
+      path: "/api/v1/webhooks",
+      apiKey,
+      body: {
+        workspaceId: owner.workspaceId,
+        name: "Cross-workspace",
+        url: "https://example.com/cross-workspace",
+        source: "zapier",
+        triggers: ["responseFinished"],
+        surveyIds,
+      },
+    });
+
+  test("refuses a foreign, a restricted foreign and a missing survey alike, and stores no webhook", async () => {
+    const stranger = await seedOwner("stranger");
+    const foreign = await prisma.survey.create({
+      data: { name: "Foreign", type: "link", status: "inProgress", workspaceId: stranger.workspaceId },
+    });
+    const restrictedForeign = await prisma.survey.create({
+      data: {
+        name: "Restricted foreign",
+        type: "link",
+        status: "inProgress",
+        workspaceId: stranger.workspaceId,
+        visibility: "restricted",
+      },
+    });
+    const own = await createSurvey("Own survey");
+
+    const answers = await Promise.all(
+      [foreign.id, restrictedForeign.id, "clmissing0000000000000000"].map(async (surveyId) => {
+        const response = await subscribe([own.id, surveyId]);
+        return { status: response.status, body: response.body, surveyId };
+      })
+    );
+
+    // The same status and message for all three, naming only the id the caller sent.
+    const { details: _details, ...shape } = answers[0].body;
+    for (const { status, body, surveyId } of answers) {
+      expect(status, JSON.stringify(body)).toBe(400);
+      expect(body).toEqual({ ...shape, details: { surveyIds: surveyId } });
+    }
+    expect(await prisma.webhook.count({ where: { workspaceId: owner.workspaceId } })).toBe(0);
   });
 });
 

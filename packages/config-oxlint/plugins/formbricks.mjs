@@ -21,6 +21,8 @@
  *
  * `formbricks/shared-ui-control` reports a raw HTML control where a shared component exists. The config
  * names the elements and the component that replaces each.
+ *
+ * `formbricks/ui-rules` checks the lines of docs/agents/ui-components.md "Rules" that one file can show.
  */
 
 const restrictedSyntax = {
@@ -494,10 +496,10 @@ const sameLabels = (a, b) => {
 
 // A function scope's `branchDepth` counts the conditional constructs (if, loop, switch, try, `? :`, `&&`)
 // the walk is inside; a scope's `depth` is that count where the scope opened.
-const newScope = (isFunction, depth = 0) => ({
+const newScope = (isFunctionScope, depth = 0) => ({
   vars: new Map(),
   fns: new Map(),
-  isFunction,
+  isFunction: isFunctionScope,
   depth,
   branchDepth: 0,
 });
@@ -1190,7 +1192,7 @@ const isRequestRead = (node) => {
 
 // `value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")`: a global character class holding every
 // metacharacter, each match prefixed with a backslash, so the result matches only itself.
-const REGEXP_METACHARACTERS = [...String.raw`\^$.*+?()[]{}|`];
+const REGEXP_METACHARACTERS = Array.from(String.raw`\^$.*+?()[]{}|`);
 const ESCAPE_CLASS = /[\dA-Za-z]/;
 // The literal characters a character class body matches, or null when it holds a range (`a-z`), an
 // escape class (`\d`) or an unescaped `]` (which closes the class: `[a]|[^b]` is two classes).
@@ -1428,14 +1430,14 @@ const loggableError = {
     };
     // `.stack` starts with the message, so it leaks the same text.
     const LEAKING_PROPERTIES = new Set(["message", "stack"]);
-    const WRAPPERS = new Set([
+    const CAST_WRAPPERS = new Set([
       "TSAsExpression",
       "TSNonNullExpression",
       "TSSatisfiesExpression",
       "TSTypeAssertion",
       "ParenthesizedExpression",
     ]);
-    const unwrap = (node) => (WRAPPERS.has(node.type) ? unwrap(node.expression) : node);
+    const unwrap = (node) => (CAST_WRAPPERS.has(node.type) ? unwrap(node.expression) : node);
     const isSerialising = (call) => {
       const { callee } = call;
       if (callee.type === "Identifier" && callee.name === "String") return call.arguments.some(carriesCaught);
@@ -1586,6 +1588,120 @@ const sharedUiControl = {
   },
 };
 
+/*
+ * `formbricks/ui-rules` checks the mechanical lines of docs/agents/ui-components.md "Rules" that a single
+ * file can show: dialog footer buttons are default size and Cancel is `secondary` (so a footer has one
+ * primary button); `destructive` is the
+ * confirm of a dialog, never a trigger on a page; an icon-only button explains itself with the shared
+ * tooltip, not a native `title`; a toast that offers an action draws it with `actionToast`. "One primary button per
+ * view" spans files, so `/code-review` checks it instead.
+ */
+const uiRules = {
+  meta: {
+    type: "suggestion",
+    docs: { description: "Follow the UI rules in docs/agents/ui-components.md." },
+    schema: [],
+  },
+  create(context) {
+    const GUIDE = "See docs/agents/ui-components.md, Rules.";
+    const DIALOG_FOOTERS = new Set(["DialogFooter", "AlertDialogFooter"]);
+    const DIALOGS = new Set(["Dialog", "DialogContent", "AlertDialog", "AlertDialogContent", "DialogFooter"]);
+    const ICON_SIZES = new Set(["icon", "icon-sm"]);
+    const TOAST_METHODS = new Set(["success", "error", "loading", "custom"]);
+    const attribute = (node, name) =>
+      node.attributes.find((a) => a.type === "JSXAttribute" && a.name?.name === name);
+    // The string a prop is given literally (`size="sm"`, `size={"sm"}`), or undefined.
+    const literal = (node, name) => {
+      const attr = attribute(node, name);
+      const value = attr?.value?.type === "JSXExpressionContainer" ? attr.value.expression : attr?.value;
+      return value?.type === "Literal" && typeof value.value === "string" ? value.value : undefined;
+    };
+    const elementName = (opening) => (opening.name.type === "JSXIdentifier" ? opening.name.name : undefined);
+    const insideAny = (node, names) => {
+      for (let current = node.parent; current; current = current.parent) {
+        if (current.type === "JSXElement" && names.has(elementName(current.openingElement))) return true;
+      }
+      return false;
+    };
+    // Walks a subtree of the AST (no `parent` back-edges) and reports whether `match` holds anywhere.
+    const someNode = (root, match) => {
+      const stack = [root];
+      while (stack.length > 0) {
+        const current = stack.pop();
+        if (!current || typeof current.type !== "string") continue;
+        if (match(current)) return true;
+        for (const [key, value] of Object.entries(current)) {
+          if (key === "parent") continue;
+          if (Array.isArray(value)) stack.push(...value);
+          else if (value && typeof value === "object") stack.push(value);
+        }
+      }
+      return false;
+    };
+    const ACTION_ELEMENTS = new Set(["Button", "button", "Link", "a"]);
+    // A toast drawn from JSX that holds its own button or link: an action actionToast should draw.
+    const hasHandBuiltAction = (arg) =>
+      arg &&
+      ["JSXElement", "JSXFragment", "ArrowFunctionExpression", "FunctionExpression"].includes(arg.type) &&
+      someNode(arg, (n) => n.type === "JSXOpeningElement" && ACTION_ELEMENTS.has(elementName(n)));
+    // A button whose label is Cancel: `t("common.cancel")` or the literal word.
+    const isCancelButton = (opening) =>
+      someNode(
+        opening.parent,
+        (n) =>
+          (n.type === "CallExpression" &&
+            n.arguments[0]?.type === "Literal" &&
+            n.arguments[0].value === "common.cancel") ||
+          (n.type === "JSXText" && /^\s*cancel\s*$/i.test(n.value))
+      );
+    return {
+      JSXOpeningElement(node) {
+        if (elementName(node) !== "Button") return;
+        const size = literal(node, "size");
+        const variant = literal(node, "variant");
+        if (insideAny(node, DIALOG_FOOTERS)) {
+          if (size === "sm") {
+            context.report({ node, message: `Dialog footer buttons are default size, not sm. ${GUIDE}` });
+          }
+          if (variant !== "secondary" && isCancelButton(node)) {
+            context.report({
+              node,
+              message: `A dialog footer's Cancel is secondary, not ${variant ?? "the default (a second primary)"}. ${GUIDE}`,
+            });
+          }
+        } else if (variant === "destructive" && !insideAny(node, DIALOGS)) {
+          context.report({
+            node,
+            message: `A delete trigger on a page is secondary; destructive is the confirm step of a dialog. ${GUIDE}`,
+          });
+        }
+        if (ICON_SIZES.has(size) && attribute(node, "title")) {
+          context.report({
+            node,
+            message: `An icon-only button explains itself with TooltipRenderer, not a native title. ${GUIDE}`,
+          });
+        }
+      },
+      CallExpression(node) {
+        const { callee } = node;
+        const isToastCall =
+          (callee.type === "Identifier" && callee.name === "toast") ||
+          (callee.type === "MemberExpression" &&
+            callee.object.type === "Identifier" &&
+            callee.object.name === "toast" &&
+            callee.property.type === "Identifier" &&
+            TOAST_METHODS.has(callee.property.name));
+        if (isToastCall && hasHandBuiltAction(node.arguments[0])) {
+          context.report({
+            node,
+            message: `A toast is one line of text; its one action goes through actionToast (@/modules/ui/components/action-toast). ${GUIDE}`,
+          });
+        }
+      },
+    };
+  },
+};
+
 export default {
   meta: { name: "formbricks" },
   rules: {
@@ -1597,5 +1713,6 @@ export default {
     "prefer-read-only-props": preferReadOnlyProps,
     "restricted-syntax": restrictedSyntax,
     "shared-ui-control": sharedUiControl,
+    "ui-rules": uiRules,
   },
 };

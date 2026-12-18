@@ -3175,6 +3175,9 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "The API key has reached its rate limit. Retry after the rate limit window."
           }
         },
         "summary": "Me",

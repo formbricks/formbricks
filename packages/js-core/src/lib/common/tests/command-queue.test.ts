@@ -14,7 +14,7 @@ vi.mock("@/lib/user/update-queue", () => ({
   UpdateQueue: {
     getInstance: vi.fn(() => ({
       isEmpty: vi.fn(),
-      processUpdates: vi.fn(),
+      flushNow: vi.fn(),
     })),
   },
 }));
@@ -222,7 +222,7 @@ describe("CommandQueue", () => {
   test("processes UpdateQueue before executing GeneralAction commands", async () => {
     const mockUpdateQueue = {
       isEmpty: vi.fn().mockReturnValue(false),
-      processUpdates: vi.fn().mockResolvedValue("test"),
+      flushNow: vi.fn().mockResolvedValue("test"),
     };
 
     const mockUpdateQueueInstance = vi.spyOn(UpdateQueue, "getInstance");
@@ -238,7 +238,7 @@ describe("CommandQueue", () => {
     await queue.wait();
 
     expect(mockUpdateQueue.isEmpty).toHaveBeenCalled();
-    expect(mockUpdateQueue.processUpdates).toHaveBeenCalled();
+    expect(mockUpdateQueue.flushNow).toHaveBeenCalled();
     expect(generalActionCmd).toHaveBeenCalled();
   });
 

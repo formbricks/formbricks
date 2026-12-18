@@ -1,5 +1,6 @@
 import { cache as reactCache } from "react";
 import { prisma } from "@formbricks/database";
+import { isPrismaKnownRequestError, isUniqueConstraintError } from "@formbricks/database/errors";
 import { Prisma, PrismaClient } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
 import { ZId } from "@formbricks/types/common";
@@ -7,7 +8,6 @@ import { DatabaseError, InvalidInputError, ResourceNotFoundError } from "@formbr
 import { TUserCreateInput, TUserUpdateInput, ZUserEmail, ZUserUpdateInput } from "@formbricks/types/user";
 import { normalizeEmailForComparison } from "@/lib/utils/email";
 import { retryOnDeadlock } from "@/lib/utils/prisma-deadlock";
-import { isPrismaKnownRequestError, isUniqueConstraintError } from "@/lib/utils/prisma-error";
 import { validateInputs } from "@/lib/utils/validate";
 
 type TUserDbClient = PrismaClient | Prisma.TransactionClient;

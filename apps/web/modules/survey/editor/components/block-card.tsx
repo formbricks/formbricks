@@ -59,6 +59,7 @@ import { getElementLock, isDateFormatLocked } from "@/modules/survey/editor/lib/
 import { formatTextWithSlashes } from "@/modules/survey/editor/lib/utils";
 import { getIssueFieldKey, isInlineIssueField } from "@/modules/survey/editor/lib/validation-issues";
 import { getElementIconMap, getTSurveyElementTypeEnumName } from "@/modules/survey/lib/elements";
+import { Button } from "@/modules/ui/components/button";
 import { FieldError } from "@/modules/ui/components/field-error";
 import { Input } from "@/modules/ui/components/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/modules/ui/components/tabs";
@@ -150,7 +151,7 @@ const BlockCardComponent = ({
   isFormbricksCloud,
   isCxMode,
   locale,
-  isStorageConfigured = true,
+  isStorageConfigured,
   isExternalUrlsAllowed,
   setLocalSurvey,
   duplicateBlock,
@@ -353,14 +354,17 @@ const BlockCardComponent = ({
           {blockIdx + 1}
         </div>
 
-        <button
+        <Button
           type="button"
-          className="opacity-0 group-hover:opacity-100 hover:cursor-move"
-          aria-label="Drag to reorder block">
+          variant="ghost"
+          size="icon-sm"
+          // Keeps the handle's bare look on the dark sidebar: white icon, no hover fill, no padding box.
+          className="size-auto text-white opacity-0 group-hover:opacity-100 hover:cursor-move not-disabled:not-aria-disabled:hover:bg-transparent not-disabled:not-aria-disabled:hover:text-white"
+          aria-label={t("workspace.surveys.edit.drag_to_reorder_block")}>
           <GripIcon className="size-4" />
-        </button>
+        </Button>
       </div>
-      <div className="flex-1 rounded-r-lg border border-slate-200">
+      <div className="min-w-0 flex-1 rounded-r-lg border border-slate-200">
         <Collapsible.Root
           open={!isBlockCollapsed}
           onOpenChange={() => setIsBlockCollapsed(!isBlockCollapsed)}
@@ -506,14 +510,16 @@ const BlockCardComponent = ({
                               isOpen ? "rounded-t-lg bg-slate-50" : "rounded-lg",
                               "flex w-full cursor-pointer justify-between gap-4 p-4 hover:bg-slate-50"
                             )}
-                            aria-label="Toggle question details">
-                            <div>
-                              <div className="flex grow">
-                                <div className="flex grow items-center gap-3" dir="auto">
+                            aria-label={t("workspace.surveys.edit.toggle_question_details")}>
+                            {/* min-w-0 down to the summary line, so a long show-if chip there is cut
+                              short instead of widening the card past the editor column. */}
+                            <div className="min-w-0">
+                              <div className="flex min-w-0 grow">
+                                <div className="flex min-w-0 grow items-center gap-3" dir="auto">
                                   <div className="flex items-center text-slate-600">
                                     {ELEMENTS_ICON_MAP[element.type]}
                                   </div>
-                                  <div className="flex grow flex-col justify-center">
+                                  <div className="flex min-w-0 grow flex-col justify-center">
                                     <h3 className="flex items-center gap-2 text-sm font-semibold">
                                       {getElementHeadline(element, selectedLanguageCode)}
                                       {codeIssues.has(element.id) && (

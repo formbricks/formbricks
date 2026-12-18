@@ -1,10 +1,9 @@
 "use client";
 
-import * as Collapsible from "@radix-ui/react-collapsible";
-import { AlertCircle, CheckIcon, ChevronDownIcon, ChevronUpIcon, PencilIcon } from "lucide-react";
+import { AlertCircle, ChevronDownIcon, ChevronUpIcon, LockIcon, PencilIcon, UsersIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useId, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { Trans, useTranslation } from "react-i18next";
 import { TContactAttributeKey } from "@formbricks/types/contact-attribute-key";
@@ -26,6 +25,9 @@ import {
   resetSurveySegment,
   updateSegment,
 } from "@/modules/ee/contacts/segments/lib/api-client";
+import { hasLockedSurveyInteractionRule } from "@/modules/ee/contacts/segments/lib/survey-interaction-rule";
+import { useSettingsCardIssues, useSettingsCardOpen } from "@/modules/survey/editor/hooks/use-settings-card";
+import { getTargetingSummary } from "@/modules/survey/editor/lib/settings-cards";
 import {
   type TSharedSegmentEdit,
   keepSharedSegmentEditFor,
@@ -34,10 +36,12 @@ import {
 import { Alert, AlertDescription } from "@/modules/ui/components/alert";
 import { AlertDialog } from "@/modules/ui/components/alert-dialog";
 import { Button } from "@/modules/ui/components/button";
+import { EditorPanel } from "@/modules/ui/components/editor-panel";
 import { LoadSegmentModal } from "@/modules/ui/components/load-segment-modal";
 import { SaveAsNewSegmentModal } from "@/modules/ui/components/save-as-new-segment-modal";
 import { SegmentTitle } from "@/modules/ui/components/segment-title";
 import { TargetingIndicator } from "@/modules/ui/components/targeting-indicator";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { AddFilterModal } from "./add-filter-modal";
 import { SegmentEditor } from "./segment-editor";
 
@@ -54,29 +58,23 @@ interface TargetingCardProps {
   readonly otherDirectorySegmentId?: string | null;
   /**
    * The shared-segment edit open in this card (ENG-6957). A survey save does not write a shared segment,
-   * so the editor stops Save and Publish while it holds unsaved filters, until "Save changes" or Cancel.
+   * so the editor stops Save and Publish while it holds unsaved filters, until Save or Cancel.
    */
   readonly sharedSegmentEdit: TSharedSegmentEdit | null;
   readonly setSharedSegmentEdit: React.Dispatch<React.SetStateAction<TSharedSegmentEdit | null>>;
 }
 
 /**
- * The card's open state, adjusted during render from the first one: a segment with filters expands
- * it, and a link survey, which cannot target, collapses it.
+ * The card's open state: the shared Settings card behaviour (a refused publish over its filters opens it, a
+ * link survey, which cannot target, folds it), and a segment with filters opens it.
  */
-const useTargetingCardOpen = (segment: TSegment | null, surveyType: TSurvey["type"]) => {
-  const [open, setOpen] = useState(false);
+const useTargetingCardOpen = (segment: TSegment | null, surveyType: TSurvey["type"], hasIssue: boolean) => {
+  const [open, setOpen] = useSettingsCardOpen(false, hasIssue, surveyType);
 
   const [seenSegment, setSeenSegment] = useState<TSegment | null | undefined>(undefined);
   if (segment !== seenSegment) {
     setSeenSegment(segment);
     if (segment && segment.filters.length > 0) setOpen(true);
-  }
-
-  const [seenSurveyType, setSeenSurveyType] = useState<TSurvey["type"] | null>(null);
-  if (surveyType !== seenSurveyType) {
-    setSeenSurveyType(surveyType);
-    if (surveyType === "link") setOpen(false);
   }
 
   return [open, setOpen] as const;
@@ -97,6 +95,9 @@ export function TargetingCard({
   const { workspace } = useWorkspace();
   const workspaceBasePath = `/workspaces/${workspace?.id}`;
   const [segment, setSegment] = useState<TSegment | null>(localSurvey.segment);
+  const hasLockedRule = hasLockedSurveyInteractionRule(segment?.filters ?? []);
+  const saveAsNewLockedHintId = useId();
+  const cloneLockedHintId = useId();
 
   const [addFilterModalOpen, setAddFilterModalOpen] = useState(false);
   const [saveAsNewSegmentModalOpen, setSaveAsNewSegmentModalOpen] = useState(false);
@@ -138,7 +139,8 @@ export function TargetingCard({
     }
   };
 
-  const [open, setOpen] = useTargetingCardOpen(segment, localSurvey.type);
+  const hasIssue = useSettingsCardIssues("audience").length > 0;
+  const [open, setOpen] = useTargetingCardOpen(segment, localSurvey.type, hasIssue);
 
   const handleAddFilterInGroup = (filter: TBaseFilter) => {
     const updatedSegment = structuredClone(segment);
@@ -164,7 +166,9 @@ export function TargetingCard({
       router.refresh();
       return result;
     } catch (error) {
-      throw new Error(getV3ApiErrorMessage(error, t("common.something_went_wrong_please_try_again")));
+      throw new Error(getV3ApiErrorMessage(error, t("common.something_went_wrong_please_try_again")), {
+        cause: error,
+      });
     }
   };
 
@@ -224,7 +228,7 @@ export function TargetingCard({
           <SegmentEditor
             contactAttributeKeys={contactAttributeKeys}
             group={segment.filters}
-            key={segment.filters.toString()}
+            key={segment.filters.length}
             segment={segment}
             segments={segments}
             setSegment={setSegment}
@@ -253,7 +257,7 @@ export function TargetingCard({
             }}
             size="sm"
             variant="secondary">
-            {t("common.save_changes")}
+            {t("common.save")}
           </Button>
         ) : null}
 
@@ -265,7 +269,7 @@ export function TargetingCard({
               setSegmentEditorViewOnly(true);
 
               // Back to the filters as stored when the edit opened or was last saved: `initialSegment`
-              // is the page's copy, which an earlier "Save changes" leaves behind.
+              // is the page's copy, which an earlier Save leaves behind.
               if (segment && sharedSegmentEdit?.segmentId === segment.id) {
                 setSegment({ ...segment, filters: sharedSegmentEdit.savedFilters });
               } else if (initialSegment) {
@@ -317,7 +321,7 @@ export function TargetingCard({
           <SegmentEditor
             contactAttributeKeys={contactAttributeKeys}
             group={segment.filters}
-            key={segment.filters.toString()}
+            key={segment.filters.length}
             segment={segment}
             segments={segments}
             setSegment={setSegment}
@@ -344,9 +348,30 @@ export function TargetingCard({
         </Button>
 
         {isSegmentUsedInOtherSurveys ? (
-          <Button onClick={() => handleCloneSegment()} size="sm" variant="secondary">
-            {t("workspace.segments.clone_and_edit_segment")}
-          </Button>
+          // ENG-7539: a copy names every survey of the source anew, and a locked rule's hidden ones are
+          // Restricted surveys no new segment may name, so the server would refuse the copy.
+          <TooltipRenderer
+            shouldRender={hasLockedRule}
+            tooltipContent={t("workspace.segments.clone_and_edit_segment_locked_hint")}>
+            <Button
+              className="flex items-center gap-2"
+              aria-disabled={hasLockedRule || undefined}
+              aria-describedby={hasLockedRule ? cloneLockedHintId : undefined}
+              onClick={() => {
+                if (hasLockedRule) return;
+                void handleCloneSegment();
+              }}
+              size="sm"
+              variant="secondary">
+              {hasLockedRule ? <LockIcon className="size-4" aria-hidden="true" /> : null}
+              {t("workspace.segments.clone_and_edit_segment")}
+            </Button>
+            {hasLockedRule ? (
+              <span id={cloneLockedHintId} className="sr-only">
+                {t("workspace.segments.clone_and_edit_segment_locked_hint")}
+              </span>
+            ) : null}
+          </TooltipRenderer>
         ) : null}
         {!isSegmentUsedInOtherSurveys && (
           <Button
@@ -378,137 +403,148 @@ export function TargetingCard({
     </div>
   );
 
+  const isOtherDirectorySegment = segment.id === otherDirectorySegmentId && segment.filters.length > 0;
+  const getSummary = () => {
+    const summary = getTargetingSummary(segment);
+    if (summary.kind === "segment") return summary.title;
+    if (summary.kind === "filters")
+      return t("workspace.surveys.edit.card_summary.filters", { count: summary.count });
+    return t("workspace.surveys.edit.card_summary.everyone");
+  };
+  let attention: "error" | "warning" | undefined;
+  if (hasIssue) attention = "error";
+  else if (isOtherDirectorySegment) attention = "warning";
+
   return (
-    <Collapsible.Root
-      className="w-full overflow-hidden rounded-lg border border-slate-300 bg-white"
+    <EditorPanel
+      title={t("workspace.segments.target_audience")}
+      icon={UsersIcon}
+      open={open}
       onOpenChange={setOpen}
-      open={open}>
-      <Collapsible.CollapsibleTrigger
-        asChild
-        className="h-full w-full cursor-pointer rounded-lg hover:bg-slate-50">
-        <button type="button" className="inline-flex px-4 py-4 text-left">
-          <div className="flex items-center pr-5 pl-2">
-            <CheckIcon
-              className="size-7 rounded-full border border-green-300 bg-green-100 p-1.5 text-green-600"
-              strokeWidth={3}
+      summary={getSummary()}
+      attention={attention}
+      description={t("workspace.segments.pre_segment_users")}>
+      <div className="flex flex-col gap-5">
+        {isOtherDirectorySegment && (
+          <Alert variant="warning" alertRole="status">
+            <AlertDescription>
+              {t("workspace.segments.segment_from_another_contact_directory")}
+            </AlertDescription>
+          </Alert>
+        )}
+        <TargetingIndicator segment={segment} />
+
+        <div className="filter-scrollbar flex flex-col gap-4 overflow-auto rounded-lg border border-slate-300 bg-slate-50 p-4">
+          {Boolean(segment) && (
+            <LoadSegmentModal
+              currentSegment={segment}
+              onSegmentLoad={handleLoadNewSegment}
+              open={loadSegmentModalOpen}
+              segments={segments}
+              setIsSegmentEditorOpen={setIsSegmentEditorOpen}
+              setOpen={setLoadSegmentModalOpen}
+              setSegment={setSegment}
+              surveyId={localSurvey.id}
             />
-          </div>
-          <div>
-            <p className="font-semibold text-slate-800">{t("workspace.segments.target_audience")}</p>
-            <p className="mt-1 text-sm text-slate-500">{t("workspace.segments.pre_segment_users")}</p>
-          </div>
-        </button>
-      </Collapsible.CollapsibleTrigger>
-      <Collapsible.CollapsibleContent className="min-w-full overflow-auto">
-        <hr className="text-slate-600" />
-
-        <div className="flex flex-col gap-5 p-6">
-          {segment.id === otherDirectorySegmentId && segment.filters.length > 0 && (
-            <Alert variant="warning" alertRole="status">
-              <AlertDescription>
-                {t("workspace.segments.segment_from_another_contact_directory")}
-              </AlertDescription>
-            </Alert>
           )}
-          <TargetingIndicator segment={segment} />
 
-          <div className="filter-scrollbar flex flex-col gap-4 overflow-auto rounded-lg border border-slate-300 bg-slate-50 p-4">
-            {Boolean(segment) && (
-              <LoadSegmentModal
-                currentSegment={segment}
-                onSegmentLoad={handleLoadNewSegment}
-                open={loadSegmentModalOpen}
-                segments={segments}
-                setIsSegmentEditorOpen={setIsSegmentEditorOpen}
-                setOpen={setLoadSegmentModalOpen}
-                setSegment={setSegment}
-                surveyId={localSurvey.id}
-              />
-            )}
+          {isSegmentEditorOpen ? renderSegmentEditor() : renderSegmentSummary()}
+        </div>
 
-            {isSegmentEditorOpen ? renderSegmentEditor() : renderSegmentSummary()}
-          </div>
+        <div className="flex gap-3">
+          <Button
+            onClick={() => {
+              setLoadSegmentModalOpen(true);
+            }}
+            size="sm"
+            variant="secondary">
+            {t("workspace.segments.load_segment")}
+          </Button>
 
-          <div className="flex gap-3">
+          {!segment?.isPrivate && Boolean(segment?.filters.length) && (
             <Button
               onClick={() => {
-                setLoadSegmentModalOpen(true);
+                setResetAllFiltersModalOpen(true);
               }}
               size="sm"
               variant="secondary">
-              {t("workspace.segments.load_segment")}
+              {t("workspace.segments.reset_all_filters")}
             </Button>
+          )}
 
-            {!segment?.isPrivate && Boolean(segment?.filters.length) && (
-              <Button
-                onClick={() => {
-                  setResetAllFiltersModalOpen(true);
-                }}
-                size="sm"
-                variant="secondary">
-                {t("workspace.segments.reset_all_filters")}
-              </Button>
-            )}
-
-            {isSegmentEditorOpen && Boolean(segment?.filters.length) ? (
+          {isSegmentEditorOpen && Boolean(segment?.filters.length) ? (
+            // ENG-7539: a locked rule would lose the surveys the viewer can't see in a new segment.
+            <TooltipRenderer
+              shouldRender={hasLockedRule}
+              tooltipContent={t("workspace.segments.save_as_new_segment_locked_hint")}>
               <Button
                 className="flex items-center gap-2"
+                // aria-disabled, not disabled: the button keeps its focus, so keyboard users reach the reason.
+                aria-disabled={hasLockedRule || undefined}
+                aria-describedby={hasLockedRule ? saveAsNewLockedHintId : undefined}
                 onClick={() => {
+                  if (hasLockedRule) return;
                   setSaveAsNewSegmentModalOpen(true);
                 }}
                 size="sm"
                 variant="secondary">
+                {hasLockedRule ? <LockIcon className="size-4" aria-hidden="true" /> : null}
                 {t("workspace.segments.save_as_new_segment")}
               </Button>
-            ) : null}
+              {hasLockedRule ? (
+                <span id={saveAsNewLockedHintId} className="sr-only">
+                  {t("workspace.segments.save_as_new_segment_locked_hint")}
+                </span>
+              ) : null}
+            </TooltipRenderer>
+          ) : null}
 
-            <AlertDialog
-              confirmBtnLabel={t("workspace.segments.remove_all_filters")}
-              declineBtnLabel={t("common.cancel")}
-              headerText={t("common.are_you_sure")}
-              mainText={t("workspace.segments.this_action_resets_all_filters_in_this_survey")}
-              onConfirm={async () => {
-                const resetSegment = await handleResetAllFilters();
-                if (resetSegment) {
-                  toast.success(t("workspace.segments.filters_reset_successfully"));
+          <AlertDialog
+            confirmBtnLabel={t("workspace.segments.remove_all_filters")}
+            declineBtnLabel={t("common.cancel")}
+            headerText={t("workspace.segments.remove_all_filters_question")}
+            mainText={t("workspace.segments.this_action_resets_all_filters_in_this_survey")}
+            onConfirm={async () => {
+              const resetSegment = await handleResetAllFilters();
+              if (resetSegment) {
+                toast.success(t("workspace.segments.filters_reset_successfully"));
 
-                  setSegment(resetSegment);
-                  setResetAllFiltersModalOpen(false);
-
-                  router.refresh();
-                }
-              }}
-              onDecline={() => {
+                setSegment(resetSegment);
                 setResetAllFiltersModalOpen(false);
-              }}
-              open={resetAllFiltersModalOpen}
-              setOpen={setResetAllFiltersModalOpen}
-            />
-          </div>
-        </div>
 
-        <div>
-          <Alert className="flex items-center rounded-none bg-slate-50" alertRole="status">
-            <AlertDescription className="ml-2">
-              <span className="mr-1 text-slate-600">
-                <Trans
-                  i18nKey="workspace.segments.user_targeting_only_available_when_identifying_users"
-                  components={{
-                    docsLink: (
-                      <Link
-                        href="https://formbricks.com/docs/app-surveys/user-identification"
-                        target="_blank"
-                        rel="noreferrer"
-                        className="underline"
-                      />
-                    ),
-                  }}
-                />
-              </span>
-            </AlertDescription>
-          </Alert>
+                router.refresh();
+              }
+            }}
+            onDecline={() => {
+              setResetAllFiltersModalOpen(false);
+            }}
+            open={resetAllFiltersModalOpen}
+            setOpen={setResetAllFiltersModalOpen}
+          />
         </div>
-      </Collapsible.CollapsibleContent>
-    </Collapsible.Root>
+      </div>
+
+      <div className="-mx-5 -mb-5 overflow-hidden rounded-b-xl">
+        <Alert className="flex items-center rounded-none bg-slate-50" alertRole="status">
+          <AlertDescription className="ml-2">
+            <span className="mr-1 text-slate-600">
+              <Trans
+                i18nKey="workspace.segments.user_targeting_only_available_when_identifying_users"
+                components={{
+                  docsLink: (
+                    <Link
+                      href="https://formbricks.com/docs/app-surveys/user-identification"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="underline"
+                    />
+                  ),
+                }}
+              />
+            </span>
+          </AlertDescription>
+        </Alert>
+      </div>
+    </EditorPanel>
   );
 }

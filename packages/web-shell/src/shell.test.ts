@@ -115,6 +115,38 @@ describe("a survey shows", () => {
     expect(renderer.renderSurvey).toHaveBeenCalledTimes(2);
   });
 
+  // ENG-8211: the renderer closes 1 s after the close press, and reports the response only once its save
+  // returns, so a slow save lands after `onClose`.
+  test("a response saved after the close still counts, and a show-until-responded survey stays away", async () => {
+    const renderer = createFakeRenderer();
+    window.formbricksSurveys = renderer;
+    const page = await openPage({
+      workspace: workspaceWith(makeSurvey("survey-1", CHECKOUT, { displayOption: "displayMultiple" })),
+    });
+    const submitted = vi.fn();
+    page.formbricks.on("formbricks_response_submitted", submitted);
+    await page.setup();
+    await page.formbricks.track("checkout");
+    await settle();
+
+    const render = lastRender(renderer);
+    render.onClose();
+    await settle();
+    render.onResponseCreated("response-1");
+    await settle();
+    await page.formbricks.track("checkout");
+    await settle();
+
+    const user = page.saved()?.user as { data: { responses: string[] } };
+    expect(user.data.responses).toEqual(["survey-1"]);
+    expect(submitted).toHaveBeenCalledWith({
+      surveyId: "survey-1",
+      responseId: "response-1",
+      finished: false,
+    });
+    expect(renderer.renderSurvey).toHaveBeenCalledTimes(1);
+  });
+
   test("loads the renderer script on the first show and renders once it is ready", async () => {
     const page = await openPage({ workspace: workspaceWith() });
     await page.setup();
@@ -345,6 +377,76 @@ describe("events", () => {
     await settle();
 
     expect(tracked).toHaveBeenCalledWith({ action: "checkout" });
+  });
+
+  test("a formbricks_setup_successful subscriber added after setup is called once, right away", async () => {
+    window.formbricksSurveys = createFakeRenderer();
+    const page = await openPage({ workspace: workspaceWith() });
+    await page.setup();
+    await settle();
+
+    const late = vi.fn();
+    page.formbricks.on("formbricks_setup_successful", late);
+    await page.setup();
+    await settle();
+
+    expect(late).toHaveBeenCalledTimes(1);
+    expect(late).toHaveBeenCalledWith({ workspaceId: WORKSPACE_ID });
+  });
+
+  test("a forced setup that fails takes the readiness replay back", async () => {
+    window.formbricksSurveys = createFakeRenderer();
+    const page = await openPage({ workspace: workspaceWith() });
+    await page.setup();
+    await settle();
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.reject(new TypeError("offline")))
+    );
+    await page.setup({ workspaceId: "clotherworkspace000000000", force: true });
+    await settle();
+    const late = vi.fn();
+    page.formbricks.on("formbricks_setup_successful", late);
+
+    expect(late).not.toHaveBeenCalled();
+  });
+
+  test("a formbricks_setup_successful subscriber added from a dataLayer push is called once", async () => {
+    window.formbricksSurveys = createFakeRenderer();
+    const page = await openPage({ workspace: workspaceWith() });
+    const late = vi.fn();
+    const dataLayer: Record<string, unknown>[] = [];
+    dataLayer.push = (...entries) => {
+      if (entries.some((entry) => entry.event === "formbricks_setup_successful")) {
+        page.formbricks.on("formbricks_setup_successful", late);
+      }
+      return Array.prototype.push.apply(dataLayer, entries);
+    };
+    window.dataLayer = dataLayer;
+
+    await page.setup();
+    await settle();
+
+    expect(late).toHaveBeenCalledTimes(1);
+  });
+
+  test("a failed setup reaches on() and the dataLayer with its reason, and readiness is never replayed", async () => {
+    const page = await openPage({ workspace: workspaceWith() });
+    const failed = vi.fn();
+    page.formbricks.on("formbricks_setup_failed", failed);
+
+    await page.setup({ appUrl: "" });
+    await settle();
+    const late = vi.fn();
+    page.formbricks.on("formbricks_setup_successful", late);
+
+    expect(failed).toHaveBeenCalledWith({ reason: "missing_field" });
+    expect(window.dataLayer).toContainEqual({
+      event: "formbricks_setup_failed",
+      formbricks: expect.objectContaining({ reason: "missing_field", workspaceId: null }),
+    });
+    expect(late).not.toHaveBeenCalled();
   });
 
   test("in debug mode a late formbricks_debug subscriber first gets what already happened", async () => {

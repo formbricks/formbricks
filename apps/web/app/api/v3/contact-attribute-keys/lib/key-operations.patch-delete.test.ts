@@ -170,8 +170,8 @@ describe("patchV3ContactAttributeKey", () => {
     const response = await patch({ name: "E-mail", description: "Work email" });
 
     expect(response.status).toBe(422);
-    const params = (await response.json()).invalid_params;
-    expect(params.map((p: { name: string }) => p.name)).toEqual(["name", "description"]);
+    const params: { name: string; reason: string }[] = (await response.json()).invalid_params;
+    expect(params.map((p) => p.name)).toEqual(["name", "description"]);
     expect(params[0].reason).toContain("Default contact attribute keys");
     expect(updateContactAttributeKeyReturningBefore).not.toHaveBeenCalled();
   });
@@ -184,8 +184,8 @@ describe("patchV3ContactAttributeKey", () => {
     const response = await patch({ name: "Email", description: "Work email" });
 
     expect(response.status).toBe(422);
-    const params = (await response.json()).invalid_params;
-    expect(params.map((p: { name: string }) => p.name)).toEqual(["description"]);
+    const params: { name: string; reason: string }[] = (await response.json()).invalid_params;
+    expect(params.map((p) => p.name)).toEqual(["description"]);
     expect(updateContactAttributeKeyReturningBefore).not.toHaveBeenCalled();
   });
 

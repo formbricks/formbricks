@@ -1,0 +1,21 @@
+description: >-
+  The live tree or curation revision changed, the requested edit conflicts with the current tree,
+  or a mutation ID was reused for a different actor, target or payload. Reload and review the live
+  tree before a new edit. Retry the identical request with its original mutation ID after a lost response.
+headers:
+  X-Request-Id:
+    required: true
+    schema:
+      type: string
+    description: Request correlation ID
+  Cache-Control:
+    required: true
+    schema:
+      type: string
+      enum:
+        - private, no-store
+    example: private, no-store
+content:
+  application/problem+json:
+    schema:
+      $ref: ../schemas/Problem.yml

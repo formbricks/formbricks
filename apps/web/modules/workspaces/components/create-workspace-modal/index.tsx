@@ -142,6 +142,7 @@ export const CreateWorkspaceModal = ({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent
+        width="narrow"
         unconstrained={true}
         onOpenAutoFocus={(event) => {
           event.preventDefault();
@@ -178,7 +179,7 @@ export const CreateWorkspaceModal = ({
                       <FormLabel>{t("common.team")}</FormLabel>
                       <FormControl>
                         <MultiSelect
-                          value={field.value || []}
+                          value={field.value ?? []}
                           options={organizationTeamsOptions}
                           onChange={(teamIds) => field.onChange(teamIds)}
                           placeholder={t("common.select_teams")}

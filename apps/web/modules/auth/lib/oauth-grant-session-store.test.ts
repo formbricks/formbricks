@@ -182,10 +182,12 @@ describe("oauthGrantReadsSessionStoreBeforeHandler", () => {
   });
 
   test("refuses a session already resolved on the context when its row is gone", async () => {
-    vi.mocked(getActiveSessionByToken).mockImplementation(async (token) =>
-      token === "context-token"
-        ? null
-        : { userId: "u", expires: new Date(Date.now() + 60_000), user: { isActive: true } }
+    vi.mocked(getActiveSessionByToken).mockImplementation((token) =>
+      Promise.resolve(
+        token === "context-token"
+          ? null
+          : { userId: "u", expires: new Date(Date.now() + 60_000), user: { isActive: true } }
+      )
     );
     const { ctx } = contextFor("/oauth2/authorize", TOKEN_COOKIE);
     (ctx.context as { session?: unknown }).session = { session: { token: "context-token" } };
@@ -223,10 +225,12 @@ describe("oauthGrantReadsSessionStoreBeforeHandler", () => {
   });
 
   test("keeps a live context session when only an older token cookie has no row", async () => {
-    vi.mocked(getActiveSessionByToken).mockImplementation(async (token) =>
-      token === "fresh"
-        ? { userId: "u", expires: new Date(Date.now() + 60_000), user: { isActive: true } }
-        : null
+    vi.mocked(getActiveSessionByToken).mockImplementation((token) =>
+      Promise.resolve(
+        token === "fresh"
+          ? { userId: "u", expires: new Date(Date.now() + 60_000), user: { isActive: true } }
+          : null
+      )
     );
     const { ctx, headers } = contextFor("/oauth2/authorize", `${TOKEN_COOKIE}; theme=dark`);
     (ctx.context as { session?: unknown }).session = { session: { token: "fresh" } };

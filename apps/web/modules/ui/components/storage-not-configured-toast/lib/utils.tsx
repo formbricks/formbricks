@@ -4,7 +4,7 @@ import { StorageNotConfiguredToast } from "../index";
 export const showStorageNotConfiguredToast = (
   variant: "notConfigured" | "uploadUnavailable" = "notConfigured"
 ) => {
-  return toast.error(() => <StorageNotConfiguredToast variant={variant} />, {
+  return toast.error((instance) => <StorageNotConfiguredToast variant={variant} toastId={instance.id} />, {
     id: "storage-not-configured-toast",
   });
 };

@@ -59,12 +59,16 @@ const initSentry = (config: TSentryClientRuntimeConfig) => {
 
     // No tracing while Sentry doesn't update to telemetry 2.0.0 - https://github.com/getsentry/sentry-javascript/issues/15737
     tracesSampleRate: 0,
+    // Sentry compares URLs using location.href. In the sandboxed website preview the document
+    // has an opaque origin, so its trace headers would force a CORS preflight on the renderer GET.
+    ...(window.origin === "null" && { tracePropagationTargets: [] }),
 
     // Setting this option to true will print useful information to the console while you're setting up Sentry.
     debug: false,
 
-    // Disable telemetry and additional data collection
-    sendDefaultPii: false,
+    // Disable telemetry and additional data collection. PII stays off by leaving out both
+    // `sendDefaultPii` (deprecated, default false) and `dataCollection`: passing `dataCollection` at all
+    // switches every category it omits to Sentry's collect-everything defaults.
     sendClientReports: false,
 
     replaysOnErrorSampleRate: 1.0,

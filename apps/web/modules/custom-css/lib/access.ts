@@ -1,6 +1,6 @@
 import "server-only";
 import { type TAuthorizationActor, can } from "@/lib/authorization";
-import { getCustomCssPermission } from "@/modules/ee/license-check/lib/utils";
+import { isFeatureOn } from "@/modules/entitlements/lib/feature-access";
 
 export const WORKSPACE_CUSTOM_CSS_PERMISSION_MESSAGE =
   "Only organization owners and managers can change workspace custom CSS. API keys need Access Control write access to the organization.";
@@ -14,7 +14,7 @@ export const CUSTOM_CSS_PLAN_REQUIRED_MESSAGE =
  * neither does an unrelated save that leaves the CSS untouched.
  */
 export const getCustomCssPlanAllowed = async (organizationId: string): Promise<boolean> =>
-  getCustomCssPermission(organizationId);
+  isFeatureOn(organizationId, "custom-css");
 
 /**
  * Workspace CSS is the Workspace default kit's CSS (ADR-0067), which other workspaces may share, so writing

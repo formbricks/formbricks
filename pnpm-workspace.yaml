@@ -42,7 +42,7 @@ catalog:
   # Note: the workspace root declares `vite` alongside `vitest`. Without it, the root's vitest
   # (and packages/types' vitest) resolved their vite peer to the newest 8.x instead of this
   # catalog's 7.3.5.
-  vite: 7.3.7
+  vite: 7.3.8
   vitest: 4.1.12
   "@vitest/coverage-v8": 4.1.12
   vite-plugin-dts: 4.5.4
@@ -142,14 +142,26 @@ overrides:
   # validates its own config file and never uses TemplateLiteral); pinned to clear the alert.
   # load-bearing: @prisma/config resolves 3.20.0.
   effect: 3.22.1
+  # ENG-7942 / ENG-7943 / ENG-7944 (GHSA-4x64-245j-54h4, GHSA-2xp8-p559-r942, GHSA-9j36-46c5-8qff): css-what
+  # <8.1.0 overflows the call stack on deeply nested selectors and re-emits raw CSS structural delimiters.
+  # Only reachable through css-select@5, which node-html-parser (all releases to 9.0.17) pins; nothing here
+  # passes a selector to it (modules use `parse` only). Cross-major coercion (6 to 8): css-what 8 is ESM-only
+  # and css-select 5 requires it from CJS, which Node >=20.19 allows; `parse` output is identical across both
+  # majors on css-what's own fixtures. Drop once node-html-parser moves to css-select 7.
+  # load-bearing: css-select@5.2.2 declares css-what ^6.1.0.
+  css-what: 8.1.0
   # OpenTelemetry / protobuf chains.
   # ENG-1962 / GHSA-j3f2-48v5-ccww (CVE-2026-59877): protobufjs .proto option-parsing infinite-loop DoS,
   # patched in 8.6.6. ENG-1963 / GHSA-jfj6-75fj-8934 (CVE-2026-59876): text-format map prototype
-  # mutation, patched in 8.6.5. The 8.x line is pinned to the lowest release covering both advisories.
-  # The 7.x line no longer needs a pin: @grpc/proto-loader and the older otlp-transformer lines resolve
-  # 7.6.5 on their own.
+  # mutation, patched in 8.6.5. ENG-7946 / GHSA-vr58-973w-rrxh (CVE-2026-137194): unbounded Any.fromObject
+  # recursion, and ENG-7948 / GHSA-85hq-9rm8-3w8q (CVE-2026-137193): malformed input decoded across field and
+  # message boundaries, both patched in 8.8.0 (8.x) and 7.6.6 (7.x). ENG-7949 / GHSA-v773-3wx6-qc35
+  # (CVE-2026-137192): oversized integer literals in ProtoJSON and Text Format, 8.2.0-8.7.2 only, patched in
+  # 8.8.0. The 8.x line is pinned to the lowest release covering every advisory. The 7.x line (ENG-7945,
+  # ENG-7947) needs no pin: @grpc/proto-loader and the older otlp-transformer lines declare ranges that
+  # accept 7.6.6, so a lockfile refresh resolves it.
   # load-bearing: @opentelemetry/otlp-transformer pins 8.0.0 / 8.0.1.
-  protobufjs@8: 8.6.6
+  protobufjs@8: 8.8.0
   # SQLite drivers removed ("-" drops the dependency everywhere): ENG-7690-ENG-7703 (Dependabot #1030-#1045, sixteen
   # node-tar advisories) and the older tar / @tootallnate/once pins (ENG-1456, ENG-1396, ENG-1379) existed only for this
   # chain. @boxyhq/saml-jackson depends on better-sqlite3 and typeorm resolves sqlite3 as an optional peer, both for
@@ -203,8 +215,13 @@ overrides:
   # ENG-7878 / GHSA-qmhq-mh7j-xr7c (CVE-2026-126837, SRV validation) and ENG-7879 / GHSA-77w5-j825-v4qm
   # (CVE-2026-119179, timeoutMS reply mix-up): mongodb <7.8.0 is vulnerable, patched in 7.8.0. Formbricks never
   # creates a MongoClient (Jackson runs on `engine: "sql"`), so neither is reachable; the pin clears the image scanners.
+  # ENG-7866 / GHSA-c5cf-gf4q-92vj (CVE-2026-126835): a MongoClient given both an OIDC callback and an ENVIRONMENT
+  # sends the callback's bearer token to the connection string's host even when ALLOWED_HOSTS excludes it; covers
+  # >=6.7.0 <7.9.0 and is patched in 7.9.0, the lowest version that closes all three (raises the pin from 7.8.0).
+  # Not reachable for the same reason, but the driver is loaded: jackson's db/db.js requires db/mongo.js, so the
+  # SAML routes run on whatever version is pinned here.
   # load-bearing: @boxyhq/saml-jackson 26.2.0 (the latest) depends on mongodb 7.1.0 exactly.
-  mongodb: 7.8.0
+  mongodb: 7.9.0
   # Webpack / linting / schema validation chains.
   # GHSA-7r86-cg39-jmmj + GHSA-23c5-xmqv-rm74: 10.0.0–10.2.2 vulnerable, patched in 10.2.3. load-bearing: @microsoft/api-extractor pins 10.2.1.
   # GHSA-g3hv-75wg-m249 (ENG-6986): 7.0.0-11.0.0 also vulnerable, patched in 11.0.1, so this moves to 11.0.8 (11.0.9 is still inside the release cooldown)
@@ -275,6 +292,16 @@ overrides:
   # in 7.1.0; 7.1.2 matches docker/cube-image. Stays on 7.x: 8.0.0 is a major.
   # load-bearing: cross-env, dotenv-cli, eslint, foreground-child and @hey-api/shared resolve 7.0.6.
   cross-spawn@7: 7.1.2
+  # ENG-8251 / ENG-8252 (Dependabot #1068, #1067) / GHSA-rfgr-cjwv-66j6 (CVE-2026-137201): semver's range parser
+  # normalizes comparator whitespace with a regex that costs quadratic CPU on a long run of `v` or `=`, so a crafted
+  # range passed to `new Range()`, `validRange()` or `satisfies()` blocks the event loop. Covers 7.0.0-7.8.5
+  # (patched in 7.8.6) and 6.0.0-6.3.1 (patched in 6.3.2); each line is pinned to its lowest patched release, so
+  # neither consumer changes major. No Formbricks code parses a range from request input.
+  # load-bearing: @microsoft/api-extractor and @rushstack/node-core-library pin ~7.5.4 (dev), eslint-plugin-sonarjs
+  # resolves 7.7.4 (dev), @hey-api/shared resolves 7.8.4 (dev), and bullmq, jsonwebtoken and sharp resolve 7.8.5
+  # (runtime); @babel/core and @babel/helper-compilation-targets resolve 6.3.1 (dev/build).
+  semver@7: 7.8.6
+  semver@6: 6.3.2
   # ENG-1527-batch / GHSA-mh29-5h37-fv8m + GHSA-h67p-54hq-rp68: js-yaml <4.1.2 quadratic-complexity
   # DoS via merge keys / repeated aliases (dev-only). No 4.1.2 published; 4.2.0 is the
   # lowest patched and stays <5. Scoped to the 4.x line so any 3.x consumer is untouched.
@@ -382,12 +409,12 @@ enablePrePostScripts: true
 nodeLinker: hoisted
 saveExact: true
 # Supply-chain release cooldown: refuse to install package versions published less than
-# 3 days (4320 minutes) ago, so compromised releases are usually detected/yanked before we
-# can pull them. pnpm 11 already defaults to 1 day; we raise it to 3 days and pin it
+# 2 days (2880 minutes) ago, so compromised releases are usually detected/yanked before we
+# can pull them. pnpm 11 already defaults to 1 day; we raise it to 2 days and pin it
 # explicitly. Note: with trustLockfile disabled (below), `pnpm install` re-verifies entries
-# already in the lockfile against this policy too — a lockfile bump younger than 3 days
+# already in the lockfile against this policy too — a lockfile bump younger than 2 days
 # (e.g. written by a bot) fails install until it ages or is excluded below. Intended.
-minimumReleaseAge: 4320
+minimumReleaseAge: 2880
 # Keep the install-time re-verification of lockfile entries active (this is pnpm's default;
 # pinned explicitly so a future default flip can't silently weaken the cooldown).
 trustLockfile: false

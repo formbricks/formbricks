@@ -76,6 +76,15 @@ const MAX_URL_CHARS = 2_000;
 /** A message library reference (`MS_…`) is an id, never longer than this. */
 const MAX_MESSAGE_REF_CHARS = 64;
 const MESSAGE_REF_PATTERN = /^MS_[A-Za-z0-9]+$/;
+/** Where a question's options of one kind sit in its payload, and the prefix of their text keys. */
+type TOptionList =
+  | { mapKey: "Choices"; orderKey: "ChoiceOrder"; keyPrefix: "c" }
+  | { mapKey: "Answers"; orderKey: "AnswerOrder"; keyPrefix: "a" };
+const CHOICE_LIST: TOptionList = { mapKey: "Choices", orderKey: "ChoiceOrder", keyPrefix: "c" };
+const ANSWER_LIST: TOptionList = { mapKey: "Answers", orderKey: "AnswerOrder", keyPrefix: "a" };
+
+/** Longest recode value kept: a longer one can't be an answer code anyway. */
+const MAX_RECODE_CHARS = 64;
 /** Longest number read from a string: a 15 MB numeric string is not a slider bound. */
 const MAX_NUMBER_CHARS = 32;
 
@@ -742,25 +751,27 @@ class QsfReader {
       str(own(payload, "QuestionText")) ?? raw.secondaryAttribute ?? ""
     );
 
+    // Qualtrics keys a matrix's `RecodeValues` by its scale points (`Answers`), any other question's by
+    // its `Choices`. A matrix's statements are named by `ChoiceDataExportTags`, which is not read.
+    const recodes = ownRecord(payload, "RecodeValues");
+    const recodesAnswers = token(own(payload, "QuestionType")) === "Matrix";
     const choiceKeys = new Map<string, TQsfTextKey>();
     const choices = this.readOptions(
       ref,
       raw.elementIndex,
       payload,
-      "Choices",
-      "ChoiceOrder",
-      "c",
-      choiceKeys
+      CHOICE_LIST,
+      choiceKeys,
+      recodesAnswers ? null : recodes
     );
     const answerKeys = new Map<string, TQsfTextKey>();
     const answers = this.readOptions(
       ref,
       raw.elementIndex,
       payload,
-      "Answers",
-      "AnswerOrder",
-      "a",
-      answerKeys
+      ANSWER_LIST,
+      answerKeys,
+      recodesAnswers ? recodes : null
     );
     this.choiceKeysByRef.set(ref, choiceKeys);
     this.readTranslations(raw.elementIndex, payload, textKey, choiceKeys, answerKeys);
@@ -774,6 +785,7 @@ class QsfReader {
     return {
       ref,
       exportTag: exportTagOf(payload) ?? ref,
+      ...(exportTagOf(payload) === null ? { exportTagMissing: true as const } : {}),
       position,
       pageId,
       qualtricsType: token(own(payload, "QuestionType")) ?? "Unknown",
@@ -796,10 +808,9 @@ class QsfReader {
     ref: string,
     elementIndex: number,
     payload: TRecord,
-    mapKey: "Choices" | "Answers",
-    orderKey: "ChoiceOrder" | "AnswerOrder",
-    keyPrefix: "c" | "a",
-    keysById: Map<string, TQsfTextKey>
+    { mapKey, orderKey, keyPrefix }: TOptionList,
+    keysById: Map<string, TQsfTextKey>,
+    recodes: TRecord | null
   ): TQsfOption[] {
     const records = ownRecord(payload, mapKey);
     if (!records) return [];
@@ -827,10 +838,13 @@ class QsfReader {
       const option = isRecord(record) ? record : {};
       const key = this.addText(keyPrefix, "plain", ref, str(own(option, "Display")) ?? "");
       keysById.set(id, key);
+      const recode = recodes ? str(own(recodes, id)) : null;
       options.push({
         key,
         textEntry: isTrue(own(option, "TextEntry")),
         exclusive: isTrue(own(option, "ExclusiveAnswer")),
+        // A blank recode gives no code, like a missing one.
+        ...(recode === null || recode.trim() === "" ? {} : { recode: trimmedHead(recode, MAX_RECODE_CHARS) }),
       });
     }
     return options;

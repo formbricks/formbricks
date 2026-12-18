@@ -18,6 +18,7 @@ import {
   JOBS_PREFIX,
   JOBS_QUEUE_NAME,
   JOB_NAMES,
+  TAXONOMY_CONTEXT_QUEUE_NAME,
   WORKFLOW_RUNS_QUEUE_NAME,
 } from "./constants";
 import type * as QueueModule from "./queue";
@@ -28,6 +29,7 @@ type TQueueModule = typeof QueueModule;
 let producerConnection = createMockRedisConnection();
 let queueMock = createMockQueue();
 let dedicatedQueueMock = createMockQueue();
+let contextQueueMock = createMockQueue();
 let retentionQueueMock = createMockQueue();
 let reconciliationQueueMock = createMockQueue();
 let workflowRunsQueueMock = createMockQueue();
@@ -50,6 +52,7 @@ const mockCreateJobsQueues = vi.fn((_: unknown) => ({
   [AUTHZED_PROJECTION_QUEUE_NAME]: asQueue(dedicatedQueueMock),
   [AUTHZED_RECONCILIATION_QUEUE_NAME]: asQueue(reconciliationQueueMock),
   [DATA_RETENTION_QUEUE_NAME]: asQueue(retentionQueueMock),
+  [TAXONOMY_CONTEXT_QUEUE_NAME]: asQueue(contextQueueMock),
   [WORKFLOW_RUNS_QUEUE_NAME]: asQueue(workflowRunsQueueMock),
 }));
 const mockWorkerConstructor = vi.fn(function MockWorker(_: string, __: unknown, ___?: unknown) {
@@ -107,6 +110,7 @@ describe("@formbricks/jobs runtime", () => {
     producerConnection = createMockRedisConnection();
     queueMock = createMockQueue();
     dedicatedQueueMock = createMockQueue();
+    contextQueueMock = createMockQueue();
     retentionQueueMock = createMockQueue();
     reconciliationQueueMock = createMockQueue();
     workflowRunsQueueMock = createMockQueue();
@@ -386,6 +390,110 @@ describe("@formbricks/jobs runtime", () => {
 
     await runtime.close();
     expect(workflowRunsWorker.close).toHaveBeenCalledTimes(1);
+  });
+
+  describe("worker liveness (ENG-8220)", () => {
+    const workflowRunsWorkerEvents = () => {
+      const index = mockWorkerConstructor.mock.calls.findIndex(
+        ([queueName]) => queueName === WORKFLOW_RUNS_QUEUE_NAME
+      );
+      return new Map<string, (...args: unknown[]) => void>(
+        workerMocks[index].on.mock.calls.map(([event, handler]) => [event, handler])
+      );
+    };
+
+    test("every completed or failed job reports its worker's queue to the host, never the job", async () => {
+      const onJobFinished = vi.fn();
+      const runtime = await startJobsRuntime({
+        redisUrl: "redis://localhost:6379",
+        workerEventHooks: { onJobFinished },
+      });
+      const events = workflowRunsWorkerEvents();
+
+      events.get("completed")?.({
+        id: "job-1",
+        name: JOB_NAMES.workflowRun,
+        queueName: WORKFLOW_RUNS_QUEUE_NAME,
+      });
+      // A failed job can arrive without its job (removed past the stalled limit): the queue still counts.
+      events.get("failed")?.(undefined, new Error("boom"));
+
+      expect(onJobFinished.mock.calls).toEqual([[WORKFLOW_RUNS_QUEUE_NAME], [WORKFLOW_RUNS_QUEUE_NAME]]);
+
+      await runtime.close();
+    });
+
+    test("a stalled job is reported to the host and logged with its id, name and queue", async () => {
+      const onJobStalled = vi.fn();
+      const getJob = vi.fn().mockResolvedValue({ name: JOB_NAMES.workflowRun });
+      Object.assign(workflowRunsQueueMock, { getJob });
+      const runtime = await startJobsRuntime({
+        redisUrl: "redis://localhost:6379",
+        workerEventHooks: { onJobStalled },
+      });
+
+      workflowRunsWorkerEvents().get("stalled")?.("job-7", "active");
+
+      expect(onJobStalled).toHaveBeenCalledWith(WORKFLOW_RUNS_QUEUE_NAME);
+      expect(getJob).toHaveBeenCalledWith("job-7");
+      await vi.waitFor(() => {
+        expect(mockLogger.warn).toHaveBeenCalledWith(
+          {
+            jobId: "job-7",
+            jobName: JOB_NAMES.workflowRun,
+            queueName: WORKFLOW_RUNS_QUEUE_NAME,
+            workerNumber: 1,
+          },
+          "BullMQ job stalled"
+        );
+      });
+
+      await runtime.close();
+    });
+
+    test("a stalled job whose name can't be read is still logged", async () => {
+      Object.assign(workflowRunsQueueMock, {
+        getJob: vi.fn().mockRejectedValue(new Error("Connection is closed.")),
+      });
+      const runtime = await startJobsRuntime({ redisUrl: "redis://localhost:6379" });
+
+      workflowRunsWorkerEvents().get("stalled")?.("job-8", "active");
+
+      await vi.waitFor(() => {
+        expect(mockLogger.warn).toHaveBeenCalledWith(
+          { jobId: "job-8", jobName: undefined, queueName: WORKFLOW_RUNS_QUEUE_NAME, workerNumber: 1 },
+          "BullMQ job stalled"
+        );
+      });
+
+      await runtime.close();
+    });
+
+    test("a hook that throws never reaches the worker", async () => {
+      const throwing = vi.fn(() => {
+        throw new Error("exporter down");
+      });
+      Object.assign(workflowRunsQueueMock, { getJob: vi.fn().mockResolvedValue(null) });
+      const runtime = await startJobsRuntime({
+        redisUrl: "redis://localhost:6379",
+        workerEventHooks: { onJobFinished: throwing, onJobStalled: throwing },
+      });
+      const events = workflowRunsWorkerEvents();
+      // Each listener must exist, or the calls below would pass without reaching a hook.
+      const listener = (event: string) => {
+        const handler = events.get(event);
+        if (!handler) throw new Error(`no "${event}" listener`);
+        return handler;
+      };
+
+      expect(() => listener("completed")({ id: "job-1", name: JOB_NAMES.workflowRun })).not.toThrow();
+      expect(() => listener("failed")(undefined, new Error("boom"))).not.toThrow();
+      expect(() => listener("stalled")("job-1", "active")).not.toThrow();
+      // The hooks did run, and threw.
+      expect(throwing).toHaveBeenCalledTimes(3);
+
+      await runtime.close();
+    });
   });
 
   test("rejects invalid runtime tuning values", async () => {

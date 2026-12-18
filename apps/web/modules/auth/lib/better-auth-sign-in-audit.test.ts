@@ -209,18 +209,29 @@ describe("recordCompletedSignIn (signedIn success audit)", () => {
     expect(finalizeSuccessfulSignIn).not.toHaveBeenCalled();
   });
 
-  test("never throws when sign-in tracking fails", async () => {
-    vi.mocked(finalizeSuccessfulSignIn).mockRejectedValueOnce(new Error("db down"));
+  test("never throws when sign-in tracking fails, and logs the error's name and frames but not its message", async () => {
+    vi.mocked(finalizeSuccessfulSignIn).mockRejectedValueOnce(new Error("db down at ada@example.com"));
 
     await expect(recordCompletedSignIn("/sign-in/email", newSession)).resolves.toBeUndefined();
     expect(queueAuditEventBackground).toHaveBeenCalled();
+    // Exactly these fields (ENG-7465): a raw `err` beside them would carry the message.
+    expect(contextLoggerMock.error).toHaveBeenCalledWith(
+      { errName: "Error", errStack: expect.stringMatching(/^\s+at /) },
+      "Failed to record successful sign-in (lastLoginAt / analytics)"
+    );
+    expect(JSON.stringify(contextLoggerMock.error.mock.calls)).not.toContain("ada@example.com");
   });
 
   test("never throws when the audit queue fails, and still records the sign-in", async () => {
-    vi.mocked(queueAuditEventBackground).mockRejectedValueOnce(new Error("redis down"));
+    vi.mocked(queueAuditEventBackground).mockRejectedValueOnce(new Error("redis down at ada@example.com"));
 
     await expect(recordCompletedSignIn("/sign-in/email", newSession)).resolves.toBeUndefined();
     expect(finalizeSuccessfulSignIn).toHaveBeenCalled();
+    expect(contextLoggerMock.error).toHaveBeenCalledWith(
+      { errName: "Error", errStack: expect.stringMatching(/^\s+at /) },
+      "Failed to queue signedIn audit event"
+    );
+    expect(JSON.stringify(contextLoggerMock.error.mock.calls)).not.toContain("ada@example.com");
   });
 });
 
@@ -301,22 +312,24 @@ describe("signInAuditPlugin — a real SSO callback that ends in a redirect (ENG
 
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
-      const url = input instanceof Request ? input.url : String(input);
-      if (url.startsWith(`${IDP}/token`)) {
-        return Response.json({ access_token: "access", token_type: "Bearer", expires_in: 3600 });
-      }
-      if (url.startsWith(`${IDP}/userinfo`)) {
-        // A plain OAuth provider (no discovery): the account subject is `id`, not OIDC's `sub`.
-        return Response.json({
-          id: "idp-user-1",
-          email: "ada@example.com",
-          name: "Ada",
-          email_verified: true,
-        });
-      }
-      throw new Error(`unexpected fetch ${url}`);
-    });
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) =>
+      Promise.try(() => {
+        const url = input instanceof Request ? input.url : String(input);
+        if (url.startsWith(`${IDP}/token`)) {
+          return Response.json({ access_token: "access", token_type: "Bearer", expires_in: 3600 });
+        }
+        if (url.startsWith(`${IDP}/userinfo`)) {
+          // A plain OAuth provider (no discovery): the account subject is `id`, not OIDC's `sub`.
+          return Response.json({
+            id: "idp-user-1",
+            email: "ada@example.com",
+            name: "Ada",
+            email_verified: true,
+          });
+        }
+        throw new Error(`unexpected fetch ${url}`);
+      })
+    );
   });
 
   afterEach(() => {

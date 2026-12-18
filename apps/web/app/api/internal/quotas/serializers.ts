@@ -1,4 +1,5 @@
 import type { TSurveyQuota, TSurveyQuotaLogic } from "@formbricks/types/quota";
+import { getQuotaInput } from "@/modules/ee/quotas/lib/helpers";
 
 /** A survey quota, as the survey editor's quota card lists and edits it. */
 export type TQuotaResource = {
@@ -14,13 +15,7 @@ export type TQuotaResource = {
 
 export const serializeQuota = (quota: TSurveyQuota): TQuotaResource => ({
   id: quota.id,
-  surveyId: quota.surveyId,
-  name: quota.name,
-  limit: quota.limit,
-  logic: quota.logic,
-  action: quota.action,
-  endingCardId: quota.endingCardId,
-  countPartialSubmissions: quota.countPartialSubmissions,
+  ...getQuotaInput(quota),
 });
 
 /** How many responses a quota has screened in, which its new limit may not go below. */

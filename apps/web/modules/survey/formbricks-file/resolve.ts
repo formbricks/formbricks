@@ -9,12 +9,12 @@ import { isPlainObject } from "@/app/api/v3/surveys/guards";
 import { normalizeV3SurveyWriteLanguageCode } from "@/app/api/v3/surveys/language";
 import { collectV3TargetingAttributeKeys } from "@/app/api/v3/surveys/targeting-references";
 import { MAX_ATTRIBUTE_CLASSES_PER_ENVIRONMENT } from "@/lib/constants";
+import { whereAttributeKeysOfDirectory } from "@/lib/contacts/attribute-key-scope";
 import { escapeLikePattern } from "@/lib/utils/like-pattern";
 import {
   RESERVED_FUTURE_DEFAULT_ATTRIBUTE_KEY_VALIDATION_MESSAGE,
   isReservedFutureDefaultAttributeKey,
 } from "@/modules/ee/contacts/lib/attribute-key-policy";
-import { whereAttributeKeysOfDirectory } from "@/modules/ee/contacts/lib/attribute-key-scope";
 import {
   CONTACT_DIRECTORY_MISSING_MESSAGE,
   getWorkspaceContactDirectory,

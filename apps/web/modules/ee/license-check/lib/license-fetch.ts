@@ -7,7 +7,12 @@ import { E2E_TESTING } from "@/lib/constants";
 import { env } from "@/lib/env";
 import { getInstanceId } from "@/lib/instance";
 import { type TProxiedRequestInit, proxyDispatcher } from "@/lib/proxy-dispatcher";
-import type { TEnterpriseLicenseDetails } from "@/modules/ee/license-check/types/enterprise-license";
+import {
+  type TEnterpriseLicenseDetails,
+  ZEnterpriseLicenseDetails,
+  ZLicensePlan,
+} from "@/modules/ee/license-check/types/enterprise-license";
+import { getDevelopmentKey } from "./development-key";
 import { CONFIG, LicenseApiError, getCacheKeys } from "./license-config";
 
 // Fetching the license from the license server: the HTTP check with its retries, and the Redis-cached,
@@ -21,31 +26,12 @@ import { CONFIG, LicenseApiError, getCacheKeys } from "./license-config";
 type TCachedFetchResult = { value: TEnterpriseLicenseDetails | null };
 
 // Validation schemas
-const LicenseFeaturesSchema = z.object({
-  isMultiOrgEnabled: z.boolean(),
-  workspaces: z.number().nullable(),
-  twoFactorAuth: z.boolean(),
-  sso: z.boolean(),
-  whitelabel: z.boolean(),
-  removeBranding: z.boolean(),
-  contacts: z.boolean(),
-  aiSmartTools: z.boolean(),
-  saml: z.boolean(),
-  spamProtection: z.boolean(),
-  auditLogs: z.boolean(),
-  accessControl: z.boolean(),
-  quotas: z.boolean(),
-  feedbackDirectories: z.boolean().default(false),
-  dashboards: z.boolean().default(false),
-  workflows: z.boolean().default(false),
-  dataRetention: z.boolean().default(false),
-  // A licence server that predates the flag omits it, which keeps Creatives off (ENG-6602).
-  creatives: z.boolean().default(false),
-});
-
-const LicenseDetailsSchema = z.object({
-  status: z.enum(["active", "expired"]),
-  features: LicenseFeaturesSchema,
+const LicenseDetailsSchema = ZEnterpriseLicenseDetails.extend({
+  // Development grants have a separate, build-gated parser.
+  purpose: z.literal("customer").optional(),
+  // ADR 0104: `lite` or `pro` marks a self-serve key. A missing or unknown value reads as no plan (a
+  // contract) instead of failing validation and taking the license down with it.
+  plan: ZLicensePlan.optional().catch(undefined),
 });
 
 const LICENSE_FETCH_LOCK_TTL_MS = 90 * 1000; // 90s lock so only one process fetches when cache is cold
@@ -86,8 +72,107 @@ const getCachedLicense = async (): Promise<TEnterpriseLicenseDetails | null | un
 // API functions
 let fetchLicensePromise: Promise<TEnterpriseLicenseDetails | null> | null = null;
 
-const fetchLicenseFromServerInternal = async (retryCount = 0): Promise<TEnterpriseLicenseDetails | null> => {
-  if (!env.ENTERPRISE_LICENSE_KEY) return null;
+type TLicenseRequestPayload = {
+  licenseKey: string;
+  usage: { responseCount: number };
+  instanceId?: string;
+};
+
+// Loads the instance id and this year's response count once per refresh. The count is
+// instance-wide and can take seconds on large instances, so retries must not repeat it.
+const loadLicenseRequestPayload = async (licenseKey: string): Promise<TLicenseRequestPayload | null> => {
+  const now = new Date();
+  const startOfYear = new Date(now.getFullYear(), 0, 1);
+  // first millisecond of next year => current year is fully included
+  const startOfNextYear = new Date(now.getFullYear() + 1, 0, 1);
+
+  const startTime = Date.now();
+  const [instanceId, responseCount] = await Promise.all([
+    // Compatibility for the legacy shared customer key during CI rollout only.
+    // Development keys take a separate path that always requires the instance ID.
+    E2E_TESTING ? null : getInstanceId(),
+    prisma.response.count({
+      where: {
+        createdAt: {
+          gte: startOfYear,
+          lt: startOfNextYear,
+        },
+      },
+    }),
+  ]);
+  const duration = Date.now() - startTime;
+
+  if (duration > 1000) {
+    logger.warn({ duration, responseCount }, "Slow license check prerequisite data fetching (DB count)");
+  }
+
+  // No organization exists, cannot perform license check
+  // (skip this check during E2E tests as we intentionally use null)
+  if (!E2E_TESTING && !instanceId) return null;
+
+  const payload: TLicenseRequestPayload = {
+    licenseKey,
+    usage: { responseCount },
+  };
+
+  if (instanceId) {
+    payload.instanceId = instanceId;
+  }
+
+  return payload;
+};
+
+// Calls the license server, retrying 429/502/503/504 with exponential backoff.
+// Every attempt sends the same payload.
+const requestLicenseFromServer = async (
+  payload: TLicenseRequestPayload,
+  retryCount = 0
+): Promise<TEnterpriseLicenseDetails | null> => {
+  const res = await fetch(CONFIG.API.ENDPOINT, {
+    body: JSON.stringify(payload),
+    dispatcher: proxyDispatcher,
+    headers: { "Content-Type": "application/json" },
+    method: "POST",
+    signal: AbortSignal.timeout(CONFIG.API.TIMEOUT_MS),
+  } as TProxiedRequestInit);
+
+  if (res.ok) {
+    const responseJson = (await res.json()) as { data: unknown };
+    const licenseDetails = validateLicenseDetails(responseJson.data);
+
+    logger.debug(
+      {
+        status: licenseDetails.status,
+        instanceId: payload.instanceId ?? "not-set",
+        responseCount: payload.usage.responseCount,
+        timestamp: new Date().toISOString(),
+      },
+      "License check API response received"
+    );
+
+    return licenseDetails;
+  }
+
+  const error = new LicenseApiError(`License check API responded with status: ${res.status}`, res.status);
+  trackApiError(error);
+
+  // Retry on specific status codes
+  if (retryCount < CONFIG.CACHE.MAX_RETRIES && [429, 502, 503, 504].includes(res.status)) {
+    await sleep(CONFIG.CACHE.RETRY_DELAY_MS * Math.pow(2, retryCount));
+    return requestLicenseFromServer(payload, retryCount + 1);
+  }
+
+  // 400 = invalid license key, 403 = license bound to another instance.
+  // Propagate both so callers can distinguish them from unreachable.
+  if (res.status === 400 || res.status === 403) {
+    throw error;
+  }
+
+  return null;
+};
+
+const fetchLicenseFromServerInternal = async (): Promise<TEnterpriseLicenseDetails | null> => {
+  if (!env.ENTERPRISE_LICENSE_KEY || getDevelopmentKey()) return null;
 
   // Skip license checks during build time
   if (process.env.NEXT_PHASE === "phase-production-build") {
@@ -95,85 +180,10 @@ const fetchLicenseFromServerInternal = async (retryCount = 0): Promise<TEnterpri
   }
 
   try {
-    const now = new Date();
-    const startOfYear = new Date(now.getFullYear(), 0, 1);
-    // first millisecond of next year => current year is fully included
-    const startOfNextYear = new Date(now.getFullYear() + 1, 0, 1);
+    const payload = await loadLicenseRequestPayload(env.ENTERPRISE_LICENSE_KEY);
+    if (!payload) return null;
 
-    const startTime = Date.now();
-    const [instanceId, responseCount] = await Promise.all([
-      // Skip instance ID during E2E tests to avoid license key conflicts
-      // as the instance ID changes with each test run
-      E2E_TESTING ? null : getInstanceId(),
-      prisma.response.count({
-        where: {
-          createdAt: {
-            gte: startOfYear,
-            lt: startOfNextYear,
-          },
-        },
-      }),
-    ]);
-    const duration = Date.now() - startTime;
-
-    if (duration > 1000) {
-      logger.warn({ duration, responseCount }, "Slow license check prerequisite data fetching (DB count)");
-    }
-
-    // No organization exists, cannot perform license check
-    // (skip this check during E2E tests as we intentionally use null)
-    if (!E2E_TESTING && !instanceId) return null;
-
-    const payload: Record<string, unknown> = {
-      licenseKey: env.ENTERPRISE_LICENSE_KEY,
-      usage: { responseCount },
-    };
-
-    if (instanceId) {
-      payload.instanceId = instanceId;
-    }
-
-    const res = await fetch(CONFIG.API.ENDPOINT, {
-      body: JSON.stringify(payload),
-      dispatcher: proxyDispatcher,
-      headers: { "Content-Type": "application/json" },
-      method: "POST",
-      signal: AbortSignal.timeout(CONFIG.API.TIMEOUT_MS),
-    } as TProxiedRequestInit);
-
-    if (res.ok) {
-      const responseJson = (await res.json()) as { data: unknown };
-      const licenseDetails = validateLicenseDetails(responseJson.data);
-
-      logger.debug(
-        {
-          status: licenseDetails.status,
-          instanceId: instanceId ?? "not-set",
-          responseCount,
-          timestamp: new Date().toISOString(),
-        },
-        "License check API response received"
-      );
-
-      return licenseDetails;
-    }
-
-    const error = new LicenseApiError(`License check API responded with status: ${res.status}`, res.status);
-    trackApiError(error);
-
-    // Retry on specific status codes
-    if (retryCount < CONFIG.CACHE.MAX_RETRIES && [429, 502, 503, 504].includes(res.status)) {
-      await sleep(CONFIG.CACHE.RETRY_DELAY_MS * Math.pow(2, retryCount));
-      return fetchLicenseFromServerInternal(retryCount + 1);
-    }
-
-    // 400 = invalid license key, 403 = license bound to another instance.
-    // Propagate both so callers can distinguish them from unreachable.
-    if (res.status === 400 || res.status === 403) {
-      throw error;
-    }
-
-    return null;
+    return await requestLicenseFromServer(payload);
   } catch (error) {
     if (error instanceof LicenseApiError) {
       throw error;
@@ -190,7 +200,7 @@ const fetchLicenseFromServerInternal = async (retryCount = 0): Promise<TEnterpri
 };
 
 export const fetchLicense = async (): Promise<TEnterpriseLicenseDetails | null> => {
-  if (!env.ENTERPRISE_LICENSE_KEY) return null;
+  if (!env.ENTERPRISE_LICENSE_KEY || getDevelopmentKey()) return null;
 
   // Skip license checks during build time - check before cache access
   if (process.env.NEXT_PHASE === "phase-production-build") {

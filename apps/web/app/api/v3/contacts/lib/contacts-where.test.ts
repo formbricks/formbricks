@@ -99,6 +99,20 @@ describe("buildAttributeFilterCondition — date", () => {
   });
 });
 
+describe("buildAttributeFilterCondition — outside the parsed shape", () => {
+  // The query parser never produces these; the builder refuses them rather than filtering on nothing.
+  test("throws on a date operator it does not know", () => {
+    expect(() => buildAttributeFilterCondition(date("contains"))).toThrow(
+      "Unhandled attribute filter operator"
+    );
+  });
+
+  test("throws on a data type it does not know", () => {
+    const filter = { ...str("isSet", []), dataType: "boolean" } as unknown as TV3ContactAttributeFilter;
+    expect(() => buildAttributeFilterCondition(filter)).toThrow("Unhandled attribute data type");
+  });
+});
+
 describe("buildV3ContactsWhere", () => {
   // A contact is the directory's whichever linked workspace created it; the contact's own
   // `workspaceId` is never the filter.
@@ -146,6 +160,7 @@ describe("keyset helpers", () => {
   test("newest-first walks backwards on (createdAt, id)", () => {
     expect(buildV3ContactsOrderBy("-createdAt")).toEqual([{ createdAt: "desc" }, { id: "desc" }]);
     expect(buildV3ContactsCursorWhere(cursor, "-createdAt")).toEqual({
+      createdAt: { lte: at },
       OR: [{ createdAt: { lt: at } }, { createdAt: at, id: { lt: cursor.id } }],
     });
   });
@@ -153,6 +168,7 @@ describe("keyset helpers", () => {
   test("oldest-first walks forwards on (createdAt, id)", () => {
     expect(buildV3ContactsOrderBy("createdAt")).toEqual([{ createdAt: "asc" }, { id: "asc" }]);
     expect(buildV3ContactsCursorWhere(cursor, "createdAt")).toEqual({
+      createdAt: { gte: at },
       OR: [{ createdAt: { gt: at } }, { createdAt: at, id: { gt: cursor.id } }],
     });
   });

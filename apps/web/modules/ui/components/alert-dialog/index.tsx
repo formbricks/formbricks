@@ -17,7 +17,7 @@ interface AlertDialogProps {
   readonly mainText: string;
   readonly confirmBtnLabel: string;
   readonly declineBtnLabel?: string;
-  readonly declineBtnVariant?: "destructive" | "ghost" | "outline";
+  readonly declineBtnVariant?: "destructive" | "secondary";
   readonly onDecline?: () => void;
   readonly onConfirm?: () => void;
 }
@@ -30,7 +30,7 @@ export const AlertDialog = ({
   declineBtnLabel,
   onDecline,
   confirmBtnLabel,
-  declineBtnVariant = "ghost",
+  declineBtnVariant = "secondary",
   onConfirm,
 }: AlertDialogProps) => {
   return (

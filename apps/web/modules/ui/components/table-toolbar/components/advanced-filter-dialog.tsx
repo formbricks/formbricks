@@ -179,10 +179,9 @@ export const AdvancedFilterDialog = ({
         />
       );
     },
-    showWhenLabel: false,
     leftOperandPlaceholder: t("common.table_toolbar.select_property"),
     operatorPlaceholder: t("common.table_toolbar.select_operator"),
-    wideLeftOperandDropdown: true,
+    leftOperandSearchPlaceholder: t("common.search_fields"),
     formatLeftOperandValue: (condition) => condition.leftOperand.value,
   };
 
@@ -247,14 +246,19 @@ export const AdvancedFilterDialog = ({
         </DialogHeader>
         {/* The body scrolls, so it clips: a 4px margin it pads back keeps the controls' focus rings whole. */}
         <DialogBody className="-m-1 space-y-3 p-1">
-          <ConditionsEditor conditions={group} config={config} callbacks={callbacks} isConnectorLocked />
-          {/* Lined up under the rules' first field: past the 40px connector slot and its 8px gap, which
-              only exists once there is an "and" to show. */}
+          <ConditionsEditor
+            conditions={group}
+            config={config}
+            callbacks={callbacks}
+            isConnectorLocked
+            lead="where"
+          />
+          {/* Lined up under the rules' first field: past the 4rem "Where" column and its 0.5rem gap. */}
           <Button
             type="button"
             variant="secondary"
             size="sm"
-            className={group.conditions.length > 1 ? "ml-12" : undefined}
+            className="ml-18"
             onClick={() => updateConditions((conditions) => [...conditions, emptyCondition()])}>
             <PlusIcon />
             {t("common.add_filter")}

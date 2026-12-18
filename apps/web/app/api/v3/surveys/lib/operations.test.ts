@@ -28,6 +28,7 @@ import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { previewCustomCss } from "@/modules/custom-css/lib/service";
 import { SurveyLinkedCreativesError } from "@/modules/ee/creatives/lib/linked-creatives";
+import { SurveyPurgingError } from "@/modules/survey/archive/lib/survey-purging-error";
 import { archiveSurvey, deleteSurvey, restoreSurvey } from "@/modules/survey/lib/surveys";
 import { getSurveyCount, getWorkspaceSurveyCount } from "@/modules/survey/list/lib/survey";
 import { getSurveyListPage } from "@/modules/survey/list/lib/survey-page";
@@ -1888,6 +1889,25 @@ describe("restoreV3Survey", () => {
     expect((await response.json()).data).toEqual({ id: "survey_1", status: "paused", archivedAt: null });
   });
 
+  test("refuses a survey that is being purged with a 403 that says why", async () => {
+    vi.mocked(restoreSurvey).mockRejectedValueOnce(new SurveyPurgingError());
+    const auditLog = {} as TV3AuditLog;
+
+    const response = await restoreV3Survey({
+      surveyId: "survey_1",
+      authentication,
+      requestId,
+      instance,
+      auditLog,
+    });
+
+    expect(response.status).toBe(403);
+    const body = await response.json();
+    expect(body.code).toBe("forbidden");
+    expect(body.detail).toBe("This survey is being permanently deleted and can't be restored.");
+    expect(auditLog.newObject).toBeUndefined();
+  });
+
   test("maps missing resource and database failures", async () => {
     vi.mocked(restoreSurvey).mockRejectedValueOnce(new ResourceNotFoundError("Survey", "survey_1"));
     expect(
@@ -2007,63 +2027,139 @@ describe("validateV3Survey", () => {
     const actualPrepare = await vi.importActual<typeof import("../prepare")>("../prepare");
     vi.mocked(prepareV3SurveyCreateInput).mockImplementation(actualPrepare.prepareV3SurveyCreateInput);
 
-    const cases = [
-      {
-        elements: [
-          {
-            id: "duplicate_choices",
-            type: "multipleChoiceSingle",
-            headline: { "en-US": "Pick one" },
-            required: false,
-            choices: [
-              { id: "c1", label: { "en-US": "Same" } },
-              { id: "c2", label: { "en-US": "Same" } },
-            ],
-          },
-        ],
-        expected: {
+    const response = await validateV3Survey({
+      body: {
+        operation: "create",
+        data: {
+          ...createBody,
+          blocks: [
+            {
+              ...createBody.blocks[0],
+              elements: [
+                {
+                  id: "duplicate_choices",
+                  type: "multipleChoiceSingle",
+                  headline: { "en-US": "Pick one" },
+                  required: false,
+                  choices: [
+                    { id: "c1", label: { "en-US": "Same" } },
+                    { id: "c2", label: { "en-US": "Same" } },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      },
+      authentication,
+      requestId,
+      instance,
+    });
+
+    expect(response.status).toBe(200);
+    expect((await readJson(response)).data).toEqual({
+      valid: false,
+      operation: "create",
+      // No `code`: the write schema reports it through the refinement, as create's 422 does.
+      invalid_params: [
+        {
           name: "blocks.0.elements.0.choices",
           reason: "Element 1 in block 1 has duplicate choice labels for the following languages:",
         },
-      },
-      {
-        elements: [
-          {
-            id: "tel_cta",
-            type: "cta",
-            headline: { "en-US": "Call us" },
-            required: false,
-            buttonExternal: true,
-            buttonUrl: "tel:+123456789",
-            ctaButtonLabel: { "en-US": "Call" },
-          },
-        ],
-        expected: {
-          name: "blocks.0.elements.0.buttonUrl",
-          reason: "Element 1 in block 1: URL must start with https:// or mailto:",
-        },
-      },
-    ];
+      ],
+    });
+  });
 
-    for (const { elements, expected } of cases) {
-      const response = await validateV3Survey({
-        body: {
-          operation: "create",
-          data: { ...createBody, blocks: [{ ...createBody.blocks[0], elements }] },
-        },
-        authentication,
-        requestId,
-        instance,
-      });
+  // ENG-2586: validate and create accept the same supported schemes and refuse the same malformed
+  // CTA button URLs, with the document check naming the field the same way.
+  test.each([
+    "https://example.com",
+    "http://example.com/docs",
+    "mailto:support@example.com",
+    "tel:+123456789",
+  ])("reports a create document with the formatted CTA buttonUrl %s valid", async (buttonUrl) => {
+    const actualPrepare = await vi.importActual<typeof import("../prepare")>("../prepare");
+    vi.mocked(prepareV3SurveyCreateInput).mockImplementation(actualPrepare.prepareV3SurveyCreateInput);
 
-      expect(response.status).toBe(200);
-      expect((await readJson(response)).data).toEqual({
-        valid: false,
+    const response = await validateV3Survey({
+      body: {
         operation: "create",
-        // No `code`: the write schema reports both through the refinement, as create's 422 does.
-        invalid_params: [expected],
-      });
-    }
+        data: {
+          ...createBody,
+          blocks: [
+            {
+              ...createBody.blocks[0],
+              elements: [
+                {
+                  id: "cta",
+                  type: "cta",
+                  headline: { "en-US": "Continue" },
+                  required: false,
+                  buttonExternal: true,
+                  buttonUrl,
+                  ctaButtonLabel: { "en-US": "Open" },
+                },
+              ],
+            },
+          ],
+        },
+      },
+      authentication,
+      requestId,
+      instance,
+    });
+
+    expect(response.status).toBe(200);
+    expect((await readJson(response)).data).toMatchObject({
+      valid: true,
+      operation: "create",
+      invalid_params: [],
+    });
+  });
+
+  test("reports a malformed CTA buttonUrl in create validation", async () => {
+    const actualPrepare = await vi.importActual<typeof import("../prepare")>("../prepare");
+    vi.mocked(prepareV3SurveyCreateInput).mockImplementation(actualPrepare.prepareV3SurveyCreateInput);
+
+    const response = await validateV3Survey({
+      body: {
+        operation: "create",
+        data: {
+          ...createBody,
+          blocks: [
+            {
+              ...createBody.blocks[0],
+              elements: [
+                {
+                  id: "cta",
+                  type: "cta",
+                  headline: { "en-US": "Continue" },
+                  required: false,
+                  buttonExternal: true,
+                  buttonUrl: "tel:call-us",
+                  ctaButtonLabel: { "en-US": "Open" },
+                },
+              ],
+            },
+          ],
+        },
+      },
+      authentication,
+      requestId,
+      instance,
+    });
+
+    expect(response.status).toBe(200);
+    expect((await readJson(response)).data).toEqual({
+      valid: false,
+      operation: "create",
+      invalid_params: [
+        {
+          name: "blocks.0.elements.0.buttonUrl",
+          reason: "tel: link must include a valid phone number",
+        },
+      ],
+    });
   });
 
   test("still reports a create document the create accepts as valid", async () => {
@@ -2255,6 +2351,44 @@ describe("editV3SurveyBlocksResponse", () => {
     expect(vi.mocked(patchV3Survey).mock.calls[0][1]).toMatchObject({ unlockedOptionTexts });
   });
 
+  test("remaps a CTA buttonUrl rejection into the op that produced the block", async () => {
+    vi.mocked(patchV3Survey).mockRejectedValue(
+      new V3SurveyReferenceValidationError([
+        {
+          name: "blocks.0.elements.0.buttonUrl",
+          reason: "tel: link must include a valid phone number",
+        },
+      ])
+    );
+    const replacement = {
+      id: "blk_a",
+      name: "A",
+      elements: [
+        {
+          id: "cta1",
+          type: "cta",
+          headline: { "en-US": "Call" },
+          required: false,
+          buttonExternal: true,
+          buttonUrl: "tel:call-us",
+          ctaButtonLabel: { "en-US": "Call" },
+        },
+      ],
+    };
+
+    const response = await call({ ops: [{ op: "update", id: "blk_a", block: replacement }] });
+
+    expect(response.status).toBe(422);
+    expect(await readJson(response)).toMatchObject({
+      invalid_params: [
+        {
+          name: "ops.0.block.elements.0.buttonUrl",
+          reason: "tel: link must include a valid phone number",
+        },
+      ],
+    });
+  });
+
   test("generates an id for an inserted block that omits one, like create does", async () => {
     // Every block id a caller has seen is server-generated, so omitting it on insert is the natural
     // assumption — and create already mints one. Requiring it here was an inconsistency.
@@ -2267,6 +2401,47 @@ describe("editV3SurveyBlocksResponse", () => {
     expect(inserted.name).toBe("No id");
     expect(inserted.id).toMatch(/^[0-9a-z]+$/);
     expect(inserted.id.length).toBeGreaterThan(8);
+  });
+
+  test("generates every id an inserted block leaves out, down to its conditions (ENG-7264)", async () => {
+    await call({
+      ops: [
+        {
+          op: "insert",
+          position: { type: "end" },
+          block: {
+            name: "No ids",
+            elements: [
+              {
+                type: "multipleChoiceSingle",
+                headline: { "en-US": "Pick" },
+                required: true,
+                choices: [{ label: { "en-US": "Yes" } }],
+              },
+            ],
+            logic: [
+              {
+                conditions: { connector: "and", conditions: [] },
+                actions: [{ objective: "markLowQuality" }],
+              },
+            ],
+          },
+        },
+      ],
+    });
+
+    const [, input] = vi.mocked(patchV3Survey).mock.calls[0];
+    const inserted = (input as { blocks: unknown[] }).blocks.at(-1);
+    expect(inserted).toMatchObject({
+      elements: [{ id: expect.stringMatching(/^[0-9a-z]+$/), choices: [{ id: expect.any(String) }] }],
+      logic: [
+        {
+          id: expect.any(String),
+          conditions: { id: expect.any(String) },
+          actions: [{ id: expect.any(String) }],
+        },
+      ],
+    });
   });
 
   test("keeps an explicit id so a later op can anchor after the new block", async () => {

@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
 import { SAME_ORIGIN_HEADERS } from "@/app/api/v3/lib/test-utils";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
@@ -7,6 +7,8 @@ import { POST } from "./route";
 
 const mocks = vi.hoisted(() => ({
   constants: { IS_FORMBRICKS_CLOUD: false },
+  env: { ENVIRONMENT: "staging", ENTERPRISE_LICENSE_KEY: "" },
+  getInstanceId: vi.fn(),
   can: vi.fn(),
   getSession: vi.fn(),
   getOrganizationIdFromWorkspaceId: vi.fn(),
@@ -24,6 +26,19 @@ vi.mock("@/lib/constants", async (importOriginal) => ({
     return mocks.constants.IS_FORMBRICKS_CLOUD;
   },
 }));
+vi.mock("@/lib/env", async (importOriginal) => {
+  const { env } = await importOriginal<typeof import("@/lib/env")>();
+  return {
+    env: {
+      ...env,
+      ENVIRONMENT: "staging",
+      get ENTERPRISE_LICENSE_KEY() {
+        return mocks.env.ENTERPRISE_LICENSE_KEY;
+      },
+    },
+  };
+});
+vi.mock("@/lib/instance", () => ({ getInstanceId: mocks.getInstanceId }));
 vi.mock("@/lib/authorization", () => ({ can: mocks.can }));
 vi.mock("@/lib/utils/helper", () => ({
   getOrganizationIdFromWorkspaceId: mocks.getOrganizationIdFromWorkspaceId,
@@ -96,6 +111,55 @@ describe("POST /api/internal/license-checks", () => {
     });
     expect(mocks.clearLicenseCache).toHaveBeenCalled();
     expect(mocks.cacheSet).toHaveBeenCalledWith("license-key", { value: { status: "active" } }, 2);
+  });
+
+  describe("with a development key", () => {
+    const request = vi.fn();
+
+    beforeEach(() => {
+      vi.stubGlobal("FORMBRICKS_DEVELOPMENT_LICENSES", true);
+      vi.stubGlobal("fetch", request);
+      mocks.env.ENTERPRISE_LICENSE_KEY = "dev_" + "a".repeat(64);
+      mocks.getInstanceId.mockResolvedValue("1".repeat(64));
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      mocks.env.ENTERPRISE_LICENSE_KEY = "";
+    });
+
+    test("a member still cannot recheck or contact staging", async () => {
+      mocks.can.mockResolvedValue(false);
+      expect((await recheck()).status).toBe(403);
+      expect(request).not.toHaveBeenCalled();
+    });
+
+    test("a manager's recheck invalidates the grant read from a separate server module", async () => {
+      request
+        .mockResolvedValueOnce(
+          Response.json({
+            data: {
+              status: "active",
+              purpose: "development",
+              featureAccess: "all",
+              expiresAt: new Date(Date.now() + 3600000).toISOString(),
+            },
+          })
+        )
+        .mockResolvedValueOnce(new Response(null, { status: 400 }));
+      vi.resetModules();
+      const { getEnterpriseLicense } = await vi.importActual<
+        typeof import("@/modules/ee/license-check/lib/license")
+      >("@/modules/ee/license-check/lib/license");
+      expect((await getEnterpriseLicense()).active).toBe(true);
+      const response = await recheck();
+      expect(response.status).toBe(200);
+      expect((await response.json()).data).toEqual({ active: false, status: "invalid_license" });
+      expect((await getEnterpriseLicense()).active).toBe(false);
+      expect(request).toHaveBeenCalledTimes(2);
+      expect(mocks.cacheSet).not.toHaveBeenCalled();
+      expect(mocks.clearLicenseCache).not.toHaveBeenCalled();
+    });
   });
 
   test("caches a failed fetch as null for the shorter window", async () => {

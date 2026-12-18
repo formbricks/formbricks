@@ -8,6 +8,7 @@ import {
   submitSignupForm,
   uniqueEmail,
 } from "./utils/auth-forms";
+import { clickUntilVisible } from "./utils/click-until";
 import { activateSurvey, createSurveyFromScratch } from "./utils/helper";
 import { waitForEmailLink } from "./utils/mailbox";
 
@@ -70,13 +71,43 @@ test.describe("First run", () => {
         .toBe(true);
     });
 
+    await test.step("the login form keeps what is typed in Password there", async () => {
+      // ENG-7925. Email used to be focused on a 100 ms timer; whoever reached Password first, a fast
+      // typist, a password manager or `login()`, had focus pulled back and the password appended to the
+      // email. A page clock holds any such timer until Password has the text, so the race goes the bad
+      // way on every run rather than only on a loaded runner. Its own context keeps the clock out of the
+      // rest of the journey.
+      const context = await browser.newContext();
+      try {
+        const loginPage = await context.newPage();
+        const emailField = loginPage.getByPlaceholder("work@email.com");
+        const passwordField = loginPage.getByPlaceholder("*******");
+        await loginPage.clock.install();
+        await loginPage.goto("/auth/login");
+        await loginPage.waitForLoadState("load");
+        await loginPage.clock.pauseAt(Date.now() + 60_000);
+        await clickUntilVisible(loginPage.getByRole("button", { name: "Log in with email" }), emailField);
+
+        await emailField.fill(email);
+        await passwordField.click();
+        await loginPage.keyboard.type(JOURNEY_PASSWORD);
+        await loginPage.clock.runFor(1_000);
+
+        await expect(passwordField).toBeFocused();
+        await expect(passwordField).toHaveValue(JOURNEY_PASSWORD);
+        await expect(emailField).toHaveValue(email);
+      } finally {
+        await context.close();
+      }
+    });
+
     await test.step("log in through the login form and land in onboarding", async () => {
       await logInThroughForm(page, { email, password: JOURNEY_PASSWORD });
       await page.waitForURL(ONBOARDING_SURVEY_URL);
     });
 
     const surveyId = await test.step("create the first survey from scratch and publish it", async () => {
-      // `cx` is the onboarding editor: "Save & Close" publishes and returns to the summary.
+      // `cx` is the onboarding editor: "Save & close" publishes and returns to the summary.
       await createSurveyFromScratch(page, { mode: "cx" });
       await activateSurvey(page, { via: "saveAndClose" });
       await page.waitForURL(SUMMARY_URL);

@@ -4,6 +4,7 @@ import { APIError } from "better-auth/api";
 import { genericOAuth } from "better-auth/plugins/generic-oauth";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { logger } from "@formbricks/logger";
+import { requestUrl } from "@/modules/api/lib/hook-test-utils";
 import { recordSsoCallbackOutcome } from "./sso-callback-outcome";
 import { SSO_PROVISIONING_REJECT_REASONS } from "./sso-provisioning-reject-reasons";
 
@@ -41,31 +42,35 @@ describe("recordSsoCallbackOutcome — a real gate rejection through Better Auth
   let subjectCounter = 0;
 
   beforeAll(() => {
-    vi.stubGlobal("fetch", async (input: RequestInfo | URL): Promise<Response> => {
-      const url = new URL(typeof input === "string" ? input : input.toString());
-      const json = (body: unknown): Response =>
-        new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
+    vi.stubGlobal(
+      "fetch",
+      (input: RequestInfo | URL): Promise<Response> =>
+        Promise.try(() => {
+          const url = new URL(requestUrl(input));
+          const json = (body: unknown): Response =>
+            new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
 
-      if (url.origin === IDP_ORIGIN && url.pathname === "/token") {
-        return json({ access_token: "stub-access-token", token_type: "bearer" });
-      }
-      if (url.origin === IDP_ORIGIN && url.pathname === "/userinfo") {
-        subjectCounter += 1;
-        // `id` as well as `sub`: on the userinfo branch genericOAuth maps email/name but not sub->id,
-        // and `accountSubject` then resolves the string "undefined" and fails the callback before it
-        // ever reaches the hook. Fresh per call — reusing a subject signs into the first account.
-        return json({
-          sub: `stub-subject-${subjectCounter}`,
-          id: `stub-subject-${subjectCounter}`,
-          email: `rejected-${subjectCounter}@example.com`,
-          email_verified: true,
-          name: "Rejected User",
-        });
-      }
-      // Loud rather than silent: a Better Auth upgrade that starts calling something else here would
-      // otherwise reach the real network, or fail in a way that reads like a broken assertion.
-      throw new Error(`Unexpected outbound request in the ENG-2882 contract test: ${url.href}`);
-    });
+          if (url.origin === IDP_ORIGIN && url.pathname === "/token") {
+            return json({ access_token: "stub-access-token", token_type: "bearer" });
+          }
+          if (url.origin === IDP_ORIGIN && url.pathname === "/userinfo") {
+            subjectCounter += 1;
+            // `id` as well as `sub`: on the userinfo branch genericOAuth maps email/name but not sub->id,
+            // and `accountSubject` then resolves the string "undefined" and fails the callback before it
+            // ever reaches the hook. Fresh per call — reusing a subject signs into the first account.
+            return json({
+              sub: `stub-subject-${subjectCounter}`,
+              id: `stub-subject-${subjectCounter}`,
+              email: `rejected-${subjectCounter}@example.com`,
+              email_verified: true,
+              name: "Rejected User",
+            });
+          }
+          // Loud rather than silent: a Better Auth upgrade that starts calling something else here would
+          // otherwise reach the real network, or fail in a way that reads like a broken assertion.
+          throw new Error(`Unexpected outbound request in the ENG-2882 contract test: ${url.href}`);
+        })
+    );
   });
 
   afterAll(() => {
@@ -88,11 +93,13 @@ describe("recordSsoCallbackOutcome — a real gate rejection through Better Auth
         user: {
           create: {
             // Byte-for-byte what the gate's reject branch throws (better-auth-hooks.ts).
-            before: async () => {
-              throw new APIError("FORBIDDEN", {
-                message: "SSO sign-up was rejected by the instance's provisioning policy.",
-                code: reason,
-              });
+            before: () => {
+              return Promise.reject(
+                new APIError("FORBIDDEN", {
+                  message: "SSO sign-up was rejected by the instance's provisioning policy.",
+                  code: reason,
+                })
+              );
             },
           },
         },

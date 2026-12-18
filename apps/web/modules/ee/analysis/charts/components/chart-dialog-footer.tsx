@@ -38,7 +38,7 @@ export function ChartDialogFooter({
     <DialogFooter>
       {showAddToDashboard && onAddToDashboardClick && (
         <Button
-          variant="outline"
+          variant="secondary"
           type="button"
           onClick={onAddToDashboardClick}
           disabled={isSaving || isDisabled}>

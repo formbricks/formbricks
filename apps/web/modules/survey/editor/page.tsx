@@ -3,8 +3,8 @@ import { notFound } from "next/navigation";
 import { type TSurvey } from "@formbricks/types/surveys/types";
 import {
   DEFAULT_LOCALE,
-  ENTERPRISE_LICENSE_REQUEST_FORM_URL,
   IS_FORMBRICKS_CLOUD,
+  IS_RECAPTCHA_CONFIGURED,
   IS_STORAGE_CONFIGURED,
   MAIL_FROM,
   SURVEY_BG_COLORS,
@@ -18,12 +18,11 @@ import { getSurveyBrandKit } from "@/modules/brand-kits/lib/service";
 import { getCustomCssSource } from "@/modules/custom-css/components/lib/draft";
 import { hasStylesInHeadScripts } from "@/modules/custom-css/components/lib/hints";
 import { type TSurveyCustomCssEditorConfig } from "@/modules/custom-css/components/types";
-import { getCustomCssPlanAllowed } from "@/modules/custom-css/lib/access";
 import { getCustomCssHealth, toDeliveredCustomCss } from "@/modules/custom-css/lib/delivery";
 import { parseStoredCustomCss } from "@/modules/custom-css/lib/service";
 import { getContactAttributeKeys } from "@/modules/ee/contacts/lib/contact-attribute-keys";
 import { getWorkspaceContactDirectoryId } from "@/modules/ee/contacts/lib/contact-directory";
-import { getSegments } from "@/modules/ee/contacts/segments/lib/segments";
+import { getSegments, redactSurveySegmentForViewer } from "@/modules/ee/contacts/segments/lib/segments";
 import { getSurveyLinkedCreatives } from "@/modules/ee/creatives/lib/survey-linked-creatives";
 import { getSurveyDataRetentionContext } from "@/modules/ee/data-retention/lib/survey-context";
 import {
@@ -33,6 +32,8 @@ import {
   getIsWorkflowsEnabled,
 } from "@/modules/ee/license-check/lib/utils";
 import { getQuotas } from "@/modules/ee/quotas/lib/quotas";
+import { getFeatureAccessMap } from "@/modules/entitlements/lib/feature-access";
+import { getEditorFeatureAccess } from "@/modules/survey/editor/lib/editor-feature-access";
 import { getOtherDirectorySegmentId } from "@/modules/survey/editor/lib/segment-directory";
 import { getFollowUpTeamMemberDetails } from "@/modules/survey/editor/lib/team";
 import { getUserEmail } from "@/modules/survey/editor/lib/user";
@@ -83,8 +84,11 @@ export const SurveyEditorPage = async (props: {
     hasReadAccess,
     currentUserMembership,
     workspacePermission,
+    canManage,
     workspace,
     organization,
+    isOwner,
+    isManager,
   } = await getSurveyAuth(params.workspaceId, params.surveyId);
 
   // A viewer who may only read this workspace may not edit the survey, and 404s like any other
@@ -100,22 +104,27 @@ export const SurveyEditorPage = async (props: {
   const userId = session.user.id;
 
   const surveyPromise = getSurvey(params.surveyId);
+  const visibleSurveyWherePromise = getUserVisibleSurveyWhere(userId, organizationId);
   const workspaceWithTeamIdsPromise = getWorkspaceWithTeamIds(params.workspaceId);
   const surveyBrandKitPromise = getSurveyBrandKit(params.surveyId);
   const isSurveyFollowUpsAllowedPromise = getSurveyFollowUpsPermission(organizationId);
   const isQuotasAllowedPromise = getIsQuotasEnabled(organizationId);
   // Drives the Follow-ups deprecation: the tab only survives where Workflows cannot replace it.
   const isWorkflowsAllowedPromise = getIsWorkflowsEnabled(organizationId);
-  const isCustomCssPlanAllowedPromise = getCustomCssPlanAllowed(organizationId);
+  const featureAccessPromise = getFeatureAccessMap(organizationId);
 
   const editorDataPromise = Promise.all([
-    surveyPromise,
+    // ENG-7539: the survey's own segment reaches the browser too, its filters naming only surveys this
+    // viewer sees; a save puts the ids it leaves out back.
+    Promise.all([surveyPromise, visibleSurveyWherePromise]).then(([loadedSurvey, visibleSurveyWhere]) =>
+      redactSurveySegmentForViewer(loadedSurvey, { workspaceId: workspace.id, visibleSurveyWhere })
+    ),
     workspaceWithTeamIdsPromise,
     getActionClasses(workspace.id),
     getContactAttributeKeys(workspace.id),
     getResponseCountsBySurveyId(params.surveyId),
     // ENG-3282: segments reach the browser, so their survey references name only surveys this viewer sees.
-    getUserVisibleSurveyWhere(userId, organizationId).then((where) => getSegments(workspace.id, where)),
+    visibleSurveyWherePromise.then((where) => getSegments(workspace.id, where)),
     getWorkspaceContactDirectoryId(workspace.id),
     getOtherDirectorySegmentId(params.surveyId),
     getWorkspaceLanguages(workspace.id),
@@ -131,6 +140,7 @@ export const SurveyEditorPage = async (props: {
     getExternalUrlsPermission(organizationId),
     getIsContactsEnabled(organizationId),
     isWorkflowsAllowedPromise,
+    featureAccessPromise,
     // The Styling tab links owners and managers to the kit's editor.
     canManageBrandKits({ type: "user", id: userId }, organizationId),
   ]);
@@ -146,12 +156,14 @@ export const SurveyEditorPage = async (props: {
       workspaceWithTeamIdsPromise,
       isSurveyFollowUpsAllowedPromise,
       isWorkflowsAllowedPromise,
-    ]).then(([loadedSurvey, loadedWorkspace, followUpsAllowed, workflowsAllowed]) =>
+      featureAccessPromise,
+    ]).then(([loadedSurvey, loadedWorkspace, followUpsAllowed, workflowsAllowed, featureAccess]) =>
       getFollowUpTeamMemberDetails({
         teamIds: loadedWorkspace?.teamIds ?? [],
         followUpCount: loadedSurvey.followUps.length,
         isSurveyFollowUpsAllowed: followUpsAllowed,
         isWorkflowsAllowed: workflowsAllowed,
+        followUpsAccess: featureAccess["follow-ups"],
       })
     ),
     // The kit's CSS (source, compiled output and the previous revision) stays on the server; the editor
@@ -160,16 +172,16 @@ export const SurveyEditorPage = async (props: {
       surveyPromise,
       workspaceWithTeamIdsPromise,
       surveyBrandKitPromise,
-      isCustomCssPlanAllowedPromise,
+      featureAccessPromise,
     ]).then(
-      async ([loadedSurvey, loadedWorkspace, { customCss: storedKitCustomCss, ...kit }, planAllowed]) => ({
+      async ([loadedSurvey, loadedWorkspace, { customCss: storedKitCustomCss, ...kit }, featureAccess]) => ({
         brandKit: kit,
         customCssEditor: await getSurveyCustomCssEditorConfig({
           storedWorkspaceCustomCss: storedKitCustomCss,
           survey: loadedSurvey,
           workspaceHeadScripts: loadedWorkspace?.customHeadScripts ?? null,
           organizationId,
-          planAllowed,
+          planAllowed: featureAccess["custom-css"] === "on",
         }),
       })
     ),
@@ -200,6 +212,7 @@ export const SurveyEditorPage = async (props: {
     isExternalUrlsAllowed,
     isUserTargetingAllowed,
     isWorkflowsAllowed,
+    featureAccess,
     canEditBrandKits,
   ] = entitlements;
   const [
@@ -232,6 +245,7 @@ export const SurveyEditorPage = async (props: {
       finishedResponseCount={finishedResponseCount}
       membershipRole={currentUserMembership.role}
       workspacePermission={workspacePermission}
+      canManageWorkspace={canManage}
       colors={SURVEY_BG_COLORS}
       segments={segments}
       isUserTargetingAllowed={isUserTargetingAllowed}
@@ -254,7 +268,14 @@ export const SurveyEditorPage = async (props: {
       quotas={quotas}
       isExternalUrlsAllowed={isExternalUrlsAllowed}
       publicDomain={publicDomain}
-      enterpriseLicenseRequestFormUrl={ENTERPRISE_LICENSE_REQUEST_FORM_URL}
+      featureUpsell={{
+        featureAccess: getEditorFeatureAccess(featureAccess, {
+          isRecaptchaConfigured: IS_RECAPTCHA_CONFIGURED,
+        }),
+        organizationId,
+        isFormbricksCloud: IS_FORMBRICKS_CLOUD,
+        isOwnerOrManager: isOwner || isManager,
+      }}
       surveyVisibilityGate={surveyVisibilityGate}
       visibility={visibility}
       surveyAccess={surveyAccess}
@@ -290,7 +311,6 @@ const getSurveyCustomCssEditorConfig = async (params: {
 
   return {
     planAllowed: params.planAllowed,
-    billingHref: IS_FORMBRICKS_CLOUD ? `/organizations/${params.organizationId}/settings/billing` : null,
     hasHeadScriptStyles:
       !IS_FORMBRICKS_CLOUD &&
       (hasStylesInHeadScripts(params.workspaceHeadScripts) ||

@@ -1,4 +1,8 @@
 import { describe, expect, test } from "vitest";
+import {
+  applyCopiedOptionsPlan,
+  planRequestedCopiedOptions,
+} from "@formbricks/types/surveys/copied-options-fill";
 import type { TSurveyElement } from "@formbricks/types/surveys/elements";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { withFilledCodes } from "./blocks";
@@ -190,4 +194,44 @@ describe("removing an option of C1", () => {
     const c3 = { ...c2, id: "c3", choices: [option("x", "X", { showIf: pickedAcme })] };
     expect(findOptionUse(survey([c1, on, c3]), "c1", "acme")).toEqual({ kind: "showIf", elementIndex: 2 });
   });
+});
+
+describe("copies the server fills (ENG-7264) are already in sync", () => {
+  // The v3 API writes the copies of a question that names `optionsCopiedFrom` and sends no `choices`.
+  // The editor then re-syncs every carried-forward question when a survey opens: if that rewrote what the
+  // server wrote, opening an API-written survey would silently change it.
+  const filledSurvey = (type: string, withOwnOther: boolean) => {
+    const target = {
+      id: "c2",
+      type,
+      headline: { default: "Pick one" },
+      required: false,
+      optionsCopiedFrom: "c1",
+    };
+    const blocks = survey([
+      { ...c1, choices: [option("acme", "Acme"), option("globex", "Globex")] },
+      target,
+    ]).blocks;
+    const planned = planRequestedCopiedOptions(blocks, { maxChoicesPerElement: 1000 });
+    if (!planned.ok) throw new Error("expected a plan");
+    const filled = applyCopiedOptionsPlan(blocks, planned.plan, idCounter()) as TSurvey["blocks"];
+    const copies = (filled[1].elements[0] as unknown as { choices: { id: string }[] }).choices;
+    expect(copies.map((choice) => choice.id)).toEqual(["acme", "globex"]);
+    if (withOwnOther) {
+      // A person adds the question's own "Other" after the copies.
+      const element = filled[1].elements[0] as unknown as { choices: object[] };
+      element.choices = [...element.choices, option("other", "Other")];
+    }
+    return { ...survey([]), blocks: filled };
+  };
+
+  test.each(["multipleChoiceSingle", "multipleChoiceMulti", "ranking"])(
+    "%s: syncing the filled copies changes nothing",
+    (type) => {
+      for (const withOwnOther of [false, true]) {
+        const s = filledSurvey(type, withOwnOther);
+        expect(syncCarriedForwardOptions(s, idCounter())).toBe(s);
+      }
+    }
+  );
 });

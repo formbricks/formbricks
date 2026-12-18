@@ -1,6 +1,6 @@
 import { prisma } from "@formbricks/database";
+import { retryOnTransactionConflict } from "@formbricks/database/errors";
 import { Prisma } from "@formbricks/database/prisma";
-import { retryOnTransactionConflict } from "@/lib/utils/prisma-error";
 
 /**
  * The organization keeps at least one active owner. A path that can demote, deactivate or remove a member

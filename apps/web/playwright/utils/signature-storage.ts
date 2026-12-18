@@ -8,7 +8,7 @@ import path from "node:path";
  * storage. Returns the relative private URL a Signature answer stores, so a spec that needs a signed
  * response only as a precondition can seed it with `seedResponse` instead of drawing in a browser.
  *
- * The file is a small public PNG, not the pad's 900x300 export: a spec that checks the exported image
+ * The file is a small public PNG, not the pad's 900x450 export: a spec that checks the exported image
  * itself has to get it from a respondent who signs.
  */
 

@@ -1,6 +1,6 @@
 import { createId } from "@paralleldrive/cuid2";
 import { prisma } from "@formbricks/database";
-import { Prisma } from "@formbricks/database/prisma";
+import { ZSurveyBlocks } from "@formbricks/types/surveys/blocks";
 import { type UsersFixture } from "../fixtures/users";
 import { i18nValue } from "./kitchen-sink";
 import { type TLegacyQuestions, seedPublishedSurvey } from "./seed";
@@ -172,7 +172,7 @@ const createLinkSurvey = async (
     elements: elements === "kitchenSink" ? elements : (elements as unknown as TLegacyQuestions),
     baseURL,
     endings: buildEndings(),
-    data: { welcomeCard: buildWelcomeCard() as unknown as Prisma.InputJsonValue },
+    data: { welcomeCard: buildWelcomeCard() },
   });
   return survey.id;
 };
@@ -214,7 +214,7 @@ const attachArabicLanguage = async (surveyId: string, workspaceId: string): Prom
   // the default text for keys we do not translate; rendering direction is driven by
   // the `ar` code regardless.
   const survey = await prisma.survey.findUnique({ where: { id: surveyId }, select: { blocks: true } });
-  const blocks = (survey?.blocks ?? []) as Prisma.JsonValue[];
+  const blocks: unknown[] = survey?.blocks ?? [];
 
   const localize = (value: unknown): unknown => {
     if (value && typeof value === "object" && "default" in (value as Record<string, unknown>)) {
@@ -257,7 +257,8 @@ const attachArabicLanguage = async (surveyId: string, workspaceId: string): Prom
 
   await prisma.survey.update({
     where: { id: surveyId },
-    data: { blocks: patchedBlocks as Prisma.InputJsonValue[], showLanguageSwitch: true },
+    // Parsed back into blocks, so the write is checked as the survey column it lands in.
+    data: { blocks: ZSurveyBlocks.parse(patchedBlocks), showLanguageSwitch: true },
   });
 };
 

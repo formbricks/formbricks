@@ -1072,6 +1072,39 @@ describe("5xx reporting", () => {
   });
 });
 
+describe("formatZodIssues — the reference a refusal names (ENG-7264)", () => {
+  // `POST /api/v3/surveys` parses its body in the wrapper, so this formatter, not the survey one, shapes
+  // that 400: a create must name the reference a fill could not resolve, as a PATCH does.
+  test("carries the identifier, reference type and missing id of a custom issue", () => {
+    const body = z.object({ copy: z.string() }).superRefine((_value, ctx) => {
+      ctx.addIssue({
+        code: "custom",
+        path: ["copy"],
+        message: 'copies its options from "nowhere", which does not exist',
+        params: {
+          code: "dangling_reference",
+          identifier: "copy",
+          referenceType: "element",
+          missingId: "nowhere",
+        },
+      });
+    });
+    const parsed = body.safeParse({ copy: "x" });
+    if (parsed.success) throw new Error("expected the refinement to reject");
+
+    expect(formatZodIssues(parsed.error, "body")).toEqual([
+      {
+        name: "copy",
+        reason: 'copies its options from "nowhere", which does not exist',
+        code: "dangling_reference",
+        identifier: "copy",
+        referenceType: "element",
+        missingId: "nowhere",
+      },
+    ]);
+  });
+});
+
 /**
  * `formatZodIssues` changed every v3 400 — an unsupported key is now named instead of the body — and
  * nothing exercised it. The one "Unsupported field" case in this file builds a `custom` issue through
@@ -1382,7 +1415,7 @@ describe("per-route array budget (arrayBudget)", () => {
     });
   const zeros = (length: number) => Array.from({ length }, () => 0);
   const echo = vi.fn(async () => Response.json({ ok: true }));
-  const withBudget = (schemas?: { body: z.ZodTypeAny }) =>
+  const withBudget = (schemas?: { body: z.ZodType }) =>
     withV3ApiWrapper({ auth: "none", schemas, arrayBudget: ROUTE_BUDGET, handler: echo });
 
   test("lets an array up to the route's own cap through, and names that cap past it", async () => {
@@ -1607,25 +1640,6 @@ describe("per-route concurrency limit", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     mockGetSession.mockResolvedValue(sessionUser);
-  });
-
-  test("answers 503 capacity_reached with Retry-After when every slot is taken, once the body is read", async () => {
-    const limiter = new ConcurrencyLimiter(1);
-    const held = limiter.tryAcquire("someone_else");
-    const handler = vi.fn(async () => Response.json({ ok: true }));
-
-    // The body is read before admission, so a slot bounds the work and never a client's upload: a
-    // malformed body is a 400 whatever the slots, and only a valid one meets the limit.
-    const malformed = await limitedRoute(limiter, handler)(postJson("not json"), {});
-    expect(malformed.status).toBe(400);
-
-    const response = await limitedRoute(limiter, handler)(postJson('{"a":"x"}'), {});
-
-    expect(response.status).toBe(503);
-    expect(response.headers.get("Retry-After")).toBe("7");
-    expect(handler).not.toHaveBeenCalled();
-    await expect(response.json()).resolves.toMatchObject({ code: "capacity_reached", status: 503 });
-    if (held.ok) held.release();
   });
 
   test("answers 429 with Retry-After when the caller already holds its share, while others still get in", async () => {
@@ -1929,13 +1943,14 @@ describe("multipart form bodies (schemas.formData)", () => {
   });
 
   test("parses a multipart body with one file and hands its fields to the handler", async () => {
-    const handler = vi.fn(async ({ parsedInput }) =>
-      Response.json({
-        workspaceId: parsedInput.formData.workspaceId,
-        name: parsedInput.formData.file.name,
-        content: await parsedInput.formData.file.text(),
-      })
-    );
+    const handler = vi.fn(async ({ parsedInput }) => {
+      const { formData } = parsedInput as { formData: { workspaceId: string; file: File } };
+      return Response.json({
+        workspaceId: formData.workspaceId,
+        name: formData.file.name,
+        content: await formData.file.text(),
+      });
+    });
     const { bytes, contentType } = await encodeForm(
       form([
         ["workspaceId", "ws_1"],

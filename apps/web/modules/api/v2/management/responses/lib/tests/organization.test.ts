@@ -1,5 +1,5 @@
 import { organizationBilling, organizationId, workspaceId } from "./__mocks__/organization.mock";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { assert, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import {
   getOrganizationBilling,
@@ -30,35 +30,33 @@ describe("Organization Lib", () => {
         },
         select: { id: true },
       });
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toBe(organizationId);
-      }
+      assert.isTrue(result.ok);
+      expect(result.data).toBe(organizationId);
     });
 
     test("return a not_found error when organization is not found", async () => {
       vi.mocked(prisma.organization.findFirst).mockResolvedValue(null);
       const result = await getOrganizationIdFromWorkspaceId(workspaceId);
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error).toEqual({
+      expect(result).toEqual({
+        ok: false,
+        error: {
           type: "not_found",
           details: [{ field: "organization", issue: "not found" }],
-        });
-      }
+        },
+      });
     });
 
     test("return an internal_server_error when an exception is thrown", async () => {
       const error = new Error("DB error");
       vi.mocked(prisma.organization.findFirst).mockRejectedValue(error);
       const result = await getOrganizationIdFromWorkspaceId(workspaceId);
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error).toEqual({
+      expect(result).toEqual({
+        ok: false,
+        error: {
           type: "internal_server_error",
           details: [{ field: "organization", issue: "DB error" }],
-        });
-      }
+        },
+      });
     });
   });
 
@@ -82,22 +80,19 @@ describe("Organization Lib", () => {
           },
         },
       });
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toEqual(organizationBilling);
-      }
+      expect(result).toEqual({ ok: true, data: organizationBilling });
     });
 
     test("return a not_found error when organization is not found", async () => {
       vi.mocked(prisma.organization.findFirst).mockResolvedValue(null);
       const result = await getOrganizationBilling(organizationId);
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error).toEqual({
+      expect(result).toEqual({
+        ok: false,
+        error: {
           type: "not_found",
           details: [{ field: "organization", issue: "not found" }],
-        });
-      }
+        },
+      });
     });
 
     test("handle PrismaClientKnownRequestError", async () => {
@@ -105,13 +100,13 @@ describe("Organization Lib", () => {
       vi.mocked(prisma.organization.findFirst).mockRejectedValue(error);
 
       const result = await getOrganizationBilling(organizationId);
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error).toEqual({
+      expect(result).toEqual({
+        ok: false,
+        error: {
           type: "internal_server_error",
           details: [{ field: "organization", issue: "DB error" }],
-        });
-      }
+        },
+      });
     });
   });
 });

@@ -375,7 +375,7 @@ Cube is part of the baseline Formbricks v5 stack and is deployed by this chart b
 ### Cube container security context
 
 `cube.containerSecurityContext` defaults to a read-only root filesystem, `runAsNonRoot`, `runAsUser: 1000`, no
-privilege escalation, and all capabilities dropped. Without Cube Store (the chart's in-memory cache and queue
+privilege escalation, all capabilities dropped, and the `RuntimeDefault` seccomp profile. Without Cube Store (the chart's in-memory cache and queue
 driver), Cube writes nothing to its own filesystem, so the chart mounts no writable volumes. This holds for the
 bundled image and for upstream `cubejs/cube` releases.
 
@@ -483,7 +483,7 @@ refresh interval, last-success validity, and degraded-job snooze are 10, 60, 120
 `hub.worker.embeddingPreflight` can override each value; omitted values use the Hub defaults or
 values supplied by the Hub Secret. `hub.worker.embeddingReadiness.enabled` adds a local exec probe
 and writable marker volume; it requires a Hub release containing
-[formbricks/hub#161](https://github.com/formbricks/hub/pull/161). The chart's pinned Hub 0.14.3
+[formbricks/hub#161](https://github.com/formbricks/hub/pull/161). The chart's pinned Hub 0.15.0
 image supports that command; explicit 0.14.0 through 0.14.2 digests or tags are rejected.
 The marker path must be an absolute path below `/`,
 configured only through `hub.worker.embeddingReadiness.path`.
@@ -760,7 +760,7 @@ taxonomy:
       region: us-east-1
 ```
 
-Bedrock needs a taxonomy image of version 0.1.6 or later (the chart default, `0.1.15`, qualifies); earlier images
+Bedrock needs a taxonomy image of version 0.1.6 or later (the chart default, `0.2.0`, qualifies); earlier images
 ship without the AWS SDK and fail on the first Bedrock request whichever way credentials are supplied. Set
 `taxonomy.image.tag` (or `taxonomy.image.digest`) accordingly.
 
@@ -931,6 +931,57 @@ Upgrading from a chart that did not render the web container context:
   Keep the migration Job enabled so startup migrations are skipped, or set
   `deployment.containerSecurityContext.readOnlyRootFilesystem: false` for startup migrations on an older image.
 
+## Pod Security Standards
+
+The `restricted` Pod Security Standard requires a seccomp profile on every Pod. The chart defaults to
+`RuntimeDefault`, the container runtime's default seccomp filter, at two levels:
+
+- `deployment.securityContext.seccompProfile` sets it at the Pod level for the web Deployment, the migration Job
+  and the AuthZed initialization Job, so it also covers their init containers (`wait-for-database`) and any
+  sidecars you add. The migration Job takes no container-level context, so the Pod level is the one place that
+  reaches both of its containers.
+- `cube.containerSecurityContext.seccompProfile` sets it on the Cube container, next to Cube's other container
+  defaults.
+
+The Formbricks image runs under Docker's default seccomp profile in every Docker Compose install, and
+`RuntimeDefault` in containerd and CRI-O is derived from the same profile. To use a custom profile, set the type to
+`Localhost` and set `localhostProfile`; to switch the filter off, set the type to `Unconfined`; to leave seccomp to
+the cluster (for example a kubelet `--seccomp-default`), set `seccompProfile` to `null`:
+
+```yaml
+deployment:
+  securityContext:
+    seccompProfile:
+      type: Localhost
+      localhostProfile: profiles/formbricks.json
+```
+
+Upgrading from a chart without these defaults: the web Pod, the migration and AuthZed initialization Jobs and
+Cube start with the seccomp filter on. Your `deployment.securityContext` values are merged over the default, so
+setting other fields keeps the profile. A custom image or sidecar that needs a syscall the runtime's default
+profile blocks fails with `EPERM`; set a `Localhost` profile that allows it, or `Unconfined`.
+
+With default values, these workloads meet `restricted`:
+
+- the web Deployment
+- the AuthZed initialization Job
+- Cube
+- the bundled PostgreSQL, the SpiceDB operator and the SpiceDB database bootstrap Job
+- taxonomy, when enabled
+- the online upgrade Job, when `upgrade.mode` selects it
+
+These don't, and need a namespace exemption or a less strict level:
+
+- the migration Job: it keeps a writable root and the image's default user, and sets no container-level controls
+  (see [Migration Job compatibility rollback](#migration-job-compatibility-rollback)).
+- Hub API and its init containers, Hub worker and the Hub migration Job: their security contexts are fixed in
+  the templates and set no seccomp profile and no `allowPrivilegeEscalation: false`. Hub API and Hub worker also
+  keep their capabilities.
+- the opt-in Hub embedding backfill Job.
+- the bundled Valkey (`redis.master.podSecurityContext` and `containerSecurityContext` default to `{}`).
+- the SpiceDB cluster Pods the operator creates, the self-hosted embeddings workloads, and the bundled vLLM and
+  Envoy Gateway subcharts: their security settings come from the operator or the upstream charts.
+
 ## Values
 
 | Key                                                                | Type   | Default                                                                     | Description                                               |
@@ -1009,7 +1060,7 @@ Upgrading from a chart that did not render the web container context:
 | deployment.resources.requests.cpu                                  | string | `"1"`                                                                       |                                                           |
 | deployment.resources.requests.memory                               | string | `"1Gi"`                                                                     |                                                           |
 | deployment.revisionHistoryLimit                                    | int    | `2`                                                                         |                                                           |
-| deployment.securityContext                                         | object | `{}`                                                                        |                                                           |
+| deployment.securityContext.seccompProfile.type                     | string | `"RuntimeDefault"`                                                          | Pod seccomp profile for the web Pod and the migration and AuthZed initialization Jobs. |
 | deployment.strategy.type                                           | string | `"RollingUpdate"`                                                           |                                                           |
 | deployment.terminationGracePeriodSeconds                           | int    | `30`                                                                        | Time allowed for graceful Pod shutdown; must exceed any preStop drain. |
 | deployment.tolerations                                             | list   | `[]`                                                                        |                                                           |
@@ -1104,11 +1155,11 @@ Upgrading from a chart that did not render the web container context:
 | hub.existingSecret                                                 | string | `""`                                                                        |                                                           |
 | hub.extraVolumeMounts                                              | list   | `[]`                                                                        | Additional volume mounts for Hub API and worker.          |
 | hub.extraVolumes                                                   | list   | `[]`                                                                        | Additional pod volumes for Hub API and worker.            |
-| hub.image.digest                                                   | string | `"sha256:63b85da9a0eb4346dd9350cd2bc82e9fe00b195756ad9a4bd50195ba874d10bc"` | When set, takes precedence over tag (immutable pin).      |
+| hub.image.digest                                                   | string | `"sha256:a243c35fab23817194b44a6ec7a23646e8da092d753fe16dcd1eb8008f6f9f65"` | When set, takes precedence over tag (immutable pin).      |
 | hub.image.pullPolicy                                               | string | `"IfNotPresent"`                                                            |                                                           |
 | hub.image.repository                                               | string | `"ghcr.io/formbricks/hub"`                                                  |                                                           |
-| hub.image.tag                                                      | string | `"0.14.3"`                                                                  | Fallback when digest is empty.                            |
-| hub.migration.activeDeadlineSeconds                                | int    | `900`                                                                       |                                                           |
+| hub.image.tag                                                      | string | `"0.15.0"`                                                                  | Fallback when digest is empty.                            |
+| hub.migration.activeDeadlineSeconds                                | int    | `3600`                                                                      | All attempts together; Helm's `--timeout` also applies.   |
 | hub.migration.backoffLimit                                         | int    | `3`                                                                         |                                                           |
 | hub.migration.ttlSecondsAfterFinished                              | int    | `300`                                                                       |                                                           |
 | hub.migration.waitForFormbricksMigration.enabled                   | bool   | `true`                                                                      |                                                           |
@@ -1263,7 +1314,7 @@ Upgrading from a chart that did not render the web container context:
 | taxonomy.hubReaperIntervalSeconds                                  | string | `"60"`                                                                      | Interval between Hub stale-run reaper passes.             |
 | taxonomy.hubStaleRunTimeoutSeconds                                 | string | `"1800"`                                                                    | Hub stale-run timeout; lower only with a callback-heartbeating taxonomy image. |
 | taxonomy.image.repository                                          | string | `"ghcr.io/formbricks/taxonomy"`                                             | Taxonomy service image repository.                        |
-| taxonomy.image.tag                                                 | string | `"0.1.15"`                                                                  | Taxonomy service image tag.                               |
+| taxonomy.image.tag                                                 | string | `"0.2.0"`                                                                   | Taxonomy service image tag.                               |
 | taxonomy.llm.baseUrl                                               | string | `""`                                                                        | Defaults to bundled vLLM router URL when `llm.enabled=true`; set for external LLMs. |
 | taxonomy.llm.bedrock.region                                        | string | `""`                                                                        | AWS region for Bedrock; alternatively set `taxonomy.env.AWS_REGION`. |
 | taxonomy.llm.bundledModelSpecName                                  | string | `""`                                                                        | Enabled bundled `modelSpec` used by Taxonomy; required when multiple bundled models are enabled. |

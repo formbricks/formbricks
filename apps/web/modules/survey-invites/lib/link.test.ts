@@ -185,6 +185,28 @@ describe("resolveSurveyInviteEmbeddedData", () => {
 describe("getSurveyInviteContinuedResponse", () => {
   const blocks = survey([], ["q1", "q2"]).blocks;
 
+  test("continues collected choice identities only for current answers, without other response metadata", async () => {
+    prisma.response.findUnique.mockResolvedValue({
+      id: "r1",
+      finished: false,
+      data: { q1: ["Same", "Same"], q2: "Legacy", removedQuestion: "old" },
+      ttc: {},
+      language: "de",
+      meta: {
+        ipAddress: "192.0.2.1",
+        choiceIds: { q1: ["known-choice", "other"], q2: ["wrong", "shape"], removedQuestion: ["other"] },
+      },
+    } as never);
+
+    expect(await getSurveyInviteContinuedResponse("r1", { blocks })).toEqual({
+      id: "r1",
+      data: { q1: ["Same", "Same"], q2: "Legacy" },
+      ttc: {},
+      language: "de",
+      choiceIds: { q1: ["known-choice", "other"] },
+    });
+  });
+
   test.each([
     ["gone", null],
     ["finished", { id: "r1", finished: true, data: {}, ttc: {}, language: null }],

@@ -48,7 +48,7 @@ export function DashboardWidget({
 }: Readonly<DashboardWidgetProps>) {
   const { t } = useTranslation();
   const [menuOpen, setMenuOpen] = useState(false);
-  const hasMenuActions = Boolean(onEdit || onDuplicate || onResize || onRemove);
+  const hasMenuActions = Boolean(onEdit ?? onDuplicate ?? onResize ?? onRemove);
 
   return (
     <div

@@ -4,6 +4,7 @@ import {
   ArrowDownIcon,
   ArrowUpIcon,
   FingerprintIcon,
+  LockIcon,
   MonitorSmartphoneIcon,
   MoreVertical,
   Trash2,
@@ -65,6 +66,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/modules/ui/components/select";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { AddFilterModal } from "./add-filter-modal";
 import { AttributeValueInput } from "./attribute-value-input";
 import { DateFilterValue } from "./date-filter-value";
@@ -195,16 +197,28 @@ export function SegmentFilterItemContextMenu({
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <Button
-        size="icon"
-        disabled={viewOnly}
-        onClick={() => {
-          if (viewOnly) return;
-          onDeleteFilter(filterId);
-        }}
-        variant="outline">
-        <Trash2 className={cn("h-4 w-4 cursor-pointer", viewOnly && "cursor-not-allowed")} />
-      </Button>
+      <TooltipRenderer
+        tooltipContent={
+          viewOnly ? t("workspace.segments.filters_view_only") : t("workspace.segments.delete_filter")
+        }>
+        <Button
+          size="icon"
+          // aria-disabled, not disabled: the button keeps its focus, so keyboard users reach the reason.
+          aria-disabled={viewOnly}
+          onClick={() => {
+            if (viewOnly) return;
+            onDeleteFilter(filterId);
+          }}
+          variant="outline"
+          aria-label={t("workspace.segments.delete_filter")}>
+          {/* A locked control shows a lock in place of its action; the reason is the tooltip. */}
+          {viewOnly ? (
+            <LockIcon className="h-4 w-4 cursor-not-allowed" />
+          ) : (
+            <Trash2 className="h-4 w-4 cursor-pointer" />
+          )}
+        </Button>
+      </TooltipRenderer>
     </div>
   );
 }

@@ -1,8 +1,8 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
+import { isPrismaKnownRequestError } from "@formbricks/database/errors";
 import { PrismaErrorType } from "@formbricks/database/types/error";
 import type { InvalidParam } from "@/app/api/v3/lib/response";
-import { isPrismaKnownRequestError } from "@/lib/utils/prisma-error";
 import { type TSurveyInviteEmbeddedValue, planSurveyInviteEmbeddedData } from "./embedded-data";
 import {
   type TSurveyInviteRecord,

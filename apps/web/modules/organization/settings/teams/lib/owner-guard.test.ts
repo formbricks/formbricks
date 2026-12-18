@@ -152,6 +152,6 @@ describe("runOwnerGuardedTransaction", () => {
       expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
       expect(tx.membership.findUnique).toHaveBeenCalledTimes(1);
     }
-    expect(change.mock.calls.map(([tx]) => tx)).toEqual([first, second]);
+    expect(change.mock.calls.map(([tx]): unknown => tx)).toEqual([first, second]);
   });
 });

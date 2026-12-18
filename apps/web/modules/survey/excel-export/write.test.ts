@@ -102,7 +102,7 @@ describe("writeExcelExport", () => {
     ]);
     expect(rows.get("element.contact.email.placeholder")?.slice(0, 4)).toEqual([
       "contact",
-      "Email Placeholder",
+      "Email placeholder",
       "Email",
       "E-Mail",
     ]);
@@ -131,7 +131,7 @@ describe("writeExcelExport", () => {
     };
 
     expect(rowOf("en-US", "element.address.addressLine1.placeholder")?.[2]).toBe(
-      "Address Line 1 Placeholder"
+      "Address line 1 placeholder"
     );
     expect(rowOf("de-DE", "element.address.addressLine1.placeholder")?.[2]).toBe(
       "Platzhalter für Adresszeile 1"
@@ -184,11 +184,13 @@ describe("writeExcelExport", () => {
   });
 
   test("stores texts as plain strings, never as a formula's cached result", () => {
-    const archive = XLSX.CFB.read(writeExcelExport({ survey: SURVEY, t, locale: "en-US" }), {
-      type: "array",
-    });
-    const sheetXml = (path: string) =>
-      new TextDecoder().decode(XLSX.CFB.find(archive, path)?.content as Uint8Array);
+    // xlsx types the container library it bundles as `any`; these are the two calls made here.
+    const cfb: {
+      read: (data: unknown, options: { type: "array" }) => unknown;
+      find: (archive: unknown, path: string) => { content: Uint8Array } | null;
+    } = XLSX.CFB;
+    const archive = cfb.read(writeExcelExport({ survey: SURVEY, t, locale: "en-US" }), { type: "array" });
+    const sheetXml = (path: string) => new TextDecoder().decode(cfb.find(archive, path)?.content);
 
     for (const path of ["/xl/worksheets/sheet1.xml", "/xl/worksheets/sheet2.xml"]) {
       expect(sheetXml(path)).toContain('t="s"');

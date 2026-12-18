@@ -52,7 +52,7 @@ export const DeleteAccount = ({
         tooltipContent={t("workspace.settings.profile.warning_cannot_delete_account")}>
         <Button
           className="mt-4"
-          variant="destructive"
+          variant="secondary"
           size="sm"
           onClick={() => setModalOpen(!isModalOpen)}
           disabled={isDeleteDisabled}>

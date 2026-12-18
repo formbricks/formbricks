@@ -80,36 +80,13 @@ const categoryRulesOff = {
     // Backlogs (ENG-7329).
     "typescript/no-unsafe-type-assertion": "off", // 7,059
     "vitest/require-mock-type-parameters": "off", // 6,910
-    "vitest/no-conditional-expect": "off", // 1,051
-    "typescript/consistent-return": "off", // 218
-    "eslint/no-shadow": "off", // 200
-    "vitest/require-to-throw-message": "off", // 98
-    // Mostly tests that assert through a helper the rule does not see (86).
-    "vitest/expect-expect": "off",
     "typescript/no-unsafe-enum-assignment": "off", // 86
-    "typescript/no-useless-default-assignment": "off", // 80
-    // Mostly `expect` in shared assertion helpers outside a test block (74).
-    "vitest/no-standalone-expect": "off",
-    // Removing a conversion or a `=== true` trusts the static type at runtime boundaries, so each
-    // site needs a look rather than the autofix (40, 27, 22).
-    "typescript/no-unnecessary-type-conversion": "off",
+    // Removing a template or a `=== true` trusts the static type at runtime boundaries, so each
+    // site needs a look rather than the autofix (27, 22).
     "typescript/no-unnecessary-template-expression": "off",
     "typescript/no-unnecessary-boolean-literal-compare": "off",
-    // A compare function would change the order of strings the default sort orders by code unit (30).
-    "typescript/require-array-sort-compare": "off",
     "typescript/no-unnecessary-type-parameters": "off", // 29
     "jsx-a11y/control-has-associated-label": "off", // 25
-    // Attaching `cause` changes the errors these paths throw and log (21).
-    "eslint/preserve-caught-error": "off",
-    "react/exhaustive-effect-dependencies": "off", // 20
-    "typescript/no-misused-spread": "off", // 15
-    // The library/react/next tiers run these; the counts are packages/surveys' (react-hooks tier).
-    "typescript/unbound-method": "off", // 14
-    "typescript/no-base-to-string": "off", // 12
-    // Swapping a role for its element changes the rendered survey markup (6; apps/web runs it at "warn").
-    "jsx-a11y/prefer-tag-over-role": "off",
-    // Changing a memo's dependencies changes when it recomputes (3).
-    "react/memo-dependencies": "off",
   },
 };
 
@@ -143,9 +120,67 @@ export const TSX_UNIT_TEST_ALLOWLIST = [
 ];
 
 /*
+ * Test helpers that assert, so `vitest/expect-expect` counts a call to one as the test's assertion. A
+ * new helper either goes here or asserts with `expect` inside the test.
+ */
+const ASSERTION_HELPERS = [
+  "expectAccepted",
+  "expectApiError",
+  "expectCap",
+  "expectCsvValidationError",
+  "expectDeniedWithReason",
+  "expectDocumentLane",
+  "expectElementIssue",
+  "expectExactlyAdmitted",
+  "expectFollowUpsOnce",
+  "expectIssue",
+  "expectIssues",
+  "expectMissingSecretsError",
+  "expectNestingRefused",
+  "expectNoDrift",
+  "expectNoSegmentWrite",
+  "expectNotEntitled",
+  "expectNotPermitted",
+  "expectNothingWritten",
+  "expectOnlyIssue",
+  "expectRefusal",
+  "expectRefused",
+  "expectRefusedBeforeAuthorization",
+  "expectRefusedBeforeSigning",
+  "expectRefusedWith",
+  "expectRejected",
+  "expectSanitized",
+  "expectSingleJsonFailure",
+  "expectStartedOnce",
+  "expectSurveyGone",
+  "expectTooLarge",
+  "expectUnauthenticated",
+  "expectUnprovenRejection",
+  "expectUnreadable",
+  "expectUnsupported",
+  "expectWordForWord",
+];
+
+/*
  * Turbo checks + test conventions + oxlint's correctness and suspicious categories + Sonar parity.
  * Every tier composes this first.
  */
+/*
+ * `@prisma/client` and `.prisma/client` are off limits outside `packages/database`. Every
+ * `instanceof Prisma.PrismaClientKnownRequestError` guard (`@formbricks/database/errors`) is only sound
+ * while the whole monorepo shares the one error class that `@formbricks/database/prisma` re-exports: a
+ * stray import resolves a second copy, and every guard then answers `false` for errors the real client
+ * threw (the duplicate-client `instanceof` hazard, prisma/prisma#17945).
+ *
+ * `no-restricted-imports` options are replaced, not merged, by a later override of the same rule, so
+ * every override that sets the rule has to carry this pattern too.
+ */
+export const prismaClientRestriction = {
+  group: ["@prisma/client", "@prisma/client/**", ".prisma/client", ".prisma/client/**"],
+  message:
+    "Import Prisma from @formbricks/database/prisma (client, types, errors) so the whole monorepo shares one error class; the guards in @formbricks/database/errors rely on it.",
+};
+
 export const base = compose(
   commonIgnores,
   {
@@ -178,8 +213,15 @@ export const base = compose(
       "no-unused-vars": ["error", unusedVarsOptions],
       // Vitest's `expect` takes a failure message as its second argument.
       "vitest/valid-expect": ["error", { maxArgs: 2 }],
+      // A test may assert through a helper the rule cannot see into. They are listed by name: a
+      // pattern like `expect*` would also pass a test that only calls a builder such as `expectedQuery`.
+      "vitest/expect-expect": [
+        "error",
+        { assertFunctionNames: ["expect", "expectTypeOf", "assert", "assertType", ...ASSERTION_HELPERS] },
+      ],
       // A table-driven or wrapped test takes its title from a variable, which the rule cannot type.
       "vitest/valid-title": ["error", { allowArguments: true }],
+      "no-restricted-imports": ["error", { patterns: [prismaClientRestriction] }],
     },
   },
   categoryRulesOff,

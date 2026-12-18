@@ -9,6 +9,7 @@ import type { TV3Authentication } from "@/app/api/v3/lib/types";
 import { cache } from "@/lib/cache";
 import { IS_FORMBRICKS_CLOUD } from "@/lib/constants";
 import { getOrganizationIdFromWorkspaceId } from "@/lib/utils/helper";
+import { checkDevelopmentLicense } from "@/modules/ee/license-check/lib/development-license";
 import {
   FAILED_FETCH_TTL_MS,
   FETCH_LICENSE_TTL_MS,
@@ -58,6 +59,12 @@ export async function recheckLicenseOperation({
       return problemForbidden(requestId, "Only owners and managers can recheck the license", instance);
     }
     throw error;
+  }
+
+  const development = checkDevelopmentLicense({ fresh: true });
+  if (development) {
+    const { active, status } = await development;
+    return successResponse<TLicenseCheckResource>({ active, status }, { requestId });
   }
 
   // Clears the main license cache but keeps the previous result for the grace period, so a license

@@ -45,8 +45,8 @@ export const RestrictedVisibilityMarker = ({
         className="max-w-xs"
         tooltipContent={
           <div className="space-y-1">
-            <p className="font-medium text-slate-800">{label}</p>
-            <p className="text-slate-500">{audience}</p>
+            <p className="font-semibold">{label}</p>
+            <p className="text-slate-300">{audience}</p>
           </div>
         }>
         <LockIcon className="size-4" aria-hidden="true" />

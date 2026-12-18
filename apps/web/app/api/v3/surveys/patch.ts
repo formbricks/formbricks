@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
+import { isPrismaKnownRequestError } from "@formbricks/database/errors";
 import { Prisma } from "@formbricks/database/prisma";
 import type { PrismaClientKnownRequestError } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
@@ -18,10 +19,10 @@ import {
   SURVEY_WRITE_TRANSACTION_OPTIONS,
   type TSurveyWriteTransaction,
 } from "@/lib/survey/write-transaction";
-import { isPrismaKnownRequestError } from "@/lib/utils/prisma-error";
 import { lockBrandKitForUse } from "@/modules/brand-kits/lib/kit-use";
 import { invalidateCustomCssCaches } from "@/modules/custom-css/lib/service";
 import { deletePrivateSegmentIfUnused } from "@/modules/ee/contacts/segments/lib/segments";
+import { getSurveyNotDeletingWhere } from "@/modules/survey/archive/lib/purge-eligibility";
 import { normalizeSurveyScheduling } from "@/modules/survey/scheduling/lib/survey-scheduling";
 import { type TV3SurveyLanguageRequest, ensureV3WorkspaceLanguages } from "./languages";
 import { assertV3SurveyPatchDocumentAllowed } from "./patch-document-checks";
@@ -216,6 +217,8 @@ export async function executeV3SurveyPatch(params: {
         where: {
           id: currentSurvey.id,
           archivedAt: null,
+          // ENG-7803: a survey being deleted keeps the upload elements its delete reads flat file keys by.
+          ...getSurveyNotDeletingWhere(),
           ...(expectedUpdatedAt ? { updatedAt: expectedUpdatedAt } : {}),
           // ENG-7269: a targeting write goes to the segment the survey had at the read. The survey must
           // still be on it, or another save moved it after that write and the PATCH would report targeting

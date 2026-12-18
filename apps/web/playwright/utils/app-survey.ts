@@ -1,5 +1,4 @@
 import { prisma } from "@formbricks/database";
-import { Prisma } from "@formbricks/database/prisma";
 import { type TShowConditionGroup } from "@formbricks/types/show-conditions";
 import { type UserFixture, type UsersFixture } from "../fixtures/users";
 import { seedPublishedSurvey } from "./seed";
@@ -60,7 +59,7 @@ export const seedAppSurvey = async (
     type: "app",
     name: "App survey (non-blocking widget spec)",
     ...(showConditions && {
-      data: { showConditions: showConditions as unknown as Prisma.InputJsonValue },
+      data: { showConditions },
     }),
   });
   if (!survey.actionKey) throw new Error("seedPublishedSurvey did not return an action key");

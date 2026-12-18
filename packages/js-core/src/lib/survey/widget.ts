@@ -72,7 +72,8 @@ type TInteractionSource = keyof NonNullable<TWorkspaceStateSurvey["interactionRe
  *     by a "have seen" filter refreshes on display but not on response/finish, and a survey referenced
  *     by no interaction filter never refreshes.
  *   - Routed through the UpdateQueue instead of a raw `sendUpdates`: the display → response → finish
- *     burst coalesces into a single debounced call, and the ordered flush removes the last-writer-wins
+ *     refreshes share the queue's single in-flight send (a refresh asked for while one is in flight adds
+ *     nothing new, so it is not sent again), and the ordered flush removes the last-writer-wins
  *     race that concurrent `void sendUpdates` calls had (a stale snapshot could clobber fresh state).
  *
  * No-op for anonymous users (no `userId`) and when the interaction can't change membership.

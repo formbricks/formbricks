@@ -2,7 +2,7 @@ import { createId } from "@paralleldrive/cuid2";
 import { beforeEach, describe, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
 import { OperationNotAllowedError } from "@formbricks/types/errors";
-import type { TBaseFilters } from "@formbricks/types/segment";
+import type { TBaseFilter, TBaseFilters, TSegmentFilter } from "@formbricks/types/segment";
 import { V3SurveyTargetingChangedError, setV3SurveySegmentFilters } from "@/app/api/v3/surveys/targeting";
 import { assertV3OwnSegmentNotNestedElsewhere } from "@/app/api/v3/surveys/targeting";
 import {
@@ -25,6 +25,7 @@ import {
   getExistingWorkspaceSurveyIds,
   getSurveyIdsTargetedThroughNesting,
   isNestedByAnotherSegment,
+  lockSegmentsNestingSegmentInItsScope,
   resetSegmentInSurvey,
   updateSegment,
 } from "@/modules/ee/contacts/segments/lib/segments";
@@ -40,7 +41,10 @@ import {
  * else, `memberPrivate` a restricted one owned by the member. `target` is the shared segment under test.
  */
 
-const attributeFilters = (value: string): TBaseFilters => [
+/** A filter whose resource is a single condition, not a nested group: its `resource` spreads as an object. */
+type TLeafFilter = Omit<TBaseFilter, "resource"> & { resource: TSegmentFilter };
+
+const attributeFilters = (value: string): TLeafFilter[] => [
   {
     id: createId(),
     connector: null,
@@ -142,7 +146,9 @@ describe("getExistingWorkspaceSurveyIds (ENG-7269)", () => {
       })
     );
 
-    expect([...found].sort()).toEqual([ids.memberPrivate, ids.visible].sort());
+    expect([...found].sort((a, b) => a.localeCompare(b))).toEqual(
+      [ids.memberPrivate, ids.visible].sort((a, b) => a.localeCompare(b))
+    );
   });
 });
 
@@ -417,6 +423,76 @@ describe("getSurveyIdsTargetedThroughNesting (ENG-7269)", () => {
 
     expect(await getSurveyIdsTargetedThroughNesting(ids.referenced)).toEqual([]);
   });
+});
+
+// ENG-7797: an app filter edit locks the segments that nest the edited one, in the scope
+// `getSurveyIdsTargetedThroughNesting` reads, so a survey attached to one of them waits for the edit.
+describe("lockSegmentsNestingSegmentInItsScope (ENG-7797)", () => {
+  test("locks exactly the segments that nest it, in its directory", async () => {
+    const parent = (
+      await prisma.segment.create({
+        data: {
+          title: "Parent",
+          isPrivate: false,
+          filters: nestedSegmentFilters(ids.referenced),
+          workspaceId,
+        },
+        select: { id: true },
+      })
+    ).id;
+    const { workspaceId: elsewhereId } = await createWorkspaceWithContactDirectory(
+      organizationId,
+      "Elsewhere"
+    );
+    await prisma.segment.create({
+      data: {
+        title: "Names it from another directory",
+        isPrivate: false,
+        filters: nestedSegmentFilters(ids.referenced),
+        workspaceId: elsewhereId,
+      },
+    });
+
+    const locked = await prisma.$transaction((tx) =>
+      lockSegmentsNestingSegmentInItsScope(tx, ids.referenced)
+    );
+
+    // `control` nests nothing and `target` nests nothing: neither is locked.
+    expect(locked).toEqual([parent]);
+  });
+
+  test("makes a survey attach to a nesting segment wait until the edit commits", async () => {
+    const parent = (
+      await prisma.segment.create({
+        data: {
+          title: "Parent",
+          isPrivate: false,
+          filters: nestedSegmentFilters(ids.referenced),
+          workspaceId,
+        },
+        select: { id: true },
+      })
+    ).id;
+    let attach: Promise<unknown> | undefined;
+    let surveysSeenUnderLock: string[] = [];
+
+    await prisma.$transaction(
+      async (tx) => {
+        expect(await lockSegmentsNestingSegmentInItsScope(tx, ids.referenced)).toEqual([parent]);
+        // Another user attaches a survey to the parent, as a survey save does through `Survey.segmentId`.
+        attach = prisma.survey.update({ where: { id: ids.restricted }, data: { segmentId: parent } });
+        attach.catch(() => undefined);
+        await waitForBlockOn(tx);
+        surveysSeenUnderLock = await getSurveyIdsTargetedThroughNesting(ids.referenced, tx);
+      },
+      { timeout: 20_000, maxWait: 20_000 }
+    );
+
+    // The attach waited for the lock, so the re-check under it saw the parent with no survey yet.
+    expect(surveysSeenUnderLock).toEqual([]);
+    await attach;
+    expect(await getSurveyIdsTargetedThroughNesting(ids.referenced)).toEqual([ids.restricted]);
+  }, 60_000);
 });
 
 describe("setV3SurveySegmentFilters' own-private guard (ENG-7269)", () => {
