@@ -381,13 +381,14 @@ export class ResponseQueue {
    */
   private async sendPersistedEntry(
     entry: PendingResponseEntry,
-    state: SurveyState
+    state: SurveyState,
+    acknowledgeFinished: boolean
   ): Promise<Result<boolean | TQuotaFullResponse, ApiErrorResponse>> {
     if (entry.surveyStateSnapshot.responseId) {
       state.updateResponseId(entry.surveyStateSnapshot.responseId);
     }
 
-    const result = await this.sendResponse(entry.responseUpdate, state);
+    const result = await this.sendResponse(entry.responseUpdate, state, { acknowledgeFinished });
 
     // If updateResponse returned 404, the original createResponse likely never reached
     // the server. Reset responseId and retry as a fresh createResponse.
@@ -396,7 +397,7 @@ export class ResponseQueue {
       if (entry.surveyStateSnapshot.displayId) {
         state.updateDisplayId(entry.surveyStateSnapshot.displayId);
       }
-      return this.sendResponse(entry.responseUpdate, state);
+      return this.sendResponse(entry.responseUpdate, state, { acknowledgeFinished });
     }
     return result;
   }
@@ -408,11 +409,12 @@ export class ResponseQueue {
    * entry stays for the next attempt, or an entry IndexedDB would not let go of.
    */
   private async syncPersistedEntry(
-    { entry, state, nextPageId }: ReplayEntry,
+    { entry, state, nextPageId, ownerUnproven }: ReplayEntry,
     processedDbIds: Set<number>
   ): Promise<"synced" | "skipped" | "stop"> {
-    const result = await this.sendPersistedEntry(entry, state);
-    if (result.ok && entry.responseUpdate.finished && state === this.surveyState) {
+    const acknowledgeFinished = !ownerUnproven;
+    const result = await this.sendPersistedEntry(entry, state, acknowledgeFinished);
+    if (result.ok && acknowledgeFinished && entry.responseUpdate.finished && state === this.surveyState) {
       this.acknowledgeFinishedResponse();
     }
 
@@ -551,7 +553,8 @@ export class ResponseQueue {
 
   async sendResponse(
     responseUpdate: TResponseUpdate,
-    state = this.surveyState
+    state = this.surveyState,
+    { acknowledgeFinished = true }: { acknowledgeFinished?: boolean } = {}
   ): Promise<Result<boolean | TQuotaFullResponse, ApiErrorResponse>> {
     try {
       let response;
@@ -596,7 +599,7 @@ export class ResponseQueue {
           this.config.setSurveyState?.(state);
           // A bootstrap create sends the accumulated `finished`, which can be true while this
           // update's own flag is false: the server has then accepted the finished write.
-          if (createPayload.finished) this.acknowledgeFinishedResponse();
+          if (acknowledgeFinished && createPayload.finished) this.acknowledgeFinishedResponse();
         }
       }
 

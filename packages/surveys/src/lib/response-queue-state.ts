@@ -132,17 +132,24 @@ export function removePendingDbId(pendingDbIds: Map<TResponseUpdate, number>, db
   }
 }
 
-function belongsToLiveResponse(snapshot: SerializedSurveyState, live: SurveyState): boolean {
-  if (snapshot.responseId && live.responseId) return snapshot.responseId === live.responseId;
-  if (snapshot.displayId) return snapshot.displayId === live.displayId;
+/** "id" when an id ties the entry to the live display; "restored" when only the restored-form flag does. */
+function matchLiveResponse(snapshot: SerializedSurveyState, live: SurveyState): "id" | "restored" | false {
+  if (snapshot.responseId && live.responseId) return snapshot.responseId === live.responseId && "id";
+  if (snapshot.displayId) return snapshot.displayId === live.displayId && "id";
   // A restored form can have queued answers from before either id was assigned.
-  return live.restoredFromProgress;
+  return live.restoredFromProgress && "restored";
 }
 
 export interface ReplayEntry {
   entry: PendingResponseEntry;
   state: SurveyState;
   nextPageId?: number;
+  /**
+   * Replayed on the live state although nothing proves it is the live display's: another offline run
+   * of this survey could have queued it before either had an id. Its response ID must not reach the
+   * mounted ending (ENG-6864).
+   */
+  ownerUnproven?: boolean;
 }
 
 /** IndexedDB holds answers for the whole survey, while the live queue belongs to one display. */
@@ -157,10 +164,9 @@ export function prepareReplay(
 
   return entries.map((entry) => {
     const snapshot = entry.surveyStateSnapshot;
-    const chain =
-      (entry.id !== undefined && liveIds.has(entry.id)) || belongsToLiveResponse(snapshot, live)
-        ? "live"
-        : "isolated";
+    const queuedHere = entry.id !== undefined && liveIds.has(entry.id);
+    const liveMatch = queuedHere || matchLiveResponse(snapshot, live);
+    const chain = liveMatch ? "live" : "isolated";
     const previous = unfinished[chain];
 
     let state: SurveyState;
@@ -179,7 +185,7 @@ export function prepareReplay(
     }
 
     if (previous?.state === state && !snapshot.responseId) previous.nextPageId = entry.id;
-    const page = { entry, state };
+    const page: ReplayEntry = { entry, state, ownerUnproven: liveMatch === "restored" };
     unfinished[chain] = entry.responseUpdate.finished ? undefined : page;
     return page;
   });

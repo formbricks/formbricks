@@ -181,3 +181,36 @@ test("a bootstrap create that already carries finished: true acknowledges the fi
   expect(create).toHaveBeenCalledWith(expect.objectContaining({ finished: true }));
   expect(onFinishedResponseAcknowledged).toHaveBeenCalledWith("finished-response");
 });
+
+test("a finished entry that only a restored form's flag ties to the live display never releases its ID", async () => {
+  const surveyId = "ambiguous-restored-replay";
+  // Queued by another offline run of this survey before it had a display or response id.
+  await addPendingResponse({
+    surveyId,
+    responseUpdate: { data: { other: "run" }, finished: true },
+    surveyStateSnapshot: serializeSurveyState(new SurveyState(surveyId)),
+    createdAt: 1,
+  });
+  const live = new SurveyState(surveyId);
+  live.restoredFromProgress = true;
+  const onFinishedResponseAcknowledged = vi.fn();
+  const config = {
+    appUrl: "http://localhost",
+    workspaceId: "ws1",
+    retryAttempts: 1,
+    persistOffline: true,
+    surveyId,
+    onFinishedResponseAcknowledged,
+  };
+  const create = vi
+    .spyOn(ApiClient.prototype, "createResponse")
+    .mockResolvedValue(ok({ id: "other-run-response", quotaFull: false }));
+
+  expect(await new ResponseQueue(config, live).syncPersistedResponses()).toEqual({
+    success: true,
+    syncedCount: 1,
+  });
+
+  expect(create).toHaveBeenCalledWith(expect.objectContaining({ finished: true }));
+  expect(onFinishedResponseAcknowledged).not.toHaveBeenCalled();
+});
