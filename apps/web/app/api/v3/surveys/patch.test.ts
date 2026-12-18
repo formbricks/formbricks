@@ -104,11 +104,11 @@ vi.mock("@formbricks/database", () => {
     },
     // ENG-3994: the publish rule asks whether a creative opens the survey. None does unless a test says so.
     creative: {
-      findFirst: vi.fn(async () => null),
+      findFirst: vi.fn(() => Promise.resolve(null)),
     },
     // ENG-3944: a patch that sends blocks asks whether a response locks the survey's date orders.
     response: {
-      findFirst: vi.fn(async () => null),
+      findFirst: vi.fn(() => Promise.resolve(null)),
     },
     // ENG-1837: the patch reconciles the EmbeddedData rows in the same transaction as the survey
     // write, so the models the reconcile touches have to exist on the client.
@@ -126,7 +126,7 @@ vi.mock("@formbricks/database", () => {
     },
     // ENG-6934: a save that holds a matrix re-syncs its quotas' matrix conditions in the transaction.
     surveyQuota: {
-      findMany: vi.fn(async () => []),
+      findMany: vi.fn(() => Promise.resolve([])),
       update: vi.fn(),
     },
     // Interactive transaction: run the callback with the mocked client as the tx client.
@@ -485,7 +485,7 @@ describe("patchV3Survey", () => {
     });
 
     test("reads the responses through the caller's transaction", async () => {
-      const txFindFirst = vi.fn(async () => ({ id: "resp_tx" }));
+      const txFindFirst = vi.fn().mockResolvedValue({ id: "resp_tx" });
       const tx = { ...prisma, response: { findFirst: txFindFirst } } as unknown as Prisma.TransactionClient;
 
       await expect(

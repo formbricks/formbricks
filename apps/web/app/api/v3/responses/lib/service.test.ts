@@ -268,7 +268,10 @@ describe("deleteScopedResponse", () => {
       order.push("commit");
       return out;
     });
-    mockDeleteFiles.mockImplementation(async () => void order.push("files"));
+    mockDeleteFiles.mockImplementation(() => {
+      order.push("files");
+      return Promise.resolve();
+    });
 
     await deleteScopedResponse(RESPONSE_ID, SCOPE);
 
@@ -524,16 +527,19 @@ describe("deleteScopedResponses", () => {
         ],
       }
     );
-    mockEnqueue.mockImplementation(async () => {
+    mockEnqueue.mockImplementation(() => {
       order.push("enqueue");
-      return { drainNowIds: ["cln_1", "cln_2"] };
+      return Promise.resolve({ drainNowIds: ["cln_1", "cln_2"] });
     });
     mockTransaction.mockImplementation(async (fn: (tx: unknown) => Promise<unknown>) => {
       const out = await fn(batchTx);
       order.push("commit");
       return out;
     });
-    mockDrain.mockImplementation(async () => void order.push("drain"));
+    mockDrain.mockImplementation(() => {
+      order.push("drain");
+      return Promise.resolve();
+    });
 
     await expect(deleteScopedResponses(BATCH_IDS, SCOPE)).resolves.toStrictEqual({
       deleted: 2,
