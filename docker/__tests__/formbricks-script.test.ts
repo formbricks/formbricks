@@ -292,12 +292,13 @@ describe("docker/docker-compose.yml Cube configuration", () => {
     const devCompose = load(readRepoFile("docker-compose.dev.yml")) as {
       services?: Record<string, TCubeService>;
     };
-    const chartValues = load(readRepoFile("charts/formbricks/values.yaml")) as {
-      cube?: { image?: { repository?: string; tag?: string } };
-    };
+    type TChartCube = { cube?: { image?: { repository?: string; tag?: string } } };
+    const chartValues = load(readRepoFile("charts/formbricks/values.yaml")) as TChartCube;
+    const envoyDefaults = load(readRepoFile("charts/formbricks/defaults/02-envoy.yaml")) as TChartCube;
 
     expect(compose.services?.cube?.image).toBe(`ghcr.io/formbricks/cube:${tag}`);
     expect(chartValues.cube?.image).toMatchObject({ repository: "ghcr.io/formbricks/cube", tag });
+    expect(envoyDefaults.cube?.image).toMatchObject({ repository: "ghcr.io/formbricks/cube", tag });
     // Dev mode needs the embedded Cube Store only upstream ships, so dev runs upstream at the same version.
     expect(devCompose.services?.cube?.image).toBe(`cubejs/cube:v${cubeVersion}`);
     // The image has no shell and its entrypoint is node, so a `sh -c` command fails with "Cannot find

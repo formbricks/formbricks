@@ -94,6 +94,12 @@ updates:
     schedule:
       interval: daily
     open-pull-requests-limit: 15
+    # Cube moves through the "/docker/cube-image" npm group above: its version, native checksums, REVISION
+    # and every image reference change in one PR (docker/cube-image/README.md, "Bumping Cube"). A compose
+    # bump alone fails the lockstep test in docker/__tests__/formbricks-script.test.ts, so ignore both images.
+    ignore:
+      - dependency-name: cubejs/cube
+      - dependency-name: ghcr.io/formbricks/cube
     labels:
       - dependencies
     commit-message:
