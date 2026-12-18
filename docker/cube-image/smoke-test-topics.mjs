@@ -46,7 +46,8 @@ const TOPIC_OUTLIER_PARENT = "Login/Password reset";
 
 // SQL for one directory run of `tenant`: a five-level tree (root, topic, subtopic, a level-3 detail, leaf)
 // with one leaf and cluster per "Topic/Subtopic" named in `members`, and the memberships. `members` pairs
-// a SQL expression for a record id with its leaf, or with "outlier" for the outlier cluster's leaf.
+// a SQL expression for a record id with its leaf, or with "outlier" for the outlier cluster's leaf. A
+// "Topic" with no subtopic is a leaf right under the root: a branch that stops at level 1.
 const topicRunSql = (tenant, runId, members) => {
   const tenantSql = sqlString(tenant);
   const run = sqlString(runId);
@@ -85,7 +86,8 @@ const topicRunSql = (tenant, runId, members) => {
       "INSERT INTO taxonomy_clusters (id, run_id, cluster_key, size, is_outlier, label) VALUES " +
         `(${sqlString(clusterId)}, ${run}, ${outlier ? -1 : clusterKey++}, 1, ${outlier}, ${sqlString(label)});`
     );
-    node(branch(outlier ? TOPIC_OUTLIER_PARENT : leaf), clusterId, "leaf", label, 4);
+    if (!outlier && !leaf.includes("/")) node(rootId, clusterId, "leaf", leaf, 1);
+    else node(branch(outlier ? TOPIC_OUTLIER_PARENT : leaf), clusterId, "leaf", label, 4);
     clusterIds.set(leaf, clusterId);
   }
   for (const [recordId, leaf] of members) {
@@ -275,9 +277,37 @@ export const checkTopics = async (composeJsonPath, baseUrl, postgresContainer) =
       fieldType
     );
   }
-  await expectTable("another tenant's taxonomy stays its own", TOPIC_OTHER_TENANT, npsByResponseTopic, {
-    Billing: [1, -100],
-  });
+  // By subtopic: the other tenant shares topic-s1 and Billing, so a join that lost its tenant key would
+  // add the first tenant's Billing › Refunds here.
+  await expectTable(
+    "another tenant's taxonomy stays its own",
+    TOPIC_OTHER_TENANT,
+    { measures: NPS, dimensions: ["FeedbackRecords.responseSubtopic"] },
+    { "Billing › Invoices": [1, -100] }
+  );
+  // Both topic cubes in one query: each reads the same view, so neither may read the other's columns.
+  await expectTable(
+    "the record's subtopic in responses mentioning Billing",
+    TOPIC_TENANT,
+    {
+      measures: ["FeedbackRecords.count"],
+      dimensions: ["FeedbackRecords.subtopic"],
+      filters: [{ member: "FeedbackRecords.responseTopic", operator: "equals", values: ["Billing"] }],
+    },
+    { "Billing › Invoices": [2], "Billing › Refunds": [1], "Login › Password reset": [1], [NO_TOPIC]: [4] }
+  );
+  await expectTable(
+    "the record's topic in responses mentioning Billing › Refunds",
+    TOPIC_TENANT,
+    {
+      measures: ["FeedbackRecords.count"],
+      dimensions: ["FeedbackRecords.topic"],
+      filters: [
+        { member: "FeedbackRecords.responseSubtopic", operator: "equals", values: ["Billing › Refunds"] },
+      ],
+    },
+    { Billing: [2], [NO_TOPIC]: [2] }
+  );
 
   const token = createToken(environment, TOPIC_TENANT, { userId: "smoke-user" });
   for (const query of [
@@ -340,4 +370,23 @@ export const checkTopics = async (composeJsonPath, baseUrl, postgresContainer) =
     Onboarding: [1, 0],
     [NO_TOPIC]: [4, 0],
   });
+
+  // Since Hub 0.15.0 a branch can stop at its topic: an answer assigned there has no subtopic.
+  const shallowRunId = randomUUID();
+  changeTaxonomy([
+    ...topicRunSql(TOPIC_TENANT, shallowRunId, [
+      [topicRecordSql(TOPIC_TENANT, "topic-s5", "q_text1"), "Welcome"],
+    ]),
+    activateTopicRunSql(TOPIC_TENANT, shallowRunId),
+  ]);
+  await expectTable(
+    "an answer under a topic with no subtopics has that topic and no subtopic",
+    TOPIC_TENANT,
+    {
+      measures: ["FeedbackRecords.count"],
+      dimensions: ["FeedbackRecords.subtopic"],
+      filters: [{ member: "FeedbackRecords.topic", operator: "equals", values: ["Welcome"] }],
+    },
+    { [NO_TOPIC]: [1] }
+  );
 };
