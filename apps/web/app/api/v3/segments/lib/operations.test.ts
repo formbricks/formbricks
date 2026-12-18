@@ -147,8 +147,13 @@ describe("listV3Segments", () => {
             AND: [{ workspaceId: { in: [workspaceId, otherReadableWorkspaceId] } }, visibleSurveyWhere],
           },
           {
-            workspaceId: { notIn: [workspaceId, otherReadableWorkspaceId] },
-            workspace: { contactDirectoryId: directoryId },
+            AND: [
+              {
+                workspaceId: { notIn: [workspaceId, otherReadableWorkspaceId] },
+                workspace: { contactDirectoryId: directoryId },
+              },
+              visibleSurveyWhere,
+            ],
           },
         ],
       },

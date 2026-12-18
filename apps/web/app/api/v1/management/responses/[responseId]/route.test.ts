@@ -31,11 +31,11 @@ vi.mock("@/lib/workspace/service", () => ({
   getWorkspaceLegacyStoragePrefixes: mocks.getWorkspaceLegacyStoragePrefixes,
 }));
 vi.mock("@/modules/api/lib/validation", () => ({
-  formatValidationErrorsForV1Api: vi.fn((errors) => errors),
+  formatValidationErrorsForV1Api: vi.fn(<T>(errors: T) => errors),
   validateResponseData: mocks.validateResponseData,
 }));
 vi.mock("@/modules/storage/utils", () => ({
-  resolveStorageUrlsInObject: vi.fn((value) => value),
+  resolveStorageUrlsInObject: vi.fn(<T>(value: T) => value),
   validateClientFileUploads: mocks.validateClientFileUploads,
 }));
 vi.mock("./lib/response", () => ({

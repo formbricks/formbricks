@@ -15,7 +15,9 @@ vi.mock("@/lib/constants", () => ({
   SAML_PRODUCT: "formbricks",
   WEBAPP_URL: "https://app.example.com",
 }));
-vi.mock("@/modules/ee/license-check/lib/utils", () => ({ getIsSamlSsoEnabled: vi.fn(async () => true) }));
+vi.mock("@/modules/ee/license-check/lib/utils", () => ({
+  getIsSamlSsoEnabled: vi.fn(() => Promise.resolve(true)),
+}));
 vi.mock("@/modules/ee/auth/saml/lib/preload-connection", () => ({ preloadConnection: vi.fn() }));
 vi.mock("@boxyhq/saml-jackson", async (importOriginal) => {
   const jackson = await importOriginal<typeof import("@boxyhq/saml-jackson")>();

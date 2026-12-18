@@ -30,31 +30,19 @@ describe("getWebhook", () => {
       ReturnType<typeof prisma.webhook.findUnique>
     >);
     const result = await getWebhook("123");
-    expect(result.ok).toBe(true);
-
-    if (result.ok) {
-      expect(result.data).toEqual({ id: "123" });
-    }
+    expect(result).toEqual({ ok: true, data: { id: "123" } });
   });
 
   test("returns err if webhook not found", async () => {
     vi.mocked(prisma.webhook.findUnique).mockResolvedValueOnce(null);
     const result = await getWebhook("999");
-    expect(result.ok).toBe(false);
-
-    if (!result.ok) {
-      expect((result.error as { type: string })?.type).toBe("not_found");
-    }
+    expect(result).toMatchObject({ ok: false, error: { type: "not_found" } });
   });
 
   test("returns err on Prisma error", async () => {
     vi.mocked(prisma.webhook.findUnique).mockRejectedValueOnce(new Error("DB error"));
     const result = await getWebhook("error");
-    expect(result.ok).toBe(false);
-
-    if (!result.ok) {
-      expect((result.error as { type: string }).type).toBe("internal_server_error");
-    }
+    expect(result).toMatchObject({ ok: false, error: { type: "internal_server_error" } });
   });
 });
 
@@ -64,11 +52,7 @@ describe("updateWebhook", () => {
   test("returns ok on successful update", async () => {
     vi.mocked(prisma.webhook.update).mockResolvedValueOnce(mockedPrismaWebhookUpdateReturn);
     const result = await updateWebhook("123", mockedWebhookUpdateReturn);
-    expect(result.ok).toBe(true);
-
-    if (result.ok) {
-      expect(result.data).toEqual(mockedPrismaWebhookUpdateReturn);
-    }
+    expect(result).toEqual({ ok: true, data: mockedPrismaWebhookUpdateReturn });
   });
 
   test("calls validateWebhookUrl when URL is provided", async () => {
@@ -85,12 +69,8 @@ describe("updateWebhook", () => {
     );
 
     const result = await updateWebhook("123", mockedWebhookUpdateReturn);
-    expect(result.ok).toBe(false);
-
-    if (!result.ok) {
-      expect((result.error as { type: string }).type).toBe("bad_request");
-      expect((result.error as { type: string; details: { field: string }[] }).details[0].field).toBe("url");
-    }
+    expect(result).toMatchObject({ ok: false, error: { type: "bad_request" } });
+    expect(result).toHaveProperty("error.details.0.field", "url");
 
     expect(prisma.webhook.update).not.toHaveBeenCalled();
   });
@@ -99,12 +79,8 @@ describe("updateWebhook", () => {
     vi.mocked(validateWebhookUrl).mockRejectedValueOnce(new Error("unexpected DNS failure"));
 
     const result = await updateWebhook("123", mockedWebhookUpdateReturn);
-    expect(result.ok).toBe(false);
-
-    if (!result.ok) {
-      expect((result.error as { type: string }).type).toBe("internal_server_error");
-      expect((result.error as { type: string; details: { field: string }[] }).details[0].field).toBe("url");
-    }
+    expect(result).toMatchObject({ ok: false, error: { type: "internal_server_error" } });
+    expect(result).toHaveProperty("error.details.0.field", "url");
 
     expect(prisma.webhook.update).not.toHaveBeenCalled();
   });
@@ -112,21 +88,13 @@ describe("updateWebhook", () => {
   test("returns not_found if record does not exist", async () => {
     vi.mocked(prisma.webhook.update).mockRejectedValueOnce(prismaNotFoundError);
     const result = await updateWebhook("999", mockedWebhookUpdateReturn);
-    expect(result.ok).toBe(false);
-
-    if (!result.ok) {
-      expect((result.error as { type: string })?.type).toBe("not_found");
-    }
+    expect(result).toMatchObject({ ok: false, error: { type: "not_found" } });
   });
 
   test("returns internal_server_error if other error occurs", async () => {
     vi.mocked(prisma.webhook.update).mockRejectedValueOnce(new Error("Unknown error"));
     const result = await updateWebhook("abc", mockedWebhookUpdateReturn);
-    expect(result.ok).toBe(false);
-
-    if (!result.ok) {
-      expect((result.error as { type: string })?.type).toBe("internal_server_error");
-    }
+    expect(result).toMatchObject({ ok: false, error: { type: "internal_server_error" } });
   });
 });
 
@@ -140,20 +108,12 @@ describe("deleteWebhook", () => {
   test("returns not_found if record does not exist", async () => {
     vi.mocked(prisma.webhook.delete).mockRejectedValueOnce(prismaNotFoundError);
     const result = await deleteWebhook("999");
-    expect(result.ok).toBe(false);
-
-    if (!result.ok) {
-      expect((result.error as { type: string })?.type).toBe("not_found");
-    }
+    expect(result).toMatchObject({ ok: false, error: { type: "not_found" } });
   });
 
   test("returns internal_server_error on other errors", async () => {
     vi.mocked(prisma.webhook.delete).mockRejectedValueOnce(new Error("Delete error"));
     const result = await deleteWebhook("abc");
-    expect(result.ok).toBe(false);
-
-    if (!result.ok) {
-      expect((result.error as { type: string })?.type).toBe("internal_server_error");
-    }
+    expect(result).toMatchObject({ ok: false, error: { type: "internal_server_error" } });
   });
 });

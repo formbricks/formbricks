@@ -21,8 +21,8 @@ vi.mock("next/server", async (importOriginal) =>
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/headers", () => ({
-  cookies: vi.fn(async () => ({ get: () => undefined, delete: () => undefined })),
-  headers: vi.fn(async () => new Headers()),
+  cookies: vi.fn(() => Promise.resolve({ get: () => undefined, delete: () => undefined })),
+  headers: vi.fn(() => Promise.resolve(new Headers())),
 }));
 
 // Pin the flags the reset actions gate on, so the suite does not depend on the developer's `.env`.
@@ -34,7 +34,7 @@ vi.mock("@/lib/constants", async (importOriginal) => ({
 
 vi.mock("@/modules/ee/audit-logs/lib/handler", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/modules/ee/audit-logs/lib/handler")>();
-  return { ...actual, queueAuditEventBackground: vi.fn(async () => undefined) };
+  return { ...actual, queueAuditEventBackground: vi.fn().mockResolvedValue(undefined) };
 });
 
 const EMAIL = "null-issuer@example.com";

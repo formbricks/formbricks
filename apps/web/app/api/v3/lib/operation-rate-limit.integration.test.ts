@@ -1,6 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 import { acquireInFlightSlot, releaseInFlightSlot } from "@/modules/core/rate-limit/in-flight";
 import { withV3OperationSlot } from "./operation-rate-limit";
+import { okResponse } from "./test-utils";
 import type { TV3Authentication } from "./types";
 
 /**
@@ -50,13 +51,13 @@ describe("withV3OperationSlot against Redis", () => {
     // Both reservations land before the third asks.
     await new Promise((resolve) => setTimeout(resolve, 50));
 
-    const refused = await withV3OperationSlot(slot, async () => Response.json({ ok: true }));
+    const refused = await withV3OperationSlot(slot, okResponse);
     expect(refused.status).toBe(429);
     expect(refused.headers.get("Retry-After")).toBe("1");
 
     first.release();
     expect((await running[0]).status).toBe(200);
-    expect((await withV3OperationSlot(slot, async () => Response.json({ ok: true }))).status).toBe(200);
+    expect((await withV3OperationSlot(slot, okResponse)).status).toBe(200);
 
     second.release();
     await running[1];
@@ -65,14 +66,12 @@ describe("withV3OperationSlot against Redis", () => {
   test("releases the slot of an operation that failed", async () => {
     const slot = slotFor("key_failing");
     for (let attempt = 0; attempt < 3; attempt++) {
-      await expect(
-        withV3OperationSlot(slot, async () => {
-          throw new Error("cube down");
-        })
-      ).rejects.toThrow("cube down");
+      await expect(withV3OperationSlot(slot, () => Promise.reject(new Error("cube down")))).rejects.toThrow(
+        "cube down"
+      );
     }
 
-    expect((await withV3OperationSlot(slot, async () => Response.json({ ok: true }))).status).toBe(200);
+    expect((await withV3OperationSlot(slot, okResponse)).status).toBe(200);
   });
 
   test("keeps each principal's slots its own", async () => {
@@ -82,7 +81,7 @@ describe("withV3OperationSlot against Redis", () => {
     const running = holds.map((hold) => withV3OperationSlot(busy, hold.operation));
     await new Promise((resolve) => setTimeout(resolve, 50));
 
-    expect((await withV3OperationSlot(other, async () => Response.json({ ok: true }))).status).toBe(200);
+    expect((await withV3OperationSlot(other, okResponse)).status).toBe(200);
 
     for (const hold of holds) hold.release();
     await Promise.all(running);

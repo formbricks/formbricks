@@ -12,8 +12,8 @@ get:
     A segment's `surveys`, `activeSurveys` and `inactiveSurveys` only list surveys of the linked
     workspaces the caller can read, and only those the caller may see. The `surveyIds` of its
     survey-interaction filters follow the same rule, with one exception: they also keep, by id only, the
-    surveys of linked workspaces the caller can't read, since a shared segment can target them. Any other
-    survey id is taken out. Requires the Contacts entitlement (**403** without it). The cursor is bound to
+    surveys of linked workspaces the caller can't read that the caller may see, since a shared segment can
+    target them. Any other survey id is taken out, including a Restricted survey the caller may not see. Requires the Contacts entitlement (**403** without it). The cursor is bound to
     `sortBy` and `filter[title][contains]`; changing either while paging → **400** naming `cursor`. Unknown query
     parameters → **400**. `x-api-key` or a Bearer token.
   tags:

@@ -253,10 +253,12 @@ describe("a saved query's keys outside the top keys", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-11-03T12:00:00Z"));
     stored = { [KEYS_KEY]: { keys: topKeys, refreshedAt: Date.now() } };
-    mockCache.get.mockImplementation(async (key: string) => ({ ok: true, data: stored[key] ?? null }));
-    mockCache.set.mockImplementation(async (key: string, value: unknown) => {
+    mockCache.get.mockImplementation((key: string) =>
+      Promise.resolve({ ok: true, data: stored[key] ?? null })
+    );
+    mockCache.set.mockImplementation((key: string, value: unknown) => {
       stored[key] = value;
-      return { ok: true, data: undefined };
+      return Promise.resolve({ ok: true, data: undefined });
     });
     mockCache.tryLock.mockResolvedValue({ ok: true, data: true });
   });

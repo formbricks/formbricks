@@ -1,10 +1,16 @@
-import { describe, expect, test } from "vitest";
+import { randomBytes } from "node:crypto";
+import { beforeEach, describe, expect, test, vi } from "vitest";
+import { logger } from "@formbricks/logger";
 import {
   TAttributeStorageColumns,
   prepareAttributeColumnsForStorage,
+  prepareLenientAttributeColumns,
   prepareNewAttributeForStorage,
+  prepareNewSDKAttributeForStorage,
   readAttributeValue,
 } from "./attribute-storage";
+
+vi.mock("@formbricks/logger", () => ({ logger: { warn: vi.fn() } }));
 
 describe("attribute-storage", () => {
   describe("prepareNewAttributeForStorage", () => {
@@ -473,6 +479,67 @@ describe("attribute-storage", () => {
       const readValue = readAttributeValue(columns, "date");
 
       expect(readValue).toBe("not-a-date");
+    });
+  });
+});
+
+describe("attribute value length cap (ENG-1744)", () => {
+  const EMOJI = "😀";
+  const incompressible = randomBytes(4500).toString("hex");
+
+  beforeEach(() => {
+    vi.mocked(logger.warn).mockClear();
+  });
+
+  test.each([499, 500])("stores a %i-character value as it is, without a warning", (length) => {
+    const value = "a".repeat(length);
+    expect(prepareNewAttributeForStorage(value).columns.value).toBe(value);
+    expect(prepareAttributeColumnsForStorage(value, "string").value).toBe(value);
+    expect(logger.warn).not.toHaveBeenCalled();
+  });
+
+  test("truncates a 501-character value to 500 characters", () => {
+    expect(prepareAttributeColumnsForStorage(`${"a".repeat(500)}b`, "string").value).toBe("a".repeat(500));
+  });
+
+  test("truncates multi-byte input on a character boundary", () => {
+    expect(prepareNewSDKAttributeForStorage(EMOJI.repeat(501)).columns.value).toBe(EMOJI.repeat(500));
+  });
+
+  test("truncates a 9,000-character incompressible value and warns without the value", () => {
+    const { columns } = prepareNewAttributeForStorage(`secret-${incompressible}`);
+    expect(columns.value).toBe(`secret-${incompressible}`.slice(0, 500));
+    expect(logger.warn).toHaveBeenCalledTimes(1);
+    const logged = JSON.stringify(vi.mocked(logger.warn).mock.calls[0]);
+    expect(logged).toContain("9007");
+    expect(logged).not.toContain("secret");
+    expect(logged).not.toContain(incompressible.slice(0, 40));
+  });
+
+  test("caps the text of a value its key's type can't parse", () => {
+    expect(prepareAttributeColumnsForStorage(incompressible, "number")).toEqual({
+      value: incompressible.slice(0, 500),
+      valueNumber: null,
+      valueDate: null,
+    });
+    expect(prepareAttributeColumnsForStorage(incompressible, "date").value).toHaveLength(500);
+  });
+
+  test("caps a blank value in lenient mode", () => {
+    expect(prepareLenientAttributeColumns(" ".repeat(600), "number").value).toBe(" ".repeat(500));
+  });
+
+  test("leaves numbers and dates as they are", () => {
+    expect(prepareAttributeColumnsForStorage(42, "number")).toEqual({
+      value: "42",
+      valueNumber: 42,
+      valueDate: null,
+    });
+    const date = new Date("2024-01-15T10:30:00.000Z");
+    expect(prepareAttributeColumnsForStorage(date, "date")).toEqual({
+      value: date.toISOString(),
+      valueNumber: null,
+      valueDate: date,
     });
   });
 });

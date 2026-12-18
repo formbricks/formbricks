@@ -39,6 +39,7 @@ import {
   searchForAttributeKeyInSegment,
 } from "@/modules/ee/contacts/segments/lib/utils";
 import { holdSegmentFilterAttributeKeys } from "./attribute-key-use";
+import { collectSegmentFilterSurveyIds, redactSegmentFilterSurveyIds } from "./filter-survey-ids";
 import {
   PRIVATE_SEGMENT_NESTED_ELSEWHERE_MESSAGE,
   PRIVATE_SEGMENT_SHARED_WITH_OTHER_SURVEYS_MESSAGE,
@@ -288,7 +289,11 @@ export const getSegments = reactCache(
         return [];
       }
 
-      return segments.map((segment) => transformPrismaSegment(segment));
+      // ENG-7539: the filters reach the browser as well, so they name only surveys this viewer sees.
+      return await redactSegmentsForViewer(
+        segments.map((segment) => transformPrismaSegment(segment)),
+        { workspaceId, directoryId: directory.id, visibleSurveyWhere }
+      );
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
         throw new DatabaseError(error.message);
@@ -299,10 +304,140 @@ export const getSegments = reactCache(
   }
 );
 
+/**
+ * ENG-7539: which of `surveyIds` (the ids segment filters name) stay in what a viewer reads, in one query.
+ * The same set a write puts back the rest from (`restoreHiddenSegmentSurveyIds`), so a tree sent back
+ * unchanged loses nothing:
+ * - surveys of `workspaceIds` (the workspaces whose surveys the read shows by visibility) that
+ *   `visibleSurveyWhere` admits (ENG-3282);
+ * - a survey of another workspace on `directoryId` that `visibleSurveyWhere` admits. A shared segment can
+ *   name those (decision 24), and the editor shows each as "Survey in another workspace" by id only, so
+ *   removing one there sticks. A Restricted survey there the viewer can't see is hidden.
+ * Everything else (a hidden survey of the scope, another directory's survey, an id that names nothing)
+ * is hidden.
+ */
+export const getVisibleFilterSurveyIds = async (
+  surveyIds: readonly string[],
+  {
+    workspaceIds,
+    directoryId,
+    visibleSurveyWhere,
+  }: {
+    workspaceIds: readonly string[];
+    /** Their contact directory; `null` when there is none, so no other workspace's survey stays. */
+    directoryId: string | null;
+    visibleSurveyWhere: Prisma.SurveyWhereInput;
+  }
+): Promise<Set<string>> => {
+  // A draft may have stored a value that is not an id: it names no survey anywhere.
+  const ids = [...new Set(surveyIds)].filter((surveyId) => ZId.safeParse(surveyId).success);
+  if (ids.length === 0) return new Set();
+  const scope = [...workspaceIds];
+  const surveys = await prisma.survey.findMany({
+    where: {
+      id: { in: ids },
+      OR: [
+        { AND: [{ workspaceId: { in: scope } }, visibleSurveyWhere] },
+        // A survey of a sibling workspace stays only if the viewer may see it: a Restricted one there
+        // is hidden like one of the scope.
+        ...(directoryId
+          ? [
+              {
+                AND: [
+                  { workspaceId: { notIn: scope }, workspace: { contactDirectoryId: directoryId } },
+                  visibleSurveyWhere,
+                ],
+              },
+            ]
+          : []),
+      ],
+    },
+    select: { id: true },
+  });
+  return new Set(surveys.map((survey) => survey.id));
+};
+
+/**
+ * ENG-7539: `segments` as a viewer of `workspaceId` receives them: the survey ids their survey-interaction
+ * filters name that the viewer may not see are taken out, and each filter that lost some says how many
+ * (`hiddenSurveyCount`), so the app shows it as a locked rule. For every segment that reaches a browser:
+ * the stored trees keep those ids, and the app's writes put them back (`restoreHiddenSegmentSurveyIds`).
+ * One query over all the ids, and none when `visibleSurveyWhere` hides nothing (`ALL_SEGMENT_SURVEY_REFS`,
+ * an organization owner or manager), as the writes then restore nothing either.
+ */
+export const redactSegmentsForViewer = async <T extends Pick<TSegment, "filters">>(
+  segments: T[],
+  {
+    workspaceId,
+    directoryId,
+    visibleSurveyWhere,
+  }: {
+    workspaceId: string;
+    /** The workspace's contact directory, when the caller already read it. */
+    directoryId?: string | null;
+    visibleSurveyWhere: Prisma.SurveyWhereInput;
+  }
+): Promise<T[]> => {
+  if (Object.keys(visibleSurveyWhere).length === 0) return segments;
+  const surveyIds = segments.flatMap((segment) => collectSegmentFilterSurveyIds(segment.filters));
+  if (surveyIds.length === 0) return segments;
+
+  const visibleSurveyIds = await getVisibleFilterSurveyIds(surveyIds, {
+    workspaceIds: [workspaceId],
+    directoryId:
+      directoryId === undefined
+        ? ((await getWorkspaceContactDirectory(workspaceId))?.id ?? null)
+        : directoryId,
+    visibleSurveyWhere,
+  });
+  return segments.map((segment) => ({
+    ...segment,
+    filters: redactSegmentFilterSurveyIds(segment.filters, visibleSurveyIds, { countHidden: true }),
+  }));
+};
+
+/** `redactSegmentsForViewer` for the segment a survey is targeted with, as the survey reaches a browser. */
+export const redactSurveySegmentForViewer = async <T extends { segment: TSegment | null }>(
+  survey: T,
+  viewer: { workspaceId: string; visibleSurveyWhere: Prisma.SurveyWhereInput }
+): Promise<T> => {
+  if (!survey.segment) return survey;
+  const [segment] = await redactSegmentsForViewer([survey.segment], viewer);
+  return { ...survey, segment };
+};
+
+/**
+ * ENG-7539: which of `surveyIds` are Restricted surveys (`visibility = restricted`) a segment of `scope`
+ * can name: surveys of its workspaces, or of any workspace on its contact directory (decision 24). One
+ * query; ids that are not ids name nothing. Scoped so a refusal never tells whether a survey elsewhere on
+ * the instance is Restricted: a foreign id gets the same answer whatever it names.
+ */
+export const getRestrictedSurveyIds = async (
+  surveyIds: readonly string[],
+  scope: { workspaceIds: readonly string[]; directoryId: string | null }
+): Promise<string[]> => {
+  const ids = [...new Set(surveyIds)].filter((surveyId) => ZId.safeParse(surveyId).success);
+  if (ids.length === 0) return [];
+  const surveys = await prisma.survey.findMany({
+    where: {
+      id: { in: ids },
+      visibility: "restricted",
+      OR: [
+        { workspaceId: { in: [...scope.workspaceIds] } },
+        ...(scope.directoryId ? [{ workspace: { contactDirectoryId: scope.directoryId } }] : []),
+      ],
+    },
+    select: { id: true },
+  });
+  return surveys.map((survey) => survey.id);
+};
+
 export interface TSurveyFilterRef {
   id: string;
   name: string;
   status: string;
+  /** ENG-7539: a Restricted survey can't be newly named in a segment filter. */
+  visibility: "restricted" | "workspace";
 }
 
 /**
@@ -328,7 +463,7 @@ export const getSurveyRefsForWorkspace = reactCache(
     try {
       return await prisma.survey.findMany({
         where: { workspaceId, ...andVisibleSurveys(visibleSurveyWhere) },
-        select: { id: true, name: true, status: true },
+        select: { id: true, name: true, status: true, visibility: true },
         orderBy: { updatedAt: "desc" },
         take: SURVEY_FILTER_REF_LIMIT,
       });
@@ -1243,6 +1378,12 @@ export type TSegmentUpdateOptions = Readonly<{
    * write lands only while it is still stored.
    */
   expectedUpdatedAt?: Date;
+  /**
+   * ENG-7539: the privacy the caller's Restricted-survey check was judged by (a private segment may name
+   * its own survey). The write lands only while it is still stored, so a segment made shared since the
+   * check can't take a reference only its private state allowed.
+   */
+  expectedIsPrivate?: boolean;
 }>;
 
 /**
@@ -1251,10 +1392,11 @@ export type TSegmentUpdateOptions = Readonly<{
  */
 const guardedSegmentWhere = (
   segmentId: string,
-  { connectedSurveyIds, expectedFilters, expectedUpdatedAt }: TSegmentUpdateOptions
+  { connectedSurveyIds, expectedFilters, expectedUpdatedAt, expectedIsPrivate }: TSegmentUpdateOptions
 ): SegmentWhereUniqueInput => ({
   id: segmentId,
   ...(expectedUpdatedAt && { updatedAt: expectedUpdatedAt }),
+  ...(expectedIsPrivate !== undefined && { isPrivate: expectedIsPrivate }),
   ...(expectedFilters && { filters: { equals: expectedFilters as unknown as Prisma.InputJsonValue } }),
   ...(connectedSurveyIds && {
     surveys: { every: { id: { in: [...new Set(connectedSurveyIds)] } } },

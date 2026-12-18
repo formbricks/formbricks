@@ -512,31 +512,23 @@ describe("buildTranslationsPreview", () => {
   });
 
   test("refuses a workbook whose rows are all from another survey", () => {
-    try {
+    expect(() =>
       previewOf(
         readOf([row("survey > elements[gone] > headline", { en: { raw: "Gone" }, de: { raw: "Weg" } })])
-      );
-      expect.unreachable();
-    } catch (error) {
-      expect(error).toBeInstanceOf(TranslationsPreviewError);
-      expect((error as TranslationsPreviewError).reason).toBe("no_matching_rows");
-    }
+      )
+    ).toThrow(expect.objectContaining({ constructor: TranslationsPreviewError, reason: "no_matching_rows" }));
   });
 
   test("refuses a workbook whose only matching row is the shared welcome card", () => {
     // Every survey has a welcome card and its Locator holds no id, so a file from another survey always
     // matches that row; it proves nothing about which survey the file belongs to.
-    try {
+    expect(() =>
       previewOf(
         readOf([
           row("survey > welcomeCard > headline", { en: { raw: "Welcome" } }),
           row("survey > elements[gone] > headline", { en: { raw: "Gone" }, de: { raw: "Weg" } }),
         ])
-      );
-      expect.unreachable();
-    } catch (error) {
-      expect(error).toBeInstanceOf(TranslationsPreviewError);
-      expect((error as TranslationsPreviewError).reason).toBe("no_matching_rows");
-    }
+      )
+    ).toThrow(expect.objectContaining({ constructor: TranslationsPreviewError, reason: "no_matching_rows" }));
   });
 });
