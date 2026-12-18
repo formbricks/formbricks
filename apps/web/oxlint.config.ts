@@ -281,6 +281,14 @@ export default defineConfig(
         overrides: [
           ...typescriptOverrides,
           {
+            // Enforce require-await in module tests as each group reaches zero (ENG-8005).
+            files: ["**/*.test.{ts,tsx}", "**/__tests__/**", "**/__mocks__/**"].map(
+              (pattern) =>
+                `modules/{brand-kits,core,custom-css,deletion-cleanup,email,embedded-data,entitlements,envoy-auth,gateway-auth,hub,integrations}/${pattern}`
+            ),
+            rules: { "typescript/require-await": "error" },
+          },
+          {
             // A shadowed name makes a closure read a different variable than it appears to (ENG-7868).
             // Tests still have a backlog (ENG-7869), so they keep the "off" set for apps/web above. The
             // Playwright specs are in ignorePatterns above anyway.

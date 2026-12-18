@@ -42,8 +42,8 @@ const STORED = { organizationId: "clorg11111111111111111111", defaultBrandKitId:
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(prisma.$transaction).mockImplementation((async (callback: (tx: unknown) => unknown) =>
-    callback(prisma)) as never);
+  vi.mocked(prisma.$transaction).mockImplementation(((callback: (tx: unknown) => unknown) =>
+    Promise.resolve(callback(prisma))) as never);
   mocks.listUsableBrandKits.mockResolvedValue([
     { id: AEG_ID, name: "AEG" },
     { id: PRO_ID, name: "Electrolux Professional" },
