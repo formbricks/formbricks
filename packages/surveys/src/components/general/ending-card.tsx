@@ -28,6 +28,10 @@ interface EndingCardProps {
    * copy *and* in the redirect URL that `processAndRedirect` interpolates. A declared field of the
    * same name still wins. Read only by `replaceRecallInfo` — anything that needs the respondent's
    * actual answers must take its own prop rather than reusing this one.
+   *
+   * For endings it also carries the response ID once the server acknowledged it (ENG-6864). Until then
+   * a `responseId` token uses its fallback; the copy updates when the ID arrives, the auto-redirect
+   * does not fire again.
    */
   responseData: TResponseData;
   variablesData: TResponseVariables;
@@ -126,16 +130,22 @@ export function EndingCard({
     }
   }, [endingCard, isOfflineWithPending, isRedirectDisabled, processAndRedirect]);
 
+  // The auto-redirect fires once per ending. The effect below re-runs whenever the recall map changes,
+  // and the response ID can arrive after the redirect already left with its fallback (ENG-6864): a
+  // second navigation would hand the respondent to the target twice.
+  const hasAutoRedirectedRef = useRef(false);
+
   useEffect(() => {
-    if (isCurrent) {
-      if (
-        !isRedirectDisabled &&
-        endingCard.type === "redirectToUrl" &&
-        endingCard.url &&
-        isResponseSendingFinished
-      ) {
-        processAndRedirect(endingCard.url);
-      }
+    if (
+      isCurrent &&
+      !hasAutoRedirectedRef.current &&
+      !isRedirectDisabled &&
+      endingCard.type === "redirectToUrl" &&
+      endingCard.url &&
+      isResponseSendingFinished
+    ) {
+      hasAutoRedirectedRef.current = true;
+      processAndRedirect(endingCard.url);
     }
 
     const handleEnter = (e: KeyboardEvent) => {

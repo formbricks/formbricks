@@ -12,6 +12,7 @@ import {
   getSurveyEmbeddedFields,
   listShadowingNames,
   projectClientReservedValues,
+  projectEndingReservedValues,
 } from "@formbricks/types/embedded-data-resolver";
 import { SurveyContainerProps } from "@formbricks/types/formbricks-surveys";
 import { TJsFileUploadParams, type TJsWorkspaceStateSurvey } from "@formbricks/types/js";
@@ -539,6 +540,19 @@ export function Survey({
     [submissionGuard]
   );
 
+  /**
+   * The response ID the server acknowledged for this run, which endings may recall (ENG-6864). Kept
+   * with the `SurveyState` it was acknowledged for, so a state the memo rebuilds starts without one,
+   * and per mount, so a restarted survey never shows the previous run's ID. Preview never reaches
+   * the queue, so it never has one and endings show the fallback.
+   */
+  const [acknowledgedResponse, setAcknowledgedResponse] = useState<{
+    surveyState: SurveyState;
+    responseId: string;
+  } | null>(null);
+  const acknowledgedResponseId =
+    acknowledgedResponse?.surveyState === surveyState ? acknowledgedResponse.responseId : null;
+
   const responseQueue = useMemo(() => {
     if (appUrl && workspaceId && surveyState) {
       return new ResponseQueue(
@@ -558,6 +572,10 @@ export function Survey({
             }
           },
           onResponseSendingFinished: () => {
+            // Covers an ID this mount did not create (a continued or single-use response, an offline
+            // resume): once the server has taken the update, the ID on the state is acknowledged.
+            const { responseId } = surveyState;
+            if (responseId) setAcknowledgedResponse({ surveyState, responseId });
             setIsResponseSendingFinished(true);
             setShowError(false);
             setErrorType(undefined);
@@ -574,6 +592,8 @@ export function Survey({
             }
           },
           onResponseCreated: (responseId) => {
+            // Every time, not once: after a 404 the queue creates the response again under a new ID.
+            setAcknowledgedResponse({ surveyState, responseId });
             void persistSurveyStateSnapshot({ responseId });
             try {
               triggerResponseCreatedOnce(responseId);
@@ -1316,28 +1336,20 @@ export function Survey({
    * ingest stores cannot drift apart. `language` is resolved the same way too: `"default"` is a
    * renderer-internal sentinel, and `#recall:language#` must render the real language code.
    */
-  const reservedValues = useMemo(
-    () =>
-      projectClientReservedValues(readableReservedEntries, {
-        surveyId: localSurvey.id,
-        language:
-          selectedLanguage === "default" ? (getDefaultLanguageCode(survey) ?? null) : selectedLanguage,
-        data: responseData,
-        variables: currentVariables,
-        ttc,
-        meta: { ...getWebSurveyMeta(), action },
-      }),
-    [
-      readableReservedEntries,
-      localSurvey.id,
-      selectedLanguage,
-      survey,
-      responseData,
-      currentVariables,
+  const reservedResponse = useMemo(
+    () => ({
+      surveyId: localSurvey.id,
+      language: selectedLanguage === "default" ? (getDefaultLanguageCode(survey) ?? null) : selectedLanguage,
+      data: responseData,
+      variables: currentVariables,
       ttc,
-      getWebSurveyMeta,
-      action,
-    ]
+      meta: { ...getWebSurveyMeta(), action },
+    }),
+    [localSurvey.id, selectedLanguage, survey, responseData, currentVariables, ttc, getWebSurveyMeta, action]
+  );
+  const reservedValues = useMemo(
+    () => projectClientReservedValues(readableReservedEntries, reservedResponse),
+    [readableReservedEntries, reservedResponse]
   );
 
   /**
@@ -1352,6 +1364,22 @@ export function Survey({
   const recallValues = useMemo(
     () => buildEmbeddedLookup(localSurvey, reservedValues, responseData),
     [localSurvey, reservedValues, responseData]
+  );
+
+  /**
+   * Recall's lookup map for endings only: `recallValues` plus the acknowledged response ID
+   * (ENG-6864). Blocks, the welcome card and logic keep `recallValues`, because the ID can arrive
+   * after the next block renders. Until it arrives there is no `responseId` key, so the ending copy
+   * and redirect URL use the author's fallback rather than waiting.
+   */
+  const endingRecallValues = useMemo(
+    () =>
+      buildEmbeddedLookup(
+        localSurvey,
+        projectEndingReservedValues(readableReservedEntries, reservedResponse, acknowledgedResponseId),
+        responseData
+      ),
+    [localSurvey, readableReservedEntries, reservedResponse, acknowledgedResponseId, responseData]
   );
 
   /**
@@ -1794,7 +1822,7 @@ export function Survey({
             isCurrent={offset === 0}
             languageCode={selectedLanguage}
             isResponseSendingFinished={isResponseSendingFinished}
-            responseData={recallValues}
+            responseData={endingRecallValues}
             variablesData={currentVariables}
             onOpenExternalURL={onOpenExternalURL}
             isPreviewMode={isPreviewMode}
