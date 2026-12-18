@@ -3,6 +3,7 @@ import { prisma } from "@formbricks/database";
 import { type TOidcProvider, startOidcProvider } from "@/integration/oidc-provider";
 import { resetDb } from "@/integration/reset-db";
 import { applySetCookies } from "@/integration/set-cookies";
+import { canonicalAccountIssuer } from "@/modules/ee/sso/lib/constants";
 
 /**
  * ENG-2445: a real generic-OIDC sign-in, end to end through the Formbricks auth route, for a user whose
@@ -55,6 +56,13 @@ beforeAll(async () => {
     clientId: provider.clientId,
     clientSecret: provider.clientSecret,
   });
+  // Guards the lazy read above: if anything loaded the constants before the provider was listening, the
+  // `openid` provider would register with an empty issuer and every assertion below would be about nothing.
+  const { OIDC_ISSUER, OIDC_OAUTH_ENABLED } = await import("@/lib/constants");
+  expect({ OIDC_ISSUER, OIDC_OAUTH_ENABLED }).toEqual({
+    OIDC_ISSUER: provider.issuer,
+    OIDC_OAUTH_ENABLED: true,
+  });
   const route = await import("@/app/api/auth/[...all]/route");
   GET = route.GET;
   POST = route.POST;
@@ -69,22 +77,25 @@ afterAll(async () => {
 
 beforeEach(async () => {
   await resetDb();
-  provider.setTokenResponseMode("valid");
+  provider.reset();
   provider.setSubject(SUBJECT);
-  provider.redirectUris.authorize.length = 0;
-  provider.redirectUris.token.length = 0;
-  seededUserId = await seedExistingSsoUser();
+  seededUserId = undefined;
 });
 
+// Cleans up after itself as well as before: the next suite in this serial run shares the database and Redis.
 afterEach(async () => {
   // Sessions live in Redis as well as Postgres, and resetDb only clears Postgres.
   if (seededUserId) await deleteSessions(seededUserId);
   await resetDb();
 });
 
-/** A user who signed in with this IdP before, in the current account schema. */
-const seedExistingSsoUser = async (): Promise<string> => {
-  const { canonicalAccountIssuer } = await import("@/modules/ee/sso/lib/constants");
+/**
+ * A user who signed in with this IdP before, in the current account schema. `issuer` is what a row may
+ * carry: the canonical value our `account.create.before` hook still writes for a 1.7.0 rollback, or none,
+ * as on a row written by a pod that did not set it. Better Auth 1.7.7+ must find the account by
+ * `(provider, providerAccountId)` either way (ENG-3880).
+ */
+const seedExistingSsoUser = async (issuer: string | null): Promise<string> => {
   const user = await prisma.user.create({
     data: {
       email: SUBJECT.email,
@@ -97,7 +108,7 @@ const seedExistingSsoUser = async (): Promise<string> => {
           type: "oauth",
           provider: "openid",
           providerAccountId: SUBJECT.sub,
-          issuer: canonicalAccountIssuer("openid"),
+          issuer,
         },
       },
     },
@@ -139,12 +150,19 @@ const getSession = async (cookie: string) => {
 };
 
 describe("generic OIDC sign-in for an existing linked user (ENG-2445)", () => {
-  test("signs the original user in through a real authorization-code exchange", async () => {
+  test.each([
+    ["with the canonical Account.issuer", canonicalAccountIssuer("openid")],
+    ["with no Account.issuer", null],
+  ])("signs the original user in through a real authorization-code exchange, %s", async (_label, issuer) => {
+    seededUserId = await seedExistingSsoUser(issuer);
+
     const { callbackUrl, callback, cookie } = await signInThroughBrowser();
 
     // The pinned URL is what the IdP saw on both legs, and what the browser came back to.
-    expect(provider.redirectUris.authorize).toEqual([`${BASE}${PINNED_CALLBACK_PATH}`]);
-    expect(provider.redirectUris.token).toEqual([`${BASE}${PINNED_CALLBACK_PATH}`]);
+    expect(provider.redirectUris()).toEqual({
+      authorize: [`${BASE}${PINNED_CALLBACK_PATH}`],
+      token: [`${BASE}${PINNED_CALLBACK_PATH}`],
+    });
     expect(callbackUrl.pathname).toBe(PINNED_CALLBACK_PATH);
     expect(provider.exchangedCodes()).toBe(1);
 
@@ -169,12 +187,13 @@ describe("generic OIDC sign-in for an existing linked user (ENG-2445)", () => {
   });
 
   test("refuses an id_token the provider's JWKS does not sign, and creates no session", async () => {
+    seededUserId = await seedExistingSsoUser(canonicalAccountIssuer("openid"));
     provider.setTokenResponseMode("foreign-signature");
 
     const { callback, cookie } = await signInThroughBrowser();
 
     // The handshake reached the token exchange, so it is the id_token check that refused it.
-    expect(provider.exchangedCodes()).toBeGreaterThan(0);
+    expect(provider.exchangedCodes()).toBe(1);
     expect(callback.status).toBe(302);
     expect(new URL(callback.headers.get("location") ?? "", BASE).searchParams.get("error")).not.toBeNull();
     expect(cookie).not.toMatch(/session_token=/);

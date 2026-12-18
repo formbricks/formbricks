@@ -23,7 +23,7 @@ export interface TOidcSubject {
 export type TTokenResponseMode = "valid" | "foreign-signature";
 
 interface TPendingCode {
-  clientId: string;
+  subject: TOidcSubject;
   redirectUri: string;
   codeChallenge: string;
   nonce: string | undefined;
@@ -36,10 +36,12 @@ export interface TOidcProvider {
   /** The person who signs in at the next authorization request. */
   setSubject: (subject: TOidcSubject) => void;
   setTokenResponseMode: (mode: TTokenResponseMode) => void;
-  /** Every `redirect_uri` the provider received, per endpoint, in order. */
-  redirectUris: { authorize: string[]; token: string[] };
-  /** How many authorization codes were exchanged for tokens. */
+  /** Every `redirect_uri` the provider received since the last reset, per endpoint, in order. */
+  redirectUris: () => { authorize: string[]; token: string[] };
+  /** How many authorization codes were exchanged for tokens since the last reset. */
   exchangedCodes: () => number;
+  /** Forgets every code, token and count, and answers token exchanges validly again. */
+  reset: () => void;
   close: () => Promise<void>;
 }
 
@@ -114,12 +116,11 @@ export const startOidcProvider = async (): Promise<TOidcProvider> => {
     }
     const code = randomUUID();
     codes.set(code, {
-      clientId,
+      subject,
       redirectUri,
       codeChallenge: url.searchParams.get("code_challenge") ?? "",
       nonce: url.searchParams.get("nonce") ?? undefined,
     });
-    accessTokens.set(`pending:${code}`, subject);
     const back = new URL(redirectUri);
     back.searchParams.set("code", code);
     back.searchParams.set("state", url.searchParams.get("state") ?? "");
@@ -137,11 +138,8 @@ export const startOidcProvider = async (): Promise<TOidcProvider> => {
     codes.delete(code);
     redirectUris.token.push(form.get("redirect_uri") ?? "");
     const client = clientCredentials(request, form);
-    const claims = accessTokens.get(`pending:${code}`);
-    accessTokens.delete(`pending:${code}`);
     if (
       !pending ||
-      !claims ||
       client.id !== clientId ||
       client.secret !== clientSecret ||
       form.get("grant_type") !== "authorization_code" ||
@@ -153,14 +151,14 @@ export const startOidcProvider = async (): Promise<TOidcProvider> => {
     }
     exchanged += 1;
     const accessToken = randomUUID();
-    accessTokens.set(accessToken, claims);
+    accessTokens.set(accessToken, pending.subject);
     const signingKey = tokenResponseMode === "valid" ? privateKey : foreignKey;
     sendJson(response, 200, {
       access_token: accessToken,
       token_type: "Bearer",
       expires_in: 300,
       scope: "openid email profile",
-      id_token: await signIdToken(signingKey, claims, pending.nonce),
+      id_token: await signIdToken(signingKey, pending.subject, pending.nonce),
     });
   };
 
@@ -224,8 +222,16 @@ export const startOidcProvider = async (): Promise<TOidcProvider> => {
     setTokenResponseMode: (mode) => {
       tokenResponseMode = mode;
     },
-    redirectUris,
+    redirectUris: () => ({ authorize: [...redirectUris.authorize], token: [...redirectUris.token] }),
     exchangedCodes: () => exchanged,
+    reset: () => {
+      codes.clear();
+      accessTokens.clear();
+      redirectUris.authorize.length = 0;
+      redirectUris.token.length = 0;
+      exchanged = 0;
+      tokenResponseMode = "valid";
+    },
     close: () =>
       new Promise<void>((resolve, reject) => {
         server.closeAllConnections();
