@@ -34,12 +34,8 @@ vi.mock("@/modules/survey/follow-ups/lib/utils", () => ({ getSurveyFollowUpsPerm
 vi.mock("@/modules/survey/lib/permission", () => ({ getExternalUrlsPermission: vi.fn() }));
 vi.mock("@/app/api/v1/management/surveys/lib/surveys", () => ({ getSurveys: vi.fn() }));
 vi.mock("@/app/api/v1/management/surveys/[surveyId]/lib/surveys", () => ({ deleteSurvey: vi.fn() }));
-vi.mock("@/app/lib/api/legacy-environment-id", () => ({
-  addLegacyEnvironmentId: vi.fn((value) => Promise.resolve(value)),
-  addLegacyEnvironmentIdBestEffort: vi.fn((value) => Promise.resolve(value)),
-  addLegacyEnvironmentIdToList: vi.fn((value) => Promise.resolve(value)),
-}));
-vi.mock("@/modules/storage/utils", () => ({ resolveStorageUrlsInObject: vi.fn((value) => value) }));
+vi.mock("@/app/lib/api/legacy-environment-id", () => import("./__mocks__/legacy-environment-id"));
+vi.mock("@/modules/storage/utils", () => ({ resolveStorageUrlsInObject: vi.fn(<T>(value: T) => value) }));
 // Survey visibility (ENG-3282) is orthogonal here: an API key creates a workspace-visible, ownerless survey.
 vi.mock("@/lib/survey/visibility/limit", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/survey/visibility/limit")>()),

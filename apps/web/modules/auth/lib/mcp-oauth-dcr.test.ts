@@ -18,7 +18,7 @@ import { getAuthIssuerUrl, getMcpResourceUrl, getOAuthUserInfoUrl } from "./oaut
 // is to exercise the actual advertised-scope → DCR → authorize chain (ENG-1055).
 // The grant claim reads PostgreSQL, which this in-memory provider has none of; mcp-grant-token-claim.test.ts
 // covers it.
-vi.mock("./mcp-grant-token-claim", () => ({ mcpGrantAccessTokenClaims: vi.fn(async () => ({})) }));
+vi.mock("./mcp-grant-token-claim", () => ({ mcpGrantAccessTokenClaims: vi.fn(() => Promise.resolve({})) }));
 vi.mock("@/lib/env", () => ({
   env: {
     WEBAPP_URL: "http://localhost:3000",

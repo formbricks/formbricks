@@ -4,14 +4,14 @@ import type { TSurvey } from "@formbricks/types/surveys/types";
 import { sendResponseFinishedEmail } from "./index";
 
 const mocks = vi.hoisted(() => ({
-  sendEmail: vi.fn(async () => true),
-  getOrganizationByWorkspaceId: vi.fn(async () => ({ id: "org-looked-up", memberships: [] })),
-  getTeamEmailLogo: vi.fn(async () => ({ logoUrl: undefined, hideLogo: false })),
-  renderResponseFinishedEmail: vi.fn(async () => "html"),
+  sendEmail: vi.fn(() => Promise.resolve(true)),
+  getOrganizationByWorkspaceId: vi.fn(() => Promise.resolve({ id: "org-looked-up", memberships: [] })),
+  getTeamEmailLogo: vi.fn(() => Promise.resolve({ logoUrl: undefined, hideLogo: false })),
+  renderResponseFinishedEmail: vi.fn(() => Promise.resolve("html")),
 }));
 
 vi.mock("@/modules/email/lib/send-email", () => ({ sendEmail: mocks.sendEmail }));
-vi.mock("@/lingodotdev/server", () => ({ getTranslate: async () => (key: string) => key }));
+vi.mock("@/lingodotdev/server", () => ({ getTranslate: () => Promise.resolve((key: string) => key) }));
 vi.mock("@/lib/organization/service", () => ({
   getOrganizationByWorkspaceId: mocks.getOrganizationByWorkspaceId,
 }));

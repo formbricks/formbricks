@@ -39,16 +39,22 @@ Before you upgrade, check that:
   only that file), or otherwise is publicly trusted or set with `SSL_CERT_FILE`;
 - the host in the URL matches the certificate.
 
-A TLS verification failure on the runner's first query produces Prisma error `P2010`. A hostname mismatch
-includes `Hostname/IP does not match certificate's altnames`. An untrusted CA can produce
-`unable to verify the first certificate`.
+Otherwise the migrations usually stop at the runner's first query, which uses `MIGRATE_DATABASE_URL` when set and
+`DATABASE_URL` otherwise: the log shows `Failed to load applied schema migrations` with Prisma error `P2010` and
+`Error opening a TLS connection:`, followed by the reason. A host that doesn't match gives
+`Hostname/IP does not match certificate's altnames`. A CA nothing trusts gives a certificate error such as
+`unable to verify the first certificate` or `self-signed certificate in certificate chain`. Fix the host name or the
+CA, then start again.
 
-When certificate verification is enabled and the Prisma CLI reports `P1011`, the migration runner logs the
-hint "The migration could not verify the database server's TLS certificate". This can happen when the app trusts a CA through `NODE_EXTRA_CA_CERTS`
-alone. Point `sslrootcert` or `SSL_CERT_FILE` at the CA for the CLI. As a last resort, a `MIGRATE_DATABASE_URL` with `sslaccept=accept_invalid_certs` skips the certificate
-check for migrations only.
+If that first query succeeds but the migration tool itself can't verify the certificate, the schema migrations stop
+with Prisma error `P1011` and the hint "The migration could not verify the database server's TLS certificate". This
+happens, for example, when only `NODE_EXTRA_CA_CERTS` adds the CA (the runner reads it, the migration tool does not),
+or with `sslmode=verify-ca` and `uselibpqcompat=true`, where the first query doesn't check the host name but the
+migration tool does. Point `sslrootcert` or `SSL_CERT_FILE` at the CA, or fix the host name. As a last resort, a
+`MIGRATE_DATABASE_URL` with `sslaccept=accept_invalid_certs` skips the certificate check for migrations only.
 
-An unrecognized `sslmode` value, such as `Require`, stops the runner before migrations start.
+An `sslmode` value libpq does not know (for example `Require`) now stops the migrations before they start, instead
+of being read as `prefer`.
 
 ## Migrations follow every TLS setting the app reads
 

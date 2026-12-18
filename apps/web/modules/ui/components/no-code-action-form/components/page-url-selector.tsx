@@ -63,8 +63,10 @@ export const PageUrlSelector = ({ form, isReadOnly }: PageUrlSelectorProps) => {
   const [testUrl, setTestUrl] = useState("");
   const [isMatch, setIsMatch] = useState<boolean | null>(null);
   const { t } = useTranslation();
-  const urlFilters = form.watch("noCodeConfig.urlFilters");
-  const urlFiltersConnector = form.watch("noCodeConfig.urlFiltersConnector") ?? "or";
+  // useWatch, not watch(): the React Compiler caches a watch() call on a form passed in as a prop.
+  const urlFilters = useWatch({ control: form.control, name: "noCodeConfig.urlFilters" });
+  const urlFiltersConnector =
+    useWatch({ control: form.control, name: "noCodeConfig.urlFiltersConnector" }) ?? "or";
   const filterType = urlFilters?.length ? "specific" : "all";
 
   const setFilterType = (value: string) => {

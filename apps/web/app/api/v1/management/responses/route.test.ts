@@ -26,7 +26,7 @@ vi.mock("@/lib/workspace/service", () => ({
   getWorkspaceLegacyStoragePrefixes: vi.fn(() => Promise.resolve([])),
 }));
 vi.mock("@/modules/storage/utils", () => ({
-  resolveStorageUrlsInObject: vi.fn((value) => value),
+  resolveStorageUrlsInObject: vi.fn(<T>(value: T) => value),
   validateClientFileUploads: vi.fn(() => true),
 }));
 vi.mock("@/modules/api/lib/validation", () => ({

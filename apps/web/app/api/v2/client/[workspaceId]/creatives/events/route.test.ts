@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { TooManyRequestsError } from "@formbricks/types/errors";
+import type { incrementCreativeCounters } from "@/modules/ee/creatives/lib/counters";
 import { POST } from "./route";
 
 /**
@@ -13,7 +14,7 @@ const mocks = vi.hoisted(() => ({
   findWorkspaceByIdOrLegacyEnvId: vi.fn(),
   findCreatives: vi.fn(),
   getIsCreativesEnabled: vi.fn(),
-  incrementCreativeCounters: vi.fn(),
+  incrementCreativeCounters: vi.fn<typeof incrementCreativeCounters>(),
   withCache: vi.fn(),
   warn: vi.fn(),
 }));

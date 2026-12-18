@@ -65,10 +65,12 @@ vi.mock("@/lib/survey/service", () => ({
 
 // ENG-6870: the targeting actor, resolved without the authorization backend.
 vi.mock("@/lib/survey/visibility/actor-context", () => ({
-  resolveSurveyActorContext: vi.fn(async (actor: { type: string; id: string }) =>
-    actor.type === "apiKey"
-      ? { enforced: true, kind: "apiKey" }
-      : { enforced: true, isOrganizationAdmin: false, kind: "user", userId: actor.id }
+  resolveSurveyActorContext: vi.fn((actor: { type: string; id: string }) =>
+    Promise.resolve(
+      actor.type === "apiKey"
+        ? { enforced: true, kind: "apiKey" }
+        : { enforced: true, isOrganizationAdmin: false, kind: "user", userId: actor.id }
+    )
   ),
 }));
 vi.mock("@/lib/survey/visibility/limit", () => ({

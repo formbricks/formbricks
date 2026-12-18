@@ -148,8 +148,8 @@ export const triggerSurvey = async (
 
 /**
  * The language a survey renders in, or `null` to skip it. An explicit language (`setLanguage()`) that
- * matches nothing skips the survey; the shell's preferred languages (`start.preferredLanguages`, web only)
- * apply only when no explicit language is set and the survey uses browser language.
+ * matches nothing skips the survey; the shell's preferred languages (`start.preferredLanguages`, browser
+ * or device) apply only when no explicit language is set and the survey uses the respondent's language.
  */
 const resolveDisplayLanguage = (survey: TTargetingSurvey, language: string | undefined): string | null =>
   chooseSurveyLanguage(survey, {
