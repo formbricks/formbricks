@@ -88,7 +88,9 @@ const responseDeleteScopes = (tx: TResetTx) =>
       const text = (args[0] as unknown as string[]).join("?");
       const start = text.indexOf('DELETE FROM "Response"');
       if (start === -1) return null;
-      const match = /(?:\w+\.)?"surveyId"\s*=\s*\?/.exec(text.slice(start));
+      const returning = text.indexOf("RETURNING", start);
+      const clause = text.slice(start, returning === -1 ? undefined : returning);
+      const match = /(?:\w+\.)?"surveyId"\s*=\s*\?/.exec(clause);
       if (!match) return undefined;
       const placeholder = text.slice(0, start + match.index + match[0].length).split("?").length - 2;
       return args[1 + placeholder];
@@ -145,7 +147,7 @@ describe("deleteResponsesAndDisplaysForSurvey", () => {
     expect(queryText(tx, 0)).not.toContain("FOR UPDATE");
     const scopes = responseDeleteScopes(tx);
     expect(scopes.length).toBeGreaterThan(0);
-    expect(scopes.every((scope) => scope === surveyId)).toBe(true);
+    for (const scope of scopes) expect(scope).toBe(surveyId);
     // Keyset paging: the first batch starts at the beginning, each later one after the last row returned.
     expect(cursorValues(tx, 1)).toEqual([]);
     expect(cursorValues(tx, 2)).toEqual(["2026-01-01 00:00:49", "response-499"]);
