@@ -1,6 +1,7 @@
 import { ATTACHMENT_EXPORT_QUEUE_NAME, JOB_NAMES, WORKFLOW_RUNS_QUEUE_NAME } from "@/src/constants";
 import { type AnyBackgroundJobDefinition, toAnyBackgroundJobDefinition } from "@/src/contracts";
 import { processAttachmentExportJob } from "@/src/processors/attachment-export";
+import { processFeedbackSourceImportJob } from "@/src/processors/feedback-source-import";
 import { processResponsePipelineJob } from "@/src/processors/response-pipeline";
 import { processTestLogJob } from "@/src/processors/test-log";
 import { processTwoFactorSessionRevocationJob } from "@/src/processors/two-factor-session-revocation";
@@ -10,6 +11,7 @@ import { processWorkflowRunJob } from "@/src/processors/workflow-run";
 import { recurringJobDefinitions } from "@/src/recurring";
 import {
   ZAttachmentExportJobData,
+  ZFeedbackSourceImportJobData,
   ZResponsePipelineJobData,
   ZTestLogJobData,
   ZTwoFactorSessionRevocationJobData,
@@ -30,6 +32,11 @@ export const backgroundJobDefinitions: Record<string, AnyBackgroundJobDefinition
     name: JOB_NAMES.attachmentExport,
     queueName: ATTACHMENT_EXPORT_QUEUE_NAME,
     schema: ZAttachmentExportJobData,
+  }),
+  [JOB_NAMES.feedbackSourceImport]: toAnyBackgroundJobDefinition({
+    handle: processFeedbackSourceImportJob,
+    name: JOB_NAMES.feedbackSourceImport,
+    schema: ZFeedbackSourceImportJobData,
   }),
   [JOB_NAMES.responsePipeline]: toAnyBackgroundJobDefinition({
     handle: processResponsePipelineJob,

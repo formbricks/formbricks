@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { assert, beforeEach, describe, expect, test, vi } from "vitest";
 import {
   CHALLENGE_GRAMMAR,
   GRANT_CREATED_AT,
@@ -47,19 +47,17 @@ describe("authenticateMcpRequest", () => {
       })
     );
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.authInfo.clientId).toBe("client_1");
-      expect(result.authInfo.scopes).toEqual(["openid", "profile", "email", "surveys:read", "surveys:write"]);
-      expect(result.authInfo.extra.authMethod).toBe("oauth");
-      expect(getMcpAuthentication(result.authInfo)).toMatchObject({
-        user: {
-          id: "user_1",
-          email: "user@example.com",
-          name: "Test User",
-        },
-      });
-    }
+    assert.isTrue(result.ok);
+    expect(result.authInfo.clientId).toBe("client_1");
+    expect(result.authInfo.scopes).toEqual(["openid", "profile", "email", "surveys:read", "surveys:write"]);
+    expect(result.authInfo.extra.authMethod).toBe("oauth");
+    expect(getMcpAuthentication(result.authInfo)).toMatchObject({
+      user: {
+        id: "user_1",
+        email: "user@example.com",
+        name: "Test User",
+      },
+    });
     expect(authenticateApiKeyFromHeaders).not.toHaveBeenCalled();
     // Exact equality on purpose: this is the canary for the verify options drifting. `typ` pins the
     // RFC 9068 access-token type, enforceable from Better Auth 1.7 (1.6 emitted no typ header).
@@ -106,12 +104,10 @@ describe("authenticateMcpRequest", () => {
       createRequest("http://localhost/api/mcp", { authorization: "Bearer oauth_access_token" })
     );
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(getMcpAuthentication(result.authInfo)).toMatchObject({
-        user: { id: "user_1", email: null, name: null },
-      });
-    }
+    assert.isTrue(result.ok);
+    expect(getMcpAuthentication(result.authInfo)).toMatchObject({
+      user: { id: "user_1", email: null, name: null },
+    });
   });
 
   // ENG-7314: registration is free, so a per-client bucket multiplied the budget by the client count.
@@ -150,22 +146,20 @@ describe("authenticateMcpRequest", () => {
       })
     );
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.response.status).toBe(401);
-      // Auth-params are comma-separated (RFC 9110 `#auth-param`), so a strict client parser can read
-      // `resource_metadata` out of the challenge instead of choking on the whole tail. What this case is
-      // really about is the metadata URL being built from the configured origin, so assert that plus the
-      // grammar — not the scope list, which is pinned from the real constant elsewhere.
-      const challenge = result.response.headers.get("WWW-Authenticate");
-      expect(challenge).toMatch(CHALLENGE_GRAMMAR);
-      expect(challenge).toContain(
-        'resource_metadata="https://app.example.com/.well-known/oauth-protected-resource/api/mcp"'
-      );
-      expect(await result.response.json()).toMatchObject({
-        detail: "Invalid OAuth access token",
-      });
-    }
+    assert.isFalse(result.ok);
+    expect(result.response.status).toBe(401);
+    // Auth-params are comma-separated (RFC 9110 `#auth-param`), so a strict client parser can read
+    // `resource_metadata` out of the challenge instead of choking on the whole tail. What this case is
+    // really about is the metadata URL being built from the configured origin, so assert that plus the
+    // grammar — not the scope list, which is pinned from the real constant elsewhere.
+    const challenge = result.response.headers.get("WWW-Authenticate");
+    expect(challenge).toMatch(CHALLENGE_GRAMMAR);
+    expect(challenge).toContain(
+      'resource_metadata="https://app.example.com/.well-known/oauth-protected-resource/api/mcp"'
+    );
+    expect(await result.response.json()).toMatchObject({
+      detail: "Invalid OAuth access token",
+    });
     // One read answers whether the user is active, whether they are only a Dashboard viewer, and the
     // connection's grant.
     expect(userFindUniqueMock).toHaveBeenCalledTimes(1);
@@ -200,11 +194,9 @@ describe("authenticateMcpRequest", () => {
         createRequest("http://localhost/api/mcp", { authorization: "Bearer oauth_access_token" })
       );
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.response.status).toBe(401);
-        expect(await result.response.json()).toMatchObject({ detail: "Invalid OAuth access token" });
-      }
+      assert.isFalse(result.ok);
+      expect(result.response.status).toBe(401);
+      expect(await result.response.json()).toMatchObject({ detail: "Invalid OAuth access token" });
       expect(applyRateLimit).not.toHaveBeenCalled();
     }
   );
@@ -231,8 +223,8 @@ describe("authenticateMcpRequest", () => {
       createRequest("http://localhost/api/mcp", { authorization: "Bearer oauth_access_token" })
     );
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.response.status).toBe(401);
+    assert.isFalse(result.ok);
+    expect(result.response.status).toBe(401);
   });
 
   // Every token from this release names the grant it was issued under, and that is the check: issue times
@@ -312,14 +304,12 @@ describe("authenticateMcpRequest", () => {
       createRequest("http://localhost/api/mcp", { authorization: "Bearer oauth_access_token" })
     );
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.authInfo.extra.grant).toEqual({
-        id: "grant_1",
-        access: "all",
-        permissions: { surveys: "read" },
-      });
-    }
+    assert.isTrue(result.ok);
+    expect(result.authInfo.extra.grant).toEqual({
+      id: "grant_1",
+      access: "all",
+      permissions: { surveys: "read" },
+    });
     expect(userFindUniqueMock).toHaveBeenCalledTimes(1);
   });
 
@@ -349,13 +339,11 @@ describe("authenticateMcpRequest", () => {
       createRequest("http://localhost/api/mcp", { authorization: "Bearer oauth_access_token" })
     );
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.authInfo.extra.grant).toEqual({
-        id: "grant_1",
-        access: "workspaces",
-        permissions: { surveys: "write" },
-      });
-    }
+    assert.isTrue(result.ok);
+    expect(result.authInfo.extra.grant).toEqual({
+      id: "grant_1",
+      access: "workspaces",
+      permissions: { surveys: "write" },
+    });
   });
 });

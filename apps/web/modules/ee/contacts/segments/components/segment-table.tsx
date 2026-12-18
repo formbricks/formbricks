@@ -2,7 +2,8 @@
 
 import { keepPreviousData, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { getCoreRowModel, useReactTable } from "@tanstack/react-table";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
+import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import type { TContactAttributeKey } from "@formbricks/types/contact-attribute-key";
 import type { TSegmentWithSurveyRefs } from "@formbricks/types/segment";
@@ -12,6 +13,7 @@ import { ListTable, TableToolbar } from "@/modules/ui/components/table-toolbar";
 import { useColumnSizing } from "@/modules/ui/components/table-toolbar/hooks/use-table-column-state";
 import { useTableUrlState } from "@/modules/ui/components/table-toolbar/hooks/use-table-url-state";
 import { contactQueryKeys } from "../../lib/query-keys";
+import { useSegmentToEdit } from "../hooks/use-segment-to-edit";
 import { DEFAULT_SEGMENT_SORT, SEGMENT_SORT_VALUES, listSegments } from "../lib/v3-segments-client";
 import { EditSegmentModal } from "./edit-segment-modal";
 import { buildSegmentActivitySummaryFromSegments } from "./segment-activity-utils";
@@ -20,7 +22,10 @@ import { generateSegmentTableColumns } from "./segment-table-columns";
 const SEGMENTS_PER_PAGE = 50;
 
 interface SegmentTableProps {
-  /** Every segment, private ones included: what the edit modal's activity summary reads. */
+  /**
+   * Every segment, private ones included, as the app reads them for this viewer: what the edit modal's
+   * activity summary reads. The segment it edits is read when it opens (`getSegment`).
+   */
   allSegments: TSegmentWithSurveyRefs[];
   /** The public segments, for the edit modal's segment picker. */
   segments: TSegmentWithSurveyRefs[];
@@ -45,7 +50,19 @@ export function SegmentTable({
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage ?? i18n.language ?? "en-US";
   const queryClient = useQueryClient();
-  const [editingSegment, setEditingSegment] = useState<TSegmentWithSurveyRefs | null>(null);
+  // The segment the modal edits is read when its row is clicked (`useSegmentToEdit`).
+  const {
+    segment: editingSegment,
+    error: editingSegmentError,
+    open: openSegmentEditor,
+    close: closeSegmentEditor,
+  } = useSegmentToEdit(workspaceId);
+  // A segment that can't be read (deleted since the list loaded, or no longer the viewer's) opens nothing.
+  useEffect(() => {
+    if (!editingSegmentError) return;
+    toast.error(getV3ApiErrorMessage(editingSegmentError, t("common.something_went_wrong_please_try_again")));
+    closeSegmentEditor();
+  }, [editingSegmentError, t, closeSegmentEditor]);
 
   const tableState = useTableUrlState({
     properties: [],
@@ -135,7 +152,7 @@ export function SegmentTable({
           isLoading={query.isLoading}
           hasFilters={tableState.search.trim().length > 0}
           onClearFilters={tableState.clearFilters}
-          onRowClick={(row) => setEditingSegment(row.original)}
+          onRowClick={(row) => openSegmentEditor(row.original)}
           isExpanded
           emptyContent={
             <div className="flex h-24 items-center justify-center">
@@ -151,7 +168,7 @@ export function SegmentTable({
       {editingSegment && (
         <EditSegmentModal
           open={!!editingSegment}
-          setOpen={(open) => !open && setEditingSegment(null)}
+          setOpen={(open) => !open && closeSegmentEditor()}
           currentSegment={editingSegment}
           activitySummary={buildSegmentActivitySummaryFromSegments(editingSegment, allSegments)}
           contactAttributeKeys={contactAttributeKeys}

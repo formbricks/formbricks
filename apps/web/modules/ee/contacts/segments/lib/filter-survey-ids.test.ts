@@ -1,11 +1,14 @@
 import { describe, expect, test } from "vitest";
 import type { TBaseFilter, TBaseFilters } from "@formbricks/types/segment";
 import {
+  collectAddedFilterSurveyIds,
   collectChangedFilterSurveyIds,
+  collectSegmentFilterSurveyIds,
   findBlockedHiddenFilterIds,
   findUnchangedSurveyFilterIds,
   redactSegmentFilterSurveyIds,
   restoreHiddenSurveyIds,
+  stripHiddenSurveyCounts,
 } from "./filter-survey-ids";
 
 const interaction = (
@@ -64,6 +67,8 @@ describe("restoreHiddenSurveyIds", () => {
     const stored = [interaction("f1", ["visible", "hidden"])];
     const saved = [interaction("f1", [])];
     expect(surveyIdsOf(restoreHiddenSurveyIds(saved, stored, visible))).toEqual([[]]);
+    // ENG-7539: the rule is locked as a whole, so the write is refused.
+    expect(findBlockedHiddenFilterIds(saved, stored, visible)).toEqual(["f1"]);
   });
 });
 
@@ -90,12 +95,12 @@ describe("a hidden id is carried over only by an unchanged filter (ENG-6955)", (
     ["within amount", { within: { amount: 7, unit: "days" } }],
     ["within unit", { within: { amount: 30, unit: "hours" } }],
     ["within null", { within: null }],
-  ])("a changed %s does not restore the hidden id", (name, terms) => {
+  ])("a changed %s does not restore the hidden id", (_name, terms) => {
     const saved = redacted(terms);
     expect(findUnchangedSurveyFilterIds(saved, stored, visible).size).toBe(0);
     expect(surveyIdsOf(restoreHiddenSurveyIds(saved, stored, visible))).toEqual([["visible"]]);
-    // A move to scope "any" is a removal of the rule's survey list; the others are refused.
-    expect(findBlockedHiddenFilterIds(saved, stored, visible)).toEqual(name === "scope" ? [] : ["f1"]);
+    // ENG-7539: a locked rule's operator, scope and `within` can't change, so every one is refused.
+    expect(findBlockedHiddenFilterIds(saved, stored, visible)).toEqual(["f1"]);
   });
 
   test("a stored within of null only matches a missing one", () => {
@@ -117,6 +122,24 @@ describe("a hidden id is carried over only by an unchanged filter (ENG-6955)", (
     expect(findUnchangedSurveyFilterIds([interaction("f1", ["v2", "v1"], days30)], stored2, seen).size).toBe(
       1
     );
+  });
+
+  test("a rule sent back with its hidden id still in it is unchanged; any other id that differs is a change", () => {
+    expect([...findUnchangedSurveyFilterIds(stored, stored, visible)]).toEqual(["f1"]);
+    // An id whose visibility only the incoming tree knows is not ignored.
+    const extra = [interaction("f1", ["visible", "hidden", "other-hidden"], days30)];
+    expect(findUnchangedSurveyFilterIds(extra, stored, visible).size).toBe(0);
+    expect(findBlockedHiddenFilterIds(extra, stored, visible)).toEqual(["f1"]);
+  });
+
+  // CodeRabbit 4928619088: stored [A, H] read as [A]; a new visible survey B sent as [A, B] is a change.
+  test("a visible survey added next to a hidden one is a change, not restored as [A, B, H]", () => {
+    const storedAH = [interaction("f1", ["A", "H"], days30)];
+    const sent = [interaction("f1", ["A", "B"], days30)];
+    const seen = new Set(["A"]);
+    expect(findUnchangedSurveyFilterIds(sent, storedAH, seen).size).toBe(0);
+    expect(findBlockedHiddenFilterIds(sent, storedAH, seen)).toEqual(["f1"]);
+    expect(surveyIdsOf(restoreHiddenSurveyIds(sent, storedAH, seen))).toEqual([["A", "B"]]);
   });
 
   test("without a visible set the whole stored id set must match", () => {
@@ -195,5 +218,93 @@ describe("a hidden id is carried over only by an unchanged filter (ENG-6955)", (
       interaction("f3", ["c"], { scope: "any", ...days30 }),
     ];
     expect(collectChangedFilterSurveyIds(incoming, new Set(["f1"]))).toEqual(["b"]);
+  });
+});
+
+describe("redaction for a viewer (ENG-7539)", () => {
+  const visible = new Set(["visible"]);
+
+  test("counts the hidden ids of each rule only when asked, and leaves fully visible rules alone", () => {
+    const stored: TBaseFilters = [
+      interaction("f1", ["visible", "hidden-1", "hidden-2"]),
+      { id: "g1", connector: "and", resource: [interaction("f2", ["hidden-3"])] },
+      interaction("f3", ["visible"]),
+    ];
+    const counted = redactSegmentFilterSurveyIds(stored, visible, { countHidden: true });
+    const valueOf = (filter: TBaseFilter) =>
+      (filter.resource as unknown as { value: { surveyIds: string[]; hiddenSurveyCount?: number } }).value;
+    expect(valueOf(counted[0])).toMatchObject({ surveyIds: ["visible"], hiddenSurveyCount: 2 });
+    expect(valueOf((counted[1].resource as TBaseFilters)[0])).toMatchObject({
+      surveyIds: [],
+      hiddenSurveyCount: 1,
+    });
+    expect(valueOf(counted[2])).not.toHaveProperty("hiddenSurveyCount");
+    // The v3 read model has no such field.
+    expect(valueOf(redactSegmentFilterSurveyIds(stored, visible)[0])).not.toHaveProperty("hiddenSurveyCount");
+  });
+
+  test("a locked rule sent back as read restores its hidden ids, without the count", () => {
+    const stored = [interaction("f1", ["hidden-1", "hidden-2"])];
+    const saved = stripHiddenSurveyCounts(
+      redactSegmentFilterSurveyIds(stored, visible, { countHidden: true })
+    );
+    expect(saved[0].resource).not.toHaveProperty("value.hiddenSurveyCount");
+    expect(surveyIdsOf(restoreHiddenSurveyIds(saved, stored, visible))).toEqual([["hidden-1", "hidden-2"]]);
+  });
+
+  test("half-built draft nodes are read without throwing", () => {
+    const draft = [
+      null,
+      { id: "x", connector: null },
+      { id: "y", connector: null, resource: { root: { type: "surveyInteraction" }, value: {} } },
+      interaction("f1", ["hidden"]),
+    ] as unknown as TBaseFilters;
+    expect(collectSegmentFilterSurveyIds(draft)).toEqual(["hidden"]);
+    expect(() => redactSegmentFilterSurveyIds(draft, visible, { countHidden: true })).not.toThrow();
+    expect(() => restoreHiddenSurveyIds(draft, draft, visible)).not.toThrow();
+    expect(stripHiddenSurveyCounts(draft)).toEqual(draft);
+    expect(collectSegmentFilterSurveyIds("not a tree" as unknown as TBaseFilters)).toEqual([]);
+  });
+});
+
+describe("collectAddedFilterSurveyIds (ENG-7539)", () => {
+  test("names a survey put into an existing rule, or named by a new rule", () => {
+    const stored = [interaction("f1", ["a"])];
+    expect(collectAddedFilterSurveyIds([interaction("f1", ["a", "b"])], stored)).toEqual(["b"]);
+    expect(collectAddedFilterSurveyIds([interaction("f1", ["a"]), interaction("f2", ["a"])], stored)).toEqual(
+      ["a"]
+    );
+  });
+
+  test("a filter id that isn't unique in both trees is a new rule, all of whose surveys are added", () => {
+    const stored = [interaction("f1", ["restricted"])];
+    // Reusing the stored rule's id for a copy of it.
+    expect(
+      collectAddedFilterSurveyIds(
+        [interaction("f1", ["restricted"]), interaction("f1", ["restricted"])],
+        stored
+      )
+    ).toEqual(["restricted"]);
+    // A stored tree that already holds the id twice vouches for neither.
+    const storedTwice = [interaction("f1", ["restricted"]), interaction("f1", ["other"])];
+    expect(collectAddedFilterSurveyIds([interaction("f1", ["restricted"])], storedTwice)).toEqual([
+      "restricted",
+    ]);
+  });
+
+  test("an edited rule keeps its surveys", () => {
+    const stored = [interaction("f1", ["a"])];
+    expect(collectAddedFilterSurveyIds([interaction("f1", ["a"], { operator: "haveSeen" })], stored)).toEqual(
+      []
+    );
+  });
+
+  // CodeRabbit 4928619101: no Restricted id lies dormant in a rule scoped to any survey.
+  test("a rule scoped to any survey stores its ids as added, and switching one to specific names them anew", () => {
+    expect(collectAddedFilterSurveyIds([interaction("f2", ["b"], { scope: "any" })], [])).toEqual(["b"]);
+    const dormant = [interaction("f1", ["b"], { scope: "any" })];
+    expect(collectAddedFilterSurveyIds([interaction("f1", ["b"])], dormant)).toEqual(["b"]);
+    // Sent back unchanged, a stored dormant id adds nothing.
+    expect(collectAddedFilterSurveyIds(dormant, dormant)).toEqual([]);
   });
 });

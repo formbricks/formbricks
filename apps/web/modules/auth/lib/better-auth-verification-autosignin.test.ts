@@ -172,12 +172,12 @@ describe("verificationAutoSignInAfterHandler", () => {
     // after this hook returns. Kept as a structural guard on the ordering, not as a regression test for
     // a bug that existed.
     const ctx = buildCtx();
-    mocks.getSessionFromCtx.mockImplementation(async () => {
+    mocks.getSessionFromCtx.mockImplementation(() => {
       (ctx as unknown as { context: { responseHeaders: Headers } }).context.responseHeaders.append(
         "set-cookie",
         "formbricks.session_token=refreshed; Path=/; HttpOnly"
       );
-      return { user: { id: "someone_else" } };
+      return Promise.resolve({ user: { id: "someone_else" } });
     });
 
     await verificationAutoSignInAfterHandler(ctx);

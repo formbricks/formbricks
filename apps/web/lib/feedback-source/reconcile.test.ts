@@ -25,7 +25,12 @@ vi.mock("@formbricks/logger", () => ({
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
-const { reconcileFeedbackRecords, UPDATE_FIELD_KEYS } = await import("./reconcile");
+const {
+  isRetryableOnLaterImportRun,
+  isTransientReconcileFailure,
+  reconcileFeedbackRecords,
+  UPDATE_FIELD_KEYS,
+} = await import("./reconcile");
 const { logger } = await import("@formbricks/logger");
 
 const TENANT_ID = "clxxxxxxxxxxxxxxxx004";
@@ -163,8 +168,12 @@ describe("reconcileFeedbackRecords", () => {
 
     const result = await reconcileFeedbackRecords([record()], TENANT_ID);
 
+    // The code is kept, so the import job can tell this 409 apart and retry it on a later run.
     expect(result.failures).toEqual([
-      expect.objectContaining({ index: 0, error: expect.objectContaining({ status: 409 }) }),
+      expect.objectContaining({
+        index: 0,
+        error: expect.objectContaining({ status: 409, code: "tenant_write_conflict" }),
+      }),
     ]);
     expect(mockListFeedbackRecords).not.toHaveBeenCalled();
     expect(logger.error).not.toHaveBeenCalled();
@@ -460,4 +469,26 @@ describe("reconcileFeedbackRecords", () => {
     expect(JSON.stringify(vi.mocked(logger.error).mock.calls)).not.toContain(secret);
     expect(JSON.stringify(result)).not.toContain(secret);
   });
+});
+
+describe("isRetryableOnLaterImportRun", () => {
+  test.each([
+    ["a 503", { status: 503 }, true],
+    ["a network failure", { status: 0, message: "fetch failed" }, true],
+    ["a 429 the SDK gave up on", { status: 429 }, true],
+    ["a tenant purge in progress", { status: 409, code: "tenant_write_conflict" }, true],
+    ["a 400 validation error", { status: 400 }, false],
+    ["a 409 with another code", { status: 409, code: "something_else" }, false],
+    ["a conflict not visible in the tenant", { message: "conflict not visible in tenant" }, false],
+  ])("%s → %s", (_label, error, expected) => {
+    expect(isRetryableOnLaterImportRun({ index: 0, error })).toBe(expected);
+  });
+
+  // The response pipeline re-sends within seconds, straight after the SDK's own retries; these stay out of it.
+  test.each([[{ status: 429 }], [{ status: 409, code: "tenant_write_conflict" }]])(
+    "the pipeline's classifier still leaves %o out",
+    (error) => {
+      expect(isTransientReconcileFailure({ index: 0, error })).toBe(false);
+    }
+  );
 });

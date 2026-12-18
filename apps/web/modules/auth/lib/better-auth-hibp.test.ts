@@ -17,10 +17,6 @@ const { proxyDispatcherSentinel } = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/proxy-dispatcher", () => ({ proxyDispatcher: proxyDispatcherSentinel }));
 
-// Fake fetch Response for the range endpoint.
-const rangeOk = (body: string) => ({ ok: true, status: 200, text: async () => body }) as unknown as Response;
-const rangeErr = (status: number) => ({ ok: false, status, text: async () => "" }) as unknown as Response;
-
 // Minimal AuthHookContext: the handler only reads `path` and `body`.
 const ctxFor = (path: string, body: Record<string, unknown>) => ({ path, body }) as never;
 
@@ -37,7 +33,7 @@ describe("hibpBreachCheckBeforeHandler", () => {
 
   test("rejects a breached password on /sign-up/email (body.password)", async () => {
     // CRLF + surrounding whitespace to prove line-trimming works.
-    vi.mocked(fetch).mockResolvedValue(rangeOk(` ${suffixOf("breached")}:42 \r\nDEADBEEF:1`));
+    vi.mocked(fetch).mockResolvedValue(new Response(` ${suffixOf("breached")}:42 \r\nDEADBEEF:1`));
     const handler = await loadHandler();
 
     const result = handler(ctxFor("/sign-up/email", { password: "breached" }));
@@ -46,7 +42,7 @@ describe("hibpBreachCheckBeforeHandler", () => {
   });
 
   test("rejects a breached password on /reset-password (body.newPassword)", async () => {
-    vi.mocked(fetch).mockResolvedValue(rangeOk(`${suffixOf("breached")}:9`));
+    vi.mocked(fetch).mockResolvedValue(new Response(`${suffixOf("breached")}:9`));
     const handler = await loadHandler();
 
     await expect(handler(ctxFor("/reset-password", { newPassword: "breached" }))).rejects.toMatchObject({
@@ -55,7 +51,7 @@ describe("hibpBreachCheckBeforeHandler", () => {
   });
 
   test("allows a password absent from the corpus", async () => {
-    vi.mocked(fetch).mockResolvedValue(rangeOk("0000000000:1\nDEADBEEF:2"));
+    vi.mocked(fetch).mockResolvedValue(new Response("0000000000:1\nDEADBEEF:2"));
     const handler = await loadHandler();
 
     await expect(handler(ctxFor("/sign-up/email", { password: "clean" }))).resolves.toBeUndefined();
@@ -63,7 +59,7 @@ describe("hibpBreachCheckBeforeHandler", () => {
   });
 
   test("sends the range request through the shared proxy dispatcher", async () => {
-    vi.mocked(fetch).mockResolvedValue(rangeOk("0000000000:1"));
+    vi.mocked(fetch).mockResolvedValue(new Response("0000000000:1"));
     const handler = await loadHandler();
 
     await handler(ctxFor("/sign-up/email", { password: "clean" }));
@@ -74,7 +70,7 @@ describe("hibpBreachCheckBeforeHandler", () => {
   });
 
   test("fails open (allows) when the range API returns a non-OK status", async () => {
-    vi.mocked(fetch).mockResolvedValue(rangeErr(503));
+    vi.mocked(fetch).mockResolvedValue(new Response(null, { status: 503 }));
     const handler = await loadHandler();
 
     await expect(handler(ctxFor("/reset-password", { newPassword: "clean" }))).resolves.toBeUndefined();

@@ -67,6 +67,9 @@ const changesOf = (
   return row.attributes.flatMap((attribute) => {
     const existing = existingByKey.get(attribute.attributeKey.key);
     if (existing === undefined) return [{ attribute }];
+    // A value sent as it is stored is unchanged, even one over the length cap that predates it: it is
+    // left as it is rather than written again, truncated (ENG-1744).
+    if (existing.value === attribute.value) return [];
     const stored = prepareLenientAttributeColumns(
       attribute.value,
       types.get(attribute.attributeKey.key) ?? "string"

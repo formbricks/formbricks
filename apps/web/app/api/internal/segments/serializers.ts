@@ -42,6 +42,11 @@ export type TSegmentFilterSurveyResource = {
   id: string;
   name: string;
   status: string;
+  /**
+   * ENG-7539: a Restricted survey. The picker offers it only where it is already named, or in its own
+   * survey's private segment: no other segment may newly name it.
+   */
+  restricted: boolean;
 };
 
 /**

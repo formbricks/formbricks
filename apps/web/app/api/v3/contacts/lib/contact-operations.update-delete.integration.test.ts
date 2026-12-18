@@ -21,7 +21,7 @@ import { waitForBlockOn } from "@/integration/postgres-locks";
 const entitlement = vi.hoisted(() => ({ contacts: true }));
 vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/license-check/lib/utils")>()),
-  getIsContactsEnabled: vi.fn(async () => entitlement.contacts),
+  getIsContactsEnabled: vi.fn(() => Promise.resolve(entitlement.contacts)),
 }));
 
 beforeAll(seed, 120_000);
@@ -51,6 +51,71 @@ describe("updating a contact", () => {
       ["seats", "5"],
     ]);
     expect(new Date(after.updatedAt).getTime()).toBeGreaterThan(new Date(before.updatedAt).getTime());
+  });
+
+  test.each(["userId", "email"] as const)(
+    "keeps a legacy %s intact and rejects a change past the cap",
+    async (key) => {
+      const contact = await seedContact({ userId: `legacy-${key}`, plan: "free" });
+      const row = () =>
+        prisma.contactAttribute.findFirstOrThrow({ where: { contactId: contact.id, attributeKey: { key } } });
+      const value = "x".repeat(501);
+      const original = await prisma.contactAttribute.update({
+        where: { id: (await row()).id },
+        data: { value },
+      });
+
+      const updated = await patch(keyAuth("writeA"), layout.directoryD, contact.id, {
+        attributes: { [key]: value, plan: "paid" },
+      });
+      expect(updated.status).toBe(200);
+      expect((await dataOf(updated)).attributes).toContainEqual(
+        expect.objectContaining({ key: "plan", value: "paid" })
+      );
+      expect(await row()).toEqual(original);
+
+      const changed = await patch(keyAuth("writeA"), layout.directoryD, contact.id, {
+        attributes: { [key]: value + "y", plan: "other" },
+      });
+      expect(changed.status).toBe(400);
+      expect((await problemOf(changed)).invalid_params).toMatchObject([
+        { name: `attributes.${key}`, reason: `${key} must be at most 500 characters` },
+      ]);
+      expect(await row()).toEqual(original);
+      expect(
+        await prisma.contactAttribute.findFirstOrThrow({
+          where: { contactId: contact.id, attributeKey: { key: "plan" } },
+        })
+      ).toMatchObject({ value: "paid" });
+    }
+  );
+
+  test("keeps a restated legacy custom value intact and caps a changed value", async () => {
+    const contact = await seedContact({ plan: "free" });
+    const plan = () =>
+      prisma.contactAttribute.findFirstOrThrow({
+        where: { contactId: contact.id, attributeKey: { key: "plan" } },
+      });
+    const value = "x".repeat(501);
+    const original = await prisma.contactAttribute.update({
+      where: { id: (await plan()).id },
+      data: { value },
+    });
+
+    const updated = await patch(keyAuth("writeA"), layout.directoryD, contact.id, {
+      attributes: { plan: value, seats: 5 },
+    });
+    expect(updated.status).toBe(200);
+    expect((await dataOf(updated)).attributes).toContainEqual(
+      expect.objectContaining({ key: "seats", value: "5" })
+    );
+    expect(await plan()).toEqual(original);
+
+    const changed = await patch(keyAuth("writeA"), layout.directoryD, contact.id, {
+      attributes: { plan: "y".repeat(501) },
+    });
+    expect(changed.status).toBe(200);
+    expect((await plan()).value).toBe("y".repeat(500));
   });
 
   test("stores each value in its key's columns, keeping the id and createdAt of a row it changes", async () => {

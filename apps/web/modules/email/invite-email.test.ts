@@ -2,13 +2,13 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { sendInviteMemberEmail } from "./index";
 
 const mocks = vi.hoisted(() => ({
-  renderInviteEmail: vi.fn(async () => "html"),
+  renderInviteEmail: vi.fn(() => Promise.resolve("html")),
   sendEmail: vi.fn(),
 }));
 
 vi.mock("@/modules/email/lib/send-email", () => ({ sendEmail: mocks.sendEmail }));
 vi.mock("@/lingodotdev/server", () => ({
-  getTranslate: async () => (key: string) => (key === "common.anonymous" ? "Anonymous" : key),
+  getTranslate: () => Promise.resolve((key: string) => (key === "common.anonymous" ? "Anonymous" : key)),
 }));
 vi.mock("@/lib/jwt", () => ({
   createToken: () => "token",
@@ -17,13 +17,15 @@ vi.mock("@/lib/jwt", () => ({
   createInviteToken: () => "token",
   createTokenForLinkSurvey: () => "token",
 }));
-vi.mock("@/lib/organization/service", () => ({ getOrganizationByWorkspaceId: async () => ({ id: "org" }) }));
+vi.mock("@/lib/organization/service", () => ({
+  getOrganizationByWorkspaceId: () => Promise.resolve({ id: "org" }),
+}));
 vi.mock("@/lib/responses", () => ({ getElementResponseMapping: () => [] }));
 vi.mock("@/modules/brand-kits/lib/team-email-logo", () => ({
-  getTeamEmailLogo: async () => ({ logoUrl: undefined, hideLogo: false }),
+  getTeamEmailLogo: () => Promise.resolve({ logoUrl: undefined, hideLogo: false }),
 }));
 vi.mock("@/modules/email/lib/survey-response-email", () => ({
-  buildSurveyResponseEmailHtml: async () => "<p>Body</p>",
+  buildSurveyResponseEmailHtml: () => Promise.resolve("<p>Body</p>"),
 }));
 vi.mock("@formbricks/email", () => ({
   renderInviteEmail: mocks.renderInviteEmail,

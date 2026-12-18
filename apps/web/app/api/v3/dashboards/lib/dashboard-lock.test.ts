@@ -22,7 +22,7 @@ describe("nextDashboardUpdatedAt", () => {
 });
 
 describe("lockDashboard", () => {
-  const txReturning = (rows: { updatedAt: Date }[]) => ({ $queryRaw: vi.fn(async () => rows) });
+  const txReturning = (rows: { updatedAt: Date }[]) => ({ $queryRaw: vi.fn().mockResolvedValue(rows) });
 
   test("locks the dashboard's row FOR UPDATE and returns the updatedAt it holds", async () => {
     const updatedAt = new Date("2026-06-01T12:00:00.000Z");

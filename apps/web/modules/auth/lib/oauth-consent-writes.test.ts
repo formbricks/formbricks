@@ -9,16 +9,10 @@ import {
 const state = vi.hoisted(() => ({ active: true, values: new Map<object, unknown>() }));
 
 // Better Auth's per-request state, as a map the test clears between requests.
-vi.mock("@better-auth/core/context", () => ({
-  defineRequestState: (init: () => unknown) => {
-    const ref = {};
-    return {
-      get: async () => (state.values.has(ref) ? state.values.get(ref) : init()),
-      set: async (value: unknown) => void state.values.set(ref, value),
-    };
-  },
-  hasRequestState: async () => state.active,
-}));
+vi.mock("@better-auth/core/context", async () => {
+  const { mockRequestState } = await import("./__mocks__/request-state");
+  return { ...mockRequestState(state.values), hasRequestState: () => Promise.resolve(state.active) };
+});
 
 const STAMP = new Date("2026-11-17T10:00:00.000Z");
 
@@ -26,9 +20,11 @@ const row = (id: string, updatedAt = STAMP) => ({ id, userId: "user-1", clientId
 
 const inner = {
   id: "prisma",
-  create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => ({ ...row("consent-1"), ...data })),
-  update: vi.fn(async () => row("consent-1")),
-  findOne: vi.fn(async () => row("consent-1")),
+  create: vi.fn(({ data }: { data: Record<string, unknown> }) =>
+    Promise.resolve({ ...row("consent-1"), ...data })
+  ),
+  update: vi.fn<() => Promise<ReturnType<typeof row> | null>>(() => Promise.resolve(row("consent-1"))),
+  findOne: vi.fn<() => Promise<Record<string, unknown>>>(() => Promise.resolve(row("consent-1"))),
 };
 
 const adapter = recordOAuthConsentWrites(() => inner as unknown as DBAdapter)({});
@@ -73,7 +69,7 @@ describe("recordOAuthConsentWrites", () => {
 
   test("records no write of another model, nor an update that matched no row", async () => {
     await adapter.create({ model: "session", data: {} });
-    inner.update.mockResolvedValueOnce(null as never);
+    inner.update.mockResolvedValueOnce(null);
     await adapter.update({ model: "oauthConsent", where: [{ field: "id", value: "gone" }], update: {} });
 
     expect((await readOwnConsentWriteCheck())(row("consent-1"))).toBe(false);
@@ -89,10 +85,11 @@ describe("recordOAuthConsentWrites", () => {
     };
     // A stateful store: the update displaces `before`, and a read after it would see the new row.
     let stored: Record<string, unknown> = before;
-    inner.findOne.mockImplementation(async () => stored as never);
-    inner.update.mockImplementationOnce(async () => {
-      stored = row("consent-2");
-      return stored as never;
+    inner.findOne.mockImplementation(() => Promise.resolve(stored));
+    inner.update.mockImplementationOnce(() => {
+      const updated = row("consent-2");
+      stored = updated;
+      return Promise.resolve(updated);
     });
 
     await adapter.update({ model: "oauthConsent", where: [{ field: "id", value: "consent-2" }], update: {} });

@@ -16,12 +16,12 @@ import {
 // Renders each sender's real email and reads the HTML handed to the transport, so a logo that stops
 // anywhere between the sender and the shared template shows up in the output.
 const mocks = vi.hoisted(() => ({
-  sendEmail: vi.fn(async () => true),
+  sendEmail: vi.fn(() => Promise.resolve(true)),
   getTeamEmailLogo: vi.fn(),
 }));
 
 vi.mock("@/modules/email/lib/send-email", () => ({ sendEmail: mocks.sendEmail }));
-vi.mock("@/lingodotdev/server", () => ({ getTranslate: async () => (key: string) => key }));
+vi.mock("@/lingodotdev/server", () => ({ getTranslate: () => Promise.resolve((key: string) => key) }));
 vi.mock("@/lib/jwt", () => ({ createInviteToken: () => "token" }));
 vi.mock("@/lib/responses", () => ({ getElementResponseMapping: () => [] }));
 vi.mock("@/modules/brand-kits/lib/team-email-logo", () => ({ getTeamEmailLogo: mocks.getTeamEmailLogo }));

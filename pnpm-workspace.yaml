@@ -42,7 +42,7 @@ catalog:
   # Note: the workspace root declares `vite` alongside `vitest`. Without it, the root's vitest
   # (and packages/types' vitest) resolved their vite peer to the newest 8.x instead of this
   # catalog's 7.3.5.
-  vite: 7.3.7
+  vite: 7.3.8
   vitest: 4.1.12
   "@vitest/coverage-v8": 4.1.12
   vite-plugin-dts: 4.5.4
@@ -292,6 +292,16 @@ overrides:
   # in 7.1.0; 7.1.2 matches docker/cube-image. Stays on 7.x: 8.0.0 is a major.
   # load-bearing: cross-env, dotenv-cli, eslint, foreground-child and @hey-api/shared resolve 7.0.6.
   cross-spawn@7: 7.1.2
+  # ENG-8251 / ENG-8252 (Dependabot #1068, #1067) / GHSA-rfgr-cjwv-66j6 (CVE-2026-137201): semver's range parser
+  # normalizes comparator whitespace with a regex that costs quadratic CPU on a long run of `v` or `=`, so a crafted
+  # range passed to `new Range()`, `validRange()` or `satisfies()` blocks the event loop. Covers 7.0.0-7.8.5
+  # (patched in 7.8.6) and 6.0.0-6.3.1 (patched in 6.3.2); each line is pinned to its lowest patched release, so
+  # neither consumer changes major. No Formbricks code parses a range from request input.
+  # load-bearing: @microsoft/api-extractor and @rushstack/node-core-library pin ~7.5.4 (dev), eslint-plugin-sonarjs
+  # resolves 7.7.4 (dev), @hey-api/shared resolves 7.8.4 (dev), and bullmq, jsonwebtoken and sharp resolve 7.8.5
+  # (runtime); @babel/core and @babel/helper-compilation-targets resolve 6.3.1 (dev/build).
+  semver@7: 7.8.6
+  semver@6: 6.3.2
   # ENG-1527-batch / GHSA-mh29-5h37-fv8m + GHSA-h67p-54hq-rp68: js-yaml <4.1.2 quadratic-complexity
   # DoS via merge keys / repeated aliases (dev-only). No 4.1.2 published; 4.2.0 is the
   # lowest patched and stays <5. Scoped to the 4.x line so any 3.x consumer is untouched.

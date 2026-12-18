@@ -1,11 +1,16 @@
 "use client";
 
 import { TFunction } from "i18next";
-import { AlertCircleIcon, Loader2Icon } from "lucide-react";
+import { AlertCircleIcon, Loader2Icon, RefreshCwIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { Button } from "@/modules/ui/components/button";
 import { ProgressBar } from "@/modules/ui/components/progress-bar";
 import type { TEnrichmentKind, TEnrichmentProgress } from "../lib/enrichment";
-import { totalFailedTerminalEnrichments, totalPendingEnrichments } from "../lib/enrichment";
+import {
+  getEnrichmentIndicatorState,
+  totalFailedTerminalEnrichments,
+  totalPendingEnrichments,
+} from "../lib/enrichment";
 
 // Spelled out per kind rather than built from the kind: the translation-key scanner only sees literal
 // `t("…")` calls, so a computed key would be reported as unused and never reach the other locales.
@@ -30,36 +35,51 @@ const enrichmentLabel = (kind: TEnrichmentKind, t: TFunction): string => {
  * is no job to report, and a permanent "all caught up" bar would just be a strip of chrome above every
  * page load. Enrichments that have caught up stay listed while the banner is up, so the reader sees
  * the whole picture rather than a lone straggler with no context.
+ *
+ * When the pending total has stopped moving (`isStalled`, ENG-8009) the poll behind it has stopped too,
+ * so the spinner gives way to a Refresh button next to the last known counts.
  */
-export const EnrichmentStatusBanner = ({ enrichments }: Readonly<{ enrichments: TEnrichmentProgress[] }>) => {
+export const EnrichmentStatusBanner = ({
+  enrichments,
+  isStalled,
+  onRefresh,
+}: Readonly<{ enrichments: TEnrichmentProgress[]; isStalled: boolean; onRefresh: () => void }>) => {
   const { t } = useTranslation();
+
+  const state = getEnrichmentIndicatorState(enrichments, isStalled);
+  if (state === "hidden") return null;
 
   const totalPending = totalPendingEnrichments(enrichments);
   const totalFailedTerminal = totalFailedTerminalEnrichments(enrichments);
-  if (totalPending === 0 && totalFailedTerminal === 0) return null;
-
-  const isInProgress = totalPending > 0;
+  const hasPending = state !== "failed";
 
   return (
     <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-xs">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          {isInProgress ? (
+          {state === "in-progress" && (
             <Loader2Icon className="size-4 animate-spin text-slate-400" aria-hidden="true" />
-          ) : (
-            <AlertCircleIcon className="size-4 text-red-500" aria-hidden="true" />
           )}
+          {!hasPending && <AlertCircleIcon className="size-4 text-red-500" aria-hidden="true" />}
           <p className="text-sm font-medium text-slate-700">
-            {isInProgress
+            {hasPending
               ? t("workspace.unify.enrichment_in_progress")
               : t("workspace.unify.enrichment_failed_summary_title")}
           </p>
         </div>
-        <span className="text-xs font-medium text-slate-500">
-          {isInProgress
-            ? t("workspace.unify.enrichment_pending_summary", { pending: totalPending })
-            : t("workspace.unify.enrichment_failed_count", { failedCount: totalFailedTerminal })}
-        </span>
+        <div className="flex items-center gap-3">
+          <span className="text-xs font-medium text-slate-500">
+            {hasPending
+              ? t("workspace.unify.enrichment_pending_summary", { pending: totalPending })
+              : t("workspace.unify.enrichment_failed_count", { failedCount: totalFailedTerminal })}
+          </span>
+          {state === "stalled" && (
+            <Button variant="secondary" size="sm" onClick={onRefresh}>
+              <RefreshCwIcon aria-hidden="true" />
+              {t("common.refresh")}
+            </Button>
+          )}
+        </div>
       </div>
 
       <div className="mt-3 space-y-2">

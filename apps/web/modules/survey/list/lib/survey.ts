@@ -35,6 +35,7 @@ import { resolveCopiedSurveyCustomCss } from "@/modules/custom-css/lib/service";
 import { getWorkspaceContactDirectoryId } from "@/modules/ee/contacts/lib/contact-directory";
 import {
   assertNoAddedPrivateSegmentReferences,
+  assertNoAddedRestrictedSurveyReferences,
   assertSegmentSurveyFiltersVisible,
 } from "@/modules/ee/contacts/segments/lib/helper";
 import { whereSegmentsOfDirectoryOrWorkspace } from "@/modules/ee/contacts/segments/lib/segment-scope";
@@ -448,24 +449,43 @@ const copyQuotaData = (existingQuotas: Awaited<ReturnType<typeof getQuotas>>) =>
 const buildCopiedSegment = async (
   segment: NonNullable<TCopiedSurvey["segment"]>,
   surveyId: string,
-  { isSameWorkspace, targetWorkspaceId, targetDirectoryId }: TCopyTarget
+  { isSameWorkspace, sourceWorkspaceId, targetWorkspaceId, targetDirectoryId }: TCopyTarget
 ): Promise<Prisma.SurveyCreateInput["segment"]> => {
+  // ENG-7539: the copy may name no Restricted survey of the source's scope nor of the target's: a stored
+  // filter can name a survey outside the source's scope, written there by an earlier cross-directory copy.
+  const assertCopyNamesNoRestrictedSurvey = async () => {
+    await assertNoAddedRestrictedSurveyReferences(segment.filters, [], {
+      workspaceIds: [sourceWorkspaceId],
+      directoryId: segment.directoryId ?? null,
+    });
+    await assertNoAddedRestrictedSurveyReferences(segment.filters, [], {
+      workspaceIds: [targetWorkspaceId],
+      directoryId: targetDirectoryId,
+    });
+  };
   const owner = { workspace: { connect: { id: targetWorkspaceId } } };
   const directory = targetDirectoryId ? { directory: { connect: { id: targetDirectoryId } } } : {};
   if (segment.isPrivate) {
     // ENG-7269: the copy's tree is new, so a private segment it names would be a nesting it adds. It is
     // written into `targetDirectoryId` (ENG-7756), so that is the directory the guard counts.
     await assertNoAddedPrivateSegmentReferences(segment.filters, [], targetWorkspaceId, targetDirectoryId);
+    // ENG-7539: every reference of the copy's tree is new, so it may name no Restricted survey, the source
+    // survey itself included: the copy is another survey, and its filters are copied as they are.
+    await assertCopyNamesNoRestrictedSurvey();
     return {
       create: { title: surveyId, isPrivate: true, filters: segment.filters, ...owner, ...directory },
     };
   }
-  if (isSegmentShared(segment, { isSameWorkspace, targetWorkspaceId, targetDirectoryId })) {
+  if (
+    isSegmentShared(segment, { isSameWorkspace, sourceWorkspaceId, targetWorkspaceId, targetDirectoryId })
+  ) {
     return { connect: { id: segment.id } };
   }
   // ENG-7269: the copy is a new tree in the target workspace's directory, where an id its filters name can be a private
   // segment the source workspace never had.
   await assertNoAddedPrivateSegmentReferences(segment.filters, [], targetWorkspaceId, targetDirectoryId);
+  // ENG-7539: nor may it name a Restricted survey.
+  await assertCopyNamesNoRestrictedSurvey();
   // ENG-7561: the copy's title is the source's, written before this check covered the whole organization. In
   // the target it can be another survey's id, which that survey's save would take as its own private
   // segment, so it is renamed like a title the target already holds.
@@ -492,7 +512,12 @@ const buildCopiedSegment = async (
   };
 };
 
-type TCopyTarget = { isSameWorkspace: boolean; targetWorkspaceId: string; targetDirectoryId: string | null };
+type TCopyTarget = {
+  isSameWorkspace: boolean;
+  sourceWorkspaceId: string;
+  targetWorkspaceId: string;
+  targetDirectoryId: string | null;
+};
 
 /** Whether the copy can use the source's public segment itself. */
 const isSegmentShared = (
@@ -574,6 +599,7 @@ export const copySurveyToOtherWorkspace = async (
     // The target's contact directory, which a copied segment belongs to (decision 24).
     const segmentTarget: TCopyTarget = {
       isSameWorkspace,
+      sourceWorkspaceId: workspaceId,
       targetWorkspaceId,
       targetDirectoryId: existingSurvey.segment
         ? await getWorkspaceContactDirectoryId(targetWorkspaceId)
