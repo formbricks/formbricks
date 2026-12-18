@@ -8,33 +8,36 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { useAppLocale } from "./use-app-locale";
 
 /**
- * A switch superseded before its locale bundle loads (ENG-3170). This is a race inside i18next itself,
- * so it runs against a REAL instance rather than a model of one: `changeLanguage` applies a language
- * only once its bundle has loaded, and only if no later `changeLanguage` call has been made since.
- * The backend hands every bundle out through a promise the test resolves, which is what lets a test
- * hold one locale's bundle in flight while the respondent picks another.
+ * A switch superseded before its locale bundle loads (ENG-3170). This is a race between the hook and
+ * i18next, so it runs against a REAL instance rather than a model of one: `changeLanguage` applies a
+ * language once called, unless a later `changeLanguage` call has been made since. The hook fetches the
+ * locale's link-survey subset first (ENG-8008); the loader hands every subset out through a promise the
+ * test resolves, which is what lets a test hold one locale's bundle in flight while the respondent
+ * picks another.
  */
 const pendingBundles = new Map<string, () => void>();
 
+vi.mock("@/lingodotdev/load-link-survey-locale-messages", () => ({
+  loadLinkSurveyLocaleMessages: (language: string) =>
+    new Promise((resolve) => {
+      pendingBundles.set(language, () => resolve({ greeting: language }));
+    }),
+}));
+
 const createI18n = async () => {
   const instance = createInstance();
-  await instance
-    .use({
-      type: "backend",
-      init: () => undefined,
-      read: (language: string, _namespace: string, callback: (err: null, data: object) => void) => {
-        // The root locale's bundle is already loaded by the time any survey renders.
-        if (language === "en-US") return callback(null, { greeting: language });
-        pendingBundles.set(language, () => callback(null, { greeting: language }));
-      },
-    })
-    .init({ lng: "en-US", fallbackLng: false, load: "currentOnly" });
+  // The root locale's bundle is already loaded by the time any survey renders.
+  await instance.init({
+    lng: "en-US",
+    fallbackLng: false,
+    resources: { "en-US": { translation: { greeting: "en-US" } } },
+  });
   return instance;
 };
 
 let i18n: I18n;
 
-/** i18next asks the backend for a bundle asynchronously, a tick after `changeLanguage` is called. */
+/** The hook asks for a bundle from its effect, after the render that requested the locale. */
 const waitForBundleRequest = (language: string) =>
   waitFor(() => {
     expect(pendingBundles.has(language)).toBe(true);

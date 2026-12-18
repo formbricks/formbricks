@@ -15,8 +15,9 @@ const NAMESPACE = "translation";
  * turns asynchronous even when the bundle is already there, and every `useTranslation` suspends
  * (ENG-3771).
  *
- * Link surveys still switch language at runtime (`useAppLocale`), so `changeLanguage` loads a missing
- * locale's messages itself before switching. A switch that is overtaken by a later one while its
+ * Link surveys still switch language at runtime (`useAppLocale`). That hook adds the target locale's
+ * link-survey subset before switching, so the full-file load here is only for a switch to a locale
+ * nothing has loaded yet. A switch that is overtaken by a later one while its
  * messages load is dropped, so the language last asked for wins rather than the slowest one.
  *
  * An instance per call rather than the global `i18next` singleton: the provider also renders on the
