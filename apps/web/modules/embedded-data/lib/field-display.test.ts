@@ -2,7 +2,7 @@ import type { TFunction } from "i18next";
 import { GlobeIcon } from "lucide-react";
 import { describe, expect, test } from "vitest";
 import { ZEmbeddedDataType } from "@formbricks/types/embedded-data";
-import { RESERVED_FIELD_CATALOG } from "@formbricks/types/embedded-data-resolver";
+import { RESERVED_FIELD_CATALOG, listEndingReservedEntries } from "@formbricks/types/embedded-data-resolver";
 import {
   EMBEDDED_FIELD_ICON_BY_DATA_TYPE,
   RESERVED_FIELD_ICONS,
@@ -40,17 +40,21 @@ describe("getReservedFieldLabel", () => {
     expect(getReservedFieldLabel("language", t)).toBe("common.language");
   });
 
-  test("every catalog entry a mid-survey picker can offer has a localized key", () => {
+  test("every catalog entry a picker can offer has a localized key", () => {
     // A new entry either surface can reach, added without a key here, would read in English in every
     // locale — the `default` arm is a last resort, and this test is what makes shipping one a
     // deliberate act.
-    const offerable = RESERVED_FIELD_CATALOG.filter(
-      // Both readers' axes: the mid-survey pickers offer `availability !== "server"`, the
-      // workspace settings page lists `display !== "none"`. Filtering on one left five entries
-      // that are already on screen — country, browser, os, deviceType, ipAddress — outside the
-      // only test that checks a label exists for them.
-      (entry) => entry.availability !== "server" || entry.display !== "none"
-    );
+    const offerable = [
+      ...RESERVED_FIELD_CATALOG.filter(
+        // Both readers' axes: the mid-survey pickers offer `availability !== "server"`, the
+        // workspace settings page lists `display !== "none"`. Filtering on one left five entries
+        // that are already on screen — country, browser, os, deviceType, ipAddress — outside the
+        // only test that checks a label exists for them.
+        (entry) => entry.availability !== "server" || entry.display !== "none"
+      ),
+      // The ending recall picker also offers the server entries an ending may read (ENG-6864).
+      ...listEndingReservedEntries(RESERVED_FIELD_CATALOG, []),
+    ];
 
     expect(offerable.length).toBeGreaterThan(0);
     for (const entry of offerable) {
@@ -85,8 +89,10 @@ describe("field icons", () => {
   test("every field a picker can offer has an icon of its own, so none takes the fallback", () => {
     // The fallback is `browser`'s and `url`'s globe, so an entry missing from the map does not render
     // iconless in a picker — it renders as a different field. `language` was the one that did.
-    const reachable = RESERVED_FIELD_CATALOG.filter((entry) => entry.availability !== "server");
+    // The ending set is the widest a recall picker offers: the mid-survey set plus Response ID (ENG-6864).
+    const reachable = listEndingReservedEntries(RESERVED_FIELD_CATALOG, []);
 
+    expect(reachable.map((entry) => entry.name)).toContain("responseId");
     expect(reachable.filter((entry) => RESERVED_FIELD_ICONS[entry.name] === undefined)).toEqual([]);
   });
 });
