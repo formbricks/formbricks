@@ -6,6 +6,7 @@ import { type TResponseData, type TResponseTtc } from "@formbricks/types/respons
 import type { TSurveyFileUploadElement } from "@formbricks/types/surveys/elements";
 import { prepareFilesForUpload } from "@/lib/file-upload-selection";
 import { getLocalizedValue } from "@/lib/i18n";
+import { type TNativeFilePickSubscription, subscribeToNativeFilePick } from "@/lib/native-file-pick";
 import { optimizePhotosInWorker } from "@/lib/photo-optimization/blob-worker";
 import { getUpdatedTtc, useTtc } from "@/lib/ttc";
 
@@ -300,7 +301,7 @@ export function FileUploadElement({
    * Handle file selection and validation
    */
   const handleFileSelect = useCallback(
-    async (files: FileList): Promise<void> => {
+    async (files: FileList | File[]): Promise<void> => {
       // Clear previous errors
       setFileErrorMessage(undefined);
 
@@ -329,6 +330,26 @@ export function FileUploadElement({
     [validateFileLimits, filterDuplicateFiles, validateAndFilterFiles, uploadFiles]
   );
 
+  // Files picked in the Android SDK's native chooser arrive as a window event and take the same path.
+  // A tap anywhere in this form (the SDK opens its chooser from the file input's click) marks this
+  // element as the one that takes them; see `subscribeToNativeFilePick`.
+  const handleFileSelectRef = useRef(handleFileSelect);
+  useEffect(() => {
+    handleFileSelectRef.current = handleFileSelect;
+  }, [handleFileSelect]);
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    const subscription: TNativeFilePickSubscription = subscribeToNativeFilePick((files) => {
+      void handleFileSelectRef.current(files);
+    });
+    const form = formRef.current;
+    form?.addEventListener("click", subscription.claim);
+    return () => {
+      form?.removeEventListener("click", subscription.claim);
+      subscription.unsubscribe();
+    };
+  }, []);
+
   const handleSubmit = (e: Event) => {
     e.preventDefault();
     // Validation is handled by centralized system, just update TTC
@@ -338,7 +359,7 @@ export function FileUploadElement({
   };
 
   return (
-    <form key={element.id} onSubmit={handleSubmit} className="w-full">
+    <form key={element.id} ref={formRef} onSubmit={handleSubmit} className="w-full">
       <FileUpload
         elementId={element.id}
         inputId={element.id}
