@@ -73,6 +73,7 @@ type Ticket = {
   title: string;
   priority?: number;
   state: typeof OPEN;
+  labels?: { nodes: { name: string }[] };
 };
 type Backport = {
   id: string;
@@ -91,6 +92,7 @@ const ticket = (number: number, state = OPEN): Ticket => ({
   title: `[Dependabot #${number}] cross-spawn — ReDoS`,
   priority: 0,
   state,
+  labels: { nodes: [] },
 });
 const hazelTitle = (number: number) => `Backport to release/6.2: [Dependabot #${number}] cross-spawn — ReDoS`;
 const backport = (overrides: Partial<Backport> = {}): Backport => ({
@@ -110,6 +112,7 @@ type Stub = {
   tickets?: Record<number, Ticket | null | "fail">;
   backports?: Backport[][];
   labels?: unknown[];
+  missingLabels?: string[];
   failCreate?: boolean;
   failBackports?: boolean;
 };
@@ -123,6 +126,8 @@ const ticketIndexPage = (tickets: NonNullable<Stub["tickets"]>, query: string, v
   for (const field of ["title", "url", "priority", "state"]) {
     if (!query.includes(` ${field} `)) throw new Error(`ticket index does not select ${field}`);
   }
+  // `Needs Human` on a ticket decides the backport's label: unread labels must fail, not read as none.
+  if (!query.includes("labels { nodes { name } }")) throw new Error("ticket index does not select labels");
   const found = Object.values(tickets);
   if (found.includes("fail")) return json({ errors: [{ message: "index boom" }] });
   const nodes = found.filter(Boolean);
@@ -154,6 +159,7 @@ const stubLinear = ({
   tickets = {},
   backports = [[]],
   labels = [{ id: "label-id", team: null }],
+  missingLabels = [],
   failCreate = false,
   failBackports = false,
 }: Stub) => {
@@ -167,7 +173,8 @@ const stubLinear = ({
       if (query.includes("query BackportTickets"))
         return backportPage(backports, failBackports, query, variables);
       if (query.includes("query Label")) {
-        const nodes = labels.map((label) => ({
+        const found = missingLabels.includes(variables.name ?? "") ? [] : labels;
+        const nodes = found.map((label) => ({
           ...(label as object),
           id: `${(label as { id: string }).id}:${variables.name}`,
         }));
@@ -184,9 +191,13 @@ const stubLinear = ({
 
 const newCounts = () => ({ closed: 0, held: 0, backportsOpened: 0, backportsClosed: 0, failed: 0 });
 
-const reconcile = async (alerts: unknown[], line: typeof releaseLine | null = releaseLine) => {
+const reconcile = async (
+  alerts: unknown[],
+  line: typeof releaseLine | null = releaseLine,
+  { dryRun = false } = {}
+) => {
   const counts = newCounts();
-  await reconcileResolved("key", alerts, async () => line, counts);
+  await reconcileResolved("key", alerts, async () => line, counts, { dryRun });
   return counts;
 };
 

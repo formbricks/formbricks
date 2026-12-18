@@ -76,10 +76,11 @@ describe("describeCodeIssue for a question code", () => {
     );
   });
 
-  test("a code equal to another question's ID names that ID", () => {
+  test("a code equal to another question's ID names that question", () => {
     const issues = issuesOf([element("abc", "q1"), element("b", "abc")]);
-    expect(describeCodeIssue(issues[0], "question", t)).toBe(
-      "abc is already used as the Question ID of another question"
+    expect(describeCodeIssue(issues[0], "question", t)).toBe("abc is already used as the Question ID of abc");
+    expect(describeCodeIssue(issues[0], "question", t, "q1f (“How often do you…”)")).toBe(
+      "abc is already used as the Question ID of q1f (“How often do you…”)"
     );
   });
 });
@@ -149,6 +150,35 @@ describe("getCodeClashLabel", () => {
     } as unknown as TSurvey;
     const [issue] = validateSurveyCodes({ blocks: untitled.blocks });
     expect(getCodeClashLabel(untitled, issue, t)).toBe("an untitled Multi-Select in Block 3");
+  });
+
+  test("names the question whose ID a code equals by its code and the start of its text", () => {
+    const older = {
+      blocks: [
+        {
+          id: "b1",
+          name: "Block 1",
+          elements: [
+            {
+              id: "Q1F",
+              type: "openText",
+              code: "q1f",
+              headline: { default: "<p>How often do you visit our store?</p>" },
+            },
+            { id: "Q2", type: "openText", headline: {} },
+          ],
+        },
+      ],
+    } as unknown as TSurvey;
+    const issue: TCodeIssue = {
+      kind: "clashes_question_id",
+      path: ["blocks", 0, "elements", 1, "code"],
+      value: "q1f",
+      clashesWith: "Q1F",
+      message: "",
+    };
+    expect(getCodeClashLabel(older, issue, t)).toBe("q1f (“How often do you visit o…”)");
+    expect(getCodeClashLabel(older, { ...issue, clashesWith: "Q2" }, t)).toBe("Q2");
   });
 
   test("names the answer by its label", () => {

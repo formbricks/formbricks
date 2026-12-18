@@ -1695,8 +1695,7 @@ type TV3SurveyCreateValidationData = Extract<
  * ENG-7508: what the create would still refuse after the v3 document checks pass — the survey
  * service's write schema (`ZSurveyCreateInput` + `surveyRefinement`), on the input the create builds.
  * The create runs this same check right before writing, so without it here a document with duplicate
- * choice labels or a `tel:` CTA `buttonUrl` came back valid from `validate_survey` and then answered
- * 422 from the create.
+ * choice labels came back valid from `validate_survey` and then answered 422 from the create.
  */
 function withV3SurveyCreateInputIssues(
   preparation: TV3SurveyPrepareResult<TV3CreateSurveyBody>

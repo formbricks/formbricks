@@ -70,7 +70,7 @@ async function loadTicketIndex(apiKey, stem) {
       apiKey,
       `query TicketIndex($teamId: ID!, $stem: String!, $after: String) {
         issues(filter: { team: { id: { eq: $teamId } }, title: { startsWith: $stem } }, first: 250, after: $after) {
-          nodes { id identifier url title priority createdAt state { id name type } }
+          nodes { id identifier url title priority createdAt state { id name type } labels { nodes { name } } }
           pageInfo { hasNextPage endCursor }
         }
       }`,
@@ -88,7 +88,9 @@ async function loadTicketIndex(apiKey, stem) {
 // Every `Backport to …` ticket of the team, open, closed or archived, with its parent and its
 // description (which names the alerts it covers): one paginated read per run, so the gate can find a
 // package's backport whatever state its Dependabot ticket is in. A few pages at most; `first: 250` with
-// these fields stays well under Linear's 10,000-point complexity cap.
+// these fields stays well under Linear's 10,000-point complexity cap. Past MAX_PAGES the read fails, and
+// with it the reconcile pass, rather than deciding on a partial list.
+
 async function loadBackportTickets(apiKey) {
   const tickets = [];
   let after = null;

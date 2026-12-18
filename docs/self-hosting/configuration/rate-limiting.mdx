@@ -51,7 +51,11 @@ These limits are enforced at the gateway layer in Formbricks v5 and later. The a
 these routes only when `ENVOY_RATE_LIMITING_ENABLED=1` is set. The Helm chart sets it when `envoy.enabled` and the Envoy
 policies are on, and clears it again if the v1 management, webhook or client route or policy is turned off. Without it,
 the application applies its own limit (`api.v1`: 100 requests per minute per API key) to API-key
-`/api/v1/management/*` and `/api/v1/webhooks/*` requests and its client limits to the v1 client routes.
+`/api/v1/management/*` and `/api/v1/webhooks/*` requests, its `storage.delete` limit (5 per minute per API key) to
+API-key `DELETE /storage/...` requests, and its client limits to the v1 client routes.
+
+Envoy identifies the API key by the `x-api-key` header. A key sent as `Authorization: Bearer` reaches no Envoy counter,
+so the application applies the same per-key limits to it even when `ENVOY_RATE_LIMITING_ENABLED=1` is set.
 
 
 | **Route Group**                                                          | **Limit**    | **Window** | **Identifier** |
@@ -102,8 +106,8 @@ These are the limits that still run inside the Formbricks application server:
 | Workflow webhook, daily runs  | 10000 calls  | 1 day (UTC) | Workflow ID                 | Calls to one enabled workflow's Webhook Secret URL that pass the plan check, whether or not they start a run. Change it with `WORKFLOW_WEBHOOK_DAILY_RUN_LIMIT`. Refuses runs while Redis is unavailable            |
 | `api.v3WorkflowTestRequests`  | 30 requests  | 1 minute   | API key ID or session user ID | "Send test request" on a workflow's HTTP request step                                                                                                     |
 | `api.v3WorkflowTestRuns`      | 30 requests  | 1 minute   | API key ID or session user ID | Workflow Test runs                                                                                                                                        |
-| `storage.upload`              | 5 requests   | 1 minute   | Session user ID               | Session-authenticated `POST /api/v1/management/storage`                                                                                                   |
-| `storage.delete`              | 5 requests   | 1 minute   | Session user ID               | Session-authenticated `DELETE /storage/[workspaceId]/[accessType]/[fileName]`                                                                           |
+| `storage.upload`              | 5 requests   | 1 minute   | Session user ID or API key ID | `POST /api/v1/management/storage` with a session or a Bearer API key, or with `x-api-key` when Envoy does not enforce the limit. |
+| `storage.delete`              | 5 requests   | 1 minute   | Session user ID or API key ID | `DELETE /storage/[workspaceId]/[accessType]/[fileName]` with a session or a Bearer API key, or with `x-api-key` when Envoy does not enforce the limit. |
 | `actions.emailUpdate`         | 3 requests   | 60 minutes | User ID                       | Changing the email in profile settings (`PATCH /api/internal/users/me`) |
 | `actions.passwordResetRequest` | 3 requests | 60 minutes | User ID                     | "Reset password" from the signed-in profile settings                                                                                                    |
 | `actions.inviteMember`        | 50 recipients | 24 hours  | Organization ID               | Single, bulk, onboarding and resend invites (`/api/internal/invites`, `/invites/batches`, `/onboarding-invites`, `/invites/{id}/emails`) |

@@ -3,7 +3,9 @@ import {
   mockDebug,
   mockError,
   mockGetJobsWorkerBootstrapConfig,
+  mockJobsWorkerMetricHooks,
   mockObserveAuthzedOutboxHealth,
+  mockObserveJobsQueueStatus,
   mockProcessResponsePipelineJob,
   mockProcessSurveySchedulingJob,
   mockProcessTwoFactorSessionRevocationJob,
@@ -53,6 +55,8 @@ describe("instrumentation-jobs", () => {
     expect(mockStartJobsRuntime).not.toHaveBeenCalled();
     expect(mockUpsertSurveyScheduling).not.toHaveBeenCalled();
     expect(mockObserveAuthzedOutboxHealth).not.toHaveBeenCalled();
+    // A process without the jobs runtime reports no queue status.
+    expect(mockObserveJobsQueueStatus).not.toHaveBeenCalled();
     expect(mockStartAuthzedOutboxSafetyNet).not.toHaveBeenCalled();
     expect(mockDebug).toHaveBeenCalledWith("BullMQ worker startup skipped");
   });
@@ -115,6 +119,7 @@ describe("instrumentation-jobs", () => {
       },
       redisUrl: "redis://localhost:6379",
       workerCount: 2,
+      workerEventHooks: mockJobsWorkerMetricHooks,
     });
     const overrides:
       | Record<string, ((data: unknown, context: unknown) => Promise<unknown>) | undefined>
@@ -298,6 +303,36 @@ describe("instrumentation-jobs", () => {
     await expect(firstPromise).resolves.toBe(mockRuntime);
     await expect(secondPromise).resolves.toBe(mockRuntime);
   });
+
+  test(
+    "reports queue status from the runtime's queues once it has started, and nothing before",
+    SLOW,
+    async () => {
+      const queues = { "workflow-runs": {} };
+      let resolveRuntime: ((runtime: unknown) => void) | undefined;
+      mockGetJobsWorkerBootstrapConfig.mockReturnValue({
+        enabled: true,
+        runtimeOptions: { concurrency: 1, redisUrl: "redis://localhost:6379", workerCount: 1 },
+      });
+      mockStartJobsRuntime.mockReturnValue(
+        new Promise((resolve) => {
+          resolveRuntime = resolve;
+        })
+      );
+
+      const { registerJobsWorker } = await import("./instrumentation-jobs");
+      const starting = registerJobsWorker();
+
+      expect(mockObserveJobsQueueStatus).toHaveBeenCalledTimes(1);
+      const getQueues = mockObserveJobsQueueStatus.mock.calls[0][0] as () => unknown;
+      expect(getQueues()).toBeUndefined();
+
+      resolveRuntime?.({ close: vi.fn().mockResolvedValue(undefined), queues });
+      await starting;
+
+      expect(getQueues()).toBe(queues);
+    }
+  );
 
   test("logs and rethrows startup failures", SLOW, async () => {
     const startupError = new Error("startup failed");

@@ -1,76 +1,12 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import {
   LINEAR_TODO_STATE_ID,
-  OLDER_SUPPORTED_LINES,
   REPOSITORIES,
-  buildIssue,
   fetchAllAlerts,
   loadTicketIndex,
   syncAll,
   syncRepository,
-  titlePrefixFor,
 } from "./dependabot-to-linear.mjs";
-
-describe("repositories and ticket titles", () => {
-  const byRepo = (repo: string) => REPOSITORIES.find((c) => c.repo === repo)!;
-  const ee = byRepo("formbricks/ee");
-
-  test("formbricks keeps its bare prefix and every other repository carries its name", () => {
-    expect(titlePrefixFor(byRepo("formbricks/formbricks"), 233)).toBe("[Dependabot #233]");
-    expect(titlePrefixFor(ee, 233)).toBe("[Dependabot ee#233]");
-    expect(titlePrefixFor(byRepo("formbricks/react-native"), 9)).toBe("[Dependabot react-native#9]");
-  });
-
-  test("the list holds exactly the ten synced repositories, without infra and license-app", () => {
-    const names = REPOSITORIES.map((c) => c.repo);
-    expect(names).toEqual(
-      [
-        "formbricks",
-        "ee",
-        "hub",
-        "taxonomy",
-        "gitops",
-        "ios",
-        "android",
-        "flutter",
-        "js",
-        "react-native",
-      ].map((name) => `formbricks/${name}`)
-    );
-    expect(names).not.toContain("formbricks/infra");
-    expect(names).not.toContain("formbricks/license-app");
-    // Only public repositories can be gated: the automatic token reads nothing private.
-    expect(REPOSITORIES.filter((c) => c.releaseGate).map((c) => c.repo)).toEqual([
-      "formbricks/formbricks",
-      "formbricks/js",
-    ]);
-    expect(byRepo("formbricks/formbricks").releaseGate?.olderLines).toBe(OLDER_SUPPORTED_LINES);
-    expect(byRepo("formbricks/js").releaseGate?.olderLines).toEqual([]);
-    // `backport-X.Y` is formbricks/formbricks' security backport scope: no other gate sets the label.
-    expect(REPOSITORIES.filter((c) => c.releaseGate?.backportLabel).map((c) => c.repo)).toEqual([
-      "formbricks/formbricks",
-    ]);
-  });
-
-  test("the ticket names the repository and links the alert there", () => {
-    const issue = buildIssue(
-      {
-        number: 233,
-        html_url: "https://evil.example/x",
-        dependency: { package: { name: "ws", ecosystem: "npm" } },
-        security_vulnerability: { severity: "high" },
-        security_advisory: { summary: "S" },
-      },
-      ee
-    );
-    expect(issue.title.startsWith("[Dependabot ee#233] ws — S")).toBe(true);
-    expect(issue.description).toContain(
-      "[formbricks/ee#233](https://github.com/formbricks/ee/security/dependabot/233)"
-    );
-    expect(issue.description).toContain("**Repository:** `formbricks/ee`");
-    expect(issue.description).not.toContain("evil.example");
-  });
-});
 
 describe("syncing every repository", () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -82,7 +18,7 @@ describe("syncing every repository", () => {
   const config = (repo: string) => REPOSITORIES.find((c) => c.repo === repo)!;
 
   // In-memory Linear: `startsWith` filter as the real API applies it, pagination by 250.
-  const linearWith = (titles: string[], backports: unknown[] = []) => {
+  const linearWith = (titles: string[], backports: unknown[] = [], ticket: Record<string, unknown> = {}) => {
     const created: string[] = [];
     const labelQueries: string[] = [];
     const createInputs: Record<string, unknown>[] = [];
@@ -91,8 +27,11 @@ describe("syncing every repository", () => {
       identifier: `ENG-${i}`,
       url: `https://linear.app/${i}`,
       title,
-      state: { id: "s", name: "Triage", type: "triage" },
+      // Rated by Hazel: a ticket still in Triage holds its backport until she has.
+      state: { id: "s", name: "Todo", type: "unstarted" },
+      labels: { nodes: [] },
       children: { nodes: [] },
+      ...ticket,
     }));
     const fetchLinear = async (init: RequestInit) => {
       const { query, variables } = JSON.parse(init.body as string);
@@ -354,6 +293,34 @@ describe("syncing every repository", () => {
     expect(description).toContain("`release/5.3` (latest release 5.3.0) still resolves a vulnerable version");
     expect(description).toContain("The latest `js` release was built from this branch");
     expect(description).not.toMatch(/deployed image|Inspector|Oneleet|Hygiene/i);
+    unstubGated();
+  });
+
+  test("a js ticket in Triage holds its backport until Hazel rates it", async () => {
+    const triage = { state: { id: "s", name: "Triage", type: "triage" } };
+    const linear = linearWith(["[Dependabot js#7] ws — x"], [], triage);
+    stubGated("js", "5.3.0", linear);
+
+    const counts = await syncRepository(config("formbricks/js"), "lin", "gh");
+
+    expect(counts).toMatchObject({ held: 1, backportsOpened: 0, failed: 0 });
+    expect(linear.created).toEqual([]);
+    unstubGated();
+  });
+
+  test("a js backport takes Needs Human from its ticket, still without a backport label", async () => {
+    const linear = linearWith(["[Dependabot js#7] ws — x"], [], {
+      labels: { nodes: [{ name: "Needs Human" }] },
+    });
+    stubGated("js", "5.3.0", linear);
+
+    const counts = await syncRepository(config("formbricks/js"), "lin", "gh");
+
+    expect(counts).toMatchObject({ held: 1, backportsOpened: 1, failed: 0 });
+    expect(linear.labelQueries).toEqual(["Needs Human", "security", "High"]);
+    expect(linear.createInputs[0]).toMatchObject({
+      labelIds: ["label:Needs Human", "label:security", "label:High"],
+    });
     unstubGated();
   });
 

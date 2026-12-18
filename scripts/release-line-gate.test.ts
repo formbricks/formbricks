@@ -101,6 +101,17 @@ describe("releaseLineHold", () => {
     expect(releaseLineHold(direct, releaseLine)?.versions).toEqual(["7.0.6"]);
   });
 
+  test("holds when GitHub cannot tell the scope", () => {
+    const unknown = alert({
+      dependency: {
+        scope: null,
+        manifest_path: "pnpm-lock.yaml",
+        package: { name: "cross-spawn", ecosystem: "npm" },
+      },
+    });
+    expect(releaseLineHold(unknown, releaseLine)?.versions).toEqual(["7.0.6"]);
+  });
+
   test.each(["docker/cube-image/package.json", "docker/cube-image/package-lock.json"])(
     "does not gate %s, which resolves through its own lockfile",
     (manifest_path) => {
@@ -422,6 +433,8 @@ describe("backport sub-ticket", () => {
       []
     );
     expect(backportAlertRefs({ description: undefined })).toEqual([]);
+    const note = "- **Dependabot alerts:** #1005 (see ENG-7862, fixed in 6.2.11)";
+    expect(backportAlertRefs({ description: note })).toEqual(["#1005"]);
   });
 
   test("backportAlertRefs also reads the alerts the parent title names", () => {
@@ -465,12 +478,12 @@ describe("loadReleaseLine with the network stubbed", () => {
     );
   });
 
-  test("loadReleaseLine turns the gate off only for a tag that is not SemVer or a missing release branch", async () => {
+  test("loadReleaseLine fails for a tag that is not SemVer or a missing release branch", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => json({ tag_name: "nightly" }))
     );
-    await expect(loadReleaseLine("formbricks/formbricks", "token")).resolves.toBeNull();
+    await expect(loadReleaseLine("formbricks/formbricks", "token")).rejects.toThrow("not a SemVer tag");
 
     vi.stubGlobal(
       "fetch",
@@ -478,7 +491,7 @@ describe("loadReleaseLine with the network stubbed", () => {
         url.endsWith("/releases/latest") ? json({ tag_name: "1.4.0" }) : json({}, 404)
       )
     );
-    await expect(loadReleaseLine("formbricks/formbricks", "token")).resolves.toBeNull();
+    await expect(loadReleaseLine("formbricks/formbricks", "token")).rejects.toThrow("no release/1.4 branch");
   });
 
   test("loadReleaseLine fails without a token, before any request", async () => {

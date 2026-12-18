@@ -164,13 +164,10 @@ describe("reconcileResolved with Linear stubbed", () => {
     expect(mutations).toHaveLength(0);
   });
 
-  test.each([
-    ["canceled", CANCELED],
-    ["done", DONE],
-  ])("a sub-ticket a person %s is not recreated, and the tickets it held close", async (_name, state) => {
+  test("a sub-ticket a person canceled is not recreated, and the tickets it held close", async () => {
     const mutations = stubLinear({
       tickets: { 1005: ticket(1005) },
-      backports: [[backport({ state })]],
+      backports: [[backport({ state: CANCELED })]],
     });
 
     expect(await reconcile([alert()])).toEqual({ ...newCounts(), closed: 1 });
@@ -178,10 +175,22 @@ describe("reconcileResolved with Linear stubbed", () => {
     expect(closedIds(mutations)).toEqual(["issue-1005"]);
   });
 
+  test("a Done sub-ticket whose fix did not reach the line gets a new one, and the ticket stays open", async () => {
+    const mutations = stubLinear({
+      tickets: { 1005: ticket(1005) },
+      backports: [[backport({ state: DONE })]],
+    });
+
+    expect(await reconcile([alert()])).toEqual({ ...newCounts(), held: 1, backportsOpened: 1 });
+    expect(mutations.map((m) => m.name)).toEqual(["CreateIssue"]);
+    expect(created(mutations)[0]).toMatchObject({ parentId: "issue-1005" });
+    expect(String(created(mutations)[0].description)).toContain("- **Replaces:** ENG-2000, closed as Done");
+  });
+
   test("a closed sub-ticket for older alerts does not cover a new advisory on the same package", async () => {
     const mutations = stubLinear({
       tickets: { 1005: ticket(1005), 1100: ticket(1100) },
-      backports: [[backport({ state: DONE })]],
+      backports: [[backport({ state: CANCELED })]],
     });
 
     const counts = await reconcile([alert(), alert({ number: 1100 })]);
@@ -211,6 +220,7 @@ describe("reconcileResolved with Linear stubbed", () => {
     expect(input.title).toBe("Backport to release/6.2: cross-spawn");
     expect(input).not.toHaveProperty("parentId");
     expect(input.priority).toBe(1);
+    expect(input.labelIds).toContain("label-id:Needs Human");
   });
 
   test("a backport Hazel or a person canceled under the ticket is not recreated, and the ticket closes", async () => {

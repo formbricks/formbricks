@@ -17,6 +17,9 @@ vi.mock("@formbricks/database", () => ({
 vi.mock("@formbricks/logger", () => ({ logger: { warn, error, info, debug } }));
 vi.mock("./mark-dispatched", () => ({ markWorkflowRunDispatched: markDispatched }));
 
+const { mockRecordWorkflowRunFinished } = vi.hoisted(() => ({ mockRecordWorkflowRunFinished: vi.fn() }));
+vi.mock("./run-metrics", () => ({ recordWorkflowRunFinished: mockRecordWorkflowRunFinished }));
+
 const NOW = new Date("2026-07-01T12:00:00.000Z");
 // Grace window is 2 min, ceiling is 24 h (see reconcile-constants).
 const orphaned = new Date(NOW.getTime() - 10 * 60 * 1000); // 10 min old → eligible orphan
@@ -110,6 +113,18 @@ describe("reconcileOrphanedWorkflowRuns", () => {
     expect(mockCaptureWorkflowRunFailed).toHaveBeenCalledWith(
       expect.objectContaining({ runId: "stuck", errorKind: "never_dispatched" })
     );
+    // Counted once as a failed live run; it never started, so without a duration.
+    expect(mockRecordWorkflowRunFinished.mock.calls).toEqual([
+      [
+        {
+          status: "failed",
+          triggerType: "response.completed",
+          isDryRun: false,
+          startedAt: null,
+          finishedAt: NOW,
+        },
+      ],
+    ]);
   });
 
   test("separates a run that was dispatched and never executed from one never dispatched", async () => {
@@ -137,6 +152,7 @@ describe("reconcileOrphanedWorkflowRuns", () => {
 
     expect(result).toEqual({ scanned: 1, redispatched: 0, agedOutFailed: 0, neverDispatched: 0 });
     expect(mockCaptureWorkflowRunFailed).not.toHaveBeenCalled();
+    expect(mockRecordWorkflowRunFinished).not.toHaveBeenCalled();
   });
 
   test("isolates a per-run dispatch failure and continues the sweep", async () => {
@@ -150,6 +166,8 @@ describe("reconcileOrphanedWorkflowRuns", () => {
     // Only the successfully re-dispatched "good" run is counted + stamped.
     expect(markDispatched).toHaveBeenCalledTimes(1);
     expect(result).toEqual({ scanned: 2, redispatched: 1, agedOutFailed: 0, neverDispatched: 1 });
+    // A re-dispatched run is not finished.
+    expect(mockRecordWorkflowRunFinished).not.toHaveBeenCalled();
   });
 
   test("does nothing when there are no orphans", async () => {

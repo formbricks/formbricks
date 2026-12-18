@@ -13,9 +13,9 @@ import { getIsContactsEnabled } from "@/modules/ee/license-check/lib/utils";
  * error object for `handleApiError` when the entitlement is missing, `null` when the caller may
  * proceed.
  *
- * Lives in license-check (not `modules/ee/contacts`) because the v2 attribute-key routes under
- * the OSS `modules/api/v2` path consume it, and license-check is the sanctioned import boundary
- * for OSS code. The server-action flavour (`ensureContactsEnabled`) stays in
+ * Lives in license-check with the other entitlement gates, the sanctioned import boundary for OSS
+ * code, so v2 API routes can call it whether they live under `modules/ee/contacts/api/v2/**` or the
+ * OSS `modules/api/v2` paths. The server-action flavour (`ensureContactsEnabled`) stays in
  * `modules/ee/contacts/lib/contacts-entitlement.ts`, which only EE code imports.
  */
 export const checkContactsEnabledApiV2 = async (

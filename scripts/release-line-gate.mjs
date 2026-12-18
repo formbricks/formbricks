@@ -93,7 +93,8 @@ export function gatedAlert(alert) {
   const vuln = alert.security_vulnerability ?? {};
   const dependency = alert.dependency ?? {};
   if (!GATED_SEVERITIES.has(vuln.severity)) return null;
-  if (dependency.scope !== "runtime" || dependency.package?.ecosystem !== "npm") return null;
+  // GitHub reports `null` when it cannot tell the scope: gated like runtime, only `development` is not.
+  if (dependency.scope === "development" || dependency.package?.ecosystem !== "npm") return null;
   if (!isWorkspaceManifest(dependency.manifest_path)) return null;
   const pkg = dependency.package.name;
   // The alert carries the one range main matched. A release line on an older major can sit in another
@@ -276,7 +277,7 @@ export function backportAlertRefs({ title = "", description }) {
 }
 
 export function backportDescription(alert, hold, parent, options = {}) {
-  const { alertRefs = [`#${alert.number}`], older = [], shape = PRODUCT_BACKPORT } = options;
+  const { alertRefs = [`#${alert.number}`], older = [], shape = PRODUCT_BACKPORT, replaces = [] } = options;
   const vuln = alert.security_vulnerability ?? {};
   const versions = hold.versions.map((v) => "`" + v + "`").join(", ");
   const parentLink = parent?.identifier ? `[${parent.identifier}](${parent.url})` : "the Dependabot ticket";
@@ -292,6 +293,9 @@ export function backportDescription(alert, hold, parent, options = {}) {
     advisoryLine(alert, hold),
     `- **Upstream severity:** ${vuln.severity}`,
     olderLinesInfo(older),
+    replaces.length
+      ? `- **Replaces:** ${replaces.join(", ")}, closed as Done while \`${hold.branch}\` still resolved a vulnerable version. To leave the line as it is, cancel this ticket rather than closing it as Done.`
+      : null,
     "",
     bumpReason(hold, shape),
     "",
@@ -343,10 +347,12 @@ export function assertReadableLockfile(lockfile, branch) {
 
 /**
  * The branch behind the latest stable release and its lockfile, plus the lockfile of each older
- * supported branch that exists (for the sub-ticket's text only), or null when the repository releases
- * from main: a latest release whose tag is not SemVer, or no such branch. Each case logs its reason. A
- * missing token, a missing release, any other API failure, or a branch without the lockfile throws
- * instead (see readBranchLockfile). An older line that fails to load is counted in `olderFailed`.
+ * supported branch that exists (for the sub-ticket's text only). For the deployed line anything else
+ * throws: a missing token, a missing release, a latest release whose tag is not SemVer, no `release/X.Y`
+ * branch for it, any other API failure, or a branch without a readable lockfile. Only repositories that
+ * release from a release branch have a gate, so each of these is a failure to read the line, and closing
+ * tickets with the gate silently off is the failure this gate exists to stop. An older line that fails
+ * to load is counted in `olderFailed`; one whose branch does not exist is skipped.
  */
 export async function loadReleaseLine(repo, token, olderBranches = []) {
   if (!token) throw new Error("GITHUB_TOKEN is not set, so the release line cannot be read");
@@ -356,15 +362,9 @@ export async function loadReleaseLine(repo, token, olderBranches = []) {
   if (!latest.ok) throw new Error(`GitHub API ${latest.status} reading the latest release`);
   const tag = (await latest.json()).tag_name;
   const branch = releaseBranchFor(tag);
-  if (!branch) {
-    console.log(`Release-line gate off: latest release "${tag}" is not a SemVer tag.`);
-    return null;
-  }
+  if (!branch) throw new Error(`the latest release "${tag}" is not a SemVer tag`);
   const lockfile = await readBranchLockfile(repo, token, branch);
-  if (lockfile === null) {
-    console.log(`Release-line gate off: no ${branch} branch (latest release ${tag}).`);
-    return null;
-  }
+  if (lockfile === null) throw new Error(`no ${branch} branch for the latest release ${tag}`);
   console.log(`Release-line gate on: ${branch} (latest release ${tag}).`);
   const older = [];
   let olderFailed = 0;

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { validateSurveyCodes } from "@formbricks/types/surveys/codes";
 import deDE from "@/locales/de-DE.json";
 import { cpuMsSince } from "../core/__fixtures__/cpu-time";
 import { disambiguateLabels } from "../core/choice-labels";
@@ -7,11 +8,12 @@ import { checkImportDraft } from "../core/final-gate";
 import { isObjectMemberName } from "../core/id-registry";
 import type { TSurveyImportPipelineIssue } from "../core/report";
 import { loadQsfFixture } from "./__fixtures__/load-fixture";
+import { TAGGED_EXPORT_TAGS, buildRecodedQsf, buildTaggedQsf } from "./__fixtures__/question-codes";
 import { loadRecordedPlan, recordedGenerate } from "./__fixtures__/recorded-plans";
 import { planQsfImport } from "./ai-plan";
 import { assembleQsfDraft, buildHiddenFields } from "./assemble";
 import type { TQsfCheckedPlan } from "./plan-checks";
-import type { TQsfSurvey } from "./qsf-model";
+import type { TQsfQuestion, TQsfSurvey } from "./qsf-model";
 import { readQsf } from "./read-qsf";
 import { sanitizeQsfTexts } from "./sanitize-text";
 
@@ -53,14 +55,15 @@ const assembleFixture = async (
 const elements = (document: { blocks: { elements: TSurveyImportDraftElement[] }[] }) =>
   document.blocks.flatMap((block) => block.elements);
 
-const element = (document: { blocks: { elements: TSurveyImportDraftElement[] }[] }, id: string) => {
-  const found = elements(document).find((candidate) => candidate.id === id);
-  if (!found) throw new Error(`No element ${id}`);
+/** An element by its export tag, which its question code is, lowercased (ADR 0106): ids are random. */
+const element = (document: { blocks: { elements: TSurveyImportDraftElement[] }[] }, tag: string) => {
+  const found = elements(document).find((candidate) => candidate.code === tag.toLowerCase());
+  if (!found) throw new Error(`No element coded ${tag}`);
   return found;
 };
 
 describe("assembleQsfDraft", () => {
-  test("builds the locale-keyed draft the create takes, ids from export tags", async () => {
+  test("builds the locale-keyed draft the create takes, codes from export tags and ids random", async () => {
     const { document } = await assembleFixture("simple.qsf");
 
     expect(document).toMatchObject({
@@ -71,13 +74,14 @@ describe("assembleQsfDraft", () => {
       defaultLanguage: "en-US",
       languages: [{ code: "en-US", default: true, enabled: true }],
     });
-    expect(elements(document).map((draft) => [draft.id, draft.type, draft.isDraft])).toEqual([
-      ["Q1", "multipleChoiceSingle", true],
-      ["Q2", "nps", true],
-      ["Q3", "openText", true],
-      ["Q4", "openText", true],
-      ["Q5", "multipleChoiceMulti", true],
+    expect(elements(document).map((draft) => [draft.code, draft.type, draft.isDraft])).toEqual([
+      ["q1", "multipleChoiceSingle", true],
+      ["q2", "nps", true],
+      ["q3", "openText", true],
+      ["q4", "openText", true],
+      ["q5", "multipleChoiceMulti", true],
     ]);
+    expect(elements(document).every((draft) => /^[a-z0-9]{24,}$/.test(draft.id))).toBe(true);
     expect(element(document, "Q1").headline).toEqual({ "en-US": "How did you hear about us?" });
     expect(checkImportDraft(document)).toEqual([]);
   });
@@ -333,7 +337,9 @@ describe("assembleQsfDraft", () => {
   test("pipes earlier answers and hidden fields in as recall, and removes what has no equivalent", async () => {
     const { document, issues } = await assembleFixture("rich-text.qsf");
 
-    expect(element(document, "Q_hello").headline["en-US"]).toContain("#recall:Q1/fallback:...#");
+    expect(element(document, "Q_hello").headline["en-US"]).toContain(
+      `#recall:${element(document, "Q1").id}/fallback:...#`
+    );
     // QID4 is later than QID3 and in the same block: removed, as is the `lm://` pipe. The recall token
     // the file wrote itself is broken up.
     expect(element(document, "Q3").headline["en-US"]).toBe(
@@ -401,13 +407,25 @@ describe("assembleQsfDraft", () => {
     );
   });
 
-  test("never hands out an Object.prototype name as an element or hidden field id", async () => {
+  test("never hands out an Object.prototype name as an element id, question code or hidden field id", async () => {
     const before = Object.getOwnPropertyNames(Object.prototype).sort();
 
-    const { document } = await assembleFixture("pollution.qsf");
+    const { document, issues } = await assembleFixture("pollution.qsf");
 
-    const ids = [...elements(document).map((draft) => draft.id), ...document.hiddenFields.fieldIds];
+    const ids = [
+      ...elements(document).flatMap((draft) => [draft.id, draft.code ?? ""]),
+      ...document.hiddenFields.fieldIds,
+    ];
     expect(ids.filter((id) => isObjectMemberName(id))).toEqual([]);
+    // `__proto__` cleans to `proto`, which the embedded data field `__proto__`, renamed, already took; the rest are refused.
+    expect(
+      issues
+        .filter((issue) => issue.code === "code_not_kept")
+        .map((issue) => [issue.questionTag, issue.params?.cause, issue.params?.code, issue.params?.count])
+    ).toEqual([
+      [undefined, "invalid", "q1", 3],
+      ["__proto__", "taken", "q2", undefined],
+    ]);
     expect(Object.getOwnPropertyNames(Object.prototype).sort()).toEqual(before);
     expect(checkImportDraft(document)).toEqual([]);
   });
@@ -453,15 +471,16 @@ describe("assembleQsfDraft", () => {
       excludedRefs: new Set(["QID2"]),
     });
 
-    expect(elements(document).map((draft) => draft.id)).toEqual(["Q1", "Q3", "Q4", "Q5"]);
+    expect(elements(document).map((draft) => draft.code)).toEqual(["q1", "q3", "q4", "q5"]);
     expect(elementRefs).toEqual([["QID1", "QID3", "QID4", "QID5"]]);
   });
 
   test("builds a CTA without a button, and every element with only the keys its type allows", async () => {
     const { document } = await assembleFixture("matrix-slider-ranking.qsf");
 
-    expect(element(document, "Q6")).toEqual({
-      id: "Q6",
+    // A CTA takes no code.
+    expect(elements(document).find((draft) => draft.type === "cta")).toEqual({
+      id: expect.any(String),
       type: "cta",
       headline: { "en-US": "<p>Welcome to the <em>advanced</em> section.</p><ul><li>Item</li></ul>" },
       required: false,
@@ -508,7 +527,7 @@ describe("assembleQsfDraft: Signature", () => {
     const { document, issues } = await assembleFixture("signature.qsf");
 
     expect(element(document, "Q1")).toEqual({
-      id: "Q1",
+      id: expect.any(String),
       type: "signature",
       code: "q1",
       headline: { "en-US": "Sign to confirm you accept the terms" },
@@ -561,5 +580,199 @@ describe("buildHiddenFields", () => {
     const { fieldIds } = buildHiddenFields(["Ωμέγα", "Привет", "field_2"]);
 
     expect(fieldIds).toEqual(["field_1", "field_2", "field_2_field"]);
+  });
+});
+
+describe("assembleQsfDraft: question and answer codes from the file (ENG-8078)", () => {
+  const PLAN_DEFAULTS = {
+    choicesFrom: null,
+    columnsFrom: null,
+    contactFields: [],
+    excludedKeys: [],
+    format: null,
+    inputType: null,
+    labelKey: null,
+    logicNotes: [],
+    noneChoiceKey: null,
+    otherChoiceKey: null,
+    range: null,
+    required: false,
+    rowsFrom: null,
+    scale: null,
+  };
+
+  /** What a model would plan for each question of the synthetic exports. */
+  const planned = (question: TQsfQuestion): Record<string, unknown> => {
+    switch (question.selector) {
+      case "SAVR":
+      case "MAVR":
+        return {
+          type: question.selector === "SAVR" ? "multipleChoiceSingle" : "multipleChoiceMulti",
+          choicesFrom: "choices",
+          otherChoiceKey: question.choices.find((choice) => choice.textEntry)?.key ?? null,
+        };
+      case "DND":
+        return { type: "ranking", choicesFrom: "choices" };
+      case "Likert":
+        return { type: "matrix", rowsFrom: "choices", columnsFrom: "answers" };
+      case "NPS":
+        return { type: "nps" };
+      default:
+        return { type: "openText", inputType: "text" };
+    }
+  };
+
+  const assembleBuilt = async (qsf: Record<string, unknown>) => {
+    const survey = readQsf(JSON.parse(JSON.stringify(qsf)) as Record<string, unknown>);
+    const texts = await sanitizeQsfTexts(survey, new AbortController().signal);
+    const recorded = {
+      questions: [...survey.questions.values()].map((question) => ({
+        ...PLAN_DEFAULTS,
+        ref: question.ref,
+        ...planned(question),
+      })),
+      skipped: [],
+      pages: [],
+    };
+    const { plan } = await planQsfImport({
+      survey,
+      texts,
+      generate: recordedGenerate(recorded),
+      signal: new AbortController().signal,
+      deadline: performance.now() + 120_000,
+    });
+    const assembly = await assembleQsfDraft({
+      survey,
+      texts,
+      plan,
+      workspaceId: WORKSPACE_ID,
+      name: "Codes (imported)",
+      allowExternalUrls: false,
+    });
+    expect(checkImportDraft(assembly.document)).toEqual([]);
+    return assembly;
+  };
+
+  const notKept = (issues: TSurveyImportPipelineIssue[]) =>
+    issues.filter((issue) => issue.code === "code_not_kept");
+  const codesOf = (options: unknown) => (options as { code?: string }[]).map((option) => option.code);
+
+  test("export tags Q1, Q1a … Q1f, Q2 … Q8 become codes q1, q1a … q8; no Question ID is a tag", async () => {
+    const { document, issues } = await assembleBuilt(buildTaggedQsf());
+
+    const imported = elements(document);
+    expect(imported.map((draft) => draft.code)).toEqual(TAGGED_EXPORT_TAGS.map((tag) => tag.toLowerCase()));
+    const tags = new Set(TAGGED_EXPORT_TAGS.map((tag) => tag.toLowerCase()));
+    expect(imported.filter((draft) => tags.has(draft.id.toLowerCase()))).toEqual([]);
+    expect(notKept(issues)).toEqual([]);
+  });
+
+  test("removing Q1e and moving every later code down one still passes the code checks", async () => {
+    const { document } = await assembleBuilt(buildTaggedQsf());
+
+    const blocks = document.blocks.map((block) => {
+      const kept = block.elements.filter((draft) => draft.code !== "q1e");
+      // q1f takes q1e, q2 takes q1f, q3 takes q2, …: the codes in file order, one place earlier.
+      return {
+        ...block,
+        elements: kept.map((draft, index) => ({ ...draft, code: TAGGED_EXPORT_TAGS[index].toLowerCase() })),
+      };
+    });
+    expect(blocks[0].elements.map((draft) => draft.code)).toEqual(
+      TAGGED_EXPORT_TAGS.slice(0, -1).map((tag) => tag.toLowerCase())
+    );
+    expect(validateSurveyCodes({ blocks })).toEqual([]);
+
+    // With the tags as Question IDs, as imports gave them before, the same move is refused.
+    const tagIds = blocks.map((block) => ({
+      ...block,
+      elements: block.elements.map((draft, index) => ({
+        ...draft,
+        id: TAGGED_EXPORT_TAGS.filter((tag) => tag !== "Q1e")[index],
+      })),
+    }));
+    expect(validateSurveyCodes({ blocks: tagIds }).map((issue) => issue.kind)).toContain(
+      "clashes_question_id"
+    );
+  });
+
+  test("RecodeValues become answer codes; a -99 and a repeated value fall back and are reported", async () => {
+    const { document, issues } = await assembleBuilt(buildRecodedQsf());
+    const [single, multi, ranking, matrix, nps] = elements(document);
+
+    if (single.type !== "multipleChoiceSingle" || multi.type !== "multipleChoiceMulti")
+      throw new Error("types");
+    if (ranking.type !== "ranking" || matrix.type !== "matrix") throw new Error("types");
+    // Ids 1, 2, 4, 5 and Other: the gap does not matter, the Other keeps its 99, -99 gets the next number.
+    expect(single.choices.map((choice) => [choice.id === "other", choice.code])).toEqual([
+      [false, "1"],
+      [false, "2"],
+      [false, "4"],
+      [false, "100"],
+      [true, "99"],
+    ]);
+    expect(codesOf(multi.choices)).toEqual(["a", "7", "8"]);
+    expect(codesOf(ranking.choices)).toEqual(["10", "20", "30"]);
+    // A matrix's recodes are its scale points'; its statements keep the default codes.
+    expect(codesOf(matrix.columns)).toEqual(["5", "3", "1"]);
+    expect(codesOf(matrix.rows)).toEqual(["1", "2"]);
+    expect(nps.type).toBe("nps");
+    expect(elements(document).map((draft) => draft.code)).toEqual(["q1", "q2", "q3", "q4", "q5"]);
+
+    expect(notKept(issues)).toEqual([
+      {
+        code: "code_not_kept",
+        severity: "warning",
+        questionTag: "Q1",
+        questionRef: "QID1",
+        params: { values: "-99", codes: "100" },
+      },
+      {
+        code: "code_not_kept",
+        severity: "warning",
+        questionTag: "Q2",
+        questionRef: "QID2",
+        params: { values: "7", codes: "8" },
+      },
+    ]);
+  });
+
+  test("an export tag the file sets to the question's own QID is still its label", async () => {
+    const { document, issues } = await assembleBuilt(buildTaggedQsf(["Q1", "QID2"]));
+
+    expect(elements(document).map((draft) => draft.code)).toEqual(["q1", "qid2"]);
+    expect(notKept(issues)).toEqual([]);
+  });
+
+  test("a repeated tag keeps its code on the first question; the second falls back and is reported", async () => {
+    const { document, issues } = await assembleBuilt(buildTaggedQsf(["Q1", "q1", "Q2"]));
+
+    expect(elements(document).map((draft) => draft.code)).toEqual(["q1", "q3", "q2"]);
+    expect(notKept(issues)).toEqual([
+      expect.objectContaining({ questionTag: "q1", params: { label: "q1", code: "q3", cause: "taken" } }),
+    ]);
+  });
+
+  test("a tag that cleans into no valid code falls back and is reported; a question with no tag is not", async () => {
+    const { document, issues } = await assembleBuilt(buildTaggedQsf(["Q1.a", "1. Age", "", "Q2 - b"]));
+
+    // `q1_a` and `q2_b` are no `q<n>`, so the defaults start at q1.
+    expect(elements(document).map((draft) => draft.code)).toEqual(["q1_a", "q1", "q2", "q2_b"]);
+    expect(notKept(issues)).toEqual([
+      expect.objectContaining({
+        questionTag: "1. Age",
+        params: { label: "1. Age", code: "q1", cause: "invalid" },
+      }),
+    ]);
+  });
+
+  test("a tag equal to an embedded data field's name falls back and is reported", async () => {
+    const { document, issues } = await assembleBuilt(buildTaggedQsf(["Q1", "Region"], ["region"]));
+
+    expect(document.hiddenFields.fieldIds).toEqual(["region"]);
+    expect(elements(document).map((draft) => draft.code)).toEqual(["q1", "q2"]);
+    expect(notKept(issues)).toEqual([
+      expect.objectContaining({ params: { label: "Region", code: "q2", cause: "taken" } }),
+    ]);
   });
 });

@@ -15,7 +15,7 @@ import { updateAttributes } from "@/modules/ee/contacts/lib/attributes";
  * orders, form a lock cycle, and Postgres aborts one of them with SQLSTATE 40P01 ("deadlock
  * detected") — which the client API surfaces as a 500. The failure lives in real DB locking, not in
  * any mockable layer, so this drives the real prisma client against real Postgres (same rationale
- * as prisma-constraint.integration.test.ts).
+ * as prisma-error-shapes.integration.test.ts).
  *
  * Deadlock mechanics make the repro all-but-deterministic rather than strictly guaranteed: each
  * round races callers whose payloads are exact reverses of each other across enough rows (21) that
