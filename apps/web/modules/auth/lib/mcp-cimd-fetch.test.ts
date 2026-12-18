@@ -317,8 +317,14 @@ describe("caching and revalidation", () => {
           true
         );
       }
-
+      vi.setSystemTime(new Date("2026-12-16T13:05:59Z"));
+      await authorizeAnonymously(auth, CLAUDE_DOCUMENT_URL, CLAUDE_CALLBACK);
       expect(transport.calls).toHaveLength(2);
+
+      // Revalidated at 13:01:00, so due five minutes later.
+      vi.setSystemTime(new Date("2026-12-16T13:06:02Z"));
+      await authorizeAnonymously(auth, CLAUDE_DOCUMENT_URL, CLAUDE_CALLBACK);
+      expect(transport.calls).toHaveLength(3);
     }
   );
 
