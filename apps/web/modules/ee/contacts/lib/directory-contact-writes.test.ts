@@ -114,8 +114,8 @@ describe("updateDirectoryContact", () => {
     }
   });
 
-  test("a replay of only legacy identities neither checks for conflicts nor touches the contact", async () => {
-    const attributes = { userId: "x".repeat(501), email: "y".repeat(501) };
+  test("a replay of only legacy values neither checks for conflicts nor touches the contact", async () => {
+    const attributes = { userId: "x".repeat(501), email: "y".repeat(501), plan: "z".repeat(501) };
 
     expect((await update(attributes, attributes)).ok).toBe(true);
     expect(tx.contact.findFirst).not.toHaveBeenCalled();

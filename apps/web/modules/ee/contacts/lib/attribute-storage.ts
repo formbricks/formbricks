@@ -19,6 +19,22 @@ export type TAttributeStorageColumns = {
   valueDate: Date | null;
 };
 
+/** Remove exact legacy matches from the pending writes and return the rows an overwrite must keep. */
+export const omitUnchangedOverlongValues = <T extends { attributeKey: { key: string }; value: string }>(
+  changes: Record<string, string | number | null>,
+  stored: T[]
+): T[] => {
+  const preserved: T[] = [];
+  for (const attribute of stored) {
+    const { attributeKey, value } = attribute;
+    if (changes[attributeKey.key] === value && isContactAttributeValueTooLong(value)) {
+      delete changes[attributeKey.key];
+      preserved.push(attribute);
+    }
+  }
+  return preserved;
+};
+
 /**
  * Prepares an attribute value for storage by routing to the appropriate column(s).
  * Used when creating a new attribute from CSV upload - detects type flexibly.

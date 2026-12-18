@@ -398,6 +398,25 @@ describe("updateUser with values past the 500-character cap", () => {
     expect(await storedValues(result.state.data?.contactId ?? "")).toEqual({ userId });
   });
 
+  test("creates a contact with a 255-character email", async () => {
+    const { workspaceId } = await setUp();
+    const email = `${"e".repeat(243)}@example.com`;
+
+    const result = await updateUser(workspaceId, "new-user", "desktop", { email });
+
+    expect(await storedValues(result.state.data?.contactId ?? "")).toMatchObject({ email });
+  });
+
+  test("refuses a new 256-character email before creating the contact", async () => {
+    const { workspaceId } = await setUp();
+    const email = `${"e".repeat(244)}@example.com`;
+
+    await expect(updateUser(workspaceId, "new-user", "desktop", { email })).rejects.toThrow(
+      "email must be at most 255 characters"
+    );
+    expect(await prisma.contact.count({ where: { workspaceId } })).toBe(1);
+  });
+
   test("refuses a 9,000-character incompressible userId or email before writing anything", async () => {
     const { workspaceId, contactId } = await setUp();
     const before = await storedValues(contactId);

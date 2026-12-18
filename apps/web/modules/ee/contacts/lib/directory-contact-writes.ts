@@ -9,16 +9,14 @@ import {
 import type { TContactDirectoryMatchingKey } from "@/modules/ee/contacts/directories/types";
 import {
   type TAttributeStorageColumns,
+  omitUnchangedOverlongValues,
   prepareLenientAttributeColumns,
 } from "@/modules/ee/contacts/lib/attribute-storage";
 import {
   type TWorkspaceContactDirectory,
   withWorkspaceDirectory,
 } from "@/modules/ee/contacts/lib/contact-directory";
-import {
-  type TContactWithAttributeValues,
-  hasIdentityValue,
-} from "@/modules/ee/contacts/lib/contact-identity";
+import type { TContactWithAttributeValues } from "@/modules/ee/contacts/lib/contact-identity";
 import {
   formatValidationError,
   validateAndParseAttributeValue,
@@ -41,8 +39,8 @@ import { upsertAttributesInBatches } from "./directory-contact-bulk-sql";
  * (`withWorkspaceDirectory`), so it never lands in a directory the workspace has left, and the
  * uniqueness check runs inside it under a transaction-scoped advisory lock on each `(directory, key,
  * value)` it writes: two of these writes racing for the same email serialize, and the second sees the
- * first. A refusal is returned before anything is written. The SDK's identify and the CSV import check
- * the same values without that lock (they predate it).
+ * first. A refusal is returned before anything is written. CSV locks its matching values per chunk. The SDK's
+ * identify checks the same values without that lock.
  */
 
 /** A value a caller writes: text, or a number for a `number` key. */
@@ -122,6 +120,29 @@ export const lockUniqueValues = async (
     .map(([key, value]) => `contact-unique-value:${directoryId}:${key}:${value}`)
     .sort(compareCodeUnits);
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(key)) FROM unnest(${lockKeys}::text[]) AS key`;
+};
+
+/**
+ * Locks, by id, the rows of the directory's contacts holding one of `identityValues` as their matching
+ * key's value. Taken after the values' advisory locks (`lockUniqueValues`), never before.
+ */
+export const lockMatchedContacts = async (
+  tx: TTransaction,
+  directoryId: string,
+  identityKey: string,
+  identityValues: string[]
+): Promise<void> => {
+  await tx.$executeRaw`
+    SELECT c."id" FROM "Contact" c
+    WHERE c."directoryId" = ${directoryId}
+      AND EXISTS (
+        SELECT 1 FROM "ContactAttribute" a
+        JOIN "ContactAttributeKey" k ON k."id" = a."attributeKeyId"
+        WHERE a."contactId" = c."id" AND k."directoryId" = ${directoryId} AND k."key" = ${identityKey}
+          AND a."value" = ANY(${identityValues}::text[])
+      )
+    ORDER BY c."id"
+    FOR NO KEY UPDATE OF c`;
 };
 
 /** The first unique key among `values` that another contact of the directory holds, if any. */
@@ -318,15 +339,13 @@ export const updateDirectoryContact = async <T extends TContactWithAttributeValu
       }
       // Read under the lock, so `before` is exactly what this change replaced.
       const before = await read(tx, contactId);
-      // Compare the full identity under the lock, before uniqueness checks or storage can truncate it.
+      // Compare full values under the lock before uniqueness checks or storage can truncate them.
       const changes = { ...attributes };
-      for (const [key, value] of uniqueValues) {
+      omitUnchangedOverlongValues(changes, before.attributes);
+      const changedUniqueValues = uniqueValuesOf(identityKey, changes);
+      for (const [key, value] of changedUniqueValues) {
         const message = getContactIdentityAttributeLengthIssue(key, value);
-        if (!message) continue;
-        if (!hasIdentityValue(before, key, value)) {
-          return refuse<{ before: T; after: T }>({ reason: "identity_too_long", key, message });
-        }
-        delete changes[key];
+        if (message) return refuse<{ before: T; after: T }>({ reason: "identity_too_long", key, message });
       }
       if (Object.keys(changes).length === 0) return { ok: true as const, data: { before, after: before } };
 
@@ -335,12 +354,7 @@ export const updateDirectoryContact = async <T extends TContactWithAttributeValu
         return refuse<{ before: T; after: T }>({ reason: "identity_required", key: identityKey });
       }
 
-      const taken = await findTakenUniqueKey(
-        tx,
-        directory.id,
-        uniqueValuesOf(identityKey, changes),
-        contactId
-      );
+      const taken = await findTakenUniqueKey(tx, directory.id, changedUniqueValues, contactId);
       if (taken) return refuse<{ before: T; after: T }>({ reason: "value_taken", key: taken });
 
       const resolved = await resolveValues(tx, directory.id, changes, "strict");

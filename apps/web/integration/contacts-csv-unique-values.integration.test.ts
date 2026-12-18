@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
 import { createWorkspaceWithContactDirectory } from "@/integration/contact-directory-fixture";
+import { startWhileLocked } from "@/integration/postgres-locks";
 import { resetDb } from "@/integration/reset-db";
 import type { TWorkspaceContactDirectory } from "@/modules/ee/contacts/lib/contact-directory";
 import { createContactsFromCSV } from "@/modules/ee/contacts/lib/contacts-csv-upload";
@@ -188,6 +189,29 @@ describe("an email directory", () => {
   beforeEach(async () => {
     await setUp("email");
   });
+
+  test.each(["update", "overwrite"] as const)(
+    "a CSV %s rechecks a legacy userId changed after preflight",
+    async (action) => {
+      const email = "legacy@example.com";
+      const userId = "u".repeat(501);
+      const contactId = await seedContact({ email, userId });
+
+      await expect(
+        startWhileLocked(
+          async (tx) => {
+            await tx.$queryRaw`SELECT "id" FROM "Contact" WHERE "id" = ${contactId} FOR NO KEY UPDATE`;
+            await tx.contactAttribute.updateMany({
+              where: { contactId, attributeKeyId: keyIds.userId },
+              data: { value: "short" },
+            });
+          },
+          () => importRows([{ email, userId }], action)
+        )
+      ).rejects.toThrow("userId must be at most 500 characters (record 1)");
+      expect(await valueOf(contactId, "userId")).toBe("short");
+    }
+  );
 
   test("refuses a changed overlong userId even when its first 500 characters match", async () => {
     const email = "legacy@example.com";

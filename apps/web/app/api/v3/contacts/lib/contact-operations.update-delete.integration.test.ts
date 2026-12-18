@@ -90,6 +90,34 @@ describe("updating a contact", () => {
     }
   );
 
+  test("keeps a restated legacy custom value intact and caps a changed value", async () => {
+    const contact = await seedContact({ plan: "free" });
+    const plan = () =>
+      prisma.contactAttribute.findFirstOrThrow({
+        where: { contactId: contact.id, attributeKey: { key: "plan" } },
+      });
+    const value = "x".repeat(501);
+    const original = await prisma.contactAttribute.update({
+      where: { id: (await plan()).id },
+      data: { value },
+    });
+
+    const updated = await patch(keyAuth("writeA"), layout.directoryD, contact.id, {
+      attributes: { plan: value, seats: 5 },
+    });
+    expect(updated.status).toBe(200);
+    expect((await dataOf(updated)).attributes).toContainEqual(
+      expect.objectContaining({ key: "seats", value: "5" })
+    );
+    expect(await plan()).toEqual(original);
+
+    const changed = await patch(keyAuth("writeA"), layout.directoryD, contact.id, {
+      attributes: { plan: "y".repeat(501) },
+    });
+    expect(changed.status).toBe(200);
+    expect((await plan()).value).toBe("y".repeat(500));
+  });
+
   test("stores each value in its key's columns, keeping the id and createdAt of a row it changes", async () => {
     const contact = await seedContact({ plan: "free" });
     const rowOf = (key: string) =>

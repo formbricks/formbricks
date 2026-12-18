@@ -198,17 +198,17 @@ describe("updateUser", () => {
   // contact's own identity, stored before the cap, is still found and kept.
   describe("identity length", () => {
     test.each([
-      ["userId", "u".repeat(501), undefined],
-      ["email", mockUserId, { email: `${"e".repeat(500)}@example.com` }],
+      ["userId", "u".repeat(501), undefined, 500],
+      ["email", mockUserId, { email: `${"e".repeat(500)}@example.com` }, 255],
     ])(
-      "refuses a new contact with a %s over 500 characters before creating it",
-      async (key, userId, attrs) => {
+      "refuses a new contact with a %s over its limit before creating it",
+      async (key, userId, attrs, limit) => {
         vi.mocked(prisma.contact.findFirst).mockResolvedValue(null);
 
         const refusal = updateUser(mockWorkspaceId, userId, "desktop", attrs);
 
         await expect(refusal).rejects.toBeInstanceOf(ContactIdentityTooLongError);
-        await expect(refusal).rejects.toThrow(`${key} must be at most 500 characters`);
+        await expect(refusal).rejects.toThrow(`${key} must be at most ${String(limit)} characters`);
         expect(prisma.contact.create).not.toHaveBeenCalled();
         expect(updateAttributes).not.toHaveBeenCalled();
       }

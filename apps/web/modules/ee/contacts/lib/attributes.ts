@@ -366,6 +366,15 @@ const LOOKUP_EMAIL_MAX_LENGTH = 255;
 /** An identity (`email`, `userId`) over the length cap, refused before any write (ENG-1744). Answers 400. */
 export class ContactIdentityTooLongError extends ValidationError {}
 
+/** New and changed emails must also fit the email lookup, before any contact is written. */
+export const assertEmailWithinLookupLimit = (email: unknown): void => {
+  if (typeof email === "string" && email.length > LOOKUP_EMAIL_MAX_LENGTH) {
+    throw new ContactIdentityTooLongError(
+      `email must be at most ${String(LOOKUP_EMAIL_MAX_LENGTH)} characters`
+    );
+  }
+};
+
 /**
  * Applies the value length cap (ENG-1744) before any write. An overlong `email` or `userId` is refused: a
  * long incompressible one overflows the attribute index and fails the write, and a shortened one would
@@ -404,15 +413,10 @@ const getIdentityLookupValues = (
 const assertIdentitiesWithinCap = (
   coercedAttributes: Record<string, string | number>,
   currentAttributes: TContactAttributes,
-  emailValue: string | null,
-  lookupEmail: string | null
+  emailValue: string | null
 ): void => {
   applyValueLengthCap(coercedAttributes, currentAttributes);
-  if (emailValue && !lookupEmail && emailValue !== currentAttributes.email) {
-    throw new ContactIdentityTooLongError(
-      `email must be at most ${String(LOOKUP_EMAIL_MAX_LENGTH)} characters`
-    );
-  }
+  if (emailValue !== currentAttributes.email) assertEmailWithinLookupLimit(emailValue);
 };
 
 /** A raced key vanished before the re-read; retried once. */
@@ -595,7 +599,7 @@ export const updateAttributes = async (
     lookupUserId ? hasUserIdAttribute(lookupUserId, directoryId, contactId) : Promise.resolve(null),
   ]);
   if (!contactInDirectory) throw new ResourceNotFoundError("contact", contactId);
-  assertIdentitiesWithinCap(coercedAttributes, currentAttributes, emailValue, lookupEmail);
+  assertIdentitiesWithinCap(coercedAttributes, currentAttributes, emailValue);
 
   // Process email and userId existence early
   const emailExists = !!existingEmailAttribute;

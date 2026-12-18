@@ -11,7 +11,11 @@ import { cache } from "@/lib/cache";
 import { uniqueAttributeKey, whereDirectoryAttributeKey } from "@/lib/contacts/attribute-key-scope";
 import { toLegacyLanguageCodes } from "@/lib/i18n/utils";
 import { formatAttributeMessage } from "@/modules/ee/contacts/lib/attribute-messages";
-import { ContactIdentityTooLongError, updateAttributes } from "@/modules/ee/contacts/lib/attributes";
+import {
+  ContactIdentityTooLongError,
+  assertEmailWithinLookupLimit,
+  updateAttributes,
+} from "@/modules/ee/contacts/lib/attributes";
 import { requireWorkspaceContactDirectory } from "@/modules/ee/contacts/lib/contact-directory";
 import { TStoredContactAttribute } from "@/modules/ee/contacts/lib/stored-attributes";
 import { getPersonSegmentIds } from "./segments";
@@ -68,10 +72,9 @@ const getContactWithFullData = async (directoryId: string, userId: string) => {
 
 /** Throws `ContactIdentityTooLongError` when the new contact's `userId` or `email` is over the cap. */
 const assertNewIdentityWithinCap = (userId: string, attributes: TContactAttributesInput | undefined) => {
-  const issue =
-    getContactIdentityAttributeLengthIssue("userId", userId) ??
-    getContactIdentityAttributeLengthIssue("email", attributes?.email);
+  const issue = getContactIdentityAttributeLengthIssue("userId", userId);
   if (issue) throw new ContactIdentityTooLongError(issue);
+  assertEmailWithinLookupLimit(attributes?.email);
 };
 
 /** Creates the contact in the directory, recording the workspace it was created from. */
