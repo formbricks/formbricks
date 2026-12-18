@@ -12,9 +12,11 @@ type TUseSurveyResponseAcknowledgementInputs = Readonly<{
  * one, and per mount, so a restarted survey never shows the previous run's ID. Preview never reaches
  * the queue, so it never has one and endings show the fallback.
  *
- * Acknowledged by the response queue's create ack, by its sending-finished callback (an ID this mount
- * did not create: a continued or single-use response) and by a successful offline sync. Never by a
- * restored snapshot alone: the server has not taken that response yet.
+ * Acknowledged only when the response queue reports that the server accepted a write finishing this
+ * response (`onFinishedResponseAcknowledged`): the finishing update, a create carrying `finished`, or
+ * that write replayed by a reconnect sync. A finished response cannot be written again, so its ID can
+ * no longer be used to overwrite the answers. Never by an earlier page's create, by a restored
+ * snapshot, or by a sync that only sent another display's response.
  */
 export function useSurveyResponseAcknowledgement(inputs: TUseSurveyResponseAcknowledgementInputs) {
   const { surveyState } = inputs;

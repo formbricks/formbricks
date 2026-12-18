@@ -76,6 +76,7 @@ afterEach(() => {
 });
 
 const QUESTION = "How was it?";
+const MORE = "Anything else?";
 const TOKEN = "#recall:responseId/fallback:none#";
 const REDIRECT = `https://example.com/thanks?rid=${TOKEN}`;
 
@@ -132,6 +133,30 @@ const field = async (headline: string): Promise<HTMLInputElement> => {
 const answerAndFinish = async () => {
   fireEvent.input(await field(QUESTION), { target: { value: "great" } });
   fireEvent.click(navButton("common.finish"));
+};
+
+const twoQuestions = (ending: Record<string, unknown>) =>
+  buildSurvey({
+    id: nextSurveyId(),
+    elements: [textQuestion("how", QUESTION), textQuestion("more", MORE)],
+    endings: [ending],
+  });
+
+/** Answers the first page and waits until the server has created the response from it. */
+const answerFirstPage = async (props: Partial<SurveyContainerProps>) => {
+  fireEvent.input(await field(QUESTION), { target: { value: "great" } });
+  fireEvent.click(navButton("common.next"));
+  await waitFor(() => expect(props.onResponseCreated).toHaveBeenCalledWith("response-created"));
+};
+
+const answerLastPageAndFinish = async () => {
+  fireEvent.input(await field(MORE), { target: { value: "more" } });
+  fireEvent.click(navButton("common.finish"));
+};
+
+const goOffline = () => {
+  network.online = false;
+  vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
 };
 
 const deferred = <T,>() => {
@@ -294,8 +319,11 @@ describe("Response ID on endings", () => {
   });
 
   describe("a completed offline response reloaded with its saved ID", () => {
-    const resumeOnEnding = (surveyId: string) => {
+    const resumeOnEnding = (surveyId: string, pendingResponseId = "response-saved") => {
       const snapshot = serializeSurveyState(new SurveyState(surveyId, { responseId: "response-saved" }));
+      const pendingSnapshot = serializeSurveyState(
+        new SurveyState(surveyId, { responseId: pendingResponseId })
+      );
       storage.getSurveyProgress.mockResolvedValue({
         surveyId,
         blockId: ENDING_ID,
@@ -313,7 +341,7 @@ describe("Response ID on endings", () => {
           id: 1,
           surveyId,
           responseUpdate: { finished: true, data: { how: "great" }, ttc: {}, variables: {} },
-          surveyStateSnapshot: snapshot,
+          surveyStateSnapshot: pendingSnapshot,
           createdAt: Date.now(),
         },
       ]);
@@ -331,6 +359,52 @@ describe("Response ID on endings", () => {
       expect(api.createResponse).not.toHaveBeenCalled();
     });
 
+    test("keeps the fallback when the reconnect sync only updated an older response", async () => {
+      const survey = oneQuestion(endScreenEnding);
+      // IndexedDB holds a finished response from an earlier display, and nothing of this one.
+      resumeOnEnding(survey.id, "response-older");
+      renderSurvey(survey, live({ offlineSupport: true, getSetIsResponseSendingFinished: undefined }));
+
+      await waitFor(() =>
+        expect(api.updateResponse).toHaveBeenCalledWith(
+          expect.objectContaining({ responseId: "response-older", finished: true })
+        )
+      );
+      await waitFor(() => expect(storage.clearSurveyProgress).toHaveBeenCalled());
+      expect(await screen.findByText("Your ID: none")).toBeTruthy();
+      expect(screen.queryByText("Your ID: response-saved")).toBeNull();
+    });
+
+    test("keeps the fallback when an older response syncs but this one's update is rejected", async () => {
+      const survey = oneQuestion(endScreenEnding);
+      resumeOnEnding(survey.id);
+      const [current] = await storage.getPendingResponses();
+      const older = serializeSurveyState(new SurveyState(survey.id, { responseId: "response-older" }));
+      // The older display's response syncs first; this display's update is refused for good (409).
+      storage.getPendingResponses.mockResolvedValue([
+        { ...current, id: 2, surveyStateSnapshot: older },
+        current,
+      ]);
+      storage.countPendingResponses.mockResolvedValue(2);
+      api.updateResponse.mockImplementation(({ responseId }: { responseId: string }) =>
+        Promise.resolve(
+          responseId === "response-older"
+            ? { ok: true, data: { quotaFull: false } }
+            : { ok: false, error: { status: 409, message: "stale" } }
+        )
+      );
+      renderSurvey(survey, live({ offlineSupport: true, getSetIsResponseSendingFinished: undefined }));
+
+      await waitFor(() =>
+        expect(api.updateResponse).toHaveBeenCalledWith(
+          expect.objectContaining({ responseId: "response-saved" })
+        )
+      );
+      await waitFor(() => expect(storage.clearSurveyProgress).toHaveBeenCalled());
+      expect(await screen.findByText("Your ID: none")).toBeTruthy();
+      expect(screen.queryByText("Your ID: response-saved")).toBeNull();
+    });
+
     test("keeps the fallback while the server has not taken the update", async () => {
       api.updateResponse.mockResolvedValue({ ok: false, error: { status: 500, message: "down" } });
       const survey = oneQuestion(endScreenEnding);
@@ -342,6 +416,60 @@ describe("Response ID on endings", () => {
       await waitFor(() => expect(api.updateResponse).toHaveBeenCalled());
       expect(await screen.findByText("Your ID: none")).toBeTruthy();
       expect(screen.queryByText("Your ID: response-saved")).toBeNull();
+    });
+  });
+
+  describe("a response the server created on an earlier page", () => {
+    // The ID is only safe to hand out once the response is finished: until the server has taken the
+    // finishing write, the ID could still be used to overwrite the answers.
+
+    test("keeps the fallback while the final save waits offline", async () => {
+      const props = live({ offlineSupport: true, onResponseCreated: vi.fn() });
+      renderSurvey(twoQuestions(endScreenEnding), props);
+      await answerFirstPage(props);
+
+      goOffline();
+      await answerLastPageAndFinish();
+
+      expect(await screen.findByText("Your ID: none")).toBeTruthy();
+      expect(screen.queryByText("Your ID: response-created")).toBeNull();
+      expect(api.updateResponse).not.toHaveBeenCalled();
+    });
+
+    test("redirects with the fallback while the final save waits offline", async () => {
+      const props = live({ offlineSupport: true, onResponseCreated: vi.fn() });
+      renderSurvey(twoQuestions(redirectEnding), props);
+      await answerFirstPage(props);
+
+      goOffline();
+      await answerLastPageAndFinish();
+
+      await waitFor(() =>
+        expect(props.onOpenExternalURL).toHaveBeenCalledWith("https://example.com/thanks?rid=none")
+      );
+      expect(props.onOpenExternalURL).toHaveBeenCalledTimes(1);
+    });
+
+    test("on a host without the acknowledgment gate, shows the ID only once the final save is taken", async () => {
+      const update = deferred<{ ok: true; data: { quotaFull: false } }>();
+      api.updateResponse.mockReturnValueOnce(update.promise);
+      const props = live({ getSetIsResponseSendingFinished: undefined, onResponseCreated: vi.fn() });
+      renderSurvey(twoQuestions(endScreenEnding), props);
+      await answerFirstPage(props);
+
+      await answerLastPageAndFinish();
+
+      expect(await screen.findByText("Your ID: none")).toBeTruthy();
+      await waitFor(() =>
+        expect(api.updateResponse).toHaveBeenCalledWith(
+          expect.objectContaining({ responseId: "response-created", finished: true })
+        )
+      );
+      expect(screen.queryByText("Your ID: response-created")).toBeNull();
+
+      update.resolve({ ok: true, data: { quotaFull: false } });
+
+      expect(await screen.findByText("Your ID: response-created")).toBeTruthy();
     });
   });
 
@@ -369,24 +497,5 @@ describe("Response ID on endings", () => {
     await answerAndFinish();
 
     expect(await screen.findByText("Your ID: from-the-url")).toBeTruthy();
-  });
-
-  test("a question headline never resolves the ID, even after it is acknowledged", async () => {
-    const survey = buildSurvey({
-      id: nextSurveyId(),
-      elements: [textQuestion("how", QUESTION), textQuestion("more", `More for ${TOKEN}?`)],
-      endings: [endScreenEnding],
-    });
-    const props = live({ onResponseCreated: vi.fn() });
-    renderSurvey(survey, props);
-
-    fireEvent.input(await field(QUESTION), { target: { value: "great" } });
-    fireEvent.click(navButton("common.next"));
-    // The acknowledgment lands (and, inside waitFor's act, re-renders the survey) before the headline
-    // is read, so a block given the ending's recall map would show the ID by now.
-    await waitFor(() => expect(props.onResponseCreated).toHaveBeenCalledWith("response-created"));
-
-    expect((await screen.findAllByText("More for none?")).length).toBeGreaterThan(0);
-    expect(screen.queryByText("More for response-created?")).toBeNull();
   });
 });

@@ -412,6 +412,9 @@ export class ResponseQueue {
     processedDbIds: Set<number>
   ): Promise<"synced" | "skipped" | "stop"> {
     const result = await this.sendPersistedEntry(entry, state);
+    if (result.ok && entry.responseUpdate.finished && state === this.surveyState) {
+      this.acknowledgeFinishedResponse();
+    }
 
     const isTerminal = !result.ok && Boolean(result.error) && isTerminalClientError(result.error);
     if (!result.ok && (entry.id === undefined || !isTerminal)) return "stop";
@@ -510,6 +513,7 @@ export class ResponseQueue {
 
   private handleSuccessfulResponse(responseUpdate: TResponseUpdate, quotaFullResponse?: TQuotaFullResponse) {
     if (responseUpdate.finished) {
+      this.acknowledgeFinishedResponse();
       this.config.onResponseSendingFinished?.();
     }
 
@@ -520,6 +524,11 @@ export class ResponseQueue {
     }
 
     this.processQueueInBackground("Failed to process next queued response");
+  }
+
+  private acknowledgeFinishedResponse() {
+    const { responseId } = this.surveyState;
+    if (responseId) this.config.onFinishedResponseAcknowledged?.(responseId);
   }
 
   private handleFailedResponse(

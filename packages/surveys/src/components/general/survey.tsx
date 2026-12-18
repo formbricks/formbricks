@@ -234,10 +234,10 @@ export function Survey({
               getSetIsError((_prev) => {});
             }
           },
+          onFinishedResponseAcknowledged: (responseId) => {
+            acknowledgeResponse(surveyState, responseId);
+          },
           onResponseSendingFinished: () => {
-            // Covers an ID this mount did not create (a continued or single-use response): once the
-            // server has taken the update, the ID on the state is acknowledged.
-            acknowledgeResponse(surveyState, surveyState.responseId);
             setIsResponseSendingFinished(true);
             setShowError(false);
             setErrorType(undefined);
@@ -254,8 +254,6 @@ export function Survey({
             }
           },
           onResponseCreated: (responseId) => {
-            // Every time, not once: after a 404 the queue creates the response again under a new ID.
-            acknowledgeResponse(surveyState, responseId);
             void persistSurveyStateSnapshot({ responseId });
             try {
               triggerResponseCreatedOnce(responseId);
@@ -461,7 +459,6 @@ export function Survey({
     setBlockId,
     responseQueue,
     setIsResponseSendingFinished,
-    acknowledgeResponse,
     isSurveyFinished,
     setSelectedLanguage,
     history,

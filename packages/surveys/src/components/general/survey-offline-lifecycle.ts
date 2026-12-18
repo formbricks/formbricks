@@ -15,7 +15,6 @@ import { SurveyState } from "@/lib/survey-state";
 import type { useSurveyDisplayLifecycle } from "./survey-display-lifecycle";
 import type { useSurveyDisplaySession } from "./survey-display-session";
 import type { useSurveyInteractionState } from "./survey-interaction-state";
-import type { useSurveyResponseAcknowledgement } from "./survey-response-acknowledgement";
 import type { MutableRef } from "./survey-runtime-types";
 import type { useSurveyStartState } from "./survey-start-state";
 import {
@@ -41,7 +40,6 @@ type TUseSurveyOfflineLifecycleInputs = Readonly<{
   readonly setIsResponseSendingFinished: ReturnType<
     typeof useSurveyInteractionState
   >["setIsResponseSendingFinished"];
-  readonly acknowledgeResponse: ReturnType<typeof useSurveyResponseAcknowledgement>["acknowledgeResponse"];
   readonly isSurveyFinished: ReturnType<typeof useSurveyInteractionState>["isSurveyFinished"];
   readonly setSelectedLanguage: ReturnType<typeof useSurveyInteractionState>["setSelectedLanguage"];
   readonly history: string[];
@@ -74,7 +72,6 @@ export function useSurveyOfflineLifecycle(inputs: TUseSurveyOfflineLifecycleInpu
     setBlockId,
     responseQueue,
     setIsResponseSendingFinished,
-    acknowledgeResponse,
     isSurveyFinished,
     setSelectedLanguage,
     history,
@@ -245,9 +242,6 @@ export function useSurveyOfflineLifecycle(inputs: TUseSurveyOfflineLifecycleInpu
           await clearSurveyProgress(survey.id);
 
           if (result.syncedCount > 0) {
-            // A reloaded response keeps the ID its snapshot saved, so no create ack fires. The server
-            // has taken it now: acknowledge it here, never on restore alone (ENG-6864).
-            if (surveyState) acknowledgeResponse(surveyState, surveyState.responseId);
             setIsResponseSendingFinished(true);
           }
         }
@@ -265,8 +259,6 @@ export function useSurveyOfflineLifecycle(inputs: TUseSurveyOfflineLifecycleInpu
     survey.id,
     setIsSyncing,
     setIsResponseSendingFinished,
-    acknowledgeResponse,
-    surveyState,
     setPendingSyncCount,
   ]);
 

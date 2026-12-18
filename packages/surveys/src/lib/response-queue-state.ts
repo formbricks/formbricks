@@ -19,6 +19,12 @@ export interface QueueConfig {
   onResponseCreated?: (responseId: string) => void;
   onResponseSendingFailed?: (responseUpdate: TResponseUpdate, errorCode?: TResponseErrorCodesEnum) => void;
   onResponseSendingFinished?: () => void;
+  /**
+   * The server accepted a write that finishes this queue's live response, under the ID it names: a
+   * finishing update, or a create carrying `finished: true`. Also fired when a reconnect sync replays
+   * that write, but never for an older response the replay sends on its own state (ENG-6864).
+   */
+  onFinishedResponseAcknowledged?: (responseId: string) => void;
   onQuotaFull?: (quotaInfo: TQuotaFullResponse) => void;
   setSurveyState?: (state: SurveyState) => void;
 }

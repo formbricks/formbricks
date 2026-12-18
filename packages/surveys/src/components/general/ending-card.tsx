@@ -30,9 +30,9 @@ interface EndingCardProps {
    * same name still wins. Read only by `replaceRecallInfo` — anything that needs the respondent's
    * actual answers must take its own prop rather than reusing this one.
    *
-   * For endings it also carries the response ID once the server acknowledged it (ENG-6864). Until then
-   * a `responseId` token uses its fallback; the copy updates when the ID arrives, the auto-redirect
-   * does not fire again.
+   * For endings it also carries the response ID once the server acknowledged the write that finished
+   * the response (ENG-6864). Until then a `responseId` token uses its fallback; the copy updates when
+   * the ID arrives, the auto-redirect does not fire again.
    */
   responseData: TResponseData;
   variablesData: TResponseVariables;
