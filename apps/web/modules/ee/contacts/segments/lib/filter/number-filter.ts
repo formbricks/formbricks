@@ -1,7 +1,7 @@
 import { prisma } from "@formbricks/database";
 import type { Prisma } from "@formbricks/database/prisma";
 import type { TSegmentAttributeFilter } from "@formbricks/types/segment";
-import { whereDirectoryAttributeKey } from "@/modules/ee/contacts/lib/attribute-key-scope";
+import { whereDirectoryAttributeKey } from "@/lib/contacts/attribute-key-scope";
 
 export type NumberFilterContext = {
   directoryId: string;
