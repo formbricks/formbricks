@@ -228,7 +228,7 @@
     "saml_connection_error": "Algo deu errado. Por favor, verifique o console do app para mais detalhes.",
     "signup": {
       "captcha_failed": "reCAPTCHA falhou",
-      "company_email_required": "Cadastre-se com o e-mail da sua empresa.",
+      "email_domain_not_allowed": "Você não pode se cadastrar com este domínio de e-mail. Se você acha que isso é um engano, entre em contato com o suporte da Formbricks.",
       "have_an_account": "Já tem uma conta?",
       "log_in": "Fazer login",
       "password_requirements": "Requisitos da senha",
