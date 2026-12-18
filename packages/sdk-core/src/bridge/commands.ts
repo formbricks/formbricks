@@ -62,12 +62,19 @@ const afterUserUpdates = async (result: TCommandResult): Promise<TCommandResult>
   if (typeof outcome === "string") return result;
   if (outcome.status === 409) {
     return err({
-      code: "conflict",
+      code: "network_error",
+      status: 409,
       message:
         "Contact data changed or is busy. Reconcile the latest attributes before submitting them again.",
     });
   }
-  return err({ code: outcome.code, message: outcome.responseMessage ?? outcome.message });
+  return err({
+    code: outcome.code,
+    message:
+      outcome.status >= 500 || outcome.status === 408
+        ? "The user update could not be confirmed."
+        : "The server refused the user update.",
+  });
 };
 
 const queue = (): CommandQueue => CommandQueue.getInstance();
@@ -183,14 +190,17 @@ const ERROR_CODES: Readonly<Record<string, TCommandErrorCode>> = {
   invalid_code: "invalid_input",
   invalid_input: "invalid_input",
   forbidden: "forbidden",
-  conflict: "conflict",
 };
 
-export const toCommandError = (error: unknown): { code: TCommandErrorCode; message: string } => {
-  const { code, message, field } =
+export const toCommandError = (
+  error: unknown
+): { code: TCommandErrorCode; message: string; status?: number } => {
+  const { code, message, field, status } =
     isRecord(error) || error instanceof Error ? (error as Record<string, unknown>) : {};
   const errorCode = (typeof code === "string" ? ERROR_CODES[code] : undefined) ?? "network_error";
-  if (typeof message === "string") return { code: errorCode, message };
+  if (typeof message === "string") {
+    return { code: errorCode, message, ...(typeof status === "number" && { status }) };
+  }
   return {
     code: errorCode,
     message: typeof field === "string" ? `Missing ${field}` : "Something went wrong",

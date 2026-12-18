@@ -150,6 +150,47 @@ describe("setUserId", () => {
   });
 });
 
+describe("Identify write reconciliation (ENG-3728)", () => {
+  test("surfaces a conflict and sends only the caller's reconciled values on the next call", async () => {
+    const harness = await setUp();
+    await harness.run("setUserId", { userId: "user-1" });
+    harness.route(isUserRequest, () => ({ status: 409, body: JSON.stringify({ message: "Conflict" }) }));
+    const first = harness.command("setAttributes", { attributes: { plan: "pro" } });
+    const second = harness.command("setAttributes", { attributes: { team: "old" } });
+
+    await harness.advance(1_000);
+    expect(harness.resultOf(first)).toMatchObject({ error: { code: "network_error", status: 409 } });
+    expect(harness.resultOf(second)).toMatchObject({ error: { code: "network_error", status: 409 } });
+    expect(userCalls(harness).at(-1)).toEqual({ userId: "user-1", attributes: { plan: "pro", team: "old" } });
+
+    harness.route(isUserRequest, () => ({
+      status: 200,
+      body: userBody(makeUserState({ userId: "user-1" }, inMinutes(30))),
+    }));
+    expect(await harness.run("setAttributes", { attributes: { plan: "max" } })).toMatchObject({ ok: true });
+    expect(userCalls(harness).at(-1)).toEqual({ userId: "user-1", attributes: { plan: "max" } });
+  });
+
+  test("a timed-out write is neither retried nor replayed on the next user request", async () => {
+    const harness = await setUp();
+    await harness.run("setUserId", { userId: "user-1" });
+    const requestCount = userCalls(harness).length;
+    harness.route(isUserRequest, () => "hang");
+    const command = harness.command("setAttributes", { attributes: { plan: "pro" } });
+
+    await harness.advance(15_000);
+    expect(harness.resultOf(command)).toMatchObject({ error: { code: "network_error" } });
+    expect(userCalls(harness)).toHaveLength(requestCount + 1);
+
+    harness.route(isUserRequest, () => ({
+      status: 200,
+      body: userBody(makeUserState({ userId: "user-1" }, inMinutes(30))),
+    }));
+    await harness.run("setAttributes", { attributes: { seat: 2 } });
+    expect(userCalls(harness).at(-1)).toEqual({ userId: "user-1", attributes: { seat: 2 } });
+  });
+});
+
 describe("logout", () => {
   test("resets the user to anonymous, with or without a userId", async () => {
     const harness = await setUp();

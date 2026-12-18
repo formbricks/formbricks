@@ -69,13 +69,7 @@ export interface TCommandArgs {
   cleanup: { waitForOperations?: boolean };
 }
 
-export type TCommandErrorCode =
-  | "not_setup"
-  | "invalid_input"
-  | "network_error"
-  | "forbidden"
-  | "conflict"
-  | "unsupported";
+export type TCommandErrorCode = "not_setup" | "invalid_input" | "network_error" | "forbidden" | "unsupported";
 
 /** Passed to the renderer unchanged. A shell may add fields, never change one. */
 export interface TSurveyProps {
@@ -170,7 +164,11 @@ export type TToShell =
       timeoutMs: number;
     }
   | { type: "command.result"; id: string; ok: true }
-  | { type: "command.result"; id: string; error: { code: TCommandErrorCode; message: string } }
+  | {
+      type: "command.result";
+      id: string;
+      error: { code: TCommandErrorCode; message: string; status?: number };
+    }
   | { type: "survey.show"; id: string; props: TSurveyProps }
   | { type: "survey.update"; id: string; appearance: string }
   | { type: "survey.close"; id: string }

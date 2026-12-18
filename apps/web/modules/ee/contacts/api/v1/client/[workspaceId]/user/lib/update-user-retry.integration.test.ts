@@ -5,7 +5,7 @@ import type { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { createWorkspaceWithContactDirectory } from "@/integration/contact-directory-fixture";
 import { resetDb } from "@/integration/reset-db";
-import { saveContactDirectory } from "@/modules/ee/contacts/directories/lib/directory-save";
+import { unlinkWorkspaceFromContactDirectory } from "@/modules/ee/contacts/directories/lib/directory-workspace-links";
 import { updateContactAttributeKey } from "@/modules/ee/contacts/lib/contact-attribute-keys";
 import { ContactDirectoryMissingError } from "@/modules/ee/contacts/lib/contact-directory";
 import * as bulkAttributes from "@/modules/ee/contacts/lib/directory-contact-bulk-sql";
@@ -362,10 +362,11 @@ describe("identify retries a rolled-back attribute write (ENG-3728)", () => {
     const identify = held.identify().catch((error: unknown) => error);
     try {
       await waitForWaiter(held.blockerPid);
-      await saveContactDirectory({
+      await unlinkWorkspaceFromContactDirectory({
         organizationId: held.organizationId,
         directoryId: held.directoryId,
-        nextWorkspaceIds: () => [],
+        workspaceId: held.workspaceId,
+        targetedSurveys: "keep",
       });
     } finally {
       await held.releaseBlocker();

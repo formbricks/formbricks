@@ -1,5 +1,7 @@
+import { getStartInfo } from "@/bridge/host";
 import { type TTimerId, cancelTimer, startTimer } from "@/bridge/timers";
 import { Config } from "@/lib/common/config";
+import { FORMBRICKS_EVENTS, emitFormbricksEvent } from "@/lib/common/events";
 import { Logger } from "@/lib/common/logger";
 import { sendUpdates } from "@/lib/user/update";
 import type { TAttributes, TUpdates } from "@/types/config";
@@ -169,10 +171,18 @@ export class UpdateQueue {
       outcome = { code: "network_error", status: 500, message: "The user update could not be confirmed." };
     }
 
-    if (typeof outcome !== "string" && isWorthResending(outcome, payload) && isCurrent()) {
-      // Updates queued meanwhile are newer and win; they are merged over these when the next call goes out.
-      this.parked = payload;
-      logger.debug("Keeping the failed user updates for the next /user call");
+    if (typeof outcome !== "string" && isCurrent()) {
+      if (isWorthResending(outcome, payload)) {
+        // Updates queued meanwhile are newer and win when the next call goes out.
+        this.parked = payload;
+        logger.debug("Keeping the failed user updates for the next /user call");
+      } else if (getStartInfo()?.platform === "web-shell") {
+        if (outcome.status === 409) {
+          emitFormbricksEvent(FORMBRICKS_EVENTS.userUpdateFailed, { reason: "conflict" });
+        } else if (outcome.status === 408 || outcome.status >= 500) {
+          emitFormbricksEvent(FORMBRICKS_EVENTS.userUpdateFailed, { reason: "unconfirmed" });
+        }
+      }
     }
     return outcome;
   }
