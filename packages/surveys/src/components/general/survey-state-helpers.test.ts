@@ -1,7 +1,7 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { serializeSurveyState } from "@/lib/response-payload";
 import { SurveyState } from "@/lib/survey-state";
-import { restoreSurveyStateFromSnapshot } from "./survey-state-helpers";
+import { recoverResponseIdFromDisplay, restoreSurveyStateFromSnapshot } from "./survey-state-helpers";
 
 const progress = { responseData: {}, ttc: {}, currentVariables: {} };
 
@@ -26,5 +26,36 @@ describe("restoreSurveyStateFromSnapshot", () => {
     restoreSurveyStateFromSnapshot(restored, serializeSurveyState(saved), progress);
 
     expect(restored.responseOwnerUnproven).toBe(false);
+  });
+});
+
+describe("recoverResponseIdFromDisplay (ENG-6864)", () => {
+  const lookupReturning = (result: unknown) =>
+    ({ getResponseIdByDisplayId: vi.fn().mockResolvedValue(result) }) as never;
+
+  test("saves the found response ID only to the progress of the display that looked it up", async () => {
+    const persist = vi.fn().mockResolvedValue(undefined);
+
+    await recoverResponseIdFromDisplay(
+      new SurveyState("survey"),
+      "display-1",
+      lookupReturning({ ok: true, data: { responseId: "response-1" } }),
+      persist
+    );
+
+    expect(persist).toHaveBeenCalledWith({ responseId: "response-1" }, { displayId: "display-1" });
+  });
+
+  test("clears the missing display only on the progress that still holds it", async () => {
+    const persist = vi.fn().mockResolvedValue(undefined);
+
+    await recoverResponseIdFromDisplay(
+      new SurveyState("survey"),
+      "display-1",
+      lookupReturning({ ok: false, error: { status: 404 } }),
+      persist
+    );
+
+    expect(persist).toHaveBeenCalledWith({ displayId: null }, { displayId: "display-1" });
   });
 });

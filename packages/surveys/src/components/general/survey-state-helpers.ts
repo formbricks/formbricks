@@ -68,7 +68,10 @@ export const recoverResponseIdFromDisplay = async (
   surveyState: SurveyState,
   displayId: string | null | undefined,
   apiClient: ApiClient | null,
-  persistSurveyStateSnapshot: (snapshotPatch: Partial<SerializedSurveyState>) => Promise<void>
+  persistSurveyStateSnapshot: (
+    snapshotPatch: Partial<SerializedSurveyState>,
+    owner?: { displayId: string | null }
+  ) => Promise<void>
 ): Promise<void> => {
   if (!displayId || !apiClient) {
     surveyState.enableBootstrapResponseCreate();
@@ -79,13 +82,14 @@ export const recoverResponseIdFromDisplay = async (
 
   if (responseLookup.ok && responseLookup.data.responseId) {
     surveyState.updateResponseId(responseLookup.data.responseId);
-    await persistSurveyStateSnapshot({ responseId: responseLookup.data.responseId });
+    // Only on this display's progress: another run may have saved newer progress meanwhile (ENG-6864).
+    await persistSurveyStateSnapshot({ responseId: responseLookup.data.responseId }, { displayId });
   } else if (responseLookup.ok) {
     surveyState.enableBootstrapResponseCreate();
   } else if (responseLookup.error.status === 404) {
     surveyState.updateDisplayId(null);
     surveyState.enableBootstrapResponseCreate();
-    await persistSurveyStateSnapshot({ displayId: null });
+    await persistSurveyStateSnapshot({ displayId: null }, { displayId });
   } else {
     console.error("Formbricks: Failed to recover responseId from displayId", {
       displayId,
