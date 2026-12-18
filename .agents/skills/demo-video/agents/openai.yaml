@@ -1,0 +1,3 @@
+interface:
+  display_name: "Demo video"
+  short_description: "Record a narrated demo video from the real local app"

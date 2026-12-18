@@ -1,0 +1,16 @@
+{
+  "say": {},
+  "scenes": [
+    {
+      "scene": 1,
+      "name": "title",
+      "lines": ["This is a short tour of surveys in Formbricks.", "We'll look at where they live in the app."]
+    },
+    {
+      "scene": 2,
+      "name": "app",
+      "lines": ["Every survey of a workspace is in this list.", "A new one starts from this button."]
+    },
+    { "scene": 3, "name": "close", "lines": ["That's where surveys live."] }
+  ]
+}
