@@ -198,15 +198,28 @@ jobs:
             const params = { ...context.repo, pull_number };
             const { data: pr } = await github.rest.pulls.get(params);
             if (pr.state !== "open" || pr.user.login !== "dependabot[bot]") return;
-            if (!pr.assignees.some(({ login }) => login === owner)) {
+            const assign = async () => {
+              if (pr.assignees.some(({ login }) => login === owner)) return;
               await github.rest.issues.addAssignees({
                 ...context.repo, issue_number: pull_number, assignees: [owner],
               });
+            };
+            const requestReview = async () => {
+              if (pr.requested_reviewers.some(({ login }) => login === owner)) return;
+              const MAX_REVIEW_PAGES = 5;
+              for (let page = 1; page <= MAX_REVIEW_PAGES; page++) {
+                const { data, headers } = await github.rest.pulls.listReviews({ ...params, per_page: 100, page });
+                if (data.some(({ user }) => user?.login === owner)) return;
+                if (!headers.link?.includes('rel="next"')) {
+                  return github.rest.pulls.requestReviewers({ ...params, reviewers: [owner] });
+                }
+              }
+              core.warning(`Review history exceeds ${MAX_REVIEW_PAGES} pages. Check the reviewer manually.`);
+            };
+            const results = await Promise.allSettled([assign(), requestReview()]);
+            for (const result of results) {
+              if (result.status === "rejected") core.setFailed(result.reason.message);
             }
-            if (pr.requested_reviewers.some(({ login }) => login === owner)) return;
-            const { data: reviews, headers } = await github.rest.pulls.listReviews({ ...params, per_page: 100 });
-            if (headers.link?.includes('rel="next"') || reviews.some(({ user }) => user?.login === owner)) return;
-            await github.rest.pulls.requestReviewers({ ...params, reviewers: [owner] });
 
       - name: Check that validation failed for the current title
         id: validation
@@ -232,4 +245,4 @@ jobs:
           header: pr-title-lint-error
           message: |
             The [PR title check](${{ github.event.workflow_run.html_url }}) failed. See the run for details.
-            Please follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/), for example `fix: correct the survey preview`.
+            For title format errors, see [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/).
