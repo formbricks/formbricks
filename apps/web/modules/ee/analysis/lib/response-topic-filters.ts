@@ -47,8 +47,9 @@ const holdTogether = ({ conditions, opaque }: Omit<TTopicConditions, "clashes">)
   const [first] = conditions;
   if (conditions.some(({ field }) => field !== first.field)) return false;
   // A list within every other is no longer than any of them.
-  const shortest = conditions.reduce((min, condition) =>
-    condition.values.length < min.values.length ? condition : min
+  const shortest = conditions.reduce(
+    (min, condition) => (condition.values.length < min.values.length ? condition : min),
+    first
   );
   return conditions.every(({ values }) => shortest.values.every((value) => values.includes(value)));
 };
