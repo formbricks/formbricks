@@ -605,3 +605,13 @@ Runtime settings: [docker-compose.yml](docker-compose.yml).
 ```yaml
 # Cube sets it as each query's Postgres statement_timeout (Cube's default is 10 minutes).
 ```
+
+## Explanation 96
+
+```yaml
+# Extra exact https client_id URLs (Client ID Metadata Documents) MCP clients may identify with,
+# comma-separated. Claude, Claude Code, ChatGPT and VS Code are built in. Each URL must be canonical
+# (lowercase host, no default port, no dot segments) or the app will not start. Only add a document
+# owned by the client's vendor.
+# MCP_CIMD_ALLOWED_CLIENT_IDS:
+```
