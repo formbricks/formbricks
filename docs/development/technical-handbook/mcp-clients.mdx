@@ -27,8 +27,8 @@ curl -sS http://localhost:3000/.well-known/oauth-protected-resource/api/mcp
 curl -sS http://localhost:3000/.well-known/oauth-authorization-server/api/auth
 ```
 
-OAuth-capable MCP clients should dynamically register a public client and request `resource` equal to
-the MCP URL:
+OAuth-capable MCP clients should dynamically register a public client (or, if allowlisted, use a Client ID
+Metadata Document URL as their `client_id`) and request `resource` equal to the MCP URL:
 
 ```text
 http://localhost:3000/api/mcp

@@ -20,6 +20,54 @@ can never receive an authorization code at:
   any a self-hoster adds with `MCP_DCR_ALLOWED_REDIRECT_URIS`. These match by exact string, so a code
   can only ever reach the vendor.
 
+Clients that publish a Client ID Metadata Document (CIMD) can skip registration: the `client_id` is an
+`https` URL, and Formbricks fetches the document there (`@better-auth/cimd`, composed with `oauthProvider`
+in `apps/web/modules/auth/lib/auth.ts`, options in `mcp-cimd-options.ts`). The authorization-server
+metadata advertises `client_id_metadata_document_supported` and keeps `none` in
+`token_endpoint_auth_methods_supported`, which is what makes Claude pick CIMD over DCR. DCR stays as it is.
+Fetching a URL a caller chose is an SSRF and DoS surface, so four things bound it:
+
+- **Exact allowlist.** Only a `client_id` on the list is fetched, and nothing else is looked up: the four
+  built-in documents (`HOSTED_MCP_CLIENT_ID_DOCUMENTS` in `mcp-cimd-client-policy.ts`: Claude, Claude
+  Code, ChatGPT, VS Code) plus any a self-hoster adds with `MCP_CIMD_ALLOWED_CLIENT_IDS`. Entries match by
+  exact string, so another path, a query or a lookalike host is refused with no network call. The check
+  sits in front of the plugin (`createMcpCimdPlugin`), not only in its `isMetadataDocumentUrlAllowed`
+  hook, because the plugin spends its fetch budget before that hook runs: otherwise unlisted ids sent to
+  `/authorize` could use the budget up and leave Claude refused with `temporarily_unavailable`.
+- **Origin binding.** `redirect_uris` and `post_logout_redirect_uris` in the document must share the
+  `client_id`'s origin (loopback and private-use schemes excepted), so a trusted vendor document cannot name
+  a redirect on someone else's host. That is why Cursor's and Grok's documents are not built in: each lists
+  a redirect on another origin.
+- **The Node transport** (`@better-auth/cimd/node`) resolves DNS once, requires every answer to be a
+  public address, pins the connection to it, speaks `https` only and never follows a redirect. The plugin
+  adds a 5 s timeout, a 5 KiB cap, a JSON content type, `client_id` equal to the document URL, no shared
+  secrets, no back-channel logout, a global and a per-origin fetch budget, and a per-client retry pause.
+- **Caching.** Documents are cached per process and revalidated with `ETag` after the document's own
+  `max-age` or 60 minutes, whichever is shorter, but never sooner than 5 minutes
+  (`mcp-cimd-freshness.ts`): vscode.dev sends `no-store`, and honouring it would let anyone naming VS Code
+  at `/authorize` cost a fetch each time and use up vscode.dev's budget. The CIMD draft allows fetching
+  less often than the cache headers ask for this (draft-03 §6.2). Once a document is due and its origin
+  is down, the client is refused, refresh included; stale copies are not served. The allowlist is
+  checked on every fetch, also for a client already stored, so removing an entry from
+  `MCP_CIMD_ALLOWED_CLIENT_IDS` (which takes a restart, and the restart empties the cache) refuses that
+  client's authorize, token and refresh calls from then on. Access tokens already issued are JWTs
+  checked without the document, so they stay valid until they expire (15 minutes).
+- **One grant per user and document.** Grants are keyed by user and `client_id`, and every installation of
+  a CIMD client sends the same `client_id`, so a user's installations of Claude Code (or accounts on
+  claude.ai) share one grant: approving or editing it from one changes it for all, and Revoke ends all.
+  The consent page shows a notice when a CIMD client already has a grant. DCR clients keep one grant per
+  registration.
+
+CIMD needs outbound `https` from every replica to the vendors' hosts (`claude.ai`, `chatgpt.com`,
+`vscode.dev`, plus any listed in `MCP_CIMD_ALLOWED_CLIENT_IDS`). The transport connects directly and ignores
+`HTTPS_PROXY`, and it fails closed: if a document can't be fetched, that client's authorization is refused
+until it can. An instance without that egress should expect Claude and ChatGPT to fail where DCR used to work.
+
+A CIMD client has no owner and is stored like an anonymous one, so the cleanup job below also removes it
+after 7 days without consent; it is fetched again on its next authorization. The consent page shows the
+`client_id` host next to the redirect host, so the user sees who is asking. Better Auth matches a
+registered loopback redirect on any port (RFC 8252), which Claude Code relies on.
+
 Any other redirect URI is refused with `400 invalid_redirect_uri` before Better Auth sees the
 request. `post_logout_redirect_uris` stays loopback-only. A registration that sets
 `backchannel_logout_uri` or `backchannel_logout_session_required` is refused with

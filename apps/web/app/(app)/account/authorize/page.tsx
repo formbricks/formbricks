@@ -6,6 +6,7 @@ import { auth } from "@/modules/auth/lib/auth";
 import { trimScopesForDashboardViewer } from "@/modules/auth/lib/dashboard-viewer-oauth-scopes";
 import {
   type TOAuthPublicClient,
+  getClientIdHost,
   getHostFromUrl,
   isLocalhostHost,
 } from "@/modules/auth/lib/oauth-client-metadata";
@@ -20,6 +21,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/modules/ui/components/ale
 import { Logo } from "@/modules/ui/components/logo";
 import { OAuthConsentForm } from "./components/OAuthConsentForm";
 import { getConsentIdentityAccess } from "./lib/identity-access";
+import { isSharedGrantReconnect } from "./lib/shared-grant";
 
 type TSearchParams = Record<string, string | string[] | undefined>;
 
@@ -135,6 +137,8 @@ const Page = async ({ searchParams }: Readonly<{ searchParams: Promise<TSearchPa
       : t("auth.oauth.grant.identity_stay_signed_in")
   );
   const clientUriHost = getHostFromUrl(client.client_uri ?? null);
+  // Only a Client ID Metadata Document client has a URL as its id (ENG-2395).
+  const clientIdHost = getClientIdHost(clientId);
   // eslint-disable-next-line typescript/prefer-nullish-coalescing -- a custom-scheme redirect URI has an empty host and still shows the row
   const showRedirectHost = Boolean(redirectHost || clientUriHost);
 
@@ -163,6 +167,13 @@ const Page = async ({ searchParams }: Readonly<{ searchParams: Promise<TSearchPa
             </div>
           )}
 
+          {clientIdHost && (
+            <div>
+              <dt className="font-medium text-slate-900">{t("auth.oauth.client_id_host")}</dt>
+              <dd className="mt-1 text-slate-600">{clientIdHost}</dd>
+            </div>
+          )}
+
           {client.client_uri && (
             <div>
               <dt className="font-medium text-slate-900">{t("auth.oauth.client_uri")}</dt>
@@ -188,6 +199,13 @@ const Page = async ({ searchParams }: Readonly<{ searchParams: Promise<TSearchPa
           <Alert variant="warning" className="mt-6" alertRole="status">
             <AlertTitle>{t("auth.oauth.localhost_redirect_warning")}</AlertTitle>
             <AlertDescription>{t("auth.oauth.localhost_redirect_warning_description")}</AlertDescription>
+          </Alert>
+        )}
+
+        {isSharedGrantReconnect(clientId, existingGrant !== null) && (
+          <Alert variant="info" className="mt-6" alertRole="status">
+            <AlertTitle>{t("auth.oauth.shared_grant_title", { clientName })}</AlertTitle>
+            <AlertDescription>{t("auth.oauth.shared_grant_description", { clientName })}</AlertDescription>
           </Alert>
         )}
 

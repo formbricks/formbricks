@@ -9,7 +9,7 @@ import {
   ZAuthzedToken,
 } from "./authorization";
 import { ZSesConfigurationEnv } from "./mail";
-import { ZDcrRedirectUriList, ZMcpOauthJwksUrl } from "./mcp";
+import { ZCimdClientIdList, ZDcrRedirectUriList, ZMcpOauthJwksUrl } from "./mcp";
 import {
   SDK_SURVEY_LIMIT_ERROR,
   ZOptionalNonEmptyString,
@@ -182,6 +182,7 @@ export const SERVER_ENV_SCHEMA = {
   BETTER_AUTH_TRUSTED_ORIGINS: z.string().optional(),
   MCP_OAUTH_JWKS_URL: ZMcpOauthJwksUrl.optional(),
   MCP_DCR_ALLOWED_REDIRECT_URIS: ZDcrRedirectUriList,
+  MCP_CIMD_ALLOWED_CLIENT_IDS: ZCimdClientIdList,
   MAIL_FROM_NAME: z.string().optional(),
   NOTION_OAUTH_CLIENT_ID: z.string().optional(),
   NOTION_OAUTH_CLIENT_SECRET: z.string().optional(),
