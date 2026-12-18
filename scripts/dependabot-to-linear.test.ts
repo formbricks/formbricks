@@ -39,7 +39,7 @@ describe("reconcileResolved with Linear stubbed", () => {
       parentId: "issue-1005",
       stateId: LINEAR_TODO_STATE_ID,
       estimate: 2,
-      labelIds: ["label-id:backport-6.2", "label-id:security", "label-id:Critical"],
+      labelIds: ["label-id:security", "label-id:Critical"],
       priority: 1,
     });
     expect(String(input.description)).toContain(
@@ -351,18 +351,13 @@ describe("reconcileResolved with Linear stubbed", () => {
     expect(mutations).toHaveLength(0);
   });
 
-  test("no line label: no sub-ticket, the run fails and retries", async () => {
-    const mutations = stubLinear({
-      tickets: { 1005: ticket(1005) },
-      labels: [{ id: "x", team: { id: "another-team" } }],
-    });
+  test("no per-release label: the line is the title's, and no backport-X.Y label is read or set", async () => {
+    const mutations = stubLinear({ tickets: { 1005: ticket(1005) }, missingLabels: ["backport-6.2"] });
 
-    expect(await reconcile([alert()])).toEqual({ ...newCounts(), held: 1, failed: 1 });
-    expect(created(mutations)).toHaveLength(0);
-
-    const retry = stubLinear({ tickets: { 1005: ticket(1005) } });
     expect(await reconcile([alert()])).toEqual({ ...newCounts(), held: 1, backportsOpened: 1 });
-    expect(created(retry)[0].labelIds).toHaveLength(3);
+    const [input] = created(mutations);
+    expect(input.title).toBe(hazelTitle(1005));
+    expect(input.labelIds).toEqual(["label-id:security", "label-id:Critical"]);
   });
 
   test("a deleted backport decides nothing", async () => {
@@ -379,7 +374,7 @@ describe("reconcileResolved with Linear stubbed", () => {
     await reconcile([alert()], withOlder(["release/6.1", "7.0.6"], ["release/6.0", "7.1.2"]));
 
     const { description } = created(mutations)[0];
-    expect(description).toContain("Still in range on older supported lines (information only; no label):");
+    expect(description).toContain("Still in range on older supported lines (information only; no sub-ticket):");
     expect(description).toContain("`release/6.1` (`7.0.6`)");
     expect(description).not.toContain("release/6.0");
   });

@@ -36,8 +36,8 @@ describe("repositories and ticket titles", () => {
     ]);
     expect(byRepo("formbricks/formbricks").releaseGate?.olderLines).toBe(OLDER_SUPPORTED_LINES);
     expect(byRepo("formbricks/js").releaseGate?.olderLines).toEqual([]);
-    // `backport-X.Y` is formbricks/formbricks' security backport scope: no other gate sets the label.
-    expect(REPOSITORIES.filter((c) => c.releaseGate?.backportLabel).map((c) => c.repo)).toEqual([
+    // Only the product ships a deployed image the scanners read.
+    expect(REPOSITORIES.filter((c) => c.releaseGate?.deployedImage).map((c) => c.repo)).toEqual([
       "formbricks/formbricks",
     ]);
   });

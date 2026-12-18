@@ -1,18 +1,17 @@
 // The text of a backport sub-ticket, and the alerts read back from one. Split from release-line-gate.mjs,
 // which decides whether a release line holds a package; this module only writes and reads the ticket.
 
-// How one repository's backport sub-ticket is shaped. `backport-X.Y` labels are the security backport
-// scope of formbricks/formbricks, so only that repository's sub-ticket gets one (`label`), and only it
-// speaks of the deployed image. Every other repository is named (`repoName`) in the text.
-/** @type {Readonly<{ repoName: string | null, label: boolean, deployedImage: boolean }>} */
-export const PRODUCT_BACKPORT = Object.freeze({ repoName: null, label: true, deployedImage: true });
+// How one repository's backport sub-ticket is shaped. Only formbricks/formbricks speaks of the deployed
+// image; every other repository is named (`repoName`) in the text.
+/** @type {Readonly<{ repoName: string | null, deployedImage: boolean }>} */
+export const PRODUCT_BACKPORT = Object.freeze({ repoName: null, deployedImage: true });
 
 function olderLinesInfo(older) {
   if (older.length === 0) return null;
   const named = older.map(
     ({ branch, versions }) => `\`${branch}\` (${versions.map((v) => "`" + v + "`").join(", ")})`
   );
-  return `- **Still in range on older supported lines (information only; no label):** ${named.join(", ")}. A \`backport-X.Y\` label for those lines is the security owner's call.`;
+  return `- **Still in range on older supported lines (information only; no sub-ticket):** ${named.join(", ")}. A backport for those lines is the security owner's call.`;
 }
 
 // Why the bump matters and how it ships: the deployed image for the product, the next release for an SDK.
@@ -20,7 +19,7 @@ function bumpReason(hold, shape) {
   if (shape.deployedImage) {
     return `Bump \`${hold.pkg}\` on \`${hold.branch}\`. Image scanners (AWS Inspector, Oneleet) count this at the upstream severity whatever our own rating is, and their SLA clock runs on the deployed image. This is a hygiene backport: release notes only, no Security Updates mail unless our rating calls for one.`;
   }
-  return `Bump \`${hold.pkg}\` on \`${hold.branch}\`. The latest \`${shape.repoName ?? "repository"}\` release was built from this branch, and the next release from it resolves the vulnerable version until the bump lands. This ticket has no \`backport-X.Y\` label: that label is the security backport scope of formbricks/formbricks.`;
+  return `Bump \`${hold.pkg}\` on \`${hold.branch}\`. The latest \`${shape.repoName ?? "repository"}\` release was built from this branch, and the next release from it resolves the vulnerable version until the bump lands.`;
 }
 
 function advisoryLine(alert, hold) {

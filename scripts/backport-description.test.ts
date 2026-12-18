@@ -3,15 +3,13 @@ import { backportAlertRefs, backportDescription } from "./backport-description.m
 import { alert, releaseLine } from "./dependabot-to-linear.fixtures";
 import {
   BACKPORT_TITLE_STEM,
-  backportLabelFor,
   backportTitleFor,
   isBackportFor,
   releaseLineHold,
 } from "./release-line-gate.mjs";
 
 describe("backport sub-ticket", () => {
-  test("names the backport label and title after the branch", () => {
-    expect(backportLabelFor("release/6.2")).toBe("backport-6.2");
+  test("names the backport title after the branch", () => {
     expect(backportTitleFor("release/6.2", "cross-spawn")).toBe("Backport to release/6.2: cross-spawn");
   });
 

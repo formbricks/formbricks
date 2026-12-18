@@ -37,7 +37,7 @@ describe("older supported lines", () => {
         older: [{ branch: "release/6.1", versions: ["7.0.6"] }],
       }
     );
-    expect(body).toContain("Still in range on older supported lines (information only; no label):");
+    expect(body).toContain("Still in range on older supported lines (information only; no sub-ticket):");
     expect(body).toContain("`release/6.1` (`7.0.6`)");
     expect(body).toContain("security owner's call");
     expect(body).toContain("Image scanners (AWS Inspector, Oneleet)");
@@ -45,7 +45,7 @@ describe("older supported lines", () => {
 
   test("an SDK's description names the repository and leaves out the deployed image", () => {
     const hold = releaseLineHold(alert(), releaseLine);
-    const shape = { ...PRODUCT_BACKPORT, repoName: "js", label: false, deployedImage: false };
+    const shape = { ...PRODUCT_BACKPORT, repoName: "js", deployedImage: false };
     const body = backportDescription(
       alert(),
       hold,

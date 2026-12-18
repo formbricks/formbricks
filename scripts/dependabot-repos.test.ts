@@ -272,7 +272,7 @@ describe("syncing every repository", () => {
     vi.unstubAllEnvs();
   };
 
-  test("js is gated on its latest release branch, and its sub-ticket carries no backport label", async () => {
+  test("js is gated on its latest release branch, and its sub-ticket names the repository", async () => {
     const linear = linearWith(["[Dependabot js#7] ws — x"]);
     const gated = stubGated("js", "5.3.0", linear);
 
@@ -308,7 +308,7 @@ describe("syncing every repository", () => {
     unstubGated();
   });
 
-  test("a js backport takes Needs Human from its ticket, still without a backport label", async () => {
+  test("a js backport takes Needs Human from its ticket", async () => {
     const linear = linearWith(["[Dependabot js#7] ws — x"], [], {
       labels: { nodes: [{ name: "Needs Human" }] },
     });
@@ -345,7 +345,7 @@ describe("syncing every repository", () => {
     unstubGated();
   });
 
-  test("formbricks keeps its bare sub-ticket title, the backport label and the deployed-image text", async () => {
+  test("formbricks keeps its bare sub-ticket title and the deployed-image text, without a backport label", async () => {
     const linear = linearWith(["[Dependabot #7] ws — x"]);
     const gated = stubGated("formbricks", "6.3.0", linear);
 
@@ -356,9 +356,9 @@ describe("syncing every repository", () => {
     expect(counts).toMatchObject({ held: 1, backportsOpened: 1, failed: 0 });
     expect(gated.branches()).toEqual(["release/6.3", "release/6.2", "release/6.1", "release/6.0"]);
     expect(linear.created).toEqual(["Backport to release/6.3: [Dependabot #7] ws — x"]);
-    expect(linear.labelQueries).toEqual(["backport-6.3", "security", "High"]);
+    expect(linear.labelQueries).toEqual(["security", "High"]);
     expect(linear.createInputs[0]).toMatchObject({
-      labelIds: ["label:backport-6.3", "label:security", "label:High"],
+      labelIds: ["label:security", "label:High"],
     });
     const description = String(linear.createInputs[0].description);
     expect(description).toContain("Hygiene backport for [ENG-0]");

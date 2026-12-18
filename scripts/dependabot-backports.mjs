@@ -11,7 +11,6 @@ import {
   setIssueState,
 } from "./linear-issues.mjs";
 import {
-  backportLabelFor,
   backportTitleFor,
   isBackportFor,
   isClosedState,
@@ -38,9 +37,8 @@ function hasNeedsHuman(ticket) {
 
 /**
  * Creates the package's backport sub-ticket for the line in the shape Hazel gives one at triage:
- * `Backport to [<repo> ]release/X.Y: <parent title>`, in Todo, size S, labelled `security` and the severity (and
- * `backport-X.Y` where the repository's shape sets it: formbricks/formbricks only), under a Dependabot
- * ticket of the package, listing the alerts it covers. Its priority is the parent's, which Hazel sets
+ * `Backport to [<repo> ]release/X.Y: <parent title>`, in Todo, size S, labelled `security` and the severity,
+ * under a Dependabot ticket of the package, listing the alerts it covers. Its priority is the parent's, which Hazel sets
  * from our own rating; the upstream severity stands in when the parent has none. One request, so a
  * failure leaves no half-created ticket. Without any Dependabot ticket (all archived) the package stands
  * in for the parent title, and the sub-ticket has no parent.
@@ -56,13 +54,11 @@ async function createBackportTicket(linearKey, group, parent, ctx, { needsHuman,
   const severity = alert.security_vulnerability.severity;
   // Linear reports "no priority" as 0, so `||` and not `??`.
   const priority = parent?.priority || (PRIORITY_BY_SEVERITY[severity] ?? 3);
-  // Hazel's labels: the line's `backport-X.Y` (the backport's scope, formbricks/formbricks only) and
-  // `Needs Human` when the caller asks for it, which keeps the factory off a High or Critical backport;
-  // without either, fail and retry. Then `security` and the severity, left out when missing. A read, so a
-  // dry run checks them too.
-  const required = [];
-  if (shape.label) required.push(backportLabelFor(group.branch));
-  if (needsHuman) required.push(NEEDS_HUMAN);
+  // The line is the title's, not a label's: no per-release label to create or retire each minor.
+  // `Needs Human`, when the caller asks for it, keeps the factory off a High or Critical backport: without
+  // it, fail and retry. `security` and the severity are left out when missing. A read, so a dry run checks
+  // them too.
+  const required = needsHuman ? [NEEDS_HUMAN] : [];
   const names = [...required, "security", severity[0].toUpperCase() + severity.slice(1)];
   const { ids: labelIds, missing } = await findLabelIds(linearKey, names, ctx.labels);
   const missingRequired = required.filter((name) => missing.includes(name));

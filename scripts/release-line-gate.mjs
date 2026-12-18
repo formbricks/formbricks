@@ -158,7 +158,6 @@ export const isClosedState = (state) => state.type === "completed" || state.type
 
 // Covers both title shapes below: `Backport to release/…` and `Backport to <repo> release/…`.
 export const BACKPORT_TITLE_STEM = "Backport to ";
-export const backportLabelFor = (branch) => `backport-${branch.replace("release/", "")}`;
 // Hazel names a backport sub-ticket after its parent: `Backport to release/X.Y: <parent title>`. The
 // factory's backport lane reads the line from that title and the fix from the parent. Another repository
 // is named before the line (`Backport to js release/5.3: …`), so its line is never read as formbricks'.

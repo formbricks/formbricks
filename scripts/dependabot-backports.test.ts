@@ -58,7 +58,7 @@ describe("the backport follows Hazel's rating", () => {
     expect(created(unread)).toHaveLength(0);
   });
 
-  test("a dry run writes nothing but still fails on a missing line label", async () => {
+  test("a dry run writes nothing but still fails on a missing Needs Human label", async () => {
     const dry = stubLinear({ tickets: { 1005: ticket(1005), 1100: ticket(1100) } });
     const counts = await reconcile([alert(), alert({ number: 1100 })], cleanLine, { dryRun: true });
     expect(counts).toEqual({ ...newCounts(), closed: 2 });
@@ -69,7 +69,8 @@ describe("the backport follows Hazel's rating", () => {
     });
     expect(dry).toHaveLength(0);
 
-    const missing = stubLinear({ tickets: { 1005: ticket(1005) }, missingLabels: ["backport-6.2"] });
+    const flagged = { ...ticket(1005), labels: { nodes: [{ name: "Needs Human" }] } };
+    const missing = stubLinear({ tickets: { 1005: flagged }, missingLabels: ["Needs Human"] });
     expect(await reconcile([alert()], releaseLine, { dryRun: true })).toEqual({
       ...newCounts(),
       held: 1,
