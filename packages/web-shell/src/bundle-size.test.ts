@@ -63,8 +63,12 @@ import { buildWebShellFile } from "@/tests/build";
  *
  * Raised to 33,400 by the final-answer rule for the 60 s recovery check (ENG-8122, 33,303 B gz, to the next
  * 100): a saved-data refresh answered with a 4xx other than 408 and 429 is not retried every minute (~20 B).
+
+ *
+ * Raised to 33,700 for Identify conflict recovery (ENG-3728, 33,626 B gz). The SDK reports conflicts
+ * to host applications and avoids replaying attribute writes whose outcome it cannot confirm.
  */
-const WEB_SHELL_MAX_GZIP_BYTES = 33_400;
+const WEB_SHELL_MAX_GZIP_BYTES = 33_700;
 
 describe("bundle size", () => {
   test("web.umd.cjs stays within its budget", async () => {
