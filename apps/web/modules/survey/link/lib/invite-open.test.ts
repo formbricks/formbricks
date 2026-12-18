@@ -3,7 +3,7 @@ import { V3ApiError } from "@/modules/api/lib/v3-client";
 import { openSurveyInviteWithRetry } from "./invite-open";
 
 const apiError = (status: number) => new V3ApiError({ status, detail: `problem ${status}` });
-const noWait = async () => undefined;
+const noWait = () => Promise.resolve();
 
 describe("openSurveyInviteWithRetry", () => {
   test("hands back what the open call answered", async () => {

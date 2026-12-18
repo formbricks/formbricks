@@ -289,6 +289,15 @@ export default defineConfig(
             rules: { "typescript/require-await": "error" },
           },
           {
+            // Enforce require-await in module tests (ENG-8006). workspaces and survey/formbricks-file remain.
+            files: ["**/*.test.{ts,tsx}", "**/__tests__/**", "**/__mocks__/**"].map(
+              (pattern) =>
+                `modules/{organization,response-pipeline,settings,setup,show-conditions,storage,survey,survey-invites,traefik-auth,ui}/${pattern}`
+            ),
+            excludeFiles: ["modules/survey/formbricks-file/**"],
+            rules: { "typescript/require-await": "error" },
+          },
+          {
             // A shadowed name makes a closure read a different variable than it appears to (ENG-7868).
             // Tests still have a backlog (ENG-7869), so they keep the "off" set for apps/web above. The
             // Playwright specs are in ignorePatterns above anyway.
