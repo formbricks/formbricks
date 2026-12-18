@@ -59,10 +59,11 @@ beforeAll(async () => {
   // Guards the lazy read above: if anything loaded the constants before the provider was listening, the
   // `openid` provider would register with an empty issuer and every assertion below would be about nothing.
   const { OIDC_ISSUER, OIDC_OAUTH_ENABLED } = await import("@/lib/constants");
-  expect({ OIDC_ISSUER, OIDC_OAUTH_ENABLED }).toEqual({
-    OIDC_ISSUER: provider.issuer,
-    OIDC_OAUTH_ENABLED: true,
-  });
+  if (OIDC_ISSUER !== provider.issuer || !OIDC_OAUTH_ENABLED) {
+    throw new Error(
+      `openid provider not registered against the loopback IdP (OIDC_ISSUER=${String(OIDC_ISSUER)}, OIDC_OAUTH_ENABLED=${String(OIDC_OAUTH_ENABLED)})`
+    );
+  }
   const route = await import("@/app/api/auth/[...all]/route");
   GET = route.GET;
   POST = route.POST;
