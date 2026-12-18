@@ -24,7 +24,7 @@ vi.mock("@/lib/constants", async (importOriginal) => ({
 
 vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/license-check/lib/utils")>()),
-  getIsMultiOrgEnabled: vi.fn(async () => true),
+  getIsMultiOrgEnabled: vi.fn().mockResolvedValue(true),
 }));
 
 const ORIGIN = "http://localhost:3000";

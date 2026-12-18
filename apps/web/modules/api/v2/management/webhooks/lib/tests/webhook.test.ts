@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from "vitest";
+import { assert, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { WebhookSource } from "@formbricks/database/prisma";
 import { InvalidInputError } from "@formbricks/types/errors";
@@ -40,27 +40,20 @@ describe("getWebhooks", () => {
     ]);
 
     const result = await getWebhooks([workspaceId], params as TGetWebhooksFilter);
-    expect(result.ok).toBe(true);
-
-    if (result.ok) {
-      expect(result.data.data).toEqual(fakeWebhooks);
-      expect(result.data.meta).toEqual({
-        total: count,
-        limit: params.limit,
-        offset: params.skip,
-      });
-    }
+    assert.isTrue(result.ok);
+    expect(result.data.data).toEqual(fakeWebhooks);
+    expect(result.data.meta).toEqual({
+      total: count,
+      limit: params.limit,
+      offset: params.skip,
+    });
   });
 
   test("returns error when prisma.$transaction throws", async () => {
     vi.mocked(prisma.$transaction).mockRejectedValueOnce(new Error("Test error"));
 
     const result = await getWebhooks([workspaceId], params as TGetWebhooksFilter);
-    expect(result.ok).toBe(false);
-
-    if (!result.ok) {
-      expect((result.error as { type: string })?.type).toEqual("internal_server_error");
-    }
+    expect(result).toMatchObject({ ok: false, error: { type: "internal_server_error" } });
   });
 });
 
@@ -92,11 +85,7 @@ describe("createWebhook", () => {
 
     const result = await createWebhook(inputWebhook);
     expect(prisma.webhook.create).toHaveBeenCalled();
-    expect(result.ok).toBe(true);
-
-    if (result.ok) {
-      expect(result.data).toEqual(createdWebhook);
-    }
+    expect(result).toEqual({ ok: true, data: createdWebhook });
   });
 
   test("calls validateWebhookUrl with the provided URL", async () => {
@@ -113,14 +102,8 @@ describe("createWebhook", () => {
     );
 
     const result = await createWebhook(inputWebhook);
-    expect(result.ok).toBe(false);
-
-    if (!result.ok) {
-      expect((result.error as { type: string }).type).toEqual("bad_request");
-      expect((result.error as { type: string; details: { field: string }[] }).details[0].field).toEqual(
-        "url"
-      );
-    }
+    expect(result).toMatchObject({ ok: false, error: { type: "bad_request" } });
+    expect(result).toHaveProperty("error.details.0.field", "url");
 
     expect(prisma.webhook.create).not.toHaveBeenCalled();
   });
@@ -129,14 +112,8 @@ describe("createWebhook", () => {
     vi.mocked(validateWebhookUrl).mockRejectedValueOnce(new Error("unexpected DNS failure"));
 
     const result = await createWebhook(inputWebhook);
-    expect(result.ok).toBe(false);
-
-    if (!result.ok) {
-      expect((result.error as { type: string }).type).toEqual("internal_server_error");
-      expect((result.error as { type: string; details: { field: string }[] }).details[0].field).toEqual(
-        "url"
-      );
-    }
+    expect(result).toMatchObject({ ok: false, error: { type: "internal_server_error" } });
+    expect(result).toHaveProperty("error.details.0.field", "url");
 
     expect(prisma.webhook.create).not.toHaveBeenCalled();
   });
@@ -145,10 +122,6 @@ describe("createWebhook", () => {
     vi.mocked(prisma.webhook.create).mockRejectedValueOnce(new Error("Creation failed"));
 
     const result = await createWebhook(inputWebhook);
-    expect(result.ok).toBe(false);
-
-    if (!result.ok) {
-      expect((result.error as { type: string }).type).toEqual("internal_server_error");
-    }
+    expect(result).toMatchObject({ ok: false, error: { type: "internal_server_error" } });
   });
 });

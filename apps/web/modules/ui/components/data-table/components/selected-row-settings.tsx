@@ -64,6 +64,9 @@ const deleteRows = (
     : deleteInChunks(rowIds, props.deleteAction, DELETE_CONCURRENCY);
 
 export const SelectedRowSettings = <T,>(props: SelectedRowSettingsProps<T>) => {
+  // The React Compiler must not cache what this reads from `table`: TanStack Table mutates one object
+  // that keeps its identity, so a cached read keeps the first render's row selection.
+  "use no memo";
   const {
     table,
     updateRowList,

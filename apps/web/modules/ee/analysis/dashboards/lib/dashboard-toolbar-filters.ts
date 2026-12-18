@@ -244,6 +244,7 @@ const otherFiltersOf = (field: string, filters: readonly TDashboardFilterState[]
 type TPropertyScope = Readonly<{
   t: TFunction;
   dashboardId: string;
+  viewAs?: string | null;
   filters: readonly TDashboardFilterState[];
   dateRange: TChartDateRangeInput | null;
 }>;
@@ -253,9 +254,13 @@ type TPropertyScope = Readonly<{
  * sentiment on the dashboard's records it has none either, so it is listed disabled with Sentiment's hint.
  * The field's own filters are left out of the lookup, so they never disable the field they are on.
  */
-const sentimentAvailability = (field: string, { t, dashboardId, filters, dateRange }: TPropertyScope) =>
+const sentimentAvailability = (
+  field: string,
+  { t, dashboardId, viewAs, filters, dateRange }: TPropertyScope
+) =>
   getDashboardFieldAvailableValues({
     dashboardId,
+    viewAs,
     dateRange,
     field: SENTIMENT_DIMENSION_ID,
     otherFilters: otherFiltersOf(SENTIMENT_DIMENSION_ID, otherFiltersOf(field, filters)),
@@ -294,7 +299,7 @@ const fixedValueProperty = (
   TFilterProperty,
   "valueType" | "options" | "quick" | "multiValueEquals" | "multiValueContains" | "availableValues"
 > => {
-  const { t, dashboardId, filters, dateRange } = scope;
+  const { t, dashboardId, viewAs, filters, dateRange } = scope;
   const labels = getMultiLabelValues(field);
   if (labels) {
     return {
@@ -311,6 +316,7 @@ const fixedValueProperty = (
     multiValueEquals: true,
     availableValues: getDashboardFieldAvailableValues({
       dashboardId,
+      viewAs,
       field,
       otherFilters: otherFiltersOf(field, filters),
       dateRange,
@@ -358,18 +364,16 @@ export const buildToolbarProperties = ({
   embeddedFields,
   numericFields = new Set(),
   dashboardId,
+  viewAs,
   filters,
   dateRange,
-}: Readonly<{
-  t: TFunction;
-  embeddedFields: readonly TEmbeddedChartField[];
-  /** The embedded-data keys that are numbers on this dashboard, by member. */
-  numericFields?: ReadonlySet<string>;
-  dashboardId: string;
-  filters: readonly TDashboardFilterState[];
-  dateRange: TChartDateRangeInput | null;
-}>): TFilterProperty[] => {
-  const propertyScope: TPropertyScope = { t, dashboardId, filters, dateRange };
+}: TPropertyScope &
+  Readonly<{
+    embeddedFields: readonly TEmbeddedChartField[];
+    /** The embedded-data keys that are numbers on this dashboard, by member. */
+    numericFields?: ReadonlySet<string>;
+  }>): TFilterProperty[] => {
+  const propertyScope: TPropertyScope = { t, dashboardId, viewAs, filters, dateRange };
   const properties = getFilterFieldOptions(t, { embeddedFields: [...embeddedFields], answerQuestions: [] })
     .filter((group) => group.value === "dimensions" || group.value === "embeddedData")
     .flatMap((group) =>
@@ -386,7 +390,13 @@ export const buildToolbarProperties = ({
         const fixed = getFixedValueOptions(field, t);
         if (fixed) return [{ ...shared, ...fixedValueProperty(field, fixed, noValueOption, propertyScope) }];
         if (isListDashboardFilter({ field, operator: "equals" })) {
-          const scope = { dashboardId, field, otherFilters: otherFiltersOf(field, filters), dateRange };
+          const scope = {
+            dashboardId,
+            viewAs,
+            field,
+            otherFilters: otherFiltersOf(field, filters),
+            dateRange,
+          };
           return [
             {
               ...getDashboardFieldValueProperty({ ...scope, label: option.label, noValueOption }),

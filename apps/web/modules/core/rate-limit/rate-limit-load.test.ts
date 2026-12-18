@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, afterEach, describe, expect, test, vi } from "vitest";
+import { afterAll, afterEach, assert, describe, expect, test, vi } from "vitest";
 import { cache } from "@/lib/cache";
 import { applyRateLimit } from "./helpers";
 import { checkRateLimit, reserveRateLimit, settleRateLimit } from "./rate-limit";
@@ -194,11 +194,9 @@ describe.skipIf(!isRedisAvailable)("Rate Limiter Load Tests - Race Conditions", 
     expect(await redis.pExpireTime(key)).toBe(firstExpiry);
 
     const rejectedResult = await checkRateLimit(config, identifier, 1);
-    expect(rejectedResult.ok).toBe(true);
-    if (rejectedResult.ok) {
-      expect(rejectedResult.data.allowed).toBe(false);
-      expect(rejectedResult.data.retryAfter).toBeGreaterThan(0);
-    }
+    assert.isTrue(rejectedResult.ok);
+    expect(rejectedResult.data.allowed).toBe(false);
+    expect(rejectedResult.data.retryAfter).toBeGreaterThan(0);
     expect(await redis.get(key)).toBe("5");
   });
 

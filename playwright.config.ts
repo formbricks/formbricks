@@ -8,9 +8,9 @@ import { withPlaywrightWorkerPool } from "./scripts/e2e-database-pool";
 require("dotenv").config({ path: ".env" });
 
 /**
- * Each Playwright worker seeds fixtures through its own Prisma client. Uncapped, its pool grows to
- * 2 × CPUs + 1 connections like the app's, and eight of them plus the two servers and the outbox worker
- * pass Postgres' 100 connections (ENG-8036, ENG-8037). The runner and every worker load this file before a spec
+ * Each Playwright worker seeds fixtures through its own Prisma client. CI caps the three apps and
+ * the outbox worker at eight connections per pool. Cap each Playwright worker at four to stay within
+ * the Postgres budget (ENG-8036, ENG-8037). The runner and every worker load this file before a spec
  * imports @formbricks/database, and the workers inherit the runner's environment. The budget is in
  * scripts/e2e-database-pool.ts.
  */

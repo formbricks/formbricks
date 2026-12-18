@@ -170,6 +170,13 @@ export const createCacheKey = {
       makeCacheKey("survey_import", userId, "idempotency", keyHash),
   },
 
+  // Historical feedback import (ENG-7975): where a background import job stopped (its response cursor and
+  // running totals), keyed by the job's id so a retried or handed-over job continues from there. Not a
+  // cache: it expires a day after the last page and is deleted once the import finishes.
+  feedbackSource: {
+    importProgress: (jobId: string): CacheKey => makeCacheKey("feedback_source_import", jobId, "progress"),
+  },
+
   // Custom keys with validation
   custom: (namespace: CustomCacheNamespace, identifier: string, subResource?: string): CacheKey => {
     return subResource !== undefined

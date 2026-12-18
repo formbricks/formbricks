@@ -130,13 +130,14 @@ describe("sign-in failure budget (SEC-18)", () => {
   test("locks an unverified account with the right password out at the same attempt as a wrong password", async () => {
     const lockoutAttempt = async (returned: unknown): Promise<number> => {
       let held = 0;
-      vi.mocked(reserveRateLimitUsage).mockImplementation(async () => {
-        if (held >= budget.allowedPerInterval) throw new TooManyRequestsError("limit");
+      vi.mocked(reserveRateLimitUsage).mockImplementation(() => {
+        if (held >= budget.allowedPerInterval) return Promise.reject(new TooManyRequestsError("limit"));
         held += 1;
-        return reservation;
+        return Promise.resolve(reservation);
       });
-      vi.mocked(settleRateLimitUsage).mockImplementation(async () => {
+      vi.mocked(settleRateLimitUsage).mockImplementation(() => {
         held -= 1;
+        return Promise.resolve();
       });
       for (let attempt = 1; attempt <= 2 * budget.allowedPerInterval; attempt += 1) {
         try {

@@ -24,6 +24,7 @@ export {
   upsertRecurringTestLogJobSchedule,
 } from "./queue";
 export { processAttachmentExportJob } from "./processors/attachment-export";
+export { processFeedbackSourceImportJob } from "./processors/feedback-source-import";
 export { processResponsePipelineJob } from "./processors/response-pipeline";
 export { processTestLogJob } from "./processors/test-log";
 export { processWebhookDeliveryJob } from "./processors/webhook-delivery";
@@ -44,6 +45,7 @@ export {
   ZCreativeStatsFlushJobData,
   ZDataRetentionSweepJobData,
   ZDeletionCleanupDrainJobData,
+  ZFeedbackSourceImportJobData,
   ZGlobalScopeJobData,
   ZResponsePipelineEvent,
   ZResponsePipelineJobData,
@@ -64,6 +66,7 @@ export type {
   TCreativeStatsFlushJobData,
   TDataRetentionSweepJobData,
   TDeletionCleanupDrainJobData,
+  TFeedbackSourceImportJobData,
   TGlobalScopeJobData,
   TResponsePipelineEvent,
   TResponsePipelineJobData,
