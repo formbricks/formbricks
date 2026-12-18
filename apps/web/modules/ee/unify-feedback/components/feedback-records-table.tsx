@@ -28,7 +28,8 @@ import { useTableColumnState } from "@/modules/ui/components/table-toolbar/hooks
 import { useTableUrlState } from "@/modules/ui/components/table-toolbar/hooks/use-table-url-state";
 import { buildColumnSettings } from "@/modules/ui/components/table-toolbar/lib/column-settings";
 import { feedbackRecordKeys, useFeedbackRecords } from "../hooks/use-feedback-records";
-import { deleteFeedbackRecord, lookupFeedbackRecordContacts } from "../lib/api-client";
+import { lookupFeedbackRecordContacts } from "../lib/api-client";
+import { deleteFeedbackRecordsInBatches } from "../lib/bulk-delete";
 import {
   DEFAULT_RECORD_SORT,
   RECORD_SORT_VALUES,
@@ -193,30 +194,17 @@ export const FeedbackRecordsTable = ({
   const handleBulkDelete = async () => {
     if (selectedIds.length === 0 || !canDeleteRecords) return;
     setIsDeleting(true);
-    const CHUNK_SIZE = 5;
-    const failedIds: string[] = [];
     try {
-      for (let i = 0; i < selectedIds.length; i += CHUNK_SIZE) {
-        const chunk = selectedIds.slice(i, i + CHUNK_SIZE);
-        const results = await Promise.all(
-          chunk.map(async (recordId) => ({
-            recordId,
-            deleted: await deleteFeedbackRecord(recordId, workspaceId).then(
-              () => true,
-              () => false
-            ),
-          }))
-        );
-        results.forEach(({ recordId, deleted }) => {
-          if (!deleted) failedIds.push(recordId);
-        });
-      }
+      const {
+        deletedIds,
+        failedIds,
+        error: deleteError,
+      } = await deleteFeedbackRecordsInBatches(workspaceId, selectedIds);
 
-      const succeeded = selectedIds.filter((id) => !failedIds.includes(id));
-      if (succeeded.length > 0) {
+      if (deletedIds.length > 0) {
         setRowSelection((prev) => {
           const next = { ...prev };
-          succeeded.forEach((id) => delete next[id]);
+          deletedIds.forEach((id) => delete next[id]);
           return next;
         });
         await queryClient.invalidateQueries({ queryKey: feedbackRecordKeys.all });
@@ -224,14 +212,16 @@ export const FeedbackRecordsTable = ({
 
       if (failedIds.length === 0) {
         toast.success(
-          t("workspace.unify.feedback_records_deleted_successfully", { count: succeeded.length })
+          t("workspace.unify.feedback_records_deleted_successfully", { count: deletedIds.length })
         );
-      } else if (succeeded.length === 0) {
-        toast.error(t("workspace.unify.failed_to_delete_feedback_records"));
+      } else if (deletedIds.length === 0) {
+        toast.error(
+          getV3ApiErrorMessage(deleteError, t("workspace.unify.failed_to_delete_feedback_records"))
+        );
       } else {
         toast.error(
           t("workspace.unify.feedback_records_partially_deleted", {
-            succeeded: succeeded.length,
+            succeeded: deletedIds.length,
             total: selectedIds.length,
           })
         );
