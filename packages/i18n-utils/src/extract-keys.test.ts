@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { extractKeysFromContent, stripComments } from "./extract-keys";
 
 describe("stripComments", () => {
@@ -193,18 +193,32 @@ describe("stripComments", () => {
 
 describe("extractKeysFromContent", () => {
   test("runs in linear time on unclosed i18nKey blocks", () => {
-    // Compare growth, not a fixed budget: coverage instrumentation and shared CI runners slow every
-    // run alike. Quadrupling the input costs ~4x when linear and ~16x when quadratic.
-    const timeFor = (repeats: number): number => {
-      const hostile = "i18nKey={{a".repeat(repeats);
-      const started = performance.now();
+    // Counts the characters the block scan's `indexOf` walks rather than timing it, so a slow or
+    // instrumented runner cannot fail it (CODING_STANDARDS.md, Testing Guidelines). A linear scan walks
+    // the input about once; a quadratic one walks to the end again from every unclosed block.
+    const hostile = "i18nKey={{a".repeat(20_000);
+    const nativeIndexOf = Object.getOwnPropertyDescriptor(String.prototype, "indexOf")?.value as (
+      this: string,
+      search: string,
+      position?: number
+    ) => number;
+    let scanned = 0;
+    const spy = vi.spyOn(String.prototype, "indexOf").mockImplementation(function (
+      this: string,
+      search: string,
+      position?: number
+    ) {
+      const from = Math.min(Math.max(position ?? 0, 0), this.length);
+      const found = nativeIndexOf.call(this, search, from);
+      scanned += (found === -1 ? this.length : found) - from;
+      return found;
+    });
+    try {
       expect(extractKeysFromContent(hostile)).toEqual([]);
-      return performance.now() - started;
-    };
-    timeFor(25_000); // warm up the JIT so the first measured run isn't inflated
-    const small = timeFor(50_000);
-    const large = timeFor(200_000);
-    expect(large / Math.max(small, 1)).toBeLessThan(10);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(scanned).toBeLessThanOrEqual(hostile.length * 2);
   });
 
   test('extracts keys from t("key") pattern with double quotes', () => {
