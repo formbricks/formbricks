@@ -1080,8 +1080,10 @@ describe("patchV3Survey", () => {
       });
     }
 
-    const writes = vi.mocked(prisma.survey.update).mock.calls.map((call) => call[0].data.startLogic);
-    expect(writes).toEqual([[rule], Prisma.DbNull]);
+    const writes = vi.mocked(prisma.survey.update).mock.calls;
+    expect(writes).toHaveLength(2);
+    expect(writes[0][0].data.startLogic).toEqual([rule]);
+    expect(writes[1][0].data.startLogic).toEqual(Prisma.DbNull);
   });
 
   test("rejects setting a non-draft status on an app survey with no triggers", async () => {
@@ -1723,8 +1725,10 @@ describe("patchV3Survey", () => {
           { requestId: "req_app_patch_sc3", organizationId: "org_1" }
         );
 
-        const writes = vi.mocked(prisma.survey.update).mock.calls.map(([args]) => args.data.showConditions);
-        expect(writes).toEqual([onPricing, Prisma.DbNull]);
+        const writes = vi.mocked(prisma.survey.update).mock.calls;
+        expect(writes).toHaveLength(2);
+        expect(writes[0][0].data.showConditions).toEqual(onPricing);
+        expect(writes[1][0].data.showConditions).toEqual(Prisma.DbNull);
       });
 
       test("an explicit null clears a draft that holds only an unfinished row", async () => {
