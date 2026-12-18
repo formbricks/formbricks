@@ -127,6 +127,62 @@ export const checkGlobals = (scope: object, platform: unknown): TCheckResult => 
 };
 
 // ---------------------------------------------------------------------------------------------------
+// The `start` message (ENG-1287): the device's preferred languages, raw BCP-47 tags.
+// ---------------------------------------------------------------------------------------------------
+
+/** The canonical spelling of `tag`, or `null` when `Intl` rejects it. */
+const canonicalTag = (tag: string): string | null => {
+  try {
+    return Intl.getCanonicalLocales(tag)[0];
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * `start.preferredLanguages` is optional: a shell leaves it out when it has no languages, so an empty
+ * list fails. When it is there, it must be a list of BCP-47 tags `Intl` accepts, each once (`en-us` and
+ * `en-US` are the same tag).
+ */
+export const checkPreferredLanguages = (start: Record<string, unknown>): TCheckResult => {
+  const check = "start.preferredLanguages";
+  if (!("preferredLanguages" in start)) return pass(check, "start has no preferredLanguages");
+
+  const languages = start.preferredLanguages;
+  if (!Array.isArray(languages)) {
+    return fail(check, "start.preferredLanguages must be an array of language tags, or left out", {
+      type: typeof languages,
+    });
+  }
+  if (languages.length === 0) {
+    return fail(check, "start.preferredLanguages is empty; leave the field out when there are no languages");
+  }
+  const entries: readonly unknown[] = languages;
+  const canonical: string[] = [];
+  const invalid: unknown[] = [];
+  for (const tag of entries) {
+    const canonicalSpelling = typeof tag === "string" && tag !== "" ? canonicalTag(tag) : null;
+    if (canonicalSpelling === null) invalid.push(tag);
+    else canonical.push(canonicalSpelling);
+  }
+  if (invalid.length > 0) {
+    return fail(check, "Every entry of start.preferredLanguages must be a BCP-47 tag Intl accepts", {
+      invalid,
+    });
+  }
+  const duplicates = canonical.filter((tag, index) => canonical.indexOf(tag) !== index);
+  if (duplicates.length > 0) {
+    return fail(
+      check,
+      `start.preferredLanguages lists ${[...new Set(duplicates)].join(", ")} more than once`
+    );
+  }
+  return pass(check, "start.preferredLanguages is a list of distinct BCP-47 tags", {
+    count: languages.length,
+  });
+};
+
+// ---------------------------------------------------------------------------------------------------
 // HTTP (ENG-7623 #5, spec section 5 "Origin check").
 // ---------------------------------------------------------------------------------------------------
 
