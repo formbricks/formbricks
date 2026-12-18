@@ -44,16 +44,14 @@ beforeEach(() => {
     widgets: [{ chart: { feedbackDirectoryId: READABLE } }, { chart: { feedbackDirectoryId: UNREADABLE } }],
   } as never);
   // Only the unreadable dataset has the key.
-  vi.mocked(getDatasetFieldMatcher).mockImplementation(
-    async ({ datasetId }) =>
-      () =>
-        datasetId === UNREADABLE
+  vi.mocked(getDatasetFieldMatcher).mockImplementation(({ datasetId }) =>
+    Promise.resolve(() => datasetId === UNREADABLE)
   );
 });
 
 describe("findUnknownEmbeddedFilterFields", () => {
   test("reads the dashboard within the caller's workspace, never by its id alone", async () => {
-    await find(async () => true);
+    await find(() => Promise.resolve(true));
 
     expect(prisma.dashboard.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: DASHBOARD_ID, workspaceId: WORKSPACE_ID } })
@@ -62,9 +60,9 @@ describe("findUnknownEmbeddedFilterFields", () => {
 
   test("never reads the keys of a dataset the caller may not read, and checks readability first", async () => {
     const order: string[] = [];
-    const issues = await find(async (datasetId) => {
+    const issues = await find((datasetId) => {
       order.push(`authorize:${datasetId}`);
-      return datasetId === READABLE;
+      return Promise.resolve(datasetId === READABLE);
     });
 
     expect(getDatasetFieldMatcher).toHaveBeenCalledTimes(1);
@@ -77,7 +75,7 @@ describe("findUnknownEmbeddedFilterFields", () => {
   });
 
   test("accepts a key a readable dataset has", async () => {
-    expect(await find(async () => true)).toEqual([]);
+    expect(await find(() => Promise.resolve(true))).toEqual([]);
   });
 
   test("asks nothing for a key already saved on the dashboard", async () => {
@@ -85,7 +83,7 @@ describe("findUnknownEmbeddedFilterFields", () => {
       filters: [{ ...embeddedFilter, values: ["Pro"] }],
       widgets: [{ chart: { feedbackDirectoryId: UNREADABLE } }],
     } as never);
-    const canReadDataset = vi.fn(async () => false);
+    const canReadDataset = vi.fn(() => Promise.resolve(false));
 
     expect(await find(canReadDataset)).toEqual([]);
     expect(canReadDataset).not.toHaveBeenCalled();
@@ -101,11 +99,11 @@ describe("findUnknownEmbeddedFilterFields: number comparisons", () => {
       filters,
       access,
       actor,
-      canReadDataset: async () => true,
+      canReadDataset: () => Promise.resolve(true),
     });
 
   beforeEach(() => {
-    vi.mocked(getDatasetFieldMatcher).mockImplementation(async () => () => true);
+    vi.mocked(getDatasetFieldMatcher).mockResolvedValue(() => true);
     vi.mocked(getNumericEmbeddedFields).mockResolvedValue(new Set());
   });
 

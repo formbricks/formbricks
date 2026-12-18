@@ -2,7 +2,7 @@
 
 import { CodeIcon, ImageIcon, PaintBucketIcon, PaletteIcon, SparklesIcon, SquareIcon } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
-import type { UseFormReturn } from "react-hook-form";
+import { type UseFormReturn, useWatch } from "react-hook-form";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import type { TStylingColorKey } from "@formbricks/types/dark-palette";
@@ -82,7 +82,9 @@ export const StylingPanels = (props: Readonly<StylingPanelsProps>) => {
   const { t } = useTranslation();
   const [confirmSuggestColorsOpen, setConfirmSuggestColorsOpen] = useState(false);
   const form = props.form as unknown as TStylingForm;
-  const styling = form.watch();
+  // useWatch, not watch(): the React Compiler caches a watch() call on a form passed in as a prop.
+  // useWatch types its whole-form value as deep-partial; it holds the form's full values, as watch() did.
+  const styling = useWatch({ control: form.control }) as TWorkspaceStyling | TSurveyStyling;
   const card = getCardSummary(styling as TWorkspaceStyling);
   const background = getBackgroundSummary(styling as TWorkspaceStyling);
   const isKit = props.mode === "kit";

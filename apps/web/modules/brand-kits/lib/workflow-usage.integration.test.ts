@@ -25,7 +25,7 @@ vi.mock("./kit-storage", async (importOriginal) => ({
 // which runs in the delete's transaction after the steps moved.
 vi.mock("@formbricks/storage", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@formbricks/storage")>()),
-  getFileStream: vi.fn(async () => ({ ok: false, error: { code: "file_not_found_error" } })),
+  getFileStream: vi.fn(() => Promise.resolve({ ok: false, error: { code: "file_not_found_error" } })),
 }));
 
 /**

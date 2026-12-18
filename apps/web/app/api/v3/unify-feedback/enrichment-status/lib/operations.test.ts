@@ -22,15 +22,15 @@ const { cacheStore, cacheDown } = vi.hoisted(() => ({
 
 vi.mock("@/lib/cache", () => ({
   cache: {
-    get: vi.fn(async (key: string) => {
-      if (cacheDown.value) return { ok: false, error: { code: "redis_connection_error" } };
+    get: vi.fn((key: string) => {
+      if (cacheDown.value) return Promise.resolve({ ok: false, error: { code: "redis_connection_error" } });
       const entry = cacheStore.get(key);
-      if (!entry || entry.expiresAt <= Date.now()) return { ok: true, data: null };
-      return { ok: true, data: entry.value };
+      if (!entry || entry.expiresAt <= Date.now()) return Promise.resolve({ ok: true, data: null });
+      return Promise.resolve({ ok: true, data: entry.value });
     }),
-    set: vi.fn(async (key: string, value: unknown, ttlMs: number) => {
+    set: vi.fn((key: string, value: unknown, ttlMs: number) => {
       cacheStore.set(key, { value, expiresAt: Date.now() + ttlMs });
-      return { ok: true, data: undefined };
+      return Promise.resolve({ ok: true, data: undefined });
     }),
   },
 }));
@@ -85,10 +85,12 @@ describe("getV3EnrichmentStatus", () => {
       { id: "frd-1" },
       { id: "frd-2" },
     ] as Awaited<ReturnType<typeof getFeedbackDirectoriesByWorkspaceId>>);
-    vi.mocked(getEnrichmentStatus).mockImplementation(async (tenantId: string) => ({
-      data: hubStatus(tenantId, 40),
-      error: null,
-    }));
+    vi.mocked(getEnrichmentStatus).mockImplementation((tenantId: string) =>
+      Promise.resolve({
+        data: hubStatus(tenantId, 40),
+        error: null,
+      })
+    );
 
     const response = await getV3EnrichmentStatus(base);
 
@@ -127,10 +129,12 @@ describe("getV3EnrichmentStatus", () => {
       { id: "frd-1" },
       { id: "frd-2" },
     ] as Awaited<ReturnType<typeof getFeedbackDirectoriesByWorkspaceId>>);
-    vi.mocked(getEnrichmentStatus).mockImplementation(async (tenantId: string) =>
-      tenantId === "frd-1"
-        ? { data: hubStatus(tenantId, 25), error: null }
-        : { data: null, error: { ...NO_CONFIG_ERROR } }
+    vi.mocked(getEnrichmentStatus).mockImplementation((tenantId: string) =>
+      Promise.resolve(
+        tenantId === "frd-1"
+          ? { data: hubStatus(tenantId, 25), error: null }
+          : { data: null, error: { ...NO_CONFIG_ERROR } }
+      )
     );
 
     const response = await getV3EnrichmentStatus(base);
@@ -169,10 +173,12 @@ describe("getV3EnrichmentStatus", () => {
 
     test("answers a second call within the TTL without reaching the Hub, and recounts after it", async () => {
       oneDirectory();
-      vi.mocked(getEnrichmentStatus).mockImplementation(async (tenantId: string) => ({
-        data: hubStatus(tenantId, 40),
-        error: null,
-      }));
+      vi.mocked(getEnrichmentStatus).mockImplementation((tenantId: string) =>
+        Promise.resolve({
+          data: hubStatus(tenantId, 40),
+          error: null,
+        })
+      );
 
       await expect(readBody(await getV3EnrichmentStatus(base))).resolves.toEqual(expected);
       vi.advanceTimersByTime(ENRICHMENT_STATUS_CACHE_TTL_MS - 1);
@@ -245,10 +251,12 @@ describe("getV3EnrichmentStatus", () => {
         { id: "frd-1" },
         { id: "frd-2" },
       ] as Awaited<ReturnType<typeof getFeedbackDirectoriesByWorkspaceId>>);
-      vi.mocked(getEnrichmentStatus).mockImplementation(async (tenantId: string) =>
-        tenantId === "frd-1"
-          ? { data: hubStatus(tenantId, 40), error: null }
-          : { data: null, error: { ...NO_CONFIG_ERROR } }
+      vi.mocked(getEnrichmentStatus).mockImplementation((tenantId: string) =>
+        Promise.resolve(
+          tenantId === "frd-1"
+            ? { data: hubStatus(tenantId, 40), error: null }
+            : { data: null, error: { ...NO_CONFIG_ERROR } }
+        )
       );
 
       await expect(readBody(await getV3EnrichmentStatus(base))).resolves.toEqual(expected);

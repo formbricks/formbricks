@@ -117,15 +117,14 @@ describe("excelExportFromBook", () => {
     ]);
 
     expect(bytes.byteLength).toBeLessThan(2 * 1024 * 1024);
-    try {
-      read(bytes);
-      expect.unreachable();
-    } catch (error) {
-      expect((error as SurveyImportInputError).invalidParams[0]).toMatchObject({
-        code: "document_limit_exceeded",
-        identifier: "text_size",
-      });
-    }
+    expect(() => read(bytes)).toThrow(
+      expect.objectContaining({
+        constructor: SurveyImportInputError,
+        invalidParams: [
+          expect.objectContaining({ code: "document_limit_exceeded", identifier: "text_size" }),
+        ],
+      })
+    );
   });
 
   test("tells a workbook that is not an Excel export of a survey apart", () => {
