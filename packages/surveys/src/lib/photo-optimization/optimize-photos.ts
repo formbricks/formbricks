@@ -1,13 +1,16 @@
-import type { TAllowedFileExtension } from "@formbricks/types/storage";
-import { isFileTypeAllowed } from "@/lib/utils";
+import {
+  PHOTO_MAX_LONG_EDGE,
+  PHOTO_MAX_MEGAPIXELS,
+  PHOTO_MAX_PIXELS,
+  PHOTO_MAX_SOURCE_BYTES,
+  PHOTO_MAX_SOURCE_MB,
+  type TAllowedFileExtension,
+} from "@formbricks/types/storage";
+import { getFileExtension, isFileTypeAllowed } from "@/lib/utils";
 import { readImageSize } from "./image-header";
 
-// The size profile (ENG-8295): fixed in code, no editor or API setting.
-export const PHOTO_MAX_LONG_EDGE = 2560;
+// The rest of the size profile (ENG-8295); the long edge and the limits are in @formbricks/types/storage.
 export const PHOTO_JPEG_QUALITY = 0.9;
-// The limits (ENG-8304): past either, decoding can run a phone out of memory, so the original goes up.
-export const PHOTO_MAX_SOURCE_BYTES = 32 * 1024 * 1024;
-export const PHOTO_MAX_PIXELS = 64_000_000;
 export const PHOTO_TIMEOUT_MS = 10_000;
 // Enough for the JPEG Exif and frame headers or the HEIC `meta` box, which come before the pixels.
 const HEADER_BYTES = 512 * 1024;
@@ -41,17 +44,13 @@ const JPEG_EXTENSIONS = new Set(["jpg", "jpeg"]);
 // Turned into JPEG, so only where the question takes JPEG files. HEIF is not an allowed upload type.
 const CONVERTIBLE_EXTENSIONS = new Set(["heic", "webp"]);
 
-const extensionOf = (name: string): string => {
-  const dot = name.lastIndexOf(".");
-  return dot === -1 ? "" : name.slice(dot + 1).toLowerCase();
-};
-
 /**
  * The name the optimized photo uploads under. A JPEG keeps its own name. Anything else becomes `.jpg`,
  * or `.jpeg` when the question takes only that spelling, so the server's extension check still passes.
  */
 const outputName = (name: string, allowed?: readonly TAllowedFileExtension[]): string | null => {
-  const extension = extensionOf(name);
+  const extension = getFileExtension(name);
+  if (!extension) return null;
   if (JPEG_EXTENSIONS.has(extension)) return name;
   if (!CONVERTIBLE_EXTENSIONS.has(extension)) return null;
   const jpgAllowed = isFileTypeAllowed("photo.jpg", allowed);
@@ -133,10 +132,12 @@ const optimizeOne = async (
   name: string,
   run: (request: TShrinkRequest) => Promise<TRunOutcome>
 ): Promise<File> => {
-  if (file.size > PHOTO_MAX_SOURCE_BYTES) return skip(file, "larger than 32 MB");
+  if (file.size > PHOTO_MAX_SOURCE_BYTES) return skip(file, `larger than ${PHOTO_MAX_SOURCE_MB} MB`);
   const size = readImageSize(new Uint8Array(await file.slice(0, HEADER_BYTES).arrayBuffer()));
   if (!size) return skip(file, "image header unreadable");
-  if (size.width * size.height > PHOTO_MAX_PIXELS) return skip(file, "more than 64 megapixels");
+  if (size.width * size.height > PHOTO_MAX_PIXELS) {
+    return skip(file, `more than ${PHOTO_MAX_MEGAPIXELS} megapixels`);
+  }
 
   // Never scale up: a photo already within the long edge is re-encoded at its own size.
   const scale = Math.min(1, PHOTO_MAX_LONG_EDGE / Math.max(size.width, size.height));

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { toast } from "react-hot-toast";
 import { Trans, useTranslation } from "react-i18next";
+import { PHOTO_MAX_MEGAPIXELS, PHOTO_MAX_SOURCE_MB } from "@formbricks/types/storage";
 import type {
   TSurveyCesElement,
   TSurveyCsatElement,
@@ -161,7 +162,10 @@ export const FileUploadSettings = ({
         onToggle={(checked: boolean) => updateElement(elementIdx, { optimizePhotos: checked })}
         htmlId={`optimizePhotos-${element.id}`}
         title={t("workspace.surveys.edit.optimize_photos")}
-        description={t("workspace.surveys.edit.optimize_photos_description")}
+        description={t("workspace.surveys.edit.optimize_photos_description", {
+          maxMegapixels: PHOTO_MAX_MEGAPIXELS,
+          maxMegabytes: PHOTO_MAX_SOURCE_MB,
+        })}
         customContainerClass="p-0"
       />
 

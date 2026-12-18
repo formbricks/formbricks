@@ -307,7 +307,7 @@ export const mimeTypes: Record<string, string> = {
 export const getMimeType = (extension: TAllowedFileExtension): string => mimeTypes[extension];
 
 /** A file name's last extension, lowercase, or null when it has none: the storage API's rule. */
-const getFileExtension = (fileName: string): string | null => {
+export const getFileExtension = (fileName: string): string | null => {
   const extension = fileName.split(".").pop()?.toLowerCase();
   if (!extension || extension === fileName.toLowerCase()) return null;
   return extension;
