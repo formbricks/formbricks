@@ -15,9 +15,10 @@ interface SignatureResponseProps {
   responseId?: string;
 }
 
-// The signature is always a 900x300 PNG, so the 3:1 box never crops it.
-const THUMBNAIL_SIZE = { width: 96, height: 32 };
-const FULL_SIZE = { width: 900, height: 300 };
+// New signatures are 900x450 PNGs; ones stored before ENG-7076 are 900x300. `object-contain` fits both
+// into the 2:1 box without cropping.
+const THUMBNAIL_SIZE = { width: 64, height: 32 };
+const FULL_SIZE = { width: 900, height: 450 };
 
 export const SignatureResponse = ({ value, variant, responseId }: Readonly<SignatureResponseProps>) => {
   const { t } = useTranslation();
@@ -44,7 +45,7 @@ export const SignatureResponse = ({ value, variant, responseId }: Readonly<Signa
       unoptimized
       className={cn(
         "rounded-md border border-slate-200 bg-white object-contain",
-        variant === "thumbnail" ? "h-8 w-24" : "aspect-[3/1] h-auto w-full"
+        variant === "thumbnail" ? "h-8 w-16" : "aspect-[2/1] h-auto w-full"
       )}
     />
   );

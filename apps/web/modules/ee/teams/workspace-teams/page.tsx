@@ -1,6 +1,9 @@
+import { notFound } from "next/navigation";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
+import { getHiddenSettingsItems } from "@/app/(app)/workspaces/[workspaceId]/lib/settings-sections";
 import { getTranslate } from "@/lingodotdev/server";
 import { AccessView } from "@/modules/ee/teams/workspace-teams/components/access-view";
+import { getFeatureAccessMap } from "@/modules/entitlements/lib/feature-access";
 import { PageContentWrapper } from "@/modules/ui/components/page-content-wrapper";
 import { PageHeader } from "@/modules/ui/components/page-header";
 import { getWorkspaceAuth } from "@/modules/workspaces/lib/utils";
@@ -11,6 +14,8 @@ export const WorkspaceTeams = async (props: { readonly params: Promise<{ workspa
   const params = await props.params;
 
   const { workspace } = await getWorkspaceAuth(params.workspaceId);
+  const featureAccess = await getFeatureAccessMap(workspace.organizationId);
+  if (getHiddenSettingsItems(featureAccess).teams) notFound();
 
   const teams = await getTeamsByWorkspaceId(workspace.id);
 

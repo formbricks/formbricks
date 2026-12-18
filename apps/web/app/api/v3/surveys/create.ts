@@ -54,6 +54,8 @@ export type TV3SurveyCreateOptions = {
    * of the external-URL gate; CTA buttons and ending links stay gated.
    */
   skipRichTextLinkPermissionCheck?: boolean;
+  /** Only the internal import routes accept unfinished translations on draft creation. */
+  importDraft?: boolean;
   surveyCreateInputOverrides?: Partial<TSurveyCreateInput>;
   /** Filled with the custom CSS warnings when the create processed custom CSS. */
   report?: TV3SurveyWriteReport;
@@ -299,6 +301,7 @@ async function toV3SurveyCreateEmbeddedFields(
 }
 
 export async function executeV3SurveyCreate(params: {
+  importDraft?: boolean;
   input: TV3CreateSurveyBody;
   authentication: TV3Authentication;
   languageRequests: TV3SurveyLanguageRequest[];
@@ -389,7 +392,9 @@ export async function executeV3SurveyCreate(params: {
   // fails with a typed error the route can answer 422. `createSurvey` validates this
   // same input again; catching its `ValidationError` instead would be wrong, because it also throws
   // one from post-commit work where the survey row already exists. See V3SurveyInputValidationError.
-  const createInputInvalidParams = getV3SurveyCreateInputInvalidParams(surveyCreateInput);
+  const createInputInvalidParams = getV3SurveyCreateInputInvalidParams(surveyCreateInput, {
+    importDraft: params.importDraft,
+  });
   if (createInputInvalidParams.length > 0) {
     throw new V3SurveyInputValidationError(createInputInvalidParams);
   }
@@ -405,6 +410,7 @@ export async function executeV3SurveyCreate(params: {
   try {
     survey = await createSurvey(input.workspaceId, surveyCreateInput, {
       creationFacts,
+      importDraft: params.importDraft,
       privateSegmentFilters,
       customCss,
       targetingActor,
@@ -474,6 +480,7 @@ export async function createV3Survey(
     organizationId,
     requestId,
     surveyCreateInputOverrides: options.surveyCreateInputOverrides,
+    importDraft: options.importDraft,
     customCss: customCss.stored,
     ...(options.transaction ? { transaction: options.transaction } : {}),
   });

@@ -123,6 +123,40 @@ describe("getSchemaIssues", () => {
     expect(getSchemaIssues(survey, t, "en-US")).toEqual([]);
   });
 
+  // ENG-7539 (CodeRabbit 4928619133): the editor holds a locked rule without the surveys it can't see; Save
+  // and Publish must not flag it, as the server puts them back.
+  test("finds nothing in a locked targeting rule that holds no survey the editor sees", () => {
+    const lockedRule = {
+      id: "clf01234567890123456789012",
+      connector: null,
+      resource: {
+        id: "clf11234567890123456789012",
+        root: { type: "surveyInteraction" },
+        qualifier: { operator: "haveCompleted" },
+        value: {
+          surveyScope: "specific",
+          surveyIds: [],
+          within: { amount: 30, unit: "days" },
+          hiddenSurveyCount: 1,
+        },
+      },
+    };
+    const survey = buildSurvey([block([openText({ default: "Name?", de: "Name?" })])], {
+      segment: {
+        id: "clsegment0000000000000001",
+        title: "cl9dsxhzt0000qz0h5z6z6z61",
+        description: null,
+        isPrivate: true,
+        filters: [lockedRule],
+        workspaceId: "cl9dsxhzt0000qz0h5z6z6z62",
+        surveys: [],
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+    });
+    expect(getSchemaIssues(survey, t, "en-US")).toEqual([]);
+  });
+
   test("puts an empty question on its headline, with where it is and what to do", () => {
     const survey = buildSurvey([block([openText({ default: "", de: "Name?" })])]);
 

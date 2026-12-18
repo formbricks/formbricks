@@ -4,6 +4,7 @@ import { WorkspaceTeam } from "@formbricks/database/prisma";
 import { Result, err, ok } from "@formbricks/types/error-handlers";
 import { runPostCommitProjection } from "@/lib/authzed/projection-boundary";
 import { reconcileTeamWorkspaceRelationships } from "@/lib/authzed/team-workspace";
+import { deleteTeamDashboardLimitsInWorkspaces } from "@/lib/teams/team-dashboard-limits";
 import { getWorkspaceTeamsQuery } from "@/modules/api/v2/organizations/[organizationId]/workspace-teams/lib/utils";
 import {
   TGetWorkspaceTeamsFilter,
@@ -12,7 +13,6 @@ import {
 } from "@/modules/api/v2/organizations/[organizationId]/workspace-teams/types/workspace-teams";
 import { ApiErrorResponseV2 } from "@/modules/api/v2/types/api-error";
 import { ApiResponseWithMeta } from "@/modules/api/v2/types/api-success";
-import { deleteTeamDashboardLimitsInWorkspaces } from "@/modules/ee/dashboard-access/lib/team-dashboard-limits";
 
 export const getWorkspaceTeams = async (
   organizationId: string,

@@ -4,10 +4,29 @@ import {
   EXPORT_COLUMN_NAMES,
   QUESTION_CODE_MAX_LENGTH,
   SPSS_RESERVED_WORDS,
+  textStart,
   validateAnswerCodeFormat,
   validateQuestionCodeFormat,
   validateSurveyCodes,
 } from "./codes";
+
+describe("textStart", () => {
+  test("strips tags and cuts a long text with an ellipsis", () => {
+    expect(textStart("<p>How often do you</p> <b>visit</b>?")).toBe("How often do you visit ?");
+    expect(textStart("How satisfied were you with the following?")).toBe("How satisfied were you w…");
+  });
+
+  test("keeps a lone < as text: a tag ends at the next <, not the next >", () => {
+    // The previous matcher (`<[^>]*>`) read "< b <i>" as one tag and lost "< b".
+    expect(textStart("a < b <i>c</i>")).toBe("a < b c");
+  });
+
+  test("stays fast on a run of unclosed tags", () => {
+    const started = performance.now();
+    expect(textStart(`${"<".repeat(50_000)}x`)).toBe("<<<<<<<<<<<<<<<<<<<<<<<<…");
+    expect(performance.now() - started).toBeLessThan(50);
+  });
+});
 
 describe("validateQuestionCodeFormat", () => {
   test.each(["q1", "q", "adm01", "age_group", "a1_b2_c3", "a".repeat(QUESTION_CODE_MAX_LENGTH)])(
@@ -188,7 +207,28 @@ describe("validateSurveyCodes", () => {
       expect.objectContaining({
         kind: "clashes_question_id",
         clashesWith: "Q2",
-        message: 'Question code "q2" is already used by the Question ID of question "Q2".',
+        message: 'Question code "q2" is already used as the Question ID of Q2 ("Q2").',
+      }),
+    ]);
+  });
+
+  test("the Question ID clash names the other question by its code and the start of its headline", () => {
+    const issues = validateSurveyCodes({
+      blocks: [
+        block(
+          element("a", { code: "q1f" }),
+          element("Q1F", {
+            code: "q9",
+            headline: { default: "<p>How often do you <b>visit</b> our store?</p>" },
+          })
+        ),
+      ],
+    });
+    expect(issues).toEqual([
+      expect.objectContaining({
+        kind: "clashes_question_id",
+        message:
+          'Question code "q1f" is already used as the Question ID of q9 ("How often do you visit o…").',
       }),
     ]);
   });

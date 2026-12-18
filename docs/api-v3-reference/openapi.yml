@@ -12035,8 +12035,8 @@ paths:
         A segment's `surveys`, `activeSurveys` and `inactiveSurveys` only list surveys of the linked
         workspaces the caller can read, and only those the caller may see. The `surveyIds` of its
         survey-interaction filters follow the same rule, with one exception: they also keep, by id only, the
-        surveys of linked workspaces the caller can't read, since a shared segment can target them. Any other
-        survey id is taken out. Requires the Contacts entitlement (**403** without it). The cursor is bound to
+        surveys of linked workspaces the caller can't read that the caller may see, since a shared segment can
+        target them. Any other survey id is taken out, including a Restricted survey the caller may not see. Requires the Contacts entitlement (**403** without it). The cursor is bound to
         `sortBy` and `filter[title][contains]`; changing either while paging → **400** naming `cursor`. Unknown query
         parameters → **400**. `x-api-key` or a Bearer token.
       tags:
@@ -12193,7 +12193,7 @@ paths:
       operationId: getSegmentV3
       summary: Get a segment
       description: |
-        Returns one shared segment of the contact directory, with its filters and the surveys that use it, under the rules of the segment list: `surveys`, `activeSurveys` and `inactiveSurveys` only list surveys of the linked workspaces you can read that you may see, and the survey ids of its survey-interaction filters also keep, by id only, the surveys of linked workspaces you can't read. Read on any workspace linked to the directory. An unknown directory, one you can't reach, a segment that does not exist or belongs to another directory, and a survey's own private targeting segment all answer **403**. Requires the Contacts entitlement (**403** without it). Takes no query parameters: any query parameter answers **400**.
+        Returns one shared segment of the contact directory, with its filters and the surveys that use it, under the rules of the segment list: `surveys`, `activeSurveys` and `inactiveSurveys` only list surveys of the linked workspaces you can read that you may see, and the survey ids of its survey-interaction filters also keep, by id only, the surveys of linked workspaces you can't read that you may see. Read on any workspace linked to the directory. An unknown directory, one you can't reach, a segment that does not exist or belongs to another directory, and a survey's own private targeting segment all answer **403**. Requires the Contacts entitlement (**403** without it). Takes no query parameters: any query parameter answers **400**.
       tags:
         - V3 Segments
       parameters:
@@ -12272,7 +12272,7 @@ paths:
       description: |
         Changes a shared segment's title, description or filters (see `PatchSegmentRequest`). Every survey that uses the segment is targeted with the change. Write on any workspace linked to the directory; an unknown directory, one you can't write, a segment that does not exist or belongs to another directory, and a survey's own private targeting segment all answer **403**. So does a segment that targets a survey you can't write in a workspace you can write. Requires the Contacts entitlement (**403** without it). Counts against the per-workspace segment write limit the app applies (**429**).
 
-        A title another segment holds answers **409** `segment_title_taken`. Filters that refer back to the segment, or name an attribute key, segment or survey you can't use, answer **422**. Send `expectedUpdatedAt` to have the change refused with **409** `conflict` when the segment changed since your read; a survey connected to the segment, or its filters changed, while the request ran also answer **409** `conflict`. Each change, an empty one excepted, moves `updatedAt`.
+        A title another segment holds answers **409** `segment_title_taken`. Filters that refer back to the segment, or name an attribute key, segment or survey you can't use, answer **422**. A survey-interaction filter that names surveys you can't see (your read leaves them out) is locked: send it back as you read it to keep them, or leave it out to remove it with them; changing its operator, survey scope, time window or surveys answers **422**. One whose surveys are all hidden reads as a `specific` filter with no `surveyIds`; any other `specific` filter with no `surveyIds` answers **422**. Send `expectedUpdatedAt` to have the change refused with **409** `conflict` when the segment changed since your read; a survey connected to the segment, or its filters changed, while the request ran also answer **409** `conflict`. Each change, an empty one excepted, moves `updatedAt`.
       tags:
         - V3 Segments
       parameters:
@@ -17504,7 +17504,7 @@ components:
               $ref: '#/components/schemas/SegmentFilterValue'
           additionalProperties: false
         - title: SurveyInteractionFilter
-          description: Matches on how the contact interacted with surveys within a time window. `surveyIds` names the surveys of the listed workspace the caller may see, and surveys of other workspaces on the same contact directory (ids only); ids of other surveys the segment targets are left out.
+          description: Matches on how the contact interacted with surveys within a time window. `surveyIds` names the surveys of the listed workspace the caller may see, and surveys of other workspaces on the same contact directory that the caller may see (ids only); ids of other surveys the segment targets are left out.
           type: object
           required:
             - id
@@ -17617,6 +17617,7 @@ components:
       properties:
         filters:
           $ref: '#/components/schemas/SegmentFilters'
+          description: 'The survey''s own targeting filters. Naming a Restricted survey in a `surveyInteraction` filter''s `value.surveyIds` is deprecated: it is still accepted here, but the app no longer lets anyone add a Restricted survey to a segment, so don''t rely on it. A survey''s filters may always name the survey itself.'
       additionalProperties: false
     SurveySegmentTargeting:
       type: object

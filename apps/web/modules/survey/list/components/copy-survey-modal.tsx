@@ -200,7 +200,7 @@ export const CopySurveyModal = ({
     );
   } else {
     body = (
-      <form onSubmit={form.handleSubmit(onSubmit)} className="flex h-full w-full flex-col bg-white">
+      <form onSubmit={form.handleSubmit(onSubmit)} className="flex min-h-full w-full flex-col bg-white">
         <div className="mb-2 flex-1 space-y-2">
           <Label>{t("workspace.surveys.copy_survey_target_workspaces_label")}</Label>
           <Controller
@@ -216,8 +216,8 @@ export const CopySurveyModal = ({
             )}
           />
           {brandKitNotices.length > 0 && (
-            <Alert variant="info" size="small">
-              <AlertDescription>
+            <Alert variant="info">
+              <AlertDescription className="wrap-anywhere">
                 {brandKitNotices.map((notice) => (
                   <p key={notice}>{notice}</p>
                 ))}
@@ -253,9 +253,7 @@ export const CopySurveyModal = ({
           <DialogDescription>{t("workspace.surveys.copy_survey_description")}</DialogDescription>
         </DialogHeader>
 
-        <DialogBody unconstrained className="p-1">
-          {body}
-        </DialogBody>
+        <DialogBody className="m-0">{body}</DialogBody>
       </DialogContent>
     </Dialog>
   );

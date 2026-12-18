@@ -279,16 +279,20 @@ describe.skipIf(!LOCAL_FIXTURES)("document import, on local customer files", () 
   });
 });
 
-/** The draft's block holding the element with `id`, and its position. */
-const blockOf = (draft: TDraft, id: string) => {
-  const index = draft.blocks.findIndex((block) => block.elements.some((element) => element.id === id));
+/** The draft's block holding the element with question code `code`, and its position. */
+const blockOf = (draft: TDraft, code: string) => {
+  const index = draft.blocks.findIndex((block) => block.elements.some((element) => element.code === code));
   return { index, block: draft.blocks[index] };
 };
 
-const choiceIdsOf = (draft: TDraft, elementId: string, labels: string[]) => {
-  const element = draft.blocks
-    .flatMap((block) => block.elements)
-    .find((candidate) => candidate.id === elementId);
+const elementOf = (draft: TDraft, code: string) =>
+  draft.blocks.flatMap((block) => block.elements).find((candidate) => candidate.code === code);
+
+/** The Question ID of the element coded `code`: imports make IDs anew and put file labels in codes. */
+const idOf = (draft: TDraft, code: string) => elementOf(draft, code)?.id;
+
+const choiceIdsOf = (draft: TDraft, code: string, labels: string[]) => {
+  const element = elementOf(draft, code);
   const choices = (element?.choices ?? []) as { id: string; label: Record<string, string> }[];
   return labels.map((label) => choices.find((choice) => choice.label["en-US"] === label)?.id);
 };
@@ -310,32 +314,33 @@ describe("Sample_Survey_2's types", () => {
     const { payload, report } = await previewFixture("sample-survey-2.csv");
     const elements = payload.blocks.flatMap((block) => block.elements);
 
-    expect(elements.map((element) => [element.id, element.type])).toEqual([
-      ["01", "openText"],
-      ["02", "multipleChoiceSingle"],
-      ["03", "multipleChoiceSingle"],
-      ["04", "multipleChoiceMulti"],
-      ["06", "rating"],
-      ["07", "nps"],
-      ["08", "csat"],
-      ["09", "ces"],
-      ["10", "ranking"],
-      ["11", "matrix"],
-      ["12", "date"],
-      ["14", "fileUpload"],
-      ["15", "consent"],
+    // Labels 01, 02, … are no valid codes, so the questions get q1, q2, … (05 and 13 are skipped).
+    expect(elements.map((element) => [element.code, element.type])).toEqual([
+      ["q1", "openText"],
+      ["q2", "multipleChoiceSingle"],
+      ["q3", "multipleChoiceSingle"],
+      ["q4", "multipleChoiceMulti"],
+      ["q5", "rating"],
+      ["q6", "nps"],
+      ["q7", "csat"],
+      ["q8", "ces"],
+      ["q9", "ranking"],
+      ["q10", "matrix"],
+      ["q11", "date"],
+      ["q12", "fileUpload"],
+      ["q13", "consent"],
     ]);
-    const byId = new Map(elements.map((element) => [element.id, element]));
-    expect(byId.get("03")).toMatchObject({ displayType: "dropdown" });
-    expect(byId.get("06")).toMatchObject({
+    const byCode = new Map(elements.map((element) => [element.code, element]));
+    expect(byCode.get("q3")).toMatchObject({ displayType: "dropdown" });
+    expect(byCode.get("q5")).toMatchObject({
       scale: "star",
       range: 5,
       lowerLabel: { "en-US": "Poor" },
       upperLabel: { "en-US": "Excellent" },
     });
     // The text to agree to is the consent's checkbox, once.
-    expect(byId.get("15")).toMatchObject({ label: { "en-US": "I agree to the terms and conditions." } });
-    expect(byId.get("15")).not.toHaveProperty("subheader");
+    expect(byCode.get("q13")).toMatchObject({ label: { "en-US": "I agree to the terms and conditions." } });
+    expect(byCode.get("q13")).not.toHaveProperty("subheader");
     // Named by the ID the file gives them, the row they are on and what the row says, not by the
     // import's own key (ENG-7070, ENG-7429). A skipped question has no entry: its ID is read off its row.
     const skipped = report.issues.filter((issue) => issue.code === "question_skipped");
@@ -350,10 +355,10 @@ describe("routing becomes logic", () => {
     const { payload, report } = await previewFixture("library-visit.xlsx");
 
     // "IF answer is "In the city" or "In a nearby town" → Skip to Block 06"
-    const source = blockOf(payload, "03");
-    const target = blockOf(payload, "06");
+    const source = blockOf(payload, "q3");
+    const target = blockOf(payload, "q6");
     expect(conditionOf(source.block.logic![0])).toEqual([
-      ["03", "equalsOneOf", choiceIdsOf(payload, "03", ["In the city", "In a nearby town"])],
+      [idOf(payload, "q3"), "equalsOneOf", choiceIdsOf(payload, "q3", ["In the city", "In a nearby town"])],
     ]);
     expect(source.block.logic![0].actions[0].target).toBe(target.block.id);
 
@@ -368,17 +373,17 @@ describe("routing becomes logic", () => {
     const { payload } = await previewFixture("library-visit.xlsx");
 
     // "04": "Ask if coded "further away" in Block 03" — the plan names the option the file means.
-    const gated = blockOf(payload, "04");
+    const gated = blockOf(payload, "q4");
     const before = payload.blocks[gated.index - 1];
     expect(gated.block.elements).toHaveLength(1);
-    expect(before.elements.map((element) => element.id)).toEqual(["03"]);
+    expect(before.elements.map((element) => element.code)).toEqual(["q3"]);
     // The block's own skip comes first; past it, "04" is shown only to those who live further away.
     expect(before.logic?.map(conditionOf)).toEqual([
-      [["03", "equalsOneOf", choiceIdsOf(payload, "03", ["In the city", "In a nearby town"])]],
-      [["03", "equals", choiceIdsOf(payload, "03", ["Further away"])[0]]],
+      [[idOf(payload, "q3"), "equalsOneOf", choiceIdsOf(payload, "q3", ["In the city", "In a nearby town"])]],
+      [[idOf(payload, "q3"), "equals", choiceIdsOf(payload, "q3", ["Further away"])[0]]],
     ]);
     expect(before.logic?.map((rule) => rule.actions[0].target)).toEqual([
-      blockOf(payload, "06").block.id,
+      blockOf(payload, "q6").block.id,
       gated.block.id,
     ]);
     expect(before.logicFallback).toBe(payload.blocks[gated.index + 1].id);
@@ -386,27 +391,27 @@ describe("routing becomes logic", () => {
 
   test("a run of conditional questions is routed from the block before it, each condition read before the run", async () => {
     const { payload, report } = await previewFixture("site-audit-checklist.xlsx");
-    const vis04 = (labels: string[]) => choiceIdsOf(payload, "VIS04", labels);
+    const vis04 = (labels: string[]) => choiceIdsOf(payload, "vis04", labels);
 
     // ARR01 asks those who came by public transport, ARR02–ARR04 drivers; ARR04 only drivers for whom
     // the car park was not easy to use.
-    const run = ["ARR01", "ARR02", "ARR03", "ARR04"].map((id) => blockOf(payload, id));
+    const run = ["arr01", "arr02", "arr03", "arr04"].map((code) => blockOf(payload, code));
     expect(run.map(({ index }) => index)).toEqual([0, 1, 2, 3].map((step) => run[0].index + step));
     const before = payload.blocks[run[0].index - 1];
-    expect(before.elements.map((element) => element.id)).toEqual([
-      "VIS01",
-      "VIS02",
-      "VIS03",
-      "VIS04",
-      "VIS05",
+    expect(before.elements.map((element) => element.code)).toEqual([
+      "vis01",
+      "vis02",
+      "vis03",
+      "vis04",
+      "vis05",
     ]);
     expect(before.logic?.map((rule) => rule.actions[0].target)).toEqual(run.map(({ block }) => block.id));
     expect(conditionOf(before.logic![0])).toEqual([
-      ["VIS04", "equals", vis04(["Public transport (bus / tram)"])[0]],
+      [idOf(payload, "vis04"), "equals", vis04(["Public transport (bus / tram)"])[0]],
     ]);
     // ARR05 is asked of everyone: it does not share a block with the conditional question before it.
-    expect(before.logicFallback).toBe(blockOf(payload, "ARR05").block.id);
-    expect(blockOf(payload, "ARR05").block.elements.map((element) => element.id)).toEqual(["ARR05"]);
+    expect(before.logicFallback).toBe(blockOf(payload, "arr05").block.id);
+    expect(blockOf(payload, "arr05").block.elements.map((element) => element.code)).toEqual(["arr05"]);
     // ARR04 is also asked only if ARR03 is 2, but ARR03 is inside the run: the block before the run,
     // which routes to ARR04, cannot read it yet. That rule is reported, not imported.
     expect(
@@ -476,7 +481,7 @@ describe("texts are the file's, word for word", () => {
     const done = await previewFixture("library-short.xlsx", withHeadline("On which day did you visit?"));
 
     const element = done.payload.blocks[0].elements[0];
-    expect(element).toMatchObject({ id: "01", type: "openText" });
+    expect(element).toMatchObject({ code: "q1", type: "openText" });
     expect(element.headline).toEqual({
       "en-US":
         "Which day did you visit? Choices: Monday; Tuesday; Wednesday; Thursday; Friday; Saturday; Other",
@@ -743,7 +748,7 @@ describe("the Excel export (ENG-6849)", () => {
     expect(payload.languages.map((language) => language.code)).toEqual(["en-US", "de-DE"]);
     expect(payload.welcomeCard?.headline).toEqual({ "en-US": "Welcome", "de-DE": "Willkommen" });
     expect(
-      payload.blocks.flatMap((block) => block.elements).map((element) => [element.id, element.headline])
+      payload.blocks.flatMap((block) => block.elements).map((element) => [element.code, element.headline])
     ).toEqual([
       ["visited", { "en-US": "Have you visited us before?", "de-DE": "Waren Sie schon einmal bei uns?" }],
       ["recommend", { "en-US": "Would you recommend us?", "de-DE": "Würden Sie uns empfehlen?" }],
@@ -756,7 +761,7 @@ describe("the Excel export (ENG-6849)", () => {
     });
     const visited = blockOf(payload, "visited").block;
     expect(conditionOf(visited.logic![0])).toEqual([
-      ["visited", "equals", choiceIdsOf(payload, "visited", ["No"])[0]],
+      [idOf(payload, "visited"), "equals", choiceIdsOf(payload, "visited", ["No"])[0]],
     ]);
     expect(visited.logic![0].actions[0].target).toBe(blockOf(payload, "improve").block.id);
     // The Survey sheet is one the user sees, so the report says it was not read; the very hidden meta
@@ -801,13 +806,14 @@ describe("Word questionnaires (ENG-6853)", () => {
       status: "draft",
       workspaceId: fixture.workspaceId,
     });
-    const elements = (survey.blocks as { elements: { id: string; type: string }[] }[]).flatMap(
+    const elements = (survey.blocks as { elements: { code: string; type: string }[] }[]).flatMap(
       (block) => block.elements
     );
-    expect(elements.map((element) => element.id)).toEqual(
-      Array.from({ length: 12 }, (_, index) => String(index + 1))
+    // Labels 1–12 are no valid codes, so the questions get q1–q12.
+    expect(elements.map((element) => element.code)).toEqual(
+      Array.from({ length: 12 }, (_, index) => `q${index + 1}`)
     );
-    expect(elements.find((element) => element.id === "10")?.type).toBe("matrix");
+    expect(elements.find((element) => element.code === "q10")?.type).toBe("matrix");
     expect(await prisma.survey.count({ where: { workspaceId: fixture.workspaceId } })).toBe(before + 1);
   });
 

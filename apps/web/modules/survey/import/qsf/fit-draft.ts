@@ -13,8 +13,28 @@ export const fitQsfDraftToCreateLimit = (
   assembly: TSurveyImportAssembly,
   survey: TQsfSurvey,
   maxBytes: number = SURVEY_IMPORT_MAX_DRAFT_BYTES
-): ReturnType<typeof fitDraftToCreateLimit> =>
-  fitDraftToCreateLimit(assembly, (ref) => survey.questions.get(ref)?.exportTag, maxBytes);
+) => {
+  const { dropped, keepIssue } = fitDraftToCreateLimit(
+    assembly,
+    (ref) => survey.questions.get(ref)?.exportTag,
+    maxBytes
+  );
+  const retained = new Set(assembly.document.languages.map(({ code }) => code));
+
+  // Assembly groups all ending stand-ins on one line. A cut can remove just part of it.
+  const fitIssue = (issue: TSurveyImportPipelineIssue): TSurveyImportPipelineIssue[] => {
+    if (!keepIssue(issue)) return [];
+    if (dropped.length === 0 || issue.code !== "ending_not_translated") return [issue];
+
+    const languages = String(issue.params?.languages)
+      .split(", ")
+      .filter((code) => retained.has(code));
+    return languages.length
+      ? [{ ...issue, params: { ...issue.params, languages: languages.join(", ") } }]
+      : [];
+  };
+  return { dropped, fitIssue };
+};
 
 /*
  * Fitting before the work. Assembling a draft and holding it to the create's checks costs time in

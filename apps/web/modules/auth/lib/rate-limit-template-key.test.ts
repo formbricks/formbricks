@@ -69,7 +69,7 @@ describe("createAuthPathTemplateMatcher (ENG-7399)", () => {
 
 describe("createTemplateKeyedRateLimitStorage (ENG-7399)", () => {
   const setup = (counts: number[] = []) => {
-    const increment = vi.fn(async (_key: string, _ttl: number) => counts.shift() ?? 1);
+    const increment = vi.fn((_key: string, _ttl: number) => Promise.resolve(counts.shift() ?? 1));
     const storage = createTemplateKeyedRateLimitStorage({
       declaredPaths: () => DECLARED,
       increment,
@@ -147,7 +147,7 @@ describe("createTemplateKeyedRateLimitStorage (ENG-7399)", () => {
 
   test("reads the registry again while it is empty, rather than keeping an unmatched-only matcher", async () => {
     let registry: unknown[] = [];
-    const increment = vi.fn(async (_key: string, _ttl: number) => 1);
+    const increment = vi.fn((_key: string, _ttl: number) => Promise.resolve(1));
     const storage = createTemplateKeyedRateLimitStorage({ declaredPaths: () => registry, increment });
     await storage.consume("203.0.113.7|/get-session", { window: 10, max: 100 });
     registry = DECLARED;
@@ -162,7 +162,7 @@ describe("createTemplateKeyedRateLimitStorage (ENG-7399)", () => {
     const declaredPaths = vi.fn(() => DECLARED);
     const storage = createTemplateKeyedRateLimitStorage({
       declaredPaths,
-      increment: vi.fn(async () => 1),
+      increment: vi.fn().mockResolvedValue(1),
     });
     expect(declaredPaths).not.toHaveBeenCalled();
     await storage.consume("203.0.113.7|/get-session", { window: 10, max: 100 });
@@ -173,9 +173,7 @@ describe("createTemplateKeyedRateLimitStorage (ENG-7399)", () => {
   test("lets a Redis failure propagate, as Better Auth's own secondary storage does", async () => {
     const storage = createTemplateKeyedRateLimitStorage({
       declaredPaths: () => DECLARED,
-      increment: vi.fn(async () => {
-        throw new Error("Socket closed unexpectedly");
-      }),
+      increment: vi.fn().mockRejectedValue(new Error("Socket closed unexpectedly")),
     });
     await expect(storage.consume("203.0.113.7|/get-session", { window: 10, max: 100 })).rejects.toThrow(
       "Socket closed unexpectedly"

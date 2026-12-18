@@ -17,6 +17,7 @@ import {
 } from "@/app/api/v3/lib/response";
 import type { TV3AuditLog, TV3Authentication } from "@/app/api/v3/lib/types";
 import { MCP_GRANT_REVOKE_TRANSACTION_TIMEOUT_MS } from "@/lib/authzed/mcp-grant-timeouts";
+import { OWNER_ROLE_CHANGE_DETAIL } from "@/lib/membership/role-assignment";
 import { getMembershipByUserIdOrganizationId } from "@/lib/membership/service";
 import { canManageUsers } from "@/lib/membership/user-management";
 import { lockUserActiveState } from "@/lib/user/reactivation";
@@ -31,7 +32,6 @@ import {
   updateMembership,
   updateMembershipInTransaction,
 } from "@/modules/ee/role-management/lib/membership";
-import { OWNER_ROLE_CHANGE_DETAIL } from "@/modules/ee/role-management/lib/permission";
 import { deleteMembership } from "@/modules/organization/settings/teams/lib/membership";
 import {
   LastActiveOwnerError,

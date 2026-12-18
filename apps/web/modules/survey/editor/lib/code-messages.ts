@@ -1,6 +1,6 @@
 import { TFunction } from "i18next";
 import { TSurveyBlock } from "@formbricks/types/surveys/blocks";
-import { TCodeIssue } from "@formbricks/types/surveys/codes";
+import { TCodeIssue, textStart } from "@formbricks/types/surveys/codes";
 import { MAX_EARLIER_LABELS_PER_LANGUAGE } from "@formbricks/types/surveys/earlier-labels";
 import { TSurveyElement } from "@formbricks/types/surveys/elements";
 import {
@@ -37,7 +37,10 @@ export const describeCodeIssue = (
     case "clashes_embedded_data":
       return t("workspace.surveys.edit.code_error_used_by_embedded_data", { code, name: issue.clashesWith });
     case "clashes_question_id":
-      return t("workspace.surveys.edit.code_error_used_as_question_id", { code });
+      return t("workspace.surveys.edit.code_error_used_as_question_id", {
+        code,
+        name: clashLabel ?? issue.clashesWith,
+      });
     case "invalid_format":
       switch (issue.reason) {
         case "empty":
@@ -103,8 +106,26 @@ export const describeQuestionCodeClash = (
 };
 
 /**
+ * An older survey's question whose ID reads like a code, named by its code (its ID while it has none)
+ * and the start of its text: "q1f (“How often do you…”)".
+ */
+const describeQuestionById = (survey: TSurvey, elementId: string, t: TFunction): string | undefined => {
+  for (const block of survey.blocks) {
+    const element = block.elements.find((candidate) => candidate.id === elementId);
+    if (!element) continue;
+    const name = ("code" in element ? element.code : undefined) ?? element.id;
+    const question = textStart(getTextContent(getLocalizedValue(element.headline, "default")));
+    return question
+      ? t("workspace.surveys.edit.code_clash_question_code_with_text", { name, question })
+      : name;
+  }
+  return undefined;
+};
+
+/**
  * What a duplicate code clashes with, as a reader would name it: a question by its text and block
- * ("“How are you?” in Block 1", or "an untitled Multi-Select in Block 3" without text), an answer by its label. `undefined` for the other kinds.
+ * ("“How are you?” in Block 1", or "an untitled Multi-Select in Block 3" without text), an answer by its label, the question whose ID a code equals by its code and text
+ * ("q1f (“How often do you…”)"). `undefined` for the other kinds.
  */
 export const getCodeClashLabel = (survey: TSurvey, issue: TCodeIssue, t: TFunction): string | undefined => {
   if (!issue.clashesWith) return undefined;
@@ -117,6 +138,8 @@ export const getCodeClashLabel = (survey: TSurvey, issue: TCodeIssue, t: TFuncti
     }
     return undefined;
   }
+
+  if (issue.kind === "clashes_question_id") return describeQuestionById(survey, issue.clashesWith, t);
 
   if (issue.kind === "duplicate_answer_code" && typeof listKey === "string") {
     const element = survey.blocks[blockIdx as number]?.elements[elementIdx as number] as
