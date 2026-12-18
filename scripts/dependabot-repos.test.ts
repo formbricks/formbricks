@@ -16,6 +16,8 @@ describe("syncing every repository", () => {
       headers: { "content-type": "application/json", ...headers },
     });
   const config = (repo: string) => REPOSITORIES.find((c) => c.repo === repo)!;
+  // By origin: a prefix check would also match `api.linear.app.evil`.
+  const isLinear = (url: string) => new URL(url).origin === "https://api.linear.app";
 
   // In-memory Linear: `startsWith` filter as the real API applies it, pagination by 250.
   const linearWith = (titles: string[], backports: unknown[] = [], ticket: Record<string, unknown> = {}) => {
@@ -82,7 +84,7 @@ describe("syncing every repository", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string, init: RequestInit) => {
-        if (url.startsWith("https://api.linear.app")) return linear.fetchLinear(init);
+        if (isLinear(url)) return linear.fetchLinear(init);
         seen.push({ url, auth: new Headers(init.headers).get("authorization") });
         const repo = /repos\/([^/]+\/[^/]+)\/dependabot/.exec(url)?.[1] ?? "";
         const body = alertsByRepo[repo];
@@ -184,7 +186,7 @@ describe("syncing every repository", () => {
     await expect(fetchAllAlerts("formbricks/hub", "token")).rejects.toThrow("non-GitHub-API link");
   });
 
-  test("syncAll reads the backport tickets once for every repository", async () => {
+  test("syncAll reads the backport tickets afresh for each repository", async () => {
     const linear = linearWith(["[Dependabot hub#7] ws — x", "[Dependabot ee#8] ws — y"]);
     const backportReads: string[] = [];
     const inner = linear.fetchLinear;
@@ -211,7 +213,7 @@ describe("syncing every repository", () => {
 
     log.mockRestore();
     expect(total).toMatchObject({ closed: 2, failed: 0 });
-    expect(backportReads).toHaveLength(1);
+    expect(backportReads).toHaveLength(2);
   });
 
   test("a failed backport read costs that repository's reconcile pass only", async () => {
@@ -254,7 +256,7 @@ describe("syncing every repository", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string, init: RequestInit) => {
-        if (url.startsWith("https://api.linear.app")) return linear.fetchLinear(init);
+        if (isLinear(url)) return linear.fetchLinear(init);
         urls.push(url);
         if (url.includes("/dependabot/alerts")) return json([dependabotAlert(7, "fixed")]);
         if (url.endsWith("/releases/latest")) return json({ tag_name: tag });
@@ -411,7 +413,7 @@ describe("syncing every repository", () => {
     // Closing needs the done state; answer that query too.
     const base = globalThis.fetch;
     vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
-      if (url.startsWith("https://api.linear.app")) {
+      if (isLinear(url)) {
         const { query } = JSON.parse(init.body as string);
         if (query.includes("query TeamStates")) {
           return json({

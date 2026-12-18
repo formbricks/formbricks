@@ -54,7 +54,7 @@ const releaseLine = {
   tag: "6.2.7",
   lockfile,
   older: [] as { branch: string; lockfile: string }[],
-  olderFailed: 0,
+  olderUnread: [] as string[],
 };
 const withOlder = (...lines: [string, string][]) => ({
   ...releaseLine,
@@ -83,6 +83,7 @@ type Backport = {
   state: typeof OPEN;
   parent: { id: string } | null;
   trashed?: boolean;
+  archivedAt?: string | null;
 };
 
 const ticket = (number: number, state = OPEN): Ticket => ({
@@ -138,6 +139,8 @@ const ticketIndexPage = (tickets: NonNullable<Stub["tickets"]>, query: string, v
 
 const backportPage = (backports: Backport[][], failBackports: boolean, query: string, variables: Vars) => {
   if (!query.includes("includeArchived: true")) throw new Error("backport read skips archived tickets");
+  // An archived open backport reads as canceled: a query that stops selecting it would read it as open.
+  if (!query.includes(" archivedAt ")) throw new Error("backport read does not select archivedAt");
   if (failBackports) return json({ errors: [{ message: "backports boom" }] });
   const page = variables.after ? Number(variables.after) : 0;
   const hasNextPage = page + 1 < backports.length;

@@ -3,7 +3,9 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import {
   alert,
+  backport,
   cleanLine,
+  closedIds,
   created,
   newCounts,
   reconcile,
@@ -77,5 +79,58 @@ describe("the backport follows Hazel's rating", () => {
       failed: 1,
     });
     expect(missing).toHaveLength(0);
+  });
+});
+
+describe("the gate acts only on what it checked", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  test("an older branch read failure is counted and named, and the deployed line still gates", async () => {
+    const mutations = stubLinear({ tickets: { 1005: ticket(1005) } });
+
+    expect(await reconcile([alert()], { ...releaseLine, olderUnread: ["release/6.1"] })).toEqual({
+      ...newCounts(),
+      held: 1,
+      backportsOpened: 1,
+      failed: 1,
+    });
+    expect(created(mutations)[0].description).toContain(
+      "**Older supported lines not read when this ticket was created:** `release/6.1`"
+    );
+  });
+
+  test("a clean line keeps a backport that also covers an alert this run did not check", async () => {
+    // #1006 reopened on GitHub, so only #1005 is checked: the line being clean for it says nothing of #1006.
+    const shared = backport({ description: "- **Dependabot alerts:** #1005, #1006" });
+    const mutations = stubLinear({ tickets: { 1005: ticket(1005) }, backports: [[shared]] });
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+
+    expect(await reconcile([alert()], cleanLine)).toEqual({ ...newCounts(), held: 1 });
+    expect(closedIds(mutations)).toEqual([]);
+    expect(log).toHaveBeenCalledWith(expect.stringContaining("keep   ENG-2000"));
+    log.mockRestore();
+
+    const both = stubLinear({ tickets: { 1005: ticket(1005), 1006: ticket(1006) }, backports: [[shared]] });
+    const counts = await reconcile([alert(), alert({ number: 1006 })], cleanLine);
+    expect(counts).toEqual({ ...newCounts(), closed: 2, backportsClosed: 1 });
+    expect(closedIds(both)[0]).toBe("backport-id");
+  });
+
+  test("an open backport someone archived reads as canceled: no hold, no second backport", async () => {
+    const archived = backport({ archivedAt: "2026-12-01T00:00:00.000Z" });
+    const mutations = stubLinear({ tickets: { 1005: ticket(1005) }, backports: [[archived]] });
+
+    expect(await reconcile([alert()])).toEqual({ ...newCounts(), closed: 1 });
+    expect(created(mutations)).toHaveLength(0);
+    expect(closedIds(mutations)).toEqual(["issue-1005"]);
+  });
+
+  test("an open backport holding an alert it does not list says so", async () => {
+    stubLinear({ tickets: { 1005: ticket(1005), 1006: ticket(1006) }, backports: [[backport()]] });
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+
+    expect(await reconcile([alert(), alert({ number: 1006 })])).toEqual({ ...newCounts(), held: 2 });
+    expect(log).toHaveBeenCalledWith("warn   ENG-2000 holds #1006 too, which it does not list");
+    log.mockRestore();
   });
 });

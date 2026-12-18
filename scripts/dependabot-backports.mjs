@@ -77,9 +77,10 @@ async function createBackportTicket(linearKey, group, parent, ctx, { needsHuman,
     .sort((a, b) => a - b)
     .map(ctx.refFor);
   const older = mergedOlderExposures(group.holds, ctx.releaseLine);
+  const unread = ctx.releaseLine.olderUnread ?? [];
   const result = await createIssue(linearKey, {
     title,
-    description: backportDescription(alert, hold, parent, { alertRefs, older, shape, replaces }),
+    description: backportDescription(alert, hold, parent, { alertRefs, older, unread, shape, replaces }),
     priority,
     stateId: LINEAR_TODO_STATE_ID,
     labelIds,
@@ -118,11 +119,31 @@ function packageBackports(group, ctx) {
     .filter(({ covers }) => [...covers].some((ref) => groupAlerts.has(ref)));
 }
 
+// The line is clean for every alert of the package this run checked. An open backport is closed only when
+// each alert it covers is among them: one it covers that was not checked (reopened on GitHub, dismissed,
+// or now outside the gate) may still need the work, so the backport stays open for a person to close.
+async function closeCleanBackports(linearKey, openFound, group, ctx) {
+  const checked = new Set(group.alerts);
+  for (const { ticket, covers } of openFound) {
+    const unchecked = [...covers].filter((ref) => !checked.has(ref));
+    if (unchecked.length > 0) {
+      console.log(
+        `keep   ${ticket.identifier}: ${group.branch} is clean for the checked alerts, but ${unchecked.join(", ")} was not checked`
+      );
+      continue;
+    }
+    await closeTicket(linearKey, ticket, ctx, `backport; ${group.branch} is clean`);
+    ticket.state = { name: "Done", type: "completed" };
+    ctx.counts.backportsClosed += 1;
+  }
+}
+
 /**
  * Brings one package's backport sub-ticket for the line in step with the branch, and records which
  * Dependabot tickets it holds open. The package's backports are found by line and alert among every
  * backport ticket (packageBackports), whatever state the parent is in:
- * - branch clean: an open sub-ticket is closed (its PR did not close it through `Fixes`);
+ * - branch clean: an open sub-ticket is closed (its PR did not close it through `Fixes`), unless it
+ *   also covers an alert this run did not check;
  * - branch vulnerable, sub-ticket open: the held alerts' tickets stay open;
  * - branch vulnerable, the alerts were covered by a backport a person canceled: no second one for them,
  *   and their tickets close, so a canceled backport cannot hold them open forever;
@@ -134,18 +155,21 @@ function packageBackports(group, ctx) {
 export async function syncBackport(linearKey, group, ctx) {
   const title = backportTitleFor(group.branch, group.pkg, ctx.shape.repoName);
   const found = packageBackports(group, ctx);
-  const openOnes = found.filter(({ ticket }) => !isClosedState(ticket.state)).map(({ ticket }) => ticket);
-  const open = openOnes[0];
+  const openFound = found.filter(({ ticket }) => !isClosedState(ticket.state));
   if (group.holds.length === 0) {
-    for (const ticket of openOnes) {
-      await closeTicket(linearKey, ticket, ctx, `backport; ${group.branch} is clean`);
-      ticket.state = { name: "Done", type: "completed" };
-      ctx.counts.backportsClosed += 1;
-    }
+    await closeCleanBackports(linearKey, openFound, group, ctx);
     return;
   }
   const hold = (holds, note) => holds.forEach(({ alert }) => ctx.held.set(ctx.refFor(alert.number), note));
-  if (open) {
+  if (openFound.length > 0) {
+    const { ticket: open, covers } = openFound[0];
+    const unlisted = group.holds
+      .map(({ alert }) => ctx.refFor(alert.number))
+      .filter((ref) => !covers.has(ref));
+    // One open backport per package and line carries the bump; if its fix misses an alert it does not
+    // list, that alert gets its own backport once this one closes.
+    if (unlisted.length > 0)
+      console.log(`warn   ${open.identifier} holds ${unlisted.join(", ")} too, which it does not list`);
     hold(group.holds, `backport ${open.identifier}`);
     return;
   }

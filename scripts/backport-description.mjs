@@ -14,6 +14,14 @@ function olderLinesInfo(older) {
   return `- **Still in range on older supported lines (information only; no sub-ticket):** ${named.join(", ")}. A backport for those lines is the security owner's call.`;
 }
 
+// Older lines whose branch could not be read when the ticket was created: their status is unknown, and
+// the ticket says so rather than reading as "not affected".
+function unreadLinesInfo(unread) {
+  if (unread.length === 0) return null;
+  const named = unread.map((branch) => `\`${branch}\``).join(", ");
+  return `- **Older supported lines not read when this ticket was created:** ${named}. Check their lockfiles by hand before deciding on a backport.`;
+}
+
 // Why the bump matters and how it ships: the deployed image for the product, the next release for an SDK.
 function bumpReason(hold, shape) {
   if (shape.deployedImage) {
@@ -53,7 +61,13 @@ export function backportAlertRefs({ title = "", description }) {
 }
 
 export function backportDescription(alert, hold, parent, options = {}) {
-  const { alertRefs = [`#${alert.number}`], older = [], shape = PRODUCT_BACKPORT, replaces = [] } = options;
+  const {
+    alertRefs = [`#${alert.number}`],
+    older = [],
+    unread = [],
+    shape = PRODUCT_BACKPORT,
+    replaces = [],
+  } = options;
   const vuln = alert.security_vulnerability ?? {};
   const versions = hold.versions.map((v) => "`" + v + "`").join(", ");
   const parentLink = parent?.identifier ? `[${parent.identifier}](${parent.url})` : "the Dependabot ticket";
@@ -69,6 +83,7 @@ export function backportDescription(alert, hold, parent, options = {}) {
     advisoryLine(alert, hold),
     `- **Upstream severity:** ${vuln.severity}`,
     olderLinesInfo(older),
+    unreadLinesInfo(unread),
     replaces.length
       ? `- **Replaces:** ${replaces.join(", ")}, closed as Done while \`${hold.branch}\` still resolved a vulnerable version. To leave the line as it is, cancel this ticket rather than closing it as Done.`
       : null,

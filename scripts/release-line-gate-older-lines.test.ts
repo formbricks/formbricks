@@ -98,7 +98,7 @@ describe("loadReleaseLine reads the older lines", () => {
 
     const line = await loadReleaseLine("formbricks/formbricks", "token", ["release/6.1", "release/6.0"]);
 
-    expect(line?.olderFailed).toBe(1);
+    expect(line?.olderUnread).toEqual(["release/6.1"]);
     expect(line?.older.map((o: { branch: string }) => o.branch)).toEqual(["release/6.0"]);
     expect(line?.branch).toBe("release/6.2");
     error.mockRestore();

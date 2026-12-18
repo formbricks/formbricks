@@ -22,21 +22,62 @@ const PRIORITY_BY_SEVERITY = {
 
 const LINEAR_API_URL = "https://api.linear.app/graphql";
 
-async function linearRequest(apiKey, query, variables) {
-  const res = await fetch(LINEAR_API_URL, {
-    method: "POST",
-    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    headers: {
-      Authorization: apiKey,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ query, variables }),
-  });
-  const json = await res.json();
-  if (!res.ok || json.errors) {
-    throw new Error(`Linear API error: ${JSON.stringify(json.errors ?? json).slice(0, 500)}`);
+// A read Linear refuses for a moment is retried: a 429 (rate limit), a 5xx, or a network error. Linear
+// sends `Retry-After` in seconds on a 429; a longer wait than the last delay below fails the read instead,
+// as does a timeout (a hung API will not answer in seconds, and the job has 10 minutes). A mutation is
+// never retried: a create that reached Linear before the error would be made twice.
+const RETRY_DELAYS_MS = [1000, 3000];
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+class TransientLinearError extends Error {
+  constructor(message, retryAfterMs) {
+    super(message);
+    this.retryAfterMs = retryAfterMs;
+  }
+}
+
+async function linearAttempt(apiKey, query, variables) {
+  let res;
+  try {
+    res = await fetch(LINEAR_API_URL, {
+      method: "POST",
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      headers: {
+        Authorization: apiKey,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ query, variables }),
+    });
+  } catch (err) {
+    if (err.name === "TimeoutError") throw err;
+    throw new TransientLinearError(`Linear API unreachable: ${err.message}`);
+  }
+  const json = await res.json().catch(() => null);
+  const rateLimited = json?.errors?.some((e) => e.extensions?.code === "RATELIMITED");
+  if (res.status === 429 || res.status >= 500 || rateLimited) {
+    const seconds = Number(res.headers.get("retry-after"));
+    const message = `Linear API ${res.status}: ${JSON.stringify(json?.errors ?? json).slice(0, 500)}`;
+    throw new TransientLinearError(message, Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : null);
+  }
+  if (!res.ok || !json || json.errors) {
+    throw new Error(`Linear API error: ${JSON.stringify(json?.errors ?? json).slice(0, 500)}`);
   }
   return json.data;
+}
+
+async function linearRequest(apiKey, query, variables) {
+  const delays = query.trimStart().startsWith("query") ? RETRY_DELAYS_MS : [];
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await linearAttempt(apiKey, query, variables);
+    } catch (err) {
+      const wait = err.retryAfterMs ?? delays[attempt];
+      const retryable = err instanceof TransientLinearError && attempt < delays.length;
+      if (!retryable || wait > RETRY_DELAYS_MS.at(-1)) throw err;
+      console.log(`retry  ${err.message}; again in ${wait} ms`);
+      await sleep(wait);
+    }
+  }
 }
 
 // Every ticket of one repository's alerts, keyed by its title prefix, read in a few pages instead of one
@@ -90,6 +131,11 @@ async function loadTicketIndex(apiKey, stem) {
 // package's backport whatever state its Dependabot ticket is in. A few pages at most; `first: 250` with
 // these fields stays well under Linear's 10,000-point complexity cap. Past MAX_PAGES the read fails, and
 // with it the reconcile pass, rather than deciding on a partial list.
+const archivedAsCanceled = (ticket) =>
+  ticket.archivedAt && !isClosedState(ticket.state)
+    ? { ...ticket, state: { ...ticket.state, name: `${ticket.state.name} (archived)`, type: "canceled" } }
+    : ticket;
+
 async function loadBackportTickets(apiKey) {
   const tickets = [];
   let after = null;
@@ -99,23 +145,25 @@ async function loadBackportTickets(apiKey) {
       apiKey,
       `query BackportTickets($teamId: ID!, $stem: String!, $after: String) {
         issues(filter: { team: { id: { eq: $teamId } }, title: { startsWith: $stem } }, first: 250, after: $after, includeArchived: true) {
-          nodes { id identifier url title description trashed state { id name type } parent { id } }
+          nodes { id identifier url title description trashed archivedAt state { id name type } parent { id } }
           pageInfo { hasNextPage endCursor }
         }
       }`,
       { teamId: LINEAR_TEAM_ID, stem: BACKPORT_TITLE_STEM, after }
     );
-    // `includeArchived` also returns deleted tickets; a deleted backport decides nothing.
-    tickets.push(...data.issues.nodes.filter((ticket) => !ticket.trashed));
+    // `includeArchived` also returns deleted tickets; a deleted backport decides nothing. An open one a
+    // person archived is their decision to drop it, so it reads as canceled: it neither holds its
+    // Dependabot ticket open nor blocks the gate's decision for its alerts.
+    tickets.push(...data.issues.nodes.filter((ticket) => !ticket.trashed).map(archivedAsCanceled));
     after = nextCursor(data.issues.pageInfo, page++, "backport tickets");
   } while (after);
   return tickets;
 }
 
-// Resolve the team's target "done" state dynamically rather than hardcoding an
-// ID: pick the first `completed`-type state (preferring one literally named
-// "Done"). Falls back to a `canceled`-type state if the team has no completed
-// state configured.
+// Resolve the team's target "done" state dynamically rather than hardcoding an ID: the first
+// `completed`-type state, preferring one named "Done". There is no fallback to a canceled state: the gate
+// reads a canceled backport as a person's decision to leave the line as it is, so the sync must never
+// write one itself.
 async function resolveDoneStateId(apiKey) {
   const data = await linearRequest(
     apiKey,
@@ -126,11 +174,8 @@ async function resolveDoneStateId(apiKey) {
   );
   const states = data.team?.states?.nodes ?? [];
   const completed = states.filter((s) => s.type === "completed");
-  const done =
-    completed.find((s) => s.name.toLowerCase() === "done") ??
-    completed[0] ??
-    states.find((s) => s.type === "canceled");
-  if (!done) throw new Error("No completed/canceled workflow state found for the Engineering team");
+  const done = completed.find((s) => s.name.toLowerCase() === "done") ?? completed[0];
+  if (!done) throw new Error("No completed workflow state found for the Engineering team");
   return done.id;
 }
 

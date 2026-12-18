@@ -117,7 +117,8 @@ async function closeResolvedTicket(linearKey, alert, ticket, ctx) {
  * release line, the ticket index or the backport tickets never stops new alerts from being ticketed. On
  * that failure nothing is closed: closing unchecked is what the gate exists to stop. Backports are synced
  * first, one per package, then each resolved alert's ticket is closed or held. `tickets` is the index the
- * create pass read; `loadBackports` shares one read of the backport tickets across repositories.
+ * create pass read. The backport tickets are read here, per repository, so a later repository never acts
+ * on a list read before an earlier one's pass (a person may have canceled or added one meanwhile).
  */
 async function reconcileResolved(linearKey, resolvedAlerts, loadLine, counts, options = {}) {
   const { config = REPOSITORIES[0], dryRun = false } = options;
@@ -127,14 +128,14 @@ async function reconcileResolved(linearKey, resolvedAlerts, loadLine, counts, op
   let index;
   try {
     releaseLine = await loadLine();
-    backports = await (options.loadBackports ?? (() => loadBackportTickets(linearKey)))();
+    backports = await loadBackportTickets(linearKey);
     index = options.tickets ?? (await loadTicketIndex(linearKey, ticketStemFor(config)));
   } catch (err) {
     counts.failed += 1;
     console.error(`error  ${config.repo} reconcile: ${err.message}; skipping the reconcile pass`);
     return;
   }
-  counts.failed += releaseLine?.olderFailed ?? 0;
+  counts.failed += releaseLine?.olderUnread?.length ?? 0;
   const refFor = (number) => alertRefFor(config, number);
   const tickets = new Map(
     resolvedAlerts.map((alert) => [
@@ -210,7 +211,7 @@ function releaseLineLoader(config, now) {
  * older lines are still supported.
  */
 async function syncRepository(config, linearKey, ghToken, options = {}) {
-  const { dryRun = false, now = new Date(), loadBackports } = options;
+  const { dryRun = false, now = new Date() } = options;
   const { repo } = config;
   const counts = emptyCounts();
   console.log(`::group::${repo}`);
@@ -255,7 +256,6 @@ async function syncRepository(config, linearKey, ghToken, options = {}) {
       config,
       tickets,
       dryRun,
-      loadBackports,
     });
     return counts;
   } finally {
@@ -270,18 +270,10 @@ const formatCounts = (c) =>
 // repository's counts are logged as it finishes, so a timeout leaves a record. Returns the summed counts.
 async function syncAll(repositories, linearKey, ghToken, options = {}) {
   const total = emptyCounts();
-  let backports;
-  // A failed read is not cached: one Linear error costs one repository's reconcile pass.
-  const loadBackports = () =>
-    (backports ??= loadBackportTickets(linearKey).catch((err) => {
-      backports = undefined;
-      throw err;
-    }));
-  const shared = { ...options, loadBackports };
   for (const config of repositories) {
     let counts;
     try {
-      counts = await syncRepository(config, linearKey, ghToken, shared);
+      counts = await syncRepository(config, linearKey, ghToken, options);
     } catch (err) {
       counts = { ...emptyCounts(), failed: 1 };
       console.error(`error  ${config.repo}: ${err.message}`);

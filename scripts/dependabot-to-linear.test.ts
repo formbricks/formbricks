@@ -398,17 +398,6 @@ describe("reconcileResolved with Linear stubbed", () => {
     expect(description).not.toContain("release/6.0");
   });
 
-  test("an older branch read failure is counted, and the deployed line still gates", async () => {
-    stubLinear({ tickets: { 1005: ticket(1005) } });
-
-    expect(await reconcile([alert()], { ...releaseLine, olderFailed: 1 })).toEqual({
-      ...newCounts(),
-      held: 1,
-      backportsOpened: 1,
-      failed: 1,
-    });
-  });
-
   test("a dry run writes nothing and logs every write it would make", async () => {
     const mutations = stubLinear({
       tickets: { 1005: ticket(1005), 1009: ticket(1009) },

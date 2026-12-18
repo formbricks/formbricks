@@ -270,7 +270,7 @@ export function assertReadableLockfile(lockfile, branch) {
  * branch for it, any other API failure, or a branch without a readable lockfile. Only repositories that
  * release from a release branch have a gate, so each of these is a failure to read the line, and closing
  * tickets with the gate silently off is the failure this gate exists to stop. An older line that fails
- * to load is counted in `olderFailed`; one whose branch does not exist is skipped.
+ * to load is listed in `olderUnread`; one whose branch does not exist is skipped.
  */
 export async function loadReleaseLine(repo, token, olderBranches = []) {
   if (!token) throw new Error("GITHUB_TOKEN is not set, so the release line cannot be read");
@@ -285,19 +285,19 @@ export async function loadReleaseLine(repo, token, olderBranches = []) {
   if (lockfile === null) throw new Error(`no ${branch} branch for the latest release ${tag}`);
   console.log(`Release-line gate on: ${branch} (latest release ${tag}).`);
   const older = [];
-  let olderFailed = 0;
+  const olderUnread = [];
   for (const olderBranch of olderBranches.filter((name) => name !== branch)) {
     // Older lines are information only in the sub-ticket text, so an error reading one must not stop the
-    // deployed line's gate: it is logged and counted as a failure (the run stays red), and the other
-    // lines still load.
+    // deployed line's gate: it is logged and counted as a failure (the run stays red), named as unread in
+    // a backport created this run, and the other lines still load.
     try {
       const olderLockfile = await readBranchLockfile(repo, token, olderBranch);
       if (olderLockfile === null) console.log(`Older line skipped: no ${olderBranch} branch.`);
       else older.push({ branch: olderBranch, lockfile: olderLockfile });
     } catch (err) {
-      olderFailed += 1;
+      olderUnread.push(olderBranch);
       console.error(`error  older line ${olderBranch}: ${err.message}; not named this run`);
     }
   }
-  return { branch, tag, lockfile, older, olderFailed };
+  return { branch, tag, lockfile, older, olderUnread };
 }
