@@ -230,6 +230,7 @@ describe("deleting a workspace (real Postgres)", () => {
       await waitForLockWait('"Response"');
     } finally {
       releaseDelete();
+      await Promise.allSettled([deletion, inserted]);
     }
 
     await deletion;
