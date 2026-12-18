@@ -122,9 +122,8 @@ const create = (
 
 /** Grant exactly these actions, on this organization only. */
 const allow = (...actions: string[]) =>
-  mocks.can.mockImplementation(
-    async (_actor: unknown, action: string, resource: { id: string }) =>
-      resource.id === ORG_ID && actions.includes(action)
+  mocks.can.mockImplementation((_actor: unknown, action: string, resource: { id: string }) =>
+    Promise.resolve(resource.id === ORG_ID && actions.includes(action))
   );
 
 const checks = () => mocks.can.mock.calls.map(([actor, action, resource]) => ({ actor, action, resource }));
@@ -348,8 +347,11 @@ describe("POST /api/internal/workspaces", () => {
     expect((await create()).status).toBe(201);
     expect(stateMutationCalls()).toEqual([[expect.anything(), ORG_ID]]);
 
-    mocks.applyRateLimit.mockImplementation(async (config: { namespace: string }) => {
-      if (config.namespace === STATE_MUTATION_NAMESPACE) throw new TooManyRequestsError("Slow down", 30);
+    mocks.applyRateLimit.mockImplementation((config: { namespace: string }) => {
+      if (config.namespace === STATE_MUTATION_NAMESPACE) {
+        return Promise.reject(new TooManyRequestsError("Slow down", 30));
+      }
+      return Promise.resolve();
     });
     const limited = await create();
 

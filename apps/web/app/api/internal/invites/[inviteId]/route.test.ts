@@ -81,7 +81,9 @@ const patch = (body: unknown, { id = INVITE_ID, headers = SAME_ORIGIN_REQUEST_HE
   );
 
 const allow = (...actions: string[]) =>
-  mocks.can.mockImplementation(async (_actor: unknown, action: string) => actions.includes(action));
+  mocks.can.mockImplementation((_actor: unknown, action: string) =>
+    Promise.resolve(actions.includes(action))
+  );
 
 const checkedActions = () => mocks.can.mock.calls.map(([, action]) => action);
 const lastAudit = () => mocks.queueAuditEvent.mock.calls.at(-1)?.[0];
@@ -143,10 +145,13 @@ describe("PATCH /api/internal/invites/{inviteId}", () => {
   });
 
   test("answers 429 when the organization's write budget is spent, and writes nothing", async () => {
-    mocks.applyRateLimit.mockImplementation(async (config: { namespace: string }) => {
+    mocks.applyRateLimit.mockImplementation((config: { namespace: string }) => {
       if (config.namespace === rateLimitConfigs.actions.stateMutation.namespace) {
-        throw new TooManyRequestsError("Maximum number of requests reached. Please try again later.", 30);
+        return Promise.reject(
+          new TooManyRequestsError("Maximum number of requests reached. Please try again later.", 30)
+        );
       }
+      return Promise.resolve();
     });
     const response = await patch({ role: "member" });
 

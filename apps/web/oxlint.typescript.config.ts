@@ -32,6 +32,12 @@ export const typescriptOverrides: OxlintOverride[] = [
     },
   },
   {
+    // Internal API tests (ENG-7999). The 48 sites in surveys/ are still to do.
+    files: TEST_FILES.map((glob) => `app/api/internal/${glob}`),
+    excludeFiles: ["app/api/internal/surveys/**"],
+    rules: { "typescript/require-await": "error" },
+  },
+  {
     // Enforce require-await in v3 tests as the backlog clears (ENG-7998).
     files: TEST_FILES.map((glob) => `app/api/v3/${glob}`),
     excludeFiles: [
