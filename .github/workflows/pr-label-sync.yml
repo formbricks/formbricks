@@ -19,7 +19,8 @@ permissions: {}
 
 concurrency:
   group: pr-label-sync-${{ github.event.workflow_run.head_repository.id }}-${{ github.event.workflow_run.head_branch }}
-  cancel-in-progress: false
+  # A late check for a stale SHA must not replace the current head in the pending queue.
+  queue: max
 
 jobs:
   sync-labels:
