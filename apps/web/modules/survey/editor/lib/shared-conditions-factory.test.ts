@@ -870,10 +870,9 @@ describe("shared-conditions-factory", () => {
 
       const result = genericConditionsToQuota(genericConditions);
 
-      expect(result.conditions[0].leftOperand).toHaveProperty("meta");
-      if (result.conditions[0].leftOperand.type === "element") {
-        expect(result.conditions[0].leftOperand.meta).toEqual({ row: "row1", column: "col1" });
-      }
+      const operand = result.conditions[0].leftOperand;
+      expect(operand.type).toBe("element");
+      expect(operand).toHaveProperty("meta", { row: "row1", column: "col1" });
     });
   });
 
