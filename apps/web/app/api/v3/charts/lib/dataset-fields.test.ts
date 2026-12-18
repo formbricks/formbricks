@@ -41,9 +41,9 @@ describe("loadDatasetChartFields", () => {
   });
 
   test("loads nothing without an actor", async () => {
-    expect(await loadDatasetChartFields(null, ACCESS, "dir-1", BY_TOPIC, { checkTopics: true })).toBe(
-      undefined
-    );
+    expect(
+      await loadDatasetChartFields(null, ACCESS, "dir-1", BY_TOPIC, { checkTopics: true })
+    ).toBeUndefined();
     expect(getDatasetChartFields).not.toHaveBeenCalled();
   });
 });

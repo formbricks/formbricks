@@ -512,22 +512,21 @@ export const getCategoryLabelLineClamp = (): number => CATEGORY_AXIS_LABEL_LINES
 /** Marks where the middle of a label was dropped. One character wide for the capacity arithmetic. */
 export const ELLIPSIS = "…";
 
-const isHighSurrogate = (code: number): boolean => code >= 0xd800 && code <= 0xdbff;
+/** Whether a character written as two UTF-16 units (an emoji) starts at `index`. */
+const startsPair = (text: string, index: number): boolean => (text.codePointAt(index) ?? 0) > 0xffff;
 
 /**
  * The first `end` UTF-16 units of `text`, moved by one where the cut would split a character written as
  * two (an emoji): back, or forward when going back would leave nothing.
  */
 export const headOf = (text: string, end: number): string => {
-  if (end <= 0 || end >= text.length || !isHighSurrogate(text.charCodeAt(end - 1))) return text.slice(0, end);
+  if (end <= 0 || end >= text.length || !startsPair(text, end - 1)) return text.slice(0, end);
   return text.slice(0, end > 1 ? end - 1 : end + 1);
 };
 
 /** `text` from UTF-16 unit `start`, one unit later where the cut would split a character written as two. */
 export const tailFrom = (text: string, start: number): string =>
-  text.slice(
-    start > 0 && start < text.length && isHighSurrogate(text.charCodeAt(start - 1)) ? start + 1 : start
-  );
+  text.slice(start > 0 && start < text.length && startsPair(text, start - 1) ? start + 1 : start);
 
 /**
  * A "Topic › Subtopic" label cut to `capacity` characters by shortening the topic and keeping the
