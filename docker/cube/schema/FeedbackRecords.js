@@ -603,9 +603,10 @@ asyncModule(async () => {
       },
 
       // ── Current taxonomy topics ───────────────────────────────────────────────
-      // Read from Hub's taxonomy_current_record_topics view (Hub migration 030) when the chart is
-      // queried, so renames, removals and a newly activated run show up with nothing to sync. NULL for
-      // records with no current topic, outliers included.
+      // Read from Hub's taxonomy_current_record_topics view (Hub 0.15.0, migrations 030 to 033) when the
+      // chart is queried, so renames, removals and a newly activated run show up with nothing to sync.
+      // NULL for records with no current topic, outliers included. The view gives a record one topic: an
+      // answer assigned to several gets the one Hub picks for it.
       topic: {
         sql: `${RecordTopic.topic}`,
         type: `string`,
@@ -615,7 +616,7 @@ asyncModule(async () => {
       subtopic: {
         sql: `${RecordTopic.subtopic}`,
         type: `string`,
-        description: `Current level-2 subtopic of this record, written "Topic › Subtopic". NULL when the record has no current topic.`,
+        description: `Current level-2 subtopic of this record, written "Topic › Subtopic". NULL when the record has no current topic, or its topic has no level below it.`,
       },
 
       responseTopic: {
@@ -627,7 +628,7 @@ asyncModule(async () => {
       responseSubtopic: {
         sql: `${ResponseTopic.subtopic}`,
         type: `string`,
-        description: `Current level-2 subtopics of the classified open-text answers in the same response, written "Topic › Subtopic".`,
+        description: `Current level-2 subtopics of the classified open-text answers in the same response, written "Topic › Subtopic". An answer whose topic has no level below it adds none.`,
       },
 
       collectedAt: {
@@ -849,7 +850,13 @@ for (const name of [`RecordTopic`, `ResponseTopic`]) {
     dimensions: {
       feedbackRecordId: { sql: `feedback_record_id`, type: `string`, primaryKey: true, shown: false },
       topic: { sql: `topic_label`, type: `string`, shown: false },
-      subtopic: { sql: `topic_label || ' › ' || subtopic_label`, type: `string`, shown: false },
+      // Cube prefixes a bare column with the cube's alias, but not an expression. Both cubes select the
+      // same columns, so a query joining both would find an unqualified topic_label ambiguous.
+      subtopic: {
+        sql: `${CUBE}.topic_label || ' › ' || ${CUBE}.subtopic_label`,
+        type: `string`,
+        shown: false,
+      },
     },
   });
 }
