@@ -30,7 +30,7 @@ export interface TFormbricksEventPayloads {
   /** Setup ended with the SDK not set up. A saved state the 60 s check recovers then sends `setup_successful`. */
   formbricks_setup_failed: { reason: TSetupFailedReason };
   /** One web Identify batch needs the app to reconcile its attributes. */
-  formbricks_user_update_failed: { reason: "conflict" | "unconfirmed" };
+  formbricks_user_update_failed: { reason: "conflict" | "forbidden" | "unconfirmed" };
   formbricks_action_tracked: { action: string };
   formbricks_survey_shown: { surveyId: string };
   /**

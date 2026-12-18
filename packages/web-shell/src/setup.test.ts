@@ -29,9 +29,13 @@ afterEach(() => {
 });
 
 describe("setup", () => {
-  test.each(["setup", "setAttributes"])(
-    "reports an Identify conflict from %s to the web application",
-    async (method) => {
+  test.each([
+    { method: "setup", status: 409, reason: "conflict" },
+    { method: "setAttributes", status: 409, reason: "conflict" },
+    { method: "setAttributes", status: 403, reason: "forbidden" },
+  ])(
+    "reports an Identify $reason from $method to the web application",
+    async ({ method, status, reason }) => {
       const page = await openPage({ workspace: workspaceWith(), user: makeUserState({ userId: "user-1" }) });
       const failed = vi.fn();
       page.formbricks.on("formbricks_user_update_failed", failed);
@@ -40,7 +44,7 @@ describe("setup", () => {
         "fetch",
         vi.fn((url: string, init?: { method?: string; body?: string }) =>
           url.endsWith("/user")
-            ? Promise.resolve(new Response("{}", { status: 409 }))
+            ? Promise.resolve(new Response("{}", { status }))
             : page.server.fetch(url, init)
         )
       );
@@ -52,7 +56,7 @@ describe("setup", () => {
           : page.formbricks.setAttributes(attributes);
 
       await expect(submitted).resolves.toBeUndefined();
-      expect(failed).toHaveBeenCalledExactlyOnceWith({ reason: "conflict" });
+      expect(failed).toHaveBeenCalledExactlyOnceWith({ reason });
     }
   );
 

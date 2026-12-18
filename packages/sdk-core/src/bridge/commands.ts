@@ -11,7 +11,7 @@ import * as Action from "@/lib/survey/action";
 import { EmbeddedDataStore, type TEmbeddedDataInput } from "@/lib/survey/embedded-data";
 import { updateOpenSurveyAppearance } from "@/lib/survey/widget";
 import * as Attribute from "@/lib/user/attribute";
-import { UpdateQueue } from "@/lib/user/update-queue";
+import type { TFlushOutcome } from "@/lib/user/update-queue";
 import * as User from "@/lib/user/user";
 import { type TConfigInput } from "@/types/config";
 import { type Result, err, okVoid } from "@/types/error";
@@ -51,31 +51,26 @@ const toAttributes = (
     ])
   );
 
+const USER_UPDATE_ERRORS = {
+  conflict: { code: "network_error", status: 409, message: "Contact data changed or is busy." },
+  forbidden: { code: "forbidden", status: 403, message: "The server refused the contact update." },
+  unconfirmed: { code: "network_error", message: "The user update could not be confirmed." },
+  cancelled: { code: "network_error", message: "The user update was cancelled before sending." },
+};
+
 /** Capture the batch in the queue, then wait outside it so later commands can join the debounce. */
 const runUserCommand = async <T>(
-  command: (input: T) => Promise<TCommandResult>,
+  command: (input: T) => Promise<TFlushOutcome> | undefined,
   input: T
 ): Promise<TCommandResult> => {
-  let settlement: ReturnType<UpdateQueue["waitForUserUpdate"]> | undefined;
+  let settlement: Promise<TFlushOutcome> | undefined;
   const result = await queue().add(() => {
-    const execution = command(input);
-    settlement = UpdateQueue.getInstance().waitForUserUpdate();
-    return execution;
+    settlement = command(input);
+    return okVoid();
   }, CommandType.UserAction);
-  if (!result.ok) return result;
+  if (!result.ok || !settlement) return result;
   const outcome = await settlement;
-  if (outcome === "conflict") {
-    return err({
-      code: "network_error",
-      status: 409,
-      message:
-        "Contact data changed or is busy. Reconcile the latest attributes before submitting them again.",
-    });
-  }
-  if (outcome === "unconfirmed") {
-    return err({ code: "network_error", message: "The user update could not be confirmed." });
-  }
-  return result;
+  return outcome === "sent" || outcome === "dropped" ? result : err(USER_UPDATE_ERRORS[outcome]);
 };
 
 const queue = (): CommandQueue => CommandQueue.getInstance();

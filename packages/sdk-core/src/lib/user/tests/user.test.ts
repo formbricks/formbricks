@@ -171,6 +171,51 @@ describe("Identify write reconciliation (ENG-3728)", () => {
     expect(userCalls(harness).at(-1)).toEqual({ userId: "user-1", attributes: { plan: "max" } });
   });
 
+  test.each(["user-1", "x".repeat(256)])(
+    "a no-op identity command stays successful during a failed attribute update",
+    async (userId) => {
+      const harness = await setUp();
+      await harness.run("setUserId", { userId: "user-1" });
+      harness.route(isUserRequest, () => ({ status: 409, body: "{}" }));
+
+      const update = harness.command("setAttributes", { attributes: { plan: "pro" } });
+      const noOp = harness.command("setUserId", { userId });
+      await harness.advance(1_000);
+
+      expect(harness.resultOf(noOp)).toMatchObject({ ok: true });
+      expect(harness.resultOf(update)).toMatchObject({ error: { status: 409 } });
+      expect(userCalls(harness)).toHaveLength(2);
+    }
+  );
+
+  test("an identity switch cancels the unsent batch instead of sharing the replacement's result", async () => {
+    const harness = await setUp();
+    await harness.run("setUserId", { userId: "user-1" });
+    harness.route(isUserRequest, () => ({ status: 409, body: "{}" }));
+
+    const update = harness.command("setAttributes", { attributes: { plan: "pro" } });
+    await harness.advance(0);
+    const replacement = harness.command("setUserId", { userId: "user-2" });
+    await harness.advance(1_000);
+
+    expect(harness.resultOf(update)).toMatchObject({
+      error: { message: "The user update was cancelled before sending." },
+    });
+    expect(harness.resultOf(replacement)).toMatchObject({ error: { status: 409 } });
+    expect(userCalls(harness).slice(1)).toEqual([{ userId: "user-2", attributes: {} }]);
+  });
+
+  test("reports a forbidden attribute update as a terminal refusal", async () => {
+    const harness = await setUp();
+    await harness.run("setUserId", { userId: "user-1" });
+    harness.route(isUserRequest, () => ({ status: 403, body: "{}" }));
+
+    expect(await harness.run("setAttributes", { attributes: { plan: "pro" } })).toMatchObject({
+      error: { code: "forbidden", status: 403 },
+    });
+    expect(userCalls(harness)).toHaveLength(2);
+  });
+
   test("a later successful batch cannot hide the conflict from a command in the first batch", async () => {
     const harness = await setUp();
     await harness.run("setUserId", { userId: "user-1" });

@@ -9,7 +9,7 @@ import type { ApiErrorResponse } from "@/types/error";
 
 /** What became of one `/user` call's updates. */
 type TSendOutcome = "sent" | "dropped" | ApiErrorResponse;
-type TFlushOutcome = "sent" | "dropped" | "conflict" | "unconfirmed";
+export type TFlushOutcome = "sent" | "dropped" | "cancelled" | "conflict" | "forbidden" | "unconfirmed";
 
 /**
  * Two sets of updates, the older one first, as one: a newer value for the same field wins (ENG-7620
@@ -46,6 +46,7 @@ export class UpdateQueue {
   /** Bumped by `clearUpdates`: a flush started before that must not write its user back. */
   private generation = 0;
   private startPendingFlushNow: (() => void) | null = null;
+  private cancelPendingDebounce: (() => void) | null = null;
   private readonly DEBOUNCE_DELAY = 500;
   private readonly PENDING_WORK_TIMEOUT = 5000;
 
@@ -78,6 +79,7 @@ export class UpdateQueue {
     this.updates = null;
     this.parked = null;
     this.generation += 1;
+    this.cancelPendingDebounce?.();
   }
 
   public isEmpty(): boolean {
@@ -113,8 +115,8 @@ export class UpdateQueue {
     await this.pendingFlush;
   }
 
-  /** Waits outside the command queue and preserves the outcome for the user command. */
-  public waitForUserUpdate(): Promise<TFlushOutcome> {
+  /** Schedules the caller’s batch and preserves its outcome. */
+  public scheduleUserUpdate(): Promise<TFlushOutcome> {
     return this.flushPending(false);
   }
 
@@ -133,9 +135,10 @@ export class UpdateQueue {
       // Before the debounce ends, the scheduled send carries all queued updates.
       if (startScheduled || !this.updates) return this.pendingFlush;
       // Once that send started, new updates belong to the following batch.
-      return this.pendingFlush.then((outcome) => {
-        if (this.pendingFlush) return this.pendingFlush;
-        return this.updates ? this.flushPending(now) : outcome;
+      const generation = this.generation;
+      return this.pendingFlush.then(() => {
+        if (generation !== this.generation) return "cancelled";
+        return this.pendingFlush ?? this.flushPending(now);
       });
     }
     if (!this.updates) return Promise.resolve("sent");
@@ -143,17 +146,25 @@ export class UpdateQueue {
     const flush = new Promise<TFlushOutcome>((resolve) => {
       let started = false;
       let debounce: TTimerId | null = null;
-      const start = (): void => {
-        if (started) return;
+      const stopDebounce = (): boolean => {
+        if (started) return false;
         started = true;
         if (debounce !== null) cancelTimer(debounce);
         this.startPendingFlushNow = null;
-        void this.flush().then((outcome) => {
-          this.pendingFlush = null;
-          resolve(outcome);
-        });
+        this.cancelPendingDebounce = null;
+        return true;
+      };
+      const finish = (outcome: TFlushOutcome): void => {
+        this.pendingFlush = null;
+        resolve(outcome);
+      };
+      const start = (): void => {
+        if (stopDebounce()) void this.flush().then(finish);
       };
       this.startPendingFlushNow = start;
+      this.cancelPendingDebounce = () => {
+        if (stopDebounce()) finish("cancelled");
+      };
       if (now) start();
       else debounce = startTimer(start, this.DEBOUNCE_DELAY);
     });
@@ -191,8 +202,10 @@ export class UpdateQueue {
       return "dropped";
     }
 
-    if (status !== 409 && !unconfirmed) return "dropped";
-    const reason = status === 409 ? "conflict" : "unconfirmed";
+    if (status !== 409 && status !== 403 && !unconfirmed) return "dropped";
+    let reason: "conflict" | "forbidden" | "unconfirmed" = "unconfirmed";
+    if (status === 409) reason = "conflict";
+    if (status === 403) reason = "forbidden";
     if (isCurrent() && getStartInfo()?.platform === "web-shell") {
       emitFormbricksEvent(FORMBRICKS_EVENTS.userUpdateFailed, { reason });
     }
