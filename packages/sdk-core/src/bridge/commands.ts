@@ -57,8 +57,17 @@ const toAttributes = (
  * nothing, so it answers at once.
  */
 const afterUserUpdates = async (result: TCommandResult): Promise<TCommandResult> => {
-  if (result.ok) await UpdateQueue.getInstance().whenSettled();
-  return result;
+  if (!result.ok) return result;
+  const outcome = await UpdateQueue.getInstance().whenSettled();
+  if (typeof outcome === "string") return result;
+  if (outcome.status === 409) {
+    return err({
+      code: "conflict",
+      message:
+        "Contact data changed or is busy. Reconcile the latest attributes before submitting them again.",
+    });
+  }
+  return err({ code: outcome.code, message: outcome.responseMessage ?? outcome.message });
 };
 
 const queue = (): CommandQueue => CommandQueue.getInstance();
@@ -174,6 +183,7 @@ const ERROR_CODES: Readonly<Record<string, TCommandErrorCode>> = {
   invalid_code: "invalid_input",
   invalid_input: "invalid_input",
   forbidden: "forbidden",
+  conflict: "conflict",
 };
 
 export const toCommandError = (error: unknown): { code: TCommandErrorCode; message: string } => {

@@ -150,9 +150,6 @@ export const createIdentifyAttributeWriter = ({
           SELECT set_config('lock_timeout', ${limits.lock}, true),
                  set_config('statement_timeout', ${limits.statement}, true)
         `;
-          if (!(await lockWorkspaceDirectory(tx, workspaceId, directoryId))) {
-            throw new ContactDirectoryMissingError();
-          }
           // Recheck the public identity, not just the internal contact ID: an admin may have
           // changed or removed the userId while the original request waited or was rolling back.
           // Fail fast when an identity change is in flight so the SDK need not time out waiting for it.
@@ -169,7 +166,14 @@ export const createIdentifyAttributeWriter = ({
             FOR KEY SHARE OF contact, identity_key NOWAIT
           `);
           if (!identity) throw new IdentifyAttributeWriteConflictError();
-          return write(tx, retrying);
+          const result = await write(tx, retrying);
+          // Check membership before committing, after any wait on contact values. A directory save
+          // can detach this workspace during that wait; a busy or changed membership rolls back the batch.
+          const directory = await lockIdentifyRows(
+            lockWorkspaceDirectory(tx, workspaceId, directoryId, { nowait: true })
+          );
+          if (!directory) throw new ContactDirectoryMissingError();
+          return result;
         },
         retrying ? { isolationLevel: "ReadCommitted" } : undefined
       );

@@ -69,7 +69,13 @@ export interface TCommandArgs {
   cleanup: { waitForOperations?: boolean };
 }
 
-export type TCommandErrorCode = "not_setup" | "invalid_input" | "network_error" | "forbidden" | "unsupported";
+export type TCommandErrorCode =
+  | "not_setup"
+  | "invalid_input"
+  | "network_error"
+  | "forbidden"
+  | "conflict"
+  | "unsupported";
 
 /** Passed to the renderer unchanged. A shell may add fields, never change one. */
 export interface TSurveyProps {

@@ -1,6 +1,10 @@
 import { cache as reactCache } from "react";
 import { prisma } from "@formbricks/database";
-import type { ContactDirectoryMatchingKey, ContactWhereInput, Prisma } from "@formbricks/database/prisma";
+import {
+  type ContactDirectoryMatchingKey,
+  type ContactWhereInput,
+  Prisma,
+} from "@formbricks/database/prisma";
 
 /** The message every contact API and `setUserId` answers with when the workspace has no directory. */
 export const CONTACT_DIRECTORY_MISSING_MESSAGE =
@@ -69,18 +73,20 @@ export const requireWorkspaceContactDirectory = async (
 export const lockWorkspaceDirectory = async (
   tx: Prisma.TransactionClient,
   workspaceId: string,
-  expectedDirectoryId?: string
+  expectedDirectoryId?: string,
+  { nowait = false }: { nowait?: boolean } = {}
 ): Promise<TWorkspaceContactDirectory | null> => {
   if (expectedDirectoryId !== undefined) {
+    const wait = nowait ? Prisma.sql`NOWAIT` : Prisma.empty;
     const [directory] = await tx.$queryRaw<TWorkspaceContactDirectory[]>`
       WITH locked_directory AS MATERIALIZED (
-        SELECT "id", "matchingKey" FROM "ContactDirectory" WHERE "id" = ${expectedDirectoryId} FOR KEY SHARE
+        SELECT "id", "matchingKey" FROM "ContactDirectory" WHERE "id" = ${expectedDirectoryId} FOR KEY SHARE ${wait}
       )
       SELECT directory.* FROM locked_directory AS directory
       CROSS JOIN LATERAL (
         SELECT "id" FROM "Workspace"
         WHERE "id" = ${workspaceId} AND "contactDirectoryId" = directory."id"
-        FOR SHARE
+        FOR SHARE ${wait}
       ) AS workspace
     `;
     return directory ?? null;

@@ -6,7 +6,7 @@ import type { TAttributes, TUpdates } from "@/types/config";
 import type { ApiErrorResponse } from "@/types/error";
 
 /** What became of one `/user` call's updates. */
-type TFlushOutcome = "sent" | "failed" | "dropped";
+type TFlushOutcome = "sent" | "dropped" | ApiErrorResponse;
 
 /**
  * Two sets of updates, the older one first, as one: a newer value for the same field wins (ENG-7620
@@ -22,13 +22,9 @@ const mergeUpdates = (older: TUpdates | null, newer: TUpdates | null): TUpdates 
   };
 };
 
-/**
- * A failure worth sending again with the next `/user` call: the network, a timeout, a 5xx or a 429, each
- * after its retries. Any other 4xx says the update itself is wrong, and sending it again would fail every
- * later call too.
- */
-const isWorthResending = ({ status }: ApiErrorResponse): boolean =>
-  !(status >= 400 && status < 500 && status !== 429);
+/** An ambiguous failure is only replayable if the call carried no attribute values. */
+const isWorthResending = ({ status }: ApiErrorResponse, updates: TUpdates): boolean =>
+  status === 429 || (status >= 500 && Object.keys(updates.attributes ?? {}).length === 0);
 
 /**
  * Every `/user` call goes through here (ENG-7620 #13): `setUserId`, `setAttributes`, `setLanguage`, setup,
@@ -43,7 +39,7 @@ export class UpdateQueue {
    * nothing calls `/user` just for them.
    */
   private parked: TUpdates | null = null;
-  private pendingFlush: Promise<boolean> | null = null;
+  private pendingFlush: Promise<TFlushOutcome> | null = null;
   /** Bumped by `clearUpdates`: a flush started before that must not write its user back. */
   private generation = 0;
   private startPendingFlushNow: (() => void) | null = null;
@@ -109,28 +105,32 @@ export class UpdateQueue {
     return succeeded;
   }
 
-  /**
-   * Resolves once the flush in flight (if any) has finished, without starting one or failing: a
-   * command that queued an update answers the shell only then (ENG-7623 #7).
-   */
-  public async whenSettled(): Promise<void> {
-    await this.pendingFlush;
+  /** Waits outside the command queue and preserves the response for the shell. */
+  public whenSettled(): Promise<TFlushOutcome> {
+    return this.flushPending(false);
   }
 
   /**
-   * Sends the queued updates, together with any failed ones, as one `/user` call: after a 500 ms
-   * debounce, or right away with `now`. Resolves `true` when they went out (or there was nothing to
-   * send) and `false` when the call failed. Never rejects.
+   * Sends the queued updates after a 500 ms debounce, or immediately with `now`.
+   * Resolves `true` when they went out or there was nothing to send.
    */
-  public processUpdates({ now = false }: { now?: boolean } = {}): Promise<boolean> {
+  public async processUpdates({ now = false }: { now?: boolean } = {}): Promise<boolean> {
+    return (await this.flushPending(now)) === "sent";
+  }
+
+  private flushPending(now: boolean): Promise<TFlushOutcome> {
     if (this.pendingFlush) {
       if (now) this.startPendingFlushNow?.();
       // Updates queued while this call was on its way go out right after it.
-      return this.pendingFlush.then((sent) => (this.updates ? this.processUpdates({ now }) : sent));
+      if (!this.updates) return this.pendingFlush;
+      return this.pendingFlush.then((outcome) => {
+        if (this.pendingFlush) return this.pendingFlush;
+        return this.updates ? this.flushPending(now) : outcome;
+      });
     }
-    if (!this.updates) return Promise.resolve(true);
+    if (!this.updates) return Promise.resolve("sent");
 
-    const flush = new Promise<boolean>((resolve) => {
+    const flush = new Promise<TFlushOutcome>((resolve) => {
       let started = false;
       let debounce: TTimerId | null = null;
       const start = (): void => {
@@ -140,7 +140,7 @@ export class UpdateQueue {
         this.startPendingFlushNow = null;
         void this.flush().then((outcome) => {
           this.pendingFlush = null;
-          resolve(outcome === "sent");
+          resolve(outcome);
         });
       };
       this.startPendingFlushNow = start;
@@ -166,10 +166,10 @@ export class UpdateQueue {
       outcome = await sendQueuedUpdates(payload, Config.getInstance(), logger, isCurrent);
     } catch (error: unknown) {
       logger.error(`Failed to process updates: ${error instanceof Error ? error.message : "Unknown error"}`);
-      outcome = "failed";
+      outcome = { code: "network_error", status: 500, message: "The user update could not be confirmed." };
     }
 
-    if (outcome === "failed" && isCurrent()) {
+    if (typeof outcome !== "string" && isWorthResending(outcome, payload) && isCurrent()) {
       // Updates queued meanwhile are newer and win; they are merged over these when the next call goes out.
       this.parked = payload;
       logger.debug("Keeping the failed user updates for the next /user call");
@@ -244,7 +244,7 @@ const sendUserUpdates = async (
 
   if (!result.ok) {
     logger.error(`Failed to send updates: ${result.error.code} (status ${result.error.status.toString()})`);
-    return isWorthResending(result.error) ? "failed" : "dropped";
+    return result.error;
   }
 
   if (isNewUser) {

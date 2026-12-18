@@ -5,6 +5,8 @@ import type { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { createWorkspaceWithContactDirectory } from "@/integration/contact-directory-fixture";
 import { resetDb } from "@/integration/reset-db";
+import { saveContactDirectory } from "@/modules/ee/contacts/directories/lib/directory-save";
+import { updateContactAttributeKey } from "@/modules/ee/contacts/lib/contact-attribute-keys";
 import { ContactDirectoryMissingError } from "@/modules/ee/contacts/lib/contact-directory";
 import * as bulkAttributes from "@/modules/ee/contacts/lib/directory-contact-bulk-sql";
 import {
@@ -29,7 +31,7 @@ const createIdentifyWorkspace = async () => {
   await prisma.contactAttributeKey.create({
     data: { key: "userId", name: "User ID", type: "default", directoryId },
   });
-  return { workspaceId, directoryId };
+  return { workspaceId, directoryId, organizationId: organization.id };
 };
 
 // A blocker, identify and a queued directory edit can fill Prisma's application pool.
@@ -139,7 +141,7 @@ test("writes a disjoint attribute while management holds the same contact lock",
 
 describe("identify retries a rolled-back attribute write (ENG-3728)", () => {
   const holdLastAttribute = async (addEmptyAttribute = false) => {
-    const { workspaceId, directoryId } = await createIdentifyWorkspace();
+    const { workspaceId, directoryId, organizationId } = await createIdentifyWorkspace();
     const { state } = await updateUser(workspaceId, USER_ID, "desktop", {
       attr_a: "initial",
       attr_b: "initial",
@@ -179,6 +181,7 @@ describe("identify retries a rolled-back attribute write (ENG-3728)", () => {
       contactId,
       workspaceId,
       directoryId,
+      organizationId,
       blockerPid,
       emptyAttribute,
 
@@ -240,6 +243,24 @@ describe("identify retries a rolled-back attribute write (ENG-3728)", () => {
       })
     ).toBe(3);
   });
+
+  test("lets the shared custom-key editor commit while Identify waits on a value", async () => {
+    const held = await holdLastAttribute();
+    const key = await prisma.contactAttributeKey.findUniqueOrThrow({
+      where: { directoryId_key: { directoryId: held.directoryId, key: held.blockedKey } },
+    });
+    const identify = held.identify();
+    try {
+      await waitForWaiter(held.blockerPid);
+      await expect(
+        updateContactAttributeKey(key.id, held.workspaceId, { description: "Updated" })
+      ).resolves.toMatchObject({ description: "Updated" });
+    } finally {
+      await held.releaseBlocker();
+      await identify;
+    }
+    expect(await readValues(held.contactId)).toEqual(["from identify", "from identify"]);
+  }, 7_000);
 
   test("rolls back the batch when an attribute type changes while Identify waits on a value", async () => {
     const held = await holdLastAttribute();
@@ -336,28 +357,22 @@ describe("identify retries a rolled-back attribute write (ENG-3728)", () => {
       held.blockedKey === "attr_a" ? ["from competitor", "initial"] : ["initial", "from competitor"]
     );
   });
-  test("refuses to retry a write into the directory after a workspace is unlinked", async () => {
+  test("a directory can detach its workspace while Identify is waiting on a value", async () => {
     const held = await holdLastAttribute();
-    const { warn } = watchRetry();
     const identify = held.identify().catch((error: unknown) => error);
     try {
-      const identifyPid = await waitForWaiter(held.blockerPid);
-      // Start unlinking before the first attempt releases its workspace lock.
-      const unlink = Promise.resolve(
-        prisma.workspace.update({ where: { id: held.workspaceId }, data: { contactDirectoryId: null } })
-      );
-      await waitForWaiter(identifyPid);
-      const [, result] = await Promise.all([unlink, identify]);
-      expect(result).toBeInstanceOf(ContactDirectoryMissingError);
+      await waitForWaiter(held.blockerPid);
+      await saveContactDirectory({
+        organizationId: held.organizationId,
+        directoryId: held.directoryId,
+        nextWorkspaceIds: () => [],
+      });
     } finally {
       await held.releaseBlocker();
     }
-    expect(warn).toHaveBeenCalledWith(
-      expect.objectContaining({ reason: "lock_timeout" }),
-      "Retrying identify attribute transaction"
-    );
+    expect(await identify).toBeInstanceOf(ContactDirectoryMissingError);
     expect(await readValues(held.contactId)).toEqual(["initial", "initial"]);
-  });
+  }, 7_000);
 
   test("rolls back the retry when a missing attribute is inserted after the version check", async () => {
     const held = await holdLastAttribute(true);

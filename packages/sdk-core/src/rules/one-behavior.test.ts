@@ -347,12 +347,12 @@ describe("ENG-7620 #11 (shared bug: a /user response replaces the local history)
   });
 });
 
-describe("ENG-7620 #12 (shared bug: failed user updates are lost): they stay queued", () => {
+describe("User updates refused by rate limiting stay queued (ENG-7620 #12)", () => {
   const failingThenOk = (harness: THarness): { fail: (value: boolean) => void } => {
     let failing = true;
     harness.route(isUserRequest, () =>
       failing
-        ? "network"
+        ? { status: 429, body: JSON.stringify({ message: "Rate limited" }) }
         : { status: 200, body: userBody(makeUserState({ userId: "user-1" }, inMinutes(60))) }
     );
     return {
@@ -408,6 +408,45 @@ describe("ENG-7620 #12 (shared bug: failed user updates are lost): they stay que
   });
 });
 
+describe("Identify write reconciliation (ENG-3728)", () => {
+  test("surfaces a conflict and sends only the caller's reconciled values on the next call", async () => {
+    const harness = await setUpIdentified([]);
+    harness.route(isUserRequest, () => ({ status: 409, body: JSON.stringify({ message: "Conflict" }) }));
+    const first = harness.command("setAttributes", { attributes: { plan: "pro" } });
+    const second = harness.command("setAttributes", { attributes: { team: "old" } });
+
+    await harness.advance(1_000);
+    expect(harness.resultOf(first)).toMatchObject({ error: { code: "conflict" } });
+    expect(harness.resultOf(second)).toMatchObject({ error: { code: "conflict" } });
+    expect(userCalls(harness).at(-1)).toEqual({ userId: "user-1", attributes: { plan: "pro", team: "old" } });
+
+    harness.route(isUserRequest, () => ({
+      status: 200,
+      body: userBody(makeUserState({ userId: "user-1" }, inMinutes(30))),
+    }));
+    expect(await harness.run("setAttributes", { attributes: { plan: "max" } })).toMatchObject({ ok: true });
+    expect(userCalls(harness).at(-1)).toEqual({ userId: "user-1", attributes: { plan: "max" } });
+  });
+
+  test("a timed-out write is neither retried nor replayed on the next user request", async () => {
+    const harness = await setUpIdentified([]);
+    const requestCount = userCalls(harness).length;
+    harness.route(isUserRequest, () => "hang");
+    const command = harness.command("setAttributes", { attributes: { plan: "pro" } });
+
+    await harness.advance(15_000);
+    expect(harness.resultOf(command)).toMatchObject({ error: { code: "network_error" } });
+    expect(userCalls(harness)).toHaveLength(requestCount + 1);
+
+    harness.route(isUserRequest, () => ({
+      status: 200,
+      body: userBody(makeUserState({ userId: "user-1" }, inMinutes(30))),
+    }));
+    await harness.run("setAttributes", { attributes: { seat: 2 } });
+    expect(userCalls(harness).at(-1)).toEqual({ userId: "user-1", attributes: { seat: 2 } });
+  });
+});
+
 describe("ENG-7620 #13 (shared bug: timer syncs skip the update queue): every /user call goes through it", () => {
   test("the 60 s sync carries the updates still waiting in the queue", async () => {
     const harness = await createSetUpHarness({
@@ -415,7 +454,7 @@ describe("ENG-7620 #13 (shared bug: timer syncs skip the update queue): every /u
       user: makeUserState({ userId: "user-1" }, inMinutes(5)),
       setupArgs: { userId: "user-1" },
     });
-    harness.route(isUserRequest, () => "network");
+    harness.route(isUserRequest, () => ({ status: 429, body: JSON.stringify({ message: "Rate limited" }) }));
     await harness.run("setAttributes", { attributes: { plan: "pro" } }, 60_000);
     harness.route(isUserRequest, () => ({
       status: 200,
