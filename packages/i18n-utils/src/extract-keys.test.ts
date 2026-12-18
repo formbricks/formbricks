@@ -1,3 +1,4 @@
+import { threadCpuUsage } from "node:process";
 import { describe, expect, test } from "vitest";
 import { extractKeysFromContent, stripComments } from "./extract-keys";
 
@@ -194,9 +195,13 @@ describe("stripComments", () => {
 describe("extractKeysFromContent", () => {
   test("runs in linear time on unclosed i18nKey blocks", () => {
     const hostile = "i18nKey={{a".repeat(100_000);
-    const started = performance.now();
-    expect(extractKeysFromContent(hostile)).toEqual([]);
-    expect(performance.now() - started).toBeLessThan(1_000);
+    // Measure scanner work even when other package tests share the CI runner.
+    const started = threadCpuUsage();
+    const keys = extractKeysFromContent(hostile);
+    const { user, system } = threadCpuUsage(started);
+
+    expect(keys).toEqual([]);
+    expect(user + system).toBeLessThan(1_000_000); // One second in microseconds.
   });
 
   test('extracts keys from t("key") pattern with double quotes', () => {
