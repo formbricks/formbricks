@@ -75,6 +75,13 @@ describe("isChromeIosLinkSurveyStackOverflow", () => {
     expect(isChromeIosLinkSurveyStackOverflow(event)).toBe(false);
   });
 
+  test("keeps a RangeError that only contains the overflow message", () => {
+    const event = stackOverflow();
+    const [value] = event.exception?.values ?? [];
+    value.value = "Wrapped: Maximum call stack size exceeded.";
+    expect(isChromeIosLinkSurveyStackOverflow(event)).toBe(false);
+  });
+
   test("keeps it in Safari", () => {
     expect(isChromeIosLinkSurveyStackOverflow(stackOverflow({ userAgent: SAFARI_IOS }))).toBe(false);
   });

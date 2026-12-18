@@ -1,6 +1,7 @@
 import type { ErrorEvent } from "@sentry/nextjs";
 
-const STACK_OVERFLOW = "Maximum call stack size exceeded";
+// The whole message; WebKit ends it with a period.
+const STACK_OVERFLOW = /^Maximum call stack size exceeded\.?$/;
 
 /** Chrome for iOS (`CriOS/`) and the Google app (`GSA/`), which share Chrome for iOS's page scripts. */
 const CHROME_IOS_USER_AGENT = /\b(?:CriOS|GSA)\//;
@@ -46,7 +47,7 @@ export const isChromeIosLinkSurveyStackOverflow = (event: ErrorEvent): boolean =
   if (!values?.length) return false;
 
   // Every value must be the overflow: dropping the event drops all of its values.
-  if (!values.every((value) => value.type === "RangeError" && value.value?.includes(STACK_OVERFLOW))) {
+  if (!values.every((value) => value.type === "RangeError" && STACK_OVERFLOW.test(value.value ?? ""))) {
     return false;
   }
 
