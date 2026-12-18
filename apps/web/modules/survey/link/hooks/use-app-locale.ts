@@ -8,10 +8,12 @@ import { loadLinkSurveyLocaleMessages } from "@/lingodotdev/load-link-survey-loc
 type TAppI18n = ReturnType<typeof useTranslation>["i18n"];
 
 /**
- * The locale this hook last asked i18next for, until that request settles. Module-level because
- * i18next is one singleton: a gate and the survey behind it supersede each other's switches too.
+ * The request this hook last made to i18next, until it settles. Module-level because i18next is one
+ * singleton: a gate and the survey behind it supersede each other's switches too. Tracked by identity,
+ * not by locale: two requests for the same locale can share one pending subset load, and the cancelled
+ * one must not stand down the latest.
  */
-let localeInFlight: string | undefined;
+let requestInFlight: { locale: string } | undefined;
 
 /**
  * Switch i18next to `language` on its link-survey subset. A switch overtaken before it reaches i18next —
@@ -84,15 +86,19 @@ export const useAppLocale = (locale: string): boolean => {
     // Already on the locale is only "nothing to do" while no other switch is still loading: i18next
     // applies a requested language once its bundle arrives unless a later `changeLanguage` call
     // superseded it, so skipping the call here lets an abandoned switch land after all (ENG-3170).
-    if (i18nInstance.language === locale && (localeInFlight === undefined || localeInFlight === locale)) {
+    if (
+      i18nInstance.language === locale &&
+      (requestInFlight === undefined || requestInFlight.locale === locale)
+    ) {
       setIsLocaleReady(true);
       return;
     }
 
     let isCurrent = true;
     const applyLocale = async () => {
-      localeInFlight = locale;
-      const isWanted = () => isCurrent && localeInFlight === locale;
+      const request = { locale };
+      requestInFlight = request;
+      const isWanted = () => isCurrent && requestInFlight === request;
       try {
         await switchToLinkSurveyLocale(i18nInstance, locale, isWanted);
       } catch {
@@ -102,7 +108,7 @@ export const useAppLocale = (locale: string): boolean => {
           await switchToLinkSurveyLocale(i18nInstance, "en-US", isWanted).catch(() => undefined);
         }
       } finally {
-        if (localeInFlight === locale) localeInFlight = undefined;
+        if (requestInFlight === request) requestInFlight = undefined;
         // Settled either way: a caller waiting on this must not be left with nothing to paint.
         if (isCurrent) setIsLocaleReady(true);
       }

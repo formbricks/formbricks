@@ -17,13 +17,23 @@ import { useAppLocale } from "./use-app-locale";
  */
 const pendingBundles = new Map<string, () => void>();
 const failBundles = new Map<string, () => void>();
+// Like the real loader, a locale's load is shared while it is in flight and dropped once it fails.
+const bundlesInFlight = new Map<string, Promise<unknown>>();
 
 vi.mock("@/lingodotdev/load-link-survey-locale-messages", () => ({
-  loadLinkSurveyLocaleMessages: (language: string) =>
-    new Promise((resolve, reject) => {
+  loadLinkSurveyLocaleMessages: (language: string) => {
+    const inFlight = bundlesInFlight.get(language);
+    if (inFlight) return inFlight;
+    const load = new Promise((resolve, reject) => {
       pendingBundles.set(language, () => resolve({ greeting: language }));
-      failBundles.set(language, () => reject(new Error(`no subset for ${language}`)));
-    }),
+      failBundles.set(language, () => {
+        bundlesInFlight.delete(language);
+        reject(new Error(`no subset for ${language}`));
+      });
+    });
+    bundlesInFlight.set(language, load);
+    return load;
+  },
 }));
 
 const createI18n = async () => {
@@ -77,6 +87,7 @@ const failBundle = async (language: string) => {
 beforeEach(async () => {
   pendingBundles.clear();
   failBundles.clear();
+  bundlesInFlight.clear();
   i18n = await createI18n();
 });
 
@@ -133,5 +144,30 @@ describe("useAppLocale when a switch is superseded before its bundle loads", () 
     await act(async () => {});
 
     expect(i18n.language).toBe("fr-FR");
+  });
+
+  test("a cancelled request for the same locale does not take the latest request's fallback away", async () => {
+    // Deutsch, then back to French, then Deutsch again while the first German load is still pending:
+    // both German requests wait on the one shared load. When it fails, only the cancelled one may
+    // stand down; the latest still falls back to en-US rather than leaving French on screen.
+    const { rerender } = renderHook(({ locale }) => useAppLocale(locale), {
+      initialProps: { locale: "en-US" },
+    });
+    rerender({ locale: "fr-FR" });
+    await waitForBundleRequest("fr-FR");
+    await loadBundle("fr-FR");
+    expect(i18n.language).toBe("fr-FR");
+
+    rerender({ locale: "de-DE" });
+    await waitForBundleRequest("de-DE");
+    rerender({ locale: "fr-FR" });
+    await act(async () => {});
+    rerender({ locale: "de-DE" });
+    await act(async () => {});
+
+    await failBundle("de-DE");
+    await act(async () => {});
+
+    expect(i18n.language).toBe("en-US");
   });
 });
