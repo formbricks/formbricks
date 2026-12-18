@@ -7,7 +7,11 @@ import type { TSurveyFileUploadElement } from "@formbricks/types/surveys/element
 import { FILE_LIMIT } from "@/lib/constants";
 import { prepareFilesForUpload } from "@/lib/file-upload-selection";
 import { getLocalizedValue } from "@/lib/i18n";
-import { type TNativeFilePickSubscription, subscribeToNativeFilePick } from "@/lib/native-file-pick";
+import {
+  type TNativeFilePickSubscription,
+  nativePickerMimeTypes,
+  subscribeToNativeFilePick,
+} from "@/lib/native-file-pick";
 import { createBlobPhotoWorker } from "@/lib/photo-optimization/blob-worker";
 import { optimizePhotos } from "@/lib/photo-optimization/optimize-photos";
 import { getUpdatedTtc, useTtc } from "@/lib/ttc";
@@ -379,6 +383,7 @@ export function FileUploadElement({
         onFileSelect={handleFileSelect}
         allowMultiple={element.allowMultipleFiles}
         allowedFileExtensions={element.allowedFileExtensions}
+        nativePickerMimeTypes={nativePickerMimeTypes(element.allowedFileExtensions)}
         required={isRequired}
         requiredLabel={t("common.required")}
         errorMessage={errorMessage}

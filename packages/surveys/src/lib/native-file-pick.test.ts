@@ -5,8 +5,20 @@ import { prepareFilesForUpload } from "./file-upload-selection";
 import {
   type TNativeFilePickSubscription,
   filesFromNativePick,
+  nativePickerMimeTypes,
   subscribeToNativeFilePick,
 } from "./native-file-pick";
+
+describe("nativePickerMimeTypes", () => {
+  test("lists each allowed type's MIME type once, comma-separated, as the Android SDK splits it", () => {
+    expect(nativePickerMimeTypes(["jpg", "jpeg", "pdf"])).toBe("image/jpeg,application/pdf");
+  });
+
+  test("gives nothing when the question takes every type, so the chooser stays unfiltered", () => {
+    expect(nativePickerMimeTypes(undefined)).toBeUndefined();
+    expect(nativePickerMimeTypes([])).toBeUndefined();
+  });
+});
 
 const JPEG = { name: "IMG_0042.jpg", type: "image/jpeg", base64: "data:image/jpeg;base64,aGVsbG8=" };
 

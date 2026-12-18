@@ -50,6 +50,30 @@ test("files picked natively upload into the File Upload question the respondent 
   expect(within(formOf("receipt")).queryByText("IMG_0042.jpg")).toBeNull();
 });
 
+// The SDK reads these two attributes off the input to filter its chooser and allow several files.
+test("the file input tells the Android SDK's chooser which types and how many files to offer", async () => {
+  const survey = buildSurvey({
+    blocks: [
+      [
+        fileUpload("receipt", "Your receipt", { allowedFileExtensions: ["jpg", "jpeg", "pdf"] }),
+        fileUpload("anything", "Anything else", { allowMultipleFiles: false }),
+      ],
+    ],
+  });
+  renderSurvey(survey);
+
+  await waitFor(() => {
+    expect(byId("receipt")).not.toBeNull();
+  });
+  const receipt = byId("receipt") as HTMLInputElement;
+  expect(receipt.dataset.acceptExtensions).toBe("image/jpeg,application/pdf");
+  expect(receipt.dataset.acceptMultiple).toBe("true");
+
+  const anything = byId("anything") as HTMLInputElement;
+  expect(anything.dataset.acceptExtensions).toBeUndefined();
+  expect(anything.dataset.acceptMultiple).toBe("false");
+});
+
 test("a natively picked file of a type the question doesn't take is refused like a picked one", async () => {
   const survey = buildSurvey({
     elements: [fileUpload("receipt", "Your receipt", { allowedFileExtensions: ["pdf"] })],

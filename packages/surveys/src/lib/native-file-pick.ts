@@ -1,6 +1,20 @@
+import { type TAllowedFileExtension } from "@formbricks/types/storage";
 import { FILE_LIMIT, FILE_PICK_EVENT } from "@/lib/constants";
+import { getMimeType } from "@/lib/utils";
 
 const DATA_URL_PREFIX = /^data:[^,]*,/;
+
+/**
+ * The value of the file input's `data-accept-extensions`: the Android SDK splits it on commas and hands
+ * it to Android's chooser as MIME types, so a question limited to some types only offers those. Unset
+ * when the question takes every type, which leaves the chooser unfiltered.
+ */
+export const nativePickerMimeTypes = (
+  allowedFileExtensions: readonly TAllowedFileExtension[] | undefined
+): string | undefined => {
+  if (!allowedFileExtensions?.length) return undefined;
+  return [...new Set(allowedFileExtensions.map(getMimeType))].join(",");
+};
 
 /**
  * One entry of the Android SDK's `formbricks:onFilePick` event, `{ name, type, base64 }`, as a File.
