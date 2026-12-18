@@ -25,7 +25,7 @@ const cases: Record<string, { dir: string; file?: string; severity: "error" | un
   scripts: { dir: dirOf("./"), severity: "error" },
   "apps/web (still on the backlog)": {
     dir: dirOf("../apps/web/"),
-    file: "modules/ui/no-conditional-expect.test.ts",
+    file: "modules/upsell/no-conditional-expect.test.ts",
     severity: undefined,
   },
 };

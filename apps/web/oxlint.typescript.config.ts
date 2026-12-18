@@ -20,8 +20,7 @@ export const typescriptOverrides: OxlintOverride[] = [
       "typescript/no-unsafe-return": "off",
       // 226.
       "typescript/no-unsafe-argument": "off",
-      // 1,143, 1,071 of them async mocks in tests. Dropping `async` changes what a function
-      // returns, so each needs a look rather than an autofix.
+      // Test mocks need to keep returning promises. Enforce by directory (ENG-8004).
       "typescript/require-await": "off",
       // Async JSX event handlers (`onClick={async () => …}`) are React's convention, so they stay
       // allowed. Any other promise passed where a void callback is expected handles its own
@@ -33,6 +32,10 @@ export const typescriptOverrides: OxlintOverride[] = [
       // (ENG-7970, ENG-7976, ENG-7977).
       "typescript/prefer-nullish-coalescing": "off",
     },
+  },
+  {
+    files: TEST_FILES.map((glob) => `modules/{account,ai,analysis,auth,billing}/${glob}`),
+    rules: { "typescript/require-await": "error" },
   },
   {
     // `a || b` falls back on "", 0 and false too; `a ?? b` only on null and undefined (S6606,

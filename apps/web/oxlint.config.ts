@@ -219,19 +219,18 @@ export default defineConfig(
         rules: {
           // runtime-only env read in integration/gen-boolean-client.mjs; hashing it in turbo.json is tracked separately (ENG-1682)
           "turbo/no-undeclared-env-vars": ["error", { allowList: ["PATH"] }],
-          // Backlog: an `expect` in a `catch` or an `if` can be skipped. Every other workspace enforces
-          // it; apps/web turns it on path by path (ENG-7405).
-          "vitest/no-conditional-expect": "off", // 902
+          // Web tests opt in by path below (ENG-7405).
+          "vitest/no-conditional-expect": "off",
           /*
            * React Compiler-era react-hooks rules (ENG-2366), implemented natively by oxlint under
            * `react/`. Each carries the strongest severity its remaining violation count allows, on the
            * same per-rule ratchet as the typescript-eslint baseline (ENG-2264).
            *
-           * Note the app does NOT run the React Compiler (there is no `reactCompiler` in
-           * next.config.mjs and no babel plugin), which is what splits these two groups apart.
+           * The app runs the React Compiler (`reactCompiler` in next.config.mjs, ENG-1271), which assumes
+           * the components it compiles follow these rules.
            */
 
-          // Real bug classes in plain React, so worth enforcing whether or not the compiler is on.
+          // Real bug classes in plain React, and the compiler's own safety assumptions.
           // At zero and enforced: `purity`, `refs` and `use-memo` come from flat.recommended and are
           // deliberately not listed here — nothing to opt out of.
           "react/error-boundaries": "error",
@@ -243,10 +242,13 @@ export default defineConfig(
           // carries an inline disable with its reason.
           "react/set-state-in-effect": "error",
 
-          // Off (ENG-7401). It reports a component the React Compiler would skip, and the app does not
-          // run the compiler, so it flags no defect here. Its 28 sites are react-hook-form's `watch()`
-          // and TanStack Table's `useReactTable`, both used on purpose. A disable comment at each site
-          // would carry the same reason 28 times. Turn it back on with the compiler.
+          // Off (ENG-7401). It reports a component the React Compiler skips: one that calls `useReactTable`,
+          // or `watch` from its own `useForm`, which the compiler leaves unoptimized. Its 28 sites are used
+          // on purpose, and a disable comment at each would carry the same reason 28 times.
+          // The rule misses every other read of those objects, whose identity never changes, and the
+          // compiler caches them: `getValues()` during render, and `form.watch()` or `table.get*()` in a
+          // child that receives `form` or `table` as a prop or through `useFormContext`. Read form values
+          // there with `useWatch`, and start a table child with the `"use no memo"` directive.
           "react/incompatible-library": "off",
 
           // On in every other workspace. apps/web's source turns it on in an override below (ENG-7868); its
@@ -287,10 +289,7 @@ export default defineConfig(
             rules: { "eslint/no-shadow": "error" },
           },
           {
-            // An `expect` in a `catch` or an `if` can be skipped, so the test passes without asserting
-            // anything (ENG-7405). On for every test outside modules/ (ENG-7984, ENG-7985, ENG-7986), except
-            // six tests directly in app/api/v3/surveys/ that still have 195 sites (ENG-8249). The rest of
-            // modules/ is ENG-7987 and ENG-7992.
+            // Outside modules/, only six survey tests remain (ENG-8249).
             files: TEST_FILES,
             excludeFiles: [
               "modules/**",
@@ -299,11 +298,12 @@ export default defineConfig(
             rules: { "vitest/no-conditional-expect": "error" },
           },
           {
-            // Tests in selected modules (ENG-7986, ENG-7988, ENG-7989).
+            // Tests in selected modules (ENG-7986, ENG-7988, ENG-7989, ENG-7992).
             files: TEST_FILES.flatMap((pattern) => [
-              `modules/{auth,brand-kits,mcp,organization,survey}/${pattern}`,
+              `modules/{account,ai,analysis,api,auth,billing,brand-kits,core,custom-css,deletion-cleanup,email,embedded-data,entitlements,envoy-auth,gateway-auth,hub,integrations,mcp,organization,response-pipeline,settings,setup,show-conditions,storage,survey,survey-invites,traefik-auth,ui,workspaces}/${pattern}`,
               `modules/ee/{dashboard-access,data-retention,feedback-directory,license-check,mailing,member-attributes,quotas,role-management,sso,teams,two-factor-auth,unify-feedback,whitelabel,workflows}/${pattern}`,
             ]),
+            excludeFiles: ["modules/api/v2/{organizations,roles}/**"],
             rules: { "vitest/no-conditional-expect": "error" },
           },
           {
