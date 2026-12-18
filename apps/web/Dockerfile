@@ -4,7 +4,7 @@
 # Official glibc Node binary; Dependabot updates the digest and node-version-alignment.test.ts checks .nvmrc.
 # Node updates supply OpenSSL and Mozilla CA fixes, including eMudhra distrust (ENG-4065).
 # Node uses its bundled roots; NODE_EXTRA_CA_CERTS adds private CAs.
-FROM node:26.15.0-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS base
+FROM node:26.15.1-trixie-slim@sha256:733cc443cf6497f7bbaa3e522c0367f36a806b53713eae68cbc28bfbc5e8849b AS base
 
 # Runtime: Node without package managers, libatomic1, and Prisma's OpenSSL and OS CA dependencies.
 # Upgrade Debian security fixes; remove distrusted emSign roots (ENG-4065), checked by verify-runtime.mjs.
@@ -17,8 +17,8 @@ RUN apt-get update \
     && update-ca-certificates --fresh > /dev/null
 COPY --from=base /usr/local/bin/node /usr/local/bin/node
 # The official image drops Node's license file, which redistributing the binary requires.
-ADD --checksum=sha256:8e603aa87c70d36e497004f0dec63111511cb61b7d65ace12e10ea791599286c \
-    https://raw.githubusercontent.com/nodejs/node/v26.15.0/LICENSE /usr/local/share/doc/node/LICENSE
+ADD --checksum=sha256:1566d3e45ef9276ddbf693d9eb7e4fa60d25261c13f9feebb800158294d88cc8 \
+    https://raw.githubusercontent.com/nodejs/node/v26.15.1/LICENSE /usr/local/share/doc/node/LICENSE
 RUN chmod 644 /usr/local/share/doc/node/LICENSE
 COPY apps/web/scripts/docker/verify-runtime.mjs /tmp/verify-runtime.mjs
 RUN node /tmp/verify-runtime.mjs && rm /tmp/verify-runtime.mjs
