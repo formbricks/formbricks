@@ -37,8 +37,11 @@ when the Cube version changed, `docker-compose.dev.yml` at `cubejs/cube:v<Cube v
 
 `CUBE_IMAGE` in `scripts/start-cube-ci.sh` moves in a follow-up pull request. The v3 contract job pulls
 that image, and `cube-image.yml` publishes the new tag only once the bump reaches `main`. Once it is
-published, set the tag and its index digest (`docker buildx imagetools inspect ghcr.io/formbricks/cube:<tag>`). Dependabot ignores
-the Cube images in the Compose files, so the version moves only through the monthly `@cubejs-backend/*` PR.
+published, set the tag and its index digest (`docker buildx imagetools inspect ghcr.io/formbricks/cube:<tag>`).
+The unit test only checks that this pin is digest-pinned and not ahead of the bundled tag.
+
+Dependabot ignores the Cube images in the Compose files, so the version moves only through the monthly
+`@cubejs-backend/*` PR.
 
 Dependabot security updates for `package-lock.json` need the same `REVISION` bump before they can merge.
 
