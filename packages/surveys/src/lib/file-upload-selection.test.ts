@@ -1,0 +1,84 @@
+import { describe, expect, test, vi } from "vitest";
+import { prepareFilesForUpload } from "./file-upload-selection";
+
+const MB = 1024 * 1024;
+
+/** A file that reports `size` bytes without holding them, so a 12 MB photo costs nothing. */
+const sizedFile = (name: string, size: number): File => {
+  const file = new File(["x"], name);
+  Object.defineProperty(file, "size", { value: size });
+  return file;
+};
+
+describe("prepareFilesForUpload", () => {
+  test("checks the max file size on the optimized photo, so a big photo that shrinks uploads", async () => {
+    const source = sizedFile("IMG_0042.heic", 12 * MB);
+    const optimized = sizedFile("IMG_0042.jpg", 1.5 * MB);
+    const optimize = vi.fn(() => Promise.resolve([optimized]));
+
+    const result = await prepareFilesForUpload([source], { maxSizeInMB: 5, optimizePhotos: true }, optimize);
+
+    expect(optimize).toHaveBeenCalledWith([source]);
+    expect(result).toEqual({ filesToUpload: [optimized], noValidType: false, sizeRejectedFiles: [] });
+  });
+
+  test("rejects a photo that stays over the max file size, by the name it would upload under", async () => {
+    const fallback = sizedFile("IMG_0042.jpg", 12 * MB);
+    const optimize = vi.fn(() => Promise.resolve([fallback]));
+
+    const result = await prepareFilesForUpload(
+      [sizedFile("IMG_0042.jpg", 12 * MB)],
+      { maxSizeInMB: 5, optimizePhotos: true },
+      optimize
+    );
+
+    expect(result).toEqual({ filesToUpload: [], noValidType: false, sizeRejectedFiles: ["IMG_0042.jpg"] });
+  });
+
+  test("optimizes only the files that pass the file type check", async () => {
+    const photo = sizedFile("photo.jpg", MB);
+    const optimize = vi.fn((files: File[]) => Promise.resolve(files));
+
+    const result = await prepareFilesForUpload(
+      [photo, sizedFile("notes.pdf", MB)],
+      { allowedFileExtensions: ["jpg"], optimizePhotos: true },
+      optimize
+    );
+
+    expect(optimize).toHaveBeenCalledWith([photo]);
+    expect(result.filesToUpload).toEqual([photo]);
+  });
+
+  test("reports when no file has an allowed type, without optimizing anything", async () => {
+    const optimize = vi.fn((files: File[]) => Promise.resolve(files));
+
+    const result = await prepareFilesForUpload(
+      [sizedFile("notes.pdf", MB)],
+      { allowedFileExtensions: ["jpg"], optimizePhotos: true },
+      optimize
+    );
+
+    expect(result).toEqual({ filesToUpload: [], noValidType: true, sizeRejectedFiles: [] });
+    expect(optimize).not.toHaveBeenCalled();
+  });
+
+  test.each([undefined, false])(
+    "with the toggle %s, checks the originals as today",
+    async (optimizePhotos) => {
+      const big = sizedFile("big.jpg", 12 * MB);
+      const small = sizedFile("small.jpg", MB);
+      const optimize = vi.fn((files: File[]) => Promise.resolve(files));
+
+      const result = await prepareFilesForUpload([big, small], { maxSizeInMB: 5, optimizePhotos }, optimize);
+
+      expect(optimize).not.toHaveBeenCalled();
+      expect(result).toEqual({ filesToUpload: [small], noValidType: false, sizeRejectedFiles: ["big.jpg"] });
+    }
+  );
+
+  test("takes any size when the question sets no max file size", async () => {
+    const big = sizedFile("big.jpg", 200 * MB);
+    const result = await prepareFilesForUpload([big], {}, vi.fn());
+    expect(result.filesToUpload).toEqual([big]);
+  });
+});

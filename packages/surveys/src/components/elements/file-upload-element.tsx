@@ -4,9 +4,10 @@ import { FileUpload, type UploadedFile } from "@formbricks/survey-ui";
 import { FILE_UPLOAD_ERROR_NAMES } from "@formbricks/types/errors";
 import { type TResponseData, type TResponseTtc } from "@formbricks/types/responses";
 import type { TSurveyFileUploadElement } from "@formbricks/types/surveys/elements";
+import { prepareFilesForUpload } from "@/lib/file-upload-selection";
 import { getLocalizedValue } from "@/lib/i18n";
+import { optimizePhotosInWorker } from "@/lib/photo-optimization/blob-worker";
 import { getUpdatedTtc, useTtc } from "@/lib/ttc";
-import { isFileTypeAllowed } from "@/lib/utils";
 
 interface FileUploadElementProps {
   element: TSurveyFileUploadElement;
@@ -157,36 +158,6 @@ export function FileUploadElement({
   );
 
   /**
-   * Validate file extension
-   */
-  const validateFileExtension = useCallback(
-    (file: File): boolean => isFileTypeAllowed(file.name, element.allowedFileExtensions),
-    [element.allowedFileExtensions]
-  );
-
-  /**
-   * Validate file size
-   */
-  const validateFileSize = useCallback(
-    async (file: File): Promise<boolean> => {
-      if (!element.maxSizeInMB) {
-        return true; // No size restriction
-      }
-
-      const fileSizeInMB = file.size / (1024 * 1024);
-      if (fileSizeInMB > element.maxSizeInMB) {
-        setFileErrorMessage(
-          t("errors.file_input.file_size_exceeded_alert", { maxSizeInMB: element.maxSizeInMB })
-        );
-        return false;
-      }
-
-      return true;
-    },
-    [element.maxSizeInMB, t]
-  );
-
-  /**
    * Validate file limits
    */
   const validateFileLimits = useCallback(
@@ -208,26 +179,35 @@ export function FileUploadElement({
   );
 
   /**
-   * Validates and filters files by extension and size
+   * With "Optimize photos" on, shrinks the photos under the "Uploading…" state. The files count as
+   * uploading for the file limit meanwhile, so an overlapping pick can't pass it.
+   */
+  const optimizeWhileUploading = useCallback(
+    async (files: File[]): Promise<File[]> => {
+      setIsUploading(true);
+      uploadingFileCountRef.current += files.length;
+      try {
+        return await optimizePhotosInWorker(files, element.allowedFileExtensions);
+      } finally {
+        uploadingFileCountRef.current -= files.length;
+        setIsUploading(uploadingFileCountRef.current > 0);
+      }
+    },
+    [element.allowedFileExtensions]
+  );
+
+  /**
+   * Validates and filters files by extension and size, optimizing photos in between
    */
   const validateAndFilterFiles = useCallback(
     async (files: File[]): Promise<{ filesToUpload: File[]; sizeRejectedFiles: string[] }> => {
-      const validFiles = files.filter((file) => validateFileExtension(file));
-      if (validFiles.length === 0) {
+      const { filesToUpload, noValidType, sizeRejectedFiles } = await prepareFilesForUpload(
+        files,
+        element,
+        optimizeWhileUploading
+      );
+      if (noValidType) {
         setFileErrorMessage(t("errors.file_input.no_valid_file_types_selected"));
-        return { filesToUpload: [], sizeRejectedFiles: [] };
-      }
-
-      const filesToUpload: File[] = [];
-      const sizeRejectedFiles: string[] = [];
-
-      for (const file of validFiles) {
-        const isValidSize = await validateFileSize(file);
-        if (isValidSize) {
-          filesToUpload.push(file);
-        } else {
-          sizeRejectedFiles.push(file.name);
-        }
       }
 
       if (sizeRejectedFiles.length > 0 && element.maxSizeInMB) {
@@ -242,7 +222,7 @@ export function FileUploadElement({
 
       return { filesToUpload, sizeRejectedFiles };
     },
-    [validateFileExtension, validateFileSize, element.maxSizeInMB, t]
+    [element, optimizeWhileUploading, t]
   );
 
   /**
