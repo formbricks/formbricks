@@ -53,6 +53,27 @@ const cases: Record<string, { file: string; severity: "error" | undefined }> = {
     file: "modules/brand-kits/lib/no-conditional-expect.test.ts",
     severity: "error",
   },
+  "modules/api/v2/management": {
+    file: "modules/api/v2/management/lib/no-conditional-expect.test.ts",
+    severity: "error",
+  },
+  "modules/api/v2/organizations (backlog)": {
+    file: "modules/api/v2/organizations/users/no-conditional-expect.test.ts",
+    severity: undefined,
+  },
+  "modules/api/v2/roles (backlog)": {
+    file: "modules/api/v2/roles/lib/no-conditional-expect.test.ts",
+    severity: undefined,
+  },
+  "modules/survey-invites": {
+    file: "modules/survey-invites/no-conditional-expect.test.ts",
+    severity: "error",
+  },
+  "modules/workspaces": {
+    file: "modules/workspaces/settings/lib/no-conditional-expect.test.ts",
+    severity: "error",
+  },
+  "modules/api source file": { file: "modules/api/lib/no-conditional-expect.ts", severity: undefined },
   ...Object.fromEntries(
     [
       "modules/ee/ai-translation",

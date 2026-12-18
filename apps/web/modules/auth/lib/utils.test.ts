@@ -258,7 +258,7 @@ describe("Auth Utils", () => {
     });
 
     describe("Bucket Time Alignment", () => {
-      test("should align timestamps to bucket boundaries for consistent keys across pods", async () => {
+      test("should align timestamps to bucket boundaries for consistent keys across pods", () => {
         mockCache.getRedisClient.mockResolvedValue(null);
 
         const RATE_LIMIT_WINDOW = 5 * 60 * 1000; // 5 minutes = 300000ms

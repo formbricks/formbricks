@@ -1,7 +1,7 @@
 "use client";
 
 import { type SetStateAction, useId } from "react";
-import type { UseFormReturn } from "react-hook-form";
+import { type UseFormReturn, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import type { TSurveyStyling } from "@formbricks/types/surveys/types";
 import type { TLogo, TWorkspaceStyling } from "@formbricks/types/workspace";
@@ -27,8 +27,9 @@ export const SurveyLogoField = ({
 }: Readonly<SurveyLogoFieldProps>) => {
   const { t } = useTranslation();
   const hideSwitchId = useId();
-  const isLogoHidden = !!form.watch("isLogoHidden");
-  const logo = form.watch("logo") ?? null;
+  // useWatch, not watch(): the React Compiler caches a watch() call on a form passed in as a prop.
+  const isLogoHidden = !!useWatch({ control: form.control, name: "isLogoHidden" });
+  const logo = useWatch({ control: form.control, name: "logo" }) ?? null;
 
   // Takes an updater too: an upload applies its URL to the logo as it is when the upload finishes.
   const setLogo = (next: SetStateAction<TLogo | null>) => {
