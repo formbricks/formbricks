@@ -63,13 +63,15 @@ vi.mock("@/modules/ee/contacts/lib/contact-directory", () => ({
 
 const directory = { id: "dir-1", matchingKey: "email" as const };
 
-const update = (attributes: Record<string, string | number | null>) =>
+const update = (attributes: Record<string, string | number | null>, stored: Record<string, string> = {}) =>
   updateDirectoryContact({
     directory,
     workspaceId: "ws-1",
     contactId: "c1",
     attributes,
-    read: async () => "contact",
+    read: async () => ({
+      attributes: Object.entries(stored).map(([key, value]) => ({ attributeKey: { key }, value })),
+    }),
   });
 
 /** `count` string keys `k0`…, each with a value. */
@@ -110,6 +112,22 @@ describe("updateDirectoryContact", () => {
       expect(inserts).toHaveLength(1);
       expect([...(inserts[0].values[4] as string[])].sort()).toEqual(Object.values(sent).sort());
     }
+  });
+
+  test("a replay of only legacy values neither checks for conflicts nor touches the contact", async () => {
+    const attributes = { userId: "x".repeat(501), email: "y".repeat(501), plan: "z".repeat(501) };
+
+    expect((await update(attributes, attributes)).ok).toBe(true);
+    expect(tx.contact.findFirst).not.toHaveBeenCalled();
+    expect(tx.contact.update).not.toHaveBeenCalled();
+    expect(attributeInserts()).toEqual([]);
+  });
+
+  test("refuses a new overlong identity before writing other attributes", async () => {
+    const result = await update({ userId: "x".repeat(501), plan: "paid" });
+
+    expect(result).toMatchObject({ ok: false, refusal: { reason: "identity_too_long", key: "userId" } });
+    expect(attributeInserts()).toEqual([]);
   });
 
   test("takes the unique-value locks before the contact's row lock", async () => {
