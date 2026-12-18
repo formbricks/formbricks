@@ -211,8 +211,8 @@ describe("hasFeedbackRecordsInDirectories caching", () => {
   });
 
   test("only probes the directories the cache cannot answer for", async () => {
-    mockCacheGet.mockImplementation(async (key: string) =>
-      key.includes(mockDirectoryId1) ? { ok: true, data: true } : cacheMiss()
+    mockCacheGet.mockImplementation((key: string) =>
+      Promise.resolve(key.includes(mockDirectoryId1) ? { ok: true, data: true } : cacheMiss())
     );
     mockListFeedbackRecords.mockResolvedValue(recordsResult(0));
     const { hasFeedbackRecordsInDirectories } = await import("./feedback-records");

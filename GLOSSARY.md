@@ -71,6 +71,8 @@ programming or UI concepts, and no implementation details.
 
 **Default language** — A survey's fallback language, used wherever another language has no translation.
 
+**Preferred languages** — The languages a respondent's browser or device lists, most preferred first. A survey uses them only when Use the respondent's language by default is on and no language was set through the SDK. _Avoid_: browser language (only the web case), device language, locale.
+
 **Signature element** — An element where the respondent signs, by drawing or by typing their name, and the owner gets the signature as one image with the response. UI copy says "Signature". _Avoid_ (in code and domain talk): signature question, signature field, e-signature (it carries no legal-signature claim).
 
 **Signed** — A Signature element is signed when the tab the respondent is on holds a real signature; a bare tap or a blank name doesn't count. Logic conditions read "is signed" / "is not signed".

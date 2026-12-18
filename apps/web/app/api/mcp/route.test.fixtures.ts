@@ -198,7 +198,8 @@ async function readMcpResponse(response: Response): Promise<TMcpMessage> {
     .map((line) => line.trim())
     .find((line) => line.startsWith("data:"));
 
-  return JSON.parse(dataLine ? dataLine.slice("data:".length).trim() : text);
+  const message: TMcpMessage = JSON.parse(dataLine ? dataLine.slice("data:".length).trim() : text);
+  return message;
 }
 
 beforeEach(() => {

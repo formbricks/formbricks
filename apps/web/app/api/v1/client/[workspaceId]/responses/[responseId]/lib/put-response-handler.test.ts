@@ -9,15 +9,19 @@ import {
 } from "@formbricks/types/errors";
 import { responses } from "@/app/lib/api/response";
 import { putResponseHandler } from "./put-response-handler";
+import type { updateResponseWithQuotaEvaluation } from "./response";
 
 const mocks = vi.hoisted(() => ({
-  formatValidationErrorsForV1Api: vi.fn((errors) => errors),
+  formatValidationErrorsForV1Api: vi.fn(<T>(errors: T) => errors),
   getResponse: vi.fn(),
   getSurvey: vi.fn(),
   getValidatedResponseUpdateInput: vi.fn(),
   resolveClientApiIds: vi.fn(),
   sendToPipeline: vi.fn(),
-  updateResponseWithQuotaEvaluation: vi.fn(),
+  updateResponseWithQuotaEvaluation: vi.mocked(vi.fn<typeof updateResponseWithQuotaEvaluation>(), {
+    partial: true,
+    deep: true,
+  }),
   getStoredResponseNotShown: vi.fn(),
   validateClientFileUploads: vi.fn(),
   validateOtherOptionLengthForMultipleChoice: vi.fn(),
@@ -751,7 +755,7 @@ describe("putResponseHandler", () => {
       const result = await putResponseHandler(createHandlerParams());
 
       expect(result.response.status).toBe(200);
-      expect(persisted().data.note as string).toHaveLength(MAX_INGESTED_VALUE_BYTES);
+      expect(persisted().data?.note).toHaveLength(MAX_INGESTED_VALUE_BYTES);
       expect(persisted().ingestFlags).toEqual([{ key: "note", reason: "truncated" }]);
     });
 

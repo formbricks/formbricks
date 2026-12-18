@@ -19,6 +19,9 @@ interface BulkOutcomeActionsProps {
  * action would change, so marking a mixed selection does not re-mark what is already marked.
  */
 export const BulkOutcomeActions = ({ table, workspaceId, actions }: Readonly<BulkOutcomeActionsProps>) => {
+  // The React Compiler must not cache what this reads from `table`: TanStack Table mutates one object
+  // that keeps its identity, so a cached read keeps the first render's row selection.
+  "use no memo";
   const { t } = useTranslation();
   const { run, isPending } = useOutcomeAction({ workspaceId, actions });
   const selected = table.getFilteredSelectedRowModel().rows.map((row) => row.original);

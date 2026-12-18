@@ -50,11 +50,11 @@ vi.mock("@/lib/utils/validate", () => ({
 }));
 
 vi.mock("@/modules/storage/utils", () => ({
-  resolveStorageUrlsInObject: vi.fn((obj) => obj),
+  resolveStorageUrlsInObject: vi.fn(<T>(obj: T) => obj),
 }));
 
 vi.mock("@/modules/survey/lib/utils", () => ({
-  transformPrismaSurvey: vi.fn((survey) => survey),
+  transformPrismaSurvey: vi.fn(<T>(survey: T) => survey),
 }));
 
 // A creative's CSS is compiled through the cache; here it is compiled on every call.

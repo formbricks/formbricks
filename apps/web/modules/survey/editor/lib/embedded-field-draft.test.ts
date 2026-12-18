@@ -54,7 +54,7 @@ describe("ZEmbeddedFieldDraft", () => {
     const parsed = ZEmbeddedFieldDraft.safeParse(draft({ source: "computed", locked: true }));
 
     expect(parsed.success).toBe(false);
-    if (!parsed.success) expect(parsed.error.issues[0].message).toBe("Only ingested fields can be locked");
+    expect(parsed.error?.issues[0].message).toBe("Only ingested fields can be locked");
   });
 });
 

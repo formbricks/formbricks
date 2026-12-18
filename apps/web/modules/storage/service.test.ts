@@ -1,5 +1,5 @@
 import { randomUUID } from "crypto";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { assert, beforeEach, describe, expect, test, vi } from "vitest";
 import { StorageErrorCode } from "@formbricks/storage";
 import {
   deleteFile,
@@ -72,14 +72,14 @@ describe("storage service", () => {
 
       const result = await getSignedUrlForUpload("test-image.jpg", "env-123", "public");
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toEqual({
+      expect(result).toEqual({
+        ok: true,
+        data: {
           signedUrl: "https://s3.example.com/upload",
           presignedFields: { key: "value" },
           fileUrl: `/storage/env-123/public/test-image--fid--${mockUUID}.jpg`,
-        });
-      }
+        },
+      });
 
       expect(getSignedUploadUrl).toHaveBeenCalledWith(
         `test-image--fid--${mockUUID}.jpg`,
@@ -108,11 +108,9 @@ describe("storage service", () => {
         ["surveys", "survey-1", "elements", "sig-1"]
       );
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        const storedName = result.data.fileUrl.split("/").pop() ?? "";
-        expect(uploadElementKinds.signature.fileNamePattern.test(storedName)).toBe(true);
-      }
+      assert.isTrue(result.ok);
+      const storedName = result.data.fileUrl.split("/").pop() ?? "";
+      expect(uploadElementKinds.signature.fileNamePattern.test(storedName)).toBe(true);
       expect(getSignedUploadUrl).toHaveBeenCalledWith(
         "signature--fid--0b8a4a3e-1111-4222-8333-444455556666.png",
         "image/png",
@@ -163,10 +161,8 @@ describe("storage service", () => {
 
       const result = await getSignedUrlForUpload("test-doc.pdf", "env-123", "private");
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data.fileUrl).toBe(`/storage/env-123/private/test-doc--fid--${mockUUID}.pdf`);
-      }
+      assert.isTrue(result.ok);
+      expect(result.data.fileUrl).toBe(`/storage/env-123/private/test-doc--fid--${mockUUID}.pdf`);
     });
 
     test("should generate scoped private upload URL when path segments are provided", async () => {
@@ -187,12 +183,10 @@ describe("storage service", () => {
         "element-123",
       ]);
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data.fileUrl).toBe(
-          `/storage/ws-123/private/surveys/survey-123/elements/element-123/test-doc--fid--${mockUUID}.pdf`
-        );
-      }
+      assert.isTrue(result.ok);
+      expect(result.data.fileUrl).toBe(
+        `/storage/ws-123/private/surveys/survey-123/elements/element-123/test-doc--fid--${mockUUID}.pdf`
+      );
 
       expect(getSignedUploadUrl).toHaveBeenCalledWith(
         `test-doc--fid--${mockUUID}.pdf`,
@@ -210,10 +204,7 @@ describe("storage service", () => {
           unsafeSegment,
         ]);
 
-        expect(result.ok).toBe(false);
-        if (!result.ok) {
-          expect(result.error.code).toBe(StorageErrorCode.InvalidInput);
-        }
+        expect(result).toMatchObject({ ok: false, error: { code: StorageErrorCode.InvalidInput } });
         expect(getSignedUploadUrl).not.toHaveBeenCalled();
       }
     );
@@ -231,11 +222,9 @@ describe("storage service", () => {
 
       const result = await getSignedUrlForUpload("test#file.txt", "env-123", "public");
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        // The filename should be URL-encoded to prevent # from being treated as a URL fragment
-        expect(result.data.fileUrl).toBe(`/storage/env-123/public/testfile--fid--${mockUUID}.txt`);
-      }
+      assert.isTrue(result.ok);
+      // The filename should be URL-encoded to prevent # from being treated as a URL fragment
+      expect(result.data.fileUrl).toBe(`/storage/env-123/public/testfile--fid--${mockUUID}.txt`);
 
       expect(getSignedUploadUrl).toHaveBeenCalledWith(
         `testfile--fid--${mockUUID}.txt`,
@@ -305,10 +294,7 @@ describe("storage service", () => {
 
       const result = await getSignedUrlForUpload("test-file.pdf", "env-123", "public");
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe(StorageErrorCode.S3ClientError);
-      }
+      expect(result).toMatchObject({ ok: false, error: { code: StorageErrorCode.S3ClientError } });
     });
 
     test("should handle unexpected errors and return unknown error", async () => {
@@ -316,10 +302,7 @@ describe("storage service", () => {
 
       const result = await getSignedUrlForUpload("test-file.pdf", "env-123", "public");
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe(StorageErrorCode.Unknown);
-      }
+      expect(result).toMatchObject({ ok: false, error: { code: StorageErrorCode.Unknown } });
       expect(logger.error).toHaveBeenCalledWith(
         { error: expect.any(Error) },
         "Error getting signed url for upload"
@@ -336,10 +319,7 @@ describe("storage service", () => {
 
       const result = await getSignedUrlForUpload("----.png", "env-123", "public");
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe(StorageErrorCode.InvalidInput);
-      }
+      expect(result).toMatchObject({ ok: false, error: { code: StorageErrorCode.InvalidInput } });
     });
   });
 
@@ -684,12 +664,10 @@ describe("storage service", () => {
 
       const result = await getFileStreamForDownload("test-image.jpg", "env-123", "public");
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data.body).toBe(mockStream);
-        expect(result.data.contentType).toBe("image/jpeg");
-        expect(result.data.contentLength).toBe(12345);
-      }
+      assert.isTrue(result.ok);
+      expect(result.data.body).toBe(mockStream);
+      expect(result.data.contentType).toBe("image/jpeg");
+      expect(result.data.contentLength).toBe(12345);
       expect(getFileStream).toHaveBeenCalledWith("env-123/public/test-image.jpg");
     });
 
@@ -708,10 +686,8 @@ describe("storage service", () => {
 
       const result = await getFileStreamForDownload("document.pdf", "env-456", "private");
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data.contentType).toBe("application/pdf");
-      }
+      assert.isTrue(result.ok);
+      expect(result.data.contentType).toBe("application/pdf");
       expect(getFileStream).toHaveBeenCalledWith("env-456/private/document.pdf");
     });
 
@@ -842,10 +818,7 @@ describe("storage service", () => {
 
       const result = await getFileStreamForDownload("missing-file.jpg", "env-123", "public");
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe(StorageErrorCode.FileNotFoundError);
-      }
+      expect(result).toMatchObject({ ok: false, error: { code: StorageErrorCode.FileNotFoundError } });
       expect(getFileStream).toHaveBeenCalledTimes(1);
     });
 
@@ -913,10 +886,7 @@ describe("storage service", () => {
 
       const result = await getFileStreamForDownload("some-file.jpg", "env-123", "public");
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe(StorageErrorCode.S3ClientError);
-      }
+      expect(result).toMatchObject({ ok: false, error: { code: StorageErrorCode.S3ClientError } });
     });
 
     test("should handle unexpected errors and return unknown error", async () => {
@@ -924,10 +894,7 @@ describe("storage service", () => {
 
       const result = await getFileStreamForDownload("test-file.jpg", "env-123", "public");
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe(StorageErrorCode.Unknown);
-      }
+      expect(result).toMatchObject({ ok: false, error: { code: StorageErrorCode.Unknown } });
       expect(logger.error).toHaveBeenCalledWith(
         { error: expect.any(Error) },
         "Error getting file stream for download"

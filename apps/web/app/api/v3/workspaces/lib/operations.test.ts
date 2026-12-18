@@ -16,7 +16,7 @@ vi.mock("@/lib/workspace/service", () => ({
 }));
 vi.mock("@/lib/authorization/resource-list", () => ({ lookupAuthorizedWorkspaceIds: vi.fn() }));
 vi.mock("@/modules/ee/analysis/lib/dashboard-viewer-access", () => ({
-  listDashboardViewerWorkspacesForUser: vi.fn(async () => []),
+  listDashboardViewerWorkspacesForUser: vi.fn(() => Promise.resolve([])),
 }));
 vi.mock("@formbricks/logger", () => ({
   logger: { withContext: vi.fn(() => loggerMocks) },

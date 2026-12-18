@@ -213,8 +213,10 @@ describe("analysis api client requests", () => {
 
   /** A fetch that answers `{ data }` for every call; a fresh Response each time, since a body reads once. */
   const stubFetch = (data: unknown = resource, init?: ResponseInit) => {
-    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) =>
-      init?.status && init.status >= 400 ? Response.json(data, init) : Response.json({ data }, init)
+    const fetchMock = vi.fn((_url: string, _init?: RequestInit) =>
+      Promise.resolve(
+        init?.status && init.status >= 400 ? Response.json(data, init) : Response.json({ data }, init)
+      )
     );
     vi.stubGlobal("fetch", fetchMock);
     return fetchMock;
@@ -238,8 +240,8 @@ describe("analysis api client requests", () => {
   });
 
   test("passes the list's cursor and filters through and keeps the caller's signal", async () => {
-    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) =>
-      Response.json({ data: [], meta: { limit: 10, nextCursor: "c2" } })
+    const fetchMock = vi.fn((_url: string, _init?: RequestInit) =>
+      Promise.resolve(Response.json({ data: [], meta: { limit: 10, nextCursor: "c2" } }))
     );
     vi.stubGlobal("fetch", fetchMock);
     const controller = new AbortController();
@@ -476,7 +478,9 @@ describe("analysis api client requests", () => {
   });
 
   test("deletes dashboards, widgets and charts by encoded path, and throws the problem on failure", async () => {
-    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => new Response(null, { status: 204 }));
+    const fetchMock = vi.fn((_url: string, _init?: RequestInit) =>
+      Promise.resolve(new Response(null, { status: 204 }))
+    );
     vi.stubGlobal("fetch", fetchMock);
 
     await deleteDashboard(SPECIAL_ID);

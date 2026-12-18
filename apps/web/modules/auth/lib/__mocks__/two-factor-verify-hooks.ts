@@ -43,8 +43,8 @@ export const twoFactorRow = {
   lockedUntil: null as Date | null,
 };
 /** The row's secret decrypts to `SECRET`, its backup codes to one stored code. */
-export const decryptStored = async ({ data }: { data: unknown }) =>
-  data === "encrypted-codes" ? JSON.stringify(["abcde-12345"]) : SECRET;
+export const decryptStored = ({ data }: { data: unknown }) =>
+  Promise.resolve(data === "encrypted-codes" ? JSON.stringify(["abcde-12345"]) : SECRET);
 
 export const userRow = (overrides: Record<string, unknown> = {}) => ({
   id: "user_1",
@@ -71,12 +71,12 @@ export const hookContext = (
     secretConfig: "auth-secret",
     createAuthCookie: (name: string) => ({ name: `prefix.${name}` }),
     internalAdapter: {
-      findVerificationValue: vi.fn(async (identifier: string) => {
+      findVerificationValue: vi.fn((identifier: string) => {
         const expiresAt = new Date(Date.now() + 60_000);
         if (identifier.startsWith("2fa-attempts-")) {
-          return attemptsUsed === null ? null : { value: `${attemptsUsed}`, expiresAt };
+          return Promise.resolve(attemptsUsed === null ? null : { value: `${attemptsUsed}`, expiresAt });
         }
-        return challengeUserId ? { value: challengeUserId, expiresAt } : null;
+        return Promise.resolve(challengeUserId ? { value: challengeUserId, expiresAt } : null);
       }),
     },
     returned: undefined as unknown,
@@ -85,7 +85,7 @@ export const hookContext = (
     path,
     body,
     context,
-    getSignedCookie: vi.fn(async () => (challengeUserId ? "2fa-identifier" : null)),
+    getSignedCookie: vi.fn(() => Promise.resolve(challengeUserId ? "2fa-identifier" : null)),
   } as unknown as THookContext & { context: typeof context };
 };
 

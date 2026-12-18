@@ -34,7 +34,7 @@ const flushAfter = async () => {
 };
 
 vi.mock("@/modules/ee/license-check/lib/utils", () => ({
-  getIsAuditLogsEnabled: vi.fn(async () => auditGate.enabled),
+  getIsAuditLogsEnabled: vi.fn(() => Promise.resolve(auditGate.enabled)),
 }));
 
 vi.mock("@/lib/constants", async (importOriginal) => {

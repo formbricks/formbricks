@@ -22,7 +22,7 @@ import { RESERVED_FIELD_CATALOG } from "../embedded-data-resolver";
 import { type TI18nString, ZI18nString } from "../i18n";
 import { ZOverlayColor, ZOverlayOpacity } from "../overlay";
 import { isLegacyIdCharset, isLegacyVariableName, isObjectPrototypeName } from "../safe-identifier";
-import { ZSegment } from "../segment";
+import { ZEditedSegmentFilters, ZSegment } from "../segment";
 import { ZShowConditions } from "../show-conditions";
 import { ZAllowedFileExtension } from "../storage";
 import { ZBaseStyling } from "../styling";
@@ -2262,6 +2262,24 @@ export const surveyRefinement = (
 };
 
 export const ZSurvey = ZSurveyBase.superRefine(surveyRefinement);
+
+/**
+ * ENG-7539: `ZSurveyBase` with its segment's filters read as the app's editor sends back a redacted tree
+ * (`ZEditedSegmentFilters`): a locked rule whose surveys are all hidden from the saver holds no survey id.
+ * Only for the app's save, which puts the hidden ids back and then holds the segment to `ZSegment` before
+ * it stores anything. `surveyRefinement` reads no segment, so the two passes equal one `ZSurvey`.
+ */
+const ZSurveyBaseWithEditedSegment = ZSurveyBase.extend({
+  segment: ZSegment.extend({ filters: ZEditedSegmentFilters }).nullable(),
+});
+
+export const ZSurveyWithEditedSegment = ZSurveyBaseWithEditedSegment.superRefine(surveyRefinement);
+
+/** `ZSurveyWithEditedSegment`, refined with `options`: the app's save, which knows the stored survey. */
+export const getZSurveyWithEditedSegment = (options: TSurveyRefinementOptions) =>
+  ZSurveyBaseWithEditedSegment.superRefine((survey, ctx) => {
+    surveyRefinement(survey, ctx, options);
+  });
 
 /** `ZSurvey`, refined with `options`: the editor's save, which knows the stored survey. */
 export const getZSurvey = (options: TSurveyRefinementOptions) =>

@@ -18,9 +18,11 @@ const createWrapper = (queryClient: QueryClient) => {
 };
 
 /** The stats route's answer, tagged with the range it was asked for. */
-const answerWithRange = async (input: RequestInfo | URL) => {
+const answerWithRange = (input: RequestInfo | URL) => {
   const url = new URL(requestUrl(input), "https://app.formbricks.test");
-  return new Response(JSON.stringify({ data: { to: url.searchParams.get("to") } }), { status: 200 });
+  return Promise.resolve(
+    new Response(JSON.stringify({ data: { to: url.searchParams.get("to") } }), { status: 200 })
+  );
 };
 
 const requestedTo = () =>

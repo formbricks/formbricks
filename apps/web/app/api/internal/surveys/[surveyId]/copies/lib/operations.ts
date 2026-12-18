@@ -3,10 +3,11 @@ import { refusalResponse } from "@/app/api/internal/lib/refusal";
 import { requireSurveyActionAccess } from "@/app/api/internal/lib/survey-access";
 import { requireWorkspaceActionAccess } from "@/app/api/internal/lib/workspace-access";
 import { applyRateLimitOrRespond } from "@/app/api/v3/lib/operation-rate-limit";
-import { problemForbidden, successResponse } from "@/app/api/v3/lib/response";
+import { problemBadRequest, problemForbidden, successResponse } from "@/app/api/v3/lib/response";
 import type { TV3AuditLog, TV3Authentication } from "@/app/api/v3/lib/types";
 import { getOrganizationIdFromWorkspaceId, getWorkspaceIdFromSurveyId } from "@/lib/utils/helper";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
+import { SegmentRuleRefusedError } from "@/modules/ee/contacts/segments/lib/segment-errors";
 import { copySurveyToOtherWorkspace } from "@/modules/survey/list/lib/survey";
 import type { TSurveyCopyBody } from "../schemas";
 import { serializeSurveyCopy } from "../serializers";
@@ -21,6 +22,8 @@ import { serializeSurveyCopy } from "../serializers";
  * A missing survey or workspace, one in another organization and one the caller can't reach all answer
  * the same 403. The copy's own refusals keep their reason: the target's survey limit, or custom head
  * scripts the caller may not carry over (403), and a segment filter or media the copy can't take (422).
+ * ENG-7539: a copied segment that names a Restricted survey is a bad request (400), as in the segment
+ * editor.
  */
 export async function copySurveyOperation({
   authentication,
@@ -89,6 +92,12 @@ export async function copySurveyOperation({
       surveyAccess.userId
     );
   } catch (error) {
+    if (error instanceof SegmentRuleRefusedError) {
+      return problemBadRequest(requestId, error.message, {
+        instance,
+        invalid_params: [{ name: "segment.filters", reason: error.message }],
+      });
+    }
     const refused = refusalResponse(error, requestId, instance);
     if (refused) return refused;
     throw error;
