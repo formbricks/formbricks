@@ -24,6 +24,11 @@ const matchingCsvRow = {
   feedback: "Great",
 };
 
+const csvData = (rows: Record<string, string>[]) => ({
+  headers: ["response_id", "question_id", "question", "feedback"],
+  rows,
+});
+
 const makeFeedbackSource = (
   overrides?: Partial<TFeedbackSourceWithMappings>
 ): TFeedbackSourceWithMappings => ({
@@ -107,12 +112,14 @@ describe("importCsvData", () => {
 
   test("throws InvalidInputError for non-csv feedbackSource", async () => {
     const feedbackSource = makeFeedbackSource({ type: "formbricks_survey" });
-    await expect(importCsvData(feedbackSource, [])).rejects.toThrow(InvalidInputError);
+    await expect(importCsvData(feedbackSource, { headers: [], rows: [] })).rejects.toThrow(InvalidInputError);
   });
 
   test("throws InvalidInputError when no field mappings configured", async () => {
     const feedbackSource = makeFeedbackSource({ fieldMappings: [] });
-    await expect(importCsvData(feedbackSource, [{ feedback: "test" }])).rejects.toThrow(InvalidInputError);
+    await expect(
+      importCsvData(feedbackSource, { headers: ["feedback"], rows: [{ feedback: "test" }] })
+    ).rejects.toThrow(InvalidInputError);
   });
 
   test("throws InvalidInputError when submission_id is not mapped", async () => {
@@ -122,7 +129,7 @@ describe("importCsvData", () => {
       ),
     });
 
-    await expect(importCsvData(feedbackSource, [matchingCsvRow])).rejects.toThrow(
+    await expect(importCsvData(feedbackSource, csvData([matchingCsvRow]))).rejects.toThrow(
       "This saved CSV mapping is incomplete"
     );
     expect(transformCsvRowsToFeedbackRecords).not.toHaveBeenCalled();
@@ -135,7 +142,7 @@ describe("importCsvData", () => {
       ),
     });
 
-    await expect(importCsvData(feedbackSource, [matchingCsvRow])).rejects.toThrow(
+    await expect(importCsvData(feedbackSource, csvData([matchingCsvRow]))).rejects.toThrow(
       CSV_IMPORT_MISSING_COLUMNS_ERROR_CODE
     );
     expect(transformCsvRowsToFeedbackRecords).not.toHaveBeenCalled();
@@ -144,11 +151,14 @@ describe("importCsvData", () => {
   test("returns zeros when all rows are skipped", async () => {
     transformCsvRowsToFeedbackRecords.mockReturnValue({ records: [], skipped: 3 });
 
-    const result = await importCsvData(makeFeedbackSource(), [
-      matchingCsvRow,
-      { ...matchingCsvRow, response_id: "resp-2" },
-      { ...matchingCsvRow, response_id: "resp-3" },
-    ]);
+    const result = await importCsvData(
+      makeFeedbackSource(),
+      csvData([
+        matchingCsvRow,
+        { ...matchingCsvRow, response_id: "resp-2" },
+        { ...matchingCsvRow, response_id: "resp-3" },
+      ])
+    );
 
     expect(result).toEqual({ successes: 0, failures: 0, skipped: 3 });
     expect(createFeedbackRecordsBatch).not.toHaveBeenCalled();
@@ -184,11 +194,14 @@ describe("importCsvData", () => {
       ],
     } as never);
 
-    const result = await importCsvData(makeFeedbackSource(), [
-      matchingCsvRow,
-      { ...matchingCsvRow, response_id: "resp-2" },
-      { ...matchingCsvRow, response_id: "resp-3" },
-    ]);
+    const result = await importCsvData(
+      makeFeedbackSource(),
+      csvData([
+        matchingCsvRow,
+        { ...matchingCsvRow, response_id: "resp-2" },
+        { ...matchingCsvRow, response_id: "resp-3" },
+      ])
+    );
 
     expect(result).toEqual({ successes: 1, failures: 1, skipped: 1 });
   });
@@ -223,10 +236,10 @@ describe("importCsvData", () => {
       ],
     } as never);
 
-    const result = await importCsvData(makeFeedbackSource(), [
-      matchingCsvRow,
-      { ...matchingCsvRow, response_id: "resp-2" },
-    ]);
+    const result = await importCsvData(
+      makeFeedbackSource(),
+      csvData([matchingCsvRow, { ...matchingCsvRow, response_id: "resp-2" }])
+    );
 
     expect(result).toEqual({ successes: 0, failures: 0, skipped: 2 });
   });
@@ -270,11 +283,14 @@ describe("importCsvData", () => {
       ],
     } as never);
 
-    const result = await importCsvData(makeFeedbackSource(), [
-      matchingCsvRow,
-      { ...matchingCsvRow, response_id: "resp-2" },
-      { ...matchingCsvRow, response_id: "resp-3" },
-    ]);
+    const result = await importCsvData(
+      makeFeedbackSource(),
+      csvData([
+        matchingCsvRow,
+        { ...matchingCsvRow, response_id: "resp-2" },
+        { ...matchingCsvRow, response_id: "resp-3" },
+      ])
+    );
 
     expect(result).toEqual({ successes: 1, failures: 1, skipped: 1 });
   });
@@ -296,7 +312,7 @@ describe("importCsvData", () => {
 
     await importCsvData(
       makeFeedbackSource(),
-      Array.from({ length: 120 }, (_, i) => ({ ...matchingCsvRow, response_id: `resp-${i}` }))
+      csvData(Array.from({ length: 120 }, (_, i) => ({ ...matchingCsvRow, response_id: `resp-${i}` })))
     );
 
     expect(createFeedbackRecordsBatch).toHaveBeenCalledTimes(3);
