@@ -26,6 +26,17 @@ describe("createEndingRedirects", () => {
     expect(calls).toStrictEqual(["https://example.com/a", "https://example.com/b"]);
   });
 
+  test("an ending the card returns to after another never redirects again", () => {
+    const redirects = createEndingRedirects();
+    const { calls, redirect } = recorder();
+
+    redirects.redirectOnce("ending-a", redirect("https://example.com/a"));
+    redirects.redirectOnce("ending-b", redirect("https://example.com/b"));
+    redirects.redirectOnce("ending-a", redirect("https://example.com/a?again"));
+
+    expect(calls).toStrictEqual(["https://example.com/a", "https://example.com/b"]);
+  });
+
   test("an ending whose redirect was refused redirects on the next try, then never again", () => {
     // A URL that is unsafe until the response ID arrives is refused, not dispatched (ENG-6864).
     const redirects = createEndingRedirects();
