@@ -47,6 +47,7 @@ vi.mock("./transform", () => ({
 const { getFeedbackSourcesBySurveyId, updateFeedbackSource } = await import("./service");
 const { transformResponseToFeedbackRecords } = await import("./transform");
 const { handleFeedbackSourcePipeline } = await import("./pipeline-handler");
+const { NO_CONFIG_ERROR } = await import("@/modules/hub/utils");
 
 const mockResponse = {
   id: "resp-1",
@@ -194,6 +195,19 @@ describe("handleFeedbackSourcePipeline", () => {
     expect(updateFeedbackSource).toHaveBeenCalledWith("conn-1", "env-1", {
       lastSyncAt: expect.any(Date),
     });
+  });
+
+  // ENG-3765: Hub without an API key sends nothing, so the sink metric must not count a failed delivery.
+  test("counts records as skipped when Hub is not configured", async () => {
+    vi.mocked(getFeedbackSourcesBySurveyId).mockResolvedValue([createFeedbackSource()]);
+    vi.mocked(transformResponseToFeedbackRecords, { partial: true, deep: true }).mockReturnValue(
+      oneFeedbackRecord
+    );
+    mockCreateFeedbackRecordsBatch.mockResolvedValue({
+      results: [{ data: null, error: { ...NO_CONFIG_ERROR } }],
+    });
+
+    await expect(runPipeline()).resolves.toBe("skipped");
   });
 
   test("does not update feedbackSource when all Hub creates fail", async () => {

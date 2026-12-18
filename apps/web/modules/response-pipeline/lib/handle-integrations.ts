@@ -291,85 +291,57 @@ const handleGoogleSheetsIntegration = async (
   data: TIntegrationPipelineData,
   survey: TPipelineIntegrationSurvey,
   displayTimeZone: string
-): Promise<Result<void>> => {
-  try {
-    if (integration.config.data.length > 0) {
-      for (const element of integration.config.data) {
-        if (element.surveyId === data.surveyId) {
-          const values = await processDataForIntegration(
-            "googleSheets",
-            data,
-            survey,
-            toIntegrationFieldSelection(element),
-            displayTimeZone
-          );
-          const integrationData = structuredClone(integration);
-          integrationData.config.data.forEach((configItem) => {
-            configItem.createdAt = new Date(configItem.createdAt);
-          });
+): Promise<Result<void>> =>
+  writeEachMapping(
+    integration.config.data.filter((element) => element.surveyId === data.surveyId),
+    async (element) => {
+      const values = await processDataForIntegration(
+        "googleSheets",
+        data,
+        survey,
+        toIntegrationFieldSelection(element),
+        displayTimeZone
+      );
+      const integrationData = structuredClone(integration);
+      integrationData.config.data.forEach((configItem) => {
+        configItem.createdAt = new Date(configItem.createdAt);
+      });
 
-          await writeData(
-            integrationData,
-            element.spreadsheetId,
-            values.responses,
-            values.elements,
-            values.legacyElements
-          );
-        }
-      }
+      await writeData(
+        integrationData,
+        element.spreadsheetId,
+        values.responses,
+        values.elements,
+        values.legacyElements
+      );
     }
-
-    return {
-      ok: true,
-      data: undefined,
-    };
-  } catch (err) {
-    return {
-      ok: false,
-      error: err instanceof Error ? err : new Error(String(err)),
-    };
-  }
-};
+  );
 
 const handleSlackIntegration = async (
   integration: TIntegrationSlack,
   data: TIntegrationPipelineData,
   survey: TPipelineIntegrationSurvey,
   displayTimeZone: string
-): Promise<Result<void>> => {
-  try {
-    if (integration.config.data.length > 0) {
-      for (const element of integration.config.data) {
-        if (element.surveyId === data.surveyId) {
-          const values = await processDataForIntegration(
-            "slack",
-            data,
-            survey,
-            toIntegrationFieldSelection(element),
-            displayTimeZone
-          );
-          await writeDataToSlack(
-            integration.config.key,
-            element.channelId,
-            values.responses,
-            values.elements,
-            survey?.name
-          );
-        }
-      }
+): Promise<Result<void>> =>
+  writeEachMapping(
+    integration.config.data.filter((element) => element.surveyId === data.surveyId),
+    async (element) => {
+      const values = await processDataForIntegration(
+        "slack",
+        data,
+        survey,
+        toIntegrationFieldSelection(element),
+        displayTimeZone
+      );
+      await writeDataToSlack(
+        integration.config.key,
+        element.channelId,
+        values.responses,
+        values.elements,
+        survey?.name
+      );
     }
-
-    return {
-      ok: true,
-      data: undefined,
-    };
-  } catch (err) {
-    return {
-      ok: false,
-      error: err instanceof Error ? err : new Error(String(err)),
-    };
-  }
-};
+  );
 
 // Helper to process a single element's response for integrations
 const processElementResponse = (

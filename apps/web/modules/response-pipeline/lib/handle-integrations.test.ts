@@ -378,6 +378,8 @@ describe("handleIntegrations", () => {
   test.each([
     ["airtable", () => mockAirtableIntegration, () => vi.mocked(airtableWriteData)],
     ["notion", () => mockNotionIntegration, () => vi.mocked(writeNotionData)],
+    ["googleSheets", () => mockGoogleSheetsIntegration, () => vi.mocked(googleSheetWriteData)],
+    ["slack", () => mockSlackIntegration, () => vi.mocked(writeDataToSlack)],
   ] as const)(
     "writes the other %s destinations after one rejects",
     async (_type, getIntegration, getWrite) => {

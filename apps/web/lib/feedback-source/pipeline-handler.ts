@@ -204,7 +204,9 @@ const processFeedbackSource = async (
     await updateFeedbackSource(feedbackSource.id, workspaceId, { lastSyncAt: new Date() });
   }
 
-  return failures.length === 0 ? "success" : "failure";
+  if (failures.length === 0) return "success";
+  // With no HUB_API_KEY the client answers with its sentinel and sends nothing, so no delivery failed.
+  return failures.every(({ error }) => isHubNotConfigured(error)) ? "skipped" : "failure";
 };
 
 /**
