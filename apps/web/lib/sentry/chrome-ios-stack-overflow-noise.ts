@@ -6,7 +6,7 @@ const STACK_OVERFLOW = "Maximum call stack size exceeded";
 const CHROME_IOS_USER_AGENT = /\b(?:CriOS|GSA)\//;
 
 // Leading segments allow a self-hosted BASE_PATH, e.g. /base/s/<surveyId>.
-const LINK_SURVEY_PATH = /(?:\/[^/]+)*(\/s\/[^/]+)$/;
+const LINK_SURVEY_PATH = /^(?:\/[^/]+)*(\/s\/[^/]+)$/;
 
 const parseUrl = (url: string): URL | null => {
   try {
