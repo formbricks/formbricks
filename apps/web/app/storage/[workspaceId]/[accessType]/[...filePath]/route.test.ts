@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { TooManyRequestsError } from "@formbricks/types/errors";
 import { DELETE, GET } from "./route";
 
 const mocks = vi.hoisted(() => ({
@@ -13,9 +14,11 @@ const mocks = vi.hoisted(() => ({
   resolveClientApiIds: vi.fn(),
   isBrandKitStorageId: vi.fn(),
   isBrandKitImageFile: vi.fn(),
+  constants: { ENVOY_RATE_LIMITING_ENABLED: true },
 }));
 
 vi.mock("server-only", () => ({}));
+vi.mock("@/lib/constants", () => mocks.constants);
 vi.mock("@/app/storage/[workspaceId]/[accessType]/[...filePath]/lib/auth", () => ({
   authorizePrivateDownload: mocks.authorizePrivateDownload,
 }));
@@ -111,6 +114,53 @@ describe("storage route", () => {
     await DELETE(request, params(filePath));
 
     expect(mocks.authorizePrivateDownload).toHaveBeenCalledWith(request, WORKSPACE_ID, "DELETE", filePath);
+  });
+
+  // Envoy limits an API-key DELETE only by its `x-api-key` header (ENG-8025): any other API-key DELETE is
+  // counted by the app, against the key.
+  describe("an API-key DELETE", () => {
+    const deleteWith = (headers: Record<string, string>) =>
+      DELETE(
+        new NextRequest(`http://localhost/storage/${WORKSPACE_ID}/private/file`, {
+          method: "DELETE",
+          headers,
+        }),
+        params(["file--fid--abc.png"])
+      );
+
+    beforeEach(() => {
+      mocks.getSession.mockResolvedValue(null);
+      mocks.authorizePrivateDownload.mockResolvedValue({
+        ok: true,
+        data: { authType: "apiKey", apiKeyId: "api-key-1" },
+      });
+      mocks.constants.ENVOY_RATE_LIMITING_ENABLED = true;
+    });
+
+    test("leaves the limit to Envoy when the key came in x-api-key", async () => {
+      const response = await deleteWith({ "x-api-key": "fbk_test" });
+
+      expect(response.status).toBe(200);
+      expect(mocks.applyRateLimit).not.toHaveBeenCalled();
+    });
+
+    test("is limited by the app when the key came as a Bearer token", async () => {
+      mocks.applyRateLimit.mockRejectedValue(new TooManyRequestsError("Rate limit exceeded"));
+
+      const response = await deleteWith({ authorization: "Bearer fbk_test" });
+
+      expect(response.status).toBe(429);
+      expect(mocks.applyRateLimit).toHaveBeenCalledWith(expect.anything(), "api-key-1");
+      expect(mocks.deleteFile).not.toHaveBeenCalled();
+    });
+
+    test("is limited by the app when Envoy is not deployed", async () => {
+      mocks.constants.ENVOY_RATE_LIMITING_ENABLED = false;
+
+      await deleteWith({ "x-api-key": "fbk_test" });
+
+      expect(mocks.applyRateLimit).toHaveBeenCalledWith(expect.anything(), "api-key-1");
+    });
   });
 
   test("DELETE reports a storage failure through the shared error response", async () => {

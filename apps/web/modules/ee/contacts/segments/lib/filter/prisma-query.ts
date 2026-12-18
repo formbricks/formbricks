@@ -16,8 +16,8 @@ import {
   TSegmentSurveyInteractionFilter,
   ZRelativeDateValue,
 } from "@formbricks/types/segment";
+import { whereDirectoryAttributeKey } from "@/lib/contacts/attribute-key-scope";
 import { effectivelyWorkspaceVisibleWhere } from "@/lib/survey/visibility/predicate";
-import { whereDirectoryAttributeKey } from "@/modules/ee/contacts/lib/attribute-key-scope";
 import { isResourceFilter } from "@/modules/ee/contacts/segments/lib/utils";
 import { endOfDay, startOfDay, subtractTimeUnit } from "../date-utils";
 import { isSegmentVisibleToWorkspace } from "../segment-scope";

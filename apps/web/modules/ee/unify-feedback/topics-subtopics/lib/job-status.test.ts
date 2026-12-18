@@ -69,6 +69,33 @@ describe("getTopicJobStatus", () => {
     ).toBe("records_unfinished_unknown");
   });
 
+  test.each(["refresh", "incoming", "weekly"] as const)(
+    "a failed %s names unfinished records even when it cannot resume",
+    (kind) => {
+      const failed = job({
+        kind,
+        state: "failed",
+        reason: "classification_failed",
+        failed_count: 1,
+        resumable: false,
+      });
+      expect(getTopicJobStatus(failed, false)).toMatchObject({
+        shownState: "failed",
+        resumable: false,
+        unfinished: 1,
+        notice: "records_unfinished",
+      });
+    }
+  );
+
+  test("a failed refresh reports explicit failures even when the discovery sample is complete", () => {
+    const failed = job({ state: "failed", phase: "discovery", failed_count: 2, resumable: false });
+    expect(getTopicJobStatus(failed, false)).toMatchObject({
+      unfinished: 2,
+      notice: "records_unfinished",
+    });
+  });
+
   test("in discovery, the unread sample records are what is left", () => {
     expect(
       getTopicJobStatus(
@@ -146,7 +173,7 @@ describe("getTopicJobProgress", () => {
     expect(
       getTopicJobProgress(job({ phase: "discovery", discovery_completed_count: 50, record_count: 900 }))
     ).toBe(0.05);
-    expect(getTopicJobProgress(job({ completed_count: 400, failed_count: 50 }))).toBe(0.55);
+    expect(getTopicJobProgress(job({ completed_count: 400, failed_count: 50 }))).toBe(0.5);
     expect(getTopicJobProgress(job({ state: "completed", completed_count: 0 }))).toBe(1);
     expect(
       getTopicJobProgress(job({ discovery_record_count: 0, discovery_completed_count: 0, record_count: 0 }))
@@ -155,10 +182,22 @@ describe("getTopicJobProgress", () => {
 });
 
 describe("getTopicJobProcessedRecords", () => {
+  test("excludes the failed record from a failed refresh", () => {
+    const refresh = job({
+      state: "failed",
+      phase: "classification",
+      completed_count: 229,
+      failed_count: 1,
+      record_count: 230,
+      resumable: false,
+    });
+    expect(getTopicJobProcessedRecords(refresh)).toBe(229);
+  });
+
   test("counts sorted records only, not the weighted discovery share", () => {
     const sorting = job({ completed_count: 400, failed_count: 50 });
-    expect(getTopicJobProgress(sorting)).toBe(0.55);
-    expect(getTopicJobProcessedRecords(sorting)).toBe(450);
+    expect(getTopicJobProgress(sorting)).toBe(0.5);
+    expect(getTopicJobProcessedRecords(sorting)).toBe(400);
     expect(getTopicJobProcessedRecords(job({ phase: "discovery", discovery_completed_count: 50 }))).toBe(0);
     expect(getTopicJobProcessedRecords(job({ state: "completed", completed_count: 0 }))).toBe(900);
   });

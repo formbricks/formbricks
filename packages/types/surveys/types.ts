@@ -22,7 +22,7 @@ import { RESERVED_FIELD_CATALOG } from "../embedded-data-resolver";
 import { type TI18nString, ZI18nString } from "../i18n";
 import { ZOverlayColor, ZOverlayOpacity } from "../overlay";
 import { isLegacyIdCharset, isLegacyVariableName, isObjectPrototypeName } from "../safe-identifier";
-import { ZSegment } from "../segment";
+import { ZEditedSegmentFilters, ZSegment } from "../segment";
 import { ZShowConditions } from "../show-conditions";
 import { ZAllowedFileExtension } from "../storage";
 import { ZBaseStyling } from "../styling";
@@ -88,11 +88,14 @@ import { getOptionLists } from "./show-if";
 import { validateStartLogic } from "./start-logic-validation";
 import {
   FORBIDDEN_IDS,
+  addIssueIfAny,
   findLanguageCodesForDuplicateLabels,
   findQuestionsWithCyclicLogic,
+  getLabelLanguages,
   isConditionGroup,
   validateCardFieldsForAllLanguages,
   validateQuestionLabels,
+  validateWelcomeCard,
 } from "./validation";
 import { MAX_RANKED_ISSUE_MESSAGES, getMaxRankedIssues } from "./validation-rules";
 
@@ -1211,11 +1214,6 @@ type TRefinementIssue = Exclude<Parameters<z.RefinementCtx["addIssue"]>[0], stri
 const DEFAULT_LANGUAGE_CODE = "default";
 const CAL_HOSTNAME_REGEX = /^(?!-)[a-zA-Z0-9-]{1,63}(?<!-)(?:\.(?!-)[a-zA-Z0-9-]{1,63}(?<!-)){1,}$/i;
 
-/** Adds the issue a label validator returned, if it returned one. */
-const addIssueIfAny = (ctx: z.RefinementCtx, issue: TRefinementIssue | null | false): void => {
-  if (issue) ctx.addIssue(issue);
-};
-
 /** Whether an optional translated label has a non-blank default text. */
 const hasDefaultText = (label: TI18nString | null | undefined): label is TI18nString =>
   typeof label?.[DEFAULT_LANGUAGE_CODE] !== "undefined" && label[DEFAULT_LANGUAGE_CODE].trim() !== "";
@@ -1320,34 +1318,6 @@ const validateSurveyCodeNames = (survey: TSurveyInput, ctx: z.RefinementCtx): vo
   }
 };
 
-// --- Welcome card ---
-
-const validateWelcomeCard = (survey: TSurveyInput, ctx: z.RefinementCtx): void => {
-  const { welcomeCard, languages } = survey;
-  if (!welcomeCard.enabled) return;
-
-  if (welcomeCard.headline) {
-    addIssueIfAny(
-      ctx,
-      validateCardFieldsForAllLanguages("cardHeadline", welcomeCard.headline, languages, "welcome")
-    );
-  }
-
-  if (welcomeCard.subheader && welcomeCard.subheader.default.trim() !== "") {
-    addIssueIfAny(
-      ctx,
-      validateCardFieldsForAllLanguages("welcomeCardSubheader", welcomeCard.subheader, languages, "welcome")
-    );
-  }
-
-  if (welcomeCard.buttonLabel && welcomeCard.buttonLabel.default.trim() !== "") {
-    addIssueIfAny(
-      ctx,
-      validateCardFieldsForAllLanguages("buttonLabel", welcomeCard.buttonLabel, languages, "welcome")
-    );
-  }
-};
-
 // --- Blocks and their elements ---
 
 const contactInfoSubfields = ({
@@ -1385,6 +1355,7 @@ interface TElementLocation {
   blockIndex: number;
   elementIndex: number;
   languages: TSurveyLanguage[];
+  labelLanguages: TSurveyLanguage[];
   ctx: z.RefinementCtx;
   options: TSurveyRefinementOptions;
 }
@@ -1403,7 +1374,7 @@ const elementLabelIssue = (
   label: TI18nString,
   skipArticle?: boolean
 ): z.core.$ZodRawIssue | null =>
-  validateElementLabels(field, label, loc.languages, loc.blockIndex, loc.elementIndex, skipArticle);
+  validateElementLabels(field, label, loc.labelLanguages, loc.blockIndex, loc.elementIndex, skipArticle);
 
 /** Adds the label issue, if any, at `path` instead of the validator's own. */
 const addElementLabelIssueAt = (
@@ -1704,6 +1675,7 @@ const addIssues = (issues: z.core.$ZodIssue[], ctx: z.RefinementCtx): void => {
 
 const validateBlocks = (
   survey: TSurveyInput,
+  labelLanguages: TSurveyLanguage[],
   ctx: z.RefinementCtx,
   options: TSurveyRefinementOptions
 ): void => {
@@ -1718,7 +1690,7 @@ const validateBlocks = (
   blocks.forEach((block, blockIndex) => {
     // Validate each element in the block
     block.elements.forEach((element, elementIndex) => {
-      const loc: TElementLocation = { blockIndex, elementIndex, languages, ctx, options };
+      const loc: TElementLocation = { blockIndex, elementIndex, languages, labelLanguages, ctx, options };
       validateElementTextLabels(element, loc);
       // Type-specific validation
       validateElementByType(element, loc);
@@ -1842,9 +1814,13 @@ const validateRedirectEnding = (
   );
 };
 
-const validateEndings = (survey: TSurveyInput, ctx: z.RefinementCtx): void => {
-  survey.endings.forEach((ending, index) => {
-    if (ending.type === "endScreen") validateEndScreen(ending, index, survey.languages, ctx);
+const validateEndings = (
+  endings: TSurveyInput["endings"],
+  languages: TSurveyLanguage[],
+  ctx: z.RefinementCtx
+): void => {
+  endings.forEach((ending, index) => {
+    if (ending.type === "endScreen") validateEndScreen(ending, index, languages, ctx);
     if (ending.type === "redirectToUrl") validateRedirectEnding(ending, index, ctx);
   });
 };
@@ -1908,6 +1884,8 @@ const validateFollowUps = (survey: TSurveyInput, ctx: z.RefinementCtx): void => 
 };
 
 export interface TSurveyRefinementOptions {
+  /** Imported drafts can have unfinished translations, just like drafts saved in the editor. */
+  allowBlankTranslations?: boolean;
   /**
    * Whether `url` is the external CTA button URL the stored survey already holds on the element `elementId`.
    * Such a URL is not held to the current format check, so a survey saved before that check tightened stays
@@ -1948,7 +1926,11 @@ export const surveyRefinement = (
 
   if (hasBlocks) validateSurveyCodeNames(survey, ctx);
 
-  validateWelcomeCard(survey, ctx);
+  const labelLanguages = getLabelLanguages(
+    languages,
+    options.allowBlankTranslations && survey.status === "draft"
+  );
+  validateWelcomeCard(survey.welcomeCard, labelLanguages, ctx);
 
   // Custom default validation for each question
   if (hasQuestions) {
@@ -2272,14 +2254,32 @@ export const surveyRefinement = (
     }
   }
 
-  if (hasBlocks) validateBlocks(survey, ctx, options);
+  if (hasBlocks) validateBlocks(survey, labelLanguages, ctx, options);
 
-  validateEndings(survey, ctx);
+  validateEndings(survey.endings, labelLanguages, ctx);
 
   validateFollowUps(survey, ctx);
 };
 
 export const ZSurvey = ZSurveyBase.superRefine(surveyRefinement);
+
+/**
+ * ENG-7539: `ZSurveyBase` with its segment's filters read as the app's editor sends back a redacted tree
+ * (`ZEditedSegmentFilters`): a locked rule whose surveys are all hidden from the saver holds no survey id.
+ * Only for the app's save, which puts the hidden ids back and then holds the segment to `ZSegment` before
+ * it stores anything. `surveyRefinement` reads no segment, so the two passes equal one `ZSurvey`.
+ */
+const ZSurveyBaseWithEditedSegment = ZSurveyBase.extend({
+  segment: ZSegment.extend({ filters: ZEditedSegmentFilters }).nullable(),
+});
+
+export const ZSurveyWithEditedSegment = ZSurveyBaseWithEditedSegment.superRefine(surveyRefinement);
+
+/** `ZSurveyWithEditedSegment`, refined with `options`: the app's save, which knows the stored survey. */
+export const getZSurveyWithEditedSegment = (options: TSurveyRefinementOptions) =>
+  ZSurveyBaseWithEditedSegment.superRefine((survey, ctx) => {
+    surveyRefinement(survey, ctx, options);
+  });
 
 /** `ZSurvey`, refined with `options`: the editor's save, which knows the stored survey. */
 export const getZSurvey = (options: TSurveyRefinementOptions) =>
@@ -4599,7 +4599,7 @@ const makeSchemaOptional = <T extends z.ZodRawShape>(
   return schema.partial();
 };
 
-export const ZSurveyCreateInput = makeSchemaOptional(ZSurveyBase)
+const ZSurveyCreateInputBase = makeSchemaOptional(ZSurveyBase)
   .omit({
     id: true,
     createdAt: true,
@@ -4635,11 +4635,12 @@ export const ZSurveyCreateInput = makeSchemaOptional(ZSurveyBase)
     type: ZSurveyType.prefault("link"),
     followUps: z.array(ZSurveyFollowUp.omit({ createdAt: true, updatedAt: true })).prefault([]),
     isAutoProgressingEnabled: z.boolean().prefault(false),
-  })
-  .superRefine((survey, ctx) => {
-    surveyRefinement(survey as z.infer<typeof ZSurveyBase>, ctx);
-  })
-  .superRefine((data, ctx) => {
+  });
+
+const makeSurveyCreateInput = (options: TSurveyRefinementOptions) =>
+  ZSurveyCreateInputBase.superRefine((survey, ctx) => {
+    surveyRefinement(survey as z.infer<typeof ZSurveyBase>, ctx, options);
+  }).superRefine((data, ctx) => {
     const hasQuestions = data.questions.length > 0;
     const hasBlocks = data.blocks.length > 0;
 
@@ -4659,6 +4660,13 @@ export const ZSurveyCreateInput = makeSchemaOptional(ZSurveyBase)
       });
     }
   });
+
+export const ZSurveyCreateInput = makeSurveyCreateInput({});
+const ZSurveyImportDraftCreateInput = makeSurveyCreateInput({ allowBlankTranslations: true });
+
+/** Import preview, preflight and write must all apply the same label rules. */
+export const getZSurveyCreateInput = ({ importDraft }: { importDraft?: boolean }) =>
+  importDraft ? ZSurveyImportDraftCreateInput : ZSurveyCreateInput;
 
 export type TSurvey = z.infer<typeof ZSurvey>;
 

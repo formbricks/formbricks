@@ -8,6 +8,12 @@ import { SurveyImportInputError, nameFromSurvey } from "./errors";
 import { getImportedSurveyName, getImporterTranslate } from "./imported-survey-name";
 import { assertSurveyWithinDraftSize, findSurveyContentPastLimits } from "./survey-limits";
 
+/** Imports keep rich-text links on every plan and allow unfinished translations until publish. */
+export const SURVEY_IMPORT_CREATE_OPTIONS = {
+  skipRichTextLinkPermissionCheck: true,
+  importDraft: true,
+} as const;
+
 /**
  * Create the survey a reviewed import became when its file carried nothing outside the survey — a
  * Qualtrics export, or a Word, Excel, CSV or Markdown questionnaire (ENG-6846): the draft the dialog sends back
@@ -58,8 +64,5 @@ export const createSurveyFromImportDraft = async ({
   // No transaction of its own: the create commits by itself and throws `SurveyWriteAfterCommitError`
   // when only the work after its commit failed. Holding one here would hold a pool connection through
   // the create's checks, which read through another.
-  // Imported headlines keep their links on every plan (ENG-3607).
-  return createV3Survey(parsed.data, authentication, requestId, organizationId, {
-    skipRichTextLinkPermissionCheck: true,
-  });
+  return createV3Survey(parsed.data, authentication, requestId, organizationId, SURVEY_IMPORT_CREATE_OPTIONS);
 };

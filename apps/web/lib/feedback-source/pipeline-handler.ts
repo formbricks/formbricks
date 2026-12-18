@@ -3,8 +3,7 @@ import { logger } from "@formbricks/logger";
 import { TFeedbackSourceWithMappings } from "@formbricks/types/feedback-source";
 import { TResponse } from "@formbricks/types/responses";
 import type { FeedbackRecordCreateParams } from "@/modules/hub";
-import { isHubNotConfigured } from "@/modules/hub/utils";
-import { type TReconcileFailure, reconcileFeedbackRecords } from "./reconcile";
+import { type TReconcileFailure, isTransientReconcileFailure, reconcileFeedbackRecords } from "./reconcile";
 import { getFeedbackSourcesBySurveyId, updateFeedbackSource } from "./service";
 import { type TFeedbackRecordSurvey, transformResponseToFeedbackRecords } from "./transform";
 import { getErrorMessage } from "./utils";
@@ -31,27 +30,7 @@ const RETRY_DELAYS_MS = [1_000, 4_000] as const;
  */
 const RETRY_BUDGET_MS = 15_000;
 
-/**
- * Statuses where Hub may well accept the same record a moment later.
- *
- * 429 is left out on purpose: the SDK already re-sends a POST on 429, honouring `Retry-After`.
- */
-const TRANSIENT_STATUSES = new Set([408, 500, 502, 503, 504]);
-
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
-
-/**
- * True when re-sending the record could succeed.
- *
- * Status 0 is a failure without an HTTP answer — connection refused or reset, a timeout — except for the
- * unconfigured-Hub sentinel, which no retry fixes. A record with no status at all comes from reconcile's own
- * checks (e.g. a conflict not visible in the tenant), which a re-send would not change either.
- */
-const isTransientFailure = ({ error }: TReconcileFailure): boolean => {
-  if (error.status === undefined) return false;
-  if (error.status === 0) return !isHubNotConfigured(error);
-  return TRANSIENT_STATUSES.has(error.status);
-};
 
 type TRetriedReconcileResult = {
   created: number;
@@ -93,7 +72,7 @@ const reconcileWithRetry = async (
     const failures = attempt.failures.map((failure) => ({ ...failure, index: pending[failure.index].index }));
     const delay = RETRY_DELAYS_MS[result.attempts - 1];
     const canRetry = delay !== undefined && Date.now() - startedAt + delay <= RETRY_BUDGET_MS;
-    const retryable = canRetry ? failures.filter(isTransientFailure) : [];
+    const retryable = canRetry ? failures.filter(isTransientReconcileFailure) : [];
 
     result.failures.push(...failures.filter((failure) => !retryable.includes(failure)));
 

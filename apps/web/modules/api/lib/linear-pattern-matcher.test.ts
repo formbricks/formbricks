@@ -298,9 +298,8 @@ describe("createLinearPatternMatcher", () => {
         fc.constantFrom(...COMMON_PATTERNS, ...CODE_UNIT_PATTERNS),
         anyAnswer,
         ([pattern, flags], value) => {
-          if (native(pattern, flags, value)) {
-            expect(match(pattern, flags, value)).not.toBe(false);
-          }
+          fc.pre(native(pattern, flags, value));
+          expect(match(pattern, flags, value)).not.toBe(false);
         }
       ),
       { numRuns: 5000 }

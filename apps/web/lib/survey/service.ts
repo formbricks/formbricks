@@ -2,11 +2,11 @@ import "server-only";
 import { isDeepStrictEqual } from "node:util";
 import { cache as reactCache } from "react";
 import { prisma } from "@formbricks/database";
+import { isPrismaKnownRequestError, isUniqueConstraintError } from "@formbricks/database/errors";
 import { Prisma, type Survey as TPrismaSurveyRow } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
 import { logger } from "@formbricks/logger";
 import { ZId, ZOptionalNumber } from "@formbricks/types/common";
-import type { TCustomCssStored } from "@formbricks/types/custom-css";
 import {
   linkedToDesiredEmbeddedFields,
   toLegacyEmbeddedFields,
@@ -22,6 +22,8 @@ import {
 import {
   MAX_SEGMENT_SURVEYS,
   TBaseFilters,
+  ZEditedSegmentFilters,
+  ZSegment,
   ZSegmentFilters,
   ZSegmentSurveyIds,
   getSegmentFilterTreeBoundsViolation,
@@ -45,10 +47,10 @@ import {
   TSurveyCreateInput,
   TSurveyVariables,
   ZStoredSurveyVariables,
-  ZSurveyCreateInput,
   ZSurveyHiddenFields,
   getStoredCtaUrlCheck,
-  getZSurvey,
+  getZSurveyCreateInput,
+  getZSurveyWithEditedSegment,
 } from "@formbricks/types/surveys/types";
 import type { TAuthorizationActor } from "@/lib/authorization";
 import { lockSurveyVisibility } from "@/lib/authzed/survey";
@@ -69,14 +71,16 @@ import { hasResponsesLockingDateFormats } from "@/lib/survey/date-format-lock";
 import { fillSurveyBlockCodes } from "@/lib/survey/fill-codes";
 import { isOwnPrivateSegment } from "@/lib/survey/segment-ownership";
 import type { TSurveyCreationFacts } from "@/lib/survey/visibility/creation";
-import { andVisibleSurveys, buildHiddenSurveyWhere } from "@/lib/survey/visibility/predicate";
+import {
+  andVisibleSurveys,
+  buildHiddenSurveyWhere,
+  buildVisibleSurveyWhere,
+} from "@/lib/survey/visibility/predicate";
 import {
   SURVEY_WRITE_TRANSACTION_OPTIONS,
   SurveyWriteAfterCommitError,
-  type TSurveyWriteTransaction,
 } from "@/lib/survey/write-transaction";
 import { isDeadlockError, retryOnDeadlock } from "@/lib/utils/prisma-deadlock";
-import { isPrismaKnownRequestError, isUniqueConstraintError } from "@/lib/utils/prisma-error";
 import { assertCanUseBrandKit } from "@/modules/brand-kits/lib/authorization";
 import { lockBrandKitForUse } from "@/modules/brand-kits/lib/kit-use";
 import {
@@ -90,6 +94,7 @@ import {
   getWorkspaceContactDirectoryId,
 } from "@/modules/ee/contacts/lib/contact-directory";
 import { holdSegmentFilterAttributeKeys } from "@/modules/ee/contacts/segments/lib/attribute-key-use";
+import { stripHiddenSurveyCounts } from "@/modules/ee/contacts/segments/lib/filter-survey-ids";
 import {
   assertAddedSegmentSurveyFiltersVisible,
   assertNoAddedPrivateSegmentReferences,
@@ -97,6 +102,7 @@ import {
   assertSegmentSurveyFiltersVisible,
   checkReferencedSegmentsForRecursion,
   getAddedSegmentSurveyIds,
+  restoreHiddenSegmentSurveyIds,
 } from "@/modules/ee/contacts/segments/lib/helper";
 import {
   SURVEY_ID_TITLE_HELD_BY_OTHER_SEGMENT_MESSAGE,
@@ -124,6 +130,7 @@ import { getActionClasses, getActionClassesInTransaction } from "../actionClass/
 import { ITEMS_PER_PAGE } from "../constants";
 import { loggableError } from "../utils/loggable-error";
 import { validateInputs } from "../utils/validate";
+import type { TCreateSurveyOptions } from "./create-options";
 import { APP_SURVEY_TRIGGER_REQUIRED_MESSAGE, isAppSurveyMissingTriggersToPublish } from "./publish-rule";
 import {
   checkForInvalidImagesInQuestions,
@@ -133,6 +140,8 @@ import {
   validateMediaAndPrepareBlocks,
 } from "./utils";
 import type { TSurveyActorContext } from "./visibility/actor-context";
+
+export type { TCreateSurveyOptions } from "./create-options";
 
 /**
  * ENG-1839 / ENG-2933 / ENG-3142: refuse a reserved name, or a name a hidden field shares with a
@@ -841,6 +850,36 @@ const assertAppTargetingFiltersAllowed = async (
 };
 
 /**
+ * ENG-7539: the segment a save acts on, with its own private segment's filters as they would be stored. A
+ * signed-in editor only ever held the tree without the survey ids they can't see (`redactSegmentsForViewer`),
+ * so those ids are put back into the rules they came from, as an edit through the segment endpoints does
+ * (`restoreHiddenSegmentSurveyIds`, which refuses a locked rule whose operator, scope or `within` changed);
+ * otherwise the save would narrow a positive rule and widen a negative one, and a rule that named only
+ * hidden surveys would fail validation. Runs before every check, so they all see the tree the save stores.
+ * The read model's `hiddenSurveyCount` is dropped. Any other caller sent the tree as stored.
+ */
+const withHiddenSurveyIdsRestored = async <T extends TAppTargetingSegment>(
+  currentSurvey: TTargetingSurvey,
+  type: TSurvey["type"],
+  segment: T,
+  actor: TSurveyActorContext | undefined
+): Promise<T> => {
+  if (type !== "app" || !segment?.id || !isOwnPrivateSegment(currentSurvey, segment.id)) return segment;
+  // A draft is not parsed: a tree that is not a list, or past the bounds, is refused by the checks below,
+  // before anything walks it recursively.
+  if (!Array.isArray(segment.filters) || getSegmentFilterTreeBoundsViolation(segment.filters)) return segment;
+  const filters = stripHiddenSurveyCounts(segment.filters);
+  if (actor?.kind !== "user" || !buildHiddenSurveyWhere(actor)) return { ...segment, filters };
+  const restored = await restoreHiddenSegmentSurveyIds(
+    filters as TBaseFilters,
+    currentSurvey.segment.filters ?? [],
+    currentSurvey.workspaceId,
+    buildVisibleSurveyWhere(actor)
+  );
+  return { ...segment, filters: restored };
+};
+
+/**
  * The targeting checks of a save, before anything is written. Only an app save acts on `segment`: its id
  * must be a segment of the workspace's directory (ENG-1749 sibling, as on create), and its filters must be
  * allowed (ENG-7267: the Contacts licence, no self-reference). Returns true when the survey keeps a stored
@@ -1169,8 +1208,13 @@ const planAppSurveySegmentUpdate = async (
     throw new InvalidInputError(boundsViolation);
   }
 
-  // parse the segment filters:
-  const parsedFilters = ZSegmentFilters.safeParse(segment.filters);
+  // parse the segment filters. ENG-7539: only the survey's own private segment has its filters written,
+  // so only it is held to the stored form. A shared segment is only linked, and its filters may come back
+  // redacted (a locked rule with no survey id the caller sees).
+  const filtersSchema = isOwnPrivateSegment(currentSurvey, segment.id)
+    ? ZSegmentFilters
+    : ZEditedSegmentFilters;
+  const parsedFilters = filtersSchema.safeParse(segment.filters);
   if (!skipValidation && !parsedFilters.success) {
     throw new InvalidInputError("Invalid user segment filters");
   }
@@ -1436,15 +1480,31 @@ const writeSurveyRow = async (
 };
 
 /**
+ * ENG-7539: the second validation pass of a full save. Only the survey's own private segment has its
+ * filters written, so only it is held to the stored-form `ZSegment` once its hidden survey ids are back.
+ * A shared segment is only linked: its filters may stay redacted (a locked rule with no survey id the
+ * caller sees) and are never stored from this payload.
+ */
+const validateStoredSegment = (currentSurvey: TSurvey, segment: TSurvey["segment"]): void => {
+  if (!segment?.id || !isOwnPrivateSegment(currentSurvey, segment.id)) return;
+  validateInputs([segment, ZSegment]);
+};
+
+/**
  * A save checked in full against the survey it replaces: a CTA URL the stored survey already holds may
  * stay (ENG-2586), and a legacy write is checked against the rows it leaves the survey with (ENG-6935).
+ * ENG-7539: the first of two passes. The segment's filters are read as the app's editor sends back a
+ * redacted tree (a locked rule may hold no survey id it sees); once its hidden survey ids are put back, the
+ * segment is held to `ZSegment` (`validateStoredSegment`).
  */
 const validateSurveyUpdate = (
   updatedSurvey: TSurvey,
   currentSurvey: TSurvey,
   isLegacyWrite: boolean
 ): void => {
-  const schema = getZSurvey({ isStoredCtaUrl: getStoredCtaUrlCheck(currentSurvey, updatedSurvey.status) });
+  const schema = getZSurveyWithEditedSegment({
+    isStoredCtaUrl: getStoredCtaUrlCheck(currentSurvey, updatedSurvey.status),
+  });
   validateInputs([
     isLegacyWrite
       ? {
@@ -1490,8 +1550,16 @@ export const updateSurveyInternal = async (
     // ENG-3228/ENG-2404: Embedded Data reaches the rows through `reconcileEmbeddedData` alone, and
     // ENG-2949: custom CSS through the shared custom CSS service, so a caller's compiled CSS or
     // processor version is never stored.
-    const { triggers, segment, languages, type, embeddedFields, variables, hiddenFields, customCss } =
-      updatedSurvey;
+    const { triggers, languages, type, embeddedFields, variables, hiddenFields, customCss } = updatedSurvey;
+    // ENG-7539: the second validation pass: the segment as it will be stored, with `ZSurvey`'s own
+    // segment schema.
+    const segment = await withHiddenSurveyIdsRestored(
+      currentSurvey,
+      type,
+      updatedSurvey.segment,
+      options.targetingActor
+    );
+    if (!skipValidation) validateStoredSegment(currentSurvey, segment);
 
     // **Every Embedded Data refusal, before anything is written.** All four refusals are spent here: the two pure ones, the workspace lookup behind the
     // shared links, and the derived legacy projection. The reconcile re-runs the first two inside the
@@ -2200,39 +2268,6 @@ const createPrivateSegmentForSurvey = async (
   });
 };
 
-export type TCreateSurveyOptions = Readonly<{
-  /**
-   * ENG-3282: visibility and owner, from `resolveSurveyCreationFacts` — never spread from the request
-   * body. A create body can only ask for a visibility (ENG-7508); the facts decide the stored value.
-   * Required so no creation path can forget it.
-   */
-  creationFacts: TSurveyCreationFacts;
-  privateSegmentFilters?: TBaseFilters;
-  /**
-   * ENG-6870: who is creating the survey. Its targeting — `privateSegmentFilters`, or the segment the body
-   * connects — may only read surveys this actor can see. Required so no creation path can forget it.
-   */
-  targetingActor: TSurveyActorContext;
-  /**
-   * ENG-2949: custom CSS already resolved by the shared custom CSS service (plan checked, processed).
-   * `ZSurveyCreateInput` strips `customCss` from the body, so this is the only way a create stores it.
-   */
-  customCss?: TCustomCssStored | null;
-  /**
-   * ENG-7670: the brand kit the survey starts with, already checked usable in the workspace by the
-   * caller (`assertCanUseBrandKit`). Omitted, the database gives it the Workspace default kit.
-   */
-  brandKitId?: string;
-  /**
-   * ENG-6845: a transaction the caller opened, for a create that must land together with the caller's
-   * own writes (an import's References) or not at all. The writes, and the reads of the References the
-   * caller may have created in it, go through it; the work this create runs after its commit waits for
-   * the caller's — see {@link TSurveyWriteTransaction}.
-   * Omitted, the create opens and commits its own transaction, as it always has.
-   */
-  transaction?: TSurveyWriteTransaction;
-}>;
-
 /**
  * A nullable JSON column's value as Prisma writes it: `null` is stored as SQL NULL (`Prisma.DbNull`).
  * Not `??`: `undefined` must stay `undefined`, which leaves the column to its default.
@@ -2247,6 +2282,7 @@ export const createSurvey = async (
   surveyBody: TSurveyCreateInput,
   {
     creationFacts,
+    importDraft,
     privateSegmentFilters = [],
     customCss,
     brandKitId,
@@ -2256,7 +2292,7 @@ export const createSurvey = async (
 ): Promise<TSurvey> => {
   const [parsedWorkspaceId, parsedSurveyBody] = validateInputs(
     [workspaceId, ZId],
-    [surveyBody, ZSurveyCreateInput]
+    [surveyBody, getZSurveyCreateInput({ importDraft })]
   );
 
   try {

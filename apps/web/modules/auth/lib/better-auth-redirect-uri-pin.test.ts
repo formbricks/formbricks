@@ -126,31 +126,33 @@ describe("Better Auth sends the pinned redirect URI on the token leg too", () =>
     expect(cookie).not.toBe("");
 
     let tokenRedirectUri: string | null = null;
-    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-      const requested = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-      if (requested.startsWith(`${IDP}/token`)) {
-        // `redirect_uri` is form-encoded in the token request body — the value under test.
-        const body = init?.body;
-        tokenRedirectUri = new URLSearchParams(
-          typeof body === "string" || body instanceof URLSearchParams ? body : undefined
-        ).get("redirect_uri");
-        return Response.json({
-          access_token: "pinned-access-token",
-          token_type: "Bearer",
-          expires_in: 3600,
-          scope: "openid email profile",
-        });
-      }
-      if (requested.startsWith(`${IDP}/userinfo`)) {
-        return Response.json({
-          sub: "pinned-subject",
-          email: "pinned@formbricks.test",
-          email_verified: true,
-          name: "Pinned Person",
-        });
-      }
-      throw new Error(`unexpected outbound fetch: ${requested}`);
-    });
+    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) =>
+      Promise.try(() => {
+        const requested = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+        if (requested.startsWith(`${IDP}/token`)) {
+          // `redirect_uri` is form-encoded in the token request body — the value under test.
+          const body = init?.body;
+          tokenRedirectUri = new URLSearchParams(
+            typeof body === "string" || body instanceof URLSearchParams ? body : undefined
+          ).get("redirect_uri");
+          return Response.json({
+            access_token: "pinned-access-token",
+            token_type: "Bearer",
+            expires_in: 3600,
+            scope: "openid email profile",
+          });
+        }
+        if (requested.startsWith(`${IDP}/userinfo`)) {
+          return Response.json({
+            sub: "pinned-subject",
+            email: "pinned@formbricks.test",
+            email_verified: true,
+            name: "Pinned Person",
+          });
+        }
+        throw new Error(`unexpected outbound fetch: ${requested}`);
+      })
+    );
 
     await auth.handler(
       new Request(`${BASE_URL}/api/auth/callback/pinned-provider?code=pinned-code&state=${state}`, {

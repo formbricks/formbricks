@@ -49,12 +49,12 @@ const drawn: SignatureValue = {
 };
 
 describe("exportSignaturePng", () => {
-  test("renders every signature at exactly 900 x 300, whatever the pad was", async () => {
+  test("renders every signature at exactly 900 x 450, whatever the pad was", async () => {
     const { canvas } = createFakeCanvas();
     const dataUrl = await exportSignaturePng(drawn, { createCanvas: () => canvas });
     expect(canvas.width).toBe(SIGNATURE_EXPORT_WIDTH);
     expect(canvas.height).toBe(SIGNATURE_EXPORT_HEIGHT);
-    expect([canvas.width, canvas.height]).toEqual([900, 300]);
+    expect([canvas.width, canvas.height]).toEqual([900, 450]);
     expect(dataUrl).toBe("data:image/png;base64,AAAA");
     expect(canvas.toDataURL).toHaveBeenCalledWith("image/png");
   });
@@ -62,15 +62,15 @@ describe("exportSignaturePng", () => {
   test("paints the opaque white background before any ink", async () => {
     const { canvas, ctx, painted } = createFakeCanvas();
     await exportSignaturePng(drawn, { createCanvas: () => canvas });
-    expect(ctx.fillRect).toHaveBeenCalledWith(0, 0, 900, 300);
+    expect(ctx.fillRect).toHaveBeenCalledWith(0, 0, 900, 450);
     expect(painted[0]).toBe("fillRect");
   });
 
-  test("scales drawn strokes onto the 900 x 300 image by their normalised position", async () => {
+  test("scales drawn strokes onto the 900 x 450 image by their normalised position", async () => {
     const { canvas, ctx } = createFakeCanvas();
     await exportSignaturePng(drawn, { createCanvas: () => canvas });
-    expect(ctx.moveTo).toHaveBeenCalledWith(90, 150);
-    expect(ctx.lineTo).toHaveBeenCalledWith(720, 150);
+    expect(ctx.moveTo).toHaveBeenCalledWith(90, 225);
+    expect(ctx.lineTo).toHaveBeenCalledWith(720, 225);
   });
 
   test("exports nothing for a value that is not signed", async () => {
@@ -111,12 +111,12 @@ describe("exportSignaturePng", () => {
 
     const draw = createFakeCanvas();
     await exportSignaturePng({ ...both, mode: "draw" }, { createCanvas: () => draw.canvas });
-    expect(draw.ctx.lineTo).toHaveBeenCalledWith(720, 150);
+    expect(draw.ctx.lineTo).toHaveBeenCalledWith(720, 225);
     expect(draw.ctx.fillText).not.toHaveBeenCalled();
 
     const type = createFakeCanvas();
     await exportSignaturePng({ ...both, mode: "type" }, { createCanvas: () => type.canvas });
-    expect(type.ctx.fillText).toHaveBeenCalledWith("Ada", 450, 150);
+    expect(type.ctx.fillText).toHaveBeenCalledWith("Ada", 450, 225);
     expect(type.ctx.lineTo).not.toHaveBeenCalled();
   });
 
@@ -134,7 +134,7 @@ describe("exportSignaturePng", () => {
 
     release();
     await pending;
-    expect(ctx.fillText).toHaveBeenCalledWith("Ada", 450, 150);
+    expect(ctx.fillText).toHaveBeenCalledWith("Ada", 450, 225);
   });
 
   test("still draws the name when the font fails to load", async () => {

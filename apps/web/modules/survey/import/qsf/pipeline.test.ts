@@ -200,6 +200,10 @@ const EXPECTED_REPORTS: Record<TImportableQsfFixture, TExpectedReport> = {
     [
       "choice_dropped:invalid_id",
       "choice_dropped:invalid_id",
+      // `constructor`, `toString` and `prototype` are not kept as question codes (one line counts
+      // them), and `__proto__`'s code was taken.
+      "code_not_kept:invalid",
+      "code_not_kept:taken",
       "ending_added",
       ...Array(6).fill("field_renamed"),
       "language_skipped",
@@ -303,12 +307,12 @@ describe("runQsfImport on recorded plans", () => {
 
     const result = await run("signature.qsf");
 
-    expect(elementsOf(result.payload).map((element) => [element.id, element.type, element.required])).toEqual(
-      [
-        ["Q1", "signature", true],
-        ["Q2", "signature", false],
-      ]
-    );
+    expect(
+      elementsOf(result.payload).map((element) => [element.code, element.type, element.required])
+    ).toEqual([
+      ["q1", "signature", true],
+      ["q2", "signature", false],
+    ]);
     expect(elementsOf(result.payload)).toEqual(
       expect.arrayContaining([expect.objectContaining({ type: "signature", allowTypedSignature: true })])
     );
@@ -404,7 +408,7 @@ describe("runQsfImport on recorded plans", () => {
     expect(Object.getOwnPropertyNames(Object.prototype).sort()).toEqual(before);
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
     const names = [
-      ...elementsOf(result.payload).map((element) => element.id),
+      ...elementsOf(result.payload).flatMap((element) => [element.id, element.code ?? ""]),
       ...result.payload.hiddenFields.fieldIds,
       ...result.payload.languages.map((language) => language.code),
       ...elementsOf(result.payload).flatMap((element) => Object.keys(element.headline)),
@@ -436,7 +440,7 @@ describe("runQsfImport on recorded plans", () => {
     const result = await run("simple.qsf");
 
     expect(calls).toBe(2);
-    expect(elementsOf(result.payload).map((element) => element.id)).toEqual(["Q1", "Q2", "Q3"]);
+    expect(elementsOf(result.payload).map((element) => element.code)).toEqual(["q1", "q2", "q3"]);
     expect(result.report.issues).toEqual([
       { code: "question_skipped", severity: "warning", questionTag: "Q4", params: { cause: "plan_invalid" } },
       { code: "question_skipped", severity: "warning", questionTag: "Q5", params: { cause: "plan_invalid" } },
@@ -467,8 +471,8 @@ describe("runQsfImport on recorded plans", () => {
     const result = await run("simple.qsf");
 
     expect(calls).toBe(4);
-    expect(result.payload.blocks.map((block) => block.elements.map((element) => element.id))).toEqual([
-      ["Q1", "Q2", "Q3", "Q4", "Q5"],
+    expect(result.payload.blocks.map((block) => block.elements.map((element) => element.code))).toEqual([
+      ["q1", "q2", "q3", "q4", "q5"],
     ]);
   });
 
@@ -516,7 +520,7 @@ describe("runQsfImport on recorded plans", () => {
 
     const result = await run("simple.qsf");
 
-    expect(elementsOf(result.payload).map((element) => element.id)).toEqual(["Q1", "Q3", "Q4", "Q5"]);
+    expect(elementsOf(result.payload).map((element) => element.code)).toEqual(["q1", "q3", "q4", "q5"]);
     expect(result.report.issues).toEqual([
       {
         code: "question_skipped",

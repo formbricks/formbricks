@@ -8,9 +8,9 @@ import {
 import { resetDb } from "@/integration/reset-db";
 import { getDisplaysByContactId } from "@/lib/display/service";
 import { getResponsesByContactId } from "@/lib/response/service";
-import { getContactAttributeKeys as getV2ContactAttributeKeys } from "@/modules/api/v2/management/contact-attribute-keys/lib/contact-attribute-key";
 import { getContactAttributeKeys as getV1ContactAttributeKeys } from "@/modules/ee/contacts/api/v1/management/contact-attribute-keys/lib/contact-attribute-keys";
 import { getContacts as getV1Contacts } from "@/modules/ee/contacts/api/v1/management/contacts/lib/contacts";
+import { getContactAttributeKeys as getV2ContactAttributeKeys } from "@/modules/ee/contacts/api/v2/management/contact-attribute-keys/lib/contact-attribute-key";
 import {
   getContactAttributeKeyById,
   getContactAttributeKeys,
