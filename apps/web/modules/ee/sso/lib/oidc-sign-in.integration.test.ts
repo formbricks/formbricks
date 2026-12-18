@@ -1,0 +1,186 @@
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
+import { prisma } from "@formbricks/database";
+import { type TOidcProvider, startOidcProvider } from "@/integration/oidc-provider";
+import { resetDb } from "@/integration/reset-db";
+import { applySetCookies } from "@/integration/set-cookies";
+
+/**
+ * ENG-2445: a real generic-OIDC sign-in, end to end through the Formbricks auth route, for a user whose
+ * provider account already exists. Until this file no test completed an SSO handshake: the provider
+ * tests stop at the config objects, so a Better Auth upgrade that changes the callback path, the account
+ * lookup or the id_token check could only be verified by hand on staging.
+ *
+ * Everything on the Formbricks side is real: the `[...all]` route with its legacy-callback mapping, Better
+ * Auth with its discovery, state, PKCE, nonce and id_token verification, our hooks, Postgres and Redis.
+ * The identity provider is integration/oidc-provider.ts on a loopback port, and the browser is a cookie
+ * jar that follows the redirects. Only the license is faked, the same way as the other SSO integration
+ * tests: production licensing code and the per-callback SSO gate still run.
+ */
+
+const idp = vi.hoisted(() => ({ issuer: "", clientId: "", clientSecret: "" }));
+
+// Read lazily: the route is imported only after the provider is listening, so these hold its values when
+// `@/lib/constants` is first evaluated and the `openid` provider is registered.
+vi.mock("@/lib/constants", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/constants")>()),
+  ENTERPRISE_LICENSE_KEY: "integration-license",
+  OIDC_OAUTH_ENABLED: true,
+  OIDC_ISSUER: idp.issuer,
+  OIDC_CLIENT_ID: idp.clientId,
+  OIDC_CLIENT_SECRET: idp.clientSecret,
+}));
+
+// The SSO license gate (`ssoLicenseGateBefore`) re-checks the feature on every callback.
+vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/modules/ee/license-check/lib/utils")>()),
+  getIsSsoEnabled: vi.fn(async () => true),
+}));
+
+const BASE = "http://localhost:3000";
+const PINNED_CALLBACK_PATH = "/api/auth/oauth2/callback/openid";
+const SUBJECT = { sub: "oidc-subject-1234", email: "existing@example.com", name: "Existing User" };
+
+type TRouteHandler = (request: Request) => Promise<Response>;
+
+let provider: TOidcProvider;
+let GET: TRouteHandler;
+let POST: TRouteHandler;
+let deleteSessions: (userId: string) => Promise<void>;
+let seededUserId: string | undefined;
+
+beforeAll(async () => {
+  provider = await startOidcProvider();
+  Object.assign(idp, {
+    issuer: provider.issuer,
+    clientId: provider.clientId,
+    clientSecret: provider.clientSecret,
+  });
+  const route = await import("@/app/api/auth/[...all]/route");
+  GET = route.GET;
+  POST = route.POST;
+  const { auth } = await import("@/modules/auth/lib/auth");
+  const context = await auth.$context;
+  deleteSessions = (userId) => context.internalAdapter.deleteUserSessions(userId);
+});
+
+afterAll(async () => {
+  await provider?.close();
+});
+
+beforeEach(async () => {
+  await resetDb();
+  provider.setTokenResponseMode("valid");
+  provider.setSubject(SUBJECT);
+  provider.redirectUris.authorize.length = 0;
+  provider.redirectUris.token.length = 0;
+  seededUserId = await seedExistingSsoUser();
+});
+
+afterEach(async () => {
+  // Sessions live in Redis as well as Postgres, and resetDb only clears Postgres.
+  if (seededUserId) await deleteSessions(seededUserId);
+  await resetDb();
+});
+
+/** A user who signed in with this IdP before, in the current account schema. */
+const seedExistingSsoUser = async (): Promise<string> => {
+  const { canonicalAccountIssuer } = await import("@/modules/ee/sso/lib/constants");
+  const user = await prisma.user.create({
+    data: {
+      email: SUBJECT.email,
+      name: SUBJECT.name,
+      emailVerified: true,
+      identityProvider: "openid",
+      identityProviderAccountId: SUBJECT.sub,
+      accounts: {
+        create: {
+          type: "oauth",
+          provider: "openid",
+          providerAccountId: SUBJECT.sub,
+          issuer: canonicalAccountIssuer("openid"),
+        },
+      },
+    },
+  });
+  return user.id;
+};
+
+/** A browser: one cookie jar, and every hop it takes, IdP and app alike. */
+const signInThroughBrowser = async () => {
+  let cookie = "";
+  const start = await POST(
+    new Request(`${BASE}/api/auth/sign-in/social`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: BASE },
+      body: JSON.stringify({ provider: "openid", callbackURL: "/", errorCallbackURL: "/auth/login" }),
+    })
+  );
+  expect(start.status).toBe(200);
+  cookie = applySetCookies(cookie, start.headers);
+  const { url: authorizationUrl } = (await start.json()) as { url: string };
+  expect(new URL(authorizationUrl).origin).toBe(provider.issuer);
+
+  // The IdP has no login screen: it signs the configured subject in and redirects straight back.
+  const atIdp = await fetch(authorizationUrl, { redirect: "manual" });
+  expect(atIdp.status).toBe(302);
+  const callbackUrl = new URL(atIdp.headers.get("location") ?? "");
+
+  // The IdP sends the browser to the URL it was given, which must be the pinned one; the route maps it
+  // onto Better Auth's handler path.
+  const callback = await GET(new Request(callbackUrl, { headers: { cookie } }));
+  cookie = applySetCookies(cookie, callback.headers);
+  return { callbackUrl, callback, cookie };
+};
+
+const getSession = async (cookie: string) => {
+  const response = await GET(new Request(`${BASE}/api/auth/get-session`, { headers: { cookie } }));
+  expect(response.status).toBe(200);
+  return (await response.json()) as { user?: { id: string; email: string } } | null;
+};
+
+describe("generic OIDC sign-in for an existing linked user (ENG-2445)", () => {
+  test("signs the original user in through a real authorization-code exchange", async () => {
+    const { callbackUrl, callback, cookie } = await signInThroughBrowser();
+
+    // The pinned URL is what the IdP saw on both legs, and what the browser came back to.
+    expect(provider.redirectUris.authorize).toEqual([`${BASE}${PINNED_CALLBACK_PATH}`]);
+    expect(provider.redirectUris.token).toEqual([`${BASE}${PINNED_CALLBACK_PATH}`]);
+    expect(callbackUrl.pathname).toBe(PINNED_CALLBACK_PATH);
+    expect(provider.exchangedCodes()).toBe(1);
+
+    // A redirect alone proves too little: it must land on the callbackURL, carrying a session.
+    expect(callback.status).toBe(302);
+    const location = new URL(callback.headers.get("location") ?? "", BASE);
+    expect(location.searchParams.get("error")).toBeNull();
+    expect(location.pathname).toBe("/");
+    expect(cookie).toMatch(/session_token=/);
+
+    // The cookie authenticates the original user on the next request.
+    const session = await getSession(cookie);
+    expect(session?.user?.id).toBe(seededUserId);
+    expect(session?.user?.email).toBe(SUBJECT.email);
+
+    // Matched the existing account rather than creating a second user or account.
+    expect(await prisma.user.count()).toBe(1);
+    expect(await prisma.account.findMany({ select: { userId: true, provider: true } })).toEqual([
+      { userId: seededUserId, provider: "openid" },
+    ]);
+    expect(await prisma.session.count({ where: { userId: seededUserId } })).toBe(1);
+  });
+
+  test("refuses an id_token the provider's JWKS does not sign, and creates no session", async () => {
+    provider.setTokenResponseMode("foreign-signature");
+
+    const { callback, cookie } = await signInThroughBrowser();
+
+    // The handshake reached the token exchange, so it is the id_token check that refused it.
+    expect(provider.exchangedCodes()).toBeGreaterThan(0);
+    expect(callback.status).toBe(302);
+    expect(new URL(callback.headers.get("location") ?? "", BASE).searchParams.get("error")).not.toBeNull();
+    expect(cookie).not.toMatch(/session_token=/);
+    expect(await getSession(cookie)).toBeNull();
+    expect(await prisma.session.count()).toBe(0);
+    expect(await prisma.user.count()).toBe(1);
+    expect(await prisma.account.count()).toBe(1);
+  });
+});
