@@ -1,5 +1,4 @@
-import { UpdateQueue } from "@/lib/user/update-queue";
-import { type NetworkError, type Result, okVoid } from "@/types/error";
+import { type TFlushOutcome, UpdateQueue } from "@/lib/user/update-queue";
 
 /**
  * Sets attributes on the current user/contact.
@@ -15,11 +14,7 @@ import { type NetworkError, type Result, okVoid } from "@/types/error";
  *
  * @param attributes - Key-value pairs where values can be strings, numbers, or Date objects
  */
-// Not `async` (nothing to await), but keeps the Promise return type: this is public
-// SDK API and callers rely on awaiting it.
-export const setAttributes = (
-  attributes: Record<string, string | number | Date>
-): Promise<Result<void, NetworkError>> => {
+export const setAttributes = (attributes: Record<string, string | number | Date>): Promise<TFlushOutcome> => {
   // Normalize values: convert Date to ISO string, preserve numbers as numbers
   const normalizedAttributes: Record<string, string | number> = {};
   for (const [key, value] of Object.entries(attributes)) {
@@ -34,6 +29,5 @@ export const setAttributes = (
 
   const updateQueue = UpdateQueue.getInstance();
   updateQueue.updateAttributes(normalizedAttributes);
-  void updateQueue.processUpdates();
-  return Promise.resolve(okVoid());
+  return updateQueue.scheduleUserUpdate();
 };

@@ -6,6 +6,7 @@ import {
   CONTACT_DIRECTORY_MISSING_MESSAGE,
   ContactDirectoryMissingError,
 } from "@/modules/ee/contacts/lib/contact-directory";
+import { IdentifyAttributeWriteConflictError } from "@/modules/ee/contacts/lib/identify-attribute-writes";
 import { POST } from "./route";
 
 // `withV1ApiWrapper` is reduced to its handler: what it adds (rate limiting, logging) is orthogonal to
@@ -211,6 +212,15 @@ describe("POST /api/v1/client/[workspaceId]/user failures", () => {
 
     expect(result.response.status).toBe(500);
     expect(result.error).toBe(error);
+  });
+
+  test("answers 409 when an identify retry would overwrite a newer attribute", async () => {
+    mocks.updateUser.mockRejectedValue(new IdentifyAttributeWriteConflictError());
+
+    const { response } = await identify({ plan: "pro" });
+
+    expect(response.status).toBe(409);
+    await expect(response.json()).resolves.toMatchObject({ code: "conflict" });
   });
 
   // Decision 13: setUserId and setAttribute(s) on a workspace with no contact directory answer the same

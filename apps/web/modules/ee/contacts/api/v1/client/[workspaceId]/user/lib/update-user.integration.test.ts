@@ -8,6 +8,7 @@ import {
 import { resetDb } from "@/integration/reset-db";
 import { updateAttributes } from "@/modules/ee/contacts/lib/attributes";
 import { ContactDirectoryMissingError } from "@/modules/ee/contacts/lib/contact-directory";
+import * as bulkAttributes from "@/modules/ee/contacts/lib/directory-contact-bulk-sql";
 import { updateUser } from "./update-user";
 
 /**
@@ -250,7 +251,7 @@ describe("updateUser writes only the attribute values that changed", () => {
   test("an identify with every attribute unchanged runs no contactAttribute upsert", async () => {
     const { workspaceId, contactId, first } = await setUpContactWithTenAttributes();
     const before = await readUpdatedAt(contactId);
-    const upsert = vi.spyOn(prisma.contactAttribute, "upsert");
+    const upsert = vi.spyOn(bulkAttributes, "upsertAttributesInBatches");
 
     const repeat = await updateUser(workspaceId, USER_ID, "desktop", TEN_ATTRIBUTES);
 
@@ -262,17 +263,17 @@ describe("updateUser writes only the attribute values that changed", () => {
     expect(repeat.errors).toBeUndefined();
   });
 
-  test("an identify with one changed value upserts only that value", async () => {
+  test("an identify writes multiple changed values in one batch", async () => {
     const { workspaceId, contactId } = await setUpContactWithTenAttributes();
     const before = await readUpdatedAt(contactId);
-    const upsert = vi.spyOn(prisma.contactAttribute, "upsert");
+    const upsert = vi.spyOn(bulkAttributes, "upsertAttributesInBatches");
 
-    await updateUser(workspaceId, USER_ID, "desktop", { ...TEN_ATTRIBUTES, seats: 13 });
+    await updateUser(workspaceId, USER_ID, "desktop", { ...TEN_ATTRIBUTES, seats: 13, country: "US" });
 
     expect(upsert).toHaveBeenCalledTimes(1);
     const after = await readUpdatedAt(contactId);
     const rewritten = Object.keys(after).filter((key) => after[key] !== before[key]);
-    expect(rewritten).toEqual(["seats"]);
+    expect(rewritten.toSorted()).toEqual(["country", "seats"]);
     expect(
       await prisma.contactAttribute.findFirst({
         where: { contactId, attributeKey: { key: "seats" } },
@@ -283,12 +284,13 @@ describe("updateUser writes only the attribute values that changed", () => {
 
   test("a new key is still created next to unchanged values", async () => {
     const { workspaceId, contactId } = await setUpContactWithTenAttributes();
-    // The new key's value is written inside its own interactive transaction, not through this client.
-    const upsert = vi.spyOn(prisma.contactAttribute, "upsert");
+    const upsert = vi.spyOn(bulkAttributes, "upsertAttributesInBatches");
 
     const result = await updateUser(workspaceId, USER_ID, "desktop", { ...TEN_ATTRIBUTES, team: "core" });
 
-    expect(upsert).not.toHaveBeenCalled();
+    expect(upsert).toHaveBeenCalledExactlyOnceWith(expect.anything(), [
+      expect.objectContaining({ contactId, value: "core" }),
+    ]);
     expect(result.messages).toEqual(["Created new attribute 'team' with type 'string'"]);
     expect(
       await prisma.contactAttribute.findFirst({
@@ -307,7 +309,7 @@ describe("updateUser writes only the attribute values that changed", () => {
       data: { value: "7", valueNumber: null },
     });
     await prisma.contactAttributeKey.updateMany({ where: { key: "role" }, data: { dataType: "number" } });
-    const upsert = vi.spyOn(prisma.contactAttribute, "upsert");
+    const upsert = vi.spyOn(bulkAttributes, "upsertAttributesInBatches");
 
     await updateUser(workspaceId, USER_ID, "desktop", { ...TEN_ATTRIBUTES, role: 7 });
 

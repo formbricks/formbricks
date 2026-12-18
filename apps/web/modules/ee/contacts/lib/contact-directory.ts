@@ -1,6 +1,10 @@
 import { cache as reactCache } from "react";
 import { prisma } from "@formbricks/database";
-import type { ContactDirectoryMatchingKey, ContactWhereInput, Prisma } from "@formbricks/database/prisma";
+import {
+  type ContactDirectoryMatchingKey,
+  type ContactWhereInput,
+  Prisma,
+} from "@formbricks/database/prisma";
 
 /** The message every contact API and `setUserId` answers with when the workspace has no directory. */
 export const CONTACT_DIRECTORY_MISSING_MESSAGE =
@@ -63,12 +67,31 @@ export const requireWorkspaceContactDirectory = async (
  * key-share lock on the directory row through its foreign key. So the directory row is locked here first,
  * in the save's order, and the workspace row second: taking them the other way round can deadlock with a
  * save. The directory is read once before the locks to know which row to lock, and again after: if it
- * changed meanwhile, the workspace is read as having no directory.
+ * changed meanwhile, the workspace is read as having no directory. When the caller already knows the
+ * expected directory, the two locks and the membership check use one query.
  */
 export const lockWorkspaceDirectory = async (
   tx: Prisma.TransactionClient,
-  workspaceId: string
+  workspaceId: string,
+  expectedDirectoryId?: string,
+  { nowait = false }: { nowait?: boolean } = {}
 ): Promise<TWorkspaceContactDirectory | null> => {
+  if (expectedDirectoryId !== undefined) {
+    const wait = nowait ? Prisma.sql`NOWAIT` : Prisma.empty;
+    const [directory] = await tx.$queryRaw<TWorkspaceContactDirectory[]>`
+      WITH locked_directory AS MATERIALIZED (
+        SELECT "id", "matchingKey" FROM "ContactDirectory" WHERE "id" = ${expectedDirectoryId} FOR KEY SHARE ${wait}
+      )
+      SELECT directory.* FROM locked_directory AS directory
+      CROSS JOIN LATERAL (
+        SELECT "id" FROM "Workspace"
+        WHERE "id" = ${workspaceId} AND "contactDirectoryId" = directory."id"
+        FOR SHARE ${wait}
+      ) AS workspace
+    `;
+    return directory ?? null;
+  }
+
   const readDirectory = async () =>
     (
       await tx.workspace.findUnique({
