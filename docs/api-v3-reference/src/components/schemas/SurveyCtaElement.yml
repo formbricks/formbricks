@@ -14,6 +14,10 @@ allOf:
         default: false
       buttonUrl:
         type: string
+        description: >-
+          Destination for the button when `buttonExternal` is true. Accepts properly formatted
+          `http://`, `https://`, `mailto:` and `tel:` URLs with a literal host (or recipient/number).
+          Recall placeholders are not supported here.
       ctaButtonLabel:
         $ref: ./TranslatableText.yml
   - if:

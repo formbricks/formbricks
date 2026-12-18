@@ -127,6 +127,6 @@ def before_call(ctx: Any, case: Any, transport_kwargs: dict[str, Any]) -> None: 
     _substitute(case.path_parameters, operation.get("path", {}), READ_IDS)
     _substitute(case.query, operation.get("query", {}), READ_IDS)
     # Body identifiers are substituted too: `POST /api/v3/surveys` carries its workspaceId in the
-    # body, and `POST /api/v3/tags/{tagId}/merge` names the surviving tag there. Read defaults apply
+    # body. Read defaults apply
     # so a generated workflow definition points its trigger at a survey that exists.
     _substitute(case.body, operation.get("body", {}), READ_IDS)

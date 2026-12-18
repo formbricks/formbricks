@@ -1,7 +1,8 @@
+import { createId } from "@paralleldrive/cuid2";
 import { FORBIDDEN_IDS } from "@formbricks/types/surveys/validation";
 
-const ELEMENT_ID_PATTERN = /^[A-Za-z0-9_-]+$/;
-const MAX_ELEMENT_ID_LENGTH = 64;
+const ELEMENT_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+const MAX_ID_ATTEMPTS = 100;
 
 /**
  * Names an id must never take, lowercased: every member of `Object.prototype` (`constructor`,
@@ -43,28 +44,20 @@ export function findFreeSuffixedName(
   return null;
 }
 
-/** `value` without the underscores it starts or ends with. A scan, not a regex: linear on any input. */
-const trimUnderscores = (value: string): string => {
-  let start = 0;
-  let end = value.length;
-  while (start < end && value[start] === "_") start += 1;
-  while (end > start && value[end - 1] === "_") end -= 1;
-  return value.slice(start, end);
-};
-
 /**
- * Hands out element ids. Ids must be unique case-insensitively across elements, hidden fields, endings
- * and variables (v3 reference validation), so the registry is seeded with the hidden field ids before
- * any element claims one, and with the reserved ids in every casing.
- *
- * An element gets the label the file gives it (a Qualtrics export tag, `Q12`) when it is clean and
- * free, and the lane's fallback (a Qualtrics `QID`) otherwise, suffixed `_2`, `_3`, … when that is
- * taken too.
+ * Hands out element ids: random ones, as the editor gives a new question (ADR 0106), never the label a
+ * file gives a question — that becomes its question code (`import-codes.ts`). Ids must be unique
+ * case-insensitively across elements, hidden fields, endings and variables (v3 reference validation), so
+ * the registry is seeded with the hidden field ids and the reserved ids in every casing, and a generated
+ * id that meets one of them (or an `Object.prototype` member name) is drawn again.
  */
 export class SurveyImportIdRegistry {
   private readonly taken = new Set<string>();
 
-  constructor(reserved: readonly string[] = []) {
+  constructor(
+    reserved: readonly string[] = [],
+    private readonly generate: () => string = createId
+  ) {
     for (const id of [...FORBIDDEN_IDS, ...reserved]) this.taken.add(id.toLowerCase());
   }
 
@@ -72,46 +65,16 @@ export class SurveyImportIdRegistry {
     return this.taken.has(id.toLowerCase());
   }
 
-  /** Claim `preferred` when usable, else `fallback`, suffixed `_2`, `_3`, … until free. */
-  claim(preferred: string, fallback: string): string {
-    const cleaned = trimUnderscores(
-      preferred
-        .slice(0, MAX_ELEMENT_ID_LENGTH * 2)
-        .trim()
-        .replaceAll(/[^A-Za-z0-9_-]+/g, "_")
-    ).slice(0, MAX_ELEMENT_ID_LENGTH);
-    if (this.isUsable(cleaned)) return this.take(cleaned);
-
-    const base = this.isWellFormed(fallback) ? fallback : "question";
-    if (this.isUsable(base)) return this.take(base);
-    // Bounded by the names taken, so it always finds one: see `findFreeSuffixedName`. The suffixed
-    // candidates are well-formed (the charset, the length, and no `Object.prototype` member ends in
-    // `_<digits>`), so only being taken can refuse one.
-    const suffixed = findFreeSuffixedName(base, {
-      separator: "_",
-      maxLength: MAX_ELEMENT_ID_LENGTH,
-      maxAttempts: this.taken.size + 1,
-      isFree: (candidate) => this.isUsable(candidate),
-    });
-    if (suffixed === null) throw new Error("SurveyImportIdRegistry found no free element id");
-    return this.take(suffixed);
-  }
-
-  private take(id: string): string {
-    this.taken.add(id.toLowerCase());
-    return id;
-  }
-
-  private isWellFormed(id: string): boolean {
-    return (
-      id.length > 0 &&
-      id.length <= MAX_ELEMENT_ID_LENGTH &&
-      ELEMENT_ID_PATTERN.test(id) &&
-      !isObjectMemberName(id)
-    );
-  }
-
-  private isUsable(id: string): boolean {
-    return this.isWellFormed(id) && !this.has(id);
+  /** A fresh id no element, hidden field or reserved name has. */
+  next(): string {
+    // A collision of random ids is not expected; the bound only stops a broken generator from spinning.
+    for (let attempt = 0; attempt < MAX_ID_ATTEMPTS; attempt += 1) {
+      const id = this.generate();
+      if (ELEMENT_ID_PATTERN.test(id) && !isObjectMemberName(id) && !this.has(id)) {
+        this.taken.add(id.toLowerCase());
+        return id;
+      }
+    }
+    throw new Error("SurveyImportIdRegistry found no free element id");
   }
 }

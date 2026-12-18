@@ -540,7 +540,7 @@ services:
   # Note 94.
   cube:
     restart: always
-    image: ghcr.io/formbricks/cube:1.8.35-2
+    image: ghcr.io/formbricks/cube:1.8.40-2
     depends_on:
       hub-migrate:
         condition: service_completed_successfully

@@ -112,8 +112,11 @@ Use the image references from the 6.3 Compose file or chart. Keep your data volu
 | PostgreSQL client for the SpiceDB bootstrap (Helm) | `postgres:18-alpine` | `postgres:19-alpine` | Nothing, unless you mirror images: mirror the new tag. Your database is not upgraded. |
 | Text Embeddings Inference (Helm) | `cpu-1.9` | `cpu-1.10` | Nothing, unless your values pin the tag. |
 | vLLM (optional `qwen` profile) | `v0.32.0` | `v0.34.0` | Nothing, unless you set `QWEN_VLLM_IMAGE`. |
+| Formbricks Hub | `ghcr.io/formbricks/hub:0.14.3` | `ghcr.io/formbricks/hub:0.15.0` | Docker Compose: nothing, unless you set `HUB_IMAGE_REF`. Kubernetes: the chart sets it, unless your values pin `hub.image`. Hub runs its own database migrations when it starts. AI Taxonomy 2 needs 0.15.0. |
+| Taxonomy (optional) | `ghcr.io/formbricks/taxonomy:0.1.15` | `ghcr.io/formbricks/taxonomy:0.2.0` | Docker Compose: nothing, unless you set `TAXONOMY_IMAGE_REF`. Kubernetes: the chart sets it, unless your values pin `taxonomy.image`. AI Taxonomy 2 needs 0.2.0. |
 
-Formbricks Hub stays on 0.14.3.
+The 6.3.0 chart still pinned Hub 0.14.3 and Taxonomy 0.1.15, which lack AI Taxonomy 2. On Kubernetes, use the 6.3.1 chart
+or later, or pin Hub 0.15.0 and Taxonomy 0.2.0 yourself.
 
 ## New optional settings
 

@@ -3,10 +3,10 @@ import { OrganizationRole, Prisma } from "@formbricks/database/prisma";
 import { OperationNotAllowedError, ValidationError } from "@formbricks/types/errors";
 import { TOrganizationRole } from "@formbricks/types/memberships";
 import { USER_MANAGEMENT_MINIMUM_ROLE } from "@/lib/constants";
+import { assertCanAssignRole } from "@/lib/membership/role-assignment";
 import { getUserManagementAccess } from "@/lib/membership/utils";
 import { buildCommonFilterQuery, pickCommonFilter } from "@/modules/api/v2/management/lib/utils";
 import { TGetUsersFilter } from "@/modules/api/v2/organizations/[organizationId]/users/types/users";
-import { assertCanAssignRole } from "@/modules/ee/role-management/lib/permission";
 
 export const getUsersQuery = (organizationId: string, params?: TGetUsersFilter) => {
   let query: Prisma.UserFindManyArgs = {

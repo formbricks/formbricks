@@ -64,6 +64,7 @@
     "@preact/preset-vite": "2.10.5",
     "@tailwindcss/postcss": "catalog:",
     "@testing-library/preact": "3.2.4",
+    "@testing-library/user-event": "14.6.8",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "autoprefixer": "10.4.27",

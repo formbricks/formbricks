@@ -1,6 +1,6 @@
 // Import modules after mocking
 import * as Sentry from "@sentry/nextjs";
-import { afterAll, afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { afterAll, afterEach, assert, beforeEach, describe, expect, test, vi } from "vitest";
 import { logger } from "@formbricks/logger";
 // Import after mocking
 import {
@@ -99,10 +99,7 @@ describe("checkRateLimit", () => {
 
     const result = await checkRateLimit(testConfig, "test-user");
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data.allowed).toBe(true);
-    }
+    expect(result).toMatchObject({ ok: true, data: { allowed: true } });
   });
 
   test("should deny request when over limit", async () => {
@@ -111,10 +108,7 @@ describe("checkRateLimit", () => {
 
     const result = await checkRateLimit(testConfig, "test-user");
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data.allowed).toBe(false);
-    }
+    expect(result).toMatchObject({ ok: true, data: { allowed: false } });
     expect(logger.error).toHaveBeenCalledWith(
       expect.objectContaining({
         violationId: expect.stringMatching(/^[0-9a-f-]{36}$/),
@@ -135,10 +129,7 @@ describe("checkRateLimit", () => {
 
     const result = await checkRateLimit(testConfig, "test-user");
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data.allowed).toBe(true);
-    }
+    expect(result).toMatchObject({ ok: true, data: { allowed: true } });
   });
 
   test("should fail open when rate limiting is disabled", async () => {
@@ -153,10 +144,7 @@ describe("checkRateLimit", () => {
     const { checkRateLimit: checkRateLimitMocked } = await import("./rate-limit");
     const result = await checkRateLimitMocked(testConfig, "test-user");
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data.allowed).toBe(true);
-    }
+    expect(result).toMatchObject({ ok: true, data: { allowed: true } });
   });
 
   test("should fail open when Redis is not configured", async () => {
@@ -171,10 +159,7 @@ describe("checkRateLimit", () => {
     const { checkRateLimit: checkRateLimitMocked } = await import("./rate-limit");
     const result = await checkRateLimitMocked(testConfig, "test-user");
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data.allowed).toBe(true);
-    }
+    expect(result).toMatchObject({ ok: true, data: { allowed: true } });
   });
 
   test("should generate correct Redis key with window alignment", async () => {
@@ -479,10 +464,7 @@ describe("peekRateLimit", () => {
 
     const result = await peekRateLimit(testConfig, "test-user");
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data.allowed).toBe(true);
-    }
+    expect(result).toMatchObject({ ok: true, data: { allowed: true } });
     expect(mockGet).toHaveBeenCalledWith(expect.stringMatching(/^fb:rate_limit:test:test-user:\d+$/));
     expect(mockEval).not.toHaveBeenCalled();
   });
@@ -492,11 +474,9 @@ describe("peekRateLimit", () => {
 
     const result = await peekRateLimit(testConfig, "test-user");
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data.allowed).toBe(false);
-      expect(result.data.retryAfter).toBeGreaterThan(0);
-    }
+    assert.isTrue(result.ok);
+    expect(result.data.allowed).toBe(false);
+    expect(result.data.retryAfter).toBeGreaterThan(0);
     expect(logger.error).toHaveBeenCalledWith(
       expect.objectContaining({ violationId: expect.any(String), namespace: "test" }),
       "Rate limit exceeded"
@@ -508,10 +488,7 @@ describe("peekRateLimit", () => {
 
     const result = await peekRateLimit(testConfig, "test-user");
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data.allowed).toBe(true);
-    }
+    expect(result).toMatchObject({ ok: true, data: { allowed: true } });
   });
 
   test("should allow request without touching Redis when rate limiting is disabled", async () => {
@@ -525,10 +502,7 @@ describe("peekRateLimit", () => {
     const { peekRateLimit: peekRateLimitMocked } = await import("./rate-limit");
     const result = await peekRateLimitMocked(testConfig, "test-user");
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data.allowed).toBe(true);
-    }
+    expect(result).toMatchObject({ ok: true, data: { allowed: true } });
     expect(mockGet).not.toHaveBeenCalled();
   });
 
@@ -550,10 +524,7 @@ describe("peekRateLimit", () => {
     const { peekRateLimit: peekRateLimitMocked } = await import("./rate-limit");
     const result = await peekRateLimitMocked(testConfig, "test-user");
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data.allowed).toBe(true);
-    }
+    expect(result).toMatchObject({ ok: true, data: { allowed: true } });
   });
 
   test("should fail open and report to Sentry when the Redis read throws", async () => {
@@ -589,10 +560,7 @@ describe("peekRateLimit", () => {
     const result = await peekRateLimitMocked(testConfig, "test-user");
 
     // Fail open: rate-limit read errors must not block the request.
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data.allowed).toBe(true);
-    }
+    expect(result).toMatchObject({ ok: true, data: { allowed: true } });
     expect(mockCaptureException).toHaveBeenCalledWith(
       redisError,
       expect.objectContaining({

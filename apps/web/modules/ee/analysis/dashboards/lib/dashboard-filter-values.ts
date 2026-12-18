@@ -11,6 +11,7 @@ import { NO_VALUE_PICK } from "./dashboard-filters";
 
 type TValueListScope = Readonly<{
   dashboardId: string;
+  viewAs?: string | null;
   field: string;
   /** Every filter but this field's own: they narrow which values it offers. */
   otherFilters: readonly TDashboardFilterState[];
@@ -18,14 +19,20 @@ type TValueListScope = Readonly<{
 }>;
 
 /** Where one search of a field's value list is cached: under the chart data keys, so a chart edit refreshes it. */
-const valueListKey = ({ dashboardId, field, otherFilters, dateRange }: TValueListScope, search: string) =>
-  dashboardKeys.filterValues(dashboardId, {
-    dateRange,
-    filters: otherFilters,
-    search,
-    field,
-    operator: "equals",
-  });
+const valueListKey = (
+  { dashboardId, viewAs, field, otherFilters, dateRange }: TValueListScope,
+  search: string
+) =>
+  dashboardKeys.forViewer(
+    dashboardKeys.filterValues(dashboardId, {
+      dateRange,
+      filters: otherFilters,
+      search,
+      field,
+      operator: "equals",
+    }),
+    viewAs
+  );
 
 /** Whether the "(No value)" option belongs in the list for a search: no search, or one its label holds. */
 const matchesSearch = (option: TFilterOption, search: string): boolean =>
@@ -66,6 +73,7 @@ export const getDashboardFieldValueProperty = ({
   loadOptions: async (search, signal) => {
     const { values, hasMore } = await listDashboardFilterValues({
       dashboardId: scope.dashboardId,
+      viewAs: scope.viewAs,
       field: scope.field,
       operator: "equals",
       dateRange: scope.dateRange ?? undefined,
@@ -87,6 +95,7 @@ export const getDashboardFieldValueProperty = ({
 const occurringValues = async (scope: TValueListScope, signal?: AbortSignal): Promise<string[]> => {
   const { values } = await listDashboardFilterValues({
     dashboardId: scope.dashboardId,
+    viewAs: scope.viewAs,
     field: scope.field,
     operator: "equals",
     dateRange: scope.dateRange ?? undefined,

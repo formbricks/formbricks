@@ -159,6 +159,12 @@ export const determineImageUploaderVisibility = (questionIdx: number, questions:
   }
 };
 
+/** The uploader toggle is named for what a press does next, so a screen reader announces the action. */
+export const getImageUploaderToggleLabel = (isUploaderOpen: boolean, t: TFunction) =>
+  isUploaderOpen
+    ? t("workspace.surveys.edit.hide_photo_or_video")
+    : t("workspace.surveys.edit.add_photo_or_video");
+
 export const getPlaceHolderById = (id: string, t: TFunction) => {
   switch (id) {
     case "headline":

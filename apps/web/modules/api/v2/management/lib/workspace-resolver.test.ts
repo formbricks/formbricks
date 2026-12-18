@@ -29,8 +29,7 @@ describe("resolveBodyIdsV2", () => {
   test("returns bad_request when no workspaceId/environmentId is provided", async () => {
     const result = await resolveBodyIdsV2({}, auth("org1", "ws1", ApiKeyPermission.manage), "POST");
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error.type).toBe("bad_request");
+    expect(result).toMatchObject({ ok: false, error: { type: "bad_request" } });
     expect(findWorkspaceByIdOrLegacyEnvId).not.toHaveBeenCalled();
   });
 
@@ -43,8 +42,7 @@ describe("resolveBodyIdsV2", () => {
       "POST"
     );
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error.type).toBe("not_found");
+    expect(result).toMatchObject({ ok: false, error: { type: "not_found" } });
   });
 
   // ENG-1749 defense-in-depth: a permission row for a workspace in another organization must not
@@ -62,8 +60,7 @@ describe("resolveBodyIdsV2", () => {
       "POST"
     );
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error.type).toBe("forbidden");
+    expect(result).toMatchObject({ ok: false, error: { type: "forbidden" } });
   });
 
   test("returns forbidden when the key lacks permission for an in-org workspace", async () => {
@@ -78,8 +75,7 @@ describe("resolveBodyIdsV2", () => {
       "POST"
     );
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error.type).toBe("forbidden");
+    expect(result).toMatchObject({ ok: false, error: { type: "forbidden" } });
   });
 
   test("resolves the workspaceId for a same-org workspace the key can access", async () => {
@@ -95,7 +91,6 @@ describe("resolveBodyIdsV2", () => {
       "POST"
     );
 
-    expect(result.ok).toBe(true);
-    if (result.ok) expect(result.data).toEqual({ workspaceId: "ws1" });
+    expect(result).toEqual({ ok: true, data: { workspaceId: "ws1" } });
   });
 });
