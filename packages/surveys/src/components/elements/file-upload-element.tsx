@@ -7,7 +7,8 @@ import type { TSurveyFileUploadElement } from "@formbricks/types/surveys/element
 import { prepareFilesForUpload } from "@/lib/file-upload-selection";
 import { getLocalizedValue } from "@/lib/i18n";
 import { type TNativeFilePickSubscription, subscribeToNativeFilePick } from "@/lib/native-file-pick";
-import { optimizePhotosInWorker } from "@/lib/photo-optimization/blob-worker";
+import { createBlobPhotoWorker } from "@/lib/photo-optimization/blob-worker";
+import { optimizePhotos } from "@/lib/photo-optimization/optimize-photos";
 import { getUpdatedTtc, useTtc } from "@/lib/ttc";
 
 interface FileUploadElementProps {
@@ -188,7 +189,7 @@ export function FileUploadElement({
       setIsUploading(true);
       uploadingFileCountRef.current += files.length;
       try {
-        return await optimizePhotosInWorker(files, element.allowedFileExtensions);
+        return await optimizePhotos(files, element.allowedFileExtensions, createBlobPhotoWorker);
       } finally {
         uploadingFileCountRef.current -= files.length;
         setIsUploading(uploadingFileCountRef.current > 0);

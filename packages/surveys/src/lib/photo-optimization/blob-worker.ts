@@ -1,5 +1,4 @@
-import type { TAllowedFileExtension } from "@formbricks/types/storage";
-import { type TCreatePhotoWorker, type TShrinkResult, optimizePhotos } from "./optimize-photos";
+import type { TCreatePhotoWorker, TShrinkResult } from "./optimize-photos";
 
 /**
  * The worker's whole script, kept as a string so it ships inside the survey bundle and no extra file
@@ -57,9 +56,3 @@ export const createBlobPhotoWorker: TCreatePhotoWorker = ({ onResult, onFailure 
     },
   };
 };
-
-/** The photo optimization rules with the real browser worker: what the File Upload element runs. */
-export const optimizePhotosInWorker = (
-  files: readonly File[],
-  allowedFileExtensions: readonly TAllowedFileExtension[] | undefined
-): Promise<File[]> => optimizePhotos(files, allowedFileExtensions, createBlobPhotoWorker);
