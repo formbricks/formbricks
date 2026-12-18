@@ -23,11 +23,11 @@ permissions:
 jobs:
   build:
     name: Run E2E Tests
-    # Forks stay on GitHub (no third-party access or paid minutes). Playwright uses one worker per CPU.
-    # An 8-vCPU runner halved job time. Set E2E_RUNNER to ubuntu-24.04 to roll back.
-    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || vars.E2E_RUNNER || 'blacksmith-8vcpu-ubuntu-2404' }}
+    # Forks always use GitHub-hosted runners. For other runs, set E2E_RUNNER to
+    # blacksmith-8vcpu-ubuntu-2404 to roll back. Playwright defaults to one worker per CPU.
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || vars.E2E_RUNNER || 'ubuntu-24.04' }}
     # Let the 12-minute build and 15-minute suite hit their named deadlines first.
-    # Run 31169882088 measured 122s of additional setup on a GitHub-hosted runner.
+    # On ubuntu-24.04, run 50323754878 spent 8m15s building, 6m53s testing and 2m31s on other steps.
     timeout-minutes: 30
     # Forks and Dependabot PRs lack the Stripe sandbox secret. Forks also lack a license.
     env:
@@ -174,8 +174,13 @@ jobs:
             rustfs/rc:v0.1.36@sha256:ab024bfebee49a750ce886b4c70963ccd9ddaa03f491704a90710641d7a26699 \
             /tmp/rustfs-init.sh
 
-      # Only browser downloads are reused across PR runs. The merge queue has a fresh branch,
-      # and caching .next/cache did not speed up the Turbo build.
+      # The checked-out PR head may predate this optional action. Older heads build from scratch.
+      - name: Restore package builds for the web app
+        if: hashFiles('.github/actions/restore-package-builds/action.yml') != ''
+        uses: ./.github/actions/restore-package-builds
+        with:
+          cache-scope: web
+
       - name: Cache Playwright browsers
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

@@ -39,16 +39,8 @@ runs:
       shell: bash
       run: sed -i "s|REDIS_URL=.*|REDIS_URL=|" .env
 
-    # Restore only: a pull request or merge-queue run never writes the cache, so nothing a pull request
-    # builds can be replayed into another run. Entries come from pushes to `main` (sonarqube.yml), and
-    # every branch may read the default branch's caches. Turbo still hashes each task's inputs, so an
-    # entry whose package changed is a miss and the package builds as before; fork pull requests
-    # restore the same way, since reading a cache needs no secret.
     - name: Restore the package build cache
       if: inputs.restore-build-cache == 'true'
-      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      uses: ./.github/actions/restore-package-builds
       with:
-        path: .turbo/cache
-        key: turbo-unit-${{ runner.os }}-${{ inputs.cache-scope }}-${{ github.sha }}
-        restore-keys: |
-          turbo-unit-${{ runner.os }}-${{ inputs.cache-scope }}-
+        cache-scope: ${{ inputs.cache-scope }}
