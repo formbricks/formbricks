@@ -22,8 +22,8 @@ export const PHOTO_WORKER_SOURCE = `self.onmessage = async (event) => {
     if (!context) throw new Error("no 2d canvas context");
     context.drawImage(bitmap, 0, 0, width, height);
     self.postMessage({ blob: await canvas.convertToBlob({ type: "image/jpeg", quality }) });
-  } catch (error) {
-    self.postMessage({ error: (error && error.message) || String(error) });
+  } catch (_error) {
+    self.postMessage({ error: "decode or encode failed" });
   } finally {
     if (bitmap) bitmap.close();
   }

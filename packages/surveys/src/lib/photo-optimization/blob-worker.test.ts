@@ -63,9 +63,9 @@ describe("the worker script", () => {
     expect(posted).toEqual([{ blob: encoded }]);
   });
 
-  test("posts the error when the browser can't decode the photo", async () => {
+  test("posts a fixed reason, not the browser's message, when it can't decode the photo", async () => {
     const { posted } = await runWorkerScript(() => Promise.reject(new Error("unsupported HEIC")));
-    expect(posted).toEqual([{ error: "unsupported HEIC" }]);
+    expect(posted).toEqual([{ error: "decode or encode failed" }]);
   });
 });
 

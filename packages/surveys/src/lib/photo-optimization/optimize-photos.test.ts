@@ -185,6 +185,8 @@ describe("optimizePhotos", () => {
       expect(result).toBe(source);
       expect(workers.createWorker).not.toHaveBeenCalled();
       expect(warn).toHaveBeenCalledWith(expect.stringContaining("32 MB"));
+      // The respondent's file name stays out of the host page's console.
+      expect(warn).not.toHaveBeenCalledWith(expect.stringContaining("huge.jpg"));
     });
 
     test("still optimizes a photo of exactly 32 MB", async () => {
@@ -246,7 +248,7 @@ describe("optimizePhotos", () => {
       expect(workers.terminated).toEqual([1]);
     });
 
-    test("uploads the original when posting the photo throws", async () => {
+    test("uploads the original when posting the photo throws, warning with a fixed reason", async () => {
       const source = jpegFile("a.jpg", 3000, 2000);
       const createWorker: TCreatePhotoWorker = () => ({
         post: () => {
@@ -255,6 +257,8 @@ describe("optimizePhotos", () => {
         terminate: () => undefined,
       });
       expect(await optimizePhotos([source], undefined, createWorker)).toEqual([source]);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("the photo could not be sent to the worker"));
+      expect(warn).not.toHaveBeenCalledWith(expect.stringContaining("DataCloneError"));
     });
   });
 
@@ -291,6 +295,14 @@ describe("optimizePhotos", () => {
       // A decode failure is about that photo, so the same worker takes the next one.
       expect(second.size).toBe(1000);
       expect(workers.created()).toBe(1);
+    });
+
+    test("warns with a fixed reason, not the message the worker sent", async () => {
+      const workers = fakeWorkers({ error: "cannot read /private/var/mobile/IMG_0042.HEIC" });
+      await optimizePhotos([jpegFile("a.jpg", 3000, 2000)], undefined, workers.createWorker);
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("the browser could not decode or encode it"));
+      expect(warn).not.toHaveBeenCalledWith(expect.stringContaining("IMG_0042"));
     });
 
     test("uploads the original when the result is not a JPEG", async () => {

@@ -58,7 +58,7 @@ const outputName = (name: string, allowed?: readonly TAllowedFileExtension[]): s
   return `${name.slice(0, name.length - extension.length)}${jpgAllowed ? "jpg" : "jpeg"}`;
 };
 
-type TRunOutcome = TShrinkResult | "blocked" | "timeout";
+type TRunOutcome = TShrinkResult | "blocked" | "timeout" | "unsent";
 
 /**
  * One worker for a batch, one photo at a time. A worker that can't start or fires an `error` event
@@ -114,16 +114,17 @@ const createWorkerSession = (createWorker: TCreatePhotoWorker) => {
       };
       try {
         worker.post(request);
-      } catch (error) {
-        settle({ error: String(error) });
+      } catch {
+        settle("unsent");
       }
     });
 
   return { run, stop };
 };
 
+// The file name stays out: the host page's console and error tools are not the respondent's.
 const skip = (file: File, reason: string): File => {
-  console.warn(`[Formbricks] Photo "${file.name}" uploads as it is, not optimized: ${reason}`);
+  console.warn(`[Formbricks] A photo uploads as it is, not optimized: ${reason}`);
   return file;
 };
 
@@ -150,7 +151,9 @@ const optimizeOne = async (
 
   if (outcome === "blocked") return skip(file, "worker blocked");
   if (outcome === "timeout") return skip(file, `took longer than ${PHOTO_TIMEOUT_MS / 1000} s`);
-  if ("error" in outcome) return skip(file, outcome.error);
+  if (outcome === "unsent") return skip(file, "the photo could not be sent to the worker");
+  // Not the worker's own message: it can carry browser detail, and the reason is enough to debug.
+  if ("error" in outcome) return skip(file, "the browser could not decode or encode it");
   if (outcome.blob.type !== "image/jpeg") return skip(file, "result is not a JPEG");
   if (outcome.blob.size === 0 || outcome.blob.size >= file.size) return skip(file, "result is not smaller");
   return new File([outcome.blob], name, { type: "image/jpeg", lastModified: file.lastModified });
