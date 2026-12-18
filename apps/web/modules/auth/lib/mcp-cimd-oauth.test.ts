@@ -8,7 +8,7 @@ import {
   storedClients,
   tokenRequest,
 } from "./mcp-cimd-flow-test-utils";
-import { MIN_DOCUMENT_FRESHNESS_SECONDS } from "./mcp-cimd-freshness";
+import { DOCUMENT_FRESHNESS_FLOOR_SECONDS } from "./mcp-cimd-freshness";
 import {
   CLAUDE_CODE_DOCUMENT,
   CLAUDE_CODE_DOCUMENT_URL,
@@ -133,7 +133,7 @@ describe("consent → token with PKCE and the MCP audience", () => {
 
     published = false;
     vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(Date.now() + (MIN_DOCUMENT_FRESHNESS_SECONDS + 1) * 1_000);
+    vi.setSystemTime(Date.now() + (DOCUMENT_FRESHNESS_FLOOR_SECONDS + 1) * 1_000);
     try {
       const refreshed = await tokenRequest(auth, {
         grant_type: "refresh_token",

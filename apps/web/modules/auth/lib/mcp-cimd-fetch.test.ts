@@ -263,11 +263,11 @@ describe("caching and revalidation", () => {
     const auth = createAuthInstance({ cimdTransport: transport.fetchClientMetadataResource });
 
     await authorizeAnonymously(auth, VSCODE_DOCUMENT_URL, VSCODE_CALLBACK);
-    vi.setSystemTime(new Date("2026-12-16T12:04:59Z"));
+    vi.setSystemTime(new Date("2026-12-16T12:05:05Z"));
     await authorizeAnonymously(auth, VSCODE_DOCUMENT_URL, VSCODE_CALLBACK);
     expect(transport.calls).toHaveLength(1);
 
-    vi.setSystemTime(new Date("2026-12-16T12:05:01Z"));
+    vi.setSystemTime(new Date("2026-12-16T12:05:07Z"));
     await authorizeAnonymously(auth, VSCODE_DOCUMENT_URL, VSCODE_CALLBACK);
     expect(transport.calls).toHaveLength(2);
   });
@@ -317,12 +317,12 @@ describe("caching and revalidation", () => {
           true
         );
       }
-      vi.setSystemTime(new Date("2026-12-16T13:05:59Z"));
+      vi.setSystemTime(new Date("2026-12-16T13:06:05Z"));
       await authorizeAnonymously(auth, CLAUDE_DOCUMENT_URL, CLAUDE_CALLBACK);
       expect(transport.calls).toHaveLength(2);
 
-      // Revalidated at 13:01:00, so due five minutes later.
-      vi.setSystemTime(new Date("2026-12-16T13:06:02Z"));
+      // Revalidated at 13:01:00, so due after the floor's 306 seconds (five minutes plus the body-read deadline).
+      vi.setSystemTime(new Date("2026-12-16T13:06:07Z"));
       await authorizeAnonymously(auth, CLAUDE_DOCUMENT_URL, CLAUDE_CALLBACK);
       expect(transport.calls).toHaveLength(3);
     }

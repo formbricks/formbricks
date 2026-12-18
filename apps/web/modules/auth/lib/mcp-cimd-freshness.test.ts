@@ -1,7 +1,11 @@
-import { describe, expect, test } from "vitest";
-import { MIN_DOCUMENT_FRESHNESS_SECONDS, withMinimumDocumentFreshness } from "./mcp-cimd-freshness";
+import { describe, expect, test, vi } from "vitest";
+import {
+  DOCUMENT_FRESHNESS_FLOOR_SECONDS,
+  MIN_DOCUMENT_FRESHNESS_SECONDS,
+  withMinimumDocumentFreshness,
+} from "./mcp-cimd-freshness";
 
-const FLOOR = `max-age=${MIN_DOCUMENT_FRESHNESS_SECONDS + 1}`;
+const FLOOR = `max-age=${DOCUMENT_FRESHNESS_FLOOR_SECONDS}`;
 const inSeconds = (seconds: number) => new Date(Date.now() + seconds * 1_000).toUTCString();
 const isRecent = (date: string | null) => Math.abs(Date.now() - Date.parse(date ?? "")) < 2_000;
 const URL_ = "https://vscode.dev/oauth/client-metadata.json";
@@ -27,6 +31,8 @@ describe("withMinimumDocumentFreshness", () => {
     ["max-age=600", { age: "400" }],
     ["max-age=600, max-age=600", {}],
     [`max-age=${MIN_DOCUMENT_FRESHNESS_SECONDS}`, {}],
+    // Enough at the headers, not after a body read that takes until the plugin's deadline.
+    [`max-age=${MIN_DOCUMENT_FRESHNESS_SECONDS + 1}`, {}],
     ["max-age=99999999999999999999", {}],
     ["max-age=abc", {}],
     [", , max-age=60", {}],
@@ -146,5 +152,22 @@ describe("withMinimumDocumentFreshness", () => {
     await wrapped(URL_, init);
 
     expect(seen).toEqual([URL_, init]);
+  });
+
+  test("leaves the floor after a body read that takes until the plugin's five-second deadline", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      // The worst case for `Date`'s one-second granularity: the headers arrive just before a second ends.
+      vi.setSystemTime(new Date("2026-12-16T12:00:00.999Z"));
+      const result = await through(respond({ "cache-control": "no-store" }));
+      vi.setSystemTime(Date.now() + 5_000);
+
+      // As the plugin's computeExpiresAt counts it once the body is read: max-age minus the time since Date.
+      const maxAge = Number(/max-age=(\d+)/.exec(result.headers.get("cache-control") ?? "")?.[1]);
+      const sinceDate = (Date.now() - Date.parse(result.headers.get("date") ?? "")) / 1_000;
+      expect(maxAge - sinceDate).toBeGreaterThanOrEqual(MIN_DOCUMENT_FRESHNESS_SECONDS);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

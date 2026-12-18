@@ -13,8 +13,21 @@ type TFetchClientMetadataResource = CimdOptions["fetchClientMetadataResource"];
  */
 export const MIN_DOCUMENT_FRESHNESS_SECONDS = 300;
 
-// One second over the floor: `Date` has one-second granularity, and the plugin measures age a moment later.
-const FLOOR_SECONDS = MIN_DOCUMENT_FRESHNESS_SECONDS + 1;
+/**
+ * The plugin's deadline for the whole fetch, body read included (`FETCH_TIMEOUT_MS` in @better-auth/cimd
+ * 1.7.30, not exported). The wrapper stamps `Date` when the headers arrive, but the plugin computes the
+ * entry's expiry only after it has read and validated the body, which can take until this deadline.
+ */
+const PLUGIN_FETCH_DEADLINE_SECONDS = 5;
+
+/**
+ * The lifetime the wrapper requires and generates: the floor, plus the longest body read, plus one second
+ * because `Date` has one-second granularity. What is left when the plugin caches the entry is then at least
+ * `MIN_DOCUMENT_FRESHNESS_SECONDS`.
+ */
+export const DOCUMENT_FRESHNESS_FLOOR_SECONDS =
+  MIN_DOCUMENT_FRESHNESS_SECONDS + PLUGIN_FETCH_DEADLINE_SECONDS + 1;
+const FLOOR_SECONDS = DOCUMENT_FRESHNESS_FLOOR_SECONDS;
 const FLOOR_CACHE_CONTROL = `max-age=${FLOOR_SECONDS}`;
 
 /** Cache-Control parsed exactly as the plugin parses it (`parseCacheControl` in @better-auth/cimd). */
