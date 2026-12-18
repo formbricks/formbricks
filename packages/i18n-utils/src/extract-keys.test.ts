@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { extractKeysFromContent, stripComments } from "./extract-keys";
 
 describe("stripComments", () => {
@@ -193,10 +193,35 @@ describe("stripComments", () => {
 
 describe("extractKeysFromContent", () => {
   test("runs in linear time on unclosed i18nKey blocks", () => {
-    const hostile = "i18nKey={{a".repeat(100_000);
-    const started = performance.now();
-    expect(extractKeysFromContent(hostile)).toEqual([]);
-    expect(performance.now() - started).toBeLessThan(1_000);
+    // Counts the characters the block scan's `indexOf` walks rather than timing it, so a slow or
+    // instrumented runner cannot fail it (CODING_STANDARDS.md, Testing Guidelines). A linear scan walks
+    // the input about once; a quadratic one walks to the end again from every unclosed block.
+    const hostile = "i18nKey={{a".repeat(20_000);
+    const nativeIndexOf = Object.getOwnPropertyDescriptor(String.prototype, "indexOf")?.value as (
+      this: string,
+      search: string,
+      position?: number
+    ) => number;
+    let scanned = 0;
+    const spy = vi.spyOn(String.prototype, "indexOf").mockImplementation(function (
+      this: string,
+      search: string,
+      position?: number
+    ) {
+      const from = Math.min(Math.max(position ?? 0, 0), this.length);
+      const found = nativeIndexOf.call(this, search, from);
+      scanned += (found === -1 ? this.length : found) - from;
+      return found;
+    });
+    try {
+      expect(extractKeysFromContent(hostile)).toEqual([]);
+    } finally {
+      spy.mockRestore();
+    }
+    // The lower bound keeps the counter honest: a scan that stops using `indexOf` (the lazy regex this
+    // replaced, say) would read 0 and pass the upper bound vacuously.
+    expect(scanned).toBeGreaterThanOrEqual(hostile.length - "i18nKey={".length);
+    expect(scanned).toBeLessThanOrEqual(hostile.length * 2);
   });
 
   test('extracts keys from t("key") pattern with double quotes', () => {
