@@ -58,9 +58,8 @@ const toAttributes = (
  */
 const afterUserUpdates = async (result: TCommandResult): Promise<TCommandResult> => {
   if (!result.ok) return result;
-  const outcome = await UpdateQueue.getInstance().whenSettled();
-  if (typeof outcome === "string") return result;
-  if (outcome.status === 409) {
+  const outcome = await UpdateQueue.getInstance().waitForUserUpdate();
+  if (outcome === "conflict") {
     return err({
       code: "network_error",
       status: 409,
@@ -68,13 +67,10 @@ const afterUserUpdates = async (result: TCommandResult): Promise<TCommandResult>
         "Contact data changed or is busy. Reconcile the latest attributes before submitting them again.",
     });
   }
-  return err({
-    code: outcome.code,
-    message:
-      outcome.status >= 500 || outcome.status === 408
-        ? "The user update could not be confirmed."
-        : "The server refused the user update.",
-  });
+  if (outcome === "unconfirmed") {
+    return err({ code: "network_error", message: "The user update could not be confirmed." });
+  }
+  return result;
 };
 
 const queue = (): CommandQueue => CommandQueue.getInstance();

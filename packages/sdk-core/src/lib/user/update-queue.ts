@@ -8,7 +8,8 @@ import type { TAttributes, TUpdates } from "@/types/config";
 import type { ApiErrorResponse } from "@/types/error";
 
 /** What became of one `/user` call's updates. */
-type TFlushOutcome = "sent" | "dropped" | ApiErrorResponse;
+type TSendOutcome = "sent" | "dropped" | ApiErrorResponse;
+type TFlushOutcome = "sent" | "dropped" | "conflict" | "unconfirmed";
 
 /**
  * Two sets of updates, the older one first, as one: a newer value for the same field wins (ENG-7620
@@ -107,8 +108,13 @@ export class UpdateQueue {
     return succeeded;
   }
 
-  /** Waits outside the command queue and preserves the response for the shell. */
-  public whenSettled(): Promise<TFlushOutcome> {
+  /** Waits for the in-flight send without starting another one. */
+  public async whenSettled(): Promise<void> {
+    await this.pendingFlush;
+  }
+
+  /** Waits outside the command queue and preserves the outcome for the user command. */
+  public waitForUserUpdate(): Promise<TFlushOutcome> {
     return this.flushPending(false);
   }
 
@@ -163,7 +169,7 @@ export class UpdateQueue {
 
     const generation = this.generation;
     const isCurrent = (): boolean => this.generation === generation;
-    let outcome: TFlushOutcome;
+    let outcome: TSendOutcome;
     try {
       outcome = await sendQueuedUpdates(payload, Config.getInstance(), logger, isCurrent);
     } catch (error: unknown) {
@@ -171,20 +177,26 @@ export class UpdateQueue {
       outcome = { code: "network_error", status: 500, message: "The user update could not be confirmed." };
     }
 
-    if (typeof outcome !== "string" && isCurrent()) {
-      if (isWorthResending(outcome, payload)) {
+    if (typeof outcome === "string") return outcome;
+    if (isWorthResending(outcome, payload)) {
+      if (isCurrent()) {
         // Updates queued meanwhile are newer and win when the next call goes out.
         this.parked = payload;
         logger.debug("Keeping the failed user updates for the next /user call");
-      } else if (getStartInfo()?.platform === "web-shell") {
-        if (outcome.status === 409) {
-          emitFormbricksEvent(FORMBRICKS_EVENTS.userUpdateFailed, { reason: "conflict" });
-        } else if (outcome.status === 408 || outcome.status >= 500) {
-          emitFormbricksEvent(FORMBRICKS_EVENTS.userUpdateFailed, { reason: "unconfirmed" });
-        }
       }
+      return "dropped";
     }
-    return outcome;
+
+    const reason =
+      outcome.status === 409
+        ? "conflict"
+        : outcome.status === 408 || outcome.status >= 500
+          ? "unconfirmed"
+          : "dropped";
+    if (reason !== "dropped" && isCurrent() && getStartInfo()?.platform === "web-shell") {
+      emitFormbricksEvent(FORMBRICKS_EVENTS.userUpdateFailed, { reason });
+    }
+    return reason;
   }
 }
 
@@ -217,7 +229,7 @@ const sendQueuedUpdates = async (
   config: Config,
   logger: Logger,
   isCurrent: () => boolean
-): Promise<TFlushOutcome> => {
+): Promise<TSendOutcome> => {
   let currentUpdates = updates;
   const effectiveUserId = currentUpdates.userId || config.get().user.data.userId;
 
@@ -244,7 +256,7 @@ const sendUserUpdates = async (
   config: Config,
   logger: Logger,
   isCurrent: () => boolean
-): Promise<TFlushOutcome> => {
+): Promise<TSendOutcome> => {
   const previousUserId = config.get().user.data.userId;
   const isNewUser = updates.userId && updates.userId !== previousUserId;
   const attributes = updates.attributes ?? {};
