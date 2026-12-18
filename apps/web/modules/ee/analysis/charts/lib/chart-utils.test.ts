@@ -21,6 +21,7 @@ import {
   VALUE_LABEL_MAX_PADDING,
   VALUE_LABEL_MIN_PADDING,
   buildDistributionSegments,
+  fitWrappedLabel,
   formatCellValue,
   formatPercentShare,
   formatXAxisTick,
@@ -722,6 +723,37 @@ describe("category label truncation", () => {
     expect(truncateLabelToBox(CLARITY_SCREENING, BOX_WIDTH, 1).length).toBeLessThanOrEqual(capacity);
   });
 
+  // ENG-6990: a middle cut through "Topic › Subtopic" can drop the separator and glue two halves together.
+  describe("a topic path", () => {
+    const PATH = "Onboarding and account setup › Two-factor authentication";
+
+    test("cuts the topic and keeps the subtopic whole", () => {
+      const cut = truncateLabelToBox(PATH, BOX_WIDTH, 2);
+
+      expect(cut.endsWith(" › Two-factor authentication")).toBe(true);
+      expect(cut).toContain("…");
+      expect(cut.length).toBeLessThanOrEqual(Math.floor(BOX_WIDTH / 6.5) * 2);
+    });
+
+    test("leaves a path that fits alone", () => {
+      expect(truncateLabelToBox("Billing › Refunds", BOX_WIDTH, 1)).toBe("Billing › Refunds");
+    });
+
+    test("falls back to cutting the whole label when the subtopic alone fills the box", () => {
+      const cut = truncateLabelToBox("A › " + "Very long subtopic name ".repeat(4), BOX_WIDTH, 1);
+
+      expect(cut.length).toBeLessThanOrEqual(Math.floor(BOX_WIDTH / 6.5));
+      expect(cut).toContain("…");
+    });
+
+    test("a rotated axis cuts the topic and keeps the subtopic", () => {
+      const cut = truncateRotatedLabel("Onboarding and account setup › Two-factor");
+
+      expect(cut.endsWith(" › Two-factor")).toBe(true);
+      expect(cut).toContain("…");
+    });
+  });
+
   test("says something rather than nothing in a box with no room", () => {
     expect(truncateLabelToBox("Nationality", 10, 1)).toBe("…");
     expect(truncateLabelToBox("Nationality", 20, 1)).toContain("…");
@@ -807,5 +839,67 @@ describe("getLegendHeight", () => {
     const many = Array.from({ length: 40 }, (_, i) => `Source number ${i}`);
     expect(getLegendHeight(many, 400, 300)).toBe(90);
     expect(getLegendHeight(["A"], 400, 300)).toBe(36);
+  });
+});
+
+describe("fitWrappedLabel", () => {
+  // 6.5px a character: a 65px slot holds ten.
+  const SLOT = 65;
+  const countLines = (text: string, cap = 10) => {
+    let lines = 1;
+    let used = 0;
+    for (const word of text.split(" ")) {
+      if (used > 0 && used + 1 + word.length > cap) {
+        lines += 1;
+        used = word.length;
+      } else used += used > 0 ? 1 + word.length : word.length;
+    }
+    return lines;
+  };
+
+  test("leaves a label that fits alone", () => {
+    expect(fitWrappedLabel("Billing › Invoices", 200, 3)).toBe("Billing › Invoices");
+    expect(fitWrappedLabel("Gender", SLOT, 3)).toBe("Gender");
+  });
+
+  test("ellipsizes a single word wider than the slot instead of clipping it", () => {
+    expect(fitWrappedLabel("Unclassified", SLOT, 3)).toBe("Unclassif…");
+    expect(fitWrappedLabel("Performance", SLOT, 3)).toBe("Performan…");
+  });
+
+  test("shortens the topic and keeps the subtopic whole when a path overflows its lines", () => {
+    const cut = fitWrappedLabel("Integrations and third-party apps › Webhooks", SLOT, 3);
+
+    expect(cut.endsWith(" › Webhooks")).toBe(true);
+    expect(cut).toContain("…");
+    expect(countLines(cut)).toBeLessThanOrEqual(3);
+  });
+
+  test("ends a cut with one mark, never two dots", () => {
+    const cut = fitWrappedLabel("Mobile app › Crashes and freezes on launch", SLOT, 3);
+
+    expect(cut).not.toMatch(/\.\.|……/);
+    expect(countLines(cut)).toBeLessThanOrEqual(3);
+  });
+
+  test("does not double the mark when the cut lands inside an over-wide word", () => {
+    for (const label of [
+      "Integrations and third-party integrations › Webhooks",
+      "Sign-in › Two-factor authentication",
+      "Extraordinarily long single word that cannot ever fit here",
+    ]) {
+      expect(fitWrappedLabel(label, SLOT, 3)).not.toContain("……");
+    }
+  });
+
+  test("cuts an ordinary label that overflows from its end", () => {
+    const cut = fitWrappedLabel("one two three four five six seven eight nine ten", SLOT, 2);
+
+    expect(cut.endsWith("…")).toBe(true);
+    expect(countLines(cut)).toBeLessThanOrEqual(2);
+  });
+
+  test("returns the label untouched without a usable box", () => {
+    expect(fitWrappedLabel("Unclassified", 0, 3)).toBe("Unclassified");
   });
 });

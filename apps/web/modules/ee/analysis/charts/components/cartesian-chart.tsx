@@ -8,6 +8,7 @@ import {
   AXIS_LABEL_MAX_LINES,
   AXIS_TICK_GAP,
   ROTATED_LABEL_ANGLE,
+  fitWrappedLabel,
   formatCellValue,
   formatXAxisTick,
   getCategoryAxisWidth,
@@ -152,7 +153,7 @@ function XAxisTickLabel({
         // alone would keep clamping at 3 if AXIS_LABEL_MAX_LINES were raised, leaving a taller box
         // with the same three lines in it.
         style={{ textWrap: "pretty", WebkitLineClamp: AXIS_LABEL_MAX_LINES }}>
-        {label}
+        {fitWrappedLabel(label, width, AXIS_LABEL_MAX_LINES)}
       </div>
     </foreignObject>
   );

@@ -4,6 +4,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { toBuilderAnswerQuestions } from "@/modules/ee/analysis/charts/lib/catalog-answer-questions";
 import { mergeEmbeddedFields } from "@/modules/ee/analysis/charts/lib/catalog-embedded-fields";
+import type { TTopicFilterField } from "@/modules/ee/analysis/charts/lib/filter-conditions";
+import { toTopicFilterFields } from "@/modules/ee/analysis/charts/lib/topic-fields";
 import type { TAnswerQuestion } from "@/modules/ee/analysis/lib/answer-filter";
 import type { TEmbeddedChartField } from "@/modules/ee/analysis/lib/field-catalog";
 import type { TDatasetQuestion } from "@/modules/ee/analysis/lib/question-filter";
@@ -16,6 +18,8 @@ export type TDatasetBuilderFields = TDatasetFieldsStatus & {
   answerQuestions: TAnswerQuestion[];
   /** The questions a question filter (`FeedbackRecords.fieldId`) may name, picked by label (ENG-7323). */
   questions: TDatasetQuestion[];
+  /** The topic fields, listed only for a dataset with an active taxonomy the organization may read (ENG-6990). */
+  topicFields: TTopicFilterField[];
 };
 
 /**
@@ -36,12 +40,14 @@ export const useDatasetChartFields = (
     [catalog.data]
   );
   const questions = useMemo(() => catalog.data?.questions ?? [], [catalog.data]);
+  const topicFields = useMemo(() => toTopicFilterFields(catalog.data?.fields), [catalog.data]);
   const { refetch } = catalog;
 
   return {
     embeddedFields,
     answerQuestions,
     questions,
+    topicFields,
     isLoading: catalog.isLoading,
     error: catalog.error,
     retry: () => {

@@ -15,7 +15,9 @@ const fetchMock = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(
 let wrapper: (props: Readonly<{ children: ReactNode }>) => ReturnType<typeof createElement>;
 
 const fieldsResponse = (...fields: Array<{ name: string; key: string }>) =>
-  Response.json({ data: { fields: fields.map((field) => ({ ...field, label: field.key })) } });
+  Response.json({
+    data: { fields: fields.map((field) => ({ ...field, label: field.key })), topicFields: [] },
+  });
 
 describe("useDashboardEmbeddedFields", () => {
   beforeEach(() => {
@@ -51,6 +53,20 @@ describe("useDashboardEmbeddedFields", () => {
     ]);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0][0]).toBe(`/api/v3/dashboards/${DASHBOARD_ID}/filter-fields`);
+  });
+
+  test("hands on the topic fields the dashboard lists, none by default (ENG-6990)", async () => {
+    fetchMock.mockImplementation(async () =>
+      Response.json({
+        data: { fields: [], topicFields: [{ name: "FeedbackRecords.topic", label: "Topic" }] },
+      })
+    );
+    const { result } = renderHook(
+      () => useDashboardEmbeddedFields({ dashboardId: DASHBOARD_ID, datasetIds: ["ds1"] }),
+      { wrapper }
+    );
+    expect(result.current.topicFields).toEqual([]);
+    await waitFor(() => expect(result.current.topicFields).toEqual([{ name: "FeedbackRecords.topic" }]));
   });
 
   test("asks nothing for a dashboard without charts", () => {

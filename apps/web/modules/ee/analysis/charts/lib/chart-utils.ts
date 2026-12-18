@@ -4,6 +4,7 @@ import {
   EMOTIONS_DIMENSION_ID,
   SENTIMENT_DIMENSION_ID,
   type TEmotionValue,
+  TOPIC_PATH_SEPARATOR,
   type TSentimentValue,
   type TValueBandPolarity,
   VALUE_BAND_DIMENSION_ID,
@@ -512,6 +513,21 @@ export const getCategoryLabelLineClamp = (): number => CATEGORY_AXIS_LABEL_LINES
 const ELLIPSIS = "…";
 
 /**
+ * A "Topic › Subtopic" label cut to `capacity` characters by shortening the topic and keeping the
+ * subtopic whole: a cut through the middle can drop the separator and read as one run-on word. Undefined
+ * when the label is no path, or the subtopic leaves the topic too little room to say anything.
+ */
+const truncateTopicPath = (label: string, capacity: number): string | undefined => {
+  const at = label.indexOf(TOPIC_PATH_SEPARATOR);
+  if (at <= 0) return undefined;
+  const tail = label.slice(at); // the separator and the subtopic
+  const topicRoom = capacity - tail.length;
+  // Keep at least two characters of the topic besides the mark.
+  if (topicRoom < ELLIPSIS.length + 2) return undefined;
+  return label.slice(0, topicRoom - ELLIPSIS.length) + ELLIPSIS + tail;
+};
+
+/**
  * A category label cut to what its box can show, from the middle.
  *
  * Question labels in one survey share their opening words — "CSAT with clarity of screening
@@ -531,6 +547,9 @@ export const truncateLabelToBox = (label: string, boxWidth: number, lines: numbe
   // Too little room to say anything from both ends: one end plus the mark reads better than two
   // single characters around it.
   if (capacity <= ELLIPSIS.length + 1) return label.slice(0, capacity - ELLIPSIS.length) + ELLIPSIS;
+
+  const topicPathCut = truncateTopicPath(label, capacity);
+  if (topicPathCut) return topicPathCut;
 
   const kept = capacity - ELLIPSIS.length;
   const head = Math.ceil(kept / 2);
@@ -584,6 +603,76 @@ export const shouldRotateCategoryLabels = (categoryCount: number, chartWidth?: n
   }
   const band = (chartWidth - VALUE_AXIS_ALLOWANCE) / categoryCount;
   return band - AXIS_LABEL_GAP < X_AXIS_MIN_WRAP_WIDTH;
+};
+
+/** The breakable pieces of a word: a browser wraps after a hyphen, so "Two-factor" is "Two-", "factor". */
+const wordPieces = (word: string): string[] => word.split(/(?<=-)(?=.)/);
+
+/** `text` with each piece of a word wider than `cap` characters cut to fit, ending in the mark. */
+const clampWords = (text: string, cap: number): string =>
+  text
+    .split(" ")
+    .map((word) =>
+      wordPieces(word)
+        .map((piece) =>
+          piece.length > cap ? piece.slice(0, Math.max(1, cap - ELLIPSIS.length)) + ELLIPSIS : piece
+        )
+        .join("")
+    )
+    .join(" ");
+
+/** Lines `text` takes when wrapped greedily at spaces and after hyphens, `cap` characters to a line. */
+const countWrappedLines = (text: string, cap: number): number => {
+  let lines = 1;
+  let used = 0;
+  text.split(" ").forEach((word) => {
+    wordPieces(word).forEach((piece, pieceIndex) => {
+      // A space only separates words; the pieces of one word join directly.
+      const gap = used > 0 && pieceIndex === 0 ? 1 : 0;
+      if (used > 0 && used + gap + piece.length > cap) {
+        lines += 1;
+        used = piece.length;
+      } else used += gap + piece.length;
+    });
+  });
+  return lines;
+};
+
+/** A "Topic › Subtopic" label with the end of its topic cut until `fits`, the subtopic whole. */
+const fitTopicPath = (label: string, cap: number, fits: (text: string) => boolean): string | undefined => {
+  const at = label.indexOf(TOPIC_PATH_SEPARATOR);
+  if (at <= 0) return undefined;
+  const tail = clampWords(label.slice(at), cap);
+  for (let kept = at - 1; kept >= 1; kept--) {
+    const head = clampWords(label.slice(0, kept).trimEnd(), cap);
+    // A word already cut to the slot carries the mark; a second would read as two.
+    const candidate = (head.endsWith(ELLIPSIS) ? head : head + ELLIPSIS) + tail;
+    if (fits(candidate)) return candidate;
+  }
+  return undefined;
+};
+
+/**
+ * A wrapping x-axis label cut to what `lines` lines of a `boxWidth` slot can show, so the CSS line clamp
+ * is not what the reader meets: it clips a long word mid-letter and can leave two dots where its mark
+ * meets the label's own. A word wider than the slot is cut with the mark; a label with too many lines
+ * loses its end, or, for a "Topic › Subtopic" path, the end of its topic so the subtopic stays whole.
+ */
+export const fitWrappedLabel = (label: string, boxWidth: number, lines: number): string => {
+  if (!Number.isFinite(boxWidth) || !Number.isFinite(lines) || boxWidth <= 0 || lines <= 0) return label;
+  const cap = Math.max(2, Math.floor(boxWidth / AXIS_CHAR_WIDTH));
+  const fits = (text: string) => countWrappedLines(text, cap) <= lines;
+  const clamped = clampWords(label, cap);
+  if (fits(clamped)) return clamped;
+
+  const pathFit = fitTopicPath(label, cap, fits);
+  if (pathFit) return pathFit;
+  for (let kept = clamped.length - 1; kept >= 1; kept--) {
+    const head = clamped.slice(0, kept).trimEnd();
+    const candidate = head.endsWith(ELLIPSIS) ? head : head + ELLIPSIS;
+    if (fits(candidate)) return candidate;
+  }
+  return clamped.slice(0, 1) + ELLIPSIS;
 };
 
 /** A rotated label cut to {@link ROTATED_LABEL_MAX_CHARS}, from the middle like the flipped axis. */
