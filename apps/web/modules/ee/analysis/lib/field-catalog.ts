@@ -168,7 +168,7 @@ export type TDatasetTopics = {
  * Whether a dataset's topic fields can be offered, and with which values (`getDatasetTopics`):
  * - `active`: it has an active directory taxonomy, and the organization may read taxonomies.
  * - `inactive`: it has no active directory taxonomy.
- * - `forbidden`: the organization's plan has no Feedback Directories, so no taxonomy access.
+ * - `forbidden`: the organization lacks Feedback Datasets or the Topic labeling add-on.
  * - `unavailable`: Hub could not be asked.
  */
 export type TDatasetTopicsState =
@@ -179,7 +179,7 @@ export type TDatasetTopicsState =
 export const TOPICS_UNAVAILABLE_REASONS: Record<Exclude<TDatasetTopicsState["status"], "active">, string> = {
   inactive: "This dataset has no active taxonomy yet, so it has no topics. Generate its topics first.",
   forbidden:
-    "Topic fields need the Feedback Directories feature, which this organization's plan does not include.",
+    "Topic fields need Feedback Datasets and the Topic labeling add-on. An organization owner can enable them in billing or license settings.",
   unavailable: "The dataset's topics could not be loaded. Try again shortly.",
 };
 

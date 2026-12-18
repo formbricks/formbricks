@@ -711,7 +711,7 @@ describe("topic fields (ENG-6989)", () => {
 
   test.each([
     ["inactive", "no active taxonomy"],
-    ["forbidden", "Feedback Directories"],
+    ["forbidden", "the Topic labeling add-on"],
     ["unavailable", "could not be loaded"],
   ] as const)("refuses every topic field when the dataset's topics are %s", (status, reason) => {
     const issues = issuesOf(

@@ -230,10 +230,34 @@ describe("withResponseTopicFieldTypeFilter (ENG-6989)", () => {
       "a measure of no family",
       { measures: ["FeedbackRecords.uniqueResponses"], dimensions: [RESPONSE_TOPIC] },
     ],
+    [
+      "a filter on a measure of another kind",
+      {
+        measures: [NPS_SCORE],
+        dimensions: [RESPONSE_TOPIC],
+        filters: [{ member: "FeedbackRecords.count", operator: "gt", values: ["50"] }],
+      },
+    ],
+    [
+      "an order by a measure of another kind",
+      { measures: [NPS_SCORE], dimensions: [RESPONSE_TOPIC], order: { "FeedbackRecords.count": "desc" } },
+    ],
     ["the record's own topic", { measures: [NPS_SCORE], dimensions: ["FeedbackRecords.topic"] }],
     ["no topic at all", { measures: [NPS_SCORE], dimensions: [FIELD_LABEL] }],
   ])("leaves %s as it is", (_label, query) => {
     expect(withResponseTopicFieldTypeFilter(query as TChartQuery)).toBe(query);
+  });
+
+  test("narrows a query filtered by a measure of the same score, which counts the same answers", () => {
+    const query: TChartQuery = {
+      measures: [NPS_SCORE],
+      dimensions: [RESPONSE_TOPIC],
+      filters: [{ member: NPS_COUNT, operator: "gt", values: ["5"] }],
+    };
+    expect(withResponseTopicFieldTypeFilter(query).filters).toEqual([
+      ...(query.filters ?? []),
+      narrowedTo("nps"),
+    ]);
   });
 
   test("does not add the filter twice", () => {

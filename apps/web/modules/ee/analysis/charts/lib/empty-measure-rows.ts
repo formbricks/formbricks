@@ -2,6 +2,7 @@ import type { TChartQuery } from "@formbricks/types/analysis";
 import { FIELD_TYPE_DIMENSION_ID } from "@/modules/ee/analysis/lib/dimension-value-lookup";
 import { collectQueryMemberNames } from "@/modules/ee/analysis/lib/embedded-data-fields";
 import {
+  FEEDBACK_MEASURE_IDS,
   getResponseBaseFamily,
   getResponseBaseMeasureId,
   isRatioMeasure,
@@ -105,13 +106,18 @@ export const withOptionIdFilter = (query: TChartQuery): TChartQuery => {
  * the limit allows. Narrowed, that slot goes to the next group with answers.
  *
  * A count reads 0 for such a group and keeps its row, and an empty time bucket is information, so those
- * queries run as they are. Execution only, like `withOptionIdFilter`.
+ * queries run as they are. So does a query that filters or orders by a measure of another kind: Cube
+ * computes that measure over the same rows, so narrowed, "count over 50" would count the score's answers
+ * only, and groups would drop out or reorder. Execution only, like `withOptionIdFilter`.
  */
 export const withResponseTopicFieldTypeFilter = (query: TChartQuery): TChartQuery => {
-  if (![...collectQueryMemberNames(query)].some(isResponseTopicDimensionId)) return query;
+  const members = [...collectQueryMemberNames(query)];
+  if (!members.some(isResponseTopicDimensionId)) return query;
 
   const measures = query.measures ?? [];
-  const base = getResponseBaseMeasureId(measures);
+  // Every measure the query reads, in a filter or an order too, must count the same answers.
+  const measuresRead = new Set([...measures, ...members.filter((id) => FEEDBACK_MEASURE_IDS.includes(id))]);
+  const base = getResponseBaseMeasureId([...measuresRead]);
   const family = base ? getResponseBaseFamily(base) : undefined;
   if (!family) return query;
   if (query.timeDimensions?.some((timeDimension) => Boolean(timeDimension.granularity))) return query;

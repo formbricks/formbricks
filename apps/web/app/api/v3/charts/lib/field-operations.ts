@@ -50,7 +50,8 @@ type TV3ReadContext = {
 const serializeCatalog = (
   fields: readonly TChartField[],
   answerQuestions: readonly TAnswerQuestion[],
-  questions: readonly TDatasetQuestion[]
+  questions: readonly TDatasetQuestion[],
+  topicsStatus: TV3ChartFieldCatalog["topicsStatus"]
 ): TV3ChartFieldCatalog => ({
   fields: fields.map((field) => ({
     ...field,
@@ -68,6 +69,8 @@ const serializeCatalog = (
   })),
   // The questions a `FeedbackRecords.fieldId` filter may name, so it is picked by label and stored by id (ENG-7323).
   questions: questions.map(({ id, label }) => ({ id, label })),
+  // So the builder tells "no topics yet" from "the topics could not be loaded" (ENG-6989).
+  topicsStatus,
 });
 
 /**
@@ -113,7 +116,12 @@ export async function getV3ChartFieldCatalog({
       getDatasetQuestions(access.workspaceId, datasetId),
     ]);
     return successResponse(
-      serializeCatalog(getChartFieldCatalog(dataset), dataset.answerQuestions ?? [], questions),
+      serializeCatalog(
+        getChartFieldCatalog(dataset),
+        dataset.answerQuestions ?? [],
+        questions,
+        dataset.topics?.status ?? "inactive"
+      ),
       { requestId }
     );
   } catch (error) {

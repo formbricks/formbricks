@@ -40,6 +40,8 @@ interface DimensionsPanelProps {
   selectedMeasures?: readonly string[];
   /** The dataset loaded and has no topics: says where to generate them instead of leaving the fields missing. */
   showTopicsEmptyState?: boolean;
+  /** The dataset's topics could not be loaded (Hub unreachable): says so, rather than that there are none. */
+  topicsUnavailable?: boolean;
   /**
    * With a workspace, a chosen imported field's chip carries a ✎ that renames the key across the workspace.
    * Built-in fields keep their translated names.
@@ -58,6 +60,7 @@ export function DimensionsPanel({
   topicFields = [],
   selectedMeasures = [],
   showTopicsEmptyState = false,
+  topicsUnavailable = false,
   workspaceId,
   onEmbeddedFieldRenamed,
 }: Readonly<DimensionsPanelProps>) {
@@ -145,6 +148,11 @@ export function DimensionsPanel({
           context="grouping"
           hints={getTopicPairingHints(selectedMeasures, selectedDimensions)}
         />
+        {topicsUnavailable && (
+          <Alert variant="warning" alertRole="status">
+            <AlertDescription>{t("workspace.unify.taxonomy_assignment_unavailable")}</AlertDescription>
+          </Alert>
+        )}
         {canGenerateTopics && showTopicsEmptyState && topicFields.length === 0 && (
           <Alert variant="info" alertRole="status">
             <AlertDescription>

@@ -310,9 +310,8 @@ export function AdvancedChartBuilder({
             embeddedFields={datasetFields.embeddedFields}
             topicFields={datasetFields.topicFields}
             selectedMeasures={state.selectedMeasures}
-            showTopicsEmptyState={
-              feedbackDirectoryId !== null && !datasetFields.isLoading && !datasetFields.error
-            }
+            showTopicsEmptyState={feedbackDirectoryId !== null && datasetFields.topicsStatus === "inactive"}
+            topicsUnavailable={datasetFields.topicsStatus === "unavailable"}
             workspaceId={workspaceId}
             // The preview's legend and headers name a renamed key only once it runs again.
             onEmbeddedFieldRenamed={() => {

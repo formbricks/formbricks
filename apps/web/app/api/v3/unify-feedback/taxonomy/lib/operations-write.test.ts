@@ -210,6 +210,7 @@ describe("renameV3TaxonomyNode", () => {
     const response = await renameV3TaxonomyNode({ ...base, nodeId: node.id, label: "Copilot" });
     const body = await response.json();
 
+    expect(invalidateDatasetTopics).not.toHaveBeenCalled();
     expect(response.status).toBe(404);
     expect(body.details).toEqual({ resource_type: "Taxonomy node", resource_id: node.id });
     expect(JSON.stringify(body)).not.toContain(HUB_INTERNAL_MARKER);
@@ -255,6 +256,7 @@ describe("removeV3TaxonomyNode", () => {
     const response = await removeV3TaxonomyNode({ ...base, nodeId: node.id });
     const body = await response.json();
 
+    expect(invalidateDatasetTopics).not.toHaveBeenCalled();
     expect(response.status).toBe(404);
     expect(body.details).toEqual({ resource_type: "Taxonomy node", resource_id: node.id });
     expect(JSON.stringify(body)).not.toContain(HUB_INTERNAL_MARKER);
@@ -266,6 +268,8 @@ describe("removeV3TaxonomyNode", () => {
     const response = await removeV3TaxonomyNode({ ...base, nodeId: node.id });
     const body = await response.json();
 
+    // A refused remove changed no labels, so the cached ones stay.
+    expect(invalidateDatasetTopics).not.toHaveBeenCalled();
     expect(response.status).toBe(502);
     expect(body.detail).toBe("Failed to remove taxonomy node");
     expect(JSON.stringify(body)).not.toContain(HUB_INTERNAL_MARKER);

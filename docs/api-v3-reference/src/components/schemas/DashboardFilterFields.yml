@@ -14,7 +14,7 @@ properties:
       The topic fields a filter can use (`FeedbackRecords.topic`, `FeedbackRecords.subtopic`,
       `FeedbackRecords.responseTopic`, `FeedbackRecords.responseSubtopic`): all four when a chart of the
       dashboard reads a Feedback Dataset with an active taxonomy the caller may read, none otherwise.
-      Their values are listed by `GET /api/v3/dashboards/{dashboardId}/filter-values`. A response topic
+      Their values are listed by `GET /api/v3/dashboards/{dashboardId}/filters/{filterId}/values`. A response topic
       field takes only `equals`, `set` and `notSet`.
     items:
       type: object
