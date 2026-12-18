@@ -573,6 +573,35 @@ const followUpsOutcome = (
   return result.data.some((followUp) => followUp.status === "success") ? "success" : "skipped";
 };
 
+/**
+ * One bound for all the alert emails of a job, queued sends included. The socket timeout bounds each
+ * connection, but with a few pooled connections and many recipients a stalled relay costs one timeout per
+ * wave of sends. Past the bound the step ends as a delivery failure without throwing: a rethrow would
+ * retry the job and send the alerts that did go out again. Closing the pool then fails the waiting sends.
+ */
+export const ALERT_EMAIL_BATCH_DEADLINE_MS = 60_000;
+
+const withinAlertBatchDeadline = async (
+  logContext: ReturnType<typeof getPipelineLogContext>,
+  sends: Promise<boolean>[]
+): Promise<boolean[]> => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<boolean[]>((resolve) => {
+    timer = setTimeout(() => {
+      logger.error(
+        { ...logContext, notificationRecipientCount: sends.length },
+        "Response pipeline notification emails stopped at the batch deadline"
+      );
+      resolve(sends.map(() => false));
+    }, ALERT_EMAIL_BATCH_DEADLINE_MS);
+  });
+  try {
+    return await Promise.race([Promise.all(sends), deadline]);
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
 const sendNotificationEmailsSafely = async ({
   data,
   logContext,
@@ -628,7 +657,8 @@ const sendNotificationEmailsSafely = async ({
     "notification_emails",
     () =>
       withPooledSmtpTransport((transport) =>
-        Promise.all(
+        withinAlertBatchDeadline(
+          logContext,
           usersWithNotifications.map(async (user) => {
             try {
               await sendResponseFinishedEmail(

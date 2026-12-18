@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { type TResponsePipelineJobData, UnrecoverableError } from "@formbricks/jobs";
 import { selectSurveyEmbeddedDataLinks } from "@/lib/embedded-data/survey-fields";
 import { FollowUpSendError } from "@/modules/survey/follow-ups/types/follow-up";
-import { processResponsePipelineJob } from "./process-response-pipeline-job";
+import { ALERT_EMAIL_BATCH_DEADLINE_MS, processResponsePipelineJob } from "./process-response-pipeline-job";
 
 const online = vi.hoisted(() => ({ enabled: true, deliver: vi.fn(async () => {}) }));
 const emailLogo = vi.hoisted(() => ({ get: vi.fn() }));
@@ -1117,6 +1117,50 @@ describe("processResponsePipelineJob", () => {
     const error = await job;
     expect(rejected).toBe(true);
     expect(error).toMatchObject({ message: "Timed out fetching a new connection from the connection pool" });
+  });
+
+  // ENG-3765: only the alert step's own lookup retries the job, before any alert goes out. A follow-up
+  // failure, pool exhaustion included, is logged, so the alerts sent beside it are never sent again.
+  test("does not retry the job when follow-ups hit database pool exhaustion", async () => {
+    mockPrismaSurveyFindUnique.mockResolvedValue({ ...survey, followUps: [{ id: "followup_123" }] });
+    mockPrismaUserFindMany.mockResolvedValue([{ id: "a", email: "a@example.com", locale: "en-US" }]);
+    mockSendFollowUpsForResponse.mockRejectedValue(
+      new Error("Timed out fetching a new connection from the connection pool")
+    );
+
+    await expect(
+      processResponsePipelineJob({ ...baseData, event: "responseFinished" }, baseContext)
+    ).resolves.toBeUndefined();
+    expect(mockSendResponseFinishedEmail).toHaveBeenCalledTimes(1);
+  });
+
+  describe("when the SMTP relay stalls (ENG-3765)", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    test("ends the alert batch at its deadline, closing the pool, without retrying the job", async () => {
+      vi.useFakeTimers();
+      mockPrismaUserFindMany.mockResolvedValue(
+        Array.from({ length: 10 }, (_, i) => ({ id: `u${i}`, email: `u${i}@example.com`, locale: "en-US" }))
+      );
+      mockSendResponseFinishedEmail.mockReturnValue(new Promise(() => {}));
+
+      let settled = false;
+      const job = processResponsePipelineJob({ ...baseData, event: "responseFinished" }, baseContext).then(
+        () => {
+          settled = true;
+        }
+      );
+
+      await vi.advanceTimersByTimeAsync(ALERT_EMAIL_BATCH_DEADLINE_MS - 1);
+      expect(settled).toBe(false);
+
+      await vi.advanceTimersByTimeAsync(1);
+      await job;
+      expect(smtpPool.close).toHaveBeenCalled();
+      expect(sinkOutcomes.get("notification_emails")).toBe("failure");
+    });
   });
 
   describe("follow-up and alert email outcomes in the sink metric (ENG-3765)", () => {

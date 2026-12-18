@@ -632,13 +632,29 @@ describe("writeData", () => {
       ]);
     });
 
-    test("releases the lock when a write fails", async () => {
-      sheetsMock.update.mockImplementation(respondAsync(new Error("Requested entity was not found")));
+    test("releases the lock when Google refuses a write", async () => {
+      sheetsMock.update.mockImplementation(
+        respondAsync(Object.assign(new Error("Requested entity was not found"), { status: 404 }))
+      );
 
       await expect(writeData(authorizedIntegration, "sheet1", ["answer"], ["question"])).rejects.toThrow(
         UnknownError
       );
       expect(lockStore.has(lockKey)).toBe(false);
+    });
+
+    // ENG-3765: Google may still apply a header update that timed out here. Released at once, the lock would
+    // let the next writer add a column that this late update then overwrites.
+    test("keeps the lock until its lease ends when a header update gets no answer", async () => {
+      sheetsMock.update.mockImplementation(
+        respondAsync(new DOMException("The operation was aborted due to timeout", "TimeoutError"))
+      );
+
+      await expect(writeData(authorizedIntegration, "sheet1", ["answer"], ["question"])).rejects.toThrow(
+        UnknownError
+      );
+      expect(lockStore.has(lockKey)).toBe(true);
+      expect(sheetsMock.append).not.toHaveBeenCalled();
     });
 
     describe("while a write outlasts the renewal interval", () => {
