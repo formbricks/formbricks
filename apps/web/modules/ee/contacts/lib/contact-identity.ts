@@ -1,4 +1,9 @@
 import type { ContactOrderByWithRelationInput } from "@formbricks/database/prisma";
+import {
+  CONTACT_IDENTITY_ATTRIBUTE_KEYS,
+  type TContactIdentityAttributeKey,
+  getContactIdentityAttributeLengthIssue,
+} from "@formbricks/types/contact-attribute";
 
 /**
  * How CSV upload and the v2 contact writes find an existing contact. A directory's matching key is also
@@ -53,4 +58,24 @@ export const pickContactForRow = <T extends TContactWithAttributeValues>(
   }
 
   return matches[0];
+};
+
+/** Check the whole import before writing any row. Only the selected contact's exact value is exempt. */
+export const findIdentityLengthIssue = (
+  rows: { userId?: string; email?: string }[],
+  identityKey: TContactIdentityAttributeKey,
+  matches: Map<string, TContactWithAttributeValues[]>
+): { index: number; key: TContactIdentityAttributeKey; message: string } | null => {
+  for (const [index, row] of rows.entries()) {
+    for (const key of CONTACT_IDENTITY_ATTRIBUTE_KEYS) {
+      const message = getContactIdentityAttributeLengthIssue(key, row[key]);
+      if (!message) continue;
+
+      const contact = pickContactForRow(matches.get(row[identityKey] ?? "") ?? [], row.userId);
+      if (!contact?.attributes.some((attr) => attr.attributeKey.key === key && attr.value === row[key])) {
+        return { index, key, message };
+      }
+    }
+  }
+  return null;
 };

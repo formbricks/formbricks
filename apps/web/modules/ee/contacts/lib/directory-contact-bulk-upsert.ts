@@ -11,7 +11,11 @@ import {
   type TWorkspaceContactDirectory,
   withWorkspaceDirectory,
 } from "@/modules/ee/contacts/lib/contact-directory";
-import { CONTACTS_OLDEST_FIRST, groupContactsByIdentity } from "@/modules/ee/contacts/lib/contact-identity";
+import {
+  CONTACTS_OLDEST_FIRST,
+  findIdentityLengthIssue,
+  groupContactsByIdentity,
+} from "@/modules/ee/contacts/lib/contact-identity";
 import { lockUniqueValues } from "@/modules/ee/contacts/lib/directory-contact-writes";
 import { getUniqueValueKey } from "@/modules/ee/contacts/types/contact";
 import {
@@ -88,6 +92,7 @@ export type TBulkContactRowsRefusal =
 
 /** What the directory's state refuses: the whole batch, before anything is written. */
 export type TBulkContactRefusal =
+  | { reason: "identity_too_long"; index: number; key: TContactDirectoryMatchingKey; message: string }
   /** New keys that aren't safe identifiers. */
   | { reason: "invalid_new_keys"; keys: string[] }
   /** New keys reserved for future default attributes. */
@@ -353,6 +358,13 @@ export const upsertDirectoryContactsBulk = async ({
         identityKey,
         rows
       );
+
+      const issue = findIdentityLengthIssue(
+        rows.map((row) => ({ userId: valueOf(row, "userId"), email: valueOf(row, "email") })),
+        identityKey,
+        matches
+      );
+      if (issue) return refuse({ reason: "identity_too_long", ...issue });
 
       const valuesByKey = collectValuesByKey(rows);
       const newKeysProblem = newKeysRefusal([...valuesByKey.keys()].filter((key) => !existingByKey.has(key)));

@@ -3,6 +3,7 @@ import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { ZId } from "@formbricks/types/common";
+import { getContactIdentityAttributeLengthIssue } from "@formbricks/types/contact-attribute";
 import { TContactAttributeDataType } from "@formbricks/types/contact-attribute-key";
 import { DatabaseError, ValidationError } from "@formbricks/types/errors";
 import { formatSnakeCaseToTitleCase, isSafeIdentifier } from "@formbricks/types/safe-identifier";
@@ -23,6 +24,7 @@ import {
 } from "@/modules/ee/contacts/lib/contact-directory";
 import {
   CONTACTS_OLDEST_FIRST,
+  findIdentityLengthIssue,
   groupContactsByIdentity,
   pickContactForRow,
 } from "@/modules/ee/contacts/lib/contact-identity";
@@ -466,6 +468,19 @@ const handleDuplicateContact = async (
   workspaceId: string,
   client: Prisma.TransactionClient
 ): Promise<TContact> => {
+  // Leave legacy identities in place, including a value restored after a uniqueness conflict.
+  // Passing one through either storage path would truncate it.
+  const preservedKeyIds: string[] = [];
+  for (const { attributeKey, value } of existingContact.attributes) {
+    if (
+      recordToProcess[attributeKey.key] === value &&
+      getContactIdentityAttributeLengthIssue(attributeKey.key, value)
+    ) {
+      preservedKeyIds.push(attributeKey.id);
+      delete recordToProcess[attributeKey.key];
+    }
+  }
+
   if (duplicateContactsAction === "update") {
     const attributesToUpsert = Object.entries(recordToProcess).map(([key, value]) => {
       const dataType = attributeTypeMap.get(key)?.dataType ?? "string";
@@ -511,7 +526,7 @@ const handleDuplicateContact = async (
     where: { id: existingContact.id },
     data: {
       attributes: {
-        deleteMany: {},
+        deleteMany: preservedKeyIds.length ? { attributeKeyId: { notIn: preservedKeyIds } } : {},
         create: createAttributeConnections(recordToProcess, attributeKeyMap, attributeTypeMap),
       },
     },
@@ -596,6 +611,9 @@ export const createContactsFromCSV = async (
 
     // Step 3: Build lookup maps
     const identityToContactsMap = groupContactsByIdentity(existingContactsByIdentity, identityKey);
+
+    const issue = findIdentityLengthIssue(csvData, identityKey, identityToContactsMap);
+    if (issue) throw new ValidationError(`${issue.message} (record ${issue.index + 1})`);
 
     const takenValues: TTakenValues = new Map(uniqueValueKeys.map((key) => [key, new Map()]));
     for (const { value, contactId, attributeKey } of existingUniqueValues) {

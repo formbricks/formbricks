@@ -1003,15 +1003,13 @@ describe("identity value length (ENG-1744)", () => {
     ).toBe(true);
   });
 
-  test.each(["userId", "email"])("the v2 bulk request refuses an overlong %s, naming the contact", (key) => {
-    const result = ZContactBulkUploadRequest.safeParse({
+  test("both v2 bulk checks defer identity length until contacts are matched", () => {
+    const request = {
       workspaceId,
-      contacts: [
-        { attributes: [bulkAttribute("firstName", "J")] },
-        { attributes: [bulkAttribute(key, overlong)] },
-      ],
-    });
-    expect(messagesOf(result)).toContain(`${key} must be at most 500 characters for contact at index 1`);
+      contacts: [{ attributes: [bulkAttribute("userId", overlong), bulkAttribute("plan", "paid")] }],
+    };
+    expect(ZContactBulkUploadRequest.safeParse(request).success).toBe(true);
+    expect(getContactBulkUploadRequestSchema("userId").safeParse(request).success).toBe(true);
   });
 
   test("the v2 bulk request accepts a longer custom value", () => {
@@ -1026,10 +1024,10 @@ describe("identity value length (ENG-1744)", () => {
   test.each([
     ["userId", "email" as const],
     ["email", "userId" as const],
-  ])("the CSV import refuses an overlong %s (a %s directory)", (key, identityKey) => {
+  ])("the CSV import defers an overlong %s (a %s directory)", (key, identityKey) => {
     const record = { userId: "u-1", email: "a@example.com", [key]: overlong };
     const result = getContactCSVUploadSchema(identityKey).safeParse([record]);
-    expect(messagesOf(result)).toContain(`${key} must be at most 500 characters (record 1)`);
+    expect(result.success).toBe(true);
   });
 
   test("the CSV import accepts a longer custom value", () => {

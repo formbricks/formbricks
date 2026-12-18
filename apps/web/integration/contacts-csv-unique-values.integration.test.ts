@@ -75,6 +75,32 @@ describe("a userId directory", () => {
     await setUp("userId");
   });
 
+  test.each(["update", "overwrite"] as const)(
+    "a CSV %s keeps the legacy userId row intact",
+    async (action) => {
+      const userId = "x".repeat(501);
+      const contactId = await seedContact({ userId });
+      const identity = () =>
+        prisma.contactAttribute.findFirstOrThrow({ where: { contactId, attributeKeyId: keyIds.userId } });
+      const before = await identity();
+
+      await importRows([{ userId, email: "new@example.com" }], action);
+
+      expect(await identity()).toEqual(before);
+      expect(await valueOf(contactId, "email")).toBe("new@example.com");
+    }
+  );
+
+  test("refuses a new overlong identity before creating keys or importing earlier rows", async () => {
+    await expect(
+      importRows([{ userId: "first", plan: "paid" }, { userId: "x".repeat(501) }])
+    ).rejects.toThrow("userId must be at most 500 characters (record 2)");
+    expect(await holdersOf("userId", "first")).toEqual([]);
+    expect(
+      await prisma.contactAttributeKey.count({ where: { directoryId: directory.id, key: "plan" } })
+    ).toBe(0);
+  });
+
   test("a new row keeps its userId but not an email another contact holds", async () => {
     const ann = await seedContact({ userId: "ann", email: "ann@example.com" });
 
@@ -138,6 +164,17 @@ describe("a userId directory", () => {
 describe("an email directory", () => {
   beforeEach(async () => {
     await setUp("email");
+  });
+
+  test("refuses a changed overlong userId even when its first 500 characters match", async () => {
+    const email = "legacy@example.com";
+    const userId = "x".repeat(500);
+    const id = await seedContact({ email, userId });
+
+    await expect(importRows([{ email, UserId: userId + "y" }], "overwrite")).rejects.toThrow(
+      "userId must be at most 500 characters (record 1)"
+    );
+    expect(await valueOf(id, "userId")).toBe(userId);
   });
 
   // The email picks the contact here, so it never clashes; a userId still belongs to one contact.

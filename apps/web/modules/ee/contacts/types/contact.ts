@@ -142,14 +142,8 @@ export type TContactCSVRecords = z.infer<typeof ZContactCSVRecords>;
 /** CSV rows for a directory: each row has the identity column, filled and unique, and userIds are unique. */
 export const getContactCSVUploadSchema = (identityKey: TContactDirectoryMatchingKey) =>
   ZContactCSVRecords.superRefine((data, ctx) => {
-    for (const [index, record] of data.entries()) {
-      // An identity over the cap is refused, never truncated (ENG-1744).
-      const lengthIssue = identityLengthIssueOf(record);
-      if (lengthIssue) {
-        ctx.addIssue({ code: "custom", message: `${lengthIssue} (record ${index + 1})` });
-        return;
-      }
-
+    // Identity length depends on which stored contact the row matches.
+    for (const record of data) {
       if (!Object.keys(record).includes(identityKey)) {
         ctx.addIssue({
           code: "custom",
@@ -367,14 +361,6 @@ const buildContactBulkUploadRequestSchema = (identityKey: TContactDirectoryMatch
 
           // 3. Check for duplicate attribute keys within the same contact using helper function
           validateUniqueAttributeKeys(contact.attributes, ctx, idx);
-
-          // 4. An identity over the cap is refused, never truncated (ENG-1744)
-          for (const { attributeKey, value } of contact.attributes) {
-            const lengthIssue = getContactIdentityAttributeLengthIssue(attributeKey.key, value);
-            if (lengthIssue) {
-              ctx.addIssue({ code: "custom", message: `${lengthIssue} for contact at index ${idx}` });
-            }
-          }
         });
 
         // Report all validation issues after the single pass

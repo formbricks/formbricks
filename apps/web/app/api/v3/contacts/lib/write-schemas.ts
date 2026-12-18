@@ -17,11 +17,11 @@ import { V3_CONTACT_MAX_ATTRIBUTES, V3_CONTACT_MAX_ATTRIBUTE_KEY_LENGTH } from "
  * - the attribute count (`maxProperties`, pinned in `EXPECTED_UNENFORCED`), and a key's length and
  *   non-emptiness, which the contract states in prose;
  * - no U+0000 anywhere, which PostgreSQL can't store in `text`;
- * - a `userId` or `email` of at most 500 characters (ENG-1744): an identity is refused over the cap, while
- *   a longer custom value is stored truncated.
+ * - a `userId` or `email` of at most 500 characters on single writes (ENG-1744). Bulk checks this after
+ *   matching so an unchanged legacy identity can still identify the contact.
  *
- * Everything that needs the directory (the matching key, unknown keys, a value's type, uniqueness) is
- * checked by the operations, and answers 422 or 409.
+ * Other checks that need the directory (the matching key, unknown keys, a value's type, uniqueness) are
+ * handled by the operations and answer 422 or 409.
  */
 
 export const ZV3ContactIdParams = z.strictObject(zGetContactV3Path.shape);
@@ -32,8 +32,9 @@ const NULL_BYTE = "\u0000";
 const refineAttributes = (
   attributes: Record<string, unknown>,
   ctx: z.RefinementCtx,
-  at: PropertyKey[] = ["attributes"]
+  bulkIndex?: number
 ): void => {
+  const at = bulkIndex === undefined ? ["attributes"] : ["contacts", bulkIndex, "attributes"];
   const keys = Object.keys(attributes);
   if (keys.length > V3_CONTACT_MAX_ATTRIBUTES) {
     ctx.addIssue({
@@ -58,7 +59,7 @@ const refineAttributes = (
         path: [...at, key],
       });
     }
-    const lengthIssue = getContactIdentityAttributeLengthIssue(key, value);
+    const lengthIssue = bulkIndex === undefined && getContactIdentityAttributeLengthIssue(key, value);
     if (lengthIssue) ctx.addIssue({ code: "custom", message: lengthIssue, path: [...at, key] });
   }
 };
@@ -82,8 +83,6 @@ export type TV3PatchContactBody = z.infer<typeof ZV3PatchContactBody>;
 export const ZV3BulkUpsertContactsBody = z
   .strictObject({ contacts: z.array(zBulkUpsertContactsRequest.shape.contacts.element).min(1) })
   .superRefine((body, ctx) => {
-    body.contacts.forEach((row, index) =>
-      refineAttributes(row.attributes, ctx, ["contacts", index, "attributes"])
-    );
+    body.contacts.forEach((row, index) => refineAttributes(row.attributes, ctx, index));
   });
 export type TV3BulkUpsertContactsBody = z.infer<typeof ZV3BulkUpsertContactsBody>;

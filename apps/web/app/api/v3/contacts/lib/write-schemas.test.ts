@@ -124,18 +124,17 @@ describe("attribute value length (ENG-1744)", () => {
   test.each([
     ["create", ZV3CreateContactBody, { attributes: { userId: overlong } }, ["attributes", "userId"]],
     ["patch", ZV3PatchContactBody, { attributes: { email: overlong } }, ["attributes", "email"]],
-    [
-      "bulk",
-      ZV3BulkUpsertContactsBody,
-      { contacts: [{ attributes: { email: "a@example.com" } }, { attributes: { userId: overlong } }] },
-      ["contacts", 1, "attributes", "userId"],
-    ],
   ])("refuses an overlong identity in a %s, at that attribute", (_, schema, input, at) => {
     const parsed = (schema as z.ZodType).safeParse(input);
     expect(parsed.success).toBe(false);
     expect(parsed.error?.issues).toContainEqual(
       expect.objectContaining({ path: at, message: `${String(at.at(-1))} must be at most 500 characters` })
     );
+  });
+
+  test("defers bulk identity length until the directory match is known", () => {
+    const contacts = [{ attributes: { userId: overlong, plan: "paid" } }];
+    expect(ZV3BulkUpsertContactsBody.safeParse({ contacts }).success).toBe(true);
   });
 
   test("accepts an identity of 500 characters and a custom value over 500", () => {

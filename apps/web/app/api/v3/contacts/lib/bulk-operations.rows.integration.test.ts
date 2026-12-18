@@ -189,6 +189,24 @@ describe("matching follows the v2 rules", () => {
 // ENG-1744: a long incompressible value overflowed the `(attributeKeyId, value)` index and failed the whole
 // batch. A custom value is stored cut to 500 characters; the row and the batch's other rows still go through.
 describe("values past the 500-character cap", () => {
+  test("accepts a matched contact's legacy userId and refuses a change past the cap", async () => {
+    const email = uniqueEmail();
+    const userId = "x".repeat(501);
+    const { id } = await insertContact(layout.directoryD, layout.workspaceA, { email, userId }, new Date());
+
+    const updated = await bulk(keyAuth("writeA"), layout.directoryD, [{ email, userId, plan: "paid" }]);
+    expect((await resultOf(updated)).rows[0]).toMatchObject({ status: "updated", contactId: id });
+    expect(await valueOf(id, "userId")).toMatchObject({ value: userId });
+    expect(await valueOf(id, "plan")).toMatchObject({ value: "paid" });
+
+    const changed = await bulk(keyAuth("writeA"), layout.directoryD, [{ email, userId: userId + "y" }]);
+    expect(changed.status).toBe(400);
+    expect((await problemOf(changed)).invalid_params).toMatchObject([
+      { name: "contacts.0.attributes.userId", reason: "userId must be at most 500 characters" },
+    ]);
+    expect(await valueOf(id, "userId")).toMatchObject({ value: userId });
+  });
+
   test("a 9,000-character incompressible value is stored truncated, with the rest of the batch", async () => {
     const token = randomBytes(4500).toString("hex");
     const [first, second] = [uniqueEmail(), uniqueEmail()];
