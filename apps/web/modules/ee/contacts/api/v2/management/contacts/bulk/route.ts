@@ -9,7 +9,7 @@ import {
   ZContactBulkUploadRequest,
   getContactBulkUploadRequestSchema,
   getUniqueValueKey,
-} from "@/modules/ee/contacts/types/contact";
+} from "@/modules/ee/contacts/types/contact-api-requests";
 import { checkContactDirectoryApiV2 } from "@/modules/ee/license-check/lib/contacts-api-guard";
 import { getIsContactsEnabled } from "@/modules/ee/license-check/lib/utils";
 

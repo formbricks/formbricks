@@ -3,6 +3,11 @@ import { ZContactAttributeKey } from "@formbricks/database/zod/contact-attribute
 import { isSafeIdentifier } from "@formbricks/types/safe-identifier";
 import { ZGetFilter } from "@/modules/api/v2/types/api-filter";
 import {
+  refineWorkspaceIdOrAlias,
+  workspaceIdOrAliasFields,
+  workspaceIdOrAliasOpenApiMeta,
+} from "@/modules/api/v2/types/workspace-id-alias";
+import {
   getReservedFutureDefaultAttributeKeyIssue,
   isReservedFutureDefaultAttributeKey,
 } from "@/modules/ee/contacts/lib/attribute-key-policy";
@@ -31,8 +36,11 @@ export const ZContactAttributeKeyInput = ZContactAttributeKey.pick({
 })
   .extend({
     dataType: ZContactAttributeKey.shape.dataType.optional(),
+    ...workspaceIdOrAliasFields,
   })
   .superRefine((data, ctx) => {
+    refineWorkspaceIdOrAlias(data, ctx);
+
     // Enforce safe identifier format for key
     if (!isSafeIdentifier(data.key)) {
       ctx.addIssue({
@@ -52,6 +60,7 @@ export const ZContactAttributeKeyInput = ZContactAttributeKey.pick({
     }
   })
   .meta({
+    ...workspaceIdOrAliasOpenApiMeta,
     id: "contactAttributeKeyInput",
     description: "Input data for creating or updating a contact attribute",
   });
@@ -65,7 +74,12 @@ export const ZContactAttributeKeyCreateInput = ZContactAttributeKey.pick({
   description: true,
 })
   .extend({
-    workspaceId: z.cuid2(),
+    workspaceId: z
+      .cuid2()
+      .describe(
+        "The ID of the workspace this attribute belongs to. Provide either workspaceId or environmentId; workspaceId takes precedence when both are present."
+      ),
+    environmentId: workspaceIdOrAliasFields.environmentId,
     dataType: ZContactAttributeKey.shape.dataType.optional(),
   })
   .superRefine((data, ctx) => {
