@@ -91,6 +91,9 @@ const BUNDLE_OUTPUTS: Record<string, string[]> = {
     `${PUBLIC_JS_DIR}/locales/**`,
     // The typed-signature font is fetched on demand too, and is a copied artifact for the same reason.
     `${PUBLIC_JS_DIR}/fonts/**`,
+    // The date question's non-English date-fns locales, imported on demand (ENG-7994): built by the
+    // same task, and missing from a cache hit for the same reason.
+    `${PUBLIC_JS_DIR}/date-fns-locales/**`,
   ],
   // The web shell, `/js/sdk/web.umd.cjs`, with SDK Core's web build inside (ADR 0072), and its debug
   // panel `web-debug.js`, which `sdk/web.*` does not match.

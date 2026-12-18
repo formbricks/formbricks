@@ -218,6 +218,9 @@ describe("extractKeysFromContent", () => {
     } finally {
       spy.mockRestore();
     }
+    // The lower bound keeps the counter honest: a scan that stops using `indexOf` (the lazy regex this
+    // replaced, say) would read 0 and pass the upper bound vacuously.
+    expect(scanned).toBeGreaterThanOrEqual(hostile.length - "i18nKey={".length);
     expect(scanned).toBeLessThanOrEqual(hostile.length * 2);
   });
 

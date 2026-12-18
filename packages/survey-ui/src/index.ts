@@ -37,7 +37,18 @@ export { DateElement, type DateElementProps } from "@/components/elements/date";
 // Also published on the ./drag-data subpath for the app's drop targets; exporting it here keeps the
 // build from tree-shaking the helpers only the app uses.
 export { getDraggedItems, getDroppedFileList, getDroppedFiles, setDropEffect } from "@/lib/drag-data";
-export { getDateFnsLocale } from "@/lib/locale";
+export {
+  getDateFnsLocale,
+  getDateFnsLocaleKey,
+  isDateFnsLocaleLoaded,
+  isDateFnsLocaleSettled,
+  registerDateFnsLocale,
+} from "@/lib/locale";
+export {
+  ON_DEMAND_DATE_FNS_LOCALE_KEYS,
+  type TDateFnsLocaleKey,
+  type TOnDemandDateFnsLocaleKey,
+} from "@/lib/date-fns-locale-keys";
 export { FB_PART, FB_PART_ATTRIBUTE, FB_PARTS, type TFbPart } from "@/lib/parts";
 export { SurveyPortalContainerContext } from "@/lib/portal-container";
 export { sanitizeSurveyHtml, stripInlineStyles } from "@/lib/utils";
