@@ -82,4 +82,11 @@ spec:
           resources:
             {{- toYaml . | nindent 12 }}
           {{- end }}
+          {{- with .Values.hub.migration.extraVolumeMounts }}
+          volumeMounts:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      {{- with include "formbricks.hubJobVolumes" . }}
+      {{- . | nindent 6 }}
+      {{- end }}
 {{- end }}

@@ -1637,7 +1637,7 @@ hub:
   # Upgrade migration job runs goose + river before Helm upgrades Hub resources.
   # Fresh installs run the same migrations through the Hub deployment init container.
   migration:
-    # Mounts from hub.extraVolumes for the Hub migration init container and pre-upgrade Job.
+    # Mounts from hub.extraVolumes for Hub migrations and the optional embedding backfill Job.
     extraVolumeMounts: []
     ttlSecondsAfterFinished: 300
     backoffLimit: 3

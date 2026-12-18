@@ -21,6 +21,11 @@ Set the URL where the chart gets `DATABASE_URL`.
 - With `secret.enabled=false`, set `DATABASE_URL` in the Secret or external secret source you manage.
 - With bundled PostgreSQL and `secret.enabled=true`, Helm builds the URL without these TLS parameters.
 
+If `deployment.env.DATABASE_URL` is set, update the URL it supplies as well. It
+overrides the app Secret value for Formbricks and its migration Job. Hub
+migrations read the URL from the Hub Secret. Update any separate `DATABASE_URL`
+overrides in `hub.env` or `hub.worker.env` when they use the same database.
+
 If you set a separate `MIGRATE_DATABASE_URL` for the same private CA, add both
 parameters there too. The Job uses `MIGRATE_DATABASE_URL` when set.
 
@@ -76,8 +81,23 @@ The Hub wait container uses the app's `DATABASE_URL` to check migration markers
 after the migration Job is removed. Keep its mount even if Hub uses a separate
 database URL via `hub.existingSecret`. Set `hub.extraVolumeMounts` and
 `hub.migration.extraVolumeMounts` to match the CA path in Hub's own URL.
+The optional Hub embedding backfill Job also uses `hub.migration.extraVolumeMounts`.
 
-Apply the ConfigMap before the migration Job starts. Explicit permission-preparation
-Jobs outside Helm must also mount the CA, set `NODE_EXTRA_CA_CERTS` to its path,
+## Before upgrading
+
+Apply the ConfigMap before the migration Job starts. On a Helm upgrade, the
+AuthZed initialization hook reads the app Secret and the Hub migration hook
+reads the Hub Secret before Helm updates those resources. Stage each changed
+URL that the hooks read from Secrets before running `helm upgrade`, including a
+separate `MIGRATE_DATABASE_URL` in the app Secret if configured. For the
+chart-managed app Secret with external PostgreSQL, also set
+`postgresql.externalDatabaseUrl` to the verified app URL. If existing Pods can
+restart during the change, roll out their CA mounts while the old connection
+still works and before changing the URL.
+
+Argo CD applies the chart-managed app Secret before its sync hooks. If an external
+Secret supplies the URL, ensure it has synced first.
+
+Permission-preparation Jobs outside Helm must mount the CA, set `NODE_EXTRA_CA_CERTS` to its path,
 and use `sslmode=verify-full` and `sslrootcert=/etc/database-ca/ca.pem` in the
 database URL they connect with.
