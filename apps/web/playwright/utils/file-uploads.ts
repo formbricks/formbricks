@@ -65,13 +65,28 @@ const getMockStorageFileUrl = ({
   return `/storage/${storageId}/${accessType}/${[...filePathSegments, encodeURIComponent(fileName)].join("/")}`;
 };
 
+/** A file as it reached the mock storage: the name and type the client asked to store, and the bytes. */
+export interface CapturedStorageUpload {
+  fileName: string;
+  fileType: string | undefined;
+  bytes: Buffer;
+}
+
 /**
  * Survey builder E2E tests exercise survey authoring and response flows.
  * They are not the right place to depend on browser reachability to a real object-storage sidecar,
  * especially when some CI browsers run remotely. Mock the storage boundary so these tests stay scoped
  * to survey behavior, while real storage compatibility is covered by dedicated smoke/integration checks.
+ *
+ * `onUpload` gets every file the browser posts to storage, for a spec about what actually uploads.
  */
-export const mockStorageUploads = async (page: Page): Promise<void> => {
+export const mockStorageUploads = async (
+  page: Page,
+  { onUpload }: { onUpload?: (upload: CapturedStorageUpload) => void } = {}
+): Promise<void> => {
+  // The storage POST names the file; the upload POST after it carries the bytes under that name.
+  const fileTypes = new Map<string, string | undefined>();
+
   await page.route("**/api/v1/management/storage", async (route) => {
     if (route.request().method() !== "POST") {
       await route.fallback();
@@ -119,9 +134,10 @@ export const mockStorageUploads = async (page: Page): Promise<void> => {
       }
 
       const payload = route.request().postDataJSON() as
-        | { fileName?: string; surveyId?: string; elementId?: string }
+        | { fileName?: string; fileType?: string; surveyId?: string; elementId?: string }
         | undefined;
       const fileName = payload?.fileName ?? "uploaded-file.bin";
+      fileTypes.set(fileName, payload?.fileType);
       const requestUrl = new URL(route.request().url());
       const appOrigin = requestUrl.origin;
       const workspaceId = requestUrl.pathname.split("/").filter(Boolean)[3] ?? "playwright-mock";
@@ -158,6 +174,17 @@ export const mockStorageUploads = async (page: Page): Promise<void> => {
     if (route.request().method() !== "POST") {
       await route.fallback();
       return;
+    }
+
+    if (onUpload) {
+      const request = route.request();
+      const fileName = decodeURIComponent(new URL(request.url()).pathname.split("/").pop() ?? "");
+      const form = await new Response(new Uint8Array(request.postDataBuffer() ?? []), {
+        headers: { "content-type": request.headers()["content-type"] ?? "" },
+      }).formData();
+      const file = form.get("file");
+      if (!(file instanceof Blob)) throw new Error(`The upload of "${fileName}" carried no file part`);
+      onUpload({ fileName, fileType: fileTypes.get(fileName), bytes: Buffer.from(await file.arrayBuffer()) });
     }
 
     await route.fulfill({
