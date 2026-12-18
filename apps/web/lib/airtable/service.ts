@@ -17,8 +17,15 @@ import { createOrUpdateIntegration, getIntegrationByType } from "../integration/
 import { delay } from "../utils/promises";
 import { truncateText } from "../utils/strings";
 
+/**
+ * How long one Airtable request (headers and body) may take before it is abandoned. Without it undici's
+ * 300 s defaults apply, and a hung Airtable would hold the response pipeline worker for minutes.
+ */
+export const AIRTABLE_REQUEST_TIMEOUT_MS = 10_000;
+
 export const getBases = async (key: string) => {
   const req = await fetch("https://api.airtable.com/v0/meta/bases", {
+    signal: AbortSignal.timeout(AIRTABLE_REQUEST_TIMEOUT_MS),
     headers: {
       Authorization: `Bearer ${key}`,
     },
@@ -35,6 +42,7 @@ export const getBases = async (key: string) => {
 
 const tableFetcher = async (key: TIntegrationAirtableCredential, baseId: string) => {
   const req = await fetch(`https://api.airtable.com/v0/meta/bases/${baseId}/tables`, {
+    signal: AbortSignal.timeout(AIRTABLE_REQUEST_TIMEOUT_MS),
     headers: {
       Authorization: `Bearer ${key.access_token}`,
     },
@@ -62,6 +70,7 @@ export const fetchAirtableAuthToken = async (formData: Record<string, string | u
     .join("&");
 
   const tokenReq = await fetch("https://airtable.com/oauth2/v1/token", {
+    signal: AbortSignal.timeout(AIRTABLE_REQUEST_TIMEOUT_MS),
     headers: {
       "Content-Type": "application/x-www-form-urlencoded",
     },
@@ -164,6 +173,7 @@ const addRecords = async (
   data: Record<string, string>
 ) => {
   const req = await fetch(`https://api.airtable.com/v0/${baseId}/${tableId}`, {
+    signal: AbortSignal.timeout(AIRTABLE_REQUEST_TIMEOUT_MS),
     method: "POST",
     headers: {
       Authorization: `Bearer ${key.access_token}`,
@@ -175,6 +185,8 @@ const addRecords = async (
     }),
   });
   const res: unknown = await req.json();
+  // Status only: Airtable's error body can echo the response values being written.
+  if (!req.ok) throw new Error(`Airtable rejected the record with status ${req.status}`);
 
   return res;
 };
@@ -186,6 +198,7 @@ const addField = async (
   data: Record<string, string>
 ) => {
   const req = await fetch(`https://api.airtable.com/v0/meta/bases/${baseId}/tables/${tableId}/fields`, {
+    signal: AbortSignal.timeout(AIRTABLE_REQUEST_TIMEOUT_MS),
     method: "POST",
     headers: {
       Authorization: `Bearer ${key.access_token}`,

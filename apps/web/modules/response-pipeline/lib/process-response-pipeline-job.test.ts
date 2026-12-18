@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { type TResponsePipelineJobData, UnrecoverableError } from "@formbricks/jobs";
 import { selectSurveyEmbeddedDataLinks } from "@/lib/embedded-data/survey-fields";
 import { FollowUpSendError } from "@/modules/survey/follow-ups/types/follow-up";
-import { processResponsePipelineJob } from "./process-response-pipeline-job";
+import { ALERT_EMAIL_BATCH_DEADLINE_MS, processResponsePipelineJob } from "./process-response-pipeline-job";
 
 const online = vi.hoisted(() => ({ enabled: true, deliver: vi.fn(async () => {}) }));
 const emailLogo = vi.hoisted(() => ({ get: vi.fn() }));
@@ -23,6 +23,9 @@ const smtpPool = vi.hoisted(() => {
   };
 });
 const posthog = vi.hoisted(() => ({ key: undefined as string | undefined, count: vi.fn() }));
+const smtp = vi.hoisted(() => ({ configured: true }));
+// The outcome each sink reported to its duration metric, by sink.
+const sinkOutcomes = vi.hoisted(() => new Map<string, string>());
 vi.mock("./posthog-response-count", () => ({ countSurveyResponseForPostHog: posthog.count }));
 vi.mock("@/modules/brand-kits/lib/team-email-logo", () => ({ getTeamEmailLogo: emailLogo.get }));
 vi.mock("@/lib/upgrade/compatibility", () => ({ isNewReleaseWorkEnabled: async () => online.enabled }));
@@ -128,6 +131,22 @@ vi.mock(import("@/lib/constants"), async (importOriginal) => {
     get POSTHOG_KEY() {
       return posthog.key;
     },
+    get IS_SMTP_CONFIGURED() {
+      return smtp.configured;
+    },
+  };
+});
+
+vi.mock(import("./sink-metrics"), async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    measurePipelineSink: (sink, run, outcomeOf = () => "success") =>
+      actual.measurePipelineSink(sink, run, (result) => {
+        const outcome = outcomeOf(result);
+        sinkOutcomes.set(sink, outcome);
+        return outcome;
+      }),
   };
 });
 
@@ -295,6 +314,8 @@ describe("processResponsePipelineJob", () => {
     mockPrismaResponseFindUnique.mockResolvedValue({ outcome: null });
     mockPrismaResponseFindFirst.mockResolvedValue({ id: "response_123" });
     mockHandleFeedbackSourcePipeline.mockResolvedValue(undefined);
+    smtp.configured = true;
+    sinkOutcomes.clear();
   });
 
   describe("Feedback Records and the response's current outcome (ENG-6785)", () => {
@@ -340,7 +361,7 @@ describe("processResponsePipelineJob", () => {
 
       expect(mockHandleFeedbackSourcePipeline).not.toHaveBeenCalled();
       expect(mockLoggerError).toHaveBeenCalledWith(
-        expect.objectContaining({ err: expect.any(Error) }),
+        expect.objectContaining({ err: expect.objectContaining({ errName: "Error" }) }),
         "Response pipeline feedbackSource handling failed"
       );
     });
@@ -1065,6 +1086,156 @@ describe("processResponsePipelineJob", () => {
     expect(mockEnqueueResponseCompletedWorkflowRuns).toHaveBeenCalledOnce();
   });
 
+  // ENG-3765: the sinks run side by side, so the retry waits until the others have finished; otherwise the
+  // retried attempt could write to an integration while the failed one still is.
+  test("rethrows a sink's pool exhaustion only after the other sinks have settled", async () => {
+    let releaseIntegrations: (() => void) | undefined;
+    mockGetIntegrations.mockResolvedValue([{ id: "integration_123", type: "airtable" }]);
+    mockHandleIntegrations.mockReturnValue(
+      new Promise<void>((resolve) => {
+        releaseIntegrations = resolve;
+      })
+    );
+    mockPrismaUserFindMany.mockResolvedValue([{ id: "a", email: "a@example.com", locale: "en-US" }]);
+    emailLogo.get.mockRejectedValue(
+      new Error("Timed out fetching a new connection from the connection pool")
+    );
+
+    let rejected = false;
+    const job = processResponsePipelineJob({ ...baseData, event: "responseFinished" }, baseContext).catch(
+      (error: unknown) => {
+        rejected = true;
+        return error;
+      }
+    );
+
+    await vi.waitFor(() => expect(emailLogo.get).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(rejected).toBe(false);
+
+    releaseIntegrations?.();
+    const error = await job;
+    expect(rejected).toBe(true);
+    expect(error).toMatchObject({ message: "Timed out fetching a new connection from the connection pool" });
+  });
+
+  // ENG-3765: only the alert step's own lookup retries the job, before any alert goes out. A follow-up
+  // failure, pool exhaustion included, is logged, so the alerts sent beside it are never sent again.
+  test("does not retry the job when follow-ups hit database pool exhaustion", async () => {
+    mockPrismaSurveyFindUnique.mockResolvedValue({ ...survey, followUps: [{ id: "followup_123" }] });
+    mockPrismaUserFindMany.mockResolvedValue([{ id: "a", email: "a@example.com", locale: "en-US" }]);
+    mockSendFollowUpsForResponse.mockRejectedValue(
+      new Error("Timed out fetching a new connection from the connection pool")
+    );
+
+    await expect(
+      processResponsePipelineJob({ ...baseData, event: "responseFinished" }, baseContext)
+    ).resolves.toBeUndefined();
+    expect(mockSendResponseFinishedEmail).toHaveBeenCalledTimes(1);
+  });
+
+  describe("when the SMTP relay stalls (ENG-3765)", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    test("ends the alert batch at its deadline, closing the pool, without retrying the job", async () => {
+      vi.useFakeTimers();
+      mockPrismaUserFindMany.mockResolvedValue(
+        Array.from({ length: 10 }, (_, i) => ({ id: `u${i}`, email: `u${i}@example.com`, locale: "en-US" }))
+      );
+      mockSendResponseFinishedEmail.mockReturnValue(new Promise(() => {}));
+
+      let settled = false;
+      const job = processResponsePipelineJob({ ...baseData, event: "responseFinished" }, baseContext).then(
+        () => {
+          settled = true;
+        }
+      );
+
+      await vi.advanceTimersByTimeAsync(ALERT_EMAIL_BATCH_DEADLINE_MS - 1);
+      expect(settled).toBe(false);
+
+      await vi.advanceTimersByTimeAsync(1);
+      await job;
+      expect(smtpPool.close).toHaveBeenCalled();
+      expect(sinkOutcomes.get("notification_emails")).toBe("failure");
+    });
+  });
+
+  describe("follow-up and alert email outcomes in the sink metric (ENG-3765)", () => {
+    const runFinished = async () => {
+      mockPrismaSurveyFindUnique.mockResolvedValue({ ...survey, followUps: [{ id: "followup_123" }] });
+      mockPrismaUserFindMany.mockResolvedValue([{ email: "owner@example.com", locale: "en" }]);
+      await processResponsePipelineJob({ ...baseData, event: "responseFinished" }, baseContext);
+    };
+
+    test("counts a follow-up error entry as a failure, though the send returned ok", async () => {
+      mockSendFollowUpsForResponse.mockResolvedValue({
+        ok: true,
+        data: [
+          { followUpId: "a", status: "success" },
+          { followUpId: "b", status: "error", error: "no recipient" },
+        ],
+      });
+
+      await runFinished();
+
+      expect(sinkOutcomes.get("follow_ups")).toBe("failure");
+      expect(sinkOutcomes.get("notification_emails")).toBe("success");
+    });
+
+    test("counts sent follow-ups as a success", async () => {
+      mockSendFollowUpsForResponse.mockResolvedValue({
+        ok: true,
+        data: [{ followUpId: "a", status: "success" }],
+      });
+
+      await runFinished();
+
+      expect(sinkOutcomes.get("follow_ups")).toBe("success");
+    });
+
+    test.each([
+      ["every follow-up was skipped", { ok: true, data: [{ followUpId: "a", status: "skipped" }] }],
+      [
+        "the plan has no follow-ups",
+        { ok: false, error: { code: FollowUpSendError.FOLLOW_UP_NOT_ALLOWED, message: "not allowed" } },
+      ],
+    ])("counts follow-ups as skipped when %s", async (_case, result) => {
+      mockSendFollowUpsForResponse.mockResolvedValue(result);
+
+      await runFinished();
+
+      expect(sinkOutcomes.get("follow_ups")).toBe("skipped");
+    });
+
+    test("counts both email sinks as skipped without SMTP, where sendEmail sends nothing", async () => {
+      smtp.configured = false;
+      mockSendFollowUpsForResponse.mockResolvedValue({
+        ok: true,
+        data: [{ followUpId: "a", status: "success" }],
+      });
+
+      await runFinished();
+
+      expect(sinkOutcomes.get("follow_ups")).toBe("skipped");
+      expect(sinkOutcomes.get("notification_emails")).toBe("skipped");
+    });
+
+    test("counts a follow-up error entry as skipped without SMTP, since no provider was called", async () => {
+      smtp.configured = false;
+      mockSendFollowUpsForResponse.mockResolvedValue({
+        ok: true,
+        data: [{ followUpId: "a", status: "error", error: "no recipient" }],
+      });
+
+      await runFinished();
+
+      expect(sinkOutcomes.get("follow_ups")).toBe("skipped");
+    });
+  });
+
   test("retries the job when the email logo lookup hits database pool exhaustion", async () => {
     mockPrismaUserFindMany.mockResolvedValue([{ id: "a", email: "a@example.com", locale: "en-US" }]);
     emailLogo.get.mockRejectedValue(
@@ -1279,6 +1450,38 @@ describe("processResponsePipelineJob", () => {
     );
   });
 
+  // ENG-3765: each sink talks to its own provider, so one that hangs (until its own deadline) must not
+  // hold the Hub write, follow-ups or alert emails of the same response behind it.
+  test("runs Hub, follow-ups and alert emails while an integration is still in flight", async () => {
+    let releaseIntegrations: (() => void) | undefined;
+    mockGetIntegrations.mockResolvedValue([{ id: "integration_123", type: "airtable" }]);
+    mockHandleIntegrations.mockReturnValue(
+      new Promise<void>((resolve) => {
+        releaseIntegrations = resolve;
+      })
+    );
+    mockPrismaSurveyFindUnique.mockResolvedValue({ ...survey, followUps: [{ id: "followup_123" }] });
+    mockPrismaUserFindMany.mockResolvedValue([{ email: "owner@example.com", locale: "en" }]);
+
+    let settled = false;
+    const job = processResponsePipelineJob({ ...baseData, event: "responseFinished" }, baseContext).then(
+      () => {
+        settled = true;
+      }
+    );
+
+    await vi.waitFor(() => {
+      expect(mockHandleFeedbackSourcePipeline).toHaveBeenCalledTimes(1);
+      expect(mockSendFollowUpsForResponse).toHaveBeenCalledTimes(1);
+      expect(mockSendResponseFinishedEmail).toHaveBeenCalledTimes(1);
+    });
+    expect(settled).toBe(false);
+
+    releaseIntegrations?.();
+    await job;
+    expect(settled).toBe(true);
+  });
+
   test("logs integration failures without failing the responseFinished job", async () => {
     const integrationError = new Error("slack offline");
     mockGetIntegrations.mockResolvedValue([{ id: "integration_123", type: "slack" }]);
@@ -1296,7 +1499,7 @@ describe("processResponsePipelineJob", () => {
 
     expect(mockLoggerError).toHaveBeenCalledWith(
       expect.objectContaining({
-        err: integrationError,
+        err: expect.objectContaining({ errName: "Error" }),
         event: "responseFinished",
         jobId: "job_123",
       }),
@@ -1376,7 +1579,7 @@ describe("processResponsePipelineJob", () => {
 
     expect(mockLoggerError).toHaveBeenCalledWith(
       expect.objectContaining({
-        err: telemetryError,
+        err: expect.objectContaining({ errName: "Error" }),
         event: "responseCreated",
         jobId: "job_123",
       }),
@@ -1406,7 +1609,7 @@ describe("processResponsePipelineJob", () => {
     );
   });
 
-  test("awaits the metering write before finishing responseCreated jobs", async () => {
+  test("awaits the metering write before finishing responseCreated jobs, without holding telemetry behind it", async () => {
     let resolveMetering: (() => void) | undefined;
     const meteringPromise = new Promise<void>((resolve) => {
       resolveMetering = resolve;
@@ -1421,12 +1624,12 @@ describe("processResponsePipelineJob", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(settled).toBe(false);
-    expect(mockSendTelemetryEvents).not.toHaveBeenCalled();
+    expect(mockSendTelemetryEvents).toHaveBeenCalledTimes(1);
 
     resolveMetering?.();
     await jobPromise;
 
-    expect(mockSendTelemetryEvents).toHaveBeenCalledTimes(1);
+    expect(settled).toBe(true);
   });
 
   // ENG-7958: every partial save sends a responseUpdated job, and webhook delivery is its only side effect.

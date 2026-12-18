@@ -55,7 +55,7 @@ export const writeData = async (
   properties: Record<string, unknown>,
   config: TIntegrationNotionConfig
 ) => {
-  await withNotionDeadline((signal) =>
+  const res = await withNotionDeadline((signal) =>
     fetch(`https://api.notion.com/v1/pages`, {
       headers: getHeaders(config),
       method: "POST",
@@ -68,6 +68,8 @@ export const writeData = async (
       signal,
     })
   );
+  // Status only: Notion's error body can echo the response values being written.
+  if (!res.ok) throw new Error(`Notion rejected the page with status ${res.status}`);
 };
 
 const getHeaders = (config: TIntegrationNotionConfig) => {
