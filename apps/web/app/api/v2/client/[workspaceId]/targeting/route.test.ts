@@ -34,12 +34,14 @@ vi.mock("@/lib/constants", async (importOriginal) => ({
   IS_RECAPTCHA_CONFIGURED: false,
   POSTHOG_KEY: "",
 }));
-vi.mock("@/modules/ee/license-check/lib/utils", () => ({ getIsCreativesEnabled: vi.fn(async () => false) }));
+vi.mock("@/modules/ee/license-check/lib/utils", () => ({
+  getIsCreativesEnabled: vi.fn(() => Promise.resolve(false)),
+}));
 vi.mock("@/modules/ee/contacts/lib/contact-directory", () => ({
-  getWorkspaceContactDirectory: vi.fn(async () => null),
+  getWorkspaceContactDirectory: vi.fn(() => Promise.resolve(null)),
 }));
 vi.mock("@/modules/survey/link/lib/respondent-custom-css", () => ({
-  resolveRespondentCustomCss: vi.fn(async () => ({ surveys: new Map(), kits: new Map() })),
+  resolveRespondentCustomCss: vi.fn(() => Promise.resolve({ surveys: new Map(), kits: new Map() })),
 }));
 vi.mock("@/modules/storage/utils", () => ({ resolveStorageUrlsInObject: vi.fn((value: unknown) => value) }));
 
@@ -182,16 +184,14 @@ const serveWorkspace = (
   } = {}
 ) => {
   const surveys = Array.from({ length: surveyCount }, (_, index) => edit(storedSurvey(index)));
-  prisma.workspace.findUnique.mockImplementation((async (args: {
-    select: { surveys: TSurveySelectArgs };
-  }) => {
+  prisma.workspace.findUnique.mockImplementation(((args: { select: { surveys: TSurveySelectArgs } }) => {
     const { orderBy, take, select } = args.select.surveys;
     const ordered = [...surveys].sort((a, b) =>
       orderBy?.createdAt === "desc"
         ? b.createdAt.getTime() - a.createdAt.getTime()
         : a.createdAt.getTime() - b.createdAt.getTime()
     );
-    return {
+    return Promise.resolve({
       id: workspaceId,
       organizationId: "org-1",
       legacyEnvironmentId: null,
@@ -210,7 +210,7 @@ const serveWorkspace = (
       ],
       creatives,
       surveys: ordered.slice(0, take).map((survey) => project(survey, select)),
-    };
+    });
   }) as never);
 };
 
@@ -311,9 +311,8 @@ describe("GET /api/v2/client/[workspaceId]/targeting", () => {
   test("lists a survey a creative opens past the cap, read only from this workspace's live app surveys", async () => {
     vi.mocked(getIsCreativesEnabled).mockResolvedValueOnce(true);
     serveWorkspace(251, { creatives: [feedbackButtonOpening("survey-000")] });
-    prisma.survey.findMany.mockImplementation((async (args: { select: Record<string, unknown> }) => [
-      project(storedSurvey(0), args.select),
-    ]) as never);
+    prisma.survey.findMany.mockImplementation(((args: { select: Record<string, unknown> }) =>
+      Promise.resolve([project(storedSurvey(0), args.select)])) as never);
 
     const body = (await (await callGet()).json()) as TBody;
     const surveys = body.data.data.surveys;

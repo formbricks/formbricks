@@ -76,6 +76,12 @@ export const typescriptOverrides: OxlintOverride[] = [
     rules: { "typescript/prefer-nullish-coalescing": "error" },
   },
   {
+    // App tests outside the separate v3 and internal API rollouts (ENG-8000).
+    files: ["app/**/*.test.{ts,tsx}", "app/**/__tests__/**", "app/**/__mocks__/**"],
+    excludeFiles: ["app/api/v3/**", "app/api/internal/**"],
+    rules: { "typescript/require-await": "error" },
+  },
+  {
     // Enforce require-await in these EE tests while the rest of apps/web still has a backlog (ENG-8002).
     files: ["**/*.test.{ts,tsx}", "**/__tests__/**", "**/__mocks__/**"].map(
       (pattern) =>

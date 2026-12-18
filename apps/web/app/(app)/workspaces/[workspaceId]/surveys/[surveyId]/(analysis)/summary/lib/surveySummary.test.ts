@@ -68,7 +68,7 @@ vi.mock("@/lib/response/service", () => ({
   getResponseCountBySurveyId: vi.fn(),
 }));
 vi.mock("@/modules/ee/contacts/lib/contact-directory", () => ({
-  getWorkspaceContactDirectoryId: vi.fn(async () => "directory-1"),
+  getWorkspaceContactDirectoryId: vi.fn(() => Promise.resolve("directory-1")),
 }));
 vi.mock("@/lib/response/where-clause", () => ({
   buildWhereClause: vi.fn(() => ({})),

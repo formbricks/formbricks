@@ -145,9 +145,9 @@ describe("Tests for deleteResponsesAndDisplaysForSurvey service", () => {
         callOrder.push("delete");
         return Promise.resolve([{ count: 1 }, { count: 0 }]) as never;
       });
-      deleteResponseFileUrls.mockImplementation(async () => {
+      deleteResponseFileUrls.mockImplementation(() => {
         callOrder.push("storage");
-        return { failed: [] };
+        return Promise.resolve({ failed: [] });
       });
 
       await deleteResponsesAndDisplaysForSurvey(surveyId);
