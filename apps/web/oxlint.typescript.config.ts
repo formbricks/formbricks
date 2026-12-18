@@ -76,6 +76,14 @@ export const typescriptOverrides: OxlintOverride[] = [
     rules: { "typescript/prefer-nullish-coalescing": "error" },
   },
   {
+    // Enforce require-await in these EE tests while the rest of apps/web still has a backlog (ENG-8002).
+    files: ["**/*.test.{ts,tsx}", "**/__tests__/**", "**/__mocks__/**"].map(
+      (pattern) =>
+        `modules/ee/{ai-translation,analysis,audit-logs,auth,billing,creatives,dashboard-access}/${pattern}`
+    ),
+    rules: { "typescript/require-await": "error" },
+  },
+  {
     // Returning an `any` from a typed signature hides a wrong shape from every caller (ENG-7873).
     // Tests are enforced separately as each group reaches zero.
     files: ["**/*.{ts,tsx,mts,cts}"],
