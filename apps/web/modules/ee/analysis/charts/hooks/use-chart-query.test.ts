@@ -253,7 +253,7 @@ describe("useChartQuery", () => {
       { initialProps: { feedbackDirectoryId: DIRECTORY_ID } }
     );
 
-    await act(async () => {
+    act(() => {
       void result.current.runQuery(sampleQuery, "bar");
     });
 
@@ -278,7 +278,7 @@ describe("useChartQuery", () => {
     );
   });
 
-  test("stops loading when the data source changes while a request is in flight", async () => {
+  test("stops loading when the data source changes while a request is in flight", () => {
     // The superseded request never settles here: the scope change itself must end the loading state.
     mockPreviewChart.mockReturnValueOnce(new Promise(() => undefined));
 
@@ -288,7 +288,7 @@ describe("useChartQuery", () => {
       { initialProps: { feedbackDirectoryId: DIRECTORY_ID } }
     );
 
-    await act(async () => {
+    act(() => {
       void result.current.runQuery(sampleQuery, "bar");
     });
     expect(result.current.isLoading).toBe(true);
@@ -335,7 +335,7 @@ describe("useChartQuery", () => {
     });
 
     let response: Promise<unknown> = Promise.resolve();
-    await act(async () => {
+    act(() => {
       response = result.current.runQuery(sampleQuery, "bar");
     });
 

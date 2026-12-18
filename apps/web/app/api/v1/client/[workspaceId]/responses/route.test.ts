@@ -1,6 +1,7 @@
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { assert, beforeEach, describe, expect, test, vi } from "vitest";
 import { MAX_INGESTED_VALUE_BYTES } from "@formbricks/types/embedded-data-ingest";
 import { CONTACT_DIRECTORY_MISSING_MESSAGE } from "@/modules/ee/contacts/lib/contact-directory";
+import type { createResponseWithQuotaEvaluation } from "./lib/response";
 import { POST } from "./route";
 
 /**
@@ -15,13 +16,16 @@ import { POST } from "./route";
 const mocks = vi.hoisted(() => ({
   applyIPRateLimit: vi.fn(),
   createQuotaFullObject: vi.fn(),
-  createResponseWithQuotaEvaluation: vi.fn(),
+  createResponseWithQuotaEvaluation: vi.mocked(vi.fn<typeof createResponseWithQuotaEvaluation>(), {
+    partial: true,
+    deep: true,
+  }),
   enforceVerifiedEmailGate: vi.fn(),
   findRecentDuplicateResponse: vi.fn(),
   getContactByUserId: vi.fn(),
   getWorkspaceContactDirectory: vi.fn(),
   getOpenedByCreativeMeta: vi.fn(),
-  formatValidationErrorsForV1Api: vi.fn((errors) => errors),
+  formatValidationErrorsForV1Api: vi.fn(<T>(errors: T) => errors),
   getClientIpFromHeaders: vi.fn(),
   getIsContactsEnabled: vi.fn(),
   getOrganizationIdFromWorkspaceId: vi.fn(),
@@ -449,7 +453,9 @@ describe("POST /api/v1/client/[workspaceId]/responses — country and location",
   test("drops a client country that is not a two-letter code", async () => {
     await postRawBody({ q1: "answer" }, { meta: { country: "Germany" } });
 
-    expect(persistedMeta().country).toBeUndefined();
+    const meta = persistedMeta();
+    assert.isDefined(meta);
+    expect(meta.country).toBeUndefined();
   });
 
   test("drops even an explicit country when the survey anonymizes responses", async () => {

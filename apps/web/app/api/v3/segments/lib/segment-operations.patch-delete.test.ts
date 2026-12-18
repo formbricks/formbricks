@@ -140,8 +140,8 @@ describe("patchV3Segment", () => {
 
   beforeEach(() => {
     runTransaction();
-    vi.mocked(readStoredSegment).mockImplementation(async (_id, _dir, client) =>
-      client ? before : storedSegment
+    vi.mocked(readStoredSegment).mockImplementation((_id, _dir, client) =>
+      Promise.resolve(client ? before : storedSegment)
     );
     vi.mocked(hasUnwritableTargetedSurveys).mockResolvedValue(false);
     vi.mocked(getSurveyIdsTargetedThroughNesting).mockResolvedValue([]);
@@ -354,8 +354,8 @@ describe("patchV3Segment", () => {
   });
 
   test("answers 409 when the locked segment can't be read back", async () => {
-    vi.mocked(readStoredSegment).mockImplementation(async (_id, _dir, client) =>
-      client ? null : storedSegment
+    vi.mocked(readStoredSegment).mockImplementation((_id, _dir, client) =>
+      Promise.resolve(client ? null : storedSegment)
     );
     expect((await call({ title: "Renamed" })).status).toBe(409);
     expect(updateSegment).not.toHaveBeenCalled();

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
+  SIGNUP_EMAIL_DOMAIN_BLOCKED_ERROR_CODE,
   SSO_RECOVERY_LINK_NOT_OPENED_ERROR_CODE,
   SSO_RECOVERY_SECOND_FACTOR_UNAVAILABLE_ERROR_CODE,
 } from "@formbricks/types/errors";
@@ -11,6 +12,10 @@ describe("getOAuthErrorVariant", () => {
     expect(getOAuthErrorVariant(undefined)).toBeNull();
     expect(getOAuthErrorVariant(null)).toBeNull();
     expect(getOAuthErrorVariant("")).toBeNull();
+  });
+
+  test("shows the domain restriction instead of suggesting an invite for a blocked signup", () => {
+    expect(getOAuthErrorVariant(SIGNUP_EMAIL_DOMAIN_BLOCKED_ERROR_CODE)).toBe("signup_domain_blocked");
   });
 
   test.each(["account_not_linked", "OAuthAccountNotLinked"])(

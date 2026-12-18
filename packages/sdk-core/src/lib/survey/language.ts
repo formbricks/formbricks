@@ -26,7 +26,7 @@ export const chooseSurveyLanguage = (
     : resolveSurveyLanguage({
         languages,
         explicitLanguage: visitor.explicit,
-        // Web only: mobile shells pass no preferred languages, so `autoSelectLanguage` does nothing there.
+        // The shell's preferred languages (browser or device), used only when the survey asks for them.
         browserLanguages: autoSelectLanguage ? visitor.browser : [],
         autoSelectLanguage,
         unmatchedExplicitLanguage: "skip",
