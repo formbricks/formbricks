@@ -23,15 +23,27 @@ const stackOverflow = ({
   userAgent?: string;
   url?: string;
   type?: string;
-} = {}): ErrorEvent =>
-  ({
-    exception: { values: [{ type, value: "Maximum call stack size exceeded.", stacktrace: { frames } }] },
-    request: { url, headers: { "User-Agent": userAgent } },
-  }) as ErrorEvent;
+} = {}): ErrorEvent => ({
+  type: undefined,
+  exception: { values: [{ type, value: "Maximum call stack size exceeded.", stacktrace: { frames } }] },
+  request: { url, headers: { "User-Agent": userAgent } },
+});
 
 describe("isChromeIosLinkSurveyStackOverflow", () => {
   test("drops it in Chrome for iOS on a link survey", () => {
     expect(isChromeIosLinkSurveyStackOverflow(stackOverflow())).toBe(true);
+  });
+
+  test("drops it on a link survey under a base path", () => {
+    const basePathFrame = (fn: string) => ({
+      filename: "app:///base/s/cmtubxj5k0co901w847smo1bv",
+      function: fn,
+    });
+    const event = stackOverflow({
+      url: "https://host.example/base/s/cmtubxj5k0co901w847smo1bv",
+      frames: [basePathFrame("Ck"), basePathFrame("Ak")],
+    });
+    expect(isChromeIosLinkSurveyStackOverflow(event)).toBe(true);
   });
 
   test("drops it in the Google app on iOS", () => {

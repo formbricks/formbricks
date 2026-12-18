@@ -5,7 +5,8 @@ const STACK_OVERFLOW = "Maximum call stack size exceeded";
 /** Chrome for iOS (`CriOS/`) and the Google app (`GSA/`), which share Chrome for iOS's page scripts. */
 const CHROME_IOS_USER_AGENT = /\b(?:CriOS|GSA)\//;
 
-const LINK_SURVEY_PATH = /^\/s\/[^/]+$/;
+// Leading segments allow a self-hosted BASE_PATH, e.g. /base/s/<surveyId>.
+const LINK_SURVEY_PATH = /^(?:\/[^/]+)*\/s\/[^/]+$/;
 
 /** A frame's path: `app:///s/abc` and `https://host/s/abc?x=1` both give `/s/abc`. */
 const toPath = (filename: string): string =>
