@@ -15,7 +15,7 @@ const filter = (id: string, operator: TDashboardFilter["operator"]): TDashboardF
   operator,
   label: "Seats",
 });
-const datasetIds = vi.fn(async () => ["ds_a"]);
+const datasetIds = vi.fn(() => Promise.resolve(["ds_a"]));
 const refuse = (filters: TDashboardFilter[]) =>
   refuseNonNumericComparisons(filters, { workspaceId: "ws_1", datasetIds, requestId: "req" });
 

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { getDashboard, getDashboardChartData, listDashboardFilterValues } from "./dashboard-reads";
 
 const stubRead = (data: unknown) => {
-  const fetchMock = vi.fn(async (_url: string) => Response.json({ data }));
+  const fetchMock = vi.fn((_url: string) => Promise.resolve(Response.json({ data })));
   vi.stubGlobal("fetch", fetchMock);
   return () => new URL(fetchMock.mock.calls[0][0], "https://example.test");
 };

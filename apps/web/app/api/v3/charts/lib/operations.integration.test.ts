@@ -20,13 +20,13 @@ import { ZV3ChartCreateBody, ZV3ChartListQuery, ZV3ChartUpdateBody } from "./sch
 const entitlement = vi.hoisted(() => ({ dashboards: true }));
 vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/license-check/lib/utils")>()),
-  getIsDashboardsEnabled: vi.fn(async () => entitlement.dashboards),
+  getIsDashboardsEnabled: vi.fn(() => Promise.resolve(entitlement.dashboards)),
 }));
 
 const upgrade = vi.hoisted(() => ({ finished: true }));
 vi.mock("@/lib/upgrade/compatibility", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/upgrade/compatibility")>()),
-  isNewReleaseWorkEnabled: vi.fn(async () => upgrade.finished),
+  isNewReleaseWorkEnabled: vi.fn(() => Promise.resolve(upgrade.finished)),
 }));
 
 let fixture: TDashboardsFixture;

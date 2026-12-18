@@ -202,7 +202,7 @@ describe("who reaches a kit", () => {
   });
 
   test("a member of the kit's organization who can't manage kits gets 403", async () => {
-    vi.mocked(can).mockImplementation(async (_actor, action) => action === "organization.read");
+    vi.mocked(can).mockImplementation((_actor, action) => Promise.resolve(action === "organization.read"));
 
     const response = await getV3BrandKit({ ...base, authentication: session, brandKitId });
 
@@ -214,7 +214,9 @@ describe("who reaches a kit", () => {
   });
 
   test("an API key reads kits with Access Control read", async () => {
-    vi.mocked(can).mockImplementation(async (_actor, action) => action === "organization.read_access");
+    vi.mocked(can).mockImplementation((_actor, action) =>
+      Promise.resolve(action === "organization.read_access")
+    );
 
     const read = await getV3BrandKit({ ...base, authentication: apiKey, brandKitId });
 
@@ -222,7 +224,9 @@ describe("who reaches a kit", () => {
   });
 
   test("an API key without Access Control write can't change a kit", async () => {
-    vi.mocked(can).mockImplementation(async (_actor, action) => action === "organization.read_access");
+    vi.mocked(can).mockImplementation((_actor, action) =>
+      Promise.resolve(action === "organization.read_access")
+    );
 
     const response = await patchV3BrandKit({
       ...base,

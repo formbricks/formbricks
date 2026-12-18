@@ -16,11 +16,11 @@ const popupId = "clpu1234567890123456789012";
 const withLinkedCreatives = (count: number) => {
   let linked = Array.from({ length: count }, (_, index) => ({ id: `creative-${index}`, name: `C ${index}` }));
   const creative = {
-    findMany: vi.fn(async ({ take }: { take: number }) => linked.slice(0, take)),
-    updateMany: vi.fn(async ({ where }: { where: { id: { in: string[] } } }) => {
+    findMany: vi.fn(({ take }: { take: number }) => Promise.resolve(linked.slice(0, take))),
+    updateMany: vi.fn(({ where }: { where: { id: { in: string[] } } }) => {
       const unlinkedIds = new Set(where.id.in);
       linked = linked.filter(({ id }) => !unlinkedIds.has(id));
-      return { count: where.id.in.length };
+      return Promise.resolve({ count: where.id.in.length });
     }),
   };
   return { creative } as unknown as Parameters<typeof unlinkSurveyCreatives>[0];

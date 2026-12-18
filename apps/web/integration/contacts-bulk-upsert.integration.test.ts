@@ -8,7 +8,7 @@ import { waitForBlockOn } from "@/integration/postgres-locks";
 import { resetDb } from "@/integration/reset-db";
 import { upsertBulkContacts } from "@/modules/ee/contacts/api/v2/management/contacts/bulk/lib/contact";
 import { upsertDirectoryContactsBulk } from "@/modules/ee/contacts/lib/directory-contact-bulk-upsert";
-import type { TContactBulkUploadContact } from "@/modules/ee/contacts/types/contact";
+import type { TContactBulkUploadContact } from "@/modules/ee/contacts/types/contact-api-requests";
 
 /**
  * Bulk contact upload against real Postgres (ENG-3549, ENG-7494).
@@ -80,6 +80,35 @@ beforeEach(async () => {
 });
 
 describe("upsertBulkContacts (real Postgres)", () => {
+  test("matches a legacy userId and writes only the changed plan", async () => {
+    const { workspaceId, directory } = await seedWorkspace("Legacy", "userId");
+    const userId = "x".repeat(501);
+    const { id } = await seedContact(directory.id, workspaceId, { userId, plan: "free" }, new Date());
+    const identity = () =>
+      prisma.contactAttribute.findFirstOrThrow({ where: { contactId: id, attributeKey: { key: "userId" } } });
+    const before = await identity();
+
+    const result = await upsertBulkContacts([contact({ userId, plan: "paid" })], workspaceId, directory);
+
+    expect(result.ok).toBe(true);
+    expect(await identity()).toEqual(before);
+    expect(await attributeValue(id, "plan")).toBe("paid");
+  });
+
+  test("refuses a new overlong userId before applying any row", async () => {
+    const { workspaceId, directory } = await seedWorkspace("New", "userId");
+    const rows = [contact({ userId: "first" }), contact({ userId: "x".repeat(501) })];
+
+    expect(await upsertBulkContacts(rows, workspaceId, directory)).toMatchObject({
+      ok: false,
+      error: {
+        type: "bad_request",
+        details: [{ issue: "userId must be at most 500 characters for contact at index 1" }],
+      },
+    });
+    expect(await prisma.contact.count({ where: { directoryId: directory.id } })).toBe(0);
+  });
+
   test("creates a new attribute key and renames an existing one, scoped to the directory", async () => {
     const { workspaceId, directory } = await seedWorkspace("Upload");
     const other = await seedWorkspace("Other");

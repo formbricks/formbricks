@@ -169,6 +169,14 @@ test.describe("Dashboard Viewer access", () => {
 
     // The viewer lands on the dashboard list, so read it there.
     await viewer.login({ openApp: true });
+    // The list can walk past empty pages. Wait for a row or a final empty/error state before checking access.
+    await page
+      .locator(`a[href^="/workspaces/${setup.workspaceId}/dashboards/"]`)
+      .or(page.getByText("No dashboards yet", { exact: true }))
+      .or(page.getByRole("button", { name: "Retry", exact: true }))
+      .first()
+      .waitFor();
+
     // A row's link also reads out its chart count, creator and dates, so find it by the name's title.
     const dashboardLink = (name: string) =>
       page.getByRole("link").filter({ has: page.getByTitle(name, { exact: true }) });

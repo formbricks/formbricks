@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { TFilterProperty } from "./types";
 import { MAX_LABEL_SEARCH_LENGTH, collectValueLabels, valuesToLabel, valuesToSearch } from "./value-labels";
 
-const loadOptions = async () => ({ options: [], hasMore: false });
+const loadOptions = () => Promise.resolve({ options: [], hasMore: false });
 const option: TFilterProperty = {
   id: "FeedbackRecords.valueId",
   label: "Value (Option)",

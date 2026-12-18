@@ -27,7 +27,7 @@ vi.mock("./lib/contact", () => ({ createContact: mocks.createContact }));
 
 const workspaceId = "clworkspace0000000000000a";
 
-const callPost = (attributes: Record<string, string>) => {
+const callPost = (attributes: Record<string, string>, bodyWorkspaceId: string | null = workspaceId) => {
   mocks.authenticatedApiClient.mockImplementation(
     async ({ handler }: Parameters<typeof authenticatedApiClient>[0]) =>
       await handler({
@@ -40,7 +40,7 @@ const callPost = (attributes: Record<string, string>) => {
           workspacePermissions: [],
           organizationAccess: { accessControl: { read: true, write: true } },
         },
-        parsedInput: { body: { workspaceId, attributes } },
+        parsedInput: { body: { workspaceId: bodyWorkspaceId, attributes } },
       })
   );
   return POST(new Request("http://localhost/api/v2/management/contacts", { method: "POST" }) as never);
@@ -65,6 +65,21 @@ describe("POST /management/contacts", () => {
           "A contact directory needs to be set up for this workspace before contacts are available. Ask an organization owner or manager to assign one.",
       },
     });
+    expect(mocks.createContact).not.toHaveBeenCalled();
+  });
+
+  test("rejects a missing workspaceId before checking authorization", async () => {
+    const response = await callPost({ email: "a@example.com" }, null);
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      error: {
+        code: 400,
+        message: "Bad Request",
+        details: [{ field: "workspaceId", issue: "workspaceId must be provided" }],
+      },
+    });
+    expect(mocks.can).not.toHaveBeenCalled();
     expect(mocks.createContact).not.toHaveBeenCalled();
   });
 

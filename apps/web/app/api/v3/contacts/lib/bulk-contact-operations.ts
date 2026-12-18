@@ -3,6 +3,7 @@ import { logger } from "@formbricks/logger";
 import type { TV3ContactDirectoryContents } from "@/app/api/v3/lib/contact-directory-contents";
 import {
   type InvalidParam,
+  problemBadRequest,
   problemForbidden,
   problemUnprocessableContent,
   successResponse,
@@ -18,7 +19,7 @@ import {
   findBulkContactRowsRefusal,
   upsertDirectoryContactsBulk,
 } from "@/modules/ee/contacts/lib/directory-contact-bulk-upsert";
-import { getContactIdentityValueIssue } from "@/modules/ee/contacts/types/contact";
+import { getContactIdentityValueIssue } from "@/modules/ee/contacts/types/contact-api-requests";
 import {
   type TV3ContactOperationContext,
   authorizeV3ContactWrite as authorize,
@@ -85,6 +86,8 @@ const firstRowOf = (rows: TBulkContactRow[], key: string): number =>
 /** A refusal of the whole batch by the directory's state, as this API answers it. */
 const bulkRefusalParams = (refusal: TBulkContactRefusal, rows: TBulkContactRow[]): InvalidParam[] => {
   switch (refusal.reason) {
+    case "identity_too_long":
+      return [{ name: rowParam(refusal.index, refusal.key), reason: refusal.message }];
     case "invalid_new_keys":
       return refusal.keys.map((key) => ({
         name: rowParam(firstRowOf(rows, key), key),
@@ -157,7 +160,7 @@ const auditedContacts = (
  * `PUT /api/v3/contact-directories/{contactDirectoryId}/contacts/bulk`: create or update up to
  * `V3_CONTACTS_BULK_MAX_ROWS` contacts in one transaction, matched as the v2 bulk upload matches them
  * (the shared `upsertDirectoryContactsBulk`), creating missing keys named after themselves, and report
- * each row. A batch the rows can't all pass answers 422 and writes nothing: too many rows, a missing or
+ * each row. A new or changed overlong identity answers 400. These other batch errors answer 422: too many rows, a missing or
  * invalid matching key, a value repeated across rows, then (in the write's transaction) a bad new key,
  * a mistyped value or the directory's key cap. Charged once to the per-workspace write budget. Audited
  * once (`bulkCreated` on the contact directory), before and after, as a single update is: the ids of the
@@ -231,7 +234,12 @@ export async function bulkUpsertV3Contacts({
         return problemForbidden(requestId, undefined, instance);
       throw error;
     }
-    if (!result.ok) return invalidContact(requestId, instance, bulkRefusalParams(result.refusal, rows));
+    if (!result.ok) {
+      const params = bulkRefusalParams(result.refusal, rows);
+      return result.refusal.reason === "identity_too_long"
+        ? problemBadRequest(requestId, "Invalid request body", { instance, invalid_params: params })
+        : invalidContact(requestId, instance, params);
+    }
 
     const resultRows = result.rows.map((outcome, index) => toResultRow(outcome, index));
     const idsOf = (status: TBulkContactRowOutcome["status"]) =>

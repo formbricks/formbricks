@@ -1,8 +1,9 @@
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { assert, beforeEach, describe, expect, test, vi } from "vitest";
 import { zCreativeResource, zCreativeStats, zPausedCreatives } from "@formbricks/api-v3-schemas";
 import { StorageErrorCode } from "@formbricks/storage";
 import { queueV3AuditLog, skipV3AuditLog } from "@/app/api/v3/lib/audit";
 import { requireV3WorkspaceAccess } from "@/app/api/v3/lib/auth";
+import { readJson } from "@/app/api/v3/lib/test-utils";
 import type { TV3AuditLog, TV3Authentication } from "@/app/api/v3/lib/types";
 import { BrandKitNotUsableError } from "@/modules/brand-kits/lib/kit-errors";
 import { assertBrandKitUsable } from "@/modules/brand-kits/lib/kit-use-check";
@@ -159,42 +160,41 @@ const withRelations = (record: TCreativeRecord): TCreativeRecord => {
   return { ...record, survey: null, popup };
 };
 
+function readStoredCreative(id: string, workspaceId: string) {
+  const record = store.get(id);
+  return Promise.resolve(record && record.workspaceId === workspaceId ? withRelations(record) : null);
+}
+
 vi.mock("@/modules/ee/creatives/lib/repository", () => ({
-  findCreativeWorkspaceId: vi.fn(async (id: string) => store.get(id)?.workspaceId ?? null),
-  findCreativeRecord: vi.fn(async (id: string, workspaceId: string) => {
-    const record = store.get(id);
-    return record && record.workspaceId === workspaceId ? withRelations(record) : null;
-  }),
+  findCreativeWorkspaceId: vi.fn((id: string) => Promise.resolve(store.get(id)?.workspaceId ?? null)),
+  findCreativeRecord: vi.fn(readStoredCreative),
   // The fake has no locks: the row read "under the lock" is simply what is stored when the write runs.
-  lockCreativeRecord: vi.fn(async (_tx: unknown, id: string, workspaceId: string) => {
-    const record = store.get(id);
-    return record && record.workspaceId === workspaceId ? withRelations(record) : null;
-  }),
-  findCreativeRecordsPage: vi.fn(async () => []),
+  lockCreativeRecord: vi.fn((_tx: unknown, id: string, workspaceId: string) =>
+    readStoredCreative(id, workspaceId)
+  ),
+  findCreativeRecordsPage: vi.fn(() => Promise.resolve([])),
   runInCreativeTransaction: vi.fn(async (fn: (tx: unknown) => Promise<unknown>) => fn({})),
-  lockDestinationSurvey: vi.fn(async (_tx: unknown, surveyId: string, workspaceId: string) => {
+  lockDestinationSurvey: vi.fn((_tx: unknown, surveyId: string, workspaceId: string) => {
     const survey = SURVEYS.get(surveyId);
-    if (survey?.workspaceId !== workspaceId) return null;
+    if (survey?.workspaceId !== workspaceId) return Promise.resolve(null);
     const { workspaceId: _workspaceId, ...facts } = survey;
-    return facts;
+    return Promise.resolve(facts);
   }),
-  findWorkspaceActionClassIds: vi.fn(async (_tx: unknown, _workspaceId: string, ids: string[]) =>
-    ids.filter((id) => ACTION_CLASS_IDS.has(id))
+  findWorkspaceActionClassIds: vi.fn((_tx: unknown, _workspaceId: string, ids: string[]) =>
+    Promise.resolve(ids.filter((id) => ACTION_CLASS_IDS.has(id)))
   ),
   ensureCreativeLanguages: vi.fn(
-    async (
-      _tx: unknown,
-      _workspaceId: string,
-      languages: { code: string; default: boolean; enabled: boolean }[]
-    ) =>
-      languages.map(({ code, default: isDefault, enabled }) => ({
-        languageId: `lang_${code}`,
-        default: isDefault,
-        enabled,
-      }))
+    (_tx: unknown, _workspaceId: string, languages: { code: string; default: boolean; enabled: boolean }[]) =>
+      Promise.resolve(
+        languages.map(({ code, default: isDefault, enabled }) => ({
+          languageId: `lang_${code}`,
+          default: isDefault,
+          enabled,
+        }))
+      )
   ),
   insertCreativeRecord: vi.fn(
-    async (
+    (
       _tx: unknown,
       input: {
         workspaceId: string;
@@ -220,38 +220,36 @@ vi.mock("@/modules/ee/creatives/lib/repository", () => ({
         popup: null,
       };
       store.set(record.id, record);
-      return withRelations(record);
+      return Promise.resolve(withRelations(record));
     }
   ),
-  replaceCreativeRecord: vi.fn(
-    async (_tx: unknown, id: string, workspaceId: string, data: TCreativeWriteData) => {
-      const current = store.get(id);
-      if (current?.workspaceId !== workspaceId) throw new Error("not found");
-      const record = {
-        ...current,
-        ...data.row,
-        showConditions: data.row.showConditions ?? null,
-        updatedAt: new Date(),
-        ...(data.actionClassIds && {
-          triggers: data.actionClassIds.map((actionClassId) => ({ actionClassId })),
-        }),
-        ...(data.languages && { languages: toLanguages(data.languages) }),
-      } as TCreativeRecord;
-      store.set(id, record);
-      return withRelations(record);
-    }
-  ),
+  replaceCreativeRecord: vi.fn((_tx: unknown, id: string, workspaceId: string, data: TCreativeWriteData) => {
+    const current = store.get(id);
+    if (current?.workspaceId !== workspaceId) return Promise.reject(new Error("not found"));
+    const record = {
+      ...current,
+      ...data.row,
+      showConditions: data.row.showConditions ?? null,
+      updatedAt: new Date(),
+      ...(data.actionClassIds && {
+        triggers: data.actionClassIds.map((actionClassId) => ({ actionClassId })),
+      }),
+      ...(data.languages && { languages: toLanguages(data.languages) }),
+    } as TCreativeRecord;
+    store.set(id, record);
+    return Promise.resolve(withRelations(record));
+  }),
   updateCreativeLifecycleColumns: vi.fn(
-    async (_tx: unknown, id: string, workspaceId: string, columns: Partial<TCreativeRecord>) => {
+    (_tx: unknown, id: string, workspaceId: string, columns: Partial<TCreativeRecord>) => {
       const current = store.get(id);
-      if (current?.workspaceId !== workspaceId) throw new Error("not found");
+      if (current?.workspaceId !== workspaceId) return Promise.reject(new Error("not found"));
       const record = { ...current, ...columns, updatedAt: new Date() } as TCreativeRecord;
       store.set(id, record);
-      return withRelations(record);
+      return Promise.resolve(withRelations(record));
     }
   ),
   // The selection itself is the database's; `repository.integration.test.ts` proves it against Postgres.
-  pauseSurveyCreativeRecords: vi.fn(async (_tx: unknown, surveyId: string, workspaceId: string) => {
+  pauseSurveyCreativeRecords: vi.fn((_tx: unknown, surveyId: string, workspaceId: string) => {
     const paused = [...store.values()].filter(
       (record) =>
         record.surveyId === surveyId &&
@@ -262,20 +260,23 @@ vi.mock("@/modules/ee/creatives/lib/repository", () => ({
     for (const record of paused) {
       store.set(record.id, { ...record, status: "paused", updatedAt: new Date() });
     }
-    return paused.map(({ id }) => id);
+    return Promise.resolve(paused.map(({ id }) => id));
   }),
-  deleteCreativeRecord: vi.fn(async (id: string) => {
+  deleteCreativeRecord: vi.fn((id: string) => {
     store.delete(id);
+    return Promise.resolve();
   }),
-  lockDestinationPopup: vi.fn(async (_tx: unknown, popupId: string, workspaceId: string) => {
+  lockDestinationPopup: vi.fn((_tx: unknown, popupId: string, workspaceId: string) => {
     const record = store.get(popupId);
-    return record?.workspaceId === workspaceId
-      ? { id: record.id, type: record.type, archivedAt: record.archivedAt }
-      : null;
+    return Promise.resolve(
+      record?.workspaceId === workspaceId
+        ? { id: record.id, type: record.type, archivedAt: record.archivedAt }
+        : null
+    );
   }),
-  findWorkspaceDefaultBrandKitId: vi.fn(async () => DEFAULT_KIT_ID),
-  lockPopupForDelete: vi.fn(
-    async (_tx: unknown, id: string, workspaceId: string) => store.get(id)?.workspaceId === workspaceId
+  findWorkspaceDefaultBrandKitId: vi.fn(() => Promise.resolve(DEFAULT_KIT_ID)),
+  lockPopupForDelete: vi.fn((_tx: unknown, id: string, workspaceId: string) =>
+    Promise.resolve(store.get(id)?.workspaceId === workspaceId)
   ),
 }));
 
@@ -283,28 +284,30 @@ vi.mock("@/modules/ee/creatives/lib/repository", () => ({
 // real queries behind `deleteCreative` against PostgreSQL.
 vi.mock("@/modules/ee/creatives/lib/linked-creatives", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/creatives/lib/linked-creatives")>()),
-  findPopupOpeners: vi.fn(async (_tx: unknown, { popupId }: { popupId: string }) =>
-    [...store.values()]
-      .filter((record) => record.popupId === popupId && record.archivedAt === null)
-      .map(({ id, name }) => ({ id, name }))
+  findPopupOpeners: vi.fn((_tx: unknown, { popupId }: { popupId: string }) =>
+    Promise.resolve(
+      [...store.values()]
+        .filter((record) => record.popupId === popupId && record.archivedAt === null)
+        .map(({ id, name }) => ({ id, name }))
+    )
   ),
-  unlinkArchivedPopupOpeners: vi.fn(async (_tx: unknown, { popupId }: { popupId: string }) => {
+  unlinkArchivedPopupOpeners: vi.fn((_tx: unknown, { popupId }: { popupId: string }) => {
     const unlinked = [...store.values()].filter(
       (record) => record.popupId === popupId && record.archivedAt !== null
     );
     for (const record of unlinked) store.set(record.id, { ...record, popupId: null });
-    return unlinked.map(({ id, name }) => ({ id, name }));
+    return Promise.resolve(unlinked.map(({ id, name }) => ({ id, name })));
   }),
 }));
 
 // Kits usable in the workspace: the Workspace default and one more; any other is of another organization.
 vi.mock("@/modules/brand-kits/lib/kit-use", () => ({
-  lockBrandKitsForUse: vi.fn(async (_tx: unknown, { brandKitIds }: { brandKitIds: string[] }) => {
+  lockBrandKitsForUse: vi.fn((_tx: unknown, { brandKitIds }: { brandKitIds: string[] }) => {
     const verdict = (id: string) => {
       if (id === DEFAULT_KIT_ID || id === OTHER_KIT_ID) return "usable";
       return id === UNAVAILABLE_KIT_ID ? "not_available" : "not_found";
     };
-    return new Map(brandKitIds.map((id) => [id, verdict(id)]));
+    return Promise.resolve(new Map(brandKitIds.map((id) => [id, verdict(id)])));
   }),
 }));
 // The authorization half of a kit's use (SpiceDB); `kit-use-check.test.ts` covers it. Usable unless a test says not.
@@ -315,9 +318,9 @@ const storedFileBytes = new Map<string, Uint8Array>();
 const PNG_HEAD = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d]);
 const GIF_HEAD = new TextEncoder().encode("GIF89a\u0001\u0000\u0001\u0000\u0080\u0000");
 vi.mock("@/modules/storage/service", () => ({
-  getFileStreamForDownload: vi.fn(async (fileName: string) => {
+  getFileStreamForDownload: vi.fn((fileName: string) => {
     const bytes = storedFileBytes.get(fileName) ?? (fileName.endsWith(".gif") ? GIF_HEAD : PNG_HEAD);
-    return {
+    return Promise.resolve({
       ok: true,
       data: {
         body: new ReadableStream<Uint8Array>({
@@ -329,7 +332,7 @@ vi.mock("@/modules/storage/service", () => ({
         contentType: "application/octet-stream",
         contentLength: bytes.length,
       },
-    };
+    });
   }),
 }));
 vi.mock("@/modules/ee/creatives/lib/popup-uploads", async (importOriginal) => ({
@@ -344,29 +347,28 @@ const storedDeviceCounts: TStoredDeviceCount[] = [];
 const storedPageCounts: TStoredPageCount[] = [];
 
 vi.mock("@/modules/ee/creatives/lib/stats-repository", () => ({
-  findCreativeDayDeviceCounts: vi.fn(
-    async (creativeId: string, _workspaceId: string, from: string, to: string) =>
+  findCreativeDayDeviceCounts: vi.fn((creativeId: string, _workspaceId: string, from: string, to: string) =>
+    Promise.resolve(
       storedDeviceCounts
         .filter((row) => row.creativeId === creativeId && row.date >= from && row.date <= to)
         .map(({ creativeId: _creativeId, ...row }) => row)
+    )
   ),
   // Sums each page over the range. The real query also folds everything past `limit` into `(other)`,
   // which the integration test proves against Postgres; these tests stay under the limit.
-  findCreativePageCounts: vi.fn(
-    async (creativeId: string, _workspaceId: string, from: string, to: string) => {
-      const byPage = new Map<string, TCreativePageCount>();
-      for (const row of storedPageCounts) {
-        if (row.creativeId !== creativeId || row.date < from || row.date > to) continue;
-        const sum = byPage.get(row.page) ?? { page: row.page, impressions: 0, clicks: 0 };
-        byPage.set(row.page, {
-          page: row.page,
-          impressions: sum.impressions + row.impressions,
-          clicks: sum.clicks + row.clicks,
-        });
-      }
-      return [...byPage.values()];
+  findCreativePageCounts: vi.fn((creativeId: string, _workspaceId: string, from: string, to: string) => {
+    const byPage = new Map<string, TCreativePageCount>();
+    for (const row of storedPageCounts) {
+      if (row.creativeId !== creativeId || row.date < from || row.date > to) continue;
+      const sum = byPage.get(row.page) ?? { page: row.page, impressions: 0, clicks: 0 };
+      byPage.set(row.page, {
+        page: row.page,
+        impressions: sum.impressions + row.impressions,
+        clicks: sum.clicks + row.clicks,
+      });
     }
-  ),
+    return Promise.resolve([...byPage.values()]);
+  }),
 }));
 
 const API_KEY: TV3Authentication = {
@@ -381,10 +383,23 @@ const SESSION: TV3Authentication = { user: { id: USER_ID }, expires: "2099-01-01
 const base = { authentication: API_KEY, requestId: "req_1", instance: "/api/v3/creatives" };
 
 const grantAccess = () =>
-  vi.mocked(requireV3WorkspaceAccess).mockImplementation(async (_auth, workspaceId) => ({
-    workspaceId,
-    organizationId: ORGANIZATION_ID,
-  }));
+  vi.mocked(requireV3WorkspaceAccess).mockImplementation((_auth, workspaceId) =>
+    Promise.resolve({
+      workspaceId,
+      organizationId: ORGANIZATION_ID,
+    })
+  );
+
+const grantReadOnlyAccess = () =>
+  vi
+    .mocked(requireV3WorkspaceAccess)
+    .mockImplementation((_auth, _workspaceId, permission) =>
+      Promise.resolve(
+        permission === "read"
+          ? { workspaceId: WORKSPACE_ID, organizationId: ORGANIZATION_ID }
+          : Response.json({ code: "forbidden" }, { status: 403 })
+      )
+    );
 
 const feedbackButton = (overrides: Record<string, unknown> = {}): TV3CreateCreativeBody =>
   ZV3CreateCreativeBody.parse({
@@ -412,18 +427,31 @@ const banner = (overrides: Record<string, unknown> = {}): TV3CreateCreativeBody 
 
 const patch = (body: Record<string, unknown>): TV3PatchCreativeBody => ZV3PatchCreativeBody.parse(body);
 
-const readBody = async (response: Response) => response.json();
+const readCreative = async (response: Response) => zCreativeResource.parse((await readJson(response)).data);
 
-const invalidParamNames = async (response: Response): Promise<string[]> =>
-  ((await readBody(response)).invalid_params as { name: string }[]).map(({ name }) => name);
+const invalidParamNames = async (response: Response) => {
+  const { invalid_params: params } = await readJson(response);
+  assert.isDefined(params);
+  return params.map(({ name }) => name);
+};
+
+const firstInvalidParam = async (response: Response) => {
+  const { invalid_params: params } = await readJson(response);
+  assert.isDefined(params);
+  return params[0];
+};
+
+/** Narrows a creative resource to a Pop-up, so a test can read its Sections. */
+const asPopup = (creative: Awaited<ReturnType<typeof readCreative>>) => {
+  if (creative.type !== "popup") throw new Error(`Expected a Pop-up, got ${creative.type}`);
+  return creative;
+};
 
 /** Creates a creative through the operation and returns its resource, checked against the contract. */
 const created = async (body: TV3CreateCreativeBody) => {
   const response = await createV3Creative({ ...base, body });
   expect(response.status).toBe(201);
-  const { data } = await readBody(response);
-  expect(zCreativeResource.safeParse(data).error?.issues ?? []).toEqual([]);
-  return data;
+  return readCreative(response);
 };
 
 const hoursFromNow = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
@@ -441,7 +469,7 @@ beforeEach(() => {
 describe("createV3Creative", () => {
   test("creates a draft feedback button with the default styling, opening its app survey as a popup", async () => {
     const response = await createV3Creative({ ...base, body: feedbackButton() });
-    const { data } = await readBody(response);
+    const data = await readCreative(response);
 
     expect(response.status).toBe(201);
     expect(response.headers.get("Location")).toBe(`/api/v3/creatives/${data.id}`);
@@ -465,7 +493,7 @@ describe("createV3Creative", () => {
   test("records the signed-in user as the creator", async () => {
     const response = await createV3Creative({ ...base, authentication: SESSION, body: feedbackButton() });
 
-    expect((await readBody(response)).data.creator).toEqual({ name: "Jane Doe" });
+    expect((await readCreative(response)).creator).toEqual({ name: "Jane Doe" });
   });
 
   test("publishes straight away when a status is given, stamping publishedAt", async () => {
@@ -484,7 +512,7 @@ describe("createV3Creative", () => {
       feedbackButton({ destination: { type: "link", url: "https://example.com/help" } })
     );
 
-    expect(survey.destination.opensAs).toBe("newTab");
+    expect(survey.destination).toMatchObject({ type: "survey", opensAs: "newTab" });
     expect(link.destination).toEqual({ type: "link", url: "https://example.com/help", opensAs: "newTab" });
   });
 
@@ -515,7 +543,7 @@ describe("createV3Creative", () => {
       ...base,
       body: feedbackButton({ destination: { type: "survey", surveyId } }),
     });
-    const body = await readBody(response);
+    const body = await readJson(response);
 
     expect(response.status).toBe(422);
     expect(body.invalid_params).toEqual([
@@ -551,10 +579,7 @@ describe("createV3Creative", () => {
       })
     );
 
-    expect((data.warnings as { code: string }[]).map(({ code }) => code)).toEqual([
-      "destinationMissing",
-      "actionMissing",
-    ]);
+    expect(data.warnings.map(({ code }) => code)).toEqual(["destinationMissing", "actionMissing"]);
   });
 
   test("texts must hold the default language and only declared ones", async () => {
@@ -566,7 +591,7 @@ describe("createV3Creative", () => {
         content: { label: { "en-US": "Feedback", "fr-FR": "Avis" }, icon: null },
       }),
     });
-    const { invalid_params: invalidParams } = await readBody(response);
+    const { invalid_params: invalidParams } = await readJson(response);
 
     expect(response.status).toBe(422);
     expect(invalidParams).toEqual([
@@ -754,7 +779,7 @@ describe("getV3Creative", () => {
     const response = await getV3Creative({ ...base, creativeId: id });
 
     expect(response.status).toBe(200);
-    expect((await readBody(response)).data.id).toBe(id);
+    expect((await readCreative(response)).id).toBe(id);
     expect(requireV3WorkspaceAccess).toHaveBeenCalledWith(
       API_KEY,
       WORKSPACE_ID,
@@ -805,7 +830,7 @@ describe("patchV3Creative", () => {
         },
       }),
     });
-    const { data } = await readBody(response);
+    const data = await readCreative(response);
 
     expect(response.status).toBe(200);
     expect(data.name).toBe("Renamed");
@@ -824,7 +849,7 @@ describe("patchV3Creative", () => {
   test("changes Use browser language by default only when it is sent", async () => {
     const { id } = await created(feedbackButton({ autoSelectLanguage: true }));
     const patchAndRead = async (body: Record<string, unknown>) =>
-      (await readBody(await patchV3Creative({ ...base, creativeId: id, body: patch(body) }))).data;
+      readCreative(await patchV3Creative({ ...base, creativeId: id, body: patch(body) }));
 
     expect((await patchAndRead({ name: "Renamed" })).autoSelectLanguage).toBe(true);
     expect((await patchAndRead({ autoSelectLanguage: false })).autoSelectLanguage).toBe(false);
@@ -869,7 +894,7 @@ describe("patchV3Creative", () => {
     const statusAfter = async (status: string) => {
       const response = await patchV3Creative({ ...base, creativeId: id, body: patch({ status }) });
       expect(response.status).toBe(200);
-      return (await readBody(response)).data;
+      return readCreative(response);
     };
 
     const published = await statusAfter("inProgress");
@@ -976,7 +1001,7 @@ describe("patchV3Creative", () => {
     expect(relink.status).toBe(422);
     expect(await invalidParamNames(relink)).toEqual(["destination.surveyId"]);
     expect(rename.status).toBe(200);
-    expect((await readBody(rename)).data.warnings).toEqual([
+    expect((await readCreative(rename)).warnings).toEqual([
       expect.objectContaining({ code: "destinationNotAllowed" }),
     ]);
   });
@@ -997,17 +1022,13 @@ describe("patchV3Creative", () => {
     const response = await patchV3Creative({ ...base, creativeId: original.id, body: patch({}) });
 
     expect(response.status).toBe(200);
-    expect((await readBody(response)).data.updatedAt).toBe(original.updatedAt);
+    expect((await readCreative(response)).updatedAt).toBe(original.updatedAt);
     expect(replaceCreativeRecord).not.toHaveBeenCalled();
   });
 
   test("needs read/write access", async () => {
     const { id } = await created(feedbackButton());
-    vi.mocked(requireV3WorkspaceAccess).mockImplementation(async (_auth, _workspaceId, permission) =>
-      permission === "read"
-        ? { workspaceId: WORKSPACE_ID, organizationId: ORGANIZATION_ID }
-        : Response.json({ code: "forbidden" }, { status: 403 })
-    );
+    grantReadOnlyAccess();
 
     const response = await patchV3Creative({ ...base, creativeId: id, body: patch({ name: "Renamed" }) });
 
@@ -1037,7 +1058,7 @@ describe("concurrent writes", () => {
     const response = await patchV3Creative({ ...base, creativeId: id, body: patch({ name: "Renamed" }) });
 
     expect(response.status).toBe(200);
-    expect((await readBody(response)).data).toMatchObject({ name: "Renamed", status: "paused" });
+    expect((await readJson(response)).data).toMatchObject({ name: "Renamed", status: "paused" });
     expect(store.get(id)).toMatchObject({ name: "Renamed", status: "paused" });
   });
 
@@ -1161,7 +1182,7 @@ describe("concurrent writes", () => {
       });
 
       expect(response.status).toBe(409);
-      expect(await readBody(response)).toMatchObject({
+      expect(await readJson(response)).toMatchObject({
         code: "conflict",
         details: {
           expectedUpdatedAt: READ_AT.toISOString(),
@@ -1220,7 +1241,7 @@ describe("custom CSS", () => {
     });
 
     expect(response.status).toBe(403);
-    expect((await readBody(response)).code).toBe("custom_css_plan_required");
+    expect((await readJson(response)).code).toBe("custom_css_plan_required");
     expect(insertCreativeRecord).not.toHaveBeenCalled();
   });
 
@@ -1241,7 +1262,7 @@ describe("custom CSS", () => {
 
     expect(unchanged.status).toBe(200);
     expect(removed.status).toBe(200);
-    expect((await readBody(removed)).data.styling.theme.customCss).toBeNull();
+    expect((await readCreative(removed)).styling.theme.customCss).toBeNull();
   });
 
   test("CSS the processor can't read answers 422 naming the field, and nothing is written", async () => {
@@ -1263,8 +1284,8 @@ describe("archiveV3Creative and restoreV3Creative", () => {
   test("archiving keeps the status; restoring brings it back as a Draft, with its Destination", async () => {
     const { id, publishedAt } = await created(feedbackButton({ status: "inProgress" }));
 
-    const archived = (await readBody(await archiveV3Creative({ ...base, creativeId: id }))).data;
-    const restored = (await readBody(await restoreV3Creative({ ...base, creativeId: id }))).data;
+    const archived = await readCreative(await archiveV3Creative({ ...base, creativeId: id }));
+    const restored = await readCreative(await restoreV3Creative({ ...base, creativeId: id }));
 
     expect(archived).toMatchObject({ status: "inProgress", displayStatus: "archived" });
     expect(archived.archivedAt).not.toBeNull();
@@ -1285,7 +1306,7 @@ describe("archiveV3Creative and restoreV3Creative", () => {
       await patchV3Creative({ ...base, creativeId: id, body: { status } });
       await archiveV3Creative({ ...base, creativeId: id });
 
-      const restored = (await readBody(await restoreV3Creative({ ...base, creativeId: id }))).data;
+      const restored = await readCreative(await restoreV3Creative({ ...base, creativeId: id }));
 
       expect(restored).toMatchObject({ status: "draft", displayStatus: "draft" });
     }
@@ -1299,7 +1320,7 @@ describe("archiveV3Creative and restoreV3Creative", () => {
     const response = await patchV3Creative({ ...base, creativeId: id, body: { status: "inProgress" } });
 
     expect(response.status).toBe(200);
-    expect((await readBody(response)).data).toMatchObject({ status: "inProgress", displayStatus: "active" });
+    expect((await readJson(response)).data).toMatchObject({ status: "inProgress", displayStatus: "active" });
   });
 
   test("a creative whose survey was unlinked while archived comes back as a Draft", async () => {
@@ -1307,7 +1328,7 @@ describe("archiveV3Creative and restoreV3Creative", () => {
     await archiveV3Creative({ ...base, creativeId: id });
     store.set(id, { ...store.get(id)!, surveyId: null });
 
-    const restored = (await readBody(await restoreV3Creative({ ...base, creativeId: id }))).data;
+    const restored = await readCreative(await restoreV3Creative({ ...base, creativeId: id }));
 
     expect(restored).toMatchObject({
       status: "draft",
@@ -1322,7 +1343,7 @@ describe("archiveV3Creative and restoreV3Creative", () => {
     await archiveV3Creative({ ...base, creativeId: id });
     store.set(id, { ...store.get(id)!, surveyId: PIN_SURVEY_ID });
 
-    const restored = (await readBody(await restoreV3Creative({ ...base, creativeId: id }))).data;
+    const restored = await readCreative(await restoreV3Creative({ ...base, creativeId: id }));
 
     expect(restored).toMatchObject({ status: "draft", destination: null });
   });
@@ -1331,7 +1352,7 @@ describe("archiveV3Creative and restoreV3Creative", () => {
     const { id } = await created(banner({ status: "inProgress" }));
     await archiveV3Creative({ ...base, creativeId: id });
 
-    const restored = (await readBody(await restoreV3Creative({ ...base, creativeId: id }))).data;
+    const restored = await readCreative(await restoreV3Creative({ ...base, creativeId: id }));
 
     expect(restored).toMatchObject({ status: "draft", displayStatus: "draft" });
   });
@@ -1343,7 +1364,7 @@ describe("duplicateV3Creative", () => {
     await archiveV3Creative({ ...base, creativeId: source.id });
 
     const response = await duplicateV3Creative({ ...base, authentication: SESSION, creativeId: source.id });
-    const { data } = await readBody(response);
+    const data = await readCreative(response);
 
     expect(response.status).toBe(201);
     expect(response.headers.get("Location")).toBe(`/api/v3/creatives/${data.id}`);
@@ -1365,7 +1386,7 @@ describe("duplicateV3Creative", () => {
     const source = await created(feedbackButton());
     store.set(source.id, { ...store.get(source.id)!, surveyId: SINGLE_USE_SURVEY_ID });
 
-    const { data } = await readBody(await duplicateV3Creative({ ...base, creativeId: source.id }));
+    const data = await readCreative(await duplicateV3Creative({ ...base, creativeId: source.id }));
 
     expect(data.destination).toBeNull();
     expect(data.warnings).toEqual([expect.objectContaining({ code: "destinationMissing" })]);
@@ -1400,10 +1421,10 @@ describe("listV3Creatives", () => {
       "limit=1&sortBy=name&filter[name][contains]=feed&filter[type][in]=feedbackButton&filter[displayStatus][in]=paused,archived&surveyId=" +
         APP_SURVEY_ID
     );
-    const body = await readBody(response);
+    const body: { data: { id: string }[]; meta: { nextCursor: string } } = await response.json();
 
     expect(response.status).toBe(200);
-    expect((body.data as { id: string }[]).map(({ id }) => id)).toEqual([first.id]);
+    expect(body.data.map(({ id }) => id)).toEqual([first.id]);
     expect(body.meta).toEqual({ limit: 1, nextCursor: expect.any(String) });
     expect(findCreativeRecordsPage).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -1439,7 +1460,7 @@ describe("listV3Creatives", () => {
     const only = await created(feedbackButton());
     vi.mocked(findCreativeRecordsPage).mockResolvedValue([store.get(only.id)!]);
 
-    expect((await readBody(await list(""))).meta).toEqual({ limit: 20, nextCursor: null });
+    expect((await readJson(await list(""))).meta).toEqual({ limit: 20, nextCursor: null });
   });
 
   test.each([
@@ -1479,9 +1500,7 @@ describe("getV3CreativeStats", () => {
   /** The response body, checked against the contract. */
   const statsOf = async (response: Response) => {
     expect(response.status).toBe(200);
-    const { data } = await readBody(response);
-    expect(zCreativeStats.safeParse(data).error?.issues ?? []).toEqual([]);
-    return data;
+    return zCreativeStats.parse((await readJson(response)).data);
   };
 
   const count = (
@@ -1605,7 +1624,7 @@ describe("getV3CreativeStats", () => {
     const source = await created(feedbackButton());
     count(source.id, "2026-10-16", "phone", 5, 1);
     await archiveV3Creative({ ...base, creativeId: source.id });
-    const { data: copy } = await readBody(await duplicateV3Creative({ ...base, creativeId: source.id }));
+    const copy = await readCreative(await duplicateV3Creative({ ...base, creativeId: source.id }));
 
     const range = { from: "2026-10-16", to: "2026-10-16" };
     expect((await statsOf(await stats(source.id, range))).totals.impressions).toBe(5);
@@ -1614,10 +1633,12 @@ describe("getV3CreativeStats", () => {
 
   test("needs read access, and an unknown creative answers the same 403", async () => {
     const { id } = await created(feedbackButton());
-    vi.mocked(requireV3WorkspaceAccess).mockImplementation(async (_auth, workspaceId, permission) =>
-      permission === "read"
-        ? { workspaceId, organizationId: ORGANIZATION_ID }
-        : Response.json({ code: "forbidden" }, { status: 403 })
+    vi.mocked(requireV3WorkspaceAccess).mockImplementation((_auth, workspaceId, permission) =>
+      Promise.resolve(
+        permission === "read"
+          ? { workspaceId, organizationId: ORGANIZATION_ID }
+          : Response.json({ code: "forbidden" }, { status: 403 })
+      )
     );
 
     expect((await stats(id)).status).toBe(200);
@@ -1650,10 +1671,9 @@ describe("pauseV3SurveyCreatives", () => {
     const draft = await created(feedbackButton());
 
     const response = await pause();
-    const { data } = await readBody(response);
+    const data = zPausedCreatives.parse((await readJson(response)).data);
 
     expect(response.status).toBe(200);
-    expect(zPausedCreatives.safeParse(data).error?.issues ?? []).toEqual([]);
     expect(data.paused).toBe(2);
     expect([...data.creativeIds].sort((a: string, b: string) => a.localeCompare(b))).toEqual(
       [first.id, second.id].sort((a: string, b: string) => a.localeCompare(b))
@@ -1679,7 +1699,7 @@ describe("pauseV3SurveyCreatives", () => {
     const response = await pause();
 
     expect(response.status).toBe(200);
-    expect((await readBody(response)).data).toEqual({ paused: 0, creativeIds: [] });
+    expect((await readJson(response)).data).toEqual({ paused: 0, creativeIds: [] });
   });
 
   test("audits each paused creative as a status update by the caller, and not the request itself", async () => {
@@ -1713,17 +1733,13 @@ describe("pauseV3SurveyCreatives", () => {
     const response = await pause(surveyId);
 
     expect(response.status).toBe(403);
-    expect((await readBody(response)).code).toBe("forbidden");
+    expect((await readJson(response)).code).toBe("forbidden");
     expect(pauseSurveyCreativeRecords).not.toHaveBeenCalled();
   });
 
   test("needs read/write access to the workspace: a read-only member is refused", async () => {
     const { id } = await created(feedbackButton({ status: "inProgress" }));
-    vi.mocked(requireV3WorkspaceAccess).mockImplementation(async (_auth, _workspaceId, permission) =>
-      permission === "read"
-        ? { workspaceId: WORKSPACE_ID, organizationId: ORGANIZATION_ID }
-        : Response.json({ code: "forbidden" }, { status: 403 })
-    );
+    grantReadOnlyAccess();
 
     const response = await pause();
 
@@ -1739,7 +1755,7 @@ describe("pauseV3SurveyCreatives", () => {
     const response = await pause();
 
     expect(response.status).toBe(403);
-    expect((await readBody(response)).code).toBe("creatives_not_entitled");
+    expect((await readJson(response)).code).toBe("creatives_not_entitled");
     expect(store.get(id)?.status).toBe("inProgress");
   });
 });
@@ -1785,7 +1801,7 @@ describe("the licence gate (ENG-6602)", () => {
 
   const expectNotEntitled = async (response: Response, detail: RegExp) => {
     expect(response.status).toBe(403);
-    expect(await readBody(response)).toMatchObject({
+    expect(await readJson(response)).toMatchObject({
       title: "Forbidden",
       status: 403,
       code: "creatives_not_entitled",
@@ -1841,15 +1857,15 @@ describe("the licence gate (ENG-6602)", () => {
 
     const unknown = await getV3Creative({ ...base, creativeId: UNKNOWN_ID });
     expect(unknown.status).toBe(403);
-    expect((await readBody(unknown)).code).toBe("forbidden");
+    expect((await readJson(unknown)).code).toBe("forbidden");
 
-    vi.mocked(requireV3WorkspaceAccess).mockImplementation(async () =>
-      Response.json({ code: "forbidden" }, { status: 403 })
+    vi.mocked(requireV3WorkspaceAccess).mockImplementation(() =>
+      Promise.resolve(Response.json({ code: "forbidden" }, { status: 403 }))
     );
     for (const operation of ["get", "list", "create"] as const) {
       const response = await runOperation[operation](id);
       expect(response.status).toBe(403);
-      expect((await readBody(response)).code).toBe("forbidden");
+      expect((await readJson(response)).code).toBe("forbidden");
     }
     expect(getCreativesAccess).not.toHaveBeenCalled();
   });
@@ -1946,7 +1962,10 @@ describe("Pop-ups", () => {
     const data = await created(popup(popupContent(headline(), { ...surveyItem(), surveyName: "Renamed" })));
 
     expect(JSON.stringify(stored(data.id).content)).not.toContain("Renamed");
-    expect(data.content.sections[0].items[1]).toEqual({ ...surveyItem(), surveyName: "Site feedback" });
+    expect(asPopup(data).content.sections[0].items[1]).toEqual({
+      ...surveyItem(),
+      surveyName: "Site feedback",
+    });
   });
 
   test("the survey of a Survey item and the kit live in their columns, and read back where the API puts them", async () => {
@@ -1958,7 +1977,7 @@ describe("Pop-ups", () => {
     expect(JSON.stringify(record.content)).not.toContain(APP_SURVEY_ID);
     expect(JSON.stringify(record.styling)).not.toContain("brandKitId");
 
-    const read = (await readBody(await getV3Creative({ ...base, creativeId: data.id }))).data;
+    const read = asPopup(await readCreative(await getV3Creative({ ...base, creativeId: data.id })));
     // The read names the survey (read-only `surveyName`); the stored JSON holds neither.
     expect(read.content.sections[0].items[1]).toEqual({ ...surveyItem(), surveyName: "Site feedback" });
     expect(JSON.stringify(record.content)).not.toContain("Site feedback");
@@ -2005,7 +2024,7 @@ describe("Pop-ups", () => {
     expect((await createV3Creative({ ...base, body: popup(popupContent(text(2000))) })).status).toBe(201);
     const over = await createV3Creative({ ...base, body: popup(popupContent(text(2001))) });
     expect(over.status).toBe(422);
-    const [problem] = (await readBody(over)).invalid_params;
+    const problem = await firstInvalidParam(over);
     expect(problem.name).toBe("content.sections[0].items[0].text.en-US");
     expect(problem.reason).toContain("2000");
   });
@@ -2051,14 +2070,14 @@ describe("Pop-ups", () => {
     );
     const refused = await createV3Creative({ ...base, body: popup(popupContent(imageItem(fakeGifUrl))) });
     expect(refused.status).toBe(422);
-    const [problem] = (await readBody(refused)).invalid_params;
+    const problem = await firstInvalidParam(refused);
     expect(problem.name).toBe("content.sections[0].items[0].url");
     expect(problem.reason).toContain("PNG, JPEG, WebP or GIF");
   });
 
   test("a file is read once: an unchanged upload isn't read again, another workspace's is never read", async () => {
     const created = await createV3Creative({ ...base, body: popup(popupContent(imageItem(UPLOAD_URL))) });
-    const { id } = (await readBody(created)).data;
+    const { id } = await readCreative(created);
     expect(vi.mocked(getFileStreamForDownload)).toHaveBeenCalledTimes(1);
 
     vi.mocked(getFileStreamForDownload).mockClear();
@@ -2087,7 +2106,7 @@ describe("Pop-ups", () => {
     const failing = await createV3Creative({ ...base, body: popup(popupContent(imageItem(UPLOAD_URL))) });
     // A transient storage outage: 502, as v3 answers one, nothing written.
     expect(failing.status).toBe(502);
-    expect(await readBody(failing)).toMatchObject({ code: "bad_gateway" });
+    expect(await readJson(failing)).toMatchObject({ code: "bad_gateway" });
     // A server fault, logged at error by name and frames, never by message (CODING_STANDARDS "Errors").
     expect(mockLog.error).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -2117,7 +2136,7 @@ describe("Pop-ups", () => {
     const refused = await createV3Creative({ ...base, body: popup(popupContent(imageItem(UPLOAD_URL))) });
 
     expect(refused.status).toBe(422);
-    const [problem] = (await readBody(refused)).invalid_params;
+    const problem = await firstInvalidParam(refused);
     expect(problem).toMatchObject({ name: "content.sections[0].items[0].url", code: "invalid_reference" });
     expect(problem.reason).toContain("5 MB");
   });
@@ -2163,7 +2182,7 @@ describe("Pop-ups", () => {
     });
 
     expect(response.status).toBe(200);
-    const { styling } = (await readBody(response)).data;
+    const { styling } = await readCreative(response);
     expect(styling).toMatchObject({ brandKitId: OTHER_KIT_ID, width: 600 });
     expect(stored(data.id).brandKitId).toBe(OTHER_KIT_ID);
   });
@@ -2332,12 +2351,12 @@ describe("Pop-ups", () => {
   test("duplicate, archive and restore work for a Pop-up, keeping its kit and its survey", async () => {
     const data = await created(popup(popupContent(headline(), surveyItem())));
 
-    const copy = (await readBody(await duplicateV3Creative({ ...base, creativeId: data.id }))).data;
+    const copy = asPopup(await readCreative(await duplicateV3Creative({ ...base, creativeId: data.id })));
     expect(copy).toMatchObject({ type: "popup", status: "draft", styling: { brandKitId: DEFAULT_KIT_ID } });
     expect(copy.content.sections[0].items[1]).toEqual({ ...surveyItem(), surveyName: "Site feedback" });
 
     expect((await archiveV3Creative({ ...base, creativeId: data.id })).status).toBe(200);
-    const restored = (await readBody(await restoreV3Creative({ ...base, creativeId: data.id }))).data;
+    const restored = asPopup(await readCreative(await restoreV3Creative({ ...base, creativeId: data.id })));
     expect(restored.content.sections[0].items[1]).toEqual({ ...surveyItem(), surveyName: "Site feedback" });
     expect(stored(data.id).surveyId).toBe(APP_SURVEY_ID);
   });
@@ -2405,11 +2424,11 @@ describe("creatives that open a Pop-up", () => {
     await archiveV3Creative({ ...base, creativeId: live.id });
     await archiveV3Creative({ ...base, creativeId: target.id });
 
-    const copy = (await readBody(await duplicateV3Creative({ ...base, creativeId: live.id }))).data;
+    const copy = await readCreative(await duplicateV3Creative({ ...base, creativeId: live.id }));
     expect(copy.destination).toBeNull();
     expect(stored(copy.id).popupId).toBeNull();
 
-    const restored = (await readBody(await restoreV3Creative({ ...base, creativeId: live.id }))).data;
+    const restored = await readCreative(await restoreV3Creative({ ...base, creativeId: live.id }));
     expect(restored).toMatchObject({ status: "draft", destination: null });
     expect(stored(live.id).popupId).toBeNull();
   });
@@ -2431,9 +2450,9 @@ describe("creatives that open a Pop-up", () => {
 
     const refused = await deleteV3Creative({ ...base, creativeId: target.id });
     expect(refused.status).toBe(409);
-    const problem = await readBody(refused);
+    const problem = await readJson(refused);
     expect(problem.code).toBe("popup_has_linked_creatives");
-    expect(problem.details.creatives).toEqual([{ id: live.id, name: live.name }]);
+    expect(problem.details?.creatives).toEqual([{ id: live.id, name: live.name }]);
     expect(store.has(target.id)).toBe(true);
 
     await archiveV3Creative({ ...base, creativeId: live.id });

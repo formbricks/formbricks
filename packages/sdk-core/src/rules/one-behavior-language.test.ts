@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
+import type { TStartMessage } from "@/bridge/types";
 import { makeSurvey, makeWorkspaceState } from "@/tests/fixtures";
 import { createSetUpHarness } from "@/tests/harness";
 
@@ -55,7 +56,7 @@ describe("ENG-7620 #16 (ENG-7623 #10): the language matcher", () => {
     expect(harness.messages("survey.show")[0].props.languageCode).toBe("de-DE");
   });
 
-  test("a mobile shell passes no preferred languages, so browser language does nothing there", async () => {
+  test("a start without preferred languages opens the survey in its default language", async () => {
     const harness = await createSetUpHarness({
       workspace: makeWorkspaceState({ surveys: [regionalSurvey] }),
     });
@@ -79,4 +80,61 @@ describe("ENG-7620 #16 (ENG-7623 #10): the language matcher", () => {
     const { user } = harness.lastSaved() as { user: { data: { language?: string } } };
     expect(user.data.language).toBeUndefined();
   });
+});
+
+describe("ENG-1287: mobile shells send the device's preferred languages", () => {
+  const germanEnglishSurvey = (autoSelectLanguage: boolean) =>
+    makeSurvey({
+      autoSelectLanguage,
+      languages: [
+        { language: { code: "en-US" }, default: true, enabled: true },
+        { language: { code: "de-DE" }, default: false, enabled: true },
+        { language: { code: "fr-FR" }, default: false, enabled: true },
+      ],
+    });
+
+  const showOnMobile = async ({
+    platform,
+    autoSelectLanguage,
+    language,
+  }: {
+    platform: TStartMessage["platform"];
+    autoSelectLanguage: boolean;
+    language?: string;
+  }): Promise<string> => {
+    const harness = await createSetUpHarness({
+      build: "mobile",
+      workspace: makeWorkspaceState({ surveys: [germanEnglishSurvey(autoSelectLanguage)] }),
+      // The app's own language first, then the device's.
+      start: { platform, preferredLanguages: ["it-IT", "de-CH", "en-GB"] },
+    });
+    if (language) await harness.run("setLanguage", { language });
+
+    await harness.run("track", { code: "checkout" });
+
+    return harness.messages("survey.show")[0].props.languageCode;
+  };
+
+  const MOBILE_PLATFORMS: TStartMessage["platform"][] = ["ios", "android", "react-native", "flutter"];
+
+  test.each(MOBILE_PLATFORMS)(
+    "%s: the first preferred language the survey has, when it uses the respondent's language",
+    async (platform) => {
+      expect(await showOnMobile({ platform, autoSelectLanguage: true })).toBe("de-DE");
+    }
+  );
+
+  test.each(MOBILE_PLATFORMS)(
+    "%s: setLanguage() still wins over the preferred languages",
+    async (platform) => {
+      expect(await showOnMobile({ platform, autoSelectLanguage: true, language: "fr-FR" })).toBe("fr-FR");
+    }
+  );
+
+  test.each(MOBILE_PLATFORMS)(
+    "%s: the default language when the survey doesn't use the respondent's language",
+    async (platform) => {
+      expect(await showOnMobile({ platform, autoSelectLanguage: false })).toBe("default");
+    }
+  );
 });

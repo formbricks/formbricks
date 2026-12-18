@@ -125,9 +125,11 @@ describe("POST /api/internal/organizations", () => {
   });
 
   test("counts the creation against the requesting user's daily budget, and creates nothing past it", async () => {
-    mocks.applyRateLimit.mockImplementation(async (config: { namespace: string }) => {
-      if (config.namespace === rateLimitConfigs.actions.createOrganization.namespace)
-        throw new TooManyRequestsError("Maximum number of requests reached.", 3600);
+    mocks.applyRateLimit.mockImplementation((config: { namespace: string }) => {
+      if (config.namespace === rateLimitConfigs.actions.createOrganization.namespace) {
+        return Promise.reject(new TooManyRequestsError("Maximum number of requests reached.", 3600));
+      }
+      return Promise.resolve();
     });
 
     const response = await create();
@@ -273,9 +275,11 @@ describe("POST /api/internal/organizations", () => {
     });
 
     test("is rate limited before the licence is asked", async () => {
-      mocks.applyRateLimit.mockImplementation(async (config: { namespace: string }) => {
-        if (config.namespace === rateLimitConfigs.actions.createOrganization.namespace)
-          throw new TooManyRequestsError("Maximum number of requests reached.", 3600);
+      mocks.applyRateLimit.mockImplementation((config: { namespace: string }) => {
+        if (config.namespace === rateLimitConfigs.actions.createOrganization.namespace) {
+          return Promise.reject(new TooManyRequestsError("Maximum number of requests reached.", 3600));
+        }
+        return Promise.resolve();
       });
 
       expect((await additional()).status).toBe(429);

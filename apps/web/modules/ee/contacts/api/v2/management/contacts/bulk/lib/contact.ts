@@ -11,7 +11,7 @@ import {
   type TBulkContactValueIssue,
   upsertDirectoryContactsBulk,
 } from "@/modules/ee/contacts/lib/directory-contact-bulk-upsert";
-import { TContactBulkUploadContact } from "@/modules/ee/contacts/types/contact";
+import { TContactBulkUploadContact } from "@/modules/ee/contacts/types/contact-api-requests";
 
 /** A human-readable error for values an existing key's type can't store. */
 const invalidValuesIssue = ({ key, dataType, values }: TBulkContactValueIssue): string => {
@@ -27,6 +27,11 @@ const invalidValuesIssue = ({ key, dataType, values }: TBulkContactValueIssue): 
 /** A refusal of the shared bulk write, as this API has always answered it. */
 const refusalError = (refusal: TBulkContactRefusal): ApiErrorResponseV2 => {
   switch (refusal.reason) {
+    case "identity_too_long":
+      return {
+        type: "bad_request",
+        details: [{ field: "contacts", issue: `${refusal.message} for contact at index ${refusal.index}` }],
+      };
     case "invalid_new_keys":
       return {
         type: "bad_request",

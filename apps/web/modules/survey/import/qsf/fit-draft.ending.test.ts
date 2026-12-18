@@ -18,7 +18,7 @@ import { prepareQsfImport } from "./prepare";
 import { sanitizeQsfTexts } from "./sanitize-text";
 
 vi.mock("server-only", () => ({}));
-vi.mock("@/lib/user/locale", () => ({ getUserLocaleOrDefault: vi.fn(async () => "en-US") }));
+vi.mock("@/lib/user/locale", () => ({ getUserLocaleOrDefault: vi.fn(() => Promise.resolve("en-US")) }));
 vi.mock("@/lingodotdev/server", () => import("../core/__fixtures__/lingodotdev-server-en-us"));
 
 const prepare = (languages: string[], message?: string) => {

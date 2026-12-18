@@ -3,7 +3,7 @@ import { prisma } from "@formbricks/database";
 import { ContactAttributeKey, Prisma } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
 import {
-  TContactAttributeKeyInput,
+  TContactAttributeKeyCreateInput,
   TGetContactAttributeKeysFilter,
 } from "@/modules/ee/contacts/api/v2/management/contact-attribute-keys/types/contact-attribute-keys";
 import { createContactAttributeKey, getContactAttributeKeys } from "../contact-attribute-key";
@@ -94,7 +94,7 @@ describe("getContactAttributeKeys", () => {
 });
 
 describe("createContactAttributeKey", () => {
-  const inputContactAttributeKey: TContactAttributeKeyInput = {
+  const inputContactAttributeKey: TContactAttributeKeyCreateInput = {
     workspaceId: "workspace-1",
     name: "New Contact Attribute Key",
     key: "newKey",

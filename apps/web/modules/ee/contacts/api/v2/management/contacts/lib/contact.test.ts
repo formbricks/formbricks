@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { TContactAttributeKey } from "@formbricks/types/contact-attribute-key";
-import { TContactCreateRequest } from "@/modules/ee/contacts/types/contact";
+import { TContactCreateRequest } from "@/modules/ee/contacts/types/contact-api-requests";
 import { createContact } from "./contact";
 
 // Mock prisma
@@ -42,6 +42,19 @@ describe("contact.ts", () => {
   });
 
   describe("createContact", () => {
+    test("rejects a missing workspaceId", async () => {
+      const result = await createContact({ attributes: { email: "john@example.com" } }, emailDirectory);
+
+      expect(result).toEqual({
+        ok: false,
+        error: {
+          type: "bad_request",
+          details: [{ field: "workspaceId", issue: "workspaceId must be provided" }],
+        },
+      });
+      expect(prisma.contact.findFirst).not.toHaveBeenCalled();
+    });
+
     test("checks for an existing contact across the whole directory", async () => {
       vi.mocked(prisma.contact.findFirst).mockResolvedValueOnce({ id: "from-other-workspace" } as Awaited<
         ReturnType<typeof prisma.contact.findFirst>

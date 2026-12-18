@@ -5,8 +5,12 @@ import {
   getWebhookEndpoint,
   updateWebhookEndpoint,
 } from "@/modules/api/v2/management/webhooks/[webhookId]/lib/openapi";
-import { ZGetWebhooksFilter, ZWebhookInput } from "@/modules/api/v2/management/webhooks/types/webhooks";
-import { makePartialSchema, responseWithMetaSchema } from "@/modules/api/v2/types/openapi-response";
+import { ZGetWebhooksFilter, ZWebhookCreateInput } from "@/modules/api/v2/management/webhooks/types/webhooks";
+import {
+  makePartialSchema,
+  responseSchema,
+  responseWithMetaSchema,
+} from "@/modules/api/v2/types/openapi-response";
 
 export const getWebhooksEndpoint: ZodOpenApiOperationObject = {
   operationId: "getWebhooks",
@@ -38,7 +42,7 @@ export const createWebhookEndpoint: ZodOpenApiOperationObject = {
     description: "The webhook to create",
     content: {
       "application/json": {
-        schema: ZWebhookInput,
+        schema: ZWebhookCreateInput,
       },
     },
   },
@@ -47,7 +51,7 @@ export const createWebhookEndpoint: ZodOpenApiOperationObject = {
       description: "Webhook created successfully.",
       content: {
         "application/json": {
-          schema: makePartialSchema(ZWebhook),
+          schema: responseSchema(makePartialSchema(ZWebhook)),
         },
       },
     },

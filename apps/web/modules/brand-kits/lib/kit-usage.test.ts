@@ -21,9 +21,9 @@ vi.mock("server-only", () => ({}));
 
 // The JSONB workflow queries run against real PostgreSQL in workflow-usage.integration.test.ts.
 vi.mock("./workflow-usage", () => ({
-  readWorkflowUsage: vi.fn(async () => ({ workflows: [], workflowCount: 0 })),
-  countBrandKitWorkflowsByWorkspace: vi.fn(async () => new Map()),
-  moveWorkflowSteps: vi.fn(async () => ({ workflowIds: [], workspaceIds: [] })),
+  readWorkflowUsage: vi.fn(() => Promise.resolve({ workflows: [], workflowCount: 0 })),
+  countBrandKitWorkflowsByWorkspace: vi.fn(() => Promise.resolve(new Map())),
+  moveWorkflowSteps: vi.fn(() => Promise.resolve({ workflowIds: [], workspaceIds: [] })),
 }));
 
 const tx = vi.hoisted(() => ({
