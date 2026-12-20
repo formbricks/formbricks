@@ -38,17 +38,17 @@ vi.mock("@/lib/crypto", () => ({
 }));
 
 vi.mock("@/lib/utils/validate-webhook-url", () => ({
-  validateWebhookUrl: vi.fn(async () => undefined),
-  validateAndResolveWebhookUrl: vi.fn(async () => ({ ip: "93.184.216.34", family: 4 })),
+  validateWebhookUrl: vi.fn(() => Promise.resolve(undefined)),
+  validateAndResolveWebhookUrl: vi.fn(() => Promise.resolve({ ip: "93.184.216.34", family: 4 })),
   createPinnedDispatcher: vi.fn(() => ({
     __pinned: true,
-    close: vi.fn(async () => undefined),
-    destroy: vi.fn(async () => undefined),
+    close: vi.fn().mockResolvedValue(undefined),
+    destroy: vi.fn().mockResolvedValue(undefined),
   })),
 }));
 
 vi.mock("@/lingodotdev/server", () => ({
-  getTranslate: vi.fn(async () => (key: string) => key),
+  getTranslate: vi.fn(() => Promise.resolve((key: string) => key)),
 }));
 
 vi.mock("@/modules/integrations/webhooks/lib/utils", () => ({
@@ -68,8 +68,8 @@ describe("testEndpoint", () => {
     vi.mocked(validateAndResolveWebhookUrl).mockResolvedValue({ ip: "93.184.216.34", family: 4 });
     vi.mocked(createPinnedDispatcher).mockReturnValue({
       __pinned: true,
-      close: vi.fn(async () => undefined),
-      destroy: vi.fn(async () => undefined),
+      close: vi.fn().mockResolvedValue(undefined),
+      destroy: vi.fn().mockResolvedValue(undefined),
     } as never);
     vi.mocked(getTranslate).mockResolvedValue(
       ((key: string) => key) as Awaited<ReturnType<typeof getTranslate>>
@@ -92,9 +92,9 @@ describe("testEndpoint", () => {
   ])("throws a translated InvalidInputError for blocked status %s", async (statusCode, messageKey) => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => ({
+      vi.fn().mockResolvedValue({
         status: statusCode,
-      }))
+      })
     );
 
     await expect(testEndpoint("https://example.com/webhook", "secret")).rejects.toThrow(
@@ -109,7 +109,7 @@ describe("testEndpoint", () => {
   test.each([301, 302, 303, 307, 308])(
     "rejects %s redirects to prevent SSRF via redirect",
     async (statusCode) => {
-      const fetchMock = vi.fn(async () => ({ status: statusCode }));
+      const fetchMock = vi.fn().mockResolvedValue({ status: statusCode });
       vi.stubGlobal("fetch", fetchMock);
 
       await expect(testEndpoint("https://example.com/webhook")).rejects.toThrow(
@@ -125,7 +125,7 @@ describe("testEndpoint", () => {
 
   test("follows redirects when DANGEROUSLY_ALLOW_WEBHOOK_INTERNAL_URLS is enabled", async () => {
     constantsMock.dangerouslyAllow = true;
-    const fetchMock = vi.fn(async () => ({ status: 200 }));
+    const fetchMock = vi.fn().mockResolvedValue({ status: 200 });
     vi.stubGlobal("fetch", fetchMock);
 
     await expect(testEndpoint("https://example.com/webhook")).resolves.toBe(true);
@@ -139,9 +139,9 @@ describe("testEndpoint", () => {
   test("allows non-blocked non-2xx statuses", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => ({
+      vi.fn().mockResolvedValue({
         status: 418,
-      }))
+      })
     );
 
     await expect(testEndpoint("https://example.com/webhook")).resolves.toBe(true);
@@ -225,7 +225,7 @@ describe("updateWebhook (ENG-7147)", () => {
 
   test("hands the guard the row read under the lock, then writes through the same transaction", async () => {
     tx.$queryRaw.mockResolvedValue([{ workspaceId: "ws1", surveyIds: ["kept"] }]);
-    const guard = vi.fn(async () => undefined);
+    const guard = vi.fn().mockResolvedValue(undefined);
 
     await expect(updateWebhook("wh1", { surveyIds: ["kept", "added"] }, guard)).resolves.toBe(true);
 

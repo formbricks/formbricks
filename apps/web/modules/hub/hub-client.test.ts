@@ -22,7 +22,7 @@ const mutableEnv = env as unknown as Record<string, string>;
 const globalForHub = globalThis as unknown as { formbricksHubContextBoundedClient: unknown };
 
 const stubFetch = (respond: () => Response = () => Response.json({ data: [], limit: 50 })) => {
-  const fetchStub = vi.fn(async (_request: Request) => respond());
+  const fetchStub = vi.fn((_request: Request) => Promise.resolve(respond()));
   vi.stubGlobal("fetch", fetchStub);
   return fetchStub;
 };
@@ -55,7 +55,7 @@ describe("getHubClient", () => {
     const pulls: number[] = [];
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => {
+      vi.fn(() => {
         const index = pulls.push(0) - 1;
         const body = new ReadableStream<Uint8Array>({
           pull(controller) {
@@ -69,7 +69,7 @@ describe("getHubClient", () => {
         });
         const headers: Record<string, string> = { "Content-Type": "application/json" };
         if (mode === "declared") headers["Content-Length"] = String(96 * 65536);
-        return new Response(body, { headers });
+        return Promise.resolve(new Response(body, { headers }));
       })
     );
     const client = await getClient();
@@ -239,12 +239,7 @@ describe("errors", () => {
   test("a connection failure passes through untouched, so the unreachable-Hub hint still fires", async () => {
     const refused = Object.assign(new Error("connect ECONNREFUSED 127.0.0.1:8080"), { code: "ECONNREFUSED" });
     const fetchFailed = new TypeError("fetch failed", { cause: refused });
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => {
-        throw fetchFailed;
-      })
-    );
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(fetchFailed));
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const client = await getClient();
 

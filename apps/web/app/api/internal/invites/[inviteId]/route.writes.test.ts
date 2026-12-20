@@ -106,8 +106,8 @@ const callerIs = (role: string | null) =>
     role ? { userId: USER_ID, organizationId: ORG_ID, role, accepted: true } : null
   );
 const denyFloor = () =>
-  mocks.can.mockImplementation(
-    async (_actor: unknown, action: string) => action !== "organization.manage_access"
+  mocks.can.mockImplementation((_actor: unknown, action: string) =>
+    Promise.resolve(action !== "organization.manage_access")
   );
 
 const writes = () => [
@@ -170,7 +170,9 @@ describe.each([
   });
 
   test("refuses a caller without organization.manage before spending the budget", async () => {
-    mocks.can.mockImplementation(async (_actor: unknown, action: string) => action !== "organization.manage");
+    mocks.can.mockImplementation((_actor: unknown, action: string) =>
+      Promise.resolve(action !== "organization.manage")
+    );
 
     const response = await call();
 
@@ -191,8 +193,11 @@ describe.each([
   });
 
   test("answers a spent budget with 429 and writes nothing", async () => {
-    mocks.applyRateLimit.mockImplementation(async (config: unknown) => {
-      if (config === rateLimitConfigs.actions.stateMutation) throw new TooManyRequestsError("Slow down", 60);
+    mocks.applyRateLimit.mockImplementation((config: unknown) => {
+      if (config === rateLimitConfigs.actions.stateMutation) {
+        return Promise.reject(new TooManyRequestsError("Slow down", 60));
+      }
+      return Promise.resolve();
     });
 
     expect((await call()).status).toBe(429);

@@ -4,7 +4,7 @@ import type { TContactAttributeDataType } from "@formbricks/types/contact-attrib
 import type { TContactDirectoryMatchingKey } from "@/modules/ee/contacts/directories/types";
 import { prepareLenientAttributeColumns } from "@/modules/ee/contacts/lib/attribute-storage";
 import { pickContactForRow } from "@/modules/ee/contacts/lib/contact-identity";
-import { getUniqueValueKey } from "@/modules/ee/contacts/types/contact";
+import { getUniqueValueKey } from "@/modules/ee/contacts/types/contact-api-requests";
 import type { TAttributeKeyUpsert, TAttributeUpsertData } from "./directory-contact-bulk-sql";
 import type {
   TBulkContactAudit,
@@ -67,6 +67,9 @@ const changesOf = (
   return row.attributes.flatMap((attribute) => {
     const existing = existingByKey.get(attribute.attributeKey.key);
     if (existing === undefined) return [{ attribute }];
+    // A value sent as it is stored is unchanged, even one over the length cap that predates it: it is
+    // left as it is rather than written again, truncated (ENG-1744).
+    if (existing.value === attribute.value) return [];
     const stored = prepareLenientAttributeColumns(
       attribute.value,
       types.get(attribute.attributeKey.key) ?? "string"

@@ -140,7 +140,7 @@ describe("resolveCustomCssWrite", () => {
   });
 
   test("does not even resolve the organization when nothing changed", async () => {
-    const organizationId = vi.fn(async () => "org_1");
+    const organizationId = vi.fn().mockResolvedValue("org_1");
 
     await resolveCustomCssWrite({ scope: "survey", organizationId, existing: null, input: null });
 
@@ -206,7 +206,7 @@ describe("resolveCustomCssWrite", () => {
   test("an edit stores the processor's output and version with the typed source", async () => {
     const outcome = await resolveCustomCssWrite({
       scope: "survey",
-      organizationId: async () => "org_lazy",
+      organizationId: () => Promise.resolve("org_lazy"),
       existing: stored("a{}", null, 1),
       input: { light: "  a{color:red}  ", dark: "" },
     });
@@ -387,8 +387,8 @@ describe("updateWorkspaceCustomCss", () => {
   };
 
   beforeEach(() => {
-    vi.mocked(prisma.$transaction).mockImplementation((async (fn: (client: typeof tx) => unknown) =>
-      fn(tx)) as never);
+    vi.mocked(prisma.$transaction).mockImplementation(((fn: (client: typeof tx) => unknown) =>
+      Promise.resolve(fn(tx))) as never);
   });
 
   test("an edit moves the replaced value into customCssPrevious atomically and invalidates every workspace its kit reaches", async () => {
@@ -429,9 +429,9 @@ describe("updateWorkspaceCustomCss", () => {
       order.push("process");
       return processedOk(input);
     });
-    vi.mocked(prisma.$transaction).mockImplementation((async (fn: (client: typeof tx) => unknown) => {
+    vi.mocked(prisma.$transaction).mockImplementation(((fn: (client: typeof tx) => unknown) => {
       order.push("lock");
-      return fn(tx);
+      return Promise.resolve(fn(tx));
     }) as never);
 
     await updateWorkspaceCustomCss({

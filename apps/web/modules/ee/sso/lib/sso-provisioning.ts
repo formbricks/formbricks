@@ -192,11 +192,7 @@ const getSsoPreflightRejection = async (
   callbackUrl: string,
   wasFreshInstance: boolean
 ): Promise<TSsoProvisioningDecision | null> => {
-  // Formbricks Cloud only: block SSO sign-ups from personal/free/disposable email domains, before any
-  // org resolution. Placed above the multi-org / fresh-instance bypass below (Cloud is multi-org, so
-  // the bypass would otherwise let these through). Invited users — a valid token whose email matches —
-  // are exempt unless SIGNUP_DOMAIN_CHECK_ON_INVITES is set; the exemption reuses the same invite
-  // validation as the gate below and runs lazily, only when the domain is actually blocked.
+  // Check Cloud signup domains before the multi-org and fresh-instance shortcuts below.
   const isDomainBlocked = await isSignupEmailDomainBlocked(
     email,
     async () => (await validateSsoInviteToken(email, callbackUrl)) === null

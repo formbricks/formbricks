@@ -413,7 +413,7 @@ export const ssoRecoveryAfterHandler = async (ctx: AuthHookContext): Promise<voi
 export const ssoRecoveryAfter = createAuthMiddleware(ssoRecoveryAfterHandler);
 
 /**
- * Request hook (`hooks.after`) that redirects a personal-email SSO sign-up rejection back to the
+ * Request hook (`hooks.after`) that redirects an SSO signup domain rejection back to the
  * sign-up page. When `user.create.before` rejects the domain (throws, aborting the insert), Better
  * Auth finishes the OAuth callback with an error redirect carrying that reason code.
  * We detect our own reject reason — stashed in the same request scope — and rewrite that redirect to

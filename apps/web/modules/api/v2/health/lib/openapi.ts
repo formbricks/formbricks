@@ -1,6 +1,6 @@
 import { ZodOpenApiOperationObject } from "zod-openapi";
 import { ZOverallHealthStatus } from "@/modules/api/v2/health/types/health-status";
-import { makePartialSchema } from "@/modules/api/v2/types/openapi-response";
+import { makePartialSchema, responseSchema } from "@/modules/api/v2/types/openapi-response";
 
 export const healthCheckEndpoint: ZodOpenApiOperationObject = {
   tags: ["Health"],
@@ -15,7 +15,7 @@ export const healthCheckEndpoint: ZodOpenApiOperationObject = {
         "Health check completed successfully. Check individual dependency status in response data.",
       content: {
         "application/json": {
-          schema: makePartialSchema(ZOverallHealthStatus),
+          schema: responseSchema(makePartialSchema(ZOverallHealthStatus)),
         },
       },
     },

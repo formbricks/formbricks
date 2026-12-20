@@ -5,10 +5,6 @@ export const ZTeamIdSchema = z
   .cuid2()
   .meta({
     id: "teamId",
-    param: {
-      name: "id",
-      in: "path",
-    },
   })
   .describe("The ID of the team");
 

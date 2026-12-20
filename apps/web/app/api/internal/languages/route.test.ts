@@ -129,10 +129,12 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.getSession.mockResolvedValue({ user: { id: USER_ID } });
   mocks.assertCan.mockResolvedValue(undefined);
-  mocks.resolveWorkspace.mockImplementation(async (workspaceId: string) => ({
-    workspaceId,
-    organizationId: ORG_ID,
-  }));
+  mocks.resolveWorkspace.mockImplementation((workspaceId: string) =>
+    Promise.resolve({
+      workspaceId,
+      organizationId: ORG_ID,
+    })
+  );
   mocks.getOrganizationIdFromWorkspaceId.mockResolvedValue(ORG_ID);
   mocks.getWorkspaceIdFromLanguageId.mockResolvedValue(WORKSPACE_ID);
   mocks.applyRateLimit.mockResolvedValue(undefined);
@@ -164,8 +166,9 @@ describe("authorization", () => {
     ["delete", () => remove()],
     ["surveys", () => surveys()],
   ])("%s refuses a caller without workspace.manage with 403 and touches nothing", async (_name, send) => {
-    mocks.assertCan.mockImplementation(async (_actor: unknown, action: string) => {
-      if (action === "workspace.manage") throw new AuthorizationError("Not authorized");
+    mocks.assertCan.mockImplementation((_actor: unknown, action: string) => {
+      if (action === "workspace.manage") return Promise.reject(new AuthorizationError("Not authorized"));
+      return Promise.resolve();
     });
 
     expect((await send()).status).toBe(403);
