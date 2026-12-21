@@ -6062,7 +6062,10 @@ checksums:
     workspace/surveys/responses/respondent_skipped_questions: d85daf579ade534dc7e639689156fcd5
     workspace/surveys/responses/response_complete: 2d8ed46503d6a6f4d284166a26a4f06c
     workspace/surveys/responses/response_deleted_successfully: 5dfadb1c0b85de2370f12abe57c888c2
+    workspace/surveys/responses/response_details: a5a3085f6677a72e98a759ca64493049
     workspace/surveys/responses/response_link: 8c1f970fd56df430fa75df65dc5edf98
+    workspace/surveys/responses/response_number: 3b81f1c8827b866c0225181d6c981a4d
+    workspace/surveys/responses/response_position: aa930fc003a72aaabe35f6f6f582280d
     workspace/surveys/responses/restore_as_complete: 3bb411e14b8197edeac76228ffba9ec2
     workspace/surveys/responses/restored_as_complete: 1354f960062da11bd366001de1ea2dc2
     workspace/surveys/responses/screen_height: 2263eade26a4fb8fe2911db887c897a9

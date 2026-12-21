@@ -36,6 +36,8 @@ interface ResponseCardModalProps {
    */
   readonly handleRef: Ref<TResponseCardModalHandle>;
   readonly responses: TResponse[];
+  readonly matchCount: number | null;
+  readonly hasUnlistedResponse?: boolean;
   readonly survey: TSurvey;
   readonly user?: TUser;
   readonly environmentTags: TTag[];
@@ -53,6 +55,8 @@ interface ResponseCardModalProps {
 export const ResponseCardModal = ({
   handleRef,
   responses,
+  matchCount,
+  hasUnlistedResponse,
   survey,
   user,
   environmentTags,
@@ -125,7 +129,7 @@ export const ResponseCardModal = ({
   )
     return null;
 
-  const { title, description } = getResponseDialogText({ currentIndex, loadedCount: responses.length });
+  const { title, description } = getResponseDialogText({ currentIndex, matchCount, hasUnlistedResponse, t });
 
   return (
     <Dialog open onOpenChange={handleClose}>
