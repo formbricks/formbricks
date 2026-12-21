@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { getQRCodeOptions } from "./get-qr-code-options";
+import { getQRCodeFileName, getQRCodeOptions } from "./qr-code";
 
 describe("getQRCodeOptions", () => {
   test("should return correct QR code options for given width and height", () => {
@@ -54,5 +54,19 @@ describe("getQRCodeOptions", () => {
     // Check a few other properties to ensure the structure is consistent
     expect(options.dotsOptions?.type).toBe("extra-rounded");
     expect(options.backgroundOptions?.color).toBe("#ffffff");
+  });
+});
+
+describe("getQRCodeFileName", () => {
+  test("names the file after the distribution, in lower-case words joined by dashes", () => {
+    expect(getQRCodeFileName("Congress Munich QR")).toBe("congress-munich-qr");
+  });
+
+  test("keeps letters in any script and drops the rest", () => {
+    expect(getQRCodeFileName("  Stand #4 / Hall B: Ü-Bahn!  ")).toBe("stand-4-hall-b-ü-bahn");
+  });
+
+  test("falls back to qr-code when nothing usable is left", () => {
+    expect(getQRCodeFileName("🎉 ???")).toBe("qr-code");
   });
 });

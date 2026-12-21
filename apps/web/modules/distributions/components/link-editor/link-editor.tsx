@@ -18,6 +18,7 @@ import { useBeforeUnloadPrompt } from "@/modules/ui/hooks/use-before-unload-prom
 import { useDraftAutosave } from "../../hooks/use-draft-autosave";
 import { useEditedDistribution, useLinkEditorWrites } from "../../hooks/use-link-editor";
 import type { TDistribution } from "../../lib/api-client";
+import type { TEditorLayout } from "../../lib/editor-layout";
 import {
   type TLinkChecks,
   type TLinkEditorForm,
@@ -27,6 +28,7 @@ import {
   toLinkEditorForm,
 } from "../../lib/link-editor-form";
 import { getDistributionPath } from "../../lib/paths";
+import { QrCodeCard } from "../qr-code-card";
 import { AutosaveNote } from "./autosave-note";
 import { PrettyUrlPanel } from "./pretty-url-panel";
 import { ProtectionPanel } from "./protection-panel";
@@ -40,6 +42,8 @@ export interface LinkEditorProps {
   workspaceId: string;
   surveyName: string;
   initialDistribution: TDistribution;
+  /** Which cards and preview the distribution's type gets (`getEditorLayout`). */
+  layout: TEditorLayout;
   /** The survey's Survey link, to say when it undoes this Link's checks; null when editing it. */
   surveyLink: (TLinkChecks & { status: TDistribution["status"] }) | null;
   languages: { defaultLanguage: string; otherLanguages: string[] };
@@ -61,12 +65,14 @@ export interface LinkEditorProps {
 /**
  * The Link editor (spec "UI", mock screens 3, 4, 7, 8 and 7b). A Draft saves on its own and goes live with
  * Publish. Edits to a Link that is already out (active or paused) reach its address only on Save changes,
- * and leaving with unsaved edits asks first. The Survey link opens here too.
+ * and leaving with unsaved edits asks first. The Survey link opens here too. QR codes and Social posts use
+ * the same editor with the cards their `layout` names (mock screens 9 and 10).
  */
 export const LinkEditor = ({
   workspaceId,
   surveyName,
   initialDistribution,
+  layout,
   surveyLink,
   languages,
   preview,
@@ -236,7 +242,7 @@ export const LinkEditor = ({
             </Alert>
           )}
           <fieldset disabled={!canSave} className="space-y-4">
-            <WhoMayAnswerPanel access={form.access} onChange={changeAccess} />
+            {layout.whoMayAnswer && <WhoMayAnswerPanel access={form.access} onChange={changeAccess} />}
             <ProtectionPanel
               value={form}
               onChange={update}
@@ -246,20 +252,22 @@ export const LinkEditor = ({
               isSpamProtectionAllowed={isSpamProtectionAllowed}
               disabled={!canSave}
             />
-            <ShareCardPanel
-              value={form.shareCard}
-              onChange={(shareCard) => update({ shareCard })}
-              language={cardLanguage}
-              onLanguageChange={setCardLanguage}
-              languages={languages}
-              fallback={preview.fallback}
-              workspaceId={workspaceId}
-              distributionId={distribution.id}
-              isStorageConfigured={isStorageConfigured}
-              locale={i18n.resolvedLanguage ?? i18n.language ?? "en-US"}
-              disabled={!canSave}
-            />
-            {isPrettyUrlAvailable && (
+            {layout.shareCard && (
+              <ShareCardPanel
+                value={form.shareCard}
+                onChange={(shareCard) => update({ shareCard })}
+                language={cardLanguage}
+                onLanguageChange={setCardLanguage}
+                languages={languages}
+                fallback={preview.fallback}
+                workspaceId={workspaceId}
+                distributionId={distribution.id}
+                isStorageConfigured={isStorageConfigured}
+                locale={i18n.resolvedLanguage ?? i18n.language ?? "en-US"}
+                disabled={!canSave}
+              />
+            )}
+            {layout.prettyUrl && isPrettyUrlAvailable && (
               <PrettyUrlPanel
                 slug={form.slug}
                 onChange={(slug) => update({ slug })}
@@ -270,17 +278,23 @@ export const LinkEditor = ({
         </div>
 
         <aside className="hidden min-w-0 flex-1 bg-slate-100/70 lg:block">
-          <LinkPreview
-            shareCard={{
-              title: form.shareCard.title[cardLanguage],
-              description: form.shareCard.description[cardLanguage],
-              imageUrl: form.shareCard.ogImage || preview.kitImageUrl,
-            }}
-            fallback={preview.fallback}
-            brandColor={preview.brandColor}
-            domain={preview.domain}
-            faviconUrl={preview.faviconUrl}
-          />
+          {layout.preview === "qr_code" ? (
+            <div className="flex h-full w-full items-start justify-center overflow-y-auto p-6">
+              <QrCodeCard link={distribution.link} name={form.name} />
+            </div>
+          ) : (
+            <LinkPreview
+              shareCard={{
+                title: form.shareCard.title[cardLanguage],
+                description: form.shareCard.description[cardLanguage],
+                imageUrl: form.shareCard.ogImage || preview.kitImageUrl,
+              }}
+              fallback={preview.fallback}
+              brandColor={preview.brandColor}
+              domain={preview.domain}
+              faviconUrl={preview.faviconUrl}
+            />
+          )}
         </aside>
       </div>
 

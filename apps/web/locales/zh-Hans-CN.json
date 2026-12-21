@@ -4859,9 +4859,16 @@
         "new_distribution": "新建分发",
         "opens": "打开次数",
         "pause": "暂停",
+        "qr_code": {
+          "download": "下载二维码",
+          "download_failed": "二维码下载失败，请重试。"
+        },
         "rename_description": "受访者不会看到此名称。",
         "rename_title": "重命名分发",
         "resume": "恢复",
+        "social_post": {
+          "share_buttons_label": "分享到社交媒体"
+        },
         "title": "分发",
         "toast_archived": "分发已归档",
         "toast_deleted": "分发已删除",

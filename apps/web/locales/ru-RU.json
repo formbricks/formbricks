@@ -4859,9 +4859,16 @@
         "new_distribution": "Новый канал распространения",
         "opens": "Открытия",
         "pause": "Приостановить",
+        "qr_code": {
+          "download": "Скачать QR-код",
+          "download_failed": "Не удалось скачать QR-код. Попробуй ещё раз."
+        },
         "rename_description": "Респонденты не видят это название.",
         "rename_title": "Переименовать рассылку",
         "resume": "Возобновить",
+        "social_post": {
+          "share_buttons_label": "Поделиться в соцсетях"
+        },
         "title": "Рассылки",
         "toast_archived": "Рассылка архивирована",
         "toast_deleted": "Рассылка удалена",

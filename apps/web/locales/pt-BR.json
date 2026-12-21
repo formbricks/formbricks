@@ -4859,9 +4859,16 @@
         "new_distribution": "Nova distribuição",
         "opens": "Aberturas",
         "pause": "Pausar",
+        "qr_code": {
+          "download": "Baixar código QR",
+          "download_failed": "Não foi possível baixar o código QR. Tente novamente."
+        },
         "rename_description": "Quem responde não vê esse nome.",
         "rename_title": "Renomear distribuição",
         "resume": "Retomar",
+        "social_post": {
+          "share_buttons_label": "Compartilhar nas redes sociais"
+        },
         "title": "Distribuições",
         "toast_archived": "Distribuição arquivada",
         "toast_deleted": "Distribuição excluída",

@@ -1,5 +1,6 @@
-import { Options } from "qr-code-styling";
+import type { Options } from "qr-code-styling";
 
+/** How a QR code is drawn, at a size in pixels: the preview and the downloaded PNG differ only in size. */
 export const getQRCodeOptions = (width: number, height: number): Options => ({
   width,
   height,
@@ -34,3 +35,11 @@ export const getQRCodeOptions = (width: number, height: number): Options => ({
     color: "#000000",
   },
 });
+
+/** The downloaded file's name (without extension), from the distribution's name. */
+export const getQRCodeFileName = (distributionName: string): string =>
+  distributionName
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean)
+    .join("-") || "qr-code";

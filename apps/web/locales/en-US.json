@@ -4859,9 +4859,16 @@
         "new_distribution": "New distribution",
         "opens": "Opens",
         "pause": "Pause",
+        "qr_code": {
+          "download": "Download QR code",
+          "download_failed": "The QR code couldn't be downloaded. Please try again."
+        },
         "rename_description": "Respondents don't see this name.",
         "rename_title": "Rename distribution",
         "resume": "Resume",
+        "social_post": {
+          "share_buttons_label": "Share on social media"
+        },
         "title": "Distributions",
         "toast_archived": "Distribution archived",
         "toast_deleted": "Distribution deleted",

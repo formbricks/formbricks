@@ -4859,9 +4859,16 @@
         "new_distribution": "Yeni dağıtım",
         "opens": "Açılma sayısı",
         "pause": "Duraklat",
+        "qr_code": {
+          "download": "QR kodunu indir",
+          "download_failed": "QR kodu indirilemedi. Lütfen tekrar dene."
+        },
         "rename_description": "Yanıtlayanlar bu adı görmez.",
         "rename_title": "Dağıtımı yeniden adlandır",
         "resume": "Devam ettir",
+        "social_post": {
+          "share_buttons_label": "Sosyal medyada paylaş"
+        },
         "title": "Dağıtımlar",
         "toast_archived": "Dağıtım arşivlendi",
         "toast_deleted": "Dağıtım silindi",

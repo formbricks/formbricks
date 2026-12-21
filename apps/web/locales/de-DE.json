@@ -4859,9 +4859,16 @@
         "new_distribution": "Neue Verteilung",
         "opens": "Aufrufe",
         "pause": "Pausieren",
+        "qr_code": {
+          "download": "QR-Code herunterladen",
+          "download_failed": "Der QR-Code konnte nicht heruntergeladen werden. Bitte versuche es erneut."
+        },
         "rename_description": "Teilnehmende sehen diesen Namen nicht.",
         "rename_title": "Verteilung umbenennen",
         "resume": "Fortsetzen",
+        "social_post": {
+          "share_buttons_label": "In sozialen Medien teilen"
+        },
         "title": "Verteilungen",
         "toast_archived": "Verteilung archiviert",
         "toast_deleted": "Verteilung gelöscht",

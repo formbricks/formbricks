@@ -4859,9 +4859,16 @@
         "new_distribution": "Nouvelle diffusion",
         "opens": "Ouvertures",
         "pause": "Mettre en pause",
+        "qr_code": {
+          "download": "Télécharger le code QR",
+          "download_failed": "Le code QR n’a pas pu être téléchargé. Réessaie."
+        },
         "rename_description": "Les personnes qui répondent ne voient pas ce nom.",
         "rename_title": "Renommer la diffusion",
         "resume": "Reprendre",
+        "social_post": {
+          "share_buttons_label": "Partager sur les réseaux sociaux"
+        },
         "title": "Diffusions",
         "toast_archived": "Diffusion archivée",
         "toast_deleted": "Diffusion supprimée",

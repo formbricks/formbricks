@@ -17,6 +17,7 @@ import { getBasicSurveyMetadata } from "@/modules/survey/link/lib/metadata-utils
 import { getWorkspaceContextForLinkSurvey } from "@/modules/survey/link/lib/workspace";
 import { FeatureUpsellProvider } from "@/modules/upsell/components/feature-upsell-context";
 import { LinkEditor } from "./components/link-editor/link-editor";
+import { getEditorLayout } from "./lib/editor-layout";
 import {
   type TDistributionRecord,
   type TDistributionSurvey,
@@ -39,9 +40,9 @@ const toResource = async (survey: TDistributionSurvey, record: TDistributionReco
 };
 
 /**
- * A distribution's editor (`/distributions/{id}/edit`). Only the Link editor exists yet: ENG-8351 and
- * ENG-8352 add the QR code, Social post and embed editors here. Members who can't change the survey see it
- * read-only.
+ * A distribution's editor (`/distributions/{id}/edit`): the Link editor, with the cards and preview the
+ * distribution's type gets (`getEditorLayout`). A type without an editor yet is not found. Members who can't
+ * change the survey see it read-only.
  */
 export const DistributionEditorPage = async ({ params }: Readonly<{ params: TParams }>) => {
   const { workspaceId, surveyId, distributionId } = await params;
@@ -55,7 +56,8 @@ export const DistributionEditorPage = async ({ params }: Readonly<{ params: TPar
     getDistribution(surveyId, distributionId),
     getSurveyLinkDistribution(surveyId),
   ]);
-  if (distributionSurvey?.type !== "link" || record?.type !== "link") notFound();
+  const layout = record ? getEditorLayout(record.type) : null;
+  if (distributionSurvey?.type !== "link" || !record || !layout) notFound();
 
   const survey = await getSurveyWithMetadata(surveyId);
   const [distribution, canWrite, featureAccess, isSpamProtectionAllowed, workspaceContext, preview] =
@@ -95,6 +97,7 @@ export const DistributionEditorPage = async ({ params }: Readonly<{ params: TPar
         workspaceId={workspaceId}
         surveyName={survey.name}
         initialDistribution={distribution}
+        layout={layout}
         surveyLink={
           surveyLink && !record.isSurveyLink
             ? {

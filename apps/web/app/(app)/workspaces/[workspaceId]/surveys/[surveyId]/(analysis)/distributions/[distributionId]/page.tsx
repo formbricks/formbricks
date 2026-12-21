@@ -38,6 +38,7 @@ const Page = async (
       workspaceId={workspace.id}
       surveyId={survey.id}
       distributionId={distribution.id}
+      surveyName={survey.name}
       isReadOnly={isReadOnly}
       isContactsEnabled={isContactsEnabled}
       segments={segments}

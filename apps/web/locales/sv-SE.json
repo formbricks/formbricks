@@ -4859,9 +4859,16 @@
         "new_distribution": "Nytt utskick",
         "opens": "Öppningar",
         "pause": "Pausa",
+        "qr_code": {
+          "download": "Ladda ner QR-kod",
+          "download_failed": "Det gick inte att ladda ner QR-koden. Försök igen."
+        },
         "rename_description": "De som svarar ser inte det här namnet.",
         "rename_title": "Byt namn på distributionen",
         "resume": "Återuppta",
+        "social_post": {
+          "share_buttons_label": "Dela på sociala medier"
+        },
         "title": "Distributioner",
         "toast_archived": "Distributionen har arkiverats",
         "toast_deleted": "Distributionen har tagits bort",

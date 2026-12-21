@@ -4859,9 +4859,16 @@
         "new_distribution": "新增發送項目",
         "opens": "開啟次數",
         "pause": "暫停",
+        "qr_code": {
+          "download": "下載 QR Code",
+          "download_failed": "無法下載 QR Code，請再試一次。"
+        },
         "rename_description": "填答者不會看到這個名稱。",
         "rename_title": "重新命名發送項目",
         "resume": "恢復",
+        "social_post": {
+          "share_buttons_label": "分享到社群媒體"
+        },
         "title": "發送項目",
         "toast_archived": "已封存發送項目",
         "toast_deleted": "已刪除發送項目",
