@@ -2451,7 +2451,6 @@
         "filter_embedded_field_label": "{field} · Date încorporate",
         "filter_limit_reached": "Un dashboard poate conține maximum {max} filtre",
         "filter_no_sentiment_yet": "Niciun sentiment în graficele acestui dashboard",
-        "filter_no_value": "(Fără valoare)",
         "filter_no_value_language": "Implicit",
         "filter_no_values_in_view": "Nicio valoare pentru aceste filtre sau date calendaristice",
         "filter_no_values_yet": "Încă nu există valori în graficele acestui tablou de bord",
@@ -4071,7 +4070,7 @@
         "title": "Directoare de contacte",
         "unarchive_directory": "Dezarhivează directorul",
         "unarchive_directory_description": "Prin salvare, directorul este dezarhivat. Poți alege acum și spații de lucru, iar contactele din director vor apărea din nou în ele.",
-        "workspace_in_directory": "Deja conectat la un alt director de contacte",
+        "workspace_in_directory": "În directorul de contacte „{directoryName}”",
         "workspaces_help": "Alege spațiile de lucru care pot accesa acest director."
       },
       "data_retention": {
@@ -4465,6 +4464,7 @@
       "members": {
         "attributes_help": "Atribuie sau creează valori de atribut pentru acest membru.",
         "attributes_load_failed": "Atributele membrilor nu au putut fi încărcate.",
+        "attributes_owner_read_only_help": "Managerii nu pot modifica atributele de membru ale proprietarului unei organizații.",
         "attributes_read_only_help": "Doar Proprietarii și Managerii pot modifica atributele membrilor.",
         "csv_action": "Acțiune",
         "csv_attribute_updates": "{count, plural, one {# actualizare de atribut} few {# actualizări de atribute} other {# de actualizări de atribute}}",

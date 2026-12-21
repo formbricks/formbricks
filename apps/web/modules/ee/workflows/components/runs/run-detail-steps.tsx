@@ -3,30 +3,24 @@
 import type { TFunction } from "i18next";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { useOrganization } from "@/app/(app)/workspaces/[workspaceId]/context/workspace-context";
 import { cn } from "@/lib/cn";
-import { getReportingTimeZone } from "@/lib/date-ranges";
 import { useBoundTriggerSurvey } from "@/modules/ee/workflows/hooks/use-bound-trigger-survey";
-import { useWorkflowSurvey } from "@/modules/ee/workflows/hooks/use-trigger-survey-picker";
 import { getSurveyChoiceLabels } from "@/modules/ee/workflows/lib/choice-conditions";
-import { formatInviteExpiresAt } from "@/modules/ee/workflows/lib/create-invite-panel";
 import { getWorkflowTriggerTypeLabel } from "@/modules/ee/workflows/lib/display";
 import { describeWorkflowCondition } from "@/modules/ee/workflows/lib/if-else-summary";
 import type {
   TRunDetailBadge,
   TRunDetailConditionResult,
-  TRunDetailCreateInviteRow,
   TRunDetailFilterRow,
   TRunDetailHttpRequestRow,
   TRunDetailIfElseRow,
   TRunDetailRow,
-  TRunDetailSendEmailRow,
   TRunDetailStepRow,
-  TRunDetailTriggerRow,
 } from "@/modules/ee/workflows/lib/run-detail-rows";
 import { Badge } from "@/modules/ui/components/badge";
 import { CodeBlock } from "@/modules/ui/components/code-block";
 import { RunBadgeTick } from "./run-badge-tick";
+import { CreateInviteBody, ScheduleTriggerBody, SendEmailBody } from "./run-detail-fields";
 import { SwitchBody, getSwitchBranchLabel } from "./run-detail-switch";
 import { RunJsonCode } from "./run-json-code";
 
@@ -147,13 +141,6 @@ const RowFrame = ({
   </li>
 );
 
-const FieldLine = ({ label, value }: { readonly label: string; readonly value: React.ReactNode }) => (
-  <div className="grid grid-cols-[7rem_1fr] gap-2 text-xs">
-    <dt className="text-slate-500">{label}</dt>
-    <dd className="min-w-0 break-all text-slate-800">{value}</dd>
-  </div>
-);
-
 /** Each condition "(matched)" / "(not matched)" in words, no icons (mock screen 7), then the outcome. */
 const ConditionResults = ({
   conditions,
@@ -212,25 +199,6 @@ const FilterBody = ({ row }: { readonly row: TRunDetailFilterRow }) => {
   return <ConditionResults conditions={row.conditions} outcome={outcome} />;
 };
 
-const SendEmailBody = ({ row }: { readonly row: TRunDetailSendEmailRow }) => {
-  const { t } = useTranslation();
-  if (!row.recipient && !row.subject && !row.brandKitName) return null;
-  return (
-    <dl className="flex flex-col gap-1">
-      {row.recipient ? (
-        <FieldLine label={t("workspace.workflows.run_email_recipient")} value={row.recipient} />
-      ) : null}
-      {row.subject ? (
-        <FieldLine label={t("workspace.workflows.run_email_subject")} value={row.subject} />
-      ) : null}
-      {/* The kit's name when the email went out; a run recorded before kits were kept shows none. */}
-      {row.brandKitName ? (
-        <FieldLine label={t("workspace.workflows.run_email_brand_kit")} value={row.brandKitName} />
-      ) : null}
-    </dl>
-  );
-};
-
 const HttpRequestBody = ({ row }: { readonly row: TRunDetailHttpRequestRow }) => {
   const { t } = useTranslation();
   return (
@@ -268,92 +236,6 @@ const HttpRequestBody = ({ row }: { readonly row: TRunDetailHttpRequestRow }) =>
         <p className="text-xs text-amber-700">{t("workspace.workflows.run_http_test_sample_missing")}</p>
       ) : null}
       {row.httpError ? <p className="text-xs text-slate-600">{row.httpError}</p> : null}
-    </>
-  );
-};
-
-/**
- * A Create invite step (ADR 0081): the invite's ID as text with no link to it, the link with its token
- * masked for everyone alike, and what the step filled in. A Test run says what it would create.
- */
-const CreateInviteBody = ({
-  row,
-  isTestRun,
-}: {
-  readonly row: TRunDetailCreateInviteRow;
-  readonly isTestRun: boolean;
-}) => {
-  const { t, i18n } = useTranslation();
-  // Read by its id: the survey's name, or its id when it can't be read (deleted, or not visible).
-  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty survey ID means there is no survey to load
-  const surveyName = useWorkflowSurvey(row.surveyId || null).survey?.name ?? row.surveyId;
-  const { organization } = useOrganization();
-  const timeZone = getReportingTimeZone(organization?.displayTimeZone);
-  let created: string | null = null;
-  if (row.created === true) {
-    created = isTestRun
-      ? t("workspace.workflows.run_invite_would_create")
-      : t("workspace.workflows.run_invite_created_by_run");
-  } else if (row.created === false) {
-    created = t("workspace.workflows.run_invite_existed");
-  }
-  return (
-    <>
-      <dl className="flex flex-col gap-1">
-        {surveyName ? (
-          <FieldLine label={t("workspace.workflows.create_invite_survey")} value={surveyName} />
-        ) : null}
-        {row.inviteId ? (
-          <FieldLine
-            label={t("workspace.workflows.create_invite_output_invite_id")}
-            value={<span className="font-mono">{row.inviteId}</span>}
-          />
-        ) : null}
-        {created ? (
-          <FieldLine label={t("workspace.workflows.create_invite_output_created")} value={created} />
-        ) : null}
-        {row.contactId ? (
-          <FieldLine
-            label={t("workspace.workflows.create_invite_output_contact_id")}
-            value={<span className="font-mono">{row.contactId}</span>}
-          />
-        ) : null}
-        {row.externalReference ? (
-          <FieldLine
-            label={t("workspace.workflows.create_invite_external_reference")}
-            value={row.externalReference}
-          />
-        ) : null}
-        <FieldLine
-          label={t("workspace.workflows.create_invite_expires")}
-          value={
-            row.expiresAt
-              ? formatInviteExpiresAt(row.expiresAt, i18n.language, timeZone)
-              : t("workspace.workflows.create_invite_expires_never")
-          }
-        />
-        {row.link ? (
-          <FieldLine
-            label={t("workspace.workflows.create_invite_output_link")}
-            value={<span className="font-mono">{row.link}</span>}
-          />
-        ) : null}
-        {row.embeddedData.length > 0 ? (
-          <FieldLine
-            label={t("workspace.workflows.create_invite_embedded_data")}
-            value={row.embeddedData.map(([field, value]) => (
-              <span key={field} className="block">
-                {field}: {String(value)}
-              </span>
-            ))}
-          />
-        ) : null}
-      </dl>
-      <p className="text-xs text-slate-500">
-        {isTestRun
-          ? t("workspace.workflows.run_invite_test_run_note")
-          : t("workspace.workflows.run_invite_link_note")}
-      </p>
     </>
   );
 };
@@ -442,27 +324,6 @@ interface RunDetailRowProps {
   /** Makes the row's title open that step (the Runs view's run summary). */
   onSelect?: () => void;
 }
-
-/** A Schedule run's firing: the scheduled time and date its steps read (ADR 0086). */
-const ScheduleTriggerBody = ({
-  schedule,
-}: {
-  readonly schedule: NonNullable<TRunDetailTriggerRow["schedule"]>;
-}) => {
-  const { t } = useTranslation();
-  return (
-    <dl className="flex flex-col gap-1">
-      <FieldLine
-        label={t("workspace.workflows.run_scheduled_time")}
-        value={<span className="font-mono">{schedule.scheduledAt}</span>}
-      />
-      <FieldLine
-        label={t("workspace.workflows.run_scheduled_date")}
-        value={<span className="font-mono">{schedule.date}</span>}
-      />
-    </dl>
-  );
-};
 
 /** One row of run detail: the trigger with what started the run, or a step with its result. */
 export const RunDetailRow = ({ row, responseId, triggerAction, onSelect }: Readonly<RunDetailRowProps>) => {

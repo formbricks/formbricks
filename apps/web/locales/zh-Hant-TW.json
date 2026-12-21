@@ -2451,7 +2451,6 @@
         "filter_embedded_field_label": "{field} · 嵌入資料",
         "filter_limit_reached": "一個儀表板最多可設定 {max} 個篩選條件",
         "filter_no_sentiment_yet": "此儀表板的圖表尚無情緒資料",
-        "filter_no_value": "(無值)",
         "filter_no_value_language": "預設",
         "filter_no_values_in_view": "所選篩選條件或日期範圍內沒有資料",
         "filter_no_values_yet": "此儀表板的圖表目前還沒有任何值",
@@ -4071,7 +4070,7 @@
         "title": "聯絡人目錄",
         "unarchive_directory": "取消封存目錄",
         "unarchive_directory_description": "儲存後會取消封存此目錄。你也可以現在選擇工作區，目錄中的聯絡人就會再次顯示在這些工作區中。",
-        "workspace_in_directory": "已連結至其他聯絡人目錄",
+        "workspace_in_directory": "在「{directoryName}」聯絡人目錄中",
         "workspaces_help": "選擇哪些工作區可以存取此目錄。"
       },
       "data_retention": {
@@ -4465,6 +4464,7 @@
       "members": {
         "attributes_help": "為此成員指派或建立屬性值。",
         "attributes_load_failed": "無法載入成員屬性。",
+        "attributes_owner_read_only_help": "管理員無法變更組織擁有者的成員屬性。",
         "attributes_read_only_help": "只有擁有者和管理員可以變更成員屬性。",
         "csv_action": "動作",
         "csv_attribute_updates": "{count, plural, other {# 項屬性更新}}",

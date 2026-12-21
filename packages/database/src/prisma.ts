@@ -57,6 +57,7 @@ export type {
   DashboardWidget,
   FeedbackSource,
   FeedbackSourceFormbricksMapping,
+  FeedbackSourceSurveyScope,
   FeedbackSourceFieldMapping,
   FeedbackDirectory,
   FeedbackDirectoryWorkspace,

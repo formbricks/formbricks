@@ -5,13 +5,11 @@ import { buildV3AuditLog, queueV3AuditLog, skipV3AuditLog } from "@/app/api/v3/l
 import { applyV3OperationRateLimit } from "@/app/api/v3/lib/operation-rate-limit";
 import {
   createdResponse,
-  noContentResponse,
   problemBadRequest,
   problemConfirmationRequired,
   problemConflict,
   problemForbidden,
   problemProjectionPending,
-  problemSurveyHasLinkedCreatives,
   problemTooManyRequests,
   problemVisibilityBlocked,
   successListResponse,
@@ -22,7 +20,6 @@ import { importV3SurveyText } from "@/app/api/v3/surveys/import-text/operations"
 import {
   archiveV3Survey,
   createV3SurveyResponseFromRawInput,
-  deleteV3Survey,
   editV3SurveyBlocksResponse,
   getV3Survey,
   listV3Surveys,
@@ -62,7 +59,6 @@ vi.mock("crypto", async (importOriginal) => await importOriginal<typeof import("
 vi.mock("@/app/api/v3/surveys/lib/operations", () => ({
   archiveV3Survey: vi.fn(),
   createV3SurveyResponseFromRawInput: vi.fn(),
-  deleteV3Survey: vi.fn(),
   getV3Survey: vi.fn(),
   listV3Surveys: vi.fn(),
   patchV3SurveyResponse: vi.fn(),
@@ -238,7 +234,7 @@ describe("registerSurveyTools", () => {
   test("registers survey tools with planning annotations", () => {
     const { server, tools } = createToolServer();
 
-    expect(server.registerTool).toHaveBeenCalledTimes(15);
+    expect(server.registerTool).toHaveBeenCalledTimes(14);
     expect(tools.get("list_surveys")?.config).toMatchObject({
       title: "List surveys",
       annotations: {
@@ -348,18 +344,6 @@ describe("registerSurveyTools", () => {
     expect(
       ZMcpSurveyVisibilityChangeOutput.safeParse({ data: { id: "clxx1234567890123456789012" } }).success
     ).toBe(false);
-    expect(tools.get("delete_survey")?.config).toMatchObject({
-      title: "Delete survey (deprecated)",
-      annotations: {
-        readOnlyHint: false,
-        destructiveHint: true,
-        idempotentHint: false,
-      },
-    });
-    // Deprecated in 6.3, removed in 7.0 (ENG-6575): agents are pointed at the reversible archive.
-    expect(String(tools.get("delete_survey")?.config.description)).toMatch(
-      /^Deprecated: removed in Formbricks 7\.0\. Use archive_survey instead/
-    );
     expect(tools.get("archive_survey")?.config).toMatchObject({
       title: "Archive survey",
       annotations: {
@@ -1074,7 +1058,6 @@ describe("registerSurveyTools", () => {
       expect(patchV3SurveyResponse).toHaveBeenCalledTimes(1);
       for (const other of [
         getV3Survey,
-        deleteV3Survey,
         archiveV3Survey,
         editV3SurveyBlocksResponse,
         changeV3SurveyVisibility,
@@ -1244,69 +1227,6 @@ describe("registerSurveyTools", () => {
     });
   });
 
-  // Finding 07: deleting a survey removes its responses for good, so a client that can show a prompt is
-  // asked first and the model's own `confirm: true` does not skip it.
-  test("delete_survey asks a client that can show a prompt before deleting, whatever the model passes", async () => {
-    const { tools } = createToolServer();
-
-    for (const input of [
-      { surveyId: "clxx1234567890123456789012" },
-      { surveyId: "clxx1234567890123456789012", confirm: true },
-    ]) {
-      const result = (await tools
-        .get("delete_survey")!
-        .handler(input, elicitingOAuthContext(authInfo))) as Record<string, unknown>;
-      expect(result.resultType).toBe("input_required");
-    }
-    expect(deleteV3Survey).not.toHaveBeenCalled();
-  });
-
-  test("delete_survey passes the user's agreement to the operation", async () => {
-    const { tools } = createToolServer();
-    vi.mocked(buildV3AuditLog, { partial: true }).mockReturnValue({ status: "failure" });
-    vi.mocked(deleteV3Survey).mockResolvedValue(noContentResponse({ requestId: "req_tool" }));
-
-    await tools
-      .get("delete_survey")!
-      .handler({ surveyId: "clxx1234567890123456789012", confirm: true }, { http: { authInfo } });
-
-    expect(deleteV3Survey).toHaveBeenCalledWith(
-      expect.objectContaining({
-        surveyId: "clxx1234567890123456789012",
-        writeConfirmation: { confirmed: true },
-      })
-    );
-  });
-
-  test("delete_survey queues a successful audit log", async () => {
-    const { tools } = createToolServer();
-    const auditLog = { status: "failure" as const };
-    vi.mocked(buildV3AuditLog, { partial: true }).mockReturnValue(auditLog);
-    vi.mocked(deleteV3Survey).mockResolvedValue(noContentResponse({ requestId: "req_tool" }));
-
-    const result = await tools.get("delete_survey")!.handler(
-      {
-        surveyId: "clxx1234567890123456789012",
-        confirm: true,
-      },
-      { http: { authInfo } }
-    );
-
-    expect(deleteV3Survey).toHaveBeenCalledWith({
-      surveyId: "clxx1234567890123456789012",
-      authentication: apiKeyAuth,
-      requestId: "req_tool",
-      instance: "/api/mcp",
-      auditLog,
-      writeConfirmation: { confirmed: true },
-    });
-    expect(auditLog.status).toBe("success");
-    expect(queueV3AuditLog).toHaveBeenCalledWith(auditLog, "req_tool", expect.any(Object));
-    expect(result.structuredContent).toEqual({
-      requestId: "req_tool",
-    });
-  });
-
   test("archive_survey queues a successful audit log and returns the lifecycle ack", async () => {
     const { tools } = createToolServer();
     const auditLog = { status: "failure" as const };
@@ -1439,7 +1359,7 @@ describe("registerSurveyTools", () => {
   });
 
   // The sealed state names the tool and the survey, so an agreement given for one cannot archive another,
-  // and an accepted delete_survey prompt cannot archive the same survey.
+  // and an accepted set_survey_visibility prompt cannot archive the same survey.
   describe("archive_survey sealed confirmation", () => {
     const surveyId = "clxx1234567890123456789012";
     const answered = (state: { tool: string; resourceId: string }) => {
@@ -1472,7 +1392,7 @@ describe("registerSurveyTools", () => {
     });
 
     test.each([
-      ["another tool", { tool: "delete_survey", resourceId: surveyId }],
+      ["another tool", { tool: "set_survey_visibility", resourceId: surveyId }],
       ["another survey", { tool: "archive_survey", resourceId: "clyy1234567890123456789012" }],
     ])("refuses an agreement sealed for %s", async (_label, state) => {
       const result = await createToolServer()
@@ -1639,36 +1559,6 @@ describe("registerSurveyTools", () => {
     expect(archiveV3Survey).not.toHaveBeenCalled();
   });
 
-  test("delete_survey preserves forbidden errors without leaking resource existence", async () => {
-    const { tools } = createToolServer();
-    const auditLog = { status: "failure" as const };
-    vi.mocked(buildV3AuditLog, { partial: true }).mockReturnValue(auditLog);
-    vi.mocked(deleteV3Survey).mockResolvedValue(
-      problemForbidden("req_forbidden", "You are not authorized to access this resource", "/api/mcp")
-    );
-
-    const result = await tools.get("delete_survey")!.handler(
-      {
-        surveyId: "clxx1234567890123456789012",
-        confirm: true,
-      },
-      { http: { authInfo } }
-    );
-
-    expect(result.isError).toBe(true);
-    expect(result.structuredContent.error).toMatchObject({
-      status: 403,
-      code: "forbidden",
-      detail: "You are not authorized to access this resource",
-      requestId: "req_forbidden",
-    });
-    expect(auditLog).toMatchObject({
-      status: "failure",
-      eventId: "req_tool",
-    });
-    expect(queueV3AuditLog).toHaveBeenCalledWith(auditLog, "req_tool", expect.any(Object));
-  });
-
   test("archive_survey preserves forbidden errors without leaking resource existence", async () => {
     const { tools } = createToolServer();
     const auditLog = { status: "failure" as const };
@@ -1698,26 +1588,6 @@ describe("registerSurveyTools", () => {
       eventId: "req_tool",
     });
     expect(queueV3AuditLog).toHaveBeenCalledWith(auditLog, "req_tool", expect.any(Object));
-  });
-
-  test("delete_survey relays the 409 naming the creatives that still open the survey", async () => {
-    const { tools } = createToolServer();
-    vi.mocked(buildV3AuditLog, { partial: true }).mockReturnValue({ status: "failure" });
-    const creatives = [{ id: "clcr1234567890123456789012", name: "Feedback tab" }];
-    vi.mocked(deleteV3Survey).mockResolvedValue(
-      problemSurveyHasLinkedCreatives("req_conflict", creatives, "/api/mcp")
-    );
-
-    const result = await tools
-      .get("delete_survey")!
-      .handler({ surveyId: "clxx1234567890123456789012", confirm: true }, { http: { authInfo } });
-
-    expect(result.isError).toBe(true);
-    expect(result.structuredContent.error).toMatchObject({
-      status: 409,
-      code: "survey_has_linked_creatives",
-      details: { creatives },
-    });
   });
 
   test("get_survey_visibility reads the state without auditing and returns it", async () => {
@@ -1850,7 +1720,6 @@ describe("registerSurveyTools", () => {
     // Every write tool covered by this file, so a new one registered under `surveys:read` by mistake
     // fails here. For an OAuth user who holds the write role, this scope is the only barrier.
     const cases: [string, Record<string, unknown>, unknown][] = [
-      ["delete_survey", { surveyId, confirm: true }, deleteV3Survey],
       ["archive_survey", { surveyId }, archiveV3Survey],
       ["restore_survey", { surveyId }, restoreV3Survey],
       ["edit_survey_blocks", { surveyId, ops: [{ op: "remove", id: "blk_a" }] }, editV3SurveyBlocksResponse],

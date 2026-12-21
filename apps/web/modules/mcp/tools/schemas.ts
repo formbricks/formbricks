@@ -386,7 +386,7 @@ export const ZMcpPatchWorkspaceCustomCssInput = ZV3WorkspaceCustomCssPatchBody.e
 }).strict();
 
 /**
- * The survey id alone: `restore_survey` and `get_survey_visibility`, and the base the archive, delete and
+ * The survey id alone: `restore_survey` and `get_survey_visibility`, and the base the archive and
  * visibility-change inputs extend. The visibility tools declare Surveys: Read / Write, but the operation
  * behind both is limited to whoever may manage visibility, so the scope cannot widen it.
  */
@@ -411,14 +411,6 @@ export const ZMcpSetSurveyVisibilityInput = ZMcpSurveyIdInput.extend({
   ),
   confirm: confirmArgumentFor("sharing this survey with the whole workspace"),
 }).strict();
-
-/** Deprecated with `delete_survey` (ENG-6575): removed in 7.0, prefer `archive_survey`. */
-export const ZMcpDeleteSurveyInput = z
-  .object({
-    surveyId: z.cuid2().describe("Survey ID to delete."),
-    confirm: confirmArgument,
-  })
-  .strict();
 
 // list_workspaces takes only a page: it returns the workspaces the authenticated caller can access. Both
 // fields are optional, so a zero-argument call (every client's first) keeps working. Strict, so a
@@ -621,7 +613,6 @@ export type TMcpValidateSurveyInput = z.infer<typeof ZMcpValidateSurveyInput>;
 export type TMcpGenerateSurveyInput = z.infer<typeof ZMcpGenerateSurveyInput>;
 export type TMcpSurveyIdInput = z.infer<typeof ZMcpSurveyIdInput>;
 export type TMcpArchiveSurveyInput = z.infer<typeof ZMcpArchiveSurveyInput>;
-export type TMcpDeleteSurveyInput = z.infer<typeof ZMcpDeleteSurveyInput>;
 export type TMcpSetSurveyVisibilityInput = z.infer<typeof ZMcpSetSurveyVisibilityInput>;
 export type TMcpGetWorkspaceCustomCssInput = z.infer<typeof ZMcpGetWorkspaceCustomCssInput>;
 export type TMcpPatchWorkspaceCustomCssInput = z.infer<typeof ZMcpPatchWorkspaceCustomCssInput>;

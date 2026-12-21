@@ -2451,7 +2451,6 @@
         "filter_embedded_field_label": "{field} · Inbäddad data",
         "filter_limit_reached": "En instrumentpanel kan innehålla upp till {max} filter",
         "filter_no_sentiment_yet": "Ingen sentimentanalys i den här dashboardens diagram",
-        "filter_no_value": "(Inget värde)",
         "filter_no_value_language": "Standard",
         "filter_no_values_in_view": "Inga för dessa filter eller datum",
         "filter_no_values_yet": "Inga värden i den här dashboardens diagram än",
@@ -4071,7 +4070,7 @@
         "title": "Kontaktkataloger",
         "unarchive_directory": "Avarkivera katalog",
         "unarchive_directory_description": "När du sparar tas katalogen bort från arkivet. Du kan också välja arbetsytor nu, så visas katalogens kontakter i dem igen.",
-        "workspace_in_directory": "Redan ansluten till en annan kontaktkatalog",
+        "workspace_in_directory": "I kontaktkatalogen ”{directoryName}”",
         "workspaces_help": "Välj vilka arbetsytor som kan komma åt den här katalogen."
       },
       "data_retention": {
@@ -4465,6 +4464,7 @@
       "members": {
         "attributes_help": "Tilldela eller skapa attributvärden för den här medlemmen.",
         "attributes_load_failed": "Det gick inte att läsa in medlemsattributen.",
+        "attributes_owner_read_only_help": "Chefer kan inte ändra medlemsattributen för en organisationsägare.",
         "attributes_read_only_help": "Endast ägare och chefer kan ändra medlemsattribut.",
         "csv_action": "Åtgärd",
         "csv_attribute_updates": "{count, plural, one {# attributuppdatering} other {# attributuppdateringar}}",

@@ -2451,7 +2451,6 @@
         "filter_embedded_field_label": "{field} · Données intégrées",
         "filter_limit_reached": "Un tableau de bord peut contenir jusqu'à {max} filtres",
         "filter_no_sentiment_yet": "Aucun sentiment dans les graphiques de ce tableau de bord",
-        "filter_no_value": "(Aucune valeur)",
         "filter_no_value_language": "Par défaut",
         "filter_no_values_in_view": "Aucune valeur pour ces filtres ou ces dates",
         "filter_no_values_yet": "Aucune valeur dans les graphiques de ce tableau de bord pour l'instant",
@@ -4071,7 +4070,7 @@
         "title": "Répertoires de contacts",
         "unarchive_directory": "Désarchiver le répertoire",
         "unarchive_directory_description": "L'enregistrement désarchive le répertoire. Tu peux aussi choisir des espaces de travail dès maintenant, et ses contacts s'y afficheront à nouveau.",
-        "workspace_in_directory": "Déjà connecté à un autre répertoire de contacts",
+        "workspace_in_directory": "Dans le répertoire de contacts « {directoryName} »",
         "workspaces_help": "Choisis les espaces de travail qui peuvent accéder à cet annuaire."
       },
       "data_retention": {
@@ -4465,6 +4464,7 @@
       "members": {
         "attributes_help": "Attribue ou crée des valeurs d'attribut pour ce membre.",
         "attributes_load_failed": "Impossible de charger les attributs des membres.",
+        "attributes_owner_read_only_help": "Les gestionnaires ne peuvent pas modifier les attributs de membre d’un propriétaire de l’organisation.",
         "attributes_read_only_help": "Seuls les propriétaires et les gestionnaires peuvent modifier les attributs des membres.",
         "csv_action": "Action",
         "csv_attribute_updates": "{count, plural, one {# mise à jour d'attribut} many {# de mises à jour d'attribut} other {# mises à jour d'attribut}}",

@@ -4,6 +4,7 @@ import {
   type TWorkflowNode,
   type TWorkflowSwitchNode,
   WORKFLOW_ACTIONS,
+  getBlankSendEmailContentFields,
   getSwitchBranches,
 } from "@formbricks/workflows";
 import {
@@ -24,6 +25,20 @@ export type TAddableWorkflowStepType =
 
 type TStepNode = TWorkflowDefinition["nodes"][number];
 type TPosition = { x: number; y: number };
+
+/** The canvas warning and the problems dialog's focus target follow the same required fields. */
+export const getFirstBlankStepField = (node: TStepNode) => {
+  if (node.type !== "action") return null;
+
+  switch (node.actionType) {
+    case "send_email":
+      return getBlankSendEmailContentFields(node.config)[0] ?? null;
+    case "http_request":
+      return node.config.url.trim() ? null : "url";
+    case "create_invite":
+      return node.config.surveyId ? null : "surveyId";
+  }
+};
 
 /**
  * A new If/else compares one Variable. A condition needs a valid path to save, so the editor passes

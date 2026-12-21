@@ -77,6 +77,7 @@ model FeedbackSource {
   feedbackDirectoryId String
   feedbackDirectory   FeedbackDirectory                 @relation(fields: [feedbackDirectoryId], references: [id], onDelete: Cascade)
   formbricksMappings  FeedbackSourceFormbricksMapping[]
+  surveyScopes        FeedbackSourceSurveyScope[]
   fieldMappings       FeedbackSourceFieldMapping[]
   lastSyncAt          DateTime?                         @map(name: "last_sync_at")
   createdBy           String?                           @map(name: "created_by")
@@ -92,6 +93,20 @@ model FeedbackSource {
   @@unique([workspaceId, name])
   @@index([type])
   @@index([feedbackDirectoryId, workspaceId])
+}
+
+/// Question selection for one survey, retained when it has no eligible elements.
+/// Current readers still use FeedbackSource.elementScope during the transition.
+model FeedbackSourceSurveyScope {
+  workspaceId      String
+  feedbackSourceId String                     @map(name: "feedback_source_id")
+  surveyId         String
+  elementScope     FeedbackSourceElementScope @default(specific)
+  feedbackSource   FeedbackSource             @relation(fields: [feedbackSourceId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  survey           Survey                     @relation(fields: [surveyId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+
+  @@id([workspaceId, feedbackSourceId, surveyId])
+  @@index([surveyId, workspaceId])
 }
 
 /// Maps survey elements to Hub FeedbackRecords for Formbricks feedback sources.

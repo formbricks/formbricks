@@ -2451,7 +2451,6 @@
         "filter_embedded_field_label": "{field} · Eingebettete Daten",
         "filter_limit_reached": "Ein Dashboard kann bis zu {max} Filter enthalten",
         "filter_no_sentiment_yet": "Keine Stimmung in den Diagrammen dieses Dashboards",
-        "filter_no_value": "(Kein Wert)",
         "filter_no_value_language": "Standard",
         "filter_no_values_in_view": "Keine für diese Filter oder Zeiträume",
         "filter_no_values_yet": "Noch keine Werte in den Diagrammen dieses Dashboards",
@@ -4071,7 +4070,7 @@
         "title": "Kontaktverzeichnisse",
         "unarchive_directory": "Verzeichnis wiederherstellen",
         "unarchive_directory_description": "Beim Speichern wird das Verzeichnis wiederhergestellt. Du kannst jetzt auch Workspaces auswählen, in denen die Kontakte dann wieder angezeigt werden.",
-        "workspace_in_directory": "Bereits mit einem anderen Kontaktverzeichnis verbunden",
+        "workspace_in_directory": "Im Kontaktverzeichnis „{directoryName}“",
         "workspaces_help": "Wähle aus, welche Workspaces auf dieses Verzeichnis zugreifen können."
       },
       "data_retention": {
@@ -4465,6 +4464,7 @@
       "members": {
         "attributes_help": "Weise diesem Mitglied Attributwerte zu oder erstelle neue.",
         "attributes_load_failed": "Die Mitgliedsattribute konnten nicht geladen werden.",
+        "attributes_owner_read_only_help": "Manager können die Mitgliedsattribute des Inhabers einer Organisation nicht ändern.",
         "attributes_read_only_help": "Nur Eigentümer und Manager können Mitgliedsattribute ändern.",
         "csv_action": "Aktion",
         "csv_attribute_updates": "{count, plural, one {# Attributaktualisierung} other {# Attributaktualisierungen}}",
