@@ -2451,7 +2451,7 @@
         "filter_embedded_field_label": "{field} · Date încorporate",
         "filter_limit_reached": "Un dashboard poate conține maximum {max} filtre",
         "filter_no_sentiment_yet": "Niciun sentiment în graficele acestui dashboard",
-        "filter_no_value": "(Fără valoare)",
+        "filter_no_value": "(fără valoare)",
         "filter_no_value_language": "Implicit",
         "filter_no_values_in_view": "Nicio valoare pentru aceste filtre sau date calendaristice",
         "filter_no_values_yet": "Încă nu există valori în graficele acestui tablou de bord",

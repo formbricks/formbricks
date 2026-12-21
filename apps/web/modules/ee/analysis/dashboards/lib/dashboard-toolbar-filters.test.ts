@@ -1,4 +1,8 @@
+import { createInstance } from "i18next";
 import { describe, expect, test, vi } from "vitest";
+import en from "@/locales/en-US.json";
+import { EMPTY_GROUP_VALUE } from "@/modules/ee/analysis/charts/lib/chart-series";
+import { createGroupValueFormatter } from "@/modules/ee/analysis/charts/lib/series-model";
 import { listDashboardFilterValues } from "@/modules/ee/analysis/lib/api-client";
 import { NO_VALUE_PICK } from "./dashboard-filters";
 import {
@@ -293,7 +297,23 @@ describe("buildToolbarProperties", () => {
     expect(await available?.load()).toEqual({ values: [] });
   });
 
-  test("a categorical field and an embedded-data key list their values, after (No value)", () => {
+  test("the dashboard filter and chart use the same English label for a missing source", async () => {
+    const i18n = createInstance();
+    await i18n.init({ lng: "en-US", resources: { "en-US": { translation: en } } });
+    const fields = buildToolbarProperties({
+      t: i18n.t,
+      embeddedFields: [],
+      dashboardId: "d1",
+      filters: [],
+      dateRange: null,
+    });
+    const source = fields.find(({ id }) => id === SOURCE);
+    const emptyGroup = createGroupValueFormatter(i18n.t)(SOURCE, EMPTY_GROUP_VALUE);
+
+    expect(source?.options).toContainEqual({ value: NO_VALUE_PICK, label: emptyGroup });
+  });
+
+  test("a categorical field and an embedded-data key list their values, after (no value)", () => {
     for (const id of [SOURCE, "FeedbackRecords.metadataDevice", "FeedbackRecords.ed_region"]) {
       expect(byId(id)).toMatchObject({ valueType: "enum", multiValueEquals: true });
       expect(byId(id)?.quick).toBeUndefined();

@@ -2451,7 +2451,7 @@
         "filter_embedded_field_label": "{field} · Embedded data",
         "filter_limit_reached": "A dashboard holds up to {max} filters",
         "filter_no_sentiment_yet": "No sentiment on this dashboard's charts",
-        "filter_no_value": "(No value)",
+        "filter_no_value": "(no value)",
         "filter_no_value_language": "Default",
         "filter_no_values_in_view": "None for these filters or dates",
         "filter_no_values_yet": "No values on this dashboard's charts yet",

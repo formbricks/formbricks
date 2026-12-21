@@ -2451,7 +2451,7 @@
         "filter_embedded_field_label": "{field} · Встроенные данные",
         "filter_limit_reached": "На дашборде может быть не более {max} фильтров",
         "filter_no_sentiment_yet": "На графиках этого дашборда нет данных о тональности",
-        "filter_no_value": "(Нет значения)",
+        "filter_no_value": "(нет значения)",
         "filter_no_value_language": "По умолчанию",
         "filter_no_values_in_view": "Нет значений для выбранных фильтров или дат",
         "filter_no_values_yet": "На графиках этого дашборда пока нет значений",
