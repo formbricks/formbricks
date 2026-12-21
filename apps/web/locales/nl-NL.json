@@ -4465,7 +4465,7 @@
       "members": {
         "attributes_help": "Wijs attribuutwaarden toe aan dit lid of maak ze aan.",
         "attributes_load_failed": "Ledenattributen konden niet worden geladen.",
-        "attributes_owner_read_only_help": "Beheerders kunnen de lidkenmerken van een eigenaar niet wijzigen.",
+        "attributes_owner_read_only_help": "Beheerders kunnen de lidkenmerken van de eigenaar van een organisatie niet wijzigen.",
         "attributes_read_only_help": "Alleen eigenaren en managers kunnen ledenattributen wijzigen.",
         "csv_action": "Actie",
         "csv_attribute_updates": "{count, plural, one {# attribuutwijziging} other {# attribuutwijzigingen}}",

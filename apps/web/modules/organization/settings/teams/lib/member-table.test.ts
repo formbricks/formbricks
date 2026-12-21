@@ -105,7 +105,7 @@ test("explains the Owner restriction to a Manager and keeps the general guidance
 
   expect(
     getMemberAttributeHelp(i18n.t, { isEditable: false, currentUserRole: "manager", memberRole: "owner" })
-  ).toBe("Managers can't change an Owner's Member attributes.");
+  ).toBe("Managers can't change an organization Owner's Member attributes.");
   expect(
     getMemberAttributeHelp(i18n.t, { isEditable: false, currentUserRole: "member", memberRole: "member" })
   ).toBe("Only Owners and Managers can change Member attributes.");

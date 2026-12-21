@@ -4465,7 +4465,7 @@
       "members": {
         "attributes_help": "為此成員指派或建立屬性值。",
         "attributes_load_failed": "無法載入成員屬性。",
-        "attributes_owner_read_only_help": "管理員無法變更擁有者的成員屬性。",
+        "attributes_owner_read_only_help": "管理員無法變更組織擁有者的成員屬性。",
         "attributes_read_only_help": "只有擁有者和管理員可以變更成員屬性。",
         "csv_action": "動作",
         "csv_attribute_updates": "{count, plural, other {# 項屬性更新}}",

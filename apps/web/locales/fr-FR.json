@@ -4465,7 +4465,7 @@
       "members": {
         "attributes_help": "Attribue ou crée des valeurs d'attribut pour ce membre.",
         "attributes_load_failed": "Impossible de charger les attributs des membres.",
-        "attributes_owner_read_only_help": "Les gestionnaires ne peuvent pas modifier les attributs de membre d’un propriétaire.",
+        "attributes_owner_read_only_help": "Les gestionnaires ne peuvent pas modifier les attributs de membre d’un propriétaire de l’organisation.",
         "attributes_read_only_help": "Seuls les propriétaires et les gestionnaires peuvent modifier les attributs des membres.",
         "csv_action": "Action",
         "csv_attribute_updates": "{count, plural, one {# mise à jour d'attribut} many {# de mises à jour d'attribut} other {# mises à jour d'attribut}}",

@@ -4465,7 +4465,7 @@
       "members": {
         "attributes_help": "Rendeljen hozzá attribútumértékeket ehhez a taghoz, vagy hozzon létre újakat.",
         "attributes_load_failed": "A tagattribútumokat nem sikerült betölteni.",
-        "attributes_owner_read_only_help": "A kezelők nem módosíthatják a tulajdonos tagi attribútumait.",
+        "attributes_owner_read_only_help": "A kezelők nem módosíthatják a szervezet tulajdonosának tagi attribútumait.",
         "attributes_read_only_help": "A tagattribútumokat kizárólag a Tulajdonosok és a Menedzserek módosíthatják.",
         "csv_action": "Művelet",
         "csv_attribute_updates": "{count, plural, one {# attribútumfrissítés} other {# attribútumfrissítés}}",

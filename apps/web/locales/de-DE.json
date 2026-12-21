@@ -4465,7 +4465,7 @@
       "members": {
         "attributes_help": "Weise diesem Mitglied Attributwerte zu oder erstelle neue.",
         "attributes_load_failed": "Die Mitgliedsattribute konnten nicht geladen werden.",
-        "attributes_owner_read_only_help": "Manager können die Mitgliedsattribute eines Inhabers nicht ändern.",
+        "attributes_owner_read_only_help": "Manager können die Mitgliedsattribute des Inhabers einer Organisation nicht ändern.",
         "attributes_read_only_help": "Nur Eigentümer und Manager können Mitgliedsattribute ändern.",
         "csv_action": "Aktion",
         "csv_attribute_updates": "{count, plural, one {# Attributaktualisierung} other {# Attributaktualisierungen}}",
