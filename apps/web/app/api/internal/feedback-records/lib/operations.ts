@@ -149,15 +149,19 @@ export async function deleteFeedbackRecordOperation({
  * A batch has no single record to prove reachable first, so authorization is enforced on the
  * workspace's datasets instead: each active dataset assigned to the workspace is checked once and
  * passed to the Hub as the tenant scope. Ids outside those datasets therefore match nothing, are
- * never deleted, and come back in notDeletedIds. Each dataset is one Hub call, normally one in total.
+ * never deleted, and come back in notDeletedIds. Each dataset is one Hub call. `datasetIds`, which the
+ * table sends from the selected rows, limits the calls to the datasets the ids live in (normally one);
+ * naming a dataset outside the workspace's authorized set is refused with 403.
  */
 export async function batchDeleteFeedbackRecordsOperation({
   ids,
+  datasetIds,
   ...context
-}: TWorkspaceRequestContext & { ids: string[] }): Promise<Response> {
+}: TWorkspaceRequestContext & { ids: string[]; datasetIds?: string[] }): Promise<Response> {
   const { workspaceId, requestId, instance, auditLog } = context;
+  const requested = { workspaceId, requestedIds: ids, ...(datasetIds ? { datasetIds } : {}) };
   // Set before the access check so a refused or failed attempt is still attributable.
-  if (auditLog) auditLog.oldObject = { workspaceId, requestedIds: ids };
+  if (auditLog) auditLog.oldObject = requested;
   const session = requireSessionUser(context);
   if (session instanceof Response) return session;
   const { userId } = session;
@@ -165,11 +169,60 @@ export async function batchDeleteFeedbackRecordsOperation({
   const organizationId = await ensureDeleteAccess(userId, workspaceId);
   if (auditLog) auditLog.organizationId = organizationId;
 
-  const directories = await getAuthorizedWorkspaceFeedbackDirectories(userId, workspaceId);
+  const authorized = await getAuthorizedWorkspaceFeedbackDirectories(userId, workspaceId);
+  const directories = selectBatchDeleteDirectories(authorized, datasetIds);
+  if (!directories) return problemForbidden(requestId, undefined, instance);
+
   const results = await mapWithConcurrency(directories, BATCH_DELETE_DATASET_CONCURRENCY, (directory) =>
     batchDeleteFeedbackRecords(directory.id, ids)
   );
+  const { deletedSet, deletedIdsByDataset, failedDatasetIds, failedError } = mergeBatchDeleteResults(
+    directories,
+    results
+  );
+  const hasFailure = failedDatasetIds.length > 0;
 
+  if (hasFailure && deletedSet.size === 0) {
+    return hubErrorToProblemResponse(failedError, requestId, instance ?? "", {
+      badGatewayDetail: "The feedback records could not be deleted.",
+    });
+  }
+
+  const deletedIds = ids.filter((id) => deletedSet.has(id));
+  const notDeletedIds = ids.filter((id) => !deletedSet.has(id));
+
+  if (auditLog) {
+    // Identity only: the audit trail records which records were removed from which dataset, never
+    // their feedback text.
+    auditLog.oldObject = {
+      ...requested,
+      deletedIdsByDataset,
+      ...(hasFailure ? { failedDatasetIds } : {}),
+    };
+  }
+
+  return successResponse({ deletedCount: deletedIds.length, deletedIds, notDeletedIds }, { requestId });
+}
+
+/**
+ * The datasets a batch delete calls the Hub for: every authorized one, or only the named ones. Null
+ * when a named dataset is not among the authorized ones, which the caller answers with 403.
+ */
+const selectBatchDeleteDirectories = <T extends { id: string }>(
+  authorized: T[],
+  datasetIds: string[] | undefined
+): T[] | null => {
+  if (!datasetIds) return authorized;
+  const named = new Set(datasetIds);
+  const directories = authorized.filter((directory) => named.has(directory.id));
+  return directories.length === named.size ? directories : null;
+};
+
+/** Per-dataset batch-delete results folded into what was deleted, where, and what failed. */
+const mergeBatchDeleteResults = (
+  directories: { id: string }[],
+  results: Awaited<ReturnType<typeof batchDeleteFeedbackRecords>>[]
+) => {
   const deletedSet = new Set<string>();
   const deletedIdsByDataset: Record<string, string[]> = {};
   const failedDatasetIds: string[] = [];
@@ -187,37 +240,9 @@ export async function batchDeleteFeedbackRecordsOperation({
     deletedIdsByDataset[datasetId] = result.data.deletedIds;
     result.data.deletedIds.forEach((id) => deletedSet.add(id));
   }
-  const hasFailure = failedDatasetIds.length > 0;
 
-  if (hasFailure && deletedSet.size === 0) {
-    return hubErrorToProblemResponse(failedError, requestId, instance ?? "", {
-      badGatewayDetail: "The feedback records could not be deleted.",
-    });
-  }
-
-  const deletedIds = ids.filter((id) => deletedSet.has(id));
-  const notDeletedIds = ids.filter((id) => !deletedSet.has(id));
-
-  if (auditLog) {
-    // Identity only: the audit trail records which records were removed from which dataset, never
-    // their feedback text.
-    auditLog.oldObject = {
-      workspaceId,
-      requestedIds: ids,
-      deletedIdsByDataset,
-      ...(hasFailure ? { failedDatasetIds } : {}),
-    };
-  }
-
-  return successResponse(
-    {
-      deletedCount: deletedIds.length,
-      deletedIds,
-      notDeletedIds,
-    },
-    { requestId }
-  );
-}
+  return { deletedSet, deletedIdsByDataset, failedDatasetIds, failedError };
+};
 
 /**
  * `POST /api/internal/feedback-records/contact-lookups?workspaceId=`: resolve a page of records'

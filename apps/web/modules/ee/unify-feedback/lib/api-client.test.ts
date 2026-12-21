@@ -32,6 +32,19 @@ describe("deleteFeedbackRecords", () => {
     );
   });
 
+  test("sends the datasets the ids live in when given", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(jsonResponse({ data: { deletedCount: 0, deletedIds: [], notDeletedIds: [] } }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await deleteFeedbackRecords("ws-1", ["rec-1"], ["ds-1"]);
+
+    expect(fetchMock.mock.calls[0][1]).toEqual(
+      expect.objectContaining({ body: JSON.stringify({ ids: ["rec-1"], datasetIds: ["ds-1"] }) })
+    );
+  });
+
   test("throws the API's problem when the delete is refused", async () => {
     vi.stubGlobal(
       "fetch",

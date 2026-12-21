@@ -17,11 +17,14 @@ export const getFeedbackRecord = (recordId: string, workspaceId: string) =>
 export const deleteFeedbackRecord = (recordId: string, workspaceId: string) =>
   sendApiRequest<void>(recordPath(recordId, workspaceId), { method: "DELETE" });
 
-/** Delete up to `FEEDBACK_RECORD_BATCH_DELETE_MAX_IDS` records in one request. */
-export const deleteFeedbackRecords = (workspaceId: string, ids: string[]) =>
+/**
+ * Delete up to `FEEDBACK_RECORD_BATCH_DELETE_MAX_IDS` records in one request. `datasetIds`, the datasets
+ * the ids live in, lets the server call the Hub only for those; omit it when any id's dataset is unknown.
+ */
+export const deleteFeedbackRecords = (workspaceId: string, ids: string[], datasetIds?: string[]) =>
   sendApiRequest<FeedbackRecordBatchDeleteResult>(buildApiUrl(`${BASE_PATH}/batch-delete`, { workspaceId }), {
     method: "POST",
-    body: { ids },
+    body: datasetIds ? { ids, datasetIds } : { ids },
   });
 
 /** Resolve records' `user_id`s to this workspace's contact ids — at most 1000 per call. */

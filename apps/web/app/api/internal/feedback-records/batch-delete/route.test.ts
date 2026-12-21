@@ -191,6 +191,38 @@ describe("POST /api/internal/feedback-records/batch-delete", () => {
     });
   });
 
+  test("calls the Hub only for the named datasets when the request names them", async () => {
+    mocks.getDatasets.mockResolvedValue([
+      { id: DATASET_ID, name: "Support" },
+      { id: OTHER_DATASET_ID, name: "Sales" },
+    ]);
+    mocks.batchDeleteFeedbackRecords.mockResolvedValue({
+      data: { deletedCount: 1, deletedIds: [RECORD_ID], notDeletedIds: [] },
+      error: null,
+    });
+
+    const response = await batchDelete({ ids: [RECORD_ID], datasetIds: [OTHER_DATASET_ID] });
+
+    expect(response.status).toBe(200);
+    expect(mocks.batchDeleteFeedbackRecords).toHaveBeenCalledTimes(1);
+    expect(mocks.batchDeleteFeedbackRecords).toHaveBeenCalledWith(OTHER_DATASET_ID, [RECORD_ID]);
+    expect(lastAudit().oldObject).toMatchObject({
+      datasetIds: [OTHER_DATASET_ID],
+      deletedIdsByDataset: { [OTHER_DATASET_ID]: [RECORD_ID] },
+    });
+  });
+
+  test("refuses a named dataset that is not assigned to the workspace, before any Hub call", async () => {
+    const response = await batchDelete({ ids: [RECORD_ID], datasetIds: [DATASET_ID, OTHER_DATASET_ID] });
+
+    expect(response.status).toBe(403);
+    expect(mocks.batchDeleteFeedbackRecords).not.toHaveBeenCalled();
+    expect(lastAudit()).toMatchObject({
+      status: "failure",
+      oldObject: { requestedIds: [RECORD_ID], datasetIds: [DATASET_ID, OTHER_DATASET_ID] },
+    });
+  });
+
   test("bounds concurrent dataset Hub calls to four at a time", async () => {
     mocks.getDatasets.mockResolvedValue(
       Array.from({ length: 6 }, (_, index) => ({

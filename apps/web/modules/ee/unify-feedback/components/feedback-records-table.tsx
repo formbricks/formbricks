@@ -190,6 +190,12 @@ export const FeedbackRecordsTable = ({
   };
 
   const selectedIds = Object.keys(rowSelection).filter((id) => rowSelection[id]);
+  // The dataset each loaded record came from, so a bulk delete only calls the Hub for those datasets. A
+  // selected row no longer loaded (the list refetched) has none, and its batch falls back to every dataset.
+  const datasetIdByRecordId = useMemo(
+    () => new Map(records.map((record) => [record.id, record.tenant_id])),
+    [records]
+  );
 
   const handleBulkDelete = async () => {
     if (selectedIds.length === 0 || !canDeleteRecords) return;
@@ -199,7 +205,7 @@ export const FeedbackRecordsTable = ({
         deletedIds,
         failedIds,
         error: deleteError,
-      } = await deleteFeedbackRecordsInBatches(workspaceId, selectedIds);
+      } = await deleteFeedbackRecordsInBatches(workspaceId, selectedIds, (id) => datasetIdByRecordId.get(id));
 
       if (deletedIds.length > 0) {
         setRowSelection((prev) => {

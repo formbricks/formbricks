@@ -29,7 +29,7 @@ describe("deleteFeedbackRecordsInBatches", () => {
     });
 
     expect(deleteFeedbackRecords).toHaveBeenCalledTimes(1);
-    expect(deleteFeedbackRecords).toHaveBeenCalledWith("ws-1", selected);
+    expect(deleteFeedbackRecords).toHaveBeenCalledWith("ws-1", selected, undefined);
   });
 
   test("chunks selections above the cap and keeps request order", async () => {
@@ -86,7 +86,7 @@ describe("deleteFeedbackRecordsInBatches", () => {
 
     const result = await deleteFeedbackRecordsInBatches("ws-1", selected);
 
-    expect(deleteFeedbackRecords).toHaveBeenCalledWith("ws-1", [selected[0].toLowerCase()]);
+    expect(deleteFeedbackRecords).toHaveBeenCalledWith("ws-1", [selected[0].toLowerCase()], undefined);
     expect(result).toEqual({ deletedIds: selected, failedIds: [], error: null });
   });
 
@@ -102,5 +102,25 @@ describe("deleteFeedbackRecordsInBatches", () => {
       failedIds: ["rec-000"],
       error: null,
     });
+  });
+
+  test("names each batch's distinct datasets when every id's dataset is known", async () => {
+    const selected = ids(105);
+    const datasetOf = (id: string) => (id < "rec-050" ? "ds-a" : "ds-b");
+
+    await deleteFeedbackRecordsInBatches("ws-1", selected, datasetOf);
+
+    expect(vi.mocked(deleteFeedbackRecords).mock.calls.map(([, , datasetIds]) => datasetIds)).toEqual([
+      ["ds-a", "ds-b"],
+      ["ds-b"],
+    ]);
+  });
+
+  test("leaves a batch's datasets out when any id's dataset is unknown", async () => {
+    const selected = ids(3);
+
+    await deleteFeedbackRecordsInBatches("ws-1", selected, (id) => (id === "rec-001" ? undefined : "ds-a"));
+
+    expect(deleteFeedbackRecords).toHaveBeenCalledWith("ws-1", selected, undefined);
   });
 });

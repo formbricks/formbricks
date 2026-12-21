@@ -13,13 +13,19 @@ const NIL_FEEDBACK_RECORD_ID = "00000000-0000-0000-0000-000000000000";
 
 const ZBatchDeleteFeedbackRecordId = z
   .string()
+  .max(36)
   .transform((id) => id.toLowerCase())
   .pipe(ZFeedbackRecordId)
   .refine((id) => id !== NIL_FEEDBACK_RECORD_ID, {
     message: "Feedback record ids must not be the nil UUID",
   });
 
-/** Up to `FEEDBACK_RECORD_BATCH_DELETE_MAX_IDS` unique feedback record ids to delete in one request. */
+/**
+ * Up to `FEEDBACK_RECORD_BATCH_DELETE_MAX_IDS` unique feedback record ids to delete in one request.
+ * `datasetIds`, when given, names the datasets the ids live in, so the delete calls the Hub only for
+ * those; without it every dataset assigned to the workspace is tried. It narrows the work, never the
+ * authorization: each named dataset must still be one the caller may use in the workspace.
+ */
 export const ZFeedbackRecordBatchDeleteBody = z
   .object({
     ids: z
@@ -29,6 +35,14 @@ export const ZFeedbackRecordBatchDeleteBody = z
       .refine((ids) => new Set(ids).size === ids.length, {
         message: "Feedback record ids must be unique",
       }),
+    datasetIds: z
+      .array(ZId)
+      .min(1)
+      .max(FEEDBACK_RECORD_BATCH_DELETE_MAX_IDS)
+      .refine((datasetIds) => new Set(datasetIds).size === datasetIds.length, {
+        message: "Dataset ids must be unique",
+      })
+      .optional(),
   })
   .strict();
 

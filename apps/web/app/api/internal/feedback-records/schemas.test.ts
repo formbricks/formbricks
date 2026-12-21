@@ -18,6 +18,12 @@ describe("ZFeedbackRecordBatchDeleteBody", () => {
     ).toBe(true);
   });
 
+  test("accepts the datasets the ids live in", () => {
+    const body = { ids: ids(2), datasetIds: ["cldata1111111111111111111", "cldata2222222222222222222"] };
+
+    expect(ZFeedbackRecordBatchDeleteBody.parse(body)).toEqual(body);
+  });
+
   test("normalizes uppercase UUIDs to lowercase before uniqueness and forwarding", () => {
     const upper = "0197F5C8-9D3A-7B2E-8F41-2C6AD0E4B915";
     const parsed = ZFeedbackRecordBatchDeleteBody.safeParse({ ids: [upper] });
@@ -36,6 +42,13 @@ describe("ZFeedbackRecordBatchDeleteBody", () => {
     ["a malformed id", { ids: ["not-a-uuid"] }],
     ["the nil UUID", { ids: ["00000000-0000-0000-0000-000000000000"] }],
     ["an unsupported field", { ids: ids(1), tenantId: "cldata1111111111111111111" }],
+    ["an id longer than a UUID", { ids: [`${ids(1)[0]}${"0".repeat(64)}`] }],
+    ["an empty dataset list", { ids: ids(1), datasetIds: [] }],
+    [
+      "duplicate dataset ids",
+      { ids: ids(1), datasetIds: ["cldata1111111111111111111", "cldata1111111111111111111"] },
+    ],
+    ["a malformed dataset id", { ids: ids(1), datasetIds: ["not a dataset id"] }],
   ])("rejects %s", (_label, body) => {
     expect(ZFeedbackRecordBatchDeleteBody.safeParse(body).success).toBe(false);
   });
