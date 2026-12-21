@@ -8,6 +8,7 @@ import { cn } from "@/lib/cn";
 import { getFooterLinkStyle } from "@/lib/styling/footer-link-color";
 import type { TKitLookFields } from "@/modules/brand-kits/lib/kit-look";
 import { getLinkSurveyLogoLayout } from "@/modules/brand-kits/lib/logo-placement";
+import { getSurveyLinkUrl } from "@/modules/survey/lib/survey-link";
 import { LegalFooter } from "@/modules/survey/link/components/legal-footer";
 import { SurveyLoadingAnimation } from "@/modules/survey/link/components/survey-loading-animation";
 import { CardlessPreviewLogo } from "@/modules/ui/components/cardless-preview-logo";
@@ -155,7 +156,7 @@ export const LinkSurveyWrapper = ({
                 PRIVACY_URL={PRIVACY_URL}
                 TERMS_URL={TERMS_URL}
                 IS_FORMBRICKS_CLOUD={IS_FORMBRICKS_CLOUD}
-                surveyUrl={publicDomain + "/s/" + surveyId}
+                surveyUrl={getSurveyLinkUrl(publicDomain, surveyId)}
                 linkColor={footerLinkColor}
                 backdropColor={footerLinkBackdropColor}
                 isInFlow
@@ -178,7 +179,7 @@ export const LinkSurveyWrapper = ({
           PRIVACY_URL={PRIVACY_URL}
           TERMS_URL={TERMS_URL}
           IS_FORMBRICKS_CLOUD={IS_FORMBRICKS_CLOUD}
-          surveyUrl={publicDomain + "/s/" + surveyId}
+          surveyUrl={getSurveyLinkUrl(publicDomain, surveyId)}
           linkColor={footerLinkColor}
           backdropColor={footerLinkBackdropColor}
         />

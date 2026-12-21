@@ -3,6 +3,7 @@ import type { TCreativeDestination, TCreativeLanguage, TCreativePayload } from "
 import type { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { ZShowConditions } from "@formbricks/types/show-conditions";
+import { getSurveyLinkUrl } from "@/modules/survey/lib/survey-link";
 import { needsDestination, parseCreativeTypedGroups } from "./creative";
 import { compileCreativeCustomCss } from "./custom-css";
 import { getCreativeDeliveryGap } from "./display-status";
@@ -89,7 +90,7 @@ const getDestination = (row: TDeliveredCreativeRow, publicDomain: string): TCrea
           type: "survey",
           surveyId: row.surveyId,
           opensAs: "newTab",
-          url: `${publicDomain}/s/${row.surveyId}`,
+          url: getSurveyLinkUrl(publicDomain, row.surveyId),
         }
       : { type: "survey", surveyId: row.surveyId, opensAs: "popup" };
   }

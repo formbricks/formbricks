@@ -19,6 +19,7 @@ import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import type { TFeatureAccess } from "@/modules/entitlements/lib/feature-access-types";
 import { EditPublicSurveyAlertDialog } from "@/modules/survey/components/edit-public-survey-alert-dialog";
 import { useSingleUseId } from "@/modules/survey/hooks/useSingleUseId";
+import { getSurveyLinkUrl } from "@/modules/survey/lib/survey-link";
 import { copySurvey } from "@/modules/survey/list/lib/api-client";
 import { getBrandKitCopyNotice } from "@/modules/survey/list/lib/brand-kit-notice";
 import { getCustomCssCopyNotice } from "@/modules/survey/list/lib/custom-css-notice";
@@ -127,7 +128,7 @@ export const SurveyAnalysisCTA = ({
   };
 
   const getPreviewUrl = async () => {
-    const surveyUrl = new URL(`${publicDomain}/s/${survey.id}`);
+    const surveyUrl = new URL(getSurveyLinkUrl(publicDomain, survey.id));
 
     if (survey.singleUse?.enabled) {
       const singleUseLinkParams = await refreshSingleUseId();

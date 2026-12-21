@@ -1,3 +1,5 @@
+import { getSurveyLinkUrl } from "@/modules/survey/lib/survey-link";
+
 interface VerifiedLinkSurveyUrlParams {
   publicDomain: string;
   surveyId: string;
@@ -24,7 +26,7 @@ export const buildVerifiedLinkSurveyUrl = ({
   singleUseToken,
   surveyLanguageCode,
 }: VerifiedLinkSurveyUrlParams): string => {
-  const surveyLink = new URL(`${publicDomain}/s/${surveyId}`);
+  const surveyLink = new URL(getSurveyLinkUrl(publicDomain, surveyId));
   surveyLink.searchParams.set("verify", token);
 
   if (singleUseId) {

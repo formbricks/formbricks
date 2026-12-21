@@ -1,6 +1,7 @@
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getRemoveBrandingPermission } from "@/modules/ee/license-check/lib/utils";
+import { getSurveyLinkPath } from "@/modules/survey/lib/survey-link";
 import { resolveSurveyLook } from "@/modules/survey/lib/survey-look";
 import { type TLinkSurvey, getSurveyWithMetadata } from "@/modules/survey/link/lib/data";
 import { isLinkSurveyServable } from "@/modules/survey/link/lib/public-access";
@@ -105,7 +106,7 @@ export const getMetadataForLinkSurvey = async ({
 
   const pageMetadata: Metadata = {
     alternates: {
-      canonical: `/s/${surveyId}`,
+      canonical: getSurveyLinkPath(surveyId),
     },
     robots: getSurveyNoIndexRobots(),
   };

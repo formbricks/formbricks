@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { IS_FORMBRICKS_CLOUD } from "@/lib/constants";
 import { getSurveyBySlug } from "@/modules/survey/lib/slug";
+import { getSurveyLinkPath } from "@/modules/survey/lib/survey-link";
 import { isLinkSurveyServable } from "@/modules/survey/link/lib/public-access";
 
 interface PrettyUrlPageProps {
@@ -28,7 +29,7 @@ export default async function PrettyUrlPage(props: PrettyUrlPageProps) {
     Object.entries(searchParams).filter(([_, v]) => v !== undefined) as [string, string][]
   ).toString();
 
-  const baseUrl = `/s/${survey.id}`;
+  const baseUrl = getSurveyLinkPath(survey.id);
   const redirectUrl = queryString ? `${baseUrl}?${queryString}` : baseUrl;
 
   return redirect(redirectUrl);

@@ -40,6 +40,7 @@ import {
   getSurveyStatusActions,
   getSurveyStatusToast,
 } from "@/modules/survey/lib/status-change";
+import { getSurveyLinkUrl } from "@/modules/survey/lib/survey-link";
 import { CopySurveyModal } from "@/modules/survey/list/components/copy-survey-modal";
 import { RenameSurveyModal } from "@/modules/survey/list/components/rename-survey-modal";
 import { copySurvey } from "@/modules/survey/list/lib/api-client";
@@ -122,7 +123,7 @@ export const SurveyDropDownMenu = ({
 
   const editHref = `/workspaces/${workspace?.id}/surveys/${survey.id}/edit`;
 
-  const surveyLink = useMemo(() => `${publicDomain}/s/${survey.id}`, [publicDomain, survey.id]);
+  const surveyLink = useMemo(() => getSurveyLinkUrl(publicDomain, survey.id), [publicDomain, survey.id]);
   const isSingleUseEnabled = survey.singleUse?.enabled ?? false;
   const isArchived = survey.archivedAt !== null;
   const canManageSurvey = !isSurveyCreationDeletionDisabled;
