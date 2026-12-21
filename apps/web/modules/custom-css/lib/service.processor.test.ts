@@ -45,9 +45,13 @@ describe("one processor for preview and save", () => {
     expect(saved.stored.light?.compiled).not.toContain("@import");
   });
 
-  test("a refused save names the Cloud plan that allows CSS edits", async () => {
+  test("CSS can be previewed without the plan, but saving it explains how to upgrade", async () => {
     vi.mocked(getCustomCssPlanAllowed).mockResolvedValue(false);
 
+    expect(previewCustomCss("workspace", SOURCE)).toMatchObject({
+      ok: true,
+      warnings: [expect.objectContaining({ code: "import_removed" })],
+    });
     await expect(
       resolveCustomCssWriteOrThrow({
         scope: "workspace",

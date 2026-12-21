@@ -508,6 +508,11 @@ post:
         organization (or the deployment's readiness marker is unset) is refused
         with `code: visibility_not_enabled`; nothing is written, and the survey
         is never silently created as `workspace` instead.
+      headers:
+        X-Request-Id:
+          $ref: ../components/headers/V3RequestId.yml
+        Cache-Control:
+          $ref: ../components/headers/V3PrivateNoStore.yml
       content:
         application/problem+json:
           schema:
