@@ -1,9 +1,9 @@
-import type { TFunction } from "i18next";
+import { createInstance } from "i18next";
 import { expect, test } from "vitest";
 import { ZWorkflowDefinition } from "@formbricks/workflows";
 import { workflowDefinitionToFlowNodes } from "./definition-to-flow";
 
-const t = ((key: string) => key) as unknown as TFunction;
+const t = await createInstance().init({ lng: "cimode" });
 
 test.each([
   {
