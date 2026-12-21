@@ -3,6 +3,7 @@ import { prisma } from "@formbricks/database";
 import { POST as createRoute } from "@/app/api/v3/surveys/[surveyId]/invites/route";
 import { type TApiOwner, callRoute, createOwnerApiKey, seedOwner } from "@/integration/api-routes";
 import { synchronizeAuthzedIntegrationFixture } from "@/integration/authzed";
+import { getSurveyLinkId } from "@/integration/distribution-fixture";
 import { resetDb } from "@/integration/reset-db";
 
 /**
@@ -63,6 +64,7 @@ const pinClockInsideOneWindow = () => {
 let owner: TApiOwner;
 let apiKey: string;
 let surveyId: string;
+let surveyLinkId: string;
 
 const create = (rows: number) =>
   callRoute(createRoute, {
@@ -70,7 +72,7 @@ const create = (rows: number) =>
     path: `/api/v3/surveys/${surveyId}/invites`,
     params: { surveyId },
     apiKey,
-    body: { invites: Array.from({ length: rows }, () => ({})) },
+    body: { distributionId: surveyLinkId, invites: Array.from({ length: rows }, () => ({})) },
   });
 
 beforeEach(async () => {
@@ -82,6 +84,7 @@ beforeEach(async () => {
     select: { id: true },
   });
   surveyId = survey.id;
+  surveyLinkId = await getSurveyLinkId(surveyId);
   await synchronizeAuthzedIntegrationFixture();
   pinClockInsideOneWindow();
 });

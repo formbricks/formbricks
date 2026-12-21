@@ -5,6 +5,7 @@ description: >-
 required:
   - id
   - surveyId
+  - distributionId
   - status
   - link
   - externalReference
@@ -26,6 +27,12 @@ properties:
   surveyId:
     type: string
     format: cuid2
+  distributionId:
+    type: string
+    format: cuid2
+    description: >-
+      The Link distribution of the survey the invite belongs to. An invite made before distributions
+      belongs to the survey's Survey link.
   status:
     $ref: ./SurveyInviteStatus.yml
   link:

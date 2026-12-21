@@ -67,6 +67,7 @@ export const surveyInviteRefusalResponse = (
       );
     case "survey_unavailable":
     case "survey_closed":
+    case "link_inactive":
       return responses.forbiddenResponse("Survey is not accepting submissions", true);
     case "invite_closed":
       return responses.forbiddenResponse("This survey invite can't be answered any more", true);

@@ -68,6 +68,7 @@ const survey = (overrides: Partial<TSurveyInviteSurvey> = {}): TSurveyInviteSurv
   archived: false,
   embeddedFields: [ingested("plan"), ingested("region", { locked: true })],
   elementIds: new Set(["q1"]),
+  surveyLinkId: "surveyLink1",
   ...overrides,
 });
 
@@ -77,6 +78,7 @@ const input = (
 ): TCreateSurveyInvitesInput => ({
   survey: survey(),
   organizationId: "org1",
+  distributionId: "link1",
   rows,
   onContactNotFound: "reject",
   source: "api",
@@ -96,6 +98,8 @@ const record = (overrides: Partial<TSurveyInviteRecord> = {}): TSurveyInviteReco
   startedAt: null,
   completedAt: null,
   revokedAt: null,
+  status: "created",
+  distributionId: "link1",
   source: "api",
   workflowId: null,
   createdAt: NOW,
@@ -139,6 +143,7 @@ const insertedRows = () =>
     embeddedData: unknown;
     expiresAt: Date | null;
     externalReference: string | null;
+    distributionId: string;
   }[];
 
 const issuesOf = async (
@@ -154,6 +159,7 @@ const issuesOf = async (
 beforeEach(() => {
   vi.clearAllMocks();
   mockGetIsContactsEnabled.mockResolvedValue(true);
+  prisma.distribution.findFirst.mockResolvedValue({ id: "link1", type: "link", status: "active" } as never);
   directory({});
   prisma.surveyInvite.findMany.mockResolvedValue([]);
   prisma.$transaction.mockImplementation((callback) => callback(client));
@@ -192,6 +198,7 @@ describe("getSurveyInviteSurvey", () => {
         { id: "b2", elements: [{ id: "q3" }] },
       ],
       embeddedDataLinks: [{ storageKey: "plan", embeddedData: field }],
+      distributions: [{ id: "surveyLink1" }],
     } as never);
 
     expect(await getSurveyInviteSurvey("survey1")).toEqual({
@@ -201,7 +208,98 @@ describe("getSurveyInviteSurvey", () => {
       archived: true,
       embeddedFields: [{ field, link: { storageKey: "plan" } }],
       elementIds: new Set(["q1", "q2", "q3"]),
+      surveyLinkId: "surveyLink1",
     });
+  });
+});
+
+describe("planSurveyInvites: the Link the invites belong to (ADR 0108)", () => {
+  test.each(["qr_code", "social_post", "website_embed", "email_embed"])(
+    "a %s distribution holds no invites",
+    async (type) => {
+      prisma.distribution.findFirst.mockResolvedValue({ id: "link1", type, status: "active" } as never);
+
+      expect(await planSurveyInvites(input([{}]))).toEqual({ ok: false, reason: "distribution_not_link" });
+    }
+  );
+
+  test("a distribution of another survey, or none at all, is refused, looked up on this survey only", async () => {
+    prisma.distribution.findFirst.mockResolvedValue(null);
+
+    expect(await planSurveyInvites(input([{}]))).toEqual({ ok: false, reason: "distribution_not_found" });
+    expect(prisma.distribution.findFirst.mock.calls[0][0]?.where).toEqual({
+      id: "link1",
+      surveyId: "survey1",
+    });
+  });
+
+  test("an archived Link is refused; a draft, active or paused one takes invites", async () => {
+    prisma.distribution.findFirst.mockResolvedValue({
+      id: "link1",
+      type: "link",
+      status: "archived",
+    } as never);
+    expect(await planSurveyInvites(input([{}]))).toEqual({ ok: false, reason: "distribution_archived" });
+
+    for (const status of ["draft", "active", "paused"]) {
+      prisma.distribution.findFirst.mockResolvedValue({ id: "link1", type: "link", status } as never);
+      expect(await planSurveyInvites(input([{}]))).toMatchObject({ ok: true, distributionId: "link1" });
+    }
+  });
+
+  test("the Link is checked after the survey and before the contacts licence", async () => {
+    prisma.distribution.findFirst.mockResolvedValue(null);
+    mockGetIsContactsEnabled.mockResolvedValue(false);
+
+    expect(await planSurveyInvites(input([{}], { survey: survey({ archived: true }) }))).toEqual({
+      ok: false,
+      reason: "survey_archived",
+    });
+    expect(await planSurveyInvites(input([{ contact: { email: "ada@example.com" } }]))).toEqual({
+      ok: false,
+      reason: "distribution_not_found",
+    });
+  });
+
+  test("a call that names no distribution (a Create invite step saved before them) goes to the Survey link", async () => {
+    prisma.distribution.findFirst.mockResolvedValue({
+      id: "surveyLink1",
+      type: "link",
+      status: "active",
+    } as never);
+
+    expect(await planSurveyInvites(input([{}], { distributionId: null }))).toMatchObject({
+      ok: true,
+      distributionId: "surveyLink1",
+    });
+    expect(prisma.distribution.findFirst.mock.calls[0][0]?.where).toEqual({
+      id: "surveyLink1",
+      surveyId: "survey1",
+    });
+  });
+
+  test("a reference whose invite is on another Link of the survey is refused on its row", async () => {
+    prisma.surveyInvite.findMany.mockResolvedValue([
+      record({ externalReference: "order-1", distributionId: "link2" }),
+    ] as never);
+
+    expect(await issuesOf([{}, { externalReference: "order-1" }])).toEqual([
+      expect.objectContaining({ name: "invites[1].externalReference", code: "duplicate_identifier" }),
+    ]);
+  });
+
+  test("an invite made before distributions is the Survey link's, so a retry on the Survey link gets it", async () => {
+    const existing = record({ externalReference: "order-1", distributionId: null });
+    prisma.surveyInvite.findMany.mockResolvedValue([existing] as never);
+    prisma.distribution.findFirst.mockResolvedValue({
+      id: "surveyLink1",
+      type: "link",
+      status: "active",
+    } as never);
+
+    expect(
+      await planSurveyInvites(input([{ externalReference: "order-1" }], { distributionId: "surveyLink1" }))
+    ).toMatchObject({ ok: true, rows: [{ existing }] });
   });
 });
 
@@ -281,6 +379,7 @@ describe("planSurveyInvites: each row", () => {
       )
     ).toEqual({
       ok: true,
+      distributionId: "link1",
       rows: [
         {
           index: 0,
@@ -398,6 +497,7 @@ describe("planSurveyInvites: a reference that already has an invite", () => {
 
     expect(result).toEqual({
       ok: true,
+      distributionId: "link1",
       rows: [
         {
           index: 0,
@@ -458,6 +558,7 @@ describe("createSurveyInvites", () => {
       ],
     });
     expect(insertedRows().every((row) => row.workspaceId === "workspace1")).toBe(true);
+    expect(insertedRows().every((row) => row.distributionId === "link1")).toBe(true);
   });
 
   test("a returned invite never carries its token hash", async () => {
@@ -511,6 +612,25 @@ describe("createSurveyInvites", () => {
     expect(tx.surveyInvite.findMany.mock.calls[0][0].where).toEqual({
       surveyId: "survey1",
       externalReference: { in: ["order-1"] },
+    });
+  });
+
+  test("a row another call inserted first on another Link is refused, and nothing is made", async () => {
+    insertEchoing(["order-1"]);
+    tx.surveyInvite.findMany.mockResolvedValue([
+      record({ id: "inviteTheirs", externalReference: "order-1", distributionId: "link2" }),
+    ]);
+
+    const result = await createSurveyInvites(
+      input([{ externalReference: "order-1" }, { externalReference: "order-2" }])
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      reason: "invalid_rows",
+      issues: [
+        expect.objectContaining({ name: "invites[0].externalReference", code: "duplicate_identifier" }),
+      ],
     });
   });
 

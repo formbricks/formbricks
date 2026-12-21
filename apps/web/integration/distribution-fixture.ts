@@ -19,6 +19,7 @@ export const getSurveyLinkId = async (surveyId: string): Promise<string> =>
 export const seedDistribution = async (
   { surveyId, workspaceId }: Pick<TInviteFixture, "surveyId" | "workspaceId">,
   data: {
+    type?: "link" | "qr_code" | "social_post" | "website_embed" | "email_embed";
     status?: "draft" | "active" | "paused" | "archived";
     access?: "anyone" | "invite_only";
     pin?: string | null;
@@ -29,7 +30,7 @@ export const seedDistribution = async (
     await prisma.distribution.create({
       data: {
         name: "Newsletter",
-        type: "link",
+        type: data.type ?? "link",
         status: data.status ?? "active",
         access: data.access ?? "anyone",
         pin: data.pin ?? null,

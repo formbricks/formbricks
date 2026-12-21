@@ -6,7 +6,7 @@ description: >-
 
 
   Enabling (**422** `workflow_not_executable`) needs a survey of this workspace that is a link survey,
-  not archived and visible to the whole workspace; Embedded Data rows for fields the survey declares and
+  not archived and visible to the whole workspace; one of its Links that isn't archived; Embedded Data rows for fields the survey declares and
   an invite can set (not locked, reserved or computed); prefills of questions the survey has; a picked
   expiry date that has not passed; the contacts licence when a contact is set; and Variables that exist
   at this step. A draft, paused or completed survey doesn't stop enabling.
@@ -14,7 +14,7 @@ description: >-
 
   At run time the operation checks again, and any refusal fails the step and the run without a retry,
   naming the field or the Variable, never the value: a field removed or locked since, an archived
-  survey, a contact that isn't found (unless `onContactNotFound` is `createWithoutContact`), a lapsed
+  survey or Link, a contact that isn't found (unless `onContactNotFound` is `createWithoutContact`), a lapsed
   contacts licence, an external reference that fills in empty or invalid (1 to 255 characters), an
   expiry that is not later than now or a bare date, Embedded Data over 16 KB, or a finished link over
   2 KB. A Test run makes no invite: it runs the checks, looks the contact up and hands later steps a
@@ -27,6 +27,13 @@ properties:
     description: >-
       A link survey of this workflow's workspace, picked from a list; never a Variable. Empty in a
       draft.
+  distributionId:
+    type: string
+    default: ""
+    description: >-
+      The survey's Link the invite belongs to (a distribution of type `link`), picked from a list; never
+      a Variable. Empty in a draft. A step saved before distributions has none and makes its invites on
+      the survey's Survey link.
   embeddedData:
     type: array
     maxItems: 100

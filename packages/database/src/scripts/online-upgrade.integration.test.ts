@@ -32,7 +32,7 @@ beforeAll(async () => {
     CREATE TABLE "Workspace" ("contactDirectoryId" text, "defaultBrandKitId" text, "knowledgeGraphId" text, "organizationId" text);
     CREATE TABLE "SurveyFollowUp" ("surveyId" text);
     CREATE TABLE "Display" ("surveyId" text, created_at timestamp, "distributionId" text);
-    CREATE TABLE "SurveyInvite" (id text, created_at timestamp, "distributionId" text);
+    CREATE TABLE "SurveyInvite" (id text, created_at timestamp, "distributionId" text, "status" text);
     CREATE TABLE "FeedbackDirectory" ("knowledgeGraphId" text, "organizationId" text);
     CREATE TABLE _prisma_migrations (id text, checksum text, migration_name text, started_at timestamp, finished_at timestamp, rolled_back_at timestamp, applied_steps_count integer)`);
 });

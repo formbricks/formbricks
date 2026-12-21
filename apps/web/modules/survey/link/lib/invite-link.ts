@@ -5,6 +5,7 @@ import { type TSurveyInviteAccess, decideSurveyInviteAccess } from "@/modules/su
 import {
   type TSurveyInviteForLink,
   findSurveyInviteByToken,
+  getSurveyInviteLinkStatus,
   repairSurveyInviteCompletedAt,
 } from "@/modules/survey-invites/lib/link";
 import type { TSurveyInviteLinkSurface } from "@/modules/survey-invites/lib/metrics";
@@ -18,7 +19,7 @@ export type TSurveyInviteLink = {
 
 /**
  * What an invite link may show right now (spec 5.1, "What a link shows"): the invite its token names, its
- * survey, and the gate's decision for opening it. Shared by the `/i/` page and the call that opens an
+ * survey, its Link's status, and the gate's decision for opening it. Shared by the `/i/` page and the call that opens an
  * invite, so the two run the same checks. It never writes `openedAt`; only the open call does. It does
  * write a finished invite's missing `completedAt`, which the gate asks for.
  */
@@ -27,13 +28,16 @@ export const getSurveyInviteLink = async (
   surface: TSurveyInviteLinkSurface
 ): Promise<TSurveyInviteLink> => {
   const invite = await findSurveyInviteByToken(token, surface);
-  const survey = invite
-    ? await getSurveyWithMetadata(invite.surveyId).catch((error: unknown) => {
-        if (error instanceof ResourceNotFoundError) return null;
-        throw error;
-      })
-    : null;
-  const access = decideSurveyInviteAccess({ intent: "open", invite, survey, now: new Date() });
+  const [survey, link] = invite
+    ? await Promise.all([
+        getSurveyWithMetadata(invite.surveyId).catch((error: unknown) => {
+          if (error instanceof ResourceNotFoundError) return null;
+          throw error;
+        }),
+        getSurveyInviteLinkStatus(invite),
+      ])
+    : [null, null];
+  const access = decideSurveyInviteAccess({ intent: "open", invite, survey, link, now: new Date() });
   if (invite && access.decision === "invite_closed" && access.repairCompletedAt) {
     await repairSurveyInviteCompletedAt(invite.id);
   }

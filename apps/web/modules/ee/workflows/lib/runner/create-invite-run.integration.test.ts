@@ -8,6 +8,7 @@ import {
   type TWorkflowHttpRequestDeliveryJobData,
   startJobsRuntime,
 } from "@formbricks/jobs";
+import { getSurveyLinkId, seedDistribution } from "@/integration/distribution-fixture";
 import { resetDb } from "@/integration/reset-db";
 import { hashSha256 } from "@/lib/crypto";
 import { toJobHandlerOverride } from "@/lib/jobs/handler-override";
@@ -299,6 +300,33 @@ describe("a run with a Create invite step (real worker, queue and database)", ()
     });
     expect(JSON.stringify(run.logs[1].output)).toContain("/i/••••••");
     expect(run.logs[2].output).toMatchObject({ delivery: "sent" });
+  }, 30_000);
+
+  test("a step saved before Links makes its invite on the Survey link; a picked Link gets it, unless archived", async () => {
+    const legacy = await addRun(payload);
+    await enqueueRun(legacy);
+    await waitFor(() => isFinished(legacy));
+    const [onSurveyLink] = await prisma.surveyInvite.findMany({ where: { surveyId } });
+    expect(onSurveyLink.distributionId).toBe(await getSurveyLinkId(surveyId));
+
+    const paused = await seedDistribution({ surveyId, workspaceId }, { status: "paused" });
+    const withLink = structuredClone(definition);
+    Object.assign(withLink.nodes[0].config, { surveyId, distributionId: paused });
+    await prisma.workflow.update({ where: { id: workflowId }, data: { definition: withLink as never } });
+    const picked = await addRun({ ...payload, ticket: "T-82" });
+    await enqueueRun(picked);
+    await waitFor(() => isFinished(picked));
+    const onPicked = await prisma.surveyInvite.findFirstOrThrow({ where: { externalReference: "T-82" } });
+    expect(onPicked.distributionId).toBe(paused);
+
+    await prisma.distribution.update({ where: { id: paused }, data: { status: "archived" } });
+    const refused = await addRun({ ...payload, ticket: "T-83" });
+    await enqueueRun(refused);
+    await waitFor(() => isFinished(refused));
+    const run = await readRun(refused);
+    expect(run.status).toBe("failed");
+    expect(run.logs[0].error).toMatch(/Link is archived/);
+    expect(await prisma.surveyInvite.count({ where: { externalReference: "T-83" } })).toBe(0);
   }, 30_000);
 
   test("a second run with the same external reference gets the same invite with created false", async () => {
