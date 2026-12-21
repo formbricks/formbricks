@@ -8,13 +8,15 @@ interface emailVerificationDetails {
 
 export const getEmailVerificationDetails = async (
   surveyId: string,
-  token: string
+  token: string,
+  /** The Link the page is on: a verified email holds only on the Link it was verified on. */
+  link?: { id: string; isSurveyLink: boolean }
 ): Promise<emailVerificationDetails> => {
   if (!token) {
     return { status: "not-verified" };
   } else {
     try {
-      const verifiedEmail = verifyTokenForLinkSurvey(token, surveyId);
+      const verifiedEmail = verifyTokenForLinkSurvey(token, surveyId, link);
       if (verifiedEmail) {
         return { status: "verified", email: verifiedEmail };
       } else {

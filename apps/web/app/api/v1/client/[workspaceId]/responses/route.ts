@@ -169,6 +169,8 @@ const getSurveySubmissionRefusal = (
     };
   }
 
+  // TODO(ENG-8344): check the PIN of the response's distribution, with the token bound to it. This still
+  // checks the survey's PIN, which is its Survey link's.
   if (survey.pin && !verifyLinkSurveyPinToken(pinAuthToken, survey.id)) {
     return {
       response: responses.forbiddenResponse("Survey is protected by a PIN", true, { surveyId: survey.id }),

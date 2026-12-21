@@ -328,6 +328,8 @@ export const putResponseHandler = async ({
   // Mirror the POST endpoint: PIN-protected link surveys require a server-verifiable PIN token.
   // Without this, an unfinished response of a PIN survey could be updated/finalized without the PIN
   // (CWE-602, ENG-1579).
+  // TODO(ENG-8344): check the PIN of the response's distribution, with the token bound to it. This still
+  // checks the survey's PIN, which is its Survey link's.
   if (!surveyInvite && survey.pin && !verifyLinkSurveyPinToken(responseUpdateInput.pinAuthToken, survey.id)) {
     return {
       response: responses.forbiddenResponse("Survey is protected by a PIN", true, {

@@ -105,7 +105,8 @@ export const getBasicSurveyMetadata = async (
  * Generate Open Graph metadata for survey
  */
 export const getSurveyOpenGraphMetadata = (
-  surveyId: string,
+  /** The ID in the link's address: a distribution's or a survey's (ADR 0110). */
+  linkId: string,
   surveyName: string,
   surveyBrandColor?: string
 ): Metadata => {
@@ -118,7 +119,7 @@ export const getSurveyOpenGraphMetadata = (
     openGraph: {
       title: surveyName,
       description: "Thanks a lot for your time 🙏",
-      url: getSurveyLinkPath(surveyId),
+      url: getSurveyLinkPath(linkId),
       siteName: "",
       images: [ogImgURL],
       locale: "en_US",

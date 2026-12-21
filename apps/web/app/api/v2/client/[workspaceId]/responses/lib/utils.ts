@@ -76,6 +76,8 @@ const checkLinkSurveyGates = (
   workspaceId: string,
   responseInput: TResponseInputV2
 ): Response | null => {
+  // TODO(ENG-8344): check the PIN of the response's distribution, with the token bound to it. This still
+  // checks the survey's PIN, which is its Survey link's.
   if (survey.pin && !verifyLinkSurveyPinToken(responseInput.pinAuthToken, survey.id)) {
     return responses.forbiddenResponse("Survey is protected by a PIN", true, { surveyId: survey.id });
   }

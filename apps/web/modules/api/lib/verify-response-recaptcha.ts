@@ -19,6 +19,9 @@ export const RECAPTCHA_VERIFICATION_ERROR_CODE = "recaptcha_verification_failed"
  * URL. Keeping a single implementation is what stops the two versions drifting apart again.
  *
  * @returns an error `Response` when the request must be rejected, otherwise `null`.
+ *
+ * TODO(ENG-8344): on a link survey, read the reCAPTCHA setting of the response's distribution. This still
+ * reads the survey's, which is its Survey link's.
  */
 export const verifyResponseRecaptcha = async ({
   survey,

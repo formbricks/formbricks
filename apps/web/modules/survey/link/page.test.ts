@@ -2,9 +2,8 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { findMatchingLocale, getAcceptedLanguages } from "@/lib/utils/locale";
 import { renderSurvey } from "@/modules/survey/link/components/survey-renderer";
 import { getResponseBySingleUseId } from "@/modules/survey/link/lib/data";
+import { getLinkPageEntry } from "@/modules/survey/link/lib/link-entry";
 import { getLinkSurveyResponseCount } from "@/modules/survey/link/lib/response-count";
-import { getServableLinkSurvey } from "@/modules/survey/link/lib/servable-survey";
-import { getLinkSurveySingleUseAccess } from "@/modules/survey/link/lib/single-use-link";
 import { getWorkspaceContextForLinkSurvey } from "@/modules/survey/link/lib/workspace";
 import { LinkSurveyPage } from "./page";
 
@@ -14,26 +13,36 @@ vi.mock("@/modules/survey/link/lib/response-count", () => ({ getLinkSurveyRespon
 vi.mock("@/modules/survey/link/components/survey-inactive", () => ({ SurveyInactive: vi.fn() }));
 vi.mock("@/modules/survey/link/components/survey-renderer", () => ({ renderSurvey: vi.fn() }));
 vi.mock("@/modules/survey/link/lib/data", () => ({ getResponseBySingleUseId: vi.fn() }));
-vi.mock("@/modules/survey/link/lib/servable-survey", () => ({ getServableLinkSurvey: vi.fn() }));
-vi.mock("@/modules/survey/link/lib/single-use-link", () => ({ getLinkSurveySingleUseAccess: vi.fn() }));
+vi.mock("@/modules/survey/link/lib/link-entry", () => ({ getLinkPageEntry: vi.fn() }));
+vi.mock("@/modules/survey/link/lib/single-use-link", () => ({
+  singleSearchParamValue: (value: unknown) => (typeof value === "string" ? value : undefined),
+}));
 vi.mock("@/modules/survey/link/lib/workspace", () => ({ getWorkspaceContextForLinkSurvey: vi.fn() }));
 vi.mock("@/modules/survey/link/metadata", () => ({ getMetadataForLinkSurvey: vi.fn() }));
 
 const surveyId = "clsurvey00000000000000000";
 
+const allow = (survey: Record<string, unknown>, singleUseId?: string) =>
+  vi.mocked(getLinkPageEntry).mockResolvedValue({
+    decision: "allow",
+    survey,
+    distribution: { id: "surveylink000000000000001", surveyId, isSurveyLink: true },
+    singleUseId,
+    gates: { pin: false, verifyEmail: false, recaptcha: false },
+  } as never);
+
 describe("LinkSurveyPage single-use response handoff", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(getServableLinkSurvey).mockResolvedValue({
-      id: surveyId,
-      status: "inProgress",
-      workspaceId: "workspace-1",
-      welcomeCard: { showResponseCount: false },
-    } as never);
-    vi.mocked(getLinkSurveySingleUseAccess).mockReturnValue({
-      allowed: true,
-      singleUseId: "single-use-1",
-    });
+    allow(
+      {
+        id: surveyId,
+        status: "inProgress",
+        workspaceId: "workspace-1",
+        welcomeCard: { showResponseCount: false },
+      },
+      "single-use-1"
+    );
     vi.mocked(getResponseBySingleUseId).mockReturnValue(() =>
       Promise.resolve({
         id: "response-1",
@@ -65,13 +74,12 @@ describe("LinkSurveyPage single-use response handoff", () => {
   // ENG-3774: the count only depends on the survey, so it is read alongside the page's other reads
   // instead of after them.
   test("reads the response count in parallel with the page's other reads", async () => {
-    vi.mocked(getServableLinkSurvey).mockResolvedValue({
+    allow({
       id: surveyId,
       status: "inProgress",
       workspaceId: "workspace-1",
       welcomeCard: { showResponseCount: true },
-    } as never);
-    vi.mocked(getLinkSurveySingleUseAccess).mockReturnValue({ allowed: true, singleUseId: undefined });
+    });
     let releaseWorkspace: (value: never) => void = () => {};
     vi.mocked(getWorkspaceContextForLinkSurvey).mockReturnValue(
       new Promise((resolve) => {

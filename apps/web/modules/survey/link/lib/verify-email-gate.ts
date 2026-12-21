@@ -42,6 +42,8 @@ export const resolveVerifiedEmailFromResponseMeta = (
     return null;
   }
 
+  // TODO(ENG-8344): pass the response's distribution, so an email verified on one Link doesn't hold on
+  // another. This still checks the survey only.
   return verifyTokenForLinkSurvey(token, surveyId);
 };
 

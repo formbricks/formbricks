@@ -25,6 +25,9 @@ export const ZLinkSurveySingleUseLinkParams = {
  */
 export const ZLinkSurveyVerificationEmailBody = strictDeep(
   ZLinkSurveyEmailData.extend({
+    // The Link the verify-email screen is on; left out by a page built before distributions, which means the
+    // Survey link.
+    distributionId: z.cuid2().optional(),
     ...ZLinkSurveySingleUseLinkParams,
     surveyLanguageCode: z.string().max(LINK_SURVEY_LANGUAGE_CODE_MAX_LENGTH).optional(),
   })

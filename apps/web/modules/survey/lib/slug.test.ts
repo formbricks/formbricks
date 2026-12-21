@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import { DatabaseError, InvalidInputError, ResourceNotFoundError } from "@formbricks/types/errors";
-import { getSurveyBySlug, getSurveysWithSlugsByOrganizationId, updateSurveySlug } from "./slug";
+import { getSurveysWithSlugsByOrganizationId, updateSurveySlug } from "./slug";
 
 vi.mock("server-only", () => ({}));
 
@@ -20,49 +20,6 @@ vi.mock("@formbricks/database", () => ({
 describe("Slug Library Tests", () => {
   afterEach(() => {
     vi.clearAllMocks();
-  });
-
-  describe("getSurveyBySlug", () => {
-    test("should return survey when found", async () => {
-      const mockSurvey = {
-        id: "survey_123",
-        workspaceId: "workspace_123",
-        type: "link",
-        status: "inProgress",
-        archivedAt: null,
-      };
-      vi.mocked(prisma.survey.findUnique).mockResolvedValueOnce(mockSurvey as never);
-
-      const result = await getSurveyBySlug("test-slug");
-      expect(result).toEqual(mockSurvey);
-      expect(prisma.survey.findUnique).toHaveBeenCalledWith({
-        where: { slug: "test-slug" },
-        select: { id: true, workspaceId: true, type: true, status: true, archivedAt: true },
-      });
-    });
-
-    test("should return null when survey not found", async () => {
-      vi.mocked(prisma.survey.findUnique).mockResolvedValueOnce(null);
-
-      const result = await getSurveyBySlug("nonexistent");
-      expect(result).toBeNull();
-    });
-
-    test("should throw DatabaseError when prisma fails", async () => {
-      const prismaError = new Prisma.PrismaClientKnownRequestError("DB error", {
-        code: "P1001",
-        clientVersion: "0.0.1",
-      });
-      vi.mocked(prisma.survey.findUnique).mockRejectedValueOnce(prismaError);
-
-      await expect(getSurveyBySlug("error-slug")).rejects.toThrow(DatabaseError);
-    });
-
-    test("should rethrow non-prisma errors", async () => {
-      vi.mocked(prisma.survey.findUnique).mockRejectedValueOnce(new Error("boom"));
-
-      await expect(getSurveyBySlug("error-slug")).rejects.toThrow("boom");
-    });
   });
 
   describe("updateSurveySlug", () => {

@@ -73,6 +73,7 @@ export type {
   CreativeLanguage,
   CreativeDailyStat,
   CreativeDailyPageStat,
+  Distribution,
 } from "../generated/prisma/client";
 // Reaches into the generator's `internal/` path because Prisma 7's
 // `prisma-client` provider does not re-export PrismaClientKnownRequestError
@@ -143,6 +144,11 @@ export namespace Prisma {
   export type DateTimeFilter = PrismaModelTypes.DateTimeFilter;
   export type DateTimeNullableFilter = PrismaModelTypes.DateTimeNullableFilter;
   export type DisplaySelect = PrismaModelTypes.DisplaySelect;
+  export type DistributionGetPayload<
+    S extends boolean | null | undefined | PrismaModelTypes.DistributionDefaultArgs,
+  > = PrismaModelTypes.DistributionGetPayload<S>;
+  export type DistributionSelect = PrismaModelTypes.DistributionSelect;
+  export type DistributionUncheckedCreateInput = PrismaModelTypes.DistributionUncheckedCreateInput;
   export type EmbeddedDataSelect = PrismaModelTypes.EmbeddedDataSelect;
   export type FeedbackDirectoryUpdateInput = PrismaModelTypes.FeedbackDirectoryUpdateInput;
   export type KnowledgeGraphGetPayload<

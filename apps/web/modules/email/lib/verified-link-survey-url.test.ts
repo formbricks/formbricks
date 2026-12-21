@@ -3,7 +3,7 @@ import { buildVerifiedLinkSurveyUrl } from "./verified-link-survey-url";
 
 const baseParams = {
   publicDomain: "https://app.formbricks.com",
-  surveyId: "survey-1",
+  linkId: "survey-1",
   token: "verify-token",
 };
 
