@@ -101,13 +101,11 @@ export const RUN_TIME_OPTIONS: Intl.DateTimeFormatOptions = {
 export const formatRunTime = (createdAt: string, locale: string): string =>
   formatDateTimeForDisplay(new Date(createdAt), locale, RUN_TIME_OPTIONS);
 
-const STARTED_AT_DISPLAY_OPTIONS: Intl.DateTimeFormatOptions = {
-  month: "short",
-  day: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-};
-
-export const formatStartedAt = (iso: string, locale: string): string =>
-  formatDateTimeForDisplay(new Date(iso), locale, STARTED_AT_DISPLAY_OPTIONS);
+/** Run detail names the organization's zone because the schedule can use a different one. */
+export const formatStartedAt = (iso: string, locale: string, timeZone: string): string =>
+  `${formatDateTimeForDisplay(new Date(iso), locale, {
+    ...RUN_TIME_OPTIONS,
+    hour: "2-digit",
+    second: "2-digit",
+    timeZone,
+  })} (${timeZone})`;

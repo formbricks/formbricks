@@ -1,6 +1,8 @@
 "use client";
 
 import { useTranslation } from "react-i18next";
+import { useOrganization } from "@/app/(app)/workspaces/[workspaceId]/context/workspace-context";
+import { getReportingTimeZone } from "@/lib/date-ranges";
 import { RunBadgeTick } from "@/modules/ee/workflows/components/runs/run-badge-tick";
 import { formatCallerIp } from "@/modules/ee/workflows/lib/caller-ip";
 import {
@@ -21,6 +23,8 @@ interface RunSummarySectionProps {
 // paint, then from fetched detail (which adds the caller IP) once available.
 export const RunSummarySection = ({ run, locale }: Readonly<RunSummarySectionProps>) => {
   const { t } = useTranslation();
+  const { organization } = useOrganization();
+  const timeZone = getReportingTimeZone(organization?.displayTimeZone);
   const statusBadge = getWorkflowRunStatusBadge(run.status, t);
   // A Test run is started from the editor; a Webhook run by whoever called the Secret URL.
   // A run with no caller IP at all (a response run) shows no Caller; a stored one is shown compactly.
@@ -54,8 +58,8 @@ export const RunSummarySection = ({ run, locale }: Readonly<RunSummarySectionPro
         {run.status === "skipped" ? null : (
           <div>
             <dt className="text-xs text-slate-500">{t("workspace.workflows.run_started")}</dt>
-            <dd className="text-xs text-slate-800">
-              {run.startedAt ? formatStartedAt(run.startedAt, locale) : t("common.not_set")}
+            <dd className="text-xs wrap-anywhere text-slate-800">
+              {run.startedAt ? formatStartedAt(run.startedAt, locale, timeZone) : t("common.not_set")}
             </dd>
           </div>
         )}
