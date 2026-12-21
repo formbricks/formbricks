@@ -4070,7 +4070,7 @@
         "title": "Diretórios de contatos",
         "unarchive_directory": "Desarquivar diretório",
         "unarchive_directory_description": "Ao salvar, o diretório será desarquivado. Você também pode escolher workspaces agora, e os contatos dele voltarão a aparecer neles.",
-        "workspace_in_directory": "Já conectado a outro diretório de contatos",
+        "workspace_in_directory": "No diretório de contatos “{directoryName}”",
         "workspaces_help": "Escolha quais workspaces podem acessar este diretório."
       },
       "data_retention": {

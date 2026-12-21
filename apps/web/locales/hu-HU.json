@@ -4070,7 +4070,7 @@
         "title": "Kapcsolattartói címtárak",
         "unarchive_directory": "Címtár archiválásának visszavonása",
         "unarchive_directory_description": "A mentéssel a könyvtár archiválása megszűnik. Ezzel egy időben munkaterületeket is kiválaszthat, és a könyvtár névjegyei ismét megjelennek azokban.",
-        "workspace_in_directory": "Már egy másik névjegyzékhez van csatlakoztatva",
+        "workspace_in_directory": "A(z) „{directoryName}” névjegyzékben",
         "workspaces_help": "Kérjük, válassza ki, mely munkaterületek férhetnek hozzá ehhez a címtárhoz."
       },
       "data_retention": {

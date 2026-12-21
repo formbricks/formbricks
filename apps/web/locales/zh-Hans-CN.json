@@ -4070,7 +4070,7 @@
         "title": "联系人目录",
         "unarchive_directory": "取消归档目录",
         "unarchive_directory_description": "保存后将取消归档该目录。你也可以现在选择工作区，该目录中的联系人将重新显示在这些工作区中。",
-        "workspace_in_directory": "已连接到其他联系人目录",
+        "workspace_in_directory": "在“{directoryName}”通讯录中",
         "workspaces_help": "选择哪些工作区可以访问此目录。"
       },
       "data_retention": {

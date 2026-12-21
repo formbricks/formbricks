@@ -4070,7 +4070,7 @@
         "title": "Répertoires de contacts",
         "unarchive_directory": "Désarchiver le répertoire",
         "unarchive_directory_description": "L'enregistrement désarchive le répertoire. Tu peux aussi choisir des espaces de travail dès maintenant, et ses contacts s'y afficheront à nouveau.",
-        "workspace_in_directory": "Déjà connecté à un autre répertoire de contacts",
+        "workspace_in_directory": "Dans le répertoire de contacts « {directoryName} »",
         "workspaces_help": "Choisis les espaces de travail qui peuvent accéder à cet annuaire."
       },
       "data_retention": {

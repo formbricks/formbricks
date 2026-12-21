@@ -4070,7 +4070,7 @@
         "title": "Kontaktverzeichnisse",
         "unarchive_directory": "Verzeichnis wiederherstellen",
         "unarchive_directory_description": "Beim Speichern wird das Verzeichnis wiederhergestellt. Du kannst jetzt auch Workspaces auswählen, in denen die Kontakte dann wieder angezeigt werden.",
-        "workspace_in_directory": "Bereits mit einem anderen Kontaktverzeichnis verbunden",
+        "workspace_in_directory": "Im Kontaktverzeichnis „{directoryName}“",
         "workspaces_help": "Wähle aus, welche Workspaces auf dieses Verzeichnis zugreifen können."
       },
       "data_retention": {

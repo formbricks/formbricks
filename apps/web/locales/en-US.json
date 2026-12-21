@@ -4070,7 +4070,7 @@
         "title": "Contact directories",
         "unarchive_directory": "Unarchive directory",
         "unarchive_directory_description": "Saving unarchives the directory. You can also pick workspaces now, and its contacts show again in them.",
-        "workspace_in_directory": "Already connected to a different contact directory",
+        "workspace_in_directory": "In the “{directoryName}” contact directory",
         "workspaces_help": "Choose which workspaces can access this directory."
       },
       "data_retention": {

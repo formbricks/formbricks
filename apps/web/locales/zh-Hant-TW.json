@@ -4070,7 +4070,7 @@
         "title": "聯絡人目錄",
         "unarchive_directory": "取消封存目錄",
         "unarchive_directory_description": "儲存後會取消封存此目錄。你也可以現在選擇工作區，目錄中的聯絡人就會再次顯示在這些工作區中。",
-        "workspace_in_directory": "已連結至其他聯絡人目錄",
+        "workspace_in_directory": "在「{directoryName}」聯絡人目錄中",
         "workspaces_help": "選擇哪些工作區可以存取此目錄。"
       },
       "data_retention": {

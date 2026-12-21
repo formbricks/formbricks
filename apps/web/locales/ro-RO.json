@@ -4070,7 +4070,7 @@
         "title": "Directoare de contacte",
         "unarchive_directory": "Dezarhivează directorul",
         "unarchive_directory_description": "Prin salvare, directorul este dezarhivat. Poți alege acum și spații de lucru, iar contactele din director vor apărea din nou în ele.",
-        "workspace_in_directory": "Deja conectat la un alt director de contacte",
+        "workspace_in_directory": "În directorul de contacte „{directoryName}”",
         "workspaces_help": "Alege spațiile de lucru care pot accesa acest director."
       },
       "data_retention": {

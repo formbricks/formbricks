@@ -4070,7 +4070,7 @@
         "title": "Contactmappen",
         "unarchive_directory": "Map uit archief halen",
         "unarchive_directory_description": "Als je opslaat, wordt de map weer uit het archief gehaald. Je kunt nu ook werkruimtes kiezen, dan zijn de contacten er weer in te zien.",
-        "workspace_in_directory": "Al gekoppeld aan een andere contactmap",
+        "workspace_in_directory": "In de contactpersonenlijst ‘{directoryName}’",
         "workspaces_help": "Kies welke werkruimtes toegang hebben tot deze map."
       },
       "data_retention": {
