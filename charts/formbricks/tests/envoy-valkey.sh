@@ -106,6 +106,37 @@ expect_render_failure "the Bitnami Redis chart's Service" --namespace prod --set
   --set envoy.config.envoyGateway.rateLimit.backend.redis.url=formbricks-envoy-redis-master.prod.svc:6379
 expect_render_failure "the Bitnami Redis chart's Service" --namespace prod \
   --set envoy.config.envoyGateway.rateLimit.backend.redis.url=formbricks-envoy-redis-master.prod:6379
+# A namespace may be called `svc`, like the label that follows it in a cluster name.
+for svc_url in formbricks-envoy-redis-master.svc:6379 formbricks-envoy-redis-master.svc.svc:6379 \
+  formbricks-envoy-redis-master.svc.svc.cluster.local:6379; do
+  expect_render_failure "the Bitnami Redis chart's Service" --namespace svc \
+    --set "envoy.config.envoyGateway.rateLimit.backend.redis.url=${svc_url}"
+done
+# An external host may carry the release's namespace as one of its labels.
+for external in formbricks-envoy-redis-master.prod.example.com:6379 formbricks-envoy-redis.cache.prod.example.com:6379; do
+  helm template qa "${chart_dir}" --namespace prod "${common_args[@]}" "${envoy_redis_failover[@]}" "${envoy_redis_auth[@]}" \
+    --set envoy.config.envoyGateway.rateLimit.backend.redis.url="${external}" >/dev/null
+done
+# Every Service the Valkey chart renders is the bundled backend, and with Sentinel only HAProxy's may pass.
+# Read from the render, so a Service that a later chart version adds or renames is caught here.
+backend_services="$(helm template qa "${chart_dir}" "${common_args[@]}" "${envoy_redis_failover[@]}" \
+  --set envoyRedis.metrics.enabled=true \
+  --set envoy.config.envoyGateway.rateLimit.backend.redis.url=formbricks-envoy-redis-haproxy:6379 |
+  awk '/^kind:/ { service = ($2 == "Service") } service && /^  name: formbricks-envoy-redis/ { print $2 }' | sort -u)"
+test "$(wc -l <<<"${backend_services}")" -ge 7
+for service in ${backend_services}; do
+  if [[ "${service}" == formbricks-envoy-redis-haproxy ]]; then continue; fi
+  expect_render_failure 'envoyRedis.sentinel.enabled requires' "${envoy_redis_failover[@]}" \
+    --set "envoy.config.envoyGateway.rateLimit.backend.redis.url=${service}:6379"
+done
+# So is a pod behind its headless Service, however far the name is qualified.
+for pod_domain in '' .default .default.svc .default.svc.cluster.local; do
+  expect_render_failure 'envoyRedis.sentinel.enabled requires' "${envoy_redis_failover[@]}" \
+    --set "envoy.config.envoyGateway.rateLimit.backend.redis.url=formbricks-envoy-redis-0.formbricks-envoy-redis-headless${pod_domain}:6379"
+done
+# A Service of someone else's that only shares the name's beginning is not.
+helm template qa "${chart_dir}" "${common_args[@]}" "${envoy_redis_failover[@]}" "${envoy_redis_auth[@]}" \
+  --set envoy.config.envoyGateway.rateLimit.backend.redis.url=formbricks-envoy-redis-cache:6379 >/dev/null
 # A namespace selector is another way in, so the label is not demanded then.
 helm template qa "${chart_dir}" "${common_args[@]}" --set envoyRedis.networkPolicy.enabled=true \
   --set 'envoyRedis.networkPolicy.ingressNSMatchLabels.kubernetes\.io/metadata\.name=default' \

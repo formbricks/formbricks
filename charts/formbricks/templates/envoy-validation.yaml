@@ -67,19 +67,23 @@
 {{- $hostPrefix := "^([a-z][a-z0-9+.-]*://)?([^/]*@)?" -}}
 {{- /* The Valkey chart's Services carry no namespace of their own: they are in the release's. */ -}}
 {{- $namespace := lower .Release.Namespace -}}
-{{- $stem := $name | trunc 43 | trimSuffix "-" -}}
-{{- $redisService := include "formbricks.envoy.redisUrlService" (list (regexReplaceAll $hostPrefix $redisUrl "") $namespace $stem) -}}
 {{- $haproxyService := lower (include "valkey.fullnameWithSuffix" (list $valkey "haproxy")) -}}
-{{- /* The Valkey chart cuts a long name before it adds a suffix, to 43 characters at the least (`-sentinel`),
-       so those Services start with that stem and not with the full name. A URL in Sentinel form lists several
-       hosts after the master's name: one of the backend's is enough. */ -}}
+{{- /* The backend's Services and StatefulSets. The Valkey chart cuts a long name before it adds a suffix; the
+       uncut form is listed too, since an operator may write it although no Service has that name. */ -}}
+{{- $services := list $name (lower (include "valkey.statefulsetName" $valkey)) (lower (include "valkey.sentinel.fullname" $valkey)) -}}
+{{- range $suffix := list "headless" "read" "haproxy" "metrics" "sentinel" "sentinel-hl" -}}
+{{- $services = concat $services (list (printf "%s-%s" $name $suffix) (lower (include "valkey.fullnameWithSuffix" (list $valkey $suffix)))) -}}
+{{- end -}}
+{{- $redisService := include "formbricks.envoy.redisUrlService" (list (regexReplaceAll $hostPrefix $redisUrl "") $namespace $services) -}}
+{{- /* A URL in Sentinel form lists several hosts after the master's name: one of the backend's is enough. A pod
+       is its StatefulSet's name and a number. */ -}}
 {{- $bundled := false -}}
 {{- range $part := splitList "," $redisUrl -}}
-{{- $host := include "formbricks.envoy.redisUrlService" (list (regexReplaceAll $hostPrefix $part "") $namespace $stem) -}}
+{{- $host := include "formbricks.envoy.redisUrlService" (list (regexReplaceAll $hostPrefix $part "") $namespace $services) -}}
 {{- if eq $host (printf "%s-master" $name) -}}
 {{- fail (printf "envoy.config.envoyGateway.rateLimit.backend.redis.url points at %s-master, the Bitnami Redis chart's Service. The bundled Valkey listens at %s:6379, or at %s:6379 with failover" $name $name $haproxyService) -}}
 {{- end -}}
-{{- if or (eq $host $name) (eq $host $haproxyService) (hasPrefix (printf "%s-" $name) $host) (and (gt (len $name) 43) (hasPrefix $stem $host)) -}}
+{{- if or (has $host $services) (has (regexReplaceAll "-[0-9]+$" $host "") $services) -}}
 {{- $bundled = true -}}
 {{- end -}}
 {{- end -}}
