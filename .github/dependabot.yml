@@ -3,6 +3,13 @@
 # Security updates for the npm workspace are configured separately in the repository settings and routed to
 # Linear by dependabot-to-linear.yml.
 version: 2
+# Dependabot's proxy answers 403 for a host off its egress allowlist, and declaring a registry here allows its
+# host. A public one needs no credentials. The other chart repositories (Docker Hub) are allowed by default.
+registries:
+  vllm-production-stack:
+    type: helm-registry
+    url: https://vllm-project.github.io/production-stack
+
 updates:
   - package-ecosystem: github-actions
     # "/" covers .github/workflows; composite actions are only scanned when listed explicitly.
@@ -52,6 +59,12 @@ updates:
     directory: "/docker/cube-image"
     schedule:
       interval: monthly
+    # This folder is a standalone npm project, but Dependabot looks for pnpm files in parent folders too. It would
+    # add the root catalog to this job and fail on each of those packages. Not an `allow` for
+    # "@cubejs-backend/*": that also stops security updates for the other packages in package-lock.json.
+    exclude-paths:
+      - "../../pnpm-lock.yaml"
+      - "../../pnpm-workspace.yaml"
     groups:
       cube:
         patterns:
@@ -75,10 +88,16 @@ updates:
 
   # Version PRs complement Trivy: they do not detect CVEs inside an image.
   # Keep review required for datastore majors and chart/image compatibility changes.
+  # Every chart update rebuilds Chart.lock, which reads all of the chart's repositories, so a single blocked host
+  # fails them all: declare each https:// repository under `registries` above. A chart PR changes only Chart.yaml
+  # and Chart.lock (run `helm dependency update` to refresh the archives in charts/formbricks/charts) and can
+  # offer a release candidate. The errors logged for the file:// spicedb-operator chart are harmless.
   - package-ecosystem: helm
     directories:
       - "/charts/formbricks"
       - "/charts/spicedb-operator"
+    registries:
+      - vllm-production-stack
     schedule:
       interval: daily
     open-pull-requests-limit: 15
