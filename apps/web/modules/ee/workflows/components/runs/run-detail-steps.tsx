@@ -310,7 +310,7 @@ const StepBody = ({ row }: { readonly row: TRunDetailStepRow }) => {
     case "http_request":
       return <HttpRequestBody row={row} />;
     case "create_invite":
-      return <CreateInviteBody row={row} isTestRun={row.badge === "would_create"} />;
+      return <CreateInviteBody row={row} />;
     default:
       return null;
   }

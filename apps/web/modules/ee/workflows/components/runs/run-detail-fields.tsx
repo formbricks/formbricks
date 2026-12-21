@@ -5,7 +5,7 @@ import { useOrganization } from "@/app/(app)/workspaces/[workspaceId]/context/wo
 import { cn } from "@/lib/cn";
 import { getReportingTimeZone } from "@/lib/date-ranges";
 import { useWorkflowSurvey } from "@/modules/ee/workflows/hooks/use-trigger-survey-picker";
-import { formatInviteExpiresAt } from "@/modules/ee/workflows/lib/create-invite-panel";
+import { getInviteRunResult } from "@/modules/ee/workflows/lib/create-invite-panel";
 import type {
   TRunDetailCreateInviteRow,
   TRunDetailSendEmailRow,
@@ -43,27 +43,14 @@ export const SendEmailBody = ({ row }: { readonly row: TRunDetailSendEmailRow })
  * A Create invite step (ADR 0081): the invite's ID as text with no link to it, the link with its token
  * masked for everyone alike, and what the step filled in. A Test run says what it would create.
  */
-export const CreateInviteBody = ({
-  row,
-  isTestRun,
-}: {
-  readonly row: TRunDetailCreateInviteRow;
-  readonly isTestRun: boolean;
-}) => {
+export const CreateInviteBody = ({ row }: { readonly row: TRunDetailCreateInviteRow }) => {
   const { t, i18n } = useTranslation();
   // Read by its id: the survey's name, or its id when it can't be read (deleted, or not visible).
   // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty survey ID means there is no survey to load
   const surveyName = useWorkflowSurvey(row.surveyId || null).survey?.name ?? row.surveyId;
   const { organization } = useOrganization();
   const timeZone = getReportingTimeZone(organization?.displayTimeZone);
-  let created: string | null = null;
-  if (row.created === true) {
-    created = isTestRun
-      ? t("workspace.workflows.run_invite_would_create")
-      : t("workspace.workflows.run_invite_created_by_run");
-  } else if (row.created === false) {
-    created = t("workspace.workflows.run_invite_existed");
-  }
+  const result = getInviteRunResult(row, t, i18n.language, timeZone);
   return (
     <>
       <dl className="flex flex-col gap-1">
@@ -76,8 +63,8 @@ export const CreateInviteBody = ({
             value={<span className={getRunValueClassName("id")}>{row.inviteId}</span>}
           />
         ) : null}
-        {created ? (
-          <FieldLine label={t("workspace.workflows.create_invite_output_created")} value={created} />
+        {result?.created ? (
+          <FieldLine label={t("workspace.workflows.create_invite_output_created")} value={result.created} />
         ) : null}
         {row.contactId ? (
           <FieldLine
@@ -91,14 +78,9 @@ export const CreateInviteBody = ({
             value={row.externalReference}
           />
         ) : null}
-        <FieldLine
-          label={t("workspace.workflows.create_invite_expires")}
-          value={
-            row.expiresAt
-              ? formatInviteExpiresAt(row.expiresAt, i18n.language, timeZone)
-              : t("workspace.workflows.create_invite_expires_never")
-          }
-        />
+        {result ? (
+          <FieldLine label={t("workspace.workflows.create_invite_expires")} value={result.expires} />
+        ) : null}
         {row.link ? (
           <FieldLine
             label={t("workspace.workflows.create_invite_output_link")}
@@ -116,11 +98,7 @@ export const CreateInviteBody = ({
           />
         ) : null}
       </dl>
-      <p className="text-xs text-slate-500">
-        {isTestRun
-          ? t("workspace.workflows.run_invite_test_run_note")
-          : t("workspace.workflows.run_invite_link_note")}
-      </p>
+      {result ? <p className="text-xs text-slate-500">{result.note}</p> : null}
     </>
   );
 };
