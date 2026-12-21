@@ -235,7 +235,7 @@ describe.runIf(databaseUrl)("contact directory migration against PostgreSQL", ()
       ALTER TABLE "Workspace" ADD COLUMN "defaultBrandKitId" text;
       CREATE TABLE "SurveyFollowUp" ("surveyId" text);
       CREATE TABLE "Display" ("surveyId" text, created_at timestamp, "distributionId" text);
-      CREATE TABLE "SurveyInvite" (id text, created_at timestamp, "distributionId" text)`);
+      CREATE TABLE "SurveyInvite" (id text, created_at timestamp, "distributionId" text, "status" text)`);
     await ensureOnlineIndexes(scopedUrl);
     const validate = await readSql("20261201120003_validate_contact_directory_foreign_keys");
     await client.query(validate);

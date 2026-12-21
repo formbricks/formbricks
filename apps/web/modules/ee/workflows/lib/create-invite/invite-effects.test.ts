@@ -38,6 +38,7 @@ const survey: TSurveyInviteSurvey = {
   archived: false,
   embeddedFields: [],
   elementIds: new Set(),
+  surveyLinkId: "link_1",
 };
 
 const request: TWorkflowInviteRequest = {
@@ -45,6 +46,7 @@ const request: TWorkflowInviteRequest = {
   organizationId: "org_1",
   workflowId: "wf_1",
   surveyId: "survey_1",
+  distributionId: "link_1",
   row: { externalReference: "ticket-42", contact: { email: "pat@example.com" } },
   onContactNotFound: "createWithoutContact",
 };
@@ -118,6 +120,7 @@ describe("createWorkflowInvite", () => {
       expect.objectContaining({
         survey,
         organizationId: "org_1",
+        distributionId: "link_1",
         rows: [request.row],
         onContactNotFound: "createWithoutContact",
         source: "workflow",

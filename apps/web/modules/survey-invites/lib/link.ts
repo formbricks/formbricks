@@ -1,6 +1,6 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
-import type { Prisma, SurveyInviteSelect } from "@formbricks/database/prisma";
+import type { DistributionStatus, Prisma, SurveyInviteSelect } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { getIngestedEmbeddedFields } from "@formbricks/types/embedded-data-fields";
 import { type TIngestFlag, applyIngestContract } from "@formbricks/types/embedded-data-ingest";
@@ -70,6 +70,20 @@ export const findSurveyInviteByToken = async (
   recordSurveyInviteLinkLookup("found", surface);
   return invite;
 };
+
+/**
+ * The status of the Link an invite belongs to, for the gate. An invite the backfill hasn't reached yet has
+ * no `distributionId` and belongs to its survey's Survey link (ADR 0108).
+ */
+export const getSurveyInviteLinkStatus = async (
+  invite: Pick<TSurveyInviteForLink, "surveyId" | "distributionId">
+): Promise<{ status: DistributionStatus } | null> =>
+  prisma.distribution.findFirst({
+    where: invite.distributionId
+      ? { id: invite.distributionId, surveyId: invite.surveyId }
+      : { surveyId: invite.surveyId, isSurveyLink: true },
+    select: { status: true },
+  });
 
 /**
  * Lock an invite's row for a write that depends on its state (a response saved through its link), and read

@@ -3,6 +3,7 @@ import { DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
 import {
   type TSurveyInviteForLink,
   findSurveyInviteByToken,
+  getSurveyInviteLinkStatus,
   repairSurveyInviteCompletedAt,
 } from "@/modules/survey-invites/lib/link";
 import { type TLinkSurvey, getSurveyWithMetadata } from "@/modules/survey/link/lib/data";
@@ -10,6 +11,7 @@ import { getSurveyInviteLink, getSurveyInvitePageLink } from "./invite-link";
 
 vi.mock("@/modules/survey-invites/lib/link", () => ({
   findSurveyInviteByToken: vi.fn(),
+  getSurveyInviteLinkStatus: vi.fn(),
   repairSurveyInviteCompletedAt: vi.fn(),
 }));
 vi.mock("@/modules/survey/link/lib/data", () => ({ getSurveyWithMetadata: vi.fn() }));
@@ -47,6 +49,7 @@ const survey = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(getSurveyInviteLinkStatus).mockResolvedValue({ status: "active" });
 });
 
 describe("getSurveyInviteLink", () => {
@@ -61,6 +64,26 @@ describe("getSurveyInviteLink", () => {
     });
   });
 
+  test("shows the paused screen for an invite whose Link is paused, and scheduled for a draft one", async () => {
+    vi.mocked(findSurveyInviteByToken).mockResolvedValue(invite({ distributionId: "link1" }));
+    vi.mocked(getSurveyWithMetadata).mockResolvedValue(survey);
+    vi.mocked(getSurveyInviteLinkStatus).mockResolvedValueOnce({ status: "paused" });
+
+    expect((await getSurveyInviteLink(TOKEN, "invite_page")).access).toEqual({
+      decision: "link_inactive",
+      isScheduled: false,
+    });
+    expect(getSurveyInviteLinkStatus).toHaveBeenCalledWith(
+      expect.objectContaining({ surveyId: survey.id, distributionId: "link1" })
+    );
+
+    vi.mocked(getSurveyInviteLinkStatus).mockResolvedValueOnce({ status: "draft" });
+    expect((await getSurveyInviteLink(TOKEN, "invite_page")).access).toEqual({
+      decision: "link_inactive",
+      isScheduled: true,
+    });
+  });
+
   test("answers an unknown token as invalid, without loading any survey", async () => {
     vi.mocked(findSurveyInviteByToken).mockResolvedValue(null);
 
@@ -70,6 +93,7 @@ describe("getSurveyInviteLink", () => {
       access: { decision: "invalid" },
     });
     expect(getSurveyWithMetadata).not.toHaveBeenCalled();
+    expect(getSurveyInviteLinkStatus).not.toHaveBeenCalled();
   });
 
   test("answers an invite whose survey is gone as unavailable", async () => {

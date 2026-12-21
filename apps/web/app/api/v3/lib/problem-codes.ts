@@ -48,6 +48,7 @@ export const V3_PROBLEM_CODES = [
   "custom_css_plan_required",
   "dashboard_access_plan_required",
   "dashboards_plan_required",
+  "distribution_archived",
   "distribution_has_responses",
   "distribution_slug_taken",
   "forbidden",

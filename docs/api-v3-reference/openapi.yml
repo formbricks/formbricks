@@ -4161,7 +4161,7 @@ paths:
       description: |
         Lists a survey's invites, newest first. Needs what reading the survey's responses needs. `link` is returned only to a caller who can write (see `SurveyInvite`); a caller who can only read gets `link: null`.
 
-        **Filters.** `filter[status][in]` takes one or more statuses; `expired` depends on the current time, so an invite can change status between two pages. `filter[externalReference][in]` takes up to **100** exact, case-sensitive values (**422** over it); repeat the parameter for each value, because a reference may itself contain a comma. `contactId` and `workflowId` take one ID each. After a workflow is deleted, the `workflowId` filter no longer finds its invites.
+        **Filters.** `filter[status][in]` takes one or more statuses; `expired` depends on the current time, so an invite can change status between two pages. `filter[externalReference][in]` takes up to **100** exact, case-sensitive values (**422** over it); repeat the parameter for each value, because a reference may itself contain a comma. `distributionId`, `contactId` and `workflowId` take one ID each. After a workflow is deleted, the `workflowId` filter no longer finds its invites.
 
         **Pagination is keyset** on the creation time and `id`. The `cursor` is opaque and bound to the sort order and the filters it was issued for; changing either answers **400**. `meta.nextCursor` being `null` is the only end-of-collection signal. `includeTotalCount=true` adds the total in `meta.totalCount`; it is off by default.
       tags:
@@ -4195,6 +4195,12 @@ paths:
           style: form
           explode: true
           description: External references to include, matched exactly. Repeat the parameter for each value; commas are part of the value. At most 100 values (**422** over it).
+        - in: query
+          name: distributionId
+          schema:
+            type: string
+            format: cuid2
+          description: Only the invites of this Link distribution.
         - in: query
           name: contactId
           schema:
@@ -4263,6 +4269,7 @@ paths:
                     data:
                       - id: clin1234567890123456789012
                         surveyId: clsv1234567890123456789012
+                        distributionId: cldi1234567890123456789012
                         status: opened
                         link: https://app.formbricks.com/i/Q8xT2mVb7LpZ4nRc9KdWfA
                         externalReference: order-10442
@@ -4305,7 +4312,9 @@ paths:
       description: |
         Makes 1 to 1,000 invites for a link survey, each with its own link, in one transaction: every row is checked before any is written, and one bad row refuses the call with **422**, names each bad row by its position (at most 50 are named) and makes nothing. Making an invite sends nothing; deliver each `link` yourself. Needs write on the workspace and on the survey.
 
-        **The same external reference again.** A survey has at most one invite per `externalReference`. When a row's reference already has an invite, that invite comes back unchanged and the row's other values are ignored; `created` says which rows this call made. The call answers **201** when it made at least one invite and **200** when every row already existed, also when two calls with the same reference arrive together. A revoked invite keeps its reference. A row without a reference always makes a new invite. No `Idempotency-Key` header is read.
+        **Link.** Every invite of the call belongs to the Link distribution `distributionId` names. A draft, active or paused Link of the survey takes invites, whoever its own address lets answer. A distribution that isn't a Link of this survey (a QR code, Social post or embed, or another survey's) answers **422**; an archived Link answers **409** `distribution_archived`.
+
+        **The same external reference again.** A survey has at most one invite per `externalReference`, across all its Links. When a row's reference already has an invite on the same Link, that invite comes back unchanged and the row's other values are ignored; `created` says which rows this call made. When it has one on another Link, the row is refused with **422**. The call answers **201** when it made at least one invite and **200** when every row already existed, also when two calls with the same reference arrive together. A revoked invite keeps its reference. A row without a reference always makes a new invite. No `Idempotency-Key` header is read.
 
         **Survey.** Only link surveys take invites: an app survey answers **422**. A draft, in progress, paused or completed survey takes them; an archived one answers **409** `survey_archived`.
 
@@ -4326,6 +4335,7 @@ paths:
               oneOrder:
                 summary: One invite for one delivered order
                 value:
+                  distributionId: cldi1234567890123456789012
                   invites:
                     - externalReference: order-10442
                       embeddedData:
@@ -4392,6 +4402,7 @@ paths:
                     data:
                       - id: clin1234567890123456789012
                         surveyId: clsv1234567890123456789012
+                        distributionId: cldi1234567890123456789012
                         status: created
                         link: https://app.formbricks.com/i/Q8xT2mVb7LpZ4nRc9KdWfA
                         externalReference: order-10442
@@ -4416,7 +4427,7 @@ paths:
         '403':
           $ref: '#/components/responses/V3Forbidden'
         '409':
-          description: Conflict — the survey is archived (`survey_archived`). Nothing was made.
+          description: Conflict — the survey is archived (`survey_archived`), or the Link is (`distribution_archived`). Nothing was made.
           headers:
             X-Request-Id:
               required: true
@@ -4492,6 +4503,7 @@ paths:
                     data:
                       id: clin1234567890123456789012
                       surveyId: clsv1234567890123456789012
+                      distributionId: cldi1234567890123456789012
                       status: completed
                       link: null
                       externalReference: order-10442
@@ -15479,6 +15491,7 @@ components:
             - custom_css_plan_required
             - dashboard_access_plan_required
             - dashboards_plan_required
+            - distribution_archived
             - distribution_has_responses
             - distribution_slug_taken
             - forbidden
@@ -20113,7 +20126,7 @@ components:
         - expired
         - revoked
       description: |
-        Read from the invite's timestamps; when several apply, the first of `completed`, `revoked`, `expired`, `started`, `opened` and `created` is the status. `completed` and `revoked` are final. `expired` is not: moving the expiry later makes the invite answerable again. `expired` depends on the current time, so an invite can change status between two reads without anyone touching it.
+        Stored with the invite and changed together with the timestamp that changes it, except `expired`, which is read from `expiresAt`: a `created`, `opened` or `started` invite whose expiry has passed is `expired`. When several apply, the first of `completed`, `revoked`, `expired`, `started`, `opened` and `created` is the status. `completed` and `revoked` are final. `expired` is not: moving the expiry later makes the invite answerable again. `expired` depends on the current time, so an invite can change status between two reads without anyone touching it.
     SurveyInviteEmbeddedData:
       type: object
       description: |
@@ -20131,6 +20144,7 @@ components:
       required:
         - id
         - surveyId
+        - distributionId
         - status
         - link
         - externalReference
@@ -20152,6 +20166,10 @@ components:
         surveyId:
           type: string
           format: cuid2
+        distributionId:
+          type: string
+          format: cuid2
+          description: The Link distribution of the survey the invite belongs to. An invite made before distributions belongs to the survey's Survey link.
         status:
           $ref: '#/components/schemas/SurveyInviteStatus'
         link:
@@ -20281,9 +20299,14 @@ components:
 
         **Limits.** At most **1,000** rows (**422** over it; 100 over MCP). The body is at most **8 MB** (**413** over it), and that limit binds first: 1,000 rows with 16 KB of Embedded Data each are about 16 MB, so send rows that large in smaller batches.
       required:
+        - distributionId
         - invites
       additionalProperties: false
       properties:
+        distributionId:
+          type: string
+          format: cuid2
+          description: 'The Link distribution of the survey every invite of the call belongs to. A draft, active or paused Link takes invites. A QR code, Social post or embed, an archived Link, and another survey''s distribution are refused: **422** for a distribution that isn''t a Link of this survey, **409** `distribution_archived` for an archived one.'
         invites:
           type: array
           minItems: 1
@@ -22377,15 +22400,19 @@ components:
       description: |-
         Create survey invite action. Runs the invites API's create operation with one row, so every rule of `POST /surveys/{surveyId}/invites` holds. Text settings take Variables (`#recall:<path>/fallback:<text>#`), filled in when the step runs. Only `surveyId` is required.
 
-        Enabling (**422** `workflow_not_executable`) needs a survey of this workspace that is a link survey, not archived and visible to the whole workspace; Embedded Data rows for fields the survey declares and an invite can set (not locked, reserved or computed); prefills of questions the survey has; a picked expiry date that has not passed; the contacts licence when a contact is set; and Variables that exist at this step. A draft, paused or completed survey doesn't stop enabling.
+        Enabling (**422** `workflow_not_executable`) needs a survey of this workspace that is a link survey, not archived and visible to the whole workspace; one of its Links that isn't archived; Embedded Data rows for fields the survey declares and an invite can set (not locked, reserved or computed); prefills of questions the survey has; a picked expiry date that has not passed; the contacts licence when a contact is set; and Variables that exist at this step. A draft, paused or completed survey doesn't stop enabling.
 
-        At run time the operation checks again, and any refusal fails the step and the run without a retry, naming the field or the Variable, never the value: a field removed or locked since, an archived survey, a contact that isn't found (unless `onContactNotFound` is `createWithoutContact`), a lapsed contacts licence, an external reference that fills in empty or invalid (1 to 255 characters), an expiry that is not later than now or a bare date, Embedded Data over 16 KB, or a finished link over 2 KB. A Test run makes no invite: it runs the checks, looks the contact up and hands later steps a placeholder link, `<public domain>/i/TEST-RUN`.
+        At run time the operation checks again, and any refusal fails the step and the run without a retry, naming the field or the Variable, never the value: a field removed or locked since, an archived survey or Link, a contact that isn't found (unless `onContactNotFound` is `createWithoutContact`), a lapsed contacts licence, an external reference that fills in empty or invalid (1 to 255 characters), an expiry that is not later than now or a bare date, Embedded Data over 16 KB, or a finished link over 2 KB. A Test run makes no invite: it runs the checks, looks the contact up and hands later steps a placeholder link, `<public domain>/i/TEST-RUN`.
       required:
         - surveyId
       properties:
         surveyId:
           type: string
           description: A link survey of this workflow's workspace, picked from a list; never a Variable. Empty in a draft.
+        distributionId:
+          type: string
+          default: ''
+          description: The survey's Link the invite belongs to (a distribution of type `link`), picked from a list; never a Variable. Empty in a draft. A step saved before distributions has none and makes its invites on the survey's Survey link.
         embeddedData:
           type: array
           maxItems: 100
@@ -23805,6 +23832,9 @@ components:
                   - create_invite_survey_not_link
                   - create_invite_survey_archived
                   - create_invite_survey_restricted
+                  - create_invite_distribution_missing
+                  - create_invite_distribution_unknown
+                  - create_invite_distribution_archived
                   - create_invite_field_unknown
                   - create_invite_field_locked
                   - create_invite_prefill_question_unknown

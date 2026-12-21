@@ -34,10 +34,12 @@ vi.mock("@formbricks/logger", () => ({
 const WORKSPACE_ID = "clws000000000000000000001";
 const SURVEY_ID = "clsv000000000000000000001";
 const INVITE_ID = "clin000000000000000000001";
+const LINK_ID = "clli000000000000000000001";
 
 const invite = {
   id: INVITE_ID,
   surveyId: SURVEY_ID,
+  distributionId: LINK_ID,
   status: "created",
   link: "https://app.formbricks.com/i/Q8xT2mVb7LpZ4nRc9KdWfA",
   externalReference: "order-1",
@@ -116,7 +118,7 @@ const call = async (name: string, input: unknown, authInfo: unknown) => {
 const ALL_INPUTS: Record<string, Record<string, unknown>> = {
   list_survey_invites: { surveyId: SURVEY_ID },
   get_survey_invite: { surveyId: SURVEY_ID, inviteId: INVITE_ID },
-  create_survey_invites: { surveyId: SURVEY_ID, invites: [{}] },
+  create_survey_invites: { surveyId: SURVEY_ID, distributionId: LINK_ID, invites: [{}] },
   update_survey_invite: { surveyId: SURVEY_ID, inviteId: INVITE_ID, expiresAt: null },
   revoke_survey_invite: { surveyId: SURVEY_ID, inviteId: INVITE_ID, confirm: true },
   delete_survey_invite: { surveyId: SURVEY_ID, inviteId: INVITE_ID, confirm: true },
@@ -230,7 +232,7 @@ describe("the tools reach the operations", () => {
     expect(createV3SurveyInvites).toHaveBeenCalledWith(
       expect.objectContaining({
         surveyId: SURVEY_ID,
-        body: { invites: [{}], onContactNotFound: "reject" },
+        body: { distributionId: LINK_ID, invites: [{}], onContactNotFound: "reject" },
         maxRows: SURVEY_INVITES_MAX_ROWS_PER_MCP_CREATE,
       })
     );
@@ -243,6 +245,7 @@ describe("the tools reach the operations", () => {
         surveyId: SURVEY_ID,
         status: ["opened", "expired"],
         externalReference: ["a,b", "c"],
+        distributionId: LINK_ID,
         includeTotalCount: true,
         limit: 20,
         sortBy: "-createdAt",
@@ -252,6 +255,7 @@ describe("the tools reach the operations", () => {
     const search = vi.mocked(listV3SurveyInvites).mock.calls[0][0].searchParams;
     expect(search.get("filter[status][in]")).toBe("opened,expired");
     expect(search.getAll("filter[externalReference][in]")).toEqual(["a,b", "c"]);
+    expect(search.get("distributionId")).toBe(LINK_ID);
     expect(search.get("includeTotalCount")).toBe("true");
     expect(search.get("limit")).toBe("20");
   });

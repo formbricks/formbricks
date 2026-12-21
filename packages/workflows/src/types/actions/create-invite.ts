@@ -166,6 +166,12 @@ export const ZWorkflowCreateInviteActionConfig = z
       .describe(
         "A link survey of this workflow's workspace, picked from a list; never a Variable. Empty in a draft."
       ),
+    distributionId: z
+      .union([z.literal(""), z.cuid2()])
+      .default("")
+      .describe(
+        "The survey's Link the invite belongs to, picked from a list; never a Variable. Empty in a draft. A step saved before distributions has none and makes its invites on the survey's Survey link."
+      ),
     embeddedData: z
       .array(ZWorkflowCreateInviteEmbeddedData)
       .max(WORKFLOW_CREATE_INVITE_LIMITS.maxEmbeddedDataRows)
