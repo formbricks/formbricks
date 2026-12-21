@@ -59,13 +59,14 @@ function renderChart(run, profile) {
 }
 
 // The images the Helm chart renders, with its defaults and with every optional profile on.
-function addChartImages(run, add, appVersion) {
+function addChartImages(run, add) {
   for (const profile of [null, "scripts/container-security/profiles.yaml"]) {
     const found = new Set();
     for (const doc of renderChart(run, profile)) collectImages(doc, found);
-    // Helm ignores a value the chart no longer reads, which would bring the stale image back.
-    const stale = `ghcr.io/formbricks/formbricks:${appVersion}`;
-    if (found.has(stale)) throw new Error(`The chart ignored deployment.image.tag and rendered ${stale}`);
+    // Helm ignores a value the chart no longer reads, and a committed digest beats the tag: either would
+    // bring a stale image back.
+    const stale = [...found].find((image) => /^ghcr\.io\/formbricks\/formbricks[:@](?!latest$)/.test(image));
+    if (stale) throw new Error(`The chart ignored deployment.image.tag=latest and rendered ${stale}`);
     for (const image of found) add(image, `charts/formbricks#${profile ? "optional" : "default"}`);
   }
 }
@@ -76,11 +77,10 @@ export function inventory(run = execFileSync) {
     if (!images.has(image)) images.set(image, new Set());
     images.get(image).add(source);
   };
-  const chart = readYaml("charts/formbricks/Chart.yaml");
   addComposeImages(add);
-  addChartImages(run, add, chart.appVersion);
+  addChartImages(run, add);
   const operators = JSON.parse(readFileSync("scripts/container-security/operator-images.json", "utf8"));
-  const gateway = chart.dependencies.find((d) => d.alias === "envoy");
+  const gateway = readYaml("charts/formbricks/Chart.yaml").dependencies.find((d) => d.alias === "envoy");
   if (gateway.version !== operators.gatewayChartVersion) {
     throw new Error("Update operator-images.json from the new Envoy Gateway release before scanning");
   }
