@@ -2451,7 +2451,6 @@
         "filter_embedded_field_label": "{field} · Gömülü veri",
         "filter_limit_reached": "Bir panoya en fazla {max} filtre eklenebilir",
         "filter_no_sentiment_yet": "Bu panonun grafiklerinde duygu verisi yok",
-        "filter_no_value": "(Değer yok)",
         "filter_no_value_language": "Varsayılan",
         "filter_no_values_in_view": "Bu filtreler veya tarihler için sonuç yok",
         "filter_no_values_yet": "Bu panonun grafiklerinde henüz değer yok",
@@ -4071,7 +4070,7 @@
         "title": "Kişi dizinleri",
         "unarchive_directory": "Dizini arşivden çıkar",
         "unarchive_directory_description": "Kaydettiğinde dizin arşivden çıkarılır. Şimdi çalışma alanlarını da seçebilirsin; dizindeki kişiler bu alanlarda yeniden görünür.",
-        "workspace_in_directory": "Zaten farklı bir kişi dizinine bağlı",
+        "workspace_in_directory": "“{directoryName}” kişi dizininde",
         "workspaces_help": "Bu dizine hangi çalışma alanlarının erişebileceğini seç."
       },
       "data_retention": {
@@ -4465,6 +4464,7 @@
       "members": {
         "attributes_help": "Bu üyeye öznitelik değerleri ata veya oluştur.",
         "attributes_load_failed": "Üye özellikleri yüklenemedi.",
+        "attributes_owner_read_only_help": "Yöneticiler, kuruluş sahibinin üye özniteliklerini değiştiremez.",
         "attributes_read_only_help": "Üye özelliklerini yalnızca Sahipler ve Yöneticiler değiştirebilir.",
         "csv_action": "İşlem",
         "csv_attribute_updates": "{count, plural, one {# özellik güncellemesi} other {# özellik güncellemesi}}",

@@ -2451,7 +2451,6 @@
         "filter_embedded_field_label": "{field} · Datos incrustados",
         "filter_limit_reached": "Un panel admite hasta {max} filtros",
         "filter_no_sentiment_yet": "Sin sentimiento en los gráficos de este panel",
-        "filter_no_value": "(Sin valor)",
         "filter_no_value_language": "Predeterminado",
         "filter_no_values_in_view": "Ninguno para estos filtros o fechas",
         "filter_no_values_yet": "Aún no hay valores en los gráficos de este panel",
@@ -4071,7 +4070,7 @@
         "title": "Directorios de contactos",
         "unarchive_directory": "Desarchivar directorio",
         "unarchive_directory_description": "Al guardar, se desarchiva el directorio. También puedes elegir espacios de trabajo ahora y sus contactos volverán a mostrarse en ellos.",
-        "workspace_in_directory": "Ya está conectado a otro directorio de contactos",
+        "workspace_in_directory": "En el directorio de contactos «{directoryName}»",
         "workspaces_help": "Elige qué espacios de trabajo pueden acceder a este directorio."
       },
       "data_retention": {
@@ -4465,6 +4464,7 @@
       "members": {
         "attributes_help": "Asigna o crea valores de atributo para este miembro.",
         "attributes_load_failed": "No se han podido cargar los atributos de miembros.",
+        "attributes_owner_read_only_help": "Los gestores no pueden modificar los atributos de miembro del propietario de una organización.",
         "attributes_read_only_help": "Solo los propietarios y los administradores pueden cambiar los atributos de miembros.",
         "csv_action": "Acción",
         "csv_attribute_updates": "{count, plural, one {# actualización de atributo} other {# actualizaciones de atributos}}",

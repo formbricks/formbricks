@@ -2451,7 +2451,6 @@
         "filter_embedded_field_label": "{field} · Embedded data",
         "filter_limit_reached": "A dashboard holds up to {max} filters",
         "filter_no_sentiment_yet": "No sentiment on this dashboard's charts",
-        "filter_no_value": "(No value)",
         "filter_no_value_language": "Default",
         "filter_no_values_in_view": "None for these filters or dates",
         "filter_no_values_yet": "No values on this dashboard's charts yet",
@@ -4071,7 +4070,7 @@
         "title": "Contact directories",
         "unarchive_directory": "Unarchive directory",
         "unarchive_directory_description": "Saving unarchives the directory. You can also pick workspaces now, and its contacts show again in them.",
-        "workspace_in_directory": "Already connected to a different contact directory",
+        "workspace_in_directory": "In the “{directoryName}” contact directory",
         "workspaces_help": "Choose which workspaces can access this directory."
       },
       "data_retention": {
@@ -4465,6 +4464,7 @@
       "members": {
         "attributes_help": "Assign or create attribute values for this member.",
         "attributes_load_failed": "Member attributes couldn't be loaded.",
+        "attributes_owner_read_only_help": "Managers can't change an organization Owner's Member attributes.",
         "attributes_read_only_help": "Only Owners and Managers can change Member attributes.",
         "csv_action": "Action",
         "csv_attribute_updates": "{count, plural, one {# attribute update} other {# attribute updates}}",

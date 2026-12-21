@@ -2451,7 +2451,6 @@
         "filter_embedded_field_label": "{field} · 埋め込みデータ",
         "filter_limit_reached": "1つのダッシュボードに設定できるフィルターは最大{max}個です",
         "filter_no_sentiment_yet": "このダッシュボードのグラフにセンチメントはありません",
-        "filter_no_value": "(値なし)",
         "filter_no_value_language": "デフォルト",
         "filter_no_values_in_view": "このフィルターまたは日付では該当なし",
         "filter_no_values_yet": "このダッシュボードのグラフには、まだ値がありません",
@@ -4071,7 +4070,7 @@
         "title": "連絡先ディレクトリ",
         "unarchive_directory": "ディレクトリのアーカイブを解除",
         "unarchive_directory_description": "保存するとディレクトリのアーカイブが解除されます。ワークスペースをここで選択することもでき、選択したワークスペースに連絡先が再び表示されます。",
-        "workspace_in_directory": "すでに別の連絡先ディレクトリに接続されています",
+        "workspace_in_directory": "「{directoryName}」の連絡先ディレクトリ内",
         "workspaces_help": "このディレクトリにアクセスできるワークスペースを選択してください。"
       },
       "data_retention": {
@@ -4465,6 +4464,7 @@
       "members": {
         "attributes_help": "このメンバーに属性値を割り当てるか、新しく作成します。",
         "attributes_load_failed": "メンバー属性を読み込めませんでした。",
+        "attributes_owner_read_only_help": "マネージャーは、組織のオーナーのメンバー属性を変更できません。",
         "attributes_read_only_help": "メンバー属性を変更できるのは、オーナーとマネージャーのみです。",
         "csv_action": "アクション",
         "csv_attribute_updates": "{count, plural, other {#件の属性更新}}",

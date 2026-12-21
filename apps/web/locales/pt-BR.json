@@ -2451,7 +2451,6 @@
         "filter_embedded_field_label": "{field} · Dados incorporados",
         "filter_limit_reached": "Um painel comporta até {max} filtros",
         "filter_no_sentiment_yet": "Nenhum sentimento nos gráficos deste painel",
-        "filter_no_value": "(Sem valor)",
         "filter_no_value_language": "Padrão",
         "filter_no_values_in_view": "Nenhum para estes filtros ou datas",
         "filter_no_values_yet": "Ainda não há valores nos gráficos deste painel",
@@ -4071,7 +4070,7 @@
         "title": "Diretórios de contatos",
         "unarchive_directory": "Desarquivar diretório",
         "unarchive_directory_description": "Ao salvar, o diretório será desarquivado. Você também pode escolher workspaces agora, e os contatos dele voltarão a aparecer neles.",
-        "workspace_in_directory": "Já conectado a outro diretório de contatos",
+        "workspace_in_directory": "No diretório de contatos “{directoryName}”",
         "workspaces_help": "Escolha quais workspaces podem acessar este diretório."
       },
       "data_retention": {
@@ -4465,6 +4464,7 @@
       "members": {
         "attributes_help": "Atribua ou crie valores de atributo para este membro.",
         "attributes_load_failed": "Não foi possível carregar os atributos dos membros.",
+        "attributes_owner_read_only_help": "Gerentes não podem alterar os atributos de membro de quem é proprietário da organização.",
         "attributes_read_only_help": "Somente Proprietários e Gerentes podem alterar os atributos dos membros.",
         "csv_action": "Ação",
         "csv_attribute_updates": "{count, plural, one {# atualização de atributo} many {# de atualizações de atributo} other {# atualizações de atributo}}",

@@ -33,7 +33,6 @@ describe("POST /api/mcp", () => {
       "set_survey_block_order",
       "get_survey_visibility",
       "set_survey_visibility",
-      "delete_survey",
       "archive_survey",
       "restore_survey",
       "list_workflows",
@@ -235,13 +234,6 @@ describe("POST /api/mcp", () => {
         readOnlyHint: false,
         destructiveHint: true,
         idempotentHint: true,
-      },
-    });
-    expect(message.result.tools.find((tool) => tool.name === "delete_survey")).toMatchObject({
-      annotations: {
-        readOnlyHint: false,
-        destructiveHint: true,
-        idempotentHint: false,
       },
     });
     expect(message.result.tools.find((tool) => tool.name === "archive_survey")).toMatchObject({
