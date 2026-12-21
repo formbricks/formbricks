@@ -72,8 +72,8 @@ export const pickRunGraph = ({
   source: TRunGraphSource | null;
   draft: TWorkflowDefinition | null;
 }): { definition: TWorkflowDefinition | null; isCurrentDraft: boolean } => {
-  if (runDefinition && source !== "unknown") return { definition: runDefinition, isCurrentDraft: false };
-  return { definition: draft, isCurrentDraft: source === "unknown" && draft !== null };
+  if (source === "unknown") return { definition: draft, isCurrentDraft: draft !== null };
+  return { definition: runDefinition, isCurrentDraft: false };
 };
 
 /**

@@ -103,12 +103,14 @@ export const WorkflowRunsPage = ({
     });
   }, [store, showRun]);
 
-  const graph = pickRunGraph({
-    runDefinition: runGraphQuery.data?.definition ?? null,
-    source: runGraphQuery.data?.source ?? null,
-    // A failed request tells us nothing about which graph the run executed.
-    draft: runGraphQuery.isLoadingError ? null : builder.definition,
-  });
+  const graph =
+    shownRunId === null
+      ? { definition: builder.definition, isCurrentDraft: false }
+      : pickRunGraph({
+          runDefinition: runGraphQuery.data?.definition ?? null,
+          source: runGraphQuery.data?.source ?? null,
+          draft: builder.definition,
+        });
   const run = runQuery.data;
   const rows = useMemo(
     () => (run && graph.definition ? toRunDetailRows(run, graph.definition) : null),
@@ -126,7 +128,7 @@ export const WorkflowRunsPage = ({
   };
 
   const isGraphLoading =
-    runsQuery.isLoading || (shownRunId !== null && (runGraphQuery.isLoading || builder.isLoading));
+    runsQuery.isLoading || (shownRunId !== null && (runGraphQuery.isPending || builder.isLoading));
 
   return (
     <div className="flex min-h-0 flex-1 gap-3">
