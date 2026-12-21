@@ -109,6 +109,18 @@ describe("workflow operation inputs", () => {
     test("trims surrounding whitespace", () => {
       expect(schema.parse({ ...fields, name: "  A  " }).name).toBe("A");
     });
+
+    test("rejects a name containing a null byte", () => {
+      const result = schema.safeParse({ ...fields, name: "A\u0000B" });
+      expect(result.error?.issues).toMatchObject([{ path: ["name"] }]);
+    });
+
+    test("counts padding towards the 120-character input limit", () => {
+      const name = "A".repeat(119);
+      expect(schema.parse({ ...fields, name: " " + name }).name).toBe(name);
+      expect(schema.safeParse({ ...fields, name: " " + name + " " }).success).toBe(false);
+      expect(schema.safeParse({ ...fields, name: "A".repeat(121) }).success).toBe(false);
+    });
   });
 
   test("accepts a minimal create input and rejects unknown status", () => {

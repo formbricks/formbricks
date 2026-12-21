@@ -22045,8 +22045,8 @@ components:
           type: string
           minLength: 1
           maxLength: 120
-          pattern: \S
-          description: The server trims leading and trailing whitespace before checking the length.
+          pattern: ^\s*[^\s\u0000][^\u0000]*$
+          description: The server trims leading and trailing whitespace. The 120-character limit includes this whitespace.
         description:
           type:
             - string
@@ -22778,6 +22778,7 @@ components:
         Partial workflow update. `name` and `description` are accepted in any state except `archived`; `definition` is only accepted while the workflow is `draft` or `disabled`. At least one of the three must be sent.
 
         The workflow `GET` returns can be sent straight back with only the fields to change edited. Its server-owned fields are accepted and verified, never written: `id`, `workspaceId`, `status`, `createdBy` and `createdAt` must keep the value `GET` returned, and `triggerType` and `surveyId` (derived from `definition.trigger`) must match the stored value or the one the submitted `definition` derives. Any other value is a **422** `read_only_field`. `creator`, `lastRun` and `runCount` change on their own, so whatever is sent is ignored. The returned `definition` sent back unchanged is not an edit, so an `enabled` workflow accepts it. A round-tripped `updatedAt` also acts as an optimistic-concurrency precondition, and a stale one is rejected with **409**.
+        If an existing name contains only whitespace, omit it or supply a new name.
         `status` is never changed here — use the lifecycle endpoints.
       minProperties: 1
       anyOf:
@@ -22792,8 +22793,8 @@ components:
           type: string
           minLength: 1
           maxLength: 120
-          pattern: \S
-          description: The server trims leading and trailing whitespace before checking the length.
+          pattern: ^\s*[^\s\u0000][^\u0000]*$
+          description: The server trims leading and trailing whitespace. The 120-character limit includes this whitespace.
         description:
           type:
             - string
@@ -22859,8 +22860,8 @@ components:
           type: string
           minLength: 1
           maxLength: 120
-          pattern: \S
-          description: Optional name for the duplicate. If omitted, the server chooses a non-conflicting copy name. The server trims leading and trailing whitespace before checking the length.
+          pattern: ^\s*[^\s\u0000][^\u0000]*$
+          description: Optional name for the duplicate. Omit it to add a copy suffix to the original name. The server trims leading and trailing whitespace. The 120-character limit includes this whitespace.
       additionalProperties: false
     WorkflowTestResult:
       type: object

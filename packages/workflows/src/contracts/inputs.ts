@@ -11,7 +11,8 @@ import { zPostgresText } from "./postgres-text";
  * into these shapes; non-HTTP consumers can construct them directly.
  */
 
-const ZWorkflowName = z.string().trim().min(1).max(120);
+export const WORKFLOW_NAME_MAX_LENGTH = 120;
+const ZWorkflowName = zPostgresText().max(WORKFLOW_NAME_MAX_LENGTH).trim().min(1);
 
 // Create and patch are each built once and instantiated twice: with the lenient definition the v3
 // REST route parses, and with the strict one MCP tools parse (ENG-2437), so the two can't drift.
