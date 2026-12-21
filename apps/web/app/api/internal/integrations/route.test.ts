@@ -133,10 +133,12 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.getSession.mockResolvedValue({ user: { id: USER_ID } });
   mocks.assertCan.mockResolvedValue(undefined);
-  mocks.resolveWorkspace.mockImplementation(async (workspaceId: string) => ({
-    workspaceId,
-    organizationId: ORG_ID,
-  }));
+  mocks.resolveWorkspace.mockImplementation((workspaceId: string) =>
+    Promise.resolve({
+      workspaceId,
+      organizationId: ORG_ID,
+    })
+  );
   mocks.applyRateLimit.mockResolvedValue(undefined);
   mocks.getIntegrationByType.mockResolvedValue(storedSlack());
   mocks.saveIntegrationKeepingStoredKey.mockResolvedValue(

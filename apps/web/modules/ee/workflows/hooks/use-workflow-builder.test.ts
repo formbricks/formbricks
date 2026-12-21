@@ -21,10 +21,12 @@ import { useWorkflowBuilder } from "./use-workflow-builder";
 // What a dropped connection actually throws — the string this must never put in front of a user.
 const offlineError = () => new TypeError("NetworkError when attempting to fetch resource.");
 
-const toastSuccess = vi.fn();
-const toastError = vi.fn();
+const { toastSuccess, toastError } = vi.hoisted(() => ({
+  toastSuccess: vi.fn<(msg: string) => void>(),
+  toastError: vi.fn<(msg: string) => void>(),
+}));
 vi.mock("react-hot-toast", () => ({
-  default: { success: (msg: string) => toastSuccess(msg), error: (msg: string) => toastError(msg) },
+  default: { success: toastSuccess, error: toastError },
 }));
 vi.mock("react-i18next", () => {
   // Stable across renders: the load effect depends on `t`, and a per-render identity would
@@ -38,22 +40,25 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: routerRefresh }),
 }));
 
-const getWorkflow = vi.fn();
-const updateWorkflow = vi.fn();
-const enableWorkflow = vi.fn();
-const disableWorkflow = vi.fn();
-const archiveWorkflow = vi.fn();
-const unarchiveWorkflow = vi.fn();
+const { getWorkflow, updateWorkflow, enableWorkflow, disableWorkflow, archiveWorkflow, unarchiveWorkflow } =
+  vi.hoisted(() => ({
+    getWorkflow: vi.fn<typeof import("../lib/api-client").getWorkflow>(),
+    updateWorkflow: vi.fn<typeof import("../lib/api-client").updateWorkflow>(),
+    enableWorkflow: vi.fn<typeof import("../lib/api-client").enableWorkflow>(),
+    disableWorkflow: vi.fn<typeof import("../lib/api-client").disableWorkflow>(),
+    archiveWorkflow: vi.fn<typeof import("../lib/api-client").archiveWorkflow>(),
+    unarchiveWorkflow: vi.fn<typeof import("../lib/api-client").unarchiveWorkflow>(),
+  }));
 vi.mock("@/modules/ee/workflows/lib/api-client", () => ({
   // Real value, not a stub: the deferred-flush hard stop is derived from it, and an undefined here
   // would make that setTimeout fire immediately and cancel the wait under test.
   MUTATION_TIMEOUT_MS: 15_000,
-  getWorkflow: (...args: unknown[]) => getWorkflow(...args),
-  updateWorkflow: (...args: unknown[]) => updateWorkflow(...args),
-  enableWorkflow: (...args: unknown[]) => enableWorkflow(...args),
-  disableWorkflow: (...args: unknown[]) => disableWorkflow(...args),
-  archiveWorkflow: (...args: unknown[]) => archiveWorkflow(...args),
-  unarchiveWorkflow: (...args: unknown[]) => unarchiveWorkflow(...args),
+  getWorkflow,
+  updateWorkflow,
+  enableWorkflow,
+  disableWorkflow,
+  archiveWorkflow,
+  unarchiveWorkflow,
 }));
 
 // The real window is 2 s. The autosave tests wait it out many times, on real timers, so they run
@@ -69,9 +74,9 @@ vi.mock("@/modules/ee/workflows/lib/definition-to-flow", () => ({
   workflowDefinitionToFlowNodes: () => [],
 }));
 
-const trackWorkflowEvent = vi.fn();
+const trackWorkflowEvent = vi.hoisted(() => vi.fn<typeof import("../lib/analytics").trackWorkflowEvent>());
 vi.mock("@/modules/ee/workflows/lib/analytics", () => ({
-  trackWorkflowEvent: (...args: unknown[]) => trackWorkflowEvent(...args),
+  trackWorkflowEvent,
 }));
 
 // safeParse mimics real zod normalization: it returns a REBUILT object (defaults applied, keys in
@@ -287,9 +292,10 @@ describe("save", () => {
     });
 
     // The second save carries what the first one answered, so the editor never conflicts with itself.
-    expect(updateWorkflow.mock.calls.map(([, patch]) => (patch as { updatedAt?: string }).updatedAt)).toEqual(
-      ["2026-12-09T10:00:00.000Z", "2026-12-09T10:00:01.000Z"]
-    );
+    expect(updateWorkflow.mock.calls.map(([, patch]) => patch.updatedAt)).toEqual([
+      "2026-12-09T10:00:00.000Z",
+      "2026-12-09T10:00:01.000Z",
+    ]);
     expect(store.get(workflowSaveErrorAtom)).toBeNull();
   });
 

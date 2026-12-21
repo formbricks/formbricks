@@ -59,7 +59,7 @@ const loadBundle = async (language: string) => {
   const load = pendingBundles.get(language);
   if (!load) throw new Error(`no ${language} bundle was requested`);
   pendingBundles.delete(language);
-  await act(async () => load());
+  await act(() => Promise.resolve(load()));
 };
 
 vi.mock("react-i18next", () => ({

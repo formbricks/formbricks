@@ -367,7 +367,10 @@ describe("boundedSchema", () => {
         z.looseObject({ pad: z.array(z.number()) }),
         () => ({
           ...padding,
-          ...JSON.parse('{"constructor":1,"toString":2,"hasOwnProperty":3,"__proto__":4}'),
+          constructor: 1,
+          toString: 2,
+          hasOwnProperty: 3,
+          ["__proto__"]: 4,
         }),
       ],
       [

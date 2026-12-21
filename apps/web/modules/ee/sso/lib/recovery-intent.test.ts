@@ -55,46 +55,46 @@ describe("SSO recovery intent", () => {
     vi.resetAllMocks();
     store.clear();
 
-    mockCache.set.mockImplementation(async (key: string, value: unknown, ttlMs?: number) => {
+    mockCache.set.mockImplementation((key: string, value: unknown, ttlMs?: number) => {
       store.set(key, { value, ttlMs });
-      return { ok: true, data: undefined };
+      return Promise.resolve({ ok: true, data: undefined });
     });
-    mockCache.get.mockImplementation(async (key: string) => ({
-      ok: true,
-      // The real service JSON round-trips, so mirror that rather than handing back the same object.
-      data: store.has(key) ? JSON.parse(JSON.stringify(store.get(key)!.value)) : null,
-    }));
-    mockCache.del.mockImplementation(async (keys: string[]) => {
+    mockCache.get.mockImplementation((key: string) =>
+      Promise.resolve({
+        ok: true,
+        // The real service JSON round-trips, so mirror that rather than handing back the same object.
+        data: store.has(key) ? JSON.parse(JSON.stringify(store.get(key)!.value)) : null,
+      })
+    );
+    mockCache.del.mockImplementation((keys: string[]) => {
       keys.forEach((key) => store.delete(key));
-      return { ok: true, data: undefined };
+      return Promise.resolve({ ok: true, data: undefined });
     });
     // Real EXPIRE semantics, which is the whole point of using it: a no-op returning 0 on a key that is
     // no longer there. A stub that always "succeeded" would hide the resurrection this guards against.
     mockCache.getRedisClient.mockResolvedValue({
-      expire: vi.fn(async (key: string, seconds: number) => {
+      expire: vi.fn((key: string, seconds: number) => {
         const entry = store.get(key);
-        if (!entry) return 0;
+        if (!entry) return Promise.resolve(0);
         store.set(key, { ...entry, ttlMs: seconds * 1000 });
-        return 1;
+        return Promise.resolve(1);
       }),
       // Real DEL semantics: the number of keys removed, 0 when it was already gone.
-      del: vi.fn(async (key: string) => (store.delete(key) ? 1 : 0)),
+      del: vi.fn((key: string) => Promise.resolve(store.delete(key) ? 1 : 0)),
       // The two claim scripts, with the semantics their Lua gives them in Redis.
-      eval: vi.fn(
-        async (script: string, { keys, arguments: args }: { keys: string[]; arguments: string[] }) => {
-          if (script.includes("EXISTS")) {
-            const [intentKey, claimKey] = keys;
-            if (!store.has(intentKey)) return 0;
-            if (store.has(claimKey)) return 2;
-            store.set(claimKey, { value: args[0], ttlMs: Number(args[1]) });
-            return 1;
-          }
-          const [claimKey] = keys;
-          if (store.get(claimKey)?.value !== args[0]) return 0;
-          store.delete(claimKey);
-          return 1;
+      eval: vi.fn((script: string, { keys, arguments: args }: { keys: string[]; arguments: string[] }) => {
+        if (script.includes("EXISTS")) {
+          const [intentKey, claimKey] = keys;
+          if (!store.has(intentKey)) return Promise.resolve(0);
+          if (store.has(claimKey)) return Promise.resolve(2);
+          store.set(claimKey, { value: args[0], ttlMs: Number(args[1]) });
+          return Promise.resolve(1);
         }
-      ),
+        const [claimKey] = keys;
+        if (store.get(claimKey)?.value !== args[0]) return Promise.resolve(0);
+        store.delete(claimKey);
+        return Promise.resolve(1);
+      }),
     } as never);
     mockCache.runRedisOperation.mockImplementation(async (operation) => {
       const redis = await mockCache.getRedisClient();
@@ -265,9 +265,9 @@ describe("SSO recovery intent", () => {
             land = () => resolve(realEval(...args));
           })
       );
-      mockCache.runRedisOperation.mockImplementationOnce(async (operation) => {
+      mockCache.runRedisOperation.mockImplementationOnce((operation) => {
         void operation(redis!);
-        throw new Error("Redis operation timed out");
+        return Promise.reject(new Error("Redis operation timed out"));
       });
 
       await expect(claimSsoRecoveryIntent(stateId)).resolves.toEqual({ kind: "unavailable" });

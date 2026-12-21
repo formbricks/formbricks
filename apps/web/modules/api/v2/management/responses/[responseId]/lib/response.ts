@@ -4,16 +4,18 @@ import { prisma } from "@formbricks/database";
 import { hasPrismaErrorCode } from "@formbricks/database/errors";
 import { Prisma, Response } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
+import { logger } from "@formbricks/logger";
 import { Result, err, ok } from "@formbricks/types/error-handlers";
 import { ValidationError } from "@formbricks/types/errors";
 import { TResponse } from "@formbricks/types/responses";
 import { getDisplayForResponseValidation } from "@/lib/display/service";
+import { enqueueDeletedResponseCleanups } from "@/lib/response/delete-responses";
 import { normalizeResponseLanguage } from "@/lib/response/utils";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { deleteDisplay } from "@/modules/api/v2/management/responses/[responseId]/lib/display";
-import { getSurveyQuestions } from "@/modules/api/v2/management/responses/[responseId]/lib/survey";
-import { findAndDeleteUploadedFilesInResponse } from "@/modules/api/v2/management/responses/[responseId]/lib/utils";
 import { ZResponseUpdateSchema } from "@/modules/api/v2/management/responses/[responseId]/types/responses";
 import { ApiErrorResponseV2 } from "@/modules/api/v2/types/api-error";
+import { drainAfterCommit } from "@/modules/deletion-cleanup/lib/drain-after-commit";
 import {
   evaluateResponseQuotas,
   loadQuotaEvaluationContext,
@@ -101,10 +103,25 @@ export const getResponseForPipeline = async (
 
 export const deleteResponse = async (responseId: string): Promise<Result<Response, ApiErrorResponseV2>> => {
   try {
-    const deletedResponse = await prisma.$transaction(async (tx) => {
+    const {
+      response: deletedResponse,
+      drainNowIds,
+      surveyExists,
+    } = await prisma.$transaction(async (tx) => {
       const response = await tx.response.delete({ where: { id: responseId } });
       await requestEmailAuditErasureRequired({ responseId }, tx);
-      return response;
+
+      const cleanup = await enqueueDeletedResponseCleanups(tx, {
+        responseId,
+        surveyId: response.surveyId,
+        data: response.data,
+      });
+
+      return {
+        response,
+        drainNowIds: cleanup.drainNowIds,
+        surveyExists: cleanup.surveyExists,
+      };
     });
 
     if (deletedResponse.displayId) {
@@ -113,18 +130,17 @@ export const deleteResponse = async (responseId: string): Promise<Result<Respons
         return deleteDisplayResult;
       }
     }
-    const surveyQuestionsResult = await getSurveyQuestions(deletedResponse.surveyId);
 
-    if (!surveyQuestionsResult.ok) {
-      return { ok: false, error: surveyQuestionsResult.error as ApiErrorResponseV2 };
+    if (!surveyExists) {
+      return err({ type: "not_found", details: [{ field: "survey", issue: "not found" }] });
     }
 
-    await findAndDeleteUploadedFilesInResponse(
-      deletedResponse.data,
-      surveyQuestionsResult.data,
-      deletedResponse.surveyId,
-      surveyQuestionsResult.data.workspaceId
-    );
+    await drainAfterCommit(drainNowIds, (error) => {
+      logger.error(
+        { err: loggableError(error), responseId },
+        "Deferred deleted response file cleanup to the drain job"
+      );
+    });
 
     return ok(deletedResponse);
   } catch (error) {

@@ -292,12 +292,24 @@ describe("docker/docker-compose.yml Cube configuration", () => {
     const devCompose = load(readRepoFile("docker-compose.dev.yml")) as {
       services?: Record<string, TCubeService>;
     };
-    const chartValues = load(readRepoFile("charts/formbricks/values.yaml")) as {
-      cube?: { image?: { repository?: string; tag?: string } };
-    };
+    type TChartCube = { cube?: { image?: { repository?: string; tag?: string } } };
+    const chartValues = load(readRepoFile("charts/formbricks/values.yaml")) as TChartCube;
+    const envoyDefaults = load(readRepoFile("charts/formbricks/defaults/02-envoy.yaml")) as TChartCube;
 
     expect(compose.services?.cube?.image).toBe(`ghcr.io/formbricks/cube:${tag}`);
     expect(chartValues.cube?.image).toMatchObject({ repository: "ghcr.io/formbricks/cube", tag });
+    expect(envoyDefaults.cube?.image).toMatchObject({ repository: "ghcr.io/formbricks/cube", tag });
+    // The v3 contract job pulls a published Cube, so its pin may trail the bundled tag (a bump PR can't
+    // pull a tag cube-image.yml publishes only from main), but it stays digest-pinned and never ahead.
+    const ciPin = /ghcr\.io\/formbricks\/cube:(\d+)\.(\d+)\.(\d+)-(\d+)@sha256:[a-f0-9]{64}\}/.exec(
+      readRepoFile("scripts/start-cube-ci.sh")
+    );
+    expect(ciPin).not.toBeNull();
+    const toParts = (parts: string[]): number[] => parts.map(Number);
+    const ciParts = toParts(ciPin?.slice(1) ?? []);
+    const bundledParts = toParts(tag.split(/[.-]/));
+    const firstDiff = ciParts.findIndex((part, i) => part !== bundledParts[i]);
+    expect(firstDiff === -1 || ciParts[firstDiff] < bundledParts[firstDiff]).toBe(true);
     // Dev mode needs the embedded Cube Store only upstream ships, so dev runs upstream at the same version.
     expect(devCompose.services?.cube?.image).toBe(`cubejs/cube:v${cubeVersion}`);
     // The image has no shell and its entrypoint is node, so a `sh -c` command fails with "Cannot find

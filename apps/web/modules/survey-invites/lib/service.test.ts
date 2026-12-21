@@ -1,5 +1,7 @@
 import { prisma } from "@/lib/__mocks__/database";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { mockDeep } from "vitest-mock-extended";
+import type { Prisma } from "@formbricks/database/prisma";
 import type { TLinkedEmbeddedField } from "@formbricks/types/embedded-data-resolver";
 import { hashSha256 } from "@/lib/crypto";
 import type { TSurveyInviteContactRef } from "./contacts";
@@ -103,8 +105,8 @@ const record = (overrides: Partial<TSurveyInviteRecord> = {}): TSurveyInviteReco
 
 /** The directory: contacts the lookup finds, by how a row names them. */
 const directory = (found: Record<string, string>) => {
-  mockResolveSurveyInviteContacts.mockImplementation(
-    async () => (ref: TSurveyInviteContactRef) => found[Object.values(ref)[0]] ?? null
+  mockResolveSurveyInviteContacts.mockResolvedValue(
+    (ref: TSurveyInviteContactRef) => found[Object.values(ref)[0]] ?? null
   );
 };
 
@@ -113,12 +115,16 @@ const tx = {
   surveyInvite: { createManyAndReturn: vi.fn(), findMany: vi.fn() },
 };
 
+const client = mockDeep<Prisma.TransactionClient>(tx);
+
 const insertEchoing = (skip: string[] = []) => {
   tx.surveyInvite.createManyAndReturn.mockImplementation(
-    async ({ data }: { data: (Partial<TSurveyInviteRecord> & { tokenHash: string })[] }) =>
-      data
-        .filter((row) => !skip.includes(row.externalReference ?? ""))
-        .map((row, i) => ({ ...record(), ...row, id: `new${i}` }))
+    ({ data }: { data: (Partial<TSurveyInviteRecord> & { tokenHash: string })[] }) =>
+      Promise.resolve(
+        data
+          .filter((row) => !skip.includes(row.externalReference ?? ""))
+          .map((row, i) => ({ ...record(), ...row, id: `new${i}` }))
+      )
   );
 };
 
@@ -150,8 +156,7 @@ beforeEach(() => {
   mockGetIsContactsEnabled.mockResolvedValue(true);
   directory({});
   prisma.surveyInvite.findMany.mockResolvedValue([]);
-  prisma.$transaction.mockImplementation((async (callback: (client: typeof tx) => unknown) =>
-    callback(tx)) as never);
+  prisma.$transaction.mockImplementation((callback) => callback(client));
   tx.surveyInvite.findMany.mockResolvedValue([]);
   insertEchoing();
 });

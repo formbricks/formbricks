@@ -46,7 +46,7 @@ import { countBrandKitWorkflows, moveWorkflowSteps } from "./workflow-usage";
 vi.mock("@/modules/core/rate-limit/helpers", () => ({ applyRateLimit: vi.fn() }));
 vi.mock("@/modules/custom-css/lib/access", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/custom-css/lib/access")>()),
-  getCustomCssPlanAllowed: vi.fn(async () => true),
+  getCustomCssPlanAllowed: vi.fn(() => Promise.resolve(true)),
 }));
 vi.mock("./authorization", () => ({ projectBrandKitsAfterCommit: vi.fn() }));
 vi.mock("./kit-cache", () => ({ invalidateBrandKitCaches: vi.fn() }));
@@ -63,8 +63,8 @@ vi.mock("./kit-usage", async (importOriginal) => ({
 }));
 // The JSONB workflow queries run against real PostgreSQL in workflow-usage.integration.test.ts.
 vi.mock("./workflow-usage", () => ({
-  countBrandKitWorkflows: vi.fn(async () => new Map()),
-  moveWorkflowSteps: vi.fn(async () => ({ workflowIds: [], workspaceIds: [] })),
+  countBrandKitWorkflows: vi.fn(() => Promise.resolve(new Map())),
+  moveWorkflowSteps: vi.fn(() => Promise.resolve({ workflowIds: [], workspaceIds: [] })),
 }));
 
 const css = (light: string) => ({
@@ -341,10 +341,11 @@ describe("updateBrandKit", () => {
 
   beforeEach(() => {
     vi.mocked(prisma.brandKit.findUniqueOrThrow).mockResolvedValue(before as never);
-    vi.mocked(prisma.brandKit.update).mockImplementation((async ({ data }: { data: object }) => ({
-      ...before,
-      ...data,
-    })) as never);
+    vi.mocked(prisma.brandKit.update).mockImplementation((({ data }: { data: object }) =>
+      Promise.resolve({
+        ...before,
+        ...data,
+      })) as never);
   });
 
   test("writes only the fields given, trimmed, and answers the kit before and after", async () => {

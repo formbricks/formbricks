@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, assert, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { Segment } from "@formbricks/database/prisma";
 import { getSegment } from "../segment";
@@ -60,10 +60,8 @@ describe("getSegment", () => {
       },
     });
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data).toEqual(mockSegment);
-    }
+    assert.isTrue(result.ok);
+    expect(result.data).toEqual(mockSegment);
   });
 
   test("should return not_found error when segment doesn't exist", async () => {
@@ -82,13 +80,11 @@ describe("getSegment", () => {
       },
     });
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error).toEqual({
-        type: "not_found",
-        details: [{ field: "segment", issue: "not found" }],
-      });
-    }
+    assert.isFalse(result.ok);
+    expect(result.error).toEqual({
+      type: "not_found",
+      details: [{ field: "segment", issue: "not found" }],
+    });
   });
 
   test("should return internal_server_error when database throws an error", async () => {
@@ -98,12 +94,10 @@ describe("getSegment", () => {
     const result = await getSegment(mockSegmentId);
 
     expect(prisma.segment.findUnique).toHaveBeenCalled();
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error).toEqual({
-        type: "internal_server_error",
-        details: [{ field: "segment", issue: "Database connection failed" }],
-      });
-    }
+    assert.isFalse(result.ok);
+    expect(result.error).toEqual({
+      type: "internal_server_error",
+      details: [{ field: "segment", issue: "Database connection failed" }],
+    });
   });
 });

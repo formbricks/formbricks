@@ -46,7 +46,7 @@ vi.mock("@cubejs-client/core", async (importOriginal) =>
 );
 vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/license-check/lib/utils")>()),
-  getIsDashboardsEnabled: vi.fn(async () => true),
+  getIsDashboardsEnabled: vi.fn().mockResolvedValue(true),
 }));
 
 const SOURCE = "FeedbackRecords.sourceName";

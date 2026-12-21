@@ -6,7 +6,7 @@ import { getInheritedEmailColors, renderBrandKitPreviewEmail } from "./email-pre
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lingodotdev/server", () => ({
-  getTranslate: vi.fn(async () => (key: string) => key),
+  getTranslate: vi.fn(() => Promise.resolve((key: string) => key)),
 }));
 vi.mock("@/modules/storage/utils", () => ({
   resolveStorageUrl: (url: string | null | undefined) =>

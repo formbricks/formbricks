@@ -208,6 +208,32 @@ describe("initClientSentryFromRuntimeConfig", () => {
     expect(beforeSend(event, {})).toBe(event);
   });
 
+  test("drops the Chrome for iOS stack overflow on link surveys (ENG-3679)", async () => {
+    window[SENTRY_CLIENT_RUNTIME_CONFIG_KEY] = CONFIG;
+
+    (await importInit())();
+
+    const { beforeSend }: { beforeSend: (event: unknown, hint: object) => unknown } =
+      mockInit.mock.calls[0][0];
+    const event = {
+      exception: {
+        values: [
+          {
+            type: "RangeError",
+            value: "Maximum call stack size exceeded.",
+            stacktrace: { frames: [{ filename: "app:///s/abc", function: "Ck" }] },
+          },
+        ],
+      },
+      request: {
+        url: "https://app.formbricks.com/s/abc",
+        headers: { "User-Agent": "Mozilla/5.0 (iPhone) CriOS/158.0.8127 Mobile/15E148" },
+      },
+    };
+
+    expect(beforeSend(event, {})).toBeNull();
+  });
+
   test("does nothing on the server where there is no window", async () => {
     vi.stubGlobal("window", undefined);
 

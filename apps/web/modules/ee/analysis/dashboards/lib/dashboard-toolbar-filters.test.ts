@@ -413,3 +413,54 @@ describe("disambiguateEmbeddedLabels", () => {
     expect(relabelled.map(({ label }) => label)).toEqual(["Channel", "Channel · Embedded data", "Plan"]);
   });
 });
+
+describe("buildToolbarProperties: topic fields (ENG-6990)", () => {
+  const t = ((key: string) => key) as never;
+  const build = (topicFields?: readonly { name: string }[]) =>
+    buildToolbarProperties({
+      t,
+      embeddedFields: [],
+      topicFields,
+      dashboardId: "d1",
+      filters: [],
+      dateRange: null,
+    });
+
+  test("lists no topic field for a dashboard whose datasets have no taxonomy", () => {
+    expect(build().some(({ id }) => id.startsWith("FeedbackRecords.topic"))).toBe(false);
+    expect(build([]).some(({ id }) => id === "FeedbackRecords.responseTopic")).toBe(false);
+  });
+
+  test("lists the dashboard's topic fields under Topics, picking is / is not from their values", () => {
+    const properties = build([{ name: "FeedbackRecords.topic" }, { name: "FeedbackRecords.responseTopic" }]);
+    const topic = properties.find(({ id }) => id === "FeedbackRecords.topic");
+    expect(topic).toMatchObject({
+      label: "workspace.analysis.charts.field_label_topic",
+      group: "workspace.analysis.charts.topics",
+      multiValueEquals: true,
+    });
+    expect(topic?.loadOptions).toBeDefined();
+  });
+
+  test("a topic's empty pick reads Unclassified, not (No value)", () => {
+    const properties = build([
+      { name: "FeedbackRecords.topic" },
+      { name: "FeedbackRecords.responseSubtopic" },
+    ]);
+    for (const id of ["FeedbackRecords.topic", "FeedbackRecords.responseSubtopic"]) {
+      expect(properties.find((property) => property.id === id)?.options?.[0]).toEqual({
+        value: NO_VALUE_PICK,
+        label: "workspace.analysis.charts.topic_value_unclassified",
+      });
+    }
+  });
+
+  test("a response topic offers only is, is not set and is set", () => {
+    const properties = build([{ name: "FeedbackRecords.responseTopic" }]);
+    expect(properties.find(({ id }) => id === "FeedbackRecords.responseTopic")?.ruleOperators).toEqual([
+      "equals",
+      "isSet",
+      "isNotSet",
+    ]);
+  });
+});

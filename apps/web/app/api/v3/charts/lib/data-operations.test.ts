@@ -36,7 +36,7 @@ vi.mock("./dataset-fields", () => ({ loadDatasetChartFields: vi.fn().mockResolve
 vi.mock("./access", () => ({ loadAuthorizedChart: vi.fn() }));
 vi.mock("@/modules/ee/analysis/lib/run-chart-query", () => ({ runChartQuery: vi.fn() }));
 vi.mock("@/lib/organization/service", () => ({
-  getOrganization: vi.fn(async () => ({ displayTimeZone: "UTC" })),
+  getOrganization: vi.fn(() => Promise.resolve({ displayTimeZone: "UTC" })),
 }));
 vi.mock("@formbricks/logger", () => ({
   logger: {
@@ -122,12 +122,14 @@ describe("chart queries within budget", () => {
     });
     vi.mocked(requireDashboardsAccess).mockResolvedValue(access);
     vi.mocked(refuseUnlessFeedbackDatasetAccess).mockResolvedValue(null);
-    vi.mocked(runChartQuery).mockImplementation(async ({ query }) => ({
-      rows: [{ "FeedbackRecords.sourceName": "Web", "FeedbackRecords.count": 3 }],
-      optionLabels: undefined as never,
-      fieldLabels: { "FeedbackRecords.count": "Responses" },
-      effectiveQuery: query,
-    }));
+    vi.mocked(runChartQuery).mockImplementation(({ query }) =>
+      Promise.resolve({
+        rows: [{ "FeedbackRecords.sourceName": "Web", "FeedbackRecords.count": 3 }],
+        optionLabels: undefined as never,
+        fieldLabels: { "FeedbackRecords.count": "Responses" },
+        effectiveQuery: query,
+      })
+    );
   });
 
   describe("previewV3Chart", () => {
@@ -182,6 +184,36 @@ describe("chart queries within budget", () => {
       vi.mocked(acquireInFlightSlot).mockClear();
       expect((await preview({ query: { measures: ["FeedbackRecords.nope"] } })).status).toBe(422);
       expect(acquireInFlightSlot).not.toHaveBeenCalled();
+    });
+
+    test("checks a previewed query's topic fields against the taxonomy, as a write does (ENG-6989)", async () => {
+      const query = { measures: ["FeedbackRecords.npsScore"], dimensions: ["FeedbackRecords.responseTopic"] };
+      vi.mocked(loadDatasetChartFields).mockResolvedValueOnce({
+        embeddedFields: [],
+        topics: { status: "inactive" },
+      });
+
+      const response = await preview({ query });
+
+      expect(loadDatasetChartFields).toHaveBeenCalledWith(context.authentication, access, datasetId, query, {
+        checkTopics: true,
+      });
+      expect(response.status).toBe(422);
+      expect((await problemOf(response)).invalid_params).toEqual([
+        expect.objectContaining({ name: "query.dimensions[0]", code: "invalid_reference" }),
+      ]);
+      expect(runChartQuery).not.toHaveBeenCalled();
+    });
+
+    test("answers 502 when Hub could not load the topics a previewed query names", async () => {
+      const query = { measures: ["FeedbackRecords.npsScore"], dimensions: ["FeedbackRecords.responseTopic"] };
+      vi.mocked(loadDatasetChartFields).mockResolvedValueOnce({
+        embeddedFields: [],
+        topics: { status: "unavailable" },
+      });
+
+      expect((await preview({ query })).status).toBe(502);
+      expect(runChartQuery).not.toHaveBeenCalled();
     });
 
     test("names each embedded-data member the query groups by with its key's own name", async () => {
@@ -423,7 +455,9 @@ describe("chart queries within budget", () => {
         context.authentication,
         access,
         datasetId,
-        expect.objectContaining({ filters: [pick] })
+        expect.objectContaining({ filters: [pick] }),
+        // A saved chart's data is read without checking its topic fields against the taxonomy.
+        { checkTopics: false }
       );
     });
 
@@ -498,6 +532,18 @@ describe("chart queries within budget", () => {
 
     beforeEach(() => {
       vi.mocked(loadAuthorizedChart).mockResolvedValue({ row: chartOf(RANGED), access });
+    });
+
+    test("reads a saved topic chart without checking its topics, so it keeps running (ENG-6989)", async () => {
+      const saved = { measures: ["FeedbackRecords.count"], dimensions: ["FeedbackRecords.topic"] };
+      vi.mocked(loadAuthorizedChart).mockResolvedValue({ row: chartOf(saved), access });
+
+      const response = await read();
+
+      expect(response.status).toBe(200);
+      expect(loadDatasetChartFields).toHaveBeenCalledWith(context.authentication, access, datasetId, saved, {
+        checkTopics: false,
+      });
     });
 
     test("runs the saved query on the chart's own dataset, in its workspace, as a data read", async () => {
