@@ -7520,6 +7520,7 @@
       "run_caller": "Origen de la llamada",
       "run_caller_editor_test": "Prueba desde el editor",
       "run_caller_unknown": "Desconocido",
+      "run_case_definition_unavailable": "Definición del caso no disponible",
       "run_case_unknown": "Caso eliminado",
       "run_condition_matched": "{condition} (cumplida)",
       "run_condition_not_matched": "{condition} (no cumplida)",

@@ -7520,6 +7520,7 @@
       "run_caller": "Çağıran",
       "run_caller_editor_test": "Düzenleyici testi",
       "run_caller_unknown": "Bilinmiyor",
+      "run_case_definition_unavailable": "Vaka tanımı kullanılamıyor",
       "run_case_unknown": "Kaldırılmış durum",
       "run_condition_matched": "{condition} (eşleşti)",
       "run_condition_not_matched": "{condition} (eşleşmedi)",

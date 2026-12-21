@@ -7520,6 +7520,7 @@
       "run_caller": "Appelant",
       "run_caller_editor_test": "Test depuis l'éditeur",
       "run_caller_unknown": "Inconnu",
+      "run_case_definition_unavailable": "Définition du cas indisponible",
       "run_case_unknown": "Cas supprimé",
       "run_condition_matched": "{condition} (remplie)",
       "run_condition_not_matched": "{condition} (non remplie)",

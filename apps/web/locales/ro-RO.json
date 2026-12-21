@@ -7520,6 +7520,7 @@
       "run_caller": "Inițiator",
       "run_caller_editor_test": "Test din editor",
       "run_caller_unknown": "Necunoscut",
+      "run_case_definition_unavailable": "Definiția cazului nu este disponibilă",
       "run_case_unknown": "Caz eliminat",
       "run_condition_matched": "{condition} (îndeplinită)",
       "run_condition_not_matched": "{condition} (neîndeplinită)",

@@ -7520,6 +7520,7 @@
       "run_caller": "Anropare",
       "run_caller_editor_test": "Test i redigeraren",
       "run_caller_unknown": "Okänd",
+      "run_case_definition_unavailable": "Ärend definitionen är inte tillgänglig",
       "run_case_unknown": "Borttaget fall",
       "run_condition_matched": "{condition} (uppfylldes)",
       "run_condition_not_matched": "{condition} (uppfylldes inte)",

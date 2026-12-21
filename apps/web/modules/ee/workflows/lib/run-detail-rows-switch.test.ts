@@ -1,10 +1,8 @@
 import { expect, test } from "vitest";
+import type { TWorkflowDefinition } from "@formbricks/workflows";
 import { toRunDetailRows } from "./run-detail-rows";
 
-test.each([
-  { branch: "default", matched: false, taken: { isDefault: true } },
-  { branch: "gold", matched: true, taken: { isDefault: false, name: null, number: null } },
-])("keeps the Switch branch $branch without the definition", ({ branch, matched, taken }) => {
+const getSwitchRow = (branch: string, matched: boolean, definition: TWorkflowDefinition | null) => {
   const timestamp = "2026-11-12T09:31:12.000Z";
   const [, row] = toRunDetailRows(
     {
@@ -49,12 +47,47 @@ test.each([
         },
       ],
     },
-    null
+    definition
   );
+  return row;
+};
 
-  expect(row).toMatchObject({
+const unavailableCase = { name: null, number: null, definitionUnavailable: true };
+
+test.each([
+  { branch: "default", matched: false, taken: { isDefault: true } },
+  { branch: "gold", matched: true, taken: { isDefault: false, ...unavailableCase } },
+])("keeps the Switch branch $branch without the definition", ({ branch, matched, taken }) => {
+  expect(getSwitchRow(branch, matched, null)).toMatchObject({
     kind: "switch",
     taken,
-    cases: [{ id: "gold", matched, name: null, number: null }],
+    cases: [{ id: "gold", matched, ...unavailableCase }],
   });
+});
+
+test("only a loaded Switch can identify a removed case", () => {
+  const row = getSwitchRow("gold", true, {
+    schemaVersion: 1,
+    entryNodeId: "trigger",
+    trigger: { id: "trigger", type: "trigger", triggerType: "webhook", config: {} },
+    nodes: [
+      {
+        id: "route",
+        type: "switch",
+        config: {
+          left: { path: "payload.tier" },
+          cases: [
+            { id: "silver", name: "Silver", operator: "equals", right: "silver" },
+            { id: "bronze", name: "Bronze", operator: "equals", right: "bronze" },
+          ],
+        },
+      },
+    ],
+    edges: [{ id: "start", source: "trigger", target: "route" }],
+  });
+
+  expect(row.kind).toBe("switch");
+  if (row.kind !== "switch") return;
+  expect(row.taken).toEqual({ isDefault: false, name: null, number: null });
+  expect(row.cases).toEqual([{ id: "gold", matched: true, name: null, number: null }]);
 });

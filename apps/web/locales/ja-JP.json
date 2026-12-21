@@ -7520,6 +7520,7 @@
       "run_caller": "呼び出し元",
       "run_caller_editor_test": "エディターでのテスト",
       "run_caller_unknown": "不明",
+      "run_case_definition_unavailable": "ケース定義を利用できません",
       "run_case_unknown": "削除されたケース",
       "run_condition_matched": "{condition}(一致)",
       "run_condition_not_matched": "{condition}(不一致)",
