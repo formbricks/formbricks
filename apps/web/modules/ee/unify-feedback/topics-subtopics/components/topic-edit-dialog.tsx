@@ -6,7 +6,7 @@ import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { type TopicTreeZodType, zCreateTaxonomyTopicRequest } from "@formbricks/api-v3-schemas";
 import { V3ApiError } from "@/modules/api/lib/v3-client";
-import { Alert, AlertDescription } from "@/modules/ui/components/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/modules/ui/components/alert";
 import { Button } from "@/modules/ui/components/button";
 import {
   Dialog,
@@ -180,6 +180,7 @@ export const TopicEditDialog = ({
             )}
             {node && mutation.isError && (
               <Alert variant="error">
+                <AlertTitle>{t("common.error")}</AlertTitle>
                 <AlertDescription>
                   {conflict
                     ? t("workspace.unify.topic_management.conflict")
@@ -189,6 +190,7 @@ export const TopicEditDialog = ({
             )}
             {!node && (
               <Alert variant="warning">
+                <AlertTitle>{t("common.warning")}</AlertTitle>
                 <AlertDescription>{t("workspace.unify.topic_management.topic_gone")}</AlertDescription>
               </Alert>
             )}
