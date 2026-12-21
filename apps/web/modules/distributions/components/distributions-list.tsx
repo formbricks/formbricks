@@ -2,6 +2,7 @@
 
 import { type ColumnDef, getCoreRowModel, useReactTable } from "@tanstack/react-table";
 import type { TFunction } from "i18next";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { timeSince } from "@/lib/time";
@@ -12,6 +13,7 @@ import { StatusBadge } from "@/modules/ui/components/survey-status-indicator";
 import { ListTable, TableToolbar } from "@/modules/ui/components/table-toolbar";
 import { useDistributionsList } from "../hooks/use-distributions";
 import type { TDistribution } from "../lib/api-client";
+import { getDistributionPath } from "../lib/paths";
 import { DistributionRowMenu } from "./distribution-row-menu";
 import { DistributionTypeIcon, getDistributionTypeLabel } from "./distribution-type";
 import { NewDistributionMenu } from "./new-distribution-menu";
@@ -115,6 +117,7 @@ export const DistributionsList = ({
   isReadOnly,
 }: Readonly<DistributionsListProps>) => {
   const { t, i18n } = useTranslation();
+  const router = useRouter();
   const locale = i18n.resolvedLanguage ?? i18n.language ?? "en-US";
   const [showArchived, setShowArchived] = useState(false);
   const list = useDistributionsList({ surveyId, showArchived });
@@ -163,6 +166,7 @@ export const DistributionsList = ({
           isLoading={list.isPending}
           hasFilters={false}
           onClearFilters={() => setShowArchived(false)}
+          onRowClick={(row) => router.push(getDistributionPath(workspaceId, surveyId, row.original.id))}
           emptyContent={
             <p className="py-16 text-center text-sm text-slate-600">
               {t("workspace.surveys.distributions.empty")}

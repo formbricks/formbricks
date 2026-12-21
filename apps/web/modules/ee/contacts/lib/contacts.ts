@@ -376,6 +376,43 @@ export const deleteContactOfWorkspace = async <T>(
  * Personal links to `surveyId` for every contact in `segmentId`, as `actor` asks for them. The list
  * says who is in the segment, so `actor` must be allowed to evaluate its filters (ENG-6870).
  */
+/**
+ * The contacts of a segment, with their `userId`, `firstName`, `lastName` and `email` attributes, for a
+ * survey's workspace: null when the segment doesn't exist or can't be read. Throws a `ValidationError`
+ * carrying a stable error code when the caller may not use the segment there. Personal links and the
+ * invites "Invite a segment" makes both read a segment through here, so they share its two guards.
+ */
+export const getSegmentContactsForWorkspace = async (
+  segmentId: string,
+  workspaceId: string,
+  actor: TSurveyActorContext
+) => {
+  const segment = await getSegment(segmentId);
+
+  if (!segment) {
+    return null;
+  }
+
+  // Cross-tenant guard: the segment must belong to the directory of the workspace
+  // of the survey the caller is authorized against (decision 24: every workspace
+  // on a directory shares its segments). Without this, a caller with access to
+  // the survey's workspace could pass a `segmentId` from another directory and
+  // exfiltrate its contact PII. Mirrors the v2 management API
+  // (contact-links/segments) which rejects the same mismatch. The message is a
+  // stable error code the client maps to a localized string.
+  if (!(await isSegmentOfWorkspace(segment, workspaceId))) {
+    throw new ValidationError(SEGMENT_SURVEY_WORKSPACE_MISMATCH_ERROR_CODE);
+  }
+
+  // Survey-visibility guard (ENG-6870): the contacts a survey-interaction filter matches are the people
+  // who saw, started or completed the surveys it reads, so the caller must see every one of them.
+  if (await segmentFiltersReadHiddenSurvey(segment.filters, workspaceId, actor, segment.id)) {
+    throw new ValidationError(SEGMENT_SURVEY_FILTERS_NOT_VISIBLE_ERROR_CODE);
+  }
+
+  return getContactsInSegment(segmentId, workspaceId);
+};
+
 export const generatePersonalLinks = async (
   surveyId: string,
   segmentId: string,
@@ -388,30 +425,7 @@ export const generatePersonalLinks = async (
     return null;
   }
 
-  // Cross-tenant guard: the segment must belong to the directory of the workspace
-  // of the survey the caller is authorized against (decision 24: every workspace
-  // on a directory shares its segments). Without this, a caller with access to
-  // `surveyId`'s workspace could pass a `segmentId` from another directory and
-  // exfiltrate its contact PII. Mirrors the v2 management API
-  // (contact-links/segments) which rejects the same mismatch. The message is a
-  // stable error code the client maps to a localized string.
-  const segment = await getSegment(segmentId);
-
-  if (!segment) {
-    return null;
-  }
-
-  if (!(await isSegmentOfWorkspace(segment, survey.workspaceId))) {
-    throw new ValidationError(SEGMENT_SURVEY_WORKSPACE_MISMATCH_ERROR_CODE);
-  }
-
-  // Survey-visibility guard (ENG-6870): the contacts a survey-interaction filter matches are the people
-  // who saw, started or completed the surveys it reads, so the caller must see every one of them.
-  if (await segmentFiltersReadHiddenSurvey(segment.filters, survey.workspaceId, actor, segment.id)) {
-    throw new ValidationError(SEGMENT_SURVEY_FILTERS_NOT_VISIBLE_ERROR_CODE);
-  }
-
-  const contactsResult = await getContactsInSegment(segmentId, survey.workspaceId);
+  const contactsResult = await getSegmentContactsForWorkspace(segmentId, survey.workspaceId, actor);
 
   if (!contactsResult) {
     return null;

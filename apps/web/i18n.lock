@@ -536,6 +536,7 @@ checksums:
     common/only_one_file_allowed: 171be177f2e96c4bb4c4a47b3bf6c8c9
     common/only_owners_managers_and_manage_access_members_can_perform_this_action: 3c16fc506e871935f6183793e73b6709
     common/open_options: a4578c0afbfdf4a76d5952a53085b72a
+    common/opened: 84ccae3d7f4584f2eefe083d6e5e0a75
     common/optional: 396fb9a0472daf401c392bdc3e248943
     common/or: 7b133c38bec0d5ee23cc6bcf9a8de50b
     common/organization: 3dc8489af7e74121f65ce6d9677bc94d
@@ -597,6 +598,7 @@ checksums:
     common/responses: 14bb6c69f906d7bbd1359f7ef1bb3c28
     common/restart: bab6232e89f24e3129f8e48268739d5b
     common/retry: 6e44d18639560596569a1278f9c83676
+    common/revoked: 1e8feb40a233b6ee8171336f22a64d0a
     common/role: 53743bbb6ca938f5b893552e839d067f
     common/row_n: f90f7018a69f2d7025ad99a90bd23dc9
     common/running: 010d4795c3d5df31edde92a3441d7017
@@ -642,6 +644,7 @@ checksums:
     common/something_went_wrong: a3cd2f01c073f1f5ff436d4b132d39cf
     common/something_went_wrong_please_try_again: c62a7718d9a1e9c4ffb707807550f836
     common/sort_by: 8adf3dbc5668379558957662f0c43563
+    common/started: b3e31f20f0df77554b9baf6cf9a5496c
     common/started_at: b1096674ad3b907f070c10d1950ebe27
     common/status: 4e1fcce15854d824919b4a582c697c90
     common/storage_not_configured: b0c3e339f6d71f23fdd189e7bcb076f6
@@ -4628,6 +4631,46 @@ checksums:
     workspace/surveys/distributions/editor/who_may_answer_description: 5bc7c9624923fd3a491e68066f1ba794
     workspace/surveys/distributions/empty: ae2af317d4f1377ae2e91bb5ed4cc4f7
     workspace/surveys/distributions/invite_only: 9bb63f90cb70942c485ddcef2cca5f69
+    workspace/surveys/distributions/invites/change_expiry: 8d5f7294c3134f2e6c6986c8f121baac
+    workspace/surveys/distributions/invites/change_expiry_description: 8b731959f87d4453ce1e98f2cab7e69a
+    workspace/surveys/distributions/invites/column_expires: c7be2eba0aa8a35d1b057bde5229508d
+    workspace/surveys/distributions/invites/column_invite_link: ea2c62365755c1625c2297b540156400
+    workspace/surveys/distributions/invites/column_opened: 84ccae3d7f4584f2eefe083d6e5e0a75
+    workspace/surveys/distributions/invites/column_reference: c260bfd15fccd70fea2a2c9d49b81fab
+    workspace/surveys/distributions/invites/create_and_copy_link: 5d001f48d03f35143f0f56f8436c1311
+    workspace/surveys/distributions/invites/create_and_download: fe1195a3b032a44d579f2f4fc7f0af2f
+    workspace/surveys/distributions/invites/empty: 13d0604dfba9efea92ed721b1e068f39
+    workspace/surveys/distributions/invites/expiry_date_optional: d8145e565ed1d091cec59188e2025cc8
+    workspace/surveys/distributions/invites/external_reference_help: e1bf39b73509b6cb7d0d8fc6554aa21c
+    workspace/surveys/distributions/invites/external_reference_optional: c0912ce14719e46af042a3ab7f2d094b
+    workspace/surveys/distributions/invites/external_reference_placeholder: 552523acd43ad8a403d1214c730eabdc
+    workspace/surveys/distributions/invites/external_reference_too_long: fc206b6927f26fec63b9d96fbc0d3bfc
+    workspace/surveys/distributions/invites/generate_and_download: bb28f5a4f6d7cc4c8b4ca94b923b2574
+    workspace/surveys/distributions/invites/generate_description: 2667eb1d47c70e54e6ee24ae210476a2
+    workspace/surveys/distributions/invites/generate_links: 3b4bdcf509056a6449d74a3ecddd3cfb
+    workspace/surveys/distributions/invites/generate_title: e370b69270c3bf00b8187b2cf57e115e
+    workspace/surveys/distributions/invites/invite_segment: 37c431735ced6a3734d7a8f7ace37e4f
+    workspace/surveys/distributions/invites/new_invite: 273de6bbba86bdf79cc55e4e0d3f7284
+    workspace/surveys/distributions/invites/new_invite_description: afc9b3d8c3f971306804b131eb5ce2a1
+    workspace/surveys/distributions/invites/no_segments: afdf04b07f9998f3fda46c0a20163f79
+    workspace/surveys/distributions/invites/number_of_links: 16e2bc06e6f887aa22216c86002fe707
+    workspace/surveys/distributions/invites/number_of_links_invalid: 9f048b567ddcb0612e05a0b1b351be54
+    workspace/surveys/distributions/invites/revoke: be57685a85b6dfeaeb6eab4e9560b520
+    workspace/surveys/distributions/invites/revoke_description: e21ea5962aea6ca25d9adf68b41d7481
+    workspace/surveys/distributions/invites/revoke_title: a88d2180518672f7dee11a6eb4506a96
+    workspace/surveys/distributions/invites/segment_description: 594172cc64446c5c4b30ea4c8276d750
+    workspace/surveys/distributions/invites/segment_needs_contacts: 9296aa2f4498087d8cc89e567159a78f
+    workspace/surveys/distributions/invites/segment_required: 3b7973c7e63261b2098cd9f5c9b47a8b
+    workspace/surveys/distributions/invites/select_segment: fdf31357a3d5c4dbb318b0cbe36869d5
+    workspace/surveys/distributions/invites/title: a6d48e72e03ce736cf222234130bf918
+    workspace/surveys/distributions/invites/toast_expiry_changed: d93069f7518506c284204311ff8abe36
+    workspace/surveys/distributions/invites/toast_invite_created: 70d787cb2d7b92063de7d7966f51e137
+    workspace/surveys/distributions/invites/toast_invite_created_copied: 671df4f1c247a6710fa5c1b5d882aad8
+    workspace/surveys/distributions/invites/toast_invite_exists: e48fad8ed4896f6c1dc4bec6908f42d2
+    workspace/surveys/distributions/invites/toast_links_generated: e785712d8d438fbb0527f63e48f6cde3
+    workspace/surveys/distributions/invites/toast_revoked: 40ab1888aed63364273e997551e02955
+    workspace/surveys/distributions/invites/toast_segment_invited: e3285b06b90cebce83301fb4a562be33
+    workspace/surveys/distributions/link_label: 8b811a8cb25d68abbaac6bba91a51cd1
     workspace/surveys/distributions/name_required: 603abf4c567c12cc39f18595a2c73d6b
     workspace/surveys/distributions/name_too_long: c5604f151586e52d0bd0b2937b48264c
     workspace/surveys/distributions/new_distribution: 554bcce1e328312abe06388cf03107f9

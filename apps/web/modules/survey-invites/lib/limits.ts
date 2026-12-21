@@ -10,6 +10,12 @@ import type { TArrayBudget } from "@/app/api/v3/lib/array-budget";
 /** Rows one create call takes (ADR 0075). */
 export const SURVEY_INVITES_MAX_ROWS_PER_CREATE = 1000;
 
+/**
+ * Contacts one "Invite a segment" call makes invites for. It writes them in batches of the create limit
+ * and returns every link in one CSV, so a larger segment is refused rather than half made.
+ */
+export const SURVEY_INVITES_MAX_SEGMENT_CONTACTS = 10_000;
+
 /** Rows one `create_survey_invites` MCP call takes: an agent's batches stay small. */
 export const SURVEY_INVITES_MAX_ROWS_PER_MCP_CREATE = 100;
 

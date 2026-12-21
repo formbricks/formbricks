@@ -22,8 +22,9 @@ export const distributionKeys = {
   lists: (surveyId: string) => [...distributionKeys.all, "list", surveyId] as const,
   list: (surveyId: string, showArchived: boolean) =>
     [...distributionKeys.lists(surveyId), { showArchived }] as const,
+  details: (surveyId: string) => [...distributionKeys.all, "detail", surveyId] as const,
   detail: (surveyId: string, distributionId: string) =>
-    [...distributionKeys.all, "detail", surveyId, distributionId] as const,
+    [...distributionKeys.details(surveyId), distributionId] as const,
 };
 
 const basePath = (surveyId: string) => `/api/v3/surveys/${encodeURIComponent(surveyId)}/distributions`;
@@ -57,6 +58,16 @@ export const listDistributions = (input: {
 }): Promise<TApiListPage<TDistribution>> =>
   getApiPage<TDistribution>(buildDistributionListUrl(input), { signal: input.signal });
 
+export const getDistribution = ({
+  surveyId,
+  distributionId,
+  signal,
+}: {
+  surveyId: string;
+  distributionId: string;
+  signal?: AbortSignal;
+}): Promise<TDistribution> => getApiData<TDistribution>(itemPath(surveyId, distributionId), { signal });
+
 export const moveDistribution = ({
   surveyId,
   distributionId,
@@ -86,16 +97,6 @@ export const deleteDistribution = ({
   surveyId: string;
   distributionId: string;
 }): Promise<void> => sendApiRequest<void>(itemPath(surveyId, distributionId), { method: "DELETE" });
-
-export const getDistribution = ({
-  surveyId,
-  distributionId,
-  signal,
-}: {
-  surveyId: string;
-  distributionId: string;
-  signal?: AbortSignal;
-}): Promise<TDistribution> => getApiData<TDistribution>(itemPath(surveyId, distributionId), { signal });
 
 /** A new distribution starts as a Draft. */
 export const createDistribution = ({
