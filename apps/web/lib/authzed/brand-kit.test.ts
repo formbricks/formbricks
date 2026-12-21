@@ -41,11 +41,13 @@ const kitRow = (id: string, workspaceIds: ReadonlyArray<string>) => ({
 });
 
 const setGraph = (relationships: ReadonlyArray<TAuthzedRelationship>): void => {
-  clientMocks.readRelationships.mockImplementation(async ({ filter }) => ({
-    cursor: null,
-    relationships: relationships.filter(({ resource }) => resource.objectId === filter.resourceId),
-    snapshot: null,
-  }));
+  clientMocks.readRelationships.mockImplementation(({ filter }) =>
+    Promise.resolve({
+      cursor: null,
+      relationships: relationships.filter(({ resource }) => resource.objectId === filter.resourceId),
+      snapshot: null,
+    })
+  );
 };
 
 const writes = (): ReadonlyArray<ReadonlyArray<TAuthzedRelationshipUpdate>> =>
@@ -131,9 +133,9 @@ describe("reconcileBrandKitRelationships (ADR-0068)", () => {
 
   test("fails as unstable while the kit's row keeps moving", async () => {
     let read = 0;
-    mockedPrisma(prisma).brandKit.findMany.mockImplementation(async () => {
+    mockedPrisma(prisma).brandKit.findMany.mockImplementation(() => {
       read += 1;
-      return [kitRow("kit-1", [`ws-${read}`])];
+      return Promise.resolve([kitRow("kit-1", [`ws-${read}`])]);
     });
 
     await expect(reconcileBrandKitRelationships({ brandKitIds: ["kit-1"] })).resolves.toMatchObject({
@@ -163,10 +165,10 @@ describe("reconcileBrandKitRelationships (ADR-0068)", () => {
     });
 
     test("sends no write once the locks may have been released, and fails as fenced", async () => {
-      clientMocks.readRelationships.mockImplementation(async () => {
+      clientMocks.readRelationships.mockImplementation(() => {
         // A slow read: by the time the pass writes, the deadline has passed.
         vi.setSystemTime(NOW + 26_000);
-        return { cursor: null, relationships: [], snapshot: null };
+        return Promise.resolve({ cursor: null, relationships: [], snapshot: null });
       });
 
       await expect(reconcileBrandKitRelationships({ brandKitIds: ["kit-1"] })).resolves.toMatchObject({
@@ -177,10 +179,10 @@ describe("reconcileBrandKitRelationships (ADR-0068)", () => {
     });
 
     test("a write that misses its deadline keeps the locks through the margin before failing", async () => {
-      clientMocks.writeRelationships.mockImplementation(async () => {
+      clientMocks.writeRelationships.mockImplementation(() => {
         // 50 ms short of the end of the margin (deadline + 5 s - 1 s slack).
         vi.setSystemTime(NOW + 28_950);
-        throw deadlineExceeded();
+        return Promise.reject(deadlineExceeded());
       });
       const startedAt = performance.now();
 
@@ -191,9 +193,9 @@ describe("reconcileBrandKitRelationships (ADR-0068)", () => {
     });
 
     test("a write that misses its deadline after the margin fails at once", async () => {
-      clientMocks.writeRelationships.mockImplementation(async () => {
+      clientMocks.writeRelationships.mockImplementation(() => {
         vi.setSystemTime(NOW + 60_000);
-        throw deadlineExceeded();
+        return Promise.reject(deadlineExceeded());
       });
 
       await expect(reconcileBrandKitRelationships({ brandKitIds: ["kit-1"] })).resolves.toMatchObject({

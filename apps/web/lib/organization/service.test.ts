@@ -508,7 +508,7 @@ describe("Organization Service", () => {
     test("locks the organization, then workspaces and surveys, before marking the email audit for erasure", async () => {
       const order: string[] = [];
       const tx = {
-        $queryRaw: vi.fn().mockImplementation(async (strings: TemplateStringsArray) => {
+        $queryRaw: vi.fn().mockImplementation((strings: TemplateStringsArray) => {
           const sql = strings.join("?");
           order.push(
             sql.includes('FROM "Organization"')
@@ -517,7 +517,7 @@ describe("Organization Service", () => {
                 ? "workspaces"
                 : "surveys"
           );
-          return [];
+          return Promise.resolve([]);
         }),
         organization: {
           delete: vi.fn().mockResolvedValue({
@@ -533,8 +533,9 @@ describe("Organization Service", () => {
         },
       };
       mockedPrisma(prisma).$transaction.mockImplementation(async (callback) => callback(tx));
-      vi.mocked(requestEmailAuditErasureRequired).mockImplementation(async () => {
+      vi.mocked(requestEmailAuditErasureRequired).mockImplementation(() => {
         order.push("audit");
+        return Promise.resolve();
       });
 
       await deleteOrganization("org1");
@@ -586,13 +587,13 @@ describe("Organization Service", () => {
         order.push("commit");
         return result;
       });
-      vi.mocked(enqueueOrganizationDeletionCleanups).mockImplementation(async () => {
+      vi.mocked(enqueueOrganizationDeletionCleanups).mockImplementation(() => {
         order.push("enqueue");
-        return { drainNowIds: ["dc_1", "dc_2"] };
+        return Promise.resolve({ drainNowIds: ["dc_1", "dc_2"] });
       });
-      vi.mocked(drainDeletionCleanups).mockImplementation(async () => {
+      vi.mocked(drainDeletionCleanups).mockImplementation(() => {
         order.push("drain");
-        return { done: 2, again: 0, failed: 0 };
+        return Promise.resolve({ done: 2, again: 0, failed: 0 });
       });
       mockedPrisma(prisma).organization.delete.mockResolvedValue({
         id: "org1",

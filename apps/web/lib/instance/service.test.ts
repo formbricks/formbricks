@@ -81,8 +81,8 @@ describe("getIsEligibleFirstOrganizationOwner (ENG-7313)", () => {
   });
 
   test("without a bootstrap administrator, the earliest-created user qualifies and no one else", async () => {
-    mockedPrisma(prisma).user.findFirst.mockImplementation(async (args) =>
-      args.where ? null : { id: "first" }
+    mockedPrisma(prisma).user.findFirst.mockImplementation((args) =>
+      Promise.resolve(args.where ? null : { id: "first" })
     );
 
     expect(await getIsEligibleFirstOrganizationOwner("first")).toBe(true);

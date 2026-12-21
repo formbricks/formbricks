@@ -200,7 +200,9 @@ describe("reconcileSurveyRelationships", () => {
 
   test("does not acknowledge a row that moved during the pass, and fails once it keeps moving", async () => {
     let version = 0;
-    tx.survey.findUnique.mockImplementation(async () => row({ ownerId: `owner-${(version++).toString()}` }));
+    tx.survey.findUnique.mockImplementation(() =>
+      Promise.resolve(row({ ownerId: `owner-${(version++).toString()}` }))
+    );
 
     await expect(reconcileSurveyRelationships([SURVEY_ID])).resolves.toMatchObject({
       code: "authzed_projection_unstable",

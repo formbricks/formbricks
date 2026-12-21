@@ -76,14 +76,13 @@ describe("updateSurvey with a new brand kit", () => {
     // The re-read at the end of the transaction returns what the write stored, so the returned kit is
     // the one the save connected, not a fixture value.
     let storedKitId = withPrivateSegment.brandKitId ?? undefined;
-    mockedPrisma(prisma).survey.update.mockImplementation(async (args) => {
+    mockedPrisma(prisma).survey.update.mockImplementation((args) => {
       storedKitId = args.data.brandKit?.connect?.id ?? storedKitId;
-      return mockSurveyOutput;
+      return Promise.resolve(mockSurveyOutput);
     });
-    mockedPrisma(prisma).survey.findUniqueOrThrow.mockImplementation(async () => ({
-      ...withPrivateSegment,
-      brandKitId: storedKitId,
-    }));
+    mockedPrisma(prisma).survey.findUniqueOrThrow.mockImplementation(() =>
+      Promise.resolve({ ...withPrivateSegment, brandKitId: storedKitId })
+    );
 
     const saved = await updateSurvey(kitChange, { actor });
 

@@ -89,8 +89,8 @@ describe("dashboard sources (ADR-0060)", () => {
     ]);
     // Only the granted team's selection survives: the ungranted one holds no `WorkspaceTeam`, and the
     // foreign team never counts. The grant read is asked for exactly the selected pairs.
-    mockedPrisma(prisma).workspaceTeam.findMany.mockImplementation(async (args) =>
-      args.where?.OR ? [{ teamId: "team-granted", workspaceId: "ws-1" }] : []
+    mockedPrisma(prisma).workspaceTeam.findMany.mockImplementation((args) =>
+      Promise.resolve(args.where?.OR ? [{ teamId: "team-granted", workspaceId: "ws-1" }] : [])
     );
   });
 

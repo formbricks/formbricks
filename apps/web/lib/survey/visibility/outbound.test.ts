@@ -14,7 +14,9 @@ import {
 const readiness = vi.hoisted(() => ({ ready: true }));
 
 vi.mock("server-only", () => ({}));
-vi.mock("@/lib/authzed/scope-readiness", () => ({ isSurveyVisibilityReady: async () => readiness.ready }));
+vi.mock("@/lib/authzed/scope-readiness", () => ({
+  isSurveyVisibilityReady: () => Promise.resolve(readiness.ready),
+}));
 vi.mock("@formbricks/database", () => ({ prisma: { survey: { findMany: vi.fn() } } }));
 
 const settled = { visibilityProjectedVersion: 2, visibilityVersion: 2 };

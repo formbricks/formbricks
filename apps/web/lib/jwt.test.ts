@@ -495,7 +495,7 @@ describe("JWT Functions - Comprehensive Security Tests", () => {
       (constants as TMutableConstants).ENCRYPTION_KEY = originalKey;
     });
 
-    test("should verify legacy survey tokens with surveyId-based secret", async () => {
+    test("should verify legacy survey tokens with surveyId-based secret", () => {
       const surveyId = "test-survey-id";
 
       // Create legacy token with old format (auth secret + surveyId)

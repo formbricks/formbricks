@@ -121,12 +121,14 @@ describe("API key relationship projection", () => {
           contactDirectories: { read: true, write: false },
         },
       });
-      clientMocks.deleteRelationships.mockImplementation(async (filter: { relation?: string }) => {
-        if (namesAddedRelation(filter.relation)) throw missingRelation(filter.relation);
+      clientMocks.deleteRelationships.mockImplementation((filter: { relation?: string }) => {
+        if (namesAddedRelation(filter.relation)) return Promise.reject(missingRelation(filter.relation));
+        return Promise.resolve();
       });
-      clientMocks.writeRelationships.mockImplementation(async (batch) => {
+      clientMocks.writeRelationships.mockImplementation((batch) => {
         const added = batch.find(({ relationship }) => namesAddedRelation(relationship.relation));
-        if (added) throw missingRelation(added.relationship.relation);
+        if (added) return Promise.reject(missingRelation(added.relationship.relation));
+        return Promise.resolve();
       });
 
       const result = await reconcileApiKeyRelationships({ apiKeyIds: [API_KEY_ID] });
@@ -156,10 +158,11 @@ describe("API key relationship projection", () => {
           contactDirectories: { read: true, write: false },
         },
       });
-      clientMocks.writeRelationships.mockImplementation(async (batch) => {
+      clientMocks.writeRelationships.mockImplementation((batch) => {
         if (batch.some(({ relationship }) => namesAddedRelation(relationship.relation))) {
-          throw missingRelation("api_key_reader");
+          return Promise.reject(missingRelation("api_key_reader"));
         }
+        return Promise.resolve();
       });
 
       const result = await reconcileApiKeyRelationships({ apiKeyIds: [API_KEY_ID] });

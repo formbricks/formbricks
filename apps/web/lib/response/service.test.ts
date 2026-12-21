@@ -55,7 +55,7 @@ vi.mock("./utils", async (importOriginal) => {
 // The export marks contacts the workspace no longer reaches; here the workspace is on `directory-current`.
 vi.mock("@/modules/ee/contacts/lib/contact-directory", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/contacts/lib/contact-directory")>()),
-  getWorkspaceContactDirectoryId: vi.fn(async () => "directory-current"),
+  getWorkspaceContactDirectoryId: vi.fn(() => Promise.resolve("directory-current")),
 }));
 
 vi.mock("./filtering-values", () => ({
