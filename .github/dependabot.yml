@@ -89,9 +89,8 @@ updates:
   # Version PRs complement Trivy: they do not detect CVEs inside an image.
   # Keep review required for datastore majors and chart/image compatibility changes.
   # Every chart update rebuilds Chart.lock, which reads all of the chart's repositories, so a single blocked host
-  # fails them all: declare each https:// repository under `registries` above. A chart PR changes only Chart.yaml
-  # and Chart.lock (run `helm dependency update` to refresh the archives in charts/formbricks/charts) and can
-  # offer a release candidate. The errors logged for the file:// spicedb-operator chart are harmless.
+  # fails them all: declare each https:// repository under the top-level `registries` and list it below.
+  # The errors logged for the file:// spicedb-operator chart are harmless.
   - package-ecosystem: helm
     directories:
       - "/charts/formbricks"

@@ -1,11 +1,11 @@
 import yaml from "js-yaml";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
 
-// Dependabot jobs run only on GitHub's schedule, so a gap between dependabot.yml and the files it covers
-// shows up as a red job nobody opened a PR for (ENG-8378).
+// No pull request check runs Dependabot's jobs, so a gap between dependabot.yml and the files it covers only
+// shows up later, as a red job outside any PR (ENG-8378).
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const readYaml = (file: string) => yaml.load(readFileSync(path.join(root, file), "utf8"));
@@ -44,7 +44,9 @@ test("the Cube npm job leaves out the root pnpm workspace", () => {
   const cube = config.updates.find(
     (entry) => entry["package-ecosystem"] === "npm" && entry.directory === directory
   );
-  const excluded = (cube?.["exclude-paths"] ?? []).map((file) => path.join(directory, file));
+  const excluded = (cube?.["exclude-paths"] ?? [])
+    .map((file) => path.join(directory, file))
+    .filter((file) => existsSync(path.join(root, file)));
 
   expect(excluded).toEqual(expect.arrayContaining(["/pnpm-lock.yaml", "/pnpm-workspace.yaml"]));
 });
