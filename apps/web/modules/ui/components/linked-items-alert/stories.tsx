@@ -24,7 +24,7 @@ export const ArchiveSurvey: Story = {
     title: "Creatives open or show this survey",
     description:
       "They show as Paused while the survey is archived, and lose it if it's deleted after 30 days:",
-    names: ["Open Enrollment sign-up"],
+    names: ["Newsletter pop-up"],
   },
 };
 
@@ -32,6 +32,6 @@ export const DeleteBlocked: Story = {
   args: {
     title: "Creatives open this Pop-up",
     description: "Point their button at something else, or delete them, before you delete this Pop-up:",
-    names: ["Enrollment banner", "Help feedback button"],
+    names: ["Site banner", "Help feedback button"],
   },
 };
