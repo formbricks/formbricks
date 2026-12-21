@@ -74,6 +74,13 @@ const readStaleness = (): Promise<boolean> => {
   return inFlight;
 };
 
+/** Test seam: forget the memoized answer, so the next check reads PostgreSQL again. */
+export const resetAuthzedFreshnessMemo = (): void => {
+  memoizedAt = Number.NEGATIVE_INFINITY;
+  memoizedValue = false;
+  inFlight = null;
+};
+
 /**
  * Refuse to authorize from a graph that may still contain access revoked in PostgreSQL.
  *
