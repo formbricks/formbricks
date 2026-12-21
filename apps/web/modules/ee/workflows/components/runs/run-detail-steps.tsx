@@ -26,6 +26,7 @@ import type {
   TRunDetailSwitchRow,
   TRunDetailTriggerRow,
 } from "@/modules/ee/workflows/lib/run-detail-rows";
+import { getRunValueClassName } from "@/modules/ee/workflows/lib/run-display";
 import { Badge } from "@/modules/ui/components/badge";
 import { CodeBlock } from "@/modules/ui/components/code-block";
 import { RunBadgeTick } from "./run-badge-tick";
@@ -160,7 +161,7 @@ const RowFrame = ({
 const FieldLine = ({ label, value }: { readonly label: string; readonly value: React.ReactNode }) => (
   <div className="grid grid-cols-[7rem_1fr] gap-2 text-xs">
     <dt className="text-slate-500">{label}</dt>
-    <dd className="min-w-0 break-all text-slate-800">{value}</dd>
+    <dd className={cn("min-w-0 text-slate-800", getRunValueClassName("text"))}>{value}</dd>
   </div>
 );
 
@@ -345,7 +346,7 @@ const CreateInviteBody = ({
         {row.inviteId ? (
           <FieldLine
             label={t("workspace.workflows.create_invite_output_invite_id")}
-            value={<span className="font-mono">{row.inviteId}</span>}
+            value={<span className={getRunValueClassName("id")}>{row.inviteId}</span>}
           />
         ) : null}
         {created ? (
@@ -354,7 +355,7 @@ const CreateInviteBody = ({
         {row.contactId ? (
           <FieldLine
             label={t("workspace.workflows.create_invite_output_contact_id")}
-            value={<span className="font-mono">{row.contactId}</span>}
+            value={<span className={getRunValueClassName("id")}>{row.contactId}</span>}
           />
         ) : null}
         {row.externalReference ? (
@@ -374,7 +375,7 @@ const CreateInviteBody = ({
         {row.link ? (
           <FieldLine
             label={t("workspace.workflows.create_invite_output_link")}
-            value={<span className="font-mono">{row.link}</span>}
+            value={<span className={getRunValueClassName("link")}>{row.link}</span>}
           />
         ) : null}
         {row.embeddedData.length > 0 ? (
