@@ -42,3 +42,21 @@ describe("MCP_CIMD_ALLOWED_CLIENT_IDS", () => {
     expect(ZCimdClientIdList.safeParse(value).success).toBe(false);
   });
 });
+
+describe("MCP_CIMD_DISABLED", () => {
+  const schema = SERVER_ENV_SCHEMA.MCP_CIMD_DISABLED;
+
+  test.each([
+    [undefined, undefined],
+    ["", undefined],
+    ["  ", undefined],
+    ["1", "1"],
+    ["0", "0"],
+  ])("parses %j as %j", (value, expected) => {
+    expect(schema.parse(value)).toBe(expected);
+  });
+
+  test.each(["true", "yes", "2"])("rejects %j", (value) => {
+    expect(schema.safeParse(value).success).toBe(false);
+  });
+});

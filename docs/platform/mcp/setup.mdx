@@ -208,6 +208,11 @@ re-confirmed periodically for safety.
     redirect URIs must be on the URL's own origin (the same scheme, host and port); loopback
     (`localhost`, `127.0.0.1`, `[::1]`) and private-use-scheme (`com.example.app:/callback`) redirects
     are allowed for local and native clients.
+
+    Formbricks fetches those metadata documents directly over `https`, without a proxy. A self-hosted
+    instance that can't reach `claude.ai`, `chatgpt.com` and `vscode.dev` should set
+    `MCP_CIMD_DISABLED=1`: Formbricks then stops offering metadata documents, and the clients register
+    instead.
   </Accordion>
   <Accordion title="invalid_client or a stale-registration error after reconnecting">
     The client cached a registration that no longer exists on the server (e.g. the server data was

@@ -3,6 +3,7 @@ import { type CimdOptions, createCimdClientDiscovery } from "@better-auth/cimd";
 import { extendOAuthProvider } from "@better-auth/oauth-provider";
 import type { BetterAuthPlugin } from "better-auth";
 import { logger } from "@formbricks/logger";
+import { env } from "@/lib/env";
 import { isCimdClientIdAllowed } from "./mcp-cimd-client-policy";
 import { withMinimumDocumentFreshness } from "./mcp-cimd-freshness";
 import { describeUrlForLog } from "./mcp-exact-allowlist";
@@ -95,3 +96,16 @@ export const createMcpCimdPlugin = (
     },
   };
 };
+
+/**
+ * The CIMD plugin, or none when `MCP_CIMD_DISABLED=1`. Off, the authorization server neither advertises
+ * `client_id_metadata_document_supported` nor fetches any document, so clients register through DCR, for
+ * a self-hosted instance that can't reach the vendors' documents directly (no proxy support in the
+ * transport). A CIMD client stored while it was on then resolves to no client (oauth-provider looks a
+ * stored discovered client up through its discovery), so its sign-in and refresh fail closed and the
+ * user connects again through DCR.
+ */
+export const getMcpCimdPlugins = (
+  fetchClientMetadataResource: TFetchClientMetadataResource
+): BetterAuthPlugin[] =>
+  env.MCP_CIMD_DISABLED === "1" ? [] : [createMcpCimdPlugin(fetchClientMetadataResource)];

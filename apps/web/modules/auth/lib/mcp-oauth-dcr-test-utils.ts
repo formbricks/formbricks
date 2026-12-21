@@ -2,7 +2,7 @@ import { oauthProvider } from "@better-auth/oauth-provider";
 import { betterAuth } from "better-auth";
 import { memoryAdapter } from "better-auth/adapters/memory";
 import { jwt } from "better-auth/plugins";
-import { createMcpCimdPlugin } from "./mcp-cimd-options";
+import { getMcpCimdPlugins } from "./mcp-cimd-options";
 import { prepareDcrRequest } from "./mcp-dcr-application-type";
 import { getMcpOauthProviderOptions } from "./mcp-oauth-provider-options";
 import { getAuthIssuerUrl, getMcpResourceUrl } from "./oauth-urls";
@@ -29,32 +29,42 @@ export const LOOPBACK_REGISTRATION = JSON.stringify({
   scope: "surveys:read",
 });
 
+/**
+ * Empty tables for the memory adapter, which needs every model it will touch declared up front: it does
+ * not create them lazily. Better Auth 1.7 added the resource tables, and without them the plugin's
+ * boot-time resource seeding logs `Model oauthResource not found in the DB` and every authorize fails.
+ */
+export const createAuthTables = (): Record<string, unknown[]> => ({
+  user: [],
+  session: [],
+  account: [],
+  verification: [],
+  jwks: [],
+  oauthClient: [],
+  oauthAccessToken: [],
+  oauthRefreshToken: [],
+  oauthConsent: [],
+  oauthResource: [],
+  oauthClientResource: [],
+  oauthClientAssertion: [],
+});
+
 /** An in-memory Better Auth with the production oauth-provider plugin. */
 export const createAuthInstance = ({
   withEmailPassword = false,
   cimdTransport,
+  db: sharedDb,
 }: {
   withEmailPassword?: boolean;
-  /** Adds the CIMD plugin as production composes it, fetching documents through this transport. */
-  cimdTransport?: Parameters<typeof createMcpCimdPlugin>[0];
+  /**
+   * Adds the CIMD plugins as production composes them (none when the mocked `MCP_CIMD_DISABLED` is "1"),
+   * fetching documents through this transport.
+   */
+  cimdTransport?: Parameters<typeof getMcpCimdPlugins>[0];
+  /** The memory adapter's tables, to let a second instance read what the first stored. */
+  db?: Record<string, unknown[]>;
 } = {}) => {
-  // memoryAdapter needs every model it will touch declared up front — it does not create them
-  // lazily. Better Auth 1.7 added the resource tables, and without them the plugin's boot-time
-  // resource seeding logs `Model oauthResource not found in the DB` and every authorize fails.
-  const db: Record<string, unknown[]> = {
-    user: [],
-    session: [],
-    account: [],
-    verification: [],
-    jwks: [],
-    oauthClient: [],
-    oauthAccessToken: [],
-    oauthRefreshToken: [],
-    oauthConsent: [],
-    oauthResource: [],
-    oauthClientResource: [],
-    oauthClientAssertion: [],
-  };
+  const db = sharedDb ?? createAuthTables();
   return betterAuth({
     baseURL: BASE_URL,
     secret: "mcp-oauth-dcr-test-secret",
@@ -68,7 +78,7 @@ export const createAuthInstance = ({
         jwt: { issuer: getAuthIssuerUrl(), audience: getMcpResourceUrl() },
       }),
       oauthProvider(getMcpOauthProviderOptions()),
-      ...(cimdTransport ? [createMcpCimdPlugin(cimdTransport)] : []),
+      ...(cimdTransport ? getMcpCimdPlugins(cimdTransport) : []),
     ],
   });
 };
