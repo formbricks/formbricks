@@ -4071,7 +4071,7 @@
         "title": "Diretórios de contactos",
         "unarchive_directory": "Desarquivar diretório",
         "unarchive_directory_description": "Ao guardar, o diretório deixa de estar arquivado. Também podes escolher já os espaços de trabalho, e os respetivos contactos voltam a aparecer neles.",
-        "workspace_in_directory": "Já está ligado a outro diretório de contactos",
+        "workspace_in_directory": "No diretório de contactos «{directoryName}»",
         "workspaces_help": "Escolhe que espaços de trabalho podem aceder a este diretório."
       },
       "data_retention": {

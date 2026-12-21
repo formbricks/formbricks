@@ -4071,7 +4071,7 @@
         "title": "Kişi dizinleri",
         "unarchive_directory": "Dizini arşivden çıkar",
         "unarchive_directory_description": "Kaydettiğinde dizin arşivden çıkarılır. Şimdi çalışma alanlarını da seçebilirsin; dizindeki kişiler bu alanlarda yeniden görünür.",
-        "workspace_in_directory": "Zaten farklı bir kişi dizinine bağlı",
+        "workspace_in_directory": "“{directoryName}” kişi dizininde",
         "workspaces_help": "Bu dizine hangi çalışma alanlarının erişebileceğini seç."
       },
       "data_retention": {
