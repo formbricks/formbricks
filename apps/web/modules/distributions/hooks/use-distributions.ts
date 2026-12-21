@@ -1,10 +1,17 @@
 "use client";
 
-import { keepPreviousData, useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useMemo } from "react";
 import {
   deleteDistribution,
   distributionKeys,
+  getDistribution,
   listDistributions,
   moveDistribution,
   renameDistribution,
@@ -30,10 +37,23 @@ export const useDistributionsList = ({
   return { ...query, distributions };
 };
 
-/** The row menu's writes. Each refreshes the survey's lists, with or without archived ones, once it settles. */
+export const useDistribution = ({ surveyId, distributionId }: { surveyId: string; distributionId: string }) =>
+  useQuery({
+    queryKey: distributionKeys.detail(surveyId, distributionId),
+    queryFn: ({ signal }) => getDistribution({ surveyId, distributionId, signal }),
+  });
+
+/**
+ * The row menu's writes. Each refreshes the survey's lists, with or without archived ones, and its
+ * distribution pages once it settles.
+ */
 export const useDistributionRowActions = (surveyId: string) => {
   const queryClient = useQueryClient();
-  const onSettled = () => queryClient.invalidateQueries({ queryKey: distributionKeys.lists(surveyId) });
+  const onSettled = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: distributionKeys.lists(surveyId) }),
+      queryClient.invalidateQueries({ queryKey: distributionKeys.details(surveyId) }),
+    ]);
 
   return {
     move: useMutation({ mutationFn: moveDistribution, onSettled }),

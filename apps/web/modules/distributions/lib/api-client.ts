@@ -1,5 +1,10 @@
 import type { DistributionZodType } from "@formbricks/api-v3-schemas";
-import { type TApiListPage, getApiPage, sendApiRequest } from "@/modules/api/lib/internal-api-client";
+import {
+  type TApiListPage,
+  getApiData,
+  getApiPage,
+  sendApiRequest,
+} from "@/modules/api/lib/internal-api-client";
 import { DISTRIBUTIONS_LIST_MAX_LIMIT } from "./limits";
 
 // The Distributions tab's calls to `/api/v3/surveys/{surveyId}/distributions` and its query keys.
@@ -13,6 +18,9 @@ export const distributionKeys = {
   lists: (surveyId: string) => [...distributionKeys.all, "list", surveyId] as const,
   list: (surveyId: string, showArchived: boolean) =>
     [...distributionKeys.lists(surveyId), { showArchived }] as const,
+  details: (surveyId: string) => [...distributionKeys.all, "detail", surveyId] as const,
+  detail: (surveyId: string, distributionId: string) =>
+    [...distributionKeys.details(surveyId), distributionId] as const,
 };
 
 const basePath = (surveyId: string) => `/api/v3/surveys/${encodeURIComponent(surveyId)}/distributions`;
@@ -45,6 +53,16 @@ export const listDistributions = (input: {
   signal?: AbortSignal;
 }): Promise<TApiListPage<TDistribution>> =>
   getApiPage<TDistribution>(buildDistributionListUrl(input), { signal: input.signal });
+
+export const getDistribution = ({
+  surveyId,
+  distributionId,
+  signal,
+}: {
+  surveyId: string;
+  distributionId: string;
+  signal?: AbortSignal;
+}): Promise<TDistribution> => getApiData<TDistribution>(itemPath(surveyId, distributionId), { signal });
 
 export const moveDistribution = ({
   surveyId,
