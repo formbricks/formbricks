@@ -195,6 +195,9 @@ export const getInviteRunResult = (
   locale: string,
   timeZone: string
 ): { created: string | null; expires: string; note: string } | null => {
+  // A successful Test run can have no ID, and a reused invite has created=false.
+  if (row.inviteId === null && row.created === null) return null;
+
   const isTestRun = row.badge === "would_create";
   let created: string | null = null;
   if (row.created === true) {
