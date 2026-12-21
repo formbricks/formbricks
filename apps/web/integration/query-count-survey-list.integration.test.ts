@@ -7,8 +7,10 @@ import { resolveV3SurveyVisibilityContext } from "@/app/api/v3/surveys/visibilit
 import { type TApiOwner, seedOwner } from "@/integration/api-routes";
 import { synchronizeAuthzedIntegrationFixture } from "@/integration/authzed";
 import { sessionOf } from "@/integration/dashboards-fixture";
-import { countQueriesCold, expectFlatQueryCount } from "@/integration/query-count";
+import { countQueriesCold, expectFlatQueryCount, freezeMonotonicClock } from "@/integration/query-count";
 import { resetDb } from "@/integration/reset-db";
+
+freezeMonotonicClock();
 
 /**
  * The survey list must not read per row (ENG-3802): a page of 50 surveys costs the same statements as a

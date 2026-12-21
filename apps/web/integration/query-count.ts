@@ -1,5 +1,5 @@
 import { createClient } from "redis";
-import { expect } from "vitest";
+import { afterEach, beforeEach, expect, vi } from "vitest";
 import { flushAfter } from "@/integration/after";
 // The harness client itself, not the bare package: only it is built with query events (db-boolean.ts).
 // The integration config aliases `@formbricks/database` to this same module, so it is one instance.
@@ -29,6 +29,23 @@ import { HARNESS_REDIS_DB } from "./test-database";
  * Prisma batches `Promise.all` of `findUnique` calls into one statement. That hides an N+1 a sequential
  * loop shows, so a test proves growth with a loop.
  */
+
+/**
+ * Freeze the monotonic clock (`performance.now`) for every test in the calling file, and leave every
+ * other timer real. Two authorization memos, the AuthZed freshness guard and the survey-visibility
+ * readiness check, reuse an answer for one second of `performance.now`. On a slow runner a measure that
+ * outlasts that second would read PostgreSQL again mid-window, and a warm measure that starts more than
+ * a second after the cold one would too: exact budgets would flake. Frozen, each memo is decided once
+ * after `resetToCold` and holds for the rest of the test. Call it once, at the top of a count test file.
+ */
+export const freezeMonotonicClock = (): void => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["performance"] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+};
 
 const TRANSACTION_CONTROL = /^\s*(BEGIN|COMMIT|ROLLBACK|SAVEPOINT|RELEASE)\b/i;
 

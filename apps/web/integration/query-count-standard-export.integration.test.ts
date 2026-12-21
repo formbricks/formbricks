@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { countQueriesCold, describeStatements } from "@/integration/query-count";
+import { countQueriesCold, describeStatements, freezeMonotonicClock } from "@/integration/query-count";
 import { seedResponseFixture, seedResponses } from "@/integration/query-count-fixture";
 import { resetDb } from "@/integration/reset-db";
 import { openStandardExport } from "@/lib/response/standard-export";
+
+freezeMonotonicClock();
 
 /**
  * The Standard export reads in batches, so its statements grow with the response count by design, but

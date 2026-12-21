@@ -5,10 +5,13 @@ import {
   countQueries,
   countQueriesCold,
   describeStatements,
+  freezeMonotonicClock,
   normaliseStatement,
   resetToCold,
 } from "@/integration/query-count";
 import { resetDb } from "@/integration/reset-db";
+
+freezeMonotonicClock();
 
 /**
  * Proves the query counter (`query-count.ts`) against the real database, so the path tests built on it

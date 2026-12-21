@@ -12,13 +12,16 @@ import {
   countQueriesCold,
   describeStatements,
   expectFlatQueryCount,
+  freezeMonotonicClock,
 } from "@/integration/query-count";
 import { getIssuedAuthorizationCheckCount, withAuthorizationSurface } from "@/lib/authorization/context";
+
+freezeMonotonicClock();
 
 /**
  * Dashboards (ENG-3802), in three parts: the dashboard read must not grow with its charts; one widget's
  * chart data keeps a fixed, commented budget; and a Dashboard Viewer's per-widget page check is pinned at
- * today's one SpiceDB check per page until ENG-8340 folds them into one.
+ * today's two SpiceDB checks and four queries per page until ENG-8340 folds them into one.
  */
 
 vi.mock("@cubejs-client/core", async (importOriginal) =>

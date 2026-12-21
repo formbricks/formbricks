@@ -3,8 +3,10 @@ import { prisma } from "@formbricks/database";
 import { listV3Contacts } from "@/app/api/v3/contacts/lib/operations";
 import { type TApiOwner, seedOwner } from "@/integration/api-routes";
 import { sessionOf } from "@/integration/dashboards-fixture";
-import { countQueriesCold, expectFlatQueryCount } from "@/integration/query-count";
+import { countQueriesCold, expectFlatQueryCount, freezeMonotonicClock } from "@/integration/query-count";
 import { resetDb } from "@/integration/reset-db";
+
+freezeMonotonicClock();
 
 /**
  * The contacts list must not read per row (ENG-3802): a full page costs the same statements as a page

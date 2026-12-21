@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, test } from "vitest";
-import { countQueriesCold, expectFlatQueryCount } from "@/integration/query-count";
+import { countQueriesCold, expectFlatQueryCount, freezeMonotonicClock } from "@/integration/query-count";
 import { seedResponseFixture, seedResponses } from "@/integration/query-count-fixture";
 import { resetDb } from "@/integration/reset-db";
 import { getResponses } from "@/lib/response/response-reads";
+
+freezeMonotonicClock();
 
 /**
  * The response list must not read per row (ENG-3802): a page of 50 responses costs the same statements
