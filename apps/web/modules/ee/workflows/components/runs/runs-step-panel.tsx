@@ -193,7 +193,9 @@ const RunOverview = (props: Readonly<RunsStepPanelProps>) => {
         error={props.error}
         detail={run}
         definition={definition}
-        onSelectStep={(stepId) => props.onSelectStep(stepId ?? definition?.trigger?.id ?? null)}
+        onSelectStep={
+          definition ? (stepId) => props.onSelectStep(stepId ?? definition.trigger?.id ?? null) : undefined
+        }
       />
     </>
   );
