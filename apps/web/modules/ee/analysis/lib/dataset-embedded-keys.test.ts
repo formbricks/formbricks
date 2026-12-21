@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { logger } from "@formbricks/logger";
+import { CubeQueryError } from "@/modules/ee/analysis/api/lib/cube-client";
 import {
   EMBEDDED_DATA_KEY_DIMENSION,
   EMBEDDED_KEYS_MATERIAL_SHIFT,
@@ -23,14 +24,19 @@ import { EmbeddedKeysNotReadyError, RareEmbeddedKeysConflictError } from "./embe
 import { getEmbeddedMemberName } from "./embedded-member-name";
 
 const { mockCache, mockExecute } = vi.hoisted(() => ({
-  mockCache: { get: vi.fn(), set: vi.fn(), tryLock: vi.fn() },
+  mockCache: { get: vi.fn(), set: vi.fn(), tryLock: vi.fn(), runRedisOperation: vi.fn() },
   mockExecute: vi.fn(),
 }));
 
 vi.mock("server-only", () => ({}));
 vi.mock("@formbricks/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/cache", () => ({ cache: mockCache }));
-vi.mock("@/modules/ee/analysis/api/lib/cube-client", () => ({ executeTenantScopedQuery: mockExecute }));
+vi.mock("@/modules/ee/analysis/api/lib/cube-client", () => ({
+  CubeQueryError: class extends Error {
+    name = "CubeQueryError";
+  },
+  executeTenantScopedQuery: mockExecute,
+}));
 // vitestSetup.ts fakes `crypto` for the license checks; a member name is a real hash.
 vi.unmock("crypto");
 
@@ -247,10 +253,12 @@ describe("a saved query's keys outside the top keys", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-11-03T12:00:00Z"));
     stored = { [KEYS_KEY]: { keys: topKeys, refreshedAt: Date.now() } };
-    mockCache.get.mockImplementation(async (key: string) => ({ ok: true, data: stored[key] ?? null }));
-    mockCache.set.mockImplementation(async (key: string, value: unknown) => {
+    mockCache.get.mockImplementation((key: string) =>
+      Promise.resolve({ ok: true, data: stored[key] ?? null })
+    );
+    mockCache.set.mockImplementation((key: string, value: unknown) => {
       stored[key] = value;
-      return { ok: true, data: undefined };
+      return Promise.resolve({ ok: true, data: undefined });
     });
     mockCache.tryLock.mockResolvedValue({ ok: true, data: true });
   });
@@ -330,7 +338,7 @@ describe("a saved query's keys outside the top keys", () => {
     await flush();
     expect(mockCache.tryLock).toHaveBeenCalledWith(
       "fb:analytics:frd-1:embedded-key-members-lock",
-      "1",
+      expect.any(String),
       expect.any(Number)
     );
     expect(mockExecute).toHaveBeenCalledTimes(1);
@@ -370,20 +378,20 @@ describe("a saved query's keys outside the top keys", () => {
   });
 
   test("a failed scan resolves nothing past the top keys, and is remembered briefly", async () => {
-    mockExecute.mockRejectedValue(new Error("cube down"));
+    mockExecute.mockRejectedValue(new CubeQueryError(false));
 
     await expect(resolveEmbeddedMemberKeys(scope, [member("rare plan"), member("top_2")])).resolves.toEqual(
       new Map([[member("top_2"), "top_2"]])
     );
     expect(mockCache.set).toHaveBeenCalledWith(
       MEMBERS_KEY,
-      { members: {}, scannedAt: Date.now() },
+      { members: {}, scannedAt: Date.now(), failed: true },
       FAILED_SCAN_RETRY_MS
     );
     await resolveEmbeddedMemberKeys(scope, [member("rare plan")]);
     expect(mockExecute).toHaveBeenCalledTimes(1);
     const [fields] = vi.mocked(logger.warn).mock.calls[0] as [Record<string, unknown>];
-    expect(fields).toMatchObject({ errName: "Error" });
+    expect(fields).toMatchObject({ errName: "CubeQueryError" });
     expect(fields).not.toHaveProperty("err");
   });
 

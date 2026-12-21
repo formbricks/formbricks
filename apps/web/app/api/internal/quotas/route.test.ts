@@ -86,6 +86,7 @@ const storedQuota = (overrides: Record<string, unknown> = {}) => ({
   id: QUOTA_ID,
   createdAt: new Date("2026-10-01T10:00:00.000Z"),
   updatedAt: new Date("2026-10-01T10:00:00.000Z"),
+  screenedInCount: 7,
   ...quotaBody(),
   ...overrides,
 });
@@ -128,8 +129,12 @@ beforeEach(() => {
   mocks.getOrganizationBilling.mockResolvedValue({ plan: "custom" });
   mocks.getIsQuotasEnabled.mockResolvedValue(true);
   mocks.getQuota.mockResolvedValue(storedQuota());
-  mocks.createQuota.mockImplementation(async (input: Record<string, unknown>) => storedQuota(input));
-  mocks.updateQuota.mockImplementation(async (input: Record<string, unknown>) => storedQuota(input));
+  mocks.createQuota.mockImplementation((input: Record<string, unknown>) =>
+    Promise.resolve(storedQuota(input))
+  );
+  mocks.updateQuota.mockImplementation((input: Record<string, unknown>) =>
+    Promise.resolve(storedQuota(input))
+  );
   mocks.deleteQuota.mockResolvedValue(storedQuota());
   mocks.getQuotaLinkCountByQuotaId.mockResolvedValue(7);
 });
@@ -258,7 +263,7 @@ describe("PUT /api/internal/quotas/{quotaId}", () => {
     const response = await update(body);
 
     expect(response.status).toBe(200);
-    expect((await response.json()).data).toEqual(expect.objectContaining({ id: QUOTA_ID, name: "Under 25" }));
+    expect((await response.json()).data).toEqual({ id: QUOTA_ID, ...body });
     expect(checkedActions()).toEqual([["survey.write", { type: "survey", id: SURVEY_ID }]]);
     expect(mocks.getOrganizationIdFromSurveyId).toHaveBeenCalledWith(SURVEY_ID);
     expect(mocks.updateQuota).toHaveBeenCalledWith(body, QUOTA_ID);
@@ -277,8 +282,8 @@ describe("PUT /api/internal/quotas/{quotaId}", () => {
 
   test("authorizes against the quota's survey, not the survey the body names", async () => {
     const OTHER_SURVEY_ID = "clsurvey22222222222222222";
-    mocks.can.mockImplementation(
-      async (_actor: unknown, _action: string, resource: { id: string }) => resource.id === OTHER_SURVEY_ID
+    mocks.can.mockImplementation((_actor: unknown, _action: string, resource: { id: string }) =>
+      Promise.resolve(resource.id === OTHER_SURVEY_ID)
     );
 
     const response = await update(quotaBody({ surveyId: OTHER_SURVEY_ID }));

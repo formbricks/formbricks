@@ -5,7 +5,8 @@ import { describe, expect, test } from "vitest";
 import { readBundle } from "@formbricks/api-v3-schemas/testing";
 
 /**
- * Every public `/api/v3` operation is in the OpenAPI bundle, and no session-only one is.
+ * Every public `/api/v3` operation is in the OpenAPI bundle, no session-only one is, and every documented
+ * operation is served by a route.
  *
  * Contract tests exercise documented operations only, so a route nobody documented shipped green: two
  * public archive/restore endpoints went out with no spec entry while `pnpm api:v3:check` stayed green.
@@ -17,15 +18,13 @@ import { readBundle } from "@formbricks/api-v3-schemas/testing";
 const V3_DIR = dirname(fileURLToPath(import.meta.url));
 const HTTP_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
 
-/** Session-only routes the bundle still publishes. Remove an entry when its ticket lands. */
-const PUBLISHED_SESSION_ONLY: Record<string, string> = {
-  "GET /api/v3/tags": "ENG-2533",
-  "PATCH /api/v3/tags/{}": "ENG-2533",
-  "DELETE /api/v3/tags/{}": "ENG-2533",
-  "POST /api/v3/tags/{}/merge": "ENG-2533",
-};
-
 type TRouteOperation = { key: string; auth: string | null; file: string };
+
+/** `/api/v3/feedbackRecords/[[...path]]/route.ts` → `/api/v3/feedbackRecords`, the prefix it proxies (itself included). */
+const collectCatchAllPrefixes = (): string[] =>
+  findRouteFiles(V3_DIR)
+    .filter((file) => file.includes("[[..."))
+    .map((file) => toPathKey(dirname(file)));
 
 const findRouteFiles = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -87,11 +86,25 @@ describe("API v3 route and OpenAPI coverage", () => {
     expect(undocumented).toEqual([]);
   });
 
-  test("no session-only operation is documented, except the ticketed ones", () => {
+  test("no session-only operation is documented", () => {
+    // A session-only route is the app's own and belongs under `/api/internal` (ADR-0059). Documenting it
+    // tells an API-key caller about an endpoint that only ever answers them 401 (ENG-2533).
     const published = routes
       .filter((route) => route.auth === "session" && documented.has(route.key))
-      .map((route) => route.key)
-      .sort();
-    expect(published).toEqual(Object.keys(PUBLISHED_SESSION_ONLY).sort());
+      .map((route) => route.key);
+    expect(published).toEqual([]);
+  });
+
+  test("every documented operation is served by a route", () => {
+    // Moving a route out of `/api/v3` must take its spec entry with it, or the reference keeps
+    // documenting a path that answers 404.
+    const served = new Set(routes.map((route) => route.key));
+    const catchAllPrefixes = collectCatchAllPrefixes();
+    const unserved = [...documented].filter((key) => {
+      const path = key.slice(key.indexOf(" ") + 1);
+      const proxied = catchAllPrefixes.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
+      return !served.has(key) && !proxied;
+    });
+    expect(unserved).toEqual([]);
   });
 });

@@ -93,6 +93,7 @@ test.describe("Survey import and export", () => {
             type: TSurveyElementTypeEnum.OpenText,
             headline: { default: headline, "de-DE": germanHeadline },
             required: true,
+            placeholder: { default: "Your idea", "de-DE": "" },
             inputType: "text",
             charLimit: { enabled: false },
           },
@@ -179,6 +180,7 @@ test.describe("Survey import and export", () => {
       expect(page.url()).toContain(`/workspaces/${targetWorkspace.id}/surveys/${imported.id}/edit`);
       expect(imported.id).not.toBe(survey.id);
       expect(imported.status).toBe("draft");
+      expect(imported.blocks).toMatchObject([{ elements: [{ placeholder: { "de-DE": "" } }] }]);
       expect(headlinesOf(imported.blocks)).toEqual(sourceHeadlines);
       expect(
         imported.languages.map(({ language, default: isDefault }) => ({ code: language.code, isDefault }))
@@ -214,6 +216,7 @@ test.describe("Survey import and export", () => {
 
       const updated = await prisma.survey.findUniqueOrThrow({ where: { id: survey.id } });
       expect(updated.name).toBe(surveyName);
+      expect(updated.blocks).toMatchObject([{ elements: [{ placeholder: { "de-DE": "" } }] }]);
       expect(headlinesOf(updated.blocks)).toEqual([
         { ...sourceHeadlines[0], en: editedHeadline },
         ...sourceHeadlines.slice(1),

@@ -3,10 +3,10 @@
 import { useAtomValue, useSetAtom, useStore } from "jotai";
 import { type RefObject, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { isTypingTarget } from "@/lib/editor-history";
 import { showUndoToast } from "@/modules/ee/workflows/components/canvas/undo-toast";
 import { trackWorkflowEvent } from "@/modules/ee/workflows/lib/analytics";
 import { WORKFLOW_CLIENT_EVENTS } from "@/modules/ee/workflows/lib/analytics-events";
-import { isTypingTarget } from "@/modules/ee/workflows/lib/editor-history";
 import { getNodeRegistryEntry } from "@/modules/ee/workflows/lib/node-registry";
 import { isBranchingStep } from "@/modules/ee/workflows/lib/workflow-steps";
 import {

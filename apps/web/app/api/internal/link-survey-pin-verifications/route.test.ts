@@ -95,7 +95,7 @@ const validatePin = (pin = "1234") => validatePinWith(pin);
 
 const singleUse = (isEncrypted = false) => ({ singleUse: { enabled: true, isEncrypted } });
 const answeredWith = (finished: boolean) =>
-  vi.mocked(getResponseBySingleUseId).mockReturnValue(async () => ({ id: "r1", finished }));
+  vi.mocked(getResponseBySingleUseId).mockReturnValue(() => Promise.resolve({ id: "r1", finished }));
 
 const notOpen = [
   ["a draft survey", { status: "draft" }],
@@ -147,7 +147,7 @@ beforeEach(() => {
   } as never);
   vi.mocked(getLinkSurveyCustomCss).mockResolvedValue(undefined);
   vi.mocked(createLinkSurveyPinToken).mockReturnValue("pin-token");
-  vi.mocked(getResponseBySingleUseId).mockReturnValue(async () => null);
+  vi.mocked(getResponseBySingleUseId).mockReturnValue(() => Promise.resolve(null));
   mockSurvey();
 });
 
@@ -292,23 +292,21 @@ describe("POST /api/internal/link-survey-pin-verifications on a single-use surve
     expect(data).toMatchObject({ survey: { id: surveyId } });
   });
 
+  // The id the response is looked up by: the decrypted cuid for an encrypted link, never the
+  // ciphertext in the URL.
   test.each([
-    ["plaintext", false],
-    ["encrypted", true],
+    ["plaintext", false, (link: { suId: string }): unknown => link.suId],
+    ["encrypted", true, (): unknown => expect.stringMatching(/^[a-z0-9]{24,}$/)],
   ])(
     "with a %s link that has already been answered is not found, like the page's 'already answered' screen",
-    async (_label, isEncrypted) => {
+    async (_label, isEncrypted, canonicalSuId) => {
       mockSurvey(singleUse(isEncrypted));
       const link = generateSurveySingleUseLinkParams(surveyId, isEncrypted);
       answeredWith(true);
 
       await expectSurveyGone(await validatePinWith("0000", link));
-      // Looked up by the canonical id the response is stored under: the decrypted cuid for an encrypted
-      // link, never the ciphertext in the URL.
-      expect(getResponseBySingleUseId).toHaveBeenCalledWith(
-        surveyId,
-        isEncrypted ? expect.stringMatching(/^[a-z0-9]{24,}$/) : link.suId
-      );
+      // Looked up by the canonical id the response is stored under.
+      expect(getResponseBySingleUseId).toHaveBeenCalledWith(surveyId, canonicalSuId(link));
       expect(getWorkspaceContextForLinkSurvey).not.toHaveBeenCalled();
     }
   );

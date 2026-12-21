@@ -70,7 +70,7 @@ const visibleSurveyWhere = {
   OR: [{ visibility: "workspace" as const }, { ownerId: "cluu1234567890123456789012" }],
 };
 /** Resolved lazily: only the refusals that name surveys ask for it. */
-const resolveVisibleSurveyWhere = vi.fn(async () => visibleSurveyWhere);
+const resolveVisibleSurveyWhere = vi.fn<() => Promise<typeof visibleSurveyWhere>>();
 
 const uniqueViolation = () =>
   Object.assign(new Error("Unique constraint failed"), {
@@ -81,7 +81,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(prisma.surveyEmbeddedData.findMany).mockResolvedValue([]);
   vi.mocked(prisma.surveyEmbeddedData.count).mockResolvedValue(0);
-  resolveVisibleSurveyWhere.mockImplementation(async () => visibleSurveyWhere);
+  resolveVisibleSurveyWhere.mockResolvedValue(visibleSurveyWhere);
 });
 
 describe("getSharedEmbeddedData", () => {

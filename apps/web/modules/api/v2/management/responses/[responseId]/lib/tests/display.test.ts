@@ -31,10 +31,7 @@ describe("Display Lib", () => {
       },
     });
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data).toEqual(true);
-    }
+    expect(result).toEqual({ ok: true, data: true });
   });
 
   test("return a not_found error when the display is not found", async () => {
@@ -49,25 +46,25 @@ describe("Display Lib", () => {
     );
 
     const result = await deleteDisplay(mockDisplay.id);
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error).toEqual({
+    expect(result).toEqual({
+      ok: false,
+      error: {
         type: "not_found",
         details: [{ field: "display", issue: "not found" }],
-      });
-    }
+      },
+    });
   });
 
   test("return an internal_server_error when prisma.display.delete throws", async () => {
     vi.mocked(prisma.display.delete).mockRejectedValue(new Error("Delete error"));
 
     const result = await deleteDisplay(displayId);
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error).toEqual({
+    expect(result).toEqual({
+      ok: false,
+      error: {
         type: "internal_server_error",
         details: [{ field: "display", issue: "Delete error" }],
-      });
-    }
+      },
+    });
   });
 });

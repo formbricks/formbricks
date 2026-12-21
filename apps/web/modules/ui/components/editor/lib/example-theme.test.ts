@@ -17,18 +17,12 @@ describe("exampleTheme", () => {
   });
 
   test("uses fb-editor prefix for all classes", () => {
-    const themeFlatMap = {
-      ...exampleTheme,
-      ...exampleTheme.heading,
-      ...exampleTheme.list,
-      ...exampleTheme.list.nested,
-      ...exampleTheme.text,
-    };
-
-    Object.values(themeFlatMap).forEach((value) => {
-      if (typeof value === "string") {
-        expect(value).toMatch(/^fb-editor-/);
+    const { heading, list, text, ...base } = exampleTheme;
+    const { nested, ...listClasses } = list;
+    for (const group of [base, heading, listClasses, nested, text]) {
+      for (const className of Object.values(group)) {
+        expect(className).toMatch(/^fb-editor-/);
       }
-    });
+    }
   });
 });

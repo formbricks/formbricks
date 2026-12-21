@@ -15,7 +15,7 @@ import { handleClientResponseCreateError } from "./response-error";
  * documented 409.
  *
  * The unit tests cannot catch this: they build the meta by hand. Only a genuine violation produces the
- * real shape, so this drives one. The raw shape itself is pinned in `prisma-constraint.integration.test.ts`;
+ * real shape, so this drives one. The raw shape itself is pinned in `prisma-error-shapes.integration.test.ts`;
  * this file asserts only the classification.
  */
 beforeEach(async () => {
@@ -38,9 +38,9 @@ describe("handleClientResponseCreateError vs real Prisma 7 + adapter-pg (ENG-217
 
     const error = await prisma.response
       .create({ data: { surveyId: survey.id, singleUseId, data: {} } })
-      .catch((e) => e);
+      .catch((error: unknown) => error);
 
-    expect(error?.code).toBe("P2002");
+    expect(error).toMatchObject({ code: "P2002" });
 
     expect(() => handleClientResponseCreateError(error)).toThrow(UniqueConstraintError);
     expect(() => handleClientResponseCreateError(error)).toThrow(
@@ -57,9 +57,9 @@ describe("handleClientResponseCreateError vs real Prisma 7 + adapter-pg (ENG-217
 
     const error = await prisma.response
       .create({ data: { surveyId: survey.id, displayId: display.id, data: {} } })
-      .catch((e) => e);
+      .catch((error: unknown) => error);
 
-    expect(error?.code).toBe("P2002");
+    expect(error).toMatchObject({ code: "P2002" });
 
     expect(() => handleClientResponseCreateError(error)).toThrow(InvalidInputError);
     expect(() => handleClientResponseCreateError(error)).not.toThrow(DatabaseError);

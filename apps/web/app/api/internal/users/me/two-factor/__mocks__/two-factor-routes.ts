@@ -71,9 +71,9 @@ vi.mock("@/modules/auth/lib/auth", () => ({
 /** The next sign-out reads `sessionIds`, then fails to revoke them with `error`, as the real sweep does. */
 export const failSignOutAfterReading = (sessionIds: string[], error = new Error("Redis down")): void => {
   mocks.revokeUserSessionsExcept.mockImplementationOnce(
-    async ({ onUnrevoked }: { onUnrevoked?: (ids: string[]) => void }) => {
+    ({ onUnrevoked }: { onUnrevoked?: (ids: string[]) => void }) => {
       onUnrevoked?.(sessionIds);
-      throw error;
+      return Promise.reject(error);
     }
   );
 };
@@ -93,7 +93,7 @@ vi.mock("@/modules/email/lib/account-security-emails", () => ({
 }));
 vi.mock("next/headers", async (importOriginal) => ({
   ...(await importOriginal<typeof import("next/headers")>()),
-  headers: vi.fn(async () => new Headers({ cookie: "formbricks.session_token=old.sig" })),
+  headers: vi.fn(() => Promise.resolve(new Headers({ cookie: "formbricks.session_token=old.sig" }))),
 }));
 vi.mock("@/modules/auth/lib/session", () => ({ getSession: mocks.getSession }));
 vi.mock("@/app/api/v1/auth", () => ({ authenticateRequest: vi.fn() }));

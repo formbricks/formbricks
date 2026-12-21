@@ -293,6 +293,7 @@ export const SettingsSidebarContent = ({
       label: t("common.team_access"),
       href: workspaceSettingsPath(workspaceId, "teams"),
       icon: <UsersIcon className={iconClassName} />,
+      hidden: hiddenItems.teams,
       disabled: isBilling,
     },
     {
@@ -378,9 +379,9 @@ export const SettingsSidebarContent = ({
       hidden: !isOwnerOrManager,
     },
     {
-      id: "org-feedback-directories",
+      id: "org-feedback-datasets",
       label: t("workspace.settings.feedback_directories.nav_label"),
-      href: organizationSettingsPath(organizationId, "feedback-directories"),
+      href: organizationSettingsPath(organizationId, "feedback-datasets"),
       icon: <LayersIcon className={iconClassName} />,
       hidden: isMember || hiddenItems.feedbackDirectories,
       disabled: !isOwnerOrManager,

@@ -199,27 +199,17 @@ describe("setup.ts", () => {
 
     test("fails if no environmentId or workspaceId is provided", async () => {
       const result = await setup({ appUrl: "https://my.url" });
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe("missing_field");
-        expect(result.error).toHaveProperty("field", "workspaceId");
-      }
+      expect(result).toMatchObject({ ok: false, error: { code: "missing_field", field: "workspaceId" } });
     });
 
     test("fails if empty environmentId is provided without workspaceId", async () => {
       const result = await setup({ environmentId: "", appUrl: "https://my.url" });
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe("missing_field");
-      }
+      expect(result).toMatchObject({ ok: false, error: { code: "missing_field" } });
     });
 
     test("fails if no appUrl is provided", async () => {
       const result = await setup({ workspaceId: "ws_123", appUrl: "" });
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe("missing_field");
-      }
+      expect(result).toMatchObject({ ok: false, error: { code: "missing_field" } });
     });
 
     test("succeeds with workspaceId instead of environmentId", async () => {

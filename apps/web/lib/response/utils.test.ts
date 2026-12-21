@@ -15,8 +15,10 @@ import {
 } from "@formbricks/types/responses";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { TSurvey } from "@formbricks/types/surveys/types";
-import { convertToCsv, convertToXlsxBuffer } from "@/lib/utils/file-conversion";
+import { convertToCsv } from "@/lib/utils/file-conversion";
+import { standardFile } from "./__fixtures__/standard-file";
 import {
+  addContactAttributeKeys,
   calculateTtcTotal,
   clampTtcBuckets,
   extractChoiceIdsFromResponse,
@@ -32,6 +34,16 @@ import {
   getResponsesJson,
 } from "./utils";
 import { RESERVED_FILTER_LOCATORS, buildWhereClause } from "./where-clause";
+
+/** The contact attribute keys of `responses`, the way the export gathers them across its batches. */
+const attributeKeysOf = (responses: readonly { contactAttributes?: unknown }[]): string[] => {
+  const keys = new Set<string>();
+  addContactAttributeKeys(
+    keys,
+    responses.map(({ contactAttributes }) => ({ contactAttributes: contactAttributes ?? null }))
+  );
+  return [...keys];
+};
 
 /**
  * A survey as a reader actually receives it: `transformPrismaSurvey` inlines the EmbeddedData rows
@@ -457,31 +469,38 @@ describe("Response Utils", () => {
       ],
     ];
 
-    ops.forEach(([name, filter, expected]) => {
+    const whereFor = (name: string, filter: (typeof ops)[number][1]) =>
+      buildWhereClause(textSurvey as TSurvey, {
+        data: {
+          [["submitted", "filledOut", "equals", "includesAll"].includes(name) ? "qText" : "qNum"]: filter,
+        },
+      });
+    const isOperatorCase = ([, , expected]: (typeof ops)[number]) => expected === "OR" || expected === "NOT";
+
+    // for OR/NOT cases we just ensure the operator key exists
+    ops.filter(isOperatorCase).forEach(([name, filter]) => {
       test(name, () => {
-        const result = buildWhereClause(textSurvey as TSurvey, {
-          data: {
-            [["submitted", "filledOut", "equals", "includesAll"].includes(name) ? "qText" : "qNum"]: filter,
-          },
-        });
-        // for OR/NOT cases we just ensure the operator key exists
-        if (expected === "OR" || expected === "NOT") {
-          expect(JSON.stringify(result)).toMatch(
-            new RegExp(
-              name === "skipped"
-                ? `"OR":\\s*\\[`
-                : `"not":"${"value" in filter && typeof filter.value === "string" ? filter.value : ""}"`
-            )
-          );
-        } else {
-          expect(result.AND).toEqual([
+        expect(JSON.stringify(whereFor(name, filter))).toMatch(
+          new RegExp(
+            name === "skipped"
+              ? `"OR":\\s*\\[`
+              : `"not":"${"value" in filter && typeof filter.value === "string" ? filter.value : ""}"`
+          )
+        );
+      });
+    });
+
+    ops
+      .filter((op) => !isOperatorCase(op))
+      .forEach(([name, filter, expected]) => {
+        test(name, () => {
+          expect(whereFor(name, filter).AND).toEqual([
             {
               AND: [{ data: expected }],
             },
           ]);
-        }
+        });
       });
-    });
 
     test("uploaded & notUploaded", () => {
       const res1 = buildWhereClause(textSurvey as TSurvey, { data: { qText: { op: "uploaded" } } });
@@ -1451,7 +1470,7 @@ describe("Response Utils", () => {
     ];
 
     test("should extract survey details correctly", () => {
-      const result = extractSurveyDetails(mockSurvey as TSurvey, mockResponses as TResponse[]);
+      const result = extractSurveyDetails(mockSurvey as TSurvey, attributeKeysOf(mockResponses));
       // Catalog-derived, not first-response-derived: the header exists whatever any response holds.
       expect(result.metaDataFields).toContain("Browser");
       expect(result.metaDataFields).toContain("Utm Source");
@@ -1459,6 +1478,19 @@ describe("Response Utils", () => {
       expect(result.elements).toHaveLength(2); // 1 regular question + 2 matrix rows
       expect(result.hiddenFields).toContain("hidden1");
       expect(result.userAttributes).toContain("email");
+    });
+
+    // ENG-3682: a multi-paragraph headline used to export as "First lineSecond line".
+    test("separates the paragraphs of an HTML headline with a space in the column header", () => {
+      const survey = structuredClone(mockSurvey) as TSurvey;
+      survey.blocks[0].elements[0].headline = { default: "<p>First line</p><p>Second line</p>" };
+
+      const result = extractSurveyDetails(survey, attributeKeysOf(mockResponses));
+
+      expect(result.elements[0]).toEqual([
+        "1. First line Second line",
+        "1. First line Second line - Option ID",
+      ]);
     });
 
     // ENG-7858: a recalled question whose headline holds an incomplete recall token. Before the fix the
@@ -1496,7 +1528,7 @@ describe("Response Utils", () => {
         // The old derivation read the FIRST response's meta keys, so this exact input produced zero
         // meta columns — red under that implementation.
         const bareResponse = { ...mockResponses[0], meta: {} } as TResponse;
-        const result = extractSurveyDetails(mockSurvey as TSurvey, [bareResponse]);
+        const result = extractSurveyDetails(mockSurvey as TSurvey, attributeKeysOf([bareResponse]));
 
         expect(result.metaDataFields).toContain("Utm Source");
         expect(result.metaDataFields).toContain("Page Path");
@@ -1509,7 +1541,7 @@ describe("Response Utils", () => {
           hiddenFields: { enabled: true, fieldIds: ["url", "hidden1"] },
         });
 
-        const result = extractSurveyDetails(shadowedSurvey, mockResponses as TResponse[]);
+        const result = extractSurveyDetails(shadowedSurvey, attributeKeysOf(mockResponses));
 
         expect(result.metaDataFields).not.toContain("Url");
         expect(result.hiddenFields).toContain("url");
@@ -1525,7 +1557,7 @@ describe("Response Utils", () => {
           isCaptureIpEnabled: false,
         } as TSurvey;
 
-        const result = extractSurveyDetails(anonymizedSurvey, mockResponses as TResponse[]);
+        const result = extractSurveyDetails(anonymizedSurvey, attributeKeysOf(mockResponses));
 
         for (const kept of ["Country", "Browser", "Os", "Device Type", "Utm Source"]) {
           expect(result.metaDataFields).toContain(kept);
@@ -1534,7 +1566,7 @@ describe("Response Utils", () => {
       });
 
       test("facts the fixed basic columns already carry never become reserved columns", () => {
-        const result = extractSurveyDetails(mockSurvey as TSurvey, mockResponses as TResponse[]);
+        const result = extractSurveyDetails(mockSurvey as TSurvey, attributeKeysOf(mockResponses));
 
         for (const doubled of ["Response Id", "Survey Id", "Finished", "Started At"]) {
           expect(result.metaDataFields).not.toContain(doubled);
@@ -1548,10 +1580,10 @@ describe("Response Utils", () => {
         const withIp = { ...(mockSurvey as TSurvey), isCaptureIpEnabled: true } as TSurvey;
         const withoutIp = { ...(mockSurvey as TSurvey), isCaptureIpEnabled: false } as TSurvey;
 
-        expect(extractSurveyDetails(withIp, mockResponses as TResponse[]).metaDataFields).toContain(
+        expect(extractSurveyDetails(withIp, attributeKeysOf(mockResponses)).metaDataFields).toContain(
           "Ip Address"
         );
-        expect(extractSurveyDetails(withoutIp, mockResponses as TResponse[]).metaDataFields).not.toContain(
+        expect(extractSurveyDetails(withoutIp, attributeKeysOf(mockResponses)).metaDataFields).not.toContain(
           "Ip Address"
         );
       });
@@ -1559,7 +1591,7 @@ describe("Response Utils", () => {
 
     test("should collect contact attributes for link surveys too", () => {
       const linkSurvey = { ...mockSurvey, type: "link" } as TSurvey;
-      const result = extractSurveyDetails(linkSurvey, mockResponses as TResponse[]);
+      const result = extractSurveyDetails(linkSurvey, attributeKeysOf(mockResponses));
       expect(result.userAttributes).toEqual(["email"]);
     });
 
@@ -1586,7 +1618,7 @@ describe("Response Utils", () => {
         // ENG-2412 removed the legacy fallback, so the rows are the whole answer. A survey read
         // through a select that omits `selectSurveyEmbeddedDataLinks` exports no variable or hidden
         // field columns at all — which is why every reader's select has to carry that join.
-        const result = extractSurveyDetails(legacySurvey, mockResponses as TResponse[]);
+        const result = extractSurveyDetails(legacySurvey, attributeKeysOf(mockResponses));
 
         expect(result.variables).toEqual([]);
         expect(result.hiddenFields).toEqual([]);
@@ -1629,7 +1661,7 @@ describe("Response Utils", () => {
           ],
         } as TSurvey;
 
-        const result = extractSurveyDetails(withRows, mockResponses as TResponse[]);
+        const result = extractSurveyDetails(withRows, attributeKeysOf(mockResponses));
 
         expect(result.variables).toEqual(["renamed_tier", "score"]);
         expect(result.hiddenFields).toEqual(["utm_source"]);
@@ -1646,7 +1678,7 @@ describe("Response Utils", () => {
           embeddedFields: [ingestedRow("Campaign", "utm_campaign")],
         } as TSurvey;
 
-        expect(extractSurveyDetails(renamed, mockResponses as TResponse[]).hiddenFields).toEqual([
+        expect(extractSurveyDetails(renamed, attributeKeysOf(mockResponses)).hiddenFields).toEqual([
           "Campaign",
         ]);
       });
@@ -1659,7 +1691,7 @@ describe("Response Utils", () => {
           embeddedFields: [ingestedRow("Channel", "utm_channel"), ingestedRow("Channel", "partner_ref")],
         } as TSurvey;
 
-        expect(extractSurveyDetails(colliding, mockResponses as TResponse[]).hiddenFields).toEqual([
+        expect(extractSurveyDetails(colliding, attributeKeysOf(mockResponses)).hiddenFields).toEqual([
           "Channel",
           "Channel (partner_ref)",
         ]);
@@ -1681,7 +1713,7 @@ describe("Response Utils", () => {
           embeddedFields: [ingestedRow(name, storageKey)],
         } as TSurvey;
 
-        expect(extractSurveyDetails(shadowing, mockResponses as TResponse[]).hiddenFields).toEqual([
+        expect(extractSurveyDetails(shadowing, attributeKeysOf(mockResponses)).hiddenFields).toEqual([
           expected,
         ]);
       });
@@ -1881,7 +1913,7 @@ describe("Response Utils", () => {
 
       // Read the cell rather than `sheet_to_json`, whose rows are ordinary objects and so cannot hold
       // a `__proto__` key either — that would test the assertion helper, not the writer.
-      const sheet = xlsx.read(convertToXlsxBuffer(headers, result), { type: "buffer" });
+      const sheet = xlsx.read(await standardFile("xlsx", headers, result), { type: "buffer" });
       const cells = sheet.Sheets[sheet.SheetNames[0]];
       expect(cells.B1.v).toBe("__proto__");
       expect(cells.B2.v).toBe("kept");

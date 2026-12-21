@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from "vitest";
+import { assert, describe, expect, test, vi } from "vitest";
 import { TSurveyBlock } from "@formbricks/types/surveys/blocks";
 import { TSurveyElement, TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { TSurvey } from "@formbricks/types/surveys/types";
@@ -240,23 +240,19 @@ describe("addBlock", () => {
     const survey = createMockSurvey([]);
     const result = addBlock(mockT, survey, { name: "Block 1" });
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data.blocks).toHaveLength(1);
-      expect(result.data.blocks[0].name).toBe("Block 1");
-      expect(result.data.blocks[0].elements).toEqual([]);
-    }
+    assert.isTrue(result.ok);
+    expect(result.data.blocks).toHaveLength(1);
+    expect(result.data.blocks[0].name).toBe("Block 1");
+    expect(result.data.blocks[0].elements).toEqual([]);
   });
 
   test("should append block to end by default", () => {
     const survey = createMockSurvey([createMockBlock("block-1", "Block 1")]);
     const result = addBlock(mockT, survey, { name: "Block 2" });
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data.blocks).toHaveLength(2);
-      expect(result.data.blocks[1].name).toBe("Block 2");
-    }
+    assert.isTrue(result.ok);
+    expect(result.data.blocks).toHaveLength(2);
+    expect(result.data.blocks[1].name).toBe("Block 2");
   });
 
   test("should insert block at specific index", () => {
@@ -266,32 +262,26 @@ describe("addBlock", () => {
     ]);
     const result = addBlock(mockT, survey, { name: "Block 1.5" }, 1);
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data.blocks).toHaveLength(3);
-      // The inserted block keeps the name it was given; the auto-named ones it displaced resequence.
-      expect(result.data.blocks.map((block) => block.name)).toEqual(["Block 1", "Block 1.5", "Block 3"]);
-    }
+    assert.isTrue(result.ok);
+    expect(result.data.blocks).toHaveLength(3);
+    // The inserted block keeps the name it was given; the auto-named ones it displaced resequence.
+    expect(result.data.blocks.map((block) => block.name)).toEqual(["Block 1", "Block 1.5", "Block 3"]);
   });
 
   test("should return error for invalid index", () => {
     const survey = createMockSurvey([createMockBlock("block-1", "Block 1")]);
     const result = addBlock(mockT, survey, { name: "Invalid" }, 10);
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error.message).toContain("Invalid index");
-    }
+    assert.isFalse(result.ok);
+    expect(result.error.message).toContain("Invalid index");
   });
 
   test("should return error for negative index", () => {
     const survey = createMockSurvey([createMockBlock("block-1", "Block 1")]);
     const result = addBlock(mockT, survey, { name: "Invalid" }, -1);
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error.message).toContain("Invalid index");
-    }
+    assert.isFalse(result.ok);
+    expect(result.error.message).toContain("Invalid index");
   });
 });
 
@@ -300,10 +290,8 @@ describe("updateBlock", () => {
     const survey = createMockSurvey([createMockBlock("block-1", "Old Name")]);
     const result = updateBlock(survey, "block-1", { name: "New Name" });
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data.blocks[0].name).toBe("New Name");
-    }
+    assert.isTrue(result.ok);
+    expect(result.data.blocks[0].name).toBe("New Name");
   });
 
   test("should update multiple block attributes", () => {
@@ -313,31 +301,25 @@ describe("updateBlock", () => {
       buttonLabel: { default: "Next" },
     });
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data.blocks[0].name).toBe("Updated");
-      expect(result.data.blocks[0].buttonLabel).toEqual({ default: "Next" });
-    }
+    assert.isTrue(result.ok);
+    expect(result.data.blocks[0].name).toBe("Updated");
+    expect(result.data.blocks[0].buttonLabel).toEqual({ default: "Next" });
   });
 
   test("should return error when block not found", () => {
     const survey = createMockSurvey([createMockBlock("block-1", "Block 1")]);
     const result = updateBlock(survey, "nonexistent", { name: "Updated" });
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error.message).toContain('Block with ID "nonexistent" not found');
-    }
+    assert.isFalse(result.ok);
+    expect(result.error.message).toContain('Block with ID "nonexistent" not found');
   });
 
   test("should return error when trying to update id", () => {
     const survey = createMockSurvey([createMockBlock("block-1", "Block 1")]);
     const result = updateBlock(survey, "block-1", { id: "new-id" } as Parameters<typeof updateBlock>[2]);
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error.message).toBe("Block ID cannot be updated");
-    }
+    assert.isFalse(result.ok);
+    expect(result.error.message).toBe("Block ID cannot be updated");
   });
 });
 
@@ -349,21 +331,17 @@ describe("deleteBlock", () => {
     ]);
     const result = deleteBlock(survey, "block-1");
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data.blocks).toHaveLength(1);
-      expect(result.data.blocks[0].id).toBe("block-2");
-    }
+    assert.isTrue(result.ok);
+    expect(result.data.blocks).toHaveLength(1);
+    expect(result.data.blocks[0].id).toBe("block-2");
   });
 
   test("should return error when trying to delete the last block", () => {
     const survey = createMockSurvey([createMockBlock("block-1", "Block 1")]);
     const result = deleteBlock(survey, "block-1");
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error.message).toBe("Cannot delete the last block in the survey");
-    }
+    assert.isFalse(result.ok);
+    expect(result.error.message).toBe("Cannot delete the last block in the survey");
   });
 
   test("should return error when block not found", () => {
@@ -373,10 +351,8 @@ describe("deleteBlock", () => {
     ]);
     const result = deleteBlock(survey, "nonexistent");
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error.message).toContain('Block with ID "nonexistent" not found');
-    }
+    assert.isFalse(result.ok);
+    expect(result.error.message).toContain('Block with ID "nonexistent" not found');
   });
 
   test("should handle deleting from empty survey", () => {
@@ -394,17 +370,15 @@ describe("duplicateBlock", () => {
     ]);
     const result = duplicateBlock(survey, "block-1");
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data.blocks).toHaveLength(2);
-      // The copy carries the source's name, then resequences because that name is auto-generated.
-      expect(result.data.blocks[1].name).toBe("Block 2");
-      expect(result.data.blocks[1].id).not.toBe("block-1");
-      expect(result.data.blocks[1].elements[0].id).not.toBe("q1");
-      expect(result.data.blocks[1].elements[1].id).not.toBe("q2");
-      expect(result.data.blocks[1].elements[0].isDraft).toBe(true);
-      expect(result.data.blocks[1].elements[1].isDraft).toBe(true);
-    }
+    assert.isTrue(result.ok);
+    expect(result.data.blocks).toHaveLength(2);
+    // The copy carries the source's name, then resequences because that name is auto-generated.
+    expect(result.data.blocks[1].name).toBe("Block 2");
+    expect(result.data.blocks[1].id).not.toBe("block-1");
+    expect(result.data.blocks[1].elements[0].id).not.toBe("q1");
+    expect(result.data.blocks[1].elements[1].id).not.toBe("q2");
+    expect(result.data.blocks[1].elements[0].isDraft).toBe(true);
+    expect(result.data.blocks[1].elements[1].isDraft).toBe(true);
   });
 
   test("should clear logic when duplicating", () => {
@@ -425,11 +399,9 @@ describe("duplicateBlock", () => {
     const survey = createMockSurvey([blockWithLogic]);
     const result = duplicateBlock(survey, "block-1");
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data.blocks[1].logic).toBeUndefined();
-      expect(result.data.blocks[1].logicFallback).toBeUndefined();
-    }
+    assert.isTrue(result.ok);
+    expect(result.data.blocks[1].logic).toBeUndefined();
+    expect(result.data.blocks[1].logicFallback).toBeUndefined();
   });
 
   test("should insert duplicate after original block", () => {
@@ -440,23 +412,19 @@ describe("duplicateBlock", () => {
     ]);
     const result = duplicateBlock(survey, "block-2");
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data.blocks).toHaveLength(4);
-      expect(result.data.blocks[2].name).toBe("Block 3");
-      expect(result.data.blocks[1].id).toBe("block-2");
-      expect(result.data.blocks[3].id).toBe("block-3");
-    }
+    assert.isTrue(result.ok);
+    expect(result.data.blocks).toHaveLength(4);
+    expect(result.data.blocks[2].name).toBe("Block 3");
+    expect(result.data.blocks[1].id).toBe("block-2");
+    expect(result.data.blocks[3].id).toBe("block-3");
   });
 
   test("should return error when block not found", () => {
     const survey = createMockSurvey([createMockBlock("block-1", "Block 1")]);
     const result = duplicateBlock(survey, "nonexistent");
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error.message).toContain('Block with ID "nonexistent" not found');
-    }
+    assert.isFalse(result.ok);
+    expect(result.error.message).toContain('Block with ID "nonexistent" not found');
   });
 });
 
@@ -469,12 +437,10 @@ describe("moveBlock", () => {
     ]);
     const result = moveBlock(survey, "block-2", "up");
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data.blocks[0].id).toBe("block-2");
-      expect(result.data.blocks[1].id).toBe("block-1");
-      expect(result.data.blocks[2].id).toBe("block-3");
-    }
+    assert.isTrue(result.ok);
+    expect(result.data.blocks[0].id).toBe("block-2");
+    expect(result.data.blocks[1].id).toBe("block-1");
+    expect(result.data.blocks[2].id).toBe("block-3");
   });
 
   test("should move block down", () => {
@@ -485,12 +451,10 @@ describe("moveBlock", () => {
     ]);
     const result = moveBlock(survey, "block-2", "down");
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data.blocks[0].id).toBe("block-1");
-      expect(result.data.blocks[1].id).toBe("block-3");
-      expect(result.data.blocks[2].id).toBe("block-2");
-    }
+    assert.isTrue(result.ok);
+    expect(result.data.blocks[0].id).toBe("block-1");
+    expect(result.data.blocks[1].id).toBe("block-3");
+    expect(result.data.blocks[2].id).toBe("block-2");
   });
 
   test("should not move first block up", () => {
@@ -500,11 +464,9 @@ describe("moveBlock", () => {
     ]);
     const result = moveBlock(survey, "block-1", "up");
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data.blocks[0].id).toBe("block-1");
-      expect(result.data.blocks[1].id).toBe("block-2");
-    }
+    assert.isTrue(result.ok);
+    expect(result.data.blocks[0].id).toBe("block-1");
+    expect(result.data.blocks[1].id).toBe("block-2");
   });
 
   test("should not move last block down", () => {
@@ -514,21 +476,17 @@ describe("moveBlock", () => {
     ]);
     const result = moveBlock(survey, "block-2", "down");
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data.blocks[0].id).toBe("block-1");
-      expect(result.data.blocks[1].id).toBe("block-2");
-    }
+    assert.isTrue(result.ok);
+    expect(result.data.blocks[0].id).toBe("block-1");
+    expect(result.data.blocks[1].id).toBe("block-2");
   });
 
   test("should return error when block not found", () => {
     const survey = createMockSurvey([createMockBlock("block-1", "Block 1")]);
     const result = moveBlock(survey, "nonexistent", "up");
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error.message).toContain('Block with ID "nonexistent" not found');
-    }
+    assert.isFalse(result.ok);
+    expect(result.error.message).toContain('Block with ID "nonexistent" not found');
   });
 });
 
@@ -545,47 +503,39 @@ describe("creator-set block names survive block mutations", () => {
   test("should keep names when a block is added before them", () => {
     const result = addBlock(mockT, surveyWithTitledBlock(), { elements: [createMockElement("q0")] }, 0);
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data.blocks.map((block) => block.name)).toEqual([
-        "Block 1",
-        "Screening",
-        "Block 3",
-        "Feedback",
-      ]);
-    }
+    assert.isTrue(result.ok);
+    expect(result.data.blocks.map((block) => block.name)).toEqual([
+      "Block 1",
+      "Screening",
+      "Block 3",
+      "Feedback",
+    ]);
   });
 
   test("should keep names when a block is deleted", () => {
     const result = deleteBlock(surveyWithTitledBlock(), "block-2");
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data.blocks.map((block) => block.name)).toEqual(["Screening", "Feedback"]);
-    }
+    assert.isTrue(result.ok);
+    expect(result.data.blocks.map((block) => block.name)).toEqual(["Screening", "Feedback"]);
   });
 
   test("should carry the name onto a duplicated block", () => {
     const result = duplicateBlock(surveyWithTitledBlock(), "block-1");
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data.blocks.map((block) => block.name)).toEqual([
-        "Screening",
-        "Screening",
-        "Block 3",
-        "Feedback",
-      ]);
-    }
+    assert.isTrue(result.ok);
+    expect(result.data.blocks.map((block) => block.name)).toEqual([
+      "Screening",
+      "Screening",
+      "Block 3",
+      "Feedback",
+    ]);
   });
 
   test("should keep names when blocks are reordered", () => {
     const result = moveBlock(surveyWithTitledBlock(), "block-3", "up");
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data.blocks.map((block) => block.name)).toEqual(["Screening", "Feedback", "Block 3"]);
-    }
+    assert.isTrue(result.ok);
+    expect(result.data.blocks.map((block) => block.name)).toEqual(["Screening", "Feedback", "Block 3"]);
   });
 });
 
@@ -595,12 +545,10 @@ describe("addElementToBlock", () => {
     const element = createMockElement("q1");
     const result = addElementToBlock(survey, "block-1", element);
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data.blocks[0].elements).toHaveLength(1);
-      expect(result.data.blocks[0].elements[0].id).toBe("q1");
-      expect(result.data.blocks[0].elements[0].isDraft).toBe(true);
-    }
+    assert.isTrue(result.ok);
+    expect(result.data.blocks[0].elements).toHaveLength(1);
+    expect(result.data.blocks[0].elements[0].id).toBe("q1");
+    expect(result.data.blocks[0].elements[0].isDraft).toBe(true);
   });
 
   test("should append element to end by default", () => {
@@ -610,11 +558,9 @@ describe("addElementToBlock", () => {
     const element = createMockElement("q3");
     const result = addElementToBlock(survey, "block-1", element);
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data.blocks[0].elements).toHaveLength(3);
-      expect(result.data.blocks[0].elements[2].id).toBe("q3");
-    }
+    assert.isTrue(result.ok);
+    expect(result.data.blocks[0].elements).toHaveLength(3);
+    expect(result.data.blocks[0].elements[2].id).toBe("q3");
   });
 
   test("should insert element at specific index", () => {
@@ -624,13 +570,11 @@ describe("addElementToBlock", () => {
     const element = createMockElement("q1.5");
     const result = addElementToBlock(survey, "block-1", element, 1);
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data.blocks[0].elements).toHaveLength(3);
-      expect(result.data.blocks[0].elements[1].id).toBe("q1.5");
-      expect(result.data.blocks[0].elements[0].id).toBe("q1");
-      expect(result.data.blocks[0].elements[2].id).toBe("q2");
-    }
+    assert.isTrue(result.ok);
+    expect(result.data.blocks[0].elements).toHaveLength(3);
+    expect(result.data.blocks[0].elements[1].id).toBe("q1.5");
+    expect(result.data.blocks[0].elements[0].id).toBe("q1");
+    expect(result.data.blocks[0].elements[2].id).toBe("q2");
   });
 
   test("should return error for duplicate element ID", () => {
@@ -641,10 +585,8 @@ describe("addElementToBlock", () => {
     const element = createMockElement("q1");
     const result = addElementToBlock(survey, "block-2", element);
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error.message).toContain('Element ID "q1" already exists');
-    }
+    assert.isFalse(result.ok);
+    expect(result.error.message).toContain('Element ID "q1" already exists');
   });
 
   test("should return error when block not found", () => {
@@ -652,10 +594,8 @@ describe("addElementToBlock", () => {
     const element = createMockElement("q1");
     const result = addElementToBlock(survey, "nonexistent", element);
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error.message).toContain('Block with ID "nonexistent" not found');
-    }
+    assert.isFalse(result.ok);
+    expect(result.error.message).toContain('Block with ID "nonexistent" not found');
   });
 
   test("should return error for invalid index", () => {
@@ -663,10 +603,8 @@ describe("addElementToBlock", () => {
     const element = createMockElement("q2");
     const result = addElementToBlock(survey, "block-1", element, 10);
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error.message).toContain("Invalid index");
-    }
+    assert.isFalse(result.ok);
+    expect(result.error.message).toContain("Invalid index");
   });
 });
 
@@ -677,20 +615,16 @@ describe("updateElementInBlock", () => {
       headline: { default: "Updated Question" },
     });
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data.blocks[0].elements[0].headline).toEqual({ default: "Updated Question" });
-    }
+    assert.isTrue(result.ok);
+    expect(result.data.blocks[0].elements[0].headline).toEqual({ default: "Updated Question" });
   });
 
   test("should refuse to change the element ID", () => {
     const survey = createMockSurvey([createMockBlock("block-1", "Block 1", [createMockElement("q1")])]);
     const result = updateElementInBlock(survey, "block-1", "q1", { id: "q2" });
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error.message).toBe("Element ID cannot be updated");
-    }
+    assert.isFalse(result.ok);
+    expect(result.error.message).toBe("Element ID cannot be updated");
   });
 
   test("should accept an update that repeats the element's own ID", () => {
@@ -700,10 +634,8 @@ describe("updateElementInBlock", () => {
       headline: { default: "Same ID" },
     });
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data.blocks[0].elements[0].id).toBe("q1");
-    }
+    assert.isTrue(result.ok);
+    expect(result.data.blocks[0].elements[0].id).toBe("q1");
   });
 
   test("should return error when block not found", () => {
@@ -712,10 +644,8 @@ describe("updateElementInBlock", () => {
       headline: { default: "Updated" },
     });
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error.message).toContain('Block with ID "nonexistent" not found');
-    }
+    assert.isFalse(result.ok);
+    expect(result.error.message).toContain('Block with ID "nonexistent" not found');
   });
 
   test("should return error when element not found", () => {
@@ -724,10 +654,8 @@ describe("updateElementInBlock", () => {
       headline: { default: "Updated" },
     });
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error.message).toContain('Element with ID "nonexistent" not found');
-    }
+    assert.isFalse(result.ok);
+    expect(result.error.message).toContain('Element with ID "nonexistent" not found');
   });
 });
 
@@ -738,31 +666,25 @@ describe("deleteElementFromBlock", () => {
     ]);
     const result = deleteElementFromBlock(survey, "block-1", "q1");
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data.blocks[0].elements).toHaveLength(1);
-      expect(result.data.blocks[0].elements[0].id).toBe("q2");
-    }
+    assert.isTrue(result.ok);
+    expect(result.data.blocks[0].elements).toHaveLength(1);
+    expect(result.data.blocks[0].elements[0].id).toBe("q2");
   });
 
   test("should return error when block not found", () => {
     const survey = createMockSurvey([createMockBlock("block-1", "Block 1", [createMockElement("q1")])]);
     const result = deleteElementFromBlock(survey, "nonexistent", "q1");
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error.message).toContain('Block with ID "nonexistent" not found');
-    }
+    assert.isFalse(result.ok);
+    expect(result.error.message).toContain('Block with ID "nonexistent" not found');
   });
 
   test("should return error when element not found", () => {
     const survey = createMockSurvey([createMockBlock("block-1", "Block 1", [createMockElement("q1")])]);
     const result = deleteElementFromBlock(survey, "block-1", "nonexistent");
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error.message).toContain('Element with ID "nonexistent" not found');
-    }
+    assert.isFalse(result.ok);
+    expect(result.error.message).toContain('Element with ID "nonexistent" not found');
   });
 });
 
@@ -771,13 +693,11 @@ describe("duplicateElementInBlock", () => {
     const survey = createMockSurvey([createMockBlock("block-1", "Block 1", [createMockElement("q1")])]);
     const result = duplicateElementInBlock(survey, "block-1", "q1");
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data.blocks[0].elements).toHaveLength(2);
-      expect(result.data.blocks[0].elements[1].id).not.toBe("q1");
-      expect(result.data.blocks[0].elements[1].isDraft).toBe(true);
-      expect(result.data.blocks[0].elements[1].headline).toEqual({ default: "Test Question" });
-    }
+    assert.isTrue(result.ok);
+    expect(result.data.blocks[0].elements).toHaveLength(2);
+    expect(result.data.blocks[0].elements[1].id).not.toBe("q1");
+    expect(result.data.blocks[0].elements[1].isDraft).toBe(true);
+    expect(result.data.blocks[0].elements[1].headline).toEqual({ default: "Test Question" });
   });
 
   test("should insert duplicate after original element", () => {
@@ -790,33 +710,27 @@ describe("duplicateElementInBlock", () => {
     ]);
     const result = duplicateElementInBlock(survey, "block-1", "q2");
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data.blocks[0].elements).toHaveLength(4);
-      expect(result.data.blocks[0].elements[1].id).toBe("q2");
-      expect(result.data.blocks[0].elements[2].id).not.toBe("q2");
-      expect(result.data.blocks[0].elements[3].id).toBe("q3");
-    }
+    assert.isTrue(result.ok);
+    expect(result.data.blocks[0].elements).toHaveLength(4);
+    expect(result.data.blocks[0].elements[1].id).toBe("q2");
+    expect(result.data.blocks[0].elements[2].id).not.toBe("q2");
+    expect(result.data.blocks[0].elements[3].id).toBe("q3");
   });
 
   test("should return error when block not found", () => {
     const survey = createMockSurvey([createMockBlock("block-1", "Block 1", [createMockElement("q1")])]);
     const result = duplicateElementInBlock(survey, "nonexistent", "q1");
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error.message).toContain('Block with ID "nonexistent" not found');
-    }
+    assert.isFalse(result.ok);
+    expect(result.error.message).toContain('Block with ID "nonexistent" not found');
   });
 
   test("should return error when element not found", () => {
     const survey = createMockSurvey([createMockBlock("block-1", "Block 1", [createMockElement("q1")])]);
     const result = duplicateElementInBlock(survey, "block-1", "nonexistent");
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error.message).toContain('Element with ID "nonexistent" not found');
-    }
+    assert.isFalse(result.ok);
+    expect(result.error.message).toContain('Element with ID "nonexistent" not found');
   });
 });
 
@@ -831,12 +745,10 @@ describe("moveElementInBlock", () => {
     ]);
     const result = moveElementInBlock(survey, "block-1", "q2", "up");
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data.blocks[0].elements[0].id).toBe("q2");
-      expect(result.data.blocks[0].elements[1].id).toBe("q1");
-      expect(result.data.blocks[0].elements[2].id).toBe("q3");
-    }
+    assert.isTrue(result.ok);
+    expect(result.data.blocks[0].elements[0].id).toBe("q2");
+    expect(result.data.blocks[0].elements[1].id).toBe("q1");
+    expect(result.data.blocks[0].elements[2].id).toBe("q3");
   });
 
   test("should move element down", () => {
@@ -849,12 +761,10 @@ describe("moveElementInBlock", () => {
     ]);
     const result = moveElementInBlock(survey, "block-1", "q2", "down");
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data.blocks[0].elements[0].id).toBe("q1");
-      expect(result.data.blocks[0].elements[1].id).toBe("q3");
-      expect(result.data.blocks[0].elements[2].id).toBe("q2");
-    }
+    assert.isTrue(result.ok);
+    expect(result.data.blocks[0].elements[0].id).toBe("q1");
+    expect(result.data.blocks[0].elements[1].id).toBe("q3");
+    expect(result.data.blocks[0].elements[2].id).toBe("q2");
   });
 
   test("should not move first element up", () => {
@@ -863,11 +773,9 @@ describe("moveElementInBlock", () => {
     ]);
     const result = moveElementInBlock(survey, "block-1", "q1", "up");
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data.blocks[0].elements[0].id).toBe("q1");
-      expect(result.data.blocks[0].elements[1].id).toBe("q2");
-    }
+    assert.isTrue(result.ok);
+    expect(result.data.blocks[0].elements[0].id).toBe("q1");
+    expect(result.data.blocks[0].elements[1].id).toBe("q2");
   });
 
   test("should not move last element down", () => {
@@ -876,31 +784,25 @@ describe("moveElementInBlock", () => {
     ]);
     const result = moveElementInBlock(survey, "block-1", "q2", "down");
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data.blocks[0].elements[0].id).toBe("q1");
-      expect(result.data.blocks[0].elements[1].id).toBe("q2");
-    }
+    assert.isTrue(result.ok);
+    expect(result.data.blocks[0].elements[0].id).toBe("q1");
+    expect(result.data.blocks[0].elements[1].id).toBe("q2");
   });
 
   test("should return error when block not found", () => {
     const survey = createMockSurvey([createMockBlock("block-1", "Block 1", [createMockElement("q1")])]);
     const result = moveElementInBlock(survey, "nonexistent", "q1", "up");
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error.message).toContain('Block with ID "nonexistent" not found');
-    }
+    assert.isFalse(result.ok);
+    expect(result.error.message).toContain('Block with ID "nonexistent" not found');
   });
 
   test("should return error when element not found", () => {
     const survey = createMockSurvey([createMockBlock("block-1", "Block 1", [createMockElement("q1")])]);
     const result = moveElementInBlock(survey, "block-1", "nonexistent", "up");
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error.message).toContain('Element with ID "nonexistent" not found');
-    }
+    assert.isFalse(result.ok);
+    expect(result.error.message).toContain('Element with ID "nonexistent" not found');
   });
 });
 

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
 import { createWorkspaceWithContactDirectory } from "@/integration/contact-directory-fixture";
+import { startWhileLocked } from "@/integration/postgres-locks";
 import { resetDb } from "@/integration/reset-db";
 import type { TWorkspaceContactDirectory } from "@/modules/ee/contacts/lib/contact-directory";
 import { createContactsFromCSV } from "@/modules/ee/contacts/lib/contacts-csv-upload";
@@ -75,6 +76,55 @@ describe("a userId directory", () => {
     await setUp("userId");
   });
 
+  test.each(["update", "overwrite"] as const)(
+    "a CSV %s keeps the legacy userId row intact",
+    async (action) => {
+      const userId = "x".repeat(501);
+      const contactId = await seedContact({ userId });
+      const identity = () =>
+        prisma.contactAttribute.findFirstOrThrow({ where: { contactId, attributeKeyId: keyIds.userId } });
+      const before = await identity();
+
+      await importRows([{ userId, email: "new@example.com" }], action);
+
+      expect(await identity()).toEqual(before);
+      expect(await valueOf(contactId, "email")).toBe("new@example.com");
+    }
+  );
+
+  test.each(["update", "overwrite"] as const)(
+    "a CSV %s preserves unchanged legacy notes and caps changes",
+    async (action) => {
+      const userId = "legacy";
+      const notes = "x".repeat(501);
+      const { id } = await prisma.contactAttributeKey.create({
+        data: { key: "notes", name: "Notes", workspaceId, directoryId: directory.id },
+      });
+      keyIds.notes = id;
+      const contactId = await seedContact({ userId, notes });
+      const row = () =>
+        prisma.contactAttribute.findFirstOrThrow({ where: { contactId, attributeKeyId: id } });
+      const original = await row();
+
+      await importRows([{ userId, notes, email: "new@example.com" }], action);
+      expect(await row()).toEqual(original);
+      expect(await valueOf(contactId, "email")).toBe("new@example.com");
+
+      await importRows([{ userId, notes: "y".repeat(501) }], action);
+      expect(await valueOf(contactId, "notes")).toBe("y".repeat(500));
+    }
+  );
+
+  test("refuses a new overlong identity before creating keys or importing earlier rows", async () => {
+    await expect(
+      importRows([{ userId: "first", plan: "paid" }, { userId: "x".repeat(501) }])
+    ).rejects.toThrow("userId must be at most 500 characters (record 2)");
+    expect(await holdersOf("userId", "first")).toEqual([]);
+    expect(
+      await prisma.contactAttributeKey.count({ where: { directoryId: directory.id, key: "plan" } })
+    ).toBe(0);
+  });
+
   test("a new row keeps its userId but not an email another contact holds", async () => {
     const ann = await seedContact({ userId: "ann", email: "ann@example.com" });
 
@@ -138,6 +188,40 @@ describe("a userId directory", () => {
 describe("an email directory", () => {
   beforeEach(async () => {
     await setUp("email");
+  });
+
+  test.each(["update", "overwrite"] as const)(
+    "a CSV %s rechecks a legacy userId changed after preflight",
+    async (action) => {
+      const email = "legacy@example.com";
+      const userId = "u".repeat(501);
+      const contactId = await seedContact({ email, userId });
+
+      await expect(
+        startWhileLocked(
+          async (tx) => {
+            await tx.$queryRaw`SELECT "id" FROM "Contact" WHERE "id" = ${contactId} FOR NO KEY UPDATE`;
+            await tx.contactAttribute.updateMany({
+              where: { contactId, attributeKeyId: keyIds.userId },
+              data: { value: "short" },
+            });
+          },
+          () => importRows([{ email, userId }], action)
+        )
+      ).rejects.toThrow("userId must be at most 500 characters (record 1)");
+      expect(await valueOf(contactId, "userId")).toBe("short");
+    }
+  );
+
+  test("refuses a changed overlong userId even when its first 500 characters match", async () => {
+    const email = "legacy@example.com";
+    const userId = "x".repeat(500);
+    const id = await seedContact({ email, userId });
+
+    await expect(importRows([{ email, UserId: userId + "y" }], "overwrite")).rejects.toThrow(
+      "userId must be at most 500 characters (record 1)"
+    );
+    expect(await valueOf(id, "userId")).toBe(userId);
   });
 
   // The email picks the contact here, so it never clashes; a userId still belongs to one contact.

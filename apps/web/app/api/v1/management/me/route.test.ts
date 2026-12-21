@@ -54,7 +54,12 @@ const keyRow = (lookupHash: string | null) => ({
 const sendKey = (key: string) =>
   vi.mocked(headers).mockResolvedValue({ get: (n: string) => (n === "x-api-key" ? key : null) } as never);
 
-const meRequest = () => new NextRequest("http://localhost/api/v1/management/me", { method: "GET" });
+// The route reads the key through `headers()`; Envoy, and the app's mirror of it, read the request's own header.
+const meRequest = () =>
+  new NextRequest("http://localhost/api/v1/management/me", {
+    method: "GET",
+    headers: { "x-api-key": "fbk_test" },
+  });
 
 describe("GET /api/v1/management/me with a v2 (fbk_) API key", () => {
   beforeEach(() => {

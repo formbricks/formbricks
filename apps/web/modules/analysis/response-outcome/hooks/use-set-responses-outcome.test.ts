@@ -60,9 +60,11 @@ describe("useSetResponsesOutcome", () => {
   });
 
   test("many responses go through the batch route, 100 per call", async () => {
-    client.setResponsesOutcomeBatch.mockImplementation(async (_ws: string, ids: string[]) => ({
-      updated: ids.length,
-    }));
+    client.setResponsesOutcomeBatch.mockImplementation((_ws: string, ids: string[]) =>
+      Promise.resolve({
+        updated: ids.length,
+      })
+    );
     const ids = Array.from({ length: 150 }, (_, index) => `r${index}`);
     const { result } = renderHook(() => useSetResponsesOutcome({ workspaceId: "ws", applyOutcomes }), {
       wrapper,

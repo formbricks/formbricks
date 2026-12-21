@@ -1288,9 +1288,8 @@ async function main(): Promise<void> {
 
   await seedInvites();
 
-  // No tag fixtures: every /api/v3/tags operation is `auth: "session"`, so an API key is rejected
-  // with a documented 401 before a handler ever looks for a row. Seeding them would read as coverage
-  // that does not exist. Add them here if tags ever accept an API key.
+  // No tag fixtures: tags are managed through the session-only `/api/internal/tags` routes, which the
+  // v3 spec does not document and the contract run never calls (ENG-2533).
 
   const workflowRun = await prisma.workflowRun.findFirst({
     where: { workspaceId: SEED_IDS.WORKSPACE },

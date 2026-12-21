@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { mockDeep } from "vitest-mock-extended";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
 import { DatabaseError, UnknownError, ValidationError } from "@formbricks/types/errors";
+import type { TOrganizationRole } from "@formbricks/types/memberships";
 import { reconcileOrganizationMembership } from "@/lib/authzed/organization-membership";
 import { reconcileTeamWorkspaceRelationships } from "@/lib/authzed/team-workspace";
 import { lockUserActiveState } from "@/lib/user/reactivation";
@@ -148,54 +150,59 @@ describe("deleteMembership", () => {
       finishedAt
     );
   });
+
+  const removeWithRoles = async (
+    removedRole: TOrganizationRole,
+    remainingRoles: readonly TOrganizationRole[]
+  ) => {
+    vi.mocked(prisma.teamUser.findMany).mockResolvedValue([]);
+    vi.mocked(prisma.membership.findUnique).mockResolvedValue({ ...mockMember, role: removedRole });
+    vi.mocked(prisma.membership.findMany, { partial: true, deep: true }).mockResolvedValue(
+      remainingRoles.map((role) => ({ role }))
+    );
+    const grantAudits = [{ action: "deleted" as const, before: { id: "grant-1" }, after: null }];
+    vi.mocked(revokeAllUserOAuthGrants, { partial: true, deep: true }).mockResolvedValue({ grantAudits });
+
+    await deleteMembership(userId, organizationId, ACTOR_ID);
+
+    // Decided under the user's row lock, so a removal from another organization at the same moment has
+    // committed by then (proven in dashboard-viewer-oauth.integration.test.ts).
+    expect(lockUserActiveState).toHaveBeenCalledWith(prisma, userId);
+    return grantAudits;
+  };
+
+  const expectRemainingRolesReadUnderLock = () => {
+    expect(lockUserActiveState).toHaveBeenCalledBefore(vi.mocked(prisma.membership.findMany));
+    expect(prisma.membership.findMany).toHaveBeenCalledWith({
+      where: { userId, organizationId: { not: organizationId } },
+      select: { role: true },
+    });
+  };
+
+  test("revokes OAuth grants before deleting the last non-viewer membership when viewers remain (S13)", async () => {
+    const grantAudits = await removeWithRoles("member", ["dashboard_viewer"]);
+    expectRemainingRolesReadUnderLock();
+    expect(revokeAllUserOAuthGrants).toHaveBeenCalledWith(prisma, userId);
+    expect(revokeAllUserOAuthGrants).toHaveBeenCalledBefore(vi.mocked(prisma.membership.delete));
+    expect(finishRevokedMcpGrants).toHaveBeenCalledWith(grantAudits, { actorUserId: ACTOR_ID });
+  });
+
   test.each([
-    ["the last non-viewer membership goes and only viewer ones remain", "member", ["dashboard_viewer"], true],
-    ["another non-viewer membership remains", "member", ["dashboard_viewer", "owner"], false],
-    ["no membership remains", "member", [], false],
-    ["the removed membership was itself a viewer one", "dashboard_viewer", ["dashboard_viewer"], false],
-  ] as const)(
-    "revokes the user's OAuth grants in the transaction only when %s (S13)",
-    async (_label, removedRole, remainingRoles, revokes) => {
-      vi.mocked(prisma.teamUser.findMany).mockResolvedValue([]);
-      vi.mocked(prisma.membership.findUnique).mockResolvedValue({
-        role: removedRole,
-        user: { isActive: true },
-      } as never);
-      vi.mocked(prisma.membership.findMany).mockResolvedValue(
-        remainingRoles.map((role) => ({ role })) as never
-      );
-      const grantAudits = [{ action: "deleted", before: { id: "grant-1" }, after: null }];
-      vi.mocked(revokeAllUserOAuthGrants).mockResolvedValue({ grantAudits } as never);
+    ["another non-viewer membership remains", ["dashboard_viewer", "owner"]],
+    ["no membership remains", []],
+  ] as const)("keeps OAuth grants when %s (S13)", async (_label, remainingRoles) => {
+    await removeWithRoles("member", remainingRoles);
+    expectRemainingRolesReadUnderLock();
+    expect(revokeAllUserOAuthGrants).not.toHaveBeenCalled();
+    expect(finishRevokedMcpGrants).toHaveBeenCalledWith([], { actorUserId: ACTOR_ID });
+  });
 
-      await deleteMembership(userId, organizationId, ACTOR_ID);
+  test("keeps OAuth grants when the removed membership was a Dashboard viewer (S13)", async () => {
+    await removeWithRoles("dashboard_viewer", ["dashboard_viewer"]);
+    expect(revokeAllUserOAuthGrants).not.toHaveBeenCalled();
+    expect(finishRevokedMcpGrants).toHaveBeenCalledWith([], { actorUserId: ACTOR_ID });
+  });
 
-      // Decided under the user's row lock, so a removal from another organization at the same moment has
-      // committed by then (proven in dashboard-viewer-oauth.integration.test.ts).
-      expect(lockUserActiveState).toHaveBeenCalledWith(prisma, userId);
-      if (removedRole !== "dashboard_viewer") {
-        expect(vi.mocked(lockUserActiveState).mock.invocationCallOrder[0]).toBeLessThan(
-          vi.mocked(prisma.membership.findMany).mock.invocationCallOrder[0]
-        );
-      }
-
-      if (revokes) {
-        // After the commit, as the user who removed the member.
-        expect(finishRevokedMcpGrants).toHaveBeenCalledWith(grantAudits, { actorUserId: ACTOR_ID });
-        expect(prisma.membership.findMany).toHaveBeenCalledWith({
-          where: { userId, organizationId: { not: organizationId } },
-          select: { role: true },
-        });
-        expect(revokeAllUserOAuthGrants).toHaveBeenCalledWith(prisma, userId);
-        // Before the membership goes, so the grants' audit entries are filed under this organization too.
-        expect(vi.mocked(revokeAllUserOAuthGrants).mock.invocationCallOrder[0]).toBeLessThan(
-          vi.mocked(prisma.membership.delete).mock.invocationCallOrder[0]
-        );
-      } else {
-        expect(revokeAllUserOAuthGrants).not.toHaveBeenCalled();
-        expect(finishRevokedMcpGrants).toHaveBeenCalledWith([], { actorUserId: ACTOR_ID });
-      }
-    }
-  );
   test("audits only the grants the attempt that commits ended, when an earlier attempt is retried", async () => {
     const conflict = new Prisma.PrismaClientKnownRequestError("deadlock", {
       code: PrismaErrorType.TransactionConflict,
@@ -288,7 +295,7 @@ describe("deleteMembership", () => {
 
     test("refuses to delete the only active owner, reading the count inside the transaction", async () => {
       // A transaction client of its own, so a guard read outside the transaction would miss these.
-      const tx = {
+      const tx = mockDeep<Prisma.TransactionClient>({
         membership: {
           findUnique: vi.fn().mockResolvedValue(owner(true)),
           count: vi.fn().mockResolvedValue(1),
@@ -297,10 +304,8 @@ describe("deleteMembership", () => {
         teamUser: { findMany: vi.fn(), deleteMany: vi.fn() },
         invite: { updateMany: vi.fn() },
         $queryRaw: vi.fn(),
-      };
-      vi.mocked(prisma.$transaction).mockImplementation(async (transaction) =>
-        (transaction as (client: unknown) => unknown)(tx)
-      );
+      });
+      vi.mocked(prisma.$transaction).mockImplementation((transaction) => transaction(tx));
 
       await expect(deleteMembership(userId, organizationId, ACTOR_ID)).rejects.toThrow(ValidationError);
 

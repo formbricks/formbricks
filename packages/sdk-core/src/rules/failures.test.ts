@@ -259,6 +259,65 @@ describe("setup failures (ENG-7620 #4)", () => {
     expect(harness.events("formbricks_setup_successful")).toEqual([]);
   });
 
+  test.each([400, 404])(
+    "a refresh of saved state answered %i is final: asked once, never by the 60 s check",
+    async (status) => {
+      const harness = await createHarness();
+      const times: number[] = [];
+      const begin = Date.now();
+      harness.route(isEnvironmentRequest, () => {
+        times.push(Date.now() - begin);
+        return { status, body: "{}" };
+      });
+      harness.start({
+        saved: makeSavedData({ workspace: makeWorkspaceState({ expiresAt: inMinutes(-1) }) }),
+      });
+
+      expect(await harness.run("setup", SETUP, 60_000)).toMatchObject({ error: { code: "network_error" } });
+      await harness.advance(125_000);
+
+      expect(times).toEqual([0]);
+      expect(harness.events("formbricks_setup_successful")).toEqual([]);
+    }
+  );
+
+  test.each([
+    ["a 503", { status: 503, body: "{}" }],
+    ["a 408", { status: 408, body: "{}" }],
+    ["a 429", { status: 429, body: "{}" }],
+  ] as const)(
+    "a refresh of saved state answered with %s is still tried again by the 60 s check",
+    async (_, reply) => {
+      const harness = await createHarness();
+      harness.route(isEnvironmentRequest, () => reply);
+      harness.start({
+        saved: makeSavedData({ workspace: makeWorkspaceState({ expiresAt: inMinutes(-1) }) }),
+      });
+      await harness.run("setup", SETUP, 60_000);
+
+      harness.route(isEnvironmentRequest, () => OK);
+      await harness.advance(60_000);
+
+      expect(harness.events("formbricks_setup_successful")).toEqual([{ workspaceId: WORKSPACE_ID }]);
+    }
+  );
+
+  test.each([400, 404])("the 60 s check stops once a retry is answered %i", async (status) => {
+    const harness = await createHarness();
+    harness.route(isEnvironmentRequest, () => "network");
+    harness.start({ saved: makeSavedData({ workspace: makeWorkspaceState({ expiresAt: inMinutes(-1) }) }) });
+    await harness.run("setup", SETUP, 60_000);
+
+    harness.route(isEnvironmentRequest, () => ({ status, body: "{}" }));
+    await harness.advance(60_000);
+    const requestCount = harness.requests().length;
+    harness.route(isEnvironmentRequest, () => OK);
+    await harness.advance(120_000);
+
+    expect(harness.requests()).toHaveLength(requestCount);
+    expect(harness.events("formbricks_setup_successful")).toEqual([]);
+  });
+
   test("a setup while the 60 s check's refresh is out completes once: the check it replaced stays quiet", async () => {
     const harness = await createHarness();
     harness.route(isEnvironmentRequest, () => "network");

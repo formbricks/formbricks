@@ -178,19 +178,21 @@ describe("reconcileResponseOutcomes", () => {
     responses = new Map();
     listPages = [];
 
-    vi.mocked(listFeedbackRecords).mockImplementation(async () => hubOk({ data: listPages.shift() ?? [] }));
+    vi.mocked(listFeedbackRecords).mockImplementation(() =>
+      Promise.resolve(hubOk({ data: listPages.shift() ?? [] }))
+    );
     vi.mocked(deleteFeedbackRecord).mockResolvedValue(hubOk({ deleted: true }));
     vi.mocked(updateFeedbackRecord).mockResolvedValue(hubOk({ id: "existing" }));
-    vi.mocked(createFeedbackRecordsBatch).mockImplementation(async (inputs: unknown[]) => ({
-      results: inputs.map(() => hubOk({ id: "created" })),
-    }));
-    vi.mocked(getSurvey).mockImplementation(async () => survey() as never);
-    vi.mocked(getFeedbackSourcesBySurveyId).mockImplementation(async () => [source()] as never);
-    vi.mocked(prisma.response.findMany).mockImplementation((async (args: {
-      where: { id: { in: string[] } };
-    }) =>
-      args.where.id.in.flatMap((id) =>
-        responses.has(id) ? [dbRow(responses.get(id) as TRow)] : []
+    vi.mocked(createFeedbackRecordsBatch).mockImplementation((inputs: unknown[]) =>
+      Promise.resolve({
+        results: inputs.map(() => hubOk({ id: "created" })),
+      })
+    );
+    vi.mocked(getSurvey).mockResolvedValue(survey() as never);
+    vi.mocked(getFeedbackSourcesBySurveyId).mockResolvedValue([source()] as never);
+    vi.mocked(prisma.response.findMany).mockImplementation(((args: { where: { id: { in: string[] } } }) =>
+      Promise.resolve(
+        args.where.id.in.flatMap((id) => (responses.has(id) ? [dbRow(responses.get(id) as TRow)] : []))
       )) as never);
   });
 
@@ -289,10 +291,12 @@ describe("reconcileResponseOutcomes", () => {
 
     test("a record that is still there (a cleanup that had not run) is corrected in place, in order: create, look up, update", async () => {
       addResponse("r1");
-      vi.mocked(createFeedbackRecordsBatch).mockImplementation(async (inputs: unknown[]) => ({
-        results: inputs.map(() => hubError(409, "conflict")),
-      }));
-      vi.mocked(listFeedbackRecords).mockImplementation(async () => hubOk({ data: [{ id: "existing" }] }));
+      vi.mocked(createFeedbackRecordsBatch).mockImplementation((inputs: unknown[]) =>
+        Promise.resolve({
+          results: inputs.map(() => hubError(409, "conflict")),
+        })
+      );
+      vi.mocked(listFeedbackRecords).mockResolvedValue(hubOk({ data: [{ id: "existing" }] }));
 
       const results = await run(outcomeRow("r1"));
 
@@ -306,9 +310,11 @@ describe("reconcileResponseOutcomes", () => {
 
     test("a create refused with tenant_write_conflict (a purge is running) is a retryable failure, not a duplicate and not an error", async () => {
       addResponse("r1");
-      vi.mocked(createFeedbackRecordsBatch).mockImplementation(async (inputs: unknown[]) => ({
-        results: inputs.map(() => hubError(409, "tenant_write_conflict")),
-      }));
+      vi.mocked(createFeedbackRecordsBatch).mockImplementation((inputs: unknown[]) =>
+        Promise.resolve({
+          results: inputs.map(() => hubError(409, "tenant_write_conflict")),
+        })
+      );
 
       const results = await run(outcomeRow("r1"));
 
@@ -324,14 +330,14 @@ describe("reconcileResponseOutcomes", () => {
         "a survey that is not workspace-visible",
         () => {
           addResponse("r1");
-          vi.mocked(getSurvey).mockImplementation(async () => survey({ visibility: "restricted" }) as never);
+          vi.mocked(getSurvey).mockResolvedValue(survey({ visibility: "restricted" }) as never);
         },
       ],
       [
         "a survey with no active feedback source",
         () => {
           addResponse("r1");
-          vi.mocked(getFeedbackSourcesBySurveyId).mockImplementation(async () => []);
+          vi.mocked(getFeedbackSourcesBySurveyId).mockResolvedValue([]);
         },
       ],
     ])("publishes nothing for %s", async (_name, arrange) => {
@@ -376,9 +382,9 @@ describe("reconcileResponseOutcomes", () => {
       addResponse("r1", { outcome: "lowQuality" });
       listsNext([hubRecord("h1", "r1")]);
       // The first Hub delete is where the reviewer restores.
-      vi.mocked(deleteFeedbackRecord).mockImplementationOnce(async () => {
+      vi.mocked(deleteFeedbackRecord).mockImplementationOnce(() => {
         setOutcome("r1", null);
-        return hubOk({ deleted: true });
+        return Promise.resolve(hubOk({ deleted: true }));
       });
 
       const results = await run(outcomeRow("r1"));
@@ -390,9 +396,9 @@ describe("reconcileResponseOutcomes", () => {
 
     test("a mark that lands while the records are being rebuilt ends with them removed", async () => {
       addResponse("r1");
-      vi.mocked(createFeedbackRecordsBatch).mockImplementationOnce(async (inputs: unknown[]) => {
+      vi.mocked(createFeedbackRecordsBatch).mockImplementationOnce((inputs: unknown[]) => {
         setOutcome("r1", "lowQuality");
-        return { results: inputs.map(() => hubOk({ id: "created" })) };
+        return Promise.resolve({ results: inputs.map(() => hubOk({ id: "created" })) });
       });
       listsNext([hubRecord("h1", "r1"), hubRecord("h2", "r1", "el-nps")]);
 
@@ -405,13 +411,13 @@ describe("reconcileResponseOutcomes", () => {
       addResponse("r1", { outcome: "lowQuality" });
       // The reviewer is faster than every pass: each Hub call flips the outcome.
       const flip = () => setOutcome("r1", responses.get("r1")?.outcome ? null : "lowQuality");
-      vi.mocked(listFeedbackRecords).mockImplementation(async () => {
+      vi.mocked(listFeedbackRecords).mockImplementation(() => {
         flip();
-        return hubOk({ data: [] });
+        return Promise.resolve(hubOk({ data: [] }));
       });
-      vi.mocked(createFeedbackRecordsBatch).mockImplementation(async (inputs: unknown[]) => {
+      vi.mocked(createFeedbackRecordsBatch).mockImplementation((inputs: unknown[]) => {
         flip();
-        return { results: inputs.map(() => hubOk({ id: "created" })) };
+        return Promise.resolve({ results: inputs.map(() => hubOk({ id: "created" })) });
       });
 
       const results = await run(outcomeRow("r1"));
@@ -449,9 +455,11 @@ describe("reconcileResponseOutcomes", () => {
 
     test("a restore's rebuild fails softly and a later run completes it", async () => {
       addResponse("r1");
-      vi.mocked(createFeedbackRecordsBatch).mockImplementationOnce(async (inputs: unknown[]) => ({
-        results: inputs.map(() => hubError(503)),
-      }));
+      vi.mocked(createFeedbackRecordsBatch).mockImplementationOnce((inputs: unknown[]) =>
+        Promise.resolve({
+          results: inputs.map(() => hubError(503)),
+        })
+      );
 
       const down = await run(outcomeRow("r1"));
 
@@ -469,13 +477,15 @@ describe("reconcileResponseOutcomes", () => {
       for (const id of ids) addResponse(id, { outcome: "lowQuality" });
       // The Hub's side of 200 records, which the job pages through: 100, 100, then nothing.
       const held = ids.flatMap((id) => [hubRecord(`${id}-a`, id), hubRecord(`${id}-b`, id, "el-nps")]);
-      vi.mocked(listFeedbackRecords).mockImplementation(async () => hubOk({ data: held.slice(0, 100) }));
-      vi.mocked(deleteFeedbackRecord).mockImplementation(async (id: string) => {
+      vi.mocked(listFeedbackRecords).mockImplementation(() =>
+        Promise.resolve(hubOk({ data: held.slice(0, 100) }))
+      );
+      vi.mocked(deleteFeedbackRecord).mockImplementation((id: string) => {
         held.splice(
           held.findIndex((record) => record.id === id),
           1
         );
-        return hubOk({ deleted: true });
+        return Promise.resolve(hubOk({ deleted: true }));
       });
 
       const results = await reconcileResponseOutcomes(

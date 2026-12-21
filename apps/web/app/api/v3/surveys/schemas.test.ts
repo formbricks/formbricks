@@ -363,12 +363,15 @@ describe("ZV3CreateSurveyBody", () => {
     );
   });
 
-  test.each(["https://formbricks.com/docs", "http://localhost:3000/docs", "mailto:support@example.com"])(
-    "accepts a cta buttonUrl with the safe scheme %j",
-    (buttonUrl) => {
-      expect(ZV3CreateSurveyBody.safeParse(ctaCreateBody(buttonUrl)).success).toBe(true);
-    }
-  );
+  test.each([
+    "https://formbricks.com/docs",
+    "http://example.com/docs",
+    "http://localhost:3000/docs",
+    "mailto:support@example.com",
+    "tel:+123456789",
+  ])("accepts a cta buttonUrl with the safe scheme %j", (buttonUrl) => {
+    expect(ZV3CreateSurveyBody.safeParse(ctaCreateBody(buttonUrl)).success).toBe(true);
+  });
 
   test("rejects choice fields that do not belong to the selected element type", () => {
     const result = ZV3CreateSurveyBody.safeParse({

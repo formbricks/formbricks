@@ -126,3 +126,25 @@ describe("blank values", () => {
     expect(plan.outcomes).toEqual([{ status: "created", contactId: expect.any(String) }]);
   });
 });
+
+// ENG-1744: a value is stored cut to 500 characters. One stored before the cap, sent back as it is, is left
+// alone rather than rewritten truncated; a changed one is stored truncated.
+describe("values past the 500-character cap", () => {
+  const long = "l".repeat(600);
+  const stored = contact("c-long", { email: "l@x.io", plan: long });
+  const writesFor = (plan: string) =>
+    attributeWritesOf(
+      planRows([row({ email: "l@x.io", plan })], "email", new Map([["l@x.io", [stored]]]), new Set(), types),
+      keyIds,
+      types
+    );
+
+  test("leaves an overlong value stored before the cap, sent back unchanged", () => {
+    expect(writesFor(long).rows).toEqual([]);
+  });
+
+  test("stores a changed overlong value truncated to 500 characters", () => {
+    const changed = "m".repeat(600);
+    expect(writesFor(changed).rows).toEqual([expect.objectContaining({ value: "m".repeat(500) })]);
+  });
+});

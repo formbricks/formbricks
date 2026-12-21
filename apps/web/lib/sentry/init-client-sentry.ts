@@ -1,4 +1,5 @@
 import * as Sentry from "@sentry/nextjs";
+import { isChromeIosLinkSurveyStackOverflow } from "@/lib/sentry/chrome-ios-stack-overflow-noise";
 import {
   SENTRY_CLIENT_RUNTIME_CONFIG_KEY,
   type TSentryClientRuntimeConfig,
@@ -59,6 +60,9 @@ const initSentry = (config: TSentryClientRuntimeConfig) => {
 
     // No tracing while Sentry doesn't update to telemetry 2.0.0 - https://github.com/getsentry/sentry-javascript/issues/15737
     tracesSampleRate: 0,
+    // Sentry compares URLs using location.href. In the sandboxed website preview the document
+    // has an opaque origin, so its trace headers would force a CORS preflight on the renderer GET.
+    ...(window.origin === "null" && { tracePropagationTargets: [] }),
 
     // Setting this option to true will print useful information to the console while you're setting up Sentry.
     debug: false,
@@ -79,6 +83,10 @@ const initSentry = (config: TSentryClientRuntimeConfig) => {
 
       // @ts-expect-error -- `digest` is attached by Next.js, not part of the Error type
       if (error?.digest === "NEXT_NOT_FOUND") {
+        return null;
+      }
+
+      if (isChromeIosLinkSurveyStackOverflow(event)) {
         return null;
       }
 
