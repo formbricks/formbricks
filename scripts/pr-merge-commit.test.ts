@@ -56,10 +56,14 @@ describe("the PR workflow checks one commit", () => {
   });
 });
 
+// The step reads its file lists with `mapfile -d`, which needs Bash 4.4. CI has it; stock macOS ships 3.2.
+const hasMapfileDelimiter = spawnSync("bash", ["-c", "mapfile -d '' files < /dev/null"]).status === 0;
+
 describe("the migration lint step", () => {
   const migration = (name: string) => `packages/database/migration/${name}/migration.sql`;
 
-  test("lints the PR's own migrations, not those its base branch gained since the PR was updated", () => {
+  test("lints the PR's own migrations, not those its base branch gained since the PR was updated", (context) => {
+    context.skip(!hasMapfileDelimiter && !process.env.CI, "needs Bash 4.4 or newer on the PATH");
     const { directory, env, command } = fixture();
     // Undo the fixture's narrow PATH for git, and record what would be linted.
     const path = `${env.PATH}:${process.env.PATH}`;
