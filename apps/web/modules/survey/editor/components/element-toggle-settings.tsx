@@ -132,6 +132,9 @@ export const FileUploadSettings = ({
                     value={element.maxSizeInMB}
                     onChange={(e) => {
                       const parsedValue = Number.parseInt(e.target.value, 10);
+                      if (Number.isNaN(parsedValue)) {
+                        return;
+                      }
 
                       if (isFormbricksCloud && parsedValue > maxSizeInMBLimit) {
                         toast.error(
