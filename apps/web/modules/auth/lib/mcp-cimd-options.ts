@@ -150,7 +150,8 @@ export const createMcpCimdPlugin = (
           matcher: (ctx) =>
             ctx.path === "/oauth2/authorize" &&
             !(ctx.request && new URL(ctx.request.url).pathname.endsWith("/oauth2/consent")),
-          handler: createAuthMiddleware((ctx) => {
+          // createAuthMiddleware types the handler as returning a Promise, so it stays async with no await (S7503).
+          handler: createAuthMiddleware(async (ctx) /* NOSONAR */ => {
             const context: Record<string, unknown> = {};
             for (const [source, params] of [
               ["query", ctx.query],
