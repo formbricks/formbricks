@@ -999,10 +999,22 @@ END {
   mv "$tmp_file" "$compose_file"
 }
 
-# An optional variable must be absent when blank. The startup validator rejects empty credentials.
-print_smtp_setting() {
-  if [[ -n "$2" ]]; then
-    printf '    %s: %s\n' "$1" "$(serialize_dotenv_value "$2")"
+# Current templates lack SMTP placeholders. Empty credentials fail startup validation.
+write_smtp_settings() {
+  local LC_ALL=C key scalar settings=""
+  for key in mail_from mail_from_name smtp_host smtp_port smtp_user smtp_password smtp_authenticated smtp_secure_enabled; do
+    [[ -n ${!key} ]] || continue
+    scalar=$(serialize_dotenv_value "${!key}") || return 1
+    settings+="    ${key^^}: $scalar"$'\n'
+  done
+
+  if [[ -n $smtp_password ]]; then
+    chmod 600 docker-compose.yml || return 1
+  fi
+  sed -i '/^  environment: &app-environment$/r /dev/stdin' docker-compose.yml <<<"$settings" || return 1
+  if ! grep -q '^    MAIL_FROM:' docker-compose.yml; then
+    echo "❌ Could not configure email in docker-compose.yml." >&2
+    return 1
   fi
 }
 
@@ -1252,11 +1264,6 @@ EOT
   read -p "📧 Do you want to set up the email service? You will need SMTP credentials for the same! [y/N]" email_service
   email_service=$(echo "$email_service" | tr '[:upper:]' '[:lower:]')
 
-  # Set default value for email service setup
-  if [[ -z $email_service ]]; then
-    email_service="n"
-  fi
-
   if [[ $email_service == "y" ]]; then
     echo "Please provide the following email service details: "
 
@@ -1285,13 +1292,6 @@ EOT
 
   else
     mail_from=""
-    mail_from_name=""
-    smtp_host=""
-    smtp_port=""
-    smtp_user=""
-    smtp_password=""
-    smtp_authenticated=1
-    smtp_secure_enabled=0
   fi
 
   # Prompt for file upload setup
@@ -1706,24 +1706,7 @@ EOF
   fi
 
   if [[ -n $mail_from ]]; then
-    # The earlier Compose rewrites replace the file. Restrict the final file before adding credentials.
-    chmod 600 docker-compose.yml
-    # Stable templates no longer have per-key SMTP placeholders. Insert the supplied settings
-    # into the shared app environment so migrations and the server see the same values.
-    {
-      print_smtp_setting MAIL_FROM "$mail_from"
-      print_smtp_setting MAIL_FROM_NAME "$mail_from_name"
-      print_smtp_setting SMTP_HOST "$smtp_host"
-      print_smtp_setting SMTP_PORT "$smtp_port"
-      print_smtp_setting SMTP_USER "$smtp_user"
-      print_smtp_setting SMTP_PASSWORD "$smtp_password"
-      print_smtp_setting SMTP_AUTHENTICATED "$smtp_authenticated"
-      print_smtp_setting SMTP_SECURE_ENABLED "$smtp_secure_enabled"
-    } | sed -i '/^  environment: &app-environment$/r /dev/stdin' docker-compose.yml
-    if ! grep -q '^    MAIL_FROM:' docker-compose.yml; then
-      echo "❌ Could not configure email in docker-compose.yml." >&2
-      exit 1
-    fi
+    write_smtp_settings
   fi
 
   # Runs through the Docker command preflight chose: the docker group added above only applies to new logins.

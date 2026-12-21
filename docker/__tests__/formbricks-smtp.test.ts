@@ -18,9 +18,11 @@ afterEach(removeTempDirs);
 
 const template = readFileSync(dockerComposeTemplatePath, "utf8");
 // The installer downloads stable, which can still carry the commented settings from older releases.
+const appEnvironment = "  environment: &app-environment";
 const withPlaceholders = template.replace(
-  "    # Note 21.",
-  `    # MAIL_FROM:
+  appEnvironment,
+  `${appEnvironment}
+    # MAIL_FROM:
     # MAIL_FROM_NAME:
     # SMTP_HOST:
     # SMTP_PORT:
@@ -30,7 +32,10 @@ const withPlaceholders = template.replace(
     # SMTP_SECURE_ENABLED:`
 );
 
-const installWithEmail = (compose: string, answers: string[]) => {
+const installWithEmail = (
+  compose: string,
+  { user = "", password = "", authenticated = "0", secure = "" } = {}
+) => {
   const cwd = createTempDir();
   writeFileSync(join(cwd, "template.yml"), compose);
   // Use local downloads and leave the host and daemon alone. Render the finished file with real Compose.
@@ -50,7 +55,22 @@ const installWithEmail = (compose: string, answers: string[]) => {
   execFileSync("bash", ["-c", install, "bash", formbricksScriptPath], {
     cwd,
     env: getDockerComposeProcessEnv(),
-    input: ["surveys.example.test", "n", "n", "y", ...answers, "n", ""].join("\n"),
+    input: [
+      "surveys.example.test",
+      "n",
+      "n",
+      "y",
+      "sender@example.test",
+      "",
+      "relay.example.test",
+      "25",
+      user,
+      password,
+      authenticated,
+      secure,
+      "n",
+      "",
+    ].join("\n"),
   });
 
   const file = join(cwd, "formbricks", "docker-compose.yml");
@@ -66,16 +86,8 @@ test.each([
 ])(
   "keeps the unauthenticated relay and omits blank SMTP settings with the %s",
   (_, compose) => {
-    const { config } = installWithEmail(compose, [
-      "sender@example.test",
-      "",
-      "relay.example.test",
-      "25",
-      "",
-      "",
-      "0",
-      "",
-    ]);
+    expect(withPlaceholders).toContain("# SMTP_PASSWORD:");
+    const { config } = installWithEmail(compose);
     for (const service of ["formbricks", "formbricks-migrate"]) {
       const env = getRenderedServiceEnvironment(config, service);
       expect(env).toMatchObject({
@@ -96,16 +108,12 @@ test(
   "preserves supplied SMTP credentials literally through Compose",
   () => {
     const password = 'fixture\\value$with&"quotes"|';
-    const { config, file } = installWithEmail(template, [
-      "sender@example.test",
-      "Sender",
-      "relay.example.test",
-      "465",
-      "relay-user",
+    const { config, file } = installWithEmail(template, {
+      user: "relay-user",
       password,
-      "1",
-      "1",
-    ]);
+      authenticated: "1",
+      secure: "1",
+    });
     const env = getRenderedServiceEnvironment(config, "formbricks");
     expect(env.SMTP_USER).toBe("relay-user");
     // Compose escapes dollar signs in its rendered model so it can be parsed again.
