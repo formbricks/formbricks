@@ -107,6 +107,13 @@ describe("readImageSize: HEIC and HEIF", () => {
     expect(readImageSize(heic("isom", ispe(800, 600)))).toBeNull();
   });
 
+  test("reads the size when the media data after the metadata runs past the bytes read", () => {
+    // A real photo's `mdat` is megabytes long, so it always runs past the header prefix.
+    const mdatHeader = [...u32be(3 * 1024 * 1024), ...ascii("mdat")];
+    const file = new Uint8Array([...heic("heic", ispe(4032, 3024)), ...mdatHeader]);
+    expect(readImageSize(file)).toEqual({ width: 4032, height: 3024 });
+  });
+
   test("is unreadable without an ispe box or when a box runs past the end", () => {
     expect(readImageSize(heic("heic"))).toBeNull();
     const file = heic("heic", ispe(800, 600));

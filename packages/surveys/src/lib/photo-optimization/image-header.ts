@@ -72,12 +72,17 @@ const readJpegSize = (view: DataView): TImageSize | null => {
 
 const HEIF_BRANDS = new Set(["heic", "heix", "heim", "heis", "mif1", "msf1"]);
 
-/** Calls `visit` with each box's type and payload range between `start` and `end`. */
+/**
+ * Calls `visit` with each box's type and payload range between `start` and `end`. With `truncated`,
+ * the bytes are only the start of the file, so a top-level box running past them ends the walk
+ * instead of failing it: a photo's `mdat` is megabytes long and follows the `meta` this reads.
+ */
 const forEachBox = (
   view: DataView,
   start: number,
   end: number,
-  visit: (type: string, payload: number, boxEnd: number) => void
+  visit: (type: string, payload: number, boxEnd: number) => void,
+  truncated = false
 ): void => {
   let offset = start;
   while (offset + 8 <= end) {
@@ -85,6 +90,7 @@ const forEachBox = (
     const type = String.fromCharCode(...new Uint8Array(view.buffer, view.byteOffset + offset + 4, 4));
     // Size 0 runs to the end of the file; size 1 (a 64-bit size) is only used for media data.
     const boxEnd = size === 0 ? end : offset + size;
+    if (truncated && (size === 1 || boxEnd > end)) return;
     if (size === 1 || boxEnd < offset + 8 || boxEnd > end) throw new RangeError("box out of range");
     visit(type, offset + 8, boxEnd);
     offset = boxEnd;
@@ -110,16 +116,22 @@ const readHeifSize = (view: DataView): TImageSize | null => {
       found.quarterTurn = (view.getUint8(payload) & 1) === 1;
     }
   };
-  forEachBox(view, 0, view.byteLength, (type, payload, end) => {
-    if (type !== "meta") return;
-    // `meta` is a full box: 4 bytes of version and flags before its children.
-    forEachBox(view, payload + 4, end, (child, childPayload, childEnd) => {
-      if (child !== "iprp") return;
-      forEachBox(view, childPayload, childEnd, (grandchild, ipco, ipcoEnd) => {
-        if (grandchild === "ipco") forEachBox(view, ipco, ipcoEnd, inProperties);
+  forEachBox(
+    view,
+    0,
+    view.byteLength,
+    (type, payload, end) => {
+      if (type !== "meta") return;
+      // `meta` is a full box: 4 bytes of version and flags before its children.
+      forEachBox(view, payload + 4, end, (child, childPayload, childEnd) => {
+        if (child !== "iprp") return;
+        forEachBox(view, childPayload, childEnd, (grandchild, ipco, ipcoEnd) => {
+          if (grandchild === "ipco") forEachBox(view, ipco, ipcoEnd, inProperties);
+        });
       });
-    });
-  });
+    },
+    true
+  );
   return found.largest ? turned(found.largest, found.quarterTurn) : null;
 };
 

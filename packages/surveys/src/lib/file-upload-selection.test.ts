@@ -116,6 +116,25 @@ describe("prepareFilesForUpload", () => {
     });
   });
 
+  test("leaves out a second photo that optimizing gives the same name, like photo.jpg and photo.webp", async () => {
+    const fromJpeg = sizedFile("photo.jpg", MB);
+    const fromWebp = sizedFile("photo.jpg", MB);
+    const optimize = vi.fn(() => Promise.resolve([fromJpeg, fromWebp]));
+
+    const result = await prepareFilesForUpload(
+      [sizedFile("photo.jpg", 3 * MB), sizedFile("photo.webp", 3 * MB)],
+      { optimizePhotos: true },
+      optimize
+    );
+
+    expect(result).toEqual({
+      filesToUpload: [fromJpeg],
+      noValidType: false,
+      sizeRejectedFiles: [],
+      duplicateFiles: ["photo.jpg"],
+    });
+  });
+
   test("takes any size when the question sets no max file size", async () => {
     const big = sizedFile("big.jpg", 200 * MB);
     const result = await prepareFilesForUpload([big], {}, vi.fn());

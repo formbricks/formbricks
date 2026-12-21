@@ -250,6 +250,24 @@ describe("optimizePhotos", () => {
       expect(result).toBe(source);
       expect(workers.createWorker).not.toHaveBeenCalled();
     });
+
+    test("uploads a photo the browser can't read as it is, and keeps optimizing the rest", async () => {
+      const workers = fakeWorkers({ blob: jpegBlob(1000) });
+      const unreadable = jpegFile("gone.jpg", 3000, 2000);
+      vi.spyOn(unreadable, "slice").mockReturnValue({
+        arrayBuffer: () =>
+          Promise.reject(new DOMException("The file could not be read.", "NotReadableError")),
+      } as Blob);
+      const next = jpegFile("next.jpg", 3000, 2000);
+
+      const [first, second] = await optimizePhotos([unreadable, next], undefined, workers.createWorker);
+
+      expect(first).toBe(unreadable);
+      expect(second).not.toBe(next);
+      expect(warn).toHaveBeenCalledWith(
+        "[Formbricks] A photo uploads as it is, not optimized: file unreadable"
+      );
+    });
   });
 
   describe("when the worker can't run", () => {

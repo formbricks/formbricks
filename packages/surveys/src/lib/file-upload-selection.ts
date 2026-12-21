@@ -7,7 +7,7 @@ export interface TFileUploadSelection {
   noValidType: boolean;
   /** Names of the files over the question's max file size. */
   sizeRejectedFiles: string[];
-  /** Names of the files whose upload name is already in the answer. */
+  /** Names of the files whose upload name is already in the answer or taken earlier in the selection. */
   duplicateFiles: string[];
 }
 
@@ -32,16 +32,26 @@ export const prepareFilesForUpload = async (
   }
 
   const candidates = element.optimizePhotos ? await optimize(validFiles) : validFiles;
-  const existing = new Set(existingFileNames.map((name) => name.toLowerCase()));
-  const isDuplicate = (file: File): boolean => existing.has(file.name.toLowerCase());
+  // Names taken so far, this selection's included: optimizing can turn photo.webp into a second photo.jpg.
+  const taken = new Set(existingFileNames.map((name) => name.toLowerCase()));
+  const unique: File[] = [];
+  const duplicateFiles: string[] = [];
+  for (const file of candidates) {
+    const name = file.name.toLowerCase();
+    if (taken.has(name)) {
+      duplicateFiles.push(file.name);
+    } else {
+      taken.add(name);
+      unique.push(file);
+    }
+  }
   const { maxSizeInMB } = element;
   const fits = (file: File): boolean => !maxSizeInMB || file.size / (1024 * 1024) <= maxSizeInMB;
-  const unique = candidates.filter((file) => !isDuplicate(file));
 
   return {
     filesToUpload: unique.filter(fits),
     noValidType: false,
     sizeRejectedFiles: unique.filter((file) => !fits(file)).map((file) => file.name),
-    duplicateFiles: candidates.filter(isDuplicate).map((file) => file.name),
+    duplicateFiles,
   };
 };

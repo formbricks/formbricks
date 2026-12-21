@@ -14,5 +14,5 @@ Location is weak evidence anyway: iOS drops it from camera shots taken through a
 ## Consequences
 
 - Lost metadata and originals can't be recovered. The File Upload setting says so, and authors who need them leave optimization off.
-- When optimization fails, saves nothing or is skipped (PNG, GIF, or a question that doesn't allow `.jpg`), the original photo is uploaded with all its metadata, as before. One question's answers can mix both.
+- When optimization fails, saves nothing or is skipped (PNG, GIF, or a question that allows neither `.jpg` nor `.jpeg`), the original photo is uploaded with all its metadata, as before. One question's answers can mix both.
 - Photos already stored are never re-processed, and turning the setting off restores nothing.

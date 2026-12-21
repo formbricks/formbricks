@@ -134,7 +134,13 @@ const optimizeOne = async (
   run: (request: TShrinkRequest) => Promise<TRunOutcome>
 ): Promise<File> => {
   if (file.size > PHOTO_MAX_SOURCE_BYTES) return skip(file, `larger than ${PHOTO_MAX_SOURCE_MB} MB`);
-  const size = readImageSize(new Uint8Array(await file.slice(0, HEADER_BYTES).arrayBuffer()));
+  // Reading can fail, for example when the picked file was moved or a native pick lost access to it.
+  const header = await file
+    .slice(0, HEADER_BYTES)
+    .arrayBuffer()
+    .catch(() => null);
+  if (!header) return skip(file, "file unreadable");
+  const size = readImageSize(new Uint8Array(header));
   if (!size) return skip(file, "image header unreadable");
   if (size.width * size.height > PHOTO_MAX_PIXELS) {
     return skip(file, `more than ${PHOTO_MAX_MEGAPIXELS} megapixels`);
