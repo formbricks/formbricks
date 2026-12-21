@@ -590,6 +590,27 @@ describe("ResponseQueue", () => {
     );
   });
 
+  test("an empty replay sends an answer whose IndexedDB write failed during the read", async () => {
+    const { addPendingResponse, getPendingResponsesStrict } = await import("./offline-storage");
+    const state = new SurveyState("s1");
+    state.updateResponseId("r1");
+    const offlineQueue = new ResponseQueue(getConfig({ persistOffline: true, surveyId: "s1" }), state);
+    vi.mocked(offlineQueue.api.updateResponse).mockResolvedValue(ok({ quotaFull: false }));
+    vi.mocked(addPendingResponse).mockRejectedValueOnce(new Error("quota exceeded"));
+    vi.mocked(getPendingResponsesStrict).mockImplementationOnce(async () => {
+      offlineQueue.add(responseUpdate);
+      await flushPromises();
+      return [];
+    });
+
+    expect(await offlineQueue.syncPersistedResponses()).toEqual({ success: true, syncedCount: 0 });
+    await flushPromises();
+    expect(offlineQueue.api.updateResponse).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ responseId: "r1", data: responseUpdate.data })
+    );
+    expect(offlineQueue.queue).toHaveLength(0);
+  });
+
   test("add processes the in-memory queue when IndexedDB persistence is unavailable", async () => {
     const { addPendingResponse } = await import("./offline-storage");
     vi.mocked(addPendingResponse).mockResolvedValueOnce(-1);

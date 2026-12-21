@@ -1,0 +1,307 @@
+import { prisma } from "@/lib/__mocks__/database";
+import { redirect } from "next/navigation";
+import { beforeEach, describe, expect, test, vi } from "vitest";
+import { getMonthlyOrganizationResponseCount } from "@/lib/organization/service";
+import { getUser } from "@/lib/user/service";
+import { canUserNavigateWorkspace } from "@/lib/workspace/auth";
+import { getSession } from "@/modules/auth/lib/session";
+import { getDashboardViewerWorkspaceState } from "@/modules/ee/analysis/lib/dashboard-viewer-access";
+import { getEnterpriseLicense } from "@/modules/ee/license-check/lib/license";
+import { getAccessControlPermission } from "@/modules/ee/license-check/lib/utils";
+import { getWorkspacePermissionByUserId } from "@/modules/ee/teams/lib/roles";
+import { getWorkspaceLayoutData, workspaceIdLayoutChecks } from "./utils";
+
+const mocks = vi.hoisted(() => ({ isFormbricksCloud: false }));
+
+// The layout helpers, split from utils.test.ts. Everything they touch is stubbed. `redirect` is a no-op
+// spy; `notFound` throws, as the real one does, so a 404 ends the helper instead of falling through.
+vi.mock("next/navigation", () => ({
+  redirect: vi.fn(),
+  notFound: vi.fn(() => {
+    throw new Error("NEXT_NOT_FOUND");
+  }),
+}));
+vi.mock("react", () => ({ cache: (fn: (...args: unknown[]) => unknown) => fn }));
+vi.mock("@/lib/constants", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/constants")>()),
+  get IS_FORMBRICKS_CLOUD() {
+    return mocks.isFormbricksCloud;
+  },
+}));
+vi.mock("@/lib/workspace/service", () => ({ getWorkspace: vi.fn() }));
+vi.mock("@/lib/authorization", () => ({ can: vi.fn() }));
+vi.mock("@/lib/workspace/auth", () => ({ canUserNavigateWorkspace: vi.fn() }));
+vi.mock("@/lib/user/service", () => ({ getUser: vi.fn() }));
+vi.mock("@/modules/ee/license-check/lib/utils", () => ({ getAccessControlPermission: vi.fn() }));
+vi.mock("@/modules/ee/license-check/lib/license", () => ({ getEnterpriseLicense: vi.fn() }));
+vi.mock("@/lib/organization/service", () => ({
+  getMonthlyOrganizationResponseCount: vi.fn(),
+}));
+vi.mock("@/lib/membership/navigation", () => ({ getBillingFallbackPath: vi.fn() }));
+vi.mock("@/lingodotdev/server", () => ({ getTranslate: vi.fn(() => Promise.resolve((k: string) => k)) }));
+vi.mock("@/modules/auth/lib/session", () => ({ getSession: vi.fn() }));
+vi.mock("@/modules/ee/analysis/lib/dashboard-viewer-access", () => ({
+  getDashboardViewerWorkspaceState: vi.fn(async () => "none"),
+}));
+vi.mock("@/modules/ee/teams/lib/roles", () => ({ getWorkspacePermissionByUserId: vi.fn() }));
+
+// The shared database mock resets it before each test. The rows are the selected fields only, which
+// Prisma's full-row return type does not accept, hence the one cast here.
+const mockWorkspaceRow = (row: unknown) => prisma.workspace.findUnique.mockResolvedValue(row as never);
+
+// The layout helpers gate navigation rather than data, so unlike getWorkspaceAuth they must keep
+// admitting the billing role — that is how it reaches the billing screens. These ids are real
+// cuid2s because getWorkspaceLayoutData validates them.
+describe("layout navigation gates (ENG-1737)", () => {
+  const layoutWorkspaceId = "cl9ebqhxk00003b600tymydho";
+  const layoutOrganizationId = "cl9ebqhxk00013b60vqhmydho";
+  const layoutUserId = "cl9ebqhxk00023b60kzlmydho";
+
+  const organizationRelation = {
+    id: layoutOrganizationId,
+    createdAt: new Date(0),
+    updatedAt: new Date(0),
+    name: "Org",
+    billing: { stripeCustomerId: null, limits: {}, usageCycleAnchor: null, stripe: null },
+    isAISmartToolsEnabled: false,
+    whitelabel: null,
+    displayTimeZone: "Europe/Berlin",
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(getSession).mockResolvedValue({
+      user: { id: layoutUserId },
+      expires: new Date(0).toISOString(),
+    });
+    vi.mocked(getUser).mockResolvedValue({ id: layoutUserId } as Awaited<ReturnType<typeof getUser>>);
+    vi.mocked(canUserNavigateWorkspace).mockResolvedValue(true);
+    mockWorkspaceRow({ organization: organizationRelation });
+  });
+
+  describe("workspaceIdLayoutChecks", () => {
+    test("asks the navigation question about the resolved workspace and its organization", async () => {
+      const result = await workspaceIdLayoutChecks(layoutWorkspaceId);
+
+      expect(canUserNavigateWorkspace).toHaveBeenCalledWith(layoutUserId, {
+        id: layoutWorkspaceId,
+        organizationId: layoutOrganizationId,
+      });
+      expect(result.organization).toMatchObject({ id: layoutOrganizationId });
+    });
+
+    test("404s when the user may not navigate there", async () => {
+      vi.mocked(canUserNavigateWorkspace).mockResolvedValue(false);
+
+      await expect(workspaceIdLayoutChecks(layoutWorkspaceId)).rejects.toThrow("NEXT_NOT_FOUND");
+    });
+
+    test("sends a Dashboard viewer of the workspace to its dashboards instead of the editor", async () => {
+      vi.mocked(canUserNavigateWorkspace).mockResolvedValue(false);
+      vi.mocked(getDashboardViewerWorkspaceState).mockResolvedValueOnce("granted");
+
+      await workspaceIdLayoutChecks(layoutWorkspaceId);
+
+      expect(redirect).toHaveBeenCalledWith(`/workspaces/${layoutWorkspaceId}/dashboards`);
+    });
+
+    // Existence is answered before access, so a missing workspace 404s without an access decision —
+    // matching getWorkspaceAuth.
+    test("404s for a workspace that does not exist", async () => {
+      mockWorkspaceRow(null);
+
+      await expect(workspaceIdLayoutChecks(layoutWorkspaceId)).rejects.toThrow("NEXT_NOT_FOUND");
+      expect(canUserNavigateWorkspace).not.toHaveBeenCalled();
+    });
+
+    test("returns early without deciding access when there is no session", async () => {
+      vi.mocked(getSession).mockResolvedValue(null);
+
+      const result = await workspaceIdLayoutChecks(layoutWorkspaceId);
+
+      expect(result.session).toBeNull();
+      expect(canUserNavigateWorkspace).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("getWorkspaceLayoutData", () => {
+    beforeEach(() => {
+      mockWorkspaceRow({
+        id: layoutWorkspaceId,
+        defaultBrandKit: { styling: { allowStyleOverwrite: true }, logo: null },
+        organizationId: layoutOrganizationId,
+        organization: { ...organizationRelation, memberships: [{ userId: layoutUserId, role: "member" }] },
+      });
+      vi.mocked(getAccessControlPermission).mockResolvedValue(false);
+      vi.mocked(getWorkspacePermissionByUserId).mockResolvedValue("read");
+      vi.mocked(getEnterpriseLicense).mockResolvedValue({ active: false } as Awaited<
+        ReturnType<typeof getEnterpriseLicense>
+      >);
+    });
+
+    test("asks the navigation question about the resolved workspace and its organization", async () => {
+      await getWorkspaceLayoutData(layoutWorkspaceId, layoutUserId);
+
+      expect(canUserNavigateWorkspace).toHaveBeenCalledWith(layoutUserId, {
+        id: layoutWorkspaceId,
+        organizationId: layoutOrganizationId,
+      });
+    });
+
+    // The organization is rebuilt field by field, and `displayTimeZone` is optional on its type, so dropping
+    // it compiles cleanly — which is how every date filter silently fell back to UTC once (ENG-3215).
+    test("carries the organization's display time zone to the layout, where the date filters read it", async () => {
+      const data = await getWorkspaceLayoutData(layoutWorkspaceId, layoutUserId);
+
+      expect(data.organization.displayTimeZone).toBe("Europe/Berlin");
+    });
+
+    test("404s when the user may not navigate there", async () => {
+      vi.mocked(canUserNavigateWorkspace).mockResolvedValue(false);
+
+      await expect(getWorkspaceLayoutData(layoutWorkspaceId, layoutUserId)).rejects.toThrow("NEXT_NOT_FOUND");
+      // Only a Dashboard viewer's membership consults the viewer grant.
+      expect(getDashboardViewerWorkspaceState).not.toHaveBeenCalled();
+    });
+
+    test.each(["granted", "lapsed"] as const)(
+      "renders the shell for a Dashboard viewer whose team is granted the workspace (%s)",
+      async (state) => {
+        vi.mocked(canUserNavigateWorkspace).mockResolvedValue(false);
+        mockWorkspaceRow({
+          id: layoutWorkspaceId,
+          defaultBrandKit: { styling: { allowStyleOverwrite: true }, logo: null },
+          organizationId: layoutOrganizationId,
+          organization: {
+            ...organizationRelation,
+            memberships: [{ userId: layoutUserId, role: "dashboard_viewer" }],
+          },
+        });
+        vi.mocked(getDashboardViewerWorkspaceState).mockResolvedValueOnce(state);
+
+        const data = await getWorkspaceLayoutData(layoutWorkspaceId, layoutUserId);
+
+        expect(data.membership.role).toBe("dashboard_viewer");
+      }
+    );
+
+    test("sends a Dashboard viewer no billing or Stripe detail and no Cloud response count", async () => {
+      mocks.isFormbricksCloud = true;
+      try {
+        vi.mocked(canUserNavigateWorkspace).mockResolvedValue(false);
+        mockWorkspaceRow({
+          id: layoutWorkspaceId,
+          defaultBrandKit: { styling: { allowStyleOverwrite: true }, logo: null },
+          organizationId: layoutOrganizationId,
+          organization: {
+            ...organizationRelation,
+            billing: {
+              stripeCustomerId: "cus_secret",
+              limits: { workspaces: 9, monthly: { responses: 9000, workflowRuns: null } },
+              usageCycleAnchor: new Date(0),
+              stripe: { subscriptionId: "sub_secret" },
+            },
+            memberships: [{ userId: layoutUserId, role: "dashboard_viewer" }],
+          },
+        });
+        vi.mocked(getDashboardViewerWorkspaceState).mockResolvedValueOnce("granted");
+
+        const data = await getWorkspaceLayoutData(layoutWorkspaceId, layoutUserId);
+
+        expect(data.organization.billing.stripeCustomerId).toBeNull();
+        expect(data.organization.billing.stripe).toBeUndefined();
+        expect(data.organization.billing.usageCycleAnchor).toBeNull();
+        expect(JSON.stringify(data.organization)).not.toMatch(/secret|9000/);
+        expect(data.responseCount).toBe(0);
+        expect(getMonthlyOrganizationResponseCount).not.toHaveBeenCalled();
+      } finally {
+        mocks.isFormbricksCloud = false;
+      }
+    });
+
+    const mockOrganizationBilling = (billing: Record<string, unknown>) =>
+      mockWorkspaceRow({
+        id: layoutWorkspaceId,
+        defaultBrandKit: { styling: { allowStyleOverwrite: true }, logo: null },
+        organizationId: layoutOrganizationId,
+        organization: {
+          ...organizationRelation,
+          billing: { stripeCustomerId: null, usageCycleAnchor: null, stripe: null, ...billing },
+          memberships: [{ userId: layoutUserId, role: "member" }],
+        },
+      });
+
+    test("keeps billing and the Cloud response count for everyone else", async () => {
+      mocks.isFormbricksCloud = true;
+      try {
+        mockOrganizationBilling({
+          limits: { workspaces: 3, monthly: { responses: 250, workflowRuns: null } },
+        });
+        vi.mocked(getMonthlyOrganizationResponseCount).mockResolvedValue(42);
+
+        const data = await getWorkspaceLayoutData(layoutWorkspaceId, layoutUserId);
+
+        expect(data.responseCount).toBe(42);
+      } finally {
+        mocks.isFormbricksCloud = false;
+      }
+    });
+
+    // The count scans the whole cycle's responses; on a plan with no response limit nothing reads it (ENG-3789).
+    test("skips the Cloud response count when the plan has no response limit", async () => {
+      mocks.isFormbricksCloud = true;
+      try {
+        mockOrganizationBilling({
+          limits: { workspaces: null, monthly: { responses: null, workflowRuns: null } },
+        });
+        vi.mocked(getMonthlyOrganizationResponseCount).mockResolvedValue(42);
+
+        const data = await getWorkspaceLayoutData(layoutWorkspaceId, layoutUserId);
+
+        expect(data.responseCount).toBe(0);
+        expect(getMonthlyOrganizationResponseCount).not.toHaveBeenCalled();
+      } finally {
+        mocks.isFormbricksCloud = false;
+      }
+    });
+
+    test("still counts for a trialing organization without a response limit, whose trial card shows it", async () => {
+      mocks.isFormbricksCloud = true;
+      try {
+        mockOrganizationBilling({
+          limits: { workspaces: null, monthly: { responses: null, workflowRuns: null } },
+          stripe: { subscriptionStatus: "trialing" },
+        });
+        vi.mocked(getMonthlyOrganizationResponseCount).mockResolvedValue(42);
+
+        const data = await getWorkspaceLayoutData(layoutWorkspaceId, layoutUserId);
+
+        expect(data.responseCount).toBe(42);
+      } finally {
+        mocks.isFormbricksCloud = false;
+      }
+    });
+
+    test("404s for a Dashboard viewer none of whose teams is granted the workspace", async () => {
+      vi.mocked(canUserNavigateWorkspace).mockResolvedValue(false);
+      mockWorkspaceRow({
+        id: layoutWorkspaceId,
+        defaultBrandKit: { styling: { allowStyleOverwrite: true }, logo: null },
+        organizationId: layoutOrganizationId,
+        organization: {
+          ...organizationRelation,
+          memberships: [{ userId: layoutUserId, role: "dashboard_viewer" }],
+        },
+      });
+
+      await expect(getWorkspaceLayoutData(layoutWorkspaceId, layoutUserId)).rejects.toThrow("NEXT_NOT_FOUND");
+    });
+
+    test("404s for a workspace that does not exist", async () => {
+      mockWorkspaceRow(null);
+
+      await expect(getWorkspaceLayoutData(layoutWorkspaceId, layoutUserId)).rejects.toThrow("NEXT_NOT_FOUND");
+      expect(canUserNavigateWorkspace).not.toHaveBeenCalled();
+    });
+  });
+});

@@ -26,7 +26,7 @@ vi.mock("@/lib/constants", () => ({
   SLACK_REDIRECT_URI: "https://app.example.com/api/v1/integrations/slack/callback",
   WEBAPP_URL: "https://app.example.com",
 }));
-vi.mock("@/lib/oauth/integration-state", async () => {
+vi.mock("@/lib/oauth/integration-state", () => {
   class IntegrationOAuthStateError extends Error {}
   return {
     IntegrationOAuthStateError,

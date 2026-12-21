@@ -14,9 +14,7 @@ export const typescriptOverrides: OxlintOverride[] = [
       "typescript/no-unsafe-assignment": "off",
       // 1,446, nearly all in tests.
       "typescript/no-unsafe-member-access": "off",
-      // 394 when counted, nearly all in tests. Source files (ENG-7873), tests under modules/
-      // (ENG-7874) and tests outside modules/ (ENG-7875, ENG-8012) enforce it in the overrides
-      // below. Tests in modules/ee/ (ENG-8011) and app/api/internal/ remain.
+      // 394 when counted. Only tests under app/api/internal/ still have a backlog.
       "typescript/no-unsafe-return": "off",
       // 226.
       "typescript/no-unsafe-argument": "off",
@@ -82,10 +80,24 @@ export const typescriptOverrides: OxlintOverride[] = [
     rules: { "typescript/prefer-nullish-coalescing": "error" },
   },
   {
+    // App tests outside the separate v3 and internal API rollouts (ENG-8000).
+    files: ["app/**/*.test.{ts,tsx}", "app/**/__tests__/**", "app/**/__mocks__/**"],
+    excludeFiles: ["app/api/v3/**", "app/api/internal/**"],
+    rules: { "typescript/require-await": "error" },
+  },
+  {
     // Enforce require-await in these EE tests while the rest of apps/web still has a backlog (ENG-8002).
     files: ["**/*.test.{ts,tsx}", "**/__tests__/**", "**/__mocks__/**"].map(
       (pattern) =>
         `modules/ee/{ai-translation,analysis,audit-logs,auth,billing,creatives,dashboard-access}/${pattern}`
+    ),
+    rules: { "typescript/require-await": "error" },
+  },
+  {
+    // Enforce require-await in these EE tests as the web backlog is cleared (ENG-8003).
+    files: TEST_FILES.map(
+      (pattern) =>
+        `modules/ee/{feedback-directory,license-check,mailing,member-attributes,quotas,role-management,sso,teams,two-factor-auth,unify-feedback,whitelabel}/${pattern}`
     ),
     rules: { "typescript/require-await": "error" },
   },
@@ -97,16 +109,9 @@ export const typescriptOverrides: OxlintOverride[] = [
     rules: { "typescript/no-unsafe-return": "error" },
   },
   {
-    // Tests under modules/ are at zero too (ENG-7874). modules/ee/** still has a backlog
-    // (ENG-8011).
-    files: TEST_FILES.map((glob) => `modules/${glob}`),
-    excludeFiles: ["modules/ee/**"],
-    rules: { "typescript/no-unsafe-return": "error" },
-  },
-  {
-    // Tests outside modules/ (ENG-7875, ENG-8012). Only app/api/internal/ still has unsafe returns.
+    // Enforce in tests everywhere except app/api/internal/.
     files: TEST_FILES,
-    excludeFiles: ["modules/**", "app/api/internal/**", "**/playwright/**"],
+    excludeFiles: ["app/api/internal/**", "**/playwright/**"],
     rules: { "typescript/no-unsafe-return": "error" },
   },
   {
