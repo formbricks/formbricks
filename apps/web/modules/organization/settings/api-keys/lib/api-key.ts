@@ -211,7 +211,7 @@ export const createApiKey = async (
         label,
         hashedKey,
         lookupHash,
-        createdBy: userId,
+        creator: { connect: { id: userId } },
         organization: { connect: { id: organizationId } },
         organizationAccess,
         ...(workspacePermissions && workspacePermissions.length > 0

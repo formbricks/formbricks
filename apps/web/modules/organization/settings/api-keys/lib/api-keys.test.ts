@@ -492,7 +492,7 @@ describe("API Key Management", () => {
           label: "Test API Key",
           hashedKey: "$2a$12$mockBcryptHashFortestSecret123", // bcrypt hash
           lookupHash: "sha256LookupHashValue", // SHA-256 lookup hash
-          createdBy: "user123",
+          creator: { connect: { id: "user123" } },
         }),
         select: expectedClientSelect,
       });
