@@ -2,6 +2,16 @@
 {{- fail "envoy.controller.enabled requires envoy.enabled=true" -}}
 {{- end -}}
 
+{{- /* Envoy Gateway reads pod labels as strings. An unquoted `true`, or `--set …=true`, is a boolean: the
+       render would pass and Envoy Gateway would refuse its configuration. A null removes a default label. */ -}}
+{{- if .Values.envoy.controller.enabled -}}
+{{- range $label, $value := dig "provider" "kubernetes" "rateLimitDeployment" "pod" "labels" dict .Values.envoy.config.envoyGateway -}}
+{{- if not (or (kindIs "string" $value) (kindIs "invalid" $value)) -}}
+{{- fail (printf "envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.pod.labels.%s must be a string, and is a %s: quote it in a values file, or pass it with --set-string" $label (kindOf $value)) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
 {{- $configuredRedisUrl := default "" .Values.envoy.config.envoyGateway.rateLimit.backend.redis.url | trim -}}
 {{- $defaultRedisUrl := include "formbricks.envoy.defaultRedisUrl" . -}}
 
@@ -75,6 +85,14 @@
 {{- if and (not .Values.envoyRedis.haproxy.enabled) (eq $redisService $haproxyService) -}}
 {{- fail (printf "envoy.config.envoyGateway.rateLimit.backend.redis.url points at %s, which exists only with envoyRedis.haproxy.enabled=true" $haproxyService) -}}
 {{- end -}}
+{{- /* Without Sentinel the master is pod 0, and only the plain Service selects it alone. */ -}}
+{{- if and .Values.envoyRedis.replica.enabled (not .Values.envoyRedis.sentinel.enabled) $bundled (ne $redisService $name) -}}
+{{- fail (printf "envoyRedis.replica.enabled without Sentinel requires envoy.config.envoyGateway.rateLimit.backend.redis.url to reach the master: use %s:6379, the other Services reach replicas, which refuse writes" $name) -}}
+{{- end -}}
+{{- /* Only the first host is judged above, and the bundled backend has one address for writes. */ -}}
+{{- if and $bundled (contains "," $redisUrl) -}}
+{{- fail "envoy.config.envoyGateway.rateLimit.backend.redis.url must name one host of the bundled Valkey, not a list" -}}
+{{- end -}}
 {{- $rateLimitDeployment := dig "provider" "kubernetes" "rateLimitDeployment" dict .Values.envoy.config.envoyGateway -}}
 {{- /* Envoy's rate-limit service reads the password from REDIS_AUTH. Without it every command is refused,
        and Envoy lets the requests through. */ -}}
@@ -87,8 +105,8 @@
 {{- if eq (toString $env.name) "REDIS_AUTH" -}}
 {{- $hasRedisAuth = true -}}
 {{- /* An inline value would be written into Envoy Gateway's ConfigMap. */ -}}
-{{- if or (hasKey $env "value") (not (dig "valueFrom" "secretKeyRef" "name" "" $env)) (not (dig "valueFrom" "secretKeyRef" "key" "" $env)) -}}
-{{- fail "REDIS_AUTH in envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.container.env must read the password with valueFrom.secretKeyRef, not carry it as a value" -}}
+{{- if or (hasKey $env "value") (not (dig "valueFrom" "secretKeyRef" "name" "" $env)) (not (dig "valueFrom" "secretKeyRef" "key" "" $env)) (dig "valueFrom" "secretKeyRef" "optional" false $env) -}}
+{{- fail "REDIS_AUTH in envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.container.env must read the password with valueFrom.secretKeyRef, not optional, and not carry it as a value" -}}
 {{- end -}}
 {{- end -}}
 {{- end -}}
@@ -100,12 +118,7 @@
        or on HAProxy's. Read from the Valkey chart: its defaults and its label, which it shortens for a long name. */ -}}
 {{- $networkPolicy := $valkey.Values.networkPolicy -}}
 {{- $clientLabel := include "valkey.networkPolicy.clientLabel" $valkey -}}
-{{- $clientLabelValue := dig "pod" "labels" $clientLabel "" $rateLimitDeployment -}}
-{{- /* Envoy Gateway reads pod labels as strings. An unquoted `true`, or `--set …=true`, is a boolean: the
-       render would pass and Envoy Gateway would refuse its configuration. */ -}}
-{{- if not (kindIs "string" $clientLabelValue) -}}
-{{- fail (printf "envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.pod.labels.%s must be a string, and is a %s: quote it in a values file, or pass it with --set-string" $clientLabel (kindOf $clientLabelValue)) -}}
-{{- end -}}
+{{- $clientLabelValue := default "" (dig "pod" "labels" $clientLabel "" $rateLimitDeployment) -}}
 {{- /* With ingressNSMatchLabels the operator admits the clients by namespace instead; the selector cannot be judged here. */ -}}
 {{- if and $networkPolicy.enabled (not $networkPolicy.allowExternal) (not $networkPolicy.ingressNSMatchLabels) $bundled (ne $clientLabelValue "true") -}}
 {{- fail (printf "envoyRedis.networkPolicy with allowExternal=false admits only pods labelled %s=\"true\": set that label in envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.pod.labels" $clientLabel) -}}

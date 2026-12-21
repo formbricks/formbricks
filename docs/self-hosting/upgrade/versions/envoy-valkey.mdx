@@ -76,15 +76,21 @@ unlimited until the new backend is ready. Requests are not rejected in the meant
   controller's namespace.
 - Helm keeps the old volume claims. Their names start with `redis-data-formbricks-envoy-redis-`
   (`-node-<n>` on the old default, `-master-0` and `-replicas-<n>` without Sentinel). Once the upgrade is
-  confirmed, delete them. They held only rate-limit counters.
+  confirmed, delete them. They hold only rate-limit counters, whose keys name client addresses.
 
 ## Rolling back
 
 `helm rollback` to the 6.3 chart brings the Redis pods, their Services and the old values back, and the Redis
-pods pick up the old volume claims if you kept them. Two things to know first: the Bitnami images are no
-longer published, so the Redis pods start only where a node or a mirror of yours still has them, and Helm
-keeps the Valkey claims, `valkey-data-formbricks-envoy-redis-<n>`, for you to delete. Run the check from
-[After](#after) again once the rollback is done. For the rest of a rollback see
+pods pick up the old volume claims if you kept them. Three things to know first:
+
+- The Bitnami images are no longer published, so the Redis pods start only where a node or a mirror of yours
+  still has them.
+- The counters start from zero again, and the Envoy-limited routes are unlimited until the Redis pods are
+  ready.
+- With replication, Helm keeps the Valkey claims, `valkey-data-formbricks-envoy-redis-<n>`, for you to delete.
+  Without it, the one claim, `formbricks-envoy-redis`, belongs to the release and the rollback deletes it.
+
+Run the check from [After](#after) again once the rollback is done. For the rest of a rollback see
 [If something goes wrong](/self-hosting/upgrade/kubernetes#recovery).
 
 ## A controller outside the release
@@ -105,9 +111,9 @@ owner, as a step of its own:
 3. In the controller's own release, set `config.envoyGateway.rateLimit.backend.redis.url` to
    `formbricks-envoy-redis.<namespace>.svc.cluster.local:6379`, or to
    `formbricks-envoy-redis-haproxy.<namespace>.svc.cluster.local:6379` with failover, and apply it.
-   Then restart the controller, `kubectl rollout restart deployment/envoy-gateway -n <controller namespace>`:
-   a running Envoy Gateway 1.8 keeps the old address, and the restarted one rolls its rate-limit deployment
-   onto the new one.
+   Then restart the controller, `kubectl rollout restart deployment/envoy-gateway -n <controller namespace>`.
+   In our test with Envoy Gateway 1.8.4 the running controller kept the old address, and the restarted one
+   rolled its rate-limit deployment onto the new one.
 4. Run the check from [After](#after) through that controller's proxy. The routes are limited again when it
    answers 429, and not before.
 
@@ -117,4 +123,4 @@ namespace.
 
 A rollback needs the same step in the other direction. `helm rollback` to the Bitnami chart brings the
 `-master` Service back and removes the Valkey ones, and the controller does not follow. Set its address back
-to the `-master` Service and repeat the check.
+to the `-master` Service, restart it and repeat the check. The routes are unlimited in between.

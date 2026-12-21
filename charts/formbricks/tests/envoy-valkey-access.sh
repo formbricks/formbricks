@@ -24,6 +24,11 @@ expect_render_failure 'must read the password with valueFrom.secretKeyRef' "${en
 expect_render_failure 'must read the password with valueFrom.secretKeyRef' "${envoy_redis_auth[@]}" \
   --set 'envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.container.env[0].name=REDIS_AUTH' \
   --set 'envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.container.env[0].valueFrom.secretKeyRef.name=envoy-redis'
+expect_render_failure 'must read the password with valueFrom.secretKeyRef, not optional' "${envoy_redis_auth[@]}" \
+  --set 'envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.container.env[0].name=REDIS_AUTH' \
+  --set 'envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.container.env[0].valueFrom.secretKeyRef.name=envoy-redis' \
+  --set 'envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.container.env[0].valueFrom.secretKeyRef.key=default' \
+  --set 'envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.container.env[0].valueFrom.secretKeyRef.optional=true'
 envoy_redis_auth_env=(
   --set 'envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.container.env[0].name=REDIS_AUTH'
   --set 'envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.container.env[0].valueFrom.secretKeyRef.name=envoy-redis'
@@ -61,6 +66,19 @@ client_label=envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.p
 expect_render_failure 'formbricks-envoy-redis-client must be a string, and is a bool' "${envoy_redis_policy[@]}" \
   --set "${client_label}=true"
 expect_render_failure 'formbricks-envoy-redis-client must be a string, and is a bool' --set "${client_label}=true"
+# Any label of the rate-limit pods, with any backend: Envoy Gateway reads them all the same way.
+if helm template qa "${chart_dir}" --set formbricks.webappUrl=https://qa.example.com --set envoy.enabled=true \
+  --set envoy.controller.enabled=true --set envoy.config.envoyGateway.rateLimit.backend.redis.url=redis.example.internal:6379 \
+  --set envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.pod.labels.team=7 \
+  >"${render_dir}/rejected.log" 2>&1; then
+  echo "A numeric rate-limit pod label must fail the render" >&2
+  exit 1
+fi
+grep -qF 'pod.labels.team must be a string' "${render_dir}/rejected.log"
+# A null removes the default label: fine without a policy, and with one the policy's own guard answers.
+helm template qa "${chart_dir}" "${common_args[@]}" --set "${client_label}=null" >/dev/null
+expect_render_failure 'admits only pods labelled formbricks-envoy-redis-client' "${envoy_redis_policy[@]}" \
+  --set "${client_label}=null"
 helm template qa "${chart_dir}" "${common_args[@]}" "${envoy_redis_policy[@]}" --set-string "${client_label}=true" \
   >"${render_dir}/envoy-redis-label-string.yaml"
 awk '/^  envoy-gateway.yaml: \|$/{inside=1; next} inside && /^[^ ]/{inside=0} inside' \

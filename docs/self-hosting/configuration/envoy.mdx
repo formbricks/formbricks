@@ -56,6 +56,13 @@ envoyRedis:
     maxmemory-policy allkeys-lru
     save ""
     appendonly yes
+  # Rewriting the append-only file copies memory on top of maxmemory.
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
 ```
 
 Without a password, any pod that can reach the Service can read, change and delete the counters, and their keys
@@ -209,10 +216,11 @@ loss of one node leaves two Sentinels, enough to elect a new master. Valkey asks
 `maxSkew: 1` alone does not give that: with two nodes it allows two pods on one of them, and losing that node
 loses the quorum. [`minDomains: 3`](https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/#spread-constraint-definition)
 closes the gap. With fewer than three nodes the pods can run on, each node takes one pod and the rest stay
-pending. It needs Kubernetes 1.30 or later, where the field is stable.
+pending. The field is stable since Kubernetes 1.30 and on by default from 1.27.
 
 The scheduler applies the constraints when it places a pod and does not move pods afterwards. Valkey and
-Sentinel replace their pods one at a time, each onto the node it left. The disruption budgets cover drains only.
+Sentinel replace their pods one at a time, so a rollout keeps one pod per node. The disruption budgets cover
+drains only.
 
 Replication needs a volume per pod, and Sentinel needs a password of its own. The chart refuses to render
 without either, and refuses Sentinel while Envoy points at any Service of the backend other than `-haproxy`,

@@ -74,6 +74,17 @@ for replica_url in default:pw@formbricks-envoy-redis:6379 redis://formbricks-env
 done
 expect_render_failure 'envoyRedis.sentinel.enabled requires' "${envoy_redis_failover[@]}" \
   --set 'envoy.config.envoyGateway.rateLimit.backend.redis.url=mymaster\,formbricks-envoy-redis-sentinel:26379'
+# A list is refused even when its first host is the one Envoy should use.
+expect_render_failure 'must name one host of the bundled Valkey' "${envoy_redis_failover[@]}" \
+  --set 'envoy.config.envoyGateway.rateLimit.backend.redis.url=formbricks-envoy-redis-haproxy:6379\,formbricks-envoy-redis-sentinel:26379'
+# Replicas without Sentinel: pod 0 is the master, and only the plain Service selects it alone.
+envoy_redis_replicas=(--set envoyRedis.replica.enabled=true --set envoyRedis.persistence.enabled=true
+  --set envoyRedis.persistence.size=1Gi)
+helm template qa "${chart_dir}" "${common_args[@]}" "${envoy_redis_replicas[@]}" >/dev/null
+for replica_url in formbricks-envoy-redis-read:6379 formbricks-envoy-redis-headless:6379; do
+  expect_render_failure 'envoyRedis.replica.enabled without Sentinel requires' "${envoy_redis_replicas[@]}" \
+    --set "envoy.config.envoyGateway.rateLimit.backend.redis.url=${replica_url}"
+done
 # The host is what follows the last `@` and precedes a path, and every host of a Sentinel-form URL counts.
 expect_render_failure 'envoyRedis.sentinel.enabled requires' "${envoy_redis_failover[@]}" \
   --set 'envoy.config.envoyGateway.rateLimit.backend.redis.url=redis://u:p@w@formbricks-envoy-redis:6379'
