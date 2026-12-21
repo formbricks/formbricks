@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   copyOptionsFrom,
   getCopiedOptionIds,
+  getCopyGroups,
   getOptionsCopiedFrom,
   getPickedInSourceShowIf,
 } from "./copied-options";
@@ -16,6 +17,7 @@ import {
   sourceMulti,
   withSurvey,
 } from "./test-fixtures/copied-options-fixtures";
+import { measureMapSetWork } from "./test-fixtures/measure-map-set-work";
 import { surveyFlowFixture } from "./test-fixtures/survey-flow-fixture";
 
 /**
@@ -349,6 +351,55 @@ describe("codes of copied options", () => {
 
     expect(codesOf(blocks, 2)).toEqual([["acme", "7"]]);
   });
+
+  test("several copies of one source sync each target's codes and keep the reserved options", () => {
+    const copy = (id: string) => ({
+      id,
+      type: "multipleChoiceMulti",
+      optionsCopiedFrom: "brands",
+      choices: [
+        { id: "acme", label: { default: "Acme" }, code: "99" },
+        { id: "other", label: { default: "Other" }, code: "8" },
+      ],
+    });
+    const filled = fillMissingCodes(
+      [
+        {
+          id: "b1",
+          elements: [
+            {
+              id: "brands",
+              type: "multipleChoiceSingle",
+              code: "brands",
+              choices: [
+                { id: "acme", label: { default: "Acme" }, code: "1" },
+                { id: "other", label: { default: "Other" }, code: "9" },
+                { id: "none", label: { default: "None" }, code: "10" },
+              ],
+            },
+          ],
+        },
+        { id: "b2", elements: [copy("copy1"), copy("copy2")] },
+      ],
+      []
+    );
+    const targets = filled[1].elements as unknown as TElementRecord[];
+
+    expect(
+      targets.map((target) =>
+        (target.choices as { id: string; code?: string }[]).map((option) => [option.id, option.code])
+      )
+    ).toEqual([
+      [
+        ["acme", "1"],
+        ["other", "8"],
+      ],
+      [
+        ["acme", "1"],
+        ["other", "8"],
+      ],
+    ]);
+  });
 });
 
 describe("typed access to optionsCopiedFrom", () => {
@@ -357,5 +408,39 @@ describe("typed access to optionsCopiedFrom", () => {
     expect(getOptionsCopiedFrom(linked)).toBe("services");
     expect(getOptionsCopiedFrom({ id: "q", type: "openText" })).toBeUndefined();
     expect(getOptionsCopiedFrom(undefined)).toBeUndefined();
+  });
+});
+
+describe("getCopyGroups", () => {
+  test("groups a long later-source chain in linear time", () => {
+    const count = 1_000;
+    const elements = Array.from({ length: count }, (_, index) => ({
+      id: `q${String(index)}`,
+      type: "multipleChoiceSingle",
+      ...(index === count - 1 ? {} : { optionsCopiedFrom: `q${String(index + 1)}` }),
+    }));
+
+    const { result: groups, work } = measureMapSetWork(() => getCopyGroups([{ id: "block", elements }]));
+
+    expect(groups.size).toBe(count);
+    expect(new Set(groups.values()).size).toBe(1);
+    expect(work).toBeLessThan(count * 100);
+
+    const separate = getCopyGroups([
+      {
+        id: "block",
+        elements: [
+          { id: "x", type: "multipleChoiceSingle", optionsCopiedFrom: "y" },
+          { id: "y", type: "multipleChoiceSingle" },
+          { id: "u", type: "multipleChoiceSingle", optionsCopiedFrom: "v" },
+          { id: "v", type: "multipleChoiceSingle" },
+          { id: "z", type: "openText" },
+        ],
+      },
+    ]);
+    expect(separate.get("x")).toBe(separate.get("y"));
+    expect(separate.get("u")).toBe(separate.get("v"));
+    expect(separate.get("x")).not.toBe(separate.get("u"));
+    expect(separate.has("z")).toBe(false);
   });
 });
