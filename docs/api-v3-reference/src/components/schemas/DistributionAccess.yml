@@ -1,0 +1,8 @@
+type: string
+enum:
+  - anyone
+  - invite_only
+description: >-
+  Who may answer through the distribution's own link: `anyone` with the link, or `invite_only`, where
+  the link itself takes no responses and only the Link's invite links do. `invite_only` is for a `link`
+  distribution only.
