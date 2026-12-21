@@ -61,7 +61,7 @@ Fetching a URL a caller chose is an SSRF and DoS surface, so four things bound i
 CIMD needs outbound `https` from every replica to the vendors' hosts (`claude.ai`, `chatgpt.com`,
 `vscode.dev`, plus any listed in `MCP_CIMD_ALLOWED_CLIENT_IDS`). The transport connects directly and ignores
 `HTTPS_PROXY`, and it fails closed: if a document can't be fetched, that client's authorization is refused
-until it can. An instance without that egress sets `MCP_CIMD_DISABLED=1`: `getMcpCimdPlugins` then leaves the
+until it can. An instance without that egress sets `MCP_CIMD_ENABLED=0`: `getMcpCimdPlugins` then leaves the
 plugin out, the metadata stops advertising CIMD and clients register through DCR. A CIMD client stored while it
 was on then resolves to no client, so its authorization and refresh fail closed and its user reconnects.
 

@@ -98,7 +98,7 @@ export const createMcpCimdPlugin = (
 };
 
 /**
- * The CIMD plugin, or none when `MCP_CIMD_DISABLED=1`. Off, the authorization server neither advertises
+ * The CIMD plugin, or none when `MCP_CIMD_ENABLED=0`. Off, the authorization server neither advertises
  * `client_id_metadata_document_supported` nor fetches any document, so clients register through DCR, for
  * a self-hosted instance that can't reach the vendors' documents directly (no proxy support in the
  * transport). A CIMD client stored while it was on then resolves to no client (oauth-provider looks a
@@ -108,4 +108,4 @@ export const createMcpCimdPlugin = (
 export const getMcpCimdPlugins = (
   fetchClientMetadataResource: TFetchClientMetadataResource
 ): BetterAuthPlugin[] =>
-  env.MCP_CIMD_DISABLED === "1" ? [] : [createMcpCimdPlugin(fetchClientMetadataResource)];
+  env.MCP_CIMD_ENABLED === "0" ? [] : [createMcpCimdPlugin(fetchClientMetadataResource)];

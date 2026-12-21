@@ -26,7 +26,7 @@ const { mockEnv } = vi.hoisted(() => ({
     PUBLIC_URL: undefined,
     MCP_DCR_ALLOWED_REDIRECT_URIS: undefined,
     MCP_CIMD_ALLOWED_CLIENT_IDS: undefined,
-    MCP_CIMD_DISABLED: undefined as string | undefined,
+    MCP_CIMD_ENABLED: undefined as string | undefined,
   },
 }));
 vi.mock("@formbricks/logger", () => ({
@@ -36,12 +36,12 @@ vi.mock("./mcp-grant-token-claim", () => ({ mcpGrantAccessTokenClaims: vi.fn(() 
 vi.mock("@/lib/env", () => ({ env: mockEnv }));
 
 /**
- * `MCP_CIMD_DISABLED` (ENG-2395): an instance that can't reach the vendors' documents turns CIMD off and
+ * `MCP_CIMD_ENABLED` (ENG-2395): an instance that can't reach the vendors' documents turns CIMD off and
  * keeps clients on DCR. Against the real oauth-provider and cimd plugins on a memory adapter.
  */
 
 beforeEach(() => {
-  mockEnv.MCP_CIMD_DISABLED = undefined;
+  mockEnv.MCP_CIMD_ENABLED = undefined;
 });
 
 const readMetadata = async (auth: ReturnType<typeof createAuthInstance>) =>
@@ -49,9 +49,9 @@ const readMetadata = async (auth: ReturnType<typeof createAuthInstance>) =>
     await auth.handler(new Request(`${BASE_URL}/api/auth/.well-known/oauth-authorization-server`))
   ).json()) as Record<string, unknown>;
 
-describe("MCP_CIMD_DISABLED", () => {
-  test.each([undefined, "0"])("leaves CIMD on when it is %j", async (value) => {
-    mockEnv.MCP_CIMD_DISABLED = value;
+describe("MCP_CIMD_ENABLED", () => {
+  test.each([undefined, "1"])("leaves CIMD on when it is %j", async (value) => {
+    mockEnv.MCP_CIMD_ENABLED = value;
     const transport = createDocumentTransport({ [CLAUDE_DOCUMENT_URL]: CLAUDE_DOCUMENT });
     const auth = createAuthInstance({ cimdTransport: transport.fetchClientMetadataResource });
 
@@ -60,7 +60,7 @@ describe("MCP_CIMD_DISABLED", () => {
   });
 
   test("stops advertising CIMD and keeps DCR, so clients register instead", async () => {
-    mockEnv.MCP_CIMD_DISABLED = "1";
+    mockEnv.MCP_CIMD_ENABLED = "0";
     const auth = createAuthInstance({
       cimdTransport: createDocumentTransport({}).fetchClientMetadataResource,
     });
@@ -75,7 +75,7 @@ describe("MCP_CIMD_DISABLED", () => {
   });
 
   test("refuses a document client_id without fetching it", async () => {
-    mockEnv.MCP_CIMD_DISABLED = "1";
+    mockEnv.MCP_CIMD_ENABLED = "0";
     const transport = createDocumentTransport({ [CLAUDE_DOCUMENT_URL]: CLAUDE_DOCUMENT });
     const auth = createAuthInstance({ cimdTransport: transport.fetchClientMetadataResource });
 
@@ -95,7 +95,7 @@ describe("MCP_CIMD_DISABLED", () => {
     expect(await storedClients(enabled)).toHaveLength(1);
     const fetchesWhileOn = transport.calls.length;
 
-    mockEnv.MCP_CIMD_DISABLED = "1";
+    mockEnv.MCP_CIMD_ENABLED = "0";
     const disabled = createAuthInstance({ cimdTransport: transport.fetchClientMetadataResource, db });
 
     expect(reachesLogin(await authorizeAnonymously(disabled, CLAUDE_DOCUMENT_URL, CLAUDE_CALLBACK))).toBe(
@@ -115,7 +115,7 @@ describe("MCP_CIMD_DISABLED", () => {
     const { token } = await connect(enabled, CLAUDE_DOCUMENT_URL, CLAUDE_CALLBACK);
     expect(token.status, JSON.stringify(token.body)).toBe(200);
 
-    mockEnv.MCP_CIMD_DISABLED = "1";
+    mockEnv.MCP_CIMD_ENABLED = "0";
     const disabled = createAuthInstance({
       withEmailPassword: true,
       cimdTransport: transport.fetchClientMetadataResource,

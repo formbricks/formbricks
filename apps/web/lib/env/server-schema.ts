@@ -183,8 +183,8 @@ export const SERVER_ENV_SCHEMA = {
   MCP_OAUTH_JWKS_URL: ZMcpOauthJwksUrl.optional(),
   MCP_DCR_ALLOWED_REDIRECT_URIS: ZDcrRedirectUriList,
   MCP_CIMD_ALLOWED_CLIENT_IDS: ZCimdClientIdList,
-  // Blank is unset: Docker Compose passes `${MCP_CIMD_DISABLED:-}` through as an empty value.
-  MCP_CIMD_DISABLED: z.preprocess(emptyStringToUndefined, z.enum(["1", "0"]).optional()),
+  // Blank is unset: Docker Compose passes `${MCP_CIMD_ENABLED:-}` through as an empty value.
+  MCP_CIMD_ENABLED: z.preprocess(emptyStringToUndefined, z.enum(["1", "0"]).optional()),
   MAIL_FROM_NAME: z.string().optional(),
   NOTION_OAUTH_CLIENT_ID: z.string().optional(),
   NOTION_OAUTH_CLIENT_SECRET: z.string().optional(),

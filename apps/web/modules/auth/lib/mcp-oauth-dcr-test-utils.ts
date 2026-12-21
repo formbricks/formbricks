@@ -57,7 +57,7 @@ export const createAuthInstance = ({
 }: {
   withEmailPassword?: boolean;
   /**
-   * Adds the CIMD plugins as production composes them (none when the mocked `MCP_CIMD_DISABLED` is "1"),
+   * Adds the CIMD plugins as production composes them (none when the mocked `MCP_CIMD_ENABLED` is "0"),
    * fetching documents through this transport.
    */
   cimdTransport?: Parameters<typeof getMcpCimdPlugins>[0];

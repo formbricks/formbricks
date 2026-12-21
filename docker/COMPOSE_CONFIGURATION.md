@@ -619,7 +619,7 @@ Runtime settings: [docker-compose.yml](docker-compose.yml).
 ## Explanation 97
 
 ```yaml
-# Set to 1 when the server can't reach the vendors' metadata documents directly over https (it needs
+# Set to 0 when the server can't reach the vendors' metadata documents directly over https (it needs
 # egress to claude.ai, chatgpt.com and vscode.dev, and does not use HTTPS_PROXY). MCP clients then
 # register through DCR instead; clients connected through a document reconnect. Set it in the .env next
 # to docker-compose.yml or export it in the shell.

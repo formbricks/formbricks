@@ -43,8 +43,8 @@ describe("MCP_CIMD_ALLOWED_CLIENT_IDS", () => {
   });
 });
 
-describe("MCP_CIMD_DISABLED", () => {
-  const schema = SERVER_ENV_SCHEMA.MCP_CIMD_DISABLED;
+describe("MCP_CIMD_ENABLED", () => {
+  const schema = SERVER_ENV_SCHEMA.MCP_CIMD_ENABLED;
 
   test.each([
     [undefined, undefined],

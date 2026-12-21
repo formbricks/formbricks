@@ -240,7 +240,7 @@ export const auth = betterAuth({
     // Client ID Metadata Documents (ENG-2395): a client may use an https URL as its client_id, and this
     // fetches the JSON document there, but only for a client_id on the allowlist. After oauthProvider(),
     // which it extends. Plugin, options and policy in mcp-cimd-options.ts; DCR above is unchanged.
-    // `MCP_CIMD_DISABLED=1` leaves it out, for an instance that can't reach the vendors' documents.
+    // `MCP_CIMD_ENABLED=0` leaves it out, for an instance that can't reach the vendors' documents.
     ...getMcpCimdPlugins(fetchClientMetadataResource),
     // SSO via generic OAuth (Azure/OIDC + the BoxyHQ SAML bridge); empty config when no license or
     // providers are configured. The account-linking/provisioning hooks are a separate reviewed pass.

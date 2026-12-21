@@ -22,7 +22,7 @@ a proxy.
 
 Each replica fetches the documents from `claude.ai`, `chatgpt.com` and `vscode.dev` over `https`, directly:
 the fetch pins the address it checked and does not use `HTTPS_PROXY`. Allow that egress, or set
-`MCP_CIMD_DISABLED=1` so the server stops offering CIMD and those clients keep registering through DCR.
+`MCP_CIMD_ENABLED=0` so the server stops offering CIMD and those clients keep registering through DCR.
 Without either, new connections from those clients fail.
 
 Turning CIMD off later ends the connections made through a document: their users connect the client again,
@@ -33,4 +33,4 @@ and it registers through DCR.
 | Setting | Meaning |
 | --- | --- |
 | `MCP_CIMD_ALLOWED_CLIENT_IDS` | Extra exact `https` URLs of metadata documents that MCP clients may use. See [MCP setup](/platform/mcp/setup). |
-| `MCP_CIMD_DISABLED` | `1` turns CIMD off; MCP clients register through DCR instead. |
+| `MCP_CIMD_ENABLED` | `0` turns CIMD off (default `1`); MCP clients register through DCR instead. |
