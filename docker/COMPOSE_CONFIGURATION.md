@@ -610,8 +610,8 @@ Runtime settings: [docker-compose.yml](docker-compose.yml).
 
 ```yaml
 # Extra exact https client_id URLs (Client ID Metadata Documents) MCP clients may identify with,
-# comma-separated. Claude, Claude Code, ChatGPT and VS Code are built in. Each URL must be canonical
-# (lowercase host, no default port, no dot segments) or the app will not start. Only add a document
+# comma-separated. Claude, Claude Code, ChatGPT, VS Code, Cursor and Grok are built in. Each URL must
+# be canonical (lowercase host, no default port, no dot segments) or the app will not start. Only add a document
 # owned by the client's vendor. Set it in the .env next to docker-compose.yml or export it in the shell
 # (with --env-file pointing elsewhere, set it there); empty means only the built-in ones.
 ```
@@ -620,7 +620,7 @@ Runtime settings: [docker-compose.yml](docker-compose.yml).
 
 ```yaml
 # Set to 0 when the server can't reach the vendors' metadata documents directly over https (it needs
-# egress to claude.ai, chatgpt.com and vscode.dev, and does not use HTTPS_PROXY). MCP clients then
-# register through DCR instead; clients connected through a document reconnect. Set it in the .env next
+# egress to claude.ai, chatgpt.com, vscode.dev, cursor.com and grok.com, and does not use HTTPS_PROXY).
+# MCP clients then register through DCR instead; clients connected through a document reconnect. Set it in the .env next
 # to docker-compose.yml or export it in the shell.
 ```

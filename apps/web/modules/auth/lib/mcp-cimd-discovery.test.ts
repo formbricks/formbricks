@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import {
   CLAUDE_CALLBACK,
   authorizeAnonymously,
+  authorizeError,
   reachesLogin,
   storedClients,
 } from "./mcp-cimd-flow-test-utils";
@@ -12,6 +13,10 @@ import {
   CLAUDE_CODE_DOCUMENT_URL,
   CLAUDE_DOCUMENT,
   CLAUDE_DOCUMENT_URL,
+  CURSOR_DOCUMENT,
+  CURSOR_DOCUMENT_URL,
+  GROK_DOCUMENT,
+  GROK_DOCUMENT_URL,
   OPERATOR_DOCUMENT_URL,
   VSCODE_DOCUMENT,
   VSCODE_DOCUMENT_URL,
@@ -96,6 +101,22 @@ describe("the vendors' real documents", () => {
     ],
     ["VS Code (https redirect)", VSCODE_DOCUMENT_URL, VSCODE_DOCUMENT, "https://vscode.dev/redirect"],
     ["VS Code (loopback redirect)", VSCODE_DOCUMENT_URL, VSCODE_DOCUMENT, "http://127.0.0.1:33418/"],
+    [
+      "Cursor (agents)",
+      CURSOR_DOCUMENT_URL,
+      CURSOR_DOCUMENT,
+      "https://www.cursor.com/agents/mcp/oauth/callback",
+    ],
+    ["Cursor (bot)", CURSOR_DOCUMENT_URL, CURSOR_DOCUMENT, "https://www.cursor.com/bot/mcp/oauth/callback"],
+    ["Cursor (loopback)", CURSOR_DOCUMENT_URL, CURSOR_DOCUMENT, "http://127.0.0.1:8787/callback"],
+    ["Grok", GROK_DOCUMENT_URL, GROK_DOCUMENT, "https://grok.com/connectors-oauth-exchange-code/"],
+    [
+      "Grok (console.x.ai)",
+      GROK_DOCUMENT_URL,
+      GROK_DOCUMENT,
+      "https://console.x.ai/connectors-oauth-exchange-code/",
+    ],
+    ["Grok (loopback)", GROK_DOCUMENT_URL, GROK_DOCUMENT, "http://localhost:8787/callback"],
   ])("%s is accepted and stored as a CIMD client", async (_name, clientId, document, redirectUri) => {
     const transport = createDocumentTransport({ [clientId]: document });
     const auth = createAuthInstance({ cimdTransport: transport.fetchClientMetadataResource });
@@ -294,15 +315,54 @@ describe("what a document may say", () => {
   });
 
   test.each([
-    ["another origin", ["https://evil.example.com/cb"]],
-    ["another subdomain", ["https://auth.claude.ai/cb"]],
-    ["http on the same host", ["http://claude.ai/api/mcp/auth_callback"]],
-    ["a good and a bad URI together", [CLAUDE_CALLBACK, "https://evil.example.com/cb"]],
-  ])("redirect_uris on %s are refused, even though the client_id is trusted", async (_name, redirectUris) => {
-    const { result, auth } = await authorizeWith({ ...CLAUDE_DOCUMENT, redirect_uris: redirectUris });
+    ["another origin", "https://evil.example.com/cb"],
+    ["another subdomain", "https://auth.claude.ai/cb"],
+    ["http on the same host", "http://claude.ai/api/mcp/auth_callback"],
+    ["another listed vendor's reviewed callback", "https://console.x.ai/connectors-oauth-exchange-code/"],
+  ])(
+    "a redirect on %s is refused at /authorize, even when the document lists it",
+    async (_name, redirectUri) => {
+      const { result } = await authorizeWith(
+        { ...CLAUDE_DOCUMENT, redirect_uris: [CLAUDE_CALLBACK, redirectUri] },
+        { redirectUri }
+      );
 
-    expect(reachesLogin(result)).toBe(false);
-    expect(await storedClients(auth)).toEqual([]);
+      expect(authorizeError(result)).toBe("invalid_redirect");
+      expect(new URL(result.location ?? "", BASE_URL).origin).toBe(new URL(BASE_URL).origin);
+    }
+  );
+
+  test("the document's own-origin redirect still works next to one it may not use", async () => {
+    const { result } = await authorizeWith({
+      ...CLAUDE_DOCUMENT,
+      redirect_uris: [CLAUDE_CALLBACK, "https://evil.example.com/cb"],
+    });
+
+    expect(reachesLogin(result), JSON.stringify(result)).toBe(true);
+  });
+
+  test("a reviewed cross-origin callback is scoped to its own client_id", async () => {
+    // Cursor's own document lists grok.com's callback, and console.x.ai is reviewed for Grok only: neither is
+    // a host Cursor runs.
+    const transport = createDocumentTransport({
+      [CURSOR_DOCUMENT_URL]: {
+        ...CURSOR_DOCUMENT,
+        redirect_uris: [
+          ...CURSOR_DOCUMENT.redirect_uris,
+          "https://console.x.ai/connectors-oauth-exchange-code/",
+        ],
+      },
+    });
+    const auth = createAuthInstance({ cimdTransport: transport.fetchClientMetadataResource });
+
+    for (const redirectUri of [
+      "https://grok.com/connectors-oauth-exchange-code/",
+      "https://console.x.ai/connectors-oauth-exchange-code/",
+    ]) {
+      expect(authorizeError(await authorizeAnonymously(auth, CURSOR_DOCUMENT_URL, redirectUri))).toBe(
+        "invalid_redirect"
+      );
+    }
   });
 
   test("post_logout_redirect_uris on another origin are refused", async () => {

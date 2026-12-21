@@ -5,7 +5,7 @@ import type { BetterAuthPlugin } from "better-auth";
 import { createAuthMiddleware } from "better-auth/api";
 import { logger } from "@formbricks/logger";
 import { env } from "@/lib/env";
-import { isCimdClientIdAllowed } from "./mcp-cimd-client-policy";
+import { isCimdClientIdAllowed, isCimdRedirectUriAllowed } from "./mcp-cimd-client-policy";
 import { withMinimumDocumentFreshness } from "./mcp-cimd-freshness";
 import { describeUrlForLog } from "./mcp-exact-allowlist";
 
@@ -31,10 +31,10 @@ const getMcpCimdOptions = (fetchClientMetadataResource: TFetchClientMetadataReso
   fetchClientMetadataResource: withMinimumDocumentFreshness(fetchClientMetadataResource),
   // MCP 2026-07-28 pins the CIMD draft that makes `client_name` and `redirect_uris` mandatory.
   metadataProfile: "mcp-2026-07-28",
-  // The default binds only `post_logout_redirect_uris`: a document could then list any `redirect_uris`
-  // and receive the authorization code anywhere (draft-ietf-oauth-client-id-metadata-document §10.2).
-  // Loopback and private-use-scheme redirects stay exempt, which local clients need.
-  originBoundFields: ["redirect_uris", "post_logout_redirect_uris"],
+  // `redirect_uris` are bound at `/authorize` instead (`checkSharedClientAuthorization`), where reviewed
+  // exceptions per client_id are possible: Cursor's and Grok's documents list callbacks on another origin.
+  // A document's other redirects then still register, but `/authorize` refuses them.
+  originBoundFields: ["post_logout_redirect_uris"],
   // Defence in depth: `createMcpCimdPlugin` already keeps an unlisted client_id away from the plugin, so
   // this never refuses in practice. The plugin runs it after its own URL checks and before the fetch.
   isMetadataDocumentUrlAllowed: (clientIdUrl) => isCimdClientIdAllowed(clientIdUrl),
@@ -61,6 +61,32 @@ const getMcpCimdOptions = (fetchClientMetadataResource: TFetchClientMetadataReso
     }
   },
 });
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/**
+ * The `/authorize` parameters of a listed document client, checked and rewritten: the redirect must pass
+ * {@link isCimdRedirectUriAllowed}, and `prompt=consent` is added ({@link requireConsentForSharedClientId}).
+ * oauth-provider reads them from the query, or from the body of a POST, so the hook passes both. `null`
+ * when they are not a listed client's, or need no change. oauth-provider resolves a `request_uri` (PAR) only
+ * after the hooks run; none is configured, so it refuses one. Configuring a `requestUriResolver` would let its
+ * parameters bypass this check: it would need the same check on what it resolves.
+ */
+export const checkSharedClientAuthorization = (
+  params: unknown
+):
+  | { kind: "refuse"; clientId: string; redirectUri: string }
+  | { kind: "rewrite"; params: Record<string, unknown> }
+  | null => {
+  if (!isRecord(params)) return null;
+  const clientId = params.client_id;
+  if (typeof clientId !== "string" || !isCimdClientIdAllowed(clientId)) return null;
+  const redirectUri = typeof params.redirect_uri === "string" ? params.redirect_uri : "";
+  if (!isCimdRedirectUriAllowed(clientId, redirectUri)) return { kind: "refuse", clientId, redirectUri };
+  const rewritten = requireConsentForSharedClientId(params);
+  return rewritten ? { kind: "rewrite", params: rewritten } : null;
+};
 
 /**
  * The `/authorize` query with `prompt=consent` added when its client_id is a listed document URL, or null
@@ -125,8 +151,33 @@ export const createMcpCimdPlugin = (
             ctx.path === "/oauth2/authorize" &&
             !(ctx.request && new URL(ctx.request.url).pathname.endsWith("/oauth2/consent")),
           handler: createAuthMiddleware(async (ctx) => {
-            const query = requireConsentForSharedClientId(ctx.query as Record<string, unknown> | undefined);
-            return query ? { context: { query } } : undefined;
+            const context: Record<string, unknown> = {};
+            for (const [source, params] of [
+              ["query", ctx.query],
+              ["body", ctx.body],
+            ] as const) {
+              const checked = checkSharedClientAuthorization(params);
+              if (!checked) continue;
+              if (checked.kind === "refuse") {
+                // Origin and path only: both came from an unauthenticated request.
+                logger.warn(
+                  {
+                    clientId: describeUrlForLog(checked.clientId),
+                    redirectUri: describeUrlForLog(checked.redirectUri),
+                  },
+                  "Refused an MCP client_id document's redirect that is not on its origin or reviewed list"
+                );
+                // To this server's error page, never to the refused redirect.
+                throw ctx.redirect(
+                  `${ctx.context.baseURL}/error?${new URLSearchParams({
+                    error: "invalid_redirect",
+                    error_description: "redirect_uri is not allowed for this client_id",
+                  })}`
+                );
+              }
+              context[source] = checked.params;
+            }
+            return Object.keys(context).length > 0 ? { context } : undefined;
           }),
         },
       ],

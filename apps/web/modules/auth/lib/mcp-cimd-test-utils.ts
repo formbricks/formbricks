@@ -8,6 +8,8 @@ export const CLAUDE_DOCUMENT_URL = "https://claude.ai/oauth/mcp-oauth-client-met
 export const CLAUDE_CODE_DOCUMENT_URL = "https://claude.ai/oauth/claude-code-client-metadata";
 export const CHATGPT_DOCUMENT_URL = "https://chatgpt.com/oauth/client.json";
 export const VSCODE_DOCUMENT_URL = "https://vscode.dev/oauth/client-metadata.json";
+export const CURSOR_DOCUMENT_URL = "https://cursor.com/oauth/mcp-client.json";
+export const GROK_DOCUMENT_URL = "https://grok.com/oauth/mcp-client.json";
 /** Listed through the `MCP_CIMD_ALLOWED_CLIENT_IDS` mock of the suites, not built in. */
 export const OPERATOR_DOCUMENT_URL = "https://client.example.com/oauth/client-metadata.json";
 
@@ -55,6 +57,42 @@ export const VSCODE_DOCUMENT = {
   client_id: VSCODE_DOCUMENT_URL,
   client_uri: "https://vscode.dev/product",
   redirect_uris: ["http://127.0.0.1:33418/", "https://vscode.dev/redirect"],
+};
+
+/** As cursor.com served it on 2026-12-21 (its `client_ip_ranges_uri` kept, which the plugin ignores). */
+export const CURSOR_DOCUMENT = {
+  client_id: CURSOR_DOCUMENT_URL,
+  client_name: "Cursor",
+  client_uri: "https://cursor.com",
+  logo_uri: "https://ptht05hbb1ssoooe.public.blob.vercel-storage.com/assets/uploads/cursorlogomcpv3.svg",
+  redirect_uris: [
+    "https://www.cursor.com/agents/mcp/oauth/callback",
+    "https://www.cursor.com/bot/mcp/oauth/callback",
+    "https://grok.com/connectors-oauth-exchange-code/",
+    "http://localhost:8787/callback",
+    "http://127.0.0.1:8787/callback",
+  ],
+  grant_types: ["authorization_code", "refresh_token"],
+  response_types: ["code"],
+  token_endpoint_auth_method: "none",
+  client_ip_ranges_uri: "https://cursor.com/oauth/mcp-client-ip-ranges.json",
+};
+
+/** As grok.com served it on 2026-12-21. */
+export const GROK_DOCUMENT = {
+  client_id: GROK_DOCUMENT_URL,
+  client_name: "Grok",
+  client_uri: "https://grok.com",
+  logo_uri: "https://grok.com/icon-512x512.png",
+  redirect_uris: [
+    "https://grok.com/connectors-oauth-exchange-code/",
+    "https://console.x.ai/connectors-oauth-exchange-code/",
+    "http://localhost:8787/callback",
+    "http://127.0.0.1:8787/callback",
+  ],
+  grant_types: ["authorization_code", "refresh_token"],
+  response_types: ["code"],
+  token_endpoint_auth_method: "none",
 };
 
 /** What a document server answers for one URL. */

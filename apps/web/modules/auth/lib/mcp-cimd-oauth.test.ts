@@ -201,6 +201,60 @@ describe("an existing grant does not skip consent for a shared client_id", () =>
     expect(again.searchParams.has("code")).toBe(false);
   });
 
+  test("a POST authorize, with its parameters in the body, is held to the same rule", async () => {
+    // The document lists the evil redirect too, so only the hook, not oauth-provider's exact match, refuses it.
+    const transport = createDocumentTransport({
+      [CLAUDE_DOCUMENT_URL]: {
+        ...CLAUDE_DOCUMENT,
+        redirect_uris: [...CLAUDE_DOCUMENT.redirect_uris, "https://evil.example.com/cb"],
+      },
+    });
+    const auth = createAuthInstance({
+      withEmailPassword: true,
+      cimdTransport: transport.fetchClientMetadataResource,
+    });
+    const { consentLocation, token } = await connect(auth, CLAUDE_DOCUMENT_URL, CLAUDE_CALLBACK);
+    expect(token.status, JSON.stringify(token.body)).toBe(200);
+    const cookie = await signIn(auth);
+    const post = async (redirectUri: string) => {
+      const { challenge } = await createPkcePair();
+      const response = await auth.handler(
+        new Request(`${getAuthIssuerUrl()}/oauth2/authorize`, {
+          method: "POST",
+          headers: {
+            "content-type": "application/x-www-form-urlencoded",
+            cookie,
+            origin: getAuthIssuerUrl(),
+          },
+          body: new URLSearchParams({
+            client_id: CLAUDE_DOCUMENT_URL,
+            response_type: "code",
+            redirect_uri: redirectUri,
+            scope: "surveys:read offline_access",
+            state: "someone-elses-state",
+            code_challenge: challenge,
+            code_challenge_method: "S256",
+            resource: getMcpResourceUrl(),
+          }),
+          redirect: "manual",
+        })
+      );
+      const location =
+        response.headers.get("location") ??
+        ((await response.json().catch(() => ({}))) as { url?: string }).url ??
+        "";
+      return new URL(location, getAuthIssuerUrl());
+    };
+
+    const again = await post(CLAUDE_CALLBACK);
+    expect(again.pathname).toBe(consentLocation.pathname);
+    expect(again.searchParams.has("code")).toBe(false);
+
+    const elsewhere = await post("https://evil.example.com/cb");
+    expect(elsewhere.origin).toBe(new URL(getAuthIssuerUrl()).origin);
+    expect(elsewhere.searchParams.get("error")).toBe("invalid_redirect");
+  });
+
   test("prompt=none gets no code for a connected user", async () => {
     const transport = createDocumentTransport({ [CLAUDE_DOCUMENT_URL]: CLAUDE_DOCUMENT });
     const auth = createAuthInstance({

@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import { requireConsentForSharedClientId } from "./mcp-cimd-options";
+import { checkSharedClientAuthorization, requireConsentForSharedClientId } from "./mcp-cimd-options";
 
 vi.mock("@formbricks/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/env", () => ({
@@ -39,5 +39,49 @@ describe("requireConsentForSharedClientId", () => {
     ["no query", undefined],
   ])("changes nothing for %s", (_name, query) => {
     expect(requireConsentForSharedClientId(query)).toBeNull();
+  });
+});
+
+describe("checkSharedClientAuthorization", () => {
+  test("refuses a listed client's redirect that is not on its origin or reviewed list", () => {
+    expect(
+      checkSharedClientAuthorization({ client_id: CLAUDE, redirect_uri: "https://evil.example.com/cb" })
+    ).toEqual({ kind: "refuse", clientId: CLAUDE, redirectUri: "https://evil.example.com/cb" });
+    expect(checkSharedClientAuthorization({ client_id: CLAUDE })).toEqual({
+      kind: "refuse",
+      clientId: CLAUDE,
+      redirectUri: "",
+    });
+  });
+
+  test("adds consent for an allowed redirect", () => {
+    expect(
+      checkSharedClientAuthorization({
+        client_id: CLAUDE,
+        redirect_uri: "https://claude.ai/api/mcp/auth_callback",
+      })
+    ).toEqual({
+      kind: "rewrite",
+      params: {
+        client_id: CLAUDE,
+        redirect_uri: "https://claude.ai/api/mcp/auth_callback",
+        prompt: "consent",
+      },
+    });
+  });
+
+  test.each([
+    ["no parameters", undefined],
+    ["an array", [CLAUDE]],
+    [
+      "a DCR client",
+      { client_id: "hPNCIefioZAYwVUSNOsBcETrabhJcugN", redirect_uri: "https://evil.example.com/cb" },
+    ],
+    [
+      "consent already asked for",
+      { client_id: CLAUDE, redirect_uri: "https://claude.ai/api/mcp/auth_callback", prompt: "consent" },
+    ],
+  ])("changes nothing for %s", (_name, params) => {
+    expect(checkSharedClientAuthorization(params)).toBeNull();
   });
 });

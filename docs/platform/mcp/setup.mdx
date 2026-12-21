@@ -148,7 +148,7 @@ limited to is gone), its access level per category (such as **Surveys · Write**
 organizations and workspaces you can still select count: one you lost access to, or an organization where
 you are now only a billing member, isn't shown, and the next save removes it. A client that registers
 itself (Codex, most local tools) and is connected twice, for example from two machines, is listed twice,
-and each is edited and revoked on its own. Claude, Claude Code, ChatGPT and VS Code identify themselves
+and each is edited and revoked on its own. Claude, Claude Code, ChatGPT, VS Code, Cursor and Grok identify themselves
 with one public address that every installation shares, so they are listed once per account: every
 device and account where you use one of them shares that grant, Edit changes it for all of them, and
 Revoke disconnects all of them. The consent screen says so when you connect one of them again. A
@@ -202,18 +202,19 @@ re-confirmed periodically for safety.
     callbacks and the exact claude.ai and ChatGPT callbacks. To allow another hosted client, a
     self-hoster can add its exact callback with `MCP_DCR_ALLOWED_REDIRECT_URIS`.
 
-    Clients that identify themselves with a metadata URL instead of registering (Claude, ChatGPT and
-    VS Code do) are accepted only from a short list of known URLs. If another client's URL is refused, a
-    self-hoster can add that exact URL with `MCP_CIMD_ALLOWED_CLIENT_IDS`. Its document's `https`
-    redirect URIs must be on the URL's own origin (the same scheme, host and port); loopback
+    Clients that identify themselves with a metadata URL instead of registering (Claude, ChatGPT,
+    VS Code, Cursor and Grok do) are accepted only from a short list of known URLs. If another client's
+    URL is refused, a self-hoster can add that exact URL with `MCP_CIMD_ALLOWED_CLIENT_IDS`. Formbricks
+    then sends its code only to `https` redirect URIs on the URL's own origin (the same scheme, host and
+    port); loopback
     (`localhost`, `127.0.0.1`, `[::1]`) and private-use-scheme (`com.example.app:/callback`) redirects
     are allowed for local and native clients.
 
     Formbricks fetches those metadata documents directly over `https`, without a proxy. A self-hosted
-    instance that can't reach `claude.ai`, `chatgpt.com` and `vscode.dev` should set
+    instance that can't reach `claude.ai`, `chatgpt.com`, `vscode.dev`, `cursor.com` and `grok.com` should set
     `MCP_CIMD_ENABLED=0`: Formbricks then stops offering metadata documents, and the clients register
-    instead. The same setting lets a client that sends a metadata URL Formbricks doesn't accept (Cursor,
-    for example) connect by registering.
+    instead. The same setting lets a client that sends a metadata URL Formbricks doesn't accept connect by
+    registering.
   </Accordion>
   <Accordion title="invalid_client or a stale-registration error after reconnecting">
     The client cached a registration that no longer exists on the server (e.g. the server data was
