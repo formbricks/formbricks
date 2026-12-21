@@ -1,7 +1,10 @@
+import type { Result } from "@formbricks/types/error-handlers";
+import type { ApiErrorResponse } from "@formbricks/types/errors";
 import { TQuotaFullResponse } from "@formbricks/types/quota";
 import { TResponseUpdate } from "@formbricks/types/responses";
 import { TResponseErrorCodesEnum } from "@/types/response-error-codes";
 import type { NextReplayPage, PendingResponseEntry, SerializedSurveyState } from "./offline-storage";
+import type { ResponseQueue } from "./response-queue";
 import { SurveyState } from "./survey-state";
 
 export interface QueueConfig {
@@ -177,4 +180,32 @@ export function prepareReplay(
     unfinished[chain] = entry.responseUpdate.finished ? undefined : page;
     return page;
   });
+}
+
+/**
+ * Sends one persisted entry. Only restores responseId from the snapshot when it was set at capture
+ * time; otherwise the responseId from the previous sendResponse carries forward (i.e., a create
+ * response in the previous iteration sets the responseId for updates).
+ */
+export async function sendPersistedEntry(
+  queue: Pick<ResponseQueue, "sendResponse">,
+  entry: PendingResponseEntry,
+  state: SurveyState
+): Promise<Result<boolean | TQuotaFullResponse, ApiErrorResponse>> {
+  if (entry.surveyStateSnapshot.responseId) {
+    state.updateResponseId(entry.surveyStateSnapshot.responseId);
+  }
+
+  const result = await queue.sendResponse(entry.responseUpdate, state);
+
+  // If updateResponse returned 404, the original createResponse likely never reached
+  // the server. Reset responseId and retry as a fresh createResponse.
+  if (!result.ok && result.error?.status === 404 && state.responseId !== null) {
+    state.responseId = null;
+    if (entry.surveyStateSnapshot.displayId) {
+      state.updateDisplayId(entry.surveyStateSnapshot.displayId);
+    }
+    return queue.sendResponse(entry.responseUpdate, state);
+  }
+  return result;
 }

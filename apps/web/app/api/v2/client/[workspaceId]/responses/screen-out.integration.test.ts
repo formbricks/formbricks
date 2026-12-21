@@ -16,8 +16,8 @@ import { POST } from "./route";
  * contract and the database are real.
  */
 const mocks = vi.hoisted(() => ({
-  verifyRecaptchaToken: vi.fn(async () => true),
-  sendToPipeline: vi.fn(async () => undefined),
+  verifyRecaptchaToken: vi.fn(() => Promise.resolve(true)),
+  sendToPipeline: vi.fn(() => Promise.resolve()),
 }));
 
 vi.mock("@/app/api/v2/client/[workspaceId]/responses/lib/recaptcha", () => ({
@@ -30,7 +30,7 @@ vi.mock("@/app/lib/pipelines", () => ({
 
 vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/license-check/lib/utils")>()),
-  getIsSpamProtectionEnabled: vi.fn(async () => true),
+  getIsSpamProtectionEnabled: vi.fn(() => Promise.resolve(true)),
 }));
 
 beforeEach(async () => {
