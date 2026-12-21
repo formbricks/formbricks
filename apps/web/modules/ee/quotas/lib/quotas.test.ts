@@ -22,6 +22,8 @@ import {
 // Mock dependencies
 vi.mock("@formbricks/database", () => ({
   prisma: {
+    $transaction: vi.fn(),
+    $queryRaw: vi.fn(),
     surveyQuota: {
       findMany: vi.fn(),
       create: vi.fn(),
@@ -61,6 +63,8 @@ describe("Quota Service", () => {
   };
 
   beforeEach(() => {
+    vi.mocked(prisma.$transaction).mockImplementation(async (run) => run(prisma));
+    vi.mocked(prisma.$queryRaw).mockResolvedValue([]);
     vi.mocked(validateInputs).mockImplementation(() => {
       return [];
     });

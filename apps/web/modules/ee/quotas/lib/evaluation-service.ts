@@ -1,5 +1,4 @@
 import "server-only";
-import { prisma } from "@formbricks/database";
 import { Prisma, Response } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { TEmbeddedValueResponse } from "@formbricks/types/embedded-data-resolver";
@@ -8,6 +7,7 @@ import { TSurvey } from "@formbricks/types/surveys/types";
 import { toJsWorkspaceStateSurvey } from "@/lib/survey/client-utils";
 import { getSurvey } from "@/lib/survey/service";
 import { buildServerEmbeddedValues } from "@/lib/surveyLogic/utils";
+import { screenedInQuotaIds, updateQuotaCounters } from "./quota-counter";
 import { getQuotas } from "./quotas";
 import { evaluateQuotas, handleQuotas } from "./utils";
 
@@ -40,9 +40,11 @@ export interface QuotaEvaluationInput {
   responseId: string;
   data: Response["data"];
   responseFinished: boolean;
+  /** Before an edit that can change completion, read under the response lock. */
+  wasFinished?: boolean;
   variables?: Response["variables"];
   language?: string;
-  tx?: Prisma.TransactionClient;
+  tx: Prisma.TransactionClient;
   /**
    * From `loadQuotaEvaluationContext`, called before the transaction. Required so every caller makes
    * the load explicit (each call site's tests pin that it happens before `$transaction`); `null` means
@@ -170,6 +172,22 @@ export interface QuotaEvaluationResult {
   refreshedResponse?: Response | null;
 }
 
+// Management edits can finish or reopen a response. Lock before writing so concurrent
+// edits cannot both claim the same transition. Client edits already hold this lock.
+export const lockQuotaResponseCompletion = async (
+  tx: Prisma.TransactionClient,
+  surveyId: string,
+  responseId: string,
+  finished: boolean | undefined
+): Promise<boolean | undefined> => {
+  if (finished === undefined) return undefined;
+  const [row] = await tx.$queryRaw<{ finished: boolean }[]>`
+    SELECT finished FROM "Response"
+    WHERE id = ${responseId} AND "surveyId" = ${surveyId} FOR NO KEY UPDATE
+  `;
+  return row?.finished;
+};
+
 /**
  * Reusable common quota evaluation logic for all API versions
  * @param input - The quota evaluation input containing survey, response, and form data
@@ -183,13 +201,18 @@ export const evaluateResponseQuotas = async (input: QuotaEvaluationInput): Promi
     variables = {},
     language = "default",
     responseFinished,
+    wasFinished = responseFinished,
     tx,
     response,
     quotaContext,
   } = input;
-  const prismaClient = tx ?? prisma;
 
   if (!quotaContext) {
+    // A failed definition load skips screening, but completion still affects existing links.
+    if (wasFinished !== responseFinished) {
+      const before = await screenedInQuotaIds(tx, responseId);
+      if (before.length) await updateQuotaCounters(tx, responseId, before, wasFinished);
+    }
     return { shouldEndSurvey: false };
   }
 
@@ -206,6 +229,7 @@ export const evaluateResponseQuotas = async (input: QuotaEvaluationInput): Promi
     return { shouldEndSurvey: false };
   }
 
+  const before = await screenedInQuotaIds(tx, responseId);
   try {
     const result = screenWithContext(quotaContext, { data, variables, language, response });
 
@@ -214,11 +238,11 @@ export const evaluateResponseQuotas = async (input: QuotaEvaluationInput): Promi
       responseId,
       { passedQuotas: result.passedQuotas, failedQuotas: result.failedQuotas },
       responseFinished,
-      prismaClient
+      tx
     );
 
     if (quotaFull?.action === "endSurvey") {
-      const refreshedResponse = await prismaClient.response.findUnique({
+      const refreshedResponse = await tx.response.findUnique({
         where: { id: responseId },
       });
 
@@ -236,5 +260,7 @@ export const evaluateResponseQuotas = async (input: QuotaEvaluationInput): Promi
   } catch (error) {
     logger.error({ error, responseId }, "Error evaluating quotas for response");
     return { shouldEndSurvey: false };
+  } finally {
+    await updateQuotaCounters(tx, responseId, before, wasFinished);
   }
 };

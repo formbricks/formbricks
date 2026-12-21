@@ -47,6 +47,8 @@ vi.mock("./utils", () => ({
 }));
 
 type MockTx = {
+  responseQuotaLink: { findMany: ReturnType<typeof vi.fn> };
+  $executeRaw: ReturnType<typeof vi.fn>;
   $transaction: ReturnType<typeof vi.fn>;
   response: {
     findUnique: ReturnType<typeof vi.fn>;
@@ -194,6 +196,8 @@ describe("Quota Evaluation Service", () => {
     vi.clearAllMocks();
 
     mockTx = {
+      responseQuotaLink: { findMany: vi.fn().mockResolvedValue([]) },
+      $executeRaw: vi.fn(),
       $transaction: vi.fn(),
       response: {
         findUnique: vi.fn(),
@@ -313,6 +317,7 @@ describe("Quota Evaluation Service", () => {
         responseId: mockResponseId,
         data: mockResponseData,
         responseFinished: true,
+        tx: asTx(mockTx),
         quotaContext: null,
       };
 
@@ -513,6 +518,7 @@ describe("Quota Evaluation Service", () => {
         variables: mockVariablesData,
         language: "en",
         responseFinished: true,
+        tx: asTx(mockTx),
         quotaContext: contextFor([mockQuota]),
       };
 
@@ -533,6 +539,7 @@ describe("Quota Evaluation Service", () => {
         responseId: mockResponseId,
         data: mockResponseData,
         responseFinished: true,
+        tx: asTx(mockTx),
         quotaContext: contextFor([mockQuota]),
       };
 
