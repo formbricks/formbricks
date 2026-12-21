@@ -136,8 +136,9 @@ export function useSurveyOfflineLifecycle(inputs: TUseSurveyOfflineLifecycleInpu
       }
 
       // Discard stale progress (older than 24 hours)
-      if (Date.now() - progress.updatedAt > PROGRESS_MAX_AGE_MS) {
-        await clearSurveyProgress(survey.id);
+      const isExpired = (entry: TSurveyProgress) => Date.now() - entry.updatedAt > PROGRESS_MAX_AGE_MS;
+      if (isExpired(progress)) {
+        await clearSurveyProgress(survey.id, isExpired);
         setProgressRestored(true);
         return;
       }
@@ -147,8 +148,9 @@ export function useSurveyOfflineLifecycle(inputs: TUseSurveyOfflineLifecycleInpu
 
       // If the survey is fully complete (no pending responses + finished), discard stale
       // progress and start fresh instead of restoring to the ending card.
-      if (pendingCount === 0 && isFinishedProgress(localSurvey, progress)) {
-        await clearSurveyProgress(survey.id);
+      const isFinished = (entry: TSurveyProgress) => isFinishedProgress(localSurvey, entry);
+      if (pendingCount === 0 && isFinished(progress)) {
+        await clearSurveyProgress(survey.id, isFinished);
         setProgressRestored(true);
         return;
       }
@@ -179,7 +181,7 @@ export function useSurveyOfflineLifecycle(inputs: TUseSurveyOfflineLifecycleInpu
       } else {
         // Block no longer exists (survey structure changed) — discard UI progress
         // but still restore survey state and sync pending responses below.
-        await clearSurveyProgress(survey.id);
+        await clearSurveyProgress(survey.id, (entry) => !progressBlockExists(localSurvey, entry.blockId));
 
         if (surveyState && progress.surveyStateSnapshot) {
           restoreSurveyStateFromSnapshot(surveyState, progress.surveyStateSnapshot, progress);
@@ -235,11 +237,10 @@ export function useSurveyOfflineLifecycle(inputs: TUseSurveyOfflineLifecycleInpu
           console.log(`Formbricks: Synced ${result.syncedCount} offline response(s)`);
         }
 
-        // Clean up IndexedDB and mark sending as finished after successful sync
-        // Individual entries are already removed from IndexedDB inside syncPersistedResponses.
-        // Don't use clearPendingResponses here — it would wipe entries added during the async sync.
         if (result.success) {
-          await clearSurveyProgress(survey.id);
+          // A replay can finish while the respondent is still answering. Keep their current
+          // position and answers for the next reload, just as we do on mount.
+          await clearSurveyProgress(survey.id, (progress) => isFinishedProgress(localSurvey, progress));
 
           if (result.syncedCount > 0) {
             setIsResponseSendingFinished(true);
@@ -256,6 +257,7 @@ export function useSurveyOfflineLifecycle(inputs: TUseSurveyOfflineLifecycleInpu
     offlinePersistEnabled,
     responseQueue,
     progressRestored,
+    localSurvey,
     survey.id,
     setIsSyncing,
     setIsResponseSendingFinished,
