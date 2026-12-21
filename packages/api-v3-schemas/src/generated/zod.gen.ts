@@ -151,6 +151,7 @@ export const zProblem = z.object({
       "custom_css_plan_required",
       "dashboard_access_plan_required",
       "dashboards_plan_required",
+      "distribution_archived",
       "forbidden",
       "internal_server_error",
       "invalid_invite_state",
@@ -414,7 +415,7 @@ export const zLocaleCode = z.string().regex(/^[a-z]{2}(?:-[A-Z][a-z]{3})?-[A-Z]{
 export type LocaleCodeZodType = z.infer<typeof zLocaleCode>;
 
 /**
- * Read from the invite's timestamps; when several apply, the first of `completed`, `revoked`, `expired`, `started`, `opened` and `created` is the status. `completed` and `revoked` are final. `expired` is not: moving the expiry later makes the invite answerable again. `expired` depends on the current time, so an invite can change status between two reads without anyone touching it.
+ * Stored with the invite and changed together with the timestamp that changes it, except `expired`, which is read from `expiresAt`: a `created`, `opened` or `started` invite whose expiry has passed is `expired`. When several apply, the first of `completed`, `revoked`, `expired`, `started`, `opened` and `created` is the status. `completed` and `revoked` are final. `expired` is not: moving the expiry later makes the invite answerable again. `expired` depends on the current time, so an invite can change status between two reads without anyone touching it.
  *
  */
 export const zSurveyInviteStatus = z.enum([
@@ -444,6 +445,7 @@ export type SurveyInviteEmbeddedDataZodType = z.infer<typeof zSurveyInviteEmbedd
 export const zSurveyInviteBase = z.object({
   id: z.cuid2(),
   surveyId: z.cuid2(),
+  distributionId: z.cuid2(),
   status: zSurveyInviteStatus,
   link: z.string().nullable(),
   externalReference: z.string().nullable(),
@@ -468,6 +470,7 @@ export type SurveyInviteBaseZodType = z.infer<typeof zSurveyInviteBase>;
 export const zSurveyInvite = z.strictObject({
   id: z.cuid2(),
   surveyId: z.cuid2(),
+  distributionId: z.cuid2(),
   status: zSurveyInviteStatus,
   link: z.string().nullable(),
   externalReference: z.string().nullable(),
@@ -534,6 +537,7 @@ export type CreateSurveyInviteRowZodType = z.infer<typeof zCreateSurveyInviteRow
  *
  */
 export const zCreateSurveyInvitesRequest = z.strictObject({
+  distributionId: z.cuid2(),
   invites: z.array(zCreateSurveyInviteRow).min(1),
   onContactNotFound: z.enum(["reject", "createWithoutContact"]).optional().default("reject"),
 });
@@ -546,6 +550,7 @@ export type CreateSurveyInvitesRequestZodType = z.infer<typeof zCreateSurveyInvi
 export const zCreatedSurveyInvite = z.strictObject({
   id: z.cuid2(),
   surveyId: z.cuid2(),
+  distributionId: z.cuid2(),
   status: zSurveyInviteStatus,
   link: z.string().nullable(),
   externalReference: z.string().nullable(),
@@ -2770,6 +2775,7 @@ export const zGetSurveyInvitesV3Query = z.object({
   cursor: z.string().optional(),
   "filter[status][in]": z.array(zSurveyInviteStatus).optional(),
   "filter[externalReference][in]": z.array(z.string()).optional(),
+  distributionId: z.cuid2().optional(),
   contactId: z.cuid2().optional(),
   workflowId: z.cuid2().optional(),
   "filter[createdAt][gte]": z.iso.datetime({ offset: true }).optional(),

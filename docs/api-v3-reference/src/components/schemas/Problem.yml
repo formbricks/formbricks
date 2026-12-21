@@ -67,6 +67,7 @@ properties:
       - custom_css_plan_required
       - dashboard_access_plan_required
       - dashboards_plan_required
+      - distribution_archived
       - forbidden
       - internal_server_error
       - invalid_invite_state

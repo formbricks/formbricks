@@ -1555,6 +1555,7 @@ describe("testWorkflow", () => {
 
 describe("Create invite checks on enable and test (ENG-7792)", () => {
   const inviteSurveyId = "cm9zr4mps000008l8invsrvyx";
+  const inviteLinkId = "cm9zr4mps000108l8invlink1";
   const withInvite = makeRow({
     status: "draft",
     definition: {
@@ -1567,6 +1568,7 @@ describe("Create invite checks on enable and test (ENG-7792)", () => {
           label: "Invite the customer",
           config: {
             surveyId: inviteSurveyId,
+            distributionId: inviteLinkId,
             embeddedData: [{ field: "advisor", value: "J. Okafor" }],
             contact: null,
             onContactNotFound: "reject" as const,
@@ -1584,6 +1586,7 @@ describe("Create invite checks on enable and test (ENG-7792)", () => {
     status: "ok" as const,
     fields: [{ name: "advisor", settable: true }],
     questionIds: [],
+    links: [{ id: inviteLinkId, status: "active" as const }],
     ...overrides,
   });
 

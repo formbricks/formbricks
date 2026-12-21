@@ -38,6 +38,8 @@ const url = (surveyId = SURVEY_ID, query = "") =>
   `http://localhost/api/v3/surveys/${surveyId}/invites${query}`;
 const ctx = (surveyId = SURVEY_ID) => ({ params: Promise.resolve({ surveyId }) }) as never;
 
+const LINK_ID = "cllink0000000000000000000";
+
 const post = (body: unknown, surveyId = SURVEY_ID) =>
   POST(
     new NextRequest(url(surveyId), {
@@ -90,21 +92,24 @@ describe("GET /api/v3/surveys/{surveyId}/invites", () => {
 
 describe("POST /api/v3/surveys/{surveyId}/invites", () => {
   test("passes the validated body and an audit entry to the operation, uncharged by the v3 call limit", async () => {
-    const response = await post({ invites: [{ externalReference: "crm-1" }] });
+    const response = await post({ distributionId: LINK_ID, invites: [{ externalReference: "crm-1" }] });
 
     expect(response.status).toBe(201);
     expect(mockCreate).toHaveBeenCalledWith(
       expect.objectContaining({
         surveyId: SURVEY_ID,
-        body: expect.objectContaining({ invites: [{ externalReference: "crm-1" }] }),
+        body: expect.objectContaining({ distributionId: LINK_ID, invites: [{ externalReference: "crm-1" }] }),
         auditLog: expect.objectContaining({ action: "created", targetType: "surveyInvite" }),
       })
     );
     expect(mockApplyRateLimit).not.toHaveBeenCalled();
   });
 
-  test("rejects a NULL byte anywhere in the body, an unknown body key and a query parameter with 400", async () => {
-    expect((await post({ invites: [{ externalReference: "crm\u0000" }] })).status).toBe(400);
+  test("rejects a NULL byte anywhere in the body, a missing distribution, an unknown body key and a query parameter with 400", async () => {
+    expect(
+      (await post({ distributionId: LINK_ID, invites: [{ externalReference: "crm\u0000" }] })).status
+    ).toBe(400);
+    expect((await post({ invites: [{ externalReference: "crm-1" }] })).status).toBe(400);
     expect((await post({ invites: [], extra: true })).status).toBe(400);
     const withQuery = await POST(
       new NextRequest(url(SURVEY_ID, "?dryRun=true"), {

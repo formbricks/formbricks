@@ -1287,6 +1287,12 @@ async function main(): Promise<void> {
   });
 
   await seedInvites();
+  // The read survey's Survey link, which its `distribution_survey_link` trigger made: every invite belongs
+  // to a Link (ADR 0108), and the seeded ones got this one from the `survey_invite_status` trigger.
+  const readSurveyLink = await prisma.distribution.findFirstOrThrow({
+    where: { surveyId: CONTRACT_IDS.SURVEY_READ, isSurveyLink: true },
+    select: { id: true },
+  });
 
   // No tag fixtures: tags are managed through the session-only `/api/internal/tags` routes, which the
   // v3 spec does not document and the contract run never calls (ENG-2533).
@@ -1539,9 +1545,11 @@ async function main(): Promise<void> {
       restoreCreativeV3: { path: { creativeId: CONTRACT_IDS.CREATIVE_RESTORE } },
       duplicateCreativeV3: { path: { creativeId: CONTRACT_IDS.CREATIVE_DUPLICATE } },
       pauseCreativesV3: { body: { surveyId: CONTRACT_IDS.SURVEY_PAUSE_CREATIVES } },
-      // Survey invites (ENG-7789), all on the read survey. The create's rows carry no reference and no
-      // Embedded Data, so every call makes an invite (201) whatever fields the read survey declares.
-      createSurveyInvitesV3: { body: { invites: [{}] } },
+      // Survey invites (ENG-7789), all on the read survey's Survey link. The create's rows carry no
+      // reference and no Embedded Data, so every call makes an invite (201) whatever fields the read
+      // survey declares.
+      createSurveyInvitesV3: { body: { distributionId: readSurveyLink.id, invites: [{}] } },
+      getSurveyInvitesV3: { query: { distributionId: readSurveyLink.id } },
       updateSurveyInviteV3: { path: { inviteId: CONTRACT_IDS.INVITE_UPDATE } },
       revokeSurveyInviteV3: { path: { inviteId: CONTRACT_IDS.INVITE_REVOKE } },
       deleteSurveyInviteV3: { path: { inviteId: CONTRACT_IDS.INVITE_DELETE } },

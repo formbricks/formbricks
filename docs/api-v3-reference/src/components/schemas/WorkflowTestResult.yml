@@ -38,6 +38,9 @@ properties:
             - create_invite_survey_not_link
             - create_invite_survey_archived
             - create_invite_survey_restricted
+            - create_invite_distribution_missing
+            - create_invite_distribution_unknown
+            - create_invite_distribution_archived
             - create_invite_field_unknown
             - create_invite_field_locked
             - create_invite_prefill_question_unknown

@@ -1,3 +1,4 @@
+import type { DistributionStatus } from "@formbricks/database/prisma";
 import { type TLinkSurveyAccessFields, isLinkSurveyServable } from "@/modules/survey/link/lib/public-access";
 import { type TSurveyInviteTimestamps, hasSurveyInviteExpired } from "./status";
 
@@ -33,7 +34,14 @@ type TGateBase = {
 };
 
 export type TSurveyInviteGateInput =
-  | (TGateBase & { intent: "open" })
+  | (TGateBase & {
+      intent: "open";
+      /**
+       * The Link the invite belongs to (ADR 0108), or null when it has none. Only opening asks: the response writes refuse a Link that isn't active on their own
+       * (`modules/distributions/lib/write-distribution.ts`).
+       */
+      link: { status: DistributionStatus } | null;
+    })
   | (TGateBase & {
       intent: "create";
       call: {
@@ -64,6 +72,8 @@ export type TSurveyInviteAccess =
   | { decision: "invite_closed"; status: TClosedSurveyInviteStatus; repairCompletedAt?: true }
   /** Row 4: the survey is paused, scheduled or closed. */
   | { decision: "survey_closed" }
+  /** Row 5: the invite's Link is a draft (scheduled), paused or archived: the paused screen, as on `/s/`. */
+  | { decision: "link_inactive"; isScheduled: boolean }
   /** A write the invite page never sends, or one for another survey or workspace than the call names. */
   | { decision: "bad_request"; reason: "identity_with_token" | "other_survey" }
   /** An update of an invite's response without its token, or with another invite's token. */
@@ -147,6 +157,9 @@ export const decideSurveyInviteAccess = (input: TSurveyInviteGateInput): TSurvey
   if (closedDecision) return closedDecision;
 
   if (survey.status !== "inProgress") return { decision: "survey_closed" };
+  if (input.intent === "open" && input.link && input.link.status !== "active") {
+    return { decision: "link_inactive", isScheduled: input.link.status === "draft" };
+  }
 
   if (input.intent === "create" && invite.response) {
     return { decision: "allow", continuesResponseId: invite.response.id };

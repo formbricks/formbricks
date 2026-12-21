@@ -95,6 +95,13 @@ export const ONLINE_INDEXES: readonly OnlineIndex[] = [
     table: "SurveyInvite",
     columns: ["distributionId", "created_at", "id"],
   },
+  // A Link's invites by status (ENG-8346, ADR 0107). Built after 20261221120001_backfill_survey_invites has
+  // written every invite's status.
+  {
+    name: "SurveyInvite_distributionId_status_created_at_id_idx",
+    table: "SurveyInvite",
+    columns: ["distributionId", "status", "created_at", "id"],
+  },
 ];
 
 const quote = (identifier: string): string => `"${identifier.replaceAll('"', '""')}"`;
