@@ -2442,7 +2442,7 @@
         "delete_confirmation": "Tem certeza de que deseja excluir este painel? Esta ação não pode ser desfeita.",
         "delete_failed": "Falha ao excluir painel",
         "delete_page": "Excluir página {page}",
-        "delete_page_confirmation": "Tem certeza de que quer excluir a página {name}? Os gráficos dela serão removidos deste dashboard. Esta ação não pode ser desfeita.",
+        "delete_page_confirmation": "Tem certeza de que quer excluir a página {name}? Os gráficos dela serão removidos deste painel.",
         "delete_page_title": "Excluir esta página?",
         "delete_success": "Painel excluído com sucesso",
         "duplicate_failed": "Falha ao duplicar painel",

@@ -2442,7 +2442,7 @@
         "delete_confirmation": "Bu gösterge panelini silmek istediğinden emin misin? Bu işlem geri alınamaz.",
         "delete_failed": "Gösterge paneli silinemedi",
         "delete_page": "{page} sayfasını sil",
-        "delete_page_confirmation": "{name} sayfasını silmek istediğine emin misin? Sayfadaki grafikler bu panodan kaldırılır. Bu işlem geri alınamaz.",
+        "delete_page_confirmation": "{name} sayfasını silmek istediğinden emin misin? Sayfadaki grafikler bu panodan kaldırılacak.",
         "delete_page_title": "Bu sayfa silinsin mi?",
         "delete_success": "Gösterge paneli başarıyla silindi",
         "duplicate_failed": "Gösterge paneli kopyalanamadı",

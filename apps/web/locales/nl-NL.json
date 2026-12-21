@@ -2442,7 +2442,7 @@
         "delete_confirmation": "Weet je zeker dat je dit dashboard wilt verwijderen? Deze actie kan niet ongedaan worden gemaakt.",
         "delete_failed": "Dashboard verwijderen mislukt",
         "delete_page": "Pagina {page} verwijderen",
-        "delete_page_confirmation": "Weet je zeker dat je de pagina {name} wilt verwijderen? De bijbehorende grafieken worden van dit dashboard verwijderd. Deze actie kan niet ongedaan worden gemaakt.",
+        "delete_page_confirmation": "Weet je zeker dat je de pagina {name} wilt verwijderen? De grafieken op deze pagina worden uit dit dashboard verwijderd.",
         "delete_page_title": "Deze pagina verwijderen?",
         "delete_success": "Dashboard succesvol verwijderd",
         "duplicate_failed": "Dashboard dupliceren mislukt",

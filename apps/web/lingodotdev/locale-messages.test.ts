@@ -36,6 +36,15 @@ describe("en-US messages", () => {
     expect(invalid).toEqual([]);
   });
 
+  test("Delete page warns only once that the action cannot be undone", () => {
+    const description = enUS.workspace.general.this_action_cannot_be_undone;
+    const body = parse(enUS.workspace.analysis.dashboards.delete_page_confirmation).format({
+      name: "Overview",
+    });
+
+    expect([description, body].join(" ").match(/This action cannot be undone\./g)).toHaveLength(1);
+  });
+
   test("a brand kit's save warning and saved toast leave out a count of zero", () => {
     const { save_applies: applies, saved } = enUS.workspace.settings.brand_kits.editor;
     const counts = [

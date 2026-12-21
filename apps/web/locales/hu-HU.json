@@ -2442,7 +2442,7 @@
         "delete_confirmation": "Biztosan törölni szeretné ezt a vezérlőpultot? Ezt a műveletet nem lehet visszavonni.",
         "delete_failed": "Nem sikerült törölni a vezérlőpultot",
         "delete_page": "{page} oldal törlése",
-        "delete_page_confirmation": "Biztosan törölni kívánja a(z) {name} oldalt? Az oldal diagramjai eltávolításra kerülnek ezen az irányítópulton. Ez a művelet nem vonható vissza.",
+        "delete_page_confirmation": "Biztosan törölni kívánja a(z) {name} oldalt? Az oldal diagramjai eltávolításra kerülnek erről az irányítópultról.",
         "delete_page_title": "Kívánja törölni ezt az oldalt?",
         "delete_success": "A vezérlőpult sikeresen törölve",
         "duplicate_failed": "Nem sikerült kettőzni a vezérlőpultot",

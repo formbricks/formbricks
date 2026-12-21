@@ -2351,7 +2351,7 @@ checksums:
     workspace/analysis/dashboards/delete_confirmation: 468a0fb0e24a985cc47a778b50b334ba
     workspace/analysis/dashboards/delete_failed: b108acc28b1f9abcb544a358a958b54b
     workspace/analysis/dashboards/delete_page: 873c4171b9e47c6e8b4ad9a0fd5712db
-    workspace/analysis/dashboards/delete_page_confirmation: ca4d21a229423a4d1aaf7c175700ed20
+    workspace/analysis/dashboards/delete_page_confirmation: e43da04d7474d2e9bbd477d535c0360c
     workspace/analysis/dashboards/delete_page_title: c59549fc01494c710dc0346eb3b95170
     workspace/analysis/dashboards/delete_success: 9d161634daab9ea9d17fbfb413eeeffa
     workspace/analysis/dashboards/duplicate_failed: 6ebaf8ad373b156f88f1ed79a5efd441

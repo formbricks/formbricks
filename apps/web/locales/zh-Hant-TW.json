@@ -2442,7 +2442,7 @@
         "delete_confirmation": "你確定要刪除此儀表板嗎？此操作無法復原。",
         "delete_failed": "刪除儀表板失敗",
         "delete_page": "刪除頁面 {page}",
-        "delete_page_confirmation": "確定要刪除頁面 {name} 嗎?該頁面的圖表會從這個儀表板中移除,且此操作無法復原。",
+        "delete_page_confirmation": "確定要刪除「{name}」頁面嗎？這個頁面中的圖表也會從此儀表板移除。",
         "delete_page_title": "要刪除此頁面嗎？",
         "delete_success": "儀表板刪除成功",
         "duplicate_failed": "複製儀表板失敗",

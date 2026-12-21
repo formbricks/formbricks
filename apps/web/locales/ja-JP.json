@@ -2442,7 +2442,7 @@
         "delete_confirmation": "このダッシュボードを削除してもよろしいですか？この操作は元に戻せません。",
         "delete_failed": "ダッシュボードの削除に失敗しました",
         "delete_page": "ページ「{page}」を削除",
-        "delete_page_confirmation": "ページ「{name}」を削除してもよろしいですか?このページのグラフはダッシュボードから削除されます。この操作は元に戻せません。",
+        "delete_page_confirmation": "ページ「{name}」を削除しますか？このページ内のチャートは、このダッシュボードから削除されます。",
         "delete_page_title": "このページを削除しますか？",
         "delete_success": "ダッシュボードを正常に削除しました",
         "duplicate_failed": "ダッシュボードの複製に失敗しました",
