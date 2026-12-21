@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import {
   CLAUDE_CALLBACK,
   authorizeAnonymously,
+  authorizeError,
   connect,
   reachesLogin,
   storedClients,
@@ -81,7 +82,7 @@ describe("MCP_CIMD_ENABLED", () => {
 
     const result = await authorizeAnonymously(auth, CLAUDE_DOCUMENT_URL, CLAUDE_CALLBACK);
 
-    expect(reachesLogin(result)).toBe(false);
+    expect(authorizeError(result)).toBe("invalid_client");
     expect(transport.calls).toEqual([]);
   });
 
@@ -98,8 +99,8 @@ describe("MCP_CIMD_ENABLED", () => {
     mockEnv.MCP_CIMD_ENABLED = "0";
     const disabled = createAuthInstance({ cimdTransport: transport.fetchClientMetadataResource, db });
 
-    expect(reachesLogin(await authorizeAnonymously(disabled, CLAUDE_DOCUMENT_URL, CLAUDE_CALLBACK))).toBe(
-      false
+    expect(authorizeError(await authorizeAnonymously(disabled, CLAUDE_DOCUMENT_URL, CLAUDE_CALLBACK))).toBe(
+      "invalid_client"
     );
     expect(transport.calls).toHaveLength(fetchesWhileOn);
   });
@@ -130,5 +131,30 @@ describe("MCP_CIMD_ENABLED", () => {
     expect(refreshed.status).toBe(400);
     expect(refreshed.body.error).toBe("invalid_client");
     expect(refreshed.body.access_token).toBeUndefined();
+  });
+
+  test("suspends rather than revokes: turned on again, the same refresh token works", async () => {
+    const db = createAuthTables();
+    const transport = createDocumentTransport({ [CLAUDE_DOCUMENT_URL]: CLAUDE_DOCUMENT });
+    const instance = () =>
+      createAuthInstance({
+        withEmailPassword: true,
+        cimdTransport: transport.fetchClientMetadataResource,
+        db,
+      });
+    const { token } = await connect(instance(), CLAUDE_DOCUMENT_URL, CLAUDE_CALLBACK);
+    const refresh = {
+      grant_type: "refresh_token",
+      refresh_token: token.body.refresh_token ?? "",
+      client_id: CLAUDE_DOCUMENT_URL,
+    };
+
+    mockEnv.MCP_CIMD_ENABLED = "0";
+    expect((await tokenRequest(instance(), refresh)).status).toBe(400);
+
+    mockEnv.MCP_CIMD_ENABLED = "1";
+    const revived = await tokenRequest(instance(), refresh);
+    expect(revived.status, JSON.stringify(revived.body)).toBe(200);
+    expect(revived.body.access_token).toBeTruthy();
   });
 });

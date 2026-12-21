@@ -47,7 +47,9 @@ Fetching a URL a caller chose is an SSRF and DoS surface, so four things bound i
   (`mcp-cimd-freshness.ts`): vscode.dev sends `no-store`, and honouring it would let anyone naming VS Code
   at `/authorize` cost a fetch each time and use up vscode.dev's budget. The CIMD draft allows fetching
   less often than the cache headers ask for this (draft-03 §6.2). Once a document is due and its origin
-  is down, the client is refused, refresh included; stale copies are not served. The allowlist is
+  is down, the client is refused, refresh included; stale copies are not served. That departs on purpose
+  from draft-03 §6.1, which says a transient failure SHOULD NOT end established trust: a document taken
+  down or rewritten would otherwise keep its old redirect URIs (ADR-0107). The allowlist is
   checked on every fetch, also for a client already stored, so removing an entry from
   `MCP_CIMD_ALLOWED_CLIENT_IDS` (which takes a restart, and the restart empties the cache) refuses that
   client's authorize, token and refresh calls from then on. Access tokens already issued are JWTs
@@ -55,8 +57,13 @@ Fetching a URL a caller chose is an SSRF and DoS surface, so four things bound i
 - **One grant per user and document.** Grants are keyed by user and `client_id`, and every installation of
   a CIMD client sends the same `client_id`, so a user's installations of Claude Code (or accounts on
   claude.ai) share one grant: approving or editing it from one changes it for all, and Revoke ends all.
-  The consent page shows a notice when a CIMD client already has a grant. DCR clients keep one grant per
-  registration.
+  DCR clients keep one grant per registration.
+- **Consent every time for a CIMD client.** oauth-provider issues a code without asking once the user has
+  consented to a `client_id`, its scopes and its resource. With one `client_id` for every installation, an
+  authorize link built on someone else's Claude connector would then get a code for this user's grant without
+  the user seeing anything. So the plugin's `/authorize` hook (`requireConsentForSharedClientId`) adds
+  `prompt=consent` for a listed `client_id`, and `prompt=none` from one gets no code (MCP security best
+  practices, "Confused deputy"). The consent page then says when the client already has a grant.
 
 CIMD needs outbound `https` from every replica to the vendors' hosts (`claude.ai`, `chatgpt.com`,
 `vscode.dev`, plus any listed in `MCP_CIMD_ALLOWED_CLIENT_IDS`). The transport connects directly and ignores
@@ -64,6 +71,17 @@ CIMD needs outbound `https` from every replica to the vendors' hosts (`claude.ai
 until it can. An instance without that egress sets `MCP_CIMD_ENABLED=0`: `getMcpCimdPlugins` then leaves the
 plugin out, the metadata stops advertising CIMD and clients register through DCR. A CIMD client stored while it
 was on then resolves to no client, so its authorization and refresh fail closed and its user reconnects.
+This suspends those connections rather than revoking them: their consents and refresh tokens stay in the
+database, and setting `MCP_CIMD_ENABLED=1` again lets refresh tokens that have not expired work again. Revoke
+an app under Authorized apps to end it for good.
+
+A client that supports CIMD but is not on the list (Cursor and Grok, whose documents list a redirect on
+another origin) follows MCP's order and sends its document URL, gets `invalid_client` and does not fall back
+to DCR. Such a client connects only on an instance with `MCP_CIMD_ENABLED=0`, or once its URL is listed and
+its document passes origin binding.
+
+The plugin follows CIMD draft-03 through `metadataProfile: "mcp-2026-07-28"`; the MCP specification itself
+still cites draft-00.
 
 A CIMD client has no owner and is stored like an anonymous one, so the cleanup job below also removes it
 after 7 days without consent; it is fetched again on its next authorization. The consent page shows the

@@ -42,6 +42,13 @@ export const reachesLogin = (result: { location: string | null }): boolean => {
   return url.pathname === "/auth/login" && !url.searchParams.has("error");
 };
 
+/** The OAuth error a refused `/authorize` redirects to, or null when it was not refused that way. */
+export const authorizeError = (result: { location: string | null }): string | null => {
+  if (!result.location) return null;
+  const url = new URL(result.location, BASE_URL);
+  return url.pathname === "/api/auth/error" ? url.searchParams.get("error") : null;
+};
+
 export const storedClients = async (auth: TAuth) =>
   await (await auth.$context).adapter.findMany<Record<string, unknown>>({ model: "oauthClient" });
 

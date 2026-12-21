@@ -2,6 +2,7 @@ import "server-only";
 import { type CimdOptions, createCimdClientDiscovery } from "@better-auth/cimd";
 import { extendOAuthProvider } from "@better-auth/oauth-provider";
 import type { BetterAuthPlugin } from "better-auth";
+import { createAuthMiddleware } from "better-auth/api";
 import { logger } from "@formbricks/logger";
 import { env } from "@/lib/env";
 import { isCimdClientIdAllowed } from "./mcp-cimd-client-policy";
@@ -62,6 +63,26 @@ const getMcpCimdOptions = (fetchClientMetadataResource: TFetchClientMetadataReso
 });
 
 /**
+ * The `/authorize` query with `prompt=consent` added when its client_id is a listed document URL, or null
+ * when nothing changes. Every installation of a CIMD client sends the same client_id, and oauth-provider
+ * issues a code without asking when the user already consented to that client_id, its scopes and its
+ * resource. So without this, an authorize link built on someone else's Claude connector would hand the code
+ * for this user's existing grant to that connector, silently, under `prompt=none` too. Under DCR each
+ * installation had its own client_id and asked. `prompt=none` with `consent` is an invalid prompt, which
+ * oauth-provider refuses, so a silent request gets no code either. (MCP security best practices, "Confused
+ * deputy": consent per client, not per shared client_id.)
+ */
+export const requireConsentForSharedClientId = (
+  query: Record<string, unknown> | undefined
+): Record<string, unknown> | null => {
+  const clientId = query?.client_id;
+  if (typeof clientId !== "string" || !isCimdClientIdAllowed(clientId)) return null;
+  const prompts = typeof query?.prompt === "string" ? query.prompt.split(" ").filter(Boolean) : [];
+  if (prompts.includes("consent")) return null;
+  return { ...query, prompt: [...prompts, "consent"].join(" ") };
+};
+
+/**
  * The `@better-auth/cimd` plugin with the allowlist in front of it (ENG-2395). The plugin's own
  * `isMetadataDocumentUrlAllowed` runs only after the resolver has taken a slot of its fetch budgets (120
  * fetches a minute in all, 30 per origin, 16 at once and 4 per origin at once), so on its own an
@@ -93,6 +114,22 @@ export const createMcpCimdPlugin = (
     id: "cimd",
     init(ctx) {
       extendOAuthProvider(ctx, { clientDiscovery: allowlistedDiscovery });
+    },
+    hooks: {
+      before: [
+        {
+          // Not on the authorize call the consent endpoint makes itself after Allow (the request is then
+          // the consent POST): that call has dropped `consent` from the prompt, and adding it back would
+          // show the consent screen again, for ever.
+          matcher: (ctx) =>
+            ctx.path === "/oauth2/authorize" &&
+            !(ctx.request && new URL(ctx.request.url).pathname.endsWith("/oauth2/consent")),
+          handler: createAuthMiddleware(async (ctx) => {
+            const query = requireConsentForSharedClientId(ctx.query as Record<string, unknown> | undefined);
+            return query ? { context: { query } } : undefined;
+          }),
+        },
+      ],
     },
   };
 };

@@ -4,6 +4,7 @@ import {
   type TAuth,
   authorizeAnonymously,
   connect,
+  createPkcePair,
   reachesLogin,
   storedClients,
   tokenRequest,
@@ -148,6 +149,71 @@ describe("consent → token with PKCE and the MCP audience", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("an existing grant does not skip consent for a shared client_id", () => {
+  // Every installation of Claude sends the same client_id, so an authorize request built on someone else's
+  // connector must still ask the user, instead of returning a code for the user's existing grant.
+  const signIn = async (auth: TAuth) => {
+    const response = await auth.api.signInEmail({
+      body: { email: "cimd-user@example.com", password: "a-long-test-password-1" },
+      asResponse: true,
+    });
+    return response.headers
+      .getSetCookie()
+      .map((value) => value.split(";")[0])
+      .join("; ");
+  };
+  const authorizeSignedIn = async (auth: TAuth, cookie: string, prompt?: string) => {
+    const { challenge } = await createPkcePair();
+    const response = await auth.handler(
+      new Request(
+        `${getAuthIssuerUrl()}/oauth2/authorize?${new URLSearchParams({
+          client_id: CLAUDE_DOCUMENT_URL,
+          response_type: "code",
+          redirect_uri: CLAUDE_CALLBACK,
+          scope: "surveys:read offline_access",
+          state: "someone-elses-state",
+          code_challenge: challenge,
+          code_challenge_method: "S256",
+          resource: getMcpResourceUrl(),
+          ...(prompt ? { prompt } : {}),
+        })}`,
+        { headers: { cookie }, redirect: "manual" }
+      )
+    );
+    return new URL(response.headers.get("location") ?? "", getAuthIssuerUrl());
+  };
+
+  test("a connected user is shown the consent screen again, not sent a code", async () => {
+    const transport = createDocumentTransport({ [CLAUDE_DOCUMENT_URL]: CLAUDE_DOCUMENT });
+    const auth = createAuthInstance({
+      withEmailPassword: true,
+      cimdTransport: transport.fetchClientMetadataResource,
+    });
+    const { consentLocation, token } = await connect(auth, CLAUDE_DOCUMENT_URL, CLAUDE_CALLBACK);
+    expect(token.status, JSON.stringify(token.body)).toBe(200);
+
+    const again = await authorizeSignedIn(auth, await signIn(auth));
+
+    expect(again.pathname).toBe(consentLocation.pathname);
+    expect(again.searchParams.has("code")).toBe(false);
+  });
+
+  test("prompt=none gets no code for a connected user", async () => {
+    const transport = createDocumentTransport({ [CLAUDE_DOCUMENT_URL]: CLAUDE_DOCUMENT });
+    const auth = createAuthInstance({
+      withEmailPassword: true,
+      cimdTransport: transport.fetchClientMetadataResource,
+    });
+    const { token } = await connect(auth, CLAUDE_DOCUMENT_URL, CLAUDE_CALLBACK);
+    expect(token.status, JSON.stringify(token.body)).toBe(200);
+
+    const silent = await authorizeSignedIn(auth, await signIn(auth), "none");
+
+    expect(silent.searchParams.has("code")).toBe(false);
+    expect(silent.searchParams.get("error")).toBeTruthy();
   });
 });
 
