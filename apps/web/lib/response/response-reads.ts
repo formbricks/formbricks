@@ -3,7 +3,7 @@ import { cache as reactCache } from "react";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import { ZId, ZOptionalNumber, ZString } from "@formbricks/types/common";
-import { DatabaseError, ResourceNotFoundError, ValidationError } from "@formbricks/types/errors";
+import { DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
 import {
   TResponse,
   TResponseContact,
@@ -312,7 +312,8 @@ export const getResponses = reactCache(
 
     limit = limit ?? RESPONSES_PER_PAGE;
     if (options?.survey && options.survey.id !== surveyId) {
-      throw new ValidationError("getResponses: the survey passed in is not the one whose responses are read");
+      // A caller bug, not bad input: a plain Error, so no handler maps it to a 4xx.
+      throw new Error("getResponses: the survey passed in is not the one whose responses are read");
     }
     const survey = options?.survey ?? (await getSurvey(surveyId));
     if (!survey) return [];

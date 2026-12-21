@@ -74,6 +74,7 @@ jobs:
           pnpm install --frozen-lockfile --config.platform=linux --config.architecture=x64
           # The CI .env, as setup-unit-tests writes it for the head: Prisma's generate reads it.
           pnpm dev:setup
+          sed -i "s|REDIS_URL=.*|REDIS_URL=|" .env
           pnpm turbo run build --filter='@formbricks/web^...' --cache-dir="$GITHUB_WORKSPACE/.turbo/cache"
 
       # The same build as test.yml's web job, so it replays from the restored `web` cache.

@@ -410,7 +410,7 @@ describe("Tests for getResponses", () => {
       getResponses(mockSurveyId, 10, 0, undefined, undefined, {
         survey: { ...mockSurvey, id: "clotherSurvey00000000000" },
       })
-    ).rejects.toThrow(ValidationError);
+    ).rejects.toThrow("not the one whose responses are read");
     expect(prisma.response.findMany).not.toHaveBeenCalled();
   });
 });

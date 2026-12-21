@@ -15,12 +15,6 @@ on:
 
 permissions: {}
 
-# One comment job per PR branch at a time, so two runs that finish together cannot both create the
-# sticky comment. The branch name is only a group key here; it never reaches a script.
-concurrency:
-  group: benchmark-comment-${{ github.event.workflow_run.head_repository.id }}-${{ github.event.workflow_run.head_branch }}
-  cancel-in-progress: false
-
 jobs:
   comment:
     if: >-
@@ -32,6 +26,12 @@ jobs:
       pull-requests: write # the sticky comment
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # One comment job per PR branch at a time, so two runs that finish together cannot both create the
+    # sticky comment. On the job, so a run its `if` skips never takes the slot. The branch name is
+    # only a group key here; it never reaches a script.
+    concurrency:
+      group: benchmark-comment-${{ github.event.workflow_run.head_repository.id }}-${{ github.event.workflow_run.head_branch }}
+      cancel-in-progress: false
     steps:
       - name: Harden the runner (Audit all outbound calls)
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
@@ -138,7 +138,9 @@ jobs:
               for (const sample of samples.slice(0, MAX_SAMPLES)) {
                 if (sample === null || typeof sample !== "object" || Array.isArray(sample)) return null;
                 const clean = new Map();
-                for (const [name, mean] of Object.entries(sample).slice(0, MAX_BENCHMARKS)) {
+                const entries = Object.entries(sample);
+                dropped += Math.max(0, entries.length - MAX_BENCHMARKS);
+                for (const [name, mean] of entries.slice(0, MAX_BENCHMARKS)) {
                   if (NAME.test(name) && typeof mean === "number" && Number.isFinite(mean) && mean > 0) {
                     clean.set(name, mean);
                   } else {
@@ -152,7 +154,7 @@ jobs:
             const base = raw?.schema === 1 ? side(raw.base) : null;
             const head = raw?.schema === 1 ? side(raw.head) : null;
             // The count only: a dropped name failed the check, so it does not go into the log either.
-            if (dropped > 0) core.warning(`Dropped ${dropped} benchmark results with a disallowed name or value.`);
+            if (dropped > 0) core.warning(`Dropped ${dropped} benchmark results: a disallowed name or value, or over the limit of ${MAX_BENCHMARKS}.`);
             if (!base || !head) {
               core.warning("The benchmark results do not match schema 1.");
               return;
