@@ -100,10 +100,16 @@ describe("the migration lint step", () => {
       ({ name }) => name === "Lint changed database migrations"
     ) as Step & { env: Record<string, string> };
     // A pull request's event carries `base.sha`, which can be older than the base the merge used.
-    const baseSha = step.env.BASE_SHA.includes("pull_request.base.sha") ? staleBase : "";
+    const expression = /^\$\{\{(.+)\}\}$/.exec(step.env.BASE_SHA)?.[1] ?? "undefined";
+    const baseSha: unknown = runInNewContext(expression, {
+      github: {
+        base_ref: "epic",
+        event: { merge_group: {}, pull_request: { base: { ref: "epic", sha: staleBase } } },
+      },
+    });
     const result = spawnSync("bash", ["-c", step.run ?? "exit 1"], {
       cwd: work,
-      env: { ...env, PATH: path, GITHUB_WORKSPACE: work, BASE_SHA: baseSha },
+      env: { ...env, PATH: path, GITHUB_WORKSPACE: work, BASE_SHA: String(baseSha) },
       encoding: "utf8",
     });
     expect(result.status, result.stdout + result.stderr).toBe(0);
