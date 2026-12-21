@@ -235,11 +235,10 @@ export function useSurveyOfflineLifecycle(inputs: TUseSurveyOfflineLifecycleInpu
           console.log(`Formbricks: Synced ${result.syncedCount} offline response(s)`);
         }
 
-        // Clean up IndexedDB and mark sending as finished after successful sync
-        // Individual entries are already removed from IndexedDB inside syncPersistedResponses.
-        // Don't use clearPendingResponses here — it would wipe entries added during the async sync.
         if (result.success) {
-          await clearSurveyProgress(survey.id);
+          // A replay can finish while the respondent is still answering. Keep their current
+          // position and answers for the next reload, just as we do on mount.
+          await clearSurveyProgress(survey.id, (progress) => isFinishedProgress(localSurvey, progress));
 
           if (result.syncedCount > 0) {
             setIsResponseSendingFinished(true);
@@ -256,6 +255,7 @@ export function useSurveyOfflineLifecycle(inputs: TUseSurveyOfflineLifecycleInpu
     offlinePersistEnabled,
     responseQueue,
     progressRestored,
+    localSurvey,
     survey.id,
     setIsSyncing,
     setIsResponseSendingFinished,
