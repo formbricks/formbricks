@@ -42,9 +42,7 @@ describe("measurePipelineSink", () => {
   test("records a throw as a failure and rethrows it", async () => {
     const error = new Error("smtp down");
 
-    await expect(
-      measurePipelineSink("notification_emails", () => Promise.reject(error))
-    ).rejects.toBe(error);
+    await expect(measurePipelineSink("notification_emails", () => Promise.reject(error))).rejects.toBe(error);
 
     expect(record).toHaveBeenCalledWith(expect.any(Number), {
       sink: "notification_emails",
