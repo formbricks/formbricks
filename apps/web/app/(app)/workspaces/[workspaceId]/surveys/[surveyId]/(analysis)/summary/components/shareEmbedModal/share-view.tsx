@@ -32,7 +32,7 @@ interface ShareViewProps {
     icon: React.ElementType;
     // Rendered only while its tab is active.
     content: React.ReactNode;
-    title: string;
+    title: React.ReactNode;
     description?: string;
     disabled?: boolean;
   }>;
