@@ -52,7 +52,7 @@ const standardExport = (
   headers,
   responseCount: rows.flat().length,
   rows: async function* () {
-    for (const batch of rows) yield batch;
+    for (const batch of rows) yield Promise.resolve(batch);
   },
 });
 
@@ -125,12 +125,10 @@ describe("countExportResponses", () => {
   });
 
   test("an Analysis export counts without Low quality and reports how many it leaves out", async () => {
-    mocks.count.mockImplementation(
-      async ({ where }: { where: { AND?: [unknown, { outcome: unknown }] } }) => {
-        if (!where.AND) return 20;
-        return where.AND[1].outcome === null ? 8 : 3;
-      }
-    );
+    mocks.count.mockImplementation(({ where }: { where: { AND?: [unknown, { outcome: unknown }] } }) => {
+      if (!where.AND) return Promise.resolve(20);
+      return Promise.resolve(where.AND[1].outcome === null ? 8 : 3);
+    });
     const plan = {
       kind: "analysis",
       format: "csv",
@@ -146,10 +144,10 @@ describe("countExportResponses", () => {
   });
 
   test("includeLowQuality counts them in and leaves none out; the Low quality in scope is counted either way", async () => {
-    mocks.count.mockImplementation(async ({ where }: { where: unknown }) => {
+    mocks.count.mockImplementation(({ where }: { where: unknown }) => {
       const text = JSON.stringify(where);
-      if (text.includes('"outcome":"lowQuality"')) return 3;
-      return text.includes('"outcome":null') ? 8 : 11;
+      if (text.includes('"outcome":"lowQuality"')) return Promise.resolve(3);
+      return Promise.resolve(text.includes('"outcome":null') ? 8 : 11);
     });
     const plan = analysisPlan("codes", "csv");
     expect(await countExportResponses({ survey: withId as never, plan })).toMatchObject({
@@ -163,8 +161,8 @@ describe("countExportResponses", () => {
   });
 
   test("the Standard export can leave Low quality out too, and says how many", async () => {
-    mocks.count.mockImplementation(async ({ where }: { where: unknown }) =>
-      JSON.stringify(where).includes('"outcome":"lowQuality"') ? 2 : 10
+    mocks.count.mockImplementation(({ where }: { where: unknown }) =>
+      Promise.resolve(JSON.stringify(where).includes('"outcome":"lowQuality"') ? 2 : 10)
     );
     const plan = { kind: "standard", format: "csv" } as const;
     expect(await countExportResponses({ survey: withId as never, plan })).toMatchObject({
@@ -264,7 +262,7 @@ describe("buildExportResponse", () => {
   });
 
   test("the Standard export leaves Low quality out only when asked, and the Analysis export includes it only when asked", async () => {
-    mocks.openStandardExport.mockImplementation(async () => standardExport());
+    mocks.openStandardExport.mockImplementation(() => Promise.resolve(standardExport()));
     const standard = { kind: "standard", format: "csv" } as const;
     await buildExportResponse({ ...baseArgs, plan: standard });
     expect(mocks.openStandardExport).toHaveBeenLastCalledWith(
@@ -376,9 +374,8 @@ describe("buildExportResponse", () => {
     mocks.openStandardExport.mockResolvedValue({
       headers: ["No."],
       responseCount: 1,
-      // eslint-disable-next-line require-yield
       rows: async function* () {
-        throw new Error("database went away");
+        yield Promise.reject(new Error("database went away"));
       },
     });
     await expect(
@@ -391,7 +388,7 @@ describe("buildExportResponse", () => {
       headers: ["No."],
       responseCount: 2,
       rows: async function* () {
-        yield [{ "No.": 1 }];
+        yield Promise.resolve([{ "No.": 1 }]);
         throw new Error("database went away");
       },
     });
@@ -412,8 +409,8 @@ describe("buildExportResponse", () => {
       responseCount: 2,
       rows: async function* () {
         try {
-          yield [{ "No.": 1 }];
-          yield [{ "No.": 2 }];
+          yield Promise.resolve([{ "No.": 1 }]);
+          yield Promise.resolve([{ "No.": 2 }]);
         } finally {
           closed = true;
         }
@@ -444,8 +441,8 @@ describe("buildExportResponse", () => {
   test("a Standard export stops reading once the client is gone", async () => {
     const controller = new AbortController();
     const rows = vi.fn(async function* () {
-      yield [{ "No.": 1, "Response ID": "r1" }];
-      yield [{ "No.": 2, "Response ID": "r2" }];
+      yield Promise.resolve([{ "No.": 1, "Response ID": "r1" }]);
+      yield Promise.resolve([{ "No.": 2, "Response ID": "r2" }]);
     });
     mocks.openStandardExport.mockResolvedValue({ headers: ["No.", "Response ID"], responseCount: 2, rows });
     const result = await buildExportResponse({

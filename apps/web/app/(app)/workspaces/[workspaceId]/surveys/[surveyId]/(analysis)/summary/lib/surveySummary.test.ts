@@ -68,7 +68,7 @@ vi.mock("@/lib/response/service", () => ({
   getResponseCountBySurveyId: vi.fn(),
 }));
 vi.mock("@/modules/ee/contacts/lib/contact-directory", () => ({
-  getWorkspaceContactDirectoryId: vi.fn(async () => "directory-1"),
+  getWorkspaceContactDirectoryId: vi.fn(() => Promise.resolve("directory-1")),
 }));
 vi.mock("@/lib/response/where-clause", () => ({
   buildWhereClause: vi.fn(() => ({})),
@@ -549,7 +549,7 @@ describe("getQuestionSummary", () => {
     // React cache is already mocked globally - no need to mock it again
   });
 
-  test("summarizes OpenText questions", async () => {
+  test("summarizes OpenText questions", () => {
     const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, mockDropOff);
     const openTextSummary = summary.find((s) => "element" in s && s.element.id === "q_open");
     expect(openTextSummary?.type).toBe(TSurveyElementTypeEnum.OpenText);
@@ -558,7 +558,7 @@ describe("getQuestionSummary", () => {
     expect(openTextSummary?.samples[0].value).toBe("Open answer");
   });
 
-  test("summarizes MultipleChoiceSingle questions", async () => {
+  test("summarizes MultipleChoiceSingle questions", () => {
     const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, mockDropOff);
     const multiSingleSummary = summary.find((s) => "element" in s && s.element.id === "q_multi_single");
     expect(multiSingleSummary?.type).toBe(TSurveyElementTypeEnum.MultipleChoiceSingle);
@@ -571,7 +571,7 @@ describe("getQuestionSummary", () => {
     expect(multiSingleSummary?.choices[0].percentage).toBe(100);
   });
 
-  test("summarizes MultipleChoiceSingle questions with noneOption", async () => {
+  test("summarizes MultipleChoiceSingle questions with noneOption", () => {
     const surveyWithNone = {
       ...mockBaseSurvey,
       blocks: [
@@ -651,7 +651,7 @@ describe("getQuestionSummary", () => {
     expect(noneChoice?.percentage).toBeCloseTo(66.67, 1);
   });
 
-  test("summarizes HiddenFields", async () => {
+  test("summarizes HiddenFields", () => {
     const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, mockDropOff);
     const hiddenFieldSummary = summary.find((s) => s.type === "hiddenField" && s.id === "hidden1");
     expect(hiddenFieldSummary).toBeDefined();
@@ -665,7 +665,7 @@ describe("getQuestionSummary", () => {
    * because that is what addresses `response.data`. Red on main, where there was no `label` and the
    * card showed `utm_campaign`.
    */
-  test("titles a hidden-field summary by the field's name, keeping the storage key on id", async () => {
+  test("titles a hidden-field summary by the field's name, keeping the storage key on id", () => {
     const renamedSurvey = {
       ...survey,
       embeddedFields: [
@@ -705,7 +705,7 @@ describe("getQuestionSummary", () => {
   });
 
   describe("Ranking question type tests", () => {
-    test("getQuestionSummary correctly processes ranking question with default language responses", async () => {
+    test("getQuestionSummary correctly processes ranking question with default language responses", () => {
       const question = {
         id: "ranking-q1",
         type: TSurveyElementTypeEnum.Ranking,
@@ -788,7 +788,7 @@ describe("getQuestionSummary", () => {
       expect(item3?.avgRanking).toBe(3);
     });
 
-    test("getQuestionSummary aggregates a ranked Other with its average rank and typed values", async () => {
+    test("getQuestionSummary aggregates a ranked Other with its average rank and typed values", () => {
       const question = {
         id: "ranking-q1",
         type: TSurveyElementTypeEnum.Ranking,
@@ -858,7 +858,7 @@ describe("getQuestionSummary", () => {
         answer: ["Item 1"],
         expected: { value: "Something else", count: 0, avgRanking: 0, others: [] },
       },
-    ])("getQuestionSummary $name", async ({ otherLabel, answer, expected }) => {
+    ])("getQuestionSummary $name", ({ otherLabel, answer, expected }) => {
       const survey = {
         id: "survey-1",
         blocks: [
@@ -905,7 +905,7 @@ describe("getQuestionSummary", () => {
       expect(other).toEqual(expected);
     });
 
-    test("getQuestionSummary ignores unmatched ranking entries when there is no Other option", async () => {
+    test("getQuestionSummary ignores unmatched ranking entries when there is no Other option", () => {
       const question = {
         id: "ranking-q1",
         type: TSurveyElementTypeEnum.Ranking,
@@ -947,7 +947,7 @@ describe("getQuestionSummary", () => {
       expect(choices[0].avgRanking).toBe(2);
     });
 
-    test("getQuestionSummary correctly processes ranking question with non-default language responses", async () => {
+    test("getQuestionSummary correctly processes ranking question with non-default language responses", () => {
       const question = {
         id: "ranking-q1",
         type: TSurveyElementTypeEnum.Ranking,
@@ -1020,7 +1020,7 @@ describe("getQuestionSummary", () => {
       expect(item3?.avgRanking).toBe(3);
     });
 
-    test("getQuestionSummary handles ranking question with no ranking data in responses", async () => {
+    test("getQuestionSummary handles ranking question with no ranking data in responses", () => {
       const question = {
         id: "ranking-q1",
         type: TSurveyElementTypeEnum.Ranking,
@@ -1091,7 +1091,7 @@ describe("getQuestionSummary", () => {
       );
     });
 
-    test("getQuestionSummary handles ranking question with non-array answers", async () => {
+    test("getQuestionSummary handles ranking question with non-array answers", () => {
       const question = {
         id: "ranking-q1",
         type: TSurveyElementTypeEnum.Ranking,
@@ -1152,7 +1152,7 @@ describe("getQuestionSummary", () => {
       );
     });
 
-    test("getQuestionSummary handles ranking question with values not in choices", async () => {
+    test("getQuestionSummary handles ranking question with values not in choices", () => {
       const question = {
         id: "ranking-q1",
         type: TSurveyElementTypeEnum.Ranking,
@@ -1779,7 +1779,7 @@ describe("getResponsesForSummary", () => {
 });
 
 describe("Address and ContactInfo question types", () => {
-  test("getQuestionSummary correctly processes Address question with valid responses", async () => {
+  test("getQuestionSummary correctly processes Address question with valid responses", () => {
     const question = {
       id: "address-q1",
       type: TSurveyElementTypeEnum.Address,
@@ -1851,7 +1851,7 @@ describe("Address and ContactInfo question types", () => {
     expect(entry.samples[1].value).toEqual(responses[1].data["address-q1"]);
   });
 
-  test("getQuestionSummary correctly processes ContactInfo question with valid responses", async () => {
+  test("getQuestionSummary correctly processes ContactInfo question with valid responses", () => {
     const question = {
       id: "contact-q1",
       type: TSurveyElementTypeEnum.ContactInfo,
@@ -1923,7 +1923,7 @@ describe("Address and ContactInfo question types", () => {
     expect(entry.samples[1].value).toEqual(responses[1].data["contact-q1"]);
   });
 
-  test("getQuestionSummary handles empty array answers for Address type", async () => {
+  test("getQuestionSummary handles empty array answers for Address type", () => {
     const question = {
       id: "address-q1",
       type: TSurveyElementTypeEnum.Address,
@@ -1971,7 +1971,7 @@ describe("Address and ContactInfo question types", () => {
     expect(entry.samples).toHaveLength(0);
   });
 
-  test("getQuestionSummary handles non-array answers for ContactInfo type", async () => {
+  test("getQuestionSummary handles non-array answers for ContactInfo type", () => {
     const question = {
       id: "contact-q1",
       type: TSurveyElementTypeEnum.ContactInfo,
@@ -2039,7 +2039,7 @@ describe("Address and ContactInfo question types", () => {
     expect(entry.samples).toHaveLength(0);
   });
 
-  test("getQuestionSummary handles mix of valid and invalid responses for Address type", async () => {
+  test("getQuestionSummary handles mix of valid and invalid responses for Address type", () => {
     const question = {
       id: "address-q1",
       type: TSurveyElementTypeEnum.Address,
@@ -2104,7 +2104,7 @@ describe("Address and ContactInfo question types", () => {
     expect(entry.samples[0].value).toEqual(responses[0].data["address-q1"]);
   });
 
-  test("getQuestionSummary applies VALUES_LIMIT correctly for ContactInfo type", async () => {
+  test("getQuestionSummary applies VALUES_LIMIT correctly for ContactInfo type", () => {
     const question = {
       id: "contact-q1",
       type: TSurveyElementTypeEnum.ContactInfo,
@@ -2161,7 +2161,7 @@ describe("Address and ContactInfo question types", () => {
 });
 
 describe("Matrix question type tests", () => {
-  test("getQuestionSummary correctly processes Matrix question with valid responses", async () => {
+  test("getQuestionSummary correctly processes Matrix question with valid responses", () => {
     const question = {
       id: "matrix-q1",
       type: TSurveyElementTypeEnum.Matrix,
@@ -2300,7 +2300,7 @@ describe("Matrix question type tests", () => {
   });
 
   // The schema lets two rows (or columns) share an id: each keeps its own count.
-  test("getQuestionSummary counts rows and columns that share an id separately", async () => {
+  test("getQuestionSummary counts rows and columns that share an id separately", () => {
     const question = {
       id: "matrix-q1",
       type: TSurveyElementTypeEnum.Matrix,
@@ -2361,7 +2361,7 @@ describe("Matrix question type tests", () => {
     ]);
   });
 
-  test("getQuestionSummary correctly processes Matrix question with non-default language responses", async () => {
+  test("getQuestionSummary correctly processes Matrix question with non-default language responses", () => {
     const question = {
       id: "matrix-q1",
       type: TSurveyElementTypeEnum.Matrix,
@@ -2488,7 +2488,7 @@ describe("Matrix question type tests", () => {
     ).toBe(100);
   });
 
-  test("getQuestionSummary handles missing or invalid data for Matrix questions", async () => {
+  test("getQuestionSummary handles missing or invalid data for Matrix questions", () => {
     const question = {
       id: "matrix-q1",
       type: TSurveyElementTypeEnum.Matrix,
@@ -2588,7 +2588,7 @@ describe("Matrix question type tests", () => {
     );
   });
 
-  test("getQuestionSummary handles partial and incomplete matrix responses", async () => {
+  test("getQuestionSummary handles partial and incomplete matrix responses", () => {
     const question = {
       id: "matrix-q1",
       type: TSurveyElementTypeEnum.Matrix,
@@ -2722,7 +2722,7 @@ describe("Matrix question type tests", () => {
     ).toBeUndefined();
   });
 
-  test("getQuestionSummary handles zero responses for Matrix question correctly", async () => {
+  test("getQuestionSummary handles zero responses for Matrix question correctly", () => {
     const question = {
       id: "matrix-q1",
       type: TSurveyElementTypeEnum.Matrix,
@@ -2787,7 +2787,7 @@ describe("Matrix question type tests", () => {
     );
   });
 
-  test("getQuestionSummary handles Matrix question with mixed valid and invalid column values", async () => {
+  test("getQuestionSummary handles Matrix question with mixed valid and invalid column values", () => {
     const question = {
       id: "matrix-q1",
       type: TSurveyElementTypeEnum.Matrix,
@@ -2891,7 +2891,7 @@ describe("Matrix question type tests", () => {
     ).toBe(100);
   });
 
-  test("getQuestionSummary handles Matrix question with invalid row labels", async () => {
+  test("getQuestionSummary handles Matrix question with invalid row labels", () => {
     const question = {
       id: "matrix-q1",
       type: TSurveyElementTypeEnum.Matrix,
@@ -2998,7 +2998,7 @@ describe("Matrix question type tests", () => {
     ).toBeUndefined();
   });
 
-  test("getQuestionSummary handles Matrix question with mixed language responses", async () => {
+  test("getQuestionSummary handles Matrix question with mixed language responses", () => {
     const question = {
       id: "matrix-q1",
       type: TSurveyElementTypeEnum.Matrix,
@@ -3116,7 +3116,7 @@ describe("Matrix question type tests", () => {
     expect(qualityRow?.totalResponsesForRow).toBe(0);
   });
 
-  test("getQuestionSummary handles Matrix question with null response data", async () => {
+  test("getQuestionSummary handles Matrix question with null response data", () => {
     const question = {
       id: "matrix-q1",
       type: TSurveyElementTypeEnum.Matrix,
@@ -3182,7 +3182,7 @@ describe("Matrix question type tests", () => {
 });
 
 describe("NPS question type tests", () => {
-  test("getQuestionSummary correctly processes NPS question with valid responses", async () => {
+  test("getQuestionSummary correctly processes NPS question with valid responses", () => {
     const question = {
       id: "nps-q1",
       type: TSurveyElementTypeEnum.NPS,
@@ -3281,7 +3281,7 @@ describe("NPS question type tests", () => {
     expect(entry.dismissed.percentage).toBe(0);
   });
 
-  test("getQuestionSummary handles NPS question with dismissed responses", async () => {
+  test("getQuestionSummary handles NPS question with dismissed responses", () => {
     const question = {
       id: "nps-q1",
       type: TSurveyElementTypeEnum.NPS,
@@ -3362,7 +3362,7 @@ describe("NPS question type tests", () => {
     expect(entry.dismissed.percentage).toBe(66.67); // 2/3 * 100
   });
 
-  test("getQuestionSummary handles NPS question with no responses", async () => {
+  test("getQuestionSummary handles NPS question with no responses", () => {
     const question = {
       id: "nps-q1",
       type: TSurveyElementTypeEnum.NPS,
@@ -3424,7 +3424,7 @@ describe("NPS question type tests", () => {
     expect(entry.dismissed.percentage).toBe(0);
   });
 
-  test("getQuestionSummary handles NPS question with invalid values", async () => {
+  test("getQuestionSummary handles NPS question with invalid values", () => {
     const question = {
       id: "nps-q1",
       type: TSurveyElementTypeEnum.NPS,
@@ -3501,7 +3501,7 @@ describe("NPS question type tests", () => {
 });
 
 describe("Rating question type tests", () => {
-  test("getQuestionSummary correctly processes Rating question with valid responses", async () => {
+  test("getQuestionSummary correctly processes Rating question with valid responses", () => {
     const question = {
       id: "rating-q1",
       type: TSurveyElementTypeEnum.Rating,
@@ -3618,7 +3618,7 @@ describe("Rating question type tests", () => {
     expect(entry.dismissed.count).toBe(0);
   });
 
-  test("getQuestionSummary handles Rating question with dismissed responses", async () => {
+  test("getQuestionSummary handles Rating question with dismissed responses", () => {
     const question = {
       id: "rating-q1",
       type: TSurveyElementTypeEnum.Rating,
@@ -3692,7 +3692,7 @@ describe("Rating question type tests", () => {
     expect(entry.dismissed.count).toBe(2);
   });
 
-  test("getQuestionSummary handles Rating question with no responses", async () => {
+  test("getQuestionSummary handles Rating question with no responses", () => {
     const question = {
       id: "rating-q1",
       type: TSurveyElementTypeEnum.Rating,
@@ -3757,7 +3757,7 @@ describe("Rating question type tests", () => {
 });
 
 describe("PictureSelection question type tests", () => {
-  test("getQuestionSummary correctly processes PictureSelection with valid responses", async () => {
+  test("getQuestionSummary correctly processes PictureSelection with valid responses", () => {
     const question = {
       id: "picture-q1",
       type: TSurveyElementTypeEnum.PictureSelection,
@@ -3838,7 +3838,7 @@ describe("PictureSelection question type tests", () => {
     expect(img3?.percentage).toBe(50);
   });
 
-  test("getQuestionSummary handles PictureSelection with no valid responses", async () => {
+  test("getQuestionSummary handles PictureSelection with no valid responses", () => {
     const question = {
       id: "picture-q1",
       type: TSurveyElementTypeEnum.PictureSelection,
@@ -3907,7 +3907,7 @@ describe("PictureSelection question type tests", () => {
     );
   });
 
-  test("getQuestionSummary handles PictureSelection with invalid choice ids", async () => {
+  test("getQuestionSummary handles PictureSelection with invalid choice ids", () => {
     const question = {
       id: "picture-q1",
       type: TSurveyElementTypeEnum.PictureSelection,
@@ -3979,7 +3979,7 @@ describe("PictureSelection question type tests", () => {
 });
 
 describe("CTA question type tests", () => {
-  test("getQuestionSummary correctly processes CTA with valid responses", async () => {
+  test("getQuestionSummary correctly processes CTA with valid responses", () => {
     const question = {
       id: "cta-q1",
       type: TSurveyElementTypeEnum.CTA,
@@ -4060,7 +4060,7 @@ describe("CTA question type tests", () => {
     expect(entry.ctr.percentage).toBe(40); // (2/5)*100 = 40%
   });
 
-  test("getQuestionSummary handles CTA with no responses", async () => {
+  test("getQuestionSummary handles CTA with no responses", () => {
     const question = {
       id: "cta-q1",
       type: TSurveyElementTypeEnum.CTA,
@@ -4120,7 +4120,7 @@ describe("CTA question type tests", () => {
     expect(entry.ctr.percentage).toBe(0);
   });
 
-  test("getQuestionSummary skips CTA summary when buttonExternal is false", async () => {
+  test("getQuestionSummary skips CTA summary when buttonExternal is false", () => {
     const question = {
       id: "cta-q1",
       type: TSurveyElementTypeEnum.CTA,
@@ -4179,7 +4179,7 @@ describe("CTA question type tests", () => {
 });
 
 describe("Consent question type tests", () => {
-  test("getQuestionSummary correctly processes Consent with valid responses", async () => {
+  test("getQuestionSummary correctly processes Consent with valid responses", () => {
     const question = {
       id: "consent-q1",
       type: TSurveyElementTypeEnum.Consent,
@@ -4254,7 +4254,7 @@ describe("Consent question type tests", () => {
     expect(entry.dismissed.percentage).toBe(33.33);
   });
 
-  test("getQuestionSummary handles Consent with no responses", async () => {
+  test("getQuestionSummary handles Consent with no responses", () => {
     const question = {
       id: "consent-q1",
       type: TSurveyElementTypeEnum.Consent,
@@ -4305,7 +4305,7 @@ describe("Consent question type tests", () => {
     expect(entry.dismissed.percentage).toBe(0);
   });
 
-  test("getQuestionSummary handles Consent with invalid values", async () => {
+  test("getQuestionSummary handles Consent with invalid values", () => {
     const question = {
       id: "consent-q1",
       type: TSurveyElementTypeEnum.Consent,
@@ -4356,7 +4356,7 @@ describe("Consent question type tests", () => {
 });
 
 describe("Date question type tests", () => {
-  test("getQuestionSummary correctly processes Date question with valid responses", async () => {
+  test("getQuestionSummary correctly processes Date question with valid responses", () => {
     const question = {
       id: "date-q1",
       type: TSurveyElementTypeEnum.Date,
@@ -4420,7 +4420,7 @@ describe("Date question type tests", () => {
     expect(entry.samples[1].contact).toEqual({ id: "contact-1", userId: "user-1" });
   });
 
-  test("getQuestionSummary handles Date question with no responses", async () => {
+  test("getQuestionSummary handles Date question with no responses", () => {
     const question = {
       id: "date-q1",
       type: TSurveyElementTypeEnum.Date,
@@ -4467,7 +4467,7 @@ describe("Date question type tests", () => {
     expect(entry.samples).toHaveLength(0);
   });
 
-  test("getQuestionSummary applies VALUES_LIMIT correctly for Date question", async () => {
+  test("getQuestionSummary applies VALUES_LIMIT correctly for Date question", () => {
     const question = {
       id: "date-q1",
       type: TSurveyElementTypeEnum.Date,
@@ -4515,7 +4515,7 @@ describe("Date question type tests", () => {
 });
 
 describe("FileUpload question type tests", () => {
-  test("getQuestionSummary correctly processes FileUpload question with valid responses", async () => {
+  test("getQuestionSummary correctly processes FileUpload question with valid responses", () => {
     const question = {
       id: "file-q1",
       type: TSurveyElementTypeEnum.FileUpload,
@@ -4580,7 +4580,7 @@ describe("FileUpload question type tests", () => {
     expect(entry.files[1].value).toEqual(["https://example.com/file3.docx"]);
   });
 
-  test("getQuestionSummary handles FileUpload question with no responses", async () => {
+  test("getQuestionSummary handles FileUpload question with no responses", () => {
     const question = {
       id: "file-q1",
       type: TSurveyElementTypeEnum.FileUpload,
@@ -4629,7 +4629,7 @@ describe("FileUpload question type tests", () => {
 });
 
 describe("Signature question type tests", () => {
-  test("getElementSummary counts signed and skipped answers and lists the signed ones", async () => {
+  test("getElementSummary counts signed and skipped answers and lists the signed ones", () => {
     const element = {
       id: "sig-q1",
       type: TSurveyElementTypeEnum.Signature,
@@ -4677,7 +4677,7 @@ describe("Signature question type tests", () => {
 });
 
 describe("Cal question type tests", () => {
-  test("getQuestionSummary correctly processes Cal with valid responses", async () => {
+  test("getQuestionSummary correctly processes Cal with valid responses", () => {
     const question = {
       id: "cal-q1",
       type: TSurveyElementTypeEnum.Cal,
@@ -4753,7 +4753,7 @@ describe("Cal question type tests", () => {
     expect(entry.skipped.percentage).toBe(33.33);
   });
 
-  test("getQuestionSummary handles Cal with no responses", async () => {
+  test("getQuestionSummary handles Cal with no responses", () => {
     const element = {
       id: "cal-q1",
       type: TSurveyElementTypeEnum.Cal,
@@ -4805,7 +4805,7 @@ describe("Cal question type tests", () => {
     expect(entry.skipped.percentage).toBe(0);
   });
 
-  test("getQuestionSummary handles Cal with invalid values", async () => {
+  test("getQuestionSummary handles Cal with invalid values", () => {
     const question = {
       id: "cal-q1",
       type: TSurveyElementTypeEnum.Cal,
@@ -4857,7 +4857,7 @@ describe("Cal question type tests", () => {
 });
 
 describe("CSAT question type tests", () => {
-  test("getElementSummary correctly processes CSAT question with valid responses", async () => {
+  test("getElementSummary correctly processes CSAT question with valid responses", () => {
     const question = {
       id: "csat-q1",
       type: TSurveyElementTypeEnum.CSAT,
@@ -4957,7 +4957,7 @@ describe("CSAT question type tests", () => {
     expect(entry.dismissed.count).toBe(0);
   });
 
-  test("getElementSummary handles CSAT question with dismissed responses", async () => {
+  test("getElementSummary handles CSAT question with dismissed responses", () => {
     const question = {
       id: "csat-q1",
       type: TSurveyElementTypeEnum.CSAT,
@@ -5025,7 +5025,7 @@ describe("CSAT question type tests", () => {
     expect(entry.csat.satisfiedPercentage).toBe(100);
   });
 
-  test("getElementSummary handles CSAT question with no valid responses", async () => {
+  test("getElementSummary handles CSAT question with no valid responses", () => {
     const question = {
       id: "csat-q1",
       type: TSurveyElementTypeEnum.CSAT,
@@ -5071,7 +5071,7 @@ describe("CSAT question type tests", () => {
     expect(entry.choices.every((c) => c.count === 0)).toBe(true);
   });
 
-  test("getElementSummary CSAT correctly identifies satisfied ratings (4 and 5 only)", async () => {
+  test("getElementSummary CSAT correctly identifies satisfied ratings (4 and 5 only)", () => {
     const question = {
       id: "csat-q1",
       type: TSurveyElementTypeEnum.CSAT,
@@ -5157,7 +5157,7 @@ describe("CSAT question type tests", () => {
 });
 
 describe("CES question type tests", () => {
-  test("getElementSummary correctly processes CES question with valid responses (range 5)", async () => {
+  test("getElementSummary correctly processes CES question with valid responses (range 5)", () => {
     const question = {
       id: "ces-q1",
       type: TSurveyElementTypeEnum.CES,
@@ -5256,7 +5256,7 @@ describe("CES question type tests", () => {
     expect((entry as Record<string, unknown>).csat).toBeUndefined();
   });
 
-  test("getElementSummary correctly processes CES question with range 7", async () => {
+  test("getElementSummary correctly processes CES question with range 7", () => {
     const question = {
       id: "ces-q1",
       type: TSurveyElementTypeEnum.CES,
@@ -5326,7 +5326,7 @@ describe("CES question type tests", () => {
     expect(entry.choices).toHaveLength(7);
   });
 
-  test("getElementSummary handles CES question with dismissed responses", async () => {
+  test("getElementSummary handles CES question with dismissed responses", () => {
     const question = {
       id: "ces-q1",
       type: TSurveyElementTypeEnum.CES,
@@ -5380,7 +5380,7 @@ describe("CES question type tests", () => {
     expect(entry.dismissed.count).toBe(1);
   });
 
-  test("getElementSummary handles CES question with no valid responses", async () => {
+  test("getElementSummary handles CES question with no valid responses", () => {
     const question = {
       id: "ces-q1",
       type: TSurveyElementTypeEnum.CES,
@@ -5446,7 +5446,7 @@ describe("scores outside the scale (ENG-3754)", () => {
       welcomeCard: { enabled: false },
     }) as unknown as TSurvey;
 
-  test("an NPS score outside 0-10 counts in the total but adds no bucket", async () => {
+  test("an NPS score outside 0-10 counts in the total but adds no bucket", () => {
     const survey = surveyOf({ id: "nps", type: TSurveyElementTypeEnum.NPS, headline: { default: "NPS" } });
     const outOfRange = Array.from({ length: 50 }, (_, i) => 11 + i);
 
@@ -5464,7 +5464,7 @@ describe("scores outside the scale (ENG-3754)", () => {
     expect(entry.promoters.count).toBe(51);
   });
 
-  test("a rating outside 1-range counts in the average but adds no bucket", async () => {
+  test("a rating outside 1-range counts in the average but adds no bucket", () => {
     const survey = surveyOf({
       id: "rating",
       type: TSurveyElementTypeEnum.Rating,
@@ -5549,7 +5549,7 @@ describe("not shown (ENG-6936)", () => {
     expect(dropOffOf(dropOff, "services").dropOffCount).toBe(1);
   });
 
-  test("a respondent who was not shown a question is outside its base, never skipped", async () => {
+  test("a respondent who was not shown a question is outside its base, never skipped", () => {
     // Time on `sat_netflix` without an answer reads as skipped, unless the record lists its block.
     const skipped = response({ ttc: { sat_netflix: 500 }, notShown: {} });
     const notShown = response({ ttc: { sat_netflix: 500 }, notShown: { blocks: [ids.blocks.ratings] } });
@@ -5617,7 +5617,7 @@ describe("option bases (ENG-6937)", () => {
     };
   };
 
-  const summaryOf = async <TType extends TSummaryEntry["type"]>(
+  const summaryOf = <TType extends TSummaryEntry["type"]>(
     responses: TSummaryResponse[],
     elementId: string,
     type: TType
@@ -5643,8 +5643,8 @@ describe("option bases (ENG-6937)", () => {
   // From before 6.2: no record, so every option counts as shown, as today.
   const legacy = response({ fav: "Netflix", bundle: "Netflix + Apple TV+" }, null);
 
-  test("an option's percentage is over the respondents shown it, with 'shown to N' next to it", async () => {
-    const fav = await summaryOf(
+  test("an option's percentage is over the respondents shown it, with 'shown to N' next to it", () => {
+    const fav = summaryOf(
       [netflixOnly, appleUser, disneyFan, legacy],
       "fav",
       TSurveyElementTypeEnum.MultipleChoiceSingle
@@ -5657,8 +5657,8 @@ describe("option bases (ENG-6937)", () => {
     expect(choice("Netflix")).toEqual({ value: "Netflix", count: 2, percentage: 50 });
   });
 
-  test("a Hidden option stays in results, marked Hidden, with the answers given before it was hidden", async () => {
-    const bundle = await summaryOf(
+  test("a Hidden option stays in results, marked Hidden, with the answers given before it was hidden", () => {
+    const bundle = summaryOf(
       [netflixOnly, appleUser, legacy],
       "bundle",
       TSurveyElementTypeEnum.MultipleChoiceSingle
@@ -5674,7 +5674,7 @@ describe("option bases (ENG-6937)", () => {
     });
   });
 
-  test("picture choices, ranking options and matrix rows report their base too", async () => {
+  test("picture choices, ranking options and matrix rows report their base too", () => {
     const responses: TSummaryResponse[] = [
       response(
         { ad_pick: ["poster_a"], brand_rank: ["Netflix", "Disney+"], brand_grid: { Netflix: "Good" } },
@@ -5693,20 +5693,20 @@ describe("option bases (ENG-6937)", () => {
       ),
     ];
 
-    const picture = await summaryOf(responses, "ad_pick", TSurveyElementTypeEnum.PictureSelection);
+    const picture = summaryOf(responses, "ad_pick", TSurveyElementTypeEnum.PictureSelection);
     expect(picture.choices.find((entry) => entry.id === "poster_b")).toMatchObject({
       count: 1,
       shownCount: 1,
       percentage: 100,
     });
 
-    const ranking = await summaryOf(responses, "brand_rank", TSurveyElementTypeEnum.Ranking);
+    const ranking = summaryOf(responses, "brand_rank", TSurveyElementTypeEnum.Ranking);
     expect(ranking.choices.find((entry) => entry.value === "Prime Video")).toMatchObject({
       count: 1,
       shownCount: 1,
     });
 
-    const matrix = await summaryOf(responses, "brand_grid", TSurveyElementTypeEnum.Matrix);
+    const matrix = summaryOf(responses, "brand_grid", TSurveyElementTypeEnum.Matrix);
     expect(matrix.data.find((row) => row.rowLabel === "Disney+")).toMatchObject({
       totalResponsesForRow: 1,
       shownCount: 1,
@@ -5714,23 +5714,23 @@ describe("option bases (ENG-6937)", () => {
     expect(matrix.data.find((row) => row.rowLabel === "Netflix")).not.toHaveProperty("shownCount");
   });
 
-  test("a stored pick of an option the respondent wasn't shown is left out, as the export blanks it (P51)", async () => {
+  test("a stored pick of an option the respondent wasn't shown is left out, as the export blanks it (P51)", () => {
     // The record says Apple TV+ was not shown, yet the stored answer still names it.
     const stalePick = response({ fav: "Apple TV+" }, { options: { fav: ["apple"] } });
-    const fav = await summaryOf([stalePick, appleUser], "fav", TSurveyElementTypeEnum.MultipleChoiceSingle);
+    const fav = summaryOf([stalePick, appleUser], "fav", TSurveyElementTypeEnum.MultipleChoiceSingle);
     const apple = fav.choices.find((entry) => entry.value === "Apple TV+");
 
     expect(apple?.count).toBe(1);
     expect(apple?.percentage).toBeLessThanOrEqual(100);
 
-    const picture = await summaryOf(
+    const picture = summaryOf(
       [response({ ad_pick: ["poster_b"] }, { options: { ad_pick: ["poster_b"] } })],
       "ad_pick",
       TSurveyElementTypeEnum.PictureSelection
     );
     expect(picture.choices.find((entry) => entry.id === "poster_b")?.count).toBe(0);
 
-    const matrix = await summaryOf(
+    const matrix = summaryOf(
       [response({ brand_grid: { "Disney+": "Good" } }, { rows: { brand_grid: ["row_disney"] } })],
       "brand_grid",
       TSurveyElementTypeEnum.Matrix
@@ -5742,7 +5742,7 @@ describe("option bases (ENG-6937)", () => {
   // record without that id used to read `Object.prototype.constructor` and throw for every viewer.
   test.each(["constructor", "toString"])(
     "an element with id `%s` still summarises when the record does not list it",
-    async (legacyId) => {
+    (legacyId) => {
       const legacySurvey = {
         ...survey,
         blocks: survey.blocks.map((block) => ({
@@ -5801,10 +5801,10 @@ describe("earlier texts and unmapped values (ADR 0069)", () => {
       finished: true,
     }));
 
-  const summarize = async (survey: TSurvey, responses: TSummaryResponse[]) =>
+  const summarize = (survey: TSurvey, responses: TSummaryResponse[]) =>
     getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, [])[0];
 
-  test("counts an answer given before a rename, or in another language, on its option; the rest are unmapped", async () => {
+  test("counts an answer given before a rename, or in another language, on its option; the rest are unmapped", () => {
     const survey = surveyWith({
       id: "fruit",
       type: TSurveyElementTypeEnum.MultipleChoiceSingle,
@@ -5814,10 +5814,7 @@ describe("earlier texts and unmapped values (ADR 0069)", () => {
     });
 
     const entry = asSummaryOf(
-      await summarize(
-        survey,
-        answers("fruit", ["Pear", null], ["Pomme", "de"], ["Banana", null], ["Kiwi", null])
-      ),
+      summarize(survey, answers("fruit", ["Pear", null], ["Pomme", "de"], ["Banana", null], ["Kiwi", null])),
       TSurveyElementTypeEnum.MultipleChoiceSingle
     );
 
@@ -5829,7 +5826,7 @@ describe("earlier texts and unmapped values (ADR 0069)", () => {
     expect(entry.unmappedCount).toBe(1);
   });
 
-  test("an unmatched answer on a question with an Other option is an Other answer, not an unmapped one", async () => {
+  test("an unmatched answer on a question with an Other option is an Other answer, not an unmapped one", () => {
     const survey = surveyWith({
       id: "fruit",
       type: TSurveyElementTypeEnum.MultipleChoiceMulti,
@@ -5839,7 +5836,7 @@ describe("earlier texts and unmapped values (ADR 0069)", () => {
     });
 
     const entry = asSummaryOf(
-      await summarize(survey, answers("fruit", [["Pear", "Kiwi"], null])),
+      summarize(survey, answers("fruit", [["Pear", "Kiwi"], null])),
       TSurveyElementTypeEnum.MultipleChoiceMulti
     );
 
@@ -5851,7 +5848,7 @@ describe("earlier texts and unmapped values (ADR 0069)", () => {
     expect(entry.unmappedCount).toBeUndefined();
   });
 
-  test("ranks an option by its earlier text and counts an unmatched entry as unmapped", async () => {
+  test("ranks an option by its earlier text and counts an unmatched entry as unmapped", () => {
     const survey = surveyWith({
       id: "rank",
       type: TSurveyElementTypeEnum.Ranking,
@@ -5861,7 +5858,7 @@ describe("earlier texts and unmapped values (ADR 0069)", () => {
     });
 
     const entry = asSummaryOf(
-      await summarize(survey, answers("rank", [["Pear", "Kiwi", "Banane"], "fr"])),
+      summarize(survey, answers("rank", [["Pear", "Kiwi", "Banane"], "fr"])),
       TSurveyElementTypeEnum.Ranking
     );
 
@@ -5872,7 +5869,7 @@ describe("earlier texts and unmapped values (ADR 0069)", () => {
     expect(entry.unmappedCount).toBe(1);
   });
 
-  test("reads matrix rows and columns by their earlier texts and counts each unmatched cell", async () => {
+  test("reads matrix rows and columns by their earlier texts and counts each unmatched cell", () => {
     const survey = surveyWith({
       id: "grid",
       type: TSurveyElementTypeEnum.Matrix,
@@ -5889,7 +5886,7 @@ describe("earlier texts and unmapped values (ADR 0069)", () => {
     });
 
     const entry = asSummaryOf(
-      await summarize(survey, answers("grid", [{ Cost: "OK", Speed: "Meh", Extra: "Good" }, null])),
+      summarize(survey, answers("grid", [{ Cost: "OK", Speed: "Meh", Extra: "Good" }, null])),
       TSurveyElementTypeEnum.Matrix
     );
 
@@ -5906,7 +5903,7 @@ describe("earlier texts and unmapped values (ADR 0069)", () => {
     expect(entry.unmappedCount).toBe(2);
   });
 
-  test("counts a matrix cell once, for the row its key names in the response language", async () => {
+  test("counts a matrix cell once, for the row its key names in the response language", () => {
     const survey = surveyWith({
       id: "grid",
       type: TSurveyElementTypeEnum.Matrix,
@@ -5920,7 +5917,7 @@ describe("earlier texts and unmapped values (ADR 0069)", () => {
     });
 
     const entry = asSummaryOf(
-      await summarize(survey, answers("grid", [{ B: "Good" }, null])),
+      summarize(survey, answers("grid", [{ B: "Good" }, null])),
       TSurveyElementTypeEnum.Matrix
     );
 

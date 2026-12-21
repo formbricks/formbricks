@@ -14,14 +14,14 @@ import { AUTH_REQUEST_MAX_ENTRIES } from "@/modules/auth/lib/auth-request-bounds
 const { handlerCalls, jacksonMock, prepareDcrRequestMock } = vi.hoisted(() => ({
   handlerCalls: vi.fn(),
   jacksonMock: vi.fn(),
-  prepareDcrRequestMock: vi.fn(async (request: Request) => request),
+  prepareDcrRequestMock: vi.fn((request: Request) => Promise.resolve(request)),
 }));
 
 vi.mock("@/modules/auth/lib/auth", () => ({
   auth: {
-    handler: async (request: Request) => {
+    handler: (request: Request) => {
       handlerCalls(request);
-      return new Response("handled");
+      return Promise.resolve(new Response("handled"));
     },
     api: {},
   },

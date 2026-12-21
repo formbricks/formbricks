@@ -44,6 +44,7 @@ const REQUIRE_AWAIT_TEST_FILES = [
   "modules/email",
   "modules/survey/link",
   "app/api/internal/charts",
+  "app/(app)/workspaces",
   "app/api/v3/contacts",
   "app/api/v3/surveys",
 ].map((directory) => `${directory}/require-await.test.ts`);
