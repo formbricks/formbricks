@@ -6,6 +6,7 @@ import { TResponse } from "@formbricks/types/responses";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { TTag } from "@formbricks/types/tags";
 import { TUser, TUserLocale } from "@formbricks/types/user";
+import { getResponseDialogText } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/responses/lib/response-dialog";
 import {
   isNavigationInFlight,
   navigatingFromIdAfterSelect,
@@ -124,16 +125,16 @@ export const ResponseCardModal = ({
   )
     return null;
 
+  const { title, description } = getResponseDialogText({ currentIndex, loadedCount: responses.length });
+
   return (
     <Dialog open onOpenChange={handleClose}>
       <DialogContent width="wide">
         <VisuallyHidden asChild>
-          <DialogTitle>Survey Response Details</DialogTitle>
+          <DialogTitle>{title}</DialogTitle>
         </VisuallyHidden>
         <VisuallyHidden asChild>
-          <DialogDescription>
-            Response {currentIndex + 1} of {responses.length}
-          </DialogDescription>
+          <DialogDescription>{description}</DialogDescription>
         </VisuallyHidden>
         <DialogBody>
           <div className="my-3">
