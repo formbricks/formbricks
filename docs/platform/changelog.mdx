@@ -17,12 +17,9 @@ are on [GitHub Releases](https://github.com/formbricks/formbricks/releases), and
 <span id="release-unreleased" />
 
 <Update label="Unreleased">
-### Docker Compose honours existing email and Redis settings
-
-**Upgrade impact: Action required** if you already set `EMAIL_VERIFICATION_DISABLED`, `PASSWORD_RESET_DISABLED`
-or `REDIS_URL` in `.env` or the shell. The updated Compose file now applies those values. Before deploying it,
-check that [SMTP works](/self-hosting/configuration/smtp) if either flag is `0` and that the Redis URL points
-to the intended instance. Remove stale overrides to keep both features off and use the bundled Valkey service.
+**Upgrade impact: Action required.** Docker Compose now applies existing `.env` values for
+`EMAIL_VERIFICATION_DISABLED`, `PASSWORD_RESET_DISABLED` and `REDIS_URL`. [Check these settings](/self-hosting/advanced/migration#before-adopting-the-updated-docker-compose-file)
+before deploying the updated file.
 </Update>
 
 <Update label="6.3.0" description="17 December 2026">

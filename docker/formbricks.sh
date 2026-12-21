@@ -1242,14 +1242,9 @@ EOT
     echo "💡 Created acme.json file with correct permissions."
   fi
 
-  # Prompt for email service setup
+  local mail_from="" mail_from_name smtp_host smtp_port smtp_user smtp_password smtp_authenticated smtp_secure_enabled
   read -p "📧 Do you want to set up the email service? You will need SMTP credentials for the same! [y/N]" email_service
   email_service=$(echo "$email_service" | tr '[:upper:]' '[:lower:]')
-
-  # Set default value for email service setup
-  if [[ -z $email_service ]]; then
-    email_service="n"
-  fi
 
   if [[ $email_service == "y" ]]; then
     echo "Please provide the following email service details: "
@@ -1276,16 +1271,6 @@ EOT
 
     echo -n "Enable Secure SMTP (use SSL)? Enter 1 for yes and 0 for no: "
     read -r smtp_secure_enabled
-
-  else
-    mail_from=""
-    mail_from_name=""
-    smtp_host=""
-    smtp_port=""
-    smtp_user=""
-    smtp_password=""
-    smtp_authenticated=1
-    smtp_secure_enabled=0
   fi
 
   # Prompt for file upload setup
@@ -1719,7 +1704,7 @@ EOF
     echo "After you confirm SMTP delivery, enable email verification and password resets in formbricks/.env:"
     echo "   EMAIL_VERIFICATION_DISABLED=0"
     echo "   PASSWORD_RESET_DISABLED=0"
-    echo "Run 'docker compose up -d' from the formbricks directory to apply the changes."
+    echo "Run '${formbricks_docker_command[*]} compose up -d' from the formbricks directory to apply the changes."
   fi
 
   echo "🔗 To edit more variables and deeper config, go to the formbricks/docker-compose.yml, edit the file, and restart the container!"

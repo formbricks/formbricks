@@ -136,9 +136,16 @@ PASSWORD_RESET_DISABLED=0
 PASSWORD_RESET_TOKEN_LIFETIME_MINUTES=30
 ```
 
+Older Compose files hard-code both flags, even if you never edited them. Check the shared environment
+block in `docker-compose.yml` and replace any fixed values for these flags with the following lines.
+
+```yaml
+EMAIL_VERIFICATION_DISABLED: ${EMAIL_VERIFICATION_DISABLED:-1}
+PASSWORD_RESET_DISABLED: ${PASSWORD_RESET_DISABLED:-1}
+```
+
 From the directory containing `docker-compose.yml`, run `docker compose up -d` to apply the changes.
-If you previously set these flags directly in the Compose file, replace the hard-coded values with the
-expressions from the current template first.
+Use `sudo docker compose up -d` if Docker requires elevated privileges.
 
 ## Configuration for One-Click Setup
 

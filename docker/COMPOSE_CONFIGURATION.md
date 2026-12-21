@@ -525,7 +525,7 @@ Runtime settings: [docker-compose.yml](docker-compose.yml).
 
 ```yaml
 # Redis/Valkey service for caching, rate limiting, and audit logging
-# Remove this service if you want to use an external Redis/Valkey instance
+# The app depends on this service even when REDIS_URL points to an external instance.
 # No host port is published: this instance is Better Auth's session/token store and is reached
 # only over the internal compose network (REDIS_URL=redis://redis:6379). Publishing 6379 to the
 # host would expose every live session token unauthenticated (and Docker's port rule bypasses
