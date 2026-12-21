@@ -98,11 +98,11 @@ vi.mock("@/lib/crypto", () => ({
     }
     return null;
   }),
-  hashSecret: vi.fn(async (secret: string, _cost: number) => {
+  hashSecret: vi.fn((secret: string, _cost: number) => {
     // Return a mock bcrypt hash
-    return `$2a$12$mockBcryptHashFor${secret}`;
+    return Promise.resolve(`$2a$12$mockBcryptHashFor${secret}`);
   }),
-  verifySecret: vi.fn(async () => true),
+  verifySecret: vi.fn(() => Promise.resolve(true)),
   isApiKeyLookupHashMatch: vi.fn(
     (stored: string | null | undefined, computed: string) => !!stored && stored === computed
   ),

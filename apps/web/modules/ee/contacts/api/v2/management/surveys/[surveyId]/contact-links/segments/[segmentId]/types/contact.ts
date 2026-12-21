@@ -2,18 +2,8 @@ import { z } from "zod";
 import { ZGetFilter } from "@/modules/api/v2/types/api-filter";
 
 export const ZContactLinksBySegmentParams = z.object({
-  surveyId: z
-    .cuid2()
-    .meta({
-      param: { name: "surveyId", in: "path" },
-    })
-    .describe("The ID of the survey"),
-  segmentId: z
-    .cuid2()
-    .meta({
-      param: { name: "segmentId", in: "path" },
-    })
-    .describe("The ID of the segment"),
+  surveyId: z.cuid2().describe("The ID of the survey"),
+  segmentId: z.cuid2().describe("The ID of the segment"),
 });
 
 export const ZContactLinksBySegmentQuery = ZGetFilter.pick({

@@ -4,6 +4,7 @@ import { TooManyRequestsError } from "@formbricks/types/errors";
 import { skipV3AuditLog } from "@/app/api/v3/lib/audit";
 import { requireV3WorkspaceAccess } from "@/app/api/v3/lib/auth";
 import { problemForbidden } from "@/app/api/v3/lib/response";
+import { readJson } from "@/app/api/v3/lib/test-utils";
 import { can } from "@/lib/authorization";
 import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
 import { getCustomCssHealth } from "@/modules/custom-css/lib/delivery";
@@ -75,8 +76,6 @@ const grant = (actor: { type: string; id: string }, action: string) =>
       (actor.id === "key_ac" && action === "organization.manage_access") ||
       (actor.id === "key_manage" && action === "workspace.manage")
   );
-
-const readJson = async (response: Response) => response.json();
 
 beforeEach(() => {
   vi.resetAllMocks();

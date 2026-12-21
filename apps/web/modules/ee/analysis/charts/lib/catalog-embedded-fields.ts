@@ -3,6 +3,7 @@ import { isEmbeddedMemberName } from "@/modules/ee/analysis/lib/embedded-data-fi
 import { getEmbeddedFieldDisplayName } from "@/modules/ee/analysis/lib/embedded-field-label-limits";
 import type { TEmbeddedChartField } from "@/modules/ee/analysis/lib/field-catalog";
 import { type FilterNode, isFilterGroup } from "@/modules/ee/analysis/lib/query-builder";
+import { isTopicDimensionId } from "@/modules/ee/analysis/lib/topic-field-definitions";
 
 /** A field as the public field catalog (`GET /api/v3/charts/fields`) lists it. */
 type TCatalogField = { name: string; label: string; key?: string };
@@ -37,11 +38,11 @@ export const mergeEmbeddedFields = (
 };
 
 const isDatasetField = (field: string): boolean =>
-  isEmbeddedMemberName(field) || getAnswerBuilderQuestionId(field) !== null;
+  isEmbeddedMemberName(field) || isTopicDimensionId(field) || getAnswerBuilderQuestionId(field) !== null;
 
 /**
  * Whether saved filter rules or groupings name a field only the chart's dataset can name — an embedded-data
- * key or an answer rule's question. Until the dataset's fields load, such a rule has no name to show.
+ * key, an answer rule's question, or a topic field. Until the dataset's fields load, such a rule has no name to show.
  */
 export const namesDatasetField = (items: readonly (FilterNode | string)[]): boolean =>
   items.some((item) => {

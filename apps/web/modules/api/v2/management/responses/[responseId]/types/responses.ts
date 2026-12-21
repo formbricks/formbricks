@@ -5,10 +5,6 @@ export const ZResponseIdSchema = z
   .cuid2()
   .meta({
     id: "responseId",
-    param: {
-      name: "id",
-      in: "path",
-    },
   })
   .describe("The ID of the response");
 

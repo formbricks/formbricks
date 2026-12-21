@@ -676,13 +676,16 @@ describe("updateScopedResponse — replaced Signature images (ENG-6810)", () => 
   describe("Cal booking details", () => {
     const stored = { sig: { status: "booked", uid: "bk_1" }, other: { status: "booked", uid: "bk_2" } };
     const patchWith = async (data: Record<string, string>) => {
-      const tx = runTx(
+      const update = vi
+        .fn<(args: { data: Record<string, unknown> }) => Promise<Partial<TV3WriteReadbackRow>>>()
+        .mockResolvedValue({ id: "clrs1", finished: false, data, variables: {} });
+      runTx(
         txStub({
           response: {
             findFirst: vi
               .fn()
               .mockResolvedValue({ data: { sig: "booked", other: "booked" }, calBookings: stored }),
-            update: vi.fn().mockResolvedValue({ id: "clrs1", finished: false, data, variables: {} }),
+            update,
           },
         })
       );
@@ -692,7 +695,7 @@ describe("updateScopedResponse — replaced Signature images (ENG-6810)", () => 
         survey,
         patch: { data },
       });
-      return tx.response.update.mock.calls[0][0].data;
+      return update.mock.calls[0][0].data;
     };
 
     test("a patch that changes a Cal answer away from booked drops its booking", async () => {

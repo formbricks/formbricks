@@ -1,5 +1,11 @@
 import { describe, expect, test } from "vitest";
-import { ZUserCurrentPassword, ZUserPassword, ZUserPersonalInfoUpdateInput } from "./user";
+import {
+  USER_NAME_UNTRIMMED_PATTERN,
+  ZUserCurrentPassword,
+  ZUserName,
+  ZUserPassword,
+  ZUserPersonalInfoUpdateInput,
+} from "./user";
 
 // bcrypt only hashes the first 72 bytes of its input, so a password longer than that is
 // silently truncated: two passwords sharing their first 72 bytes become the same password.
@@ -54,4 +60,37 @@ describe("ZUserPersonalInfoUpdateInput", () => {
   test("still enforces the limit on a password being set", () => {
     expect(ZUserPassword.safeParse(`Aa1${"x".repeat(100)}`).success).toBe(false);
   });
+});
+
+// The documented request pattern must agree with ZUserName on every input, untrimmed included.
+describe("USER_NAME_UNTRIMMED_PATTERN", () => {
+  const pattern = new RegExp(USER_NAME_UNTRIMMED_PATTERN, "u");
+
+  test("uses no lookarounds, which RE2-based validators cannot compile", () => {
+    expect(USER_NAME_UNTRIMMED_PATTERN).not.toMatch(/\(\?<?[=!]/);
+  });
+
+  test.each([
+    "John Doe",
+    "  John Doe  ",
+    "\tJohn Doe\n",
+    "\u00a0John\u00a0",
+    "O'Brien-Smith, Jr.",
+    "Élodie",
+    "José Ñúñez",
+    "e\u0301mile",
+    "李小龍",
+    "Smith & Co (2)",
+  ])("accepts %j, as ZUserName does", (name) => {
+    expect(ZUserName.safeParse(name).success).toBe(true);
+    expect(pattern.test(name)).toBe(true);
+  });
+
+  test.each(["", "   ", "\t\n", "John\tDoe", "John\u00a0Doe", "John<script>", "John 😀"])(
+    "rejects %j, as ZUserName does",
+    (name) => {
+      expect(ZUserName.safeParse(name).success).toBe(false);
+      expect(pattern.test(name)).toBe(false);
+    }
+  );
 });

@@ -30,6 +30,7 @@ import {
   sortMeasureIdsForCategoryAxis,
   sortRowsByEnumDimension,
 } from "./schema-definition";
+import { TOPIC_FIELDS } from "./topic-field-definitions";
 
 const chartCubeSchemaPath = fileURLToPath(
   new URL("../../../../../../charts/formbricks/cube/schema/FeedbackRecords.js", import.meta.url)
@@ -61,7 +62,8 @@ interface CubeDefinition {
 const evaluateCubeSchema = (path: string): CubeDefinition => {
   let captured: CubeDefinition | undefined;
   // The model is compiled per dataset inside `asyncModule` (ENG-6893) and joins the AnswerFilterN
-  // aliases (ENG-6894); it is evaluated here for a dataset without embedded-data keys.
+  // aliases (ENG-6894) and the taxonomy topic cubes (ENG-6989); it is evaluated here for a dataset
+  // without embedded-data keys.
   process.env.CUBEJS_API_SECRET = process.env.CUBEJS_API_SECRET || "cube-secret";
   const cubeConfig = createRequire(import.meta.url)(
     path.replace(/schema\/FeedbackRecords\.js$/, "cube.js")
@@ -79,6 +81,13 @@ const evaluateCubeSchema = (path: string): CubeDefinition => {
   };
   for (let index = 1; index <= cubeConfig.ANSWER_FILTER_ALIAS_COUNT; index += 1) {
     sandbox[`AnswerFilter${index}`] = `AF${index}`;
+  }
+  // `${RecordTopic}` in a join names the alias; `${RecordTopic.topic}` in a dimension names its member.
+  for (const [name, alias] of [
+    ["RecordTopic", "RT"],
+    ["ResponseTopic", "RST"],
+  ]) {
+    sandbox[name] = { toString: () => alias, topic: `${alias}.topic`, subtopic: `${alias}.subtopic` };
   }
   createContext(sandbox);
   runInContext(readFileSync(path, "utf8"), sandbox);
@@ -315,6 +324,13 @@ describe("schema-definition", () => {
 
       for (const member of exposedMembers) {
         expect(chartCubeSchema).toContain(`    ${member}: {`);
+      }
+    });
+
+    test("exposes topic fields present in the deployed Cube schema (ENG-6989)", () => {
+      const chartCubeSchema = readChartCubeSchema();
+      for (const { id } of TOPIC_FIELDS) {
+        expect(chartCubeSchema).toContain(`    ${getCubeMemberName(id)}: {`);
       }
     });
 
@@ -601,6 +617,33 @@ describe("schema-definition", () => {
 
   describe("getTranslatedDimensionValueLabel", () => {
     const t = ((key: string) => key) as TFunction;
+
+    test("labels a missing topic Unclassified, not Not enriched", () => {
+      for (const field of TOPIC_FIELDS) {
+        expect(getTranslatedDimensionValueLabel(field.id, null, t)).toBe(
+          "workspace.analysis.charts.topic_value_unclassified"
+        );
+        expect(getTranslatedDimensionValueLabel(field.id, "  ", t)).toBe(
+          "workspace.analysis.charts.topic_value_unclassified"
+        );
+      }
+    });
+
+    test("leaves a real topic label to the generic formatting", () => {
+      expect(getTranslatedDimensionValueLabel("FeedbackRecords.topic", "Billing", t)).toBeUndefined();
+      expect(
+        getTranslatedDimensionValueLabel("FeedbackRecords.subtopic", "Billing › Refunds", t)
+      ).toBeUndefined();
+    });
+
+    test("names the four topic fields and their descriptions through i18n keys", () => {
+      for (const field of TOPIC_FIELDS) {
+        expect(getTranslatedFieldLabel(field.id, t)).toMatch(/^workspace\.analysis\.charts\.field_label_/);
+        expect(getTranslatedFieldDescription(field.id, field.description, t)).toMatch(
+          /^workspace\.analysis\.charts\.field_description_/
+        );
+      }
+    });
 
     test("maps sentiment tokens to their i18n keys", () => {
       expect(getTranslatedDimensionValueLabel("FeedbackRecords.sentiment", "very_negative", t)).toBe(

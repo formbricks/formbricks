@@ -24,21 +24,25 @@ import { POST } from "./route";
 const sp = createSpKeyPair();
 
 const { samlResponseMock } = vi.hoisted(() => ({
-  samlResponseMock: vi.fn(async (_body: { RelayState: string; SAMLResponse: string }) => ({
-    redirect_url: "https://app.example.com/api/auth/saml/authorize?code=c",
-  })),
+  samlResponseMock: vi.fn((_body: { RelayState: string; SAMLResponse: string }) =>
+    Promise.resolve({
+      redirect_url: "https://app.example.com/api/auth/saml/authorize?code=c",
+    })
+  ),
 }));
 
 vi.mock("@/modules/ee/auth/saml/lib/jackson", () => ({
-  default: vi.fn(async () => ({
-    oauthController: { samlResponse: samlResponseMock },
-    getDecryptionKey: async () => sp.privateKey,
-    // No connection: the worker skips the signature check, which these tests do not measure.
-    idpVerification: null,
-  })),
+  default: vi.fn(() =>
+    Promise.resolve({
+      oauthController: { samlResponse: samlResponseMock },
+      getDecryptionKey: () => Promise.resolve(sp.privateKey),
+      // No connection: the worker skips the signature check, which these tests do not measure.
+      idpVerification: null,
+    })
+  ),
 }));
 vi.mock("@/modules/core/rate-limit/helpers", () => ({
-  applyIPRateLimit: vi.fn(async () => ({ allowed: true })),
+  applyIPRateLimit: vi.fn(() => Promise.resolve({ allowed: true })),
 }));
 vi.mock("next/navigation", () => ({
   redirect: vi.fn((url: string) => new Response(null, { status: 307, headers: { location: url } })),
