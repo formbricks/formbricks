@@ -6895,7 +6895,7 @@
       "field_type_label_text": "テキスト",
       "formbricks_surveys": "Formbricksサーベイ",
       "go_to_feedback_directories": "データセット設定に移動",
-      "historical_import_complete": "インポート完了: {successes}件成功、{failures}件失敗、{skipped}件スキップ（データなし）",
+      "historical_import_started": "インポートを開始しました。完了するまでバックグラウンドで処理が続きます。",
       "import_csv_data": "フィードバックをインポート",
       "import_feedback": "フィードバックをインポート",
       "import_historical_responses": "過去の回答をインポート",

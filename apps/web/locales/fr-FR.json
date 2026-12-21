@@ -6895,7 +6895,7 @@
       "field_type_label_text": "Texte",
       "formbricks_surveys": "Enquêtes Formbricks",
       "go_to_feedback_directories": "Aller aux paramètres des ensembles de données",
-      "historical_import_complete": "Importation terminée : {successes} réussies, {failures} échouées, {skipped} ignorées (aucune donnée)",
+      "historical_import_started": "Importation lancée. Elle se terminera en arrière-plan.",
       "import_csv_data": "Importer les retours",
       "import_feedback": "Importer les retours",
       "import_historical_responses": "Importer les réponses historiques",

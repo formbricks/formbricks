@@ -21,8 +21,7 @@ type TImportPageOutcome = {
   result: TImportResult;
   /**
    * How many of `result.failures` Hub may accept on a re-send: a 5xx, a timeout or a network error. The
-   * request import reports them like any failure; the background job fails its run on them instead, before
-   * the page is checkpointed, so the queue retry imports the page again.
+   * background job fails its run before checkpointing the page so the queue retry imports it again.
    */
   retryableFailures: number;
 };
@@ -92,7 +91,7 @@ export type TImportPage = TImportPageOutcome & {
 export const isFormbricksSurveySource = (feedbackSource: TFeedbackSourceWithMappings): boolean =>
   feedbackSource.type === "formbricks_survey";
 
-const assertFormbricksSurveySource = (feedbackSource: TFeedbackSourceWithMappings): void => {
+export const assertFormbricksSurveySource = (feedbackSource: TFeedbackSourceWithMappings): void => {
   if (!isFormbricksSurveySource(feedbackSource)) {
     throw new InvalidInputError("Historical import is only supported for Formbricks feedbackSources");
   }
@@ -100,9 +99,7 @@ const assertFormbricksSurveySource = (feedbackSource: TFeedbackSourceWithMapping
 
 /**
  * Imports one page of a survey's past responses into the source, starting after `cursor` (from the newest
- * response without one). The request import and the background import job (ENG-7975) both page through
- * this, so the two can't drift: same mappings, same Low quality filter, same `snapshotAt` guard, same
- * reconcile on conflict.
+ * response without one). The job checkpoints the returned cursor after each successful page.
  *
  * The cursor is also the import's snapshot boundary. It reads each response at or behind the cursor
  * exactly once. A response that sorts ahead of it (one created after the first page was read) is never

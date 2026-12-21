@@ -6895,7 +6895,7 @@
       "field_type_label_text": "Metin",
       "formbricks_surveys": "Formbricks anketleri",
       "go_to_feedback_directories": "Veri kümeleri ayarlarına git",
-      "historical_import_complete": "İçe aktarma tamamlandı: {successes} başarılı, {failures} başarısız, {skipped} atlandı (veri yok)",
+      "historical_import_started": "İçe aktarma başladı. Arka planda tamamlanacak.",
       "import_csv_data": "Geri bildirimi içe aktar",
       "import_feedback": "Geri bildirimi içe aktar",
       "import_historical_responses": "Geçmiş yanıtları içe aktar",

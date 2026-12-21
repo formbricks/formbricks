@@ -6895,7 +6895,7 @@
       "field_type_label_text": "Szöveg",
       "formbricks_surveys": "Formbricks-kérdőívek",
       "go_to_feedback_directories": "Ugrás az adathalmazok beállításaihoz",
-      "historical_import_complete": "Az importálás befejeződött: {successes} sikeres, {failures} sikertelen, {skipped} kihagyva (nincsenek adatok)",
+      "historical_import_started": "Az importálás megkezdődött. A folyamat a háttérben fejeződik be.",
       "import_csv_data": "Visszajelzés importálása",
       "import_feedback": "Visszajelzés importálása",
       "import_historical_responses": "Múltbeli válaszok importálása",

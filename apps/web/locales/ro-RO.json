@@ -6895,7 +6895,7 @@
       "field_type_label_text": "Text",
       "formbricks_surveys": "Chestionare Formbricks",
       "go_to_feedback_directories": "Mergi la setările seturilor de date",
-      "historical_import_complete": "Import finalizat: {successes} reușite, {failures} eșuate, {skipped} omise (fără date)",
+      "historical_import_started": "Importul a început. Se va finaliza în fundal.",
       "import_csv_data": "Importă feedback",
       "import_feedback": "Importă feedback",
       "import_historical_responses": "Importă răspunsuri istorice",

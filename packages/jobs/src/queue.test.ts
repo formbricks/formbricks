@@ -19,6 +19,7 @@ import { backgroundJobDefinitions } from "./definitions";
 import {
   createJobsQueue,
   enqueueAttachmentExportJob,
+  enqueueFeedbackSourceImportJob,
   enqueueResponsePipelineJob,
   enqueueTestLogJob,
   enqueueTwoFactorSessionRevocationJob,
@@ -150,6 +151,26 @@ describe("@formbricks/jobs queue helpers", () => {
 
     expect(job).toBe(mockJob);
     expect(mockQueueAdd).toHaveBeenCalledWith(JOB_NAMES.responsePipeline, responsePipelineJobData, undefined);
+  });
+
+  test("deduplicates pending feedback imports per source and survey while keeping the queue's job id", async () => {
+    const data = {
+      feedbackSourceId: "clsrc11111111111111111111",
+      surveyId: "clsurv1111111111111111111",
+      workspaceId: "clwork1111111111111111111",
+    };
+    mockQueueAdd.mockResolvedValue({
+      id: "42",
+      name: JOB_NAMES.feedbackSourceImport,
+      queueName: JOBS_QUEUE_NAME,
+    });
+
+    const job = await enqueueFeedbackSourceImportJob(data);
+
+    expect(job.jobId).toBe("42");
+    expect(mockQueueAdd).toHaveBeenCalledWith(JOB_NAMES.feedbackSourceImport, data, {
+      deduplication: { id: "feedback-source-import-clsrc11111111111111111111-clsurv1111111111111111111" },
+    });
   });
 
   test("enqueues the workflow run job with a deterministic jobId and the shared retry policy", async () => {

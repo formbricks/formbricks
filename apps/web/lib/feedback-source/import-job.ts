@@ -135,7 +135,7 @@ const loadImportTarget = async (
 
 /**
  * Replays one survey's past responses into a feedback source as a background job (ENG-7975), one page at
- * a time through `importHistoricalResponsePage`, the same path the request import takes.
+ * a time through `importHistoricalResponsePage`.
  *
  * After each page it stores the cursor and running totals in Redis under the job's id. A retried job (its
  * id stays the same) or one handed over by a stopping process reads them and continues with the next page,
