@@ -413,6 +413,33 @@ hub-worker) must use this helper so they cannot drift apart.
 {{- end }}
 
 {{/*
+Hub embeddings (TEI) image reference, shared by the embeddings Deployment and the background
+StatefulSet. An explicit hub.embeddings.image.digest wins. Otherwise the chart's default TEI image
+gets the digest it was tested with: upstream rebuilds tags in place, and with IfNotPresent a bare tag
+can leave nodes on different builds. A custom repository or tag never gets this digest, because it
+would not exist for that image. When bumping the default tag in defaults/03-hub.yaml, replace this
+entry with the new tag's image index digest and update tested_digest in tests/embeddings-image.sh.
+Only sha256 digests are accepted, which is what OCI registries issue in practice.
+*/}}
+{{- define "formbricks.hubEmbeddingsImage" -}}
+{{- $image := .Values.hub.embeddings.image -}}
+{{- $ref := printf "%s:%s" (required "hub.embeddings.image.repository is required" $image.repository) (required "hub.embeddings.image.tag is required" $image.tag) -}}
+{{- $tested := dict "ghcr.io/huggingface/text-embeddings-inference:cpu-1.10" "sha256:65757d88b73e0a897d63716e4069116e90789b3dd7524dab420133f175e3718f" -}}
+{{- if and $image.digest (not (regexMatch "^sha256:[a-f0-9]{64}$" (toString $image.digest))) -}}
+{{- fail "hub.embeddings.image.digest must look like sha256:<64 lowercase hex characters>" -}}
+{{- end -}}
+{{- if and $image.digest (contains "@" (toString $image.tag)) -}}
+{{- fail "set the digest in hub.embeddings.image.digest or hub.embeddings.image.tag, not both" -}}
+{{- end -}}
+{{- $digest := $image.digest | default (get $tested $ref) -}}
+{{- if $digest -}}
+{{- printf "%s@%s" $ref $digest -}}
+{{- else -}}
+{{- $ref -}}
+{{- end -}}
+{{- end }}
+
+{{/*
 Hub worker resource name.
 */}}
 {{- define "formbricks.hubWorkerName" -}}
