@@ -49,6 +49,7 @@ describe("ZFeedbackRecordBatchDeleteBody", () => {
       { ids: ids(1), datasetIds: ["cldata1111111111111111111", "cldata1111111111111111111"] },
     ],
     ["a malformed dataset id", { ids: ids(1), datasetIds: ["not a dataset id"] }],
+    ["an over-long dataset id", { ids: ids(1), datasetIds: ["a".repeat(1000)] }],
   ])("rejects %s", (_label, body) => {
     expect(ZFeedbackRecordBatchDeleteBody.safeParse(body).success).toBe(false);
   });

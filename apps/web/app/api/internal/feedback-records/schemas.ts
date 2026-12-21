@@ -36,7 +36,7 @@ export const ZFeedbackRecordBatchDeleteBody = z
         message: "Feedback record ids must be unique",
       }),
     datasetIds: z
-      .array(ZId)
+      .array(z.string().max(IDENTIFIER_MAX_LENGTH).pipe(ZId))
       .min(1)
       .max(FEEDBACK_RECORD_BATCH_DELETE_MAX_IDS)
       .refine((datasetIds) => new Set(datasetIds).size === datasetIds.length, {
