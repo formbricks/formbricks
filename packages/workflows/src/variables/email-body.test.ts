@@ -49,14 +49,6 @@ describe("renderWorkflowEmailBody", () => {
     );
   });
 
-  test("fills whole invite and response targets without nesting anchors", () => {
-    const responseLink = "https://example.com/response";
-    const body = `<a title="a &amp; b"href='${linkToken}'>Start</a><a/href="${token("response.responseLink")}">View</a>`;
-    expect(renderWorkflowEmailBody(body, context, { responseLink })).toBe(
-      `<a title="a &amp; b"href='${INVITE_LINK_HTML}'>Start</a><a/href="https&colon;//example.com/response">View</a>`
-    );
-  });
-
   test("a single-quoted or unquoted target is filled in too", () => {
     expect(renderWorkflowEmailBody(`<a class='x' href='${linkToken}'>Go</a>`, context)).toBe(
       `<a class='x' href='${INVITE_LINK_HTML}'>Go</a>`

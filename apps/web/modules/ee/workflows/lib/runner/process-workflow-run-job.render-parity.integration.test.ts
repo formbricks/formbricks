@@ -1,16 +1,11 @@
 /**
  * ENG-1228 — exercise the real workflow email pipeline, including survey recall, sanitization,
- * branded rendering and the deployment sender. Only the data sources and SMTP transport are mocked.
+ * branded rendering and the deployment sender. Capture the message at the SMTP boundary.
  */
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { TWorkflowRunJobData } from "@formbricks/jobs";
 import { processWorkflowRunJob } from "./process-workflow-run-job";
 
-// ---------------------------------------------------------------------------
-// Mocks — ONLY the transport boundary and the durable/data edges. The whole
-// render pipeline (buildSurveyResponseEmailHtml, renderFollowUpEmail,
-// parseRecallInfo, sanitizeHtml, resolveResponseRecipient, getTranslate) is REAL.
-// ---------------------------------------------------------------------------
 const {
   mockSendMail,
   mockCreateTransport,

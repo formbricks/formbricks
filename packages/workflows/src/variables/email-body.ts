@@ -42,22 +42,22 @@ export interface TWorkflowEmailLinkTarget {
 }
 
 /** Read the same anchors as sanitize-html, keeping source offsets for rendering and preview. */
-export const findWorkflowEmailLinkTargets = (html: string): TWorkflowEmailLinkTarget[] => {
+const parseEmailLinkTargets = (html: string, mode: "validate" | "render"): TWorkflowEmailLinkTarget[] => {
   const targets: TWorkflowEmailLinkTarget[] = [];
-  let href: TWorkflowEmailLinkTarget | undefined;
+  const hrefs: TWorkflowEmailLinkTarget[] = [];
   const parser = new Parser(
     {
       onattribute(name, value, quote) {
         // The sanitizer keeps the first occurrence of a duplicate attribute.
-        if (name !== "href" || href) return;
+        if (name !== "href" || (mode === "validate" && hrefs.length > 0)) return;
         // endIndex is just past the attribute, including its closing quote when present.
         const end = parser.endIndex - (quote ? 1 : 0);
-        href = { start: end - value.length, end, value };
+        hrefs.push({ start: end - value.length, end, value });
       },
       onopentag(name) {
         // Wait for the complete opening tag so an unfinished anchor contributes no target.
-        if (name === "a" && href) targets.push(href);
-        href = undefined;
+        if (name === "a") targets.push(...hrefs);
+        hrefs.length = 0;
       },
     },
     // Recall tokens are replaced in the original HTML, before the sanitizer decodes entities.
@@ -65,6 +65,16 @@ export const findWorkflowEmailLinkTargets = (html: string): TWorkflowEmailLinkTa
   );
   parser.end(html);
   return targets;
+};
+
+/** The first href of each anchor is the one that sets its destination. */
+export const findWorkflowEmailLinkTargets = (html: string): TWorkflowEmailLinkTarget[] =>
+  parseEmailLinkTargets(html, "validate");
+
+/** Even in an ignored duplicate href, inserting a whole anchor would break the author's link text. */
+export const createWorkflowEmailLinkTargetCheck = (html: string) => {
+  const targets = parseEmailLinkTargets(html, "render");
+  return (position: number) => targets.some((target) => position >= target.start && position < target.end);
 };
 
 const RECALL_TOKEN_START = "#recall:";
@@ -202,9 +212,7 @@ export const renderWorkflowEmailBody = (
     budget = createWorkflowTextBudget(undefined, { html: true }),
   }: Readonly<{ responseLink?: string; budget?: TWorkflowInsertBudget }> = {}
 ): string => {
-  const targets = findWorkflowEmailLinkTargets(template);
-  const isInTarget = (position: number) =>
-    targets.some((target) => position >= target.start && position < target.end);
+  const isInTarget = createWorkflowEmailLinkTargetCheck(template);
   const readTokenText = createWorkflowTokenTextReader(context);
   const renderToken = (token: TPathToken): string => {
     if (token.path === WORKFLOW_RESPONSE_LINK_PATH && responseLink !== undefined) {
