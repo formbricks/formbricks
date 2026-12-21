@@ -26,6 +26,8 @@ properties:
     type: string
     minLength: 1
     maxLength: 120
+    pattern: '\S'
+    description: The server trims leading and trailing whitespace before checking the length.
   description:
     type:
       - string

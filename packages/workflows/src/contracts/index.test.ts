@@ -3,8 +3,11 @@ import {
   type TWorkflowRunResource,
   WORKFLOW_API_OPERATIONS,
   ZCreateWorkflowInput,
+  ZCreateWorkflowInputStrict,
+  ZDuplicateWorkflowInput,
   ZListWorkflowRunsInput,
   ZListWorkflowsInput,
+  ZPatchWorkflowBodyStrict,
   ZPatchWorkflowInput,
   ZTestWorkflowInput,
   ZWorkflowListItem,
@@ -91,6 +94,23 @@ const runResource: TWorkflowRunResource = {
 };
 
 describe("workflow operation inputs", () => {
+  describe.each([
+    ["create", ZCreateWorkflowInput, { workspaceId, definition }],
+    ["patch", ZPatchWorkflowInput, {}],
+    ["duplicate", ZDuplicateWorkflowInput, {}],
+    ["MCP create", ZCreateWorkflowInputStrict, { workspaceId, definition }],
+    ["MCP patch", ZPatchWorkflowBodyStrict, {}],
+  ] as const)("%s workflow name", (_operation, schema, fields) => {
+    test("rejects a whitespace-only name", () => {
+      const result = schema.safeParse({ ...fields, name: "   " });
+      expect(result.error?.issues).toMatchObject([{ path: ["name"] }]);
+    });
+
+    test("trims surrounding whitespace", () => {
+      expect(schema.parse({ ...fields, name: "  A  " }).name).toBe("A");
+    });
+  });
+
   test("accepts a minimal create input and rejects unknown status", () => {
     expect(() => ZCreateWorkflowInput.parse({ workspaceId, name: "Notify team", definition })).not.toThrow();
     expect(

@@ -22045,6 +22045,8 @@ components:
           type: string
           minLength: 1
           maxLength: 120
+          pattern: \S
+          description: The server trims leading and trailing whitespace before checking the length.
         description:
           type:
             - string
@@ -22790,6 +22792,8 @@ components:
           type: string
           minLength: 1
           maxLength: 120
+          pattern: \S
+          description: The server trims leading and trailing whitespace before checking the length.
         description:
           type:
             - string
@@ -22855,7 +22859,8 @@ components:
           type: string
           minLength: 1
           maxLength: 120
-          description: Optional name for the duplicate. If omitted, the server chooses a non-conflicting copy name.
+          pattern: \S
+          description: Optional name for the duplicate. If omitted, the server chooses a non-conflicting copy name. The server trims leading and trailing whitespace before checking the length.
       additionalProperties: false
     WorkflowTestResult:
       type: object
