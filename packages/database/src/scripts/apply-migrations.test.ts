@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 
 // The migration entry point runs on import and logs a failure as loggableError does, which drops messages
-// because they can quote row values or the database URL (ENG-8218). A TLS setting the migrations cannot honour
-// is the exception: its message is the only thing that says what to fix.
+// because they can quote row values or the database URL (ENG-8218). TLS errors supply a fixed hint.
 const { applyMigrations, fatal } = vi.hoisted(() => ({ applyMigrations: vi.fn(), fatal: vi.fn() }));
 
 vi.mock("@formbricks/logger", () => ({ logger: { fatal } }));
@@ -10,6 +9,7 @@ vi.mock("./migration-runner", () => ({ applyMigrations }));
 vi.mock("./migration-phases", () => ({ parseMigrationPhase: () => "maintenance" }));
 
 const PASSWORD = "s3cret-password";
+const DATABASE_URL = `postgresql://u:${PASSWORD}@127.0.0.1:1/x`;
 
 type TPrismaCliTls = typeof import("../prisma-cli-tls");
 
@@ -54,6 +54,50 @@ describe("apply-migrations", () => {
 
     expect(msg).toMatch(/^Migration failed: Unsupported sslmode in the database URL; use one of disable, /);
     expect(msg).not.toContain(PASSWORD);
+  });
+
+  test.each([
+    {
+      query: "sslmode=req\tuire",
+      hint: "The database URL holds a tab, newline or other control character; remove it.",
+    },
+    {
+      query: "sslmode=require&x=a b\uD800",
+      hint: "The database URL is not well-formed text; pg cannot read it.",
+    },
+    {
+      query: "ssl%6Dode=require",
+      hint: "A TLS parameter name is percent-encoded in the database URL. Write the name without escapes.",
+    },
+    {
+      query: "sslmode=verify%2Dfull&x=a b",
+      hint: "The app and migration drivers read a TLS setting differently. Encode literal spaces as %20 and fix malformed percent escapes in the database URL.",
+    },
+    {
+      query: "sslmode=",
+      hint: "A TLS parameter is empty in the database URL. Set a value or remove the parameter.",
+    },
+    {
+      query: "sslaccept=strict&sslaccept=accept_invalid_certs",
+      hint: "The database URL sets sslaccept more than once with different values; keep only one.",
+    },
+    {
+      query: "sslmode=require&sslrootcert=system",
+      hint: "sslrootcert=system requires sslmode=verify-full. Check sslmode in the database URL and PGSSLMODE.",
+    },
+    {
+      query: "ssl=true",
+      env: { PGSSLMODE: "disable" },
+      hint: "PGSSLMODE would make migrations use weaker TLS than the database URL. Set sslmode in the database URL instead.",
+    },
+  ])("logs the specific TLS diagnostic for $query", async ({ query, env = {}, hint }) => {
+    const { fields, msg } = await runEntryPoint((tls) =>
+      tls.assertPrismaCliTlsSupported(`${DATABASE_URL}?${query}`, env)
+    );
+
+    expect(msg).toBe(`Migration failed: ${hint}`);
+    expect(fields).toMatchObject({ errName: "PrismaCliTlsConfigError" });
+    expect(JSON.stringify([fields, msg])).not.toContain(PASSWORD);
   });
 
   test("explains an unreadable CA without logging the configured path", async () => {

@@ -51,7 +51,7 @@ vi.mock("better-auth/api", async (importOriginal) => ({
 // Fires inside setImmediate and calls getClientIpFromHeaders() outside a request scope.
 vi.mock("@/modules/ee/audit-logs/lib/handler", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/audit-logs/lib/handler")>()),
-  queueAuditEventBackground: vi.fn(async () => undefined),
+  queueAuditEventBackground: vi.fn().mockResolvedValue(undefined),
 }));
 
 /** nginx's `large_client_header_buffers` defaults to `4 8k`, and a request line must fit ONE buffer. */

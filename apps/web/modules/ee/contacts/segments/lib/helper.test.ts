@@ -1,3 +1,4 @@
+import { prisma } from "@/lib/__mocks__/database";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { Prisma } from "@formbricks/database/prisma";
 import { InvalidInputError, ResourceNotFoundError } from "@formbricks/types/errors";
@@ -40,17 +41,12 @@ import {
 
 /** The batched lookup's arguments, as the code under test builds them. */
 type TSurveyBatchArgs = { where: { id: { in: string[] }; workspaceId?: string } };
-const mockSurveyFindMany = vi.fn<(args: TSurveyBatchArgs) => Promise<{ id: string }[]>>();
-const mockSurveyFindFirst = vi.fn();
-
-vi.mock("@formbricks/database", () => ({
-  prisma: {
-    survey: {
-      findMany: (args: TSurveyBatchArgs) => mockSurveyFindMany(args),
-      findFirst: (...args: unknown[]) => mockSurveyFindFirst(...args),
-    },
-  },
-}));
+const mockSurveyFindMany = vi.mocked<(args: TSurveyBatchArgs) => Promise<{ id: string }[]>>(
+  prisma.survey.findMany
+);
+const mockSurveyFindFirst = vi.mocked<(args: TSurveyBatchArgs) => Promise<{ id: string } | null>>(
+  prisma.survey.findFirst
+);
 
 // Mock dependencies
 vi.mock("@/modules/ee/contacts/segments/lib/segments", () => ({

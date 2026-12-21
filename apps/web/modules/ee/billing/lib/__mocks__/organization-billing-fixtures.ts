@@ -1,7 +1,14 @@
 import { prisma } from "@/lib/__mocks__/database";
+import type Stripe from "stripe";
 import { beforeEach, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
+
+type TStripeWrite = (
+  id: string,
+  params: Record<string, unknown>,
+  options?: Stripe.RequestOptions
+) => Promise<unknown>;
 
 const serviceMocks = vi.hoisted(() => ({
   isCloud: true,
@@ -30,18 +37,18 @@ const serviceMocks = vi.hoisted(() => ({
   subscriptionsList: vi.fn(),
   subscriptionsCreate: vi.fn(),
   subscriptionsCancel: vi.fn(),
-  subscriptionsUpdate: vi.fn(),
+  subscriptionsUpdate: vi.fn<TStripeWrite>(),
   subscriptionSchedulesCreate: vi.fn(),
   subscriptionSchedulesRetrieve: vi.fn(),
   subscriptionSchedulesUpdate: vi.fn(),
-  subscriptionSchedulesRelease: vi.fn(),
+  subscriptionSchedulesRelease: vi.fn<TStripeWrite>(),
   subscriptionSchedulesList: vi.fn(),
   pricesList: vi.fn(),
-  pricesRetrieve: vi.fn(),
+  pricesRetrieve: vi.fn<(priceId: string) => Promise<unknown>>(),
   entitlementsList: vi.fn(),
   customersList: vi.fn(),
   customersRetrieve: vi.fn(),
-  customersUpdate: vi.fn(),
+  customersUpdate: vi.fn<TStripeWrite>(),
   loggerInfo: vi.fn(),
   loggerError: vi.fn(),
   capturePostHogEvent: vi.fn(),

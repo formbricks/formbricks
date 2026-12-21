@@ -110,7 +110,7 @@ vi.mock("@/modules/email/lib/email-audit-maintenance", () => ({
 // A workspace's contact directory here is `dir-<workspaceId>`; a segment belongs to its directory.
 vi.mock("@/modules/ee/contacts/segments/lib/segments", async () => {
   const { ResourceNotFoundError } = await import("@formbricks/types/errors");
-  const getSegment = vi.fn();
+  const getSegment = vi.fn<typeof import("../segments/lib/segments").getSegment>();
   const isSegmentOfWorkspace = async (segment: { directoryId: string | null }, workspaceId: string) =>
     segment.directoryId === `dir-${workspaceId}`;
   return {

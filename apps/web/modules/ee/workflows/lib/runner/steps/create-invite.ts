@@ -41,7 +41,7 @@ const contactNotFound = (contact: NonNullable<TWorkflowCreateInviteActionConfig[
   const source = describeTemplateVariables(contact.value);
   const kind = CONTACT_KIND[contact.by];
   const where = source ? `the ${kind} in ${source}` : `the ${kind} set on the step`;
-  return `No contact has ${where}, so no invite was created. To create the invite without a contact in this case, turn on "Create the invite even when the contact isn't found" on the step.`;
+  return `No contact has ${where}, so no invite was created. To create the invite without a contact in this case, turn on "Create invite even when contact isn't found" on the step.`;
 };
 
 const fieldName = (issue: InvalidParam): string => issue.name.split(".").slice(2).join(".");

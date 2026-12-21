@@ -26,7 +26,7 @@ vi.mock("@formbricks/database", () => ({
     },
     // No upcoming creatives unless a test says otherwise.
     creative: {
-      findMany: vi.fn(async () => []),
+      findMany: vi.fn(() => Promise.resolve([])),
     },
     segment: {
       findMany: vi.fn(),
@@ -63,14 +63,16 @@ vi.mock("@/lib/cache", () => ({
 }));
 
 // The licence includes Creatives unless a test says otherwise (ENG-6602).
-vi.mock("@/modules/ee/license-check/lib/utils", () => ({ getIsCreativesEnabled: vi.fn(async () => true) }));
+vi.mock("@/modules/ee/license-check/lib/utils", () => ({
+  getIsCreativesEnabled: vi.fn(() => Promise.resolve(true)),
+}));
 vi.mock("@/modules/ee/contacts/lib/contact-directory", () => ({
-  getWorkspaceContactDirectory: vi.fn(async () => ({ id: "directory-1", matchingKey: "email" })),
+  getWorkspaceContactDirectory: vi.fn(() => Promise.resolve({ id: "directory-1", matchingKey: "email" })),
 }));
 
 // No custom CSS unless a test says otherwise (ENG-3552).
 vi.mock("@/modules/survey/link/lib/respondent-custom-css", () => ({
-  resolveRespondentCustomCss: vi.fn(async () => ({ surveys: new Map(), kits: new Map() })),
+  resolveRespondentCustomCss: vi.fn(() => Promise.resolve({ surveys: new Map(), kits: new Map() })),
 }));
 
 const workspaceId = "cjld2cjxh0000qzrmn831i7rn";
