@@ -51,6 +51,11 @@ expect_image "${default_repository}:cpu-1.10@${tested_digest}"
 # A repository-only override (a pre-baked image) must not inherit the upstream digest.
 expect_image 'registry.example/tei:cpu-1.10' --set-string hub.embeddings.image.repository=registry.example/tei
 expect_image "${default_repository}:cpu-1.11" --set-string hub.embeddings.image.tag=cpu-1.11
+# --set coerces all-digit and boolean values; they must still render as the operator typed them.
+expect_image 'registry.example/tei:20251201' \
+  --set-string hub.embeddings.image.repository=registry.example/tei \
+  --set hub.embeddings.image.tag=20251201
+expect_image "${default_repository}:true" --set hub.embeddings.image.tag=true
 expect_image 'registry.example/tei:baked' \
   --set-string hub.embeddings.image.repository=registry.example/tei \
   --set-string hub.embeddings.image.tag=baked
@@ -61,7 +66,7 @@ expect_image "registry.example/tei:baked@${custom_digest}" \
 expect_image "${default_repository}:cpu-1.10@${custom_digest}" \
   --set-string hub.embeddings.image.digest="${custom_digest}"
 
-for bad in latest 123 'sha256:ABC' "${custom_digest}0"; do
+for bad in latest 123 0 false 'sha256:ABC' "${custom_digest}0"; do
   expect_render_failure 'hub.embeddings.image.digest must look like' --set hub.embeddings.image.digest="${bad}"
 done
 expect_render_failure 'not both' \

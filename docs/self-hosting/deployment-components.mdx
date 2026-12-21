@@ -43,6 +43,10 @@ The Formbricks and Cube images are signed. To check a signature before you deplo
 <Info>
   `latest` is a moving tag. Keep the versions selected by your deployment files when mirroring images;
   PostgreSQL major versions and other dependencies must remain compatible with your release.
+  Some images are pinned by digest (Hub, Valkey, and the default Text Embeddings Inference image). Copy
+  those with a tool that keeps the multi-platform index and its digest, such as `crane copy` or
+  `skopeo copy --all`. `docker pull` and `docker push` store a single-platform image under a new digest,
+  so the pinned reference would not resolve in your mirror.
 </Info>
 
 <Tabs>

@@ -420,18 +420,30 @@ can leave nodes on different builds. A custom repository or tag never gets this 
 would not exist for that image. When bumping the default tag in defaults/03-hub.yaml, replace this
 entry with the new tag's image index digest and update tested_digest in tests/embeddings-image.sh.
 Only sha256 digests are accepted, which is what OCI registries issue in practice.
+Unlike the chart's other image digests, the default digest lives here, not in values.yaml, and the
+tag stays in the reference: a values default would also apply to a repository-only override (a
+pre-baked image) and make it unpullable.
 */}}
 {{- define "formbricks.hubEmbeddingsImage" -}}
 {{- $image := .Values.hub.embeddings.image -}}
-{{- $ref := printf "%s:%s" (required "hub.embeddings.image.repository is required" $image.repository) (required "hub.embeddings.image.tag is required" $image.tag) -}}
-{{- $tested := dict "ghcr.io/huggingface/text-embeddings-inference:cpu-1.10" "sha256:65757d88b73e0a897d63716e4069116e90789b3dd7524dab420133f175e3718f" -}}
-{{- if and $image.digest (not (regexMatch "^sha256:[a-f0-9]{64}$" (toString $image.digest))) -}}
+{{- $repository := required "hub.embeddings.image.repository is required" $image.repository | toString -}}
+{{- $tag := required "hub.embeddings.image.tag is required" $image.tag | toString -}}
+{{- $ref := printf "%s:%s" $repository $tag -}}
+{{- $digest := "" -}}
+{{- if not (kindIs "invalid" $image.digest) -}}
+{{- $digest = toString $image.digest -}}
+{{- end -}}
+{{- if $digest -}}
+{{- if not (regexMatch "^sha256:[a-f0-9]{64}$" $digest) -}}
 {{- fail "hub.embeddings.image.digest must look like sha256:<64 lowercase hex characters>" -}}
 {{- end -}}
-{{- if and $image.digest (contains "@" (toString $image.tag)) -}}
+{{- if contains "@" $tag -}}
 {{- fail "set the digest in hub.embeddings.image.digest or hub.embeddings.image.tag, not both" -}}
 {{- end -}}
-{{- $digest := $image.digest | default (get $tested $ref) -}}
+{{- else -}}
+{{- $tested := dict "ghcr.io/huggingface/text-embeddings-inference:cpu-1.10" "sha256:65757d88b73e0a897d63716e4069116e90789b3dd7524dab420133f175e3718f" -}}
+{{- $digest = get $tested $ref -}}
+{{- end -}}
 {{- if $digest -}}
 {{- printf "%s@%s" $ref $digest -}}
 {{- else -}}
