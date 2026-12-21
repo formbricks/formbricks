@@ -166,6 +166,16 @@ const renderTextParagraph = (content: React.ReactNode, isExpanded: boolean) => (
   </p>
 );
 
+/** An NPS answer in the number box; one stored as text (e.g. "9") shows as text rather than blank. */
+const renderNpsResponse = (
+  element: TElementOfType<TSurveyElementTypeEnum.NPS>,
+  responseData: TResponseDataValue,
+  isExpanded: boolean
+) =>
+  typeof responseData === "number"
+    ? renderRatingResponse(element, responseData)
+    : renderTextResponse(responseData, isExpanded);
+
 export const RenderResponse: React.FC<RenderResponseProps> = ({
   responseData,
   element,
@@ -185,9 +195,10 @@ export const RenderResponse: React.FC<RenderResponseProps> = ({
     case TSurveyElementTypeEnum.Rating:
     case TSurveyElementTypeEnum.CSAT:
     case TSurveyElementTypeEnum.CES:
-    case TSurveyElementTypeEnum.NPS:
       if (typeof responseData === "number") return renderRatingResponse(element, responseData);
       break;
+    case TSurveyElementTypeEnum.NPS:
+      return renderNpsResponse(element, responseData, isExpanded);
     case TSurveyElementTypeEnum.Date:
       if (typeof responseData === "string") {
         const formattedDate =
