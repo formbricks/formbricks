@@ -3,17 +3,21 @@ import type { TFunction } from "i18next";
 export const getResponseDialogText = ({
   currentIndex,
   matchCount,
-  hasUnlistedResponse = false,
+  loadedCount,
+  listedCount,
   t,
 }: {
   currentIndex: number;
   matchCount: number | null;
-  hasUnlistedResponse?: boolean;
+  loadedCount: number;
+  listedCount: number | null;
   t: TFunction;
 }) => {
   const title = t("workspace.surveys.responses.response_details");
+  if (listedCount === null) return { title, description: t("common.response") };
+
   // A link can prepend a response outside the loaded rows. Its filtered position is unknown.
-  const current = hasUnlistedResponse ? currentIndex : currentIndex + 1;
+  const current = loadedCount > listedCount ? currentIndex : currentIndex + 1;
   if (current === 0) return { title, description: t("common.response") };
 
   const description =
