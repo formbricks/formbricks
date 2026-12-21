@@ -57,15 +57,24 @@ jobs:
           cache-scope: web
 
       # One sample is one `vitest bench` run. `--outputJson` is Vitest 4's: Vitest 5 removes it, so the
-      # upgrade has to move this to the replacement reporter. A merge base without the bench config
-      # (this workflow's first PR, or a branch cut before it) records nothing, which the comment reads
-      # as "no baseline".
+      # upgrade has to move this to the replacement reporter. The head goes first, on the install
+      # setup-unit-tests already made; the merge base then installs its own lockfile. A merge base
+      # without the bench config (this workflow's first PR, or a branch cut before it) records nothing,
+      # which the comment reads as "no baseline".
+      - name: Benchmark the PR head
+        run: |
+          mkdir -p "$RUNNER_TEMP/bench"
+          pnpm turbo run build --filter='@formbricks/web^...'
+          for i in $(seq 1 "$SAMPLES"); do
+            pnpm --filter @formbricks/web run bench --outputJson "$RUNNER_TEMP/bench/head-$i.json"
+          done
+
+      # `--force`: a build may rewrite a tracked generated file, which must not block the switch.
       - name: Benchmark the merge base
         env:
           BASE_SHA: ${{ steps.base.outputs.sha }}
         run: |
-          mkdir -p "$RUNNER_TEMP/bench"
-          git checkout --quiet --detach "$BASE_SHA"
+          git checkout --quiet --force --detach "$BASE_SHA"
           if [ ! -f apps/web/vitest.bench.config.mts ]; then
             echo "The merge base has no benchmarks."
             exit 0
@@ -74,15 +83,6 @@ jobs:
           pnpm turbo run build --filter='@formbricks/web^...'
           for i in $(seq 1 "$SAMPLES"); do
             pnpm --filter @formbricks/web run bench --outputJson "$RUNNER_TEMP/bench/base-$i.json"
-          done
-
-      - name: Benchmark the PR head
-        run: |
-          git checkout --quiet --detach "$HEAD_SHA"
-          pnpm install --frozen-lockfile --config.platform=linux --config.architecture=x64
-          pnpm turbo run build --filter='@formbricks/web^...'
-          for i in $(seq 1 "$SAMPLES"); do
-            pnpm --filter @formbricks/web run bench --outputJson "$RUNNER_TEMP/bench/head-$i.json"
           done
 
       # One file, keyed "<file> :: <group> :: <bench>", the mean of each sample in milliseconds.
