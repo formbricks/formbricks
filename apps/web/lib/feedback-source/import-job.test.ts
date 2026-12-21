@@ -158,7 +158,7 @@ describe("processFeedbackSourceImportJob", () => {
     serveRows();
   });
 
-  test("imports every page through the same path as the request import, then logs the totals and forgets its progress", async () => {
+  test("imports every page, logs the totals and forgets its progress", async () => {
     const outcome = await processFeedbackSourceImportJob(data, context());
 
     expect(outcome).toBeUndefined();
@@ -167,7 +167,7 @@ describe("processFeedbackSourceImportJob", () => {
       { id: "r49", createdAt: rows[49].createdAt },
       { id: "r99", createdAt: rows[99].createdAt },
     ]);
-    // Same filter as the request import for a completedOnly source.
+    // A completedOnly source skips partial responses.
     expect(getResponses.mock.calls[0].slice(0, 4)).toEqual([SURVEY_ID, 50, 0, { finished: true }]);
     expect(reconcileFeedbackRecords).toHaveBeenCalledWith(
       expect.any(Array),

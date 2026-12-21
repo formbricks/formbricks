@@ -203,10 +203,11 @@ export function FeedbackSourcesSection({
 
   const startHistoricalImport = async (feedbackSourceId: string, surveyIds: string[]): Promise<void> => {
     try {
-      for (const surveyId of surveyIds) {
+      for (const [index, surveyId] of surveyIds.entries()) {
         await importFeedbackSourceResponses(feedbackSourceId, surveyId);
+        // A later refusal cannot undo the first accepted job.
+        if (index === 0) toast.success(t("workspace.unify.historical_import_started"));
       }
-      toast.success(t("workspace.unify.historical_import_started"));
     } catch (error) {
       toast.error(
         getTranslatedFeedbackSourceError(
@@ -277,9 +278,7 @@ export function FeedbackSourcesSection({
       return;
     }
     const surveyIds = getMappedSurveyIds(feedbackSource);
-    // Unreachable from the menu, which renders the item only under `canReimportHistoricalData` —
-    // itself this same predicate. Kept so a future caller of `onReimport` that does not gate fails
-    // loudly instead of running an import that reports "0 succeeded".
+    // The menu checks this too, but other callers need feedback when there is nothing to queue.
     if (surveyIds.length === 0) {
       toast.error(t("workspace.unify.reimport_no_survey_mapped"));
       return;
