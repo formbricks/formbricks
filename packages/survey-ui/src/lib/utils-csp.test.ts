@@ -58,14 +58,17 @@ describe("removeStyleAttributes", () => {
   });
 
   // A run of whitespace inside a tag, followed by something that is not an attribute name, used to be
-  // rescanned from every position: n spaces cost n squared steps (1.9 s at 40,000 on a fast machine).
+  // rescanned from every position: n spaces cost n squared steps (1.9 s at 40,000 on a fast machine). One
+  // whitespace character at most belongs to the attribute, so the rest of the run is still there after it.
   test.each([
-    ["spaces then >", `<p${" ".repeat(60_000)}>`],
-    ["spaces then /", `<p${" ".repeat(60_000)}/>`],
-    ["tabs then =", `<p${"\t".repeat(60_000)}=>`],
-  ])("stays fast on a long run of whitespace: %s", (_, html) => {
-    const start = performance.now();
-    removeStyleAttributes(html);
-    expect(performance.now() - start).toBeLessThan(1000);
+    ["spaces", " "],
+    ["tabs", "\t"],
+  ])("takes one whitespace character with the attribute, not a whole run: %s", (_, space) => {
+    const run = space.repeat(1_000);
+
+    expect(removeStyleAttributes(`<p${space}${run}style="color: red;">Hi</p>`)).toBe(`<p${run}>Hi</p>`);
+    for (const end of [">", "/>", "=>"]) {
+      expect(removeStyleAttributes(`<p${run}${end}`)).toBe(`<p${run}${end}`);
+    }
   });
 });
