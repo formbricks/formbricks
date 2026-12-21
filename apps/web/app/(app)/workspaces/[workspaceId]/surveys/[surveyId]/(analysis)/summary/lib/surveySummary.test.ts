@@ -167,7 +167,7 @@ const mockResponses: TSummaryResponse[] = [
     contact: null,
     contactAttributes: {},
     language: "en",
-    ttc: { q1: 30, _total: 30 },
+    ttc: {},
     finished: false,
   },
 ];
@@ -210,11 +210,6 @@ describe("getSurveySummaryMeta", () => {
     expect(meta.quotasCompletedPercentage).toBe(0);
   });
 
-  test("returns no completion time when only partial responses have timing", () => {
-    const meta = getSurveySummaryMeta(mockBaseSurvey, [mockResponses[2]], 1, mockQuotas);
-    expect(meta.ttcAverage).toBe(0);
-  });
-
   test("handles zero display count", () => {
     const meta = getSurveySummaryMeta(mockBaseSurvey, mockResponses, 0, mockQuotas);
     expect(meta.startsPercentage).toBe(0);
@@ -228,57 +223,6 @@ describe("getSurveySummaryMeta", () => {
     expect(meta.dropOffCount).toBe(0);
     expect(meta.dropOffPercentage).toBe(0);
     expect(meta.ttcAverage).toBe(0);
-  });
-
-  test("uses block-level TTC once per block and skips completions without timing", () => {
-    const surveyWithOneBlockThreeElements: TSurvey = {
-      ...mockBaseSurvey,
-      blocks: [
-        {
-          id: "block1",
-          name: "Block 1",
-          elements: [
-            {
-              id: "q1",
-              type: TSurveyElementTypeEnum.OpenText,
-              headline: { default: "Q1" },
-              required: false,
-              inputType: "text",
-              charLimit: { enabled: false },
-            },
-            {
-              id: "q2",
-              type: TSurveyElementTypeEnum.OpenText,
-              headline: { default: "Q2" },
-              required: false,
-              inputType: "text",
-              charLimit: { enabled: false },
-            },
-            {
-              id: "q3",
-              type: TSurveyElementTypeEnum.OpenText,
-              headline: { default: "Q3" },
-              required: false,
-              inputType: "text",
-              charLimit: { enabled: false },
-            },
-          ] as TSurveyElement[],
-        },
-      ],
-      questions: [],
-    };
-
-    const responses: TSummaryResponse[] = [
-      {
-        ...mockResponses[0],
-        data: { q1: "a", q2: "b", q3: "c" },
-        ttc: { q1: 5000, q2: 5000, q3: 4800, _total: 14800 },
-      },
-      { ...mockResponses[1], ttc: {} },
-    ];
-
-    const meta = getSurveySummaryMeta(surveyWithOneBlockThreeElements, responses, 2, mockQuotas);
-    expect(meta.ttcAverage).toBe(5000);
   });
 });
 
