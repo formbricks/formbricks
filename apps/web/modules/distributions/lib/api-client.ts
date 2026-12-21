@@ -1,5 +1,14 @@
-import type { DistributionZodType } from "@formbricks/api-v3-schemas";
-import { type TApiListPage, getApiPage, sendApiRequest } from "@/modules/api/lib/internal-api-client";
+import type {
+  CreateDistributionRequestZodType,
+  DistributionZodType,
+  PatchDistributionRequestZodType,
+} from "@formbricks/api-v3-schemas";
+import {
+  type TApiListPage,
+  getApiData,
+  getApiPage,
+  sendApiRequest,
+} from "@/modules/api/lib/internal-api-client";
 import { DISTRIBUTIONS_LIST_MAX_LIMIT } from "./limits";
 
 // The Distributions tab's calls to `/api/v3/surveys/{surveyId}/distributions` and its query keys.
@@ -13,6 +22,8 @@ export const distributionKeys = {
   lists: (surveyId: string) => [...distributionKeys.all, "list", surveyId] as const,
   list: (surveyId: string, showArchived: boolean) =>
     [...distributionKeys.lists(surveyId), { showArchived }] as const,
+  detail: (surveyId: string, distributionId: string) =>
+    [...distributionKeys.all, "detail", surveyId, distributionId] as const,
 };
 
 const basePath = (surveyId: string) => `/api/v3/surveys/${encodeURIComponent(surveyId)}/distributions`;
@@ -75,3 +86,43 @@ export const deleteDistribution = ({
   surveyId: string;
   distributionId: string;
 }): Promise<void> => sendApiRequest<void>(itemPath(surveyId, distributionId), { method: "DELETE" });
+
+export const getDistribution = ({
+  surveyId,
+  distributionId,
+  signal,
+}: {
+  surveyId: string;
+  distributionId: string;
+  signal?: AbortSignal;
+}): Promise<TDistribution> => getApiData<TDistribution>(itemPath(surveyId, distributionId), { signal });
+
+/** A new distribution starts as a Draft. */
+export const createDistribution = ({
+  surveyId,
+  body,
+}: {
+  surveyId: string;
+  body: CreateDistributionRequestZodType;
+}): Promise<TDistribution> => sendApiRequest<TDistribution>(basePath(surveyId), { method: "POST", body });
+
+export const updateDistribution = ({
+  surveyId,
+  distributionId,
+  patch,
+}: {
+  surveyId: string;
+  distributionId: string;
+  patch: PatchDistributionRequestZodType;
+}): Promise<TDistribution> =>
+  sendApiRequest<TDistribution>(itemPath(surveyId, distributionId), { method: "PATCH", body: patch });
+
+/** Takes a Draft live: its link starts taking responses. */
+export const publishDistribution = ({
+  surveyId,
+  distributionId,
+}: {
+  surveyId: string;
+  distributionId: string;
+}): Promise<TDistribution> =>
+  sendApiRequest<TDistribution>(`${itemPath(surveyId, distributionId)}/publish`, { method: "POST" });

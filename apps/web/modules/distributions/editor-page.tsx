@@ -1,0 +1,125 @@
+import "server-only";
+import { notFound } from "next/navigation";
+import { toV3DistributionResource } from "@/app/api/v3/surveys/[surveyId]/distributions/lib/serializers";
+import { can } from "@/lib/authorization";
+import { IS_FORMBRICKS_CLOUD, IS_RECAPTCHA_CONFIGURED, IS_STORAGE_CONFIGURED } from "@/lib/constants";
+import { getPublicDomain } from "@/lib/getPublicUrl";
+import {
+  getIsSpamProtectionEnabled,
+  getRemoveBrandingPermission,
+} from "@/modules/ee/license-check/lib/utils";
+import { getFeatureAccessMap } from "@/modules/entitlements/lib/feature-access";
+import { getEditorFeatureAccess } from "@/modules/survey/editor/lib/editor-feature-access";
+import { getSurveyAuth } from "@/modules/survey/lib/survey-auth";
+import { resolveSurveyLook } from "@/modules/survey/lib/survey-look";
+import { getSurveyWithMetadata } from "@/modules/survey/link/lib/data";
+import { getBasicSurveyMetadata } from "@/modules/survey/link/lib/metadata-utils";
+import { getWorkspaceContextForLinkSurvey } from "@/modules/survey/link/lib/workspace";
+import { FeatureUpsellProvider } from "@/modules/upsell/components/feature-upsell-context";
+import { LinkEditor } from "./components/link-editor/link-editor";
+import {
+  type TDistributionRecord,
+  type TDistributionSurvey,
+  getDistribution,
+  getDistributionSurvey,
+  getSurveyLinkDistribution,
+} from "./lib/service";
+import { getDistributionStats } from "./lib/stats";
+import { EMPTY_DISTRIBUTION_STATS } from "./lib/stats-math";
+
+type TParams = Promise<{ workspaceId: string; surveyId: string; distributionId: string }>;
+
+/** The distribution as `GET /api/v3/surveys/{surveyId}/distributions/{id}` returns it, so saves start from it. */
+const toResource = async (survey: TDistributionSurvey, record: TDistributionRecord) => {
+  const stats = await getDistributionStats({ survey, distributions: [record] });
+  return toV3DistributionResource(record, {
+    defaultLanguage: survey.defaultLanguage,
+    stats: stats.get(record.id) ?? EMPTY_DISTRIBUTION_STATS,
+  });
+};
+
+/**
+ * A distribution's editor (`/distributions/{id}/edit`). Only the Link editor exists yet: ENG-8351 and
+ * ENG-8352 add the QR code, Social post and embed editors here. Members who can't change the survey see it
+ * read-only.
+ */
+export const DistributionEditorPage = async ({ params }: Readonly<{ params: TParams }>) => {
+  const { workspaceId, surveyId, distributionId } = await params;
+  const { session, organization, isReadOnly, isOwner, isManager } = await getSurveyAuth(
+    workspaceId,
+    surveyId
+  );
+
+  const [distributionSurvey, record, surveyLink] = await Promise.all([
+    getDistributionSurvey(surveyId),
+    getDistribution(surveyId, distributionId),
+    getSurveyLinkDistribution(surveyId),
+  ]);
+  if (distributionSurvey?.type !== "link" || record?.type !== "link") notFound();
+
+  const survey = await getSurveyWithMetadata(surveyId);
+  const [distribution, canWrite, featureAccess, isSpamProtectionAllowed, workspaceContext, preview] =
+    await Promise.all([
+      toResource(distributionSurvey, record),
+      can({ type: "user", id: session.user.id }, "survey.write", { type: "survey", id: surveyId }),
+      getFeatureAccessMap(organization.id),
+      getIsSpamProtectionEnabled(organization.id),
+      getWorkspaceContextForLinkSurvey(workspaceId, survey.brandKitId),
+      // What a shared link shows when the share card leaves a field empty: the survey's own texts.
+      getBasicSurveyMetadata(surveyId, "default", { ...survey, metadata: {} }),
+    ]);
+
+  const look = resolveSurveyLook({
+    kit: { ...workspaceContext.workspace, ...workspaceContext.brandKitImages },
+    survey: { styling: survey.styling, metadata: { ogImage: undefined } },
+    isBrandingRemovable: await getRemoveBrandingPermission(workspaceContext.organizationId),
+  });
+
+  const languageCodes = survey.languages
+    .filter((surveyLanguage) => surveyLanguage.default || surveyLanguage.enabled)
+    .map(({ language }) => language.code)
+    .filter((code) => code !== distributionSurvey.defaultLanguage);
+
+  return (
+    <FeatureUpsellProvider
+      value={{
+        // Spam protection is hidden, not sold, while the instance has no reCAPTCHA keys.
+        featureAccess: getEditorFeatureAccess(featureAccess, {
+          isRecaptchaConfigured: IS_RECAPTCHA_CONFIGURED,
+        }),
+        organizationId: organization.id,
+        isFormbricksCloud: IS_FORMBRICKS_CLOUD,
+        isOwnerOrManager: isOwner || isManager,
+      }}>
+      <LinkEditor
+        workspaceId={workspaceId}
+        surveyName={survey.name}
+        initialDistribution={distribution}
+        surveyLink={
+          surveyLink && !record.isSurveyLink
+            ? {
+                status: surveyLink.status,
+                access: surveyLink.access,
+                hasPin: Boolean(surveyLink.pin),
+                isVerifyEmailEnabled: surveyLink.isVerifyEmailEnabled,
+                recaptchaEnabled: (surveyLink.recaptcha as { enabled?: boolean } | null)?.enabled === true,
+              }
+            : null
+        }
+        languages={{ defaultLanguage: distributionSurvey.defaultLanguage, otherLanguages: languageCodes }}
+        preview={{
+          fallback: { title: preview.title, description: preview.description },
+          brandColor: look.styling.brandColor?.light,
+          faviconUrl: look.faviconUrl,
+          kitImageUrl: look.linkPreviewImage,
+          domain: new URL(getPublicDomain()).host,
+        }}
+        publicDomain={getPublicDomain()}
+        isPrettyUrlAvailable={!IS_FORMBRICKS_CLOUD}
+        isStorageConfigured={IS_STORAGE_CONFIGURED}
+        isSpamProtectionAllowed={isSpamProtectionAllowed}
+        isReadOnly={isReadOnly || !canWrite}
+      />
+    </FeatureUpsellProvider>
+  );
+};

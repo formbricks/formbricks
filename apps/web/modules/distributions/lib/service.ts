@@ -88,6 +88,10 @@ export const getDistribution = async (
 ): Promise<TDistributionRecord | null> =>
   prisma.distribution.findFirst({ where: { id: distributionId, surveyId }, select: distributionSelect });
 
+/** The survey's Survey link, or null for a survey that has none (an app survey). */
+export const getSurveyLinkDistribution = async (surveyId: string): Promise<TDistributionRecord | null> =>
+  prisma.distribution.findFirst({ where: { surveyId, isSurveyLink: true }, select: distributionSelect });
+
 // ---------------------------------------------------------------------------------------------------------
 // Settings shared by create and update
 // ---------------------------------------------------------------------------------------------------------

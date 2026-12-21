@@ -1,0 +1,323 @@
+"use client";
+
+import { ZapIcon } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import toast from "react-hot-toast";
+import { useTranslation } from "react-i18next";
+import type { PatchDistributionRequestZodType } from "@formbricks/api-v3-schemas";
+import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
+import { Alert, AlertDescription } from "@/modules/ui/components/alert";
+import { AlertDialog } from "@/modules/ui/components/alert-dialog";
+import { Button } from "@/modules/ui/components/button";
+import { ConfirmationModal } from "@/modules/ui/components/confirmation-modal";
+import { EditorMenuBar } from "@/modules/ui/components/editor-menu-bar";
+import { LinkPreview } from "@/modules/ui/components/link-preview";
+import { StatusBadge } from "@/modules/ui/components/survey-status-indicator";
+import { useBeforeUnloadPrompt } from "@/modules/ui/hooks/use-before-unload-prompt";
+import { useDraftAutosave } from "../../hooks/use-draft-autosave";
+import { useEditedDistribution, useLinkEditorWrites } from "../../hooks/use-link-editor";
+import type { TDistribution } from "../../lib/api-client";
+import {
+  type TLinkChecks,
+  type TLinkEditorForm,
+  buildLinkPatch,
+  getLinkFormIssues,
+  isStricterThanOpenSurveyLink,
+  toLinkEditorForm,
+} from "../../lib/link-editor-form";
+import { getDistributionsPath } from "../../lib/paths";
+import { AutosaveNote } from "./autosave-note";
+import { PrettyUrlPanel } from "./pretty-url-panel";
+import { ProtectionPanel } from "./protection-panel";
+import { ShareCardPanel } from "./share-card-panel";
+import { WhoMayAnswerPanel } from "./who-may-answer-panel";
+
+// The API's limit on a distribution's name.
+const NAME_MAX = 100;
+
+export interface LinkEditorProps {
+  workspaceId: string;
+  surveyName: string;
+  initialDistribution: TDistribution;
+  /** The survey's Survey link, to say when it undoes this Link's checks; null when editing it. */
+  surveyLink: (TLinkChecks & { status: TDistribution["status"] }) | null;
+  languages: { defaultLanguage: string; otherLanguages: string[] };
+  preview: {
+    fallback: { title: string; description: string };
+    brandColor?: string;
+    faviconUrl: string | null;
+    /** The brand kit's link preview image, shown while the share card has none. */
+    kitImageUrl: string | null;
+    domain: string;
+  };
+  publicDomain: string;
+  isPrettyUrlAvailable: boolean;
+  isStorageConfigured: boolean;
+  isSpamProtectionAllowed: boolean;
+  isReadOnly: boolean;
+}
+
+/**
+ * The Link editor (spec "UI", mock screens 3, 4, 7, 8 and 7b). A Draft saves on its own and goes live with
+ * Publish. Edits to a Link that is already out (active or paused) reach its address only on Save changes,
+ * and leaving with unsaved edits asks first. The Survey link opens here too.
+ */
+export const LinkEditor = ({
+  workspaceId,
+  surveyName,
+  initialDistribution,
+  surveyLink,
+  languages,
+  preview,
+  publicDomain,
+  isPrettyUrlAvailable,
+  isStorageConfigured,
+  isSpamProtectionAllowed,
+  isReadOnly,
+}: Readonly<LinkEditorProps>) => {
+  const { t, i18n } = useTranslation();
+  const router = useRouter();
+  const distribution = useEditedDistribution(initialDistribution);
+  const writes = useLinkEditorWrites(distribution);
+  const [form, setForm] = useState<TLinkEditorForm>(() => toLinkEditorForm(initialDistribution));
+  const [savedPin, setSavedPin] = useState<string | null>(null);
+  const [cardLanguage, setCardLanguage] = useState(languages.defaultLanguage);
+  const [showIssues, setShowIssues] = useState(false);
+  const [pendingAccess, setPendingAccess] = useState<TLinkEditorForm["access"] | null>(null);
+  const [isLeaveDialogOpen, setIsLeaveDialogOpen] = useState(false);
+
+  const isDraft = distribution.status === "draft";
+  const isArchived = distribution.status === "archived";
+  const canSave = !isReadOnly && !isArchived;
+  const patch = buildLinkPatch(form, { distribution, savedPin }, languages.defaultLanguage);
+  const hasUnsavedChanges = Object.keys(patch).length > 0;
+  const issues = getLinkFormIssues(form, distribution);
+  const backHref = getDistributionsPath(workspaceId, distribution.surveyId);
+  const fallbackError = t("common.something_went_wrong_please_try_again");
+  const issueMessage = issues.includes("name_missing")
+    ? t("workspace.surveys.distributions.name_required")
+    : t("workspace.surveys.distributions.editor.pin_invalid");
+
+  const savePatch = async (sent: PatchDistributionRequestZodType) => {
+    const saved = await writes.save.mutateAsync(sent);
+    if (sent.pin) setSavedPin(sent.pin);
+    return saved;
+  };
+  const autosave = useDraftAutosave({
+    enabled: isDraft && canSave,
+    patch,
+    isBlocked: issues.length > 0,
+    save: savePatch,
+  });
+
+  useBeforeUnloadPrompt(() => hasUnsavedChanges, { enabled: canSave });
+
+  const update = (change: Partial<TLinkEditorForm>) => setForm((current) => ({ ...current, ...change }));
+
+  // On a live Link, people may be answering through it right now: changing who may answer asks first.
+  const changeAccess = (access: TLinkEditorForm["access"]) => {
+    if (access === form.access) return;
+    if (distribution.status === "active") setPendingAccess(access);
+    else update({ access });
+  };
+
+  const publish = async () => {
+    setShowIssues(true);
+    if (issues.length > 0) {
+      toast.error(issueMessage);
+      return;
+    }
+    // A draft is published as stored, so its last edits are saved first. The note says why one failed.
+    if (!(await autosave.flush())) {
+      toast.error(t("workspace.surveys.distributions.editor.publish_needs_save"));
+      return;
+    }
+    writes.publish.mutate(undefined, {
+      onSuccess: () => toast.success(t("workspace.surveys.distributions.editor.toast_published")),
+      onError: (error) => toast.error(getV3ApiErrorMessage(error, fallbackError)),
+    });
+  };
+
+  const saveChanges = () => {
+    setShowIssues(true);
+    if (issues.length > 0) {
+      toast.error(issueMessage);
+      return;
+    }
+    savePatch(patch)
+      .then(() => toast.success(t("workspace.surveys.distributions.editor.toast_saved")))
+      .catch((error: unknown) => toast.error(getV3ApiErrorMessage(error, fallbackError)));
+  };
+
+  // A draft stores itself on the way out; a live Link's edits are dropped only once the author says so.
+  const leave = async () => {
+    if (isDraft && canSave && (await autosave.flush())) {
+      router.push(backHref);
+      return;
+    }
+    if (canSave && hasUnsavedChanges) setIsLeaveDialogOpen(true);
+    else router.push(backHref);
+  };
+
+  const linkChecks: TLinkChecks = {
+    access: form.access,
+    hasPin: form.pinEnabled,
+    isVerifyEmailEnabled: form.isVerifyEmailEnabled,
+    recaptchaEnabled: form.recaptcha.enabled,
+  };
+  const isUndoneBySurveyLink = surveyLink !== null && isStricterThanOpenSurveyLink(linkChecks, surveyLink);
+  const pinError =
+    issues.includes("pin_invalid") && (showIssues || form.pin !== "")
+      ? t("workspace.surveys.distributions.editor.pin_invalid")
+      : null;
+  const isBusy = writes.save.isPending || writes.publish.isPending;
+
+  return (
+    <div className="flex h-full flex-col">
+      <EditorMenuBar
+        back={{ onClick: () => void leave() }}
+        prefix={surveyName}
+        nameInputProps={{
+          value: form.name,
+          onChange: (event) => update({ name: event.target.value }),
+          "aria-label": t("workspace.surveys.distributions.editor.name_label"),
+          "aria-invalid": (showIssues && issues.includes("name_missing")) || undefined,
+          maxLength: NAME_MAX,
+          disabled: !canSave,
+        }}
+        afterName={<StatusBadge status={distribution.status} />}>
+        {canSave && isDraft && (
+          <>
+            <AutosaveNote
+              state={autosave.state}
+              error={autosave.error ? getV3ApiErrorMessage(autosave.error, fallbackError) : null}
+              blockedReason={issueMessage}
+            />
+            <Button
+              size="sm"
+              onClick={() => void publish()}
+              loading={writes.publish.isPending}
+              disabled={isBusy}>
+              <ZapIcon />
+              {t("workspace.surveys.distributions.editor.publish")}
+            </Button>
+          </>
+        )}
+        {canSave && !isDraft && (
+          <Button
+            size="sm"
+            onClick={saveChanges}
+            loading={writes.save.isPending}
+            disabled={!hasUnsavedChanges}>
+            {t("common.save_changes")}
+          </Button>
+        )}
+      </EditorMenuBar>
+
+      <div className="flex min-h-0 flex-1">
+        {/* `relative`: absolutely positioned content (sr-only text) stays inside the scroll box. */}
+        <div className="relative w-full shrink-0 space-y-4 overflow-y-auto border-r border-slate-200 bg-slate-50 p-5 lg:w-[30rem] xl:w-[34rem]">
+          {!canSave && (
+            <Alert variant="info" size="small" alertRole="status">
+              <AlertDescription>
+                {isArchived
+                  ? t("workspace.surveys.distributions.editor.archived_read_only")
+                  : t("workspace.surveys.distributions.editor.member_read_only")}
+              </AlertDescription>
+            </Alert>
+          )}
+          {isUndoneBySurveyLink && (
+            <Alert variant="warning" size="small" alertRole="status">
+              <AlertDescription>
+                {t("workspace.surveys.distributions.editor.survey_link_still_open")}
+              </AlertDescription>
+            </Alert>
+          )}
+          <fieldset disabled={!canSave} className="space-y-4">
+            <WhoMayAnswerPanel access={form.access} onChange={changeAccess} />
+            <ProtectionPanel
+              value={form}
+              onChange={update}
+              isInviteOnly={form.access === "invite_only"}
+              hasStoredPin={distribution.hasPin}
+              pinError={pinError}
+              isSpamProtectionAllowed={isSpamProtectionAllowed}
+              disabled={!canSave}
+            />
+            <ShareCardPanel
+              value={form.shareCard}
+              onChange={(shareCard) => update({ shareCard })}
+              language={cardLanguage}
+              onLanguageChange={setCardLanguage}
+              languages={languages}
+              fallback={preview.fallback}
+              workspaceId={workspaceId}
+              distributionId={distribution.id}
+              isStorageConfigured={isStorageConfigured}
+              locale={i18n.resolvedLanguage ?? i18n.language ?? "en-US"}
+              disabled={!canSave}
+            />
+            {isPrettyUrlAvailable && (
+              <PrettyUrlPanel
+                slug={form.slug}
+                onChange={(slug) => update({ slug })}
+                publicDomain={publicDomain}
+              />
+            )}
+          </fieldset>
+        </div>
+
+        <aside className="hidden min-w-0 flex-1 bg-slate-100/70 lg:block">
+          <LinkPreview
+            shareCard={{
+              title: form.shareCard.title[cardLanguage],
+              description: form.shareCard.description[cardLanguage],
+              imageUrl: form.shareCard.ogImage || preview.kitImageUrl,
+            }}
+            fallback={preview.fallback}
+            brandColor={preview.brandColor}
+            domain={preview.domain}
+            faviconUrl={preview.faviconUrl}
+          />
+        </aside>
+      </div>
+
+      <ConfirmationModal
+        open={pendingAccess !== null}
+        setOpen={(open) => {
+          if (!open) setPendingAccess(null);
+        }}
+        title={t("workspace.surveys.distributions.editor.change_access_title")}
+        description={
+          pendingAccess === "invite_only"
+            ? t("workspace.surveys.distributions.editor.change_access_to_invite_only")
+            : t("workspace.surveys.distributions.editor.change_access_to_anyone")
+        }
+        body={null}
+        buttonText={t("workspace.surveys.distributions.editor.change_access_confirm")}
+        onConfirm={() => {
+          if (pendingAccess) update({ access: pendingAccess });
+          setPendingAccess(null);
+        }}
+      />
+      <AlertDialog
+        open={isLeaveDialogOpen}
+        setOpen={setIsLeaveDialogOpen}
+        headerText={t("workspace.surveys.distributions.editor.unsaved_changes_title")}
+        mainText={
+          isDraft
+            ? t("workspace.surveys.distributions.editor.unsaved_changes_description_draft")
+            : t("workspace.surveys.distributions.editor.unsaved_changes_description")
+        }
+        confirmBtnLabel={t("workspace.surveys.distributions.editor.keep_editing")}
+        declineBtnLabel={t("workspace.surveys.distributions.editor.discard_changes")}
+        declineBtnVariant="destructive"
+        onDecline={() => {
+          setIsLeaveDialogOpen(false);
+          router.push(backHref);
+        }}
+      />
+    </div>
+  );
+};

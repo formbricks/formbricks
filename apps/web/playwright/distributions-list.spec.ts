@@ -3,22 +3,31 @@ import { prisma } from "@formbricks/database";
 import type { UsersFixture } from "./fixtures/users";
 import { test } from "./lib/fixtures";
 import { waitForAuthzedOutbox } from "./utils/authzed";
-import { seedPublishedSurvey } from "./utils/seed";
+import { CARD_TIMEOUT, answer, answerBox, expectEndingCard, openTextQuestion } from "./utils/link-survey";
+import { SEEDED_ENDING_HEADLINE, type TLegacyQuestions, seedPublishedSurvey } from "./utils/seed";
 import { setTableToggle, tableRow } from "./utils/table-toolbar";
 
 /**
  * The Distributions tab (ENG-8348): the row menu's status moves, the Show archived switch and the delete
  * rules, against the real routes. Which items a row offers is unit-tested in `row-menu.test.ts`; this checks
- * the menu, the API and the list stay in step.
+ * the menu, the API and the list stay in step. The Link editor (ENG-8349) gets one walk through: what it
+ * saves is unit-tested in `link-editor-form.test.ts` and `use-draft-autosave.test.ts`.
  */
 
 const TABLE = "distributions-list-table";
+
+const QUESTION = openTextQuestion("What brought you here?");
 
 const seed = async (users: UsersFixture, type: "link" | "app" = "link") => {
   const user = await users.create();
   const { workspaceId } = user;
   if (!workspaceId) throw new Error("The user fixture did not seed a workspace");
-  const { id: surveyId } = await seedPublishedSurvey({ workspaceId, userId: user.id, type });
+  const { id: surveyId } = await seedPublishedSurvey({
+    workspaceId,
+    userId: user.id,
+    type,
+    elements: [QUESTION] as unknown as TLegacyQuestions,
+  });
   await waitForAuthzedOutbox([surveyId]);
   const addLink = (name: string) =>
     prisma.distribution.create({
@@ -160,6 +169,83 @@ test.describe("Distributions tab", () => {
       await expect(tableRow(page, TABLE, "Partner panel")).toHaveCount(0);
       expect(await prisma.distribution.count({ where: { id: invited.id } })).toBe(0);
       expect(await prisma.surveyInvite.count({ where: { distributionId: invited.id } })).toBe(0);
+    });
+  });
+
+  test("a new Link: a draft until published, then its PIN applies while the Survey link stays open", async ({
+    page,
+    users,
+  }) => {
+    const { user, workspaceId, surveyId } = await seed(users);
+    await user.login();
+    await openTab(page, workspaceId, surveyId);
+
+    await page.getByRole("button", { name: "New distribution" }).click();
+    await expect(page.getByRole("menuitem", { name: "QR code" })).toBeDisabled();
+    await page.getByRole("menuitem", { name: "Link" }).click();
+    await expect(page).toHaveURL(/\/distributions\/[^/]+\/edit$/);
+    const linkId = /\/distributions\/([^/]+)\/edit$/.exec(page.url())?.[1] ?? "";
+    const stored = () => prisma.distribution.findUniqueOrThrow({ where: { id: linkId } });
+    expect(await stored()).toMatchObject({ type: "link", status: "draft", isSurveyLink: false });
+
+    await test.step("a draft saves on its own; its link isn't open yet", async () => {
+      await page.getByRole("textbox", { name: "Distribution name" }).fill("Newsletter");
+      await page.getByRole("switch", { name: "Protect with a PIN" }).click();
+      await page.getByPlaceholder("Add a four digit PIN").fill("4321");
+      await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
+      await expect.poll(async () => (await stored()).pin).toBe("4321");
+      expect((await stored()).name).toBe("Newsletter");
+
+      const visitor = await page.context().newPage();
+      await visitor.goto(`/s/${linkId}`);
+      await expect(visitor.getByText("This survey opens soon.")).toBeVisible({ timeout: CARD_TIMEOUT });
+      await visitor.close();
+    });
+
+    await test.step("Publish makes it live", async () => {
+      await page.getByRole("button", { name: "Publish" }).click();
+      await expect(page.getByText("Distribution published")).toBeVisible();
+      expect((await stored()).status).toBe("active");
+      await expect(page.getByRole("button", { name: "Save changes" })).toBeDisabled();
+    });
+
+    const visitor = await page.context().newPage();
+
+    await test.step("the new Link asks for its PIN, then takes a response", async () => {
+      await visitor.goto(`/s/${linkId}`);
+      await expect(visitor.getByText("This survey is protected. Enter the PIN below.")).toBeVisible({
+        timeout: CARD_TIMEOUT,
+      });
+      await expect(answerBox(visitor, QUESTION)).toHaveCount(0);
+      await visitor.getByRole("textbox", { name: "Digit 1 of 4" }).click();
+      await visitor.keyboard.type("4321");
+      await answer(visitor, QUESTION, "Through the new Link");
+      await expectEndingCard(visitor, SEEDED_ENDING_HEADLINE);
+      await expect
+        .poll(() => prisma.response.count({ where: { surveyId, distributionId: linkId, finished: true } }))
+        .toBe(1);
+    });
+
+    await test.step("the Survey link still opens without a PIN", async () => {
+      await visitor.goto(`/s/${surveyId}`);
+      await answer(visitor, QUESTION, "Through the Survey link");
+      await expectEndingCard(visitor, SEEDED_ENDING_HEADLINE);
+    });
+    await visitor.close();
+
+    await test.step("on a live Link, edits wait for Save changes and leaving asks first", async () => {
+      await page.getByRole("radio", { name: /Only people with an invite/ }).click();
+      await expect(page.getByRole("dialog")).toContainText("Change who may answer?");
+      await page.getByRole("button", { name: "Change", exact: true }).click();
+      expect((await stored()).access).toBe("anyone");
+
+      await page.getByRole("button", { name: "Back" }).click();
+      await expect(page.getByRole("dialog")).toContainText("Discard unsaved changes?");
+      await page.getByRole("button", { name: "Keep editing" }).click();
+
+      await page.getByRole("button", { name: "Save changes" }).click();
+      await expect(page.getByText("Changes saved")).toBeVisible();
+      expect((await stored()).access).toBe("invite_only");
     });
   });
 });

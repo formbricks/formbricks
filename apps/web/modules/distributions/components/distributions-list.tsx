@@ -14,6 +14,7 @@ import { useDistributionsList } from "../hooks/use-distributions";
 import type { TDistribution } from "../lib/api-client";
 import { DistributionRowMenu } from "./distribution-row-menu";
 import { DistributionTypeIcon, getDistributionTypeLabel } from "./distribution-type";
+import { NewDistributionMenu } from "./new-distribution-menu";
 
 /** A draft has not been shared yet, so it has no numbers to show. */
 const NumberCell = ({ distribution, value }: Readonly<{ distribution: TDistribution; value: string }>) => (
@@ -144,6 +145,9 @@ export const DistributionsList = ({
           ],
         }}
         isLoading={list.isLoading}
+        actions={
+          isReadOnly ? undefined : <NewDistributionMenu workspaceId={workspaceId} surveyId={surveyId} />
+        }
       />
       {list.isError && list.distributions.length === 0 ? (
         <div className="flex w-full flex-col items-center justify-center gap-4 py-16 text-slate-600">

@@ -3,6 +3,7 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import {
+  createDistribution,
   deleteDistribution,
   distributionKeys,
   listDistributions,
@@ -40,4 +41,13 @@ export const useDistributionRowActions = (surveyId: string) => {
     rename: useMutation({ mutationFn: renameDistribution, onSettled }),
     remove: useMutation({ mutationFn: deleteDistribution, onSettled }),
   };
+};
+
+/** Makes a Draft distribution; the menu then opens it in its editor. */
+export const useCreateDistribution = (surveyId: string) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: createDistribution,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: distributionKeys.lists(surveyId) }),
+  });
 };
