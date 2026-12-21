@@ -1,7 +1,10 @@
 import { expect, test } from "vitest";
 import { toRunDetailRows } from "./run-detail-rows";
 
-test("keeps the recorded Switch default outcome without the definition", () => {
+test.each([
+  { branch: "default", matched: false, taken: { isDefault: true } },
+  { branch: "gold", matched: true, taken: { isDefault: false, name: null, number: null } },
+])("keeps the Switch branch $branch without the definition", ({ branch, matched, taken }) => {
   const timestamp = "2026-11-12T09:31:12.000Z";
   const [, row] = toRunDetailRows(
     {
@@ -42,7 +45,7 @@ test("keeps the recorded Switch default outcome without the definition", () => {
           startedAt: timestamp,
           finishedAt: timestamp,
           outcomeUnknown: false,
-          detail: { kind: "switch", branch: "default", cases: [{ id: "gold", matched: false }] },
+          detail: { kind: "switch", branch, cases: [{ id: "gold", matched }] },
         },
       ],
     },
@@ -51,7 +54,7 @@ test("keeps the recorded Switch default outcome without the definition", () => {
 
   expect(row).toMatchObject({
     kind: "switch",
-    taken: { isDefault: true },
-    cases: [{ id: "gold", matched: false, name: null, number: null }],
+    taken,
+    cases: [{ id: "gold", matched, name: null, number: null }],
   });
 });

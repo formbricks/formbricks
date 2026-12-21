@@ -203,15 +203,12 @@ const formatResponseBody = (body: unknown): string => {
   return JSON.stringify(body, null, 2);
 };
 
-const describeSwitchBranch = (
-  node: TWorkflowSwitchNode | null,
-  handle: string
-): TRunDetailSwitchBranch | null => {
+const describeSwitchBranch = (node: TWorkflowSwitchNode | null, handle: string): TRunDetailSwitchBranch => {
   if (handle === WORKFLOW_SWITCH_DEFAULT_BRANCH) return { isDefault: true };
-  if (!node) return null;
-  const index = node.config.cases.findIndex((switchCase) => switchCase.id === handle);
+  const cases = node?.config.cases ?? [];
+  const index = cases.findIndex((switchCase) => switchCase.id === handle);
   if (index === -1) return { isDefault: false, name: null, number: null };
-  return { isDefault: false, name: node.config.cases[index].name.trim() || null, number: index + 1 };
+  return { isDefault: false, name: cases[index].name.trim() || null, number: index + 1 };
 };
 
 /** The branch a step sits on: the handle of the nearest If/else or Switch edge above it. */
@@ -331,8 +328,8 @@ const toStepRow = (
           return {
             id,
             matched,
-            name: named && !named.isDefault ? named.name : null,
-            number: named && !named.isDefault ? named.number : null,
+            name: named.isDefault ? null : named.name,
+            number: named.isDefault ? null : named.number,
           };
         }),
       };
