@@ -108,6 +108,7 @@ export default defineConfig({
         // Test and mock related files
         "**/*.spec.*", // Test files
         "**/*.test.*", // Test files
+        "**/*.bench.*", // Benchmarks (vitest.bench.config.mts)
         "**/*.mock.*", // Mock files
         "**/mocks/**", // Mock directories
         "**/__mocks__/**", // Jest-style mock directories
