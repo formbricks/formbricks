@@ -30,9 +30,11 @@ const member = { type: "user", id: "member-1" } as const;
 const apiKey = { type: "apiKey", id: "key-1" } as const;
 const survey = { type: "survey", id: "survey-1" } as const;
 
-const checkPermission = vi.fn(async ({ permission, resource }) => ({
-  allowed: resource.objectType === "workspace" && permission !== "administer",
-}));
+const checkPermission = vi.fn(({ permission, resource }) =>
+  Promise.resolve({
+    allowed: resource.objectType === "workspace" && permission !== "administer",
+  })
+);
 
 const storeRow = (overrides: Partial<TSurveyAuthorizationScopeRow>) =>
   vi.mocked(getSurveyAuthorizationScopeRow).mockResolvedValue({

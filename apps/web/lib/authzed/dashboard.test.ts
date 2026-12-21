@@ -67,13 +67,16 @@ const pageRow = (teamIds: ReadonlyArray<string>, teamLimited = teamIds.length > 
 
 /** The graph's current edges for one resource, as `readRelationships` pages them. */
 const setGraph = (relationships: ReadonlyArray<TAuthzedRelationship>): void => {
-  clientMocks.readRelationships.mockImplementation(async ({ filter }) => ({
-    cursor: null,
-    relationships: relationships.filter(
-      ({ resource }) => resource.objectId === filter.resourceId && resource.objectType === filter.resourceType
-    ),
-    snapshot: null,
-  }));
+  clientMocks.readRelationships.mockImplementation(({ filter }) =>
+    Promise.resolve({
+      cursor: null,
+      relationships: relationships.filter(
+        ({ resource }) =>
+          resource.objectId === filter.resourceId && resource.objectType === filter.resourceType
+      ),
+      snapshot: null,
+    })
+  );
 };
 
 const writtenUpdates = (): ReadonlyArray<TAuthzedRelationshipUpdate> =>
@@ -349,9 +352,8 @@ describe("reconcileDashboardRelationships", () => {
 
   test("reconciles again when the rows change during the pass, and fails once they never settle", async () => {
     let call = 0;
-    vi.mocked(prisma.dashboard.findMany).mockImplementation((async () => [
-      dashboardRow([], `ws-${call++}`),
-    ]) as never);
+    vi.mocked(prisma.dashboard.findMany).mockImplementation((() =>
+      Promise.resolve([dashboardRow([], `ws-${call++}`)])) as never);
 
     await expect(reconcileDashboardRelationships({ dashboardIds: ["dash-1"] })).resolves.toMatchObject({
       code: "authzed_projection_unstable",
@@ -400,10 +402,10 @@ describe("reconcileDashboardRelationships", () => {
     });
 
     test("sends no write once the locks may have been released, and fails as fenced", async () => {
-      vi.mocked(prisma.dashboard.findMany).mockImplementation((async () => {
+      vi.mocked(prisma.dashboard.findMany).mockImplementation((() => {
         // A slow read: by the time the pass writes, the deadline has passed.
         vi.setSystemTime(NOW + 26_000);
-        return [dashboardRow([])];
+        return Promise.resolve([dashboardRow([])]);
       }) as never);
 
       await expect(reconcileDashboardRelationships({ dashboardIds: ["dash-1"] })).resolves.toMatchObject({
@@ -417,8 +419,9 @@ describe("reconcileDashboardRelationships", () => {
     test("starts no further delete batch once the deadline passes between batches", async () => {
       // Six deleted dashboards: two delete filters each, so a first batch of 10 and a second of 2.
       const dashboardIds = ["d1", "d2", "d3", "d4", "d5", "d6"];
-      clientMocks.deleteRelationships.mockImplementation(async () => {
+      clientMocks.deleteRelationships.mockImplementation(() => {
         vi.setSystemTime(NOW + 26_000);
+        return Promise.resolve();
       });
 
       await expect(reconcileDashboardRelationships({ dashboardIds })).resolves.toMatchObject({

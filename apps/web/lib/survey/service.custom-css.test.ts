@@ -197,11 +197,11 @@ describe("updateSurveyInternal custom CSS", () => {
   test("reads the stored CSS from the row, so a clear is not mistaken for a no-op", async () => {
     // `getSurvey` no longer selects the column: only the dedicated read sees the stored CSS.
     const { customCss: _notSelected, ...rowWithoutCss } = storedRow;
-    vi.mocked(prisma.survey.findUnique).mockImplementation((async (args: {
-      select?: Record<string, unknown>;
-    }) => {
+    vi.mocked(prisma.survey.findUnique).mockImplementation(((args: { select?: Record<string, unknown> }) => {
       const select = args.select ?? {};
-      return Object.keys(select).length === 1 && select.customCss ? { customCss: storedCss } : rowWithoutCss;
+      return Promise.resolve(
+        Object.keys(select).length === 1 && select.customCss ? { customCss: storedCss } : rowWithoutCss
+      );
     }) as never);
     vi.mocked(getCustomCssPlanAllowed).mockResolvedValue(false);
 

@@ -16,10 +16,12 @@ import {
 const { store, mockCacheSet } = vi.hoisted(() => {
   const store = new Map<string, { value: string; ttlMs?: number }>();
   type TSetResult = { ok: true; data: undefined } | { ok: false; error: { code: string } };
-  const mockCacheSet = vi.fn(async (key: string, value: unknown, ttlMs?: number): Promise<TSetResult> => {
-    store.set(key, { value: JSON.stringify(value), ttlMs });
-    return { ok: true, data: undefined };
-  });
+  const mockCacheSet = vi.fn((key: string, value: unknown, ttlMs?: number) =>
+    Promise.try((): TSetResult => {
+      store.set(key, { value: JSON.stringify(value), ttlMs });
+      return { ok: true, data: undefined };
+    })
+  );
   return { store, mockCacheSet };
 });
 
@@ -27,14 +29,16 @@ const { store, mockCacheSet } = vi.hoisted(() => {
 // cursor's `createdAt` comes back as a string, exactly as the handler will read it after a restart.
 vi.mock("@/lib/cache", () => ({
   cache: {
-    get: vi.fn(async (key: string) => {
-      const entry = store.get(key);
-      return { ok: true, data: entry ? JSON.parse(entry.value) : null };
-    }),
+    get: vi.fn((key: string) =>
+      Promise.try(() => {
+        const entry = store.get(key);
+        return { ok: true, data: entry ? JSON.parse(entry.value) : null };
+      })
+    ),
     set: mockCacheSet,
-    del: vi.fn(async (keys: string[]) => {
+    del: vi.fn((keys: string[]) => {
       for (const key of keys) store.delete(key);
-      return { ok: true, data: undefined };
+      return Promise.resolve({ ok: true, data: undefined });
     }),
   },
 }));
@@ -127,7 +131,7 @@ const rows = Array.from({ length: 120 }, (_, i) => ({
 
 /** Serves pages of `rows` after the cursor, like the real keyset query. */
 const serveRows = () => {
-  getResponses.mockImplementation((async (
+  getResponses.mockImplementation(((
     _surveyId: string,
     limit: number,
     _offset: number,
@@ -135,9 +139,12 @@ const serveRows = () => {
     cursor?: TResponseCursor
   ) => {
     const start = cursor ? rows.findIndex((row) => row.id === cursor.id) + 1 : 0;
-    return rows.slice(start, start + limit);
+    return Promise.resolve(rows.slice(start, start + limit));
   }) as never);
 };
+
+const createdPage = (records: unknown[]) =>
+  Promise.resolve({ created: records.length, reconciled: 0, superseded: 0, failures: [] });
 
 const cursorsRead = () => getResponses.mock.calls.map((call) => call[4]);
 
@@ -152,12 +159,7 @@ describe("processFeedbackSourceImportJob", () => {
     getFeedbackSourceWithMappingsById.mockResolvedValue(feedbackSource);
     getSurvey.mockResolvedValue(survey);
     transformResponseToFeedbackRecords.mockReturnValue([{ field: "record" }] as never);
-    reconcileFeedbackRecords.mockImplementation(async (records: unknown[]) => ({
-      created: records.length,
-      reconciled: 0,
-      superseded: 0,
-      failures: [],
-    }));
+    reconcileFeedbackRecords.mockImplementation(createdPage);
     serveRows();
   });
 
@@ -188,9 +190,9 @@ describe("processFeedbackSourceImportJob", () => {
 
   test("stores the cursor and running totals after each page, with a TTL", async () => {
     let stopAfterFirstPage = false;
-    reconcileFeedbackRecords.mockImplementation(async (records: unknown[]) => {
+    reconcileFeedbackRecords.mockImplementation((records) => {
       stopAfterFirstPage = true;
-      return { created: records.length, reconciled: 0, superseded: 0, failures: [] };
+      return createdPage(records);
     });
 
     await processFeedbackSourceImportJob(
@@ -208,16 +210,9 @@ describe("processFeedbackSourceImportJob", () => {
   });
 
   test("a stopping process finishes the page it is on and puts the job back first", async () => {
-    let pagesRead = 0;
-    getResponses.mockImplementation((async (...args: Parameters<typeof getResponses>) => {
-      pagesRead += 1;
-      const start = args[4] ? rows.findIndex((row) => row.id === args[4]!.id) + 1 : 0;
-      return rows.slice(start, start + 50);
-    }) as never);
-
     const outcome = await processFeedbackSourceImportJob(
       data,
-      context(() => pagesRead >= 1)
+      context(() => getResponses.mock.calls.length >= 1)
     );
 
     expect(outcome).toEqual(putJobBackFirst());
@@ -254,9 +249,9 @@ describe("processFeedbackSourceImportJob", () => {
   test("a run interrupted after page 1 resumes at page 2 without re-reading page 1", async () => {
     // First run: page 1 lands, then the process is told to stop.
     let stopping = false;
-    reconcileFeedbackRecords.mockImplementationOnce(async (records: unknown[]) => {
+    reconcileFeedbackRecords.mockImplementationOnce((records) => {
       stopping = true;
-      return { created: records.length, reconciled: 0, superseded: 0, failures: [] };
+      return createdPage(records);
     });
     expect(
       await processFeedbackSourceImportJob(
@@ -324,15 +319,15 @@ describe("processFeedbackSourceImportJob", () => {
   });
 
   test("a transient failure on the last page keeps the progress, so the import is not reported finished", async () => {
-    reconcileFeedbackRecords.mockImplementation(async (records: unknown[]) =>
+    reconcileFeedbackRecords.mockImplementation((records) =>
       records.length < 50
-        ? {
+        ? Promise.resolve({
             created: records.length - 1,
             reconciled: 0,
             superseded: 0,
             failures: [{ index: 0, error: { status: 0, message: "fetch failed" } }],
-          }
-        : { created: records.length, reconciled: 0, superseded: 0, failures: [] }
+          })
+        : createdPage(records)
     );
 
     await expect(processFeedbackSourceImportJob(data, context())).rejects.toThrow(
@@ -360,12 +355,14 @@ describe("processFeedbackSourceImportJob", () => {
   });
 
   test("permanent record failures are counted and the import goes on to finish", async () => {
-    reconcileFeedbackRecords.mockImplementation(async (records: unknown[]) => ({
-      created: records.length - 1,
-      reconciled: 0,
-      superseded: 0,
-      failures: [{ index: 0, error: { status: 400, message: "invalid record" } }],
-    }));
+    reconcileFeedbackRecords.mockImplementation((records) =>
+      Promise.resolve({
+        created: records.length - 1,
+        reconciled: 0,
+        superseded: 0,
+        failures: [{ index: 0, error: { status: 400, message: "invalid record" } }],
+      })
+    );
 
     const outcome = await processFeedbackSourceImportJob(data, context());
 
@@ -429,9 +426,9 @@ describe("processFeedbackSourceImportJob", () => {
   test("yields the queue once a slice of time is used up, and the next run continues from there", async () => {
     let now = 0;
     vi.spyOn(Date, "now").mockImplementation(() => now);
-    reconcileFeedbackRecords.mockImplementation(async (records: unknown[]) => {
+    reconcileFeedbackRecords.mockImplementation((records) => {
       now += FEEDBACK_SOURCE_IMPORT_SLICE_MS;
-      return { created: records.length, reconciled: 0, superseded: 0, failures: [] };
+      return createdPage(records);
     });
 
     const outcome = await processFeedbackSourceImportJob(data, context());
