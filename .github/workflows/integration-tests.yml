@@ -78,20 +78,16 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          persist-credentials: false # no later step needs git auth (dangerous-git-checkout re-auths)
+          persist-credentials: false # no later step needs git auth
       - name: Restore test services after runner hardening
         uses: ./.github/actions/restore-test-services
         with:
           postgres: ${{ job.services.postgres.id }}
           cache: ${{ job.services.valkey.id }}
 
-      - uses: ./.github/actions/dangerous-git-checkout
-
-      # Branches that predate the Better Auth cutover (#8384) don't contain the integration harness,
-      # yet this workflow — now on main — still triggers for their PRs (the definition is resolved from
-      # the base branch) and dangerous-git-checkout checks out the PR *head*. Detect whether the harness
-      # is actually present on the checked-out ref so the steps below can skip instead of hard-failing on
-      # a missing file. hashFiles/`-f` run post-checkout, so this correctly reflects the head's contents.
+      # Skip the suite, instead of failing on a missing file, when the checked-out commit has no
+      # integration harness. This workflow and the harness come from the same commit, so that takes a
+      # branch that has one without the other.
       - name: Detect Better Auth integration harness
         id: harness
         run: |
@@ -99,7 +95,7 @@ jobs:
             echo "present=true" >> "$GITHUB_OUTPUT"
           else
             echo "present=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Better Auth integration harness absent on this ref (branch predates #8384) — skipping the integration suite."
+            echo "::notice::Better Auth integration harness absent on this ref — skipping the integration suite."
           fi
         shell: bash
 
@@ -193,9 +189,7 @@ jobs:
         # @formbricks/database is already built by the "Build workspace package
         # dependencies" step above, so run the migration runner directly instead
         # of db:migrate:dev (which would rebuild + re-generate the package).
-        # db:migrate:ci was added in #8627; PR branches cut before it lack the
-        # script (this workflow runs from the base ref against the PR-head code),
-        # so fall back to db:migrate:dev, which every older branch already has.
+        # Falls back to db:migrate:dev on a commit without db:migrate:ci (added in #8627).
         run: |
           if node -e "process.exit(require('./packages/database/package.json').scripts['db:migrate:ci'] ? 0 : 1)"; then
             pnpm --filter=@formbricks/database db:migrate:ci

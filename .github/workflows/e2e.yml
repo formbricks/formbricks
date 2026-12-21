@@ -76,7 +76,6 @@ jobs:
           cache: ${{ job.services.valkey.id }}
 
       - uses: ./.github/actions/stage-ci-network
-      - uses: ./.github/actions/dangerous-git-checkout
 
       - name: Install pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
