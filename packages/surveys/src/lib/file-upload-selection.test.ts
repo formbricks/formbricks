@@ -135,6 +135,25 @@ describe("prepareFilesForUpload", () => {
     });
   });
 
+  test("lets a photo that fits take a name an oversized file in the same selection would have had", async () => {
+    const tooBig = sizedFile("photo.jpg", 33 * MB);
+    const fromWebp = sizedFile("photo.jpg", MB);
+    const optimize = vi.fn(() => Promise.resolve([tooBig, fromWebp]));
+
+    const result = await prepareFilesForUpload(
+      [sizedFile("photo.jpg", 33 * MB), sizedFile("photo.webp", 3 * MB)],
+      { maxSizeInMB: 5, optimizePhotos: true },
+      optimize
+    );
+
+    expect(result).toEqual({
+      filesToUpload: [fromWebp],
+      noValidType: false,
+      sizeRejectedFiles: ["photo.jpg"],
+      duplicateFiles: [],
+    });
+  });
+
   test("takes any size when the question sets no max file size", async () => {
     const big = sizedFile("big.jpg", 200 * MB);
     const result = await prepareFilesForUpload([big], {}, vi.fn());

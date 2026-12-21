@@ -32,26 +32,25 @@ export const prepareFilesForUpload = async (
   }
 
   const candidates = element.optimizePhotos ? await optimize(validFiles) : validFiles;
-  // Names taken so far, this selection's included: optimizing can turn photo.webp into a second photo.jpg.
+  const { maxSizeInMB } = element;
+  const fits = (file: File): boolean => !maxSizeInMB || file.size / (1024 * 1024) <= maxSizeInMB;
+  // Names taken so far, this selection's included: optimizing can turn photo.webp into a second
+  // photo.jpg. Only a file that fits takes its name, so an oversized one can't block one that uploads.
   const taken = new Set(existingFileNames.map((name) => name.toLowerCase()));
-  const unique: File[] = [];
+  const filesToUpload: File[] = [];
+  const sizeRejectedFiles: string[] = [];
   const duplicateFiles: string[] = [];
   for (const file of candidates) {
     const name = file.name.toLowerCase();
     if (taken.has(name)) {
       duplicateFiles.push(file.name);
-    } else {
+    } else if (fits(file)) {
       taken.add(name);
-      unique.push(file);
+      filesToUpload.push(file);
+    } else {
+      sizeRejectedFiles.push(file.name);
     }
   }
-  const { maxSizeInMB } = element;
-  const fits = (file: File): boolean => !maxSizeInMB || file.size / (1024 * 1024) <= maxSizeInMB;
 
-  return {
-    filesToUpload: unique.filter(fits),
-    noValidType: false,
-    sizeRejectedFiles: unique.filter((file) => !fits(file)).map((file) => file.name),
-    duplicateFiles,
-  };
+  return { filesToUpload, noValidType: false, sizeRejectedFiles, duplicateFiles };
 };

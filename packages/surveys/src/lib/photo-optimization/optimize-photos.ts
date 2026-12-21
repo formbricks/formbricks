@@ -6,7 +6,7 @@ import {
   PHOTO_MAX_SOURCE_MB,
   type TAllowedFileExtension,
 } from "@formbricks/types/storage";
-import { getFileExtension, isFileTypeAllowed } from "@/lib/utils";
+import { getFileExtension, isDomException, isFileTypeAllowed } from "@/lib/utils";
 import { readImageSize } from "./image-header";
 
 // The rest of the size profile (ENG-8295); the long edge and the limits are in @formbricks/types/storage.
@@ -90,7 +90,9 @@ const createWorkerSession = (createWorker: TCreatePhotoWorker) => {
         },
       });
       return started;
-    } catch {
+    } catch (error) {
+      // A page whose CSP blocks the worker throws a SecurityError.
+      if (!isDomException(error)) throw error;
       blocked = true;
       return null;
     }
@@ -114,7 +116,9 @@ const createWorkerSession = (createWorker: TCreatePhotoWorker) => {
       };
       try {
         worker.post(request);
-      } catch {
+      } catch (error) {
+        // A file the browser can't copy to the worker throws a DataCloneError.
+        if (!isDomException(error)) throw error;
         settle("unsent");
       }
     });
@@ -138,7 +142,10 @@ const optimizeOne = async (
   const header = await file
     .slice(0, HEADER_BYTES)
     .arrayBuffer()
-    .catch(() => null);
+    .catch((error: unknown) => {
+      if (isDomException(error)) return null;
+      throw error;
+    });
   if (!header) return skip(file, "file unreadable");
   const size = readImageSize(new Uint8Array(header));
   if (!size) return skip(file, "image header unreadable");

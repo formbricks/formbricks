@@ -14,9 +14,10 @@ export const readImageSize = (bytes: Uint8Array): TImageSize | null => {
   try {
     const size = readJpegSize(view) ?? readHeifSize(view) ?? readWebpSize(view);
     return size && size.width > 0 && size.height > 0 ? size : null;
-  } catch {
+  } catch (error) {
     // A DataView read past the end throws a RangeError: the header is cut off.
-    return null;
+    if (error instanceof RangeError) return null;
+    throw error;
   }
 };
 

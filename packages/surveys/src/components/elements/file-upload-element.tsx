@@ -143,28 +143,6 @@ export function FileUploadElement({
   );
 
   /**
-   * Filter duplicate files by the names picked. `prepareFilesForUpload` checks again on the names
-   * they upload under, after optimizing renames a photo to `.jpg`.
-   */
-  const filterDuplicateFiles = useCallback(
-    (files: File[]): { filteredFiles: File[]; duplicateFiles: File[] } => {
-      const existingFileNames = new Set(getExistingFileNames().map((name) => name.toLowerCase()));
-
-      const duplicateFiles = files.filter((file) => existingFileNames.has(file.name.toLowerCase()));
-
-      const filteredFiles = files.filter((file) => !existingFileNames.has(file.name.toLowerCase()));
-
-      if (duplicateFiles.length > 0) {
-        const duplicateNames = duplicateFiles.map((file) => file.name).join(", ");
-        setFileErrorMessage(t("errors.file_input.duplicate_files", { duplicateNames }));
-      }
-
-      return { filteredFiles, duplicateFiles };
-    },
-    [getExistingFileNames, t]
-  );
-
-  /**
    * Validate file limits
    */
   const validateFileLimits = useCallback(
@@ -325,14 +303,8 @@ export function FileUploadElement({
         return;
       }
 
-      // Filter duplicate files
-      const { filteredFiles } = filterDuplicateFiles(fileArray);
-      if (filteredFiles.length === 0) {
-        return; // All files were duplicates
-      }
-
-      // Validate and filter files by extension and size
-      const { filesToUpload } = await validateAndFilterFiles(filteredFiles);
+      // Validate and filter files by extension, duplicate name and size
+      const { filesToUpload } = await validateAndFilterFiles(fileArray);
       if (filesToUpload.length === 0) {
         return; // No valid files to upload
       }
@@ -340,7 +312,7 @@ export function FileUploadElement({
       // Upload files
       await uploadFiles(filesToUpload);
     },
-    [validateFileLimits, filterDuplicateFiles, validateAndFilterFiles, uploadFiles]
+    [validateFileLimits, validateAndFilterFiles, uploadFiles]
   );
 
   // Files picked in the Android SDK's native chooser arrive as a window event and take the same path.

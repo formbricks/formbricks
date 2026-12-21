@@ -1,6 +1,6 @@
 import { type TAllowedFileExtension } from "@formbricks/types/storage";
 import { FILE_LIMIT, FILE_PICK_EVENT } from "@/lib/constants";
-import { getMimeType } from "@/lib/utils";
+import { getMimeType, isDomException } from "@/lib/utils";
 
 const DATA_URL_PREFIX = /^data:[^,]*,/;
 
@@ -32,8 +32,10 @@ const toFile = (entry: unknown): File | null => {
   let binary: string;
   try {
     binary = atob(payload);
-  } catch {
-    return null;
+  } catch (error) {
+    // Text that isn't base64 throws an InvalidCharacterError.
+    if (isDomException(error)) return null;
+    throw error;
   }
   const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
   return new File([bytes], name, { type: typeof type === "string" ? type : "" });

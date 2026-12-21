@@ -273,7 +273,7 @@ describe("optimizePhotos", () => {
   describe("when the worker can't run", () => {
     test("uploads the originals when the worker constructor throws, trying only once per batch", async () => {
       const createWorker = vi.fn<TCreatePhotoWorker>(() => {
-        throw new Error("blocked by worker-src");
+        throw new DOMException("blocked by worker-src", "SecurityError");
       });
       const sources = [jpegFile("a.jpg", 3000, 2000), jpegFile("b.jpg", 3000, 2000)];
 
@@ -282,6 +282,16 @@ describe("optimizePhotos", () => {
       expect(results).toEqual(sources);
       expect(createWorker).toHaveBeenCalledTimes(1);
       expect(warn).toHaveBeenCalledWith(expect.stringContaining("worker blocked"));
+    });
+
+    test("lets an error that isn't the browser's through, so a bug doesn't pass for a blocked worker", async () => {
+      const createWorker = vi.fn<TCreatePhotoWorker>(() => {
+        throw new TypeError("a bug");
+      });
+
+      await expect(optimizePhotos([jpegFile("a.jpg", 3000, 2000)], undefined, createWorker)).rejects.toThrow(
+        "a bug"
+      );
     });
 
     test("uploads the originals after an error event, and skips the worker for the rest", async () => {
@@ -299,7 +309,7 @@ describe("optimizePhotos", () => {
       const source = jpegFile("a.jpg", 3000, 2000);
       const createWorker: TCreatePhotoWorker = () => ({
         post: () => {
-          throw new Error("DataCloneError");
+          throw new DOMException("could not be cloned", "DataCloneError");
         },
         terminate: () => undefined,
       });
