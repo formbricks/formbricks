@@ -52,11 +52,11 @@ const lockedMemberships = vi.hoisted(() => ({
 }));
 
 vi.mock("@formbricks/database", () => {
-  const queryRaw = vi.fn(async () => lockedMemberships.rows);
+  const queryRaw = vi.fn(() => Promise.resolve(lockedMemberships.rows));
   lockedMemberships.queryRaw = queryRaw;
   const prisma = {
     // The admin check and the write share one transaction (C10): the tx locks the admins' memberships.
-    $transaction: vi.fn(async (callback: (tx: unknown) => unknown) =>
+    $transaction: vi.fn((callback: (tx: unknown) => Promise<unknown>) =>
       callback({ $queryRaw: queryRaw, team: prisma.team })
     ),
     team: {
