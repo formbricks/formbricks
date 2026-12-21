@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import { getCustomCssPlanAllowed } from "./access";
-import { previewCustomCss, resolveCustomCssWrite } from "./service";
+import { previewCustomCss, resolveCustomCssWrite, resolveCustomCssWriteOrThrow } from "./service";
 
 /**
  * Against the real processor (ENG-3641 "UI, REST and MCP produce the same processed output and warnings
@@ -12,10 +12,7 @@ import { previewCustomCss, resolveCustomCssWrite } from "./service";
 vi.mock("server-only", () => ({}));
 vi.mock("@formbricks/database", () => ({ prisma: {} }));
 vi.mock("@/lib/cache", () => ({ cache: { del: vi.fn() } }));
-vi.mock("./access", () => ({
-  CUSTOM_CSS_PLAN_REQUIRED_MESSAGE: "Adding or editing custom CSS requires the Scale plan.",
-  getCustomCssPlanAllowed: vi.fn(),
-}));
+vi.mock("./access");
 
 const SOURCE = {
   light:
@@ -46,6 +43,23 @@ describe("one processor for preview and save", () => {
     // Source is stored as typed, the @import included; only the compiled output drops it.
     expect(saved.stored.light?.source).toBe(SOURCE.light);
     expect(saved.stored.light?.compiled).not.toContain("@import");
+  });
+
+  test("CSS can be previewed without the plan, but saving it explains how to upgrade", async () => {
+    vi.mocked(getCustomCssPlanAllowed).mockResolvedValue(false);
+
+    expect(previewCustomCss("workspace", SOURCE)).toMatchObject({
+      ok: true,
+      warnings: [expect.objectContaining({ code: "import_removed" })],
+    });
+    await expect(
+      resolveCustomCssWriteOrThrow({
+        scope: "workspace",
+        organizationId: "org_1",
+        existing: null,
+        input: SOURCE,
+      })
+    ).rejects.toThrow("Adding or editing custom CSS requires Formbricks Pro.");
   });
 
   test("a syntax error is rejected the same way by both, with no output", async () => {
