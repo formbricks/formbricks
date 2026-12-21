@@ -43,7 +43,7 @@ test("a supported build and the Workflows probe use the same normalized staging 
   });
 });
 
-test("older branches and runs before rollout retain customer settings", () => {
+test("an app without the staging protocol and a run without a development key retain customer settings", () => {
   const fallback = { settings: "ENVIRONMENT=production\nENTERPRISE_LICENSE_KEY=customer\n", probe: "" };
   expect(configure(false, development)).toEqual(fallback);
   expect(configure(true, "")).toEqual(fallback);

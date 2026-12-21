@@ -2,6 +2,7 @@ import yaml from "js-yaml";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { runInNewContext } from "node:vm";
 import { describe, expect, test } from "vitest";
 import { fixture, repository } from "./ci-infrastructure-fixtures";
 
@@ -40,9 +41,18 @@ describe("the PR workflow checks one commit", () => {
   test("Sonar files a pull request's analysis under the PR head, not the merge commit it scans", () => {
     const scan = load<{ runs: { steps: Step[] } }>(".github/actions/sonarqube-scan/action.yml").runs.steps;
     const step = scan.find(({ uses }) => uses?.startsWith("SonarSource/sonarqube-scan-action@"));
-    expect(step?.with?.args).toContain(
-      "format('-Dsonar.scm.revision={0}', github.event.pull_request.head.sha)"
-    );
+    const expressions = [...String(step?.with?.args).matchAll(/\$\{\{(.+?)\}\}/g)].map(([, body]) => body);
+    const expression = expressions.find((body) => body.includes("sonar.scm.revision")) ?? "undefined";
+    // `&&` and `||` mean the same in JavaScript; `format` is the one function the expression calls.
+    const revision = (event: object) =>
+      runInNewContext(expression, {
+        github: { event },
+        format: (template: string, value: string) => template.replace("{0}", value),
+      });
+
+    expect(revision({ pull_request: { head: { sha: "abc123" } } })).toBe("-Dsonar.scm.revision=abc123");
+    // A push has no pull request, where Actions reads a missing property as empty instead of throwing.
+    expect(revision({ pull_request: { head: {} } })).toBe("");
   });
 });
 
