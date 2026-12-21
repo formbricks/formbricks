@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "vitest";
-import { countQueriesCold, explainCounts } from "@/integration/query-count";
+import { countQueriesCold, expectFlatQueryCount } from "@/integration/query-count";
 import { seedResponseFixture, seedResponses } from "@/integration/query-count-fixture";
 import { resetDb } from "@/integration/reset-db";
 import { getResponses } from "@/lib/response/response-reads";
@@ -37,7 +37,6 @@ describe("response list query count", () => {
     expect(fifty.result.every((response) => response.tags.length === 1)).toBe(true);
     expect(fifty.result.every((response) => response.quotas?.length === 1)).toBe(true);
     expect(fifty.result.every((response) => response.contact !== null)).toBe(true);
-    expect(five.count).toBeGreaterThan(0);
-    expect(fifty.count, explainCounts("response list", { five, fifty })).toBe(five.count);
+    expectFlatQueryCount("response list", ["five", five], ["fifty", fifty]);
   });
 });

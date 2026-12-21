@@ -3,7 +3,7 @@ import { prisma } from "@formbricks/database";
 import { listV3Contacts } from "@/app/api/v3/contacts/lib/operations";
 import { type TApiOwner, seedOwner } from "@/integration/api-routes";
 import { sessionOf } from "@/integration/dashboards-fixture";
-import { countQueriesCold, explainCounts } from "@/integration/query-count";
+import { countQueriesCold, expectFlatQueryCount } from "@/integration/query-count";
 import { resetDb } from "@/integration/reset-db";
 
 /**
@@ -83,7 +83,6 @@ describe("contacts list query count", () => {
     expect(full.result.body.meta).toMatchObject({ totalCount: PAGE + 1, nextCursor: expect.any(String) });
     // The four default keys `seedOwner` creates, each with a value on every contact.
     expect(full.result.body.data.every((contact) => contact.attributes.length === 4)).toBe(true);
-    expect(five.count).toBeGreaterThan(0);
-    expect(full.count, explainCounts("contacts list", { five, full })).toBe(five.count);
+    expectFlatQueryCount("contacts list", ["five", five], ["full", full]);
   });
 });

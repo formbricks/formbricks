@@ -7,6 +7,7 @@ import {
   mockResponseData,
   mockResponseWithQuotas,
   mockSingleUseId,
+  mockSurvey,
   mockSurveyId,
   mockSurveySummaryOutput,
   mockTags,
@@ -18,7 +19,6 @@ import { Prisma } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
 import { DatabaseError, ResourceNotFoundError, ValidationError } from "@formbricks/types/errors";
 import { TResponse } from "@formbricks/types/responses";
-import type { TSurvey } from "@formbricks/types/surveys/types";
 import { TTag } from "@formbricks/types/tags";
 import { getSurveySummary } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/summary/lib/surveySummary";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
@@ -408,9 +408,9 @@ describe("Tests for getResponses", () => {
   test("refuses a survey passed in for another survey's responses", async () => {
     await expect(
       getResponses(mockSurveyId, 10, 0, undefined, undefined, {
-        survey: { ...mockSurveyOutput, id: "clotherSurvey00000000000" } as unknown as TSurvey,
+        survey: { ...mockSurvey, id: "clotherSurvey00000000000" },
       })
-    ).rejects.toThrow("not the one whose responses are read");
+    ).rejects.toThrow(ValidationError);
     expect(prisma.response.findMany).not.toHaveBeenCalled();
   });
 });

@@ -1,10 +1,12 @@
 import { createClient } from "redis";
+import { expect } from "vitest";
 import { flushAfter } from "@/integration/after";
 // The harness client itself, not the bare package: only it is built with query events (db-boolean.ts).
 // The integration config aliases `@formbricks/database` to this same module, so it is one instance.
 import { prisma } from "@/integration/db-boolean";
 import { resetAuthzedFreshnessMemo } from "@/lib/authzed/outbox-freshness";
 import { resetSurveyVisibilityReadinessMemo } from "@/lib/authzed/scope-readiness";
+import { HARNESS_REDIS_DB } from "./test-database";
 
 /**
  * Counts the SQL statements a call sends to PostgreSQL, so a test can fail a hot path that starts
@@ -96,8 +98,22 @@ export const explainCounts = (
     ),
   ].join("\n");
 
-/** The Valkey logical database the harness owns (`integration/setup.ts`). Nothing else may be flushed. */
-const HARNESS_REDIS_DB_SUFFIX = "/15";
+/**
+ * The invariant every list test checks: the small read sent statements at all, and the large one sent
+ * exactly as many. On failure it prints both runs' statements, so the extra ones are named.
+ */
+export const expectFlatQueryCount = (
+  label: string,
+  small: [name: string, run: TQueryCount<unknown>],
+  large: [name: string, run: TQueryCount<unknown>]
+): void => {
+  expect(small[1].count, `${label}: the ${small[0]} read sent no statements`).toBeGreaterThan(0);
+  expect(large[1].count, explainCounts(label, { [small[0]]: small[1], [large[0]]: large[1] })).toBe(
+    small[1].count
+  );
+};
+
+const HARNESS_REDIS_DB_SUFFIX = `/${HARNESS_REDIS_DB}`;
 
 /**
  * Forget every cache a hot path keeps between calls, so a measure starts cold: the harness Valkey

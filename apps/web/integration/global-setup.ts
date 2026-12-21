@@ -3,7 +3,7 @@ import { execSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { assertTestDatabaseName } from "./test-database";
+import { HARNESS_REDIS_DB, assertTestDatabaseName } from "./test-database";
 
 /**
  * Vitest globalSetup for the Better Auth integration harness (ENG-1054).
@@ -44,7 +44,7 @@ const REDIS_CONTAINER = safeEnv(
   NAME_PATTERN,
   "TEST_REDIS_CONTAINER"
 );
-const REDIS_TEST_DB = safeEnv(process.env.TEST_REDIS_DB ?? "15", /^\d+$/, "TEST_REDIS_DB");
+const REDIS_TEST_DB = safeEnv(process.env.TEST_REDIS_DB ?? HARNESS_REDIS_DB, /^\d+$/, "TEST_REDIS_DB");
 
 const sh = (cmd: string): string => execSync(cmd, { stdio: "pipe" }).toString();
 

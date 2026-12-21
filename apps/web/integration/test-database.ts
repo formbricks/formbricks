@@ -8,6 +8,12 @@
  */
 const TEST_DATABASE_SUFFIX = "_test";
 
+/**
+ * The Valkey logical database the harness owns: the default for `REDIS_URL` in `setup.ts` and for the
+ * flush in `global-setup.ts`, and the only one `resetToCold` flushes. The app's own cache is db 0.
+ */
+export const HARNESS_REDIS_DB = "15";
+
 export const isTestDatabaseName = (name: unknown): name is string =>
   typeof name === "string" &&
   name.length > TEST_DATABASE_SUFFIX.length &&

@@ -16,7 +16,8 @@ export type TResponseFixture = {
   surveyId: string;
   tagId: string;
   quotaId: string;
-  attributeKeyIds: string[];
+  /** The seeded attribute keys, in `SEEDED_ATTRIBUTE_KEYS` order. */
+  attributeKeys: { id: string; key: string }[];
 };
 
 /** Attribute keys each seeded contact has a value for. */
@@ -34,13 +35,13 @@ export const seedResponseFixture = async (): Promise<TResponseFixture> => {
     data: { surveyId: survey.id, name: "seeded", limit: 1_000_000, action: "continueSurvey" },
     select: { id: true },
   });
-  const attributeKeyIds: string[] = [];
+  const attributeKeys: { id: string; key: string }[] = [];
   for (const key of SEEDED_ATTRIBUTE_KEYS) {
     const created = await prisma.contactAttributeKey.create({
       data: { key, name: key, isUnique: key !== "plan", directoryId },
       select: { id: true },
     });
-    attributeKeyIds.push(created.id);
+    attributeKeys.push({ id: created.id, key });
   }
   return {
     organizationId: organization.id,
@@ -49,7 +50,7 @@ export const seedResponseFixture = async (): Promise<TResponseFixture> => {
     surveyId: survey.id,
     tagId: tag.id,
     quotaId: quota.id,
-    attributeKeyIds,
+    attributeKeys,
   };
 };
 
@@ -75,10 +76,10 @@ export const seedResponses = async (
   });
   await prisma.contactAttribute.createMany({
     data: rows.flatMap((row) =>
-      fixture.attributeKeyIds.map((attributeKeyId, keyIndex) => ({
+      fixture.attributeKeys.map(({ id: attributeKeyId, key }) => ({
         contactId: row.contactId,
         attributeKeyId,
-        value: `${SEEDED_ATTRIBUTE_KEYS[keyIndex]}-${row.id}`,
+        value: `${key}-${row.id}`,
       }))
     ),
   });

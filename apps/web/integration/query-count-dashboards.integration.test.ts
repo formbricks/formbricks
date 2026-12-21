@@ -7,7 +7,12 @@ import { synchronizeAuthzedIntegrationFixture } from "@/integration/authzed";
 import { cubeFake, resetCubeFake } from "@/integration/cube-fake";
 import { createTestDashboard, createTestWidget } from "@/integration/dashboard-rows";
 import { type TDashboardsFixture, seedDashboardsFixture, sessionOf } from "@/integration/dashboards-fixture";
-import { countQueries, countQueriesCold, describeStatements, explainCounts } from "@/integration/query-count";
+import {
+  countQueries,
+  countQueriesCold,
+  describeStatements,
+  expectFlatQueryCount,
+} from "@/integration/query-count";
 import { getIssuedAuthorizationCheckCount, withAuthorizationSurface } from "@/lib/authorization/context";
 
 /**
@@ -151,8 +156,7 @@ describe("dashboard read query count", () => {
     expect(twenty.result.status).toBe(200);
     expect(two.result.body.data.widgets.map(({ chartId }) => chartId)).toEqual(small.chartIds);
     expect(twenty.result.body.data.widgets.map(({ chartId }) => chartId)).toEqual(large.chartIds);
-    expect(two.count).toBeGreaterThan(0);
-    expect(twenty.count, explainCounts("dashboard read", { two, twenty })).toBe(two.count);
+    expectFlatQueryCount("dashboard read", ["two", two], ["twenty", twenty]);
   });
 });
 
@@ -205,7 +209,7 @@ describe("Dashboard Viewer authorization checks per widget read", () => {
         const result = await readChartData(viewer, dashboardId, chartId);
         const checks = getIssuedAuthorizationCheckCount();
         if (checks === null) throw new Error("the read ran outside an authorization surface");
-        return { status: result.status, checks };
+        return { status: result.status, rows: result.body.data.rows, checks };
       })
     );
     return { ...measured.result, statements: measured.count };
@@ -221,7 +225,10 @@ describe("Dashboard Viewer authorization checks per widget read", () => {
 
     expect(one.status).toBe(200);
     expect(four.status).toBe(200);
+    expect(one.rows).toHaveLength(1);
+    expect(four.rows).toHaveLength(1);
     expect(one.checks).toBeGreaterThan(0);
+    expect(one.statements).toBeGreaterThan(0);
     // TODO(ENG-8340): `getReadablePageIdsCached` decides one page per call. Each call reads the page and
     // its dashboard, the caller (User) and the workspace's organization (four queries), and asks SpiceDB
     // twice: `workspace.read` on the workspace, then the page.

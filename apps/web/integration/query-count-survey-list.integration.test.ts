@@ -7,7 +7,7 @@ import { resolveV3SurveyVisibilityContext } from "@/app/api/v3/surveys/visibilit
 import { type TApiOwner, seedOwner } from "@/integration/api-routes";
 import { synchronizeAuthzedIntegrationFixture } from "@/integration/authzed";
 import { sessionOf } from "@/integration/dashboards-fixture";
-import { countQueriesCold, explainCounts } from "@/integration/query-count";
+import { countQueriesCold, expectFlatQueryCount } from "@/integration/query-count";
 import { resetDb } from "@/integration/reset-db";
 
 /**
@@ -77,7 +77,6 @@ describe("survey list query count", () => {
         (survey) => survey.responseCount === 2 && survey.completedResponseCount === 1
       )
     ).toBe(true);
-    expect(five.count).toBeGreaterThan(0);
-    expect(fifty.count, explainCounts("survey list", { five, fifty })).toBe(five.count);
+    expectFlatQueryCount("survey list", ["five", five], ["fifty", fifty]);
   });
 });
