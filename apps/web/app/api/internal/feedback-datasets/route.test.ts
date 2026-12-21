@@ -198,8 +198,8 @@ describe("GET /api/internal/feedback-datasets/{datasetId}", () => {
 
   test("checks the caller against the dataset's own organization, and answers a missing dataset the same", async () => {
     mocks.getOrganizationIdFromDirectoryId.mockResolvedValue(OTHER_ORG_ID);
-    mocks.can.mockImplementation(
-      async (_actor: unknown, _action: string, resource: { id: string }) => resource.id === ORG_ID
+    mocks.can.mockImplementation((_actor: unknown, _action: string, resource: { id: string }) =>
+      Promise.resolve(resource.id === ORG_ID)
     );
     const otherOrganization = await read();
 

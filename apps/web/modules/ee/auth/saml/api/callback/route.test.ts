@@ -26,30 +26,34 @@ const {
   chargeMock,
   IDP_VERIFICATION,
 } = vi.hoisted(() => {
-  const samlResponseMock = vi.fn(async (_body: { RelayState: string; SAMLResponse: string }) => ({
-    redirect_url: "https://app.example.com/api/auth/saml/authorize?code=c",
-  }));
-  const decryptionKeyMock = vi.fn(async () => "sp-private-key");
+  const samlResponseMock = vi.fn((_body: { RelayState: string; SAMLResponse: string }) =>
+    Promise.resolve({
+      redirect_url: "https://app.example.com/api/auth/saml/authorize?code=c",
+    })
+  );
+  const decryptionKeyMock = vi.fn(() => Promise.resolve("sp-private-key"));
   // What jackson checks signatures with; the route passes it to the parse worker as it is (ENG-4108).
   const IDP_VERIFICATION = { publicKey: "idp-certificate" };
   return {
     samlResponseMock,
     decryptionKeyMock,
     IDP_VERIFICATION,
-    jacksonMock: vi.fn(async () => ({
-      oauthController: { samlResponse: samlResponseMock },
-      getDecryptionKey: decryptionKeyMock,
-      idpVerification: IDP_VERIFICATION,
-    })),
-    applyIPRateLimitMock: vi.fn(async (_config: unknown, _options?: unknown) => ({ allowed: true })),
+    jacksonMock: vi.fn(() =>
+      Promise.resolve({
+        oauthController: { samlResponse: samlResponseMock },
+        getDecryptionKey: decryptionKeyMock,
+        idpVerification: IDP_VERIFICATION,
+      })
+    ),
+    applyIPRateLimitMock: vi.fn((_config: unknown, _options?: unknown) => Promise.resolve({ allowed: true })),
     redirectMock: vi.fn((url: string) => new Response(null, { status: 307, headers: { location: url } })),
     chargeMock: vi.fn((_ms: number) => undefined),
     probeMock: vi.fn(
-      async (
+      (
         _samlResponse: string,
         _decryptionKey?: string | null,
         _idpVerification?: unknown
-      ): Promise<SamlParseProbe> => PARSED
+      ): Promise<SamlParseProbe> => Promise.resolve(PARSED)
     ),
   };
 });

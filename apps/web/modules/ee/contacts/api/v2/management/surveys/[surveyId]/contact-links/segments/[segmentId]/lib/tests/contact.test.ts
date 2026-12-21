@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, assert, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { SurveyStatus, SurveyType } from "@formbricks/database/prisma";
 import type { TBaseFilters } from "@formbricks/types/segment";
@@ -266,33 +266,31 @@ describe("getContactsInSegment", () => {
       },
     });
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data).toEqual({
-        survey: { id: mockSurveyId, singleUse: null },
-        data: [
-          {
-            contactId: "contact-1",
-            attributes: {
-              email: "test@example.com",
-              name: "Test User",
-            },
+    assert.isTrue(result.ok);
+    expect(result.data).toEqual({
+      survey: { id: mockSurveyId, singleUse: null },
+      data: [
+        {
+          contactId: "contact-1",
+          attributes: {
+            email: "test@example.com",
+            name: "Test User",
           },
-          {
-            contactId: "contact-2",
-            attributes: {
-              email: "another@example.com",
-              name: "Another User",
-            },
-          },
-        ],
-        meta: {
-          total: 2,
-          limit: 10,
-          offset: 0,
         },
-      });
-    }
+        {
+          contactId: "contact-2",
+          attributes: {
+            email: "another@example.com",
+            name: "Another User",
+          },
+        },
+      ],
+      meta: {
+        total: 2,
+        limit: 10,
+        offset: 0,
+      },
+    });
   });
 
   test("should filter contact attributes when fields parameter is provided", async () => {
@@ -375,31 +373,29 @@ describe("getContactsInSegment", () => {
       },
     });
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data).toEqual({
-        survey: { id: mockSurveyId, singleUse: null },
-        data: [
-          {
-            contactId: "contact-1",
-            attributes: {
-              email: "test@example.com",
-            },
+    assert.isTrue(result.ok);
+    expect(result.data).toEqual({
+      survey: { id: mockSurveyId, singleUse: null },
+      data: [
+        {
+          contactId: "contact-1",
+          attributes: {
+            email: "test@example.com",
           },
-          {
-            contactId: "contact-2",
-            attributes: {
-              email: "another@example.com",
-            },
-          },
-        ],
-        meta: {
-          total: 2,
-          limit: 10,
-          offset: 0,
         },
-      });
-    }
+        {
+          contactId: "contact-2",
+          attributes: {
+            email: "another@example.com",
+          },
+        },
+      ],
+      meta: {
+        total: 2,
+        limit: 10,
+        offset: 0,
+      },
+    });
   });
 
   test("should handle multiple fields when fields parameter has comma-separated values", async () => {
@@ -414,33 +410,31 @@ describe("getContactsInSegment", () => {
       "email,name"
     );
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data).toEqual({
-        survey: { id: mockSurveyId, singleUse: null },
-        data: [
-          {
-            contactId: "contact-1",
-            attributes: {
-              email: "test@example.com",
-              name: "Test User",
-            },
+    assert.isTrue(result.ok);
+    expect(result.data).toEqual({
+      survey: { id: mockSurveyId, singleUse: null },
+      data: [
+        {
+          contactId: "contact-1",
+          attributes: {
+            email: "test@example.com",
+            name: "Test User",
           },
-          {
-            contactId: "contact-2",
-            attributes: {
-              email: "another@example.com",
-              name: "Another User",
-            },
-          },
-        ],
-        meta: {
-          total: 2,
-          limit: 10,
-          offset: 0,
         },
-      });
-    }
+        {
+          contactId: "contact-2",
+          attributes: {
+            email: "another@example.com",
+            name: "Another User",
+          },
+        },
+      ],
+      meta: {
+        total: 2,
+        limit: 10,
+        offset: 0,
+      },
+    });
   });
 
   test("should return no attributes but still return contacts when fields parameter is empty", async () => {
@@ -463,20 +457,18 @@ describe("getContactsInSegment", () => {
       ""
     );
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data).toEqual({
-        survey: { id: mockSurveyId, singleUse: null },
-        data: mockContacts.map((contact) => ({
-          contactId: contact.id,
-        })),
-        meta: {
-          total: 2,
-          limit: 10,
-          offset: 0,
-        },
-      });
-    }
+    assert.isTrue(result.ok);
+    expect(result.data).toEqual({
+      survey: { id: mockSurveyId, singleUse: null },
+      data: mockContacts.map((contact) => ({
+        contactId: contact.id,
+      })),
+      meta: {
+        total: 2,
+        limit: 10,
+        offset: 0,
+      },
+    });
   });
 
   test("should return error when survey is not a link survey", async () => {
@@ -498,10 +490,8 @@ describe("getContactsInSegment", () => {
     expect(getSurvey).toHaveBeenCalledWith(mockSurveyId);
     expect(getSegment).not.toHaveBeenCalled();
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error).toEqual(surveyError);
-    }
+    assert.isFalse(result.ok);
+    expect(result.error).toEqual(surveyError);
   });
 
   test("should return error when survey is not active", async () => {
@@ -523,10 +513,8 @@ describe("getContactsInSegment", () => {
     expect(getSurvey).toHaveBeenCalledWith(mockSurveyId);
     expect(getSegment).not.toHaveBeenCalled();
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error).toEqual(surveyError);
-    }
+    assert.isFalse(result.ok);
+    expect(result.error).toEqual(surveyError);
   });
 
   test("should return error when survey is not found", async () => {
@@ -545,10 +533,8 @@ describe("getContactsInSegment", () => {
     expect(getSurvey).toHaveBeenCalledWith(mockSurveyId);
     expect(getSegment).not.toHaveBeenCalled();
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error).toEqual(surveyError);
-    }
+    assert.isFalse(result.ok);
+    expect(result.error).toEqual(surveyError);
   });
 
   test("should return error when segment is not found", async () => {
@@ -569,10 +555,8 @@ describe("getContactsInSegment", () => {
     expect(prisma.contact.count).not.toHaveBeenCalled();
     expect(prisma.contact.findMany).not.toHaveBeenCalled();
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error).toEqual(segmentError);
-    }
+    assert.isFalse(result.ok);
+    expect(result.error).toEqual(segmentError);
   });
 
   // Decision 24: a segment another workspace of the directory made (now deleted, so no workspace) is
@@ -616,13 +600,11 @@ describe("getContactsInSegment", () => {
     expect(prisma.contact.count).not.toHaveBeenCalled();
     expect(prisma.contact.findMany).not.toHaveBeenCalled();
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error).toEqual({
-        type: "bad_request",
-        details: [{ field: "segmentId", issue: "Environment mismatch" }],
-      });
-    }
+    assert.isFalse(result.ok);
+    expect(result.error).toEqual({
+      type: "bad_request",
+      details: [{ field: "segmentId", issue: "Environment mismatch" }],
+    });
   });
 
   // A private segment is its survey's own filter: another workspace on the directory never reads it.
@@ -635,13 +617,11 @@ describe("getContactsInSegment", () => {
     const result = await getContactsInSegment(mockSurveyId, mockSegmentId, apiKeyActor, mockLimit, mockSkip);
 
     expect(prisma.contact.findMany).not.toHaveBeenCalled();
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error).toEqual({
-        type: "bad_request",
-        details: [{ field: "segmentId", issue: "Environment mismatch" }],
-      });
-    }
+    assert.isFalse(result.ok);
+    expect(result.error).toEqual({
+      type: "bad_request",
+      details: [{ field: "segmentId", issue: "Environment mismatch" }],
+    });
   });
 
   test("should return error when database operation fails", async () => {
@@ -652,12 +632,10 @@ describe("getContactsInSegment", () => {
     expect(getSurvey).toHaveBeenCalledWith(mockSurveyId);
     expect(getSegment).toHaveBeenCalledWith(mockSegmentId);
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error).toEqual({
-        type: "internal_server_error",
-      });
-    }
+    assert.isFalse(result.ok);
+    expect(result.error).toEqual({
+      type: "internal_server_error",
+    });
   });
   // ENG-6870: an API key never sees a restricted survey, so it may not evaluate a filter that reads one.
   test("refuses a segment whose survey-interaction filter names a restricted survey", async () => {
@@ -690,8 +668,8 @@ describe("getContactsInSegment", () => {
 
     const result = await getContactsInSegment(mockSurveyId, mockSegmentId, apiKeyActor, mockLimit, mockSkip);
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error).toMatchObject({ type: "forbidden" });
+    assert.isFalse(result.ok);
+    expect(result.error).toMatchObject({ type: "forbidden" });
     // The restricted-survey clause an API key is held to.
     expect(prisma.survey.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({

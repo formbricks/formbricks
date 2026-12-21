@@ -1,5 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { totalFailedTerminalEnrichments, totalPendingEnrichments } from "./enrichment";
+import {
+  getEnrichmentIndicatorState,
+  totalFailedTerminalEnrichments,
+  totalPendingEnrichments,
+} from "./enrichment";
 import type { TEnrichmentProgress } from "./enrichment";
 
 const progress = (overrides: Partial<TEnrichmentProgress>): TEnrichmentProgress => ({
@@ -35,5 +39,25 @@ describe("totalFailedTerminalEnrichments", () => {
 
   test("is zero when nothing has failed permanently", () => {
     expect(totalFailedTerminalEnrichments([progress({ pending: 40 })])).toBe(0);
+  });
+});
+
+describe("getEnrichmentIndicatorState", () => {
+  test("shows progress while work is pending and the poll is running", () => {
+    expect(getEnrichmentIndicatorState([progress({ pending: 120 })], false)).toBe("in-progress");
+  });
+
+  // ENG-8009: once the pending total stops moving the poll stops, so a spinner would promise progress
+  // that nothing is checking for.
+  test("offers a Refresh instead of the spinner once pending work has stalled", () => {
+    expect(getEnrichmentIndicatorState([progress({ pending: 120 })], true)).toBe("stalled");
+  });
+
+  test("reports permanent failures, never stalled, once nothing is pending", () => {
+    expect(getEnrichmentIndicatorState([progress({ failedTerminal: 20 })], true)).toBe("failed");
+  });
+
+  test("hides with nothing pending and nothing failed", () => {
+    expect(getEnrichmentIndicatorState([progress({ done: 5, eligible: 5 })], true)).toBe("hidden");
   });
 });

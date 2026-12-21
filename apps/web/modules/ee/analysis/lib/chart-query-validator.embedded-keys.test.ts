@@ -22,10 +22,14 @@ const cache = vi.hoisted(() => ({
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/cache", () => ({ cache }));
 vi.mock("@/lib/constants", () => ({ AUDIT_LOG_ENABLED: false }));
-vi.mock("@/lib/organization/service", () => ({ getOrganization: async () => ({ displayTimeZone: null }) }));
-vi.mock("@/modules/ee/audit-logs/lib/handler", () => ({
-  queueAuditEventWithoutRequest: async () => undefined,
+vi.mock("@/lib/organization/service", () => ({
+  getOrganization: () => Promise.resolve({ displayTimeZone: null }),
 }));
+vi.mock("@/modules/ee/audit-logs/lib/handler", () => ({
+  queueAuditEventWithoutRequest: () => Promise.resolve(),
+}));
+// Topic labels come from Hub behind the Topic labeling entitlement; these queries name no topic field.
+vi.mock("./dataset-topics", () => ({ getDatasetTopics: vi.fn() }));
 vi.mock("../api/lib/cube-config", () => ({
   getCubeApiConfig: () => ({ apiUrl: "https://cube.example.com", token: "fixture", requestId: "request" }),
 }));
@@ -87,18 +91,20 @@ describe("chart validation after importing Embedded Data", () => {
       refreshedAt: Date.now() - 60_000,
     });
     stored.set(membersKey, { members: {}, scannedAt: Date.now() - 30_000 });
-    cache.get.mockImplementation(async (key: string) => ({ ok: true, data: stored.get(key) }));
-    cache.set.mockImplementation(async (key: string, value: unknown) => {
+    cache.get.mockImplementation((key: string) => Promise.resolve({ ok: true, data: stored.get(key) }));
+    cache.set.mockImplementation((key: string, value: unknown) => {
       stored.set(key, value);
-      return { ok: true };
+      return Promise.resolve({ ok: true });
     });
-    cache.runRedisOperation.mockImplementation(async () =>
-      stored.delete(createCacheKey.custom("analytics", scope.datasetId, "embedded-key-members-lock"))
+    cache.runRedisOperation.mockImplementation(() =>
+      Promise.resolve(
+        stored.delete(createCacheKey.custom("analytics", scope.datasetId, "embedded-key-members-lock"))
+      )
     );
-    cache.tryLock.mockImplementation(async (key: string) => {
+    cache.tryLock.mockImplementation((key: string) => {
       const acquired = !stored.has(key);
       stored.set(key, true);
-      return { ok: true, data: acquired };
+      return Promise.resolve({ ok: true, data: acquired });
     });
   });
 
@@ -181,12 +187,12 @@ describe("chart validation after importing Embedded Data", () => {
 
   test("uses the keys another instance discovered while acquiring the lock", async () => {
     const request = await cubeWithKeys();
-    cache.tryLock.mockImplementationOnce(async () => {
+    cache.tryLock.mockImplementationOnce(() => {
       stored.set(membersKey, {
         members: { [getEmbeddedMemberName("tier")]: "tier", [getEmbeddedMemberName("region")]: "region" },
         scannedAt: Date.now(),
       });
-      return { ok: true, data: true };
+      return Promise.resolve({ ok: true, data: true });
     });
 
     await expect(validate()).resolves.toEqual({ ok: true, query });

@@ -288,7 +288,13 @@ export const getResponses = reactCache(
     // API or the standard export, which also read through here. Whether the workspace still reaches each
     // contact is read for the app's results and the standard export, not for the v1 management API, and
     // so is the survey invite each response came from (ADR 0079).
-    options?: { withNotShown?: boolean; withContactAvailability?: boolean; withInviteId?: boolean }
+    options?: {
+      withNotShown?: boolean;
+      withContactAvailability?: boolean;
+      withInviteId?: boolean;
+      /** A condition ANDed with the filter: the standard export's fixed set of responses. */
+      within?: Prisma.ResponseWhereInput;
+    }
   ): Promise<TResponseWithQuotas[]> => {
     validateInputs(
       [surveyId, ZId],
@@ -302,10 +308,13 @@ export const getResponses = reactCache(
     const survey = await getSurvey(surveyId);
     if (!survey) return [];
     try {
-      const whereClause: Prisma.ResponseWhereInput = {
+      const filtered: Prisma.ResponseWhereInput = {
         surveyId,
         ...buildWhereClause(survey, filterCriteria),
       };
+      const whereClause: Prisma.ResponseWhereInput = options?.within
+        ? { AND: [filtered, options.within] }
+        : filtered;
 
       const responses = await prisma.response.findMany({
         where: whereAfterResponseCursor(whereClause, cursor),

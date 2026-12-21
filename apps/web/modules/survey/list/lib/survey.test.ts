@@ -44,7 +44,9 @@ const UNENFORCED_CONTEXT = {
 } as const;
 
 // Survey visibility (ENG-3282) is not enforced here: the readiness marker is off, not read from a database.
-vi.mock("@/lib/authzed/scope-readiness", () => ({ isSurveyVisibilityReady: vi.fn(async () => false) }));
+vi.mock("@/lib/authzed/scope-readiness", () => ({
+  isSurveyVisibilityReady: vi.fn(() => Promise.resolve(false)),
+}));
 vi.mock("server-only", () => ({}));
 const targetingMocks = vi.hoisted(() => ({
   assertNoAddedPrivateSegmentReferences: vi.fn(),
@@ -54,7 +56,7 @@ const targetingMocks = vi.hoisted(() => ({
 }));
 // Each workspace is on a contact directory of its own, `dir_<workspaceId>`, unless a test says otherwise.
 vi.mock("@/modules/ee/contacts/lib/contact-directory", () => ({
-  getWorkspaceContactDirectoryId: vi.fn(async (workspaceId: string) => `dir_${workspaceId}`),
+  getWorkspaceContactDirectoryId: vi.fn((workspaceId: string) => Promise.resolve(`dir_${workspaceId}`)),
 }));
 
 vi.mock("@/modules/ee/contacts/segments/lib/helper", () => ({
@@ -110,28 +112,31 @@ vi.mock("@/modules/ee/license-check/lib/utils", () => ({
 // ENG-2949: the copy's CSS decision is the shared service's (its rules have their own suite); here only
 // that the copy asks it, with the destination's organization, and acts on the answer.
 vi.mock("@/modules/custom-css/lib/service", () => ({
-  resolveCopiedSurveyCustomCss: vi.fn(async () => ({ customCss: null })),
+  resolveCopiedSurveyCustomCss: vi.fn(() => Promise.resolve({ customCss: null })),
 }));
 
 // ENG-7664: whether the source's kit is usable in the target is SpiceDB's decision (its own suite,
 // `authorization.integration.test.ts`); here only that the copy asks it and acts on the answer.
 vi.mock("@/modules/brand-kits/lib/authorization", () => ({
-  assertCanUseBrandKit: vi.fn(async () => undefined),
+  assertCanUseBrandKit: vi.fn(() => Promise.resolve()),
 }));
 
 // The database half of the kit check (its own suite, `kit-use.integration.test.ts`).
-vi.mock("@/modules/brand-kits/lib/kit-use", () => ({ lockBrandKitForUse: vi.fn(async () => undefined) }));
+vi.mock("@/modules/brand-kits/lib/kit-use", () => ({
+  lockBrandKitForUse: vi.fn(() => Promise.resolve()),
+}));
 
 vi.mock("@/modules/ee/quotas/lib/quotas", () => ({
   getQuotas: vi.fn(),
 }));
 
 vi.mock("@/lingodotdev/server", () => ({
-  getTranslate: async () => (key: string, params?: Record<string, unknown>) => {
-    if (key === "common.duplicate_copy") return "(copy)";
-    if (key === "common.duplicate_copy_number") return `(copy ${String(params?.copyNumber)})`;
-    return key;
-  },
+  getTranslate: () =>
+    Promise.resolve((key: string, params?: Record<string, unknown>) => {
+      if (key === "common.duplicate_copy") return "(copy)";
+      if (key === "common.duplicate_copy_number") return `(copy ${String(params?.copyNumber)})`;
+      return key;
+    }),
 }));
 
 vi.mock("@formbricks/database", () => ({

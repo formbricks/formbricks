@@ -43,8 +43,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(deleteFile).mockResolvedValue({ ok: true, data: undefined });
   vi.mocked(deleteFilesByPrefix).mockResolvedValue({ ok: true, data: undefined });
-  vi.mocked(getFileStream).mockImplementation(
-    async () => ({ ok: true, data: { body: new ReadableStream(), contentType: "image/png" } }) as never
+  vi.mocked(getFileStream).mockImplementation(() =>
+    Promise.resolve({ ok: true, data: { body: new ReadableStream(), contentType: "image/png" } } as never)
   );
   vi.mocked(uploadFileStream).mockResolvedValue({ ok: true, data: undefined } as never);
 });

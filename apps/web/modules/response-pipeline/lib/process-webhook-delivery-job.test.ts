@@ -20,7 +20,7 @@ const {
 } = vi.hoisted(() => ({
   mockFindFirst: vi.fn(),
   mockSurveyFindUnique: vi.fn(),
-  mockVisibilityReady: vi.fn(async () => false),
+  mockVisibilityReady: vi.fn(() => Promise.resolve(false)),
   mockLoggerError: vi.fn(),
   mockLoggerInfo: vi.fn(),
   mockLoggerWarn: vi.fn(),

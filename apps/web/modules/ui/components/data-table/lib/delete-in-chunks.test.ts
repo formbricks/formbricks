@@ -21,9 +21,7 @@ describe("deleteInChunks", () => {
 
   test("on a failure, reports what was deleted, the failure, and starts no later chunk", async () => {
     const refusal = new Error("429");
-    const deleteOne = vi.fn(async (id: string) => {
-      if (id === "e") throw refusal;
-    });
+    const deleteOne = vi.fn((id: string) => (id === "e" ? Promise.reject(refusal) : Promise.resolve()));
 
     const result = await deleteInChunks(["a", "b", "c", "d", "e", "f", "g"], deleteOne, 3);
 

@@ -1,8 +1,8 @@
 description: >-
   Bad Gateway (`code: bad_gateway`) — the chart query could not be run: the analytics engine was
   unreachable, refused it, or it ran longer than the one-minute limit and was stopped. The engine's
-  own error is never returned. Retrying later is safe; a query that timed out needs a narrower date
-  range or grouping.
+  own error is never returned. Also when a query naming a topic field could not load the dataset's
+  topics. Retrying later is safe; a query that timed out needs a narrower date range or grouping.
 headers:
   X-Request-Id:
     required: true
