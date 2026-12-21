@@ -70,14 +70,10 @@ export const FileUploadSummary = ({ elementSummary, survey, locale }: FileUpload
                                 fileName ? t("common.download_file", { fileName }) : t("common.download")
                               }
                               href={fileUrl}
-                              key={fileUrl}
+                              className="absolute top-0 right-0 m-2 flex size-8 items-center justify-center rounded-lg bg-slate-50 hover:bg-white"
                               target="_blank"
                               rel="noopener noreferrer">
-                              <div className="absolute top-0 right-0 m-2">
-                                <div className="flex size-8 items-center justify-center rounded-lg bg-slate-50 hover:bg-white">
-                                  <DownloadIcon className="h-6 text-slate-500" />
-                                </div>
-                              </div>
+                              <DownloadIcon className="h-6 text-slate-500" />
                             </a>
 
                             <div className="flex flex-col items-center justify-center p-2">
