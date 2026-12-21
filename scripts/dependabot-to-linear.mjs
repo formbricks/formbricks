@@ -234,7 +234,15 @@ async function reconcileResolved(linearKey, resolvedAlerts, loadLine, counts, { 
     counts,
     dryRun,
   };
-  for (const group of releaseLineGroups(resolvedAlerts, releaseLine).values()) {
+  const groups = [...releaseLineGroups(resolvedAlerts, releaseLine).values()];
+  // Every alert the line was checked clean for, whatever its package: a backport's other alerts count.
+  ctx.checkedClean = new Set(
+    groups.flatMap(({ alerts, holds }) => {
+      const held = new Set(holds.map(({ alert }) => alert.number));
+      return alerts.filter((number) => !held.has(number));
+    })
+  );
+  for (const group of groups) {
     try {
       await syncBackport(linearKey, group, ctx);
     } catch (err) {
