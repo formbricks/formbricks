@@ -100,6 +100,40 @@ describe("the envelope", () => {
     }
   );
 
+  /** ENG-8347: the distribution the response came through, on both views. */
+  describe("distributionId", () => {
+    const SURVEY_LINK = "clsurveylink000000000000";
+    const NEWSLETTER = "clnewsletter000000000000";
+    const linkSurvey = (over: Partial<TV3ResponseSurveyRow> = {}) =>
+      survey({
+        type: "link",
+        distributions: [{ id: SURVEY_LINK }],
+        ...over,
+      });
+
+    test("carries the stored distribution on both views", () => {
+      const serializer = createV3ResponseSerializer();
+      const stored = row({ distributionId: NEWSLETTER });
+
+      expect(serializer.toListItem(stored, linkSurvey()).distributionId).toBe(NEWSLETTER);
+      expect(serializer.toResource(stored, linkSurvey()).distributionId).toBe(NEWSLETTER);
+    });
+
+    test("a link survey's response with no distribution came through its Survey link", () => {
+      const serializer = createV3ResponseSerializer();
+      const legacy = row({ distributionId: null });
+
+      expect(serializer.toListItem(legacy, linkSurvey()).distributionId).toBe(SURVEY_LINK);
+      expect(serializer.toResource(legacy, linkSurvey()).distributionId).toBe(SURVEY_LINK);
+    });
+
+    test("an app survey's response names no distribution", () => {
+      const appSurvey = survey({ type: "app", distributions: [] });
+
+      expect(listItem(row({ distributionId: null }), appSurvey)).toHaveProperty("distributionId", null);
+    });
+  });
+
   test("a row read without the column still says unknown, never omits the key", () => {
     expect(listItem(row({ notShown: undefined }))).toHaveProperty("notShown", null);
   });
