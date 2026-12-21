@@ -130,7 +130,8 @@ test.describe("Restricted surveys", () => {
         markedName("E2E Seed Survey", VISIBLE_TO_WORKSPACE)
       );
 
-      await row.getByTestId("survey-dropdown-trigger").click();
+      // The first click can land before hydration. Retry opening the menu, then check its contents once.
+      await clickUntilVisible(row.getByTestId("survey-dropdown-trigger"), page.getByRole("menu"));
       await expect(page.getByRole("menuitem", { name: "Collaborate" })).toBeVisible();
       await page.keyboard.press("Escape");
     });
