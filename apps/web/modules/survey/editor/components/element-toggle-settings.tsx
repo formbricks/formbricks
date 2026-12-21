@@ -133,6 +133,7 @@ export const FileUploadSettings = ({
                     onChange={(e) => {
                       const parsedValue = Number.parseInt(e.target.value, 10);
                       if (Number.isNaN(parsedValue)) {
+                        setIsMaxSizeError(false);
                         return;
                       }
 
