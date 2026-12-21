@@ -3,6 +3,7 @@ import { execSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { assertTestDatabaseName } from "./test-database";
 
 /**
  * Vitest globalSetup for the Better Auth integration harness (ENG-1054).
@@ -33,7 +34,11 @@ const CONTAINER = safeEnv(
   "TEST_DB_CONTAINER"
 );
 const SOURCE_DB = safeEnv(process.env.TEST_DB_SOURCE ?? "formbricks", NAME_PATTERN, "TEST_DB_SOURCE");
-const TEST_DB = safeEnv(process.env.TEST_DB_NAME ?? "formbricks_ba_test", NAME_PATTERN, "TEST_DB_NAME");
+// It is dropped and recreated below, so it must also be a test database by name (ENG-3802).
+const TEST_DB = assertTestDatabaseName(
+  safeEnv(process.env.TEST_DB_NAME ?? "formbricks_ba_test", NAME_PATTERN, "TEST_DB_NAME"),
+  "drop and recreate the integration database"
+);
 const REDIS_CONTAINER = safeEnv(
   process.env.TEST_REDIS_CONTAINER ?? "formbricks-valkey-1",
   NAME_PATTERN,
