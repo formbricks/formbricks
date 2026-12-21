@@ -96,7 +96,7 @@ expect_render_failure "the Bitnami Redis chart's Service" --namespace prod \
 # A namespace selector is another way in, so the label is not demanded then.
 helm template qa "${chart_dir}" "${common_args[@]}" --set envoyRedis.networkPolicy.enabled=true \
   --set 'envoyRedis.networkPolicy.ingressNSMatchLabels.kubernetes\.io/metadata\.name=default' \
-  --set envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.pod.labels.formbricks-envoy-redis-client=false \
+  --set-string envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.pod.labels.formbricks-envoy-redis-client=false \
   >/dev/null
 # Helm hands a root `global` to every subchart: one set for another dependency is not a Bitnami leftover.
 helm template qa "${chart_dir}" "${common_args[@]}" --set global.security.allowInsecureImages=true >/dev/null

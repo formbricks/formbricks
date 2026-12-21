@@ -50,11 +50,21 @@ expect_render_failure 'envoyRedis.auth.enabled requires a REDIS_AUTH entry' "${e
 envoy_redis_policy=(--set envoyRedis.networkPolicy.enabled=true)
 expect_render_failure 'admits only pods labelled formbricks-envoy-redis-client' "${envoy_redis_policy[@]}" \
   --set envoy.config.envoyGateway.rateLimit.backend.redis.url=formbricks-envoy-redis-headless:6379 \
-  --set envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.pod.labels.formbricks-envoy-redis-client=false
+  --set-string envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.pod.labels.formbricks-envoy-redis-client=false
 helm template qa "${chart_dir}" "${common_args[@]}" "${envoy_redis_policy[@]}" >"${render_dir}/envoy-redis-policy.yaml"
 grep -q '^kind: NetworkPolicy$' "${render_dir}/envoy-redis-policy.yaml"
 expect_render_failure 'admits only pods labelled formbricks-envoy-redis-client' "${envoy_redis_policy[@]}" \
-  --set envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.pod.labels.formbricks-envoy-redis-client=false
+  --set-string envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.pod.labels.formbricks-envoy-redis-client=false
+# Envoy Gateway reads pod labels as strings: a boolean, which `--set` makes of `true`, would pass a render
+# and fail in the controller. It is refused with or without a policy; `--set-string` reaches the ConfigMap quoted.
+client_label=envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.pod.labels.formbricks-envoy-redis-client
+expect_render_failure 'formbricks-envoy-redis-client must be a string, and is a bool' "${envoy_redis_policy[@]}" \
+  --set "${client_label}=true"
+expect_render_failure 'formbricks-envoy-redis-client must be a string, and is a bool' --set "${client_label}=true"
+helm template qa "${chart_dir}" "${common_args[@]}" "${envoy_redis_policy[@]}" --set-string "${client_label}=true" \
+  >"${render_dir}/envoy-redis-label-string.yaml"
+awk '/^  envoy-gateway.yaml: \|$/{inside=1; next} inside && /^[^ ]/{inside=0} inside' \
+  "${render_dir}/envoy-redis-label-string.yaml" | grep -q 'formbricks-envoy-redis-client: "true"$'
 # With failover the clients go through HAProxy, which the Valkey chart's policy does not select: the chart
 # adds one that admits the same labelled pods, and only with a policy that restricts clients.
 envoy_redis_haproxy_url=(--set envoy.config.envoyGateway.rateLimit.backend.redis.url=formbricks-envoy-redis-haproxy:6379)
@@ -77,7 +87,7 @@ if grep -A3 '^kind: NetworkPolicy$' "${render_dir}/envoy-redis-failover-open.yam
 fi
 expect_render_failure 'admits only pods labelled formbricks-envoy-redis-client' "${envoy_redis_failover[@]}" \
   "${envoy_redis_haproxy_url[@]}" "${envoy_redis_policy[@]}" \
-  --set envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.pod.labels.formbricks-envoy-redis-client=false
+  --set-string envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.pod.labels.formbricks-envoy-redis-client=false
 # The Valkey chart shortens the label for a long name; the guard asks for the label the policy admits.
 long_name="envoy-redis-$(printf 'a%.0s' {1..45})b"
 short_label="${long_name:0:56}-client"
