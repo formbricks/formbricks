@@ -343,8 +343,6 @@ export class ResponseQueue {
       const entriesToSync = entries.filter((entry) => {
         return entry.id === undefined || !getProcessedDbIdsPendingRemoval(this.config.surveyId).has(entry.id);
       });
-      if (entriesToSync.length === 0) return { success: true, syncedCount: 0 };
-
       const processedDbIds = new Set<number>();
 
       const replay = prepareReplay(entriesToSync, this.surveyState, this.pendingDbIds.values());
