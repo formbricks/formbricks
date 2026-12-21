@@ -2,7 +2,12 @@ import "fake-indexeddb/auto";
 import { afterEach, expect, test, vi } from "vitest";
 import { err, ok } from "@formbricks/types/error-handlers";
 import { ApiClient } from "./api-client";
-import { addPendingResponse, getPendingResponsesStrict } from "./offline-storage";
+import {
+  addPendingResponse,
+  getPendingResponsesStrict,
+  getSurveyProgress,
+  saveSurveyProgress,
+} from "./offline-storage";
 import { serializeSurveyState } from "./response-payload";
 import { ResponseQueue, _syncLocks } from "./response-queue";
 import { SurveyState } from "./survey-state";
@@ -144,3 +149,28 @@ test("an aborted write keeps both pages and retries the response id transfer bef
   expect(await getPendingResponsesStrict(surveyId)).toEqual([]);
   expect(live.responseId).toBeNull();
 });
+
+test.each(["old-response", "new-response"])(
+  "replay of an already completed response clears only its own progress (saved %s)",
+  async (responseId) => {
+    const surveyId = `completed-replay-${responseId}`;
+    const { config, live, update } = await setupReplay(surveyId);
+    update.mockResolvedValueOnce(err({ code: "bad_request", message: "already completed", status: 409 }));
+    const progress = {
+      surveyId,
+      blockId: "block-2",
+      history: ["block-1"],
+      responseData: { page: 1 },
+      currentVariables: {},
+      ttc: {},
+      selectedLanguage: "default",
+      surveyStateSnapshot: serializeSurveyState(new SurveyState(surveyId, { responseId })),
+      updatedAt: Date.now(),
+    };
+    await saveSurveyProgress(progress);
+
+    await new ResponseQueue(config, live).syncPersistedResponses();
+    expect(await getPendingResponsesStrict(surveyId)).toEqual([]);
+    expect(await getSurveyProgress(surveyId)).toEqual(responseId === "old-response" ? undefined : progress);
+  }
+);

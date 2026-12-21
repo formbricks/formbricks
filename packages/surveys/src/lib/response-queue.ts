@@ -8,6 +8,7 @@ import {
   type NextReplayPage,
   type PendingResponseEntry,
   addPendingResponse,
+  clearSurveyProgress,
   countPendingResponsesStrict,
   getPendingResponsesStrict,
   removePendingResponseStrict,
@@ -17,6 +18,7 @@ import {
   getTerminalClientErrorCode,
   isQuotaFullResponse,
   isRecaptchaError,
+  isResponseAlreadyCompletedError,
   isTerminalClientError,
 } from "./response-queue-errors";
 import {
@@ -416,6 +418,16 @@ export class ResponseQueue {
     const isTerminal = !result.ok && Boolean(result.error) && isTerminalClientError(result.error);
     if (!result.ok && (entry.id === undefined || !isTerminal)) return "stop";
     if (entry.id === undefined) return "synced";
+
+    // A different tab may have finished this response. The survey can already have
+    // progress for a newer response, so only discard the one the server rejected.
+    const responseId = state.responseId;
+    if (!result.ok && responseId && isResponseAlreadyCompletedError(result.error)) {
+      await clearSurveyProgress(
+        entry.surveyId,
+        (progress) => progress.surveyStateSnapshot?.responseId === responseId
+      );
+    }
 
     const removed = await this.removePendingResponseFromIndexedDB(
       entry.id,

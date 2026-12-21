@@ -462,9 +462,15 @@ describe("Survey offline restore", () => {
     renderSurvey();
 
     await waitFor(() => {
-      expect(offlineStorageMocks.clearSurveyProgress).toHaveBeenCalledWith(baseSurvey.id);
+      expect(offlineStorageMocks.clearSurveyProgress).toHaveBeenCalledWith(
+        baseSurvey.id,
+        expect.any(Function)
+      );
     });
 
+    const [, shouldClear] = offlineStorageMocks.clearSurveyProgress.mock.calls[0];
+    expect(shouldClear(makeProgress())).toBe(false);
+    expect(shouldClear(makeProgress({ blockId: "ending-1" }))).toBe(true);
     expect(apiClientMocks.getResponseIdByDisplayId).not.toHaveBeenCalled();
   });
 });
