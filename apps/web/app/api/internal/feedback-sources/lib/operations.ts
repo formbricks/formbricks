@@ -16,7 +16,7 @@ import {
 import type { TV3Authentication } from "@/app/api/v3/lib/types";
 import { assertCan } from "@/lib/authorization";
 import { assertFeedbackSourceDirectoryAccess } from "@/lib/feedback-source/access";
-import { assertFormbricksSurveySource } from "@/lib/feedback-source/import";
+import { assertFormbricksSurveySource, getFeedbackSourceImportRevision } from "@/lib/feedback-source/import";
 import { resolveFormbricksMappingsInput } from "@/lib/feedback-source/mappings";
 import {
   type TMappingsInput,
@@ -291,6 +291,7 @@ export async function importFeedbackSourceResponsesOperation({
     await assertNewlyAttachedSurveysWorkspaceVisible([survey.id]);
     assertFormbricksSurveySource(feedbackSource);
     const { jobId } = await enqueueFeedbackSourceImportJob({
+      configRevision: getFeedbackSourceImportRevision(feedbackSource, survey.id),
       feedbackSourceId,
       surveyId: survey.id,
       workspaceId: scope.workspaceId,

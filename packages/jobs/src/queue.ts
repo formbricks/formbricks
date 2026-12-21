@@ -306,7 +306,9 @@ export const enqueueFeedbackSourceImportJob = async (
   // BullMQ releases this key on completion or failure. A later run needs a fresh job id because a
   // failed import's checkpoint can outlive the job.
   const job = await enqueueBackgroundJob(JOB_NAMES.feedbackSourceImport, data, {
-    deduplication: { id: `feedback-source-import-${data.feedbackSourceId}-${data.surveyId}` },
+    deduplication: {
+      id: `feedback-source-import-${data.feedbackSourceId}-${data.surveyId}-${data.configRevision}`,
+    },
   });
   return toEnqueuedJob(job);
 };

@@ -153,8 +153,9 @@ describe("@formbricks/jobs queue helpers", () => {
     expect(mockQueueAdd).toHaveBeenCalledWith(JOB_NAMES.responsePipeline, responsePipelineJobData, undefined);
   });
 
-  test("deduplicates pending feedback imports per source and survey while keeping the queue's job id", async () => {
+  test("deduplicates pending feedback imports per source, survey and configuration while keeping the queue's job id", async () => {
     const data = {
+      configRevision: "a".repeat(64),
       feedbackSourceId: "clsrc11111111111111111111",
       surveyId: "clsurv1111111111111111111",
       workspaceId: "clwork1111111111111111111",
@@ -169,7 +170,9 @@ describe("@formbricks/jobs queue helpers", () => {
 
     expect(job.jobId).toBe("42");
     expect(mockQueueAdd).toHaveBeenCalledWith(JOB_NAMES.feedbackSourceImport, data, {
-      deduplication: { id: "feedback-source-import-clsrc11111111111111111111-clsurv1111111111111111111" },
+      deduplication: {
+        id: `feedback-source-import-${data.feedbackSourceId}-${data.surveyId}-${data.configRevision}`,
+      },
     });
   });
 

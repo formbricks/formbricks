@@ -61,7 +61,7 @@ const ZImportProgress = z.object({
 type TImportProgress = z.infer<typeof ZImportProgress>;
 
 /** The scalar ids every log line of an import carries. */
-type TLogIds = TFeedbackSourceImportJobData & { jobId: string };
+type TLogIds = Omit<TFeedbackSourceImportJobData, "configRevision"> & { jobId: string };
 
 const readProgress = async (key: CacheKey, ids: TLogIds): Promise<TImportProgress | null> => {
   const stored = await cache.get<unknown>(key);
@@ -109,9 +109,9 @@ const forgetProgress = async (key: CacheKey, ids: TLogIds): Promise<void> => {
  * retry would change, so the job then completes.
  */
 const loadImportTarget = async (
-  { feedbackSourceId, surveyId, workspaceId }: TFeedbackSourceImportJobData,
   ids: TLogIds
 ): Promise<{ feedbackSource: TFeedbackSourceWithMappings; survey: TSurvey } | null> => {
+  const { feedbackSourceId, surveyId, workspaceId } = ids;
   const [feedbackSource, survey] = await Promise.all([
     getFeedbackSourceWithMappingsById(feedbackSourceId, workspaceId),
     getSurvey(surveyId),
@@ -151,7 +151,7 @@ const loadImportTarget = async (
  * Progress outlives a job whose attempts ran out, until its TTL. The enqueuer must give every import a job
  * id of its own, or a new import of the same survey would continue where the failed one stopped.
  *
- * The job carries ids only. The source and the survey are read here: the survey must be in the job's
+ * The worker reads the current source and survey. The survey must be in the job's
  * workspace and visible to all of it, as the route checks today. The caller's own permission to read the
  * survey's responses is the enqueuer's to check.
  */
@@ -161,7 +161,7 @@ export const processFeedbackSourceImportJob: JobHandler<TFeedbackSourceImportJob
 ) => {
   const startedAt = Date.now();
   const ids = { jobId, feedbackSourceId, surveyId, workspaceId };
-  const target = await loadImportTarget({ feedbackSourceId, surveyId, workspaceId }, ids);
+  const target = await loadImportTarget(ids);
   if (!target) return undefined;
   const { feedbackSource, survey } = target;
 

@@ -100,6 +100,7 @@ const feedbackSource: TFeedbackSourceWithMappings = {
 
 const survey = { id: SURVEY_ID, workspaceId: WORKSPACE_ID, blocks: [] } as unknown as TSurvey;
 const data: TFeedbackSourceImportJobData = {
+  configRevision: "a".repeat(64),
   feedbackSourceId: FEEDBACK_SOURCE_ID,
   surveyId: SURVEY_ID,
   workspaceId: WORKSPACE_ID,

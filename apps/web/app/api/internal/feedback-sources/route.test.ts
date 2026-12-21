@@ -32,6 +32,7 @@ const mocks = vi.hoisted(() => ({
   isUnifyEnabled: vi.fn(),
 }));
 
+vi.unmock("crypto");
 vi.mock("@/lib/authorization", () => ({ assertCan: mocks.assertCan, can: vi.fn() }));
 vi.mock("@/app/api/v3/lib/workspace-context", () => ({ resolveV3WorkspaceContext: mocks.resolveWorkspace }));
 vi.mock("@formbricks/database", () => ({ prisma: { feedbackDirectory: { findUnique: mocks.findDataset } } }));
@@ -115,6 +116,18 @@ const update = (body: unknown, id = SOURCE_ID) =>
   PATCH(send("PATCH", `${base}/${id}`, body), sourceProps(id));
 const remove = (id = SOURCE_ID, options?: TOptions) =>
   DELETE(send("DELETE", `${base}/${id}`, undefined, options), sourceProps(id));
+const importSource = (elementIds: string[]) => ({
+  id: SOURCE_ID,
+  ...scope(),
+  importMode: "completedOnly",
+  formbricksMappings: elementIds.map((elementId, index) => ({
+    id: `mapping-${index}`,
+    surveyId: SURVEY_ID,
+    elementId,
+    hubFieldType: "text",
+    customFieldLabel: null,
+  })),
+});
 const runImport = () =>
   IMPORT(send("POST", `${base}/${SOURCE_ID}/imports`, { surveyId: SURVEY_ID }), sourceProps());
 
@@ -146,7 +159,7 @@ beforeEach(() => {
   });
   mocks.applyRateLimit.mockResolvedValue(undefined);
   mocks.getFeedbackSourceScope.mockResolvedValue(scope());
-  mocks.getFeedbackSourceWithMappingsById.mockResolvedValue({ id: SOURCE_ID, type: "formbricks_survey" });
+  mocks.getFeedbackSourceWithMappingsById.mockResolvedValue(importSource(["q1"]));
   mocks.createFeedbackSourceWithMappings.mockResolvedValue({ id: SOURCE_ID, name: "Onboarding" });
   mocks.updateFeedbackSourceWithMappings.mockResolvedValue({ id: SOURCE_ID, name: "Renamed" });
   mocks.deleteFeedbackSource.mockResolvedValue({ id: SOURCE_ID, name: "Onboarding" });
@@ -463,6 +476,7 @@ describe("POST /api/internal/feedback-sources/{feedbackSourceId}/imports", () =>
     expect(response.status).toBe(202);
     expect((await response.json()).data).toEqual({ jobId: "42" });
     expect(mocks.enqueueImport).toHaveBeenCalledWith({
+      configRevision: expect.stringMatching(/^[0-9a-f]{64}$/),
       feedbackSourceId: SOURCE_ID,
       surveyId: SURVEY_ID,
       workspaceId: WORKSPACE_ID,
@@ -478,6 +492,19 @@ describe("POST /api/internal/feedback-sources/{feedbackSourceId}/imports", () =>
     });
     expect(mocks.assertVisible).toHaveBeenCalledWith([SURVEY_ID]);
     expect(lastAudit()).toMatchObject({ status: "success", newObject: { jobId: "42" } });
+  });
+
+  test("re-imports newly mapped questions but deduplicates equivalent mappings", async () => {
+    const revisionFor = async (elementIds: string[]) => {
+      mocks.getFeedbackSourceWithMappingsById.mockResolvedValue(importSource(elementIds));
+      expect((await runImport()).status).toBe(202);
+      return mocks.enqueueImport.mock.lastCall?.[0].configRevision;
+    };
+
+    const original = await revisionFor(["q1"]);
+    const expanded = await revisionFor(["q1", "q2"]);
+    expect(expanded).not.toBe(original);
+    expect(await revisionFor(["q2", "q1"])).toBe(expanded);
   });
 
   test("refuses a survey in another workspace", async () => {

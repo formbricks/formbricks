@@ -6,6 +6,7 @@ import {
   TFeedbackSourceWithMappings,
 } from "@formbricks/types/feedback-source";
 import { TSurvey } from "@formbricks/types/surveys/types";
+import { hashString } from "../hash-string";
 import { TResponseCursor } from "../response/pagination";
 import { getResponses } from "../response/service";
 import { isRetryableOnLaterImportRun, reconcileFeedbackRecords } from "./reconcile";
@@ -85,6 +86,21 @@ const processBatch = async (
 export type TImportPage = TImportPageOutcome & {
   /** Where the next page starts, or `null` when this page was the last. */
   next: TResponseCursor | null;
+};
+
+/** Re-saving the same mappings can replace their row ids and change their order. */
+export const getFeedbackSourceImportRevision = (
+  source: TFeedbackSourceWithMappings,
+  surveyId: string
+): string => {
+  const mappings = source.formbricksMappings
+    .filter((mapping) => mapping.surveyId === surveyId)
+    .map(({ elementId, hubFieldType, customFieldLabel }) =>
+      JSON.stringify([elementId, hubFieldType, customFieldLabel])
+    )
+    .sort();
+
+  return hashString(JSON.stringify([source.feedbackDirectoryId, source.importMode, mappings]));
 };
 
 /** Only a source fed by Formbricks surveys has past responses to import. */
