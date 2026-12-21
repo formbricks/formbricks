@@ -154,7 +154,7 @@ export const LanguageView = ({
           {/* Default language select — only show when no default is set yet */}
           {workspaceLanguages.length > 0 && !defaultLanguage && (
             <div className="space-y-2">
-              <Label>{t("workspace.surveys.edit.default_language")}</Label>
+              <Label htmlFor="survey-default-language">{t("workspace.surveys.edit.default_language")}</Label>
               <div className="w-56">
                 <Select
                   onValueChange={(code) => {
@@ -171,7 +171,7 @@ export const LanguageView = ({
                       onConfirm: () => handleDefaultLanguageChange(code),
                     });
                   }}>
-                  <SelectTrigger className="w-full text-sm">
+                  <SelectTrigger id="survey-default-language" className="w-full text-sm">
                     <SelectValue placeholder={t("common.select_language")} />
                   </SelectTrigger>
                   <SelectContent>

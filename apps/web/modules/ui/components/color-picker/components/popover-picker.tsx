@@ -18,6 +18,7 @@ export const PopoverPicker = ({ color, onChange, disabled = false }: PopoverPick
       <PopoverTrigger asChild>
         <button
           id="color-picker"
+          aria-disabled={disabled}
           aria-label={t("common.pick_a_color")}
           type="button"
           className="h-6 w-10 shrink-0 cursor-pointer rounded-sm border border-slate-200"
