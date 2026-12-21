@@ -167,7 +167,7 @@ const mockResponses: TSummaryResponse[] = [
     contact: null,
     contactAttributes: {},
     language: "en",
-    ttc: {},
+    ttc: { q1: 30, _total: 30 },
     finished: false,
   },
 ];
@@ -210,6 +210,11 @@ describe("getSurveySummaryMeta", () => {
     expect(meta.quotasCompletedPercentage).toBe(0);
   });
 
+  test("returns no completion time when only partial responses have timing", () => {
+    const meta = getSurveySummaryMeta(mockBaseSurvey, [mockResponses[2]], 1, mockQuotas);
+    expect(meta.ttcAverage).toBe(0);
+  });
+
   test("handles zero display count", () => {
     const meta = getSurveySummaryMeta(mockBaseSurvey, mockResponses, 0, mockQuotas);
     expect(meta.startsPercentage).toBe(0);
@@ -225,7 +230,7 @@ describe("getSurveySummaryMeta", () => {
     expect(meta.ttcAverage).toBe(0);
   });
 
-  test("uses block-level TTC to avoid multiplying by number of elements", () => {
+  test("uses block-level TTC once per block and skips completions without timing", () => {
     const surveyWithOneBlockThreeElements: TSurvey = {
       ...mockBaseSurvey,
       blocks: [
@@ -265,18 +270,14 @@ describe("getSurveySummaryMeta", () => {
 
     const responses: TSummaryResponse[] = [
       {
-        id: "r1",
+        ...mockResponses[0],
         data: { q1: "a", q2: "b", q3: "c" },
-        updatedAt: new Date(),
-        contact: null,
-        contactAttributes: {},
-        language: "en",
         ttc: { q1: 5000, q2: 5000, q3: 4800, _total: 14800 },
-        finished: true,
       },
+      { ...mockResponses[1], ttc: {} },
     ];
 
-    const meta = getSurveySummaryMeta(surveyWithOneBlockThreeElements, responses, 1, mockQuotas);
+    const meta = getSurveySummaryMeta(surveyWithOneBlockThreeElements, responses, 2, mockQuotas);
     expect(meta.ttcAverage).toBe(5000);
   });
 });
