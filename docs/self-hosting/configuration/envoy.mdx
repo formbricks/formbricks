@@ -42,6 +42,22 @@ Rate-limit counters expire within their window, and Envoy lets requests through 
 unlimited until it is back. The store is capped at 192 MB; when it is full it drops the counters used least
 recently and keeps counting.
 
+To keep the counters across a restart, give the pod a volume and have Valkey write to it. A volume alone stays
+empty, because the default configuration writes nothing to disk:
+
+```yaml
+envoyRedis:
+  persistence:
+    enabled: true
+    size: 1Gi
+  # extraConfig replaces the default, so its three lines stay.
+  extraConfig: |-
+    maxmemory 192mb
+    maxmemory-policy allkeys-lru
+    save ""
+    appendonly yes
+```
+
 Without a password, any pod that can reach the Service can read, change and delete the counters, and their keys
 identify the clients being counted. On a cluster you share with other workloads, restrict it to the rate-limit
 pods, which the chart already labels `formbricks-envoy-redis-client: "true"`:
@@ -124,9 +140,11 @@ envoyRedis:
   podDisruptionBudget:
     enabled: true
     maxUnavailable: 1
-  # One Valkey pod per node. `formbricks` is the Helm release name.
+  # One Valkey pod per node, and none on a node that has one: `minDomains` keeps a third pod pending
+  # where only two nodes can take them. `formbricks` is the Helm release name.
   topologySpreadConstraints:
     - maxSkew: 1
+      minDomains: 3
       topologyKey: kubernetes.io/hostname
       whenUnsatisfiable: DoNotSchedule
       labelSelector:
@@ -141,6 +159,7 @@ envoyRedis:
       maxUnavailable: 1
     topologySpreadConstraints:
       - maxSkew: 1
+        minDomains: 3
         topologyKey: kubernetes.io/hostname
         whenUnsatisfiable: DoNotSchedule
         labelSelector:
@@ -152,8 +171,14 @@ envoyRedis:
     podDisruptionBudget:
       enabled: true
       maxUnavailable: 1
+    # Replace a pod before starting its successor, so a rollout cannot leave two on one node.
+    strategy:
+      rollingUpdate:
+        maxSurge: 0
+        maxUnavailable: 1
     topologySpreadConstraints:
       - maxSkew: 1
+        minDomains: 3
         topologyKey: kubernetes.io/hostname
         whenUnsatisfiable: DoNotSchedule
         labelSelector:
@@ -179,8 +204,15 @@ envoyRedis:
 ```
 
 The spread constraints put each of the three Valkey, Sentinel and HAProxy pods on a node of its own, so the
-loss of one node leaves two Sentinels, enough to elect a new master. They need at least three nodes the pods
-can run on; with fewer, the extra pods stay pending. The disruption budgets cover drains only.
+loss of one node leaves two Sentinels, enough to elect a new master. Valkey asks for
+[three Sentinels on machines that fail independently](https://valkey.io/topics/sentinel/).
+`maxSkew: 1` alone does not give that: with two nodes it allows two pods on one of them, and losing that node
+loses the quorum. [`minDomains: 3`](https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/#spread-constraint-definition)
+closes the gap. With fewer than three nodes the pods can run on, each node takes one pod and the rest stay
+pending. It needs Kubernetes 1.30 or later, where the field is stable.
+
+The scheduler applies the constraints when it places a pod and does not move pods afterwards. Valkey and
+Sentinel replace their pods one at a time, each onto the node it left. The disruption budgets cover drains only.
 
 Replication needs a volume per pod, and Sentinel needs a password of its own. The chart refuses to render
 without either, and refuses Sentinel while Envoy points at any Service of the backend other than `-haproxy`,
