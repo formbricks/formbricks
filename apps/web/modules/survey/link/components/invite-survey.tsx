@@ -75,6 +75,7 @@ export const InviteSurvey = ({ inviteToken, ...props }: Readonly<InviteSurveyPro
       survey={opened.survey}
       customCss={opened.customCss}
       inviteToken={inviteToken}
+      distributionId={opened.distributionId}
       inviteEmbeddedData={getSurveyInviteHiddenFields(opened.embeddedData)}
       continuedResponse={opened.continuedResponse}
     />

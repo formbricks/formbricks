@@ -535,6 +535,7 @@ export class ResponseQueue {
           // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty value is sent as null
           pinAuthToken: state.pinAuthToken || null,
           inviteToken: state.inviteToken ?? undefined,
+          distributionId: state.distributionId ?? undefined,
         });
 
         if (!response.ok) {
@@ -555,6 +556,7 @@ export class ResponseQueue {
           // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty value is sent as null
           pinAuthToken: state.pinAuthToken || null,
           inviteToken: state.inviteToken ?? undefined,
+          distributionId: state.distributionId ?? undefined,
           recaptchaToken: this.responseRecaptchaToken ?? undefined,
         });
 

@@ -193,6 +193,7 @@ export const PinScreen = (props: Readonly<PinScreenProps>) => {
       TERMS_URL={TERMS_URL}
       IS_FORMBRICKS_CLOUD={IS_FORMBRICKS_CLOUD}
       pinAuthToken={pinAuthToken}
+      distributionId={distributionId}
       customCss={customCss}
       rendererVersion={rendererVersion}
     />

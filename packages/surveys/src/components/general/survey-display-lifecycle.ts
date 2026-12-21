@@ -63,6 +63,7 @@ export function useSurveyDisplayLifecycle(inputs: TUseSurveyDisplayLifecycleInpu
           ...(userId && { userId }),
           ...(contactId && { contactId }),
           ...(creativeId && { creativeId }),
+          ...(surveyState.distributionId && { distributionId: surveyState.distributionId }),
         });
 
         if (!display.ok) {

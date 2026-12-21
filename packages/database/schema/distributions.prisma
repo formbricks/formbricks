@@ -56,6 +56,9 @@ model Distribution {
   metadata             Json               @default("{}")
   slug                 String?            @unique
   config               Json               @default("{}")
+  responses            Response[]
+  displays             Display[]
+  invites              SurveyInvite[]
 
   @@index([surveyId, createdAt])
   @@index([workspaceId])

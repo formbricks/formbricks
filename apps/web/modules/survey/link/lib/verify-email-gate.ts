@@ -6,6 +6,9 @@ import { verifyTokenForLinkSurvey } from "@/lib/jwt";
 
 export const VERIFIED_EMAIL_RESPONSE_KEY = "verifiedEmail";
 
+/** The Link the response goes through, whose verification the token must name (none on an app survey). */
+type TVerifyEmailLink = { id: string; isSurveyLink: boolean };
+
 /**
  * Server-side enforcement of a link survey's `isVerifyEmailEnabled` setting.
  *
@@ -25,7 +28,8 @@ export const VERIFIED_EMAIL_RESPONSE_KEY = "verifiedEmail";
  */
 export const resolveVerifiedEmailFromResponseMeta = (
   surveyId: string,
-  metaUrl: string | undefined | null
+  metaUrl: string | undefined | null,
+  link?: TVerifyEmailLink
 ): string | null => {
   if (!metaUrl) {
     return null;
@@ -42,9 +46,8 @@ export const resolveVerifiedEmailFromResponseMeta = (
     return null;
   }
 
-  // TODO(ENG-8344): pass the response's distribution, so an email verified on one Link doesn't hold on
-  // another. This still checks the survey only.
-  return verifyTokenForLinkSurvey(token, surveyId);
+  // An email verified on one Link doesn't hold on another.
+  return verifyTokenForLinkSurvey(token, surveyId, link);
 };
 
 /**
@@ -58,14 +61,18 @@ export const resolveVerifiedEmailFromResponseMeta = (
  * never from the request body, so a caller holding a valid token for their own address cannot record
  * someone else's.
  *
+ * `survey` carries the gates of the response's distribution, `link` names it.
+ *
  * @returns an error `Response` when the submission must be rejected, otherwise `null`.
  */
 export const enforceVerifiedEmailGate = ({
   survey,
+  link,
   responseData,
   metaUrl,
 }: {
   survey: TSurvey;
+  link?: TVerifyEmailLink;
   responseData: TResponseData;
   metaUrl: string | undefined | null;
 }): Response | null => {
@@ -73,7 +80,7 @@ export const enforceVerifiedEmailGate = ({
     return null;
   }
 
-  const verifiedEmail = resolveVerifiedEmailFromResponseMeta(survey.id, metaUrl);
+  const verifiedEmail = resolveVerifiedEmailFromResponseMeta(survey.id, metaUrl, link);
   if (!verifiedEmail) {
     return responses.forbiddenResponse("Survey requires email verification", true, {
       surveyId: survey.id,

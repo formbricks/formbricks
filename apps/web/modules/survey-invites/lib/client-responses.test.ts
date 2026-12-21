@@ -54,6 +54,7 @@ const invite = (overrides: Partial<TSurveyInviteForLink> = {}): TSurveyInviteFor
   workspaceId,
   embeddedData: {},
   contactId: null,
+  distributionId: null,
   expiresAt: null,
   openedAt: null,
   startedAt: null,

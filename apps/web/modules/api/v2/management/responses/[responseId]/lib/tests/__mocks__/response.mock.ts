@@ -15,6 +15,7 @@ export const responseInput = {
   ingestFlags: null,
   calBookings: null,
   inviteId: null,
+  distributionId: null,
   notShown: null,
   outcome: null,
   endingId: "i4k59a2m6fk70vwpn2d9b7a7",

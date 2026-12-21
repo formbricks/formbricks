@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { TWithCalBookings } from "./cal-booking";
+import { ZId } from "./common";
 import { ZSurveyQuota } from "./quota";
 import {
   ZResponseContact,
@@ -83,6 +84,14 @@ export type TResponseInput = z.infer<typeof ZResponseInput> & TWithCalBookings;
 export const ZResponseMarkLowQuality = z.literal(true);
 
 /**
+ * The distribution whose link the survey runs on (ADR 0109), sent by the survey with every create and
+ * update. The server only takes it after checking it is an Active distribution of the survey, and refuses
+ * the write otherwise; an invite's response takes the invite's instead. Client routes only, like the flag
+ * above.
+ */
+export const ZResponseDistributionId = ZId.nullish();
+
+/**
  * The survey's create input on the public client routes (`POST /api/v1|v2/client/{workspaceId}/responses`):
  * `ZResponseInput` plus the Mark as low quality flag (ENG-6933) and the not-shown record (ENG-6936). Kept off
  * `ZResponseInput` itself, which the v1 and v2 management APIs also parse, so their contracts stay as they are.
@@ -92,6 +101,7 @@ export const ZClientResponseInput = ZResponseInput.extend({
   markLowQuality: ZResponseMarkLowQuality.optional(),
   notShown: ZResponseNotShownInput.optional(),
   inviteToken: ZSurveyInviteToken.nullish(),
+  distributionId: ZResponseDistributionId,
 });
 
 export type TClientResponseInput = z.infer<typeof ZClientResponseInput> & TWithCalBookings;
@@ -121,6 +131,7 @@ export const ZClientResponseUpdateInput = ZResponseUpdateInput.extend({
   markLowQuality: ZResponseMarkLowQuality.optional(),
   notShown: ZResponseNotShownInput.optional(),
   inviteToken: ZSurveyInviteToken.nullish(),
+  distributionId: ZResponseDistributionId,
 });
 
 export type TClientResponseUpdateInput = z.infer<typeof ZClientResponseUpdateInput> & TWithCalBookings;

@@ -26,6 +26,8 @@ import { hashSurveyInviteToken, isSurveyInviteTokenShape } from "./token";
 export type TSurveyInviteForLink = TSurveyInviteGateInvite & {
   embeddedData: TSurveyInviteEmbeddedData;
   contactId: string | null;
+  /** The Link it belongs to (ADR 0108); none on an invite made before distributions: the Survey link. */
+  distributionId: string | null;
 };
 
 const inviteForLinkSelect = {
@@ -34,6 +36,7 @@ const inviteForLinkSelect = {
   workspaceId: true,
   embeddedData: true,
   contactId: true,
+  distributionId: true,
   expiresAt: true,
   openedAt: true,
   startedAt: true,

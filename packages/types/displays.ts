@@ -30,6 +30,11 @@ export const ZDisplayCreateInput = z.object({
   // A malformed one (another id format, a wrong type) is dropped, never a 400: attribution must not
   // cost a display, whichever SDK sent it.
   creativeId: ZId.optional().catch(undefined),
+  /**
+   * The distribution whose link showed the survey (ADR 0109). Unlike the creative, a malformed one is a 400,
+   * and one that isn't an Active distribution of this survey is refused: it decides whether the link is open.
+   */
+  distributionId: ZId.optional(),
 });
 
 export type TDisplayCreateInput = z.infer<typeof ZDisplayCreateInput>;

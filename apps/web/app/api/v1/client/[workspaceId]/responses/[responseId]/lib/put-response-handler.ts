@@ -16,6 +16,12 @@ import { getSurvey } from "@/lib/survey/service";
 import { resolveClientApiIds } from "@/lib/utils/resolve-client-id";
 import { formatValidationErrorsForV1Api, validateResponseData } from "@/modules/api/lib/validation";
 import { validateOtherOptionLengthForMultipleChoice } from "@/modules/api/v2/lib/element";
+import {
+  checkStoredResponseDistribution,
+  distributionRefusedResponse,
+  getGateLink,
+  withDistributionGates,
+} from "@/modules/distributions/lib/write-distribution";
 import { validateClientFileUploads } from "@/modules/storage/utils";
 import {
   checkSurveyInviteUpdate,
@@ -325,12 +331,28 @@ export const putResponseHandler = async ({
   }
   const { surveyInvite, heldKeys } = inviteCheck;
 
-  // Mirror the POST endpoint: PIN-protected link surveys require a server-verifiable PIN token.
-  // Without this, an unfinished response of a PIN survey could be updated/finalized without the PIN
-  // (CWE-602, ENG-1579).
-  // TODO(ENG-8344): check the PIN of the response's distribution, with the token bound to it. This still
-  // checks the survey's PIN, which is its Survey link's.
-  if (!surveyInvite && survey.pin && !verifyLinkSurveyPinToken(responseUpdateInput.pinAuthToken, survey.id)) {
+  // Every save is checked against the distribution the response was created through (ADR 0109), so pausing
+  // it stops people halfway. The browser may only repeat that distribution, never move the response.
+  const distributionCheck = await checkStoredResponseDistribution({
+    survey,
+    responseId,
+    sentDistributionId: responseUpdateInput.distributionId,
+    viaSurveyInvite: Boolean(surveyInvite),
+  });
+  if (distributionCheck.refused) {
+    return { response: distributionRefusedResponse(survey.id) };
+  }
+  const { distribution } = distributionCheck;
+  const gatedSurvey = withDistributionGates(survey, distribution);
+
+  // Mirror the POST endpoint: PIN-protected link surveys require a server-verifiable PIN token, for the
+  // PIN of the response's distribution. Without this, an unfinished response of a PIN survey could be
+  // updated/finalized without the PIN (CWE-602, ENG-1579).
+  if (
+    !surveyInvite &&
+    gatedSurvey.pin &&
+    !verifyLinkSurveyPinToken(responseUpdateInput.pinAuthToken, survey.id, getGateLink(distribution))
+  ) {
     return {
       response: responses.forbiddenResponse("Survey is protected by a PIN", true, {
         surveyId: survey.id,
@@ -341,7 +363,7 @@ export const putResponseHandler = async ({
   // The update payload carries no `meta`, so there is no token to re-verify here. The address was
   // established authoritatively from the verification token when the response was created, so drop any
   // client-supplied value rather than letting an update overwrite it with an arbitrary address.
-  if (survey.isVerifyEmailEnabled && responseUpdateInput.data) {
+  if ((survey.isVerifyEmailEnabled || gatedSurvey.isVerifyEmailEnabled) && responseUpdateInput.data) {
     delete responseUpdateInput.data[VERIFIED_EMAIL_RESPONSE_KEY];
   }
 

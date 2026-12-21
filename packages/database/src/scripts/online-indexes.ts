@@ -78,6 +78,23 @@ export const ONLINE_INDEXES: readonly OnlineIndex[] = [
     table: "Contact",
     columns: ["directoryId", "created_at", "id"],
   },
+  // Distributions (ENG-8344): the numbers per distribution, and its foreign keys' deletes. Built after the
+  // backfill (20261221100003_backfill_distribution_ids) has filled `distributionId`.
+  {
+    name: "Response_distributionId_created_at_idx",
+    table: "Response",
+    columns: ["distributionId", "created_at"],
+  },
+  {
+    name: "Display_distributionId_created_at_idx",
+    table: "Display",
+    columns: ["distributionId", "created_at"],
+  },
+  {
+    name: "SurveyInvite_distributionId_created_at_id_idx",
+    table: "SurveyInvite",
+    columns: ["distributionId", "created_at", "id"],
+  },
 ];
 
 const quote = (identifier: string): string => `"${identifier.replaceAll('"', '""')}"`;

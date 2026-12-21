@@ -274,6 +274,7 @@ export const renderSurvey = async ({
       IS_FORMBRICKS_CLOUD={IS_FORMBRICKS_CLOUD}
       customCss={customCss}
       creativeId={creativeId}
+      distributionId={distribution?.id}
       rendererVersion={APP_RELEASE_VERSION}
     />
   );

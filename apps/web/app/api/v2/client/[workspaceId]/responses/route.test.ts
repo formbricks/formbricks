@@ -34,6 +34,14 @@ const mocks = vi.hoisted(() => ({
   validateResponseData: vi.fn(),
 }));
 
+// The distribution check reads the database; its behaviour is covered by the client write integration tests
+// (`distribution.integration.test.ts`). Here every write goes through no distribution.
+vi.mock("@/modules/distributions/lib/write-distribution", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/modules/distributions/lib/write-distribution")>()),
+  checkWriteDistribution: vi.fn(() => Promise.resolve({ refused: false, distribution: null })),
+  checkStoredResponseDistribution: vi.fn(() => Promise.resolve({ refused: false, distribution: null })),
+}));
+
 vi.mock("@/app/api/v2/client/[workspaceId]/responses/lib/utils", () => ({
   checkSurveyValidity: mocks.checkSurveyValidity,
 }));
@@ -236,7 +244,7 @@ describe("POST /api/v2/client/[workspaceId]/responses — Embedded Data ingest c
       expect.anything(),
       workspaceId,
       expect.objectContaining({ data: { seats: 12 } }),
-      { viaSurveyInvite: false }
+      { viaSurveyInvite: false, distributionCheck: { refused: false, distribution: null } }
     );
   });
 

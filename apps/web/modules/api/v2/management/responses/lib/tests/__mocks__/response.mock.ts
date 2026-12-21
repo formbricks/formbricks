@@ -20,6 +20,7 @@ export const responseInput = {
   ingestFlags: null,
   calBookings: null,
   inviteId: null,
+  distributionId: null,
   notShown: null,
   outcome: null,
 } satisfies Omit<Response, "id">;
@@ -42,6 +43,7 @@ export const responseInputNotFinished = {
   ingestFlags: null,
   calBookings: null,
   inviteId: null,
+  distributionId: null,
   notShown: null,
   outcome: null,
 } satisfies Omit<Response, "id">;
@@ -63,6 +65,7 @@ export const responseInputWithoutTtc = {
   ingestFlags: null,
   calBookings: null,
   inviteId: null,
+  distributionId: null,
   notShown: null,
   outcome: null,
 } satisfies Omit<Response, "id" | "ttc">;
@@ -85,6 +88,7 @@ export const responseInputWithoutDisplay = {
   ingestFlags: null,
   calBookings: null,
   inviteId: null,
+  distributionId: null,
   notShown: null,
   outcome: null,
 } satisfies Omit<Response, "id">;

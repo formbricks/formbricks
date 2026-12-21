@@ -76,6 +76,7 @@ describe("updateResponseWithQuotaEvaluation", () => {
     variables: { var1: "updated_value" },
     contactAttributes: {},
     singleUseId: null,
+    distributionId: null,
     language: "en",
     displayId: null,
     endingId: null,

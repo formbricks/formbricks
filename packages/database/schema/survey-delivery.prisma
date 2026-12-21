@@ -37,6 +37,10 @@ model SurveyInvite {
   workflow          Workflow?          @relation(fields: [workflowId], references: [id], onDelete: SetNull)
   workflowId        String?
   response          Response?
+  /// The Link the invite belongs to (ADR 0108). Nullable for this release: the previous release's pods
+  /// create invites without one, which count under the survey's Survey link.
+  distribution      Distribution?      @relation(fields: [distributionId], references: [id], onDelete: Cascade)
+  distributionId    String?
 
   @@unique([surveyId, externalReference])
   // `id` breaks ties on `created_at`: one create call writes up to 1,000 rows in one transaction, and
@@ -45,6 +49,7 @@ model SurveyInvite {
   @@index([contactId, createdAt])
   @@index([workflowId])
   @@index([workspaceId])
+  @@index([distributionId, createdAt, id])
 }
 
 /// Records when a survey is shown to a user.
@@ -56,17 +61,22 @@ model SurveyInvite {
 /// @property response - The associated response if one exists
 /// @property creativeId - The creative that opened the survey. No foreign key, so the record survives the creative's deletion.
 model Display {
-  id         String    @id @default(cuid())
-  createdAt  DateTime  @default(now()) @map(name: "created_at")
-  updatedAt  DateTime  @updatedAt @map(name: "updated_at")
-  survey     Survey    @relation(fields: [surveyId], references: [id], onDelete: Cascade)
-  surveyId   String
-  contact    Contact?  @relation(fields: [contactId], references: [id], onDelete: Cascade)
-  contactId  String?
-  response   Response?
-  creativeId String?
+  id             String        @id @default(cuid())
+  createdAt      DateTime      @default(now()) @map(name: "created_at")
+  updatedAt      DateTime      @updatedAt @map(name: "updated_at")
+  survey         Survey        @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  surveyId       String
+  contact        Contact?      @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  contactId      String?
+  response       Response?
+  creativeId     String?
+  /// The distribution whose link showed the survey (ADR 0109): its opens. Cleared when the distribution
+  /// is deleted. Omitted from reads without a `select` (PRISMA_GLOBAL_OMIT).
+  distribution   Distribution? @relation(fields: [distributionId], references: [id], onDelete: SetNull)
+  distributionId String?
 
   @@index([surveyId, createdAt])
+  @@index([distributionId, createdAt])
   @@index([contactId, createdAt])
 }
 

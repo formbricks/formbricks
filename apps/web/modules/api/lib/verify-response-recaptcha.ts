@@ -18,10 +18,10 @@ export const RECAPTCHA_VERIFICATION_ERROR_CODE = "recaptcha_verification_failed"
  * unauthenticated, so a caller could opt out of a survey's spam protection just by posting to the v1
  * URL. Keeping a single implementation is what stops the two versions drifting apart again.
  *
- * @returns an error `Response` when the request must be rejected, otherwise `null`.
+ * On a link survey, `survey` carries the reCAPTCHA setting of the response's distribution
+ * (`withDistributionGates`); app surveys keep their own.
  *
- * TODO(ENG-8344): on a link survey, read the reCAPTCHA setting of the response's distribution. This still
- * reads the survey's, which is its Survey link's.
+ * @returns an error `Response` when the request must be rejected, otherwise `null`.
  */
 export const verifyResponseRecaptcha = async ({
   survey,

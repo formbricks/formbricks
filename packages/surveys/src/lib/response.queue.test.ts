@@ -42,6 +42,7 @@ const getSurveyState: () => SurveyState = () => ({
   singleUseId: "single1",
   pinAuthToken: null,
   inviteToken: null,
+  distributionId: null,
   restoredFromProgress: false,
   shouldCreateResponseFromState: false,
   responseAcc: { finished: false, data: {}, ttc: {}, variables: {} },
@@ -437,6 +438,22 @@ describe("ResponseQueue", () => {
     await queue.sendResponse(responseUpdate);
     expect(apiMock.updateResponse).toHaveBeenCalledWith(
       expect.objectContaining({ responseId: "resp1", inviteToken: "aB3dE5gH7jK9mN1pQ3sT5v" })
+    );
+  });
+
+  test("the distribution rides on the create and on every update (ADR 0109)", async () => {
+    surveyState.distributionId = "link0000000000000000001";
+    apiMock.createResponse.mockResolvedValue({ ok: true, data: { id: "newid" } });
+    await queue.sendResponse(responseUpdate);
+    expect(apiMock.createResponse).toHaveBeenCalledWith(
+      expect.objectContaining({ distributionId: "link0000000000000000001" })
+    );
+
+    surveyState.responseId = "resp1";
+    apiMock.updateResponse.mockResolvedValue({ ok: true, data: { quotaFull: false } });
+    await queue.sendResponse(responseUpdate);
+    expect(apiMock.updateResponse).toHaveBeenCalledWith(
+      expect.objectContaining({ responseId: "resp1", distributionId: "link0000000000000000001" })
     );
   });
 

@@ -1447,6 +1447,7 @@ describe("getResponsesForSummary", () => {
       isFinished: true,
       displayId: "display-1",
       endingId: null,
+      distributionId: null,
     };
 
     vi.mocked(getSurvey).mockResolvedValue(mockSurvey);
@@ -1496,6 +1497,7 @@ describe("getResponsesForSummary", () => {
       isFinished: true,
       displayId: "display-1",
       endingId: null,
+      distributionId: null,
     };
 
     vi.mocked(getSurvey).mockResolvedValue(mockSurvey);
@@ -1540,6 +1542,7 @@ describe("getResponsesForSummary", () => {
       isFinished: true,
       displayId: "display-1",
       endingId: null,
+      distributionId: null,
     };
 
     vi.mocked(getSurvey).mockResolvedValue(mockSurvey);
@@ -1752,6 +1755,7 @@ describe("getResponsesForSummary", () => {
       isFinished: true,
       displayId: "display-1",
       endingId: null,
+      distributionId: null,
     };
 
     vi.mocked(getSurvey).mockResolvedValue(mockSurvey);

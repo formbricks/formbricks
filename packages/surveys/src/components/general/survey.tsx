@@ -73,6 +73,7 @@ export function Survey({
   singleUseResponseId,
   pinAuthToken,
   inviteToken,
+  distributionId,
   continuedResponse,
   isWebEnvironment = true,
   getRecaptchaToken,
@@ -109,6 +110,7 @@ export function Survey({
           contactId,
           pinAuthToken,
           inviteToken,
+          distributionId,
         });
       }
 
@@ -118,6 +120,7 @@ export function Survey({
         contactId,
         pinAuthToken,
         inviteToken,
+        distributionId,
       });
     }
     return null;
@@ -133,6 +136,7 @@ export function Survey({
     contactId,
     pinAuthToken,
     inviteToken,
+    distributionId,
   ]);
 
   // Update the responseQueue to use the stored responseId
@@ -389,6 +393,7 @@ export function Survey({
         ...params,
         pinAuthToken: surveyState?.pinAuthToken,
         inviteToken: surveyState?.inviteToken,
+        distributionId: surveyState?.distributionId,
         singleUseId: surveyState?.singleUseId,
         url: getWebSurveyMeta().url,
       }

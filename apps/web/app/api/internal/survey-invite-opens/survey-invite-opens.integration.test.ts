@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import { SAME_ORIGIN_HEADERS } from "@/app/api/v3/lib/test-utils";
+import { seedDistribution } from "@/integration/distribution-fixture";
 import { resetDb } from "@/integration/reset-db";
 import {
   INVITE_FIXTURE_QUESTIONS,
@@ -45,6 +46,7 @@ type TOpenBody = {
     survey: { id: string; pin: string | null };
     embeddedData: Record<string, unknown>;
     continuedResponse?: Record<string, unknown>;
+    distributionId?: string;
   };
 };
 
@@ -83,6 +85,18 @@ describe("the first open is the call that fetches the survey", () => {
     const opened = await opening;
     expect(opened?.status).toBe(200);
     expect(opened?.body.data.embeddedData).toEqual({ agent: "Lee" });
+  });
+
+  test("returns the invite's Link, which the page sends with its display (ADR 0109)", async () => {
+    const fixture = await seedInviteSurvey();
+    const link = await seedDistribution(fixture);
+    const onLink = await seedInvite(fixture);
+    await prisma.surveyInvite.update({ where: { id: onLink.id }, data: { distributionId: link } });
+    // Made before distributions: the page sends none, and its display counts under the Survey link.
+    const older = await seedInvite(fixture);
+
+    expect((await openInvite(onLink.token)).body.data.distributionId).toBe(link);
+    expect((await openInvite(older.token)).body.data).not.toHaveProperty("distributionId");
   });
 
   test("returns the survey without its PIN, and with a PIN-protected survey no PIN is asked", async () => {
