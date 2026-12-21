@@ -44,20 +44,25 @@ export interface TWorkflowEmailLinkTarget {
 /** Read the same anchors as sanitize-html, keeping source offsets for rendering and preview. */
 const parseEmailLinkTargets = (html: string, mode: "validate" | "render"): TWorkflowEmailLinkTarget[] => {
   const targets: TWorkflowEmailLinkTarget[] = [];
-  const hrefs: TWorkflowEmailLinkTarget[] = [];
+  let anchorHrefs: TWorkflowEmailLinkTarget[] | undefined;
   const parser = new Parser(
     {
+      onopentagname(name) {
+        // htmlparser2 can emit attributes for ignored tags (e.g. a nested form) without opening them.
+        anchorHrefs = name === "a" ? [] : undefined;
+      },
       onattribute(name, value, quote) {
+        if (!anchorHrefs || name !== "href") return;
         // The sanitizer keeps the first occurrence of a duplicate attribute.
-        if (name !== "href" || (mode === "validate" && hrefs.length > 0)) return;
+        if (mode === "validate" && anchorHrefs.length > 0) return;
         // endIndex is just past the attribute, including its closing quote when present.
         const end = parser.endIndex - (quote ? 1 : 0);
-        hrefs.push({ start: end - value.length, end, value });
+        anchorHrefs.push({ start: end - value.length, end, value });
       },
-      onopentag(name) {
+      onopentag() {
         // Wait for the complete opening tag so an unfinished anchor contributes no target.
-        if (name === "a") targets.push(...hrefs);
-        hrefs.length = 0;
+        if (anchorHrefs) targets.push(...anchorHrefs);
+        anchorHrefs = undefined;
       },
     },
     // Recall tokens are replaced in the original HTML, before the sanitizer decodes entities.

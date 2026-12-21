@@ -327,8 +327,13 @@ describe("processWorkflowRunJob — send_email Follow-Ups render parity (integra
     vi.clearAllMocks();
   });
 
-  test("a saved Response completed workflow cannot send a link chosen by a respondent", async () => {
-    const body = `<p><a title="x"href="#recall:${NAME_ELEMENT_ID}/fallback:#">Open</a></p>`;
+  test.each([
+    ["adjacent attributes", `<p><a title="x"href="#recall:${NAME_ELEMENT_ID}/fallback:#">Open</a></p>`],
+    [
+      "an ignored nested form",
+      `<form><form href="https://example.com"><a href="#recall:${NAME_ELEMENT_ID}/fallback:#">Open</a></form>`,
+    ],
+  ])("Response completed rejects respondent-chosen links with %s", async (_, body) => {
     mockWorkflowRunFindFirst.mockResolvedValue(makeRun(makeDefinition({ body })));
     mockGetResponse.mockResolvedValue({
       ...response,
