@@ -90,7 +90,10 @@ pods pick up the old volume claims if you kept them. Three things to know first:
 - With replication, Helm keeps the Valkey claims, `valkey-data-formbricks-envoy-redis-<n>`, for you to delete.
   Without it, the one claim, `formbricks-envoy-redis`, belongs to the release and the rollback deletes it.
 
-Run the check from [After](#after) again once the rollback is done. For the rest of a rollback see
+Once the rollback is done, wait for the Redis pods. Their StatefulSet has another name than the Valkey one:
+`kubectl rollout status -n "$ns" statefulset/formbricks-envoy-redis-node` on the old default, or
+`statefulset/formbricks-envoy-redis-master` without Sentinel. Then send the requests from [After](#after) again
+until Envoy answers 429. For the rest of a rollback see
 [If something goes wrong](/self-hosting/upgrade/kubernetes#recovery).
 
 ## A controller outside the release
