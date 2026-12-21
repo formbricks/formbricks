@@ -95,7 +95,7 @@ const validatePin = (pin = "1234") => validatePinWith(pin);
 
 const singleUse = (isEncrypted = false) => ({ singleUse: { enabled: true, isEncrypted } });
 const answeredWith = (finished: boolean) =>
-  vi.mocked(getResponseBySingleUseId).mockReturnValue(async () => ({ id: "r1", finished }));
+  vi.mocked(getResponseBySingleUseId).mockReturnValue(() => Promise.resolve({ id: "r1", finished }));
 
 const notOpen = [
   ["a draft survey", { status: "draft" }],
@@ -147,7 +147,7 @@ beforeEach(() => {
   } as never);
   vi.mocked(getLinkSurveyCustomCss).mockResolvedValue(undefined);
   vi.mocked(createLinkSurveyPinToken).mockReturnValue("pin-token");
-  vi.mocked(getResponseBySingleUseId).mockReturnValue(async () => null);
+  vi.mocked(getResponseBySingleUseId).mockReturnValue(() => Promise.resolve(null));
   mockSurvey();
 });
 

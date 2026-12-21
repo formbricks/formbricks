@@ -28,6 +28,8 @@ vi.mock("@/lib/organization/service", () => ({
 vi.mock("@/modules/ee/audit-logs/lib/handler", () => ({
   queueAuditEventWithoutRequest: () => Promise.resolve(),
 }));
+// Topic labels come from Hub behind the Topic labeling entitlement; these queries name no topic field.
+vi.mock("./dataset-topics", () => ({ getDatasetTopics: vi.fn() }));
 vi.mock("../api/lib/cube-config", () => ({
   getCubeApiConfig: () => ({ apiUrl: "https://cube.example.com", token: "fixture", requestId: "request" }),
 }));

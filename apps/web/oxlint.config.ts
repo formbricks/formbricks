@@ -289,6 +289,15 @@ export default defineConfig(
             rules: { "typescript/require-await": "error" },
           },
           {
+            // Enforce require-await in module tests (ENG-8006). workspaces and survey/formbricks-file remain.
+            files: ["**/*.test.{ts,tsx}", "**/__tests__/**", "**/__mocks__/**"].map(
+              (pattern) =>
+                `modules/{organization,response-pipeline,settings,setup,show-conditions,storage,survey,survey-invites,traefik-auth,ui}/${pattern}`
+            ),
+            excludeFiles: ["modules/survey/formbricks-file/**"],
+            rules: { "typescript/require-await": "error" },
+          },
+          {
             // A shadowed name makes a closure read a different variable than it appears to (ENG-7868).
             // Tests still have a backlog (ENG-7869), so they keep the "off" set for apps/web above. The
             // Playwright specs are in ignorePatterns above anyway.
@@ -306,9 +315,10 @@ export default defineConfig(
             rules: { "vitest/no-conditional-expect": "error" },
           },
           {
-            // Tests in selected modules (ENG-7986, ENG-7988, ENG-7989, ENG-7992).
+            // Tests in selected modules (ENG-7986, ENG-7987, ENG-7988, ENG-7989, ENG-7992).
             files: TEST_FILES.flatMap((pattern) => [
               `modules/{account,ai,analysis,api,auth,billing,brand-kits,core,custom-css,deletion-cleanup,email,embedded-data,entitlements,envoy-auth,gateway-auth,hub,integrations,mcp,organization,response-pipeline,settings,setup,show-conditions,storage,survey,survey-invites,traefik-auth,ui,workspaces}/${pattern}`,
+              `modules/ee/{ai-translation,analysis,audit-logs,auth,billing,contacts,creatives}/${pattern}`,
               `modules/ee/{dashboard-access,data-retention,feedback-directory,license-check,mailing,member-attributes,quotas,role-management,sso,teams,two-factor-auth,unify-feedback,whitelabel,workflows}/${pattern}`,
             ]),
             excludeFiles: ["modules/api/v2/{organizations,roles}/**"],

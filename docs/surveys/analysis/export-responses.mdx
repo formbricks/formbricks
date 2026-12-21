@@ -17,7 +17,7 @@ There are two kinds of export:
 | Files | A CSV file, or an Excel file with one sheet named `Response Data` | An Excel workbook with several sheets, or a zip of CSV files and an SPSS syntax file |
 | Low quality responses | Included by default | Left out by default |
 
-The Standard export is the file Formbricks has always produced, with one change: the Excel sheet is now named `Response Data` instead of `Sheet1`. A pipeline that reads the Excel file by sheet name must use the new name, and one that reads the first sheet or a CSV file is not affected. It is plain UTF-8 text without a byte-order mark and with `\n` line breaks. A question a respondent was [not shown](/surveys/analysis/reading-results#questions-a-respondent-was-not-shown) is an empty cell, exactly like an unanswered one.
+The Standard export is the file Formbricks has always produced, with two changes to the Excel file: the sheet is now named `Response Data` instead of `Sheet1`, and the file is written as it is built, so line breaks inside a cell are stored as `\n` and characters Excel cannot hold are removed. A pipeline that reads the Excel file by sheet name must use the new name, and one that reads the first sheet or a CSV file is not affected. It is plain UTF-8 text without a byte-order mark and with `\n` line breaks. A question a respondent was [not shown](/surveys/analysis/reading-results#questions-a-respondent-was-not-shown) is an empty cell, exactly like an unanswered one.
 
 <Note>
   Anyone who can read a survey can export it, including read-only seats.
@@ -58,7 +58,7 @@ The Standard export is the file Formbricks has always produced, with one change:
 </Steps>
 
 <Note>
-  The export runs in the app and streams the file as it is built. You can move anywhere in the app while it runs, the survey editor included. If you reload or close the tab, the browser asks you to confirm first, and the export stops if you do. Only one export runs at a time in your browser, and an Excel file is built by one export at a time on the server, so a second Excel export waits its turn.
+  The export runs in the app and streams the file as it is built. You can move anywhere in the app while it runs, the survey editor included. If you reload or close the tab, the browser asks you to confirm first, and the export stops if you do. Only one export runs at a time in your browser, and an Analysis Excel workbook is built by one export at a time on the server, so a second one waits its turn. The Standard export streams in both formats and does not wait.
 </Note>
 
 ### Attachments
@@ -67,8 +67,8 @@ If the survey has a file upload question, the modal also has an **Attachments** 
 
 ### Excel cells
 
-- An Excel cell holds at most 32,767 characters, so a longer answer is cut to fit. In the Standard export the cut text ends in `...[truncated]`. CSV files have no such limit.
-- Text answers are written to Excel as text, not interpreted. In an Analysis export, line breaks are unified and control characters that Excel can't store are removed. Numbers, such as an NPS score in an Analysis export, stay numbers. A text answer that starts with `=`, `+`, `-` or `@` is not run as a formula.
+- An Excel cell holds at most 32,767 characters, so a longer answer is cut to fit. The cut text ends in `...[truncated]`. CSV files have no such limit.
+- Text answers are written to Excel as text, not interpreted. Line breaks are unified and control characters that Excel can't store are removed. Numbers, such as an NPS score in an Analysis export, stay numbers. A text answer that starts with `=`, `+`, `-` or `@` is not run as a formula.
 
 ## Files in an Analysis export
 
@@ -86,7 +86,7 @@ The datamap and the unmapped values list are only in the file when you tick them
 
 ### Size limit for Excel
 
-An Analysis export as Excel is built whole in memory, so there is a limit: **1,000,000 cells**, counted over the data sheets. A cell is one position in the sheet, so the count is the number of columns times the number of responses plus the header row, blank cells included. **Text and code** has two data sheets and doubles the count. The Standard export as Excel has no such limit.
+An Analysis export as Excel is built whole in memory, so there is a limit: **1,000,000 cells**, counted over the data sheets. A cell is one position in the sheet, so the count is the number of columns times the number of responses plus the header row, blank cells included. **Text and code** has two data sheets and doubles the count. The Standard export as Excel has no such limit, only Excel's own: a sheet holds at most 1,048,576 rows and 16,384 columns. Past that, export as CSV.
 
 As a guide, with **Text only** or **Code only**:
 

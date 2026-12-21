@@ -30,7 +30,7 @@ const laneWith = (maxCallChars: number, maxTotalChars = 1_000_000): TImportPlanL
 });
 
 const plan = (maxCallChars: number, maxTotalChars?: number) => {
-  const generate = vi.fn(async (_request: unknown) => ({ object: { answer: "yes" } }));
+  const generate = vi.fn((_request: unknown) => Promise.resolve({ object: { answer: "yes" } }));
   const run = runImportPlan({
     lane: laneWith(maxCallChars, maxTotalChars),
     refs: ["Q1"],
@@ -94,7 +94,7 @@ describe("runImportPlan: a silent answer", () => {
 
   const run = (lane: TImportPlanLane<never, TPlan>, refs: string[], answer: (call: number) => string) => {
     let calls = 0;
-    const generate = vi.fn(async () => ({ object: { answer: answer(calls++) } }));
+    const generate = vi.fn(() => Promise.resolve({ object: { answer: answer(calls++) } }));
     return {
       generate,
       result: runImportPlan({
@@ -190,10 +190,10 @@ describe("runImportPlan: hitOutputLimit", () => {
 
   test("is not set by a chunk too long once whose halves answered: one long-winded answer, not a large file", async () => {
     let calls = 0;
-    const result = await runWith(async () => {
+    const result = await runWith(() => {
       calls += 1;
-      if (calls === 1) throw tooLong();
-      return { object: { answer: "yes" } };
+      if (calls === 1) return Promise.reject(tooLong());
+      return Promise.resolve({ object: { answer: "yes" } });
     });
 
     expect(calls).toBe(3);
@@ -201,9 +201,7 @@ describe("runImportPlan: hitOutputLimit", () => {
   });
 
   test("is set when the halves are too long as well", async () => {
-    const result = await runWith(async () => {
-      throw tooLong();
-    });
+    const result = await runWith(() => Promise.reject(tooLong()));
 
     expect(result.hitOutputLimit).toBe(true);
   });
