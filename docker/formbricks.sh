@@ -702,7 +702,7 @@ set_compose_secret() {
   local scalar
   local sed_scalar
 
-  scalar=$(serialize_dotenv_value "$3")
+  scalar=$(serialize_dotenv_value "$3") || return 1
   sed_scalar=${scalar//\\/\\\\}
   sed_scalar=${sed_scalar//&/\\&}
   sed_scalar=${sed_scalar//|/\\|}
