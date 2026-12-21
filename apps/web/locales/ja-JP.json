@@ -2454,7 +2454,6 @@
         "filter_embedded_field_label": "{field} · 埋め込みデータ",
         "filter_limit_reached": "1つのダッシュボードに設定できるフィルターは最大{max}個です",
         "filter_no_sentiment_yet": "このダッシュボードのグラフにセンチメントはありません",
-        "filter_no_value": "(値なし)",
         "filter_no_value_language": "デフォルト",
         "filter_no_values_in_view": "このフィルターまたは日付では該当なし",
         "filter_no_values_yet": "このダッシュボードのグラフには、まだ値がありません",

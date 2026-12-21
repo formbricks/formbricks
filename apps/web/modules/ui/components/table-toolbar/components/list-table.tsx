@@ -1,7 +1,7 @@
 "use client";
 
 import { type Row, type Table as TTable, flexRender } from "@tanstack/react-table";
-import { type CSSProperties, Fragment, type ReactNode } from "react";
+import { type CSSProperties, Fragment, type ReactNode, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
 import { Button } from "@/modules/ui/components/button";
@@ -9,6 +9,7 @@ import { TruncationTooltip } from "@/modules/ui/components/info-tooltip";
 import { Skeleton } from "@/modules/ui/components/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/modules/ui/components/table";
 import { TableNoMatch } from "./table-no-match";
+import { type VirtualRowProps, VirtualTableRows } from "./virtual-table-rows";
 
 const SKELETON_ROWS = 6;
 /** Columns that hold a control (checkbox, row menu) rather than text: tight padding, never clipped. */
@@ -46,6 +47,7 @@ export const ListTable = <TData,>({
   isFetchingNextPage,
   onLoadMore,
   isExpanded,
+  shouldVirtualizeRows = false,
   emptyContent,
   testId,
   minWidth,
@@ -64,6 +66,8 @@ export const ListTable = <TData,>({
   isFetchingNextPage?: boolean;
   onLoadMore?: () => void;
   isExpanded?: boolean;
+  /** Window single-row records inside the surrounding page's vertical scroller. */
+  shouldVirtualizeRows?: boolean;
   /** Shown instead of the no-match state when nothing is filtered and the table is empty. */
   emptyContent?: ReactNode;
   testId?: string;
@@ -84,6 +88,8 @@ export const ListTable = <TData,>({
   // The React Compiler must not cache what this reads from `table`: TanStack Table mutates one object
   // that keeps its identity, so a cached read keeps the first render's column sizes.
   "use no memo";
+  const containerRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLTableSectionElement>(null);
   const isEmbedded = variant === "embedded";
   const { t } = useTranslation();
   const visibleColumns = table.getVisibleLeafColumns();
@@ -169,7 +175,7 @@ export const ListTable = <TData,>({
       }
       return <TableNoMatch colSpan={columnCount} hasFilters={hasFilters} onClearFilters={onClearFilters} />;
     }
-    return rows.map((row) => {
+    const renderRow = (row: Row<TData>, virtualProps?: VirtualRowProps) => {
       const clickable = Boolean(onRowClick) && (isRowClickable?.(row) ?? true);
       const addon = renderRowAddon?.(row);
       const isFromControl = (target: HTMLElement, rowElement: HTMLElement) =>
@@ -181,6 +187,7 @@ export const ListTable = <TData,>({
       return (
         <Fragment key={row.id}>
           <TableRow
+            {...virtualProps}
             data-state={row.getIsSelected() ? "selected" : undefined}
             className={cn(
               "group",
@@ -229,17 +236,34 @@ export const ListTable = <TData,>({
           )}
         </Fragment>
       );
-    });
+    };
+
+    if (!shouldVirtualizeRows) return rows.map((row) => renderRow(row));
+    return (
+      <VirtualTableRows
+        key={isExpanded ? "expanded" : "collapsed"}
+        rows={rows}
+        renderRow={(index, props) => renderRow(rows[index], props)}
+        containerRef={containerRef}
+        bodyRef={bodyRef}
+        estimatedHeight={isExpanded ? 80 : 49}
+      />
+    );
   };
 
   return (
-    <div className="space-y-4" data-testid={testId}>
+    <div ref={containerRef} className="space-y-4" data-testid={testId}>
       <div
         className={cn(
           "w-full overflow-x-auto bg-white",
           isEmbedded ? "border-t border-slate-200" : "rounded-xl border border-slate-200"
         )}>
-        <Table className="w-full table-fixed" style={tableStyle()}>
+        <Table
+          // Focus can return to the table when deleting the last response leaves no row.
+          tabIndex={shouldVirtualizeRows ? -1 : undefined}
+          aria-rowcount={shouldVirtualizeRows && !isLoading ? rows.length + 1 : undefined}
+          className="w-full table-fixed"
+          style={tableStyle()}>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
               <TableRow
@@ -284,7 +308,9 @@ export const ListTable = <TData,>({
               </TableRow>
             ))}
           </TableHeader>
-          <TableBody className="[&_tr:last-child]:border-0">{renderBody()}</TableBody>
+          <TableBody ref={bodyRef} className="[&_tr:last-child]:border-0">
+            {renderBody()}
+          </TableBody>
         </Table>
         {canScrollSideways && !isLoading && rows.length === 0 && (
           <div className="sticky left-0 border-t border-slate-200">{emptyState()}</div>

@@ -22,7 +22,9 @@ vi.mock("@/lib/authzed/scope-readiness", () => ({ isSurveyVisibilityReady: vi.fn
 vi.mock("@/lib/survey/service", () => ({ getSurvey: vi.fn() }));
 vi.mock("@/app/api/v1/management/lib/workspace-resolver", () => ({ resolveBodyIds: vi.fn() }));
 vi.mock("@/app/lib/pipelines", () => ({ sendToPipeline: vi.fn() }));
-vi.mock("@/lib/workspace/service", () => ({ getWorkspaceLegacyStoragePrefixes: vi.fn(async () => []) }));
+vi.mock("@/lib/workspace/service", () => ({
+  getWorkspaceLegacyStoragePrefixes: vi.fn(() => Promise.resolve([])),
+}));
 vi.mock("@/modules/storage/utils", () => ({
   resolveStorageUrlsInObject: vi.fn(<T>(value: T) => value),
   validateClientFileUploads: vi.fn(() => true),
@@ -73,8 +75,8 @@ const get = (query = "") => {
 const actAsKey = (surveyAllowed: boolean) =>
   vi
     .mocked(can)
-    .mockImplementation(async (_actor, _action, resource) =>
-      resource.type === "survey" ? surveyAllowed : true
+    .mockImplementation((_actor, _action, resource) =>
+      Promise.resolve(resource.type === "survey" ? surveyAllowed : true)
     );
 
 beforeEach(() => {
@@ -84,11 +86,13 @@ beforeEach(() => {
   vi.mocked(getResponses).mockResolvedValue([]);
   vi.mocked(getQuestionCodesBySurveyId).mockResolvedValue(new Map());
   vi.mocked(createResponseWithQuotaEvaluation).mockResolvedValue(created);
-  vi.mocked(resolveBodyIds).mockImplementation(async (body) => ({
-    ok: true,
-    body: { ...body, workspaceId },
-    alreadyAuthorized: false,
-  }));
+  vi.mocked(resolveBodyIds).mockImplementation((body) =>
+    Promise.resolve({
+      ok: true,
+      body: { ...body, workspaceId },
+      alreadyAuthorized: false,
+    })
+  );
 });
 
 describe("POST /api/v1/management/responses survey visibility", () => {

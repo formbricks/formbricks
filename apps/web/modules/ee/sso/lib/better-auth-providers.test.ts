@@ -618,15 +618,18 @@ describe("better-auth SSO providers", () => {
 
         vi.stubGlobal(
           "fetch",
-          vi.fn(async () => ({
-            ok: true,
-            json: async () => ({
-              sub: "graph-sub",
-              email: "user@corp.test",
-              email_verified: false,
-              xms_edov: false,
-            }),
-          }))
+          vi.fn(() =>
+            Promise.resolve({
+              ok: true,
+              json: () =>
+                Promise.resolve({
+                  sub: "graph-sub",
+                  email: "user@corp.test",
+                  email_verified: false,
+                  xms_edov: false,
+                }),
+            })
+          )
         );
 
         const profile = (await azure.getUserInfo({ accessToken: "t" })) as Record<string, unknown>;
@@ -760,12 +763,7 @@ describe("Azure identity comes from Graph, not an unverified id_token (#9017 rev
     "tenant %s: a forged id_token is never accepted as the identity",
     async (tenant) => {
       // Graph is unreachable, so the ONLY way to produce a profile is the unverified shortcut.
-      vi.stubGlobal(
-        "fetch",
-        vi.fn(async () => {
-          throw new Error("graph unreachable");
-        })
-      );
+      vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("graph unreachable")));
 
       const provider = await initializedAzureProvider(tenant);
       const result = await provider?.getUserInfo?.({
@@ -778,10 +776,12 @@ describe("Azure identity comes from Graph, not an unverified id_token (#9017 rev
   );
 
   test("the identity is the Graph response, and Graph is actually called", async () => {
-    const graph = vi.fn(async () => ({
-      ok: true,
-      json: async () => ({ sub: "graph-subject", email: "real@corp.test", name: "Real User" }),
-    }));
+    const graph = vi.fn(() =>
+      Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({ sub: "graph-subject", email: "real@corp.test", name: "Real User" }),
+      })
+    );
     vi.stubGlobal("fetch", graph);
 
     const provider = await initializedAzureProvider("common");
@@ -803,7 +803,7 @@ describe("Azure identity comes from Graph, not an unverified id_token (#9017 rev
   test("a Graph error fails the sign-in closed rather than falling back to the token", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => ({ ok: false, status: 401, json: async () => ({}) }))
+      vi.fn(() => Promise.resolve({ ok: false, status: 401, json: () => Promise.resolve({}) }))
     );
 
     const provider = await initializedAzureProvider("common");
@@ -888,22 +888,19 @@ describe("OIDC identity comes from Graph when pointed at Microsoft (#9023 review
   });
 
   test("a forged id_token is never accepted as the identity", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => {
-        throw new Error("graph unreachable");
-      })
-    );
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("graph unreachable")));
 
     const provider = await initializedProvider("openid", oidcAtMicrosoft);
     expect(await provider?.getUserInfo?.({ accessToken: "t", idToken: forgedIdToken })).toBeNull();
   });
 
   test("the identity is the Graph response, and Graph is actually called", async () => {
-    const graph = vi.fn(async () => ({
-      ok: true,
-      json: async () => ({ sub: "graph-subject", email: "real@corp.test", name: "Real User" }),
-    }));
+    const graph = vi.fn(() =>
+      Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({ sub: "graph-subject", email: "real@corp.test", name: "Real User" }),
+      })
+    );
     vi.stubGlobal("fetch", graph);
 
     const provider = await initializedProvider("openid", oidcAtMicrosoft);
@@ -1024,12 +1021,7 @@ describe("SSO provider config cannot fail Better Auth's init (ENG-2779)", () => 
   };
 
   beforeEach(() => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => {
-        throw new Error("discovery unreachable");
-      })
-    );
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("discovery unreachable")));
   });
 
   afterEach(() => {

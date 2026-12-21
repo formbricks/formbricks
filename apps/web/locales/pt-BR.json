@@ -2454,7 +2454,6 @@
         "filter_embedded_field_label": "{field} · Dados incorporados",
         "filter_limit_reached": "Um painel comporta até {max} filtros",
         "filter_no_sentiment_yet": "Nenhum sentimento nos gráficos deste painel",
-        "filter_no_value": "(Sem valor)",
         "filter_no_value_language": "Padrão",
         "filter_no_values_in_view": "Nenhum para estes filtros ou datas",
         "filter_no_values_yet": "Ainda não há valores nos gráficos deste painel",

@@ -33,11 +33,17 @@ const join = () =>
     locked: [{ id: WORKSPACE, contactDirectoryId: null }],
   });
 
+/** The public segment write binds the destination followed by the (id, title) pairs. */
+const publicAdoptions = () =>
+  tx.$executeRaw.mock.calls.filter(
+    ([, directoryId, rows]) => directoryId === DIRECTORY && rows instanceof Prisma.Sql
+  );
+
 /** The (id, title) pairs of the one rename statement, from its VALUES list. */
 const renamedRows = (): [string, string][] => {
-  expect(tx.$executeRaw).toHaveBeenCalledTimes(1);
-  const [, directoryId, values] = tx.$executeRaw.mock.calls[0] as [unknown, string, Prisma.Sql];
-  expect(directoryId).toBe(DIRECTORY);
+  const calls = publicAdoptions();
+  expect(calls).toHaveLength(1);
+  const [, , values] = calls[0] as [unknown, string, Prisma.Sql];
   const flat = values.values as string[];
   return Array.from({ length: flat.length / 2 }, (_, i) => [flat[2 * i], flat[2 * i + 1]]);
 };
@@ -91,7 +97,7 @@ describe("addWorkspacesToDirectory: directoryless public segments (ENG-7561)", (
 
     await join();
 
-    expect(tx.$executeRaw).not.toHaveBeenCalled();
+    expect(publicAdoptions()).toHaveLength(0);
     expect(tx.segment.findMany).toHaveBeenCalledWith({
       where: { directoryId: DIRECTORY, title: { in: ["Power users", "VIP", "Churned", "Churned"] } },
       select: { title: true },

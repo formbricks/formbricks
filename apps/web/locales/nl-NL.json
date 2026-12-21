@@ -2454,7 +2454,6 @@
         "filter_embedded_field_label": "{field} · Ingesloten gegevens",
         "filter_limit_reached": "Een dashboard kan maximaal {max} filters bevatten",
         "filter_no_sentiment_yet": "Geen sentiment in de grafieken van dit dashboard",
-        "filter_no_value": "(Geen waarde)",
         "filter_no_value_language": "Standaard",
         "filter_no_values_in_view": "Geen voor deze filters of datums",
         "filter_no_values_yet": "Nog geen waarden in de grafieken van dit dashboard",

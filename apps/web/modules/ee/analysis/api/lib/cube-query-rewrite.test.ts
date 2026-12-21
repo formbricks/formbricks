@@ -78,7 +78,9 @@ describe("cube queryRewrite", () => {
     delete process.env.CUBEJS_API_SECRET;
     delete require.cache[cubeConfigPath];
 
-    expect(() => require(cubeConfigPath)).toThrow(/CUBEJS_API_SECRET is required to run Cube/);
+    expect(() => {
+      require(cubeConfigPath);
+    }).toThrow(/CUBEJS_API_SECRET is required to run Cube/);
 
     process.env.CUBEJS_API_SECRET = originalSecret || "cube-secret";
     delete require.cache[cubeConfigPath];
