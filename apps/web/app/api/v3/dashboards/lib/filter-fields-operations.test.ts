@@ -61,7 +61,9 @@ const rowWith = (datasetIds: string[]) => ({
 });
 
 const list = () => listV3DashboardFilterFields({ dashboardId: DASHBOARD_ID, ...context });
-const bodyOf = async (response: Response) => (await response.json()) as { data: { fields: unknown[] } };
+const bodyOf = async (response: Response) =>
+  (await response.json()) as { data: { fields: unknown[]; topicFields: unknown[] } };
+const ACTIVE_TOPICS = { status: "active", labels: { topics: ["Billing"], subtopics: [] } } as const;
 
 describe("listV3DashboardFilterFields", () => {
   beforeEach(() => {
@@ -76,6 +78,7 @@ describe("listV3DashboardFilterFields", () => {
       .mockReset()
       .mockImplementation(({ datasetId }) =>
         Promise.resolve({
+          topics: { status: "inactive" },
           embeddedFields:
             datasetId === DS_A ? [fieldOf("Tier"), fieldOf("Plan")] : [fieldOf("Plan"), fieldOf("Region")],
         })
@@ -94,11 +97,10 @@ describe("listV3DashboardFilterFields", () => {
       { ...fieldOf("Tier"), label: "Tier", type: "string" },
     ]);
     expect(getDatasetChartFields).toHaveBeenCalledTimes(2);
-    expect(getDatasetChartFields).toHaveBeenCalledWith({
-      datasetId: DS_A,
-      ...ACCESS,
-      actor: { type: "user", id: "user_1" },
-    });
+    expect(getDatasetChartFields).toHaveBeenCalledWith(
+      { datasetId: DS_A, ...ACCESS, actor: { type: "user", id: "user_1" } },
+      { withTopics: true }
+    );
   });
 
   test("leaves out a dataset the caller cannot read through the dashboard, without naming its keys", async () => {
@@ -127,6 +129,45 @@ describe("listV3DashboardFilterFields", () => {
     expect(fields).toContainEqual({ ...fieldOf("Plan"), label: "Plan", type: "string" });
     expect(getNumericEmbeddedFields).toHaveBeenCalledTimes(1);
     expect(getNumericEmbeddedFields).toHaveBeenCalledWith(ACCESS.workspaceId, [DS_A, DS_B]);
+  });
+
+  test("offers the four topic fields when a chart's dataset has an active taxonomy, asking each dataset once (ENG-6990)", async () => {
+    vi.mocked(getDashboardChartsRow).mockResolvedValue(rowWith([DS_A, DS_B, DS_A]) as never);
+    vi.mocked(getDatasetChartFields).mockImplementation(({ datasetId }) =>
+      Promise.resolve({
+        embeddedFields: [],
+        topics: datasetId === DS_B ? ACTIVE_TOPICS : { status: "inactive" },
+      })
+    );
+
+    const { topicFields } = (await bodyOf(await list())).data;
+
+    expect(topicFields).toEqual([
+      { name: "FeedbackRecords.topic", label: "Topic" },
+      { name: "FeedbackRecords.subtopic", label: "Subtopic" },
+      { name: "FeedbackRecords.responseTopic", label: "Response topic" },
+      { name: "FeedbackRecords.responseSubtopic", label: "Response subtopic" },
+    ]);
+    expect(getDatasetChartFields).toHaveBeenCalledTimes(2);
+  });
+
+  test.each(["inactive", "forbidden", "unavailable"] as const)(
+    "offers no topic field when the taxonomy is %s",
+    async (status) => {
+      vi.mocked(getDashboardChartsRow).mockResolvedValue(rowWith([DS_A]) as never);
+      vi.mocked(getDatasetChartFields).mockResolvedValue({ embeddedFields: [], topics: { status } });
+
+      expect((await bodyOf(await list())).data.topicFields).toEqual([]);
+    }
+  );
+
+  test("does not ask for the topics of a dataset the caller cannot read through the dashboard", async () => {
+    vi.mocked(getDashboardChartsRow).mockResolvedValue(rowWith([DS_C]) as never);
+    vi.mocked(refuseUnlessDashboardDatasetReadable).mockResolvedValue(new Response(null, { status: 403 }));
+    vi.mocked(getDatasetChartFields).mockResolvedValue({ embeddedFields: [], topics: ACTIVE_TOPICS });
+
+    expect((await bodyOf(await list())).data.topicFields).toEqual([]);
+    expect(getDatasetChartFields).not.toHaveBeenCalled();
   });
 
   test("answers an empty list for a dashboard with no charts", async () => {
