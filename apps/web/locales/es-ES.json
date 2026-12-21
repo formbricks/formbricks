@@ -4464,6 +4464,7 @@
       "members": {
         "attributes_help": "Asigna o crea valores de atributo para este miembro.",
         "attributes_load_failed": "No se han podido cargar los atributos de miembros.",
+        "attributes_owner_read_only_help": "Los gestores no pueden modificar los atributos de miembro del propietario de una organización.",
         "attributes_read_only_help": "Solo los propietarios y los administradores pueden cambiar los atributos de miembros.",
         "csv_action": "Acción",
         "csv_attribute_updates": "{count, plural, one {# actualización de atributo} other {# actualizaciones de atributos}}",
