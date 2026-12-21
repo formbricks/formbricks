@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { TExportRequest } from "@/lib/analysis-export/export-request";
+import { ExportCancelledError } from "@/lib/utils/export-cancelled";
 import { EXCEL_MAX_WAITERS, EXCEL_WAIT_MS } from "./export-limits";
 import { excelBuildLimiter, handleExportRequest } from "./handle-export";
 
@@ -25,7 +26,6 @@ vi.mock("@/lib/posthog", () => ({ capturePostHogEvent: mocks.capturePostHogEvent
 vi.mock("./export-response", () => ({
   buildExportResponse: mocks.buildExportResponse,
   countExportResponses: mocks.countExportResponses,
-  ExportCancelledError: class ExportCancelledError extends Error {},
 }));
 
 const survey = { id: "survey1", name: "Survey", workspaceId: "ws1" };
@@ -176,6 +176,31 @@ describe("handleExportRequest outcomes", () => {
     }
   });
 
+  test("a Standard Excel export streams, so it takes no slot and is never held back by a workbook build", async () => {
+    vi.useFakeTimers();
+    try {
+      let finishBuild: (value: unknown) => void = () => {};
+      mocks.buildExportResponse.mockImplementationOnce(
+        () => new Promise((resolve) => (finishBuild = resolve))
+      );
+      const workbook = { ...defaults, format: "xlsx" as const, display: "codes" as const };
+      const first = run({ body: workbook });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(excelBuildLimiter.inFlight).toBe(1);
+
+      // display "text" with nothing advanced is the Standard export.
+      expect((await run({ body: { ...defaults, format: "xlsx", display: "text" } })).status).toBe(200);
+      expect(excelBuildLimiter.inFlight).toBe(1);
+      expect(mocks.buildExportResponse).toHaveBeenCalledTimes(2);
+
+      finishBuild({ ok: true, response: new Response("file") });
+      expect((await first).status).toBe(200);
+      expect(excelBuildLimiter.inFlight).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   test("an Excel export that waits too long, or finds the queue full, is a 429", async () => {
     vi.useFakeTimers();
     try {
@@ -222,7 +247,6 @@ describe("handleExportRequest outcomes", () => {
   });
 
   test("a download the client abandoned is a 499, not a server error", async () => {
-    const { ExportCancelledError } = await import("./export-response");
     mocks.buildExportResponse.mockRejectedValue(new ExportCancelledError());
     expect((await run()).status).toBe(499);
   });

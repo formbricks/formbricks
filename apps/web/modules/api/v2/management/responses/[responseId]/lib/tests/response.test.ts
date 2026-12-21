@@ -3,9 +3,11 @@ import { assert, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
-import { ok, okVoid } from "@formbricks/types/error-handlers";
+import { ok } from "@formbricks/types/error-handlers";
 import { TSurveyQuota } from "@formbricks/types/quota";
 import { getDisplayForResponseValidation } from "@/lib/display/service";
+import { drainDeletionCleanups } from "@/modules/deletion-cleanup/lib/drain";
+import { enqueueResponsesDeletionCleanups } from "@/modules/deletion-cleanup/lib/enqueue";
 import {
   evaluateResponseQuotas,
   loadQuotaEvaluationContext,
@@ -20,8 +22,6 @@ import {
   updateResponse,
   updateResponseWithQuotaEvaluation,
 } from "../response";
-import { getSurveyQuestions } from "../survey";
-import { findAndDeleteUploadedFilesInResponse } from "../utils";
 
 // Mock quota object for testing
 const mockQuota: TSurveyQuota = {
@@ -60,14 +60,6 @@ vi.mock("../display", () => ({
   deleteDisplay: vi.fn(),
 }));
 
-vi.mock("../survey", () => ({
-  getSurveyQuestions: vi.fn(),
-}));
-
-vi.mock("../utils", () => ({
-  findAndDeleteUploadedFilesInResponse: vi.fn(),
-}));
-
 vi.mock("@/modules/storage/lib/replaced-signature-files", () => ({
   enqueueReplacedSignatureFileCleanup: vi.fn(),
 }));
@@ -85,6 +77,14 @@ vi.mock("@/lib/display/service", () => ({
 
 vi.mock("@/modules/email/lib/email-audit-maintenance", () => ({
   requestEmailAuditErasureRequired: vi.fn().mockResolvedValue(undefined),
+}));
+
+vi.mock("@/modules/deletion-cleanup/lib/enqueue", () => ({
+  enqueueResponsesDeletionCleanups: vi.fn(),
+}));
+
+vi.mock("@/modules/deletion-cleanup/lib/drain", () => ({
+  drainDeletionCleanups: vi.fn().mockResolvedValue({ done: 0, again: 0, failed: 0 }),
 }));
 
 vi.mock("@formbricks/database", () => ({
@@ -322,27 +322,32 @@ describe("Response Lib", () => {
   });
 
   describe("deleteResponse", () => {
-    test("delete the response, delete the display and remove uploaded files", async () => {
+    beforeEach(() => {
+      vi.mocked(enqueueResponsesDeletionCleanups).mockResolvedValue({ drainNowIds: ["cln-1"] });
+      vi.mocked(prisma.survey.findUnique).mockResolvedValue({
+        blocks: survey.blocks,
+        questions: survey.questions,
+        workspaceId: survey.workspaceId,
+        workspace: { organizationId: "org_mock" },
+      } as never);
+    });
+
+    test("queues file and Hub cleanup in the transaction, deletes the display and drains files", async () => {
       vi.mocked(prisma.response.delete).mockResolvedValue(response);
       vi.mocked(deleteDisplay).mockResolvedValue(ok(true));
-      vi.mocked(getSurveyQuestions).mockResolvedValue(ok(survey));
-      vi.mocked(findAndDeleteUploadedFilesInResponse).mockResolvedValue(okVoid());
 
       const result = await deleteResponse(responseId);
       expect(prisma.response.delete).toHaveBeenCalledWith({
         where: { id: responseId },
       });
       expect(requestEmailAuditErasureRequired).toHaveBeenCalledWith({ responseId }, prisma);
+      expect(enqueueResponsesDeletionCleanups).toHaveBeenCalledWith(prisma, {
+        organizationId: "org_mock",
+        workspaceId: survey.workspaceId,
+        surveys: [{ surveyId: response.surveyId, responseIds: [responseId], fileUrls: [] }],
+      });
+      expect(drainDeletionCleanups).toHaveBeenCalledWith({ ids: ["cln-1"] });
       expect(deleteDisplay).toHaveBeenCalledWith(response.displayId);
-      expect(getSurveyQuestions).toHaveBeenCalledWith(response.surveyId);
-      // The survey id comes from the deleted row: it is what binds a survey-scoped upload key to this
-      // response, and the survey read here does not select one.
-      expect(findAndDeleteUploadedFilesInResponse).toHaveBeenCalledWith(
-        response.data,
-        survey,
-        response.surveyId,
-        survey.workspaceId
-      );
       expect(result).toEqual({ ok: true, data: response });
     });
 
@@ -354,6 +359,7 @@ describe("Response Lib", () => {
 
       expect(result.ok).toBe(false);
       expect(prisma.response.delete).toHaveBeenCalledOnce();
+      expect(enqueueResponsesDeletionCleanups).not.toHaveBeenCalled();
       expect(deleteDisplay).not.toHaveBeenCalled();
     });
 
@@ -375,16 +381,13 @@ describe("Response Lib", () => {
       });
     });
 
-    test("return an error if getSurveyQuestions fails", async () => {
-      vi.mocked(prisma.response.findUnique).mockResolvedValue(response);
+    test("keeps the not_found error when the survey row is gone, without queueing cleanup", async () => {
       vi.mocked(prisma.response.delete).mockResolvedValue(response);
+      vi.mocked(prisma.survey.findUnique).mockResolvedValue(null);
       vi.mocked(deleteDisplay).mockResolvedValue(ok(true));
-      vi.mocked(getSurveyQuestions).mockResolvedValue({
-        ok: false,
-        error: { type: "not_found", details: [{ field: "survey", issue: "not found" }] },
-      });
 
       const result = await deleteResponse(responseId);
+
       expect(result).toEqual({
         ok: false,
         error: {
@@ -392,6 +395,10 @@ describe("Response Lib", () => {
           details: [{ field: "survey", issue: "not found" }],
         },
       });
+      expect(prisma.response.delete).toHaveBeenCalledWith({ where: { id: responseId } });
+      expect(deleteDisplay).toHaveBeenCalledWith(response.displayId);
+      expect(enqueueResponsesDeletionCleanups).not.toHaveBeenCalled();
+      expect(drainDeletionCleanups).not.toHaveBeenCalled();
     });
 
     test("catch exceptions and return an internal_server_error", async () => {

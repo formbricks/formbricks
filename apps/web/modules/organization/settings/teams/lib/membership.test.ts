@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { mockDeep } from "vitest-mock-extended";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
@@ -294,7 +295,7 @@ describe("deleteMembership", () => {
 
     test("refuses to delete the only active owner, reading the count inside the transaction", async () => {
       // A transaction client of its own, so a guard read outside the transaction would miss these.
-      const tx = {
+      const tx = mockDeep<Prisma.TransactionClient>({
         membership: {
           findUnique: vi.fn().mockResolvedValue(owner(true)),
           count: vi.fn().mockResolvedValue(1),
@@ -303,10 +304,8 @@ describe("deleteMembership", () => {
         teamUser: { findMany: vi.fn(), deleteMany: vi.fn() },
         invite: { updateMany: vi.fn() },
         $queryRaw: vi.fn(),
-      };
-      vi.mocked(prisma.$transaction).mockImplementation(async (transaction) =>
-        (transaction as (client: unknown) => unknown)(tx)
-      );
+      });
+      vi.mocked(prisma.$transaction).mockImplementation((transaction) => transaction(tx));
 
       await expect(deleteMembership(userId, organizationId, ACTOR_ID)).rejects.toThrow(ValidationError);
 

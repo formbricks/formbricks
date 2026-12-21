@@ -21,7 +21,9 @@ import {
   formatAnswerValue,
 } from "@/modules/ee/analysis/lib/answer-filter";
 import { getDatasetChartFields } from "@/modules/ee/analysis/lib/dataset-chart-fields";
+import { getDatasetTopics } from "@/modules/ee/analysis/lib/dataset-topics";
 import {
+  FIELD_VALUE_LOOKUP_LIMIT,
   buildDimensionValueQuery,
   collectDimensionValues,
 } from "@/modules/ee/analysis/lib/dimension-value-lookup";
@@ -29,10 +31,12 @@ import { isEmbeddedMemberName } from "@/modules/ee/analysis/lib/embedded-data-fi
 import {
   CHART_DATE_PRESETS,
   type TChartField,
+  TOPICS_UNAVAILABLE_REASONS,
   createChartFieldLookup,
   getChartFieldCatalog,
 } from "@/modules/ee/analysis/lib/field-catalog";
 import type { TDatasetQuestion } from "@/modules/ee/analysis/lib/question-filter";
+import { isSubtopicDimensionId, isTopicDimensionId } from "@/modules/ee/analysis/lib/topic-field-definitions";
 import { applyChartQueryRateLimit, withChartQuerySlot } from "./data-operations";
 import type { TV3ChartFieldCatalog } from "./resources";
 import type { TV3ChartFieldValuesQuery } from "./schemas";
@@ -46,7 +50,8 @@ type TV3ReadContext = {
 const serializeCatalog = (
   fields: readonly TChartField[],
   answerQuestions: readonly TAnswerQuestion[],
-  questions: readonly TDatasetQuestion[]
+  questions: readonly TDatasetQuestion[],
+  topicsStatus: TV3ChartFieldCatalog["topicsStatus"]
 ): TV3ChartFieldCatalog => ({
   fields: fields.map((field) => ({
     ...field,
@@ -64,6 +69,8 @@ const serializeCatalog = (
   })),
   // The questions a `FeedbackRecords.fieldId` filter may name, so it is picked by label and stored by id (ENG-7323).
   questions: questions.map(({ id, label }) => ({ id, label })),
+  // So the builder tells "no topics yet" from "the topics could not be loaded" (ENG-6989).
+  topicsStatus,
 });
 
 /**
@@ -71,8 +78,9 @@ const serializeCatalog = (
  *
  * Answered per dataset: the caller has to be able to read the dataset it is about to write a query for,
  * and each dataset adds its embedded-data keys as `FeedbackRecords.ed_*` fields, labelled by the key
- * (ENG-6893), the questions an answer rule may name (`answerQuestions`, C14), and the questions a
- * question filter may name (`questions`, ENG-7323). Returns a `Response` and never throws — the MCP server calls it directly, with no wrapper.
+ * (ENG-6893), the questions an answer rule may name (`answerQuestions`, C14), the questions a question
+ * filter may name (`questions`, ENG-7323), and, when it has an active taxonomy the organization may read,
+ * the topic fields (ENG-6989). Returns a `Response` and never throws — the MCP server calls it directly, with no wrapper.
  */
 export async function getV3ChartFieldCatalog({
   workspaceId,
@@ -103,12 +111,17 @@ export async function getV3ChartFieldCatalog({
     const [dataset, questions] = await Promise.all([
       getDatasetChartFields(
         { datasetId, workspaceId: access.workspaceId, organizationId: access.organizationId, actor },
-        { withAnswerQuestions: true }
+        { withAnswerQuestions: true, withTopics: true }
       ),
       getDatasetQuestions(access.workspaceId, datasetId),
     ]);
     return successResponse(
-      serializeCatalog(getChartFieldCatalog(dataset), dataset.answerQuestions ?? [], questions),
+      serializeCatalog(
+        getChartFieldCatalog(dataset),
+        dataset.answerQuestions ?? [],
+        questions,
+        dataset.topics?.status ?? "inactive"
+      ),
       { requestId }
     );
   } catch (error) {
@@ -117,10 +130,43 @@ export async function getV3ChartFieldCatalog({
 }
 
 /**
- * Most distinct values a lookup returns. A pick-list, not an export: a field with more values is
- * narrowed server-side with `search`.
+ * A topic field's values (ENG-6989): the dataset's current topic labels, from its active taxonomy rather
+ * than from the records, so every label a filter may use is offered, one with no record yet included.
+ * `search` matches anywhere in a label, case aside, as the Cube lookup's `contains` does.
  */
-export const FIELD_VALUE_LOOKUP_LIMIT = 100;
+const listTopicFieldValues = async ({
+  field,
+  query,
+  organizationId,
+  requestId,
+  instance,
+}: {
+  field: string;
+  query: TV3ChartFieldValuesQuery;
+  organizationId: string;
+  requestId: string;
+  instance: string;
+}): Promise<Response> => {
+  const topics = await getDatasetTopics({ datasetId: query.datasetId, organizationId });
+  if (topics.status === "unavailable") {
+    return problemBadGateway(requestId, "The topics could not be loaded. Try again shortly.", instance);
+  }
+  if (topics.status !== "active") {
+    return problemUnprocessableContent(requestId, "This dataset has no topics to look up", {
+      instance,
+      invalid_params: [
+        { name: "field", reason: TOPICS_UNAVAILABLE_REASONS[topics.status], code: "invalid_reference" },
+      ],
+    });
+  }
+  const labels = isSubtopicDimensionId(field) ? topics.labels.subtopics : topics.labels.topics;
+  const search = query.search?.toLocaleLowerCase();
+  const matching = search ? labels.filter((label) => label.toLocaleLowerCase().includes(search)) : labels;
+  return successResponse(
+    matching.slice(0, FIELD_VALUE_LOOKUP_LIMIT).map((value) => ({ value })),
+    { requestId }
+  );
+};
 
 /**
  * `GET /api/v3/charts/fields/{field}/values` → 200 `{ data: [{ value, fieldType? }] }`.
@@ -165,6 +211,16 @@ export async function listV3ChartFieldValues({
 
     const actor = getV3AuthorizationActor(authentication);
     if (!actor) return problemUnauthorized(requestId, "Not authenticated", instance);
+
+    if (isTopicDimensionId(field)) {
+      return await listTopicFieldValues({
+        field,
+        query,
+        organizationId: access.organizationId,
+        requestId,
+        instance,
+      });
+    }
 
     // A dataset's embedded-data fields are looked up like any low-cardinality dimension.
     const lookupField = isEmbeddedMemberName(field)

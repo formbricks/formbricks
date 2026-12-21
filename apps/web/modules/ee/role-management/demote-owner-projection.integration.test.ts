@@ -16,21 +16,26 @@ import { getAuthzedClient } from "@/lib/authzed/client";
 
 const session = vi.hoisted(() => ({ userId: "" }));
 vi.mock("@/modules/auth/lib/session", () => ({
-  getSession: vi.fn(async () =>
-    session.userId ? { user: { id: session.userId }, expires: "2099-01-01T00:00:00.000Z" } : null
+  getSession: vi.fn(() =>
+    Promise.resolve(
+      session.userId ? { user: { id: session.userId }, expires: "2099-01-01T00:00:00.000Z" } : null
+    )
   ),
 }));
 
 // Request metadata reads `headers()`, which only exists inside a Next request.
 vi.mock("@/modules/ee/audit-logs/lib/request-metadata", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/modules/ee/audit-logs/lib/request-metadata")>();
-  return { ...actual, getAuditRequestMetadata: vi.fn(async () => actual.UNKNOWN_AUDIT_REQUEST_METADATA) };
+  return {
+    ...actual,
+    getAuditRequestMetadata: vi.fn().mockResolvedValue(actual.UNKNOWN_AUDIT_REQUEST_METADATA),
+  };
 });
 
 vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/license-check/lib/utils")>()),
-  getAccessControlPermission: vi.fn(async () => true),
-  getIsDashboardViewerRoleEnabled: vi.fn(async () => true),
+  getAccessControlPermission: vi.fn().mockResolvedValue(true),
+  getIsDashboardViewerRoleEnabled: vi.fn().mockResolvedValue(true),
 }));
 
 const ids = { organization: "", owner: "", demoted: "", workspace: "", team: "" };
