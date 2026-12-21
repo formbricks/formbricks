@@ -1,5 +1,21 @@
 import { describe, expect, test } from "vitest";
-import { MAX_RUN_JSON_CHARS, formatStepDuration, hasKeys, stringifyRunJson } from "./run-display";
+import {
+  MAX_RUN_JSON_CHARS,
+  formatStepDuration,
+  getRunValueClassName,
+  hasKeys,
+  stringifyRunJson,
+} from "./run-display";
+
+describe("getRunValueClassName", () => {
+  test("keeps words together in run values while allowing long text to wrap", () => {
+    expect(getRunValueClassName("text")).toBe("wrap-anywhere");
+  });
+
+  test.each(["id", "link"] as const)("allows a long %s to break anywhere", (kind) => {
+    expect(getRunValueClassName(kind)).toContain("break-all");
+  });
+});
 
 describe("formatStepDuration", () => {
   test("returns null when startedAt is missing", () => {

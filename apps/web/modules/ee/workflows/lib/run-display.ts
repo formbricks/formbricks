@@ -3,7 +3,7 @@ import { type TWorkflowRunDetail } from "@/modules/ee/workflows/types";
 export type TWorkflowRunLog = TWorkflowRunDetail["logs"][number];
 
 export const getRunValueClassName = (kind: "text" | "id" | "link"): string =>
-  kind === "text" ? "break-all" : "font-mono break-all";
+  kind === "text" ? "wrap-anywhere" : "font-mono break-all";
 
 // Cap on the characters rendered for a single run JSON blob (trigger payload, run data, step
 // input/output). These columns are unbounded `Json`; past this size the pretty-printed string is
