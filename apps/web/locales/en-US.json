@@ -7011,7 +7011,7 @@
       "taxonomy_gate_insufficient_description": "Topics & Subtopics needs at least {min} eligible written answers in this dataset. Choice labels are excluded. Connect more sources to get there.",
       "taxonomy_gate_insufficient_title": "Not enough feedback yet",
       "taxonomy_gate_records_progress": "{current} / {min} open-text feedback records",
-      "taxonomy_gate_setup_sources": "Setup more feedback sources",
+      "taxonomy_gate_setup_sources": "Set up more feedback sources",
       "taxonomy_generate": "Generate taxonomy",
       "taxonomy_load_failed": "Failed to load taxonomy",
       "taxonomy_load_records_failed": "Failed to load feedback records",

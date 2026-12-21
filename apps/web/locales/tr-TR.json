@@ -7011,7 +7011,7 @@
       "taxonomy_gate_insufficient_description": "Konular ve Alt Konular için bu veri kümesinde en az {min} uygun yazılı yanıt bulunmalıdır. Seçenek etiketleri dahil edilmez. Bu sayıya ulaşmak için daha fazla kaynak bağla.",
       "taxonomy_gate_insufficient_title": "Henüz yeterli geri bildirim yok",
       "taxonomy_gate_records_progress": "{current} / {min} açık metin geri bildirim kaydı",
-      "taxonomy_gate_setup_sources": "Daha fazla geri bildirim kaynağı kur",
+      "taxonomy_gate_setup_sources": "Daha fazla geri bildirim kaynağı ekle",
       "taxonomy_generate": "Taksonomi oluştur",
       "taxonomy_load_failed": "Taksonomi yüklenemedi",
       "taxonomy_load_records_failed": "Geri bildirim kayıtları yüklenemedi",

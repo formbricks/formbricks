@@ -7011,7 +7011,7 @@
       "taxonomy_gate_insufficient_description": "„Themen & Unterthemen“ benötigt mindestens {min} geeignete schriftliche Antworten in diesem Datensatz. Beschriftungen von Auswahloptionen werden nicht berücksichtigt. Verbinde weitere Quellen, um diese Anzahl zu erreichen.",
       "taxonomy_gate_insufficient_title": "Noch nicht genug Feedback",
       "taxonomy_gate_records_progress": "{current} / {min} Freitext-Feedback-Einträge",
-      "taxonomy_gate_setup_sources": "Mehr Feedback-Quellen einrichten",
+      "taxonomy_gate_setup_sources": "Weitere Feedbackquellen einrichten",
       "taxonomy_generate": "Taxonomie erstellen",
       "taxonomy_load_failed": "Taxonomie konnte nicht geladen werden",
       "taxonomy_load_records_failed": "Feedback-Einträge konnten nicht geladen werden",

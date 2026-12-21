@@ -7011,7 +7011,7 @@
       "taxonomy_gate_insufficient_description": "Voor Onderwerpen en subonderwerpen zijn minstens {min} geschikte schriftelijke antwoorden in deze dataset nodig. Labels van antwoordopties tellen niet mee. Koppel meer bronnen om dit aantal te bereiken.",
       "taxonomy_gate_insufficient_title": "Nog niet genoeg feedback",
       "taxonomy_gate_records_progress": "{current} / {min} open-tekst feedbackrecords",
-      "taxonomy_gate_setup_sources": "Stel meer feedbackbronnen in",
+      "taxonomy_gate_setup_sources": "Meer feedbackbronnen instellen",
       "taxonomy_generate": "Genereer taxonomie",
       "taxonomy_load_failed": "Laden van taxonomie mislukt",
       "taxonomy_load_records_failed": "Laden van feedbackrecords mislukt",

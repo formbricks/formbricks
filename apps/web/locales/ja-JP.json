@@ -7011,7 +7011,7 @@
       "taxonomy_gate_insufficient_description": "「トピックとサブトピック」を利用するには、このデータセットに対象となる自由記述の回答が少なくとも{min}件必要です。選択肢のラベルは含まれません。さらに多くのソースを接続して、必要な回答数を集めましょう。",
       "taxonomy_gate_insufficient_title": "フィードバックがまだ不足しています",
       "taxonomy_gate_records_progress": "{current} / {min}件の自由記述フィードバックレコード",
-      "taxonomy_gate_setup_sources": "さらにフィードバックソースを設定",
+      "taxonomy_gate_setup_sources": "フィードバックの収集元を追加する",
       "taxonomy_generate": "分類を生成",
       "taxonomy_load_failed": "分類の読み込みに失敗しました",
       "taxonomy_load_records_failed": "フィードバックレコードの読み込みに失敗しました",

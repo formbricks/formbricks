@@ -7011,7 +7011,7 @@
       "taxonomy_gate_insufficient_description": "La fonctionnalité Sujets et sous-sujets nécessite au moins {min} réponses écrites admissibles dans ce jeu de données. Les libellés des choix sont exclus. Connecte davantage de sources pour atteindre ce seuil.",
       "taxonomy_gate_insufficient_title": "Pas encore assez de retours",
       "taxonomy_gate_records_progress": "{current} / {min} enregistrements de retours en texte libre",
-      "taxonomy_gate_setup_sources": "Configurer plus de sources de retours",
+      "taxonomy_gate_setup_sources": "Configurer davantage de sources de retours",
       "taxonomy_generate": "Générer la taxonomie",
       "taxonomy_load_failed": "Échec du chargement de la taxonomie",
       "taxonomy_load_records_failed": "Échec du chargement des enregistrements de retours",
