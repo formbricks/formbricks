@@ -1,9 +1,8 @@
 import { load } from "js-yaml";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { join } from "node:path";
-import { createTempDir, formbricksScriptPath } from "./formbricks-script-helpers";
+import { createTempDir, formbricksScriptPath, getDockerComposeProcessEnv } from "./formbricks-script-helpers";
 
 // From 6.4 the app image has no shell (ENG-7336). Every Compose file up to 6.3 starts the migration through
 // `sh -c`, and the updater keeps the operator's file, so it has to move that one service to the image's own
@@ -55,43 +54,15 @@ ${migrateService}
     image: ghcr.io/formbricks/formbricks:latest
     command: ["node", "custom.js"]
   authzed-ops:
+    image: app
   spicedb:
+    image: spicedb
   hub-worker:
+    image: hub
 `;
 
 type TComposeFile = { services: Record<string, { entrypoint?: unknown; command?: unknown }> };
 export const parse = (contents: string) => load(contents) as TComposeFile;
-
-// Stands in for `docker compose config --format json formbricks-migrate`: renders the service from the files in
-// the directory as Compose does, with its dependency beside it. docker-compose.yml and the first override file are
-// merged key by key, YAML merge keys are resolved, and a command given as a string is split into its words.
-const renderProject = `const { load } = require(process.env.JS_YAML);
-const { existsSync, readFileSync } = require("node:fs");
-const words = (value) =>
-  typeof value === "string"
-    ? (value.match(/"[^"]*"|'[^']*'|\\S+/g) ?? []).map((word) => word.replace(/^(["'])(.*)\\1$/, "$2"))
-    : value;
-const files = ["docker-compose.yml"];
-const override = ["compose.override.yml", "compose.override.yaml", "docker-compose.override.yml"].find(existsSync);
-if (override) files.push(override);
-const services = {};
-for (const file of files) {
-  for (const [name, service] of Object.entries(load(readFileSync(file, "utf8")).services ?? {})) {
-    services[name] = { ...services[name], ...service };
-  }
-}
-if (!services["formbricks-migrate"]) {
-  console.error("no such service: formbricks-migrate");
-  process.exit(1);
-}
-const rendered = { name: "formbricks", services: {} };
-for (const name of ["postgres", "formbricks-migrate"]) {
-  if (!services[name]) continue;
-  const { entrypoint, command, ...rest } = services[name];
-  rendered.services[name] = { command: words(command) ?? null, entrypoint: words(entrypoint) ?? null, ...rest };
-}
-console.log(JSON.stringify(rendered, null, 2));
-`;
 
 export interface TScenario {
   /** What the pulled image answers when asked for /usr/local/bin/formbricks-migrate: 0 has it, 3 does not. */
@@ -129,7 +100,11 @@ export const run = (composeContents: string, scenario: TScenario = {}) => {
     writeFileSync(join(installationDir, name), contents);
   }
   if (scenario.rendered) writeFileSync(join(tempDir, "rendered.json"), scenario.rendered);
-  writeFileSync(join(tempDir, "render-project.cjs"), renderProject);
+  // Run the updater's actual Node probe against the files the simulated image contains.
+  writeFileSync(
+    join(tempDir, "image.cjs"),
+    `require("node:fs").existsSync = (path) => path === "/usr/local/bin/formbricks-migrate" && process.env.PROBE_STATUS === "0";`
+  );
   writeFileSync(commandLog, "");
   writeFileSync(
     join(binDir, "sudo"),
@@ -139,9 +114,10 @@ case "$*" in
   *"config --services")
     printf "authzed-ops\\nspicedb\\nhub-worker\\nformbricks\\n"
     if grep -q "formbricks-migrate" docker-compose.yml; then printf "formbricks-migrate\\n"; fi ;;
-  *"--entrypoint node formbricks-migrate"*) exit "$PROBE_STATUS" ;;
+  "docker compose run --rm --no-deps --entrypoint node formbricks-migrate "*)
+    case "$PROBE_STATUS" in 0|3) shift 8; exec node --require "$IMAGE_STUB" "$@" ;; *) exit "$PROBE_STATUS" ;; esac ;;
   *"--format json formbricks-migrate")
-    if [ -e "$RENDERED_JSON" ]; then cat "$RENDERED_JSON"; else node "$RENDER_PROJECT" || exit 1; fi ;;
+    if [ -e "$RENDERED_JSON" ]; then cat "$RENDERED_JSON"; else exec "$@"; fi ;;
 esac
 exit 0
 `,
@@ -217,13 +193,15 @@ exec /bin/ln "$@"
       cwd: tempDir,
       encoding: "utf8",
       env: {
-        ...process.env,
+        ...getDockerComposeProcessEnv(),
+        POSTGRES_PASSWORD: "fixture",
+        AUTHZED_TOKEN: "fixture",
+        AUTHZED_DATABASE_PASSWORD: "fixture",
         COMMAND_LOG: commandLog,
         PATH: `${binDir}:${process.env.PATH}`,
         PROBE_STATUS: String(scenario.probeStatus ?? 0),
         RENDERED_JSON: join(tempDir, "rendered.json"),
-        RENDER_PROJECT: join(tempDir, "render-project.cjs"),
-        JS_YAML: createRequire(import.meta.url).resolve("js-yaml"),
+        IMAGE_STUB: join(tempDir, "image.cjs"),
       },
     }
   );

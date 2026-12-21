@@ -1,5 +1,5 @@
 #!/usr/local/bin/node
-import { imageRoot, isMain, runStep, signalExitCode } from "./run-step.mjs";
+import { imageRoot, runStep, signalExitCode } from "./run-step.mjs";
 
 // Explicit maintenance-only entry point; never invoked by normal container startup.
 //
@@ -116,7 +116,7 @@ export async function prepare(args, env, run = runStep, root = imageRoot) {
   return { exitCode: 0, result: { status: "prepared", code: "upgrade_prepared", restartRequired: true } };
 }
 
-if (isMain(import.meta.url)) {
+if (import.meta.main) {
   const { exitCode, result } = await prepare(process.argv.slice(2), process.env);
   if (result) console.log(JSON.stringify(result));
   process.exitCode = exitCode;

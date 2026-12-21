@@ -51,79 +51,78 @@ render_compose_project() {
 
 # Puts rewritten Compose files in place as one transaction: each original is backed up before it is replaced, and
 # if a step fails, the files already replaced are restored. Arguments: one <target> <temp> <backup> triple per file.
-# Returns 1 on failure, or 2 when a restore failed too and a file must be restored by hand.
+# Returns 1 for a recoverable failure, 2 when manual recovery is needed and 4 for a concurrent save.
 replace_compose_files() {
-  local triples=("$@")
-  local i j failure placed=()
-
-  for ((i = 0; i < ${#triples[@]}; i += 3)); do
-    failure=""
-    # Copied beside the backup and renamed onto it, so a backup cut short is never taken for a whole one.
-    if ! { cp -p "${triples[i]}" "${triples[i + 2]}.tmp" && mv -f "${triples[i + 2]}.tmp" "${triples[i + 2]}"; }; then
-      rm -f "${triples[i + 2]}.tmp"
-      failure="back up"
-    elif ! put_compose_rewrite_in_place "${triples[i]}" "${triples[i + 1]}" "${triples[i + 2]}"; then
-      failure="write"
-    fi
-    if [[ -n "$failure" ]]; then
-      echo "❌ Could not $failure ${triples[i]}."
-      for ((j = 0; j < ${#triples[@]}; j += 3)); do rm -f "${triples[j + 1]}"; done
-      restore_compose_files "${placed[@]}" || return 2
-      return 1
-    fi
-    placed+=("${triples[i]}" "${triples[i + 2]}")
-  done
+  replace_compose_files_validated "" "" "$@"
 }
 
-# Puts the rewrite <temp> at <target> and leaves in <backup> the very file it displaced. Renaming the rewrite over
-# the target would drop a save made since the backup was copied from both files. So the target is renamed aside,
-# the rewrite goes in only while the path is free, and the file set aside becomes the backup. A save that takes the
-# path first stays, and the step fails. A hard kill between the two renames leaves the target set aside under the
-# name report_compose_file_left_aside looks for.
-put_compose_rewrite_in_place() {
-  local target="$1" temp="$2" backup="$3" aside="${1}.restore-check.$$"
-  mv "$target" "$aside" || return 1
-  if place_compose_file_if_free "$temp" "$target"; then
-    rm -f "$temp"
-    mv -f "$aside" "$backup" || echo "⚠️  The file $target held before this update is $aside, not $backup."
-    return 0
-  fi
-  if [[ -e "$target" ]]; then
-    mv -f "$aside" "$backup"
-    echo "❌ $target was saved while the update replaced it, so it stays as you saved it. The file from before that save is $backup."
-  elif place_compose_file_if_free "$aside" "$target"; then
-    rm -f "$aside"
-  fi
-  return 1
-}
-
-# Like replace_compose_files, and then restores every file if the project no longer renders or `check` (a function
-# given the compose file) rejects the result. Arguments: <compose file> <check> then the triples. Returns 1 when it
-# restored them, 2 when a restore failed, and 4 when a file was saved while it was checked: that file stays as saved,
-# beside its backup.
+# With a check, validate the rendered project after all rewrites. On any failure restore only unchanged rewrites.
 replace_compose_files_validated() {
-  local compose_file="$1"
-  local check="$2"
+  local compose_file="$1" check="$2"
   shift 2
   local triples=("$@")
-  local i guarded=() rewrite_cksum
+  local i j placed=() status=0 rewrite_cksum
 
-  # Taken from each rewrite before it goes in, so a restore can tell the file was not saved since.
   for ((i = 0; i < ${#triples[@]}; i += 3)); do
     rewrite_cksum="$(cksum <"${triples[i + 1]}")" || rewrite_cksum=""
-    guarded+=("${triples[i]}" "${triples[i + 2]}" "$rewrite_cksum")
+    # Copied beside the backup and renamed onto it, so a backup cut short is never taken for a whole one.
+    if ! { cp -p "${triples[i]}" "${triples[i + 2]}.tmp" && mv -fT "${triples[i + 2]}.tmp" "${triples[i + 2]}"; }; then
+      rm -f "${triples[i + 2]}.tmp"
+      echo "❌ Could not back up ${triples[i]}."
+      status=1
+    else
+      put_compose_rewrite_in_place "${triples[i]}" "${triples[i + 1]}" "${triples[i + 2]}" || status=$?
+    fi
+    if [[ $status -ne 0 ]]; then
+      for ((j = 0; j < ${#triples[@]}; j += 3)); do rm -f "${triples[j + 1]}"; done
+      break
+    fi
+    placed+=("${triples[i]}" "${triples[i + 2]}" "$rewrite_cksum")
   done
-  replace_compose_files "${triples[@]}" || return $?
 
-  if ! render_compose_project "$compose_file" >/dev/null; then
-    echo "❌ The updated Compose files are invalid."
-  elif "$check" "$compose_file"; then
-    return 0
+  if [[ $status -eq 0 ]]; then
+    [[ -z "$check" ]] && return 0
+    if ! render_compose_project "$compose_file" >/dev/null; then
+      echo "❌ The updated Compose files are invalid."
+    elif "$check" "$compose_file"; then
+      return 0
+    fi
+    status=1
   fi
   local restore_status=0
-  restore_unedited_compose_files "${guarded[@]}" || restore_status=$?
-  [[ $restore_status -ne 0 ]] && return "$restore_status"
-  return 1
+  restore_unedited_compose_files "${placed[@]}" || restore_status=$?
+  if [[ $status -eq 2 || $restore_status -eq 2 ]]; then return 2; fi
+  if [[ $restore_status -eq 4 ]]; then return 4; fi
+  return "$status"
+}
+
+# Keep the displaced file as the backup, including any save since the first copy. Only fill a free path.
+# A hard kill after the rename leaves the original where report_compose_file_left_aside looks for it.
+put_compose_rewrite_in_place() {
+  local target="$1" temp="$2" backup="$3" aside="${1}.restore-check.$$"
+  if ! mv "$target" "$aside"; then
+    echo "❌ Could not write $target."
+    return 1
+  fi
+  local status=0
+  if place_compose_file_if_free "$temp" "$target"; then
+    rm -f "$temp"
+  elif [[ -e "$target" ]]; then
+    echo "❌ $target was saved while the update replaced it, so it stays as you saved it."
+    status=4
+  elif place_compose_file_if_free "$aside" "$target"; then
+    rm -f "$aside"
+    echo "❌ Could not write $target. Restored the original."
+    return 1
+  else
+    echo "❌ Could not restore $target. The original is $aside."
+    return 2
+  fi
+  if ! mv -fT "$aside" "$backup"; then
+    echo "❌ Could not save $backup. The previous version of $target is $aside."
+    return 2
+  fi
+  return "$status"
 }
 
 # Restores each <target> <backup> <checksum> triple whose target is still the file with that checksum (the rewrite

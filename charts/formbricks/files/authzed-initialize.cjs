@@ -42,14 +42,15 @@ const sleep = (milliseconds) => new Promise((resolve) => setTimeout(resolve, mil
 /**
  * Whether waiting can help. The command says so itself: a failed command carries `retryable`, and one
  * blocked by an unhealthy SpiceDB carries it on its health check. A wrong token or a disabled AuthZed is
- * not going to change, and neither is a dead-lettered outbox event, which preparation never replays. The
- * hook then fails at once with the command's own result as its last line.
+ * not going to change. This release cannot deliver unknown outbox types or replay dead letters either.
+ * The hook then fails at once with the command's own result as its last line.
  */
 const isPermanent = (result) =>
   !result ||
   result.retryable === false ||
   result.health?.retryable === false ||
-  result.outbox?.deadLettered > 0;
+  result.outbox?.deadLettered > 0 ||
+  result.outbox?.unknownType > 0;
 
 /**
  * Returns the exit code. Each command prints its own JSON result; when every attempt failed, one more

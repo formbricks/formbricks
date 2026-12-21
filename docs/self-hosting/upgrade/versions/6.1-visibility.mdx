@@ -38,30 +38,30 @@ Two new environment variables:
 
 ## Complete the visibility rollout
 
-### Open a shell in the upgraded app
+### Run commands in the upgraded app
 
-The commands below ship **inside the Formbricks image**; no host installation of `formbricks-authzed` is needed.
-Confirm every app container/pod runs the target release, then open one shell:
+Confirm every app container or pod runs the target release. Run each `formbricks-authzed` command below from
+your terminal with the prefix for your deployment. This uses the app's database and AuthZed settings and
+works on images without a shell.
 
 <Tabs>
   <Tab title="Docker and one-click">
-    From your existing Compose directory:
+    From your Compose directory, prefix each command with `docker compose exec formbricks`.
 
     ```bash
-    docker compose exec formbricks sh
+    docker compose exec formbricks formbricks-authzed outbox status
     ```
   </Tab>
   <Tab title="Kubernetes">
-    Replace the namespace, deployment and app container names with your deployment's names:
+    Use `kubectl exec` with your namespace, deployment and app container names.
 
     ```bash
-    kubectl exec -it -n <namespace> deploy/<app-deployment> -c <app-container> -- sh
+    kubectl exec -n <namespace> deploy/<app-deployment> -c <app-container> -- formbricks-authzed outbox status
     ```
   </Tab>
 </Tabs>
 
-Run the following steps **inside that shell**, using the app's existing database and AuthZed settings.
-Stop on any nonzero exit; do not mark the scope ready after a failed repair. Type `exit` when finished.
+Stop on any nonzero exit. Do not mark the scope ready after a failed repair.
 
 ### Repair and verify
 

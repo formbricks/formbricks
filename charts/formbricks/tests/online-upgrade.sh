@@ -71,6 +71,9 @@ for (const controller of ['helm', 'argo']) {
   for (const job of [prepare, finalize]) {
     const pod = job.spec.template.spec;
     const container = pod.containers[0];
+    const phase = job === prepare ? 'prepare' : 'finalize';
+    assert.deepEqual(container.command, ['formbricks-authzed']);
+    assert.deepEqual(container.args, ['upgrade', 'online', phase]);
     assert.equal(container.securityContext.runAsNonRoot, true);
     assert.equal(container.securityContext.allowPrivilegeEscalation, false);
     assert.deepEqual(container.securityContext.capabilities.drop, ['ALL']);

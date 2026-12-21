@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { realpathSync } from "node:fs";
+import { constants } from "node:os";
 import { fileURLToPath } from "node:url";
 
 // The image has no shell, so the container's entry points are Node scripts and this stands in for
@@ -20,11 +20,7 @@ const FORWARDED_SIGNALS = ["SIGTERM", "SIGINT"];
  *
  * `exitCode` is 124 for a timeout, as `timeout` reports it, and 127 when the command could not start.
  */
-export function runStep(
-  command,
-  args,
-  { timeoutSeconds, capture, env = process.env, cwd, killGraceMs = KILL_GRACE_MS } = {}
-) {
+export function runStep(command, args, { timeoutSeconds, capture, env = process.env, cwd } = {}) {
   return new Promise((resolve) => {
     const stdio = ["ignore", capture ? "pipe" : "inherit", capture === "both" ? "pipe" : "inherit"];
     if (capture === "stdout") stdio[2] = "ignore";
@@ -38,7 +34,7 @@ export function runStep(
     let killTimer;
     const stop = (signal) => {
       child.kill(signal);
-      killTimer ??= setTimeout(() => child.kill("SIGKILL"), killGraceMs);
+      killTimer ??= setTimeout(() => child.kill("SIGKILL"), KILL_GRACE_MS);
     };
     const limitTimer =
       timeoutSeconds === undefined
@@ -71,27 +67,12 @@ export function runStep(
     };
     child.once("error", () => finish(127));
     // `close` rather than `exit`: the captured output is complete only once the pipes have closed.
-    child.once("close", (code, signal) => finish(code ?? (signal ? 128 : 1)));
+    child.once("close", (code, signal) => finish(code ?? (signal ? signalExitCode(signal) : 1)));
   });
 }
 
 /** The exit status a shell would report for a process ended by `signal`. */
-export const signalExitCode = (signal) => (signal === "SIGINT" ? 130 : 143);
-
-/**
- * Whether the module at `moduleUrl` is the script Node was started with. The image starts the entry
- * points through symlinks in /usr/local/bin, so both sides are compared as real paths.
- */
-export function isMain(moduleUrl) {
-  if (!process.argv[1]) return false;
-  try {
-    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(moduleUrl));
-  } catch (error) {
-    // Node was started with something that is not a file (`node -e`, say), so no script is the main one.
-    if (error?.code === "ENOENT") return false;
-    throw error;
-  }
-}
+export const signalExitCode = (signal) => 128 + constants.signals[signal];
 
 /** The image's /home/nextjs: the entry points live in its `bin` directory, beside what they start. */
 export const imageRoot = fileURLToPath(new URL("../", import.meta.url));

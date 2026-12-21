@@ -1,6 +1,6 @@
 #!/usr/local/bin/node
 import { pathToFileURL } from "node:url";
-import { imageRoot, isMain, runStep, signalExitCode } from "./run-step.mjs";
+import { imageRoot, runStep, signalExitCode } from "./run-step.mjs";
 
 // The image's CMD and its `formbricks-migrate` command. They were a shell script until the image lost
 // its shell (ENG-7336); the steps, their order and their limits are the same.
@@ -8,7 +8,7 @@ import { imageRoot, isMain, runStep, signalExitCode } from "./run-step.mjs";
 const MIGRATION_TIMEOUT_SECONDS = 300;
 const SAML_SETUP_TIMEOUT_SECONDS = 60;
 
-const createSteps = (root, env, runner) => {
+const createSteps = (root, env, runner, mode) => {
   const run = async (script, args, options) => {
     const result = await runner(process.execPath, [`${root}${script}`, ...args], {
       ...options,
@@ -22,9 +22,9 @@ const createSteps = (root, env, runner) => {
 
   return {
     /** Stops with the validator's own exit status, before any database work. */
-    async validateEnvironment(...args) {
+    async validateEnvironment() {
       console.log("Validating environment variables...");
-      const { exitCode } = await run("validate-env.mjs", args);
+      const { exitCode } = await run("validate-env.mjs", mode === "server" ? ["--server"] : []);
       if (exitCode !== 0) process.exit(exitCode);
     },
     /** A hung connection fails the step at its limit instead of blocking the start. */
@@ -34,7 +34,8 @@ const createSteps = (root, env, runner) => {
       if (exitCode !== 0) {
         console.log(`❌ ${name} failed or timed out after ${timeoutSeconds} seconds`);
         console.log("📋 This might indicate database connectivity issues");
-        process.exit(1);
+        // Startup reports any setup failure as 1. Compose forwards the migration status, including 124 on timeout.
+        process.exit(mode === "server" ? 1 : exitCode);
       }
     },
   };
@@ -53,9 +54,9 @@ const applyMigrations = (steps) =>
  */
 export async function start({ root = imageRoot, env = process.env, run = runStep } = {}) {
   env.NODE_ENV = "production";
-  const steps = createSteps(root, env, run);
+  const steps = createSteps(root, env, run, "server");
 
-  await steps.validateEnvironment("--server");
+  await steps.validateEnvironment();
 
   if (env.SKIP_STARTUP_MIGRATION === "true") {
     console.log("⏭️ Skipping startup migrations (handled by migration job)");
@@ -80,10 +81,10 @@ export async function start({ root = imageRoot, env = process.env, run = runStep
 /** `formbricks-migrate`: what a migration container runs. Validates without the server-only checks. */
 export async function migrate({ root = imageRoot, env = process.env, run = runStep } = {}) {
   env.NODE_ENV = "production";
-  const steps = createSteps(root, env, run);
+  const steps = createSteps(root, env, run, "migrate");
 
   await steps.validateEnvironment();
   await applyMigrations(steps);
 }
 
-if (isMain(import.meta.url)) await start();
+if (import.meta.main) await start();

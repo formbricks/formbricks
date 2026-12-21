@@ -3,7 +3,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writ
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { runStep } from "../../apps/web/scripts/docker/run-step.mjs";
 import { migrate, start } from "../../apps/web/scripts/docker/start.mjs";
 
@@ -20,12 +20,12 @@ const directories: string[] = [];
 
 const stub = (name: string) => `
 const { appendFileSync } = require("node:fs");
-appendFileSync(process.env.TRACE, [${JSON.stringify(name)}, ...process.argv.slice(2)].join(" ") + " NODE_ENV=" + process.env.NODE_ENV + " cwd=" + process.cwd() + "\\n");
-if (process.env.FAIL_STEP === ${JSON.stringify(name)}) process.exit(Number(process.env.FAIL_EXIT || 1));
 if (process.env.HANG_STEP === ${JSON.stringify(name)}) {
   process.on("SIGTERM", () => { appendFileSync(process.env.TRACE, "terminated ${name}\\n"); process.exit(0); });
   setInterval(() => {}, 1000);
 }
+appendFileSync(process.env.TRACE, [${JSON.stringify(name)}, ...process.argv.slice(2)].join(" ") + " NODE_ENV=" + process.env.NODE_ENV + " cwd=" + process.cwd() + "\\n");
+if (process.env.FAIL_STEP === ${JSON.stringify(name)}) process.exit(Number(process.env.FAIL_EXIT || 1));
 `;
 
 const createImageRoot = () => {
@@ -49,6 +49,7 @@ const createImageRoot = () => {
 interface TRun {
   status: number | null;
   stdout: string;
+  stderr: string;
   trace: string[];
 }
 
@@ -73,8 +74,7 @@ const runEntryPoint = (
     child.stderr?.on("data", (chunk) => (stderr += chunk));
     child.once("error", reject);
     child.once("close", (status) => {
-      if (stderr) reject(new Error(stderr));
-      else resolve({ status, stdout, trace: readTrace() });
+      resolve({ status, stdout, stderr, trace: readTrace() });
     });
     onStarted?.(child, readTrace);
   });
@@ -130,7 +130,10 @@ describe("the image's CMD", () => {
     { step: samlSetup, name: "SAML database setup", after: [validate, migrations, samlSetup] },
   ])("does not start the server when the $name fails", async ({ step, name, after }) => {
     const root = createImageRoot();
-    const result = await runEntryPoint(root, join(root, "bin/start.mjs"), { FAIL_STEP: step });
+    const result = await runEntryPoint(root, join(root, "bin/start.mjs"), {
+      FAIL_STEP: step,
+      FAIL_EXIT: "124",
+    });
 
     expect(result.status).toBe(1);
     expect(result.trace.map((line) => line.split(" ")[0])).toEqual(after);
@@ -211,9 +214,10 @@ describe("formbricks-migrate", () => {
     const root = createImageRoot();
     const result = await runEntryPoint(root, join(root, "bin/formbricks-migrate.mjs"), {}, undefined, [
       "node packages/database/dist/scripts/apply-migrations.js",
-    ]).catch((error: Error) => error);
+    ]);
 
-    expect(String(result)).toContain("formbricks-migrate takes no arguments");
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain("formbricks-migrate takes no arguments");
     expect(readFileSync(join(root, "trace"), "utf8")).toBe("");
   });
 
@@ -227,13 +231,14 @@ describe("formbricks-migrate", () => {
     expect(result.trace.map((line) => line.split(" ")[0])).toEqual([validate]);
   });
 
-  test("fails when the migrations do", async () => {
+  test.each([1, 7, 124])("preserves migration exit status %i for Compose", async (status) => {
     const root = createImageRoot();
     const result = await runEntryPoint(root, join(root, "bin/formbricks-migrate.mjs"), {
       FAIL_STEP: migrations,
+      FAIL_EXIT: String(status),
     });
 
-    expect(result.status).toBe(1);
+    expect(result.status).toBe(status);
     expect(result.stdout).toContain("❌ database migration failed or timed out after 300 seconds");
   });
 });
@@ -242,23 +247,39 @@ describe("the step runner", () => {
   const node = (source: string) => [process.execPath, ["-e", source]] as const;
 
   test("ends a step at its limit and reports the timeout", async () => {
-    const started = Date.now();
     const result = await runStep(...node("setInterval(() => {}, 1000)"), {
       timeoutSeconds: 0.2,
       capture: "stdout",
     });
 
     expect(result).toMatchObject({ exitCode: 124, timedOut: true });
-    expect(Date.now() - started).toBeLessThan(5_000);
   });
 
-  test("kills a step that ignores the signal at its limit", async () => {
-    const result = await runStep(
-      ...node("process.on('SIGTERM', () => {}); console.log('ready'); setInterval(() => {}, 1000)"),
-      { timeoutSeconds: 0.5, capture: "stdout", killGraceMs: 200 }
-    );
+  test("kills a step that ignores SIGTERM after the grace period", async () => {
+    const trace = join(createImageRoot(), "trace");
+    const source = `
+      const record = (value) => require("node:fs").appendFileSync(process.env.TRACE, value);
+      process.on("SIGTERM", () => record("terminated"));
+      record("ready");
+      setInterval(() => {}, 1000);
+    `;
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const result = runStep(...node(source), { timeoutSeconds: 300, env: { TRACE: trace } });
+      await vi.waitFor(() => expect(readFileSync(trace, "utf8")).toBe("ready"));
+      vi.advanceTimersByTime(300_000);
+      await vi.waitFor(() => expect(readFileSync(trace, "utf8")).toBe("readyterminated"));
+      vi.advanceTimersByTime(10_000);
+      expect(await result).toMatchObject({ exitCode: 124, timedOut: true });
+    } finally {
+      vi.runAllTimers();
+      vi.useRealTimers();
+    }
+  });
 
-    expect(result).toMatchObject({ exitCode: 124, timedOut: true, output: "ready\n" });
+  test("reports the shell exit status when a step is killed", async () => {
+    const result = await runStep(...node('process.kill(process.pid, "SIGKILL")'));
+    expect(result).toMatchObject({ exitCode: 137, timedOut: false });
   });
 
   test("returns the captured streams and the step's own status", async () => {

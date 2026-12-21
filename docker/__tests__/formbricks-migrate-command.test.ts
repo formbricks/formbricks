@@ -298,7 +298,7 @@ describe("the formbricks-migrate service of an existing Compose file", () => {
   const hook = '    post_start:\n      - command: ["node", "-e", "0"]\n';
   test("goes on when the image's command has a hook with a command of its own", () => {
     const { result, unchanged } = run(
-      composeWith(`  formbricks-migrate:\n    entrypoint: ["formbricks-migrate"]\n${hook}`)
+      composeWith(`  formbricks-migrate:\n    image: app\n    entrypoint: ["formbricks-migrate"]\n${hook}`)
     );
 
     expect(result.status).toBe(0);
@@ -339,7 +339,7 @@ describe("the formbricks-migrate service of an existing Compose file", () => {
     const before = composeWith(service62);
     const { result, after, backup, leftovers } = run(before, { saveWhileSetAside: true });
 
-    expect(result.status).toBe(1);
+    expect(result.status).toBe(4);
     expect(result.stdout).toContain("was saved while the update replaced it, so it stays as you saved it");
     expect(after).toBe("# a new file from the editor\n");
     expect(backup).toBe(before);

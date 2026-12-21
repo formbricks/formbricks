@@ -182,6 +182,64 @@ describe("restore_compose_file_if_unedited", () => {
   });
 });
 
+describe("replace_compose_files", () => {
+  let dir: string;
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "formbricks-compose-place-"));
+    writeFileSync(join(dir, "docker-compose.yml"), BEFORE);
+    writeFileSync(join(dir, "docker-compose.yml.tmp"), REWRITE);
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  const replace = (setup: string, extra = "") =>
+    spawnSync(
+      "bash",
+      [
+        "-c",
+        `source "$1"
+        ${setup}
+        replace_compose_files docker-compose.yml docker-compose.yml.tmp docker-compose.yml.before ${extra}`,
+        "bash",
+        scriptPath,
+      ],
+      { cwd: dir, encoding: "utf8", env: { ...process.env, SAVED } }
+    );
+
+  // A recoverable failure (1) lets optional steps continue to shutdown. A missing target must stop the update.
+  test("stops the update when the rewrite and restore both fail", () => {
+    const result = replace("place_compose_file_if_free() { return 1; }");
+    expect(result.status).toBe(2);
+    expect(readFileSync(join(dir, "docker-compose.yml.before"), "utf8")).toBe(BEFORE);
+    expect(result.stdout).toContain("docker-compose.yml.restore-check.");
+  });
+
+  test("keeps an editor save that takes the path before the rewrite", () => {
+    const result = replace(`place_compose_file_if_free() { printf '%s' "$SAVED" > "$2"; return 1; }`);
+    expect(result.status).toBe(4);
+    expect(readFileSync(join(dir, "docker-compose.yml"), "utf8")).toBe(SAVED);
+    expect(readFileSync(join(dir, "docker-compose.yml.before"), "utf8")).toBe(BEFORE);
+  });
+
+  test("keeps a save to the first file when the second backup fails", () => {
+    writeFileSync(join(dir, "override.yml"), BEFORE);
+    writeFileSync(join(dir, "override.yml.tmp"), REWRITE);
+    const result = replace(
+      `cp() {
+        if [[ "$2" == override.yml ]]; then
+          printf '%s' "$SAVED" > docker-compose.yml
+          return 1
+        fi
+        command cp "$@"
+      }`,
+      "override.yml override.yml.tmp override.yml.before"
+    );
+    expect(result.status).toBe(4);
+    expect(readFileSync(join(dir, "docker-compose.yml"), "utf8")).toBe(SAVED);
+    expect(readFileSync(join(dir, "docker-compose.yml.before"), "utf8")).toBe(BEFORE);
+    expect(readFileSync(join(dir, "override.yml"), "utf8")).toBe(BEFORE);
+  });
+});
+
 /** A hard kill (no trap) while the file is set aside leaves it beside its path; the next update says so. */
 describe("report_compose_file_left_aside", () => {
   let dir: string;

@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { prepare } from "../../apps/web/scripts/docker/formbricks-authzed-prepare.mjs";
@@ -259,23 +259,39 @@ describe("maintenance-only preparation", () => {
     expect(result.trace).toEqual(steps.slice(0, 2).map(([step]) => step));
   });
 
-  // The image starts the command through a link in /usr/local/bin. Node is given the link's path, so a script
-  // that compared it with its own would take itself for an import and print nothing.
-  test("runs when started through a link, printing its one result line", () => {
+  test("prints only the sanitized result through the image link even when steps write to both streams", () => {
     const directory = mkdtempSync(join(tmpdir(), "formbricks-maintenance-"));
     try {
+      const scripts = fileURLToPath(new URL("../../apps/web/scripts/docker/", import.meta.url));
+      const bin = join(directory, "bin");
+      mkdirSync(bin);
+      for (const file of ["formbricks-authzed-prepare.mjs", "run-step.mjs"]) {
+        cpSync(join(scripts, file), join(bin, file));
+      }
       const link = join(directory, "formbricks-authzed-prepare");
-      symlinkSync(
-        fileURLToPath(
-          new URL("../../apps/web/scripts/docker/formbricks-authzed-prepare.mjs", import.meta.url)
-        ),
-        link
-      );
-      const result = spawnSync(process.execPath, [link], { encoding: "utf8", timeout: 10_000 });
+      symlinkSync(join(bin, "formbricks-authzed-prepare.mjs"), link);
+      const migration = "packages/database/dist/scripts/apply-migrations.js";
+      for (const file of ["validate-env.mjs", "authzed-cli/index.mjs", migration]) {
+        const path = join(directory, file);
+        mkdirSync(dirname(path), { recursive: true });
+        writeFileSync(
+          path,
+          `console.log("${privateValue}"); console.error("${privateValue}"); process.exitCode = ${file === migration ? 1 : 0};`
+        );
+      }
+      const result = spawnSync(process.execPath, [link, ...acknowledgements], {
+        encoding: "utf8",
+        env: { AUTHZED_ENABLED: "true", AUTHZED_CONSISTENCY: "fully_consistent" },
+        timeout: 10_000,
+      });
 
       expect(result.status).toBe(2);
       expect(result.stderr).toBe("");
-      expect(JSON.parse(result.stdout)).toEqual({ status: "blocked", code: "upgrade_maintenance_required" });
+      expect(result.stdout.trim().split("\n")).toHaveLength(1);
+      expect(JSON.parse(result.stdout)).toEqual({
+        status: "blocked",
+        code: "upgrade_database_migration_failed",
+      });
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }

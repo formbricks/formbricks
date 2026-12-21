@@ -98,6 +98,13 @@ describe("the AuthZed install hook", () => {
       },
     },
     {
+      name: "an outbox target type this release cannot deliver",
+      outcome: {
+        exitCode: 2,
+        result: { outbox: { pending: 0, deadLettered: 0, unknownType: 1 }, status: "blocked" },
+      },
+    },
+    {
       name: "a configuration the command refuses",
       outcome: { exitCode: 1, result: { code: "authzed_disabled", retryable: false, status: "failed" } },
     },

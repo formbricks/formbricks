@@ -24,8 +24,8 @@ limit.
 | Who | What to do |
 | --- | --- |
 | Docker Compose | Give your `formbricks-migrate` service the image's own command when you set the 6.4 image on it. See [the migration service](#the-formbricks-migrate-service). |
-| One-click | Nothing, unless you changed the `formbricks-migrate` service yourself. See [the migration service](#the-formbricks-migrate-service). |
-| Kubernetes | Nothing for the chart's own workloads. Check your own `command`, `args` and lifecycle hooks below. |
+| One-click | Check [when the updater can rewrite the migration service](#one-click). A custom command or a different Compose file selection can require a manual change. |
+| Kubernetes | Use `upgrade.mode: maintenance` for 6.4. [Online mode](/self-hosting/configuration/online-upgrade) only accepts a 6.1 target. Check your own `command`, `args` and lifecycle hooks below. |
 | Anyone who starts commands in the app container | Start the command itself, not a shell. See [commands in the container](#commands-in-the-container). |
 | Your own image `FROM ghcr.io/formbricks/formbricks` | A `RUN` line needs a shell, so `apt-get install` no longer works. Build what you need in an earlier stage and `COPY` it into the image. |
 
