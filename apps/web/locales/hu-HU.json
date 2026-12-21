@@ -7016,7 +7016,7 @@
       "taxonomy_gate_insufficient_description": "A Témák és altémák funkció használatához legalább {min}, a feltételeknek megfelelő szöveges válasz szükséges ebben az adatkészletben. A válaszlehetőségek címkéi nem számítanak bele. A szükséges mennyiség eléréséhez kérjük, csatlakoztasson további forrásokat.",
       "taxonomy_gate_insufficient_title": "Még nincs elég visszajelzés",
       "taxonomy_gate_records_progress": "{current} / {min} szabad szöveges visszajelzési rekord",
-      "taxonomy_gate_setup_sources": "Több visszajelzési forrás beállítása",
+      "taxonomy_gate_setup_sources": "Állítson be további visszajelzési forrásokat",
       "taxonomy_generate": "Taxonómia előállítása",
       "taxonomy_load_failed": "Nem sikerült betölteni a taxonómiát",
       "taxonomy_load_records_failed": "Nem sikerült betölteni a visszajelzési rekordokat",

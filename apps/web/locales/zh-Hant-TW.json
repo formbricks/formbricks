@@ -7016,7 +7016,7 @@
       "taxonomy_gate_insufficient_description": "「主題與子主題」功能需要此資料集中至少有 {min} 則符合資格的文字回答，不含選項標籤。連結更多來源即可達到所需數量。",
       "taxonomy_gate_insufficient_title": "回饋記錄尚不足",
       "taxonomy_gate_records_progress": "{current} / {min} 筆開放式文字回饋記錄",
-      "taxonomy_gate_setup_sources": "設定更多回饋來源",
+      "taxonomy_gate_setup_sources": "設定更多意見回饋來源",
       "taxonomy_generate": "生成分類系統",
       "taxonomy_load_failed": "載入分類系統失敗",
       "taxonomy_load_records_failed": "載入回饋記錄失敗",
