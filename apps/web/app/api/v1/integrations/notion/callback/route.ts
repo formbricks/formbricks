@@ -86,6 +86,20 @@ const resolveOAuthCallback = async (
   return { workspaceId, code, redirectUrl };
 };
 
+const readNotionIntegration = async (response: Response): Promise<TIntegrationNotionInput | null> => {
+  if (!response.ok) return null;
+
+  const tokenData = await response.json().catch((error: unknown) => {
+    if (error instanceof SyntaxError) return null;
+    throw error;
+  });
+  const accessToken: unknown = tokenData?.access_token;
+  if (typeof accessToken !== "string" || !accessToken.trim()) return null;
+
+  tokenData.access_token = symmetricEncrypt(accessToken, ENCRYPTION_KEY);
+  return { type: "notion", config: { key: tokenData, data: [] } };
+};
+
 export const GET = withV1ApiWrapper({
   handler: async ({ req, authentication }) => {
     if (!authentication || !("user" in authentication)) {
@@ -129,17 +143,12 @@ export const GET = withV1ApiWrapper({
         }),
       });
 
-      const tokenData = await response.json();
-      const encryptedAccessToken = symmetricEncrypt(tokenData.access_token, ENCRYPTION_KEY);
-      tokenData.access_token = encryptedAccessToken;
-
-      const notionIntegration: TIntegrationNotionInput = {
-        type: "notion" as const,
-        config: {
-          key: tokenData,
-          data: [],
-        },
-      };
+      const notionIntegration = await readNotionIntegration(response);
+      if (!notionIntegration) {
+        logger.error({ status: response.status }, "Notion OAuth token exchange failed");
+        redirectUrl.searchParams.set("error", "oauth_error");
+        return { response: Response.redirect(redirectUrl) };
+      }
 
       const existingIntegration = await getIntegrationByType(workspaceId, "notion");
       if (existingIntegration) {
