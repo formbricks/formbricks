@@ -484,9 +484,9 @@ export const ResponseOptionsCard = ({
             "workspace.surveys.edit.automatically_close_the_survey_after_a_certain_number_of_responses"
           )}
           childBorder={true}>
-          <label
+          <Label
             htmlFor="autoCompleteResponses"
-            className="cursor-pointer bg-slate-50 p-4 text-sm font-semibold text-slate-700">
+            className="cursor-pointer bg-slate-50 p-4 leading-5 font-semibold text-slate-700">
             <Trans
               i18nKey="workspace.surveys.edit.automatically_mark_complete_after_n_responses"
               components={{
@@ -505,7 +505,7 @@ export const ResponseOptionsCard = ({
                 ),
               }}
             />
-          </label>
+          </Label>
           {responseLimitIssue ? (
             <FieldError
               id="autoCompleteResponses-error"

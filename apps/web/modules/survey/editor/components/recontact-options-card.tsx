@@ -230,7 +230,7 @@ export const RecontactOptionsCard = ({
               </Label>
               {option.id === "overwrite" && getWaitingTimeOption() === "overwrite" && (
                 <div className="border-t-none -mt-1.5 w-full rounded-b-lg border bg-slate-50 p-4">
-                  <label htmlFor="overwriteDays" className="block text-sm text-slate-700">
+                  <Label htmlFor="overwriteDays" className="block leading-5 font-normal text-slate-700">
                     <Trans
                       i18nKey="workspace.surveys.edit.wait_n_days_before_showing_this_survey_again"
                       components={{
@@ -248,7 +248,7 @@ export const RecontactOptionsCard = ({
                         ),
                       }}
                     />
-                  </label>
+                  </Label>
                 </div>
               )}
             </div>
@@ -309,7 +309,7 @@ export const RecontactOptionsCard = ({
               </Label>
               {option.id === "displaySome" && localSurvey.displayOption === "displaySome" && (
                 <div className="border-t-none -mt-1.5 w-full rounded-b-lg border bg-slate-50 p-4">
-                  <label htmlFor="displayLimit" className="block text-sm text-slate-700">
+                  <Label htmlFor="displayLimit" className="block leading-5 font-normal text-slate-700">
                     <Trans
                       i18nKey="workspace.surveys.edit.show_survey_maximum_of_n_times"
                       components={{
@@ -326,7 +326,7 @@ export const RecontactOptionsCard = ({
                         ),
                       }}
                     />
-                  </label>
+                  </Label>
                 </div>
               )}
             </div>
