@@ -98,7 +98,11 @@ export const getFeedbackSourceImportRevision = (
     .map(({ elementId, hubFieldType, customFieldLabel }) =>
       JSON.stringify([elementId, hubFieldType, customFieldLabel])
     )
-    .sort();
+    // Use code-unit order so producers and workers agree even with different locales.
+    .sort((a, b) => {
+      if (a === b) return 0;
+      return a < b ? -1 : 1;
+    });
 
   return hashString(JSON.stringify([source.feedbackDirectoryId, source.importMode, mappings]));
 };

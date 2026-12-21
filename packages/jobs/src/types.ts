@@ -126,10 +126,9 @@ export const ZTwoFactorSessionRevocationJobData = z.object({
 export type TTwoFactorSessionRevocationJobData = z.infer<typeof ZTwoFactorSessionRevocationJobData>;
 
 /**
- * Replays one survey's past responses into a feedback source, page by page (ENG-7975). The revision is
- * for deduplication only. The handler reads current mappings and checks the survey is in `workspaceId`. Its
- * progress (the cursor and running totals) lives in Redis under the job's id, so a retried or handed-over
- * job continues where the last page ended.
+ * Replays one survey's past responses into a feedback source, page by page (ENG-7975). The queue
+ * deduplicates by configuration revision. Each run checks that revision and the survey's workspace
+ * before resuming from the cursor and running totals stored in Redis under the job's id.
  */
 export const ZFeedbackSourceImportJobData = z.object({
   configRevision: z.string().regex(/^[0-9a-f]{64}$/),

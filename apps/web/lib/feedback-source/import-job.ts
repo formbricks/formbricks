@@ -17,6 +17,7 @@ import type { TResponseCursor } from "../response/pagination";
 import {
   type TImportResult,
   addImportResult,
+  getFeedbackSourceImportRevision,
   importHistoricalResponsePage,
   isFormbricksSurveySource,
 } from "./import";
@@ -151,12 +152,13 @@ const loadImportTarget = async (
  * Progress outlives a job whose attempts ran out, until its TTL. The enqueuer must give every import a job
  * id of its own, or a new import of the same survey would continue where the failed one stopped.
  *
- * The worker reads the current source and survey. The survey must be in the job's
+ * Each run checks the current source against the queued revision so a resumed job never mixes
+ * configurations across pages. The survey must be in the job's
  * workspace and visible to all of it, as the route checks today. The caller's own permission to read the
  * survey's responses is the enqueuer's to check.
  */
 export const processFeedbackSourceImportJob: JobHandler<TFeedbackSourceImportJobData> = async (
-  { feedbackSourceId, surveyId, workspaceId },
+  { feedbackSourceId, surveyId, workspaceId, configRevision },
   { jobId, attempt, isStopping }
 ) => {
   const startedAt = Date.now();
@@ -164,6 +166,10 @@ export const processFeedbackSourceImportJob: JobHandler<TFeedbackSourceImportJob
   const target = await loadImportTarget(ids);
   if (!target) return undefined;
   const { feedbackSource, survey } = target;
+  if (getFeedbackSourceImportRevision(feedbackSource, survey.id) !== configRevision) {
+    logger.warn(ids, "Historical feedback import: source configuration changed since enqueue, stopped");
+    return undefined;
+  }
 
   const key = createCacheKey.feedbackSource.importProgress(jobId);
   const saved = await readProgress(key, ids);
