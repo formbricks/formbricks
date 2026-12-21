@@ -69,8 +69,8 @@ const getMcpCimdOptions = (fetchClientMetadataResource: TFetchClientMetadataReso
  * and ChatGPT refused with `temporarily_unavailable`. Here the client discovery claims a client_id only
  * when it is listed, so an unlisted one, stored or not, is an unknown client to oauth-provider
  * (`invalid_client`) and never reaches the resolver. A listed one is fetched at most once per freshness
- * window (mcp-cimd-freshness.ts), so it can't spend the budget either. The same thing `cimd()` does
- * otherwise: one discovery, contributed to oauthProvider.
+ * window (mcp-cimd-freshness.ts), so it can't spend the budget either. Otherwise what `cimd()` does
+ * (one discovery, contributed to oauthProvider), without its `version` field.
  */
 export const createMcpCimdPlugin = (
   fetchClientMetadataResource: TFetchClientMetadataResource

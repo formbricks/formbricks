@@ -61,7 +61,9 @@ Fetching a URL a caller chose is an SSRF and DoS surface, so four things bound i
 CIMD needs outbound `https` from every replica to the vendors' hosts (`claude.ai`, `chatgpt.com`,
 `vscode.dev`, plus any listed in `MCP_CIMD_ALLOWED_CLIENT_IDS`). The transport connects directly and ignores
 `HTTPS_PROXY`, and it fails closed: if a document can't be fetched, that client's authorization is refused
-until it can. An instance without that egress should expect Claude and ChatGPT to fail where DCR used to work.
+until it can. An instance without that egress sets `MCP_CIMD_DISABLED=1`: `getMcpCimdPlugins` then leaves the
+plugin out, the metadata stops advertising CIMD and clients register through DCR. A CIMD client stored while it
+was on then resolves to no client, so its authorization and refresh fail closed and its user reconnects.
 
 A CIMD client has no owner and is stored like an anonymous one, so the cleanup job below also removes it
 after 7 days without consent; it is fetched again on its next authorization. The consent page shows the

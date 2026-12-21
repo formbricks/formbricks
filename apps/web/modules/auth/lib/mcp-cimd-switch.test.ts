@@ -127,7 +127,8 @@ describe("MCP_CIMD_DISABLED", () => {
       client_id: CLAUDE_DOCUMENT_URL,
     });
 
-    expect(refreshed.status).not.toBe(200);
+    expect(refreshed.status).toBe(400);
+    expect(refreshed.body.error).toBe("invalid_client");
     expect(refreshed.body.access_token).toBeUndefined();
   });
 });
