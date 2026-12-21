@@ -4,7 +4,7 @@ import { prisma } from "@formbricks/database";
 import type { Prisma } from "@formbricks/database/prisma";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
 import { ZSurveyMetadata, ZSurveyRecaptcha } from "@formbricks/types/surveys/types";
-import { getSurveyLinkPath } from "@/modules/survey/lib/survey-link";
+import { getDistributionLinkId, getSurveyLinkPath } from "@/modules/survey/lib/survey-link";
 import { type TLinkSurvey, getSurveyWithMetadata } from "@/modules/survey/link/lib/data";
 import { isLinkSurveyServable } from "@/modules/survey/link/lib/public-access";
 import { getLinkSurveySingleUseAccess } from "@/modules/survey/link/lib/single-use-link";
@@ -29,13 +29,7 @@ export type TLinkEntryDistribution = Prisma.DistributionGetPayload<{
   select: typeof selectLinkEntryDistribution;
 }>;
 
-/**
- * The ID in a distribution's link: the Survey link keeps its survey's ID for good, every other distribution
- * uses its own (ADR 0110).
- */
-export const getDistributionLinkId = (
-  distribution: Pick<TLinkEntryDistribution, "id" | "surveyId" | "isSurveyLink">
-) => (distribution.isSurveyLink ? distribution.surveyId : distribution.id);
+export { getDistributionLinkId } from "@/modules/survey/lib/survey-link";
 
 type TLinkEntryFound = {
   /** The survey, with the link settings (PIN, email verification, reCAPTCHA, share card) of the distribution. */

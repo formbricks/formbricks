@@ -37,6 +37,12 @@ it, returns removed constructs as top-level `warnings`, and never accepts compil
 /api/v3/responses/{responseId}**, and **DELETE /api/v3/responses/{responseId}**.
 
 
+**Distributions**: **GET** and **POST /api/v3/surveys/{surveyId}/distributions**, **GET**, **PATCH** and
+**DELETE /api/v3/surveys/{surveyId}/distributions/{distributionId}**, and **POST** on its **publish**, **pause**,
+**resume**, **archive** and **unarchive**. A distribution is one way a link survey is shared, with its own link,
+status, settings and numbers. The Survey link can't be archived or deleted, and a distribution with responses
+can't be deleted.
+
 **Survey invites**: **GET** and **POST /api/v3/surveys/{surveyId}/invites**, **GET**, **PATCH** and
 **DELETE /api/v3/surveys/{surveyId}/invites/{inviteId}**, and **POST
 /api/v3/surveys/{surveyId}/invites/{inviteId}/revoke**. A survey invite is one entry to a link

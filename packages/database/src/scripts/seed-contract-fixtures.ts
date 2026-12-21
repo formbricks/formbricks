@@ -137,6 +137,16 @@ const CONTRACT_IDS = {
   INVITE_COMPLETED: "clctinvitecompleted00001",
   INVITE_REVOKED: "clctinviterevoked0000001",
   RESPONSE_INVITE_COMPLETED: "clctresponseinvitecmp001",
+  // Distributions (ENG-8345): Links on the read survey, one per write operation in the status it starts
+  // from, beside the Survey link the database makes for the survey.
+  DISTRIBUTION_READ: "clctdistread000000000001",
+  DISTRIBUTION_PATCH: "clctdistpatch00000000001",
+  DISTRIBUTION_DELETE: "clctdistdelete0000000001",
+  DISTRIBUTION_PUBLISH: "clctdistpublish000000001",
+  DISTRIBUTION_PAUSE: "clctdistpause00000000001",
+  DISTRIBUTION_RESUME: "clctdistresume0000000001",
+  DISTRIBUTION_ARCHIVE: "clctdistarchive000000001",
+  DISTRIBUTION_UNARCHIVE: "clctdistunarchive0000001",
   BRAND_KIT_PATCH: "clctbrandkitpatch0000001",
   BRAND_KIT_DELETE: "clctbrandkitdelete000001",
 } as const;
@@ -1077,6 +1087,29 @@ async function seedInvites(): Promise<void> {
   });
 }
 
+async function seedDistributions(): Promise<void> {
+  const fixtures = [
+    [CONTRACT_IDS.DISTRIBUTION_READ, "active"],
+    [CONTRACT_IDS.DISTRIBUTION_PATCH, "draft"],
+    [CONTRACT_IDS.DISTRIBUTION_DELETE, "draft"],
+    [CONTRACT_IDS.DISTRIBUTION_PUBLISH, "draft"],
+    [CONTRACT_IDS.DISTRIBUTION_PAUSE, "active"],
+    [CONTRACT_IDS.DISTRIBUTION_RESUME, "paused"],
+    [CONTRACT_IDS.DISTRIBUTION_ARCHIVE, "active"],
+    [CONTRACT_IDS.DISTRIBUTION_UNARCHIVE, "archived"],
+  ] as const;
+  for (const [id, status] of fixtures) {
+    const fields = {
+      name: `Contract fixture — ${status} Link`,
+      type: "link" as const,
+      status,
+      surveyId: CONTRACT_IDS.SURVEY_READ,
+      workspaceId: SEED_IDS.WORKSPACE,
+    };
+    await prisma.distribution.upsert({ where: { id }, update: fields, create: { id, ...fields } });
+  }
+}
+
 async function main(): Promise<void> {
   const outPath = getOutPath();
 
@@ -1287,6 +1320,7 @@ async function main(): Promise<void> {
   });
 
   await seedInvites();
+  await seedDistributions();
   // The read survey's Survey link, which its `distribution_survey_link` trigger made: every invite belongs
   // to a Link (ADR 0108), and the seeded ones got this one from the `survey_invite_status` trigger.
   const readSurveyLink = await prisma.distribution.findFirstOrThrow({
@@ -1315,6 +1349,7 @@ async function main(): Promise<void> {
       workflowId: SEED_IDS.WORKFLOW_RESPONSE_FOLLOW_UP,
       creativeId: CONTRACT_IDS.CREATIVE_READ,
       inviteId: CONTRACT_IDS.INVITE_READ,
+      distributionId: CONTRACT_IDS.DISTRIBUTION_READ,
       ...(workflowRun ? { runId: workflowRun.id } : {}),
       datasetId: CONTRACT_IDS.DATASET,
       chartId: CONTRACT_IDS.CHART_READ,
@@ -1553,6 +1588,19 @@ async function main(): Promise<void> {
       updateSurveyInviteV3: { path: { inviteId: CONTRACT_IDS.INVITE_UPDATE } },
       revokeSurveyInviteV3: { path: { inviteId: CONTRACT_IDS.INVITE_REVOKE } },
       deleteSurveyInviteV3: { path: { inviteId: CONTRACT_IDS.INVITE_DELETE } },
+      // Distributions (ENG-8345), all on the read survey. The create's body names a plain Link, so every
+      // call makes one (201) whatever settings the generator would pick.
+      createSurveyDistributionV3: { body: { name: "Contract fixture — created", type: "link" } },
+      updateSurveyDistributionV3: {
+        path: { distributionId: CONTRACT_IDS.DISTRIBUTION_PATCH },
+        body: { name: "Contract fixture — renamed" },
+      },
+      deleteSurveyDistributionV3: { path: { distributionId: CONTRACT_IDS.DISTRIBUTION_DELETE } },
+      publishSurveyDistributionV3: { path: { distributionId: CONTRACT_IDS.DISTRIBUTION_PUBLISH } },
+      pauseSurveyDistributionV3: { path: { distributionId: CONTRACT_IDS.DISTRIBUTION_PAUSE } },
+      resumeSurveyDistributionV3: { path: { distributionId: CONTRACT_IDS.DISTRIBUTION_RESUME } },
+      archiveSurveyDistributionV3: { path: { distributionId: CONTRACT_IDS.DISTRIBUTION_ARCHIVE } },
+      unarchiveSurveyDistributionV3: { path: { distributionId: CONTRACT_IDS.DISTRIBUTION_UNARCHIVE } },
       patchBrandKitV3: { path: { brandKitId: CONTRACT_IDS.BRAND_KIT_PATCH } },
       deleteBrandKitV3: { path: { brandKitId: CONTRACT_IDS.BRAND_KIT_DELETE } },
     },

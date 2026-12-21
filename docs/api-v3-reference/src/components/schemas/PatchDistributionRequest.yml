@@ -1,0 +1,33 @@
+type: object
+description: >-
+  What to change; a field left out stays as it is, and `shareCard` is replaced as a whole. Changes to an
+  active distribution apply to its link at once. The type and the status don't change here: the status
+  moves through the publish, pause, resume, archive and unarchive actions.
+properties:
+  name:
+    type: string
+    minLength: 1
+    maxLength: 100
+  access:
+    $ref: ./DistributionAccess.yml
+  pin:
+    type:
+      - string
+      - "null"
+    pattern: ^[0-9]{4}$
+  isVerifyEmailEnabled:
+    type: boolean
+  recaptcha:
+    anyOf:
+      - $ref: ./DistributionRecaptcha.yml
+      - type: "null"
+  shareCard:
+    $ref: ./DistributionShareCard.yml
+  slug:
+    type:
+      - string
+      - "null"
+    minLength: 1
+    maxLength: 100
+    pattern: ^[a-z0-9-]+$
+additionalProperties: false

@@ -217,6 +217,29 @@ charts out on a 12-column grid. The same chart can sit on several dashboards.
   since, nothing is saved and the `409` carries `currentUpdatedAt` in `details`.
 - **Plan.** Organizations without the Dashboards feature get `403` `dashboards_plan_required`.
 
+## Distributions
+
+A distribution is one way a link survey is shared: the Survey link every link survey has, or a Link, QR code,
+social post, website embed or email embed you add. Each has its own address at `/s/{id}`, its own status and its own
+numbers. The operations live under the survey: `GET` and `POST /api/v3/surveys/{surveyId}/distributions`, `GET`,
+`PATCH` and `DELETE /api/v3/surveys/{surveyId}/distributions/{distributionId}`, and `POST` on its `publish`,
+`pause`, `resume`, `archive` and `unarchive`.
+
+- **Status.** A new distribution is a draft. Publish takes a draft live, pause and resume stop and restart it,
+  archive stops an active or paused one, and unarchive brings it back paused. A move its status doesn't allow
+  answers `409` `invalid_distribution_state`; repeating a move answers `200` and changes nothing. Pausing one
+  distribution stops only its link.
+- **Settings.** Who may answer (`anyone`, or `invite_only` for a Link), a PIN, email verification, reCAPTCHA, the
+  share card and, on self-hosted instances, a pretty URL (`slug`). The PIN is never returned: reads say `hasPin`.
+  Changing the Survey link's settings changes the survey's own.
+- **The Survey link stays.** It can be renamed, paused and resumed, but archiving or deleting it answers `409`
+  `survey_link_not_removable`.
+- **Deleting.** A distribution with responses can't be deleted (`409` `distribution_has_responses`): archive it.
+  Deleting one without responses deletes its invites too.
+- **Numbers.** Every read carries `stats`: opens, responses, completed responses and the completion rate.
+  Displays and responses recorded before distributions existed count under the Survey link.
+- **Access.** Reading needs read access to the survey; every change needs write.
+
 ## Survey invites
 
 A [survey invite](/surveys/link-surveys/invite-links) is one entry to a link survey that is answered once, for one
