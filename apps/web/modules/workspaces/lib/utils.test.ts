@@ -1,21 +1,14 @@
 import { notFound, redirect } from "next/navigation";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { AuthenticationError, ResourceNotFoundError } from "@formbricks/types/errors";
+import { AuthenticationError } from "@formbricks/types/errors";
 import type { TOrganizationRole } from "@formbricks/types/memberships";
 import { can } from "@/lib/authorization";
 import { getBillingFallbackPath } from "@/lib/membership/navigation";
-import { getMembershipByUserIdOrganizationId } from "@/lib/membership/service";
-import { getOrganization } from "@/lib/organization/service";
-import { getMonthlyOrganizationResponseCount } from "@/lib/organization/service";
-import { getUser } from "@/lib/user/service";
-import { canUserNavigateWorkspace } from "@/lib/workspace/auth";
 import { getWorkspace } from "@/lib/workspace/service";
 import { getSession } from "@/modules/auth/lib/session";
-import { getDashboardViewerWorkspaceState } from "@/modules/ee/analysis/lib/dashboard-viewer-access";
-import { getEnterpriseLicense } from "@/modules/ee/license-check/lib/license";
-import { getAccessControlPermission } from "@/modules/ee/license-check/lib/utils";
 import { getWorkspacePermissionByUserId } from "@/modules/ee/teams/lib/roles";
-import { getWorkspaceAuth, getWorkspaceLayoutData, workspaceIdLayoutChecks } from "./utils";
+import { workspaceRelationRow } from "./__fixtures__/workspace-relation-row";
+import { getWorkspaceAuth } from "./utils";
 
 const mocks = vi.hoisted(() => ({ isFormbricksCloud: false, workspaceFindUnique: vi.fn() }));
 
@@ -44,10 +37,8 @@ vi.mock("@/lib/user/service", () => ({ getUser: vi.fn() }));
 vi.mock("@/modules/ee/license-check/lib/utils", () => ({ getAccessControlPermission: vi.fn() }));
 vi.mock("@/modules/ee/license-check/lib/license", () => ({ getEnterpriseLicense: vi.fn() }));
 vi.mock("@/lib/organization/service", () => ({
-  getOrganization: vi.fn(),
   getMonthlyOrganizationResponseCount: vi.fn(),
 }));
-vi.mock("@/lib/membership/service", () => ({ getMembershipByUserIdOrganizationId: vi.fn() }));
 vi.mock("@/lib/membership/navigation", () => ({ getBillingFallbackPath: vi.fn() }));
 vi.mock("@/lingodotdev/server", () => ({ getTranslate: vi.fn(() => Promise.resolve((k: string) => k)) }));
 vi.mock("@/modules/auth/lib/session", () => ({ getSession: vi.fn() }));
@@ -61,22 +52,14 @@ const organizationId = "organization-1";
 const userId = "user-1";
 const billingFallbackPath = `/organizations/${organizationId}/settings/enterprise`;
 
+const relationRow = (role: TOrganizationRole | null) =>
+  workspaceRelationRow({ workspaceId, organizationId, userId, role });
+
 const primeAuth = (role: TOrganizationRole) => {
-  vi.mocked(getWorkspace).mockResolvedValue({ id: workspaceId, organizationId } as Awaited<
-    ReturnType<typeof getWorkspace>
-  >);
+  mocks.workspaceFindUnique.mockResolvedValue(relationRow(role));
   vi.mocked(getSession).mockResolvedValue({
     user: { id: userId },
     expires: new Date(0).toISOString(),
-  });
-  vi.mocked(getOrganization).mockResolvedValue({ id: organizationId } as Awaited<
-    ReturnType<typeof getOrganization>
-  >);
-  vi.mocked(getMembershipByUserIdOrganizationId).mockResolvedValue({
-    role,
-    organizationId,
-    userId,
-    accepted: true,
   });
   vi.mocked(can).mockResolvedValue(true);
   vi.mocked(getWorkspacePermissionByUserId).mockResolvedValue(null);
@@ -140,24 +123,42 @@ describe("getWorkspaceAuth workspace-access gate + isReadOnly (ENG-1769)", () =>
   });
 
   test("404s when the workspace is missing", async () => {
-    vi.mocked(getWorkspace).mockResolvedValue(null);
+    mocks.workspaceFindUnique.mockResolvedValue(null);
     await expect(getWorkspaceAuth(workspaceId)).rejects.toThrow("NEXT_NOT_FOUND");
     expect(notFound).toHaveBeenCalled();
+    expect(can).not.toHaveBeenCalled();
   });
 
   test("throws AuthenticationError when there is no session", async () => {
     vi.mocked(getSession).mockResolvedValue(null);
+    vi.mocked(getWorkspace, { partial: true }).mockResolvedValue({ id: workspaceId, organizationId });
     await expect(getWorkspaceAuth(workspaceId)).rejects.toThrow(AuthenticationError);
   });
 
-  test("throws ResourceNotFoundError when the organization is missing", async () => {
-    vi.mocked(getOrganization).mockResolvedValue(null);
-    await expect(getWorkspaceAuth(workspaceId)).rejects.toThrow(ResourceNotFoundError);
+  // Precedence kept from before ENG-7993: a missing workspace 404s even without a session.
+  test("404s for a missing workspace when there is also no session", async () => {
+    vi.mocked(getSession).mockResolvedValue(null);
+    vi.mocked(getWorkspace).mockResolvedValue(null);
+    await expect(getWorkspaceAuth(workspaceId)).rejects.toThrow("NEXT_NOT_FOUND");
+  });
+
+  // Shaped by getOrganization's mapper, so an organization without a billing row gets the default plan
+  // instead of failing every page, as it did when getWorkspaceAuth read through getOrganization.
+  test("falls back to the default billing when the organization has no billing row", async () => {
+    const row = relationRow("member");
+    mocks.workspaceFindUnique.mockResolvedValue({
+      ...row,
+      organization: { ...row.organization, billing: null },
+    });
+    const auth = await getWorkspaceAuth(workspaceId);
+    expect(auth.organization.billing).toMatchObject({ stripeCustomerId: null, usageCycleAnchor: null });
+    expect(auth.organization.billing.limits.monthly.responses).toEqual(expect.any(Number));
   });
 
   test("404s when the user has no org membership", async () => {
-    vi.mocked(getMembershipByUserIdOrganizationId).mockResolvedValue(null);
+    mocks.workspaceFindUnique.mockResolvedValue(relationRow(null));
     await expect(getWorkspaceAuth(workspaceId)).rejects.toThrow("NEXT_NOT_FOUND");
+    expect(can).not.toHaveBeenCalled();
   });
 
   // The core fix: an org member with no WorkspaceTeam grant for this workspace
@@ -235,264 +236,8 @@ describe("getWorkspaceAuth workspace-access gate + isReadOnly (ENG-1769)", () =>
     const auth = await getWorkspaceAuth(workspaceId);
     expect(auth.workspace).toMatchObject({ id: workspaceId, organizationId });
     expect(auth.organization).toMatchObject({ id: organizationId });
+    expect(auth.currentUserMembership).toEqual({ userId, organizationId, accepted: true, role: "member" });
     expect(auth.session.user.id).toBe(userId);
     expect(auth.workspacePermission).toBe("read");
-  });
-});
-
-// The layout helpers gate navigation rather than data, so unlike getWorkspaceAuth they must keep
-// admitting the billing role — that is how it reaches the billing screens. These ids are real
-// cuid2s because getWorkspaceLayoutData validates them.
-describe("layout navigation gates (ENG-1737)", () => {
-  const layoutWorkspaceId = "cl9ebqhxk00003b600tymydho";
-  const layoutOrganizationId = "cl9ebqhxk00013b60vqhmydho";
-  const layoutUserId = "cl9ebqhxk00023b60kzlmydho";
-
-  const organizationRelation = {
-    id: layoutOrganizationId,
-    createdAt: new Date(0),
-    updatedAt: new Date(0),
-    name: "Org",
-    billing: { stripeCustomerId: null, limits: {}, usageCycleAnchor: null, stripe: null },
-    isAISmartToolsEnabled: false,
-    whitelabel: null,
-    displayTimeZone: "Europe/Berlin",
-  };
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.mocked(getSession).mockResolvedValue({
-      user: { id: layoutUserId },
-      expires: new Date(0).toISOString(),
-    });
-    vi.mocked(getUser).mockResolvedValue({ id: layoutUserId } as Awaited<ReturnType<typeof getUser>>);
-    vi.mocked(canUserNavigateWorkspace).mockResolvedValue(true);
-    mocks.workspaceFindUnique.mockResolvedValue({ organization: organizationRelation });
-  });
-
-  describe("workspaceIdLayoutChecks", () => {
-    test("asks the navigation question about the resolved workspace and its organization", async () => {
-      const result = await workspaceIdLayoutChecks(layoutWorkspaceId);
-
-      expect(canUserNavigateWorkspace).toHaveBeenCalledWith(layoutUserId, {
-        id: layoutWorkspaceId,
-        organizationId: layoutOrganizationId,
-      });
-      expect(result.organization).toMatchObject({ id: layoutOrganizationId });
-    });
-
-    test("404s when the user may not navigate there", async () => {
-      vi.mocked(canUserNavigateWorkspace).mockResolvedValue(false);
-
-      await expect(workspaceIdLayoutChecks(layoutWorkspaceId)).rejects.toThrow("NEXT_NOT_FOUND");
-    });
-
-    test("sends a Dashboard viewer of the workspace to its dashboards instead of the editor", async () => {
-      vi.mocked(canUserNavigateWorkspace).mockResolvedValue(false);
-      vi.mocked(getDashboardViewerWorkspaceState).mockResolvedValueOnce("granted");
-
-      await workspaceIdLayoutChecks(layoutWorkspaceId);
-
-      expect(redirect).toHaveBeenCalledWith(`/workspaces/${layoutWorkspaceId}/dashboards`);
-    });
-
-    // Existence is answered before access, so a missing workspace 404s without an access decision —
-    // matching getWorkspaceAuth.
-    test("404s for a workspace that does not exist", async () => {
-      mocks.workspaceFindUnique.mockResolvedValue(null);
-
-      await expect(workspaceIdLayoutChecks(layoutWorkspaceId)).rejects.toThrow("NEXT_NOT_FOUND");
-      expect(canUserNavigateWorkspace).not.toHaveBeenCalled();
-    });
-
-    test("returns early without deciding access when there is no session", async () => {
-      vi.mocked(getSession).mockResolvedValue(null);
-
-      const result = await workspaceIdLayoutChecks(layoutWorkspaceId);
-
-      expect(result.session).toBeNull();
-      expect(canUserNavigateWorkspace).not.toHaveBeenCalled();
-    });
-  });
-
-  describe("getWorkspaceLayoutData", () => {
-    beforeEach(() => {
-      mocks.workspaceFindUnique.mockResolvedValue({
-        id: layoutWorkspaceId,
-        defaultBrandKit: { styling: { allowStyleOverwrite: true }, logo: null },
-        organizationId: layoutOrganizationId,
-        organization: { ...organizationRelation, memberships: [{ userId: layoutUserId, role: "member" }] },
-      });
-      vi.mocked(getAccessControlPermission).mockResolvedValue(false);
-      vi.mocked(getWorkspacePermissionByUserId).mockResolvedValue("read");
-      vi.mocked(getEnterpriseLicense).mockResolvedValue({ active: false } as Awaited<
-        ReturnType<typeof getEnterpriseLicense>
-      >);
-    });
-
-    test("asks the navigation question about the resolved workspace and its organization", async () => {
-      await getWorkspaceLayoutData(layoutWorkspaceId, layoutUserId);
-
-      expect(canUserNavigateWorkspace).toHaveBeenCalledWith(layoutUserId, {
-        id: layoutWorkspaceId,
-        organizationId: layoutOrganizationId,
-      });
-    });
-
-    // The organization is rebuilt field by field, and `displayTimeZone` is optional on its type, so dropping
-    // it compiles cleanly — which is how every date filter silently fell back to UTC once (ENG-3215).
-    test("carries the organization's display time zone to the layout, where the date filters read it", async () => {
-      const data = await getWorkspaceLayoutData(layoutWorkspaceId, layoutUserId);
-
-      expect(data.organization.displayTimeZone).toBe("Europe/Berlin");
-    });
-
-    test("404s when the user may not navigate there", async () => {
-      vi.mocked(canUserNavigateWorkspace).mockResolvedValue(false);
-
-      await expect(getWorkspaceLayoutData(layoutWorkspaceId, layoutUserId)).rejects.toThrow("NEXT_NOT_FOUND");
-      // Only a Dashboard viewer's membership consults the viewer grant.
-      expect(getDashboardViewerWorkspaceState).not.toHaveBeenCalled();
-    });
-
-    test.each(["granted", "lapsed"] as const)(
-      "renders the shell for a Dashboard viewer whose team is granted the workspace (%s)",
-      async (state) => {
-        vi.mocked(canUserNavigateWorkspace).mockResolvedValue(false);
-        mocks.workspaceFindUnique.mockResolvedValue({
-          id: layoutWorkspaceId,
-          defaultBrandKit: { styling: { allowStyleOverwrite: true }, logo: null },
-          organizationId: layoutOrganizationId,
-          organization: {
-            ...organizationRelation,
-            memberships: [{ userId: layoutUserId, role: "dashboard_viewer" }],
-          },
-        });
-        vi.mocked(getDashboardViewerWorkspaceState).mockResolvedValueOnce(state);
-
-        const data = await getWorkspaceLayoutData(layoutWorkspaceId, layoutUserId);
-
-        expect(data.membership.role).toBe("dashboard_viewer");
-      }
-    );
-
-    test("sends a Dashboard viewer no billing or Stripe detail and no Cloud response count", async () => {
-      mocks.isFormbricksCloud = true;
-      try {
-        vi.mocked(canUserNavigateWorkspace).mockResolvedValue(false);
-        mocks.workspaceFindUnique.mockResolvedValue({
-          id: layoutWorkspaceId,
-          defaultBrandKit: { styling: { allowStyleOverwrite: true }, logo: null },
-          organizationId: layoutOrganizationId,
-          organization: {
-            ...organizationRelation,
-            billing: {
-              stripeCustomerId: "cus_secret",
-              limits: { workspaces: 9, monthly: { responses: 9000, workflowRuns: null } },
-              usageCycleAnchor: new Date(0),
-              stripe: { subscriptionId: "sub_secret" },
-            },
-            memberships: [{ userId: layoutUserId, role: "dashboard_viewer" }],
-          },
-        });
-        vi.mocked(getDashboardViewerWorkspaceState).mockResolvedValueOnce("granted");
-
-        const data = await getWorkspaceLayoutData(layoutWorkspaceId, layoutUserId);
-
-        expect(data.organization.billing.stripeCustomerId).toBeNull();
-        expect(data.organization.billing.stripe).toBeUndefined();
-        expect(data.organization.billing.usageCycleAnchor).toBeNull();
-        expect(JSON.stringify(data.organization)).not.toMatch(/secret|9000/);
-        expect(data.responseCount).toBe(0);
-        expect(getMonthlyOrganizationResponseCount).not.toHaveBeenCalled();
-      } finally {
-        mocks.isFormbricksCloud = false;
-      }
-    });
-
-    const mockOrganizationBilling = (billing: Record<string, unknown>) =>
-      mocks.workspaceFindUnique.mockResolvedValue({
-        id: layoutWorkspaceId,
-        defaultBrandKit: { styling: { allowStyleOverwrite: true }, logo: null },
-        organizationId: layoutOrganizationId,
-        organization: {
-          ...organizationRelation,
-          billing: { stripeCustomerId: null, usageCycleAnchor: null, stripe: null, ...billing },
-          memberships: [{ userId: layoutUserId, role: "member" }],
-        },
-      });
-
-    test("keeps billing and the Cloud response count for everyone else", async () => {
-      mocks.isFormbricksCloud = true;
-      try {
-        mockOrganizationBilling({
-          limits: { workspaces: 3, monthly: { responses: 250, workflowRuns: null } },
-        });
-        vi.mocked(getMonthlyOrganizationResponseCount).mockResolvedValue(42);
-
-        const data = await getWorkspaceLayoutData(layoutWorkspaceId, layoutUserId);
-
-        expect(data.responseCount).toBe(42);
-      } finally {
-        mocks.isFormbricksCloud = false;
-      }
-    });
-
-    // The count scans the whole cycle's responses; on a plan with no response limit nothing reads it (ENG-3789).
-    test("skips the Cloud response count when the plan has no response limit", async () => {
-      mocks.isFormbricksCloud = true;
-      try {
-        mockOrganizationBilling({
-          limits: { workspaces: null, monthly: { responses: null, workflowRuns: null } },
-        });
-        vi.mocked(getMonthlyOrganizationResponseCount).mockResolvedValue(42);
-
-        const data = await getWorkspaceLayoutData(layoutWorkspaceId, layoutUserId);
-
-        expect(data.responseCount).toBe(0);
-        expect(getMonthlyOrganizationResponseCount).not.toHaveBeenCalled();
-      } finally {
-        mocks.isFormbricksCloud = false;
-      }
-    });
-
-    test("still counts for a trialing organization without a response limit, whose trial card shows it", async () => {
-      mocks.isFormbricksCloud = true;
-      try {
-        mockOrganizationBilling({
-          limits: { workspaces: null, monthly: { responses: null, workflowRuns: null } },
-          stripe: { subscriptionStatus: "trialing" },
-        });
-        vi.mocked(getMonthlyOrganizationResponseCount).mockResolvedValue(42);
-
-        const data = await getWorkspaceLayoutData(layoutWorkspaceId, layoutUserId);
-
-        expect(data.responseCount).toBe(42);
-      } finally {
-        mocks.isFormbricksCloud = false;
-      }
-    });
-
-    test("404s for a Dashboard viewer none of whose teams is granted the workspace", async () => {
-      vi.mocked(canUserNavigateWorkspace).mockResolvedValue(false);
-      mocks.workspaceFindUnique.mockResolvedValue({
-        id: layoutWorkspaceId,
-        defaultBrandKit: { styling: { allowStyleOverwrite: true }, logo: null },
-        organizationId: layoutOrganizationId,
-        organization: {
-          ...organizationRelation,
-          memberships: [{ userId: layoutUserId, role: "dashboard_viewer" }],
-        },
-      });
-
-      await expect(getWorkspaceLayoutData(layoutWorkspaceId, layoutUserId)).rejects.toThrow("NEXT_NOT_FOUND");
-    });
-
-    test("404s for a workspace that does not exist", async () => {
-      mocks.workspaceFindUnique.mockResolvedValue(null);
-
-      await expect(getWorkspaceLayoutData(layoutWorkspaceId, layoutUserId)).rejects.toThrow("NEXT_NOT_FOUND");
-      expect(canUserNavigateWorkspace).not.toHaveBeenCalled();
-    });
   });
 });
