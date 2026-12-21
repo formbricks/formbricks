@@ -6,7 +6,6 @@ import { TResponseErrorCodesEnum } from "@/types/response-error-codes";
 import { ApiClient } from "./api-client";
 import {
   type NextReplayPage,
-  type PendingResponseEntry,
   addPendingResponse,
   clearSurveyProgress,
   countPendingResponsesStrict,
@@ -32,6 +31,7 @@ import {
   removePendingDbId,
   removeProcessedQueueItemsByDbId,
   requestInProgressBySurvey,
+  sendPersistedEntry,
   sharedFor,
   syncingBySurvey,
 } from "./response-queue-state";
@@ -377,33 +377,6 @@ export class ResponseQueue {
   }
 
   /**
-   * Sends one persisted entry. Only restores responseId from the snapshot when it was set at capture
-   * time; otherwise the responseId from the previous sendResponse carries forward (i.e., a create
-   * response in the previous iteration sets the responseId for updates).
-   */
-  private async sendPersistedEntry(
-    entry: PendingResponseEntry,
-    state: SurveyState
-  ): Promise<Result<boolean | TQuotaFullResponse, ApiErrorResponse>> {
-    if (entry.surveyStateSnapshot.responseId) {
-      state.updateResponseId(entry.surveyStateSnapshot.responseId);
-    }
-
-    const result = await this.sendResponse(entry.responseUpdate, state);
-
-    // If updateResponse returned 404, the original createResponse likely never reached
-    // the server. Reset responseId and retry as a fresh createResponse.
-    if (!result.ok && result.error?.status === 404 && state.responseId !== null) {
-      state.responseId = null;
-      if (entry.surveyStateSnapshot.displayId) {
-        state.updateDisplayId(entry.surveyStateSnapshot.displayId);
-      }
-      return this.sendResponse(entry.responseUpdate, state);
-    }
-    return result;
-  }
-
-  /**
    * Syncs one persisted entry and removes it from IndexedDB: "synced" when sent, "skipped" when the
    * server rejected it for good (a permanent 4xx such as 400 "already finished" or 409 stale, which
    * can never be accepted), "stop" when syncing must end here — a server or network error, whose
@@ -413,7 +386,7 @@ export class ResponseQueue {
     { entry, state, nextPageId }: ReplayEntry,
     processedDbIds: Set<number>
   ): Promise<"synced" | "skipped" | "stop"> {
-    const result = await this.sendPersistedEntry(entry, state);
+    const result = await sendPersistedEntry(this, entry, state);
 
     const isTerminal = !result.ok && Boolean(result.error) && isTerminalClientError(result.error);
     if (!result.ok && (entry.id === undefined || !isTerminal)) return "stop";

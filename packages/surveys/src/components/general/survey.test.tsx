@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/preact";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { TJsWorkspaceStateSurvey } from "@formbricks/types/js";
-import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
+import { baseSurvey, flowSurvey, makeProgress, markingSurvey, startRule } from "./__fixtures__/survey-flow";
 import { Survey } from "./survey";
 
 const apiClientMocks = vi.hoisted(() => ({
@@ -142,96 +142,6 @@ vi.mock("@/components/general/survey-close-button", () => ({
   SurveyCloseButton: () => null,
 }));
 
-const defaultLanguage = {
-  default: true,
-  enabled: true,
-  language: {
-    id: "lang123456789012345678901",
-    code: "en",
-    alias: null,
-    createdAt: new Date(),
-    updatedAt: new Date(),
-    workspaceId: "workspace12345678901234567",
-  },
-};
-
-const baseSurvey: TJsWorkspaceStateSurvey = {
-  id: "survey12345678901234567890",
-  name: "Offline Resume Survey",
-  type: "link",
-  status: "inProgress",
-  questions: [],
-  blocks: [
-    {
-      id: "block-1",
-      elements: [
-        {
-          id: "q1",
-          type: TSurveyElementTypeEnum.OpenText,
-          required: false,
-        },
-      ],
-      logic: [],
-    },
-    {
-      id: "block-2",
-      elements: [
-        {
-          id: "q2",
-          type: TSurveyElementTypeEnum.OpenText,
-          required: false,
-        },
-      ],
-      logic: [],
-    },
-  ],
-  endings: [{ id: "ending-1" }],
-  welcomeCard: { enabled: false, timeToFinish: false, showResponseCount: false },
-  variables: [],
-  styling: { overwriteThemeStyling: false },
-  recontactDays: null,
-  displayLimit: null,
-  displayPercentage: null,
-  languages: [defaultLanguage],
-  segment: null,
-  hiddenFields: { enabled: false, fieldIds: [] },
-  workspaceOverwrites: null,
-  triggers: [],
-  displayOption: "displayOnce",
-  showLanguageSwitch: false,
-  isBackButtonHidden: false,
-  isAutoProgressingEnabled: false,
-  recaptcha: {
-    enabled: false,
-  },
-} as unknown as TJsWorkspaceStateSurvey;
-
-const makeProgress = (overrides: Record<string, unknown> = {}) => ({
-  surveyId: baseSurvey.id,
-  blockId: "block-2",
-  responseData: { q1: "saved-answer" },
-  ttc: { q1: 111 },
-  currentVariables: { savedVar: "saved" },
-  history: ["block-1"],
-  selectedLanguage: "en",
-  surveyStateSnapshot: {
-    responseId: null,
-    displayId: "display1234567890123456789",
-    surveyId: baseSurvey.id,
-    singleUseId: null,
-    userId: null,
-    contactId: null,
-    responseAcc: {
-      finished: false,
-      data: { q1: "saved-answer" },
-      ttc: { q1: 111 },
-      variables: { savedVar: "saved" },
-    },
-  },
-  updatedAt: Date.now(),
-  ...overrides,
-});
-
 const renderSurvey = () =>
   render(
     <Survey
@@ -246,22 +156,24 @@ const renderSurvey = () =>
     />
   );
 
+const resetSurveyMocks = () => {
+  vi.clearAllMocks();
+  offlineStorageMocks.addPendingResponse.mockResolvedValue(1);
+  offlineStorageMocks.countPendingResponses.mockResolvedValue(0);
+  offlineStorageMocks.getPendingResponses.mockResolvedValue([]);
+  offlineStorageMocks.removePendingResponse.mockResolvedValue(undefined);
+  offlineStorageMocks.clearSurveyProgress.mockResolvedValue(undefined);
+  offlineStorageMocks.patchSurveyProgressSnapshot.mockResolvedValue(undefined);
+  offlineStorageMocks.saveSurveyProgress.mockResolvedValue(undefined);
+  apiClientMocks.createDisplay.mockResolvedValue({ ok: true, data: { id: "display-created" } });
+  apiClientMocks.createResponse.mockResolvedValue({ ok: true, data: { id: "response-created" } });
+  apiClientMocks.updateResponse.mockResolvedValue({ ok: true, data: { quotaFull: false } });
+  apiClientMocks.getResponseIdByDisplayId.mockResolvedValue({ ok: true, data: { responseId: null } });
+  window.parent.postMessage = vi.fn();
+};
+
 describe("Survey offline restore", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    offlineStorageMocks.addPendingResponse.mockResolvedValue(1);
-    offlineStorageMocks.countPendingResponses.mockResolvedValue(0);
-    offlineStorageMocks.getPendingResponses.mockResolvedValue([]);
-    offlineStorageMocks.removePendingResponse.mockResolvedValue(undefined);
-    offlineStorageMocks.clearSurveyProgress.mockResolvedValue(undefined);
-    offlineStorageMocks.patchSurveyProgressSnapshot.mockResolvedValue(undefined);
-    offlineStorageMocks.saveSurveyProgress.mockResolvedValue(undefined);
-    apiClientMocks.createDisplay.mockResolvedValue({ ok: true, data: { id: "display-created" } });
-    apiClientMocks.createResponse.mockResolvedValue({ ok: true, data: { id: "response-created" } });
-    apiClientMocks.updateResponse.mockResolvedValue({ ok: true, data: { quotaFull: false } });
-    apiClientMocks.getResponseIdByDisplayId.mockResolvedValue({ ok: true, data: { responseId: null } });
-    window.parent.postMessage = vi.fn();
-  });
+  beforeEach(resetSurveyMocks);
 
   afterEach(() => {
     cleanup();
@@ -480,30 +392,6 @@ describe("Survey offline restore", () => {
  * before the first question and a Mark as low quality rule, checked through the requests it sends.
  */
 describe("Survey flow wiring", () => {
-  /** `src` is not in the URL, so a rule on "src is not set" fires as the survey opens. */
-  const startRule = (target: string) => ({
-    id: "startrule000000000000001",
-    conditions: {
-      id: "startgroup00000000000001",
-      connector: "and",
-      conditions: [
-        {
-          id: "startcond000000000000001",
-          leftOperand: { type: "hiddenField", value: "src" },
-          operator: "isNotSet",
-        },
-      ],
-    },
-    actions: [{ id: "startaction0000000000001", objective: "jumpToBlock", target }],
-  });
-
-  const flowSurvey = (overrides: Record<string, unknown>) =>
-    ({
-      ...baseSurvey,
-      hiddenFields: { enabled: true, fieldIds: ["src"] },
-      ...overrides,
-    }) as unknown as TJsWorkspaceStateSurvey;
-
   const renderFlowSurvey = (
     survey: TJsWorkspaceStateSurvey,
     props: { isSpamProtectionEnabled?: boolean; getRecaptchaToken?: () => Promise<string | null> } = {}
@@ -523,20 +411,8 @@ describe("Survey flow wiring", () => {
     );
 
   beforeEach(() => {
-    vi.clearAllMocks();
-    offlineStorageMocks.addPendingResponse.mockResolvedValue(1);
-    offlineStorageMocks.countPendingResponses.mockResolvedValue(0);
-    offlineStorageMocks.getPendingResponses.mockResolvedValue([]);
-    offlineStorageMocks.removePendingResponse.mockResolvedValue(undefined);
-    offlineStorageMocks.clearSurveyProgress.mockResolvedValue(undefined);
+    resetSurveyMocks();
     offlineStorageMocks.getSurveyProgress.mockResolvedValue(null);
-    offlineStorageMocks.patchSurveyProgressSnapshot.mockResolvedValue(undefined);
-    offlineStorageMocks.saveSurveyProgress.mockResolvedValue(undefined);
-    apiClientMocks.createDisplay.mockResolvedValue({ ok: true, data: { id: "display-created" } });
-    apiClientMocks.createResponse.mockResolvedValue({ ok: true, data: { id: "response-created" } });
-    apiClientMocks.updateResponse.mockResolvedValue({ ok: true, data: { quotaFull: false } });
-    apiClientMocks.getResponseIdByDisplayId.mockResolvedValue({ ok: true, data: { responseId: null } });
-    window.parent.postMessage = vi.fn();
   });
 
   afterEach(() => {
@@ -544,22 +420,6 @@ describe("Survey flow wiring", () => {
   });
 
   describe("Mark as low quality is sent once per response", () => {
-    // block-2 marks every response that submits it Low quality.
-    const markingSurvey = flowSurvey({
-      blocks: [
-        baseSurvey.blocks[0],
-        {
-          ...baseSurvey.blocks[1],
-          logic: [
-            {
-              id: "lowqrule0000000000000001",
-              conditions: { id: "lowqgroup000000000000001", connector: "and", conditions: [] },
-              actions: [{ id: "lowqaction00000000000001", objective: "markLowQuality" }],
-            },
-          ],
-        },
-      ],
-    });
     const sentMarkLowQuality = () =>
       [...apiClientMocks.createResponse.mock.calls, ...apiClientMocks.updateResponse.mock.calls].some(
         ([request]) => request?.markLowQuality === true
