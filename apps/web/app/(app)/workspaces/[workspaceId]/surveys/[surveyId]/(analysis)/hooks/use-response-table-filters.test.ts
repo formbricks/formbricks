@@ -31,6 +31,10 @@ vi.mock("@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/lib/api-client"
           hiddenFields: {},
           variableValues: {},
           quotas: [],
+          distributions: [
+            { id: "clsurveylink000000000000", name: "Survey link" },
+            { id: "clnewsletter000000000000", name: "Newsletter" },
+          ],
         }
       : new Promise(() => undefined)
   ),
@@ -39,6 +43,7 @@ vi.mock("@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/lib/api-client"
 const makeSurvey = (): TSurvey =>
   ({
     id: "survey1",
+    type: "link",
     updatedAt: new Date("2026-10-01T00:00:00.000Z"),
     languages: [],
     blocks: [
@@ -185,6 +190,31 @@ describe("useResponseTableFilters", () => {
         { value: "vip", label: "vip" },
       ])
     );
+  });
+
+  test("offers the survey's distributions by name from the filter options", async () => {
+    const { result } = render();
+
+    act(() => result.current.requestFilterData());
+
+    await waitFor(() =>
+      expect(result.current.properties.find((property) => property.id === "distribution")?.options).toEqual([
+        { value: "clsurveylink000000000000", label: "Survey link" },
+        { value: "clnewsletter000000000000", label: "Newsletter" },
+      ])
+    );
+  });
+
+  test("a distribution rule in the URL holds the list until the filter data names its distributions", async () => {
+    setUrl("filter%5Bdistribution%5D%5Bin%5D=clnewsletter000000000000");
+    const { result } = render();
+
+    expect(result.current.isReady).toBe(false);
+    await waitFor(() => expect(result.current.isReady).toBe(true));
+    expect(result.current.resolveFreshCriteria().distribution).toEqual({
+      op: "in",
+      value: ["clnewsletter000000000000"],
+    });
   });
 
   test("an attribute rule in the URL holds the list until the filter data resolves it", async () => {

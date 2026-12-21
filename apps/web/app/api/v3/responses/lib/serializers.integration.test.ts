@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
+import { getSurveyLinkId } from "@/integration/distribution-fixture";
 import { resetDb } from "@/integration/reset-db";
 import { ZV3ResponseListItem, ZV3ResponseResource } from "./resources";
 import { createV3ResponseSerializer } from "./serializers";
@@ -207,6 +208,35 @@ describe("the v3 read path against real Postgres", () => {
 
     expect(listItem.notShown).toEqual(notShown);
     expect(resource.notShown).toEqual(notShown);
+    expect(() => ZV3ResponseResource.parse(resource)).not.toThrow();
+  });
+
+  /** ENG-8347: a link survey's response with no distribution stored came through its Survey link. */
+  test("both views carry the distribution, falling back to the Survey link on link surveys only", async () => {
+    expect((await readAndSerialize(seeded.responseId)).listItem.distributionId).toBeNull();
+
+    await prisma.survey.update({ where: { id: seeded.surveyId }, data: { type: "link" } });
+    const surveyLinkId = await getSurveyLinkId(seeded.surveyId);
+    const fallback = await readAndSerialize(seeded.responseId);
+    expect(fallback.listItem.distributionId).toBe(surveyLinkId);
+    expect(fallback.resource.distributionId).toBe(surveyLinkId);
+
+    const newsletter = await prisma.distribution.create({
+      data: {
+        name: "Newsletter",
+        type: "link",
+        status: "active",
+        surveyId: seeded.surveyId,
+        workspaceId: seeded.workspaceId,
+      },
+    });
+    await prisma.response.update({
+      where: { id: seeded.responseId },
+      data: { distributionId: newsletter.id },
+    });
+    const { listItem, resource } = await readAndSerialize(seeded.responseId);
+    expect(listItem.distributionId).toBe(newsletter.id);
+    expect(resource.distributionId).toBe(newsletter.id);
     expect(() => ZV3ResponseResource.parse(resource)).not.toThrow();
   });
 

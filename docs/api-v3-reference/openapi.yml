@@ -4829,6 +4829,7 @@ paths:
                         language: de
                         outcome: null
                         notShown: null
+                        distributionId: cldist1234567890123456789012
                         durationSeconds: 107.9
                         resolution:
                           labelPolicy: currentSurveyDefinition
@@ -5542,6 +5543,7 @@ paths:
                       language: de
                       outcome: null
                       notShown: null
+                      distributionId: cldist1234567890123456789012
                       durationSeconds: 8.2
                       resolution:
                         labelPolicy: currentSurveyDefinition
@@ -5685,6 +5687,7 @@ paths:
                       language: null
                       outcome: null
                       notShown: null
+                      distributionId: cldist1234567890123456789012
                       resolution:
                         labelPolicy: currentSurveyDefinition
                         labelsLanguage: null
@@ -21064,6 +21067,7 @@ components:
         - language
         - outcome
         - notShown
+        - distributionId
         - resolution
         - answers
         - embeddedData
@@ -21126,6 +21130,13 @@ components:
             - $ref: '#/components/schemas/ResponseNotShown'
             - type: 'null'
           description: 'What the respondent was not shown, as the survey recorded it while they answered. `null` when unknown: responses from before the record existed, or from an older cached survey. Read-only: only the survey writes it.'
+        distributionId:
+          readOnly: true
+          type:
+            - string
+            - 'null'
+          format: cuid2
+          description: The distribution of the survey this response came through. A link survey's response stored without one, from before distributions or from a client that sent none, came through the survey's Survey link and carries its ID. `null` for an app survey. Read the distribution with `GET /api/v3/surveys/{surveyId}/distributions/{distributionId}`.
         durationSeconds:
           readOnly: true
           type: number
