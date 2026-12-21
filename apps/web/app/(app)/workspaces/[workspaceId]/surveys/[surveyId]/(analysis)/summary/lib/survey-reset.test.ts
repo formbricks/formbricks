@@ -51,11 +51,11 @@ const makeResetTx = ({
   const queue = batches.map((batch) =>
     batch.map((row) => ({ createdAt: "2026-01-01 00:00:00", deleted: true, ...row }))
   );
-  const queryRaw = vi.fn(async (strings: TemplateStringsArray) => {
+  const queryRaw = vi.fn((strings: TemplateStringsArray) => {
     const text = strings.join("?");
-    if (text.includes("FOR KEY SHARE")) return survey ? [survey] : [];
-    if (text.includes("WITH picked")) return queue.shift() ?? [];
-    return stragglers.map(({ id, data }) => ({ id, data }));
+    if (text.includes("FOR KEY SHARE")) return Promise.resolve(survey ? [survey] : []);
+    if (text.includes("WITH picked")) return Promise.resolve(queue.shift() ?? []);
+    return Promise.resolve(stragglers.map(({ id, data }) => ({ id, data })));
   });
   let nextId = 0;
   return {
@@ -63,8 +63,8 @@ const makeResetTx = ({
     feedbackDirectory: { findMany: vi.fn().mockResolvedValue(tenants.map((id) => ({ id }))) },
     display: { deleteMany: vi.fn().mockResolvedValue({ count: 2 }) },
     deletionCleanup: {
-      createManyAndReturn: vi.fn(async ({ data }: { data: unknown[] }) =>
-        data.map(() => ({ id: `cln-${++nextId}` }))
+      createManyAndReturn: vi.fn(({ data }: { data: unknown[] }) =>
+        Promise.resolve(data.map(() => ({ id: `cln-${++nextId}` })))
       ),
       createMany: vi.fn().mockResolvedValue({ count: 0 }),
     },
@@ -231,9 +231,9 @@ describe("deleteResponsesAndDisplaysForSurvey", () => {
       callOrder.push("commit");
       return result;
     });
-    vi.mocked(drainDeletionCleanups).mockImplementation(async () => {
+    vi.mocked(drainDeletionCleanups).mockImplementation(() => {
       callOrder.push("drain");
-      return { done: 1, again: 0, failed: 0 };
+      return Promise.resolve({ done: 1, again: 0, failed: 0 });
     });
 
     await deleteResponsesAndDisplaysForSurvey(surveyId);

@@ -276,6 +276,18 @@ describe("offline-storage (IndexedDB)", () => {
       expect(result).toBeUndefined();
     });
 
+    test("conditional cleanup preserves active progress and removes finished progress", async () => {
+      const clearFinished = () => clearSurveyProgress("survey-1", (progress) => progress.blockId === "end");
+      const active = { surveyId: "survey-1", ...makeProgress() };
+      await saveSurveyProgress(active);
+      await clearFinished();
+      expect(await getSurveyProgress("survey-1")).toEqual(active);
+
+      await saveSurveyProgress({ ...active, blockId: "end" });
+      await clearFinished();
+      expect(await getSurveyProgress("survey-1")).toBeUndefined();
+    });
+
     test("clearSurveyProgress removes the entry", async () => {
       await saveSurveyProgress({ surveyId: "survey-1", ...makeProgress() });
       await clearSurveyProgress("survey-1");

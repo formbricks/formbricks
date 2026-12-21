@@ -191,6 +191,9 @@ export const getPersonSegmentIds = async (
     //   unmigrated-row checks), so building all concurrently would saturate the pool.
     const alwaysMatchIds: string[] = [];
     const inMemoryMatchIds: string[] = [];
+    // All segments here belong to one directory. Only the presence of legacy rows is shared,
+    // never the result of comparing a particular value or anything from another identify.
+    const identify = { contactId, unmigratedByKey: new Map<string, boolean>() };
     const dbChecks: { segmentId: string; whereClause: Prisma.ContactWhereInput }[] = [];
 
     for (const segment of segments) {
@@ -215,7 +218,8 @@ export const getPersonSegmentIds = async (
         filters,
         directoryId,
         workspaceId,
-        deviceType
+        deviceType,
+        identify
       );
 
       if (!queryResult.ok) {

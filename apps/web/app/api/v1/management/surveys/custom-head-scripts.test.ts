@@ -14,7 +14,9 @@ import { POST } from "./route";
  * orthogonal to the survey head-scripts boundary this file proves for API keys.
  */
 // Survey visibility (ENG-3282) is not enforced here: the readiness marker is off, not read from a database.
-vi.mock("@/lib/authzed/scope-readiness", () => ({ isSurveyVisibilityReady: vi.fn(async () => false) }));
+vi.mock("@/lib/authzed/scope-readiness", () => ({
+  isSurveyVisibilityReady: vi.fn(() => Promise.resolve(false)),
+}));
 vi.mock("@/app/lib/api/with-api-logging", () => ({
   withV1ApiWrapper: ({ handler }: { handler: unknown }) => handler,
 }));
@@ -41,7 +43,7 @@ vi.mock("@/lib/survey/visibility/limit", async (importOriginal) => ({
   assertWorkspaceSurveyLimit: vi.fn(),
 }));
 vi.mock("@/lib/survey/visibility/creation", () => ({
-  resolveSurveyCreationFacts: vi.fn(async () => ({ ownerId: null, visibility: "workspace" })),
+  resolveSurveyCreationFacts: vi.fn(() => Promise.resolve({ ownerId: null, visibility: "workspace" })),
 }));
 
 const workspaceId = "clxworkspace00000000000001";
@@ -52,7 +54,7 @@ const storedSurvey = { ...updateSurveyInput, workspaceId };
 
 // A key with `write` on the workspace: `workspace.write` passes, `workspace.manage` does not.
 const actAsWriteKey = () =>
-  vi.mocked(can).mockImplementation(async (_actor, action) => action !== "workspace.manage");
+  vi.mocked(can).mockImplementation((_actor, action) => Promise.resolve(action !== "workspace.manage"));
 
 const put = (body: Record<string, unknown>) =>
   (PUT as unknown as (args: object) => Promise<{ response: Response }>)({
@@ -78,17 +80,19 @@ beforeEach(() => {
   vi.mocked(getExternalUrlsPermission).mockResolvedValue(true);
   vi.mocked(getSurvey).mockResolvedValue(storedSurvey);
   vi.mocked(updateSurvey).mockReset();
-  vi.mocked(updateSurvey).mockImplementation(async (survey) => survey);
+  vi.mocked(updateSurvey).mockImplementation((survey) => Promise.resolve(survey));
   vi.mocked(createSurvey).mockReset();
-  vi.mocked(createSurvey).mockImplementation(
-    async (_workspaceId, survey) => ({ ...storedSurvey, ...survey }) as TSurvey
+  vi.mocked(createSurvey).mockImplementation((_workspaceId, survey) =>
+    Promise.resolve({ ...storedSurvey, ...survey } as TSurvey)
   );
   vi.mocked(getOrganizationByWorkspaceId).mockResolvedValue({ id: "org_1" } as never);
-  vi.mocked(resolveBodyIds).mockImplementation(async (body) => ({
-    ok: true,
-    body: { ...body, workspaceId },
-    alreadyAuthorized: false,
-  }));
+  vi.mocked(resolveBodyIds).mockImplementation((body) =>
+    Promise.resolve({
+      ok: true,
+      body: { ...body, workspaceId },
+      alreadyAuthorized: false,
+    })
+  );
 });
 
 describe("PUT /api/v1/management/surveys/[surveyId] custom head scripts", () => {

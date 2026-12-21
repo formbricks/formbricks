@@ -6,7 +6,7 @@ import { auditLowQualityMark } from "./mark-low-quality";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/app/api/v3/responses/lib/outcome-write", () => ({ writeResponsesOutcomeInTx: vi.fn() }));
-vi.mock("@/modules/ee/audit-logs/lib/handler", () => ({ queueAuditEvent: vi.fn(async () => undefined) }));
+vi.mock("@/modules/ee/audit-logs/lib/handler", () => ({ queueAuditEvent: vi.fn(() => Promise.resolve()) }));
 
 const response = { id: "response00000000000000001" } as TResponse;
 
