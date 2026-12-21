@@ -11,6 +11,7 @@ import {
   TResponseWithQuotas,
   ZResponseFilterCriteria,
 } from "@formbricks/types/responses";
+import type { TSurvey } from "@formbricks/types/surveys/types";
 import { TTag } from "@formbricks/types/tags";
 import { type TCreatedAtKeyset, ZCreatedAtKeyset, createdAtKeysetArgs } from "@/lib/utils/created-at-keyset";
 import {
@@ -294,6 +295,11 @@ export const getResponses = reactCache(
       withInviteId?: boolean;
       /** A condition ANDed with the filter: the standard export's fixed set of responses. */
       within?: Prisma.ResponseWhereInput;
+      /**
+       * The survey, already read by the caller: the standard export passes the one it opened with, so a
+       * batch costs its response read alone rather than another read of the survey (ENG-3802).
+       */
+      survey?: TSurvey;
     }
   ): Promise<TResponseWithQuotas[]> => {
     validateInputs(
@@ -305,7 +311,10 @@ export const getResponses = reactCache(
     );
 
     limit = limit ?? RESPONSES_PER_PAGE;
-    const survey = await getSurvey(surveyId);
+    if (options?.survey && options.survey.id !== surveyId) {
+      throw new Error("getResponses: the survey passed in is not the one whose responses are read");
+    }
+    const survey = options?.survey ?? (await getSurvey(surveyId));
     if (!survey) return [];
     try {
       const filtered: Prisma.ResponseWhereInput = {
