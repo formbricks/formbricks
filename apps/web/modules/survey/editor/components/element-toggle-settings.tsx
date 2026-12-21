@@ -143,6 +143,7 @@ export const FileUploadSettings = ({
                         return;
                       }
 
+                      setIsMaxSizeError(false);
                       // A file size limit below 1 MB is meaningless, so clamp zero and negative values.
                       updateElement(elementIdx, { maxSizeInMB: Math.max(1, parsedValue) });
                     }}
