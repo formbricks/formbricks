@@ -103,7 +103,7 @@ jobs:
             const fs = require("node:fs");
             const MAX_FILE_BYTES = 256 * 1024;
             const MAX_SAMPLES = 10;
-            const MAX_BENCHMARKS = 100;
+            const MAX_BENCHMARKS = 100; // per sample, and in the table
             // Names reach the comment, so they are limited to characters that cannot open markup, a
             // link, a mention or a table cell. A name outside the set drops its benchmark.
             const NAME = /^[A-Za-z0-9 _.,:×()\/+-]{1,160}$/;
@@ -157,7 +157,12 @@ jobs:
               median(samples.map((s) => s.get(name)).filter((v) => v !== undefined));
             const format = (ms) => (ms >= 1 ? `${ms.toFixed(2)} ms` : `${(ms * 1000).toFixed(2)} µs`);
 
-            const names = [...new Set([...base, ...head].flatMap((s) => [...s.keys()]))].sort();
+            // Capped so the body stays far under GitHub's 65,536-character comment limit.
+            const names = [...new Set([...base, ...head].flatMap((s) => [...s.keys()]))]
+              .sort()
+              .slice(0, MAX_BENCHMARKS);
+            // A code span: GitHub links no bare URL inside one, and a name cannot hold a backtick.
+            const cell = (name) => `\`${name}\``;
             let flagged = 0;
             let unmatched = 0;
             const rows = names.map((name) => {
@@ -165,17 +170,17 @@ jobs:
               const h = medianOf(head, name);
               if (h === null) {
                 unmatched++;
-                return `| ${name} | ${format(b)} | not run | removed |`;
+                return `| ${cell(name)} | ${format(b)} | not run | removed |`;
               }
               if (b === null) {
                 unmatched++;
-                return `| ${name} | no baseline | ${format(h)} | no baseline |`;
+                return `| ${cell(name)} | no baseline | ${format(h)} | no baseline |`;
               }
               const change = h / b - 1;
               const slower = change > THRESHOLD;
               if (slower) flagged++;
               const sign = change >= 0 ? "+" : "−";
-              return `| ${name} | ${format(b)} | ${format(h)} | ${sign}${Math.abs(change * 100).toFixed(1)}%${slower ? " ⚠️" : ""} |`;
+              return `| ${cell(name)} | ${format(b)} | ${format(h)} | ${sign}${Math.abs(change * 100).toFixed(1)}%${slower ? " ⚠️" : ""} |`;
             });
 
             const comments = await github.paginate(github.rest.issues.listComments, {
