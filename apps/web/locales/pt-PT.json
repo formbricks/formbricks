@@ -2440,7 +2440,7 @@
         "delete_confirmation": "Tens a certeza de que queres eliminar este painel? Esta ação não pode ser revertida.",
         "delete_failed": "Falha ao eliminar painel",
         "delete_page": "Eliminar página {page}",
-        "delete_page_confirmation": "Tens a certeza de que queres eliminar a página {name}? Os gráficos dela serão removidos deste dashboard. Esta ação não pode ser anulada.",
+        "delete_page_confirmation": "Tens a certeza de que queres eliminar a página {name}? Os gráficos dessa página serão removidos deste painel.",
         "delete_page_title": "Eliminar esta página?",
         "delete_success": "Painel eliminado com sucesso",
         "duplicate_failed": "Falha ao duplicar painel",

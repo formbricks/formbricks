@@ -2440,7 +2440,7 @@
         "delete_confirmation": "Bist du sicher, dass du dieses Dashboard löschen möchtest? Diese Aktion kann nicht rückgängig gemacht werden.",
         "delete_failed": "Dashboard konnte nicht gelöscht werden",
         "delete_page": "Seite {page} löschen",
-        "delete_page_confirmation": "Möchtest du die Seite {name} wirklich löschen? Ihre Diagramme werden aus diesem Dashboard entfernt. Diese Aktion kann nicht rückgängig gemacht werden.",
+        "delete_page_confirmation": "Möchtest du die Seite {name} wirklich löschen? Ihre Diagramme werden aus diesem Dashboard entfernt.",
         "delete_page_title": "Diese Seite löschen?",
         "delete_success": "Dashboard erfolgreich gelöscht",
         "duplicate_failed": "Dashboard konnte nicht dupliziert werden",

@@ -2440,7 +2440,7 @@
         "delete_confirmation": "Are you sure you want to delete this dashboard? This action cannot be undone.",
         "delete_failed": "Failed to delete dashboard",
         "delete_page": "Delete page {page}",
-        "delete_page_confirmation": "Are you sure you want to delete the page {name}? Its charts are removed from this dashboard. This action cannot be undone.",
+        "delete_page_confirmation": "Are you sure you want to delete the page {name}? Its charts are removed from this dashboard.",
         "delete_page_title": "Delete this page?",
         "delete_success": "Dashboard deleted successfully",
         "duplicate_failed": "Failed to duplicate dashboard",

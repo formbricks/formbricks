@@ -2440,7 +2440,7 @@
         "delete_confirmation": "Ești sigur că vrei să ștergi acest tablou de bord? Această acțiune nu poate fi anulată.",
         "delete_failed": "Ștergerea tabloului de bord a eșuat",
         "delete_page": "Șterge pagina {page}",
-        "delete_page_confirmation": "Sigur vrei să ștergi pagina {name}? Graficele ei vor fi eliminate din acest dashboard. Această acțiune nu poate fi anulată.",
+        "delete_page_confirmation": "Sigur vrei să ștergi pagina {name}? Graficele acesteia vor fi eliminate din acest tablou de bord.",
         "delete_page_title": "Ștergi această pagină?",
         "delete_success": "Tablou de bord șters cu succes",
         "duplicate_failed": "Duplicarea tabloului de bord a eșuat",
