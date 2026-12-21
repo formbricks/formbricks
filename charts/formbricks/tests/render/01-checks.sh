@@ -48,6 +48,7 @@ bash charts/formbricks/tests/taxonomy-llm-base-url.sh
 bash charts/formbricks/tests/taxonomy-thinking.sh
 bash charts/formbricks/tests/taxonomy-security-context.sh
 bash charts/formbricks/tests/web-security-context.sh
+bash charts/formbricks/tests/prometheus.sh
 bash charts/formbricks/tests/migration-security-context.sh
 bash charts/formbricks/tests/seccomp-profile.sh
 bash charts/formbricks/tests/hub-migration-wait.sh
