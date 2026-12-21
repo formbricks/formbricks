@@ -35,7 +35,7 @@ describe("response list query count", () => {
     expect(fifty.result.map((response) => response.id)).toEqual(largeIds);
     // The related records were read, not skipped: every row has its tag, quota and contact.
     expect(fifty.result.every((response) => response.tags.length === 1)).toBe(true);
-    expect(fifty.result.every((response) => response.quotas.length === 1)).toBe(true);
+    expect(fifty.result.every((response) => response.quotas?.length === 1)).toBe(true);
     expect(fifty.result.every((response) => response.contact !== null)).toBe(true);
     expect(five.count).toBeGreaterThan(0);
     expect(fifty.count, explainCounts("response list", { five, fifty })).toBe(five.count);

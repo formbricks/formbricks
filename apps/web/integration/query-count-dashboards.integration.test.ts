@@ -203,7 +203,9 @@ describe("Dashboard Viewer authorization checks per widget read", () => {
     const measured = await countQueriesCold(() =>
       withAuthorizationSurface("api_v3", async () => {
         const result = await readChartData(viewer, dashboardId, chartId);
-        return { status: result.status, checks: getIssuedAuthorizationCheckCount() };
+        const checks = getIssuedAuthorizationCheckCount();
+        if (checks === null) throw new Error("the read ran outside an authorization surface");
+        return { status: result.status, checks };
       })
     );
     return { ...measured.result, statements: measured.count };

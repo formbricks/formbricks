@@ -1,6 +1,8 @@
 import { createClient } from "redis";
-import { prisma } from "@formbricks/database";
 import { flushAfter } from "@/integration/after";
+// The harness client itself, not the bare package: only it is built with query events (db-boolean.ts).
+// The integration config aliases `@formbricks/database` to this same module, so it is one instance.
+import { prisma } from "@/integration/db-boolean";
 import { resetAuthzedFreshnessMemo } from "@/lib/authzed/outbox-freshness";
 import { resetSurveyVisibilityReadinessMemo } from "@/lib/authzed/scope-readiness";
 
