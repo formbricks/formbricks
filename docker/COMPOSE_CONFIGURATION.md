@@ -56,7 +56,7 @@ Runtime settings: [docker-compose.yml](docker-compose.yml).
 
 ```yaml
 # Redis URL for caching, rate limiting, and audit logging
-# To use external Redis/Valkey: remove the redis service below and update this URL
+# Set REDIS_URL in .env to use external Redis/Valkey. The bundled service still starts.
 ```
 
 ## Explanation 12
@@ -138,13 +138,13 @@ Runtime settings: [docker-compose.yml](docker-compose.yml).
 ## Explanation 26
 
 ```yaml
-# Set the below to 0 to enable Email Verification for new signups (will required Email Configuration)
+# Once SMTP works, set EMAIL_VERIFICATION_DISABLED=0 in .env to verify new signups.
 ```
 
 ## Explanation 27
 
 ```yaml
-# Set the below to 0 to enable Password Reset (will required Email Configuration)
+# Once SMTP works, set PASSWORD_RESET_DISABLED=0 in .env to enable password resets.
 ```
 
 ## Explanation 28

@@ -368,6 +368,99 @@ HUB_INTERNAL_API_TOKEN=test-hub-internal-token
   });
 });
 
+describe("Compose email and Redis settings", () => {
+  dockerComposeTest(
+    "one-click saves SMTP and explains how to enable email features after delivery works",
+    () => {
+      const cwd = createTempDir();
+      const output = execFileSync(
+        "bash",
+        [
+          "-c",
+          `
+source "$1"
+sudo() { :; }
+docker() { :; }
+curl() { cp "$formbricks_script_dir/$3" "$3"; }
+install_formbricks /dev/null
+`,
+          "bash",
+          formbricksScriptPath,
+        ],
+        {
+          cwd,
+          encoding: "utf8",
+          env: getDockerComposeProcessEnv(),
+          input: [
+            "app.example.org",
+            "n",
+            "n", // Domain, HTTPS, HSTS
+            "y",
+            "sender@example.org",
+            "Test Mail",
+            "smtp.example.org",
+            "587",
+            "sender",
+            "fixture#&",
+            "",
+            "0", // Credentials, default authentication, STARTTLS
+            "n", // File uploads
+            "",
+          ].join("\n"),
+        }
+      );
+
+      const dir = join(cwd, "formbricks");
+      const config = JSON.parse(
+        runDockerCompose([
+          "--env-file",
+          join(dir, ".env"),
+          "--project-directory",
+          dir,
+          "config",
+          "--format",
+          "json",
+        ])
+      ) as RenderedDockerComposeConfig;
+      const app = getRenderedServiceEnvironment(config, "formbricks");
+      expect(app.SMTP_HOST).toBe("smtp.example.org");
+      expect(app.SMTP_PASSWORD).toBe("fixture#&");
+      expect(app.SMTP_AUTHENTICATED).toBe("1");
+      expect(app.EMAIL_VERIFICATION_DISABLED).toBe("1");
+      expect(app.PASSWORD_RESET_DISABLED).toBe("1");
+      expect(output).toContain("EMAIL_VERIFICATION_DISABLED=0");
+      expect(output).toContain("PASSWORD_RESET_DISABLED=0");
+      expect(output).toContain("docker compose up -d");
+    }
+  );
+
+  dockerComposeTest("honours .env overrides for the app and its migrations", () => {
+    const config = renderDockerCompose(
+      "POSTGRES_PASSWORD=fixture\nEMAIL_VERIFICATION_DISABLED=0\nPASSWORD_RESET_DISABLED=0\nREDIS_URL=redis://cache:6380/1\n"
+    );
+
+    for (const service of ["formbricks", "formbricks-migrate"]) {
+      expect(getRenderedServiceEnvironment(config, service)).toMatchObject({
+        EMAIL_VERIFICATION_DISABLED: "0",
+        PASSWORD_RESET_DISABLED: "0",
+        REDIS_URL: "redis://cache:6380/1",
+      });
+    }
+  });
+
+  dockerComposeTest("keeps email features off and uses bundled Redis by default", () => {
+    const config = renderDockerCompose("POSTGRES_PASSWORD=fixture\n");
+
+    for (const service of ["formbricks", "formbricks-migrate"]) {
+      expect(getRenderedServiceEnvironment(config, service)).toMatchObject({
+        EMAIL_VERIFICATION_DISABLED: "1",
+        PASSWORD_RESET_DISABLED: "1",
+        REDIS_URL: "redis://redis:6379",
+      });
+    }
+  });
+});
+
 describe("Docker self-hosting credentials", () => {
   dockerComposeTest("rejects a missing PostgreSQL password", () => {
     expect(() => renderDockerCompose("")).toThrow(/POSTGRES_PASSWORD.*missing a value/);

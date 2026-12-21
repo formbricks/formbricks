@@ -152,8 +152,9 @@ upsert_dotenv_var() {
   chmod 600 "$env_file"
   tmp_file=$(mktemp)
 
-  awk -v insert_key="$key" -v insert_val="$value" '
-    BEGIN { updated=0 }
+  # Pass the serialized value verbatim. awk -v interprets backslash escapes in credentials.
+  INSERT_VALUE="$value" awk -v insert_key="$key" '
+    BEGIN { updated=0; insert_val=ENVIRON["INSERT_VALUE"] }
     $0 ~ "^" insert_key "=" {
       print insert_key "=" insert_val
       updated=1
@@ -1254,27 +1255,27 @@ EOT
     echo "Please provide the following email service details: "
 
     echo -n "Enter your SMTP configured Email ID: "
-    read mail_from
+    read -r mail_from
 
     echo -n "Enter your SMTP configured Email Name: "
-    read mail_from_name
+    read -r mail_from_name
 
     echo -n "Enter your SMTP Host URL: "
-    read smtp_host
+    read -r smtp_host
 
     echo -n "Enter your SMTP Host Port: "
-    read smtp_port
+    read -r smtp_port
 
     echo -n "Enter your SMTP username: "
-    read smtp_user
+    read -r smtp_user
 
-    read -s -p "Enter your SMTP password: " smtp_password; echo "***"
+    IFS= read -rs -p "Enter your SMTP password: " smtp_password; echo "***"
 
     echo -n "Enable Authenticated SMTP? Enter 1 for yes and 0 for no(default is 1): "
-    read smtp_authenticated
+    read -r smtp_authenticated
 
     echo -n "Enable Secure SMTP (use SSL)? Enter 1 for yes and 0 for no: "
-    read smtp_secure_enabled
+    read -r smtp_secure_enabled
 
   else
     mail_from=""
@@ -1361,14 +1362,16 @@ EOT
   fi
 
   if [[ -n $mail_from ]]; then
-    sed -i "s|# MAIL_FROM:|MAIL_FROM: \"$mail_from\"|" docker-compose.yml
-    sed -i "s|# MAIL_FROM_NAME:|MAIL_FROM_NAME: \"$mail_from_name\"|" docker-compose.yml
-    sed -i "s|# SMTP_HOST:|SMTP_HOST: \"$smtp_host\"|" docker-compose.yml
-    sed -i "s|# SMTP_PORT:|SMTP_PORT: \"$smtp_port\"|" docker-compose.yml
-    sed -i "s|# SMTP_SECURE_ENABLED:|SMTP_SECURE_ENABLED: $smtp_secure_enabled|" docker-compose.yml
-    sed -i "s|# SMTP_USER:|SMTP_USER: \"$smtp_user\"|" docker-compose.yml
-    sed -i "s|# SMTP_PASSWORD:|SMTP_PASSWORD: \"$smtp_password\"|" docker-compose.yml
-    sed -i "s|# SMTP_AUTHENTICATED:|SMTP_AUTHENTICATED: $smtp_authenticated|" docker-compose.yml
+    upsert_dotenv_var MAIL_FROM "$(serialize_dotenv_value "$mail_from")"
+    upsert_dotenv_var MAIL_FROM_NAME "$(serialize_dotenv_value "$mail_from_name")"
+    upsert_dotenv_var SMTP_HOST "$(serialize_dotenv_value "$smtp_host")"
+    upsert_dotenv_var SMTP_PORT "$(serialize_dotenv_value "$smtp_port")"
+    upsert_dotenv_var SMTP_SECURE_ENABLED "$(serialize_dotenv_value "${smtp_secure_enabled:-0}")"
+    upsert_dotenv_var SMTP_AUTHENTICATED "$(serialize_dotenv_value "${smtp_authenticated:-1}")"
+    if [[ $smtp_authenticated != "0" ]]; then
+      upsert_dotenv_var SMTP_USER "$(serialize_dotenv_value "$smtp_user")"
+      upsert_dotenv_var SMTP_PASSWORD "$(serialize_dotenv_value "$smtp_password")"
+    fi
   fi
 
   if [[ $use_external_s3 == "y" ]]; then
@@ -1711,6 +1714,13 @@ EOF
 
   # Runs through the Docker command preflight chose: the docker group added above only applies to new logins.
   start_formbricks_stack
+
+  if [[ -n $mail_from ]]; then
+    echo "After you confirm SMTP delivery, enable email verification and password resets in formbricks/.env:"
+    echo "   EMAIL_VERIFICATION_DISABLED=0"
+    echo "   PASSWORD_RESET_DISABLED=0"
+    echo "Run 'docker compose up -d' from the formbricks directory to apply the changes."
+  fi
 
   echo "🔗 To edit more variables and deeper config, go to the formbricks/docker-compose.yml, edit the file, and restart the container!"
 
