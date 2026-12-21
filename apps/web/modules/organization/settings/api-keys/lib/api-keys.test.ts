@@ -119,6 +119,19 @@ const expectedClientSelect = {
   apiKeyWorkspaces: { select: { permission: true, workspaceId: true } },
 };
 
+// What the settings list reads on top (ENG-7393): when the key was last used, and its creator's name and
+// membership of this organization only. Never the creator's email or any other organization's membership.
+const expectedListSelect = (organizationId: string) => ({
+  ...expectedClientSelect,
+  lastUsedAt: true,
+  creator: {
+    select: {
+      name: true,
+      memberships: { where: { organizationId }, select: { userId: true }, take: 1 },
+    },
+  },
+});
+
 describe("API Key Management", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -137,18 +150,7 @@ describe("API Key Management", () => {
         where: {
           organizationId: "clj28r6va000409j3ep7h8xzk",
         },
-        select: {
-          apiKeyWorkspaces: {
-            select: {
-              permission: true,
-              workspaceId: true,
-            },
-          },
-          createdAt: true,
-          id: true,
-          label: true,
-          organizationAccess: true,
-        },
+        select: expectedListSelect("clj28r6va000409j3ep7h8xzk"),
         orderBy: [{ createdAt: "asc" }, { id: "asc" }],
       });
     });
@@ -495,7 +497,7 @@ describe("API Key Management", () => {
           lookupHash: "sha256LookupHashValue", // SHA-256 lookup hash
           creator: { connect: { id: "user123" } },
         }),
-        select: expectedClientSelect,
+        select: expectedListSelect("org123"),
       });
       expect(runPostCommitProjection).toHaveBeenCalledWith(
         "api_key_create_relationship_reconciliation",
@@ -588,24 +590,19 @@ describe("API Key Management", () => {
       const updatedApiKey = { ...mockApiKey, label: "Updated API Key" };
       vi.mocked(prisma.apiKey.update).mockResolvedValueOnce(updatedApiKey);
 
-      const result = await updateApiKey(mockApiKey.id, { label: "Updated API Key" });
+      const result = await updateApiKey(mockApiKey.id, "org123", { label: "Updated API Key" });
 
       expect(result).toEqual(updatedApiKey);
       expect(prisma.apiKey.update).toHaveBeenCalledWith({
         where: { id: mockApiKey.id },
         data: { label: "Updated API Key" },
-        select: expectedClientSelect,
+        select: expectedListSelect("org123"),
       });
       expect(reconcileApiKeyRelationships).not.toHaveBeenCalled();
       // Only the displayed fields come back: the stored hashes never leave the module.
       const { select } = vi.mocked(prisma.apiKey.update).mock.calls[0][0];
-      expect(select).toEqual({
-        id: true,
-        label: true,
-        createdAt: true,
-        organizationAccess: true,
-        apiKeyWorkspaces: { select: { permission: true, workspaceId: true } },
-      });
+      expect(select).not.toHaveProperty("hashedKey");
+      expect(select).not.toHaveProperty("lookupHash");
     });
 
     test("throws DatabaseError on prisma error", async () => {
@@ -616,7 +613,9 @@ describe("API Key Management", () => {
 
       vi.mocked(prisma.apiKey.update).mockRejectedValueOnce(errToThrow);
 
-      await expect(updateApiKey(mockApiKey.id, { label: "Updated API Key" })).rejects.toThrow(DatabaseError);
+      await expect(updateApiKey(mockApiKey.id, "org123", { label: "Updated API Key" })).rejects.toThrow(
+        DatabaseError
+      );
     });
 
     test("throws error if prisma throws an error", async () => {
@@ -624,7 +623,9 @@ describe("API Key Management", () => {
 
       vi.mocked(prisma.apiKey.update).mockRejectedValueOnce(errToThrow);
 
-      await expect(updateApiKey(mockApiKey.id, { label: "Updated API Key" })).rejects.toThrow(errToThrow);
+      await expect(updateApiKey(mockApiKey.id, "org123", { label: "Updated API Key" })).rejects.toThrow(
+        errToThrow
+      );
     });
   });
 });
