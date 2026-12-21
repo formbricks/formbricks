@@ -115,7 +115,7 @@ export const FileUploadSettings = ({
         description={t("workspace.surveys.edit.limit_the_maximum_file_size")}
         childBorder
         customContainerClass="p-0">
-        <div className="p-4">
+        <div className="bg-slate-50 p-4">
           <Label
             htmlFor="fileSizeLimit"
             className="block cursor-pointer leading-5 font-semibold text-slate-700">
