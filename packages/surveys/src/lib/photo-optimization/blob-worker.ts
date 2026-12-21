@@ -40,6 +40,9 @@ export const createBlobPhotoWorker: TCreatePhotoWorker = ({ onResult, onFailure 
     worker = new Worker(url);
   } catch (error) {
     URL.revokeObjectURL(url);
+    // Under `require-trusted-types-for 'script'` the constructor refuses a plain URL with a TypeError.
+    // Only this call is mapped, so a TypeError from a bug elsewhere still surfaces.
+    if (error instanceof TypeError) throw new DOMException(error.message, "SecurityError");
     throw error;
   }
   worker.onmessage = (event: MessageEvent<TShrinkResult>) => onResult(event.data);

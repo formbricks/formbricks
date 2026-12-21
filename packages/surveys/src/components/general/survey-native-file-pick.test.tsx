@@ -1,7 +1,13 @@
 import { cleanup, fireEvent, waitFor, within } from "@testing-library/preact";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { FILE_PICK_EVENT } from "@/lib/constants";
 import { buildSurvey, byId, i18n, renderSurvey } from "./__fixtures__/rendered-survey";
+
+// A 1 MB native size cap, so the oversized pick below is small to build.
+vi.mock("@/lib/constants", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/constants")>()),
+  NATIVE_PICK_MAX_FILE_MB: 1,
+}));
 
 /**
  * ENG-8308: the Android SDK opens its own file chooser from a tap on the survey's file input, then
@@ -88,4 +94,19 @@ test("a natively picked file of a type the question doesn't take is refused like
 
   await within(formOf("receipt")).findByText("errors.file_input.no_valid_file_types_selected");
   expect(within(formOf("receipt")).queryByText("IMG_0042.jpg")).toBeNull();
+});
+
+test("a natively picked file past the native size cap is named in the error and never uploads", async () => {
+  const survey = buildSurvey({ elements: [fileUpload("receipt", "Your receipt")] });
+  renderSurvey(survey);
+
+  await waitFor(() => {
+    expect(byId("receipt")).not.toBeNull();
+  });
+  fireEvent.click(byId("receipt") as HTMLElement);
+  // Unpadded base64 carries 3 bytes in every 4 characters: this is just past 1 MB.
+  dispatchNativePick([{ name: "clip.mov", type: "video/quicktime", base64: "A".repeat(1_398_104) }]);
+
+  await within(formOf("receipt")).findByText("errors.file_input.file_size_exceeded");
+  expect(within(formOf("receipt")).queryByText("clip.mov")).toBeNull();
 });

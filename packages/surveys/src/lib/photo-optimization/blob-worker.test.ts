@@ -1,5 +1,6 @@
 import { runInNewContext } from "node:vm";
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { isDomException } from "@/lib/utils";
 import { PHOTO_WORKER_SOURCE, createBlobPhotoWorker } from "./blob-worker";
 
 afterEach(() => {
@@ -123,6 +124,25 @@ describe("createBlobPhotoWorker", () => {
     vi.stubGlobal("Worker", BlockedWorker);
 
     expect(() => createBlobPhotoWorker({ onResult: vi.fn(), onFailure: vi.fn() })).toThrow("worker-src");
+    expect(urls.revokeObjectURL).toHaveBeenCalledWith("blob:worker");
+  });
+
+  test("reports a worker that Trusted Types refuses as blocked, so the original uploads", () => {
+    const urls = stubObjectUrls();
+    const RefusedWorker = vi.fn(function refusedWorker() {
+      throw new TypeError("This document requires 'TrustedScriptURL' assignment.");
+    });
+    vi.stubGlobal("Worker", RefusedWorker);
+
+    let thrown: unknown;
+    try {
+      createBlobPhotoWorker({ onResult: vi.fn(), onFailure: vi.fn() });
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(isDomException(thrown)).toBe(true);
+    expect((thrown as DOMException).name).toBe("SecurityError");
     expect(urls.revokeObjectURL).toHaveBeenCalledWith("blob:worker");
   });
 });

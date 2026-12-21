@@ -4,7 +4,7 @@ import { FileUpload, type UploadedFile } from "@formbricks/survey-ui";
 import { FILE_UPLOAD_ERROR_NAMES } from "@formbricks/types/errors";
 import { type TResponseData, type TResponseTtc } from "@formbricks/types/responses";
 import type { TSurveyFileUploadElement } from "@formbricks/types/surveys/elements";
-import { FILE_LIMIT } from "@/lib/constants";
+import { FILE_LIMIT, NATIVE_PICK_MAX_FILE_MB } from "@/lib/constants";
 import { prepareFilesForUpload } from "@/lib/file-upload-selection";
 import { getLocalizedValue } from "@/lib/i18n";
 import {
@@ -292,11 +292,22 @@ export function FileUploadElement({
    * Handle file selection and validation
    */
   const handleFileSelect = useCallback(
-    async (files: FileList | File[]): Promise<void> => {
+    async (files: FileList | File[], oversizedNativeNames: string[] = []): Promise<void> => {
       // Clear previous errors
       setFileErrorMessage(undefined);
 
+      // Native picks past NATIVE_PICK_MAX_FILE_MB arrive by name only, never decoded.
+      if (oversizedNativeNames.length > 0) {
+        setFileErrorMessage(
+          t("errors.file_input.file_size_exceeded", {
+            fileNames: oversizedNativeNames.join(", "),
+            maxSizeInMB: NATIVE_PICK_MAX_FILE_MB,
+          })
+        );
+      }
+
       const fileArray = Array.from(files);
+      if (fileArray.length === 0) return;
 
       // Validate file limits first
       if (!validateFileLimits(fileArray)) {
@@ -312,7 +323,7 @@ export function FileUploadElement({
       // Upload files
       await uploadFiles(filesToUpload);
     },
-    [validateFileLimits, validateAndFilterFiles, uploadFiles]
+    [validateFileLimits, validateAndFilterFiles, uploadFiles, t]
   );
 
   // Files picked in the Android SDK's native chooser arrive as a window event and take the same path.
@@ -324,8 +335,8 @@ export function FileUploadElement({
   }, [handleFileSelect]);
   const formRef = useRef<HTMLFormElement>(null);
   useEffect(() => {
-    const subscription: TNativeFilePickSubscription = subscribeToNativeFilePick((files) => {
-      void handleFileSelectRef.current(files);
+    const subscription: TNativeFilePickSubscription = subscribeToNativeFilePick((files, oversizedNames) => {
+      void handleFileSelectRef.current(files, oversizedNames);
     });
     const form = formRef.current;
     form?.addEventListener("click", subscription.claim);

@@ -1,5 +1,5 @@
 import { type TAllowedFileExtension } from "@formbricks/types/storage";
-import { FILE_LIMIT, FILE_PICK_EVENT } from "@/lib/constants";
+import { FILE_LIMIT, FILE_PICK_EVENT, NATIVE_PICK_MAX_FILE_MB } from "@/lib/constants";
 import { getMimeType, isDomException } from "@/lib/utils";
 
 const DATA_URL_PREFIX = /^data:[^,]*,/;
@@ -16,18 +16,26 @@ export const nativePickerMimeTypes = (
   return [...new Set(allowedFileExtensions.map(getMimeType))].join(",");
 };
 
+const NATIVE_PICK_MAX_FILE_BYTES = NATIVE_PICK_MAX_FILE_MB * 1024 * 1024;
+
+/** The bytes a base64 payload decodes to: 3 for every 4 characters, less its `=` padding. */
+const decodedSize = (payload: string): number =>
+  Math.floor((payload.length * 3) / 4) - (payload.length - payload.replace(/=+$/, "").length);
+
 /**
  * One entry of the Android SDK's `formbricks:onFilePick` event, `{ name, type, base64 }`, as a File.
  * Shipped SDKs send `base64` as a data URL, and write `data:<type>;base64,null` when they can't read
- * the picked file. Anything that isn't a named file with real bytes gives `null`.
+ * the picked file. Anything that isn't a named file with real bytes gives `null`; a file past
+ * NATIVE_PICK_MAX_FILE_MB gives its name, undecoded.
  */
-const toFile = (entry: unknown): File | null => {
+const toFile = (entry: unknown): { file: File } | { oversizedName: string } | null => {
   if (typeof entry !== "object" || entry === null) return null;
   const { name, type, base64 } = entry as Record<string, unknown>;
   if (typeof name !== "string" || name === "" || typeof base64 !== "string") return null;
 
   const payload = base64.replace(DATA_URL_PREFIX, "");
   if (payload === "" || payload === "null") return null;
+  if (decodedSize(payload) > NATIVE_PICK_MAX_FILE_BYTES) return { oversizedName: name };
 
   let binary: string;
   try {
@@ -38,19 +46,28 @@ const toFile = (entry: unknown): File | null => {
     throw error;
   }
   const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
-  return new File([bytes], name, { type: typeof type === "string" ? type : "" });
+  return { file: new File([bytes], name, { type: typeof type === "string" ? type : "" }) };
 };
+
+export interface TNativePick {
+  files: File[];
+  /** Names of the files past NATIVE_PICK_MAX_FILE_MB, left undecoded. */
+  oversizedNames: string[];
+}
 
 /**
  * The files in a `formbricks:onFilePick` event's `detail`, skipping malformed entries. Entries past
  * FILE_LIMIT are not read: no answer holds more, so decoding them is wasted work.
  */
-export const filesFromNativePick = (detail: unknown): File[] => {
-  if (!Array.isArray(detail)) return [];
-  return detail.slice(0, FILE_LIMIT).flatMap((entry: unknown) => {
-    const file = toFile(entry);
-    return file ? [file] : [];
-  });
+export const filesFromNativePick = (detail: unknown): TNativePick => {
+  const pick: TNativePick = { files: [], oversizedNames: [] };
+  if (!Array.isArray(detail)) return pick;
+  for (const entry of detail.slice(0, FILE_LIMIT)) {
+    const read = toFile(entry);
+    if (read && "file" in read) pick.files.push(read.file);
+    else if (read) pick.oversizedNames.push(read.oversizedName);
+  }
+  return pick;
 };
 
 export interface TNativeFilePickSubscription {
@@ -60,7 +77,7 @@ export interface TNativeFilePickSubscription {
 }
 
 interface TSubscriber {
-  onFiles: (files: File[]) => void;
+  onFiles: (files: File[], oversizedNames: string[]) => void;
 }
 
 // Module-wide, so two surveys on one page share them: the tap decides which element takes the files.
@@ -83,8 +100,8 @@ const pickSubscriber = (): TSubscriber | null => {
 const handleNativeFilePick = (event: Event): void => {
   const subscriber = pickSubscriber();
   if (!subscriber || !(event instanceof CustomEvent)) return;
-  const files = filesFromNativePick(event.detail);
-  if (files.length > 0) subscriber.onFiles(files);
+  const { files, oversizedNames } = filesFromNativePick(event.detail);
+  if (files.length > 0 || oversizedNames.length > 0) subscriber.onFiles(files, oversizedNames);
 };
 
 /**
@@ -92,7 +109,9 @@ const handleNativeFilePick = (event: Event): void => {
  * src/index.ts) on behalf of one mounted File Upload element. One window listener serves every
  * element and goes away with the last one.
  */
-export const subscribeToNativeFilePick = (onFiles: (files: File[]) => void): TNativeFilePickSubscription => {
+export const subscribeToNativeFilePick = (
+  onFiles: (files: File[], oversizedNames: string[]) => void
+): TNativeFilePickSubscription => {
   const subscriber: TSubscriber = { onFiles };
   if (subscribers.length === 0) globalThis.addEventListener(FILE_PICK_EVENT, handleNativeFilePick);
   subscribers.push(subscriber);
