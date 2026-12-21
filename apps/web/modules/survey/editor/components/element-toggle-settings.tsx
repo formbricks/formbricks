@@ -113,44 +113,44 @@ export const FileUploadSettings = ({
         description={t("workspace.surveys.edit.limit_the_maximum_file_size")}
         childBorder
         customContainerClass="p-0">
-        <label htmlFor="autoCompleteResponses" className="cursor-pointer bg-slate-50 p-4">
-          <p className="text-sm font-semibold text-slate-700">
-            <Trans
-              i18nKey="workspace.surveys.edit.limit_upload_file_size_to_mb"
-              components={{
-                fileSizeInput: (
-                  <Input
-                    type="number"
-                    id="fileSizeLimit"
-                    min={1}
-                    value={element.maxSizeInMB}
-                    onChange={(e) => {
-                      const parsedValue = Number.parseInt(e.target.value, 10);
+        <label
+          htmlFor="fileSizeLimit"
+          className="cursor-pointer bg-slate-50 p-4 text-sm font-semibold text-slate-700">
+          <Trans
+            i18nKey="workspace.surveys.edit.limit_upload_file_size_to_mb"
+            components={{
+              fileSizeInput: (
+                <Input
+                  type="number"
+                  id="fileSizeLimit"
+                  min={1}
+                  value={element.maxSizeInMB}
+                  onChange={(e) => {
+                    const parsedValue = Number.parseInt(e.target.value, 10);
 
-                      if (isFormbricksCloud && parsedValue > maxSizeInMBLimit) {
-                        toast.error(
-                          t("workspace.surveys.edit.max_file_size_limit_is_mb", {
-                            maxSize: maxSizeInMBLimit,
-                          })
-                        );
-                        setIsMaxSizeError(true);
-                        updateElement(elementIdx, { maxSizeInMB: maxSizeInMBLimit });
-                        return;
-                      }
+                    if (isFormbricksCloud && parsedValue > maxSizeInMBLimit) {
+                      toast.error(
+                        t("workspace.surveys.edit.max_file_size_limit_is_mb", {
+                          maxSize: maxSizeInMBLimit,
+                        })
+                      );
+                      setIsMaxSizeError(true);
+                      updateElement(elementIdx, { maxSizeInMB: maxSizeInMBLimit });
+                      return;
+                    }
 
-                      // A file size limit below 1 MB is meaningless, so clamp zero and negative values.
-                      updateElement(elementIdx, { maxSizeInMB: Math.max(1, parsedValue) });
-                    }}
-                    className="mr-2 ml-2 inline w-20 bg-white text-center text-sm"
-                  />
-                ),
-              }}
-            />
-          </p>
+                    // A file size limit below 1 MB is meaningless, so clamp zero and negative values.
+                    updateElement(elementIdx, { maxSizeInMB: Math.max(1, parsedValue) });
+                  }}
+                  className="mr-2 ml-2 inline w-20 bg-white text-center text-sm"
+                />
+              ),
+            }}
+          />
           {isMaxSizeError && (
-            <p className="text-xs text-red-500">
+            <span className="block text-xs font-normal text-red-500">
               {t("workspace.surveys.edit.max_file_size_limit_is_mb", { maxSize: maxSizeInMBLimit })}
-            </p>
+            </span>
           )}
         </label>
       </AdvancedOptionToggle>
