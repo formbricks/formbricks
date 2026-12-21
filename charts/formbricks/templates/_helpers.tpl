@@ -427,6 +427,9 @@ pre-baked image) and make it unpullable.
 {{- define "formbricks.hubEmbeddingsImage" -}}
 {{- $image := .Values.hub.embeddings.image -}}
 {{- $repository := required "hub.embeddings.image.repository is required" $image.repository | toString -}}
+{{- if kindIs "float64" $image.tag -}}
+{{- fail "quote hub.embeddings.image.tag in your values file: an unquoted number loses its formatting" -}}
+{{- end -}}
 {{- $tag := required "hub.embeddings.image.tag is required" $image.tag | toString -}}
 {{- $ref := printf "%s:%s" $repository $tag -}}
 {{- $digest := "" -}}

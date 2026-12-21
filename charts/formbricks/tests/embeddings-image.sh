@@ -72,6 +72,11 @@ done
 expect_render_failure 'not both' \
   --set-string hub.embeddings.image.tag="cpu-1.10@${custom_digest}" \
   --set-string hub.embeddings.image.digest="${custom_digest}"
+# A values file turns an unquoted number into a float (20251201 -> 2.0251201e+07, 1.10 -> 1.1).
+for unquoted in 20251201 1.10; do
+  printf 'hub:\n  embeddings:\n    image:\n      tag: %s\n' "${unquoted}" >"${render_dir}/numeric-tag.yaml"
+  expect_render_failure 'quote hub.embeddings.image.tag' -f "${render_dir}/numeric-tag.yaml"
+done
 expect_render_failure 'hub.embeddings.image.repository is required' --set-string hub.embeddings.image.repository=
 expect_render_failure 'hub.embeddings.image.tag is required' --set-string hub.embeddings.image.tag=
 
