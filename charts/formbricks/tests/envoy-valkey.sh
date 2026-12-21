@@ -77,6 +77,8 @@ expect_render_failure 'envoyRedis.sentinel.enabled requires' "${envoy_redis_fail
 # A list is refused even when its first host is the one Envoy should use.
 expect_render_failure 'must name one host of the bundled Valkey' "${envoy_redis_failover[@]}" \
   --set 'envoy.config.envoyGateway.rateLimit.backend.redis.url=formbricks-envoy-redis-haproxy:6379\,formbricks-envoy-redis-sentinel:26379'
+helm template qa "${chart_dir}" "${common_args[@]}" \
+  --set 'envoy.config.envoyGateway.rateLimit.backend.redis.url=redis://u:p\,w@formbricks-envoy-redis:6379' >/dev/null
 # Replicas without Sentinel: pod 0 is the master, and only the plain Service selects it alone.
 envoy_redis_replicas=(--set envoyRedis.replica.enabled=true --set envoyRedis.persistence.enabled=true
   --set envoyRedis.persistence.size=1Gi)

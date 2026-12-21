@@ -75,6 +75,11 @@ if helm template qa "${chart_dir}" --set formbricks.webappUrl=https://qa.example
   exit 1
 fi
 grep -qF 'pod.labels.team must be a string' "${render_dir}/rejected.log"
+# A null `pod`, or labels that are no map, get an answer and not a template error.
+helm template qa "${chart_dir}" "${common_args[@]}" \
+  --set envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.pod=null >/dev/null
+expect_render_failure 'pod.labels must be a map' \
+  --set-string envoy.config.envoyGateway.provider.kubernetes.rateLimitDeployment.pod.labels=oops
 # A null removes the default label: fine without a policy, and with one the policy's own guard answers.
 helm template qa "${chart_dir}" "${common_args[@]}" --set "${client_label}=null" >/dev/null
 expect_render_failure 'admits only pods labelled formbricks-envoy-redis-client' "${envoy_redis_policy[@]}" \
