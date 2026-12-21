@@ -4792,7 +4792,7 @@
         "animated_background_option": "Animasyonlu arka plan {number}",
         "animation": "Animasyon",
         "anonymize_responses": "Yanıtları anonimleştir",
-        "anonymize_responses_description": "Yeni yanıtlarda katılımcının IP adresi, ülke ve cihaz bilgilerini saklamayı durdur ve yakalanan sayfa URL'lerinden sorgu parametrelerini kaldır.",
+        "anonymize_responses_description": "Yeni yanıtlarda katılımcının IP adresini, ülkesini, konumunu (enlem ve boylam) ve cihaz bilgilerini kaydetmeyi durdur ve kaydedilen sayfa URL'lerinden sorgu parametrelerini kaldır.",
         "app_survey_description": "Yanıt toplamak için web uygulamana veya web sitene bir anket göm.",
         "assign": "Ata",
         "audience": "Hedef Kitle",
