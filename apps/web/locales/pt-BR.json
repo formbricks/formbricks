@@ -4792,7 +4792,7 @@
         "animated_background_option": "Fundo animado {number}",
         "animation": "animação",
         "anonymize_responses": "Anonimizar respostas",
-        "anonymize_responses_description": "Pare de armazenar o endereço IP, o país, a localização (latitude e longitude) e os detalhes do dispositivo de quem responde nas novas respostas e remova os parâmetros de consulta das URLs das páginas capturadas.",
+        "anonymize_responses_description": "Deixe de armazenar o endereço IP, o país, a localização capturada automaticamente (latitude e longitude) e os detalhes do dispositivo de quem responde nas novas respostas e remova os parâmetros de consulta das URLs das páginas capturadas.",
         "app_survey_description": "Embuta uma pesquisa no seu app ou site para coletar respostas.",
         "assign": "Atribuir",
         "audience": "Público",

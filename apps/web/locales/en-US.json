@@ -4792,7 +4792,7 @@
         "animated_background_option": "Animated background {number}",
         "animation": "Animation",
         "anonymize_responses": "Anonymize responses",
-        "anonymize_responses_description": "Stop storing the respondent’s IP address, country, location (latitude and longitude) and device details on new responses, and remove query parameters from captured page URLs.",
+        "anonymize_responses_description": "Stop storing the respondent’s IP address, country, automatically captured location (latitude and longitude) and device details on new responses, and remove query parameters from captured page URLs.",
         "app_survey_description": "Embed a survey in your web app or website to collect responses.",
         "assign": "Assign",
         "audience": "Audience",

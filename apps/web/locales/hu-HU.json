@@ -4792,7 +4792,7 @@
         "animated_background_option": "{number}. animált háttér",
         "animation": "Animáció",
         "anonymize_responses": "Válaszok anonimizálása",
-        "anonymize_responses_description": "Szüntesse meg a válaszadó IP-címének, országának, földrajzi helyzetének (szélességi és hosszúsági fokának), valamint eszközadatai tárolását az új válaszok esetében, és távolítsa el a lekérdezési paramétereket a rögzített oldal-URL-ekből.",
+        "anonymize_responses_description": "Az új válaszok esetében szüntesse meg a válaszadó IP-címének, országának, automatikusan rögzített földrajzi helyzetének (szélességi és hosszúsági fokának), valamint eszközadatainak tárolását, és távolítsa el a lekérdezési paramétereket a rögzített oldal-URL-ekből.",
         "app_survey_description": "Egy kérdőív beágyazása a webalkalmazásába vagy webhelyére a válaszok gyűjtéséhez.",
         "assign": "Hozzárendelés",
         "audience": "Közönség",

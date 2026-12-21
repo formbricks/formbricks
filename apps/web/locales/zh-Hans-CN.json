@@ -4792,7 +4792,7 @@
         "animated_background_option": "动态背景{number}",
         "animation": "动画",
         "anonymize_responses": "匿名化回复",
-        "anonymize_responses_description": "不再为新回复存储受访者的 IP 地址、国家/地区、位置（经纬度）和设备详细信息，并移除所采集页面 URL 中的查询参数。",
+        "anonymize_responses_description": "不再为新回复存储受访者的 IP 地址、国家/地区、自动获取的位置（经纬度）和设备详细信息，并移除所记录页面 URL 中的查询参数。",
         "app_survey_description": "在 你的 网络 应用 或 网站 中 嵌入 问卷 收集 反馈 。",
         "assign": "赋值",
         "audience": "受众",

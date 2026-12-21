@@ -4792,7 +4792,7 @@
         "animated_background_option": "Fundal animat {number}",
         "animation": "Animație",
         "anonymize_responses": "Anonimizează răspunsurile",
-        "anonymize_responses_description": "Nu mai stoca adresa IP, țara, locația (latitudinea și longitudinea) și detaliile dispozitivului persoanei care răspunde pentru răspunsurile noi și elimină parametrii de interogare din adresele URL ale paginilor capturate.",
+        "anonymize_responses_description": "Nu mai stoca adresa IP, țara, locația capturată automat (latitudine și longitudine) și detaliile despre dispozitiv ale respondentului în răspunsurile noi și elimină parametrii de interogare din adresele URL ale paginilor capturate.",
         "app_survey_description": "Incorporați un chestionar în aplicația web sau pe site-ul dvs. pentru a colecta răspunsuri.",
         "assign": "Atribuie",
         "audience": "Public",
