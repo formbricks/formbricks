@@ -3,7 +3,6 @@ import { randomBytes } from "node:crypto";
 import { cache as reactCache } from "react";
 import { prisma } from "@formbricks/database";
 import { ApiKeyPermission, Prisma } from "@formbricks/database/prisma";
-import { logger } from "@formbricks/logger";
 import { TOrganizationAccess } from "@formbricks/types/api-key";
 import { ZId } from "@formbricks/types/common";
 import { DatabaseError, OperationNotAllowedError } from "@formbricks/types/errors";
@@ -11,6 +10,7 @@ import { reconcileApiKeyRelationships } from "@/lib/authzed/api-key";
 import { runPostCommitProjection } from "@/lib/authzed/projection-boundary";
 import { hashSecret, hashSha256, isApiKeyLookupHashMatch, parseApiKeyV2 } from "@/lib/crypto";
 import { validateInputs } from "@/lib/utils/validate";
+import { touchApiKeyLastUsed } from "@/modules/organization/settings/api-keys/lib/api-key-usage";
 import { getWorkspacesByOrganizationId } from "@/modules/organization/settings/api-keys/lib/workspaces";
 import {
   TApiKeyCreateInput,
@@ -115,18 +115,7 @@ export const getApiKeyWithPermissions = reactCache(
         if (!apiKeyData) return null;
       }
 
-      if (!apiKeyData.lastUsedAt || apiKeyData.lastUsedAt <= new Date(Date.now() - 1000 * 30)) {
-        // Fire-and-forget: update lastUsedAt in the background without blocking the response
-        // Update on first use (null) or if last used more than 30 seconds ago
-        prisma.apiKey
-          .update({
-            where: { id: apiKeyData.id },
-            data: { lastUsedAt: new Date() },
-          })
-          .catch((error) => {
-            logger.error({ error }, "Failed to update API key usage");
-          });
-      }
+      touchApiKeyLastUsed(apiKeyData);
 
       return apiKeyData as TApiKeyWithEnvironmentAndWorkspace;
     } catch (error) {
