@@ -2451,7 +2451,6 @@
         "filter_embedded_field_label": "{field} · Inbäddad data",
         "filter_limit_reached": "En instrumentpanel kan innehålla upp till {max} filter",
         "filter_no_sentiment_yet": "Ingen sentimentanalys i den här dashboardens diagram",
-        "filter_no_value": "(inget värde)",
         "filter_no_value_language": "Standard",
         "filter_no_values_in_view": "Inga för dessa filter eller datum",
         "filter_no_values_yet": "Inga värden i den här dashboardens diagram än",

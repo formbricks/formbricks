@@ -21,10 +21,10 @@ import {
  * subtopic sits under one of the topics: a response that mentions "Payments › Refunds" mentions Payments.
  * `set` and `notSet` never clash: a row passes or fails them together with any value. An `or` of `equals`
  * on one field, with or without its `notSet`, is one list: that is how a dashboard pick of several values,
- * "(No value)" among them, reaches the query. Its `notSet` adds no clash on Response topic, since a
+ * "(no value)" among them, reaches the query. Its `notSet` adds no clash on Response topic, since a
  * response with a topic has no row without one. On Response subtopic it does match rows, those of a topic
  * with no level below it, but the listed subtopics must still sit under the topics: "Login › Two-factor"
- * or "(No value)" on a chart for Payments could only keep Payments answers without a subtopic, so half of
+ * or "(no value)" on a chart for Payments could only keep Payments answers without a subtopic, so half of
  * the pick would not apply, and the chart says so rather than showing that half. Any other `or` holding a
  * topic condition clashes with every other condition.
  *

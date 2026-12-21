@@ -47,7 +47,7 @@ import {
  * to be looked up in the data, is filtered in Advanced filter, which lists them when a rule on the field is
  * written. On a field that holds one of a list of values (a list filter, `isListDashboardFilter`) "is" /
  * "is not" take one value or several (`multiValueEquals`), so a rule holds every value a quick filter
- * would; such a list also offers "(No value)" (`NO_VALUE_PICK`). A multi-label field (emotions) picks
+ * would; such a list also offers "(no value)" (`NO_VALUE_PICK`). A multi-label field (emotions) picks
  * several of its labels with "contains any of" / "contains none of" (`multiValueContains`). Every field can
  * be "is set" / "is not set". A fixed-option field greys the options the charts do not have
  * (`availableValues`).
@@ -89,7 +89,7 @@ const getFixedValueOptions = (field: string, t: TFunction): TFilterOption[] | un
 };
 
 /**
- * What "(No value)" reads for a field. A record without a language was answered in its survey's default
+ * What "(no value)" reads for a field. A record without a language was answered in its survey's default
  * language (transform.ts stores none then), so for Language it reads "Default".
  */
 const noValueOptionOf = (field: string, t: TFunction): TFilterOption => ({
@@ -101,7 +101,7 @@ const noValueLabelOf = (field: string, t: TFunction): string => {
   if (field === LANGUAGE_DIMENSION_ID) return t("workspace.analysis.dashboards.filter_no_value_language");
   // A record or response without a current topic is Unclassified, as the charts name that group.
   if (isTopicDimensionId(field)) return t("workspace.analysis.charts.topic_value_unclassified");
-  return t("workspace.analysis.dashboards.filter_no_value");
+  return t("workspace.analysis.charts.no_value");
 };
 
 /** How the toolbar takes a catalog field's values: a number, a day, or text. */

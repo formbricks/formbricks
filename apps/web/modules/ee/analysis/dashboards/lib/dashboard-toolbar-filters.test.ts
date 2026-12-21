@@ -1,8 +1,4 @@
-import { createInstance } from "i18next";
 import { describe, expect, test, vi } from "vitest";
-import en from "@/locales/en-US.json";
-import { EMPTY_GROUP_VALUE } from "@/modules/ee/analysis/charts/lib/chart-series";
-import { createGroupValueFormatter } from "@/modules/ee/analysis/charts/lib/series-model";
 import { listDashboardFilterValues } from "@/modules/ee/analysis/lib/api-client";
 import { NO_VALUE_PICK } from "./dashboard-filters";
 import {
@@ -273,7 +269,7 @@ describe("buildToolbarProperties", () => {
     }
   });
 
-  test("emotions picks several of its labels with contains any of / none of, and no (No value)", () => {
+  test("emotions picks several of its labels with contains any of / none of, and no (no value)", () => {
     expect(byId(EMOTIONS)).toMatchObject({
       valueType: "enum",
       multiValueContains: true,
@@ -297,28 +293,12 @@ describe("buildToolbarProperties", () => {
     expect(await available?.load()).toEqual({ values: [] });
   });
 
-  test("the dashboard filter and chart use the same English label for a missing source", async () => {
-    const i18n = createInstance();
-    await i18n.init({ lng: "en-US", resources: { "en-US": { translation: en } } });
-    const fields = buildToolbarProperties({
-      t: i18n.t,
-      embeddedFields: [],
-      dashboardId: "d1",
-      filters: [],
-      dateRange: null,
-    });
-    const source = fields.find(({ id }) => id === SOURCE);
-    const emptyGroup = createGroupValueFormatter(i18n.t)(SOURCE, EMPTY_GROUP_VALUE);
-
-    expect(source?.options).toContainEqual({ value: NO_VALUE_PICK, label: emptyGroup });
-  });
-
   test("a categorical field and an embedded-data key list their values, after (no value)", () => {
     for (const id of [SOURCE, "FeedbackRecords.metadataDevice", "FeedbackRecords.ed_region"]) {
       expect(byId(id)).toMatchObject({ valueType: "enum", multiValueEquals: true });
       expect(byId(id)?.quick).toBeUndefined();
       expect(byId(id)?.options).toEqual([
-        { value: NO_VALUE_PICK, label: "workspace.analysis.dashboards.filter_no_value" },
+        { value: NO_VALUE_PICK, label: "workspace.analysis.charts.no_value" },
       ]);
       expect(byId(id)?.loadOptions).toBeTypeOf("function");
       expect(byId(id)?.ruleOperators?.length).toBeGreaterThan(0);
@@ -373,18 +353,18 @@ describe("buildToolbarProperties", () => {
       hasMore: false,
     });
     expect((await option?.loadOptions?.(""))?.options).toEqual([
-      { value: NO_VALUE_PICK, label: "workspace.analysis.dashboards.filter_no_value" },
+      { value: NO_VALUE_PICK, label: "workspace.analysis.charts.no_value" },
       { value: "late", label: "Late" },
       { value: "raw", label: "raw" },
     ]);
     expect(byId(SOURCE)?.labelledValues).toBe(false);
   });
 
-  test("Language's (No value) reads Default; every other field's (No value)", () => {
+  test("Language's (no value) reads Default; every other field's (no value)", () => {
     expect(byId("FeedbackRecords.language")?.options).toEqual([
       { value: NO_VALUE_PICK, label: "workspace.analysis.dashboards.filter_no_value_language" },
     ]);
-    expect(byId(SOURCE)?.options?.[0]?.label).toBe("workspace.analysis.dashboards.filter_no_value");
+    expect(byId(SOURCE)?.options?.[0]?.label).toBe("workspace.analysis.charts.no_value");
   });
 
   test("the sentiment score's typed value hints at its range; other numbers keep the default", () => {
@@ -462,7 +442,7 @@ describe("buildToolbarProperties: topic fields (ENG-6990)", () => {
     expect(topic?.loadOptions).toBeDefined();
   });
 
-  test("a topic's empty pick reads Unclassified, not (No value)", () => {
+  test("a topic's empty pick reads Unclassified, not (no value)", () => {
     const properties = build([
       { name: "FeedbackRecords.topic" },
       { name: "FeedbackRecords.responseSubtopic" },
