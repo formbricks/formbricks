@@ -1,0 +1,27 @@
+import { expect } from "@playwright/test";
+import { test } from "./lib/fixtures";
+import { createCloudOrganization, hobbyStripeState } from "./utils/billing-seed";
+import { clickUntilVisible } from "./utils/click-until";
+import { seedPublishedSurvey } from "./utils/seed";
+
+test("A Free owner sees Personal links marked Pro with a link to Billing", async ({ page, users }) => {
+  const user = await users.create({ withoutWorkspace: true });
+  const { organizationId, workspaceId } = await createCloudOrganization({
+    userId: user.id,
+    name: "Free",
+    stripeState: hobbyStripeState(),
+  });
+  const survey = await seedPublishedSurvey({ workspaceId, userId: user.id, name: "Feedback" });
+  await user.login();
+  await page.goto(`/workspaces/${workspaceId}/surveys/${survey.id}/summary`, { waitUntil: "commit" });
+  const dialog = page.getByRole("dialog");
+  await clickUntilVisible(page.getByRole("button", { name: "Distribute" }), dialog);
+  await dialog.getByRole("button", { name: "Personal links" }).click();
+  await expect(dialog.getByRole("link", { name: "Upgrade to Pro" })).toHaveAttribute(
+    "href",
+    `/organizations/${organizationId}/settings/billing`
+  );
+  await expect(
+    dialog.getByRole("heading", { name: "Personal links" }).getByText("Pro", { exact: true })
+  ).toBeVisible();
+});
