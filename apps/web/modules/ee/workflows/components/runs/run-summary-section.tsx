@@ -1,13 +1,13 @@
 "use client";
 
 import { useTranslation } from "react-i18next";
-import { formatDateTimeForDisplay } from "@/lib/utils/datetime";
 import { RunBadgeTick } from "@/modules/ee/workflows/components/runs/run-badge-tick";
 import { formatCallerIp } from "@/modules/ee/workflows/lib/caller-ip";
 import {
   getWorkflowRunQueuedReasonText,
   getWorkflowRunStatusBadge,
 } from "@/modules/ee/workflows/lib/display";
+import { formatStartedAt } from "@/modules/ee/workflows/lib/runs-view";
 import { getRunScheduleSummary } from "@/modules/ee/workflows/lib/schedule-display";
 import { Badge } from "@/modules/ui/components/badge";
 
@@ -16,17 +16,6 @@ interface RunSummarySectionProps {
   run: Parameters<typeof getRunScheduleSummary>[0] & { callerIp?: string | null };
   locale: string;
 }
-
-const STARTED_AT_DISPLAY_OPTIONS: Intl.DateTimeFormatOptions = {
-  month: "short",
-  day: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-};
-
-const formatStartedAt = (iso: string, locale: string): string =>
-  formatDateTimeForDisplay(new Date(iso), locale, STARTED_AT_DISPLAY_OPTIONS);
 
 // Status, start, caller and run id (mock screens 7–9). Renders from the list row for an instant
 // paint, then from fetched detail (which adds the caller IP) once available.
