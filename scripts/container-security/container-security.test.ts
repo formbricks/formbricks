@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
@@ -75,6 +75,36 @@ describe("image inventory", () => {
         entries.some((e: { sources: string[] }) => e.sources.some((source) => source.startsWith(`${file}#`)))
       ).toBe(true);
     }
+  });
+
+  describe("Formbricks image", () => {
+    const appVersion = /^appVersion: "(.+)"$/m.exec(
+      readFileSync("charts/formbricks/Chart.yaml", "utf8")
+    )?.[1];
+    // Resolves the tag like the chart's formbricks.deploymentImage helper: the value, else appVersion.
+    const renderChart = (tagValue: string) => (_command: string, args: string[]) => {
+      const tag = args.find((arg) => arg.startsWith(`${tagValue}=`))?.split("=")[1] ?? appVersion;
+      return `kind: Pod\nspec:\n  containers:\n  - image: ghcr.io/formbricks/formbricks:${tag}\n`;
+    };
+
+    test("scans the latest release for the chart too, not the committed appVersion", () => {
+      const entries: { image: string; sources: string[] }[] = inventory(renderChart("deployment.image.tag"));
+      const formbricks = entries.filter(
+        ({ image }) => imageRepository(image) === "ghcr.io/formbricks/formbricks"
+      );
+      expect(formbricks.map(({ image }) => image)).toEqual(["ghcr.io/formbricks/formbricks:latest"]);
+      expect(formbricks[0].sources).toEqual(
+        expect.arrayContaining([
+          "docker/docker-compose.yml#formbricks",
+          "charts/formbricks#default",
+          "charts/formbricks#optional",
+        ])
+      );
+    });
+
+    test("fails when the chart ignores the tag and renders appVersion", () => {
+      expect(() => inventory(renderChart("renamed.image.tag"))).toThrow(`formbricks:${appVersion}`);
+    });
   });
 });
 

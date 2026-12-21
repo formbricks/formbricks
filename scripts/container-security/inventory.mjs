@@ -42,22 +42,31 @@ function addComposeImages(add) {
   }
 }
 
+// Published charts carry their release's appVersion, but main's copy goes stale. `latest` is the tag a
+// release moves only when it is the latest stable one, so the chart is rendered with that instead.
+function renderChart(run, profile) {
+  const args = [
+    "template",
+    "security",
+    "charts/formbricks",
+    "--set",
+    "formbricks.webappUrl=https://security-scan.invalid",
+    "--set",
+    "deployment.image.tag=latest",
+  ];
+  if (profile) args.push("--values", profile);
+  return loadAll(run("helm", args, { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 }));
+}
+
 // The images the Helm chart renders, with its defaults and with every optional profile on.
-function addChartImages(run, add) {
+function addChartImages(run, add, appVersion) {
   for (const profile of [null, "scripts/container-security/profiles.yaml"]) {
-    const args = [
-      "template",
-      "security",
-      "charts/formbricks",
-      "--set",
-      "formbricks.webappUrl=https://security-scan.invalid",
-    ];
-    if (profile) args.push("--values", profile);
-    const rendered = run("helm", args, { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
-    for (const doc of loadAll(rendered)) {
-      for (const image of collectImages(doc))
-        add(image, `charts/formbricks#${profile ? "optional" : "default"}`);
-    }
+    const found = new Set();
+    for (const doc of renderChart(run, profile)) collectImages(doc, found);
+    // Helm ignores a value the chart no longer reads, which would bring the stale image back.
+    const stale = `ghcr.io/formbricks/formbricks:${appVersion}`;
+    if (found.has(stale)) throw new Error(`The chart ignored deployment.image.tag and rendered ${stale}`);
+    for (const image of found) add(image, `charts/formbricks#${profile ? "optional" : "default"}`);
   }
 }
 
@@ -67,10 +76,11 @@ export function inventory(run = execFileSync) {
     if (!images.has(image)) images.set(image, new Set());
     images.get(image).add(source);
   };
+  const chart = readYaml("charts/formbricks/Chart.yaml");
   addComposeImages(add);
-  addChartImages(run, add);
+  addChartImages(run, add, chart.appVersion);
   const operators = JSON.parse(readFileSync("scripts/container-security/operator-images.json", "utf8"));
-  const gateway = readYaml("charts/formbricks/Chart.yaml").dependencies.find((d) => d.alias === "envoy");
+  const gateway = chart.dependencies.find((d) => d.alias === "envoy");
   if (gateway.version !== operators.gatewayChartVersion) {
     throw new Error("Update operator-images.json from the new Envoy Gateway release before scanning");
   }
