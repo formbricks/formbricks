@@ -93,6 +93,7 @@ export const FileUploadSettings = ({
   const handleMaxSizeInMBToggle = (checked: boolean) => {
     const defaultMaxSizeInMB = isFormbricksCloud ? maxSizeInMBLimit : 1024;
 
+    setIsMaxSizeError(false);
     updateElement(elementIdx, { maxSizeInMB: checked ? defaultMaxSizeInMB : undefined });
   };
 
