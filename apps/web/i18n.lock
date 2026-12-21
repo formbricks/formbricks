@@ -370,6 +370,7 @@ checksums:
     common/domain: 402d46965eacc3af4c5df92e53e95712
     common/done: ffd408fa29d5bc9039ef8ea1b9b699bb
     common/download: 56b7d0834952b39ee394b44bd8179178
+    common/download_file: 746565d882faf75f3fde3eb47b4f38e0
     common/download_png: 498c3f774a1ee4fe69f4dd9fddb612e4
     common/draft: e8a92958ad300aacfe46c2bf6644927e
     common/duplicate: 27756566785c2b8463e21582c4bb619b
@@ -555,6 +556,7 @@ checksums:
     common/person: b6e3064ca6b67285dc1ebb2590d6094f
     common/phone: b9537ee90fc5b0116942e0af29d926cc
     common/photo_by: 3b96aa11f830dc89d6975ccbc93ad359
+    common/pick_a_color: b66ddc99df78a57ecf92872765130b03
     common/pick_a_date: 78a7959a5c1094c4f6e95523dd49a45a
     common/pick_a_date_and_time: 1d691f9021f375f221339c2ea4ba004e
     common/pick_a_date_range: b7061cf5d72d1e8380b7e2ef41b09f06
@@ -5157,6 +5159,7 @@ checksums:
     workspace/surveys/edit/keep_ending_card_open_description: 0e09ebb1c324f16a5c73d42a3365f0e3
     workspace/surveys/edit/keep_showing_while_conditions_match: 2574802d87bd6da151c9145aacce7281
     workspace/surveys/edit/key: 3d1065ab98a1c2f1210507fd5c7bf515
+    workspace/surveys/edit/language_options: ad9b9cf1272db260f9c7f6a822007e1c
     workspace/surveys/edit/last_name: b6485b5d256edb09ef2a8cade41120d2
     workspace/surveys/edit/let_people_upload_up_to_25_files_at_the_same_time: 44110eeba2b63049a84d69927846ea3c
     workspace/surveys/edit/limit_the_maximum_file_size: 6ae5944fe490b9acdaaee92b30381ec0
@@ -5339,6 +5342,7 @@ checksums:
     workspace/surveys/edit/select_saved_action: de31ab9cbb2bb67a050df717de7cdde4
     workspace/surveys/edit/send_survey_to_audience_who_match: 8bc5660659f6e28cc19b1961897e9878
     workspace/surveys/edit/send_your_respondents_to_a_page_of_your_choice: 9b77b1afe9a81bdbbb55ae323c5a3175
+    workspace/surveys/edit/set_background_color: ed034e249c91edf4ed702040e052caa8
     workspace/surveys/edit/set_default_language: d9f6c6e75219b680292f779af6126262
     workspace/surveys/edit/set_default_language_question: 3cfeef20c153e8bf915fd7aa8961ea65
     workspace/surveys/edit/set_test_values: e4db0b751d79b96e9bbe1d9d31d1cd64
@@ -5415,6 +5419,7 @@ checksums:
     workspace/surveys/edit/show_if_nothing_before_question: 93d9993430cd6eb14b5e71cfc6e85c07
     workspace/surveys/edit/show_if_read_only_hint: c8412951317038855a2203a4581da2c2
     workspace/surveys/edit/show_in_order: 15784a59572eb8a6dba6b918c31a9493
+    workspace/surveys/edit/show_language: 377ed482b3c369a942c45cd2c3973a5d
     workspace/surveys/edit/show_language_switch: b6915a7f26d7079f2d4d844d74440413
     workspace/surveys/edit/show_multiple_times: 05239c532c9c05ef5d2990ba6ce12f60
     workspace/surveys/edit/show_only_once: 31858baf60ebcf193c7e35d9084af0af

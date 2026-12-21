@@ -80,11 +80,24 @@ describe("every tier runs oxlint's correctness and suspicious categories", () =>
           ...conventionFixtures,
           ...controlFixtures,
           "shadow.ts": shadowFixture,
+          "empty-control.tsx": 'export const Empty = () => <button type="button" />;\n',
+          "nested-label.tsx":
+            'export const Named = () => <button type="button"><span><span>Save</span></span></button>;\n',
         }),
       ])
     );
     // Five oxlint runs, each loading its tier's JS plugins; well past vitest's 5s default.
   }, 120_000);
+
+  describe.each(["react", "react-hooks", "next"])("%s controls", (tier) => {
+    test("requires an accessible name and accepts nested text", () => {
+      const ruleId = "jsx-a11y/control-has-associated-label";
+      expect(results[tier]["empty-control.tsx"]).toContainEqual(
+        expect.objectContaining({ ruleId, severity: "error" })
+      );
+      expect(results[tier]["nested-label.tsx"].map((diagnostic) => diagnostic.ruleId)).not.toContain(ruleId);
+    });
+  });
 
   describe.each(Object.keys(workspaces))("%s", (tier) => {
     test.each(Object.entries(categoryFixtures))("%s reports as an error", (category, { rule }) => {

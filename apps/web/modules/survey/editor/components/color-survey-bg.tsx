@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Button } from "@/modules/ui/components/button";
 import { ColorPicker } from "@/modules/ui/components/color-picker";
 
 interface ColorSurveyBgProps {
@@ -8,6 +10,7 @@ interface ColorSurveyBgProps {
 }
 
 export const ColorSurveyBg = ({ handleBgChange, colors, background }: ColorSurveyBgProps) => {
+  const { t } = useTranslation();
   const [color, setColor] = useState(background || "#FFFFFF");
 
   const handleBg = (x: string) => {
@@ -22,14 +25,19 @@ export const ColorSurveyBg = ({ handleBgChange, colors, background }: ColorSurve
       <div className="flex flex-wrap gap-4">
         {colors.map((x) => {
           return (
-            <button
+            <Button
+              variant="ghost"
+              size="icon"
               type="button"
-              className={`h-16 w-16 cursor-pointer rounded-lg border border-slate-300 ${
+              className={`size-16 cursor-pointer rounded-lg border border-slate-300 ${
                 color === x ? "border-4 border-slate-500" : ""
               }`}
               key={x}
+              aria-label={t("workspace.surveys.edit.set_background_color", { color: x })}
+              aria-pressed={color === x}
               style={{ backgroundColor: `${x}` }}
-              onClick={() => handleBg(x)}></button>
+              onClick={() => handleBg(x)}
+            />
           );
         })}
       </div>

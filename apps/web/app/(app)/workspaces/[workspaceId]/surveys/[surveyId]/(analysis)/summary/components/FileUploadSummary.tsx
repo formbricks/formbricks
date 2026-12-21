@@ -65,7 +65,14 @@ export const FileUploadSummary = ({ elementSummary, survey, locale }: FileUpload
 
                         return (
                           <div className="relative m-2 rounded-lg bg-slate-200" key={fileUrl}>
-                            <a href={fileUrl} key={fileUrl} target="_blank" rel="noopener noreferrer">
+                            <a
+                              aria-label={
+                                fileName ? t("common.download_file", { fileName }) : t("common.download")
+                              }
+                              href={fileUrl}
+                              key={fileUrl}
+                              target="_blank"
+                              rel="noopener noreferrer">
                               <div className="absolute top-0 right-0 m-2">
                                 <div className="flex size-8 items-center justify-center rounded-lg bg-slate-50 hover:bg-white">
                                   <DownloadIcon className="h-6 text-slate-500" />
