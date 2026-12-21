@@ -66,9 +66,10 @@ describe("en-US messages", () => {
   });
 
   test("names the contact directory in a disabled workspace's picker hint", () => {
-    const hint = enUS.workspace.settings.contact_directories.workspace_in_directory;
+    const hint = parse(enUS.workspace.settings.contact_directories.workspace_in_directory);
 
-    expect(parse(hint).format({ directoryName: "Shared clients" })).toContain("Shared clients");
+    expect(hint.format({ directoryName: "Shared clients" })).toContain("Shared clients");
+    expect(hint.format({ directoryName: "Research panel" })).toContain("Research panel");
   });
 
   test("interpolates the API key label into the row's accessible name", () => {
