@@ -5,6 +5,7 @@ import { INTEGRATION_MAPPING_TEXT_MAX_LENGTH } from "@/app/api/internal/integrat
 import { IDENTIFIER_MAX_LENGTH, PICKED_ITEMS_MAX } from "@/app/api/internal/lib/limits";
 import { V3_REQUEST_ARRAY_MAX_ITEMS } from "@/app/api/v3/lib/array-budget";
 import { SAME_ORIGIN_HEADERS } from "@/app/api/v3/lib/test-utils";
+import { importHistoricalResponses } from "@/lib/feedback-source/import";
 import { SURVEY_NOT_WORKSPACE_VISIBLE_MESSAGE } from "@/lib/survey/visibility/outbound";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { POST as IMPORT } from "./[feedbackSourceId]/imports/route";
@@ -25,12 +26,13 @@ const mocks = vi.hoisted(() => ({
   updateFeedbackSourceWithMappings: vi.fn(),
   deleteFeedbackSource: vi.fn(),
   resolveFormbricksMappingsInput: vi.fn(),
-  importHistoricalResponses: vi.fn(),
+  enqueueImport: vi.fn(),
   getSurvey: vi.fn(),
   assertVisible: vi.fn(),
   isUnifyEnabled: vi.fn(),
 }));
 
+vi.unmock("crypto");
 vi.mock("@/lib/authorization", () => ({ assertCan: mocks.assertCan, can: vi.fn() }));
 vi.mock("@/app/api/v3/lib/workspace-context", () => ({ resolveV3WorkspaceContext: mocks.resolveWorkspace }));
 vi.mock("@formbricks/database", () => ({ prisma: { feedbackDirectory: { findUnique: mocks.findDataset } } }));
@@ -44,9 +46,8 @@ vi.mock("@/lib/feedback-source/service", () => ({
 vi.mock("@/lib/feedback-source/mappings", () => ({
   resolveFormbricksMappingsInput: mocks.resolveFormbricksMappingsInput,
 }));
-vi.mock("@/lib/feedback-source/import", () => ({
-  importHistoricalResponses: mocks.importHistoricalResponses,
-}));
+vi.mock("@formbricks/jobs", () => ({ enqueueFeedbackSourceImportJob: mocks.enqueueImport }));
+vi.mock("@/lib/feedback-source/import", { spy: true });
 vi.mock("@/lib/survey/service", () => ({ getSurvey: mocks.getSurvey }));
 vi.mock("@/lib/survey/visibility/outbound", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/survey/visibility/outbound")>()),
@@ -115,8 +116,20 @@ const update = (body: unknown, id = SOURCE_ID) =>
   PATCH(send("PATCH", `${base}/${id}`, body), sourceProps(id));
 const remove = (id = SOURCE_ID, options?: TOptions) =>
   DELETE(send("DELETE", `${base}/${id}`, undefined, options), sourceProps(id));
-const runImport = (surveyId = SURVEY_ID) =>
-  IMPORT(send("POST", `${base}/${SOURCE_ID}/imports`, { surveyId }), sourceProps());
+const importSource = (elementIds: string[]) => ({
+  id: SOURCE_ID,
+  ...scope(),
+  importMode: "completedOnly",
+  formbricksMappings: elementIds.map((elementId, index) => ({
+    id: `mapping-${index}`,
+    surveyId: SURVEY_ID,
+    elementId,
+    hubFieldType: "text",
+    customFieldLabel: null,
+  })),
+});
+const runImport = () =>
+  IMPORT(send("POST", `${base}/${SOURCE_ID}/imports`, { surveyId: SURVEY_ID }), sourceProps());
 
 const lastAudit = () => mocks.queueAuditEvent.mock.calls.at(-1)?.[0];
 const withoutRequestId = async (response: Response) => {
@@ -146,12 +159,12 @@ beforeEach(() => {
   });
   mocks.applyRateLimit.mockResolvedValue(undefined);
   mocks.getFeedbackSourceScope.mockResolvedValue(scope());
-  mocks.getFeedbackSourceWithMappingsById.mockResolvedValue({ id: SOURCE_ID, type: "formbricks_survey" });
+  mocks.getFeedbackSourceWithMappingsById.mockResolvedValue(importSource(["q1"]));
   mocks.createFeedbackSourceWithMappings.mockResolvedValue({ id: SOURCE_ID, name: "Onboarding" });
   mocks.updateFeedbackSourceWithMappings.mockResolvedValue({ id: SOURCE_ID, name: "Renamed" });
   mocks.deleteFeedbackSource.mockResolvedValue({ id: SOURCE_ID, name: "Onboarding" });
   mocks.resolveFormbricksMappingsInput.mockResolvedValue(MAPPINGS);
-  mocks.importHistoricalResponses.mockResolvedValue({ successes: 3, failures: 0, skipped: 1 });
+  mocks.enqueueImport.mockResolvedValue({ jobId: "42" });
   mocks.getSurvey.mockResolvedValue({ id: SURVEY_ID, workspaceId: WORKSPACE_ID });
   mocks.assertVisible.mockResolvedValue(undefined);
   mocks.isUnifyEnabled.mockResolvedValue(true);
@@ -457,11 +470,18 @@ describe("DELETE /api/internal/feedback-sources/{feedbackSourceId}", () => {
 });
 
 describe("POST /api/internal/feedback-sources/{feedbackSourceId}/imports", () => {
-  test("replays the survey's responses and answers with the totals, on the import budget", async () => {
+  test("queues and audits the authorized import", async () => {
     const response = await runImport();
 
-    expect(response.status).toBe(200);
-    expect((await response.json()).data).toEqual({ successes: 3, failures: 0, skipped: 1 });
+    expect(response.status).toBe(202);
+    expect((await response.json()).data).toEqual({ jobId: "42" });
+    expect(mocks.enqueueImport).toHaveBeenCalledWith({
+      configRevision: expect.stringMatching(/^[0-9a-f]{64}$/),
+      feedbackSourceId: SOURCE_ID,
+      surveyId: SURVEY_ID,
+      workspaceId: WORKSPACE_ID,
+    });
+    expect(importHistoricalResponses).not.toHaveBeenCalled();
     expect(mocks.applyRateLimit).toHaveBeenCalledWith(
       rateLimitConfigs.actions.historicalResponseImport,
       USER_ID
@@ -471,38 +491,47 @@ describe("POST /api/internal/feedback-sources/{feedbackSourceId}/imports", () =>
       id: SURVEY_ID,
     });
     expect(mocks.assertVisible).toHaveBeenCalledWith([SURVEY_ID]);
-    expect(lastAudit()).toMatchObject({
-      status: "success",
-      newObject: { successes: 3, failures: 0, skipped: 1 },
-    });
+    expect(lastAudit()).toMatchObject({ status: "success", newObject: { jobId: "42" } });
   });
 
-  test("refuses a survey from another workspace, so nobody can copy its responses into their dataset", async () => {
+  test("re-imports newly mapped questions but deduplicates equivalent mappings", async () => {
+    const revisionFor = async (elementIds: string[]) => {
+      mocks.getFeedbackSourceWithMappingsById.mockResolvedValue(importSource(elementIds));
+      expect((await runImport()).status).toBe(202);
+      return mocks.enqueueImport.mock.lastCall?.[0].configRevision;
+    };
+
+    const original = await revisionFor(["q1"]);
+    const expanded = await revisionFor(["q1", "q2"]);
+    expect(expanded).not.toBe(original);
+    expect(await revisionFor(["q2", "q1"])).toBe(expanded);
+  });
+
+  test("refuses a survey in another workspace", async () => {
     mocks.getSurvey.mockResolvedValue({ id: SURVEY_ID, workspaceId: OTHER_WORKSPACE_ID });
     expect((await runImport()).status).toBe(403);
-    expect(mocks.importHistoricalResponses).not.toHaveBeenCalled();
+    expect(mocks.enqueueImport).not.toHaveBeenCalled();
   });
 
-  test("refuses a survey whose responses the caller can't read", async () => {
+  test("requires response read access", async () => {
     refuse("survey.response_read");
     expect((await runImport()).status).toBe(403);
-    expect(mocks.importHistoricalResponses).not.toHaveBeenCalled();
+    expect(mocks.enqueueImport).not.toHaveBeenCalled();
   });
 
-  test("refuses a survey restricted to some members (ENG-3283)", async () => {
+  test("refuses a restricted survey (ENG-3283)", async () => {
     mocks.assertVisible.mockRejectedValue(new OperationNotAllowedError(SURVEY_NOT_WORKSPACE_VISIBLE_MESSAGE));
     const response = await runImport();
 
     expect(response.status).toBe(403);
     expect((await response.json()).code).toBe("survey_not_workspace_visible");
-    expect(mocks.importHistoricalResponses).not.toHaveBeenCalled();
+    expect(mocks.enqueueImport).not.toHaveBeenCalled();
   });
 
-  test("answers 422 for a source that can't import, such as a CSV one", async () => {
-    mocks.importHistoricalResponses.mockRejectedValue(
-      new InvalidInputError("Historical import is only supported for Formbricks feedbackSources")
-    );
+  test("refuses a CSV source", async () => {
+    mocks.getFeedbackSourceWithMappingsById.mockResolvedValue({ id: SOURCE_ID, type: "csv" });
     expect((await runImport()).status).toBe(422);
+    expect(mocks.enqueueImport).not.toHaveBeenCalled();
   });
 });
 
@@ -513,12 +542,12 @@ const sourceWrites = [
 ] as const;
 
 describe("every source route", () => {
-  const routes = [...sourceWrites, ["import", () => runImport()]] as const;
+  const routes = [...sourceWrites, ["import", runImport]] as const;
   const writes = [
     mocks.createFeedbackSourceWithMappings,
     mocks.updateFeedbackSourceWithMappings,
     mocks.deleteFeedbackSource,
-    mocks.importHistoricalResponses,
+    mocks.enqueueImport,
   ];
 
   // ENG-3683: a lapsed licence leaves the datasets behind, so the dataset checks alone don't stop this.

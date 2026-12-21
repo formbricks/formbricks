@@ -6903,7 +6903,7 @@
       "field_type_label_text": "Text",
       "formbricks_surveys": "Formbricks-undersökningar",
       "go_to_feedback_directories": "Gå till datasetinställningar",
-      "historical_import_complete": "Importen klar: {successes} lyckades, {failures} misslyckades, {skipped} hoppades över (ingen data)",
+      "historical_import_started": "Importen har startat. Den slutförs i bakgrunden.",
       "import_csv_data": "Importera feedback",
       "import_feedback": "Importera feedback",
       "import_historical_responses": "Importera historiska svar",

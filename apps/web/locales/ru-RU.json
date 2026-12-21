@@ -6903,7 +6903,7 @@
       "field_type_label_text": "Текст",
       "formbricks_surveys": "Опросы Formbricks",
       "go_to_feedback_directories": "Перейти к настройкам датасетов",
-      "historical_import_complete": "Импорт завершён: {successes} успешно, {failures} с ошибками, {skipped} пропущено (нет данных)",
+      "historical_import_started": "Импорт начался и завершится в фоновом режиме.",
       "import_csv_data": "Импортировать отзывы",
       "import_feedback": "Импортировать отзывы",
       "import_historical_responses": "Импортировать предыдущие ответы",

@@ -6903,7 +6903,7 @@
       "field_type_label_text": "文本",
       "formbricks_surveys": "Formbricks 调查",
       "go_to_feedback_directories": "前往数据集设置",
-      "historical_import_complete": "导入完成：{successes} 个成功，{failures} 个失败，{skipped} 个跳过（无数据）",
+      "historical_import_started": "导入已开始，将在后台完成。",
       "import_csv_data": "导入反馈",
       "import_feedback": "导入反馈",
       "import_historical_responses": "导入历史回复",

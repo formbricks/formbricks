@@ -6903,7 +6903,7 @@
       "field_type_label_text": "Texto",
       "formbricks_surveys": "Inquéritos Formbricks",
       "go_to_feedback_directories": "Ir para definições dos conjuntos de dados",
-      "historical_import_complete": "Importação concluída: {successes} com sucesso, {failures} falharam, {skipped} ignorados (sem dados)",
+      "historical_import_started": "Importação iniciada. Será concluída em segundo plano.",
       "import_csv_data": "Importar feedback",
       "import_feedback": "Importar feedback",
       "import_historical_responses": "Importar respostas históricas",

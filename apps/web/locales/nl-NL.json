@@ -6903,7 +6903,7 @@
       "field_type_label_text": "Tekst",
       "formbricks_surveys": "Formbricks-enquêtes",
       "go_to_feedback_directories": "Ga naar dataset-instellingen",
-      "historical_import_complete": "Import voltooid: {successes} geslaagd, {failures} mislukt, {skipped} overgeslagen (geen data)",
+      "historical_import_started": "Import gestart. Deze wordt op de achtergrond voltooid.",
       "import_csv_data": "Feedback importeren",
       "import_feedback": "Feedback importeren",
       "import_historical_responses": "Historische reacties importeren",

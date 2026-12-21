@@ -5,6 +5,7 @@ import type { JobExecutionContext, TFeedbackSourceImportJobData } from "@formbri
 import type { TFeedbackSourceWithMappings } from "@formbricks/types/feedback-source";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import type { TResponseCursor } from "../response/pagination";
+import { getFeedbackSourceImportRevision } from "./import";
 import {
   FEEDBACK_SOURCE_IMPORT_PROGRESS_TTL_MS,
   FEEDBACK_SOURCE_IMPORT_SLICE_MS,
@@ -38,6 +39,7 @@ vi.mock("@/lib/cache", () => ({
   },
 }));
 
+vi.unmock("crypto");
 vi.mock("../response/service", () => ({ getResponses: vi.fn() }));
 vi.mock("./reconcile", async (importOriginal) => ({
   // The real classifier, so a page's retryable failures are told apart as the job sees them.
@@ -100,6 +102,7 @@ const feedbackSource: TFeedbackSourceWithMappings = {
 
 const survey = { id: SURVEY_ID, workspaceId: WORKSPACE_ID, blocks: [] } as unknown as TSurvey;
 const data: TFeedbackSourceImportJobData = {
+  configRevision: getFeedbackSourceImportRevision(feedbackSource, SURVEY_ID),
   feedbackSourceId: FEEDBACK_SOURCE_ID,
   surveyId: SURVEY_ID,
   workspaceId: WORKSPACE_ID,
@@ -158,7 +161,7 @@ describe("processFeedbackSourceImportJob", () => {
     serveRows();
   });
 
-  test("imports every page through the same path as the request import, then logs the totals and forgets its progress", async () => {
+  test("imports every page, logs the totals and forgets its progress", async () => {
     const outcome = await processFeedbackSourceImportJob(data, context());
 
     expect(outcome).toBeUndefined();
@@ -167,7 +170,7 @@ describe("processFeedbackSourceImportJob", () => {
       { id: "r49", createdAt: rows[49].createdAt },
       { id: "r99", createdAt: rows[99].createdAt },
     ]);
-    // Same filter as the request import for a completedOnly source.
+    // A completedOnly source skips partial responses.
     expect(getResponses.mock.calls[0].slice(0, 4)).toEqual([SURVEY_ID, 50, 0, { finished: true }]);
     expect(reconcileFeedbackRecords).toHaveBeenCalledWith(
       expect.any(Array),
@@ -221,6 +224,31 @@ describe("processFeedbackSourceImportJob", () => {
     expect(getResponses).toHaveBeenCalledTimes(1);
     expect(reconcileFeedbackRecords).toHaveBeenCalledTimes(1);
     expect(store.has(PROGRESS_KEY)).toBe(true);
+  });
+
+  test("stops before the next page when the survey mappings changed between runs", async () => {
+    const outcome = await processFeedbackSourceImportJob(
+      data,
+      context(() => true)
+    );
+    expect(outcome).toEqual(putJobBackFirst());
+    expect(getResponses).toHaveBeenCalledTimes(1);
+
+    getFeedbackSourceWithMappingsById.mockResolvedValue({
+      ...feedbackSource,
+      formbricksMappings: feedbackSource.formbricksMappings.map((mapping) => ({
+        ...mapping,
+        elementId: "el-2",
+      })),
+    });
+
+    expect(await processFeedbackSourceImportJob(data, context())).toBeUndefined();
+    expect(getResponses).toHaveBeenCalledTimes(1);
+    expect(mockCacheSet).toHaveBeenCalledTimes(1);
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ jobId: JOB_ID }),
+      expect.stringContaining("configuration changed")
+    );
   });
 
   test("a run interrupted after page 1 resumes at page 2 without re-reading page 1", async () => {
