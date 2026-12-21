@@ -1,0 +1,118 @@
+import { execFileSync } from "node:child_process";
+import { readFileSync, statSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, expect, test } from "vitest";
+import {
+  type RenderedDockerComposeConfig,
+  createTempDir,
+  dockerComposeTemplatePath,
+  dockerComposeTestTimeout,
+  formbricksScriptPath,
+  getDockerComposeProcessEnv,
+  getRenderedServiceEnvironment,
+  removeTempDirs,
+  runDockerCompose,
+} from "./formbricks-script-helpers";
+
+afterEach(removeTempDirs);
+
+const template = readFileSync(dockerComposeTemplatePath, "utf8");
+// The installer downloads stable, which can still carry the commented settings from older releases.
+const withPlaceholders = template.replace(
+  "    # Note 21.",
+  `    # MAIL_FROM:
+    # MAIL_FROM_NAME:
+    # SMTP_HOST:
+    # SMTP_PORT:
+    # SMTP_USER:
+    # SMTP_PASSWORD:
+    # SMTP_AUTHENTICATED:
+    # SMTP_SECURE_ENABLED:`
+);
+
+const installWithEmail = (compose: string, answers: string[]) => {
+  const cwd = createTempDir();
+  writeFileSync(join(cwd, "template.yml"), compose);
+  // Use local downloads and leave the host and daemon alone. Render the finished file with real Compose.
+  const install = `
+    source "$1"
+    sudo() { :; }
+    docker() { :; }
+    curl() {
+      if [[ "$3" == docker-compose.yml ]]; then
+        cp ../template.yml "$3"
+      else
+        cp "$formbricks_script_dir/$3" "$3"
+      fi
+    }
+    install_formbricks /dev/null
+  `;
+  execFileSync("bash", ["-c", install, "bash", formbricksScriptPath], {
+    cwd,
+    env: getDockerComposeProcessEnv(),
+    input: ["surveys.example.test", "n", "n", "y", ...answers, "n", ""].join("\n"),
+  });
+
+  const file = join(cwd, "formbricks", "docker-compose.yml");
+  const config = JSON.parse(
+    runDockerCompose(["-f", file, "config", "--format", "json"])
+  ) as RenderedDockerComposeConfig;
+  return { config, file };
+};
+
+test.each([
+  ["current template", template],
+  ["older template", withPlaceholders],
+])(
+  "keeps the unauthenticated relay and omits blank SMTP settings with the %s",
+  (_, compose) => {
+    const { config } = installWithEmail(compose, [
+      "sender@example.test",
+      "",
+      "relay.example.test",
+      "25",
+      "",
+      "",
+      "0",
+      "",
+    ]);
+    for (const service of ["formbricks", "formbricks-migrate"]) {
+      const env = getRenderedServiceEnvironment(config, service);
+      expect(env).toMatchObject({
+        MAIL_FROM: "sender@example.test",
+        SMTP_HOST: "relay.example.test",
+        SMTP_PORT: "25",
+        SMTP_AUTHENTICATED: "0",
+      });
+      for (const key of ["SMTP_USER", "SMTP_PASSWORD", "MAIL_FROM_NAME", "SMTP_SECURE_ENABLED"]) {
+        expect(env).not.toHaveProperty(key);
+      }
+    }
+  },
+  dockerComposeTestTimeout
+);
+
+test(
+  "preserves supplied SMTP credentials literally through Compose",
+  () => {
+    const password = 'fixture\\value$with&"quotes"|';
+    const { config, file } = installWithEmail(template, [
+      "sender@example.test",
+      "Sender",
+      "relay.example.test",
+      "465",
+      "relay-user",
+      password,
+      "1",
+      "1",
+    ]);
+    const env = getRenderedServiceEnvironment(config, "formbricks");
+    expect(env.SMTP_USER).toBe("relay-user");
+    // Compose escapes dollar signs in its rendered model so it can be parsed again.
+    expect(env.SMTP_PASSWORD.replaceAll("$$", "$")).toBe(password);
+    expect(statSync(file).mode & 0o077).toBe(0);
+    expect(env.SMTP_AUTHENTICATED).toBe("1");
+    expect(env.SMTP_SECURE_ENABLED).toBe("1");
+  },
+  dockerComposeTestTimeout
+);

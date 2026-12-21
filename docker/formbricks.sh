@@ -999,6 +999,13 @@ END {
   mv "$tmp_file" "$compose_file"
 }
 
+# An optional variable must be absent when blank. The startup validator rejects empty credentials.
+print_smtp_setting() {
+  if [[ -n "$2" ]]; then
+    printf '    %s: %s\n' "$1" "$(serialize_dotenv_value "$2")"
+  fi
+}
+
 install_formbricks() {
   local docker_apt_repository docker_apt_distro docker_apt_codename docker_apt_architecture
   local docker_apt_source_status os_description docker_installed=false
@@ -1266,9 +1273,9 @@ EOT
     read smtp_port
 
     echo -n "Enter your SMTP username: "
-    read smtp_user
+    read -r smtp_user
 
-    read -s -p "Enter your SMTP password: " smtp_password; echo "***"
+    read -rs -p "Enter your SMTP password: " smtp_password; echo "***"
 
     echo -n "Enable Authenticated SMTP? Enter 1 for yes and 0 for no(default is 1): "
     read smtp_authenticated
@@ -1358,17 +1365,6 @@ EOT
 
   if ! write_install_secrets "docker-compose.yml" ".env" "$existing_postgres_password"; then
     exit 1
-  fi
-
-  if [[ -n $mail_from ]]; then
-    sed -i "s|# MAIL_FROM:|MAIL_FROM: \"$mail_from\"|" docker-compose.yml
-    sed -i "s|# MAIL_FROM_NAME:|MAIL_FROM_NAME: \"$mail_from_name\"|" docker-compose.yml
-    sed -i "s|# SMTP_HOST:|SMTP_HOST: \"$smtp_host\"|" docker-compose.yml
-    sed -i "s|# SMTP_PORT:|SMTP_PORT: \"$smtp_port\"|" docker-compose.yml
-    sed -i "s|# SMTP_SECURE_ENABLED:|SMTP_SECURE_ENABLED: $smtp_secure_enabled|" docker-compose.yml
-    sed -i "s|# SMTP_USER:|SMTP_USER: \"$smtp_user\"|" docker-compose.yml
-    sed -i "s|# SMTP_PASSWORD:|SMTP_PASSWORD: \"$smtp_password\"|" docker-compose.yml
-    sed -i "s|# SMTP_AUTHENTICATED:|SMTP_AUTHENTICATED: $smtp_authenticated|" docker-compose.yml
   fi
 
   if [[ $use_external_s3 == "y" ]]; then
@@ -1707,6 +1703,27 @@ EOF
   # Create rustfs-init script outside heredoc to avoid variable expansion issues
   if [[ $rustfs_storage == "y" ]]; then
     write_rustfs_init_script "rustfs-init.sh"
+  fi
+
+  if [[ -n $mail_from ]]; then
+    # The earlier Compose rewrites replace the file. Restrict the final file before adding credentials.
+    chmod 600 docker-compose.yml
+    # Stable templates no longer have per-key SMTP placeholders. Insert the supplied settings
+    # into the shared app environment so migrations and the server see the same values.
+    {
+      print_smtp_setting MAIL_FROM "$mail_from"
+      print_smtp_setting MAIL_FROM_NAME "$mail_from_name"
+      print_smtp_setting SMTP_HOST "$smtp_host"
+      print_smtp_setting SMTP_PORT "$smtp_port"
+      print_smtp_setting SMTP_USER "$smtp_user"
+      print_smtp_setting SMTP_PASSWORD "$smtp_password"
+      print_smtp_setting SMTP_AUTHENTICATED "$smtp_authenticated"
+      print_smtp_setting SMTP_SECURE_ENABLED "$smtp_secure_enabled"
+    } | sed -i '/^  environment: &app-environment$/r /dev/stdin' docker-compose.yml
+    if ! grep -q '^    MAIL_FROM:' docker-compose.yml; then
+      echo "❌ Could not configure email in docker-compose.yml." >&2
+      exit 1
+    fi
   fi
 
   # Runs through the Docker command preflight chose: the docker group added above only applies to new logins.
