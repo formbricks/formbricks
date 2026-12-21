@@ -15,6 +15,7 @@ import {
   resetApiKeyProjectionMocks,
   setStableSnapshot,
 } from "./__mocks__/api-key-fixtures";
+import { mockedPrisma } from "@/lib/__mocks__/mocked-prisma";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
 describe("API key relationship projection", () => {
@@ -244,7 +245,7 @@ describe("API key relationship projection", () => {
   );
 
   test("projects multiple workspace scopes independently", async () => {
-    vi.mocked(prisma.apiKey.findMany).mockResolvedValue([
+    mockedPrisma(prisma).apiKey.findMany.mockResolvedValue([
       {
         ...createSnapshot({ permission: null }),
         apiKeyWorkspaces: [
@@ -252,7 +253,7 @@ describe("API key relationship projection", () => {
           { permission: "manage", workspaceId: "workspace-b" },
         ],
       },
-    ] as never);
+    ]);
 
     await reconcileApiKeyRelationships({ apiKeyIds: [API_KEY_ID] });
 
@@ -269,11 +270,11 @@ describe("API key relationship projection", () => {
   test("deletes a workspace scope observed before a concurrent source removal", async () => {
     const withScope = createSnapshot({ permission: "manage" });
     const withoutScope = createSnapshot({ permission: null });
-    vi.mocked(prisma.apiKey.findMany)
-      .mockResolvedValueOnce([withScope] as never)
-      .mockResolvedValueOnce([withoutScope] as never)
-      .mockResolvedValueOnce([withoutScope] as never)
-      .mockResolvedValueOnce([withoutScope] as never);
+    mockedPrisma(prisma)
+      .apiKey.findMany.mockResolvedValueOnce([withScope])
+      .mockResolvedValueOnce([withoutScope])
+      .mockResolvedValueOnce([withoutScope])
+      .mockResolvedValueOnce([withoutScope]);
 
     await expect(reconcileApiKeyRelationships({ apiKeyIds: [API_KEY_ID] })).resolves.toEqual({
       passes: 2,
@@ -295,11 +296,11 @@ describe("API key relationship projection", () => {
     const writer = createSnapshot({
       organizationAccess: { accessControl: { read: false, write: true } },
     });
-    vi.mocked(prisma.apiKey.findMany)
-      .mockResolvedValueOnce([reader] as never)
-      .mockResolvedValueOnce([writer] as never)
-      .mockResolvedValueOnce([writer] as never)
-      .mockResolvedValueOnce([writer] as never);
+    mockedPrisma(prisma)
+      .apiKey.findMany.mockResolvedValueOnce([reader])
+      .mockResolvedValueOnce([writer])
+      .mockResolvedValueOnce([writer])
+      .mockResolvedValueOnce([writer]);
 
     await expect(reconcileApiKeyRelationships({ apiKeyIds: [API_KEY_ID] })).resolves.toEqual({
       passes: 2,
@@ -314,11 +315,11 @@ describe("API key relationship projection", () => {
       organizationAccess: { accessControl: { read: true, write: false } },
       permission: "write",
     });
-    vi.mocked(prisma.apiKey.findMany)
-      .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([recreatedApiKey] as never)
-      .mockResolvedValueOnce([recreatedApiKey] as never)
-      .mockResolvedValueOnce([recreatedApiKey] as never);
+    mockedPrisma(prisma)
+      .apiKey.findMany.mockResolvedValueOnce([])
+      .mockResolvedValueOnce([recreatedApiKey])
+      .mockResolvedValueOnce([recreatedApiKey])
+      .mockResolvedValueOnce([recreatedApiKey]);
 
     await expect(reconcileApiKeyRelationships({ apiKeyIds: [API_KEY_ID] })).resolves.toEqual({
       passes: 2,
@@ -349,13 +350,13 @@ describe("API key relationship projection", () => {
     const writer = createSnapshot({
       organizationAccess: { accessControl: { read: false, write: true } },
     });
-    vi.mocked(prisma.apiKey.findMany)
-      .mockResolvedValueOnce([reader] as never)
-      .mockResolvedValueOnce([writer] as never)
-      .mockResolvedValueOnce([reader] as never)
-      .mockResolvedValueOnce([writer] as never)
-      .mockResolvedValueOnce([reader] as never)
-      .mockResolvedValueOnce([writer] as never);
+    mockedPrisma(prisma)
+      .apiKey.findMany.mockResolvedValueOnce([reader])
+      .mockResolvedValueOnce([writer])
+      .mockResolvedValueOnce([reader])
+      .mockResolvedValueOnce([writer])
+      .mockResolvedValueOnce([reader])
+      .mockResolvedValueOnce([writer]);
 
     await expect(reconcileApiKeyRelationships({ apiKeyIds: [API_KEY_ID] })).resolves.toEqual({
       attempts: 3,
@@ -367,10 +368,10 @@ describe("API key relationship projection", () => {
 
   test("deduplicates and deterministically orders API key targets", async () => {
     const secondApiKeyId = "another-api-key";
-    vi.mocked(prisma.apiKey.findMany).mockResolvedValue([
+    mockedPrisma(prisma).apiKey.findMany.mockResolvedValue([
       createSnapshot({ apiKeyId: secondApiKeyId }),
       createSnapshot(),
-    ] as never);
+    ]);
 
     await reconcileApiKeyRelationships({
       apiKeyIds: [API_KEY_ID, secondApiKeyId, API_KEY_ID],
@@ -391,7 +392,7 @@ describe("API key relationship projection", () => {
     const apiKeys = Array.from({ length: 334 }, (_, index) =>
       createSnapshot({ apiKeyId: `api-key-${index}`, permission: null })
     );
-    vi.mocked(prisma.apiKey.findMany).mockResolvedValue(apiKeys as never);
+    mockedPrisma(prisma).apiKey.findMany.mockResolvedValue(apiKeys);
 
     await reconcileApiKeyRelationships({ apiKeyIds: apiKeys.map(({ id }) => id) });
 

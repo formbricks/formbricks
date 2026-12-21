@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/__mocks__/database";
+import { mockedPrisma } from "@/lib/__mocks__/mocked-prisma";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { logger } from "@formbricks/logger";
 import { type TAuthzedRelationship, type TAuthzedRelationshipUpdate, getAuthzedClient } from "./client";
@@ -99,9 +100,8 @@ describe("reconcileMcpGrantRelationships", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     // The reconciling pass's transaction runs on the same mock, so its reads are the ones asserted.
-    vi.mocked(prisma.$transaction).mockImplementation((async (callback: (tx: unknown) => unknown) =>
-      callback(prisma)) as never);
-    vi.mocked(prisma.$queryRaw).mockResolvedValue([] as never);
+    mockedPrisma(prisma).$transaction.mockImplementation(async (callback) => callback(prisma));
+    mockedPrisma(prisma).$queryRaw.mockResolvedValue([]);
     vi.mocked(isAuthzedEnabled).mockReturnValue(true);
     vi.mocked(getAuthzedClient).mockReturnValue(
       clientMocks as unknown as ReturnType<typeof getAuthzedClient>
@@ -114,9 +114,9 @@ describe("reconcileMcpGrantRelationships", () => {
   // every write is held to a deadline 5 s short of the 30 s timeout, measured from the pass's start.
   test("holds every write to a deadline short of the pass's transaction timeout", async () => {
     vi.spyOn(Date, "now").mockReturnValue(1_000_000);
-    vi.mocked(prisma.mcpGrant.findMany).mockResolvedValue([
+    mockedPrisma(prisma).mcpGrant.findMany.mockResolvedValue([
       grantRow({ access: "workspaces", workspaces: ["ws-1"] }),
-    ] as never);
+    ]);
 
     await reconcileMcpGrantRelationships({ grantIds: [GRANT_ID] });
 
@@ -131,9 +131,9 @@ describe("reconcileMcpGrantRelationships", () => {
       .spyOn(Date, "now")
       .mockReturnValueOnce(1_000_000)
       .mockReturnValue(1_000_000 + 25_000);
-    vi.mocked(prisma.mcpGrant.findMany).mockResolvedValue([
+    mockedPrisma(prisma).mcpGrant.findMany.mockResolvedValue([
       grantRow({ access: "workspaces", workspaces: ["ws-1"] }),
-    ] as never);
+    ]);
 
     await expect(reconcileMcpGrantRelationships({ grantIds: [GRANT_ID] })).resolves.toMatchObject({
       status: "failed",
@@ -147,9 +147,9 @@ describe("reconcileMcpGrantRelationships", () => {
   test("keeps the locks through the margin after a write misses its deadline, then fails", async () => {
     vi.useFakeTimers({ now: 1_000_000 });
     try {
-      vi.mocked(prisma.mcpGrant.findMany).mockResolvedValue([
+      mockedPrisma(prisma).mcpGrant.findMany.mockResolvedValue([
         grantRow({ access: "workspaces", workspaces: ["ws-1"] }),
-      ] as never);
+      ]);
       clientMocks.writeRelationships.mockImplementation(async () => {
         vi.setSystemTime(1_000_000 + 25_000);
         throw new AuthzedError({
@@ -189,9 +189,9 @@ describe("reconcileMcpGrantRelationships", () => {
 
   // A write refused outright (SpiceDB down) never reached SpiceDB: nothing to wait for.
   test("fails at once when a write fails for any other reason", async () => {
-    vi.mocked(prisma.mcpGrant.findMany).mockResolvedValue([
+    mockedPrisma(prisma).mcpGrant.findMany.mockResolvedValue([
       grantRow({ access: "workspaces", workspaces: ["ws-1"] }),
-    ] as never);
+    ]);
     clientMocks.writeRelationships.mockRejectedValue(
       new AuthzedError({
         attempts: 3,
@@ -225,9 +225,9 @@ describe("reconcileMcpGrantRelationships", () => {
   });
 
   test("touches the selected workspaces and deletes what SpiceDB holds beyond them, in one write", async () => {
-    vi.mocked(prisma.mcpGrant.findMany).mockResolvedValue([
+    mockedPrisma(prisma).mcpGrant.findMany.mockResolvedValue([
       grantRow({ access: "workspaces", workspaces: ["ws-keep", "ws-new"] }),
-    ] as never);
+    ]);
     observe({
       organization: [relationship("organization", "org-left-over")],
       workspace: [relationship("workspace", "ws-keep"), relationship("workspace", "ws-removed")],
@@ -257,7 +257,7 @@ describe("reconcileMcpGrantRelationships", () => {
   // behaviour, checked on real Postgres and SpiceDB in `mcp-workspace-access.integration.test.ts`.
 
   test("deletes every observed relationship of a grant that no longer exists", async () => {
-    vi.mocked(prisma.mcpGrant.findMany).mockResolvedValue([] as never);
+    mockedPrisma(prisma).mcpGrant.findMany.mockResolvedValue([]);
     observe({ organization: [relationship("organization", "org-1")] });
 
     await expect(reconcileMcpGrantRelationships({ grantIds: [GRANT_ID] })).resolves.toEqual({
@@ -270,9 +270,9 @@ describe("reconcileMcpGrantRelationships", () => {
   });
 
   test("deletes the old selection of a grant switched to All access, ignoring a stray row", async () => {
-    vi.mocked(prisma.mcpGrant.findMany).mockResolvedValue([
+    mockedPrisma(prisma).mcpGrant.findMany.mockResolvedValue([
       grantRow({ access: "all", workspaces: ["ws-stray-row"] }),
-    ] as never);
+    ]);
     observe({ workspace: [relationship("workspace", "ws-stray-row")] });
 
     await reconcileMcpGrantRelationships({ grantIds: [GRANT_ID] });
@@ -287,8 +287,8 @@ describe("reconcileMcpGrantRelationships", () => {
       { length: AUTHZED_MAX_PARALLEL_RELATIONSHIP_DELETES + 1 },
       (_, index) => `grant-${String(index).padStart(2, "0")}`
     ).reverse();
-    vi.mocked(prisma.mcpGrant.findMany).mockResolvedValue(
-      grantIds.map((id) => grantRow({ access: "organizations", id, organizations: [`org-${id}`] })) as never
+    mockedPrisma(prisma).mcpGrant.findMany.mockResolvedValue(
+      grantIds.map((id) => grantRow({ access: "organizations", id, organizations: [`org-${id}`] }))
     );
 
     await reconcileMcpGrantRelationships({ grantIds });
@@ -304,11 +304,11 @@ describe("reconcileMcpGrantRelationships", () => {
   });
 
   test("runs another pass when the rows changed under the write, and stops once they hold still", async () => {
-    vi.mocked(prisma.mcpGrant.findMany)
-      .mockResolvedValueOnce([grantRow({ workspaces: ["ws-1"] })] as never)
-      .mockResolvedValueOnce([grantRow({ workspaces: ["ws-2"] })] as never)
-      .mockResolvedValueOnce([grantRow({ workspaces: ["ws-2"] })] as never)
-      .mockResolvedValueOnce([grantRow({ workspaces: ["ws-2"] })] as never);
+    mockedPrisma(prisma)
+      .mcpGrant.findMany.mockResolvedValueOnce([grantRow({ workspaces: ["ws-1"] })])
+      .mockResolvedValueOnce([grantRow({ workspaces: ["ws-2"] })])
+      .mockResolvedValueOnce([grantRow({ workspaces: ["ws-2"] })])
+      .mockResolvedValueOnce([grantRow({ workspaces: ["ws-2"] })]);
 
     await expect(reconcileMcpGrantRelationships({ grantIds: [GRANT_ID] })).resolves.toEqual({
       passes: 2,
@@ -319,8 +319,9 @@ describe("reconcileMcpGrantRelationships", () => {
 
   test("fails as unstable when the rows never hold still", async () => {
     let call = 0;
-    vi.mocked(prisma.mcpGrant.findMany).mockImplementation((() =>
-      Promise.resolve([grantRow({ workspaces: [`ws-${call++}`] })])) as never);
+    mockedPrisma(prisma).mcpGrant.findMany.mockImplementation(() =>
+      Promise.resolve([grantRow({ workspaces: [`ws-${call++}`] })])
+    );
 
     await expect(reconcileMcpGrantRelationships({ grantIds: [GRANT_ID] })).resolves.toMatchObject({
       code: "authzed_projection_unstable",
@@ -329,7 +330,7 @@ describe("reconcileMcpGrantRelationships", () => {
   });
 
   test("carries on without failing when the schema predates mcp_grant", async () => {
-    vi.mocked(prisma.mcpGrant.findMany).mockResolvedValue([grantRow({ workspaces: ["ws-1"] })] as never);
+    mockedPrisma(prisma).mcpGrant.findMany.mockResolvedValue([grantRow({ workspaces: ["ws-1"] })]);
     clientMocks.writeRelationships.mockRejectedValue(schemaMissingMcpGrant());
 
     await expect(reconcileMcpGrantRelationships({ grantIds: [GRANT_ID] })).resolves.toEqual({
@@ -343,7 +344,7 @@ describe("reconcileMcpGrantRelationships", () => {
   });
 
   test("fails the projection on any other write error", async () => {
-    vi.mocked(prisma.mcpGrant.findMany).mockResolvedValue([grantRow({ workspaces: ["ws-1"] })] as never);
+    mockedPrisma(prisma).mcpGrant.findMany.mockResolvedValue([grantRow({ workspaces: ["ws-1"] })]);
     clientMocks.writeRelationships.mockRejectedValue(
       new AuthzedError({
         attempts: 3,

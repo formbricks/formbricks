@@ -1,3 +1,4 @@
+import { mockedPrisma } from "@/lib/__mocks__/mocked-prisma";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
@@ -154,7 +155,7 @@ describe("Organization Service", () => {
         whitelabel: false,
       };
 
-      vi.mocked(prisma.organization.findUnique).mockResolvedValue(mockOrganization as never);
+      mockedPrisma(prisma).organization.findUnique.mockResolvedValue(mockOrganization);
 
       const result = await getOrganization("org1");
 
@@ -208,7 +209,7 @@ describe("Organization Service", () => {
         },
       ];
 
-      vi.mocked(prisma.organization.findMany).mockResolvedValue(mockOrganizations as never);
+      mockedPrisma(prisma).organization.findMany.mockResolvedValue(mockOrganizations);
 
       const result = await getOrganizationsByUserId("user1");
 
@@ -233,11 +234,9 @@ describe("Organization Service", () => {
   });
 
   describe("createOrganizationIfNoneExists (ENG-7313)", () => {
-    const created = { id: "org1", name: "First", billing: {} } as never;
-
     beforeEach(() => {
       vi.mocked(prisma.$transaction).mockImplementation(async (callback) => callback(prisma));
-      vi.mocked(prisma.organization.create).mockResolvedValue(created);
+      mockedPrisma(prisma).organization.create.mockResolvedValue({ id: "org1", name: "First", billing: {} });
     });
 
     test("takes the instance-wide lock, then creates the organization when none exists", async () => {
@@ -258,7 +257,7 @@ describe("Organization Service", () => {
     });
 
     test("creates nothing, and logs nothing, when an organization already exists", async () => {
-      vi.mocked(prisma.organization.findFirst).mockResolvedValue({ id: "existing" } as never);
+      mockedPrisma(prisma).organization.findFirst.mockResolvedValue({ id: "existing" });
 
       await expect(createOrganizationIfNoneExists({ name: "Second" })).resolves.toBeNull();
       expect(prisma.organization.create).not.toHaveBeenCalled();
@@ -309,7 +308,7 @@ describe("Organization Service", () => {
         whitelabel: false,
       };
 
-      vi.mocked(prisma.organization.create).mockResolvedValue(mockOrganization as never);
+      mockedPrisma(prisma).organization.create.mockResolvedValue(mockOrganization);
 
       const result = await createOrganization({ name: "Test Org" });
 
@@ -377,15 +376,10 @@ describe("Organization Service", () => {
         displayTimeZone: null,
         whitelabel: false,
         memberships: [{ userId: "user1" }, { userId: "user2" }],
-        workspaces: [
-          {
-            environments: [{ id: "env1" }, { id: "env2" }],
-          },
-        ],
       };
 
-      vi.mocked(prisma.organization.update).mockResolvedValue(mockOrganization as never);
-      vi.mocked(prisma.$transaction).mockImplementation(
+      mockedPrisma(prisma).organization.update.mockResolvedValue(mockOrganization);
+      mockedPrisma(prisma).$transaction.mockImplementation(
         async (fn) =>
           await fn({
             organization: {
@@ -395,7 +389,7 @@ describe("Organization Service", () => {
             organizationBilling: {
               upsert: prisma.organizationBilling.upsert,
             },
-          } as never)
+          })
       );
 
       const result = await updateOrganization("org1", { name: "Updated Org" });
@@ -430,7 +424,7 @@ describe("Organization Service", () => {
         clientVersion: "5.0.0",
       });
 
-      vi.mocked(prisma.$transaction).mockImplementation(
+      mockedPrisma(prisma).$transaction.mockImplementation(
         async (fn) =>
           await fn({
             organization: {
@@ -440,7 +434,7 @@ describe("Organization Service", () => {
             organizationBilling: {
               upsert: prisma.organizationBilling.upsert,
             },
-          } as never)
+          })
       );
 
       await expect(updateOrganization("org1", { name: "Updated Org" })).rejects.toThrow(
@@ -538,7 +532,7 @@ describe("Organization Service", () => {
           }),
         },
       };
-      vi.mocked(prisma.$transaction).mockImplementation(async (callback) => callback(tx as never));
+      mockedPrisma(prisma).$transaction.mockImplementation(async (callback) => callback(tx));
       vi.mocked(requestEmailAuditErasureRequired).mockImplementation(async () => {
         order.push("audit");
       });
@@ -558,7 +552,7 @@ describe("Organization Service", () => {
     });
 
     test("should call cleanupStripeCustomer when cloud and stripeCustomerId exists", async () => {
-      vi.mocked(prisma.organization.delete).mockResolvedValue({
+      mockedPrisma(prisma).organization.delete.mockResolvedValue({
         id: "org1",
         name: "Test Org",
         billing: { stripeCustomerId: "cus_123" },
@@ -567,7 +561,7 @@ describe("Organization Service", () => {
         teams: [],
         apiKeys: [{ id: "api-key-1" }],
         feedbackDirectories: [],
-      } as unknown as Awaited<ReturnType<typeof prisma.organization.delete>>);
+      });
 
       await deleteOrganization("org1");
 
@@ -587,8 +581,8 @@ describe("Organization Service", () => {
         $queryRaw: vi.fn().mockResolvedValue([]),
       };
       const order: string[] = [];
-      vi.mocked(prisma.$transaction).mockImplementation(async (callback) => {
-        const result = await callback(tx as never);
+      mockedPrisma(prisma).$transaction.mockImplementation(async (callback) => {
+        const result = await callback(tx);
         order.push("commit");
         return result;
       });
@@ -600,7 +594,7 @@ describe("Organization Service", () => {
         order.push("drain");
         return { done: 2, again: 0, failed: 0 };
       });
-      vi.mocked(prisma.organization.delete).mockResolvedValue({
+      mockedPrisma(prisma).organization.delete.mockResolvedValue({
         id: "org1",
         name: "Test Org",
         billing: null,
@@ -612,7 +606,7 @@ describe("Organization Service", () => {
           { id: "frd_1", workspaces: [{ workspaceId: "workspace-1" }] },
           { id: "frd_2", workspaces: [] },
         ],
-      } as unknown as Awaited<ReturnType<typeof prisma.organization.delete>>);
+      });
 
       await deleteOrganization("org1");
 
@@ -643,7 +637,7 @@ describe("Organization Service", () => {
 
     test("fails the delete when its Hub purge can't be queued, so the transaction rolls back", async () => {
       vi.mocked(enqueueOrganizationDeletionCleanups).mockRejectedValueOnce(new Error("insert failed"));
-      vi.mocked(prisma.organization.delete).mockResolvedValue({
+      mockedPrisma(prisma).organization.delete.mockResolvedValue({
         id: "org1",
         billing: null,
         memberships: [],
@@ -651,7 +645,7 @@ describe("Organization Service", () => {
         teams: [],
         apiKeys: [],
         feedbackDirectories: [{ id: "frd_1", workspaces: [] }],
-      } as unknown as Awaited<ReturnType<typeof prisma.organization.delete>>);
+      });
 
       await expect(deleteOrganization("org1")).rejects.toThrow("insert failed");
       expect(drainDeletionCleanups).not.toHaveBeenCalled();
@@ -661,7 +655,7 @@ describe("Organization Service", () => {
     test("leaves a purge the drain couldn't finish to the drain job, and still completes the delete", async () => {
       vi.mocked(enqueueOrganizationDeletionCleanups).mockResolvedValueOnce({ drainNowIds: ["dc_1"] });
       vi.mocked(drainDeletionCleanups).mockRejectedValueOnce(new Error("db hiccup"));
-      vi.mocked(prisma.organization.delete).mockResolvedValue({
+      mockedPrisma(prisma).organization.delete.mockResolvedValue({
         id: "org1",
         billing: null,
         memberships: [],
@@ -669,7 +663,7 @@ describe("Organization Service", () => {
         teams: [],
         apiKeys: [],
         feedbackDirectories: [{ id: "frd_1", workspaces: [] }],
-      } as unknown as Awaited<ReturnType<typeof prisma.organization.delete>>);
+      });
 
       await expect(deleteOrganization("org1")).resolves.toBeUndefined();
 
@@ -686,7 +680,7 @@ describe("Organization Service", () => {
       try {
         vi.mocked(enqueueOrganizationDeletionCleanups).mockResolvedValueOnce({ drainNowIds: ["dc_1"] });
         vi.mocked(drainDeletionCleanups).mockReturnValueOnce(new Promise(() => {}));
-        vi.mocked(prisma.organization.delete).mockResolvedValue({
+        mockedPrisma(prisma).organization.delete.mockResolvedValue({
           id: "org1",
           billing: null,
           memberships: [],
@@ -694,7 +688,7 @@ describe("Organization Service", () => {
           teams: [],
           apiKeys: [],
           feedbackDirectories: [{ id: "frd_1", workspaces: [] }],
-        } as unknown as Awaited<ReturnType<typeof prisma.organization.delete>>);
+        });
 
         let settled = false;
         const deletion = deleteOrganization("org1").then(() => {
@@ -717,7 +711,7 @@ describe("Organization Service", () => {
     // unreferenced respondent data that nothing can enumerate. Both prefixes have to be captured
     // off the deleted rows, which is why the delete selects legacyEnvironmentId.
     test("should delete object storage files for every workspace it owned", async () => {
-      vi.mocked(prisma.organization.delete).mockResolvedValue({
+      mockedPrisma(prisma).organization.delete.mockResolvedValue({
         id: "org1",
         name: "Test Org",
         billing: null,
@@ -729,7 +723,7 @@ describe("Organization Service", () => {
         teams: [],
         apiKeys: [],
         feedbackDirectories: [],
-      } as unknown as Awaited<ReturnType<typeof prisma.organization.delete>>);
+      });
 
       await deleteOrganization("org1");
 
@@ -745,7 +739,7 @@ describe("Organization Service", () => {
     });
 
     test("should select legacyEnvironmentId off the deleted workspace rows", async () => {
-      vi.mocked(prisma.organization.delete).mockResolvedValue({
+      mockedPrisma(prisma).organization.delete.mockResolvedValue({
         id: "org1",
         name: "Test Org",
         billing: null,
@@ -754,7 +748,7 @@ describe("Organization Service", () => {
         teams: [],
         apiKeys: [],
         feedbackDirectories: [],
-      } as unknown as Awaited<ReturnType<typeof prisma.organization.delete>>);
+      });
 
       await deleteOrganization("org1");
 
@@ -768,7 +762,7 @@ describe("Organization Service", () => {
     });
 
     test("should complete without storage cleanup when the organization has no workspaces", async () => {
-      vi.mocked(prisma.organization.delete).mockResolvedValue({
+      mockedPrisma(prisma).organization.delete.mockResolvedValue({
         id: "org1",
         name: "Test Org",
         billing: null,
@@ -777,7 +771,7 @@ describe("Organization Service", () => {
         teams: [],
         apiKeys: [],
         feedbackDirectories: [],
-      } as unknown as Awaited<ReturnType<typeof prisma.organization.delete>>);
+      });
 
       await expect(deleteOrganization("org1")).resolves.toBeUndefined();
 
@@ -802,9 +796,9 @@ describe("Organization Service", () => {
     };
 
     test("counts non-dry workflow runs across the organization's workspaces in the billing cycle", async () => {
-      vi.mocked(prisma.organization.findUnique).mockResolvedValue(mockOrganization as never);
+      mockedPrisma(prisma).organization.findUnique.mockResolvedValue(mockOrganization);
       vi.mocked(getWorkspaces).mockResolvedValue([{ id: "ws_1" }, { id: "ws_2" }] as never);
-      vi.mocked(prisma.workflowRun.aggregate).mockResolvedValue({ _count: { id: 42 } } as never);
+      mockedPrisma(prisma).workflowRun.aggregate.mockResolvedValue({ _count: { id: 42 } });
 
       const result = await getMonthlyOrganizationWorkflowRunCount("cms634kob000001uzrelh0qeb");
 
@@ -828,7 +822,7 @@ describe("Organization Service", () => {
     });
 
     test("wraps a known Prisma error in DatabaseError", async () => {
-      vi.mocked(prisma.organization.findUnique).mockResolvedValue(mockOrganization as never);
+      mockedPrisma(prisma).organization.findUnique.mockResolvedValue(mockOrganization);
       vi.mocked(getWorkspaces).mockResolvedValue([{ id: "ws_1" }] as never);
       vi.mocked(prisma.workflowRun.aggregate).mockRejectedValue(
         new Prisma.PrismaClientKnownRequestError("db down", { code: "P2002", clientVersion: "1.0.0" })
@@ -842,7 +836,7 @@ describe("Organization Service", () => {
 
   describe("getMonthlyOrganizationResponseCount", () => {
     test("counts the organization's responses in the billing cycle, scoped through its workspaces", async () => {
-      vi.mocked(prisma.organization.findUnique).mockResolvedValue({
+      mockedPrisma(prisma).organization.findUnique.mockResolvedValue({
         id: "org_1",
         name: "Test Org",
         createdAt: new Date(),
@@ -855,7 +849,7 @@ describe("Organization Service", () => {
         },
         isAISmartToolsEnabled: false,
         whitelabel: null,
-      } as never);
+      });
       vi.mocked(prisma.response.count).mockResolvedValue(17);
 
       const result = await getMonthlyOrganizationResponseCount("cms634kob000001uzrelh0qeb");
@@ -872,7 +866,7 @@ describe("Organization Service", () => {
     // The layout reads this on every render; a minute-long cache keyed by org and cycle start keeps an org
     // with millions of responses from recounting them each time (ENG-3789).
     test("serves the count through the cache, keyed by organization and usage-cycle start", async () => {
-      vi.mocked(prisma.organization.findUnique).mockResolvedValue({
+      mockedPrisma(prisma).organization.findUnique.mockResolvedValue({
         id: "org_1",
         name: "Test Org",
         createdAt: new Date(),
@@ -885,7 +879,7 @@ describe("Organization Service", () => {
         },
         isAISmartToolsEnabled: false,
         whitelabel: null,
-      } as never);
+      });
       vi.mocked(cache.withCache).mockResolvedValueOnce(99);
 
       const result = await getMonthlyOrganizationResponseCount("cms634kob000001uzrelh0qeb");

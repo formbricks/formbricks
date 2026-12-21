@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/__mocks__/database";
+import { mockedPrisma } from "@/lib/__mocks__/mocked-prisma";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
   type TAuthzedClient,
@@ -86,9 +87,9 @@ beforeEach(() => {
   clientMocks.deleteRelationships.mockResolvedValue(undefined);
   clientMocks.writeRelationships.mockResolvedValue(undefined);
   setGraph([]);
-  vi.mocked(prisma.dashboard.findMany).mockResolvedValue([] as never);
-  vi.mocked(prisma.dashboardPage.findMany).mockResolvedValue([] as never);
-  vi.mocked(prisma.workspaceTeam.findMany).mockResolvedValue([] as never);
+  mockedPrisma(prisma).dashboard.findMany.mockResolvedValue([]);
+  mockedPrisma(prisma).dashboardPage.findMany.mockResolvedValue([]);
+  mockedPrisma(prisma).workspaceTeam.findMany.mockResolvedValue([]);
   prisma.$executeRaw.mockResolvedValue(1);
   // The transaction client is the shared mock itself, so its reads and lock calls are the same functions.
   prisma.$transaction.mockImplementation(async (callback) =>
@@ -190,12 +191,10 @@ describe("expected dashboard relationships (ADR-0060)", () => {
 
 describe("reconcileDashboardRelationships", () => {
   test("writes a dashboard's workspace and the selection of a team that holds the workspace", async () => {
-    vi.mocked(prisma.dashboard.findMany).mockResolvedValue([
-      dashboardRow(["t-granted", "t-ungranted"]),
-    ] as never);
-    vi.mocked(prisma.workspaceTeam.findMany).mockResolvedValue([
+    mockedPrisma(prisma).dashboard.findMany.mockResolvedValue([dashboardRow(["t-granted", "t-ungranted"])]);
+    mockedPrisma(prisma).workspaceTeam.findMany.mockResolvedValue([
       { teamId: "t-granted", workspaceId: "ws-1" },
-    ] as never);
+    ]);
     setGraph([edge("dashboard", "dash-1", "selected_by_team", "team", "t-ungranted")]);
 
     await expect(reconcileDashboardRelationships({ dashboardIds: ["dash-1"] })).resolves.toEqual({
@@ -227,7 +226,7 @@ describe("reconcileDashboardRelationships", () => {
   });
 
   test("moves a dashboard to its new workspace, dropping the old workspace edge", async () => {
-    vi.mocked(prisma.dashboard.findMany).mockResolvedValue([dashboardRow([], "ws-2")] as never);
+    mockedPrisma(prisma).dashboard.findMany.mockResolvedValue([dashboardRow([], "ws-2")]);
     setGraph([edge("dashboard", "dash-1", "workspace", "workspace", "ws-1")]);
 
     await reconcileDashboardRelationships({ dashboardIds: ["dash-1"] });
@@ -241,7 +240,7 @@ describe("reconcileDashboardRelationships", () => {
   // A page's first limit must remove `open_on` in the same write that adds the team, or the page would
   // either sit open past its limit or closed to everyone in between.
   test("limits a page in one write: the team edge in, `open_on` out", async () => {
-    vi.mocked(prisma.dashboardPage.findMany).mockResolvedValue([pageRow(["t-1"])] as never);
+    mockedPrisma(prisma).dashboardPage.findMany.mockResolvedValue([pageRow(["t-1"])]);
     setGraph([
       edge("dashboard_page", "page-1", "dashboard", "dashboard", "dash-1"),
       edge("dashboard_page", "page-1", "open_on", "dashboard", "dash-1"),
@@ -264,7 +263,7 @@ describe("reconcileDashboardRelationships", () => {
   });
 
   test("reopens a page whose last limit was removed", async () => {
-    vi.mocked(prisma.dashboardPage.findMany).mockResolvedValue([pageRow([])] as never);
+    mockedPrisma(prisma).dashboardPage.findMany.mockResolvedValue([pageRow([])]);
     setGraph([
       edge("dashboard_page", "page-1", "dashboard", "dashboard", "dash-1"),
       edge("dashboard_page", "page-1", "limited_team", "team", "t-1"),
@@ -283,7 +282,7 @@ describe("reconcileDashboardRelationships", () => {
   });
 
   test("keeps a page whose last limited team was deleted closed: `limited_team` out, no `open_on` in", async () => {
-    vi.mocked(prisma.dashboardPage.findMany).mockResolvedValue([pageRow([], true)] as never);
+    mockedPrisma(prisma).dashboardPage.findMany.mockResolvedValue([pageRow([], true)]);
     setGraph([
       edge("dashboard_page", "page-1", "dashboard", "dashboard", "dash-1"),
       edge("dashboard_page", "page-1", "limited_team", "team", "t-1"),
@@ -323,7 +322,7 @@ describe("reconcileDashboardRelationships", () => {
   // A reconcile that read an older row must not write after a newer one, even if it fails before its
   // re-read: every reconcile of a resource holds that resource's lock from its first read to its last.
   test("holds each target's lock, in one fixed order, before reading or writing anything", async () => {
-    vi.mocked(prisma.dashboardPage.findMany).mockResolvedValue([pageRow(["t-1"])] as never);
+    mockedPrisma(prisma).dashboardPage.findMany.mockResolvedValue([pageRow(["t-1"])]);
 
     await reconcileDashboardRelationships({ dashboardIds: ["dash-b", "dash-a"], pageIds: ["page-1"] });
 
@@ -349,9 +348,9 @@ describe("reconcileDashboardRelationships", () => {
 
   test("reconciles again when the rows change during the pass, and fails once they never settle", async () => {
     let call = 0;
-    vi.mocked(prisma.dashboard.findMany).mockImplementation((async () => [
+    mockedPrisma(prisma).dashboard.findMany.mockImplementation(async () => [
       dashboardRow([], `ws-${call++}`),
-    ]) as never);
+    ]);
 
     await expect(reconcileDashboardRelationships({ dashboardIds: ["dash-1"] })).resolves.toMatchObject({
       code: "authzed_projection_unstable",
@@ -361,7 +360,7 @@ describe("reconcileDashboardRelationships", () => {
   });
 
   test("returns a failure instead of throwing when SpiceDB refuses the write", async () => {
-    vi.mocked(prisma.dashboard.findMany).mockResolvedValue([dashboardRow([])] as never);
+    mockedPrisma(prisma).dashboard.findMany.mockResolvedValue([dashboardRow([])]);
     clientMocks.writeRelationships.mockRejectedValue(
       new AuthzedError({
         attempts: 3,
@@ -390,7 +389,7 @@ describe("reconcileDashboardRelationships", () => {
     });
 
     test("carries a deadline short of the transaction timeout on every write", async () => {
-      vi.mocked(prisma.dashboard.findMany).mockResolvedValue([dashboardRow([])] as never);
+      mockedPrisma(prisma).dashboard.findMany.mockResolvedValue([dashboardRow([])]);
 
       await reconcileDashboardRelationships({ dashboardIds: ["dash-1"] });
 
@@ -400,11 +399,11 @@ describe("reconcileDashboardRelationships", () => {
     });
 
     test("sends no write once the locks may have been released, and fails as fenced", async () => {
-      vi.mocked(prisma.dashboard.findMany).mockImplementation((async () => {
+      mockedPrisma(prisma).dashboard.findMany.mockImplementation(async () => {
         // A slow read: by the time the pass writes, the deadline has passed.
         vi.setSystemTime(NOW + 26_000);
         return [dashboardRow([])];
-      }) as never);
+      });
 
       await expect(reconcileDashboardRelationships({ dashboardIds: ["dash-1"] })).resolves.toMatchObject({
         code: "authzed_projection_fenced",
