@@ -4794,7 +4794,7 @@
         "animated_background_option": "アニメーション背景{number}",
         "animation": "アニメーション",
         "anonymize_responses": "回答を匿名化",
-        "anonymize_responses_description": "新しい回答について回答者のIPアドレス、国、デバイス情報の保存を停止し、取得したページURLからクエリパラメータを削除します。",
+        "anonymize_responses_description": "新しい回答では、回答者のIPアドレス、国、自動取得した位置情報（緯度・経度）、デバイス情報の保存を停止し、取得したページURLからクエリパラメータを削除します。",
         "app_survey_description": "回答を収集するために、ウェブアプリまたはウェブサイトにアンケートを埋め込みます。",
         "assign": "代入",
         "audience": "オーディエンス",

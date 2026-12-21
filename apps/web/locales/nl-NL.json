@@ -4794,7 +4794,7 @@
         "animated_background_option": "Geanimeerde achtergrond {number}",
         "animation": "Animatie",
         "anonymize_responses": "Antwoorden anonimiseren",
-        "anonymize_responses_description": "Stop met het opslaan van het IP-adres, land en apparaatgegevens van de respondent bij nieuwe reacties, en verwijder queryparameters uit vastgelegde pagina-URL's.",
+        "anonymize_responses_description": "Sla bij nieuwe antwoorden het IP-adres, het land, de automatisch vastgelegde locatie (breedte- en lengtegraad) en de apparaatgegevens van de respondent niet meer op en verwijder queryparameters uit vastgelegde pagina-URL's.",
         "app_survey_description": "Sluit een enquête in uw web-app of website in om reacties te verzamelen.",
         "assign": "Toewijzen",
         "audience": "Publiek",

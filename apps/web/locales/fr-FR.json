@@ -4794,7 +4794,7 @@
         "animated_background_option": "Arrière-plan animé {number}",
         "animation": "Animation",
         "anonymize_responses": "Anonymiser les réponses",
-        "anonymize_responses_description": "Arrête de stocker l'adresse IP, le pays et les détails de l'appareil du répondant sur les nouvelles réponses, et supprime les paramètres de requête des URL de page capturées.",
+        "anonymize_responses_description": "Ne plus enregistrer l’adresse IP, le pays, la localisation collectée automatiquement (latitude et longitude) ni les informations sur l’appareil de la personne interrogée dans les nouvelles réponses, et supprimer les paramètres de requête des URL de pages collectées.",
         "app_survey_description": "Intégrez une enquête dans votre application web ou votre site web pour collecter des réponses.",
         "assign": "Affecter",
         "audience": "Public",

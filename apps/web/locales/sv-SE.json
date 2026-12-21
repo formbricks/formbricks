@@ -4794,7 +4794,7 @@
         "animated_background_option": "Animerad bakgrund {number}",
         "animation": "Animering",
         "anonymize_responses": "Anonymisera svar",
-        "anonymize_responses_description": "Sluta lagra respondentens IP-adress, land och enhetsuppgifter för nya svar, och ta bort frågeparametrar från registrerade sidadresser.",
+        "anonymize_responses_description": "Sluta lagra respondentens IP-adress, land, automatiskt registrerade plats (latitud och longitud) och enhetsuppgifter för nya svar, och ta bort frågeparametrar från registrerade sid-URL:er.",
         "app_survey_description": "Bädda in en enkät i din webbapp eller webbplats för att samla in svar.",
         "assign": "Tilldela",
         "audience": "Målgrupp",
