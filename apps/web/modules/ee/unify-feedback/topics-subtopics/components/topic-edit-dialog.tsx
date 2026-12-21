@@ -178,8 +178,8 @@ export const TopicEditDialog = ({
                 </Select>
               </div>
             )}
-            {mutation.isError && (
-              <Alert variant="error" size="small">
+            {node && mutation.isError && (
+              <Alert variant="error">
                 <AlertDescription>
                   {conflict
                     ? t("workspace.unify.topic_management.conflict")
@@ -188,7 +188,7 @@ export const TopicEditDialog = ({
               </Alert>
             )}
             {!node && (
-              <Alert variant="warning" size="small">
+              <Alert variant="warning">
                 <AlertDescription>{t("workspace.unify.topic_management.topic_gone")}</AlertDescription>
               </Alert>
             )}
