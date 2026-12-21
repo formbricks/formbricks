@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { zBatchDeleteFeedbackRecordsBody } from "@formbricks/hub/schemas";
 import { FEEDBACK_RECORD_BATCH_DELETE_MAX_IDS } from "@/modules/ee/unify-feedback/lib/limits";
 import { ZFeedbackRecordBatchDeleteBody } from "./schemas";
 
@@ -52,5 +53,16 @@ describe("ZFeedbackRecordBatchDeleteBody", () => {
     ["an over-long dataset id", { ids: ids(1), datasetIds: ["a".repeat(1000)] }],
   ])("rejects %s", (_label, body) => {
     expect(ZFeedbackRecordBatchDeleteBody.safeParse(body).success).toBe(false);
+  });
+
+  test("caps a batch exactly where the Hub's batch-delete endpoint does", () => {
+    const hubBody = (count: number) => ({ tenant_id: "cldata1111111111111111111", ids: ids(count) });
+
+    expect(
+      zBatchDeleteFeedbackRecordsBody.safeParse(hubBody(FEEDBACK_RECORD_BATCH_DELETE_MAX_IDS)).success
+    ).toBe(true);
+    expect(
+      zBatchDeleteFeedbackRecordsBody.safeParse(hubBody(FEEDBACK_RECORD_BATCH_DELETE_MAX_IDS + 1)).success
+    ).toBe(false);
   });
 });
