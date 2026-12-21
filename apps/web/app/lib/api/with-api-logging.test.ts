@@ -17,7 +17,7 @@ const AuthMethod = {
 vi.mock("@/modules/ee/audit-logs/lib/handler", () => ({
   __esModule: true,
   // Resolves like the real one: the wrapper chains .catch onto it
-  queueAuditEvent: vi.fn(async () => undefined),
+  queueAuditEvent: vi.fn(() => Promise.resolve()),
 }));
 
 vi.mock("@sentry/nextjs", () => ({
@@ -162,13 +162,13 @@ describe("withV1ApiWrapper", () => {
     });
     vi.mocked(isIntegrationRoute).mockReturnValue(false);
 
-    const handler = vi.fn().mockImplementation(async ({ auditLog }) => {
+    const handler = vi.fn().mockImplementation(({ auditLog }) => {
       if (auditLog) {
         auditLog.targetId = "target-1";
       }
-      return {
+      return Promise.resolve({
         response: responses.internalServerErrorResponse("fail"),
-      };
+      });
     });
 
     const req = createMockRequest({
@@ -278,13 +278,13 @@ describe("withV1ApiWrapper", () => {
     });
     vi.mocked(isIntegrationRoute).mockReturnValue(false);
 
-    const handler = vi.fn().mockImplementation(async ({ auditLog }) => {
+    const handler = vi.fn().mockImplementation(({ auditLog }) => {
       if (auditLog) {
         auditLog.targetId = "target-1";
       }
-      return {
+      return Promise.resolve({
         response: responses.badRequestResponse("bad req"),
-      };
+      });
     });
 
     const req = createMockRequest({ url: V1_MANAGEMENT_SURVEYS_URL });
@@ -324,11 +324,11 @@ describe("withV1ApiWrapper", () => {
     });
     vi.mocked(isIntegrationRoute).mockReturnValue(false);
 
-    const handler = vi.fn().mockImplementation(async ({ auditLog }) => {
+    const handler = vi.fn().mockImplementation(({ auditLog }) => {
       if (auditLog) {
         auditLog.targetId = "target-1";
       }
-      throw new Error("fail!");
+      return Promise.reject(new Error("fail!"));
     });
 
     const req = createMockRequest({
@@ -450,13 +450,13 @@ describe("withV1ApiWrapper", () => {
     });
     vi.mocked(isIntegrationRoute).mockReturnValue(false);
 
-    const handler = vi.fn().mockImplementation(async ({ auditLog }) => {
+    const handler = vi.fn().mockImplementation(({ auditLog }) => {
       if (auditLog) {
         auditLog.targetId = "target-1";
       }
-      return {
+      return Promise.resolve({
         response: responses.successResponse({ ok: true }),
-      };
+      });
     });
 
     const req = createMockRequest({ url: V1_MANAGEMENT_SURVEYS_URL });
