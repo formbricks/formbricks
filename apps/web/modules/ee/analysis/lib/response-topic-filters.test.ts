@@ -75,13 +75,13 @@ describe("responseTopicConditionsClash", () => {
     const orNoValue = { or: [is("Payments"), { member: TOPIC, operator: "notSet" }] };
     expect(responseTopicConditionsClash([either])).toBe(false);
     expect(responseTopicConditionsClash([either, is("Payments")])).toBe(false);
-    // A pick of Payments and "(no value)" on a chart saved for Payments keeps the Payments rows.
+    // A pick of Payments and "Unclassified" on a chart saved for Payments keeps the Payments rows.
     expect(responseTopicConditionsClash([is("Payments"), orNoValue])).toBe(false);
     expect(responseTopicConditionsClash([is("Login"), orNoValue])).toBe(true);
     expect(responseTopicConditionsClash([either, is("Shipping")])).toBe(true);
   });
 
-  test('reads a Response subtopic pick with "(no value)" as its list beside the chart\'s topic', () => {
+  test('reads a Response subtopic pick with "Unclassified" as its list beside the chart\'s topic', () => {
     const subtopicOrNoValue = (...values: string[]) => ({
       or: [
         { member: SUBTOPIC, operator: "equals", values },
@@ -92,7 +92,7 @@ describe("responseTopicConditionsClash", () => {
     expect(responseTopicConditionsClash([is("Payments"), subtopicOrNoValue("Payments › Refunds")])).toBe(
       false
     );
-    // No Payments answer is in Login › Two-factor, so only the "(no value)" half could apply.
+    // No Payments answer is in Login › Two-factor, so only the "Unclassified" half could apply.
     expect(responseTopicConditionsClash([is("Payments"), subtopicOrNoValue("Login › Two-factor")])).toBe(
       true
     );

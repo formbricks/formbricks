@@ -89,7 +89,7 @@ const getFixedValueOptions = (field: string, t: TFunction): TFilterOption[] | un
 };
 
 /**
- * What "(no value)" reads for a field. A record without a language was answered in its survey's default
+ * The empty option depends on the field. A record without a language was answered in its survey's default
  * language (transform.ts stores none then), so for Language it reads "Default".
  */
 const noValueOptionOf = (field: string, t: TFunction): TFilterOption => ({

@@ -269,7 +269,7 @@ describe("buildToolbarProperties", () => {
     }
   });
 
-  test("emotions picks several of its labels with contains any of / none of, and no (no value)", () => {
+  test("emotions allows multiple labels and omits the empty option", () => {
     expect(byId(EMOTIONS)).toMatchObject({
       valueType: "enum",
       multiValueContains: true,
@@ -360,7 +360,7 @@ describe("buildToolbarProperties", () => {
     expect(byId(SOURCE)?.labelledValues).toBe(false);
   });
 
-  test("Language's (no value) reads Default; every other field's (no value)", () => {
+  test("labels a missing language as Default and a missing source as (no value)", () => {
     expect(byId("FeedbackRecords.language")?.options).toEqual([
       { value: NO_VALUE_PICK, label: "workspace.analysis.dashboards.filter_no_value_language" },
     ]);
