@@ -203,8 +203,12 @@ const formatResponseBody = (body: unknown): string => {
   return JSON.stringify(body, null, 2);
 };
 
-const describeSwitchBranch = (node: TWorkflowSwitchNode, handle: string): TRunDetailSwitchBranch => {
+const describeSwitchBranch = (
+  node: TWorkflowSwitchNode | null,
+  handle: string
+): TRunDetailSwitchBranch | null => {
   if (handle === WORKFLOW_SWITCH_DEFAULT_BRANCH) return { isDefault: true };
+  if (!node) return null;
   const index = node.config.cases.findIndex((switchCase) => switchCase.id === handle);
   if (index === -1) return { isDefault: false, name: null, number: null };
   return { isDefault: false, name: node.config.cases[index].name.trim() || null, number: index + 1 };
@@ -321,9 +325,9 @@ const toStepRow = (
       return {
         ...base,
         kind: "switch",
-        taken: node && detail.branch ? describeSwitchBranch(node, detail.branch) : null,
+        taken: detail.branch ? describeSwitchBranch(node, detail.branch) : null,
         cases: detail.cases.map(({ id, matched }) => {
-          const named = node ? describeSwitchBranch(node, id) : null;
+          const named = describeSwitchBranch(node, id);
           return {
             id,
             matched,

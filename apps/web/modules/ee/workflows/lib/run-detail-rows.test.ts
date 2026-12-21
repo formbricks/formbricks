@@ -292,6 +292,27 @@ describe("toRunDetailRows", () => {
     expect(onGold).toMatchObject({ switchBranch: { isDefault: false, name: "Gold", number: 1 } });
   });
 
+  test("keeps the recorded Switch default outcome without the definition", () => {
+    const [, row] = toRunDetailRows(
+      buildRun({
+        steps: [
+          step({
+            stepId: "route",
+            stepType: "switch",
+            detail: { kind: "switch", branch: "default", cases: [{ id: "gold", matched: false }] },
+          }),
+        ],
+      }),
+      null
+    );
+
+    expect(row).toMatchObject({
+      kind: "switch",
+      taken: { isDefault: true },
+      cases: [{ id: "gold", matched: false, name: null, number: null }],
+    });
+  });
+
   test("a sent email shows its recipient, subject and the kit it went out in (ENG-7915)", () => {
     const [, email] = toRunDetailRows(
       buildRun({
