@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { authenticatedApiClient } from "@/modules/api/v2/auth/authenticated-api-client";
-import type { TContactBulkUploadContact } from "@/modules/ee/contacts/types/contact";
+import type { TContactBulkUploadContact } from "@/modules/ee/contacts/types/contact-api-requests";
 import { PUT } from "./route";
 
 const mocks = vi.hoisted(() => ({

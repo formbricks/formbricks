@@ -85,35 +85,37 @@ const makeTx = ({
 } = {}) => {
   let created = 0;
   return {
-    $queryRaw: vi.fn(async () => (locked ? [{ updatedAt: locked }] : [])),
-    $executeRaw: vi.fn(async () => 1),
+    $queryRaw: vi.fn(() => Promise.resolve(locked ? [{ updatedAt: locked }] : [])),
+    $executeRaw: vi.fn().mockResolvedValue(1),
     dashboard: {
-      findUnique: vi.fn(async () => found),
-      update: vi.fn(async ({ data }: { data: Record<string, unknown> }) => ({ id: DASHBOARD_ID, ...data })),
+      findUnique: vi.fn().mockResolvedValue(found),
+      update: vi.fn(({ data }: { data: Record<string, unknown> }) =>
+        Promise.resolve({ id: DASHBOARD_ID, ...data })
+      ),
     },
     dashboardPage: {
-      create: vi.fn(async () => ({ id: `clpg_new_${(created += 1).toString()}` })),
-      update: vi.fn(async () => ({ id: "x" })),
-      deleteMany: vi.fn(async () => ({ count: 1 })),
+      create: vi.fn(() => Promise.resolve({ id: `clpg_new_${(created += 1).toString()}` })),
+      update: vi.fn(() => Promise.resolve({ id: "x" })),
+      deleteMany: vi.fn(() => Promise.resolve({ count: 1 })),
     },
     dashboardPageTeam: {
-      deleteMany: vi.fn(async () => ({ count: 1 })),
-      createMany: vi.fn(async () => ({ count: 1 })),
+      deleteMany: vi.fn(() => Promise.resolve({ count: 1 })),
+      createMany: vi.fn(() => Promise.resolve({ count: 1 })),
     },
     dashboardWidget: {
-      deleteMany: vi.fn(async () => ({ count: 1 })),
-      update: vi.fn(async () => ({ id: "x" })),
-      createMany: vi.fn(async () => ({ count: 1 })),
+      deleteMany: vi.fn(() => Promise.resolve({ count: 1 })),
+      update: vi.fn(() => Promise.resolve({ id: "x" })),
+      createMany: vi.fn(() => Promise.resolve({ count: 1 })),
     },
-    chart: { findMany: vi.fn(async () => charts) },
-    team: { findMany: vi.fn(async () => teams) },
+    chart: { findMany: vi.fn().mockResolvedValue(charts) },
+    team: { findMany: vi.fn().mockResolvedValue(teams) },
   };
 };
 
 type TTx = ReturnType<typeof makeTx>;
 
 const stub = (tx: TTx) => {
-  mockTransaction.mockImplementation(async (callback: (client: TTx) => unknown) => callback(tx));
+  mockTransaction.mockImplementation((callback: (client: TTx) => unknown) => Promise.try(callback, tx));
   return tx;
 };
 

@@ -228,7 +228,7 @@
     "saml_connection_error": "Algo correu mal. Por favor, verifica a consola da aplicação para mais detalhes.",
     "signup": {
       "captcha_failed": "Captcha falhou",
-      "company_email_required": "Regista-te com o e-mail da tua empresa.",
+      "email_domain_not_allowed": "Não te podes registar com este domínio de e-mail. Se achas que se trata de um erro, contacta a equipa de apoio da Formbricks.",
       "have_an_account": "Tem uma conta?",
       "log_in": "Iniciar sessão",
       "password_requirements": "Requisitos da palavra-passe",

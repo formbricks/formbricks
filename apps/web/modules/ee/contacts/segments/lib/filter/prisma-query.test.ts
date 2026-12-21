@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, assert, beforeEach, describe, expect, test, vi } from "vitest";
 import { Prisma } from "@formbricks/database/prisma";
 import { TAttributeOperator, TBaseFilters, TSegmentFilterValue } from "@formbricks/types/segment";
 import { effectivelyWorkspaceVisibleWhere } from "@/lib/survey/visibility/predicate";
@@ -132,46 +132,44 @@ describe("segmentFilterToPrismaQuery", () => {
 
     const result = await segmentFilterToPrismaQuery(mockSegmentId, filters, mockDirectoryId, mockWorkspaceId);
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      // AND-before-OR precedence: [email AND name] OR [age AND company].
-      // The `or` connector on filter_3 opens a new AND group, so email+name form the first group and
-      // age+company the second — NOT a flat (email AND name AND company) AND age.
-      const emailClause = {
-        attributes: {
-          some: {
-            attributeKey: { key: "email", directoryId: mockDirectoryId },
-            value: { equals: "test@example.com", mode: "insensitive" },
-          },
+    assert.isTrue(result.ok);
+    // AND-before-OR precedence: [email AND name] OR [age AND company].
+    // The `or` connector on filter_3 opens a new AND group, so email+name form the first group and
+    // age+company the second — NOT a flat (email AND name AND company) AND age.
+    const emailClause = {
+      attributes: {
+        some: {
+          attributeKey: { key: "email", directoryId: mockDirectoryId },
+          value: { equals: "test@example.com", mode: "insensitive" },
         },
-      };
-      const nameClause = {
-        attributes: {
-          some: {
-            attributeKey: { key: "name", directoryId: mockDirectoryId },
-            value: { contains: "John", mode: "insensitive" },
-          },
+      },
+    };
+    const nameClause = {
+      attributes: {
+        some: {
+          attributeKey: { key: "name", directoryId: mockDirectoryId },
+          value: { contains: "John", mode: "insensitive" },
         },
-      };
-      const ageClause = {
-        attributes: {
-          some: {
-            attributeKey: { key: "age", directoryId: mockDirectoryId },
-            valueNumber: { gt: 30 },
-          },
+      },
+    };
+    const ageClause = {
+      attributes: {
+        some: {
+          attributeKey: { key: "age", directoryId: mockDirectoryId },
+          valueNumber: { gt: 30 },
         },
-      };
-      const companyClause = {
-        attributes: {
-          some: {
-            attributeKey: { key: "company", directoryId: mockDirectoryId },
-          },
+      },
+    };
+    const companyClause = {
+      attributes: {
+        some: {
+          attributeKey: { key: "company", directoryId: mockDirectoryId },
         },
-      };
-      expect(result.data.whereClause.AND?.[1]).toEqual({
-        OR: [{ AND: [emailClause, nameClause] }, { AND: [ageClause, companyClause] }],
-      });
-    }
+      },
+    };
+    expect(result.data.whereClause.AND?.[1]).toEqual({
+      OR: [{ AND: [emailClause, nameClause] }, { AND: [ageClause, companyClause] }],
+    });
   });
 
   test("should handle nested filters with different types (attribute, person, device)", async () => {
@@ -231,31 +229,30 @@ describe("segmentFilterToPrismaQuery", () => {
 
     const result = await segmentFilterToPrismaQuery(mockSegmentId, filters, mockDirectoryId, mockWorkspaceId);
 
-    if (result.ok) {
-      const whereClause = asClauseTree(result.data.whereClause);
-      const nestedConditionsAnd = whereClause.AND?.[1].AND?.[0].AND;
-      expect(nestedConditionsAnd).toContainEqual({
-        attributes: {
-          some: {
-            attributeKey: { key: "email", directoryId: mockDirectoryId },
-            value: { equals: "test@example.com", mode: "insensitive" },
-          },
+    assert.isTrue(result.ok);
+    const whereClause = asClauseTree(result.data.whereClause);
+    const nestedConditionsAnd = whereClause.AND?.[1].AND?.[0].AND;
+    expect(nestedConditionsAnd).toContainEqual({
+      attributes: {
+        some: {
+          attributeKey: { key: "email", directoryId: mockDirectoryId },
+          value: { equals: "test@example.com", mode: "insensitive" },
         },
-      });
+      },
+    });
 
-      expect(nestedConditionsAnd).toContainEqual({
-        attributes: {
-          some: {
-            attributeKey: { key: "userId", directoryId: mockDirectoryId },
-            value: { equals: "user123", mode: "insensitive" },
-          },
+    expect(nestedConditionsAnd).toContainEqual({
+      attributes: {
+        some: {
+          attributeKey: { key: "userId", directoryId: mockDirectoryId },
+          value: { equals: "user123", mode: "insensitive" },
         },
-      });
+      },
+    });
 
-      // Note: Device filters are evaluated at runtime (from User-Agent), not as database queries.
-      // When no deviceType is provided to segmentFilterToPrismaQuery, device filters return empty constraint.
-      // The OR clause will be empty or not present since device filter returns {}.
-    }
+    // Note: Device filters are evaluated at runtime (from User-Agent), not as database queries.
+    // When no deviceType is provided to segmentFilterToPrismaQuery, device filters return empty constraint.
+    // The OR clause will be empty or not present since device filter returns {}.
   });
 
   test("handle segment filters with nested segments and error cases", async () => {
@@ -350,32 +347,31 @@ describe("segmentFilterToPrismaQuery", () => {
 
     const result = await segmentFilterToPrismaQuery(mockSegmentId, filters, mockDirectoryId, mockWorkspaceId);
 
-    if (result.ok) {
-      expect(result.data.whereClause.AND?.[1]).toEqual({
-        AND: [
-          {
-            attributes: {
-              some: {
-                attributeKey: { key: "email", directoryId: mockDirectoryId },
-                value: { equals: "test@example.com", mode: "insensitive" },
-              },
+    assert.isTrue(result.ok);
+    expect(result.data.whereClause.AND?.[1]).toEqual({
+      AND: [
+        {
+          attributes: {
+            some: {
+              attributeKey: { key: "email", directoryId: mockDirectoryId },
+              value: { equals: "test@example.com", mode: "insensitive" },
             },
           },
-          {
-            AND: [
-              {
-                attributes: {
-                  some: {
-                    attributeKey: { key: "company", directoryId: mockDirectoryId },
-                    value: { equals: "Formbricks", mode: "insensitive" },
-                  },
+        },
+        {
+          AND: [
+            {
+              attributes: {
+                some: {
+                  attributeKey: { key: "company", directoryId: mockDirectoryId },
+                  value: { equals: "Formbricks", mode: "insensitive" },
                 },
               },
-            ],
-          },
-        ],
-      });
-    }
+            },
+          ],
+        },
+      ],
+    });
 
     // Verify getSegment was called with both segment IDs
     expect(getSegment).toHaveBeenCalledWith(nestedSegmentId);
@@ -408,13 +404,11 @@ describe("segmentFilterToPrismaQuery", () => {
 
     const result = await segmentFilterToPrismaQuery(mockSegmentId, filters, mockDirectoryId, mockWorkspaceId);
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error).toMatchObject({
-        type: "bad_request",
-        message: "Failed to convert segment filters to Prisma query",
-      });
-    }
+    assert.isFalse(result.ok);
+    expect(result.error).toMatchObject({
+      type: "bad_request",
+      message: "Failed to convert segment filters to Prisma query",
+    });
   });
 
   test("generate a where clause for a segment filter", async () => {
@@ -475,28 +469,27 @@ describe("segmentFilterToPrismaQuery", () => {
 
     const result = await segmentFilterToPrismaQuery(mockSegmentId, filters, mockDirectoryId, mockWorkspaceId);
 
-    if (result.ok) {
-      // The result should include the nested segment's filters
-      expect(result.data.whereClause.AND?.[1]).toEqual({
-        AND: [
-          {
-            AND: [
-              {
-                attributes: {
-                  some: {
-                    attributeKey: {
-                      key: "company",
-                      directoryId: mockDirectoryId,
-                    },
-                    value: { equals: "Formbricks", mode: "insensitive" },
+    assert.isTrue(result.ok);
+    // The result should include the nested segment's filters
+    expect(result.data.whereClause.AND?.[1]).toEqual({
+      AND: [
+        {
+          AND: [
+            {
+              attributes: {
+                some: {
+                  attributeKey: {
+                    key: "company",
+                    directoryId: mockDirectoryId,
                   },
+                  value: { equals: "Formbricks", mode: "insensitive" },
                 },
               },
-            ],
-          },
-        ],
-      });
-    }
+            },
+          ],
+        },
+      ],
+    });
 
     // Verify getSegment was called with the correct ID
     expect(getSegment).toHaveBeenCalledWith(nestedSegmentId);
@@ -557,9 +550,8 @@ describe("segmentFilterToPrismaQuery", () => {
 
     const result = await segmentFilterToPrismaQuery(mockSegmentId, filters, mockDirectoryId, mockWorkspaceId);
 
-    if (result.ok) {
-      expect(result.data.whereClause.AND?.[1]).toEqual({});
-    }
+    assert.isTrue(result.ok);
+    expect(result.data.whereClause.AND?.[1]).toEqual({});
   });
 
   test("handle missing segments in segment filters", async () => {
@@ -587,9 +579,8 @@ describe("segmentFilterToPrismaQuery", () => {
 
     const result = await segmentFilterToPrismaQuery(mockSegmentId, filters, mockDirectoryId, mockWorkspaceId);
 
-    if (result.ok) {
-      expect(result.data.whereClause.AND?.[1]).toEqual({});
-    }
+    assert.isTrue(result.ok);
+    expect(result.data.whereClause.AND?.[1]).toEqual({});
   });
 
   test("complex test: combination of all operators and nested filters", async () => {
@@ -761,76 +752,74 @@ describe("segmentFilterToPrismaQuery", () => {
 
     const result = await segmentFilterToPrismaQuery(mockSegmentId, filters, mockDirectoryId, mockWorkspaceId);
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      const whereClause = asClauseTree(result.data.whereClause).AND?.[1];
-      expect(whereClause).toBeDefined();
+    assert.isTrue(result.ok);
+    const whereClause = asClauseTree(result.data.whereClause).AND?.[1];
+    expect(whereClause).toBeDefined();
 
-      // Connectors on group_1's children are [null, and, or, or, and], so AND-before-OR precedence
-      // groups them as: (subgroup AND segment) OR (device) OR (person AND note). The device filter is
-      // built without a deviceType so it drops out, leaving two OR groups:
-      //   (subgroup AND segment) OR (person AND note)
-      const groupClause = whereClause.AND[0];
-      expect(groupClause.OR).toHaveLength(2);
+    // Connectors on group_1's children are [null, and, or, or, and], so AND-before-OR precedence
+    // groups them as: (subgroup AND segment) OR (device) OR (person AND note). The device filter is
+    // built without a deviceType so it drops out, leaving two OR groups:
+    //   (subgroup AND segment) OR (person AND note)
+    const groupClause = whereClause.AND[0];
+    expect(groupClause.OR).toHaveLength(2);
 
-      // First OR group: subgroup (isNotSet AND endsWith AND >=) AND the nested role segment.
-      const firstOrGroup = groupClause.OR[0];
-      const subgroup = firstOrGroup.AND[0];
-      expect(subgroup.AND[0]).toStrictEqual({
-        NOT: {
-          attributes: {
-            some: {
-              attributeKey: { key: "unsubscribedAt", directoryId: mockDirectoryId },
-            },
-          },
-        },
-      });
-      expect(subgroup.AND[1]).toStrictEqual({
+    // First OR group: subgroup (isNotSet AND endsWith AND >=) AND the nested role segment.
+    const firstOrGroup = groupClause.OR[0];
+    const subgroup = firstOrGroup.AND[0];
+    expect(subgroup.AND[0]).toStrictEqual({
+      NOT: {
         attributes: {
           some: {
-            attributeKey: { key: "email", directoryId: mockDirectoryId },
-            value: { endsWith: "example.com", mode: "insensitive" },
+            attributeKey: { key: "unsubscribedAt", directoryId: mockDirectoryId },
           },
         },
-      });
-      expect(subgroup.AND[2]).toStrictEqual({
-        attributes: {
-          some: {
-            attributeKey: { key: "age", directoryId: mockDirectoryId },
-            valueNumber: { gte: 18 },
-          },
+      },
+    });
+    expect(subgroup.AND[1]).toStrictEqual({
+      attributes: {
+        some: {
+          attributeKey: { key: "email", directoryId: mockDirectoryId },
+          value: { endsWith: "example.com", mode: "insensitive" },
         },
-      });
+      },
+    });
+    expect(subgroup.AND[2]).toStrictEqual({
+      attributes: {
+        some: {
+          attributeKey: { key: "age", directoryId: mockDirectoryId },
+          valueNumber: { gte: 18 },
+        },
+      },
+    });
 
-      // Segment inclusion (nested role segment) is the second member of the first OR group.
-      expect(firstOrGroup.AND[1].AND[0]).toStrictEqual({
-        attributes: {
-          some: {
-            attributeKey: { key: "role", directoryId: mockDirectoryId },
-            value: { equals: "admin", mode: "insensitive" },
-          },
+    // Segment inclusion (nested role segment) is the second member of the first OR group.
+    expect(firstOrGroup.AND[1].AND[0]).toStrictEqual({
+      attributes: {
+        some: {
+          attributeKey: { key: "role", directoryId: mockDirectoryId },
+          value: { equals: "admin", mode: "insensitive" },
         },
-      });
+      },
+    });
 
-      // Second OR group: person AND note (device filter was skipped — evaluated at runtime, not in SQL).
-      const secondOrGroup = groupClause.OR[1];
-      expect(secondOrGroup.AND[0]).toStrictEqual({
-        attributes: {
-          some: {
-            attributeKey: { key: "userId", directoryId: mockDirectoryId },
-            value: { equals: "user123", mode: "insensitive" },
-          },
+    // Second OR group: person AND note (device filter was skipped — evaluated at runtime, not in SQL).
+    const secondOrGroup = groupClause.OR[1];
+    expect(secondOrGroup.AND[0]).toStrictEqual({
+      attributes: {
+        some: {
+          attributeKey: { key: "userId", directoryId: mockDirectoryId },
+          value: { equals: "user123", mode: "insensitive" },
         },
-      });
-      expect(secondOrGroup.AND[1]).toStrictEqual({
-        attributes: {
-          some: {
-            attributeKey: { key: "note", directoryId: mockDirectoryId },
-            value: { equals: "", mode: "insensitive" },
-          },
+      },
+    });
+    expect(secondOrGroup.AND[1]).toStrictEqual({
+      attributes: {
+        some: {
+          attributeKey: { key: "note", directoryId: mockDirectoryId },
+          value: { equals: "", mode: "insensitive" },
         },
-      });
-    }
+      },
+    });
   });
 
   test("complex test: error handling with edge cases", async () => {
@@ -992,25 +981,23 @@ describe("segmentFilterToPrismaQuery", () => {
 
     const result = await segmentFilterToPrismaQuery(mockSegmentId, filters, mockDirectoryId, mockWorkspaceId);
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      const whereClause = asClauseTree(result.data.whereClause);
-      // The circularSegmentId should be detected as circular and return an empty object
-      expect(whereClause.AND?.[1].AND[0].AND).toContainEqual({
-        attributes: {
-          some: {
-            attributeKey: {
-              key: "status",
-              directoryId: mockDirectoryId,
-            },
-            value: "null",
+    assert.isTrue(result.ok);
+    const whereClause = asClauseTree(result.data.whereClause);
+    // The circularSegmentId should be detected as circular and return an empty object
+    expect(whereClause.AND?.[1].AND[0].AND).toContainEqual({
+      attributes: {
+        some: {
+          attributeKey: {
+            key: "status",
+            directoryId: mockDirectoryId,
           },
+          value: "null",
         },
-      });
+      },
+    });
 
-      // Note: Device filters are evaluated at runtime (from User-Agent), not as database queries.
-      // When no deviceType is provided to segmentFilterToPrismaQuery, device filters return empty constraint.
-    }
+    // Note: Device filters are evaluated at runtime (from User-Agent), not as database queries.
+    // When no deviceType is provided to segmentFilterToPrismaQuery, device filters return empty constraint.
   });
 
   test("complex test: advanced operators and multiple nesting levels", async () => {
@@ -1166,90 +1153,88 @@ describe("segmentFilterToPrismaQuery", () => {
 
     const result = await segmentFilterToPrismaQuery(mockSegmentId, filters, mockDirectoryId, mockWorkspaceId);
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      const whereClause = asClauseTree(result.data.whereClause).AND?.[1];
+    assert.isTrue(result.ok);
+    const whereClause = asClauseTree(result.data.whereClause).AND?.[1];
 
-      // group_1's children connectors are [null, and, or], so AND-before-OR precedence yields:
-      //   (subgroup_1 AND subgroup_2) OR subgroup_3
-      const groupClause = whereClause.AND[0];
-      expect(groupClause.OR).toHaveLength(2);
+    // group_1's children connectors are [null, and, or], so AND-before-OR precedence yields:
+    //   (subgroup_1 AND subgroup_2) OR subgroup_3
+    const groupClause = whereClause.AND[0];
+    expect(groupClause.OR).toHaveLength(2);
 
-      // First OR group: subgroup_1 (text operators) AND subgroup_2 (numeric operators).
-      const firstOrGroup = groupClause.OR[0];
+    // First OR group: subgroup_1 (text operators) AND subgroup_2 (numeric operators).
+    const firstOrGroup = groupClause.OR[0];
 
-      const firstSubgroup = firstOrGroup.AND[0];
-      expect(firstSubgroup.AND).toContainEqual({
-        attributes: {
-          some: {
-            attributeKey: { key: "firstName", directoryId: mockDirectoryId },
-            value: { startsWith: "J", mode: "insensitive" },
-          },
+    const firstSubgroup = firstOrGroup.AND[0];
+    expect(firstSubgroup.AND).toContainEqual({
+      attributes: {
+        some: {
+          attributeKey: { key: "firstName", directoryId: mockDirectoryId },
+          value: { startsWith: "J", mode: "insensitive" },
         },
-      });
-      expect(firstSubgroup.AND).toContainEqual({
-        attributes: {
-          some: {
-            attributeKey: { key: "lastName", directoryId: mockDirectoryId },
-            value: { endsWith: "son", mode: "insensitive" },
-          },
+      },
+    });
+    expect(firstSubgroup.AND).toContainEqual({
+      attributes: {
+        some: {
+          attributeKey: { key: "lastName", directoryId: mockDirectoryId },
+          value: { endsWith: "son", mode: "insensitive" },
         },
-      });
-      expect(firstSubgroup.AND).toContainEqual({
-        attributes: {
-          some: {
-            attributeKey: { key: "title", directoryId: mockDirectoryId },
-            value: { contains: "Manager", mode: "insensitive" },
-          },
+      },
+    });
+    expect(firstSubgroup.AND).toContainEqual({
+      attributes: {
+        some: {
+          attributeKey: { key: "title", directoryId: mockDirectoryId },
+          value: { contains: "Manager", mode: "insensitive" },
         },
-      });
+      },
+    });
 
-      const secondSubgroup = firstOrGroup.AND[1];
-      expect(secondSubgroup.AND).toContainEqual({
-        attributes: {
-          some: {
-            attributeKey: { key: "loginCount", directoryId: mockDirectoryId },
-            valueNumber: { gt: 5 },
-          },
+    const secondSubgroup = firstOrGroup.AND[1];
+    expect(secondSubgroup.AND).toContainEqual({
+      attributes: {
+        some: {
+          attributeKey: { key: "loginCount", directoryId: mockDirectoryId },
+          valueNumber: { gt: 5 },
         },
-      });
-      expect(secondSubgroup.AND).toContainEqual({
-        attributes: {
-          some: {
-            attributeKey: { key: "purchaseAmount", directoryId: mockDirectoryId },
-            valueNumber: { lte: 1000 },
-          },
+      },
+    });
+    expect(secondSubgroup.AND).toContainEqual({
+      attributes: {
+        some: {
+          attributeKey: { key: "purchaseAmount", directoryId: mockDirectoryId },
+          valueNumber: { lte: 1000 },
         },
-      });
+      },
+    });
 
-      // Second OR group: subgroup_3 (all-OR negation operators).
-      const thirdSubgroup = groupClause.OR[1];
-      expect(thirdSubgroup.OR).toContainEqual({
-        NOT: {
-          attributes: {
-            some: {
-              attributeKey: { key: "unsubscribedAt", directoryId: mockDirectoryId },
-            },
-          },
-        },
-      });
-      expect(thirdSubgroup.OR).toContainEqual({
+    // Second OR group: subgroup_3 (all-OR negation operators).
+    const thirdSubgroup = groupClause.OR[1];
+    expect(thirdSubgroup.OR).toContainEqual({
+      NOT: {
         attributes: {
           some: {
-            attributeKey: { key: "company", directoryId: mockDirectoryId },
-            value: { not: "Competitor Inc", mode: "insensitive" },
+            attributeKey: { key: "unsubscribedAt", directoryId: mockDirectoryId },
           },
         },
-      });
-      expect(thirdSubgroup.OR).toContainEqual({
-        attributes: {
-          some: {
-            attributeKey: { key: "interests", directoryId: mockDirectoryId },
-            value: { not: { contains: "Spam" }, mode: "insensitive" },
-          },
+      },
+    });
+    expect(thirdSubgroup.OR).toContainEqual({
+      attributes: {
+        some: {
+          attributeKey: { key: "company", directoryId: mockDirectoryId },
+          value: { not: "Competitor Inc", mode: "insensitive" },
         },
-      });
-    }
+      },
+    });
+    expect(thirdSubgroup.OR).toContainEqual({
+      attributes: {
+        some: {
+          attributeKey: { key: "interests", directoryId: mockDirectoryId },
+          value: { not: { contains: "Spam" }, mode: "insensitive" },
+        },
+      },
+    });
   });
 
   test("number filter falls back to raw SQL when un-migrated rows exist", async () => {
@@ -1276,23 +1261,21 @@ describe("segmentFilterToPrismaQuery", () => {
 
     const result = await segmentFilterToPrismaQuery(mockSegmentId, filters, mockDirectoryId, mockWorkspaceId);
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      const filterClause = asClauseTree(result.data.whereClause.AND?.[1]);
-      expect(filterClause.AND[0]).toEqual({
-        OR: [
-          {
-            attributes: {
-              some: {
-                attributeKey: { key: "age", directoryId: mockDirectoryId },
-                valueNumber: { gt: 25 },
-              },
+    assert.isTrue(result.ok);
+    const filterClause = asClauseTree(result.data.whereClause.AND?.[1]);
+    expect(filterClause.AND[0]).toEqual({
+      OR: [
+        {
+          attributes: {
+            some: {
+              attributeKey: { key: "age", directoryId: mockDirectoryId },
+              valueNumber: { gt: 25 },
             },
           },
-          { id: { in: ["mock-contact-1"] } },
-        ],
-      });
-    }
+        },
+        { id: { in: ["mock-contact-1"] } },
+      ],
+    });
 
     expect(mockFindFirst).toHaveBeenCalledWith({
       where: {
@@ -1333,18 +1316,16 @@ describe("segmentFilterToPrismaQuery", () => {
 
     const result = await segmentFilterToPrismaQuery(mockSegmentId, filters, mockDirectoryId, mockWorkspaceId);
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      const filterClause = asClauseTree(result.data.whereClause.AND?.[1]);
-      expect(filterClause.AND[0]).toEqual({
-        attributes: {
-          some: {
-            attributeKey: { key: "score", directoryId: mockDirectoryId },
-            valueNumber: { lte: 100 },
-          },
+    assert.isTrue(result.ok);
+    const filterClause = asClauseTree(result.data.whereClause.AND?.[1]);
+    expect(filterClause.AND[0]).toEqual({
+      attributes: {
+        some: {
+          attributeKey: { key: "score", directoryId: mockDirectoryId },
+          valueNumber: { lte: 100 },
         },
-      });
-    }
+      },
+    });
 
     expect(mockFindFirst).toHaveBeenCalled();
     expect(mockQueryRawUnsafe).not.toHaveBeenCalled();
@@ -1382,26 +1363,24 @@ describe("segmentFilterToPrismaQuery", () => {
         mockWorkspaceId
       );
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        const whereClause = result.data.whereClause as Prisma.ContactWhereInput;
-        const filterClause = (whereClause.AND as Prisma.ContactWhereInput[])?.[1];
-        expect(filterClause).toEqual({
-          AND: [
-            {
-              attributes: {
-                some: {
-                  attributeKey: { key: "purchaseDate", directoryId: mockDirectoryId, dataType: "date" },
-                  OR: [
-                    { valueDate: { lt: new Date(targetDate) } },
-                    { valueDate: null, value: { lt: new Date(targetDate).toISOString() } },
-                  ],
-                },
+      assert.isTrue(result.ok);
+      const whereClause = result.data.whereClause as Prisma.ContactWhereInput;
+      const filterClause = (whereClause.AND as Prisma.ContactWhereInput[])?.[1];
+      expect(filterClause).toEqual({
+        AND: [
+          {
+            attributes: {
+              some: {
+                attributeKey: { key: "purchaseDate", directoryId: mockDirectoryId, dataType: "date" },
+                OR: [
+                  { valueDate: { lt: new Date(targetDate) } },
+                  { valueDate: null, value: { lt: new Date(targetDate).toISOString() } },
+                ],
               },
             },
-          ],
-        });
-      }
+          },
+        ],
+      });
     });
 
     test("handle isAfter date operator", async () => {
@@ -1431,26 +1410,24 @@ describe("segmentFilterToPrismaQuery", () => {
         mockWorkspaceId
       );
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        const whereClause = result.data.whereClause as Prisma.ContactWhereInput;
-        const filterClause = (whereClause.AND as Prisma.ContactWhereInput[])?.[1];
-        expect(filterClause).toEqual({
-          AND: [
-            {
-              attributes: {
-                some: {
-                  attributeKey: { key: "signupDate", directoryId: mockDirectoryId, dataType: "date" },
-                  OR: [
-                    { valueDate: { gt: new Date(targetDate) } },
-                    { valueDate: null, value: { gt: new Date(targetDate).toISOString() } },
-                  ],
-                },
+      assert.isTrue(result.ok);
+      const whereClause = result.data.whereClause as Prisma.ContactWhereInput;
+      const filterClause = (whereClause.AND as Prisma.ContactWhereInput[])?.[1];
+      expect(filterClause).toEqual({
+        AND: [
+          {
+            attributes: {
+              some: {
+                attributeKey: { key: "signupDate", directoryId: mockDirectoryId, dataType: "date" },
+                OR: [
+                  { valueDate: { gt: new Date(targetDate) } },
+                  { valueDate: null, value: { gt: new Date(targetDate).toISOString() } },
+                ],
               },
             },
-          ],
-        });
-      }
+          },
+        ],
+      });
     });
 
     test("handle isBetween date operator", async () => {
@@ -1481,32 +1458,30 @@ describe("segmentFilterToPrismaQuery", () => {
         mockWorkspaceId
       );
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        const whereClause = result.data.whereClause as Prisma.ContactWhereInput;
-        const filterClause = (whereClause.AND as Prisma.ContactWhereInput[])?.[1];
-        expect(filterClause).toEqual({
-          AND: [
-            {
-              attributes: {
-                some: {
-                  attributeKey: { key: "lastActivityDate", directoryId: mockDirectoryId, dataType: "date" },
-                  OR: [
-                    { valueDate: { gte: new Date(startDate), lte: new Date(endDate) } },
-                    {
-                      valueDate: null,
-                      value: {
-                        gte: new Date(startDate).toISOString(),
-                        lte: new Date(endDate).toISOString(),
-                      },
+      assert.isTrue(result.ok);
+      const whereClause = result.data.whereClause as Prisma.ContactWhereInput;
+      const filterClause = (whereClause.AND as Prisma.ContactWhereInput[])?.[1];
+      expect(filterClause).toEqual({
+        AND: [
+          {
+            attributes: {
+              some: {
+                attributeKey: { key: "lastActivityDate", directoryId: mockDirectoryId, dataType: "date" },
+                OR: [
+                  { valueDate: { gte: new Date(startDate), lte: new Date(endDate) } },
+                  {
+                    valueDate: null,
+                    value: {
+                      gte: new Date(startDate).toISOString(),
+                      lte: new Date(endDate).toISOString(),
                     },
-                  ],
-                },
+                  },
+                ],
               },
             },
-          ],
-        });
-      }
+          },
+        ],
+      });
     });
 
     test("handle isSameDay date operator", async () => {
@@ -1536,32 +1511,30 @@ describe("segmentFilterToPrismaQuery", () => {
         mockWorkspaceId
       );
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        const whereClause = result.data.whereClause as Prisma.ContactWhereInput;
-        const filterClause = (whereClause.AND as Prisma.ContactWhereInput[])?.[1];
-        // isSameDay should generate OR with valueDate and string fallback
-        const dateAttr = asClauseTree(filterClause)?.AND?.[0]?.attributes;
-        expect(dateAttr).toBeDefined();
-        const orConditions = dateAttr?.some?.OR;
-        expect(orConditions).toHaveLength(2);
-        const valueDate = orConditions?.[0]?.valueDate;
-        expect(valueDate).toHaveProperty("gte");
-        expect(valueDate).toHaveProperty("lte");
-        // Verify the date range is for the same day
-        const gteDate = asDate(valueDate.gte);
-        const lteDate = asDate(valueDate.lte);
-        expect(gteDate.getUTCFullYear()).toBe(2024);
-        expect(gteDate.getUTCMonth()).toBe(6); // July is month 6 (0-indexed)
-        expect(gteDate.getUTCDate()).toBe(4);
-        expect(gteDate.getUTCHours()).toBe(0);
-        expect(gteDate.getUTCMinutes()).toBe(0);
-        expect(lteDate.getUTCFullYear()).toBe(2024);
-        expect(lteDate.getUTCMonth()).toBe(6);
-        expect(lteDate.getUTCDate()).toBe(4);
-        expect(lteDate.getUTCHours()).toBe(23);
-        expect(lteDate.getUTCMinutes()).toBe(59);
-      }
+      assert.isTrue(result.ok);
+      const whereClause = result.data.whereClause as Prisma.ContactWhereInput;
+      const filterClause = (whereClause.AND as Prisma.ContactWhereInput[])?.[1];
+      // isSameDay should generate OR with valueDate and string fallback
+      const dateAttr = asClauseTree(filterClause)?.AND?.[0]?.attributes;
+      expect(dateAttr).toBeDefined();
+      const orConditions = dateAttr?.some?.OR;
+      expect(orConditions).toHaveLength(2);
+      const valueDate = orConditions?.[0]?.valueDate;
+      expect(valueDate).toHaveProperty("gte");
+      expect(valueDate).toHaveProperty("lte");
+      // Verify the date range is for the same day
+      const gteDate = asDate(valueDate.gte);
+      const lteDate = asDate(valueDate.lte);
+      expect(gteDate.getUTCFullYear()).toBe(2024);
+      expect(gteDate.getUTCMonth()).toBe(6); // July is month 6 (0-indexed)
+      expect(gteDate.getUTCDate()).toBe(4);
+      expect(gteDate.getUTCHours()).toBe(0);
+      expect(gteDate.getUTCMinutes()).toBe(0);
+      expect(lteDate.getUTCFullYear()).toBe(2024);
+      expect(lteDate.getUTCMonth()).toBe(6);
+      expect(lteDate.getUTCDate()).toBe(4);
+      expect(lteDate.getUTCHours()).toBe(23);
+      expect(lteDate.getUTCMinutes()).toBe(59);
     });
 
     test("handle isOlderThan date operator with days unit", async () => {
@@ -1590,25 +1563,23 @@ describe("segmentFilterToPrismaQuery", () => {
         mockWorkspaceId
       );
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        const whereClause = result.data.whereClause as Prisma.ContactWhereInput;
-        const filterClause = (whereClause.AND as Prisma.ContactWhereInput[])?.[1];
-        const dateAttr = asClauseTree(filterClause)?.AND?.[0]?.attributes;
-        expect(dateAttr).toBeDefined();
-        const orConditions = dateAttr?.some?.OR;
-        expect(orConditions).toHaveLength(2);
-        const valueDate = orConditions?.[0]?.valueDate;
-        expect(valueDate).toHaveProperty("lt");
-        // The threshold should be approximately 30 days ago
-        const threshold = asDate(valueDate.lt);
-        const now = new Date();
-        const diffMs = now.getTime() - threshold.getTime();
-        const diffDays = diffMs / (1000 * 60 * 60 * 24);
-        // Allow some tolerance for test execution time
-        expect(diffDays).toBeGreaterThanOrEqual(29.9);
-        expect(diffDays).toBeLessThanOrEqual(30.1);
-      }
+      assert.isTrue(result.ok);
+      const whereClause = result.data.whereClause as Prisma.ContactWhereInput;
+      const filterClause = (whereClause.AND as Prisma.ContactWhereInput[])?.[1];
+      const dateAttr = asClauseTree(filterClause)?.AND?.[0]?.attributes;
+      expect(dateAttr).toBeDefined();
+      const orConditions = dateAttr?.some?.OR;
+      expect(orConditions).toHaveLength(2);
+      const valueDate = orConditions?.[0]?.valueDate;
+      expect(valueDate).toHaveProperty("lt");
+      // The threshold should be approximately 30 days ago
+      const threshold = asDate(valueDate.lt);
+      const now = new Date();
+      const diffMs = now.getTime() - threshold.getTime();
+      const diffDays = diffMs / (1000 * 60 * 60 * 24);
+      // Allow some tolerance for test execution time
+      expect(diffDays).toBeGreaterThanOrEqual(29.9);
+      expect(diffDays).toBeLessThanOrEqual(30.1);
     });
 
     test("handle isNewerThan date operator with weeks unit", async () => {
@@ -1637,24 +1608,22 @@ describe("segmentFilterToPrismaQuery", () => {
         mockWorkspaceId
       );
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        const whereClause = result.data.whereClause as Prisma.ContactWhereInput;
-        const filterClause = (whereClause.AND as Prisma.ContactWhereInput[])?.[1];
-        const dateAttr = asClauseTree(filterClause)?.AND?.[0]?.attributes;
-        expect(dateAttr).toBeDefined();
-        const orConditions = dateAttr?.some?.OR;
-        expect(orConditions).toHaveLength(2);
-        const valueDate = orConditions?.[0]?.valueDate;
-        expect(valueDate).toHaveProperty("gte");
-        // The threshold should be approximately 2 weeks (14 days) ago
-        const threshold = asDate(valueDate.gte);
-        const now = new Date();
-        const diffMs = now.getTime() - threshold.getTime();
-        const diffDays = diffMs / (1000 * 60 * 60 * 24);
-        expect(diffDays).toBeGreaterThanOrEqual(13.9);
-        expect(diffDays).toBeLessThanOrEqual(14.1);
-      }
+      assert.isTrue(result.ok);
+      const whereClause = result.data.whereClause as Prisma.ContactWhereInput;
+      const filterClause = (whereClause.AND as Prisma.ContactWhereInput[])?.[1];
+      const dateAttr = asClauseTree(filterClause)?.AND?.[0]?.attributes;
+      expect(dateAttr).toBeDefined();
+      const orConditions = dateAttr?.some?.OR;
+      expect(orConditions).toHaveLength(2);
+      const valueDate = orConditions?.[0]?.valueDate;
+      expect(valueDate).toHaveProperty("gte");
+      // The threshold should be approximately 2 weeks (14 days) ago
+      const threshold = asDate(valueDate.gte);
+      const now = new Date();
+      const diffMs = now.getTime() - threshold.getTime();
+      const diffDays = diffMs / (1000 * 60 * 60 * 24);
+      expect(diffDays).toBeGreaterThanOrEqual(13.9);
+      expect(diffDays).toBeLessThanOrEqual(14.1);
     });
 
     test("handle isOlderThan date operator with months unit", async () => {
@@ -1683,27 +1652,25 @@ describe("segmentFilterToPrismaQuery", () => {
         mockWorkspaceId
       );
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        const whereClause = result.data.whereClause as Prisma.ContactWhereInput;
-        const filterClause = (whereClause.AND as Prisma.ContactWhereInput[])?.[1];
-        const dateAttr = asClauseTree(filterClause)?.AND?.[0]?.attributes;
-        expect(dateAttr).toBeDefined();
-        const orConditions = dateAttr?.some?.OR;
-        expect(orConditions).toHaveLength(2);
-        const valueDate = orConditions?.[0]?.valueDate;
-        expect(valueDate).toHaveProperty("lt");
-        // The threshold should be approximately 6 months ago
-        const threshold = asDate(valueDate.lt);
-        const now = new Date();
-        // Calculate expected threshold (approximately 6 months ago)
-        const expectedThreshold = new Date(now);
-        expectedThreshold.setMonth(expectedThreshold.getMonth() - 6);
-        // Allow 2 day tolerance for month boundary differences
-        const diffMs = Math.abs(threshold.getTime() - expectedThreshold.getTime());
-        const diffDays = diffMs / (1000 * 60 * 60 * 24);
-        expect(diffDays).toBeLessThanOrEqual(2);
-      }
+      assert.isTrue(result.ok);
+      const whereClause = result.data.whereClause as Prisma.ContactWhereInput;
+      const filterClause = (whereClause.AND as Prisma.ContactWhereInput[])?.[1];
+      const dateAttr = asClauseTree(filterClause)?.AND?.[0]?.attributes;
+      expect(dateAttr).toBeDefined();
+      const orConditions = dateAttr?.some?.OR;
+      expect(orConditions).toHaveLength(2);
+      const valueDate = orConditions?.[0]?.valueDate;
+      expect(valueDate).toHaveProperty("lt");
+      // The threshold should be approximately 6 months ago
+      const threshold = asDate(valueDate.lt);
+      const now = new Date();
+      // Calculate expected threshold (approximately 6 months ago)
+      const expectedThreshold = new Date(now);
+      expectedThreshold.setMonth(expectedThreshold.getMonth() - 6);
+      // Allow 2 day tolerance for month boundary differences
+      const diffMs = Math.abs(threshold.getTime() - expectedThreshold.getTime());
+      const diffDays = diffMs / (1000 * 60 * 60 * 24);
+      expect(diffDays).toBeLessThanOrEqual(2);
     });
 
     test("handle multiple date filters with AND connector", async () => {
@@ -1747,25 +1714,23 @@ describe("segmentFilterToPrismaQuery", () => {
         mockWorkspaceId
       );
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        const whereClause = result.data.whereClause as Prisma.ContactWhereInput;
-        const filterClause = (whereClause.AND as Prisma.ContactWhereInput[])?.[1];
-        const andConditions = asClauseTree(filterClause).AND;
-        expect(andConditions).toHaveLength(2);
+      assert.isTrue(result.ok);
+      const whereClause = result.data.whereClause as Prisma.ContactWhereInput;
+      const filterClause = (whereClause.AND as Prisma.ContactWhereInput[])?.[1];
+      const andConditions = asClauseTree(filterClause).AND;
+      expect(andConditions).toHaveLength(2);
 
-        // First filter: isAfter (with OR fallback for transition)
-        const firstFilter = asClauseTree(andConditions[0]);
-        expect(firstFilter.attributes.some.attributeKey.key).toBe("signupDate");
-        expect(firstFilter.attributes.some.OR[0].valueDate.gt).toEqual(new Date("2024-01-01"));
-        expect(firstFilter.attributes.some.OR[1].valueDate).toBeNull();
-        expect(firstFilter.attributes.some.OR[1].value.gt).toBe(new Date("2024-01-01").toISOString());
+      // First filter: isAfter (with OR fallback for transition)
+      const firstFilter = asClauseTree(andConditions[0]);
+      expect(firstFilter.attributes.some.attributeKey.key).toBe("signupDate");
+      expect(firstFilter.attributes.some.OR[0].valueDate.gt).toEqual(new Date("2024-01-01"));
+      expect(firstFilter.attributes.some.OR[1].valueDate).toBeNull();
+      expect(firstFilter.attributes.some.OR[1].value.gt).toBe(new Date("2024-01-01").toISOString());
 
-        // Second filter: isNewerThan (with OR fallback for transition)
-        const secondFilter = asClauseTree(andConditions[1]);
-        expect(secondFilter.attributes.some.attributeKey.key).toBe("lastActivityDate");
-        expect(secondFilter.attributes.some.OR[0].valueDate).toHaveProperty("gte");
-      }
+      // Second filter: isNewerThan (with OR fallback for transition)
+      const secondFilter = asClauseTree(andConditions[1]);
+      expect(secondFilter.attributes.some.attributeKey.key).toBe("lastActivityDate");
+      expect(secondFilter.attributes.some.OR[0].valueDate).toHaveProperty("gte");
     });
 
     test("handle date filter combined with string and number filters", async () => {
@@ -1824,32 +1789,30 @@ describe("segmentFilterToPrismaQuery", () => {
         mockWorkspaceId
       );
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        const whereClause = result.data.whereClause as Prisma.ContactWhereInput;
-        const filterClause = (whereClause.AND as Prisma.ContactWhereInput[])?.[1];
-        const andConditions = asClauseTree(filterClause).AND;
-        expect(andConditions).toHaveLength(3);
+      assert.isTrue(result.ok);
+      const whereClause = result.data.whereClause as Prisma.ContactWhereInput;
+      const filterClause = (whereClause.AND as Prisma.ContactWhereInput[])?.[1];
+      const andConditions = asClauseTree(filterClause).AND;
+      expect(andConditions).toHaveLength(3);
 
-        // String filter uses 'value'
-        expect(asClauseTree(andConditions[0]).attributes.some.value).toEqual({
-          equals: "premium",
-          mode: "insensitive",
-        });
+      // String filter uses 'value'
+      expect(asClauseTree(andConditions[0]).attributes.some.value).toEqual({
+        equals: "premium",
+        mode: "insensitive",
+      });
 
-        // Number filter uses clean Prisma filter post-backfill
-        expect(andConditions[1]).toEqual({
-          attributes: {
-            some: {
-              attributeKey: { key: "purchaseCount", directoryId: mockDirectoryId },
-              valueNumber: { gt: 5 },
-            },
+      // Number filter uses clean Prisma filter post-backfill
+      expect(andConditions[1]).toEqual({
+        attributes: {
+          some: {
+            attributeKey: { key: "purchaseCount", directoryId: mockDirectoryId },
+            valueNumber: { gt: 5 },
           },
-        });
+        },
+      });
 
-        // Date filter uses OR fallback with 'valueDate' and string 'value'
-        expect(asClauseTree(andConditions[2]).attributes.some.OR[0].valueDate).toHaveProperty("gte");
-      }
+      // Date filter uses OR fallback with 'valueDate' and string 'value'
+      expect(asClauseTree(andConditions[2]).attributes.some.OR[0].valueDate).toHaveProperty("gte");
     });
   });
 

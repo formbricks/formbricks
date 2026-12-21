@@ -144,10 +144,12 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.getSession.mockResolvedValue({ user: { id: USER_ID } });
   mocks.assertCan.mockResolvedValue(undefined);
-  mocks.resolveWorkspace.mockImplementation(async (workspaceId: string) => ({
-    workspaceId,
-    organizationId: ORG_ID,
-  }));
+  mocks.resolveWorkspace.mockImplementation((workspaceId: string) =>
+    Promise.resolve({
+      workspaceId,
+      organizationId: ORG_ID,
+    })
+  );
   mocks.getOrganizationId.mockResolvedValue(ORG_ID);
   mocks.applyRateLimit.mockResolvedValue(undefined);
   mocks.library.getEmbeddedDataWorkspaceId.mockResolvedValue(WORKSPACE_ID);
@@ -277,8 +279,9 @@ describe("workspace scope", () => {
   });
 
   test("a read-only member can't write", async () => {
-    mocks.assertCan.mockImplementation(async (_actor: unknown, action: string) => {
-      if (action !== "workspace.read") throw new AuthorizationError("Not authorized");
+    mocks.assertCan.mockImplementation((_actor: unknown, action: string) => {
+      if (action !== "workspace.read") return Promise.reject(new AuthorizationError("Not authorized"));
+      return Promise.resolve();
     });
 
     expect((await create({ key: "plan_tier", name: "Plan tier", source: "ingested" })).status).toBe(403);

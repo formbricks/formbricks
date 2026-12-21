@@ -228,7 +228,7 @@
     "saml_connection_error": "Etwas ist schiefgelaufen. Bitte überprüfe die App-Konsole für weitere Details.",
     "signup": {
       "captcha_failed": "Captcha fehlgeschlagen",
-      "company_email_required": "Bitte registriere dich mit deiner geschäftlichen E-Mail-Adresse.",
+      "email_domain_not_allowed": "Du kannst dich mit dieser E-Mail-Domain nicht registrieren. Wenn du glaubst, dass es sich um einen Fehler handelt, wende dich an den Formbricks-Support.",
       "have_an_account": "Hast du bereits ein Konto?",
       "log_in": "Anmelden",
       "password_requirements": "Passwortanforderungen",

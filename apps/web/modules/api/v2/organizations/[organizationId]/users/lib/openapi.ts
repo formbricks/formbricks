@@ -7,7 +7,11 @@ import {
   ZUserInput,
   ZUserInputPatch,
 } from "@/modules/api/v2/organizations/[organizationId]/users/types/users";
-import { makePartialSchema, responseWithMetaSchema } from "@/modules/api/v2/types/openapi-response";
+import {
+  makePartialSchema,
+  responseSchema,
+  responseWithMetaSchema,
+} from "@/modules/api/v2/types/openapi-response";
 
 export const getUsersEndpoint: ZodOpenApiOperationObject = {
   operationId: "getUsers",
@@ -56,7 +60,7 @@ export const createUserEndpoint: ZodOpenApiOperationObject = {
       description: "User created successfully.",
       content: {
         "application/json": {
-          schema: makePartialSchema(ZUser),
+          schema: responseSchema(makePartialSchema(ZUser)),
         },
       },
     },
@@ -87,7 +91,7 @@ export const updateUserEndpoint: ZodOpenApiOperationObject = {
       description: "User updated successfully.",
       content: {
         "application/json": {
-          schema: makePartialSchema(ZUser),
+          schema: responseSchema(makePartialSchema(ZUser)),
         },
       },
     },

@@ -116,10 +116,12 @@ beforeEach(() => {
   mocks.getSession.mockResolvedValue({ user: { id: USER_ID } });
   mocks.assertCan.mockResolvedValue(undefined);
   mocks.can.mockResolvedValue(true);
-  mocks.resolveWorkspace.mockImplementation(async (workspaceId: string) => ({
-    workspaceId,
-    organizationId: ORG_ID,
-  }));
+  mocks.resolveWorkspace.mockImplementation((workspaceId: string) =>
+    Promise.resolve({
+      workspaceId,
+      organizationId: ORG_ID,
+    })
+  );
   mocks.getOrganizationIdFromSurveyId.mockResolvedValue(ORG_ID);
   mocks.getOrganizationAIConfig.mockResolvedValue(AI_CONFIG);
   mocks.assertOrganizationAIConfigured.mockResolvedValue(AI_CONFIG);
