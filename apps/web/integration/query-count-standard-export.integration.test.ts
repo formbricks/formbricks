@@ -29,6 +29,8 @@ const ATTRIBUTE_BATCH = 5000;
  *   2  the fixed set of responses (`fixedSetOf`: those dated ahead of now, the newest up to now)
  *   1  the survey's organization
  *   4  billing, the organization, billing again for the quota entitlement, the response count
+ *
+ * TODO(ENG-8356): billing is read twice; once it is read once per request, lower this by one.
  */
 const OPEN = 17;
 

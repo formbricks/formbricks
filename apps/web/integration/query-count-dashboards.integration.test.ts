@@ -172,6 +172,9 @@ describe("dashboard chart data query count", () => {
    *   1  the AuthZed projection freshness guard
    *   3  the chart's Feedback Dataset: its assignment to the workspace, the dataset, its workspace
    * Cube is faked at its client (`cube-fake.ts`), so the query itself costs no statement here.
+   *
+   * TODO(ENG-8356): Organization and OrganizationBilling are read three times each, User and Workspace
+   * twice. Once each is read once per request, lower this to the new count.
    */
   const COLD_BUDGET = 22;
 
@@ -180,6 +183,8 @@ describe("dashboard chart data query count", () => {
    * decisions come from Valkey, so only the dashboard row (3) and the plan reads that run before the cache
    * is asked (Organization ×2, OrganizationBilling ×2) remain. The 15 statements between the two budgets
    * are the authorization reads the cache exists to spare.
+   *
+   * TODO(ENG-8356): the plan reads are two each here; once per request, lower this too.
    */
   const WARM_BUDGET = 7;
 
