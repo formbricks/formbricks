@@ -51,8 +51,8 @@ export const deleteFeedbackRecordsInBatches = async (
     try {
       const result = await deleteFeedbackRecords(workspaceId, chunk, datasetIds);
       result.deletedIds.forEach((id) => deleted.add(id.toLowerCase()));
-    } catch (caught) {
-      error = caught;
+    } catch (error_) {
+      error = error_;
       break;
     }
   }
