@@ -78,9 +78,9 @@ const batchIds = (count: number) =>
   );
 
 const refuse = (refused: string) =>
-  mocks.assertCan.mockImplementation(async (_actor: unknown, action: string) => {
-    if (action === refused) throw new AuthorizationError("Not authorized");
-  });
+  mocks.assertCan.mockImplementation((_actor: unknown, action: string) =>
+    action === refused ? Promise.reject(new AuthorizationError("Not authorized")) : Promise.resolve(undefined)
+  );
 const lastAudit = () => mocks.queueAuditEvent.mock.calls.at(-1)?.[0];
 
 beforeEach(() => {
@@ -88,10 +88,9 @@ beforeEach(() => {
   mocks.getSession.mockResolvedValue({ user: { id: USER_ID } });
   mocks.assertCan.mockResolvedValue(undefined);
   mocks.getOrganizationIdFromWorkspaceId.mockResolvedValue(ORG_ID);
-  mocks.resolveWorkspace.mockImplementation(async (workspaceId: string) => ({
-    workspaceId,
-    organizationId: ORG_ID,
-  }));
+  mocks.resolveWorkspace.mockImplementation((workspaceId: string) =>
+    Promise.resolve({ workspaceId, organizationId: ORG_ID })
+  );
   mocks.isEnabled.mockResolvedValue(true);
   mocks.getDatasets.mockResolvedValue([{ id: DATASET_ID, name: "Support" }]);
   mocks.batchDeleteFeedbackRecords.mockResolvedValue({
@@ -148,16 +147,18 @@ describe("POST /api/internal/feedback-records/batch-delete", () => {
       { id: DATASET_ID, name: "Support" },
       { id: OTHER_DATASET_ID, name: "Sales" },
     ]);
-    mocks.batchDeleteFeedbackRecords.mockImplementation(async (tenantId: string) =>
-      tenantId === DATASET_ID
-        ? {
-            data: { deletedCount: 1, deletedIds: [SECOND_RECORD_ID], notDeletedIds: [RECORD_ID] },
-            error: null,
-          }
-        : {
-            data: { deletedCount: 1, deletedIds: [RECORD_ID], notDeletedIds: [SECOND_RECORD_ID] },
-            error: null,
-          }
+    mocks.batchDeleteFeedbackRecords.mockImplementation((tenantId: string) =>
+      Promise.resolve(
+        tenantId === DATASET_ID
+          ? {
+              data: { deletedCount: 1, deletedIds: [SECOND_RECORD_ID], notDeletedIds: [RECORD_ID] },
+              error: null,
+            }
+          : {
+              data: { deletedCount: 1, deletedIds: [RECORD_ID], notDeletedIds: [SECOND_RECORD_ID] },
+              error: null,
+            }
+      )
     );
 
     const response = await batchDelete({ ids: [RECORD_ID, SECOND_RECORD_ID] });

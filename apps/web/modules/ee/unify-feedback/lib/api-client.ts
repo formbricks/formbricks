@@ -19,13 +19,10 @@ export const deleteFeedbackRecord = (recordId: string, workspaceId: string) =>
 
 /** Delete up to `FEEDBACK_RECORD_BATCH_DELETE_MAX_IDS` records in one request. */
 export const deleteFeedbackRecords = (workspaceId: string, ids: string[]) =>
-  sendApiRequest<FeedbackRecordBatchDeleteResult>(
-    buildApiUrl(`${BASE_PATH}/batch-delete`, { workspaceId }),
-    {
-      method: "POST",
-      body: { ids },
-    }
-  );
+  sendApiRequest<FeedbackRecordBatchDeleteResult>(buildApiUrl(`${BASE_PATH}/batch-delete`, { workspaceId }), {
+    method: "POST",
+    body: { ids },
+  });
 
 /** Resolve records' `user_id`s to this workspace's contact ids — at most 1000 per call. */
 export const lookupFeedbackRecordContacts = (workspaceId: string, userIds: string[]) =>

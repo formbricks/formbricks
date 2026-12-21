@@ -22,10 +22,7 @@ describe("ZFeedbackRecordBatchDeleteBody", () => {
     const upper = "0197F5C8-9D3A-7B2E-8F41-2C6AD0E4B915";
     const parsed = ZFeedbackRecordBatchDeleteBody.safeParse({ ids: [upper] });
 
-    expect(parsed.success).toBe(true);
-    if (parsed.success) {
-      expect(parsed.data.ids).toEqual([upper.toLowerCase()]);
-    }
+    expect(parsed.data?.ids).toEqual([upper.toLowerCase()]);
   });
 
   test.each([
