@@ -110,3 +110,20 @@ test("a natively picked file past the native size cap is named in the error and 
   await within(formOf("receipt")).findByText("errors.file_input.file_size_exceeded");
   expect(within(formOf("receipt")).queryByText("clip.mov")).toBeNull();
 });
+
+test("the native size error stays after the rest of the same pick uploads", async () => {
+  const survey = buildSurvey({ elements: [fileUpload("receipt", "Your receipt")] });
+  renderSurvey(survey);
+
+  await waitFor(() => {
+    expect(byId("receipt")).not.toBeNull();
+  });
+  fireEvent.click(byId("receipt") as HTMLElement);
+  dispatchNativePick([
+    { name: "clip.mov", type: "video/quicktime", base64: "A".repeat(1_398_104) },
+    { name: "IMG_0042.jpg", type: "image/jpeg", base64: "aGVsbG8=" },
+  ]);
+
+  await within(formOf("receipt")).findByText("IMG_0042.jpg");
+  expect(within(formOf("receipt")).getByText("errors.file_input.file_size_exceeded")).toBeTruthy();
+});

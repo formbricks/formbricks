@@ -225,16 +225,25 @@ describe("filesFromNativePick", () => {
 
   test("decodes a file at the size cap, and leaves one past it undecoded, by name", () => {
     const atob = vi.spyOn(globalThis, "atob");
-    const atCap = MAX_NATIVE_BYTES - (MAX_NATIVE_BYTES % 3);
+    // A padded payload that decodes to exactly the cap: whole groups of 3 bytes, then 1 byte as "AA==".
+    expect(MAX_NATIVE_BYTES % 3).toBe(1);
+    const atCap = `${"A".repeat(Math.floor(MAX_NATIVE_BYTES / 3) * 4)}AA==`;
 
     const { files, oversizedNames } = filesFromNativePick([
-      { name: "at-cap.mov", type: "video/quicktime", base64: base64Carrying(atCap) },
+      { name: "at-cap.mov", type: "video/quicktime", base64: atCap },
       { name: "past-cap.mov", type: "video/quicktime", base64: base64Carrying(MAX_NATIVE_BYTES + 1) },
     ]);
 
-    expect(files.map((file) => [file.name, file.size])).toEqual([["at-cap.mov", atCap]]);
+    expect(files.map((file) => [file.name, file.size])).toEqual([["at-cap.mov", MAX_NATIVE_BYTES]]);
     expect(oversizedNames).toEqual(["past-cap.mov"]);
     expect(atob).toHaveBeenCalledTimes(1);
+  });
+
+  // A backtracking padding regex took seconds on a long run of "=", blocking the event handler.
+  test("refuses a payload of a long run of padding without stalling", () => {
+    const { files } = filesFromNativePick([{ name: "odd.bin", type: "", base64: `${"=".repeat(250_000)}!` }]);
+
+    expect(files).toEqual([]);
   });
 
   test("keeps a file whose type the SDK couldn't tell, with an empty type", () => {

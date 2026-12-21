@@ -218,10 +218,11 @@ export function FileUploadElement({
   );
 
   /**
-   * Uploads files and updates state
+   * Uploads files and updates state. On success the error clears, or shows `noticeAfterSuccess`: a
+   * rejection from the same selection that the respondent still needs to see.
    */
   const uploadFiles = useCallback(
-    async (filesToUpload: File[]): Promise<void> => {
+    async (filesToUpload: File[], noticeAfterSuccess?: string): Promise<void> => {
       setIsUploading(true);
       uploadingFileCountRef.current += filesToUpload.length;
 
@@ -262,8 +263,7 @@ export function FileUploadElement({
         latestValueRef.current = nextValue;
         onChange({ [element.id]: nextValue });
 
-        // Clear error on success
-        setFileErrorMessage(undefined);
+        setFileErrorMessage(noticeAfterSuccess);
       } catch (err: any) {
         // Handle upload errors
         if (err?.name === FILE_UPLOAD_ERROR_NAMES.FILE_TOO_LARGE) {
@@ -297,14 +297,14 @@ export function FileUploadElement({
       setFileErrorMessage(undefined);
 
       // Native picks past NATIVE_PICK_MAX_FILE_MB arrive by name only, never decoded.
-      if (oversizedNativeNames.length > 0) {
-        setFileErrorMessage(
-          t("errors.file_input.file_size_exceeded", {
-            fileNames: oversizedNativeNames.join(", "),
-            maxSizeInMB: NATIVE_PICK_MAX_FILE_MB,
-          })
-        );
-      }
+      const oversizedNativeNotice =
+        oversizedNativeNames.length > 0
+          ? t("errors.file_input.file_size_exceeded", {
+              fileNames: oversizedNativeNames.join(", "),
+              maxSizeInMB: NATIVE_PICK_MAX_FILE_MB,
+            })
+          : undefined;
+      if (oversizedNativeNotice) setFileErrorMessage(oversizedNativeNotice);
 
       const fileArray = Array.from(files);
       if (fileArray.length === 0) return;
@@ -321,7 +321,7 @@ export function FileUploadElement({
       }
 
       // Upload files
-      await uploadFiles(filesToUpload);
+      await uploadFiles(filesToUpload, oversizedNativeNotice);
     },
     [validateFileLimits, validateAndFilterFiles, uploadFiles, t]
   );

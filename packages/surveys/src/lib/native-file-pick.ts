@@ -18,9 +18,13 @@ export const nativePickerMimeTypes = (
 
 const NATIVE_PICK_MAX_FILE_BYTES = NATIVE_PICK_MAX_FILE_MB * 1024 * 1024;
 
-/** The bytes a base64 payload decodes to: 3 for every 4 characters, less its `=` padding. */
-const decodedSize = (payload: string): number =>
-  Math.floor((payload.length * 3) / 4) - (payload.length - payload.replace(/=+$/, "").length);
+/** The bytes a base64 payload decodes to: 3 for every 4 characters, less its `=` padding (two at most). */
+const decodedSize = (payload: string): number => {
+  let padding = 0;
+  if (payload.endsWith("==")) padding = 2;
+  else if (payload.endsWith("=")) padding = 1;
+  return Math.floor((payload.length * 3) / 4) - padding;
+};
 
 /**
  * One entry of the Android SDK's `formbricks:onFilePick` event, `{ name, type, base64 }`, as a File.
