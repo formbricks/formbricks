@@ -11,6 +11,7 @@ import type {
   CreateTaxonomyRunInput,
   CreateTaxonomyRunResponse,
   EnrichmentStatusResponse,
+  FeedbackRecordBatchDeleteResult,
   FeedbackRecordCountParams,
   FeedbackRecordCountResponse,
   FeedbackRecordCreateParams,
@@ -142,11 +143,7 @@ export const deleteFeedbackRecord = async (id: string): Promise<HubFeedbackRecor
 };
 
 export type HubFeedbackRecordsBatchDeleteResult = {
-  data: {
-    deletedCount: number;
-    deletedIds: string[];
-    notDeletedIds: string[];
-  } | null;
+  data: FeedbackRecordBatchDeleteResult | null;
   error: HubError | null;
 };
 

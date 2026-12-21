@@ -156,6 +156,8 @@ export async function batchDeleteFeedbackRecordsOperation({
   ...context
 }: TWorkspaceRequestContext & { ids: string[] }): Promise<Response> {
   const { workspaceId, requestId, instance, auditLog } = context;
+  // Set before the access check so a refused or failed attempt is still attributable.
+  if (auditLog) auditLog.oldObject = { workspaceId, requestedIds: ids };
   const session = requireSessionUser(context);
   if (session instanceof Response) return session;
   const { userId } = session;
@@ -169,18 +171,23 @@ export async function batchDeleteFeedbackRecordsOperation({
   );
 
   const deletedSet = new Set<string>();
+  const deletedIdsByDataset: Record<string, string[]> = {};
+  const failedDatasetIds: string[] = [];
   let failedError: HubError | null = null;
-  let hasFailure = false;
 
-  for (const result of results) {
+  for (const [index, result] of results.entries()) {
+    const datasetId = directories[index].id;
     if (result.error || !result.data) {
-      hasFailure = true;
+      failedDatasetIds.push(datasetId);
       failedError ??= result.error;
       continue;
     }
+    if (result.data.deletedIds.length === 0) continue;
 
+    deletedIdsByDataset[datasetId] = result.data.deletedIds;
     result.data.deletedIds.forEach((id) => deletedSet.add(id));
   }
+  const hasFailure = failedDatasetIds.length > 0;
 
   if (hasFailure && deletedSet.size === 0) {
     return hubErrorToProblemResponse(failedError, requestId, instance ?? "", {
@@ -192,12 +199,13 @@ export async function batchDeleteFeedbackRecordsOperation({
   const notDeletedIds = ids.filter((id) => !deletedSet.has(id));
 
   if (auditLog) {
-    // Identity only: the audit trail records which records were removed, never their feedback text.
+    // Identity only: the audit trail records which records were removed from which dataset, never
+    // their feedback text.
     auditLog.oldObject = {
       workspaceId,
-      requested: ids.length,
-      deleted: deletedIds.length,
-      deletedIds,
+      requestedIds: ids,
+      deletedIdsByDataset,
+      ...(hasFailure ? { failedDatasetIds } : {}),
     };
   }
 

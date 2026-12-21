@@ -207,8 +207,10 @@ export const FeedbackRecordsTable = ({
           deletedIds.forEach((id) => delete next[id]);
           return next;
         });
-        await queryClient.invalidateQueries({ queryKey: feedbackRecordKeys.all });
       }
+      // Refetch even when nothing was confirmed: a request that timed out or lost its connection may
+      // still have deleted records on the Hub, and the list should not keep showing them.
+      await queryClient.invalidateQueries({ queryKey: feedbackRecordKeys.all });
 
       if (failedIds.length === 0) {
         toast.success(

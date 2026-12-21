@@ -323,7 +323,9 @@ export const rateLimitConfigs = {
       interval: 60,
       allowedPerInterval: 100,
       namespace: "action:feedback-record-deletion",
-    }, // 100 per minute per user — supports deliberate bulk deletion while bounding abuse
+    }, // 100 requests per minute per user, shared by the single-record DELETE and batch-delete (up to 100
+    // ids each). It bounds request volume, not record count: the route is owner/manager only, and those
+    // roles can already purge a whole dataset in one call, so a record ceiling would add no protection.
     stateMutation: {
       interval: 60,
       allowedPerInterval: 120,
