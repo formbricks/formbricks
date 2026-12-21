@@ -361,19 +361,18 @@ export class ResponseQueue {
       }
 
       removeProcessedQueueItemsByDbId(this.queue, this.pendingDbIds, processedDbIds);
-
-      // Kick off processQueue for any entries added during sync
-      if (this.queue.length > 0) {
-        this.processQueueInBackground("Failed to process queue after persisted response sync");
-      }
-
-      return { success: true, syncedCount };
     } catch (error) {
       this.logOfflinePersistenceError("Failed to sync persisted responses from IndexedDB", error);
       return { success: false, syncedCount };
     } finally {
       this.isSyncing = false;
     }
+
+    // processQueue checks isSyncing immediately. Resume answers added during replay only after unlocking.
+    if (this.queue.length > 0) {
+      this.processQueueInBackground("Failed to process queue after persisted response sync");
+    }
+    return { success: true, syncedCount };
   }
 
   /**

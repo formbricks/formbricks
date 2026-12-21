@@ -14,6 +14,7 @@ import { SurveyState } from "./survey-state";
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   _syncLocks.clear();
 });
 
@@ -72,6 +73,30 @@ test("a rebuilt queue retries the second offline page against the first page's r
   expect(await getPendingResponsesStrict(surveyId)).toEqual([]);
   expect(live.responseId).toBeNull();
   expect(config.onResponseCreated).not.toHaveBeenCalled();
+});
+
+test("replay sends an answer queued during the last offline update without another interaction", async () => {
+  vi.stubGlobal("navigator", { onLine: true });
+  const surveyId = "answer-during-replay";
+  const { config, live, update } = await setupReplay(surveyId);
+  live.updateResponseId("live-response");
+  const queue = new ResponseQueue(config, live);
+  const answer = { data: { color: "Red" }, finished: false };
+  update.mockImplementationOnce(async () => {
+    queue.add(answer);
+    // Wait for the write to finish while replay still owns the queue.
+    expect(await getPendingResponsesStrict(surveyId)).toContainEqual(
+      expect.objectContaining({ responseUpdate: answer })
+    );
+    return ok({ quotaFull: false });
+  });
+
+  expect(await queue.syncPersistedResponses()).toEqual({ success: true, syncedCount: 2 });
+  await vi.waitFor(async () => expect(await getPendingResponsesStrict(surveyId)).toEqual([]));
+  expect(update).toHaveBeenCalledTimes(2);
+  expect(update).toHaveBeenLastCalledWith(
+    expect.objectContaining({ ...answer, responseId: "live-response" })
+  );
 });
 
 test("after a reload without progress, interleaved live and older pages retry their own responses", async () => {
