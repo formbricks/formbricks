@@ -1,4 +1,5 @@
 import * as Sentry from "@sentry/nextjs";
+import { isChromeIosLinkSurveyStackOverflow } from "@/lib/sentry/chrome-ios-stack-overflow-noise";
 import {
   SENTRY_CLIENT_RUNTIME_CONFIG_KEY,
   type TSentryClientRuntimeConfig,
@@ -82,6 +83,10 @@ const initSentry = (config: TSentryClientRuntimeConfig) => {
 
       // @ts-expect-error -- `digest` is attached by Next.js, not part of the Error type
       if (error?.digest === "NEXT_NOT_FOUND") {
+        return null;
+      }
+
+      if (isChromeIosLinkSurveyStackOverflow(event)) {
         return null;
       }
 

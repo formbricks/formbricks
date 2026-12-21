@@ -129,8 +129,12 @@ beforeEach(() => {
   mocks.getOrganizationBilling.mockResolvedValue({ plan: "custom" });
   mocks.getIsQuotasEnabled.mockResolvedValue(true);
   mocks.getQuota.mockResolvedValue(storedQuota());
-  mocks.createQuota.mockImplementation(async (input: Record<string, unknown>) => storedQuota(input));
-  mocks.updateQuota.mockImplementation(async (input: Record<string, unknown>) => storedQuota(input));
+  mocks.createQuota.mockImplementation((input: Record<string, unknown>) =>
+    Promise.resolve(storedQuota(input))
+  );
+  mocks.updateQuota.mockImplementation((input: Record<string, unknown>) =>
+    Promise.resolve(storedQuota(input))
+  );
   mocks.deleteQuota.mockResolvedValue(storedQuota());
   mocks.getQuotaLinkCountByQuotaId.mockResolvedValue(7);
 });
@@ -278,8 +282,8 @@ describe("PUT /api/internal/quotas/{quotaId}", () => {
 
   test("authorizes against the quota's survey, not the survey the body names", async () => {
     const OTHER_SURVEY_ID = "clsurvey22222222222222222";
-    mocks.can.mockImplementation(
-      async (_actor: unknown, _action: string, resource: { id: string }) => resource.id === OTHER_SURVEY_ID
+    mocks.can.mockImplementation((_actor: unknown, _action: string, resource: { id: string }) =>
+      Promise.resolve(resource.id === OTHER_SURVEY_ID)
     );
 
     const response = await update(quotaBody({ surveyId: OTHER_SURVEY_ID }));

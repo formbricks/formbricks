@@ -58,7 +58,8 @@ patch:
     cannot change. Needs write access to the chart's workspace and, while its Feedback Dataset is
     assigned to that workspace and not archived, to the dataset, as a delete does. Once the dataset is
     unassigned or archived, the chart can still be renamed or restyled, but its `query` and `type` can
-    no longer change.
+    no longer change. A new `query` naming a topic field answers 502 when the dataset's topics cannot be
+    loaded; retrying later is safe.
   tags:
     - V3 Charts
   parameters:
@@ -108,6 +109,8 @@ patch:
       $ref: ../components/responses/V3TooManyRequests.yml
     "500":
       $ref: ../components/responses/V3InternalServerError.yml
+    "502":
+      $ref: ../components/responses/V3ChartQueryFailed.yml
   security:
     - sessionAuth: []
     - apiKeyAuth: []

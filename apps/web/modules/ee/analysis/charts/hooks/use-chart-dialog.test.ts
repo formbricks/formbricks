@@ -81,8 +81,8 @@ const sampleChartData: AnalyticsResponse = {
   data: [],
 };
 
-const setHookReady = async (result: { current: ReturnType<typeof useChartDialog> }, withChartData = true) => {
-  await act(async () => {
+const setHookReady = (result: { current: ReturnType<typeof useChartDialog> }, withChartData = true) => {
+  act(() => {
     if (withChartData) {
       result.current.handleChartGenerated(sampleChartData);
     }
@@ -116,7 +116,7 @@ describe("useChartDialog", () => {
         })
       );
 
-      await setHookReady(result);
+      setHookReady(result);
       await act(async () => {
         await result.current.handleSaveChart();
       });
@@ -143,7 +143,7 @@ describe("useChartDialog", () => {
         })
       );
 
-      await setHookReady(result);
+      setHookReady(result);
       await act(async () => {
         await result.current.handleSaveChart();
       });
@@ -164,7 +164,7 @@ describe("useChartDialog", () => {
         })
       );
 
-      await setHookReady(result);
+      setHookReady(result);
       await act(async () => {
         await result.current.handleSaveChart();
       });
@@ -186,7 +186,7 @@ describe("useChartDialog", () => {
         })
       );
 
-      await setHookReady(result);
+      setHookReady(result);
       await act(async () => {
         await result.current.handleSaveChart();
       });
@@ -207,7 +207,7 @@ describe("useChartDialog", () => {
         })
       );
 
-      await setHookReady(result);
+      setHookReady(result);
       await act(async () => {
         await result.current.handleSaveChart();
       });
@@ -293,10 +293,12 @@ describe("useChartDialog", () => {
     });
 
     test("never compares a chart with the one opened before it, whose data loaded when its own did not", async () => {
-      mockGetChart.mockImplementation(async (id: string) => chartOf(id, id === CHART_ID ? "area" : "bar"));
-      mockGetChartData.mockImplementation(async ({ chartId }: { chartId: string }) => {
-        if (chartId === CHART_ID) return { query: loadedQuery, rows: [] };
-        throw new Error("no access to its dataset");
+      mockGetChart.mockImplementation((id: string) =>
+        Promise.resolve(chartOf(id, id === CHART_ID ? "area" : "bar"))
+      );
+      mockGetChartData.mockImplementation(({ chartId }: { chartId: string }) => {
+        if (chartId === CHART_ID) return Promise.resolve({ query: loadedQuery, rows: [] });
+        return Promise.reject(new Error("no access to its dataset"));
       });
       mockUpdateChart.mockResolvedValue({ id: "chart-2" });
 
@@ -308,7 +310,7 @@ describe("useChartDialog", () => {
       rerender();
       await waitFor(() => expect(mockGetChartData).toHaveBeenCalledTimes(2));
       // The user builds the first chart's area query again for the second chart, a bar, and saves.
-      await act(async () => {
+      act(() => {
         result.current.handleChartGenerated({ query: loadedQuery, chartType: "area", data: [] });
         result.current.setChartName("Second");
       });
@@ -334,7 +336,7 @@ describe("useChartDialog", () => {
       const onOpenChange = vi.fn();
       const { result } = renderHook(() => useChartDialog({ ...baseProps, onOpenChange }));
 
-      await setHookReady(result);
+      setHookReady(result);
       expect(result.current.chartName).toBe("My Chart");
       expect(result.current.chartData).not.toBeNull();
 
@@ -349,11 +351,11 @@ describe("useChartDialog", () => {
       expect(result.current.chartConfig).toEqual({});
     });
 
-    test("handleClose clears it too, and does nothing mid-save", async () => {
+    test("handleClose clears it too, and does nothing mid-save", () => {
       const onOpenChange = vi.fn();
       const { result } = renderHook(() => useChartDialog({ ...baseProps, onOpenChange }));
 
-      await setHookReady(result);
+      setHookReady(result);
       act(() => result.current.handleClose());
 
       expect(onOpenChange).toHaveBeenCalledWith(false);
@@ -404,8 +406,8 @@ describe("useChartDialog", () => {
 
       const { result } = renderHook(() => useChartDialog(baseProps));
 
-      await setHookReady(result);
-      await act(async () => {
+      setHookReady(result);
+      act(() => {
         result.current.setSelectedDashboardId(DASHBOARD_ID);
       });
       await act(async () => {
@@ -429,7 +431,7 @@ describe("useChartDialog", () => {
 
       // Pre-existing chart has currentChartId set via init. Skip the load-chart branch
       // by providing initialChart so the effect short-circuits.
-      await act(async () => {
+      act(() => {
         result.current.setCurrentChartId(CHART_ID);
         result.current.handleChartGenerated(sampleChartData);
         result.current.setChartName("My Chart");
@@ -450,7 +452,7 @@ describe("useChartDialog", () => {
     test("toasts and skips when name is empty for new chart", async () => {
       const { result } = renderHook(() => useChartDialog(baseProps));
 
-      await act(async () => {
+      act(() => {
         result.current.handleChartGenerated(sampleChartData);
         result.current.setSelectedDashboardId(DASHBOARD_ID);
       });
@@ -467,7 +469,7 @@ describe("useChartDialog", () => {
     test("toasts when no dashboard selected", async () => {
       const { result } = renderHook(() => useChartDialog(baseProps));
 
-      await setHookReady(result);
+      setHookReady(result);
       await act(async () => {
         await result.current.handleAddToDashboard();
       });
@@ -486,8 +488,8 @@ describe("useChartDialog", () => {
         })
       );
 
-      await setHookReady(result);
-      await act(async () => {
+      setHookReady(result);
+      act(() => {
         result.current.setSelectedDashboardId(DASHBOARD_ID);
       });
 
@@ -501,10 +503,10 @@ describe("useChartDialog", () => {
   });
 
   describe("handleChartGenerated", () => {
-    test("prefills chart name from suggestedName when name is empty", async () => {
+    test("prefills chart name from suggestedName when name is empty", () => {
       const { result } = renderHook(() => useChartDialog(baseProps));
 
-      await act(async () => {
+      act(() => {
         result.current.handleChartGenerated({
           ...sampleChartData,
           suggestedName: "Responses by Source",
@@ -514,14 +516,14 @@ describe("useChartDialog", () => {
       expect(result.current.chartName).toBe("Responses by Source");
     });
 
-    test("does not overwrite an existing chart name with suggestedName", async () => {
+    test("does not overwrite an existing chart name with suggestedName", () => {
       const { result } = renderHook(() => useChartDialog(baseProps));
 
-      await act(async () => {
+      act(() => {
         result.current.setChartName("Custom Chart");
       });
 
-      await act(async () => {
+      act(() => {
         result.current.handleChartGenerated({
           ...sampleChartData,
           suggestedName: "Responses by Source",
@@ -531,17 +533,17 @@ describe("useChartDialog", () => {
       expect(result.current.chartName).toBe("Custom Chart");
     });
 
-    test("replaces a previously suggested name when the chart is regenerated", async () => {
+    test("replaces a previously suggested name when the chart is regenerated", () => {
       const { result } = renderHook(() => useChartDialog(baseProps));
 
-      await act(async () => {
+      act(() => {
         result.current.handleChartGenerated({
           ...sampleChartData,
           suggestedName: "Responses by Source",
         });
       });
 
-      await act(async () => {
+      act(() => {
         result.current.handleChartGenerated({
           ...sampleChartData,
           suggestedName: "NPS by Week",
@@ -551,21 +553,21 @@ describe("useChartDialog", () => {
       expect(result.current.chartName).toBe("NPS by Week");
     });
 
-    test("keeps a user-edited name when the chart is regenerated", async () => {
+    test("keeps a user-edited name when the chart is regenerated", () => {
       const { result } = renderHook(() => useChartDialog(baseProps));
 
-      await act(async () => {
+      act(() => {
         result.current.handleChartGenerated({
           ...sampleChartData,
           suggestedName: "Responses by Source",
         });
       });
 
-      await act(async () => {
+      act(() => {
         result.current.setChartName("My Custom Name");
       });
 
-      await act(async () => {
+      act(() => {
         result.current.handleChartGenerated({
           ...sampleChartData,
           suggestedName: "NPS by Week",
@@ -575,14 +577,14 @@ describe("useChartDialog", () => {
       expect(result.current.chartName).toBe("My Custom Name");
     });
 
-    test("preserves custom chart name when user types before delayed AI response completes", async () => {
+    test("preserves custom chart name when user types before delayed AI response completes", () => {
       const { result } = renderHook(() => useChartDialog(baseProps));
 
-      await act(async () => {
+      act(() => {
         result.current.setChartName("User Typed Name");
       });
 
-      await act(async () => {
+      act(() => {
         result.current.handleChartGenerated({
           ...sampleChartData,
           suggestedName: "AI Generated Name",
@@ -592,18 +594,18 @@ describe("useChartDialog", () => {
       expect(result.current.chartName).toBe("User Typed Name");
     });
 
-    test("preserves the user's name even when invoked through a stale closure", async () => {
+    test("preserves the user's name even when invoked through a stale closure", () => {
       const { result } = renderHook(() => useChartDialog(baseProps));
 
       // Captured before the user types — like a consumer holding the callback across renders
       // while the AI request is in flight.
       const staleHandleChartGenerated = result.current.handleChartGenerated;
 
-      await act(async () => {
+      act(() => {
         result.current.setChartName("User Typed Name");
       });
 
-      await act(async () => {
+      act(() => {
         staleHandleChartGenerated({
           ...sampleChartData,
           suggestedName: "AI Generated Name",
@@ -637,7 +639,7 @@ describe("useChartDialog", () => {
       });
       expect(result.current.chartName).toBe("Loaded Chart");
 
-      await act(async () => {
+      act(() => {
         result.current.setChartName("Renamed Chart");
       });
 
@@ -667,7 +669,7 @@ describe("useChartDialog", () => {
         expect(result.current.savedChartName).toBe("Loaded Chart");
       });
 
-      await act(async () => {
+      act(() => {
         result.current.handleClose();
       });
 
@@ -689,7 +691,7 @@ describe("useChartDialog", () => {
     test("toasts when chartName is empty", async () => {
       const { result } = renderHook(() => useChartDialog(baseProps));
 
-      await act(async () => {
+      act(() => {
         result.current.handleChartGenerated(sampleChartData);
       });
 
@@ -706,7 +708,7 @@ describe("useChartDialog", () => {
 
       const { result } = renderHook(() => useChartDialog(baseProps));
 
-      await setHookReady(result);
+      setHookReady(result);
       await act(async () => {
         await result.current.handleSaveChart();
       });
@@ -726,7 +728,7 @@ describe("useChartDialog", () => {
       );
 
       // Skip async load-chart branch by setting currentChartId directly
-      await act(async () => {
+      act(() => {
         result.current.setCurrentChartId(CHART_ID);
         result.current.handleChartGenerated(sampleChartData);
         result.current.setChartName("My Chart");

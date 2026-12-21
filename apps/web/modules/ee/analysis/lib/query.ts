@@ -28,6 +28,9 @@ export const chartKeys = {
     dateRange: TChartDateRangeInput | null,
     filters: readonly TDashboardFilterState[]
   ) => [...chartKeys.allData(), chartId, dateRange, { dashboardId, filters }] as const,
+  /** A field's stored values, by search: what a filter's value pick-list lists (`chartFieldValuesQuery`). */
+  fieldValues: (workspaceId: string, datasetId: string, field: string, search: string) =>
+    ["dimensionValues", workspaceId, datasetId, field, search] as const,
 };
 
 export const dashboardKeys = {

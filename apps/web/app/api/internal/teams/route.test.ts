@@ -131,7 +131,9 @@ const remove = ({ id = TEAM_ID, headers = sameOrigin } = {}) =>
 
 /** Grant exactly these actions, on any resource. */
 const allow = (...actions: string[]) =>
-  mocks.can.mockImplementation(async (_actor: unknown, action: string) => actions.includes(action));
+  mocks.can.mockImplementation((_actor: unknown, action: string) =>
+    Promise.resolve(actions.includes(action))
+  );
 
 const checkedActions = () => mocks.can.mock.calls.map(([, action]) => action);
 
@@ -178,12 +180,13 @@ describe("POST /api/internal/teams", () => {
 
   test("checks the licence only after authorizing the caller", async () => {
     const callOrder: string[] = [];
-    mocks.can.mockImplementation(async () => {
+    mocks.can.mockImplementation(() => {
       callOrder.push("authorize");
-      return true;
+      return Promise.resolve(true);
     });
-    mocks.checkRoleManagementPermission.mockImplementation(async () => {
+    mocks.checkRoleManagementPermission.mockImplementation(() => {
       callOrder.push("entitlement");
+      return Promise.resolve();
     });
 
     expect((await create({ name: "Team" })).status).toBe(201);
@@ -202,8 +205,8 @@ describe("POST /api/internal/teams", () => {
   });
 
   test("asks about the organization the caller named, and refuses one they don't manage", async () => {
-    mocks.can.mockImplementation(
-      async (_actor: unknown, _action: string, resource: { id: string }) => resource.id === ORG_ID
+    mocks.can.mockImplementation((_actor: unknown, _action: string, resource: { id: string }) =>
+      Promise.resolve(resource.id === ORG_ID)
     );
     expect((await create({ name: "Team" }, { organizationId: OTHER_ORG_ID })).status).toBe(403);
     expect(mocks.can).toHaveBeenCalledWith(expect.anything(), "organization.manage", {

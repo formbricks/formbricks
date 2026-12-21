@@ -1,7 +1,5 @@
 import { z } from "zod";
-import { ZOverlay } from "../../types/common";
-import { ZOverlayColor, ZOverlayOpacity } from "../../types/overlay";
-import { ZLogo } from "../../types/styling";
+import { ZBaseStyling } from "../../types/styling";
 import { ZSurveyBlocks } from "../../types/surveys/blocks";
 import {
   ZSurveyEnding,
@@ -9,34 +7,27 @@ import {
   ZSurveyQuestion,
   ZSurveyRecaptcha,
   ZSurveyVariable,
+  ZSurveyWorkspaceOverwrites,
 } from "../../types/surveys/types";
-import { SurveyStatus, SurveyType } from "../src/prisma";
+import { SurveyStatus, SurveyType } from "./enums";
 
-const ZColor = z.string().regex(/^#(?:[A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/);
-
-export const ZStylingColor = z.object({
-  light: ZColor,
-  dark: ZColor.nullish(),
+const ZSurveyStylingSubset = ZBaseStyling.pick({
+  brandColor: true,
+  inputBorderColor: true,
+  cardBackgroundColor: true,
+  cardBorderColor: true,
+  highlightBorderColor: true,
+  isDarkModeEnabled: true,
+  roundness: true,
+  cardArrangement: true,
+  linkSurveyCardWidth: true,
+  background: true,
+  hideProgressBar: true,
+  isLogoHidden: true,
+  logo: true,
+}).extend({
+  roundness: z.number().nullish(),
 });
-
-// "cardless" is only supported for link surveys; app surveys keep the card-based arrangements.
-export const ZLinkSurveyCardArrangementOptions = z.enum(["casual", "straight", "simple", "cardless"]);
-export const ZAppSurveyCardArrangementOptions = z.enum(["casual", "straight", "simple"]);
-
-export const ZCardArrangement = z.object({
-  linkSurveys: ZLinkSurveyCardArrangementOptions,
-  appSurveys: ZAppSurveyCardArrangementOptions,
-});
-
-export const ZLinkSurveyCardWidthOptions = z.enum(["narrow", "default", "wide"]);
-
-export const ZSurveyStylingBackground = z.object({
-  bg: z.string().nullish(),
-  bgType: z.enum(["animation", "color", "image", "upload"]).nullish(),
-  brightness: z.number().nullish(),
-});
-
-export const ZPlacement = z.enum(["bottomLeft", "bottomRight", "topLeft", "topRight", "center"]);
 
 const ZSurveyBase = z.object({
   id: z.cuid2().describe("The ID of the survey"),
@@ -114,36 +105,8 @@ const ZSurveyBase = z.object({
     .nullable()
     .describe("Message shown when survey is closed"),
   segmentId: z.string().nullable().describe("ID of the segment"),
-  workspaceOverwrites: z
-    .object({
-      brandColor: ZColor.nullish(),
-      highlightBorderColor: ZColor.nullish(),
-      placement: ZPlacement.nullish(),
-      clickOutsideClose: z.boolean().nullish(),
-      overlay: ZOverlay.nullish(),
-      overlayColor: ZOverlayColor.nullish(),
-      overlayOpacity: ZOverlayOpacity.nullish(),
-    })
-    .nullable()
-    .describe("Workspace specific overwrites"),
-  styling: z
-    .object({
-      brandColor: ZStylingColor.nullish(),
-      inputBorderColor: ZStylingColor.nullish(),
-      cardBackgroundColor: ZStylingColor.nullish(),
-      cardBorderColor: ZStylingColor.nullish(),
-      highlightBorderColor: ZStylingColor.nullish(),
-      isDarkModeEnabled: z.boolean().nullish(),
-      roundness: z.number().nullish(),
-      cardArrangement: ZCardArrangement.nullish(),
-      linkSurveyCardWidth: ZLinkSurveyCardWidthOptions.nullish(),
-      background: ZSurveyStylingBackground.nullish(),
-      hideProgressBar: z.boolean().nullish(),
-      isLogoHidden: z.boolean().nullish(),
-      logo: ZLogo.nullish(),
-    })
-    .nullable()
-    .describe("Survey styling configuration"),
+  workspaceOverwrites: ZSurveyWorkspaceOverwrites.nullable().describe("Workspace-specific overwrites"),
+  styling: ZSurveyStylingSubset.nullable().describe("Survey styling configuration"),
   singleUse: z
     .object({
       enabled: z.boolean(),

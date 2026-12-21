@@ -5,7 +5,8 @@ import { createWorkspaceWithContactDirectory } from "@/integration/contact-direc
 import { resetDb } from "@/integration/reset-db";
 import { type TAnalysisRow, openAnalysisExport } from "@/lib/analysis-export";
 import { getDisplaysBySurveyIdWithContact } from "@/lib/display/service";
-import { getResponseDownloadFile } from "@/lib/response/service";
+import { writeStandardExport } from "@/lib/response/__fixtures__/standard-file";
+import { openStandardExport } from "@/lib/response/standard-export";
 
 /**
  * Decision 8 against real Postgres, for the downloads and the Impressions list: a contact the workspace no
@@ -81,8 +82,8 @@ const removeFromDirectory = (workspaceId: string) =>
 
 /** The exported file's rows by header, so a cell is read by its column. */
 const exportRows = async (surveyId: string, format: "csv" | "xlsx") => {
-  const { fileContents } = await getResponseDownloadFile(surveyId, format);
-  const workbook = xlsx.read(fileContents, { type: format === "xlsx" ? "base64" : "string" });
+  const bytes = await writeStandardExport(await openStandardExport({ surveyId }), format);
+  const workbook = xlsx.read(bytes, { type: "buffer" });
   return xlsx.utils.sheet_to_json<Record<string, string>>(workbook.Sheets[workbook.SheetNames[0]], {
     defval: "",
     raw: false,
