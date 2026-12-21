@@ -19,6 +19,7 @@ import { RankingResponse } from "@/modules/ui/components/ranking-response";
 import { RatingResponse } from "@/modules/ui/components/rating-response";
 import { ResponseBadges } from "@/modules/ui/components/response-badges";
 import { SignatureResponse } from "@/modules/ui/components/signature-response";
+import { getRatingDisplay } from "../lib/rating-display";
 import { isEmptyResponseValue } from "../util";
 
 interface RenderResponseProps {
@@ -51,7 +52,7 @@ const handleArray = (data: string | number | string[]): string => {
   }
 };
 
-/** Rating, CSAT, CES and NPS answers. NPS is always a 0-10 number scale, shown like a number-scale CSAT. */
+/** Rating, CSAT, CES and NPS answers, drawn as `getRatingDisplay` says. */
 const renderRatingResponse = (
   element: TElementOfType<
     | TSurveyElementTypeEnum.Rating
@@ -61,17 +62,8 @@ const renderRatingResponse = (
   >,
   answer: number
 ) => {
-  if (element.type === TSurveyElementTypeEnum.NPS) {
-    return <RatingResponse scale="number" answer={answer} range={10} />;
-  }
-  return (
-    <RatingResponse
-      scale={element.scale}
-      answer={answer}
-      range={element.range}
-      addColors={element.isColorCodingEnabled}
-    />
-  );
+  const { scale, range, addColors } = getRatingDisplay(element);
+  return <RatingResponse scale={scale} answer={answer} range={range} addColors={addColors} />;
 };
 
 /** A Matrix answer: one line per answered row, in the response's language. */
