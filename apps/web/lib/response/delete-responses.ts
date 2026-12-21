@@ -1,11 +1,53 @@
 import "server-only";
 import type { Prisma } from "@formbricks/database/prisma";
+import { enqueueResponsesDeletionCleanups } from "@/modules/deletion-cleanup/lib/enqueue";
 import { createEmptyUploadElementIds } from "@/modules/storage/survey-upload-elements";
 import { collectResponseFileUrls, getSurveyUploadElementIds } from "@/modules/storage/utils";
 
 // A row whose survey was not read has no element ids, so only keys filed under its own survey and element
 // can be collected from it.
 const emptyUploadElementIds = createEmptyUploadElementIds();
+
+export type TDeletedResponseCleanupTarget = {
+  responseId: string;
+  surveyId: string;
+  /** The deleted response's `data`, read before the delete; its file URLs live only there. */
+  data: unknown;
+};
+
+/**
+ * Queue the file and Hub cleanup of one deleted response inside its deleting transaction, through the
+ * same `enqueueResponsesDeletionCleanups` batch delete uses. Returns the storage cleanup row ids to drain
+ * after commit; Hub rows wait for the settle time. A missing survey means a concurrent survey delete,
+ * which queues its own whole-survey cleanup, so there is nothing left to queue here.
+ */
+export const enqueueDeletedResponseCleanups = async (
+  tx: Prisma.TransactionClient,
+  { responseId, surveyId, data }: TDeletedResponseCleanupTarget
+): Promise<{ drainNowIds: string[]; surveyExists: boolean }> => {
+  const survey = await tx.survey.findUnique({
+    where: { id: surveyId },
+    select: {
+      blocks: true,
+      questions: true,
+      workspaceId: true,
+      workspace: { select: { organizationId: true } },
+    },
+  });
+  if (!survey) return { drainNowIds: [], surveyExists: false };
+
+  const fileUrls = collectResponseFileUrls(
+    data,
+    getSurveyUploadElementIds({ blocks: survey.blocks, questions: survey.questions }),
+    surveyId
+  );
+  const { drainNowIds } = await enqueueResponsesDeletionCleanups(tx, {
+    organizationId: survey.workspace.organizationId,
+    workspaceId: survey.workspaceId,
+    surveys: [{ surveyId, responseIds: [responseId], fileUrls }],
+  });
+  return { drainNowIds, surveyExists: true };
+};
 
 /** One survey's share of a delete: what the deletion cleanup queue needs per survey. */
 export type TDeletedSurveyResponses = {

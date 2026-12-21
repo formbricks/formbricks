@@ -27,6 +27,7 @@ import { IS_FORMBRICKS_CLOUD, ITEMS_PER_PAGE } from "@/lib/constants";
 import { getDefaultOrganizationBilling, mapOrganization, select } from "@/lib/organization/organization-row";
 import { updateUser } from "@/lib/user/service";
 import { getBillingUsageCycleWindow } from "@/lib/utils/billing";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { getWorkspaces } from "@/lib/workspace/service";
 import { enqueueOrganizationDeletionCleanups } from "@/modules/deletion-cleanup/lib/enqueue";
 import { cleanupStripeCustomer } from "@/modules/ee/billing/lib/organization-billing";
@@ -275,6 +276,20 @@ export const deleteOrganization = async (organizationId: string) => {
   try {
     const { deletedOrganization, drainNowIds } = await prisma.$transaction(
       async (tx) => {
+        // The organization first, as knowledge-graph reassignment does before it locks workspaces; then
+        // workspaces and surveys, which a survey reset's FOR KEY SHARE waits on, before the audit rows.
+        await tx.$queryRaw`SELECT "id" FROM "Organization" WHERE "id" = ${organizationId} FOR UPDATE`;
+        await tx.$queryRaw`
+          SELECT "id" FROM "Workspace" WHERE "organizationId" = ${organizationId} ORDER BY "id" FOR UPDATE
+        `;
+        await tx.$queryRaw`
+          SELECT s."id"
+          FROM "Survey" s
+          JOIN "Workspace" w ON w."id" = s."workspaceId"
+          WHERE w."organizationId" = ${organizationId}
+          ORDER BY s."id"
+          FOR UPDATE OF s
+        `;
         await requestEmailAuditErasureRequired({ organizationId }, tx);
         const deleted = await tx.organization.delete({
           where: {
@@ -367,12 +382,18 @@ export const deleteOrganization = async (organizationId: string) => {
       await cleanupStripeCustomer(stripeCustomerId);
     }
 
-    // Never thrown: what isn't done stays queued. Lazy: the drain imports this module via the response service.
+    // Never thrown, and bounded: what isn't done stays queued for the drain job. Lazy: the drain imports this
+    // module via the response service.
+    const logDeferredPurge = (error: unknown) =>
+      logger.error(
+        { err: loggableError(error), organizationId },
+        "Deferred a deleted organization's Hub purge"
+      );
     try {
-      const { drainDeletionCleanups } = await import("@/modules/deletion-cleanup/lib/drain");
-      await drainDeletionCleanups({ ids: drainNowIds });
+      const { drainAfterCommit } = await import("@/modules/deletion-cleanup/lib/drain-after-commit");
+      await drainAfterCommit(drainNowIds, logDeferredPurge);
     } catch (error) {
-      logger.error({ err: error, organizationId }, "Deferred a deleted organization's Hub purge");
+      logDeferredPurge(error);
     }
 
     // Best-effort: remove each workspace's uploaded files (survey media, logos, response
