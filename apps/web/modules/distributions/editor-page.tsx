@@ -4,6 +4,7 @@ import { toV3DistributionResource } from "@/app/api/v3/surveys/[surveyId]/distri
 import { can } from "@/lib/authorization";
 import { IS_FORMBRICKS_CLOUD, IS_RECAPTCHA_CONFIGURED, IS_STORAGE_CONFIGURED } from "@/lib/constants";
 import { getPublicDomain } from "@/lib/getPublicUrl";
+import { getUser } from "@/lib/user/service";
 import {
   getIsSpamProtectionEnabled,
   getRemoveBrandingPermission,
@@ -17,6 +18,7 @@ import { getBasicSurveyMetadata } from "@/modules/survey/link/lib/metadata-utils
 import { getWorkspaceContextForLinkSurvey } from "@/modules/survey/link/lib/workspace";
 import { FeatureUpsellProvider } from "@/modules/upsell/components/feature-upsell-context";
 import { LinkEditor } from "./components/link-editor/link-editor";
+import { getEditorLayout } from "./lib/editor-layout";
 import {
   type TDistributionRecord,
   type TDistributionSurvey,
@@ -39,9 +41,9 @@ const toResource = async (survey: TDistributionSurvey, record: TDistributionReco
 };
 
 /**
- * A distribution's editor (`/distributions/{id}/edit`). Only the Link editor exists yet: ENG-8351 and
- * ENG-8352 add the QR code, Social post and embed editors here. Members who can't change the survey see it
- * read-only.
+ * A distribution's editor (`/distributions/{id}/edit`): the Link editor, with the cards and preview the
+ * distribution's type gets (`getEditorLayout`). A type without an editor yet is not found. Members who can't
+ * change the survey see it read-only.
  */
 export const DistributionEditorPage = async ({ params }: Readonly<{ params: TParams }>) => {
   const { workspaceId, surveyId, distributionId } = await params;
@@ -55,10 +57,11 @@ export const DistributionEditorPage = async ({ params }: Readonly<{ params: TPar
     getDistribution(surveyId, distributionId),
     getSurveyLinkDistribution(surveyId),
   ]);
-  if (distributionSurvey?.type !== "link" || record?.type !== "link") notFound();
+  const layout = record ? getEditorLayout(record.type) : null;
+  if (distributionSurvey?.type !== "link" || !record || !layout) notFound();
 
   const survey = await getSurveyWithMetadata(surveyId);
-  const [distribution, canWrite, featureAccess, isSpamProtectionAllowed, workspaceContext, preview] =
+  const [distribution, canWrite, featureAccess, isSpamProtectionAllowed, workspaceContext, preview, user] =
     await Promise.all([
       toResource(distributionSurvey, record),
       can({ type: "user", id: session.user.id }, "survey.write", { type: "survey", id: surveyId }),
@@ -67,6 +70,8 @@ export const DistributionEditorPage = async ({ params }: Readonly<{ params: TPar
       getWorkspaceContextForLinkSurvey(workspaceId, survey.brandKitId),
       // What a shared link shows when the share card leaves a field empty: the survey's own texts.
       getBasicSurveyMetadata(surveyId, "default", { ...survey, metadata: {} }),
+      // An Email embed shows the email as it goes to the signed-in user, who gets its Send preview.
+      record.type === "email_embed" ? getUser(session.user.id) : null,
     ]);
 
   const look = resolveSurveyLook({
@@ -95,6 +100,7 @@ export const DistributionEditorPage = async ({ params }: Readonly<{ params: TPar
         workspaceId={workspaceId}
         surveyName={survey.name}
         initialDistribution={distribution}
+        layout={layout}
         surveyLink={
           surveyLink && !record.isSurveyLink
             ? {
@@ -115,6 +121,7 @@ export const DistributionEditorPage = async ({ params }: Readonly<{ params: TPar
           domain: new URL(getPublicDomain()).host,
         }}
         publicDomain={getPublicDomain()}
+        userEmail={user?.email ?? ""}
         isPrettyUrlAvailable={!IS_FORMBRICKS_CLOUD}
         isStorageConfigured={IS_STORAGE_CONFIGURED}
         isSpamProtectionAllowed={isSpamProtectionAllowed}

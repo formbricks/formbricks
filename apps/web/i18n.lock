@@ -4583,6 +4583,8 @@ checksums:
     workspace/surveys/distributions/editor/change_access_to_invite_only: 40c83ab5007b6b942a86186ec24d2ae3
     workspace/surveys/distributions/editor/discard_changes: 389863172fe772f45b47fc8ca7b09f17
     workspace/surveys/distributions/editor/email_verification: c2d9742b2dc35460ab0b077802a4f932
+    workspace/surveys/distributions/editor/embed_code_copied: 9299afe6ffaa41900e4d3a2612160e5a
+    workspace/surveys/distributions/editor/embed_not_live: 8f58d7cea9a6d68e655e85590911acbf
     workspace/surveys/distributions/editor/invites_skip_this: 79301c2a65f8ae95404da348f43a6023
     workspace/surveys/distributions/editor/keep_editing: 9778ce7d47a83d1d43b204fc177d2c4a
     workspace/surveys/distributions/editor/member_read_only: 67baed0cb930039af81f8ed81f8976d9
@@ -4598,6 +4600,7 @@ checksums:
     workspace/surveys/distributions/editor/pretty_url_description: 0351fa0774a8be29d4a3caf72b4da067
     workspace/surveys/distributions/editor/pretty_url_help: dd126a3b5861d14e0390d090b945d0ed
     workspace/surveys/distributions/editor/pretty_url_placeholder: e9266ae26c4993ef285a5b1a927e52a5
+    workspace/surveys/distributions/editor/preview_email_sent: 42caad601bc0034f2b045535b0cd90cc
     workspace/surveys/distributions/editor/preview_image: c5373dbd4680645b9b9e4f2b86af284c
     workspace/surveys/distributions/editor/preview_image_help: 9aefdd1b6e426db526508ecc7b5ec103
     workspace/surveys/distributions/editor/protection: d2e914ce6c0e4695dcfb25fdc1bee832
@@ -4606,6 +4609,7 @@ checksums:
     workspace/surveys/distributions/editor/publish_needs_save: f999437460f29b6fb233edc5198a5842
     workspace/surveys/distributions/editor/saved: 6554b923011266821d74e06e013a40e6
     workspace/surveys/distributions/editor/saving: ee98ff32f9a585a9108c8cd961d6077e
+    workspace/surveys/distributions/editor/send_preview: 0ce6fba95d2a2abc4b1007ccab625a4b
     workspace/surveys/distributions/editor/share_card: 66757d03a837434dd774f46fed0655e3
     workspace/surveys/distributions/editor/share_card_custom: b7b89901f46267f532600a23cfc54ae2
     workspace/surveys/distributions/editor/share_card_description: 7224d467815558475b816d3ae46ca04d

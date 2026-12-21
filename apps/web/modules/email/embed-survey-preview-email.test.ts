@@ -33,7 +33,8 @@ const renderPreviewHtml = (type?: TSurveyElementTypeEnum) =>
     EMBED_SURVEY_PREVIEW_SURVEY_URL,
     EMBED_SURVEY_PREVIEW_STYLING,
     EMBED_SURVEY_PREVIEW_LOCALE,
-    mockPreviewT
+    mockPreviewT,
+    "preview"
   );
 
 const renderPreviewFragment = async (type?: TSurveyElementTypeEnum) =>
@@ -382,7 +383,8 @@ describe("renderEmbedSurveyPreviewEmail", () => {
       EMBED_SURVEY_PREVIEW_SURVEY_URL,
       openTextStyling,
       EMBED_SURVEY_PREVIEW_LOCALE,
-      mockPreviewT
+      mockPreviewT,
+      "preview"
     );
     const singleLineFragment = extractEmailBodyFragment(singleLineHtml);
 
@@ -411,7 +413,8 @@ describe("renderEmbedSurveyPreviewEmail", () => {
       EMBED_SURVEY_PREVIEW_SURVEY_URL,
       openTextStyling,
       EMBED_SURVEY_PREVIEW_LOCALE,
-      mockPreviewT
+      mockPreviewT,
+      "preview"
     );
     const longAnswerFragment = extractEmailBodyFragment(longAnswerHtml);
 
@@ -446,7 +449,8 @@ describe("renderEmbedSurveyPreviewEmail", () => {
       EMBED_SURVEY_PREVIEW_SURVEY_URL,
       EMBED_SURVEY_PREVIEW_STYLING,
       EMBED_SURVEY_PREVIEW_LOCALE,
-      mockPreviewT
+      mockPreviewT,
+      "preview"
     );
     const starRatingFragment = extractEmailBodyFragment(starRatingHtml);
 
@@ -476,7 +480,8 @@ describe("preview email links", () => {
         EMBED_SURVEY_PREVIEW_SURVEY_URL,
         tintedStyling,
         EMBED_SURVEY_PREVIEW_LOCALE,
-        mockPreviewT
+        mockPreviewT,
+        "preview"
       )
     );
 
@@ -528,7 +533,8 @@ describe("preview email with a hostile headline or subheader", () => {
       EMBED_SURVEY_PREVIEW_SURVEY_URL,
       EMBED_SURVEY_PREVIEW_STYLING,
       EMBED_SURVEY_PREVIEW_LOCALE,
-      mockPreviewT
+      mockPreviewT,
+      "preview"
     );
   };
 
