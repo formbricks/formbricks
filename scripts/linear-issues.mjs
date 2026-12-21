@@ -22,10 +22,10 @@ const PRIORITY_BY_SEVERITY = {
 
 const LINEAR_API_URL = "https://api.linear.app/graphql";
 
-// A read Linear refuses for a moment is retried: a 429 (rate limit), a 5xx, or a network error. Linear
-// sends `Retry-After` in seconds on a 429; a longer wait than the last delay below fails the read instead,
-// as does a timeout (a hung API will not answer in seconds, and the job has 10 minutes). A mutation is
-// never retried: a create that reached Linear before the error would be made twice.
+// A read Linear refuses for a moment is retried: a 429, a 5xx, a `RATELIMITED` error code, or a network
+// error. A `Retry-After` header (seconds) sets the wait; one longer than the last delay below fails the
+// read instead, as does a timeout (a hung API will not answer in seconds, and the job has 10 minutes). A
+// mutation is never retried: a create that reached Linear before the error would be made twice.
 const RETRY_DELAYS_MS = [1000, 3000];
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -105,7 +105,8 @@ async function findIssue(apiKey, titlePrefix) {
   return data.issues.nodes[0] ?? null;
 }
 
-// Every `Backport to release/…` ticket of the team, open, closed or archived, with its parent and its
+// Every `Backport to release/…` ticket of the team, open, closed or archived (except an open one that is
+// archived, below), with its parent and its
 // description (which names the alerts it covers): one paginated read per run, so the gate can find a
 // package's backport whatever state its Dependabot ticket is in. A few pages at most; `first: 250` with
 // these fields stays well under Linear's 10,000-point complexity cap. Past MAX_BACKPORT_PAGES the read
@@ -115,9 +116,6 @@ const MAX_BACKPORT_PAGES = 20;
 // ticket, and it is no decision either, so a line that is still vulnerable gets a new backport. Only a
 // cancel records "leave the line as it is"; an archive may come from Linear itself.
 const isArchivedOpen = (ticket) => Boolean(ticket.archivedAt) && !isClosedState(ticket.state);
-// One warning per ticket per run: GitHub shows ten warning annotations per step, and repeats would push
-// out the others.
-const warnedArchived = new Set();
 
 // A GitHub Actions warning annotation. Text from Linear (identifiers, state names) is escaped as the
 // workflow-command format asks, so a newline in it cannot start a command of its own.
@@ -130,6 +128,8 @@ async function loadBackportTickets(apiKey) {
   const tickets = [];
   let after = null;
   let pages = 0;
+  // One warning per archived ticket: GitHub shows ten warning annotations per step.
+  const warnedArchived = new Set();
   do {
     if (++pages > MAX_BACKPORT_PAGES)
       throw new Error(`more than ${MAX_BACKPORT_PAGES} pages of backport tickets`);

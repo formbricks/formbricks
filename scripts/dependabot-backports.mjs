@@ -157,12 +157,13 @@ export async function syncBackport(linearKey, group, ctx) {
   }
   const hold = (holds, note) => holds.forEach(({ alert }) => ctx.held.set(alert.number, note));
   if (openFound.length > 0) {
-    const { ticket: open, covers } = openFound[0];
-    const unlisted = group.holds.map(({ alert }) => alert.number).filter((number) => !covers.has(number));
-    // One open backport per package and line carries the bump; if its fix misses an alert it does not
-    // list, that alert gets its own backport once this one closes.
+    const open = openFound[0].ticket;
+    const listed = new Set(openFound.flatMap(({ covers }) => [...covers]));
+    const unlisted = group.holds.map(({ alert }) => alert.number).filter((number) => !listed.has(number));
+    // One open backport per package and line carries the bump; if its fix misses an alert no open
+    // backport lists, that alert gets its own backport once this one closes.
     if (unlisted.length > 0)
-      annotate(`${open.identifier} holds ${refs(unlisted)} too, which it does not list`);
+      annotate(`${open.identifier} holds ${refs(unlisted)} too, which no open backport lists`);
     hold(group.holds, `backport ${open.identifier}`);
     return;
   }

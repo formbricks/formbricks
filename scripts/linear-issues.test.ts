@@ -127,7 +127,7 @@ test("a warning escapes text from Linear, so a newline in it cannot start a work
   expect(log).toHaveBeenCalledWith("::warning::ENG-1 is archived while Todo%0A::error::x 100%25");
 });
 
-test("an archived open backport is left out, and warned about once per run", async () => {
+test("an archived open backport is left out, and warned about once even across pages", async () => {
   const archived = {
     id: "a1",
     identifier: "ENG-9",
@@ -135,14 +135,18 @@ test("an archived open backport is left out, and warned about once per run", asy
     archivedAt: "2026-12-01",
     state: { name: "Todo", type: "unstarted" },
   };
-  const page = { data: { issues: { nodes: [archived], pageInfo: { hasNextPage: false, endCursor: null } } } };
+  const page = (hasNextPage: boolean) => ({
+    data: { issues: { nodes: [archived], pageInfo: { hasNextPage, endCursor: hasNextPage ? "2" : null } } },
+  });
   vi.stubGlobal(
     "fetch",
-    vi.fn(async () => reply(page))
+    vi
+      .fn()
+      .mockResolvedValueOnce(reply(page(true)))
+      .mockResolvedValueOnce(reply(page(false)))
   );
   const log = vi.spyOn(console, "log").mockImplementation(() => {});
 
-  expect(await loadBackportTickets("key")).toEqual([]);
   expect(await loadBackportTickets("key")).toEqual([]);
   expect(log.mock.calls.filter(([line]) => String(line).startsWith("::warning::ENG-9"))).toHaveLength(1);
 });

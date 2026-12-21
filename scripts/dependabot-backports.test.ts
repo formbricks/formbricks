@@ -85,6 +85,21 @@ describe("the gate acts only on what it checked", () => {
 
     expect(counts).toEqual({ ...newCounts(), held: 2 });
     expect(created(mutations)).toEqual([]);
-    expect(warnings(log)).toEqual(["::warning::ENG-2000 holds #1006 too, which it does not list"]);
+    expect(warnings(log)).toEqual(["::warning::ENG-2000 holds #1006 too, which no open backport lists"]);
+  });
+
+  test("no warning when another open backport lists the alert", async () => {
+    const tickets = { 1005: ticket(1005), 1006: ticket(1006) };
+    const second = backport({
+      id: "b2",
+      identifier: "ENG-2001",
+      description: "- **Dependabot alerts:** #1006",
+      parent: { id: "issue-1006" },
+    });
+    stubLinear({ tickets, backports: [[backport(), second]] });
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+
+    expect(await reconcile([alert(), alert({ number: 1006 })])).toEqual({ ...newCounts(), held: 2 });
+    expect(warnings(log)).toEqual([]);
   });
 });
