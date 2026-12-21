@@ -1,6 +1,6 @@
+import { prisma as mockTx } from "@/lib/__mocks__/database";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { prisma } from "@formbricks/database";
-import { Prisma, Response } from "@formbricks/database/prisma";
+import { Response } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { TSurveyQuota } from "@formbricks/types/quota";
 import { TResponseData, TResponseVariables } from "@formbricks/types/responses";
@@ -22,15 +22,6 @@ vi.mock("@/lib/survey/service", () => ({
   getSurvey: vi.fn(),
 }));
 
-vi.mock("@formbricks/database", () => ({
-  prisma: {
-    $transaction: vi.fn(),
-    response: {
-      findUnique: vi.fn(),
-    },
-  },
-}));
-
 vi.mock("@formbricks/logger", () => ({
   logger: {
     error: vi.fn(),
@@ -45,17 +36,6 @@ vi.mock("./utils", () => ({
   evaluateQuotas: vi.fn(),
   handleQuotas: vi.fn(),
 }));
-
-type MockTx = {
-  responseQuotaLink: { findMany: ReturnType<typeof vi.fn> };
-  $executeRaw: ReturnType<typeof vi.fn>;
-  $transaction: ReturnType<typeof vi.fn>;
-  response: {
-    findUnique: ReturnType<typeof vi.fn>;
-  };
-};
-let mockTx: MockTx;
-const asTx = (tx: MockTx) => tx as unknown as Prisma.TransactionClient;
 
 describe("Quota Evaluation Service", () => {
   const mockSurveyId = "survey123";
@@ -194,17 +174,6 @@ describe("Quota Evaluation Service", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-
-    mockTx = {
-      responseQuotaLink: { findMany: vi.fn().mockResolvedValue([]) },
-      $executeRaw: vi.fn(),
-      $transaction: vi.fn(),
-      response: {
-        findUnique: vi.fn(),
-      },
-    };
-    vi.mocked(prisma.$transaction).mockImplementation(((cb: (tx: MockTx) => Promise<unknown>) =>
-      cb(mockTx)) as never);
   });
 
   afterEach(() => {
@@ -317,7 +286,7 @@ describe("Quota Evaluation Service", () => {
         responseId: mockResponseId,
         data: mockResponseData,
         responseFinished: true,
-        tx: asTx(mockTx),
+        tx: mockTx,
         quotaContext: null,
       };
 
@@ -337,7 +306,7 @@ describe("Quota Evaluation Service", () => {
         responseId: mockResponseId,
         data: mockResponseData,
         responseFinished: true,
-        tx: asTx(mockTx),
+        tx: mockTx,
         quotaContext: contextFor([continueSurveyQuota]),
       });
 
@@ -363,7 +332,7 @@ describe("Quota Evaluation Service", () => {
           responseId: mockResponseId,
           data: mockResponseData,
           responseFinished: true,
-          tx: asTx(mockTx),
+          tx: mockTx,
           quotaContext,
         });
 
@@ -392,7 +361,7 @@ describe("Quota Evaluation Service", () => {
         variables: mockVariablesData,
         language: "en",
         responseFinished: true,
-        tx: asTx(mockTx),
+        tx: mockTx,
         quotaContext: contextFor([continueSurveyQuota]),
       };
 
@@ -430,7 +399,7 @@ describe("Quota Evaluation Service", () => {
         variables: mockVariablesData,
         language: "en",
         responseFinished: true,
-        tx: asTx(mockTx),
+        tx: mockTx,
         quotaContext: contextFor([mockQuota]),
       };
 
@@ -477,7 +446,7 @@ describe("Quota Evaluation Service", () => {
         data: mockResponseData,
         variables: mockVariablesData,
         responseFinished: false,
-        tx: asTx(mockTx),
+        tx: mockTx,
         quotaContext: contextFor([mockPartialSubmissionQuota]),
       };
 
@@ -518,7 +487,7 @@ describe("Quota Evaluation Service", () => {
         variables: mockVariablesData,
         language: "en",
         responseFinished: true,
-        tx: asTx(mockTx),
+        tx: mockTx,
         quotaContext: contextFor([mockQuota]),
       };
 
@@ -539,7 +508,7 @@ describe("Quota Evaluation Service", () => {
         responseId: mockResponseId,
         data: mockResponseData,
         responseFinished: true,
-        tx: asTx(mockTx),
+        tx: mockTx,
         quotaContext: contextFor([mockQuota]),
       };
 
@@ -582,7 +551,7 @@ describe("Quota Evaluation Service", () => {
           ttc: { _total: 120_000 },
           meta: { country: "DE", userAgent: { browser: "Chrome" } },
         },
-        tx: asTx(mockTx),
+        tx: mockTx,
         quotaContext: contextFor([mockQuota]),
       };
 
@@ -622,7 +591,7 @@ describe("Quota Evaluation Service", () => {
         variables: mockVariablesData,
         language: "en",
         responseFinished: true,
-        tx: asTx(mockTx),
+        tx: mockTx,
         quotaContext: contextFor([mockQuota], surveyWithLanguages),
       };
 

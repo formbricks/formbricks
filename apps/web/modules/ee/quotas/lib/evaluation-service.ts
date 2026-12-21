@@ -7,7 +7,7 @@ import { TSurvey } from "@formbricks/types/surveys/types";
 import { toJsWorkspaceStateSurvey } from "@/lib/survey/client-utils";
 import { getSurvey } from "@/lib/survey/service";
 import { buildServerEmbeddedValues } from "@/lib/surveyLogic/utils";
-import { screenedInQuotaIds, updateQuotaCounters } from "./quota-counter";
+import { snapshotQuotaLinks, updateQuotaCounters } from "./quota-counter";
 import { getQuotas } from "./quotas";
 import { evaluateQuotas, handleQuotas } from "./utils";
 
@@ -100,9 +100,8 @@ const readQuotaEvaluationContext = async (
  * Loads what `evaluateResponseQuotas` screens against. Call it before opening the write transaction and
  * pass the result in as `quotaContext`.
  *
- * Never throws: a failed read skips quota evaluation for this response, exactly as the same read did
- * when it ran inside `evaluateResponseQuotas`, which swallows its errors so quotas can never fail an
- * ingest.
+ * A failed definition read skips screening. Counter maintenance still runs when completion
+ * changes, and a counter write failure rolls back the response transaction.
  *
  * A caller that already holds the full survey (`getSurvey`'s `TSurvey`, never a partial select) passes
  * it as `loadedSurvey`, so the write doesn't read the survey a second time: React `cache()` doesn't
@@ -207,20 +206,13 @@ export const evaluateResponseQuotas = async (input: QuotaEvaluationInput): Promi
     quotaContext,
   } = input;
 
-  if (!quotaContext) {
-    // A failed definition load skips screening, but completion still affects existing links.
-    if (wasFinished !== responseFinished) {
-      const before = await screenedInQuotaIds(tx, responseId);
-      if (before.length) await updateQuotaCounters(tx, responseId, before, wasFinished);
-    }
-    return { shouldEndSurvey: false };
-  }
+  if (!quotaContext && wasFinished === responseFinished) return { shouldEndSurvey: false };
 
   // Fail closed: definitions loaded for another survey would link this response to that survey's
   // quotas — possibly another tenant's — and hand its quota back to the respondent as `quotaFull`.
   if (
-    quotaContext.survey.id !== surveyId ||
-    quotaContext.quotas.some((quota) => quota.surveyId !== surveyId)
+    quotaContext &&
+    (quotaContext.survey.id !== surveyId || quotaContext.quotas.some((quota) => quota.surveyId !== surveyId))
   ) {
     logger.error(
       { surveyId, contextSurveyId: quotaContext.survey.id, responseId },
@@ -229,8 +221,9 @@ export const evaluateResponseQuotas = async (input: QuotaEvaluationInput): Promi
     return { shouldEndSurvey: false };
   }
 
-  const before = await screenedInQuotaIds(tx, responseId);
+  if (quotaContext) await snapshotQuotaLinks(tx, responseId);
   try {
+    if (!quotaContext) return { shouldEndSurvey: false };
     const result = screenWithContext(quotaContext, { data, variables, language, response });
 
     const quotaFull = await handleQuotas(
@@ -261,6 +254,6 @@ export const evaluateResponseQuotas = async (input: QuotaEvaluationInput): Promi
     logger.error({ error, responseId }, "Error evaluating quotas for response");
     return { shouldEndSurvey: false };
   } finally {
-    await updateQuotaCounters(tx, responseId, before, wasFinished);
+    await updateQuotaCounters(tx, responseId, wasFinished, quotaContext !== null);
   }
 };

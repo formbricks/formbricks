@@ -153,10 +153,11 @@ export const updateQuota = async (quota: TSurveyQuotaInput, id: string): Promise
     // Resolve matrix ids on the root client before opening the transaction.
     const logic = await withQuotaMatrixIds(quotaData.logic, { quotas: { some: { id } } });
     return await prisma.$transaction(async (tx) => {
-      // Take the same lock as the response writer before counting. A separate statement
-      // sees links committed while the lock was waiting, even when the edit started first.
+      // A rename writes the unique (surveyId, name) key. Take the stronger lock up front
+      // so we never upgrade behind a link insert holding KEY SHARE and waiting to count.
+      // A separate count statement sees links committed while the lock was waiting.
       const [stored] = await tx.$queryRaw<{ countPartialSubmissions: boolean }[]>`
-        SELECT "countPartialSubmissions" FROM "SurveyQuota" WHERE id = ${id} FOR NO KEY UPDATE
+        SELECT "countPartialSubmissions" FROM "SurveyQuota" WHERE id = ${id} FOR UPDATE
       `;
       const recount = stored && stored.countPartialSubmissions !== quotaData.countPartialSubmissions;
       const screenedInCount = recount

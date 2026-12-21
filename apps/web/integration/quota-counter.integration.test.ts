@@ -3,7 +3,7 @@ import { prisma } from "@formbricks/database";
 import { ZSurveyQuotaInput } from "@formbricks/types/quota";
 import { updateResponseWithQuotaEvaluation as edit } from "@/app/api/v1/management/responses/[responseId]/lib/response";
 import { createResponseWithQuotaEvaluation as submit } from "@/app/api/v1/management/responses/lib/response";
-import { startWhileLocked } from "@/integration/postgres-locks";
+import { startWhileLocked, waitForBlockOn } from "@/integration/postgres-locks";
 import { resetDb } from "@/integration/reset-db";
 import { seedEndingQuota, seedInviteSurvey } from "@/integration/survey-invite-fixture";
 import {
@@ -180,3 +180,47 @@ test("a submission waiting behind a toggle uses the committed setting for its de
   await edit(response.id, surveyId, { finished: true });
   await expectCounters(surveyId);
 }, 20_000);
+
+// A link insert takes KEY SHARE on its quota. Once the editor is waiting on that lock,
+// the submission still has to be able to take NO KEY UPDATE for its counter.
+test("renaming while toggling cannot deadlock a submission between its link and counter writes", async () => {
+  const { surveyId } = await seedInviteSurvey();
+  const [quota] = await getQuotas(surveyId);
+  const editInput = { ...ZSurveyQuotaInput.parse(quota), name: "Renamed", countPartialSubmissions: false };
+  let editing: ReturnType<typeof updateQuota> | undefined;
+  try {
+    await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "SurveyQuota" WHERE id = ${quota.id} FOR KEY SHARE`;
+      editing = updateQuota(editInput, quota.id);
+      void editing.catch(() => undefined);
+      await waitForBlockOn(tx);
+      await tx.$queryRaw`SELECT id FROM "SurveyQuota" WHERE id = ${quota.id} FOR NO KEY UPDATE NOWAIT`;
+    });
+  } finally {
+    await editing;
+  }
+  expect(await getQuotas(surveyId)).toMatchObject([{ name: "Renamed", countPartialSubmissions: false }]);
+}, 20_000);
+
+test("completion still counts an existing link if quota definitions could not load", async () => {
+  const { surveyId, workspaceId } = await seedInviteSurvey();
+  const [quota] = await getQuotas(surveyId);
+  const data = { segment: "premium" };
+  const response = await submit({ workspaceId, surveyId, data, finished: false });
+  await updateQuota({ ...ZSurveyQuotaInput.parse(quota), countPartialSubmissions: false }, quota.id);
+  await expectCounters(surveyId);
+  await prisma.$transaction(async (tx) => {
+    await tx.response.update({ where: { id: response.id }, data: { finished: true } });
+    await evaluateResponseQuotas({
+      tx,
+      quotaContext: null,
+      responseId: response.id,
+      surveyId,
+      data,
+      wasFinished: false,
+      responseFinished: true,
+    });
+  });
+  expect(await prisma.responseQuotaLink.count({ where: { responseId: response.id } })).toBe(1);
+  await expectCounters(surveyId);
+});

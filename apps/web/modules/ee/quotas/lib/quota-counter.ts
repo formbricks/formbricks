@@ -1,32 +1,38 @@
 import "server-only";
-import type { Prisma } from "@formbricks/database/prisma";
+import { Prisma } from "@formbricks/database/prisma";
 
-// The caller holds the response row through the write. Compare its actual links on either
-// side of screening, so duplicate inserts, retained screenedOut links and retries are no-ops.
-export const screenedInQuotaIds = async (tx: Prisma.TransactionClient, responseId: string) => {
-  const links = await tx.responseQuotaLink.findMany({
-    where: { responseId, status: "screenedIn" },
-    select: { quotaId: true },
-  });
-  return links.map(({ quotaId }) => quotaId);
+// Keep the before-image in Postgres. Each screening in a batch runs sequentially and
+// replaces it, and the transaction-local setting disappears at commit or rollback.
+// Only the boolean result crosses the wire, even for a response matching many quotas.
+export const snapshotQuotaLinks = async (tx: Prisma.TransactionClient, responseId: string) => {
+  await tx.$queryRaw`
+    SELECT set_config('formbricks.screened_in_quotas',
+      COALESCE(array_agg("quotaId")::text, '{}'), true) IS NOT NULL
+    FROM "ResponseQuotaLink" WHERE "responseId" = ${responseId} AND status = 'screenedIn'
+  `;
 };
 
 export const updateQuotaCounters = async (
   tx: Prisma.TransactionClient,
   responseId: string,
-  before: string[],
-  wasFinished: boolean
+  wasFinished: boolean,
+  screened: boolean
 ) => {
+  // Without definitions only completion changed. No snapshot was taken in this transaction.
+  const previous = screened
+    ? Prisma.sql`SELECT unnest(current_setting('formbricks.screened_in_quotas')::text[]) AS id`
+    : Prisma.sql`SELECT id FROM current_links`;
+
   // Lock in a stable order and use the setting on the locked row. A concurrent quota
   // edit either recounts after this commit or our delta uses its new setting. A counter
   // change isn't a quota edit, so leave updated_at alone.
   await tx.$executeRaw`
-    WITH previous AS (
-      SELECT unnest(${before}::text[]) AS id
-    ), current_links AS (
+    WITH current_links AS (
       SELECT l."quotaId" AS id, r.finished
       FROM "ResponseQuotaLink" l JOIN "Response" r ON r.id = l."responseId"
       WHERE l."responseId" = ${responseId} AND l.status = 'screenedIn'
+    ), previous AS (
+      ${previous}
     ), changes AS (
       SELECT q.id,
         (c.id IS NOT NULL AND (q."countPartialSubmissions" OR c.finished))::int -
