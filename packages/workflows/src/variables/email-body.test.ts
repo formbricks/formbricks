@@ -49,6 +49,14 @@ describe("renderWorkflowEmailBody", () => {
     );
   });
 
+  test("fills whole invite and response targets without nesting anchors", () => {
+    const responseLink = "https://example.com/response";
+    const body = `<a title="a &amp; b"href='${linkToken}'>Start</a><a/href="${token("response.responseLink")}">View</a>`;
+    expect(renderWorkflowEmailBody(body, context, { responseLink })).toBe(
+      `<a title="a &amp; b"href='${INVITE_LINK_HTML}'>Start</a><a/href="https&colon;//example.com/response">View</a>`
+    );
+  });
+
   test("a single-quoted or unquoted target is filled in too", () => {
     expect(renderWorkflowEmailBody(`<a class='x' href='${linkToken}'>Go</a>`, context)).toBe(
       `<a class='x' href='${INVITE_LINK_HTML}'>Go</a>`
@@ -281,6 +289,13 @@ describe("findWorkflowEmailLinkTargets", () => {
     const targets = findWorkflowEmailLinkTargets(html);
     expect(targets.map((target) => target.value)).toEqual([linkToken, "b"]);
     for (const target of targets) expect(html.slice(target.start, target.end)).toBe(target.value);
+  });
+
+  test("only the first href counts, even when another attribute contains href text", () => {
+    const html = `<a title='see href="text"' href="https://example.com/?a=1&amp;b=2" href="${token("payload.redirect")}">Go</a>`;
+    const targets = findWorkflowEmailLinkTargets(html);
+    expect(targets.map((target) => target.value)).toEqual(["https://example.com/?a=1&amp;b=2"]);
+    expect(html.slice(targets[0].start, targets[0].end)).toBe(targets[0].value);
   });
 
   test("an anchor without its closing bracket ends the scan", () => {

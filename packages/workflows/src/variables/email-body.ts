@@ -1,3 +1,4 @@
+import { Parser } from "htmlparser2";
 import type { TWorkflowRunContext } from "./context";
 import {
   type TPathToken,
@@ -40,33 +41,29 @@ export interface TWorkflowEmailLinkTarget {
   value: string;
 }
 
-const ANCHOR_START = /<a[\s/>]/gi;
-const HREF_ATTRIBUTE = /\shref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/i;
-
-/**
- * Every `<a>` tag's `href` value in an HTML body, in order. Index scans, so a long run of `<a` with no
- * `>` stays linear: a tag without its `>` ends the scan.
- */
+/** Read the same anchors as sanitize-html, keeping source offsets for rendering and preview. */
 export const findWorkflowEmailLinkTargets = (html: string): TWorkflowEmailLinkTarget[] => {
   const targets: TWorkflowEmailLinkTarget[] = [];
-  ANCHOR_START.lastIndex = 0;
-  for (let match = ANCHOR_START.exec(html); match; match = ANCHOR_START.exec(html)) {
-    const tagEnd = html.indexOf(">", match.index + 2);
-    if (tagEnd === -1) break;
-    // From the character after `<a`, so the attribute's leading whitespace is part of the tag text.
-    const tagStart = match.index + 2;
-    const tag = html.slice(tagStart, tagEnd);
-    const href = HREF_ATTRIBUTE.exec(tag);
-    if (href) {
-      // One of the three groups matched: double-quoted, single-quoted or unquoted.
-      const groups: readonly (string | undefined)[] = href;
-      const value = groups[1] ?? groups[2] ?? groups[3] ?? "";
-      const closingQuote = groups[3] === undefined ? 1 : 0;
-      const start = tagStart + href.index + href[0].length - value.length - closingQuote;
-      targets.push({ start, end: start + value.length, value });
-    }
-    ANCHOR_START.lastIndex = tagEnd + 1;
-  }
+  let href: TWorkflowEmailLinkTarget | undefined;
+  const parser = new Parser(
+    {
+      onattribute(name, value, quote) {
+        // The sanitizer keeps the first occurrence of a duplicate attribute.
+        if (name !== "href" || href) return;
+        // endIndex is just past the attribute, including its closing quote when present.
+        const end = parser.endIndex - (quote ? 1 : 0);
+        href = { start: end - value.length, end, value };
+      },
+      onopentag(name) {
+        // Wait for the complete opening tag so an unfinished anchor contributes no target.
+        if (name === "a" && href) targets.push(href);
+        href = undefined;
+      },
+    },
+    // Recall tokens are replaced in the original HTML, before the sanitizer decodes entities.
+    { decodeEntities: false }
+  );
+  parser.end(html);
   return targets;
 };
 

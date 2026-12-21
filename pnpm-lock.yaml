@@ -1920,6 +1920,9 @@ importers:
 
   packages/workflows:
     dependencies:
+      htmlparser2:
+        specifier: 12.0.0
+        version: 12.0.0
       zod:
         specifier: 'catalog:'
         version: 4.6.6
