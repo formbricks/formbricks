@@ -60,8 +60,8 @@ export const getRunCanvasBadges = (
 export type TRunGraphSource = "version" | "test_run" | "unknown";
 
 /**
- * Use the graph the run executed when available. Only "unknown" confirms an old Test run
- * without a saved draft. While the graph loads, its source is null.
+ * Use the graph the run executed when available. A null source means the graph hasn't loaded.
+ * Only "unknown" confirms that neither a version nor a saved Test run draft is available.
  */
 export const pickRunGraph = ({
   runDefinition,
