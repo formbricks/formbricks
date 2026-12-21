@@ -92,8 +92,8 @@ describe("validateCustomCss", () => {
   test("names the creative type for a creative's own CSS, and only then", async () => {
     const fetchMock = vi
       .fn()
-      .mockImplementation(async () =>
-        jsonResponse({ data: { valid: true, customCss: { light: "c", dark: null } } })
+      .mockImplementation(() =>
+        Promise.resolve(jsonResponse({ data: { valid: true, customCss: { light: "c", dark: null } } }))
       );
     vi.stubGlobal("fetch", fetchMock);
 
@@ -172,8 +172,10 @@ describe("workspace custom CSS resource", () => {
       vi.fn().mockResolvedValue(problemResponse(422, { details: { errors: [syntaxError] } }))
     );
 
-    const error = await updateWorkspaceCustomCss({ workspaceId: "ws_1", customCss: null }).catch((e) => e);
-    expect(error).toBeInstanceOf(CustomCssApiError);
+    const error = await updateWorkspaceCustomCss({ workspaceId: "ws_1", customCss: null }).catch(
+      (e: unknown) => e
+    );
+    if (!(error instanceof CustomCssApiError)) throw new Error("expected a CustomCssApiError");
     expect(error.cssErrors).toEqual([syntaxError]);
     expect(error.detail).toBe("Rejected");
   });
@@ -184,8 +186,10 @@ describe("workspace custom CSS resource", () => {
       vi.fn().mockResolvedValue(problemResponse(403, { code: "custom_css_plan_required" }))
     );
 
-    const error = await updateWorkspaceCustomCss({ workspaceId: "ws_1", customCss: null }).catch((e) => e);
-    expect(error).toBeInstanceOf(V3ApiError);
+    const error = await updateWorkspaceCustomCss({ workspaceId: "ws_1", customCss: null }).catch(
+      (e: unknown) => e
+    );
+    if (!(error instanceof V3ApiError)) throw new Error("expected a V3ApiError");
     expect(error).not.toBeInstanceOf(CustomCssApiError);
     expect(error.code).toBe("custom_css_plan_required");
   });

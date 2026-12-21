@@ -53,6 +53,7 @@ const refusePageWrite = (
     case "gone":
       return problemForbidden(context.requestId, undefined, context.instance);
   }
+  throw new Error("Unhandled page write refusal", { cause: result satisfies never });
 };
 
 /** `POST /api/v3/dashboards/{dashboardId}/pages` → 201 `{ data }`: a new page, last, open to all teams. */

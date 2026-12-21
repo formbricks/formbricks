@@ -28,7 +28,7 @@ export const PostHogGroupIdentify = ({
 
     if (posthog.__loaded) {
       applyGroups();
-      return;
+      return undefined;
     }
 
     // PostHogIdentify (in app layout) initialises posthog from a sibling

@@ -116,7 +116,7 @@ carry no stability promise and no spec entry; this list is their inventory. CI f
 | `/api/internal/retention-runs` | GET | session | dashboard | `/api/internal` | `app/api/internal/retention-runs/route.ts` |
 | `/api/internal/retention-runs/export` | GET | session | dashboard | `/api/internal` | `app/api/internal/retention-runs/export/route.ts` |
 | `/api/internal/segments` | POST | session | dashboard | `/api/internal` | `app/api/internal/segments/route.ts` |
-| `/api/internal/segments/{segmentId}` | PATCH, DELETE | session | dashboard | `/api/internal` | `app/api/internal/segments/[segmentId]/route.ts` |
+| `/api/internal/segments/{segmentId}` | GET, PATCH, DELETE | session | dashboard | `/api/internal` | `app/api/internal/segments/[segmentId]/route.ts` |
 | `/api/internal/segments/{segmentId}/copies` | POST | session | dashboard | `/api/internal` | `app/api/internal/segments/[segmentId]/copies/route.ts` |
 | `/api/internal/signups` | POST | none | dashboard | `/api/internal` | `app/api/internal/signups/route.ts` |
 | `/api/internal/survey-invite-opens` | POST | none | dashboard | `/api/internal` | `app/api/internal/survey-invite-opens/route.ts` |
@@ -145,7 +145,9 @@ carry no stability promise and no spec entry; this list is their inventory. CI f
 | `/api/internal/surveys/generate/stream` | POST | session | dashboard | `/api/internal` | `app/api/internal/surveys/generate/stream/route.ts` |
 | `/api/internal/surveys/import/stream` | POST | session | dashboard | `/api/internal` | `app/api/internal/surveys/import/stream/route.ts` |
 | `/api/internal/surveys/imports` | POST | session | dashboard | `/api/internal` | `app/api/internal/surveys/imports/route.ts` |
-| `/api/internal/tags` | POST | session | dashboard | `/api/internal` | `app/api/internal/tags/route.ts` |
+| `/api/internal/tags` | GET, POST | session | dashboard | `/api/internal` | `app/api/internal/tags/route.ts` |
+| `/api/internal/tags/{tagId}` | PATCH, DELETE | session | dashboard | `/api/internal` | `app/api/internal/tags/[tagId]/route.ts` |
+| `/api/internal/tags/{tagId}/merge` | POST | session | dashboard | `/api/internal` | `app/api/internal/tags/[tagId]/merge/route.ts` |
 | `/api/internal/taxonomy/drafts` | GET, POST | session | dashboard | `/api/internal` | `app/api/internal/taxonomy/drafts/route.ts` |
 | `/api/internal/taxonomy/drafts/{draftId}/apply` | POST | session | dashboard | `/api/internal` | `app/api/internal/taxonomy/drafts/[draftId]/apply/route.ts` |
 | `/api/internal/taxonomy/drafts/{draftId}/discard` | POST | session | dashboard | `/api/internal` | `app/api/internal/taxonomy/drafts/[draftId]/discard/route.ts` |

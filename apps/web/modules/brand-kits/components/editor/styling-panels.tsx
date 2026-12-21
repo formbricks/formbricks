@@ -1,36 +1,22 @@
 "use client";
 
-import { type TFunction } from "i18next";
 import { CodeIcon, ImageIcon, PaintBucketIcon, PaletteIcon, SparklesIcon, SquareIcon } from "lucide-react";
-import { type Dispatch, type ReactNode, type SetStateAction, useCallback, useEffect, useState } from "react";
-import type { UseFormReturn } from "react-hook-form";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { type UseFormReturn, useWatch } from "react-hook-form";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
-import type { TCustomCssStored } from "@formbricks/types/custom-css";
 import type { TStylingColorKey } from "@formbricks/types/dark-palette";
-import type { TSurvey, TSurveyStyling, TSurveyType } from "@formbricks/types/surveys/types";
-import type { TLogo, TWorkspaceStyling } from "@formbricks/types/workspace";
+import type { TSurveyStyling } from "@formbricks/types/surveys/types";
+import type { TWorkspaceStyling } from "@formbricks/types/workspace";
 import { cn } from "@/lib/cn";
 import { COLOR_DEFAULTS, STYLE_DEFAULTS, getSuggestedColors } from "@/lib/styling/constants";
-import type { TStylingAppearance } from "@/lib/styling/dark-mode";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
-import { CustomCssCard } from "@/modules/custom-css/components/custom-css-card";
-import { CustomCssPlanNotice } from "@/modules/custom-css/components/custom-css-plan-notice";
-import {
-  type TCustomCssDraft,
-  getCustomCssSource,
-  toCustomCssDraft,
-} from "@/modules/custom-css/components/lib/draft";
-import type { TCustomCssEditMode } from "@/modules/custom-css/components/lib/edit-mode";
-import type { TCustomCssValidationState } from "@/modules/custom-css/components/lib/validation";
-import { SurveyCustomCssCard } from "@/modules/custom-css/components/survey-custom-css-card";
-import type { TSurveyCustomCssEditorConfig } from "@/modules/custom-css/components/types";
 import { FormStylingSettings } from "@/modules/survey/editor/components/form-styling-settings";
-import type { TBackgroundImageUpload } from "@/modules/survey/editor/components/image-survey-bg";
 import { AlertDialog } from "@/modules/ui/components/alert-dialog";
 import { BackgroundStylingCard } from "@/modules/ui/components/background-styling-card";
 import { Button } from "@/modules/ui/components/button";
 import { CardStylingSettings } from "@/modules/ui/components/card-styling-settings";
+import { EditorPanel } from "@/modules/ui/components/editor-panel";
 import {
   DarkContrastWarnings,
   StylingAppearanceProvider,
@@ -38,7 +24,6 @@ import {
 } from "@/modules/ui/components/styling-appearance";
 import { ColorField, PageFontField } from "@/modules/ui/components/styling-fields";
 import { ColorFieldAttentionProvider } from "@/modules/ui/components/styling-fields/color-field-attention";
-import { uploadBrandKitImage } from "../../lib/api-client";
 import {
   type TContrastAdjustment,
   type TKitContrastWarning,
@@ -51,83 +36,24 @@ import {
   getBackgroundSummary,
   getCardSummary,
   getContrastFieldPanel,
-  getCustomCssSummary,
   getInheritedPanels,
 } from "../../lib/editor-panels";
-import type { TBrandKitLogoPlacement } from "../../types";
 import { KitContrastWarning } from "./kit-contrast-warning";
-import { KitImagesField, type KitImagesFieldProps } from "./kit-images-field";
-import { KitLogoField } from "./kit-logo-field";
-import { KitLogoPlacementField } from "./kit-logo-placement-field";
-import { StylePanel, Swatch } from "./style-panel";
-import { SurveyLogoField } from "./survey-logo-field";
+import { Swatch } from "./style-panel";
+import {
+  CustomCssPanelFields,
+  LogoPanelFields,
+  type StylingPanelsProps,
+  getCssSummary,
+} from "./styling-panel-fields";
 import { CONTRAST_SETTLE_MS, useContrastMessages } from "./use-contrast-messages";
+
+export type { StylingPanelsProps, TKitCustomCssEditor, TSurveyCustomCssEditor } from "./styling-panel-fields";
 
 type TStylingForm = UseFormReturn<TWorkspaceStyling | TSurveyStyling>;
 
 // How long a warning entry's focus request waits for its field to render (a panel opening).
 const FOCUS_REQUEST_MS = 1000;
-
-export interface TKitCustomCssEditor {
-  draft: TCustomCssDraft;
-  setDraft: (draft: TCustomCssDraft) => void;
-  validation: TCustomCssValidationState;
-  mode: TCustomCssEditMode;
-  hasSavedCss: boolean;
-}
-
-/** The survey's Custom CSS: its own layer, edited in the working copy of the survey, on top of the kit's. */
-export interface TSurveyCustomCssEditor {
-  config: TSurveyCustomCssEditorConfig;
-  localSurvey: TSurvey;
-  setLocalSurvey: Dispatch<SetStateAction<TSurvey>>;
-  savedCustomCss: TCustomCssStored | null;
-  validation: TCustomCssValidationState;
-  /** Where the inherited brand kit CSS is edited. */
-  appearanceHref: string;
-}
-
-interface TStylingPanelsBaseProps {
-  appearance: TStylingAppearance;
-  /** Without it there is no Light / Dark switch: a link survey only renders light. */
-  onAppearanceChange?: (appearance: TStylingAppearance) => void;
-  /** Which survey type the card arrangement edits; in the survey editor also which panels apply. */
-  surveyType: TSurveyType;
-  openPanels: ReadonlySet<TStylePanelId>;
-  setPanelOpen: (id: TStylePanelId, open: boolean) => void;
-  /** The workspace uploads and Unsplash picks go to. */
-  uploadWorkspaceId: string;
-  colors: string[];
-  isUnsplashConfigured: boolean;
-  isStorageConfigured: boolean;
-}
-
-interface TKitModeProps extends TStylingPanelsBaseProps {
-  mode: "kit";
-  form: UseFormReturn<TWorkspaceStyling>;
-  logo: TLogo | null;
-  onLogoChange: Dispatch<SetStateAction<TLogo | null>>;
-  logoPlacement: TBrandKitLogoPlacement;
-  onLogoPlacementChange: (placement: TBrandKitLogoPlacement) => void;
-  customCss: TKitCustomCssEditor;
-  /** Where an uploaded background goes: the kit's own uploads (`brandKitBackgroundUpload`). */
-  backgroundUpload: TBackgroundImageUpload;
-  /** The favicon and link preview image (ENG-7667). */
-  kitImages: KitImagesFieldProps;
-}
-
-interface TSurveyModeProps extends TStylingPanelsBaseProps {
-  mode: "survey";
-  form: UseFormReturn<TSurveyStyling>;
-  /** The survey's brand kit, whose values the panels start from ("From <kit>" while unchanged). */
-  kitName: string;
-  kitStyling: Partial<TWorkspaceStyling> | null;
-  /** What an app survey renders in while its own styling has no Page font yet: the kit's. */
-  pageFontFallback: boolean;
-  customCss: TSurveyCustomCssEditor;
-}
-
-export type StylingPanelsProps = TKitModeProps | TSurveyModeProps;
 
 /**
  * The styling panels shared by the brand kit editor's Style tab and the survey editor's Styling tab with
@@ -156,7 +82,9 @@ export const StylingPanels = (props: Readonly<StylingPanelsProps>) => {
   const { t } = useTranslation();
   const [confirmSuggestColorsOpen, setConfirmSuggestColorsOpen] = useState(false);
   const form = props.form as unknown as TStylingForm;
-  const styling = form.watch();
+  // useWatch, not watch(): the React Compiler caches a watch() call on a form passed in as a prop.
+  // useWatch types its whole-form value as deep-partial; it holds the form's full values, as watch() did.
+  const styling = useWatch({ control: form.control }) as TWorkspaceStyling | TSurveyStyling;
   const card = getCardSummary(styling as TWorkspaceStyling);
   const background = getBackgroundSummary(styling as TWorkspaceStyling);
   const isKit = props.mode === "kit";
@@ -249,27 +177,49 @@ export const StylingPanels = (props: Readonly<StylingPanelsProps>) => {
           {t("workspace.settings.brand_kits.editor.contrast_issues", { count: contrastWarnings.length })}
         </span>
       );
-    return inheritedPanels?.has("colorsAndText") ? fromKit : undefined;
+    if (inheritedPanels?.has("colorsAndText")) return fromKit;
+    // Never empty: the colors a survey is mostly drawn in.
+    return (
+      <>
+        <Swatch color={styling.brandColor?.light ?? COLOR_DEFAULTS.brandColor} />
+        <Swatch color={styling.elementHeadlineColor?.light ?? COLOR_DEFAULTS.elementHeadlineColor} />
+        <Swatch color={styling.inputBgColor?.light ?? COLOR_DEFAULTS.inputBgColor} />
+      </>
+    );
+  };
+
+  // Never empty: whether there is a logo, and in a survey whether it is hidden or the survey's own.
+  const getLogoSummary = (): ReactNode => {
+    if (props.mode === "kit")
+      return props.logo?.url
+        ? t("workspace.settings.brand_kits.editor.summary_logo_set")
+        : t("workspace.settings.brand_kits.editor.summary_no_logo");
+    if (styling.isLogoHidden) return t("workspace.settings.brand_kits.editor.summary_logo_hidden");
+    return summaryOf(
+      "logoAndImages",
+      styling.logo?.url ? t("workspace.settings.brand_kits.editor.summary_own_logo") : fromKit
+    );
   };
 
   return (
     <ColorFieldAttentionProvider messages={fieldMessages} focusKey={focusKey} onFocused={clearFocusKey}>
       {showLogoAndBackground && (
-        <StylePanel
+        <EditorPanel
           title={t("workspace.settings.brand_kits.editor.logo_and_images")}
           icon={ImageIcon}
-          summary={summaryOf("logoAndImages", undefined)}
+          summary={getLogoSummary()}
           {...panel("logoAndImages")}>
           <div className="space-y-4">
             <LogoPanelFields {...props} />
           </div>
-        </StylePanel>
+        </EditorPanel>
       )}
 
-      <StylePanel
+      <EditorPanel
         title={t("workspace.settings.brand_kits.editor.colors_and_text")}
         icon={PaletteIcon}
         summary={getColorsSummary()}
+        attention={contrastWarnings.length > 0 ? "warning" : undefined}
         {...panel("colorsAndText")}>
         <KitContrastWarning
           warnings={contrastWarnings}
@@ -319,9 +269,9 @@ export const StylingPanels = (props: Readonly<StylingPanelsProps>) => {
             />
           )}
         </StylingAppearanceProvider>
-      </StylePanel>
+      </EditorPanel>
 
-      <StylePanel
+      <EditorPanel
         title={t("workspace.settings.brand_kits.editor.card")}
         icon={SquareIcon}
         summary={summaryOf(
@@ -344,10 +294,10 @@ export const StylingPanels = (props: Readonly<StylingPanelsProps>) => {
             form={form}
           />
         </StylingAppearanceProvider>
-      </StylePanel>
+      </EditorPanel>
 
       {showLogoAndBackground && (
-        <StylePanel
+        <EditorPanel
           title={t("workspace.settings.brand_kits.editor.background")}
           icon={PaintBucketIcon}
           summary={summaryOf(
@@ -376,16 +326,16 @@ export const StylingPanels = (props: Readonly<StylingPanelsProps>) => {
               imageUpload={props.mode === "kit" ? props.backgroundUpload : undefined}
             />
           )}
-        </StylePanel>
+        </EditorPanel>
       )}
 
-      <StylePanel
+      <EditorPanel
         title={t("workspace.settings.brand_kits.editor.custom_css")}
         icon={CodeIcon}
         summary={getCssSummary(props, t, fromKit)}
         {...panel("customCss")}>
         <CustomCssPanelFields {...props} />
-      </StylePanel>
+      </EditorPanel>
 
       <AlertDialog
         open={confirmSuggestColorsOpen}
@@ -398,78 +348,5 @@ export const StylingPanels = (props: Readonly<StylingPanelsProps>) => {
         onDecline={() => setConfirmSuggestColorsOpen(false)}
       />
     </ColorFieldAttentionProvider>
-  );
-};
-
-/** What a folded Custom CSS says: the appearances with CSS of their own, else whether the kit's applies. */
-const getCssSummary = (props: Readonly<StylingPanelsProps>, t: TFunction, fromKit: string | undefined) => {
-  const draft =
-    props.mode === "kit"
-      ? props.customCss.draft
-      : toCustomCssDraft(getCustomCssSource(props.customCss.localSurvey.customCss));
-  const appearances = getCustomCssSummary(draft);
-  if (appearances.length > 0)
-    return appearances
-      .map((which) =>
-        which === "light" ? t("workspace.look.appearance_light") : t("workspace.look.appearance_dark")
-      )
-      .join(", ");
-  const inherited = props.mode === "survey" ? props.customCss.config.workspace.source : null;
-  return inherited?.light || inherited?.dark ? fromKit : t("workspace.settings.brand_kits.editor.css_none");
-};
-
-/** Logo and images: the kit's logo, placement, favicon and link preview image, or the survey's own logo. */
-const LogoPanelFields = (props: Readonly<StylingPanelsProps>) => {
-  if (props.mode === "survey")
-    return (
-      <SurveyLogoField
-        form={props.form}
-        workspaceId={props.uploadWorkspaceId}
-        isStorageConfigured={props.isStorageConfigured}
-      />
-    );
-  return (
-    <>
-      <KitLogoField
-        logo={props.logo}
-        onChange={props.onLogoChange}
-        uploadFile={(file) => uploadBrandKitImage(file, props.kitImages.uploadTarget)}
-        isStorageConfigured={props.isStorageConfigured}
-        onUploadingChange={(isUploading) => props.kitImages.onUploadingChange?.("logo", isUploading)}
-      />
-      <KitLogoPlacementField value={props.logoPlacement} onChange={props.onLogoPlacementChange} />
-      <KitImagesField {...props.kitImages} />
-    </>
-  );
-};
-
-/** Custom CSS: the kit's, or the survey's layer on top of the kit's (shown read-only above it). */
-const CustomCssPanelFields = (props: Readonly<StylingPanelsProps>) => {
-  if (props.mode === "survey")
-    return <SurveyCustomCssCard {...props.customCss} appearance={props.appearance} />;
-  const { customCss } = props;
-  return (
-    <CustomCssCard
-      scope="workspace"
-      appearance={props.appearance}
-      draft={customCss.draft}
-      onDraftChange={customCss.setDraft}
-      validation={customCss.validation}
-      mode={customCss.mode}
-      notice={
-        customCss.mode === "clear-only" && customCss.hasSavedCss ? (
-          <CustomCssPlanNotice hasSavedCss />
-        ) : undefined
-      }
-      lockedContent={
-        customCss.mode === "clear-only" && !customCss.hasSavedCss ? (
-          <CustomCssPlanNotice hasSavedCss={false} />
-        ) : undefined
-      }
-      open
-      setOpen={() => {}}
-      embedded
-      isSettingsPage
-    />
   );
 };

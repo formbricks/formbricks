@@ -244,6 +244,13 @@ describe("@formbricks/cache cacheKeys", () => {
           "fb:hub:workspace-1:enrichment_status"
         );
       });
+
+      test("should create directory topic labels key", () => {
+        expect(createCacheKey.hub.directoryTopicLabels("clfd1")).toBe("fb:hub:clfd1:directory_topic_labels");
+        expect(() => createCacheKey.hub.directoryTopicLabels("")).toThrow(
+          "Invalid Cache key: Parts cannot be empty"
+        );
+      });
     });
 
     describe("posthog namespace", () => {
@@ -276,6 +283,14 @@ describe("@formbricks/cache cacheKeys", () => {
       test("scopes an idempotency key to the user who sent it", () => {
         expect(createCacheKey.surveyImport.idempotency("user-1", "abc123")).toBe(
           "fb:survey_import:user-1:idempotency:abc123"
+        );
+      });
+    });
+
+    describe("feedback source namespace", () => {
+      test("keys a historical import's progress by its job id", () => {
+        expect(createCacheKey.feedbackSource.importProgress("job-1")).toBe(
+          "fb:feedback_source_import:job-1:progress"
         );
       });
     });

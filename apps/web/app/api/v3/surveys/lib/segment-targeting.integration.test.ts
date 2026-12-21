@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
+import type { TBaseFilter } from "@formbricks/types/segment";
 import type { TV3Authentication } from "@/app/api/v3/lib/types";
 import { deleteV3Segment } from "@/app/api/v3/segments/lib/segment-operations";
 import { synchronizeAuthzedIntegrationFixture } from "@/integration/authzed";
@@ -28,7 +29,7 @@ import { createV3SurveyResponseFromRawInput, getV3Survey, patchV3SurveyResponse 
 const entitlement = vi.hoisted(() => ({ contacts: true }));
 vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/license-check/lib/utils")>()),
-  getIsContactsEnabled: vi.fn(async () => entitlement.contacts),
+  getIsContactsEnabled: vi.fn(() => Promise.resolve(entitlement.contacts)),
 }));
 
 const instance = "/api/v3/surveys";
@@ -66,7 +67,7 @@ const planIsPro = {
     qualifier: { operator: "equals" },
     value: "pro",
   },
-};
+} satisfies TBaseFilter;
 
 const block = {
   id: "blockmain",
@@ -328,7 +329,7 @@ describe("PATCH targeting.segmentId (ENG-7746)", () => {
       target(surveyId, { filters: [planIsPro] }),
       target(surveyId, { filters: [] }),
     ]);
-    const statuses = responses.map(({ status }) => status).sort();
+    const statuses = responses.map(({ status }) => status).sort((a, b) => a - b);
     expect([
       [200, 409],
       [200, 200],
@@ -349,7 +350,7 @@ describe("PATCH targeting.segmentId (ENG-7746)", () => {
       target(surveyId, { segmentId: ids.segmentS }),
       target(surveyId, { segmentId: other.id }),
     ]);
-    const statuses = responses.map(({ status }) => status).sort();
+    const statuses = responses.map(({ status }) => status).sort((a, b) => a - b);
     // Whichever loses the compare-and-set on segmentId gets a 409; if they serialize, both win in turn.
     expect([
       [200, 409],

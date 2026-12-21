@@ -1,6 +1,6 @@
 import { cache as reactCache } from "react";
 import { prisma } from "@formbricks/database";
-import { whereAttributeKey } from "@/modules/ee/contacts/lib/attribute-key-scope";
+import { whereAttributeKey } from "@/lib/contacts/attribute-key-scope";
 import { whereContactsOfWorkspace } from "@/modules/ee/contacts/lib/contact-directory";
 
 export const getContactByUserIdWithAttributes = reactCache(async (workspaceId: string, userId: string) => {

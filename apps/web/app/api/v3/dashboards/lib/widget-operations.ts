@@ -1,4 +1,5 @@
 import "server-only";
+import { isPrismaKnownRequestError, isUniqueConstraintError } from "@formbricks/database/errors";
 import { PrismaErrorType } from "@formbricks/database/types/error";
 import { logger } from "@formbricks/logger";
 import type { TWidgetLayout } from "@formbricks/types/analysis";
@@ -13,7 +14,6 @@ import {
   successResponse,
 } from "@/app/api/v3/lib/response";
 import type { TV3AuditLog } from "@/app/api/v3/lib/types";
-import { isPrismaKnownRequestError, isUniqueConstraintError } from "@/lib/utils/prisma-error";
 import {
   getDefaultBlockLayout,
   parseWidgetContent,
@@ -92,6 +92,7 @@ const refuseWidgetWrite = (
     case "gone":
       return problemForbidden(context.requestId, undefined, context.instance);
   }
+  throw new Error("Unhandled widget write refusal", { cause: result satisfies never });
 };
 
 /**

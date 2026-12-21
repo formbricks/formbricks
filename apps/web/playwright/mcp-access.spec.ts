@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
+import { clickUntil } from "./utils/click-until";
 import {
   MCP_CLIENT_REDIRECT_URI,
   callMcpTool,
@@ -85,18 +86,24 @@ test.describe("MCP access", () => {
       await page.goto(url);
       await expect(page).toHaveURL(/\/account\/authorize/);
 
-      await page
-        .getByRole("radiogroup", { name: "Organization & workspace access" })
-        .getByText("Only selected workspaces", { exact: true })
-        .click();
-      await page.getByPlaceholder("Pick workspaces").click();
+      // A native radio can check before hydration. The preset changing Surveys proves the form is interactive.
+      const surveysRead = page
+        .getByRole("radiogroup", { name: "Access level for Surveys" })
+        .getByRole("radio", { name: "Read" });
+      await expect(surveysRead).not.toBeChecked();
+      await clickUntil(
+        page.getByRole("button", { name: "Read-only" }),
+        () => surveysRead.isChecked(),
+        () => expect(surveysRead).toBeChecked()
+      );
+
+      const access = page.getByRole("radiogroup", { name: "Organization & workspace access" });
+      await access.getByText("Only selected workspaces", { exact: true }).click();
+      await expect(access.getByRole("radio", { name: "Only selected workspaces" })).toBeChecked();
+      const picker = page.getByPlaceholder("Pick workspaces");
+      await expect(picker).toBeVisible();
+      await picker.click();
       await page.getByRole("option", { name: pickedName }).click();
-      await page.getByRole("button", { name: "Read-only" }).click();
-      await expect(
-        page
-          .getByRole("radiogroup", { name: "Access level for Surveys" })
-          .getByRole("radio", { name: "Read" })
-      ).toBeChecked();
 
       const redirect = page.waitForRequest((sent) => sent.url().startsWith(MCP_CLIENT_REDIRECT_URI));
       await page.getByRole("button", { name: "Allow access" }).click();
@@ -153,7 +160,7 @@ test.describe("MCP access", () => {
           .getByRole("radiogroup", { name: "Access level for Surveys" })
           .getByRole("radio", { name: "Write" })
       ).toBeChecked();
-      await dialog.getByRole("button", { name: "Save changes" }).click();
+      await dialog.getByRole("button", { name: "Save", exact: true }).click();
       await expect(dialog).toBeHidden();
       await expect(row.getByText("Surveys · Write")).toBeVisible();
     });

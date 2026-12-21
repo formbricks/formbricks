@@ -63,8 +63,10 @@ export const PageUrlSelector = ({ form, isReadOnly }: PageUrlSelectorProps) => {
   const [testUrl, setTestUrl] = useState("");
   const [isMatch, setIsMatch] = useState<boolean | null>(null);
   const { t } = useTranslation();
-  const urlFilters = form.watch("noCodeConfig.urlFilters");
-  const urlFiltersConnector = form.watch("noCodeConfig.urlFiltersConnector") ?? "or";
+  // useWatch, not watch(): the React Compiler caches a watch() call on a form passed in as a prop.
+  const urlFilters = useWatch({ control: form.control, name: "noCodeConfig.urlFilters" });
+  const urlFiltersConnector =
+    useWatch({ control: form.control, name: "noCodeConfig.urlFiltersConnector" }) ?? "or";
   const filterType = urlFilters?.length ? "specific" : "all";
 
   const setFilterType = (value: string) => {
@@ -123,7 +125,7 @@ export const PageUrlSelector = ({ form, isReadOnly }: PageUrlSelectorProps) => {
           render={() => (
             <div>
               <Label className="font-semibold">{t("workspace.actions.page_filter")}</Label>
-              <p className="text-sm font-normal text-slate-500">
+              <p className="text-xs font-normal text-slate-500">
                 {t("workspace.actions.limit_the_pages_on_which_this_action_gets_captured")}
               </p>
               <TabToggle
@@ -161,7 +163,7 @@ export const PageUrlSelector = ({ form, isReadOnly }: PageUrlSelectorProps) => {
           </Button>
           <div className="mt-4">
             <Label className="font-semibold">{t("workspace.actions.test_your_url")}</Label>
-            <p className="text-sm font-normal text-slate-500">
+            <p className="text-xs font-normal text-slate-500">
               {t("workspace.actions.enter_a_url_to_see_if_a_user_visiting_it_would_be_tracked")}
             </p>
             <div className="rounded-sm">

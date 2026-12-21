@@ -6,7 +6,7 @@ import { convertResponseValue, getElementResponseMapping, processResponseData } 
 
 // Mock the recall and i18n utils
 vi.mock("@/lib/utils/recall", () => ({
-  parseRecallInfo: vi.fn((text) => text),
+  parseRecallInfo: vi.fn((text: string) => text),
 }));
 
 vi.mock("./i18n/utils", () => ({

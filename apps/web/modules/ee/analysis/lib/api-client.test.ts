@@ -28,6 +28,11 @@ import {
   updateChart,
 } from "./api-client";
 
+const parseBody = ([, init]: Parameters<typeof fetch>): unknown => {
+  if (typeof init?.body !== "string") throw new Error("Expected a JSON request body");
+  return JSON.parse(init.body);
+};
+
 const resource = {
   id: "clch000000000000000000001",
   workspaceId: "clws000000000000000000001",
@@ -128,7 +133,7 @@ describe("analysis api client", () => {
       content: null,
     };
     const fetchMock = vi
-      .fn()
+      .fn<typeof fetch>()
       .mockResolvedValueOnce(
         Response.json(
           { status: 422, title: "Unprocessable", detail: "Overlaps", code: "unprocessable_content" },
@@ -140,7 +145,7 @@ describe("analysis api client", () => {
 
     const restored = await restoreDashboardWidget("cldash0000000000000000001", widget);
     expect(restored.layout).toEqual({ x: 4, y: 0, w: 4, h: 4 });
-    const bodies = fetchMock.mock.calls.map(([, init]) => JSON.parse((init as RequestInit).body as string));
+    const bodies = fetchMock.mock.calls.map(parseBody);
     // Back on the page it was removed from.
     expect(bodies).toEqual([
       { chartId: resource.id, pageId: widget.pageId, layout: widget.layout },
@@ -208,8 +213,10 @@ describe("analysis api client requests", () => {
 
   /** A fetch that answers `{ data }` for every call; a fresh Response each time, since a body reads once. */
   const stubFetch = (data: unknown = resource, init?: ResponseInit) => {
-    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) =>
-      init?.status && init.status >= 400 ? Response.json(data, init) : Response.json({ data }, init)
+    const fetchMock = vi.fn((_url: string, _init?: RequestInit) =>
+      Promise.resolve(
+        init?.status && init.status >= 400 ? Response.json(data, init) : Response.json({ data }, init)
+      )
     );
     vi.stubGlobal("fetch", fetchMock);
     return fetchMock;
@@ -233,8 +240,8 @@ describe("analysis api client requests", () => {
   });
 
   test("passes the list's cursor and filters through and keeps the caller's signal", async () => {
-    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) =>
-      Response.json({ data: [], meta: { limit: 10, nextCursor: "c2" } })
+    const fetchMock = vi.fn((_url: string, _init?: RequestInit) =>
+      Promise.resolve(Response.json({ data: [], meta: { limit: 10, nextCursor: "c2" } }))
     );
     vi.stubGlobal("fetch", fetchMock);
     const controller = new AbortController();
@@ -364,7 +371,7 @@ describe("analysis api client requests", () => {
       updatedAt: "2026-01-02T00:00:00.000Z",
     };
     const fetchMock = vi
-      .fn()
+      .fn<typeof fetch>()
       .mockResolvedValueOnce(Response.json({ data: [item], meta: { limit: 5, nextCursor: null } }))
       .mockResolvedValueOnce(Response.json({ data: [], meta: { limit: 5, nextCursor: null } }))
       .mockResolvedValueOnce(
@@ -471,7 +478,9 @@ describe("analysis api client requests", () => {
   });
 
   test("deletes dashboards, widgets and charts by encoded path, and throws the problem on failure", async () => {
-    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => new Response(null, { status: 204 }));
+    const fetchMock = vi.fn((_url: string, _init?: RequestInit) =>
+      Promise.resolve(new Response(null, { status: 204 }))
+    );
     vi.stubGlobal("fetch", fetchMock);
 
     await deleteDashboard(SPECIAL_ID);
@@ -505,7 +514,7 @@ describe("analysis api client requests", () => {
   test("duplicates a chart on its own, or onto a dashboard falling back to the first open slot", async () => {
     const layout = { x: 0, y: 0, w: 4, h: 4 };
     const fetchMock = vi
-      .fn()
+      .fn<typeof fetch>()
       .mockResolvedValueOnce(Response.json({ data: resource }))
       .mockResolvedValueOnce(
         Response.json({ status: 422, detail: "Overlaps", code: "unprocessable_content" }, { status: 422 })
@@ -520,7 +529,7 @@ describe("analysis api client requests", () => {
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(
       Array(3).fill(`/api/v3/charts/${ENCODED_ID}/duplicate`)
     );
-    expect(fetchMock.mock.calls.map(([, init]) => JSON.parse((init as RequestInit).body as string))).toEqual([
+    expect(fetchMock.mock.calls.map(parseBody)).toEqual([
       {},
       { dashboardId: "d", layout },
       { dashboardId: "d" },

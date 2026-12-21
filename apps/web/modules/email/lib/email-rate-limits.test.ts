@@ -16,26 +16,22 @@ const mocks = vi.hoisted(() => {
   // would overflow) and settle (hand unused units back).
   const store = new Map<string, number>();
   const redis = {
-    evalSha: vi.fn(async () => {
-      throw new Error("NOSCRIPT No matching script");
-    }),
-    eval: vi.fn(
-      async (script: string, { keys, arguments: args }: { keys: string[]; arguments: string[] }) => {
-        const [key] = keys;
-        const current = store.get(key) ?? 0;
-        if (script.includes("DECRBY")) {
-          const released = Math.min(current, Number(args[0]));
-          const updated = current - released;
-          if (updated === 0) store.delete(key);
-          else store.set(key, updated);
-          return [updated, released];
-        }
-        const next = current + Number(args[2]);
-        if (next > Number(args[0])) return [next, 0];
-        store.set(key, next);
-        return [next, 1];
+    evalSha: vi.fn(() => Promise.reject(new Error("NOSCRIPT No matching script"))),
+    eval: vi.fn((script: string, { keys, arguments: args }: { keys: string[]; arguments: string[] }) => {
+      const [key] = keys;
+      const current = store.get(key) ?? 0;
+      if (script.includes("DECRBY")) {
+        const released = Math.min(current, Number(args[0]));
+        const updated = current - released;
+        if (updated === 0) store.delete(key);
+        else store.set(key, updated);
+        return Promise.resolve([updated, released]);
       }
-    ),
+      const next = current + Number(args[2]);
+      if (next > Number(args[0])) return Promise.resolve([next, 0]);
+      store.set(key, next);
+      return Promise.resolve([next, 1]);
+    }),
   };
   return {
     store,
@@ -53,7 +49,7 @@ const mocks = vi.hoisted(() => {
 vi.mock("@/lib/constants", () => mocks.constants);
 vi.mock("@/lib/cache", () => ({
   cache: {
-    getRedisClient: vi.fn(async () => (mocks.redisAvailable ? mocks.redis : null)),
+    getRedisClient: vi.fn(() => Promise.resolve(mocks.redisAvailable ? mocks.redis : null)),
     runRedisOperation: vi.fn((operation: (client: typeof mocks.redis) => Promise<unknown>) =>
       operation(mocks.redis)
     ),
@@ -99,7 +95,7 @@ describe("emailRateLimits", () => {
     }
     const otherNamespaces = new Set(
       Object.values(rateLimitConfigs).flatMap((group) =>
-        Object.values(group).map((config) => config.namespace)
+        Object.values<{ namespace: string }>(group).map((config) => config.namespace)
       )
     );
 

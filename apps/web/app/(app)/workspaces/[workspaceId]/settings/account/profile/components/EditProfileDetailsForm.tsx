@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ChevronDownIcon } from "lucide-react";
 import { useState } from "react";
-import { FormProvider, SubmitHandler, useForm } from "react-hook-form";
+import { FormProvider, SubmitHandler, useForm, useWatch } from "react-hook-form";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
@@ -56,6 +56,9 @@ export const EditProfileDetailsForm = ({
   });
 
   const { isSubmitting, isDirty } = form.formState;
+  // Read through useWatch, not getValues(): the React Compiler caches a getValues() call made during render,
+  // which left the confirmation modal showing the old address as the new one.
+  const enteredEmail = useWatch({ control: form.control, name: "email" });
 
   const [isResettingPassword, setIsResettingPassword] = useState(false);
   const [showModal, setShowModal] = useState(false);
@@ -248,7 +251,7 @@ export const EditProfileDetailsForm = ({
           {isPasswordResetEnabled && (
             <div className="mt-4 space-y-2">
               <Label htmlFor="reset-password">{t("auth.forgot-password.reset_password")}</Label>
-              <p className="mt-1 text-sm text-slate-500">
+              <p className="mt-1 text-xs text-slate-500">
                 {t("auth.forgot-password.reset_password_description")}
               </p>
               <div className="flex items-center justify-between gap-2">
@@ -267,11 +270,12 @@ export const EditProfileDetailsForm = ({
 
           <Button
             type="submit"
+            variant="secondary"
             className="mt-4"
             size="sm"
             loading={isSubmitting}
             disabled={isSubmitting || !isDirty}>
-            {t("common.update")}
+            {t("common.save")}
           </Button>
         </form>
       </FormProvider>
@@ -280,7 +284,7 @@ export const EditProfileDetailsForm = ({
         open={showModal}
         setOpen={setShowModal}
         oldEmail={user.email}
-        newEmail={form.getValues("email") || user.email}
+        newEmail={enteredEmail || user.email}
         onConfirm={handleConfirmPassword}
       />
     </>

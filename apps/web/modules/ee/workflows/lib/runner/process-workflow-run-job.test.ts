@@ -2,10 +2,18 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { Prisma } from "@formbricks/database/prisma";
 import type { TWorkflowRunJobData } from "@formbricks/jobs";
 import { TooManyRequestsError } from "@formbricks/types/errors";
+import type { TWorkflowRunData, TWorkflowRunStatus } from "@formbricks/workflows";
 import type { WorkflowHttpCallResult } from "../http-request/send-http-request";
 import { createWorkflowHttpRequestDeliveryJobHandler } from "./deliver-http-request-job";
 import type { WorkflowRunEffects } from "./effects";
 import { createWorkflowRunJobHandler, processWorkflowRunJob } from "./process-workflow-run-job";
+
+type TRunWrite = {
+  status?: TWorkflowRunStatus;
+  data?: TWorkflowRunData;
+  finishedAt?: Date;
+  error?: string;
+};
 
 const {
   mockSendEmail,
@@ -27,7 +35,11 @@ const {
   mockAdmitWorkflowRun,
   mockAdmitHttpRequestDelivery,
   mockCheckBeforeWorkflowStep,
+  mockRecordWorkflowRunFinished,
+  mockRecordWorkflowStepFailure,
 } = vi.hoisted(() => ({
+  mockRecordWorkflowRunFinished: vi.fn(),
+  mockRecordWorkflowStepFailure: vi.fn(),
   mockAdmitWorkflowRun: vi.fn(),
   mockAdmitHttpRequestDelivery: vi.fn(),
   mockCheckBeforeWorkflowStep: vi.fn(),
@@ -37,7 +49,7 @@ const {
   mockLoggerInfo: vi.fn(),
   mockLoggerWarn: vi.fn(),
   mockWorkflowRunFindFirst: vi.fn(),
-  mockWorkflowRunUpdateMany: vi.fn(),
+  mockWorkflowRunUpdateMany: vi.fn<(args: { data: TRunWrite }) => Promise<{ count: number }>>(),
   mockWorkflowRunLogCreate: vi.fn(),
   mockWorkflowRunLogUpdate: vi.fn(),
   mockWorkflowRunLogUpdateMany: vi.fn(),
@@ -54,6 +66,12 @@ const {
 vi.mock("./run-admission", () => ({
   admitWorkflowRun: mockAdmitWorkflowRun,
   admitHttpRequestDelivery: mockAdmitHttpRequestDelivery,
+}));
+// The attributes each metric records are proven in run-metrics.test.ts; here, which run is counted.
+vi.mock("./run-metrics", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./run-metrics")>()),
+  recordWorkflowRunFinished: mockRecordWorkflowRunFinished,
+  recordWorkflowStepFailure: mockRecordWorkflowStepFailure,
 }));
 vi.mock("./run-step-gate", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./run-step-gate")>()),
@@ -101,6 +119,13 @@ vi.mock("@formbricks/jobs", () => ({
   putJobBackFirst: () => ({ putBack: "front" }),
   putJobBackLater: (delayMs: number) => ({ putBack: "later", delayMs }),
 }));
+const writtenStatuses = () => mockWorkflowRunUpdateMany.mock.calls.map(([args]) => args.data.status);
+const lastRunWrite = () => {
+  const [write] = mockWorkflowRunUpdateMany.mock.lastCall ?? [];
+  if (!write) throw new Error("Expected a workflow run update");
+  return write;
+};
+
 vi.mock("@formbricks/database", () => ({
   prisma: {
     workflowRun: {
@@ -428,9 +453,9 @@ describe("processWorkflowRunJob", () => {
       })
     );
 
-    const completion = mockWorkflowRunUpdateMany.mock.calls.at(-1)?.[0];
+    const completion = lastRunWrite();
     expect(completion.data.status).toBe("completed");
-    expect(completion.data.data.steps[0]).toMatchObject({
+    expect(completion.data.data?.steps[0]).toMatchObject({
       stepId: "send-email",
       stepType: "send_email",
       status: "succeeded",
@@ -664,9 +689,9 @@ describe("processWorkflowRunJob", () => {
 
     expect(mockSendEmail).not.toHaveBeenCalled();
     expect(mockBuildHtml).not.toHaveBeenCalled();
-    const failure = mockWorkflowRunUpdateMany.mock.calls.at(-1)?.[0];
+    const failure = lastRunWrite();
     expect(failure.data.status).toBe("failed");
-    expect(failure.data.data.steps[0]).toMatchObject({ status: "failed" });
+    expect(failure.data.data?.steps[0]).toMatchObject({ status: "failed" });
   });
 
   test("claims a WorkflowRunLog row per executed step (running → succeeded, no duplicate create)", async () => {
@@ -721,7 +746,7 @@ describe("processWorkflowRunJob", () => {
     await expect(processWorkflowRunJob(data, finalAttemptContext)).resolves.toBeUndefined();
 
     expect(mockSendEmail).not.toHaveBeenCalled();
-    const failure = mockWorkflowRunUpdateMany.mock.calls.at(-1)?.[0];
+    const failure = lastRunWrite();
     expect(failure.data.status).toBe("failed");
     expect(failure.data.error).toMatch(/Response .* not found/);
   });
@@ -732,7 +757,7 @@ describe("processWorkflowRunJob", () => {
     await expect(processWorkflowRunJob(data, finalAttemptContext)).resolves.toBeUndefined();
 
     expect(mockSendEmail).not.toHaveBeenCalled();
-    const failure = mockWorkflowRunUpdateMany.mock.calls.at(-1)?.[0];
+    const failure = lastRunWrite();
     expect(failure.data.status).toBe("failed");
     expect(failure.data.error).toMatch(/Survey .* not found/);
   });
@@ -743,7 +768,7 @@ describe("processWorkflowRunJob", () => {
     await expect(processWorkflowRunJob(data, finalAttemptContext)).resolves.toBeUndefined();
 
     expect(mockSendEmail).not.toHaveBeenCalled();
-    const failure = mockWorkflowRunUpdateMany.mock.calls.at(-1)?.[0];
+    const failure = lastRunWrite();
     expect(failure.data.status).toBe("failed");
     expect(failure.data.error).toMatch(/does not belong to workspace/);
   });
@@ -754,7 +779,7 @@ describe("processWorkflowRunJob", () => {
     await expect(processWorkflowRunJob(data, finalAttemptContext)).resolves.toBeUndefined();
 
     expect(mockSendEmail).not.toHaveBeenCalled();
-    const failure = mockWorkflowRunUpdateMany.mock.calls.at(-1)?.[0];
+    const failure = lastRunWrite();
     expect(failure.data.status).toBe("failed");
     expect(failure.data.error).toMatch(/does not belong to survey/);
   });
@@ -805,9 +830,9 @@ describe("processWorkflowRunJob", () => {
     // No claim create and no re-update for an already-succeeded step.
     expect(mockWorkflowRunLogCreate).not.toHaveBeenCalled();
     expect(mockWorkflowRunLogUpdate).not.toHaveBeenCalled();
-    const completion = mockWorkflowRunUpdateMany.mock.calls.at(-1)?.[0];
+    const completion = lastRunWrite();
     expect(completion.data.status).toBe("completed");
-    expect(completion.data.data.steps[0]).toMatchObject({
+    expect(completion.data.data?.steps[0]).toMatchObject({
       stepId: "send-email",
       status: "succeeded",
       output: { provider: "smtp", messageId: "<deadbeef@example.com>" },
@@ -831,9 +856,9 @@ describe("processWorkflowRunJob", () => {
     );
     expect(mockWorkflowRunLogCreate).not.toHaveBeenCalled();
     expect(mockSendEmail).toHaveBeenCalledTimes(1);
-    const completion = mockWorkflowRunUpdateMany.mock.calls.at(-1)?.[0];
+    const completion = lastRunWrite();
     expect(completion.data.status).toBe("completed");
-    expect(completion.data.data.steps[0]).toMatchObject({ status: "succeeded" });
+    expect(completion.data.data?.steps[0]).toMatchObject({ status: "succeeded" });
   });
 
   test("a rate-limited send is recorded as skipped and completes the run, not as a failure", async () => {
@@ -852,9 +877,9 @@ describe("processWorkflowRunJob", () => {
         }),
       })
     );
-    const completion = mockWorkflowRunUpdateMany.mock.calls.at(-1)?.[0];
+    const completion = lastRunWrite();
     expect(completion.data.status).toBe("completed");
-    expect(completion.data.data.steps[0]).toMatchObject({ status: "skipped" });
+    expect(completion.data.data?.steps[0]).toMatchObject({ status: "skipped" });
     expect(mockCapturePostHogEvent).not.toHaveBeenCalled();
   });
 
@@ -873,9 +898,9 @@ describe("processWorkflowRunJob", () => {
       })
     );
     expect(mockSendEmail).toHaveBeenCalledTimes(1);
-    const completion = mockWorkflowRunUpdateMany.mock.calls.at(-1)?.[0];
+    const completion = lastRunWrite();
     expect(completion.data.status).toBe("completed");
-    expect(completion.data.data.steps[0]).toMatchObject({ status: "succeeded" });
+    expect(completion.data.data?.steps[0]).toMatchObject({ status: "succeeded" });
   });
 
   test("crash-mid-send / concurrent: a running row → bail (no send, run left running, NOT finalized)", async () => {
@@ -891,7 +916,7 @@ describe("processWorkflowRunJob", () => {
     expect(mockWorkflowRunLogCreate).not.toHaveBeenCalled();
     expect(mockWorkflowRunLogUpdate).not.toHaveBeenCalled();
     expect(mockWorkflowRunLogUpdateMany).not.toHaveBeenCalled();
-    const runStatuses = mockWorkflowRunUpdateMany.mock.calls.map((call) => call[0].data.status);
+    const runStatuses = writtenStatuses();
     expect(runStatuses).not.toContain("completed");
     expect(runStatuses).not.toContain("failed");
     expect(mockLoggerWarn).toHaveBeenCalledWith(
@@ -914,7 +939,7 @@ describe("processWorkflowRunJob", () => {
     await expect(processWorkflowRunJob(data, baseContext)).resolves.toBeUndefined();
 
     expect(mockSendEmail).not.toHaveBeenCalled();
-    const runStatuses = mockWorkflowRunUpdateMany.mock.calls.map((call) => call[0].data.status);
+    const runStatuses = writtenStatuses();
     expect(runStatuses).not.toContain("completed");
     expect(runStatuses).not.toContain("failed");
     expect(mockLoggerWarn).toHaveBeenCalledWith(
@@ -937,7 +962,7 @@ describe("processWorkflowRunJob", () => {
       expect.objectContaining({ stepId: "send-email" }),
       "Workflow step claim lost to a concurrent delivery — bailing"
     );
-    const runStatuses = mockWorkflowRunUpdateMany.mock.calls.map((call) => call[0].data.status);
+    const runStatuses = writtenStatuses();
     expect(runStatuses).not.toContain("completed");
     expect(runStatuses).not.toContain("failed");
   });
@@ -947,7 +972,7 @@ describe("processWorkflowRunJob", () => {
 
     await expect(processWorkflowRunJob(data, baseContext)).rejects.toThrow(/SMTP is not configured/);
 
-    const statuses = mockWorkflowRunUpdateMany.mock.calls.map((call) => call[0].data.status);
+    const statuses = writtenStatuses();
     expect(statuses).not.toContain("failed");
   });
 
@@ -956,10 +981,10 @@ describe("processWorkflowRunJob", () => {
 
     await expect(processWorkflowRunJob(data, finalAttemptContext)).resolves.toBeUndefined();
 
-    const failure = mockWorkflowRunUpdateMany.mock.calls.at(-1)?.[0];
+    const failure = lastRunWrite();
     expect(failure.data.status).toBe("failed");
     expect(failure.data.error).toMatch(/SMTP is not configured/);
-    expect(failure.data.data.steps[0]).toMatchObject({ status: "failed" });
+    expect(failure.data.data?.steps[0]).toMatchObject({ status: "failed" });
   });
 
   test("keeps the run non-terminal and rethrows on a non-final attempt when sendEmail throws", async () => {
@@ -967,7 +992,7 @@ describe("processWorkflowRunJob", () => {
 
     await expect(processWorkflowRunJob(data, baseContext)).rejects.toThrow(/SMTP provider rejected/);
 
-    const statuses = mockWorkflowRunUpdateMany.mock.calls.map((call) => call[0].data.status);
+    const statuses = writtenStatuses();
     expect(statuses).not.toContain("failed");
   });
 
@@ -976,9 +1001,9 @@ describe("processWorkflowRunJob", () => {
 
     await expect(processWorkflowRunJob(data, finalAttemptContext)).resolves.toBeUndefined();
 
-    const failure = mockWorkflowRunUpdateMany.mock.calls.at(-1)?.[0];
+    const failure = lastRunWrite();
     expect(failure.data.status).toBe("failed");
-    expect(failure.data.data.steps[0]).toMatchObject({
+    expect(failure.data.data?.steps[0]).toMatchObject({
       status: "failed",
       error: "SMTP provider rejected the message",
     });
@@ -1036,7 +1061,7 @@ describe("processWorkflowRunJob", () => {
 
     await expect(processWorkflowRunJob(data, finalAttemptContext)).resolves.toBeUndefined();
 
-    expect(mockWorkflowRunUpdateMany.mock.calls.at(-1)?.[0].data.status).toBe("failed");
+    expect(lastRunWrite().data.status).toBe("failed");
     expect(mockCapturePostHogEvent).not.toHaveBeenCalled();
   });
 
@@ -1100,13 +1125,10 @@ describe("processWorkflowRunJob", () => {
       expect(mockSendEmail).toHaveBeenCalledTimes(1);
       expect(mockSendEmail.mock.calls[0][0].subject).toBe("Then");
 
-      const completion = mockWorkflowRunUpdateMany.mock.calls.at(-1)?.[0];
+      const completion = lastRunWrite();
       expect(completion.data.status).toBe("completed");
-      expect((completion.data.data.steps as { stepId: string }[]).map((step) => step.stepId)).toEqual([
-        "check",
-        "then-email",
-      ]);
-      expect(completion.data.data.steps[0]).toMatchObject({
+      expect(completion.data.data?.steps.map((step) => step.stepId)).toEqual(["check", "then-email"]);
+      expect(completion.data.data?.steps[0]).toMatchObject({
         stepType: "if_else",
         status: "succeeded",
         output: { branch: "then", matched: true, conditions: [{ id: "c1", matched: true }] },
@@ -1126,8 +1148,8 @@ describe("processWorkflowRunJob", () => {
 
       await processWorkflowRunJob(data, baseContext);
 
-      const completion = mockWorkflowRunUpdateMany.mock.calls.at(-1)?.[0];
-      expect(completion.data.data.notTaken).toEqual([{ stepId: "else-email", stepType: "send_email" }]);
+      const completion = lastRunWrite();
+      expect(completion.data.data?.notTaken).toEqual([{ stepId: "else-email", stepType: "send_email" }]);
     });
 
     test("takes the Else branch with the legacy operator names", async () => {
@@ -1221,7 +1243,7 @@ describe("processWorkflowRunJob", () => {
     await expect(processWorkflowRunJob(data, finalAttemptContext)).resolves.toBeUndefined();
 
     expect(mockSendEmail).not.toHaveBeenCalled();
-    const failure = mockWorkflowRunUpdateMany.mock.calls.at(-1)?.[0];
+    const failure = lastRunWrite();
     expect(failure.data.status).toBe("failed");
   });
 
@@ -1265,7 +1287,7 @@ describe("processWorkflowRunJob", () => {
       expect.objectContaining({ err: expect.any(Error) }),
       "Workflow run job hit database pool exhaustion; will retry"
     );
-    const statuses = mockWorkflowRunUpdateMany.mock.calls.map((call) => call[0].data.status);
+    const statuses = writtenStatuses();
     expect(statuses).not.toContain("failed");
   });
 
@@ -1279,7 +1301,7 @@ describe("processWorkflowRunJob", () => {
     // Swallowed on the final attempt (no rethrow into BullMQ with nothing left to retry).
     await expect(processWorkflowRunJob(data, singleAttemptContext)).resolves.toBeUndefined();
 
-    const failure = mockWorkflowRunUpdateMany.mock.calls.at(-1)?.[0];
+    const failure = lastRunWrite();
     expect(failure.data.status).toBe("failed");
     expect(failure.data.finishedAt).toBeInstanceOf(Date);
     expect(mockLoggerError).toHaveBeenCalledWith(
@@ -1335,9 +1357,9 @@ describe("processWorkflowRunJob", () => {
           rateLimit: expect.objectContaining({ workflowId: data.workflowId, externalRecipient: true }),
         })
       );
-      const completion = mockWorkflowRunUpdateMany.mock.calls.at(-1)?.[0];
+      const completion = lastRunWrite();
       expect(completion.data.status).toBe("completed");
-      expect(completion.data.data.steps[0].output).toEqual({
+      expect(completion.data.data?.steps[0].output).toEqual({
         messageId: expect.any(String),
         provider: "smtp",
         recipient: "lena@example.com",
@@ -1352,12 +1374,14 @@ describe("processWorkflowRunJob", () => {
       await expect(processWorkflowRunJob(data, baseContext)).resolves.toBeUndefined();
 
       expect(mockSendEmail).not.toHaveBeenCalled();
-      const failure = mockWorkflowRunUpdateMany.mock.calls.at(-1)?.[0];
+      const failure = lastRunWrite();
       expect(failure.data.status).toBe("failed");
-      expect(failure.data.data.steps[0]).toMatchObject({
+      expect(failure.data.data?.steps[0]).toMatchObject({
         status: "failed",
         error: "Recipient payload.customer.email is not a valid email address",
       });
+      // Counted as a step failure no attempt will retry, though attempts are left (ENG-8220).
+      expect(mockRecordWorkflowStepFailure.mock.calls).toEqual([["send_email", false]]);
     });
   });
 });
@@ -1608,7 +1632,7 @@ describe("HTTP request steps in a run (ENG-7179)", () => {
     await handler(data, baseContext);
 
     expect(mockBuildHtml).toHaveBeenCalledWith(expect.objectContaining({ body: "<p>Customer c_42</p>" }));
-    expect(mockWorkflowRunUpdateMany.mock.calls.at(-1)?.[0].data.status).toBe("completed");
+    expect(lastRunWrite().data.status).toBe("completed");
   });
 
   test("Don't wait: the run goes on and completes while the call is still sending", async () => {
@@ -1619,7 +1643,7 @@ describe("HTTP request steps in a run (ENG-7179)", () => {
     expect(effects.sendHttpRequest).not.toHaveBeenCalled();
     expect(effects.enqueueHttpRequestDelivery).toHaveBeenCalledTimes(1);
     expect(mockSendEmail).toHaveBeenCalledTimes(1);
-    expect(mockWorkflowRunUpdateMany.mock.calls.at(-1)?.[0].data.status).toBe("completed");
+    expect(lastRunWrite().data.status).toBe("completed");
     // The hand-off write leaves the row's output alone, so it never erases a claim the job already stamped.
     const handOff = mockWorkflowRunLogUpdateMany.mock.calls
       .map((call) => call[0] as { where: { stepId: string; status?: unknown }; data: object })
@@ -1641,9 +1665,9 @@ describe("HTTP request steps in a run (ENG-7179)", () => {
 
     expect(effects.sendHttpRequest).toHaveBeenCalledTimes(1);
     expect(mockSendEmail).not.toHaveBeenCalled();
-    const failure = mockWorkflowRunUpdateMany.mock.calls.at(-1)?.[0];
+    const failure = lastRunWrite();
     expect(failure.data.status).toBe("failed");
-    expect(failure.data.data.steps[0]).toMatchObject({
+    expect(failure.data.data?.steps[0]).toMatchObject({
       stepId: "call",
       status: "failed",
       error: "The request timed out after 10 s",
@@ -1681,7 +1705,7 @@ describe("HTTP request steps in a run (ENG-7179)", () => {
     expect(effects.sendHttpRequest).not.toHaveBeenCalled();
     expect(mockWorkflowRunLogUpdateMany).not.toHaveBeenCalled();
     expect(mockSendEmail).not.toHaveBeenCalled();
-    const failure = mockWorkflowRunUpdateMany.mock.calls.at(-1)?.[0];
+    const failure = lastRunWrite();
     expect(failure.data.status).toBe("failed");
     expect(failure.data.error).toBe("The HTTP request was answered with status 503");
   });
@@ -1748,10 +1772,10 @@ describe("HTTP request steps in a run (ENG-7179)", () => {
         status: "succeeded",
         output: { mode: "dont_wait", delivery: "sent", status: 200 },
       });
-      const completion = mockWorkflowRunUpdateMany.mock.calls.at(-1)?.[0];
+      const completion = lastRunWrite();
       expect(completion.data.status).toBe("completed");
       // The run's copy of the step follows its log row, never the enqueue error.
-      const mirrored = (completion.data.data.steps as { stepId: string }[]).find((s) => s.stepId === "call");
+      const mirrored = completion.data.data?.steps.find((s) => s.stepId === "call");
       expect(mirrored).toMatchObject({ status: "succeeded" });
       expect(mirrored).not.toHaveProperty("error");
     }
@@ -1782,7 +1806,144 @@ describe("HTTP request steps in a run (ENG-7179)", () => {
 
       expect(effects.enqueueHttpRequestDelivery).not.toHaveBeenCalled();
       expect(mockSendEmail).toHaveBeenCalledTimes(1);
-      expect(mockWorkflowRunUpdateMany.mock.calls.at(-1)?.[0].data.status).toBe("completed");
+      expect(lastRunWrite().data.status).toBe("completed");
     }
   );
+});
+
+describe("run outcome metrics (ENG-8220)", () => {
+  const startedAt = new Date("2026-12-15T10:00:00.000Z");
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    resetRunQueueMocks();
+    mockAdmitWorkflowRun.mockResolvedValue({ kind: "admitted", startedAt });
+    mockWorkflowRunFindFirst.mockResolvedValue({ ...baseRun, isDryRun: false, startedAt: null });
+    mockWorkflowRunUpdateMany.mockResolvedValue({ count: 1 });
+    mockWorkflowRunLogFindFirst.mockResolvedValue(null);
+    mockWorkflowRunLogCreate.mockResolvedValue(undefined);
+    mockWorkflowRunLogUpdate.mockResolvedValue(undefined);
+    mockWorkflowRunLogUpdateMany.mockResolvedValue({ count: 1 });
+    mockSendEmail.mockResolvedValue(true);
+    mockBuildHtml.mockResolvedValue("<html>branded</html>");
+    mockGetResponse.mockResolvedValue(mockResponse);
+    mockGetSurvey.mockResolvedValue(mockSurvey);
+    mockGetOrganizationByWorkspaceId.mockResolvedValue({ id: "org1", whitelabel: null });
+    mockGetWorkspaceMemberEmails.mockResolvedValue(new Set());
+  });
+
+  test("a completed run is counted once, live, from its first start to the completion write", async () => {
+    await processWorkflowRunJob(data, baseContext);
+
+    const completion = lastRunWrite();
+    expect(completion.data.status).toBe("completed");
+    expect(mockRecordWorkflowRunFinished.mock.calls).toEqual([
+      [
+        {
+          status: "completed",
+          triggerType: "response.completed",
+          isDryRun: false,
+          startedAt,
+          finishedAt: completion.data.finishedAt,
+        },
+      ],
+    ]);
+    expect(mockRecordWorkflowStepFailure).not.toHaveBeenCalled();
+  });
+
+  test("a completion another delivery already wrote is not counted again", async () => {
+    mockWorkflowRunUpdateMany.mockResolvedValue({ count: 0 });
+
+    await processWorkflowRunJob(data, baseContext);
+
+    expect(mockRecordWorkflowRunFinished).not.toHaveBeenCalled();
+  });
+
+  test("a Test run is counted as one", async () => {
+    mockWorkflowRunFindFirst.mockResolvedValue({ ...baseRun, isDryRun: true, startedAt });
+
+    await processWorkflowRunJob(data, baseContext);
+
+    expect(mockRecordWorkflowRunFinished).toHaveBeenCalledTimes(1);
+    expect(mockRecordWorkflowRunFinished).toHaveBeenCalledWith(
+      expect.objectContaining({ status: "completed", isDryRun: true, startedAt })
+    );
+  });
+
+  test("a failure on the final attempt counts the run failed once, and the failed step by its type", async () => {
+    mockSendEmail.mockRejectedValue(new Error("SMTP provider rejected the message"));
+
+    await processWorkflowRunJob(data, finalAttemptContext);
+
+    const failure = lastRunWrite();
+    expect(failure.data.status).toBe("failed");
+    expect(mockRecordWorkflowRunFinished.mock.calls).toEqual([
+      [
+        {
+          status: "failed",
+          triggerType: "response.completed",
+          isDryRun: false,
+          startedAt,
+          finishedAt: failure.data.finishedAt,
+        },
+      ],
+    ]);
+    // The last attempt: no attempt will send it again.
+    expect(mockRecordWorkflowStepFailure.mock.calls).toEqual([["send_email", false]]);
+  });
+
+  test("an earlier attempt that will be retried counts its failed step but not the run", async () => {
+    mockSendEmail.mockRejectedValue(new Error("SMTP provider rejected the message"));
+
+    await expect(processWorkflowRunJob(data, baseContext)).rejects.toThrow("SMTP provider rejected");
+
+    expect(mockRecordWorkflowRunFinished).not.toHaveBeenCalled();
+    // A failed email never went out, and the next attempt sends it again.
+    expect(mockRecordWorkflowStepFailure.mock.calls).toEqual([["send_email", true]]);
+  });
+
+  test("a Test run's failed step is not counted: it is the author trying a draft", async () => {
+    mockWorkflowRunFindFirst.mockResolvedValue({ ...baseRun, isDryRun: true, startedAt: null });
+    mockSendEmail.mockRejectedValue(new Error("SMTP provider rejected the message"));
+
+    await processWorkflowRunJob(data, singleAttemptContext);
+
+    expect(mockRecordWorkflowRunFinished).toHaveBeenCalledWith(
+      expect.objectContaining({ status: "failed", isDryRun: true })
+    );
+    expect(mockRecordWorkflowStepFailure).not.toHaveBeenCalled();
+  });
+
+  test("a final failure another delivery already finalized is not counted again", async () => {
+    mockSendEmail.mockRejectedValue(new Error("SMTP provider rejected the message"));
+    mockWorkflowRunUpdateMany.mockResolvedValueOnce({ count: 0 });
+
+    await processWorkflowRunJob(data, finalAttemptContext);
+
+    expect(mockRecordWorkflowRunFinished).not.toHaveBeenCalled();
+  });
+
+  test("a run that fails before it was ever claimed is counted without a start", async () => {
+    mockWorkflowRunFindFirst.mockResolvedValue({
+      ...baseRun,
+      isDryRun: false,
+      startedAt: null,
+      triggerPayload: { type: "nonsense" },
+    });
+
+    await processWorkflowRunJob(data, singleAttemptContext);
+
+    expect(mockRecordWorkflowRunFinished).toHaveBeenCalledWith(
+      expect.objectContaining({ status: "failed", startedAt: null })
+    );
+    expect(mockRecordWorkflowStepFailure).not.toHaveBeenCalled();
+  });
+
+  test("a run admission failed for waiting too long is counted by the admission, not again here", async () => {
+    mockAdmitWorkflowRun.mockResolvedValue({ kind: "waited_too_long" });
+
+    await processWorkflowRunJob(data, baseContext);
+
+    expect(mockRecordWorkflowRunFinished).not.toHaveBeenCalled();
+  });
 });

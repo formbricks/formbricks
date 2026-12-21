@@ -59,7 +59,7 @@ properties:
     description: >-
       Complete set of tag ids for this response, replacing whatever is currently applied. Repeats are
       allowed and collapse, because the set is applied as a set. Tags must
-      already exist in the same workspace — create them via `POST /api/v3/tags`.
+      already exist in the same workspace — they are created in the Formbricks app.
     items:
       type: string
       format: cuid2

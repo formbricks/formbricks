@@ -70,12 +70,14 @@ vi.mock("@cubejs-client/core", async (importOriginal) =>
 const entitlement = vi.hoisted(() => ({ dashboards: true, viewerRole: true }));
 vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/license-check/lib/utils")>()),
-  getIsDashboardsEnabled: vi.fn(async () => entitlement.dashboards),
-  getIsDashboardViewerRoleEnabled: vi.fn(async () => entitlement.viewerRole && entitlement.dashboards),
+  getIsDashboardsEnabled: vi.fn(() => Promise.resolve(entitlement.dashboards)),
+  getIsDashboardViewerRoleEnabled: vi.fn(() =>
+    Promise.resolve(entitlement.viewerRole && entitlement.dashboards)
+  ),
   // The dashboard-bound reads read Access Control and Dashboards themselves; `viewerRole` stands for
   // Access Control here.
-  getAccessControlPermission: vi.fn(async () => entitlement.viewerRole),
-  getIsFeedbackDirectoriesEnabled: vi.fn(async () => true),
+  getAccessControlPermission: vi.fn(() => Promise.resolve(entitlement.viewerRole)),
+  getIsFeedbackDirectoriesEnabled: vi.fn(() => Promise.resolve(true)),
 }));
 
 const FILTER_ID = "clfi000000000000000000001";
@@ -103,8 +105,6 @@ const ctx = (userId: string, instance = "/api/v3/test") => ({
   requestId: "req",
   instance,
 });
-
-const statusOf = async (response: Response) => response.status;
 
 const addViewer = async (
   label: string,
@@ -225,19 +225,13 @@ beforeEach(() => {
 });
 
 describe("SpiceDB denies a Dashboard viewer everything but dashboard reads", () => {
-  test.each([
-    ["organization.read", () => ({ type: "organization", id: fixture.organizationId })],
-    ["organization.read_access", () => ({ type: "organization", id: fixture.organizationId })],
+  const editorReads = [
     ["workspace.read", () => ({ type: "workspace", id: fixture.workspaceId })],
-    ["workspace.write", () => ({ type: "workspace", id: fixture.workspaceId })],
-    ["workspace.manage", () => ({ type: "workspace", id: fixture.workspaceId })],
-    ["workspace.share", () => ({ type: "workspace", id: fixture.workspaceId })],
     ["survey.read", () => ({ type: "survey", id: ids.survey })],
     ["survey.response_read", () => ({ type: "survey", id: ids.survey })],
     ["survey.response_export", () => ({ type: "survey", id: ids.survey })],
     ["response.read", () => ({ type: "response", id: ids.response })],
     ["response.export", () => ({ type: "response", id: ids.response })],
-    ["dashboard.write", () => ({ type: "dashboard", id: ids.dashboard })],
     [
       "feedbackDirectoryAssignment.read",
       () => ({
@@ -247,18 +241,28 @@ describe("SpiceDB denies a Dashboard viewer everything but dashboard reads", () 
       }),
     ],
     ["feedbackDirectory.read", () => ({ type: "feedbackDirectory", id: fixture.datasetId })],
+  ] as const;
+
+  test.each([
+    ["organization.read", () => ({ type: "organization", id: fixture.organizationId })],
+    ["organization.read_access", () => ({ type: "organization", id: fixture.organizationId })],
+    ["workspace.write", () => ({ type: "workspace", id: fixture.workspaceId })],
+    ["workspace.manage", () => ({ type: "workspace", id: fixture.workspaceId })],
+    ["workspace.share", () => ({ type: "workspace", id: fixture.workspaceId })],
+    ["dashboard.write", () => ({ type: "dashboard", id: ids.dashboard })],
+    ...editorReads,
   ] as const)("%s is denied, even with a Manage team grant", async (action, resource) => {
     for (const userId of [ids.viewer, ids.manageViewer]) {
       // The resource factory and the action are paired by the table above.
       await expect(can({ type: "user", id: userId }, action, resource() as never)).resolves.toBe(false);
     }
-    // Control: the read & write member is allowed every read, so a refusal above is the role's.
-    const isReadAction = !["write", "manage", "share"].some((level) => action.endsWith(level));
-    if (isReadAction && !action.startsWith("organization")) {
-      await expect(
-        can({ type: "user", id: fixture.users.editor }, action, resource() as never)
-      ).resolves.toBe(true);
-    }
+  });
+
+  // Positive control for the same resources denied to viewers.
+  test.each(editorReads)("%s is allowed for a read and write member", async (action, resource) => {
+    await expect(can({ type: "user", id: fixture.users.editor }, action, resource() as never)).resolves.toBe(
+      true
+    );
   });
 });
 
@@ -357,28 +361,23 @@ describe("dashboard-bound reads: allowed on a granted workspace, refused elsewhe
     const { data } = (await listed.json()) as { data: Array<{ id: string }> };
     expect(data.map(({ id }) => id)).toEqual([ids.dashboard]);
 
-    expect(await statusOf(await getV3Dashboard({ dashboardId: ids.dashboard, ...ctx(ids.viewer) }))).toBe(
-      200
-    );
+    expect((await getV3Dashboard({ dashboardId: ids.dashboard, ...ctx(ids.viewer) })).status).toBe(200);
     expect(
-      await statusOf(
-        await getV3DashboardWidget({ dashboardId: ids.dashboard, widgetId: ids.widget, ...ctx(ids.viewer) })
-      )
+      (await getV3DashboardWidget({ dashboardId: ids.dashboard, widgetId: ids.widget, ...ctx(ids.viewer) }))
+        .status
     ).toBe(200);
   });
 
   test("a Manage team grant reads, and widens nothing", async () => {
+    expect((await getV3Dashboard({ dashboardId: ids.dashboard, ...ctx(ids.manageViewer) })).status).toBe(200);
     expect(
-      await statusOf(await getV3Dashboard({ dashboardId: ids.dashboard, ...ctx(ids.manageViewer) }))
-    ).toBe(200);
-    expect(
-      await statusOf(
+      (
         await renameV3Dashboard({
           dashboardId: ids.dashboard,
           body: { name: "Renamed" },
           ...ctx(ids.manageViewer),
         })
-      )
+      ).status
     ).toBe(403);
   });
 
@@ -389,16 +388,14 @@ describe("dashboard-bound reads: allowed on a granted workspace, refused elsewhe
   });
 
   test("refuses a workspace the viewer's teams are not granted, and another organization's", async () => {
-    expect(await statusOf(await list(ids.viewer, fixture.otherWorkspaceId))).toBe(403);
-    expect(await statusOf(await list(ids.viewer, fixture.foreignWorkspaceId))).toBe(403);
-    expect(
-      await statusOf(await getV3Dashboard({ dashboardId: ids.hiddenDashboard, ...ctx(ids.viewer) }))
-    ).toBe(403);
-    expect(await statusOf(await list(ids.foreignViewer, fixture.workspaceId))).toBe(403);
+    expect((await list(ids.viewer, fixture.otherWorkspaceId)).status).toBe(403);
+    expect((await list(ids.viewer, fixture.foreignWorkspaceId)).status).toBe(403);
+    expect((await getV3Dashboard({ dashboardId: ids.hiddenDashboard, ...ctx(ids.viewer) })).status).toBe(403);
+    expect((await list(ids.foreignViewer, fixture.workspaceId)).status).toBe(403);
   });
 
   test("a viewer with no granted workspace sees nothing", async () => {
-    expect(await statusOf(await list(ids.ungrantedViewer, fixture.workspaceId))).toBe(403);
+    expect((await list(ids.ungrantedViewer, fixture.workspaceId)).status).toBe(403);
   });
 
   const chartData = (userId: string) =>
@@ -428,16 +425,16 @@ describe("dashboard-bound reads: allowed on a granted workspace, refused elsewhe
   });
 
   test("refuses the dashboard-bound data to a viewer without the grant, or on a lapsed plan", async () => {
-    expect(await statusOf(await chartData(ids.ungrantedViewer))).toBe(403);
-    expect(await statusOf(await filterValues(ids.foreignViewer))).toBe(403);
+    expect((await chartData(ids.ungrantedViewer)).status).toBe(403);
+    expect((await filterValues(ids.foreignViewer)).status).toBe(403);
 
     // An allowed read decision is kept for 30 seconds, so a lapsed plan stops the viewer once it expires.
-    expect(await statusOf(await chartData(ids.viewer))).toBe(200);
+    expect((await chartData(ids.viewer)).status).toBe(200);
     entitlement.viewerRole = false;
-    expect(await statusOf(await chartData(ids.viewer))).toBe(200);
+    expect((await chartData(ids.viewer)).status).toBe(200);
     await expireReadDecisions();
-    expect(await statusOf(await chartData(ids.viewer))).toBe(403);
-    expect(await statusOf(await filterValues(ids.viewer))).toBe(403);
+    expect((await chartData(ids.viewer)).status).toBe(403);
+    expect((await filterValues(ids.viewer)).status).toBe(403);
   });
 
   test("the operation-level gate keeps the viewer out of writes even when asked to admit them", async () => {
@@ -609,7 +606,7 @@ describe("everything else refuses a viewer", () => {
         }),
     ],
   ] as const)("%s answers 403", async (_operation, call) => {
-    expect(await statusOf(await call())).toBe(403);
+    expect((await call()).status).toBe(403);
   });
 });
 
@@ -682,10 +679,8 @@ describe("role changes are projected at once", () => {
         id: fixture.workspaceId,
       })
     ).resolves.toBe(true);
-    expect(await statusOf(await getV3Survey({ surveyId: ids.survey, ...ctx(ids.demoted) }))).toBe(403);
-    expect(await statusOf(await getV3Dashboard({ dashboardId: ids.dashboard, ...ctx(ids.demoted) }))).toBe(
-      200
-    );
+    expect((await getV3Survey({ surveyId: ids.survey, ...ctx(ids.demoted) })).status).toBe(403);
+    expect((await getV3Dashboard({ dashboardId: ids.dashboard, ...ctx(ids.demoted) })).status).toBe(200);
   });
 
   test("a viewer changed back to Member gets the member relation back", async () => {
@@ -779,9 +774,7 @@ describe("entitlement lapse", () => {
   test("Access Control lapsing locks the viewer out without changing the role", async () => {
     entitlement.viewerRole = false;
 
-    expect(await statusOf(await getV3Dashboard({ dashboardId: ids.dashboard, ...ctx(ids.viewer) }))).toBe(
-      403
-    );
+    expect((await getV3Dashboard({ dashboardId: ids.dashboard, ...ctx(ids.viewer) })).status).toBe(403);
     await expect(listDashboardViewerWorkspaces(ids.viewer, fixture.organizationId)).resolves.toEqual([]);
     const membership = await prisma.membership.findUniqueOrThrow({
       where: { userId_organizationId: { userId: ids.viewer, organizationId: fixture.organizationId } },
@@ -792,9 +785,7 @@ describe("entitlement lapse", () => {
   test("Dashboards lapsing locks the viewer out too", async () => {
     entitlement.dashboards = false;
 
-    expect(await statusOf(await getV3Dashboard({ dashboardId: ids.dashboard, ...ctx(ids.viewer) }))).toBe(
-      403
-    );
+    expect((await getV3Dashboard({ dashboardId: ids.dashboard, ...ctx(ids.viewer) })).status).toBe(403);
   });
 });
 
@@ -902,9 +893,7 @@ describe("team dashboard limits, page team limits and Dashboard Viewer access (E
     expect(((await listed.json()) as { data: { id: string }[] }).data.map(({ id }) => id)).toEqual([
       limited.allowed,
     ]);
-    expect(await statusOf(await getV3Dashboard({ dashboardId: ids.dashboard, ...ctx(limited.viewer) }))).toBe(
-      403
-    );
+    expect((await getV3Dashboard({ dashboardId: ids.dashboard, ...ctx(limited.viewer) })).status).toBe(403);
   });
 
   test("a dashboard read keeps only the pages the viewer opens, and says which records they see", async () => {
@@ -917,7 +906,7 @@ describe("team dashboard limits, page team limits and Dashboard Viewer access (E
     expect(dashboard.widgets.map(({ chartId }) => chartId)).toEqual([limited.openChart]);
     expect(dashboard.viewerAccess).toEqual({
       status: "restricted",
-      chips: [{ label: "Source Name", values: ["Web"], attributeLabel: "Region" }],
+      chips: [{ label: "Source name", values: ["Web"], attributeLabel: "Region" }],
     });
   });
 
@@ -929,9 +918,9 @@ describe("team dashboard limits, page team limits and Dashboard Viewer access (E
         query: ZV3DashboardChartDataQuery.parse({}),
         ...ctx(limited.viewer, "/api/v3/dashboards/charts/data"),
       });
-    expect(await statusOf(await data(limited.openChart))).toBe(200);
+    expect((await data(limited.openChart)).status).toBe(200);
     // A chart on a page the viewer cannot open answers like a chart not on the dashboard (ENG-7472).
-    expect(await statusOf(await data(limited.closedChart))).toBe(404);
+    expect((await data(limited.closedChart)).status).toBe(404);
   });
 
   test("owners see every page and every record", async () => {
@@ -951,22 +940,22 @@ describe("team dashboard limits, page team limits and Dashboard Viewer access (E
     expect(asViewer.status, await asViewer.clone().text()).toBe(200);
     expect((await dashboardOf(asViewer)).pages.map(({ id }) => id)).toEqual([limited.openPage]);
     expect(
-      await statusOf(
+      (
         await getV3Dashboard({
           dashboardId: ids.dashboard,
           ...ctx(fixture.users.owner),
           viewAs: limited.viewer,
         })
-      )
+      ).status
     ).toBe(403);
     expect(
-      await statusOf(
+      (
         await getV3Dashboard({
           dashboardId: limited.allowed,
           ...ctx(limited.viewer),
           viewAs: fixture.users.owner,
         })
-      )
+      ).status
     ).toBe(403);
   });
 });

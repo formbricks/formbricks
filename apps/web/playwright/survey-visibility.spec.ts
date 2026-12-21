@@ -2,7 +2,11 @@ import { type Browser, type Locator, type Page, expect } from "@playwright/test"
 import { prisma } from "@formbricks/database";
 import { type UsersFixture, login } from "./fixtures/users";
 import { test } from "./lib/fixtures";
+import { clickUntilVisible } from "./utils/click-until";
+import { answerBox, seedOpenTextSurvey } from "./utils/link-survey";
 import { SAME_ORIGIN_HEADERS } from "./utils/same-origin";
+import { seedResponse } from "./utils/seed";
+import { openSeededSurveyInEditor } from "./utils/seeded-editor";
 
 // ENG-3395: restricted surveys, end to end. Relies on the survey readiness marker, which the E2E job
 // sets before the suite runs (`e2e.yml`, `authzed:backfill --scope=survey --apply --mark-ready`) — the
@@ -25,20 +29,26 @@ const surveyRow = (page: Page, surveyName: string): Locator =>
     .getByRole("row")
     .filter({ has: page.getByText(surveyName, { exact: true }) });
 
-// A second member of the owner's organization who reaches the workspace through a readWrite team
-// grant — the role that sees every workspace-visible survey and no restricted one (setup as in
-// billing-role-access.spec.ts).
-const addTeamMember = async (users: UsersFixture, organizationId: string, workspaceId: string) => {
-  const member = await users.create({ withoutWorkspace: true });
+// Members reach the workspace through a team grant and have no ownership rights on its surveys.
+const addTeamMember = async (
+  users: UsersFixture,
+  organizationId: string,
+  workspaceId: string,
+  permission: "read" | "readWrite" = "readWrite"
+) => {
+  const member = await users.create({
+    withoutWorkspace: true,
+    name: `member-${permission.toLowerCase()}-${workspaceId}`,
+  });
   await prisma.membership.create({
     data: { userId: member.id, organizationId, role: "member", accepted: true },
   });
   await prisma.team.create({
     data: {
-      name: `Visibility journey team ${Date.now()}`,
+      name: `Visibility journey ${permission} team ${Date.now()}`,
       organizationId,
       teamUsers: { create: { userId: member.id, role: "contributor" } },
-      workspaceTeams: { create: { workspaceId, permission: "readWrite" } },
+      workspaceTeams: { create: { workspaceId, permission } },
     },
   });
   return prisma.user.findUniqueOrThrow({ where: { id: member.id }, include: { memberships: true } });
@@ -120,7 +130,8 @@ test.describe("Restricted surveys", () => {
         markedName("E2E Seed Survey", VISIBLE_TO_WORKSPACE)
       );
 
-      await row.getByTestId("survey-dropdown-trigger").click();
+      // The first click can land before hydration. Retry opening the menu, then check its contents once.
+      await clickUntilVisible(row.getByTestId("survey-dropdown-trigger"), page.getByRole("menu"));
       await expect(page.getByRole("menuitem", { name: "Collaborate" })).toBeVisible();
       await page.keyboard.press("Escape");
     });
@@ -168,10 +179,13 @@ test.describe("Restricted surveys", () => {
       }).toPass({ timeout: PROJECTION_BUDGET_MS });
       await expect(row.getByRole("link")).toHaveAccessibleName(markedName(surveyName, VISIBLE_TO_WORKSPACE));
 
-      // The icon is the first tooltip trigger in the row: it precedes the name.
-      await row.locator("span[data-state]").first().hover();
+      // A reload can paint the marker before its hover handler is attached. Re-enter it from the name.
       const tooltip = memberPage.getByRole("tooltip");
-      await expect(tooltip).toContainText(VISIBLE_TO_WORKSPACE);
+      await expect(async () => {
+        await row.getByText(surveyName, { exact: true }).hover();
+        await row.getByRole("link").locator("span[data-state]").first().hover();
+        await expect(tooltip).toContainText(VISIBLE_TO_WORKSPACE);
+      }).toPass({ timeout: PROJECTION_BUDGET_MS });
       await expect(tooltip).toContainText(
         `Everyone in ${WORKSPACE_NAME} can see this survey and its responses.`
       );
@@ -225,4 +239,101 @@ test.describe("Restricted surveys", () => {
 
     await memberPage.context().close();
   });
+});
+
+const surveyActions = (page: Page) => ({
+  edit: page.getByRole("link", { name: "Edit", exact: true }),
+  pause: page.getByTestId("survey-status-action-pause"),
+  remove: page.getByRole("button", { name: "Delete", exact: true }),
+});
+
+test("read-only members can see results, while writers can edit, publish and delete", async ({
+  page,
+  browser,
+  users,
+  baseURL,
+}) => {
+  const {
+    user: owner,
+    workspaceId,
+    surveyId: id,
+    question,
+  } = await seedOpenTextSurvey(users, "What should we keep?", "draft");
+  const [reader, writer] = await Promise.all([
+    addTeamMember(users, owner.organizationId, workspaceId, "read"),
+    addTeamMember(users, owner.organizationId, workspaceId, "readWrite"),
+  ]);
+  const list = `/workspaces/${workspaceId}/surveys`;
+  const survey = `${list}/${id}`;
+  const api = `/api/v3/surveys/${id}`;
+  const name = "Published by a member";
+
+  await login(reader, page);
+  await test.step("a reader cannot open the editor or mutate the draft directly", async () => {
+    await page.goto(`${survey}/edit`);
+    await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+    expect((await page.request.get(api)).status()).toBe(200);
+    for (const data of [{ name }, { status: "inProgress" }]) {
+      const result = await page.request.patch(api, { headers: SAME_ORIGIN_HEADERS, data });
+      expect(result.status()).toBe(403);
+    }
+    expect((await page.request.delete(api, { headers: SAME_ORIGIN_HEADERS })).status()).toBe(403);
+  });
+
+  const writerPage = await openMemberPage(browser, baseURL, writer);
+  try {
+    await test.step("a writer renames the draft and activates it", async () => {
+      // Leave room for the storage warning on local installations without an S3 endpoint.
+      await writerPage.setViewportSize({ width: 1600, height: 900 });
+      await openSeededSurveyInEditor(writerPage, { workspaceId, surveyId: id });
+      // The name and Activate button render before hydration. The preview mounts only once the
+      // editor can handle both the rename and the click.
+      await answerBox(writerPage, question).waitFor();
+      await writerPage.getByRole("textbox", { name: "Survey name" }).fill(name);
+      // The draft is already workspace-visible, so activation needs no visibility choice.
+      await writerPage.getByRole("button", { name: "Activate", exact: true }).click();
+      await writerPage.waitForURL((url) => url.pathname === `${survey}/summary`);
+      await expect
+        .poll(() =>
+          prisma.survey.findUnique({
+            where: { id },
+            select: { name: true, status: true },
+          })
+        )
+        .toEqual({ name, status: "inProgress" });
+    });
+
+    await test.step("a reader sees the answer but has no edit, status or delete actions", async () => {
+      const answer = "The weekly digest";
+      await seedResponse({ surveyId: id, data: { [question.id]: answer } });
+      await page.goto(`${survey}/responses`);
+      await expect(page.getByText(answer).first()).toBeVisible();
+      await Promise.all([page.goto(list), writerPage.goto(list)]);
+      await clickUntilVisible(
+        surveyRow(page, name).getByTestId("survey-dropdown-trigger"),
+        page.getByTestId("survey-export-submenu")
+      );
+      const { edit, pause, remove } = surveyActions(page);
+      await expect(edit).toHaveCount(0);
+      await expect(pause).toHaveCount(0);
+      await expect(remove).toHaveCount(0);
+    });
+
+    await test.step("a writer can delete the published survey", async () => {
+      const row = surveyRow(writerPage, name);
+      const { edit, pause, remove } = surveyActions(writerPage);
+      await clickUntilVisible(row.getByTestId("survey-dropdown-trigger"), remove);
+      await expect(edit).toBeVisible();
+      await expect(pause).toBeVisible();
+      await remove.click();
+      await writerPage
+        .getByRole("dialog")
+        .getByRole("button", { name: "Delete survey", exact: true })
+        .click();
+      await expect(writerPage.getByText("Survey deleted successfully", { exact: true })).toBeVisible();
+      await expect(row).toHaveCount(0);
+    });
+  } finally {
+    await writerPage.context().close();
+  }
 });

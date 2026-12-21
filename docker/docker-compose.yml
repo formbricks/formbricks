@@ -94,6 +94,9 @@ x-environment: &environment
     # Note 26.
     EMAIL_VERIFICATION_DISABLED: 1
 
+    # Formbricks Cloud only. Ignored on self-hosted instances.
+    # SIGNUP_BLOCKED_DOMAINS: ""
+
     # Note 27.
     PASSWORD_RESET_DISABLED: 1
 
@@ -487,7 +490,7 @@ services:
   vllm:
     restart: always
     profiles: ["qwen"]
-    image: ${QWEN_VLLM_IMAGE:-vllm/vllm-openai:v0.34.0}
+    image: ${QWEN_VLLM_IMAGE:-vllm/vllm-openai:v0.35.0}
     deploy:
       resources:
         reservations:
@@ -540,7 +543,7 @@ services:
   # Note 94.
   cube:
     restart: always
-    image: ghcr.io/formbricks/cube:1.8.35-2
+    image: ghcr.io/formbricks/cube:1.8.40-2
     depends_on:
       hub-migrate:
         condition: service_completed_successfully

@@ -41,7 +41,9 @@ vi.mock("next/navigation", () => ({
   }),
 }));
 
-vi.mock("@/lib/authzed/scope-readiness", () => ({ isSurveyVisibilityReady: vi.fn(async () => false) }));
+vi.mock("@/lib/authzed/scope-readiness", () => ({
+  isSurveyVisibilityReady: vi.fn(() => Promise.resolve(false)),
+}));
 
 vi.mock("@/modules/workspaces/lib/utils", () => ({
   getWorkspaceAuth: vi.fn(),
@@ -49,7 +51,7 @@ vi.mock("@/modules/workspaces/lib/utils", () => ({
 
 // reactCache(fn) returns fn, which is then invoked
 vi.mock("react", () => ({
-  cache: vi.fn((fn) => fn),
+  cache: vi.fn(<T>(fn: T) => fn),
 }));
 
 const mockPrismaSurvey = prisma.survey as Mocked<typeof prisma.survey>;

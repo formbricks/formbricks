@@ -7,6 +7,7 @@ import {
   reserveV3OperationRateLimit,
   withV3OperationSlot,
 } from "./operation-rate-limit";
+import { okResponse } from "./test-utils";
 import type { TV3Authentication } from "./types";
 
 vi.mock("server-only", () => ({}));
@@ -40,7 +41,7 @@ beforeEach(() => {
 
 describe("withV3OperationSlot", () => {
   test("runs the operation in the principal's slot and gives it back afterwards", async () => {
-    const operation = vi.fn(async () => Response.json({ ok: true }));
+    const operation = vi.fn(okResponse);
 
     expect((await withV3OperationSlot(slotContext, operation)).status).toBe(200);
     expect(acquireInFlightSlot).toHaveBeenCalledWith(config, "user_1");
@@ -52,9 +53,7 @@ describe("withV3OperationSlot", () => {
 
   test("gives the slot back when the operation throws, and lets the error through", async () => {
     await expect(
-      withV3OperationSlot(slotContext, async () => {
-        throw new Error("cube down");
-      })
+      withV3OperationSlot(slotContext, () => Promise.reject(new Error("cube down")))
     ).rejects.toThrow("cube down");
     expect(releaseInFlightSlot).toHaveBeenCalledWith(slot);
   });
@@ -74,21 +73,22 @@ describe("withV3OperationSlot", () => {
 
   test("runs with nothing to give back when the limit fails open, and needs no slot without a principal", async () => {
     vi.mocked(acquireInFlightSlot).mockResolvedValueOnce({ allowed: true });
-    expect((await withV3OperationSlot(slotContext, async () => Response.json({}))).status).toBe(200);
+    expect((await withV3OperationSlot(slotContext, okResponse)).status).toBe(200);
     expect(releaseInFlightSlot).not.toHaveBeenCalled();
 
     vi.mocked(acquireInFlightSlot).mockClear();
-    expect(
-      (await withV3OperationSlot({ ...slotContext, authentication: null }, async () => Response.json({})))
-        .status
-    ).toBe(200);
+    expect((await withV3OperationSlot({ ...slotContext, authentication: null }, okResponse)).status).toBe(
+      200
+    );
     expect(acquireInFlightSlot).not.toHaveBeenCalled();
   });
 });
 
 describe("holdV3OperationSlot", () => {
   test("hands back any operation's result as its value, slot given back after", async () => {
-    expect(await holdV3OperationSlot(slotContext, async () => [{ row: 1 }])).toEqual({ value: [{ row: 1 }] });
+    expect(await holdV3OperationSlot(slotContext, () => Promise.resolve([{ row: 1 }]))).toEqual({
+      value: [{ row: 1 }],
+    });
     expect(releaseInFlightSlot).toHaveBeenCalledWith(slot);
   });
 

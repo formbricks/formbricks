@@ -36,9 +36,11 @@ vi.mock("@/lib/constants", async (importOriginal) => ({
     return idp.metadataDir;
   },
 }));
-vi.mock("@/modules/ee/license-check/lib/utils", () => ({ getIsSamlSsoEnabled: vi.fn(async () => true) }));
+vi.mock("@/modules/ee/license-check/lib/utils", () => ({
+  getIsSamlSsoEnabled: vi.fn(() => Promise.resolve(true)),
+}));
 vi.mock("@/modules/core/rate-limit/helpers", () => ({
-  applyIPRateLimit: vi.fn(async () => ({ allowed: true })),
+  applyIPRateLimit: vi.fn(() => Promise.resolve({ allowed: true })),
 }));
 vi.mock("next/navigation", () => ({
   redirect: vi.fn((url: string) => new Response(null, { status: 307, headers: { location: url } })),
@@ -63,7 +65,7 @@ const base64url = (buffer: Buffer) => buffer.toString("base64url");
 const spPublicKey = async () => {
   const instance = await jackson();
   const privateKey = await instance!.getDecryptionKey();
-  return createPublicKey(privateKey).export({ type: "spki", format: "pem" }).toString();
+  return createPublicKey(privateKey).export({ type: "spki", format: "pem" });
 };
 
 interface SignedXmlVerifier {

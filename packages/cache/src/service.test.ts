@@ -72,10 +72,7 @@ describe("CacheService", () => {
 
       const result = await cacheService.get(key);
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toEqual(value);
-      }
+      expect(result).toEqual({ ok: true, data: value });
       expect(mockRedis.get).toHaveBeenCalledWith(key);
     });
 
@@ -85,10 +82,7 @@ describe("CacheService", () => {
 
       const result = await cacheService.get(key);
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toBeNull();
-      }
+      expect(result).toEqual({ ok: true, data: null });
     });
 
     test("should return error when JSON parse fails (corrupted data)", async () => {
@@ -98,10 +92,7 @@ describe("CacheService", () => {
 
       const result = await cacheService.get(key);
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe(ErrorCode.CacheCorruptionError);
-      }
+      expect(result).toEqual({ ok: false, error: { code: ErrorCode.CacheCorruptionError } });
       expect(logger.warn).toHaveBeenCalledWith(
         expect.objectContaining({
           key,
@@ -119,10 +110,7 @@ describe("CacheService", () => {
 
       const result = await cacheService.get(key);
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe(ErrorCode.CacheValidationError);
-      }
+      expect(result).toEqual({ ok: false, error: { code: ErrorCode.CacheValidationError } });
     });
 
     test("should return validation error for whitespace-only key", async () => {
@@ -130,10 +118,7 @@ describe("CacheService", () => {
 
       const result = await cacheService.get(key);
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe(ErrorCode.CacheValidationError);
-      }
+      expect(result).toEqual({ ok: false, error: { code: ErrorCode.CacheValidationError } });
     });
 
     test("should return error when Redis operation fails", async () => {
@@ -142,10 +127,7 @@ describe("CacheService", () => {
 
       const result = await cacheService.get(key);
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe(ErrorCode.RedisOperationError);
-      }
+      expect(result).toEqual({ ok: false, error: { code: ErrorCode.RedisOperationError } });
       expect(logger.error).toHaveBeenCalledWith(
         { error: expect.any(Error), key }, // eslint-disable-line @typescript-eslint/no-unsafe-assignment -- Testing error handling with any Error type
         "Cache get operation failed"
@@ -159,10 +141,7 @@ describe("CacheService", () => {
 
       const result = await cacheService.get(key);
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toBe(value);
-      }
+      expect(result).toEqual({ ok: true, data: value });
     });
 
     test("should handle number values correctly", async () => {
@@ -172,10 +151,7 @@ describe("CacheService", () => {
 
       const result = await cacheService.get(key);
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toBe(value);
-      }
+      expect(result).toEqual({ ok: true, data: value });
     });
 
     test("should handle boolean values correctly", async () => {
@@ -185,10 +161,7 @@ describe("CacheService", () => {
 
       const result = await cacheService.get(key);
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toBe(value);
-      }
+      expect(result).toEqual({ ok: true, data: value });
     });
 
     test("should handle nested object values correctly", async () => {
@@ -198,10 +171,7 @@ describe("CacheService", () => {
 
       const result = await cacheService.get(key);
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toEqual(value);
-      }
+      expect(result).toEqual({ ok: true, data: value });
     });
   });
 
@@ -212,10 +182,7 @@ describe("CacheService", () => {
 
       const result = await cacheService.exists(key);
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toBe(true);
-      }
+      expect(result).toEqual({ ok: true, data: true });
       expect(mockRedis.exists).toHaveBeenCalledWith(key);
     });
 
@@ -225,10 +192,7 @@ describe("CacheService", () => {
 
       const result = await cacheService.exists(key);
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toBe(false);
-      }
+      expect(result).toEqual({ ok: true, data: false });
     });
 
     test("should return validation error for empty key", async () => {
@@ -236,10 +200,7 @@ describe("CacheService", () => {
 
       const result = await cacheService.exists(key);
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe(ErrorCode.CacheValidationError);
-      }
+      expect(result).toEqual({ ok: false, error: { code: ErrorCode.CacheValidationError } });
     });
 
     test("should return error when Redis operation fails", async () => {
@@ -248,10 +209,7 @@ describe("CacheService", () => {
 
       const result = await cacheService.exists(key);
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe(ErrorCode.RedisOperationError);
-      }
+      expect(result).toEqual({ ok: false, error: { code: ErrorCode.RedisOperationError } });
       expect(logger.error).toHaveBeenCalledWith(
         { error: expect.any(Error), key }, // eslint-disable-line @typescript-eslint/no-unsafe-assignment -- Testing error handling with any Error type
         "Cache exists operation failed"
@@ -264,10 +222,7 @@ describe("CacheService", () => {
 
       const result = await cacheService.exists(key);
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toBe(true);
-      }
+      expect(result).toEqual({ ok: true, data: true });
     });
   });
 
@@ -328,12 +283,10 @@ describe("CacheService", () => {
       const result2 = await cacheService.set(key, value, -1);
       const result3 = await cacheService.set(key, value, 500); // Below 1000ms minimum
 
-      expect(result1.ok).toBe(false);
-      expect(result2.ok).toBe(false);
-      expect(result3.ok).toBe(false);
-      if (!result1.ok) {
-        expect(result1.error.code).toBe(ErrorCode.CacheValidationError);
-      }
+      const validationError = { ok: false, error: { code: ErrorCode.CacheValidationError } };
+      expect(result1).toEqual(validationError);
+      expect(result2).toEqual(validationError);
+      expect(result3).toEqual(validationError);
     });
 
     test("should return validation error for empty key", async () => {
@@ -342,10 +295,7 @@ describe("CacheService", () => {
 
       const result = await cacheService.set(key, value, 1000);
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe(ErrorCode.CacheValidationError);
-      }
+      expect(result).toEqual({ ok: false, error: { code: ErrorCode.CacheValidationError } });
     });
 
     test("should return error when Redis operation fails", async () => {
@@ -356,10 +306,7 @@ describe("CacheService", () => {
 
       const result = await cacheService.set(key, value, ttlMs);
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe(ErrorCode.RedisOperationError);
-      }
+      expect(result).toEqual({ ok: false, error: { code: ErrorCode.RedisOperationError } });
       expect(logger.error).toHaveBeenCalledWith(
         { error: expect.any(Error), key, ttlMs }, // eslint-disable-line @typescript-eslint/no-unsafe-assignment -- Testing error handling with any Error type
         "Cache set operation failed"
@@ -428,10 +375,7 @@ describe("CacheService", () => {
 
       const result = await cacheService.del(keys);
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe(ErrorCode.CacheValidationError);
-      }
+      expect(result).toEqual({ ok: false, error: { code: ErrorCode.CacheValidationError } });
     });
 
     test("should return error when Redis is not ready/open", async () => {
@@ -441,10 +385,7 @@ describe("CacheService", () => {
 
       const result = await cacheService.del(keys);
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe(ErrorCode.RedisConnectionError);
-      }
+      expect(result).toEqual({ ok: false, error: { code: ErrorCode.RedisConnectionError } });
     });
 
     test("should return error when Redis operation fails", async () => {
@@ -453,10 +394,7 @@ describe("CacheService", () => {
 
       const result = await cacheService.del(keys);
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe(ErrorCode.RedisOperationError);
-      }
+      expect(result).toEqual({ ok: false, error: { code: ErrorCode.RedisOperationError } });
       expect(logger.error).toHaveBeenCalledWith(
         { error: expect.any(Error), keys }, // eslint-disable-line @typescript-eslint/no-unsafe-assignment -- Testing error handling with any Error type
         "Cache delete operation failed"
@@ -468,10 +406,7 @@ describe("CacheService", () => {
 
       const result = await cacheService.del(keys);
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe(ErrorCode.CacheValidationError);
-      }
+      expect(result).toEqual({ ok: false, error: { code: ErrorCode.CacheValidationError } });
       expect(mockRedis.del).not.toHaveBeenCalled();
     });
   });

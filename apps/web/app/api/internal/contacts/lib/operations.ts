@@ -21,6 +21,7 @@ import {
   decodeContactActivityCursor,
   getContactActivityPage,
 } from "@/modules/ee/contacts/[contactId]/lib/activity-page";
+import { ContactIdentityTooLongError } from "@/modules/ee/contacts/lib/attributes";
 import { CONTACT_IN_SHARED_DIRECTORY_ERROR_CODE } from "@/modules/ee/contacts/lib/contact-delete-errors";
 import {
   ContactDirectoryMissingError,
@@ -215,6 +216,10 @@ export async function updateContactAttributesOperation({
   } catch (error) {
     const refused = refusalResponse(error, requestId, instance);
     if (refused) return refused;
+    // The save refuses an identity over the length cap before any write (ENG-1744).
+    if (error instanceof ContactIdentityTooLongError) {
+      return problemBadRequest(requestId, error.message, { instance });
+    }
     throw error;
   }
 
@@ -276,6 +281,7 @@ export async function createContactPersonalLinkOperation({
     if (result.error.type === "not_found") return problemForbidden(requestId, undefined, instance);
     const fallback =
       result.error.type === "bad_request" ? "Invalid request" : "Failed to generate personal survey link";
+    // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty issue falls back to the generic message
     return problemUnprocessableContent(requestId, result.error.details?.[0]?.issue || fallback, { instance });
   }
 

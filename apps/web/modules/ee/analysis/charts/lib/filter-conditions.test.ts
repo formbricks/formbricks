@@ -4,10 +4,12 @@ import type { FilterNode } from "@/modules/ee/analysis/lib/query-builder";
 import { EMOTIONS_DIMENSION_ID } from "@/modules/ee/analysis/lib/schema-definition";
 import {
   CHART_FILTER_ROOT_ID,
+  collectValueRequiringFieldIds,
   getAnswerOperatorOptions,
   getDefaultFilterOperator,
   getFilterFieldOptions,
   getFilterFieldType,
+  getFilterOperatorsForField,
   getLegacyBooleanFilterValueOption,
   getQuestionValueOptions,
   toConditionGroup,
@@ -222,5 +224,136 @@ describe("question filters in the filter editor (ENG-7323)", () => {
       label: "workspace.analysis.charts.nps_segment_is",
     });
     expect(getAnswerOperatorOptions(rating, t).map((option) => option.value)).not.toContain("npsSegment");
+  });
+});
+
+describe("topic fields in the filter editor (ENG-6990)", () => {
+  const catalogTopicFields = [
+    {
+      name: "FeedbackRecords.topic",
+      filterOperators: ["equals", "notEquals", "contains", "notContains", "set", "notSet"],
+    },
+    { name: "FeedbackRecords.responseTopic", filterOperators: ["equals", "set", "notSet"] },
+  ];
+
+  test("lists the dataset's topic fields under their own Topics group, labelled through i18n", () => {
+    const groups = getFilterFieldOptions(t, {
+      embeddedFields: [],
+      answerQuestions: [],
+      topicFields: catalogTopicFields,
+    });
+    const topics = groups.find((group) => group.value === "topics");
+    expect(topics?.label).toBe("workspace.analysis.charts.topics");
+    expect(topics?.options).toEqual([
+      { value: "FeedbackRecords.topic", label: "workspace.analysis.charts.field_label_topic" },
+      {
+        value: "FeedbackRecords.responseTopic",
+        label: "workspace.analysis.charts.field_label_response_topic",
+      },
+    ]);
+  });
+
+  test("leaves the group out for a dataset without topics", () => {
+    const groups = getFilterFieldOptions(t, { embeddedFields: [], answerQuestions: [] });
+    expect(groups.some((group) => group.value === "topics")).toBe(false);
+  });
+
+  test("a topic field takes its operators from the catalog field when the catalog lists one", () => {
+    // A list the fallback never answers, so this fails if the catalog is not read.
+    const narrowed = [{ name: "FeedbackRecords.responseTopic", filterOperators: ["equals"] }];
+    expect(getFilterOperatorsForField("FeedbackRecords.responseTopic", narrowed)).toEqual(["equals"]);
+  });
+
+  test("a response topic keeps those operators where no catalog is loaded, as on a dashboard", () => {
+    expect(getFilterOperatorsForField("FeedbackRecords.responseSubtopic")).toEqual([
+      "equals",
+      "set",
+      "notSet",
+    ]);
+  });
+
+  test("the record's own topic takes every string operator", () => {
+    expect(getFilterOperatorsForField("FeedbackRecords.subtopic")).toEqual([
+      "equals",
+      "notEquals",
+      "contains",
+      "notContains",
+      "set",
+      "notSet",
+    ]);
+  });
+
+  test("other fields keep the operators of their type", () => {
+    expect(getFilterOperatorsForField("FeedbackRecords.sentimentScore")).toContain("gt");
+  });
+
+  test("switching to a topic field starts on equals", () => {
+    expect(
+      toFilterRowUpdates({ leftOperand: { value: "FeedbackRecords.responseTopic", type: "field" } })
+    ).toEqual({ field: "FeedbackRecords.responseTopic", operator: "equals", values: null });
+  });
+});
+
+describe("topic filter values and field collection (ENG-6990)", () => {
+  test("an equals rule on a topic field holds every picked topic", () => {
+    const filters: FilterNode[] = [
+      { id: "a", field: "FeedbackRecords.topic", operator: "equals", values: ["Billing", "Login"] },
+    ];
+    expect(toConditionGroup(filters, "and").conditions[0]).toMatchObject({
+      rightOperand: { value: ["Billing", "Login"], type: "static" },
+    });
+  });
+
+  test("other fields still show their first value", () => {
+    const filters: FilterNode[] = [
+      { id: "a", field: "FeedbackRecords.sourceName", operator: "equals", values: ["A", "B"] },
+    ];
+    expect(toConditionGroup(filters, "and").conditions[0]).toMatchObject({ rightOperand: { value: "A" } });
+  });
+
+  test("collects the fields of every rule that needs a value there, groups included", () => {
+    const filters: FilterNode[] = [
+      { id: "a", field: "FeedbackRecords.topic", operator: "set", values: null },
+      {
+        id: "g",
+        logic: "or",
+        children: [
+          { id: "b", field: "FeedbackRecords.responseTopic", operator: "equals", values: ["X"] },
+          { id: "c", field: "FeedbackRecords.subtopic", operator: "notSet", values: null },
+        ],
+      },
+      { id: "d", field: "FeedbackRecords.sourceName", operator: "notEquals", values: ["Web"] },
+    ];
+    // The `or` group keeps records without a response topic through its notSet branch.
+    expect(collectValueRequiringFieldIds(filters)).toEqual(["FeedbackRecords.topic"]);
+  });
+
+  test("collects a field from an `or` only when every branch needs it, the root connector included", () => {
+    const topic = (id: string, value: string): FilterNode => ({
+      id,
+      field: "FeedbackRecords.topic",
+      operator: "equals",
+      values: [value],
+    });
+    const npsAnswers: FilterNode = {
+      id: "n",
+      field: "FeedbackRecords.fieldType",
+      operator: "equals",
+      values: ["nps"],
+    };
+
+    // Topic Billing OR NPS answers: the second branch keeps the scores.
+    expect(collectValueRequiringFieldIds([topic("a", "Billing"), npsAnswers], "or")).toEqual([]);
+    expect(
+      collectValueRequiringFieldIds([{ id: "g", logic: "or", children: [topic("a", "Billing"), npsAnswers] }])
+    ).toEqual([]);
+    // Billing OR Login: every record kept has a topic.
+    expect(collectValueRequiringFieldIds([topic("a", "Billing"), topic("b", "Login")], "or")).toEqual([
+      "FeedbackRecords.topic",
+    ]);
+    expect(collectValueRequiringFieldIds([topic("a", "Billing"), npsAnswers], "and")).toEqual([
+      "FeedbackRecords.topic",
+      "FeedbackRecords.fieldType",
+    ]);
   });
 });

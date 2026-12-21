@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { Prisma } from "@formbricks/database/prisma";
+import type { TChartQuery } from "@formbricks/types/analysis";
 import {
   refuseUnlessFeedbackDatasetAccess,
   requireDashboardsAccess,
@@ -8,6 +9,7 @@ import { problemForbidden } from "@/app/api/v3/lib/response";
 import type { TV3AuditLog, TV3Authentication } from "@/app/api/v3/lib/types";
 import { capturePostHogEvent } from "@/lib/posthog";
 import { isNewReleaseWorkEnabled } from "@/lib/upgrade/compatibility";
+import { loadDatasetChartFields } from "./dataset-fields";
 import { createV3Chart, deleteV3Chart, getV3Chart, listV3Charts, updateV3Chart } from "./operations";
 import { ZV3ChartResource } from "./resources";
 import {
@@ -280,6 +282,35 @@ describe("createV3Chart", () => {
     vi.mocked(createChartRow).mockResolvedValue(rowOf({ name: "Weekly NPS", widgets: [] }));
   });
 
+  test("checks a new chart's topic fields against the dataset's taxonomy (ENG-6989)", async () => {
+    const query = { measures: ["FeedbackRecords.count"], dimensions: ["FeedbackRecords.topic"] };
+    vi.mocked(loadDatasetChartFields).mockResolvedValueOnce({
+      embeddedFields: [],
+      topics: { status: "forbidden" },
+    });
+
+    const response = await create({ query });
+
+    expect(loadDatasetChartFields).toHaveBeenCalledWith(session, access, datasetId, query, {
+      checkTopics: true,
+    });
+    expect(response.status).toBe(422);
+    expect(createChartRow).not.toHaveBeenCalled();
+  });
+
+  test("answers 502 when Hub could not load the topics a new chart names: the caller may retry", async () => {
+    const query = { measures: ["FeedbackRecords.count"], dimensions: ["FeedbackRecords.topic"] };
+    vi.mocked(loadDatasetChartFields).mockResolvedValueOnce({
+      embeddedFields: [],
+      topics: { status: "unavailable" },
+    });
+
+    const response = await create({ query });
+
+    expect(response.status).toBe(502);
+    expect(createChartRow).not.toHaveBeenCalled();
+  });
+
   test("creates the chart in the authorized workspace, audited, with a Location", async () => {
     const auditLog = {} as TV3AuditLog;
 
@@ -440,6 +471,40 @@ describe("updateV3Chart", () => {
     expect(updateChartRow).not.toHaveBeenCalled();
   });
 
+  test("checks a changed query's topic fields against the dataset's taxonomy (ENG-6989)", async () => {
+    const query = {
+      measures: ["FeedbackRecords.npsScore"],
+      filters: [{ member: "FeedbackRecords.responseTopic", operator: "equals", values: ["Gone"] }],
+    };
+    vi.mocked(loadDatasetChartFields).mockResolvedValueOnce({
+      embeddedFields: [],
+      topics: { status: "active", labels: { topics: ["Billing"], subtopics: [] } },
+    });
+
+    const response = await update({ query });
+
+    expect(loadDatasetChartFields).toHaveBeenCalledWith(
+      session,
+      expect.objectContaining({ workspaceId: internalWorkspaceId }),
+      datasetId,
+      query,
+      { checkTopics: true }
+    );
+    expect(response.status).toBe(422);
+    expect(updateChartRow).not.toHaveBeenCalled();
+  });
+
+  test("answers 502 when Hub could not load the topics a changed query names", async () => {
+    const query = { measures: ["FeedbackRecords.count"], dimensions: ["FeedbackRecords.responseTopic"] };
+    vi.mocked(loadDatasetChartFields).mockResolvedValueOnce({
+      embeddedFields: [],
+      topics: { status: "unavailable" },
+    });
+
+    expect((await update({ query })).status).toBe(502);
+    expect(updateChartRow).not.toHaveBeenCalled();
+  });
+
   test("needs the dataset for a rename too while it is assigned, like every chart write", async () => {
     vi.mocked(isFeedbackDatasetGrantable).mockResolvedValue(true);
     vi.mocked(refuseUnlessFeedbackDatasetAccess).mockResolvedValue(
@@ -463,7 +528,7 @@ describe("updateV3Chart", () => {
   });
 
   test("keeps a relative range the stored query already had, however the editor normalized it, and only that", async () => {
-    const legacy = {
+    const legacy: TChartQuery = {
       measures: ["FeedbackRecords.count"],
       dimensions: ["FeedbackRecords.sourceType"],
       timeDimensions: [

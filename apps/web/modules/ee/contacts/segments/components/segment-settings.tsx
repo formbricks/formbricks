@@ -7,7 +7,7 @@ import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { TContactAttributeKey } from "@formbricks/types/contact-attribute-key";
 import type { TBaseFilter, TSegment, TSegmentWithSurveyRefs } from "@formbricks/types/segment";
-import { ZSegmentFilters } from "@formbricks/types/segment";
+import { ZEditedSegmentFilters } from "@formbricks/types/segment";
 import { cn } from "@/lib/cn";
 import { structuredClone } from "@/lib/pollyfills/structuredClone";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
@@ -123,8 +123,9 @@ export function SegmentSettings({
       return true;
     }
 
-    // parse the filters to check if they are valid
-    const parsedFilters = ZSegmentFilters.safeParse(segment.filters);
+    // parse the filters to check if they are valid. ENG-7539: a locked rule (surveys this viewer can't
+    // see) holds no survey id; the server puts them back on save.
+    const parsedFilters = ZEditedSegmentFilters.safeParse(segment.filters);
     if (!parsedFilters.success) {
       return true;
     }
@@ -227,7 +228,7 @@ export function SegmentSettings({
                     setIsDeleteSegmentModalOpen(true);
                   }}
                   type="button"
-                  variant="destructive">
+                  variant="secondary">
                   {t("common.delete")}
                   <Trash2 />
                 </Button>
@@ -238,7 +239,7 @@ export function SegmentSettings({
                     void handleUpdateSegment();
                   }}
                   type="submit">
-                  {t("common.save_changes")}
+                  {t("common.save")}
                 </Button>
               </>
             )}

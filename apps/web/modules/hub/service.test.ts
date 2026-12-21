@@ -754,8 +754,8 @@ describe("hub service", () => {
 
     test("returns results per input when the creates succeed", async () => {
       useClient();
-      vi.mocked(hub.createFeedbackRecord).mockImplementation(async ({ body }) =>
-        resolved({ id: `hub-${body.field_id}`, ...body })
+      vi.mocked(hub.createFeedbackRecord).mockImplementation(({ body }) =>
+        Promise.resolve(resolved({ id: `hub-${body.field_id}`, ...body }))
       );
 
       const inputs = [sampleInput, { ...sampleInput, field_id: "el-2" }];

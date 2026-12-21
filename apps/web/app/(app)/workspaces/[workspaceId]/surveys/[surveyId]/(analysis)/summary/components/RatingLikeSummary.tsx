@@ -76,7 +76,7 @@ export const RatingLikeSummary = ({
               </>
             ) : (
               <>
-                <TooltipProvider delayDuration={200}>
+                <TooltipProvider>
                   <div className="flex h-12 w-full overflow-hidden rounded-t-lg border border-slate-200">
                     {elementSummary.choices.map((result, index) => {
                       if (result.percentage === 0) return null;

@@ -294,21 +294,21 @@ export const EmbeddedFieldForm = ({
               render={({ field: nameField }) => (
                 <FormItem>
                   <FormLabel>{t("common.name")}</FormLabel>
-                  <FormControl>
-                    <Input
-                      {...nameField}
-                      // `data-testid`, not `id`: an explicit id wins over the one `FormControl`
-                      // supplies, and `FormLabel htmlFor` then points at the description below.
-                      data-testid="embedded-field-name"
-                      onChange={(event) => handleNameChange(event.currentTarget.value)}
-                      isInvalid={Boolean(form.formState.errors.name)}
-                    />
-                  </FormControl>
                   <FormDescription>
                     {source === "computed"
                       ? t("workspace.embedded_data.survey_field_computed_name_hint")
                       : t("workspace.embedded_data.survey_field_name_hint")}
                   </FormDescription>
+                  <FormControl>
+                    <Input
+                      {...nameField}
+                      // `data-testid`, not `id`: an explicit id wins over the one `FormControl`
+                      // supplies, and `FormLabel htmlFor` then points at no element.
+                      data-testid="embedded-field-name"
+                      onChange={(event) => handleNameChange(event.currentTarget.value)}
+                      isInvalid={Boolean(form.formState.errors.name)}
+                    />
+                  </FormControl>
                   <FormError />
                 </FormItem>
               )}
@@ -324,6 +324,7 @@ export const EmbeddedFieldForm = ({
                 render={({ field: keyField }) => (
                   <FormItem>
                     <FormLabel>{t("common.key")}</FormLabel>
+                    <FormDescription>{t("workspace.embedded_data.survey_field_key_hint")}</FormDescription>
                     <FormControl>
                       <Input
                         {...keyField}
@@ -336,7 +337,6 @@ export const EmbeddedFieldForm = ({
                         isInvalid={Boolean(form.formState.errors.storageKey)}
                       />
                     </FormControl>
-                    <FormDescription>{t("workspace.embedded_data.survey_field_key_hint")}</FormDescription>
                     <FormError />
                   </FormItem>
                 )}
@@ -346,13 +346,13 @@ export const EmbeddedFieldForm = ({
             {isEdit ? (
               <div className="flex flex-col gap-2">
                 <Label>{t("workspace.embedded_data.value_source")}</Label>
+                <p className="text-xs text-slate-500">
+                  {t("workspace.embedded_data.survey_field_address_fixed")}
+                </p>
                 <div className="flex items-center gap-2">
                   <FieldSourceIndicator source={entry.field.source} />
                   <IdBadge id={entry.link.storageKey} />
                 </div>
-                <p className="text-xs text-slate-500">
-                  {t("workspace.embedded_data.survey_field_address_fixed")}
-                </p>
               </div>
             ) : (
               <FormField

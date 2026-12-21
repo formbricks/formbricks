@@ -16,6 +16,7 @@ import {
 } from "@formbricks/types/surveys/validation-rules";
 import { cn } from "@/lib/cn";
 import { Button } from "@/modules/ui/components/button";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { RULE_TYPE_CONFIG } from "../lib/validation-rules-config";
 import {
   describeRelativeDateRule,
@@ -173,27 +174,35 @@ export const ValidationRuleRow = ({
       )}
 
       {/* Delete button */}
-      <Button
-        variant="outline"
-        size="icon"
-        type="button"
-        onClick={() => onDelete(rule.id)}
-        className="shrink-0 bg-white"
-        aria-label={t("workspace.surveys.edit.validation.delete_validation_rule")}>
-        <TrashIcon className="size-4" />
-      </Button>
-
-      {/* Add button */}
-      {canAddMore && (
+      <TooltipRenderer
+        tooltipContent={t("workspace.surveys.edit.validation.delete_validation_rule")}
+        triggerClass="flex shrink-0">
         <Button
           variant="outline"
           size="icon"
           type="button"
-          onClick={() => onAdd(index)}
+          onClick={() => onDelete(rule.id)}
           className="shrink-0 bg-white"
-          aria-label={t("workspace.surveys.edit.validation.add_validation_rule")}>
-          <PlusIcon className="size-4" />
+          aria-label={t("workspace.surveys.edit.validation.delete_validation_rule")}>
+          <TrashIcon className="size-4" />
         </Button>
+      </TooltipRenderer>
+
+      {/* Add button */}
+      {canAddMore && (
+        <TooltipRenderer
+          tooltipContent={t("workspace.surveys.edit.validation.add_validation_rule")}
+          triggerClass="flex shrink-0">
+          <Button
+            variant="outline"
+            size="icon"
+            type="button"
+            onClick={() => onAdd(index)}
+            className="shrink-0 bg-white"
+            aria-label={t("workspace.surveys.edit.validation.add_validation_rule")}>
+            <PlusIcon className="size-4" />
+          </Button>
+        </TooltipRenderer>
       )}
     </div>
   );

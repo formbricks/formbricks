@@ -104,11 +104,11 @@ vi.mock("@formbricks/database", () => {
     },
     // ENG-3994: the publish rule asks whether a creative opens the survey. None does unless a test says so.
     creative: {
-      findFirst: vi.fn(async () => null),
+      findFirst: vi.fn(() => Promise.resolve(null)),
     },
     // ENG-3944: a patch that sends blocks asks whether a response locks the survey's date orders.
     response: {
-      findFirst: vi.fn(async () => null),
+      findFirst: vi.fn(() => Promise.resolve(null)),
     },
     // ENG-1837: the patch reconciles the EmbeddedData rows in the same transaction as the survey
     // write, so the models the reconcile touches have to exist on the client.
@@ -126,7 +126,7 @@ vi.mock("@formbricks/database", () => {
     },
     // ENG-6934: a save that holds a matrix re-syncs its quotas' matrix conditions in the transaction.
     surveyQuota: {
-      findMany: vi.fn(async () => []),
+      findMany: vi.fn(() => Promise.resolve([])),
       update: vi.fn(),
     },
     // Interactive transaction: run the callback with the mocked client as the tx client.
@@ -439,7 +439,7 @@ describe("patchV3Survey", () => {
 
     expect(prisma.survey.update).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: currentSurvey.id, archivedAt: null },
+        where: { id: currentSurvey.id, archivedAt: null, purgingAt: null },
         data: expect.objectContaining({
           name: "Start from scratch (MCP QA test renamed)",
           metadata: currentSurvey.metadata,
@@ -485,7 +485,7 @@ describe("patchV3Survey", () => {
     });
 
     test("reads the responses through the caller's transaction", async () => {
-      const txFindFirst = vi.fn(async () => ({ id: "resp_tx" }));
+      const txFindFirst = vi.fn().mockResolvedValue({ id: "resp_tx" });
       const tx = { ...prisma, response: { findFirst: txFindFirst } } as unknown as Prisma.TransactionClient;
 
       await expect(
@@ -905,7 +905,7 @@ describe("patchV3Survey", () => {
     );
     expect(prisma.survey.update).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: currentSurvey.id, archivedAt: null },
+        where: { id: currentSurvey.id, archivedAt: null, purgingAt: null },
         data: expect.objectContaining({
           name: "Updated Feedback",
           metadata: {
@@ -1080,8 +1080,10 @@ describe("patchV3Survey", () => {
       });
     }
 
-    const writes = vi.mocked(prisma.survey.update).mock.calls.map((call) => call[0].data.startLogic);
-    expect(writes).toEqual([[rule], Prisma.DbNull]);
+    const writes = vi.mocked(prisma.survey.update).mock.calls;
+    expect(writes).toHaveLength(2);
+    expect(writes[0][0].data.startLogic).toEqual([rule]);
+    expect(writes[1][0].data.startLogic).toEqual(Prisma.DbNull);
   });
 
   test("rejects setting a non-draft status on an app survey with no triggers", async () => {
@@ -1723,8 +1725,10 @@ describe("patchV3Survey", () => {
           { requestId: "req_app_patch_sc3", organizationId: "org_1" }
         );
 
-        const writes = vi.mocked(prisma.survey.update).mock.calls.map(([args]) => args.data.showConditions);
-        expect(writes).toEqual([onPricing, Prisma.DbNull]);
+        const writes = vi.mocked(prisma.survey.update).mock.calls;
+        expect(writes).toHaveLength(2);
+        expect(writes[0][0].data.showConditions).toEqual(onPricing);
+        expect(writes[1][0].data.showConditions).toEqual(Prisma.DbNull);
       });
 
       test("an explicit null clears a draft that holds only an unfinished row", async () => {
@@ -2829,7 +2833,7 @@ describe("patchV3Survey", () => {
 
       expect(prisma.survey.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: currentSurvey.id, archivedAt: null, updatedAt: expectedUpdatedAt },
+          where: { id: currentSurvey.id, archivedAt: null, purgingAt: null, updatedAt: expectedUpdatedAt },
         })
       );
     });
@@ -2842,7 +2846,7 @@ describe("patchV3Survey", () => {
       );
 
       expect(prisma.survey.update).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { id: currentSurvey.id, archivedAt: null } })
+        expect.objectContaining({ where: { id: currentSurvey.id, archivedAt: null, purgingAt: null } })
       );
     });
 
@@ -2862,7 +2866,12 @@ describe("patchV3Survey", () => {
       });
       expect(prisma.survey.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: currentSurvey.id, archivedAt: null, updatedAt: currentSurvey.updatedAt },
+          where: {
+            id: currentSurvey.id,
+            archivedAt: null,
+            purgingAt: null,
+            updatedAt: currentSurvey.updatedAt,
+          },
         })
       );
     });
@@ -2882,7 +2891,12 @@ describe("patchV3Survey", () => {
       ).rejects.toMatchObject({ name: "V3SurveyStaleError", detectedAt: "write" });
       expect(prisma.survey.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: currentSurvey.id, archivedAt: null, updatedAt: currentSurvey.updatedAt },
+          where: {
+            id: currentSurvey.id,
+            archivedAt: null,
+            purgingAt: null,
+            updatedAt: currentSurvey.updatedAt,
+          },
         })
       );
     });
@@ -2919,7 +2933,7 @@ describe("patchV3Survey", () => {
 
       expect(prisma.survey.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: currentSurvey.id, archivedAt: null, updatedAt: expectedUpdatedAt },
+          where: { id: currentSurvey.id, archivedAt: null, purgingAt: null, updatedAt: expectedUpdatedAt },
         })
       );
     });
@@ -3016,7 +3030,7 @@ describe("patchV3Survey", () => {
       );
 
       expect(prisma.survey.update).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { id: currentSurvey.id, archivedAt: null } })
+        expect.objectContaining({ where: { id: currentSurvey.id, archivedAt: null, purgingAt: null } })
       );
     });
 
@@ -3030,6 +3044,20 @@ describe("patchV3Survey", () => {
       await expect(
         patchV3Survey(currentSurvey, { name: "x" }, { requestId: "req_cas_7", organizationId: "org_1" })
       ).rejects.toBeInstanceOf(DatabaseError);
+    });
+
+    // ENG-7803: a survey being deleted keeps the upload elements its delete reads flat file keys by.
+    test("answers a P2025 on a survey being deleted as not found", async () => {
+      rejectWithP2025();
+      vi.mocked(prisma.survey.findFirst, { partial: true }).mockResolvedValue({
+        updatedAt: currentSurvey.updatedAt,
+        archivedAt: null,
+        purgingAt: new Date(),
+      });
+
+      await expect(
+        patchV3Survey(currentSurvey, { name: "x" }, { requestId: "req_cas_8", organizationId: "org_1" })
+      ).rejects.toBeInstanceOf(ResourceNotFoundError);
     });
 
     test("V3SurveyStaleError carries both timestamps for the 409 body", () => {

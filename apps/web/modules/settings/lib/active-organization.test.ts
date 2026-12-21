@@ -16,17 +16,20 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("next/headers", () => ({
-  cookies: () => Promise.resolve({ get: (name: string) => mocks.cookieGet(name) }),
+  cookies: () => Promise.resolve({ get: (name: string): unknown => mocks.cookieGet(name) }),
 }));
 vi.mock("@/app/(app)/workspaces/[workspaceId]/lib/organization", () => ({
-  getOrganizationsByUserId: (...a: unknown[]) => mocks.getOrganizationsByUserId(...a),
+  getOrganizationsByUserId: (...a: unknown[]): unknown => mocks.getOrganizationsByUserId(...a),
 }));
 vi.mock("@/app/(app)/workspaces/[workspaceId]/lib/workspace", () => ({
-  getWorkspacesByUserId: (...a: unknown[]) => mocks.getWorkspacesByUserId(...a),
+  getWorkspacesByUserId: (...a: unknown[]): unknown => mocks.getWorkspacesByUserId(...a),
 }));
-vi.mock("@/lib/workspace/service", () => ({ getWorkspace: (...a: unknown[]) => mocks.getWorkspace(...a) }));
+vi.mock("@/lib/workspace/service", () => ({
+  getWorkspace: (...a: unknown[]): unknown => mocks.getWorkspace(...a),
+}));
 vi.mock("@/modules/ee/analysis/lib/dashboard-viewer-access", () => ({
-  listDashboardViewerOrganizations: (...a: unknown[]) => mocks.listDashboardViewerOrganizations(...a),
+  listDashboardViewerOrganizations: (...a: unknown[]): unknown =>
+    mocks.listDashboardViewerOrganizations(...a),
 }));
 
 describe("resolveActiveOrganizationId", () => {
@@ -116,8 +119,8 @@ describe("getActiveWorkspaceIdForUser", () => {
       return undefined;
     });
     mocks.getOrganizationsByUserId.mockResolvedValue([{ id: "org-1" }, { id: "org-2" }]);
-    mocks.getWorkspacesByUserId.mockImplementation(async (_userId: string, organizationId: string) =>
-      organizationId === "org-2" ? [{ id: "ws-b" }] : [{ id: "ws-a" }]
+    mocks.getWorkspacesByUserId.mockImplementation((_userId: string, organizationId: string) =>
+      Promise.resolve(organizationId === "org-2" ? [{ id: "ws-b" }] : [{ id: "ws-a" }])
     );
 
     expect(await getActiveOrganizationIdForUser("user-1")).toBe("org-2");

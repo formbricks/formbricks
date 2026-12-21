@@ -30,10 +30,9 @@ import { requireOAuthConsentOnRefreshAfterHandler } from "./oauth-refresh-check"
 import { markOAuthRevocation, readOAuthRevocationTime } from "./oauth-revocation-marker";
 
 /**
- * The decisions each hook makes, against a mocked Prisma: refuse or let through, which consent rows it
- * writes, what it logs, and when it does nothing. What the raw SQL selects is not asserted here; whether
- * the queries end the right tokens, against a real database, the real provider and a concurrent refresh,
- * is `oauth-grant-revocation.integration.test.ts`.
+ * Mock Prisma to check hook decisions, consent writes and audit events.
+ * `oauth-grant-revocation.integration.test.ts` checks which tokens the SQL revokes
+ * against a real database and provider during a concurrent refresh.
  */
 type TMockConsent = { id: string; clientId: string; scopes: string[]; updatedAt: Date; skipConsent: boolean };
 
@@ -56,8 +55,10 @@ const mocks = vi.hoisted(() => ({
   grantRows: [] as Record<string, unknown>[],
   tx: {
     // Where a grant's audit entries are filed, read in the transaction (the user's organizations); none here.
-    membership: { findMany: vi.fn(async () => [] as { userId: string; organizationId: string }[]) },
-    workspace: { findMany: async () => [] },
+    membership: {
+      findMany: vi.fn(() => Promise.resolve([] as { userId: string; organizationId: string }[])),
+    },
+    workspace: { findMany: () => Promise.resolve([]) },
     oauthConsent: { findFirst: vi.fn(), deleteMany: vi.fn(), update: vi.fn() },
     oauthClient: { findUnique: vi.fn() },
     oauthRefreshToken: { updateMany: vi.fn() },
@@ -84,22 +85,18 @@ vi.mock("@better-auth/oauth-provider", () => ({
   getOAuthProviderState: mocks.getOAuthProviderState,
   verifyOAuthQueryParams: mocks.verifyOAuthQueryParams,
 }));
-vi.mock("@better-auth/core/context", () => ({
-  defineRequestState: (init: () => unknown) => {
-    const ref = {};
-    return {
-      get: async () => (mocks.requestState.has(ref) ? mocks.requestState.get(ref) : init()),
-      set: async (value: unknown) => void mocks.requestState.set(ref, value),
-    };
-  },
-}));
-// Which rows this request wrote, as the adapter recorded them (`oauth-consent-writes.ts`, tested on its own):
-// by exact id and stamp, as a test names them with `ownRow`.
+vi.mock("@better-auth/core/context", async () => {
+  const { mockRequestState } = await import("./__mocks__/request-state");
+  return mockRequestState(mocks.requestState);
+});
+// Match the adapter's writes by the exact id and timestamp recorded by `ownRow`.
 vi.mock("./oauth-consent-writes", () => ({
-  readOwnConsentWriteCheck: async () => (consent: { id: string; updatedAt: Date }) =>
-    mocks.ownWrites.has(`${consent.id}@${consent.updatedAt.getTime()}`),
+  readOwnConsentWriteCheck: () =>
+    Promise.resolve((consent: { id: string; updatedAt: Date }) =>
+      mocks.ownWrites.has(`${consent.id}@${consent.updatedAt.getTime()}`)
+    ),
   // What the provider's writes replaced: nothing unless a test says so, so the snapshot decides.
-  readConsentPreimages: vi.fn(async () => ({ replaced: [], createdIds: new Set<string>() })),
+  readConsentPreimages: vi.fn(() => Promise.resolve({ replaced: [], createdIds: new Set<string>() })),
 }));
 vi.mock("@formbricks/database", () => ({
   prisma: {
@@ -108,8 +105,8 @@ vi.mock("@formbricks/database", () => ({
     oauthConsent: { findFirst: vi.fn(), findMany: vi.fn() },
     mcpGrant: { findUnique: vi.fn() },
     // Where a grant's audit entries are filed (the user's organizations); none here.
-    membership: { findMany: async () => [] },
-    workspace: { findMany: async () => [] },
+    membership: { findMany: () => Promise.resolve([]) },
+    workspace: { findMany: () => Promise.resolve([]) },
   },
 }));
 vi.mock("@formbricks/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
@@ -122,7 +119,7 @@ vi.mock("./oauth-revocation-marker", async (importOriginal) => ({
   isIssuedBeforeRevocation: (await importOriginal<typeof import("./oauth-revocation-marker")>())
     .isIssuedBeforeRevocation,
   markOAuthRevocation: vi.fn(),
-  readOAuthRevocationTime: vi.fn(async () => null),
+  readOAuthRevocationTime: vi.fn(() => Promise.resolve(null)),
 }));
 vi.mock("@/modules/ee/audit-logs/lib/handler", () => ({ queueAuditEventBackground: vi.fn() }));
 vi.mock("@/lib/authzed/mcp-grant", () => ({
@@ -132,7 +129,7 @@ vi.mock("@/lib/authzed/mcp-grant", () => ({
 }));
 vi.mock("@/modules/mcp/access-options", () => ({
   resolveMcpGrantSelection: vi.fn(),
-  readMcpGrantReadableWorkspaceIds: vi.fn(async () => new Set()),
+  readMcpGrantReadableWorkspaceIds: vi.fn(() => Promise.resolve(new Set())),
 }));
 
 /** A stored grant row with Only selected organizations, so its audit entries need no lookup. */
@@ -160,50 +157,46 @@ const expectApiError = async (promise: Promise<unknown>, status: string, error?:
   if (error) expect((thrown as APIError).body).toMatchObject({ error });
 };
 
+const recordWrite = (operation: string, count: number) => () => {
+  mocks.calls.push(operation);
+  return Promise.resolve({ count });
+};
+
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.calls.length = 0;
   mocks.sequence.length = 0;
   mocks.requestState.clear();
   mocks.verifyOAuthQueryParams.mockResolvedValue(true);
-  mocks.tx.oauthConsent.deleteMany.mockImplementation(async () => {
-    mocks.calls.push("delete consent");
-    return { count: 1 };
-  });
-  mocks.tx.oauthRefreshToken.updateMany.mockImplementation(async () => {
-    mocks.calls.push("revoke refresh tokens");
-    return { count: 2 };
-  });
-  mocks.tx.oauthAccessToken.updateMany.mockImplementation(async () => {
-    mocks.calls.push("revoke access tokens");
-    return { count: 0 };
-  });
+  mocks.tx.oauthConsent.deleteMany.mockImplementation(recordWrite("delete consent", 1));
+  mocks.tx.oauthRefreshToken.updateMany.mockImplementation(recordWrite("revoke refresh tokens", 2));
+  mocks.tx.oauthAccessToken.updateMany.mockImplementation(recordWrite("revoke access tokens", 0));
   mocks.consents = [];
   mocks.ownWrites.clear();
   mocks.grantBeyond = false;
   mocks.grantRows = [];
-  mocks.tx.oauthClient.findUnique.mockImplementation(async () => ({
-    skipConsent: mocks.consents[0]?.skipConsent ?? false,
-  }));
-  mocks.tx.mcpGrant.findUniqueOrThrow.mockImplementation(async ({ where }: { where: { id: string } }) =>
-    mocks.grantRows.find((row) => row.id === where.id)
+  mocks.tx.oauthClient.findUnique.mockImplementation(() =>
+    Promise.resolve({
+      skipConsent: mocks.consents[0]?.skipConsent ?? false,
+    })
   );
-  vi.mocked(deleteMcpGrantRelationshipsBeforeCommit).mockImplementation(async () => {
+  mocks.tx.mcpGrant.findUniqueOrThrow.mockImplementation(({ where }: { where: { id: string } }) =>
+    Promise.resolve(mocks.grantRows.find((row) => row.id === where.id))
+  );
+  vi.mocked(deleteMcpGrantRelationshipsBeforeCommit).mockImplementation(() => {
     mocks.sequence.push("delete relationships");
+    return Promise.resolve();
   });
   // The connection has a grant (ENG-7149) unless a test says otherwise; saving one returns what it saved.
   mocks.tx.mcpGrant.findUnique.mockResolvedValue({ id: "grant-1" });
   mocks.tx.mcpGrant.findMany.mockResolvedValue([]);
-  mocks.tx.mcpGrant.deleteMany.mockImplementation(async () => {
-    mocks.calls.push("delete grant");
-    return { count: 1 };
-  });
-  mocks.tx.mcpGrant.upsert.mockImplementation(async ({ create }: { create: Record<string, unknown> }) => {
+  mocks.tx.mcpGrant.deleteMany.mockImplementation(recordWrite("delete grant", 1));
+  mocks.tx.mcpGrant.upsert.mockImplementation(({ create }: { create: Record<string, unknown> }) => {
     mocks.calls.push("save grant");
-    return { id: "grant-1", ...create };
+    return Promise.resolve({ id: "grant-1", ...create });
   });
   // Two raw reads steer a decision, the consent rows and the grant check; the token queries find nothing.
-  mocks.tx.$queryRaw.mockImplementation(async (sql: TemplateStringsArray, ...values: unknown[]) => {
+  mocks.tx.$queryRaw.mockImplementation((sql: TemplateStringsArray, ...values: unknown[]) => {
     const text = sql.join("?");
     // The consent read only finds the rows of the client or consent it was asked for.
     if (text.includes(`FROM "oauthConsent" c`)) {
@@ -213,19 +206,19 @@ beforeEach(() => {
       const named = mocks.consents.find((row) => asked.includes(row.id));
       const clientId =
         named?.clientId ?? mocks.consents.find((row) => asked.includes(row.clientId))?.clientId;
-      return mocks.consents.filter((row) => row.clientId === clientId);
+      return Promise.resolve(mocks.consents.filter((row) => row.clientId === clientId));
     }
     if (text.includes(`FROM "User"`)) {
       // The user's row: `FOR KEY SHARE` for a grant write, `FOR UPDATE` for a revocation.
       mocks.sequence.push(text.includes("FOR UPDATE") ? "lock user" : "share user");
-      return [];
+      return Promise.resolve([]);
     }
-    if (text.includes("EXISTS")) return [{ beyond: mocks.grantBeyond }];
+    if (text.includes("EXISTS")) return Promise.resolve([{ beyond: mocks.grantBeyond }]);
     if (text.includes(`FROM "McpGrant"`)) {
       mocks.sequence.push(text.includes("FOR SHARE") ? "share grant" : "lock grant");
-      return mocks.grantRows.map(({ id }) => ({ id }));
+      return Promise.resolve(mocks.grantRows.map(({ id }) => ({ id })));
     }
-    return [];
+    return Promise.resolve([]);
   });
   mocks.tx.$executeRaw.mockResolvedValue(0);
 });
@@ -936,8 +929,9 @@ describe("revokeTokensBeyondConsentAfterHandler", () => {
       mocks.sequence.push("commit");
       return result;
     }) as never);
-    vi.mocked(queueAuditEventBackground).mockImplementation(async () => {
+    vi.mocked(queueAuditEventBackground).mockImplementation(() => {
       mocks.sequence.push("audit");
+      return Promise.resolve();
     });
 
     await revokeTokensBeyondConsentAfterHandler(approve());

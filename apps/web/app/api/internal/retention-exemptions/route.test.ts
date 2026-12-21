@@ -20,7 +20,7 @@ const mocks = vi.hoisted(() => ({
   getSurvey: vi.fn(),
   create: vi.fn(),
   queueAuditEvent: vi.fn(),
-  readClock: vi.fn(async () => new Date()),
+  readClock: vi.fn(() => Promise.resolve(new Date())),
 }));
 
 vi.mock("@/lib/authorization", () => ({ can: mocks.can }));
@@ -113,7 +113,7 @@ const post = (body: unknown) =>
 /** Status, headers and body, so two refusals can be compared byte for byte. */
 const snapshot = async (response: Response) => ({
   status: response.status,
-  headers: Object.fromEntries([...response.headers.entries()].sort()),
+  headers: Object.fromEntries([...response.headers.entries()].sort(([a], [b]) => a.localeCompare(b))),
   body: await response.text(),
 });
 
@@ -124,8 +124,8 @@ describe("GET /api/internal/retention-exemptions", () => {
     mocks.can.mockResolvedValue(true);
     mocks.isEnabled.mockResolvedValue(true);
     mocks.resolveScope.mockResolvedValue(SCOPE);
-    mocks.confirmReadable.mockImplementation(
-      async (_userId: string, _scope: unknown, rows: unknown[]) => rows
+    mocks.confirmReadable.mockImplementation((_userId: string, _scope: unknown, rows: unknown[]) =>
+      Promise.resolve(rows)
     );
     mocks.listPage.mockResolvedValue([row(EXEMPTION_B)]);
   });

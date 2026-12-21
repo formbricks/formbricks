@@ -167,9 +167,13 @@ describe("findCreativeRecordsPage", () => {
         after = { value: sortBy === "name" ? last.name : last[sortBy].toISOString(), id: last.id };
       }
 
-      expect(new Set(seen.map(({ id }) => id)).size).toBe(7);
+      const ids = seen.map(({ id }) => id);
+      expect(new Set(ids).size).toBe(7);
       expect(seen).toHaveLength(7);
-      if (sortBy === "name") expect(names(seen)).toEqual(["a", "a", "a", "b", "b", "c", "c"]);
+      // With identical timestamps the descending ID tie-breaker determines the entire order.
+      const expectedOrder =
+        sortBy === "name" ? ["a", "a", "a", "b", "b", "c", "c"] : ids.toSorted().reverse();
+      expect(sortBy === "name" ? names(seen) : ids).toEqual(expectedOrder);
     }
   );
 });

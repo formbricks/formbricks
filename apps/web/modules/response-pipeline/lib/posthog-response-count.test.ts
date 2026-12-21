@@ -32,26 +32,24 @@ const createFakeRedis = () => {
   const ttls = new Map<string, number>();
 
   const client = {
-    eval: vi.fn(
-      async (_script: string, { keys, arguments: args }: { keys: string[]; arguments: string[] }) => {
-        const [key] = keys;
-        const current = values.get(key);
-        if (current === undefined) return null;
-        values.set(key, current + 1);
-        ttls.set(key, Number(args[0]));
-        return current + 1;
-      }
-    ),
+    eval: vi.fn((_script: string, { keys, arguments: args }: { keys: string[]; arguments: string[] }) => {
+      const [key] = keys;
+      const current = values.get(key);
+      if (current === undefined) return Promise.resolve(null);
+      values.set(key, current + 1);
+      ttls.set(key, Number(args[0]));
+      return Promise.resolve(current + 1);
+    }),
     set: vi.fn(
-      async (
+      (
         key: string,
         value: string,
         options: { condition?: "NX"; expiration?: { type: "EX"; value: number } }
       ) => {
-        if (options.condition === "NX" && values.has(key)) return null;
+        if (options.condition === "NX" && values.has(key)) return Promise.resolve(null);
         values.set(key, Number(value));
         if (options.expiration) ttls.set(key, options.expiration.value);
-        return "OK";
+        return Promise.resolve("OK");
       }
     ),
   };
@@ -134,7 +132,7 @@ describe("countSurveyResponseForPostHog", () => {
 
     expect(results.sort((a, b) => a - b)).toEqual([20, 21]);
     expect(fake.values.get(KEY)).toBe(21);
-    const seeded = await Promise.all(fake.client.set.mock.results.map((result) => result.value));
+    const seeded = await Promise.all(fake.client.set.mock.results.map((result): unknown => result.value));
     expect(seeded.filter((reply) => reply === "OK")).toHaveLength(1);
   });
 

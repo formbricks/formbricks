@@ -57,6 +57,16 @@ union equals the original configuration plus every `.next/types` validation file
 SDK globals and test matchers stay visible to each scope; the two explicit negative compile tests run
 in every scope. Assign a new source directory to a scope when extending the original configuration.
 
+The integration tests (`apps/web/integration/`) are not in that set: the production build runs the web
+typecheck, and must not compile tests or need a test client. They have their own program,
+`integration/tsconfig.json`, which extends the app's for the `@/` mapping and which type-aware lint and
+editors find. `@formbricks/web#typecheck:integration` checks it, and root `pnpm typecheck` (the CI
+Typecheck job) runs that task beside `typecheck`. Three integration files type against the
+Boolean-`emailVerified` test client that `integration/gen-boolean-client.mjs` generates into the gitignored
+`packages/database/generated/prisma-test`, so that task and `//#lint:code` depend on the
+`@formbricks/web#integration:client` Turbo task that generates it (ENG-7923). Without the client, lint
+reports every call into it as unsafe.
+
 Compiler diagnostic flags are forwarded. Trace files go into one subdirectory per scope, and
 `--help`, `--version` and `--showConfig` run once against the original configuration. File arguments,
 project overrides, watch mode and emitting output are rejected explicitly because they bypass the

@@ -1,12 +1,13 @@
 import "server-only";
 import { TUserLocale } from "@formbricks/types/user";
 import { env } from "./env";
+import { isFormbricksCloudFlag } from "./env/cloud-flag";
 import { isPlainChatConfigured } from "./plain-chat-config";
 import { isSelfHostedSwitchOn } from "./utils/self-hosted-switch";
 
 export { DEFAULT_BRAND_COLOR } from "./brand-color";
 
-export const IS_FORMBRICKS_CLOUD = env.IS_FORMBRICKS_CLOUD === "1";
+export const IS_FORMBRICKS_CLOUD = isFormbricksCloudFlag(env.IS_FORMBRICKS_CLOUD);
 
 export const IS_PRODUCTION = env.NODE_ENV === "production";
 
@@ -14,6 +15,7 @@ export const IS_DEVELOPMENT = env.NODE_ENV === "development";
 export const E2E_TESTING = env.E2E_TESTING === "1";
 
 // URLs
+// eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty or whitespace-only WEBAPP_URL falls back to localhost
 export const WEBAPP_URL = env.WEBAPP_URL?.trim() || "http://localhost:3000";
 
 // encryption keys
@@ -352,6 +354,7 @@ export const IS_PLAIN_CHAT_CONFIGURED = isPlainChatConfigured({
 // Formbricks-in-Formbricks: in-app surveys served by a Formbricks instance
 // (defaults to Formbricks Cloud). The widget only mounts when a workspace id is set.
 export const FORMBRICKS_WORKSPACE_ID = env.FORMBRICKS_WORKSPACE_ID;
+// eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty FORMBRICKS_APP_URL falls back to Formbricks Cloud
 export const FORMBRICKS_APP_URL = env.FORMBRICKS_APP_URL || "https://app.formbricks.com";
 export const IS_FORMBRICKS_SURVEYS_CONFIGURED = Boolean(env.FORMBRICKS_WORKSPACE_ID);
 

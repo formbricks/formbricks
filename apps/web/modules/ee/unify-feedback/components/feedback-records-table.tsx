@@ -420,7 +420,7 @@ export const FeedbackRecordsTable = ({
       <DeleteDialog
         open={isBulkDeleteDialogOpen}
         setOpen={setIsBulkDeleteDialogOpen}
-        deleteWhat={t("workspace.unify.feedback_records")}
+        deleteWhat={t("workspace.unify.count_feedback_records", { count: selectedIds.length })}
         text={t("workspace.unify.delete_feedback_records_confirmation", { count: selectedIds.length })}
         onDelete={handleBulkDelete}
         isDeleting={isDeleting}

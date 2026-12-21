@@ -8,13 +8,13 @@ import { validateV3SurveyDocument } from "@/app/api/v3/surveys/validation";
 import type { TSurveyImportPayload } from "./draft";
 
 /**
- * The final gate on an import draft: everything `POST /api/v3/surveys` will check without a database,
+ * The final gate on an import draft: the checks the import commit runs without a database,
  * so a draft the dialog shows is one the create accepts.
  *
  * - the v3 request schema, as the create parses it;
  * - the v3 document validation with recall ordering **enforced** — the create runs it in `skip` mode,
  *   which would let a forward recall through into a survey the editor then flags;
- * - the survey service's write schema (`ZSurveyCreateInput` + `surveyRefinement`), through the same
+ * - the survey service's import schema (blank translations allowed until publish), through the same
  *   helper the create uses, with placeholder language rows where the create would upsert real ones.
  *
  * Returns the problems, empty when there are none. Their names are paths (`blocks.2.elements.0.…`), so
@@ -63,9 +63,9 @@ function validateDraft(data: TParsedDraft): InvalidParam[] {
   return validation.valid ? [] : validation.invalidParams;
 }
 
-/** The survey service's write schema, checked as the create and the validate dry run check it. */
+/** Use the import commit's draft rules here. Ordinary v3 creates still require complete labels. */
 function checkCreateInput(data: TParsedDraft): InvalidParam[] {
-  return checkV3SurveyCreateInputWithoutWriting(data, toCheckedEmbeddedFields(data));
+  return checkV3SurveyCreateInputWithoutWriting(data, toCheckedEmbeddedFields(data), { importDraft: true });
 }
 
 /**

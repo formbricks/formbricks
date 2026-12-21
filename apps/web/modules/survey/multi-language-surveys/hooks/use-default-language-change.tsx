@@ -8,7 +8,7 @@ import { getLanguageLabel } from "@formbricks/i18n-utils/utils";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { TUserLocale } from "@formbricks/types/user";
 import { DropdownMenuItem } from "@/modules/ui/components/dropdown-menu";
-import { InfoTooltipRenderer } from "@/modules/ui/components/info-tooltip";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { hasLockedTranslations } from "../lib/published-translation-lock";
 import type { TranslatableString } from "../lib/types";
 import {
@@ -17,8 +17,6 @@ import {
   removeAllTranslations,
   swapDefaultLanguage,
 } from "../lib/utils";
-
-const DEFAULT_CHANGE_TOOLTIP_DELAY_MS = 500;
 
 export interface TConfirmationModalInfo {
   title: string;
@@ -110,15 +108,14 @@ export const useDefaultLanguageChange = ({
   const isDefaultChangeLocked = !canSwapDefault && hasLockedTranslations(persistedSurvey);
 
   const renderDefaultChangeItem = (label: string, onSelect: () => void) => (
-    <InfoTooltipRenderer
+    <TooltipRenderer
       shouldRender={isDefaultChangeLocked}
-      delayDuration={DEFAULT_CHANGE_TOOLTIP_DELAY_MS}
       triggerClass="block"
       tooltipContent={t("workspace.surveys.edit.change_default_locked")}>
       <DropdownMenuItem disabled={isDefaultChangeLocked} onClick={onSelect}>
         {label}
       </DropdownMenuItem>
-    </InfoTooltipRenderer>
+    </TooltipRenderer>
   );
 
   const openSwapDefaultConfirmation = (code: string, oldDefaultCode: string, swapped: TSurvey) => {

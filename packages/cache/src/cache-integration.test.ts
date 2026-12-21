@@ -4,6 +4,7 @@ import { logger } from "@formbricks/logger";
 import { createCacheKey } from "./cache-keys";
 import { getCacheService } from "./client";
 import type { CacheService } from "./service";
+import { ErrorCode } from "./types/error";
 
 // Check if Redis is available
 let isRedisAvailable = false;
@@ -171,18 +172,12 @@ describe("Cache Integration Tests - End-to-End Redis Operations", () => {
 
     // Test exists operation
     const existsResult = await cacheService.exists(key);
-    expect(existsResult.ok).toBe(true);
-    if (existsResult.ok) {
-      expect(existsResult.data).toBe(true);
-    }
+    expect(existsResult).toEqual({ ok: true, data: true });
     logger.info("✅ Exists operation confirmed key exists");
 
     // Test get operation
     const getResult = await cacheService.get<typeof testValue>(key);
-    expect(getResult.ok).toBe(true);
-    if (getResult.ok) {
-      expect(getResult.data).toEqual(testValue);
-    }
+    expect(getResult).toEqual({ ok: true, data: testValue });
     logger.info("✅ Get operation returned correct value");
 
     // Test del operation
@@ -192,18 +187,12 @@ describe("Cache Integration Tests - End-to-End Redis Operations", () => {
 
     // Verify key no longer exists
     const existsAfterDelResult = await cacheService.exists(key);
-    expect(existsAfterDelResult.ok).toBe(true);
-    if (existsAfterDelResult.ok) {
-      expect(existsAfterDelResult.data).toBe(false);
-    }
+    expect(existsAfterDelResult).toEqual({ ok: true, data: false });
     logger.info("✅ Key confirmed deleted");
 
     // Verify get returns null after deletion
     const getAfterDelResult = await cacheService.get(key);
-    expect(getAfterDelResult.ok).toBe(true);
-    if (getAfterDelResult.ok) {
-      expect(getAfterDelResult.data).toBe(null);
-    }
+    expect(getAfterDelResult).toEqual({ ok: true, data: null });
     logger.info("✅ Get after deletion returns null");
   }, 10000);
 
@@ -349,13 +338,12 @@ describe("Cache Integration Tests - End-to-End Redis Operations", () => {
 
     // Verify the key was automatically removed by Redis TTL
     const redis = cacheService.getRedisClient();
-    if (redis) {
-      // The old key should be gone, but there might be a new one from the third call
-      const currentKeys = await redis.keys(`fb:cache:${key}*`);
-      logger.info(`Current cache keys: ${currentKeys.length > 0 ? currentKeys.join(", ") : "none"}`);
-      // We expect either 0 keys (if TTL expired) or 1 key (new one from third call)
-      expect(currentKeys.length).toBeLessThanOrEqual(1);
-    }
+    if (!redis) throw new Error("Cache service has no Redis client");
+    // The old key should be gone, but there might be a new one from the third call
+    const currentKeys = await redis.keys(`fb:cache:${key}*`);
+    logger.info(`Current cache keys: ${currentKeys.length > 0 ? currentKeys.join(", ") : "none"}`);
+    // We expect either 0 keys (if TTL expired) or 1 key (new one from third call)
+    expect(currentKeys.length).toBeLessThanOrEqual(1);
 
     logger.info("✅ TTL expiry working correctly");
   }, 20000);
@@ -483,10 +471,7 @@ describe("Cache Integration Tests - End-to-End Redis Operations", () => {
 
       // Get the value back
       const getResult = await cacheService.get(key);
-      expect(getResult.ok).toBe(true);
-      if (getResult.ok) {
-        expect(getResult.data).toEqual(testCase.value);
-      }
+      expect(getResult).toEqual({ ok: true, data: testCase.value });
 
       // Test through withCache as well
       let functionCalled = false;
@@ -512,10 +497,7 @@ describe("Cache Integration Tests - End-to-End Redis Operations", () => {
     const nullSetResult = await cacheService.set(nullKey, null, 30000);
     expect(nullSetResult.ok).toBe(true);
     const nullGetResult = await cacheService.get(nullKey);
-    expect(nullGetResult.ok).toBe(true);
-    if (nullGetResult.ok) {
-      expect(nullGetResult.data).toBeNull();
-    }
+    expect(nullGetResult).toEqual({ ok: true, data: null });
     let nullFnCalled = false;
     const nullCached = await cacheService.withCacheNullable(
       async () => {
@@ -545,11 +527,8 @@ describe("Cache Integration Tests - End-to-End Redis Operations", () => {
     logger.info("Testing error handling with invalid inputs...");
 
     const setResult = await cacheService.set(validKey, "test", invalidTtl);
-    expect(setResult.ok).toBe(false);
-    if (!setResult.ok) {
-      expect(setResult.error.code).toBeDefined();
-      logger.info(`✅ Set with invalid TTL handled gracefully: ${setResult.error.code}`);
-    }
+    expect(setResult).toEqual({ ok: false, error: { code: ErrorCode.CacheValidationError } });
+    logger.info("✅ Set with invalid TTL handled gracefully");
 
     // Test withCache error handling with invalid TTL
     let functionCalled = false;

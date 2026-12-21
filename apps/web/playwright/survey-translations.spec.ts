@@ -4,6 +4,8 @@ import { randomInt } from "node:crypto";
 import { type Page } from "playwright";
 import * as xlsx from "xlsx";
 import { prisma } from "@formbricks/database";
+import { type TSurveyBlock } from "@formbricks/types/surveys/blocks";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { test } from "./lib/fixtures";
 import { clickUntilVisible } from "./utils/click-until";
 import { seedPublishedSurvey } from "./utils/seed";
@@ -73,14 +75,14 @@ test.describe("Survey translations workbook", () => {
     });
     if (!user.workspaceId) throw new Error("Workspace not seeded");
     const workspaceId = user.workspaceId;
-    const blocks = [
+    const blocks: TSurveyBlock[] = [
       {
         id: createId(),
         name: "Block 1",
         elements: [
           {
             id: "open",
-            type: "openText",
+            type: TSurveyElementTypeEnum.OpenText,
             headline: { default: "What should we improve?", "de-DE": "Was sollen wir verbessern?" },
             required: true,
             inputType: "text",

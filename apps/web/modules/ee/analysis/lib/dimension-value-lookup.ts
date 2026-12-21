@@ -4,6 +4,15 @@ import { FIELD_TYPE_OPTIONS } from "@/modules/ee/unify-feedback/lib/types";
 export const QUESTION_LABEL_DIMENSION_ID = "FeedbackRecords.fieldLabel";
 export const FIELD_TYPE_DIMENSION_ID = "FeedbackRecords.fieldType";
 
+/**
+ * Most distinct values a lookup returns. A pick-list, not an export: a field with more values is
+ * narrowed server-side with `search`.
+ */
+export const FIELD_VALUE_LOOKUP_LIMIT = 100;
+
+/** Longest `search` the values lookup takes (`GET /api/v3/charts/fields/{field}/values`). */
+export const FIELD_VALUE_SEARCH_MAX_LENGTH = 255;
+
 /** A distinct dimension value, carrying its field type when the dimension is the question label. */
 export interface TDimensionValue {
   value: string;

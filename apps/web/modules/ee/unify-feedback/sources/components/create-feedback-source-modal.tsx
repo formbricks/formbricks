@@ -2,7 +2,6 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2Icon, PlusIcon } from "lucide-react";
-import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import toast from "react-hot-toast";
@@ -19,6 +18,7 @@ import {
   RestrictedSurveysNote,
 } from "@/modules/survey/visibility/components/restricted-survey-hint";
 import { isRestrictedSurveyPick } from "@/modules/survey/visibility/lib/outbound";
+import { actionToast } from "@/modules/ui/components/action-toast";
 import { Alert } from "@/modules/ui/components/alert";
 import { Badge } from "@/modules/ui/components/badge";
 import { Button } from "@/modules/ui/components/button";
@@ -204,15 +204,12 @@ export const CreateFeedbackSourceModal = ({
 
   const showFeedbackRecordsSuccessToast = useCallback(
     (message: string) => {
-      const feedbackRecordsHref = `/workspaces/${workspaceId}/unify/feedback-records`;
-      toast.success(() => (
-        <div className="flex flex-col gap-1">
-          <span>{message}</span>
-          <Link className="text-sm font-medium underline" href={feedbackRecordsHref}>
-            {t("workspace.unify.feedback_records")}
-          </Link>
-        </div>
-      ));
+      actionToast.success(message, {
+        action: {
+          label: t("workspace.unify.feedback_records"),
+          href: `/workspaces/${workspaceId}/unify/feedback-records`,
+        },
+      });
     },
     [t, workspaceId]
   );
@@ -683,13 +680,13 @@ export const CreateFeedbackSourceModal = ({
               <div className="space-y-4">
                 <div className="space-y-2">
                   <Label htmlFor="feedbackSourceName">{t("workspace.unify.source_name")}</Label>
+                  <p className="text-xs text-slate-500">{t("workspace.unify.source_name_hint")}</p>
                   <Input
                     id="feedbackSourceName"
                     value={csvFeedbackSourceName}
                     onChange={(event) => handleCsvFeedbackSourceNameChange(event.target.value)}
                     placeholder={t("workspace.unify.enter_name_for_source")}
                   />
-                  <p className="text-xs text-slate-500">{t("workspace.unify.source_name_hint")}</p>
                 </div>
 
                 {directories.length === 0 && (
@@ -746,7 +743,7 @@ export const CreateFeedbackSourceModal = ({
 
           <DialogFooter>
             {currentStep === "mapping" && (
-              <Button variant="outline" onClick={handleBack} disabled={isCreating || isImporting}>
+              <Button variant="secondary" onClick={handleBack} disabled={isCreating || isImporting}>
                 {t("common.back")}
               </Button>
             )}
@@ -799,7 +796,7 @@ const NoFeedbackDirectoryAlert = ({ organizationId, t }: Readonly<NoFeedbackDire
         {organizationId && (
           <a
             className="mt-1 inline-block font-medium underline"
-            href={`/organizations/${organizationId}/settings/feedback-directories`}>
+            href={`/organizations/${organizationId}/settings/feedback-datasets`}>
             {t("workspace.unify.go_to_feedback_directories")}
           </a>
         )}

@@ -25,7 +25,9 @@ const smtpPool = vi.hoisted(() => {
 const posthog = vi.hoisted(() => ({ key: undefined as string | undefined, count: vi.fn() }));
 vi.mock("./posthog-response-count", () => ({ countSurveyResponseForPostHog: posthog.count }));
 vi.mock("@/modules/brand-kits/lib/team-email-logo", () => ({ getTeamEmailLogo: emailLogo.get }));
-vi.mock("@/lib/upgrade/compatibility", () => ({ isNewReleaseWorkEnabled: async () => online.enabled }));
+vi.mock("@/lib/upgrade/compatibility", () => ({
+  isNewReleaseWorkEnabled: () => Promise.resolve(online.enabled),
+}));
 vi.mock("./process-webhook-delivery-job", () => ({ processWebhookDeliveryJob: online.deliver }));
 
 // vitestSetup.ts stubs crypto.createHash to a constant for the license checks. The webhook-id derivation
@@ -273,7 +275,7 @@ describe("processResponsePipelineJob", () => {
     vi.clearAllMocks();
     online.enabled = true;
     posthog.key = undefined;
-    mockFilterAuthorizedUserIds.mockImplementation(async (ids: string[]) => new Set(ids));
+    mockFilterAuthorizedUserIds.mockImplementation((ids: string[]) => Promise.resolve(new Set(ids)));
     mockPrismaOrganizationFindFirst.mockResolvedValue(organization);
     emailLogo.get.mockResolvedValue(teamEmailLogo);
     mockPrismaSurveyFindUnique.mockResolvedValue(survey);
@@ -568,8 +570,10 @@ describe("processResponsePipelineJob", () => {
     await expect(processResponsePipelineJob(baseData, baseContext)).resolves.toBeUndefined();
     await expect(processResponsePipelineJob(baseData, finalAttemptContext)).resolves.toBeUndefined();
 
-    const messageIds = mockEnqueueWebhookDeliveryJob.mock.calls.map(([payload]) => payload.webhookMessageId);
-    const jobIds = mockEnqueueWebhookDeliveryJob.mock.calls.map(([, options]) => options.jobId);
+    const messageIds = mockEnqueueWebhookDeliveryJob.mock.calls.map(
+      ([payload]): unknown => payload.webhookMessageId
+    );
+    const jobIds = mockEnqueueWebhookDeliveryJob.mock.calls.map(([, options]): unknown => options.jobId);
 
     // The exact pre-fan-out derivation, pinned: receivers dedupe on it.
     expect(messageIds).toEqual([
@@ -590,8 +594,10 @@ describe("processResponsePipelineJob", () => {
     await expect(processResponsePipelineJob(baseData, baseContext)).resolves.toBeUndefined();
 
     expect(mockEnqueueWebhookDeliveryJob).toHaveBeenCalledTimes(3);
-    const jobIds = mockEnqueueWebhookDeliveryJob.mock.calls.map(([, options]) => options.jobId);
-    const messageIds = mockEnqueueWebhookDeliveryJob.mock.calls.map(([payload]) => payload.webhookMessageId);
+    const jobIds = mockEnqueueWebhookDeliveryJob.mock.calls.map(([, options]): unknown => options.jobId);
+    const messageIds = mockEnqueueWebhookDeliveryJob.mock.calls.map(
+      ([payload]): unknown => payload.webhookMessageId
+    );
     expect(jobIds).toEqual(["whd-job_123-webhook_a", "whd-job_123-webhook_b", "whd-job_123-webhook_c"]);
     expect(new Set(messageIds).size).toBe(3);
   });

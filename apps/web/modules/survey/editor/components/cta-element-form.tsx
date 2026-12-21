@@ -34,7 +34,7 @@ export const CTAElementForm = ({
   isInvalid,
   localSurvey,
   locale,
-  isStorageConfigured = true,
+  isStorageConfigured,
   isExternalUrlsAllowed,
 }: CTAElementFormProps): JSX.Element => {
   const { t } = useTranslation();

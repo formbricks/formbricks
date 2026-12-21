@@ -24,7 +24,7 @@ vi.mock("@/app/api/v1/management/lib/workspace-resolver", () => ({ resolveBodyId
 vi.mock("@/app/lib/pipelines", () => ({ sendToPipeline: vi.fn() }));
 vi.mock("@/lib/workspace/service", () => ({ getWorkspaceLegacyStoragePrefixes: vi.fn(async () => []) }));
 vi.mock("@/modules/storage/utils", () => ({
-  resolveStorageUrlsInObject: vi.fn((value) => value),
+  resolveStorageUrlsInObject: vi.fn(<T>(value: T) => value),
   validateClientFileUploads: vi.fn(() => true),
 }));
 vi.mock("@/modules/api/lib/validation", () => ({

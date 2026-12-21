@@ -32,36 +32,33 @@ describe("Survey Lib", () => {
           isAnonymizeResponsesEnabled: true,
         },
       });
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toEqual(survey);
-      }
+      expect(result).toEqual({ ok: true, data: survey });
     });
 
     test("return a not_found error when the survey does not exist", async () => {
       vi.mocked(prisma.survey.findUnique).mockResolvedValue(null);
 
       const result = await getSurveyQuestions(survey.id);
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error).toEqual({
+      expect(result).toEqual({
+        ok: false,
+        error: {
           type: "not_found",
           details: [{ field: "survey", issue: "not found" }],
-        });
-      }
+        },
+      });
     });
 
     test("return an internal_server_error when prisma.survey.findUnique throws an error", async () => {
       vi.mocked(prisma.survey.findUnique).mockRejectedValue(new Error("DB error"));
 
       const result = await getSurveyQuestions(survey.id);
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error).toEqual({
+      expect(result).toEqual({
+        ok: false,
+        error: {
           type: "internal_server_error",
           details: [{ field: "survey", issue: "DB error" }],
-        });
-      }
+        },
+      });
     });
   });
 });

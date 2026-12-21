@@ -50,5 +50,6 @@ export const useTtc = (
     if (isCurrentQuestion) {
       setStartTime(performance.now());
     }
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- a new question is the trigger to restart the clock
   }, [questionId, setStartTime, isCurrentQuestion]);
 };

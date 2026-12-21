@@ -20,7 +20,6 @@ import { useWorkflowBuilder } from "@/modules/ee/workflows/hooks/use-workflow-bu
 import { summarizeValidationProblems, trackWorkflowEvent } from "@/modules/ee/workflows/lib/analytics";
 import { WORKFLOW_CLIENT_EVENTS } from "@/modules/ee/workflows/lib/analytics-events";
 import { deleteWorkflow } from "@/modules/ee/workflows/lib/api-client";
-import { getWorkflowStatusBadge } from "@/modules/ee/workflows/lib/display";
 import {
   setWorkflowDefinitionAtom,
   workflowAtom,
@@ -37,6 +36,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/modules/ui/components/dropdown-menu";
+import { getStatusBadge } from "@/modules/ui/components/survey-status-indicator";
 
 interface WorkflowHeaderCtaProps {
   workflowId: string;
@@ -138,7 +138,7 @@ export const WorkflowHeaderCta = ({
             size="sm"
             loading={builder.isTransitioning}
             disabled={isReadOnly || isTransitioning || isDeleting}>
-            {getWorkflowStatusBadge(workflow.status, t).label}
+            {getStatusBadge(workflow.status, t).label}
             <ChevronDownIcon />
           </Button>
         </DropdownMenuTrigger>
@@ -201,7 +201,6 @@ export const WorkflowHeaderCta = ({
         title={t("workspace.workflows.archive_confirm_title")}
         body={t("workspace.workflows.archive_confirm_body")}
         buttonText={t("common.archive")}
-        buttonVariant="destructive"
         buttonLoading={builder.isTransitioning}
         isButtonDisabled={isReadOnly || builder.isTransitioning}
         onConfirm={handleArchiveConfirm}
@@ -215,7 +214,6 @@ export const WorkflowHeaderCta = ({
         description={t("workspace.workflows.discard_changes_undoable")}
         body={t("workspace.workflows.discard_changes_body", { version: published?.version ?? 0 })}
         buttonText={t("workspace.workflows.discard_changes")}
-        buttonVariant="destructive"
         isButtonDisabled={!published}
         onConfirm={handleDiscardConfirm}
         Icon={Undo2Icon}
@@ -224,6 +222,7 @@ export const WorkflowHeaderCta = ({
         open={isDeleteDialogOpen}
         setOpen={setIsDeleteDialogOpen}
         deleteWhat={workflow.name}
+        buttonLabel={t("common.delete_what", { deleteWhat: t("common.mid_sentence.workflow") })}
         onDelete={() => void handleDelete()}
         isDeleting={isDeleting}
         text={t("workspace.workflows.delete_workflow_confirmation", { name: workflow.name })}

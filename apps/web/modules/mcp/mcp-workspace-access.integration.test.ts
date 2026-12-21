@@ -229,6 +229,7 @@ const seedWorkspace = async (
       name: `${name} workflow`,
       workspaceId,
       definition: {
+        schemaVersion: 1,
         entryNodeId: "trigger",
         trigger: {
           id: "trigger",

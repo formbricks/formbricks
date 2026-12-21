@@ -28,7 +28,7 @@ describe("maskUnverifiedSignInAfterHandler (ENG-2099)", () => {
     });
   });
 
-  test("throws the wrong-password error for a server-side call, which has no request", async () => {
+  test("throws the wrong-password error for a server-side call, which has no request", () => {
     let thrown: unknown;
     try {
       maskUnverifiedSignInAfterHandler(hook("/sign-in/email", unverified, { overHttp: false }));

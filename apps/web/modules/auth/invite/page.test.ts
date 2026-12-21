@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
   getInvite: vi.fn(),
 }));
 
-vi.mock("@/lingodotdev/server", () => ({ getTranslate: async () => (key: string) => key }));
+vi.mock("@/lingodotdev/server", () => ({ getTranslate: () => Promise.resolve((key: string) => key) }));
 vi.mock("@/modules/auth/lib/session", () => ({ getSession: mocks.getSession }));
 vi.mock("@/lib/user/service", () => ({ getUser: mocks.getUser }));
 vi.mock("@/lib/jwt", () => ({ verifyInviteToken: mocks.verifyInviteToken }));

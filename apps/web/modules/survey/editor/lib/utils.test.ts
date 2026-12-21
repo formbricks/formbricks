@@ -276,8 +276,8 @@ describe("getConditionOperatorOptions", () => {
   });
 
   test("a boolean field gets equality only", () => {
-    expect(operatorsFor("is_trial").toSorted()).toStrictEqual(
-      ["equals", "doesNotEqual", "isSet", "isNotSet"].toSorted()
+    expect(operatorsFor("is_trial").toSorted((a, b) => String(a).localeCompare(String(b)))).toStrictEqual(
+      ["equals", "doesNotEqual", "isSet", "isNotSet"].toSorted((a: string, b: string) => a.localeCompare(b))
     );
   });
 
@@ -557,8 +557,12 @@ describe("a calculated true/false field (ENG-6973)", () => {
   test("a condition on it compares by True / False, with no free text", () => {
     const variableCondition = condition({ type: "variable", value: "qualified" });
 
-    expect(operatorValues(getConditionOperatorOptions(variableCondition, withBoolean, t)).toSorted()).toEqual(
-      ["equals", "doesNotEqual", "isSet", "isNotSet"].toSorted()
+    expect(
+      operatorValues(getConditionOperatorOptions(variableCondition, withBoolean, t)).toSorted((a, b) =>
+        String(a).localeCompare(String(b))
+      )
+    ).toEqual(
+      ["equals", "doesNotEqual", "isSet", "isNotSet"].toSorted((a: string, b: string) => a.localeCompare(b))
     );
     const props = getMatchValueProps(variableCondition, withBoolean, t);
     expect(props.showInput).toBe(false);

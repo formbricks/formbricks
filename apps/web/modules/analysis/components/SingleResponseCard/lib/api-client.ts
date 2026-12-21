@@ -34,6 +34,24 @@ export const deleteResponse = (responseId: string, { decrementQuotas }: { decrem
     method: "DELETE",
   });
 
+/** The most ids `POST /api/v3/responses/batch-delete` takes in one call. */
+export const RESPONSES_BATCH_DELETE_SIZE = 100;
+
+/**
+ * Delete up to `RESPONSES_BATCH_DELETE_SIZE` responses of the workspace in one transaction. `deleted` is a
+ * count, not the ids: an id that is already gone, or out of the caller's scope, is skipped, not refused.
+ * The batch never touches quota limits (see `deleteResponse` for that opt-in). No client timeout: the
+ * server answers only after the commit and a bounded wait for its file cleanup (`POST_COMMIT_DRAIN_WAIT_MS` in
+ * `modules/deletion-cleanup/lib/drain-after-commit.ts`), so a client deadline would report a committed batch
+ * as failed.
+ */
+export const batchDeleteResponses = (workspaceId: string, ids: string[]) =>
+  sendApiRequest<{ deleted: number }>(buildApiUrl("/api/v3/responses/batch-delete", { workspaceId }), {
+    method: "POST",
+    body: { ids },
+    timeoutMs: null,
+  });
+
 /** Create a tag in the workspace. A name the workspace already has is refused with a 409. */
 export const createTag = (workspaceId: string, name: string) =>
   sendApiRequest<TTagResource>("/api/internal/tags", { method: "POST", body: { workspaceId, name } });

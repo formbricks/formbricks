@@ -43,6 +43,7 @@ export function useChartQuery(
   useEffect(() => {
     runSeqRef.current++;
     inFlightRef.current?.abort();
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- a new data source is the trigger to drop the run in flight
   }, [workspaceId, feedbackDirectoryId]);
 
   useEffect(() => () => inFlightRef.current?.abort(), []);

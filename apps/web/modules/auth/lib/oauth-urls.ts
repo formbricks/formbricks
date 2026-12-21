@@ -9,6 +9,7 @@ const MCP_RESOURCE_PATH = "/api/mcp";
 const MCP_PROTECTED_RESOURCE_METADATA_PATH = "/.well-known/oauth-protected-resource/api/mcp";
 
 const normalizeConfiguredUrl = (value: string | undefined, fallback = DEFAULT_WEBAPP_URL): URL => {
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- a blank configured URL falls back too
   const configured = value?.trim() || fallback;
   const url = new URL(configured);
   url.hash = "";

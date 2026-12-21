@@ -47,10 +47,11 @@ describe("writes and a directory removal", () => {
   };
 
   test("a key create that starts during the removal waits for it, then creates nothing", async () => {
-    const outcome = await duringRemoval(() => createKeyV1(workspaceId, { key: "plan", type: "custom" }));
+    const outcome = await duringRemoval(() =>
+      createKeyV1(workspaceId, { key: "plan", type: "custom", workspaceId })
+    );
 
-    expect(outcome.status).toBe("rejected");
-    if (outcome.status === "rejected") expect(outcome.reason).toBeInstanceOf(ContactDirectoryMissingError);
+    expect(outcome).toMatchObject({ status: "rejected", reason: expect.any(ContactDirectoryMissingError) });
     expect(await prisma.contactAttributeKey.count({ where: { directoryId, key: "plan" } })).toBe(0);
   });
 
@@ -78,8 +79,7 @@ describe("writes and a directory removal", () => {
       updateContactAttributeKey(key.id, workspaceId, { name: "Changed" })
     );
 
-    expect(outcome.status).toBe("rejected");
-    if (outcome.status === "rejected") expect(outcome.reason).toBeInstanceOf(ResourceNotFoundError);
+    expect(outcome).toMatchObject({ status: "rejected", reason: expect.any(ResourceNotFoundError) });
     expect((await prisma.contactAttributeKey.findUniqueOrThrow({ where: { id: key.id } })).name).toBe("Plan");
   });
 
@@ -94,8 +94,7 @@ describe("writes and a directory removal", () => {
       createContactsFromCSV([{ email: "late@example.com" }], workspaceId, directory, "update", {})
     );
 
-    expect(outcome.status).toBe("rejected");
-    if (outcome.status === "rejected") expect(outcome.reason).toBeInstanceOf(ContactDirectoryMissingError);
+    expect(outcome).toMatchObject({ status: "rejected", reason: expect.any(ContactDirectoryMissingError) });
     expect(await prisma.contact.count({ where: { directoryId } })).toBe(0);
   });
 

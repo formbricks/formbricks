@@ -34,14 +34,13 @@ describe("LinkSurveyPage single-use response handoff", () => {
       allowed: true,
       singleUseId: "single-use-1",
     });
-    vi.mocked(getResponseBySingleUseId).mockReturnValue(
-      async () =>
-        ({
-          id: "response-1",
-          finished: false,
-          data: { answer: "private answer" },
-          createdAt: new Date("2026-01-01T00:00:00.000Z"),
-        }) as never
+    vi.mocked(getResponseBySingleUseId).mockReturnValue(() =>
+      Promise.resolve({
+        id: "response-1",
+        finished: false,
+        data: { answer: "private answer" },
+        createdAt: new Date("2026-01-01T00:00:00.000Z"),
+      })
     );
     vi.mocked(getWorkspaceContextForLinkSurvey).mockResolvedValue({ workspace: {} } as never);
     vi.mocked(findMatchingLocale).mockResolvedValue("en-US");

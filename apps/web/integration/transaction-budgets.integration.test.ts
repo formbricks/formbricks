@@ -10,12 +10,15 @@ import { createAppPrismaClientOptions } from "../../../packages/database/src/cli
  * it, through real connections, since the setting travels as a startup parameter and is opt-in through
  * DATABASE_URL.
  */
-const extraClients: PrismaClient[] = [];
+const createClient = (url: string) => new PrismaClient(createAppPrismaClientOptions(url));
+type TClient = ReturnType<typeof createClient>;
 
-const clientWith = (idleInTransactionSessionTimeout: string): PrismaClient => {
+const extraClients: TClient[] = [];
+
+const clientWith = (idleInTransactionSessionTimeout: string): TClient => {
   const url = new URL(process.env.DATABASE_URL ?? "");
   url.searchParams.set("idle_in_transaction_session_timeout", idleInTransactionSessionTimeout);
-  const client = new PrismaClient(createAppPrismaClientOptions(url.toString()));
+  const client = createClient(url.toString());
   extraClients.push(client);
   return client;
 };
@@ -27,8 +30,8 @@ const urlWithoutParameter = (): string => {
   return url.toString();
 };
 
-const clientWithout = (): PrismaClient => {
-  const client = new PrismaClient(createAppPrismaClientOptions(urlWithoutParameter()));
+const clientWithout = (): TClient => {
+  const client = createClient(urlWithoutParameter());
   extraClients.push(client);
   return client;
 };
@@ -51,7 +54,7 @@ const serverDefault = async (): Promise<string> => {
   }
 };
 
-const showSetting = async (client: { $queryRaw: PrismaClient["$queryRaw"] }): Promise<string> => {
+const showSetting = async (client: { $queryRaw: TClient["$queryRaw"] }): Promise<string> => {
   const [row] = await client.$queryRaw<{ idle_in_transaction_session_timeout: string }[]>`
     SHOW idle_in_transaction_session_timeout
   `;

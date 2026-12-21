@@ -282,6 +282,7 @@ export function AdvancedChartBuilder({
             workspaceId={workspaceId}
             feedbackDirectoryId={feedbackDirectoryId}
             datasetFields={datasetFields}
+            selectedMeasures={state.selectedMeasures}
             filters={state.filters}
             filterLogic={state.filterLogic}
             onFiltersChange={(filters) => dispatch({ type: ACTION.SET_FILTERS, payload: filters })}
@@ -307,6 +308,10 @@ export function AdvancedChartBuilder({
             hideTitle
             isMatrix={isMatrix}
             embeddedFields={datasetFields.embeddedFields}
+            topicFields={datasetFields.topicFields}
+            selectedMeasures={state.selectedMeasures}
+            showTopicsEmptyState={feedbackDirectoryId !== null && datasetFields.topicsStatus === "inactive"}
+            topicsUnavailable={datasetFields.topicsStatus === "unavailable"}
             workspaceId={workspaceId}
             // The preview's legend and headers name a renamed key only once it runs again.
             onEmbeddedFieldRenamed={() => {

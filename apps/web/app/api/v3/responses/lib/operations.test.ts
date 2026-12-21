@@ -53,7 +53,7 @@ const {
   mockListRefs: vi.fn(),
   mockSetOutcome: vi.fn(),
   mockDispatch: vi.fn(),
-  mockRefuse: vi.fn(async (): Promise<Response | null> => null),
+  mockRefuse: vi.fn((): Promise<Response | null> => Promise.resolve(null)),
 }));
 
 vi.mock("@/app/api/v3/lib/auth", () => ({ requireV3WorkspaceAccess: mockRequireAccess }));
@@ -110,7 +110,7 @@ vi.mock("./metrics", () => ({ startV3ResponsesRead: mockStartRead }));
 // Plain functions, so the suites' mock resets cannot clear them.
 vi.mock("./visibility", () => ({
   refuseUnlessV3SurveyVisible: mockRefuse,
-  resolveV3ResponsesActorContext: async () => ({ enforced: false, kind: "apiKey" }),
+  resolveV3ResponsesActorContext: () => Promise.resolve({ enforced: false, kind: "apiKey" }),
 }));
 
 const params = {
@@ -122,7 +122,7 @@ const params = {
 
 const wire = async (res: Response) => ({
   status: res.status,
-  headers: Object.fromEntries([...res.headers.entries()].sort()),
+  headers: Object.fromEntries([...res.headers.entries()].sort(([a], [b]) => a.localeCompare(b))),
   body: res.status === 204 ? null : await res.json(),
 });
 

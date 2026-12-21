@@ -1,15 +1,17 @@
 import { response, responseId, responseInput, survey } from "./__mocks__/response.mock";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { assert, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
-import { ok, okVoid } from "@formbricks/types/error-handlers";
+import { ok } from "@formbricks/types/error-handlers";
 import { TSurveyQuota } from "@formbricks/types/quota";
 import { getDisplayForResponseValidation } from "@/lib/display/service";
+import { drainDeletionCleanups } from "@/modules/deletion-cleanup/lib/drain";
+import { enqueueResponsesDeletionCleanups } from "@/modules/deletion-cleanup/lib/enqueue";
 import {
   evaluateResponseQuotas,
   loadQuotaEvaluationContext,
-} from "@/modules/ee/quotas/lib/evaluation-service";
+} from "@/modules/ee/license-check/lib/quotas-api";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
 import { enqueueReplacedSignatureFileCleanup } from "@/modules/storage/lib/replaced-signature-files";
 import { deleteDisplay } from "../display";
@@ -20,8 +22,6 @@ import {
   updateResponse,
   updateResponseWithQuotaEvaluation,
 } from "../response";
-import { getSurveyQuestions } from "../survey";
-import { findAndDeleteUploadedFilesInResponse } from "../utils";
 
 // Mock quota object for testing
 const mockQuota: TSurveyQuota = {
@@ -60,19 +60,11 @@ vi.mock("../display", () => ({
   deleteDisplay: vi.fn(),
 }));
 
-vi.mock("../survey", () => ({
-  getSurveyQuestions: vi.fn(),
-}));
-
-vi.mock("../utils", () => ({
-  findAndDeleteUploadedFilesInResponse: vi.fn(),
-}));
-
 vi.mock("@/modules/storage/lib/replaced-signature-files", () => ({
   enqueueReplacedSignatureFileCleanup: vi.fn(),
 }));
 
-vi.mock("@/modules/ee/quotas/lib/evaluation-service", () => ({
+vi.mock("@/modules/ee/license-check/lib/quotas-api", () => ({
   evaluateResponseQuotas: vi.fn(),
   loadQuotaEvaluationContext: vi.fn(),
 }));
@@ -85,6 +77,14 @@ vi.mock("@/lib/display/service", () => ({
 
 vi.mock("@/modules/email/lib/email-audit-maintenance", () => ({
   requestEmailAuditErasureRequired: vi.fn().mockResolvedValue(undefined),
+}));
+
+vi.mock("@/modules/deletion-cleanup/lib/enqueue", () => ({
+  enqueueResponsesDeletionCleanups: vi.fn(),
+}));
+
+vi.mock("@/modules/deletion-cleanup/lib/drain", () => ({
+  drainDeletionCleanups: vi.fn().mockResolvedValue({ done: 0, again: 0, failed: 0 }),
 }));
 
 vi.mock("@formbricks/database", () => ({
@@ -119,10 +119,7 @@ describe("Response Lib", () => {
       vi.mocked(prisma.response.findUnique).mockResolvedValue(response);
 
       const result = await getResponse(responseId);
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toEqual(response);
-      }
+      expect(result).toEqual({ ok: true, data: response });
       expect(prisma.response.findUnique).toHaveBeenCalledWith({
         where: { id: responseId },
       });
@@ -132,26 +129,26 @@ describe("Response Lib", () => {
       vi.mocked(prisma.response.findUnique).mockResolvedValue(null);
 
       const result = await getResponse(responseId);
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error).toEqual({
+      expect(result).toEqual({
+        ok: false,
+        error: {
           type: "not_found",
           details: [{ field: "response", issue: "not found" }],
-        });
-      }
+        },
+      });
     });
 
     test("return an internal_server_error when prisma throws an error", async () => {
       vi.mocked(prisma.response.findUnique).mockRejectedValue(new Error("DB error"));
 
       const result = await getResponse(responseId);
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error).toEqual({
+      expect(result).toEqual({
+        ok: false,
+        error: {
           type: "internal_server_error",
           details: [{ field: "response", issue: "DB error" }],
-        });
-      }
+        },
+      });
     });
   });
 
@@ -191,9 +188,9 @@ describe("Response Lib", () => {
       vi.mocked(prisma.response.findUnique, { partial: true }).mockResolvedValue(mockPrismaResponse);
 
       const result = await getResponseForPipeline(responseId);
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toEqual({
+      expect(result).toEqual({
+        ok: true,
+        data: {
           ...mockPrismaResponse,
           contact: {
             id: "olwablfltg9eszoh0nz83w02",
@@ -208,8 +205,8 @@ describe("Response Lib", () => {
               workspaceId: "workspace-id-mock",
             },
           ],
-        });
-      }
+        },
+      });
       expect(prisma.response.findUnique).toHaveBeenCalledWith({
         where: { id: responseId },
         include: {
@@ -260,37 +257,35 @@ describe("Response Lib", () => {
       );
 
       const result = await getResponseForPipeline(responseId);
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data.contact).toBeNull();
-        expect(result.data.tags).toEqual([]);
-      }
+      assert.isTrue(result.ok);
+      expect(result.data.contact).toBeNull();
+      expect(result.data.tags).toEqual([]);
     });
 
     test("return a not_found error when the response is missing", async () => {
       vi.mocked(prisma.response.findUnique).mockResolvedValue(null);
 
       const result = await getResponseForPipeline(responseId);
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error).toEqual({
+      expect(result).toEqual({
+        ok: false,
+        error: {
           type: "not_found",
           details: [{ field: "response", issue: "not found" }],
-        });
-      }
+        },
+      });
     });
 
     test("return an internal_server_error when prisma throws an error", async () => {
       vi.mocked(prisma.response.findUnique).mockRejectedValue(new Error("DB error"));
 
       const result = await getResponseForPipeline(responseId);
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error).toEqual({
+      expect(result).toEqual({
+        ok: false,
+        error: {
           type: "internal_server_error",
           details: [{ field: "response", issue: "DB error" }],
-        });
-      }
+        },
+      });
     });
 
     test("handle response with contact but no userId in contactAttributes", async () => {
@@ -318,42 +313,42 @@ describe("Response Lib", () => {
       vi.mocked(prisma.response.findUnique, { partial: true }).mockResolvedValue(mockPrismaResponse);
 
       const result = await getResponseForPipeline(responseId);
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data.contact).toEqual({
-          id: "contact-id",
-          userId: undefined,
-        });
-      }
+      assert.isTrue(result.ok);
+      expect(result.data.contact).toEqual({
+        id: "contact-id",
+        userId: undefined,
+      });
     });
   });
 
   describe("deleteResponse", () => {
-    test("delete the response, delete the display and remove uploaded files", async () => {
+    beforeEach(() => {
+      vi.mocked(enqueueResponsesDeletionCleanups).mockResolvedValue({ drainNowIds: ["cln-1"] });
+      vi.mocked(prisma.survey.findUnique).mockResolvedValue({
+        blocks: survey.blocks,
+        questions: survey.questions,
+        workspaceId: survey.workspaceId,
+        workspace: { organizationId: "org_mock" },
+      } as never);
+    });
+
+    test("queues file and Hub cleanup in the transaction, deletes the display and drains files", async () => {
       vi.mocked(prisma.response.delete).mockResolvedValue(response);
       vi.mocked(deleteDisplay).mockResolvedValue(ok(true));
-      vi.mocked(getSurveyQuestions).mockResolvedValue(ok(survey));
-      vi.mocked(findAndDeleteUploadedFilesInResponse).mockResolvedValue(okVoid());
 
       const result = await deleteResponse(responseId);
       expect(prisma.response.delete).toHaveBeenCalledWith({
         where: { id: responseId },
       });
       expect(requestEmailAuditErasureRequired).toHaveBeenCalledWith({ responseId }, prisma);
+      expect(enqueueResponsesDeletionCleanups).toHaveBeenCalledWith(prisma, {
+        organizationId: "org_mock",
+        workspaceId: survey.workspaceId,
+        surveys: [{ surveyId: response.surveyId, responseIds: [responseId], fileUrls: [] }],
+      });
+      expect(drainDeletionCleanups).toHaveBeenCalledWith({ ids: ["cln-1"] });
       expect(deleteDisplay).toHaveBeenCalledWith(response.displayId);
-      expect(getSurveyQuestions).toHaveBeenCalledWith(response.surveyId);
-      // The survey id comes from the deleted row: it is what binds a survey-scoped upload key to this
-      // response, and the survey read here does not select one.
-      expect(findAndDeleteUploadedFilesInResponse).toHaveBeenCalledWith(
-        response.data,
-        survey,
-        response.surveyId,
-        survey.workspaceId
-      );
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toEqual(response);
-      }
+      expect(result).toEqual({ ok: true, data: response });
     });
 
     test("stops the delete when email copy erasure cannot be requested", async () => {
@@ -364,6 +359,7 @@ describe("Response Lib", () => {
 
       expect(result.ok).toBe(false);
       expect(prisma.response.delete).toHaveBeenCalledOnce();
+      expect(enqueueResponsesDeletionCleanups).not.toHaveBeenCalled();
       expect(deleteDisplay).not.toHaveBeenCalled();
     });
 
@@ -376,44 +372,45 @@ describe("Response Lib", () => {
       });
 
       const result = await deleteResponse(responseId);
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error).toEqual({
+      expect(result).toEqual({
+        ok: false,
+        error: {
           type: "internal_server_error",
           details: [{ field: "display", issue: "delete failed" }],
-        });
-      }
+        },
+      });
     });
 
-    test("return an error if getSurveyQuestions fails", async () => {
-      vi.mocked(prisma.response.findUnique).mockResolvedValue(response);
+    test("keeps the not_found error when the survey row is gone, without queueing cleanup", async () => {
       vi.mocked(prisma.response.delete).mockResolvedValue(response);
+      vi.mocked(prisma.survey.findUnique).mockResolvedValue(null);
       vi.mocked(deleteDisplay).mockResolvedValue(ok(true));
-      vi.mocked(getSurveyQuestions).mockResolvedValue({
-        ok: false,
-        error: { type: "not_found", details: [{ field: "survey", issue: "not found" }] },
-      });
 
       const result = await deleteResponse(responseId);
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error).toEqual({
+
+      expect(result).toEqual({
+        ok: false,
+        error: {
           type: "not_found",
           details: [{ field: "survey", issue: "not found" }],
-        });
-      }
+        },
+      });
+      expect(prisma.response.delete).toHaveBeenCalledWith({ where: { id: responseId } });
+      expect(deleteDisplay).toHaveBeenCalledWith(response.displayId);
+      expect(enqueueResponsesDeletionCleanups).not.toHaveBeenCalled();
+      expect(drainDeletionCleanups).not.toHaveBeenCalled();
     });
 
     test("catch exceptions and return an internal_server_error", async () => {
       vi.mocked(prisma.response.delete).mockRejectedValue(new Error("Unexpected error"));
       const result = await deleteResponse(responseId);
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error).toEqual({
+      expect(result).toEqual({
+        ok: false,
+        error: {
           type: "internal_server_error",
           details: [{ field: "response", issue: "Unexpected error" }],
-        });
-      }
+        },
+      });
     });
 
     test("handle prisma client error code P2025", async () => {
@@ -428,13 +425,13 @@ describe("Response Lib", () => {
       );
 
       const result = await deleteResponse(responseId);
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error).toEqual({
+      expect(result).toEqual({
+        ok: false,
+        error: {
           type: "not_found",
           details: [{ field: "response", issue: "not found" }],
-        });
-      }
+        },
+      });
     });
   });
 
@@ -504,10 +501,7 @@ describe("Response Lib", () => {
         data: { ...responseInput, language: "en-US" }, // language canonicalized on write
       });
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toEqual(response);
-      }
+      expect(result).toEqual({ ok: true, data: response });
     });
 
     test("update the response and revalidate caches", async () => {
@@ -520,10 +514,7 @@ describe("Response Lib", () => {
         data: { ...responseInput, language: "en-US" }, // language canonicalized on write
       });
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toEqual(responseWithoutSingleUseId);
-      }
+      expect(result).toEqual({ ok: true, data: responseWithoutSingleUseId });
     });
 
     test("return a not_found error when the response is not found", async () => {
@@ -538,13 +529,13 @@ describe("Response Lib", () => {
       );
 
       const result = await updateResponse(responseId, anchor, responseInput);
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error).toEqual({
+      expect(result).toEqual({
+        ok: false,
+        error: {
           type: "not_found",
           details: [{ field: "response", issue: "not found" }],
-        });
-      }
+        },
+      });
     });
 
     // ENG-2241: the PUT route has already resolved the response's workspace and survey, so the link
@@ -599,13 +590,13 @@ describe("Response Lib", () => {
     test("return an error when prisma.response.update throws", async () => {
       vi.mocked(prisma.response.update).mockRejectedValue(new Error("Update failed"));
       const result = await updateResponse(responseId, anchor, responseInput);
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error).toEqual({
+      expect(result).toEqual({
+        ok: false,
+        error: {
           type: "internal_server_error",
           details: [{ field: "response", issue: "Update failed" }],
-        });
-      }
+        },
+      });
     });
 
     // ENG-1923: a caller authorized on this response must not re-point it at another tenant's
@@ -615,13 +606,13 @@ describe("Response Lib", () => {
 
       const result = await updateResponse(responseId, anchor, responseInput);
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error).toEqual({
+      expect(result).toEqual({
+        ok: false,
+        error: {
           type: "not_found",
           details: [{ field: "contactId", issue: "not found" }],
-        });
-      }
+        },
+      });
       // The lookup itself must be workspace-scoped: asserting only the rejection would still pass
       // if the `workspaceId` filter were dropped, since the mock returns null either way.
       expect(prisma.contact.findUnique).toHaveBeenCalledWith({
@@ -639,13 +630,13 @@ describe("Response Lib", () => {
 
       const result = await updateResponse(responseId, anchor, responseInput);
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error).toEqual({
+      expect(result).toEqual({
+        ok: false,
+        error: {
           type: "not_found",
           details: [{ field: "displayId", issue: "not found" }],
-        });
-      }
+        },
+      });
       expect(prisma.response.update).not.toHaveBeenCalled();
     });
 
@@ -677,13 +668,13 @@ describe("Response Lib", () => {
 
       const result = await updateResponse(responseId, anchor, responseInput);
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error).toEqual({
+      expect(result).toEqual({
+        ok: false,
+        error: {
           type: "not_found",
           details: [{ field: "displayId", issue: "not found" }],
-        });
-      }
+        },
+      });
       expect(prisma.response.update).not.toHaveBeenCalled();
     });
 
@@ -702,10 +693,7 @@ describe("Response Lib", () => {
       const missing = await updateResponse(responseId, anchor, responseInput);
 
       expect(foreign.ok).toBe(false);
-      expect(missing.ok).toBe(false);
-      if (!foreign.ok && !missing.ok) {
-        expect(missing.error).toEqual(foreign.error);
-      }
+      expect(missing).toEqual(foreign);
       expect(prisma.response.update).not.toHaveBeenCalled();
     });
   });
@@ -783,10 +771,7 @@ describe("Response Lib", () => {
         tx: mockTx,
         quotaContext,
       });
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toEqual(response);
-      }
+      expect(result).toEqual({ ok: true, data: response });
     });
 
     test("handle quota evaluation with default language when response.language is null", async () => {
@@ -826,10 +811,7 @@ describe("Response Lib", () => {
 
       const result = await updateResponseWithQuotaEvaluation(responseId, anchor, responseInput);
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toEqual(refreshedResponse);
-      }
+      expect(result).toEqual({ ok: true, data: refreshedResponse });
     });
 
     test("end survey and set finished=true with endingCardId when quota is full but no refreshedResponse", async () => {
@@ -842,14 +824,14 @@ describe("Response Lib", () => {
 
       const result = await updateResponseWithQuotaEvaluation(responseId, anchor, responseInput);
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toEqual({
+      expect(result).toEqual({
+        ok: true,
+        data: {
           ...response,
           finished: true,
           endingId: "ending-card-id",
-        });
-      }
+        },
+      });
     });
 
     test("end survey and set finished=true when quota is full with no quotaFull object", async () => {
@@ -862,13 +844,13 @@ describe("Response Lib", () => {
 
       const result = await updateResponseWithQuotaEvaluation(responseId, anchor, responseInput);
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toEqual({
+      expect(result).toEqual({
+        ok: true,
+        data: {
           ...response,
           finished: true,
-        });
-      }
+        },
+      });
     });
 
     test("propagate error when updateResponse fails", async () => {
@@ -884,13 +866,13 @@ describe("Response Lib", () => {
 
       const result = await updateResponseWithQuotaEvaluation(responseId, anchor, responseInput);
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error).toEqual({
+      expect(result).toEqual({
+        ok: false,
+        error: {
           type: "not_found",
           details: [{ field: "response", issue: "not found" }],
-        });
-      }
+        },
+      });
       expect(evaluateResponseQuotas).not.toHaveBeenCalled();
     });
   });

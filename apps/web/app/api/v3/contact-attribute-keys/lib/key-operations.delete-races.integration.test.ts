@@ -32,7 +32,7 @@ import { createSegment, updateSegment } from "@/modules/ee/contacts/segments/lib
 const entitlement = vi.hoisted(() => ({ contacts: true }));
 vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/license-check/lib/utils")>()),
-  getIsContactsEnabled: vi.fn(async () => entitlement.contacts),
+  getIsContactsEnabled: vi.fn(() => Promise.resolve(entitlement.contacts)),
 }));
 
 const instance = "/api/v3/surveys";
@@ -163,6 +163,7 @@ const prepareWrite = async (write: TWrite, key: string): Promise<() => Promise<{
       return () => appOutcome(updateSegment(segmentId, { filters }, { expectedFilters: [] }));
     }
   }
+  throw new Error("Unhandled segment write", { cause: write satisfies never });
 };
 
 const segmentsNaming = (key: string) =>
@@ -210,15 +211,21 @@ describe("a key delete racing a segment write outside the v3 segment operations 
           remove(keyAuth("writeA"), layout.directoryD, key.id).then(outcomeOf),
         ]);
 
+        // Whichever side commits, the other is refused; once the key is gone, no segment names it.
         const keyStillThere = (await prisma.contactAttributeKey.count({ where: { id: key.id } })) === 1;
-        if (keyStillThere) {
-          expect(deleteOutcome).toEqual({ status: 409, code: "contact_attribute_key_in_use" });
-          expect(writeOutcome.status).toBe(200);
-        } else {
-          expect(deleteOutcome.status).toBe(204);
-          expect(writeOutcome.status).toBe(422);
-          expect(await segmentsNaming(key.key)).toBe(0);
-        }
+        expect({
+          deleteOutcome,
+          writeStatus: writeOutcome.status,
+          segmentsNamingGoneKey: keyStillThere ? 0 : await segmentsNaming(key.key),
+        }).toEqual(
+          keyStillThere
+            ? {
+                deleteOutcome: { status: 409, code: "contact_attribute_key_in_use" },
+                writeStatus: 200,
+                segmentsNamingGoneKey: 0,
+              }
+            : { deleteOutcome: { status: 204 }, writeStatus: 422, segmentsNamingGoneKey: 0 }
+        );
       }
     },
     120_000

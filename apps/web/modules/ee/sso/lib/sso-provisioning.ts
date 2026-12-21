@@ -79,8 +79,8 @@ const validateSsoInviteToken = async (
     // Resolve against WEBAPP_URL so a root-relative callback (e.g. `/auth/signup?token=…`) parses
     // instead of throwing — a bare `new URL()` would reject it.
     const url = new URL(callbackUrl, WEBAPP_URL);
-    inviteToken = url.searchParams.get("token") || "";
-    const source = url.searchParams.get("source") || "";
+    inviteToken = url.searchParams.get("token") ?? "";
+    const source = url.searchParams.get("source") ?? "";
     if (source === "signin" && !inviteToken) return "signin_without_invite_token";
   } catch {
     return "invite_token_validation_error";
@@ -192,11 +192,7 @@ const getSsoPreflightRejection = async (
   callbackUrl: string,
   wasFreshInstance: boolean
 ): Promise<TSsoProvisioningDecision | null> => {
-  // Formbricks Cloud only: block SSO sign-ups from personal/free/disposable email domains, before any
-  // org resolution. Placed above the multi-org / fresh-instance bypass below (Cloud is multi-org, so
-  // the bypass would otherwise let these through). Invited users — a valid token whose email matches —
-  // are exempt unless SIGNUP_DOMAIN_CHECK_ON_INVITES is set; the exemption reuses the same invite
-  // validation as the gate below and runs lazily, only when the domain is actually blocked.
+  // Check Cloud signup domains before the multi-org and fresh-instance shortcuts below.
   const isDomainBlocked = await isSignupEmailDomainBlocked(
     email,
     async () => (await validateSsoInviteToken(email, callbackUrl)) === null
@@ -504,7 +500,8 @@ export const provisionSsoUserMemberships = async ({
   // it has been since the migration; the default-organization path find-or-creates it instead.
   let assignment: TDefaultOrganizationAssignment | null = null;
   if (useDefaultOrganization) {
-    assignment = await ensureDefaultOrganization(name || email.split("@")[0]);
+    // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty name falls back to the email's local part
+    assignment = await ensureDefaultOrganization({ userId, userName: name || email.split("@")[0] });
   } else if (organizationId) {
     assignment = { organizationId, role: "member" };
   }

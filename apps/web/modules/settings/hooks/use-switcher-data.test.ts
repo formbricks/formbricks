@@ -115,7 +115,7 @@ describe("useWorkspaceSwitcherData", () => {
         json({ data: [ALPHA] }),
       ],
     });
-    const onError = vi.fn();
+    const onError = vi.fn<(message: string) => void>();
     const { wrapper } = createQueryWrapper();
     const { result, rerender } = renderHook(
       () => useWorkspaceSwitcherData(ORG_ID, { fallbackError: FALLBACK, onError: (m) => onError(m) }),
@@ -152,7 +152,7 @@ describe("useWorkspaceSwitcherData", () => {
 
     await waitFor(() => expect(result.current.isLoading).toBe(true));
     expect(result.current.error).toBeNull();
-    await act(async () => answer(json({ data: [ALPHA] })));
+    act(() => answer(json({ data: [ALPHA] })));
     await waitFor(() => expect(result.current.items).toEqual([ALPHA]));
     expect(result.current.isLoading).toBe(false);
   });

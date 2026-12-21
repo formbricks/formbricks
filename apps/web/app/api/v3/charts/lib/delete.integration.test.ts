@@ -19,7 +19,7 @@ import { deleteV3Chart } from "./operations";
 
 vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/license-check/lib/utils")>()),
-  getIsDashboardsEnabled: vi.fn(async () => true),
+  getIsDashboardsEnabled: vi.fn().mockResolvedValue(true),
 }));
 
 let fixture: TDashboardsFixture;
@@ -128,7 +128,9 @@ describe("DELETE /api/v3/charts/{chartId}", () => {
       const widgetExists = (await prisma.dashboardWidget.count({ where: { chartId: chart.id } })) > 0;
 
       // Exactly one of them won, and what it left behind is consistent.
-      expect([deleted.status, added.status].sort()).toEqual(chartExists ? [201, 409] : [204, 403]);
+      expect([deleted.status, added.status].sort((a, b) => a - b)).toEqual(
+        chartExists ? [201, 409] : [204, 403]
+      );
       expect(widgetExists).toBe(chartExists);
     }
   });

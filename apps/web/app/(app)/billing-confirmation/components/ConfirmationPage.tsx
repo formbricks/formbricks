@@ -27,7 +27,7 @@ export const ConfirmationPage = () => {
     setShowConfetti(true);
 
     if (globalThis.window === undefined) {
-      return;
+      return undefined;
     }
 
     // Prefer the organizationId Stripe appends to the return URL so the back link survives a
@@ -37,6 +37,7 @@ export const ConfirmationPage = () => {
     const storedOrganizationId = globalThis.window.sessionStorage.getItem(
       BILLING_CONFIRMATION_ORGANIZATION_ID_KEY
     );
+    // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty organizationId param falls back to the stored one
     const organizationId = urlOrganizationId || storedOrganizationId;
     if (organizationId) {
       setResolvedOrganizationId(organizationId);
@@ -47,7 +48,7 @@ export const ConfirmationPage = () => {
     // billing page renders the new plan on return.
     const plan = params.get("plan");
     if (!organizationId || !isSyncablePlan(plan)) {
-      return;
+      return undefined;
     }
 
     let cancelled = false;

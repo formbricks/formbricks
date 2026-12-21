@@ -51,17 +51,17 @@ vi.mock("@/app/api/v3/lib/dashboards-access", () => ({
   refuseUnlessFeedbackDatasetAccess: vi.fn(),
   getDashboardReadSubject: vi.fn(() => null),
   getViewerAccessReader: vi.fn(() => null),
-  queueViewedAsAudit: vi.fn(async () => undefined),
+  queueViewedAsAudit: vi.fn(() => Promise.resolve(undefined)),
 }));
 vi.mock("./dashboard-read-access", () => ({
-  refuseUnlessDashboardOpenable: vi.fn(async () => null),
-  getReadablePageIds: vi.fn(async (_access: unknown, pageIds: string[]) => new Set(pageIds)),
+  refuseUnlessDashboardOpenable: vi.fn(() => Promise.resolve(null)),
+  getReadablePageIds: vi.fn((_access: unknown, pageIds: string[]) => Promise.resolve(new Set(pageIds))),
   createViewerDashboardListScope: vi.fn(),
-  limitEmbeddedChartDashboards: vi.fn(async (_access: unknown, widgets: unknown[]) => widgets),
+  limitEmbeddedChartDashboards: vi.fn((_access: unknown, widgets: unknown[]) => Promise.resolve(widgets)),
 }));
 vi.mock("@/modules/ee/audit-logs/lib/handler", () => ({ queueAuditEventBackground: vi.fn() }));
 vi.mock("@/modules/ee/dashboard-access/lib/viewer-data-access", () => ({
-  getViewerAccessSummary: vi.fn(async () => ({ status: "unrestricted", chips: [] })),
+  getViewerAccessSummary: vi.fn(() => Promise.resolve({ status: "unrestricted", chips: [] })),
 }));
 vi.mock("./embedded-filter-fields", () => ({ findUnknownEmbeddedFilterFields: vi.fn() }));
 vi.mock("@/lib/posthog", () => ({ capturePostHogEvent: vi.fn() }));
@@ -78,7 +78,7 @@ vi.mock("./service", () => ({
 vi.mock("./replace-service", () => ({ replaceDashboardRow: vi.fn() }));
 vi.mock("./page-access", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./page-access")>()),
-  canManageDashboardAccess: vi.fn(async () => false),
+  canManageDashboardAccess: vi.fn(() => Promise.resolve(false)),
 }));
 
 const WORKSPACE_ID = "clws000000000000000000001";
@@ -404,8 +404,10 @@ describe("getV3Dashboard", () => {
 
   test("embeds each chart with only the dashboards the reader can open", async () => {
     vi.mocked(getDashboardResourceRow).mockResolvedValue(dashboardRow());
-    vi.mocked(limitEmbeddedChartDashboards).mockImplementationOnce(async (_access, widgets) =>
-      widgets.map((widget) => ({ ...widget, chart: widget.chart && { ...widget.chart, widgets: [] } }))
+    vi.mocked(limitEmbeddedChartDashboards).mockImplementationOnce((_access, widgets) =>
+      Promise.resolve(
+        widgets.map((widget) => ({ ...widget, chart: widget.chart && { ...widget.chart, widgets: [] } }))
+      )
     );
 
     const { data } = await (await get()).json();
@@ -845,6 +847,12 @@ describe("replaceV3Dashboard (PUT)", () => {
     expect((await response.json()).code).toBe("forbidden");
   });
 
+  test("answers 500 for a refusal kind it has no answer for", async () => {
+    resultIs({ kind: "bogus" } as unknown as TDashboardReplaceResult);
+
+    expect((await replace()).status).toBe(500);
+  });
+
   test.each([
     {
       result: {
@@ -1089,8 +1097,8 @@ describe("setV3DashboardFilters (MCP set_dashboard_filters)", () => {
       row: dashboardRow(),
       previous: { name: "Board", filters: [], pages: [], widgets: [] },
     });
-    vi.mocked(refuseUnlessFeedbackDatasetAccess).mockImplementation(async (_auth, _access, datasetId) =>
-      datasetId === "clds000000000000000000002" ? refused() : null
+    vi.mocked(refuseUnlessFeedbackDatasetAccess).mockImplementation((_auth, _access, datasetId) =>
+      Promise.resolve(datasetId === "clds000000000000000000002" ? refused() : null)
     );
 
     expect((await setFilters()).status).toBe(200);

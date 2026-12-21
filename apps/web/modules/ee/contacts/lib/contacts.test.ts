@@ -58,6 +58,7 @@ vi.mock("@formbricks/database", () => ({
       findUniqueOrThrow: vi.fn(),
     },
     $queryRaw: vi.fn(),
+    $executeRaw: vi.fn(),
     // The transaction runs on the same mocked client.
     $transaction: vi.fn(async (run: (tx: unknown) => unknown) =>
       run((await import("@formbricks/database")).prisma)
@@ -109,7 +110,7 @@ vi.mock("@/modules/email/lib/email-audit-maintenance", () => ({
 // A workspace's contact directory here is `dir-<workspaceId>`; a segment belongs to its directory.
 vi.mock("@/modules/ee/contacts/segments/lib/segments", async () => {
   const { ResourceNotFoundError } = await import("@formbricks/types/errors");
-  const getSegment = vi.fn();
+  const getSegment = vi.fn<typeof import("../segments/lib/segments").getSegment>();
   const isSegmentOfWorkspace = async (segment: { directoryId: string | null }, workspaceId: string) =>
     segment.directoryId === `dir-${workspaceId}`;
   return {
@@ -894,7 +895,7 @@ describe("Contacts Lib", () => {
         clientVersion: "5.0.0",
       });
 
-      vi.mocked(prisma.contact.findMany).mockRejectedValue(prismaError);
+      vi.mocked(prisma.contactAttributeKey.findMany).mockRejectedValueOnce(prismaError);
 
       await expect(
         createContactsFromCSV(csvData, mockWorkspaceId, mockDirectory, "skip", attributeMap)

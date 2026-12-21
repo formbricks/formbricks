@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import {
   KNOWLEDGE_GRAPH_LIMITS,
   type TKnowledgeGraphDocument,
@@ -11,6 +12,14 @@ export class KnowledgeGraphContentFileError extends Error {
     super(code);
   }
 }
+
+export const getKnowledgeGraphImportErrorMessage = (
+  code: KnowledgeGraphContentFileError["code"],
+  t: TFunction
+) =>
+  code === "file_limit"
+    ? t("knowledge_graphs.import_file_limit")
+    : t("knowledge_graphs.import_invalid_content");
 
 export const readKnowledgeGraphContentFile = async (file: Pick<File, "size" | "arrayBuffer">) => {
   if (file.size > KNOWLEDGE_GRAPH_LIMITS.importFileBytes)
