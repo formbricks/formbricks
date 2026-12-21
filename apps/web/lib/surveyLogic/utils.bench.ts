@@ -140,7 +140,8 @@ const conditions: TConditionGroup = {
 };
 
 describe("Survey logic", () => {
-  bench(`evaluateLogic: ${ELEMENTS + 2} conditions over ${ELEMENTS} answers`, () => {
+  // The name stays the same when the sizes change, so the comment compares like with like.
+  bench("evaluateLogic, one rule over every answer", () => {
     evaluateLogic(survey, data, variablesData, conditions, "default");
   });
 });

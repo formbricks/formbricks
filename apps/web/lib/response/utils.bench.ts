@@ -123,7 +123,8 @@ const responses = Array.from({ length: BATCH }, (_unused, row) => ({
 const { elements: elementsHeadlines } = extractSurveyDetails(survey, ATTRIBUTES);
 
 describe("Standard export rows", () => {
-  bench(`getResponsesJson: ${BATCH} responses × ${ELEMENT_GROUPS * 5} elements`, () => {
+  // The name stays the same when the sizes change, so the comment compares like with like.
+  bench("getResponsesJson, one export batch", () => {
     getResponsesJson(survey, responses, elementsHeadlines, ATTRIBUTES, true, "Europe/Lisbon");
   });
 });
