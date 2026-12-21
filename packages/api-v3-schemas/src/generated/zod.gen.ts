@@ -465,13 +465,14 @@ export const zDistributionShareCard = z.strictObject({
 export type DistributionShareCardZodType = z.infer<typeof zDistributionShareCard>;
 
 /**
- * The distribution's numbers since it was made. The Survey link's also count displays and responses stored before distributions existed, and any that name no distribution.
+ * The distribution's numbers since it was made. The Survey link's also count displays, responses and invites stored before distributions existed, and any that name no distribution.
  */
 export const zDistributionStats = z.strictObject({
   opens: z.int().gte(0),
   responses: z.int().gte(0),
   completedResponses: z.int().gte(0),
   completionRate: z.number().gte(0),
+  invites: z.int().gte(0),
 });
 
 export type DistributionStatsZodType = z.infer<typeof zDistributionStats>;

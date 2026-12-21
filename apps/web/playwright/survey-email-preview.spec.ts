@@ -10,7 +10,6 @@ import {
   createEmbedSurveyPreviewEmailSurvey,
 } from "@/modules/email/fixtures/embed-survey-preview-email-fixture";
 import { test } from "./lib/fixtures";
-import { clickUntilVisible } from "./utils/click-until";
 import { requireLicensedFeature } from "./utils/helper";
 import {
   answer,
@@ -57,9 +56,11 @@ const createSurveySeed = async (workspaceId: string, userId: string, name: strin
 };
 
 const openDistributionDialog = async (page: Page, workspaceId: string, surveyId: string) => {
-  await page.goto(`/workspaces/${workspaceId}/surveys/${surveyId}/summary`);
+  // A link survey's Distribute button opens its Distributions tab; `?share=true` still opens the dialog
+  // until ENG-8354 removes it.
+  await page.goto(`/workspaces/${workspaceId}/surveys/${surveyId}/summary?share=true`);
   const dialog = page.getByRole("dialog");
-  await clickUntilVisible(page.getByRole("button", { name: "Distribute" }), dialog);
+  await dialog.getByRole("button", { name: "Distribute" }).click();
   return dialog;
 };
 

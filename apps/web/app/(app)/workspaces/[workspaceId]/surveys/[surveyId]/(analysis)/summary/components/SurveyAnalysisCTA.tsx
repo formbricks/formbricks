@@ -1,6 +1,7 @@
 "use client";
 
 import { BellRing, Eye, ListRestart, RefreshCcwIcon, SquarePenIcon } from "lucide-react";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import toast from "react-hot-toast";
@@ -16,6 +17,7 @@ import { useSurvey } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyI
 import { getAIUnavailableMessage } from "@/lib/ai/availability";
 import type { TAIUnavailableReason } from "@/lib/ai/service";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
+import { getDistributionsPath } from "@/modules/distributions/lib/paths";
 import type { TFeatureAccess } from "@/modules/entitlements/lib/feature-access-types";
 import { EditPublicSurveyAlertDialog } from "@/modules/survey/components/edit-public-survey-alert-dialog";
 import { useSingleUseId } from "@/modules/survey/hooks/useSingleUseId";
@@ -78,6 +80,7 @@ export const SurveyAnalysisCTA = ({
 
   const { workspace } = useWorkspaceContext();
   const { survey } = useSurvey();
+  const isOnDistributionsTab = pathname?.endsWith("/distributions") ?? false;
   const { refreshSingleUseId } = useSingleUseId(survey, isReadOnly);
   const { refreshAnalysisData } = useResponseFilter();
 
@@ -292,7 +295,15 @@ export const SurveyAnalysisCTA = ({
       )}
 
       <IconBar actions={iconActions} />
-      {!survey.archivedAt && (
+      {/* A link survey is distributed from its Distributions tab; an app survey keeps the dialog. */}
+      {!survey.archivedAt && survey.type === "link" && !isOnDistributionsTab && (
+        <Button asChild>
+          <Link href={getDistributionsPath(workspace?.id ?? "", survey.id)}>
+            {t("workspace.surveys.summary.share_survey")}
+          </Link>
+        </Button>
+      )}
+      {!survey.archivedAt && survey.type !== "link" && (
         <Button
           onClick={() => {
             setModalState((prev) => ({ ...prev, share: true }));

@@ -3595,6 +3595,7 @@ paths:
                           responses: 48
                           completedResponses: 36
                           completionRate: 30
+                          invites: 0
                         createdAt: '2026-12-04T09:00:00.000Z'
                         updatedAt: '2026-12-04T09:00:00.000Z'
                     meta:
@@ -3764,6 +3765,7 @@ paths:
                         responses: 0
                         completedResponses: 0
                         completionRate: 0
+                        invites: 0
                       createdAt: '2026-12-04T09:00:00.000Z'
                       updatedAt: '2026-12-04T09:00:00.000Z'
         '400':
@@ -19922,12 +19924,13 @@ components:
             en-US: Two minutes, five questions.
     DistributionStats:
       type: object
-      description: The distribution's numbers since it was made. The Survey link's also count displays and responses stored before distributions existed, and any that name no distribution.
+      description: The distribution's numbers since it was made. The Survey link's also count displays, responses and invites stored before distributions existed, and any that name no distribution.
       required:
         - opens
         - responses
         - completedResponses
         - completionRate
+        - invites
       properties:
         opens:
           type: integer
@@ -19945,6 +19948,10 @@ components:
           type: number
           minimum: 0
           description: '`completedResponses` as a percentage of `opens`, rounded to two decimals; `0` with no opens. It can pass 100 when responses arrive without a display, as from an older embed.'
+        invites:
+          type: integer
+          minimum: 0
+          description: Survey invites on this distribution, whatever their status. Only a Link holds invites; deleting it deletes them, so this is how many go with it.
       additionalProperties: false
     Distribution:
       type: object

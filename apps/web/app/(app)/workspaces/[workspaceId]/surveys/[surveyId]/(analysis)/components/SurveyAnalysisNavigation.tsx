@@ -1,6 +1,6 @@
 "use client";
 
-import { InboxIcon, PresentationIcon } from "lucide-react";
+import { InboxIcon, PresentationIcon, Share2Icon } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { TSurvey } from "@formbricks/types/surveys/types";
@@ -39,6 +39,15 @@ export const SurveyAnalysisNavigation = ({ survey, activeId }: SurveyAnalysisNav
       icon: <InboxIcon className="size-5" />,
       href: `${url}/responses${query}`,
       current: pathname?.includes("/responses"),
+    },
+    {
+      // Only a link survey has distributions. The response filter doesn't apply to them.
+      id: "distributions",
+      label: t("workspace.surveys.distributions.title"),
+      icon: <Share2Icon className="size-5" />,
+      href: `${url}/distributions`,
+      current: pathname?.includes("/distributions"),
+      hidden: survey.type !== "link",
     },
   ];
 

@@ -237,7 +237,7 @@ describe("create", () => {
       recaptcha: { enabled: false, threshold: 0.1 },
       shareCard: { title: { "en-US": "Tell us about the event" }, ogImage: "https://example.com/a.png" },
       slug: "event-2027",
-      stats: { opens: 0, responses: 0, completedResponses: 0, completionRate: 0 },
+      stats: { opens: 0, responses: 0, completedResponses: 0, completionRate: 0, invites: 0 },
     });
     expect(JSON.stringify(created.body)).not.toContain("4821");
 
@@ -507,7 +507,7 @@ describe("delete", () => {
 });
 
 describe("numbers", () => {
-  test("count opens, responses and completion per distribution; unattributed rows are the Survey link's", async () => {
+  test("count opens, responses, completion and invites per distribution; unattributed rows are the Survey link's", async () => {
     const surveyId = await seedSurvey(owner.workspaceId);
     const surveyLink = await surveyLinkOf(surveyId);
     const link = await createLink(surveyId);
@@ -528,6 +528,18 @@ describe("numbers", () => {
         { surveyId, distributionId: null, finished: true },
       ],
     });
+    await seedInvite(surveyId, link.id, owner.workspaceId, 1);
+    await seedInvite(surveyId, link.id, owner.workspaceId, 2);
+    await prisma.surveyInvite.create({
+      data: {
+        surveyId,
+        workspaceId: owner.workspaceId,
+        distributionId: null,
+        tokenHash: "hash-unattributed",
+        tokenEncrypted: "encrypted",
+        source: "api",
+      },
+    });
 
     const listed = await list(surveyId);
     const byName = Object.fromEntries(
@@ -539,12 +551,14 @@ describe("numbers", () => {
       responses: 2,
       completedResponses: 1,
       completionRate: 33.33,
+      invites: 2,
     });
     expect(byName["Survey link"]).toEqual({
       opens: 2,
       responses: 1,
       completedResponses: 1,
       completionRate: 50,
+      invites: 1,
     });
     expect((await read(surveyId, link.id)).body.data.stats).toEqual(byName["Newsletter"]);
   });

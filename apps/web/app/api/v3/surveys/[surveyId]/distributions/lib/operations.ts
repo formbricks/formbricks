@@ -32,6 +32,7 @@ import {
   updateDistribution,
 } from "@/modules/distributions/lib/service";
 import { getDistributionStats } from "@/modules/distributions/lib/stats";
+import { EMPTY_DISTRIBUTION_STATS } from "@/modules/distributions/lib/stats-math";
 import type { TDistributionAction } from "@/modules/distributions/lib/status";
 import { getIsSpamProtectionEnabled } from "@/modules/ee/license-check/lib/utils";
 import { DISTRIBUTIONS_CURSOR_KIND, parseV3DistributionsListQuery } from "./list-query";
@@ -123,12 +124,7 @@ const toResource = async (survey: TDistributionSurvey, distribution: TDistributi
   const stats = await getDistributionStats({ survey, distributions: [distribution] });
   return toV3DistributionResource(distribution, {
     defaultLanguage: survey.defaultLanguage,
-    stats: stats.get(distribution.id) ?? {
-      opens: 0,
-      responses: 0,
-      completedResponses: 0,
-      completionRate: 0,
-    },
+    stats: stats.get(distribution.id) ?? EMPTY_DISTRIBUTION_STATS,
   });
 };
 
@@ -220,12 +216,7 @@ export async function listV3SurveyDistributions({
       page.map((distribution) =>
         toV3DistributionResource(distribution, {
           defaultLanguage: access.survey.defaultLanguage,
-          stats: stats.get(distribution.id) ?? {
-            opens: 0,
-            responses: 0,
-            completedResponses: 0,
-            completionRate: 0,
-          },
+          stats: stats.get(distribution.id) ?? EMPTY_DISTRIBUTION_STATS,
         })
       ),
       { limit: query.limit, nextCursor, totalCount },

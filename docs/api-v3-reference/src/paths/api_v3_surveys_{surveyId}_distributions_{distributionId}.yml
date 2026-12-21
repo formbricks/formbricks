@@ -57,6 +57,7 @@ get:
                     responses: 0
                     completedResponses: 0
                     completionRate: 0
+                    invites: 0
                   createdAt: "2026-12-04T09:00:00.000Z"
                   updatedAt: "2026-12-04T09:00:00.000Z"
     "400":

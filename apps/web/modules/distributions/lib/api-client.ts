@@ -1,0 +1,77 @@
+import type { DistributionZodType } from "@formbricks/api-v3-schemas";
+import { type TApiListPage, getApiPage, sendApiRequest } from "@/modules/api/lib/internal-api-client";
+import { DISTRIBUTIONS_LIST_MAX_LIMIT } from "./limits";
+
+// The Distributions tab's calls to `/api/v3/surveys/{surveyId}/distributions` and its query keys.
+
+export type TDistribution = DistributionZodType;
+
+export type TDistributionStatusMove = "pause" | "resume" | "archive" | "unarchive";
+
+export const distributionKeys = {
+  all: ["distributions"] as const,
+  lists: (surveyId: string) => [...distributionKeys.all, "list", surveyId] as const,
+  list: (surveyId: string, showArchived: boolean) =>
+    [...distributionKeys.lists(surveyId), { showArchived }] as const,
+};
+
+const basePath = (surveyId: string) => `/api/v3/surveys/${encodeURIComponent(surveyId)}/distributions`;
+
+const itemPath = (surveyId: string, distributionId: string) =>
+  `${basePath(surveyId)}/${encodeURIComponent(distributionId)}`;
+
+export const buildDistributionListUrl = ({
+  surveyId,
+  showArchived,
+  cursor,
+}: {
+  surveyId: string;
+  showArchived: boolean;
+  cursor?: string | null;
+}): string => {
+  // The API's page-size ceiling: a survey rarely has more distributions, so the tab mostly reads one page.
+  const params = new URLSearchParams({ limit: String(DISTRIBUTIONS_LIST_MAX_LIMIT) });
+  if (!showArchived) {
+    for (const status of ["draft", "active", "paused"] as const) params.append("filter[status][in]", status);
+  }
+  if (cursor) params.set("cursor", cursor);
+  return `${basePath(surveyId)}?${params.toString()}`;
+};
+
+export const listDistributions = (input: {
+  surveyId: string;
+  showArchived: boolean;
+  cursor?: string | null;
+  signal?: AbortSignal;
+}): Promise<TApiListPage<TDistribution>> =>
+  getApiPage<TDistribution>(buildDistributionListUrl(input), { signal: input.signal });
+
+export const moveDistribution = ({
+  surveyId,
+  distributionId,
+  move,
+}: {
+  surveyId: string;
+  distributionId: string;
+  move: TDistributionStatusMove;
+}): Promise<TDistribution> =>
+  sendApiRequest<TDistribution>(`${itemPath(surveyId, distributionId)}/${move}`, { method: "POST" });
+
+export const renameDistribution = ({
+  surveyId,
+  distributionId,
+  name,
+}: {
+  surveyId: string;
+  distributionId: string;
+  name: string;
+}): Promise<TDistribution> =>
+  sendApiRequest<TDistribution>(itemPath(surveyId, distributionId), { method: "PATCH", body: { name } });
+
+export const deleteDistribution = ({
+  surveyId,
+  distributionId,
+}: {
+  surveyId: string;
+  distributionId: string;
+}): Promise<void> => sendApiRequest<void>(itemPath(surveyId, distributionId), { method: "DELETE" });

@@ -48,7 +48,7 @@ const distribution = {
   recaptcha: null,
   shareCard: {},
   slug: null,
-  stats: { opens: 0, responses: 0, completedResponses: 0, completionRate: 0 },
+  stats: { opens: 0, responses: 0, completedResponses: 0, completionRate: 0, invites: 0 },
   createdAt: "2026-12-21T09:00:00.000Z",
   updatedAt: "2026-12-21T09:00:00.000Z",
 };

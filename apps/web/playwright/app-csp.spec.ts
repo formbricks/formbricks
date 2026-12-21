@@ -90,8 +90,10 @@ test.describe("App CSP", () => {
     await user.login();
 
     await test.step("the survey summary and its distribute dialog", async () => {
-      await page.goto(`/workspaces/${user.workspaceId}/surveys/${survey.id}/summary`);
-      await page.getByRole("button", { name: "Distribute" }).click();
+      // A link survey's Distribute button opens its Distributions tab; `?share=true` still opens the
+      // dialog until ENG-8354 removes it.
+      await page.goto(`/workspaces/${user.workspaceId}/surveys/${survey.id}/summary?share=true`);
+      await page.getByRole("dialog").getByRole("button", { name: "Distribute" }).click();
       await page.getByRole("button", { name: "Email embed" }).click();
 
       // A srcDoc frame inherits the page's policy, so its <style> needs the nonce too.
