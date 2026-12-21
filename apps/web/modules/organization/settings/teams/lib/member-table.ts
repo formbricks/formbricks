@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import type { TMember, TOrganizationRole } from "@formbricks/types/memberships";
 import { normalizeMemberAttributeValue } from "@/modules/ee/member-attributes/lib/values";
 import type { TInvite } from "@/modules/organization/settings/teams/types/invites";
@@ -106,6 +107,20 @@ export const getAttributeSuggestions = (rows: readonly TMemberTableRow[], key: s
   }
   return [...byNormalized.values()].sort((a, b) => a.localeCompare(b));
 };
+
+export const getMemberAttributeHelp = (
+  t: TFunction,
+  {
+    isEditable,
+  }: Readonly<{
+    isEditable: boolean;
+    currentUserRole: TOrganizationRole;
+    memberRole: TOrganizationRole;
+  }>
+): string =>
+  isEditable
+    ? t("workspace.settings.members.attributes_help")
+    : t("workspace.settings.members.attributes_read_only_help");
 
 const sameValues = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((value, index) => value === b[index]);
