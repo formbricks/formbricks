@@ -4,6 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { promisify } from "node:util";
+import { runInNewContext } from "node:vm";
 import { expect, test } from "vitest";
 import { fixture, holders, repository } from "./ci-infrastructure-fixtures";
 
@@ -355,3 +356,32 @@ test("artifact downloads recover from an HTTP 500", async () => {
     server.close();
   }
 }, 15_000);
+
+test("a push to main keeps its integration tests when the next one lands, and other runs are superseded", () => {
+  const { concurrency } = yaml.load(
+    readFileSync(join(repository, ".github/workflows/integration-tests.yml"), "utf8")
+  ) as { concurrency: { group: string; "cancel-in-progress": boolean } };
+  // The operators these expressions use mean the same in JavaScript. In a called workflow, `github` is the caller's.
+  const group = (workflow: string, event_name: string, ref: string, run_id: number, number?: number) =>
+    concurrency.group.replace(/\$\{\{(.+?)\}\}/g, (_match, expression: string) =>
+      String(
+        runInNewContext(expression, {
+          github: { workflow, event_name, ref, run_id, event: { pull_request: { number } } },
+        })
+      )
+    );
+  const main = "refs/heads/main";
+
+  expect(group("SonarQube", "push", main, 1)).not.toBe(group("SonarQube", "push", main, 2));
+
+  expect(concurrency["cancel-in-progress"]).toBe(true);
+  const queued = "refs/heads/gh-readonly-queue/main/pr-7-abc";
+  for (const [workflow, event, ref, number] of [
+    ["PR Update", "pull_request", "refs/pull/7/merge", 7],
+    ["PR Update", "merge_group", queued, undefined],
+    ["Integration Tests", "workflow_dispatch", main, undefined],
+    ["SonarQube", "workflow_dispatch", main, undefined],
+  ] as const) {
+    expect(group(workflow, event, ref, 1, number), event).toBe(group(workflow, event, ref, 2, number));
+  }
+});
