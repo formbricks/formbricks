@@ -4465,6 +4465,7 @@
       "members": {
         "attributes_help": "Tilldela eller skapa attributvärden för den här medlemmen.",
         "attributes_load_failed": "Det gick inte att läsa in medlemsattributen.",
+        "attributes_owner_read_only_help": "Administratörer kan inte ändra en ägares medlemsattribut.",
         "attributes_read_only_help": "Endast ägare och chefer kan ändra medlemsattribut.",
         "csv_action": "Åtgärd",
         "csv_attribute_updates": "{count, plural, one {# attributuppdatering} other {# attributuppdateringar}}",

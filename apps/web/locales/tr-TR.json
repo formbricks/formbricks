@@ -4465,6 +4465,7 @@
       "members": {
         "attributes_help": "Bu üyeye öznitelik değerleri ata veya oluştur.",
         "attributes_load_failed": "Üye özellikleri yüklenemedi.",
+        "attributes_owner_read_only_help": "Yöneticiler, çalışma alanı sahibinin üye özelliklerini değiştiremez.",
         "attributes_read_only_help": "Üye özelliklerini yalnızca Sahipler ve Yöneticiler değiştirebilir.",
         "csv_action": "İşlem",
         "csv_attribute_updates": "{count, plural, one {# özellik güncellemesi} other {# özellik güncellemesi}}",

@@ -4465,6 +4465,7 @@
       "members": {
         "attributes_help": "このメンバーに属性値を割り当てるか、新しく作成します。",
         "attributes_load_failed": "メンバー属性を読み込めませんでした。",
+        "attributes_owner_read_only_help": "マネージャーはオーナーのメンバー属性を変更できません。",
         "attributes_read_only_help": "メンバー属性を変更できるのは、オーナーとマネージャーのみです。",
         "csv_action": "アクション",
         "csv_attribute_updates": "{count, plural, other {#件の属性更新}}",

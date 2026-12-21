@@ -112,15 +112,20 @@ export const getMemberAttributeHelp = (
   t: TFunction,
   {
     isEditable,
+    currentUserRole,
+    memberRole,
   }: Readonly<{
     isEditable: boolean;
     currentUserRole: TOrganizationRole;
     memberRole: TOrganizationRole;
   }>
-): string =>
-  isEditable
-    ? t("workspace.settings.members.attributes_help")
-    : t("workspace.settings.members.attributes_read_only_help");
+): string => {
+  if (isEditable) return t("workspace.settings.members.attributes_help");
+  if (currentUserRole === "manager" && memberRole === "owner") {
+    return t("workspace.settings.members.attributes_owner_read_only_help");
+  }
+  return t("workspace.settings.members.attributes_read_only_help");
+};
 
 const sameValues = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((value, index) => value === b[index]);

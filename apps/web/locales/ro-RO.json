@@ -4465,6 +4465,7 @@
       "members": {
         "attributes_help": "Atribuie sau creează valori de atribut pentru acest membru.",
         "attributes_load_failed": "Atributele membrilor nu au putut fi încărcate.",
+        "attributes_owner_read_only_help": "Managerii nu pot modifica atributele de membru ale unui proprietar.",
         "attributes_read_only_help": "Doar Proprietarii și Managerii pot modifica atributele membrilor.",
         "csv_action": "Acțiune",
         "csv_attribute_updates": "{count, plural, one {# actualizare de atribut} few {# actualizări de atribute} other {# de actualizări de atribute}}",

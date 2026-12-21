@@ -4465,6 +4465,7 @@
       "members": {
         "attributes_help": "为该成员分配或创建属性值。",
         "attributes_load_failed": "无法加载成员属性。",
+        "attributes_owner_read_only_help": "管理员无法更改所有者的成员属性。",
         "attributes_read_only_help": "只有所有者和管理员可以更改成员属性。",
         "csv_action": "操作",
         "csv_attribute_updates": "{count, plural, other {# 项属性更新}}",
