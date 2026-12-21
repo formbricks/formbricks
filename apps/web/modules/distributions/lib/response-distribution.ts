@@ -1,0 +1,35 @@
+import "server-only";
+import { prisma } from "@formbricks/database";
+import type { TSurveyType } from "@formbricks/types/surveys/types";
+
+type TShownDistribution = { id: string; name: string };
+
+/** Selects the distribution a response came through, by its current name. */
+export const responseDistributionSelection = { distribution: { select: { id: true, name: true } } } as const;
+
+/**
+ * Fills in the Survey link for a link survey's responses that carry no distribution (ADR 0109): those made
+ * before distributions, or by a client that sent none. An app survey's responses keep `null`.
+ */
+export const withSurveyLinkFallback = async <T extends { distribution: TShownDistribution | null }>(
+  survey: { id: string; type: TSurveyType },
+  responses: T[]
+): Promise<T[]> => {
+  if (survey.type !== "link" || responses.every((response) => response.distribution)) return responses;
+  const surveyLink = await prisma.distribution.findFirst({
+    where: { surveyId: survey.id, isSurveyLink: true },
+    select: { id: true, name: true },
+  });
+  return responses.map((response) => ({ ...response, distribution: response.distribution ?? surveyLink }));
+};
+
+/**
+ * The survey's distributions the Responses filter offers, the Survey link first. Archived ones stay: their
+ * responses keep where they came from.
+ */
+export const getSurveyDistributionOptions = (surveyId: string): Promise<TShownDistribution[]> =>
+  prisma.distribution.findMany({
+    where: { surveyId },
+    select: { id: true, name: true },
+    orderBy: [{ isSurveyLink: "desc" }, { createdAt: "asc" }, { id: "asc" }],
+  });

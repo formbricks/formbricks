@@ -68,6 +68,8 @@ const storedResponse = {
   outcome: null,
   quotas: [{ id: "clquota111111111111111111", name: "Germany" }],
   notShown: { blocks: [], elements: ["q2"] },
+  // The distribution each row came through, which the Responses table and card name (ENG-8347).
+  distribution: { id: "cldist11111111111111111111", name: "Newsletter" },
 };
 
 // What the Responses page sends: a response filter whose date window crosses the wire as ISO text.
@@ -140,6 +142,7 @@ describe("POST /api/internal/surveys/{surveyId}/responses/queries", () => {
       withNotShown: true,
       withContactAvailability: true,
       withInviteId: true,
+      withDistribution: true,
     });
   });
 
@@ -150,6 +153,7 @@ describe("POST /api/internal/surveys/{surveyId}/responses/queries", () => {
       withNotShown: true,
       withContactAvailability: true,
       withInviteId: true,
+      withDistribution: true,
     });
   });
 

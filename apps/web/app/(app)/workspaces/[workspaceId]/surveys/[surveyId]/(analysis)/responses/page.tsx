@@ -94,6 +94,7 @@ const Page = async (
         withNotShown: true,
         withContactAvailability: true,
         withInviteId: true,
+        withDistribution: true,
       }),
       getSurveyVisibilityViewer(survey, session.user.id, organization.id),
       loadLinkedResponse({
@@ -104,6 +105,7 @@ const Page = async (
             withNotShown: true,
             withContactAvailability: true,
             withInviteId: true,
+            withDistribution: true,
           });
           return response ?? null;
         },

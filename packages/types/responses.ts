@@ -202,6 +202,8 @@ export const ZResponseTableData = z.object({
   reservedValues: z.record(z.string(), z.string()),
   quotas: z.array(z.string()).optional(),
   outcome: ZResponseOutcome.nullish(),
+  /** The name of the distribution the response came through (ENG-8347); `null` for an app survey. */
+  distribution: z.string().nullish(),
 });
 
 export type TResponseTableData = z.infer<typeof ZResponseTableData>;
@@ -221,6 +223,12 @@ export const ZResponseWithQuotas = ZResponse.extend({
    * reads. Not on `ZResponse` for the reason `notShown` isn't: the v1 and v2 payloads stay as they were.
    */
   inviteId: z.string().nullish(),
+  /**
+   * The distribution the response came through (ENG-8347), by its current name; `null` for an app survey.
+   * A link survey's response with no distribution shows its Survey link (ADR 0109). Read for the app's own
+   * results only, like `notShown`.
+   */
+  distribution: z.object({ id: z.string(), name: z.string() }).nullish(),
 });
 
 export type TResponseWithQuotas = z.infer<typeof ZResponseWithQuotas>;
