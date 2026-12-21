@@ -2451,7 +2451,6 @@
         "filter_embedded_field_label": "{field} · Gömülü veri",
         "filter_limit_reached": "Bir panoya en fazla {max} filtre eklenebilir",
         "filter_no_sentiment_yet": "Bu panonun grafiklerinde duygu verisi yok",
-        "filter_no_value": "(Değer yok)",
         "filter_no_value_language": "Varsayılan",
         "filter_no_values_in_view": "Bu filtreler veya tarihler için sonuç yok",
         "filter_no_values_yet": "Bu panonun grafiklerinde henüz değer yok",
