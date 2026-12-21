@@ -1,6 +1,6 @@
 import type { TFunction } from "i18next";
 import { describe, expect, test } from "vitest";
-import type { TWorkflowDefinition } from "@formbricks/workflows";
+import { type TWorkflowDefinition, ZWorkflowActionNode } from "@formbricks/workflows";
 import { WORKFLOW_CANVAS_START_POSITION, getCanvasDirection } from "./canvas-geometry";
 import {
   WORKFLOW_BRANCH_NODE_TYPE,
@@ -122,6 +122,29 @@ describe("workflowDefinitionToFlowNodes / Edges", () => {
     const nodes = workflowDefinitionToFlowNodes(def, t, { triggerSummary: "Sample received · 9 Variables" });
 
     expect(nodes[0].data.summary).toBe("Sample received · 9 Variables");
+  });
+
+  test.each([
+    {
+      actionType: "create_invite",
+      blank: { surveyId: "" },
+      filled: { surveyId: "u9aohwvk1n3e0gms8p2q6lwt" },
+      label: "workspace.workflows.create_invite_survey_placeholder",
+    },
+    {
+      actionType: "http_request",
+      blank: { method: "POST", url: "" },
+      filled: { method: "POST", url: "https://example.com/events" },
+      label: "workspace.workflows.http_request_unconfigured",
+    },
+  ])("flags $actionType until its required field is filled", ({ actionType, blank, filled, label }) => {
+    const issue = (config: typeof blank) => {
+      const node = ZWorkflowActionNode.parse({ id: "action-1", type: "action", actionType, config });
+      return workflowDefinitionToFlowNodes(buildDefinition({ nodes: [node] }), t)[1].data.issue;
+    };
+
+    expect(issue(blank)).toEqual({ severity: "setup", label });
+    expect(issue(filled)).toBeNull();
   });
 
   test("flags an incomplete email node once the survey is bound, with error severity when live", () => {
