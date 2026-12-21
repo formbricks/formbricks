@@ -14,7 +14,7 @@ describe("measurePipelineSink", () => {
   });
 
   test("records a sink that resolves as a success and returns its result", async () => {
-    await expect(measurePipelineSink("slack", async () => "sent")).resolves.toBe("sent");
+    await expect(measurePipelineSink("slack", () => Promise.resolve("sent"))).resolves.toBe("sent");
 
     expect(record).toHaveBeenCalledWith(expect.any(Number), { sink: "slack", outcome: "success" });
   });
@@ -22,7 +22,7 @@ describe("measurePipelineSink", () => {
   test("records a result the sink reports as failed", async () => {
     await measurePipelineSink(
       "follow_ups",
-      async () => ({ ok: false }),
+      () => Promise.resolve({ ok: false }),
       (result) => (result.ok ? "success" : "failure")
     );
 
@@ -32,7 +32,7 @@ describe("measurePipelineSink", () => {
   test("records no sample for a sink that had nothing to send", async () => {
     await measurePipelineSink(
       "meter_event",
-      async () => "skipped" as const,
+      () => Promise.resolve("skipped" as const),
       (result) => result
     );
 
@@ -43,9 +43,7 @@ describe("measurePipelineSink", () => {
     const error = new Error("smtp down");
 
     await expect(
-      measurePipelineSink("notification_emails", async () => {
-        throw error;
-      })
+      measurePipelineSink("notification_emails", () => Promise.reject(error))
     ).rejects.toBe(error);
 
     expect(record).toHaveBeenCalledWith(expect.any(Number), {
