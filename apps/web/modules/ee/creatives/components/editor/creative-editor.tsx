@@ -236,11 +236,17 @@ export const CreativeEditor = ({
     setRelinkWarningIntent(null);
     setServerIssueTab(null);
     setPendingIntent(intent);
+    const submittedForm = form;
     // Refused (409) if the creative changed since this editor last read it, rather than overwriting that.
     updateCreative.mutate(
       { ...body, expectedUpdatedAt: creative.updatedAt },
       {
-        onSuccess: (saved) => toasts.saved(intent, saved, keptPaused),
+        onSuccess: (saved) => {
+          // The form starts over from what was stored, so the server's normalising (and a Publish that
+          // changed nothing else) doesn't leave "unsaved changes" behind. Edits made while it saved stay.
+          setForm((current) => (current === submittedForm ? toCreativeEditorForm(saved) : current));
+          toasts.saved(intent, saved, keptPaused);
+        },
         onError: onSaveError,
         onSettled: () => setPendingIntent(null),
       }

@@ -2,8 +2,7 @@
 
 import { LanguagesIcon, type LucideIcon, PaintbrushIcon, SettingsIcon, TypeIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { cn } from "@/lib/cn";
-import { Button } from "@/modules/ui/components/button";
+import { EditorTabBar, type TEditorTabBarItem } from "@/modules/ui/components/editor-tab-bar";
 import type { TCreativeEditorTab } from "../../lib/publish-check";
 
 /** The survey editor's icons for the tabs both editors have (Language, Styling, Settings). */
@@ -14,7 +13,7 @@ const TAB_ICONS: Record<TCreativeEditorTab, LucideIcon> = {
   settings: SettingsIcon,
 };
 
-/** The creative editor's tabs, each with a red dot while it holds a flagged field. */
+/** The creative editor's tabs, in the survey editor's tab bar; a tab holding a flagged field shows its alert. */
 export const EditorTabs = ({
   activeTab,
   onChange,
@@ -31,34 +30,25 @@ export const EditorTabs = ({
     styling: t("common.styling"),
     settings: t("common.settings"),
   };
+  const tabs: TEditorTabBarItem<TCreativeEditorTab>[] = (Object.keys(TAB_ICONS) as TCreativeEditorTab[]).map(
+    (tab) => {
+      const Icon = TAB_ICONS[tab];
+      return {
+        id: tab,
+        label: tabLabels[tab],
+        icon: <Icon className="size-4" aria-hidden="true" />,
+        alert: tabsWithIssues.has(tab),
+      };
+    }
+  );
   return (
-    <nav
-      className="flex h-12 shrink-0 items-stretch gap-1 overflow-x-auto border-b border-slate-200 px-3"
-      aria-label={t("workspace.creatives.editor.sections")}>
-      {(Object.keys(TAB_ICONS) as TCreativeEditorTab[]).map((tab) => {
-        const Icon = TAB_ICONS[tab];
-        const isActive = tab === activeTab;
-        return (
-          <Button
-            key={tab}
-            type="button"
-            variant="ghost"
-            onClick={() => onChange(tab)}
-            aria-current={isActive ? "page" : undefined}
-            className={cn(
-              "h-full gap-2 rounded-none border-b-2 px-3 text-sm font-medium whitespace-nowrap transition-colors hover:bg-transparent",
-              isActive
-                ? "border-brand-dark text-slate-900"
-                : "border-transparent text-slate-500 hover:text-slate-700"
-            )}>
-            <Icon className="size-4" aria-hidden="true" />
-            {tabLabels[tab]}
-            {tabsWithIssues.has(tab) && (
-              <span className="size-1.5 rounded-full bg-red-500" aria-label={t("common.error")} />
-            )}
-          </Button>
-        );
-      })}
-    </nav>
+    <EditorTabBar
+      tabs={tabs}
+      activeId={activeTab}
+      onChange={onChange}
+      className="shrink-0"
+      compact
+      aria-label={t("workspace.creatives.editor.sections")}
+    />
   );
 };

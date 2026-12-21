@@ -33,7 +33,7 @@ export const PopupOpeners = ({
   if (!openers) return null;
   if (openers.length === 0) {
     return opensOnlyFromCreative ? (
-      <Alert variant="info" size="small" alertRole="status">
+      <Alert variant="warning" size="small" alertRole="status">
         <AlertDescription className="whitespace-normal">
           {t("workspace.creatives.popup.no_creative_opens_it")}
         </AlertDescription>

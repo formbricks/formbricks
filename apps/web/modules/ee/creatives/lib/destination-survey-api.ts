@@ -31,8 +31,10 @@ export const destinationSurveyKeys = {
 export const DESTINATION_SURVEY_TYPES: readonly TSurveyType[] = ["app", "link"];
 
 /**
- * The picker's list request: surveys of `types`, none that is single-use or PIN-protected (archived ones
- * are left out by default), running surveys first, then the most recently updated.
+ * The picker's list request: running surveys of `types`, none that is single-use or PIN-protected, the most
+ * relevant first. Drafts, scheduled, paused and completed surveys aren't offered: a creative opening one
+ * shows nothing (archived ones are left out by default). A survey a creative already opens stays in the
+ * picker through `withPinnedSurveyOptions`, whatever its status.
  */
 export const buildDestinationSurveySearchQuery = (
   workspaceId: string,
@@ -44,6 +46,7 @@ export const buildDestinationSurveySearchQuery = (
     limit: String(DESTINATION_SURVEY_PAGE_SIZE),
     includeTotalCount: "false",
     "filter[type][in]": types.join(","),
+    "filter[status][in]": "inProgress",
     "filter[singleUse][eq]": "false",
     "filter[pinProtected][eq]": "false",
     sortBy: "relevance",

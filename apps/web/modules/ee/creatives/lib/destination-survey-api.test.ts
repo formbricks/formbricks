@@ -17,7 +17,7 @@ vi.mock("@/modules/api/lib/internal-api-client", async (importOriginal) => ({
 const workspaceId = "clseedworkspace000000000";
 
 describe("buildDestinationSurveySearchQuery", () => {
-  test("asks only for surveys that can be a Destination, running ones first", () => {
+  test("asks only for running surveys that can be a Destination, the most relevant first", () => {
     const query = buildDestinationSurveySearchQuery(workspaceId, "");
 
     expect(Object.fromEntries(query)).toEqual({
@@ -25,6 +25,7 @@ describe("buildDestinationSurveySearchQuery", () => {
       limit: String(DESTINATION_SURVEY_PAGE_SIZE),
       includeTotalCount: "false",
       "filter[type][in]": "app,link",
+      "filter[status][in]": "inProgress",
       "filter[singleUse][eq]": "false",
       "filter[pinProtected][eq]": "false",
       sortBy: "relevance",

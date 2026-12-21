@@ -38,7 +38,7 @@ Add a Section with **Add section**, and content with **Add content** in a Sectio
 
 | Item | What it shows |
 | --- | --- |
-| **Image** | The **Brand kit logo** of the Pop-up's brand kit, or a picture you **Upload**. **Width** is **Small**, **Medium** or **Full width** of the content. Add a **Text alternative** for screen readers, or leave it empty for a decorative picture. |
+| **Image** | The **Brand kit logo** of the Pop-up's brand kit, or a picture you **Upload**. **Width** is **Small**, **Medium** or **Full width** of the content. Add **Alternative text** for screen readers, or leave it empty if the image is decorative only. |
 | **Headline** | One line of large text. The first filled Headline also names the Pop-up for screen readers. |
 | **Text** | A paragraph with **bold**, *italic*, underline and links. Line breaks are kept. A link can point to an `https://` or `http://` address, a `mailto:` or `tel:` link, or a page on your own site; web links in the text open in a new tab, and no link counts as a click. |
 | **Survey** | An Intercept survey that runs inside the Pop-up. See [A survey inside](#a-survey-inside). |
@@ -108,7 +108,7 @@ Pop-ups show their dark colors when your site asks for dark mode through the SDK
 The **Settings** tab works as for every creative (see [When It Shows](/surveys/creatives/when-it-shows)), with three choices under **Show on**:
 
 - **Every page view** or **When an action fires**, narrowed by **Show when**, **Share of visitors** and **Schedule**;
-- **Only when a creative opens it:** the Pop-up never opens on its own, only when a [feedback button or a banner opens it](#opened-by-a-feedback-button-or-a-banner). Show when and share of visitors don't apply.
+- **Only when a Feedback button or Banner opens it:** the Pop-up never opens on its own, only when a [feedback button or a banner opens it](#opened-by-a-feedback-button-or-a-banner). Show when and share of visitors don't apply.
 
 **Show after** waits that many seconds, 0 to 3,600, before the Pop-up shows once its settings match. The wait starts again on every new page, and is called off when the visitor leaves the page.
 
@@ -125,7 +125,7 @@ A [feedback button](/surveys/creatives/feedback-button) or a [banner](/surveys/c
 
 ![The On click card of a banner set to open a Pop-up](/images/surveys/creatives/pop-up/opened-by-banner.webp)
 
-A press always opens the Pop-up, whatever its own **Show on**, **Show when**, share of visitors and **Show after** say, even if the visitor closed it before, and whatever the Recontact options of a survey inside say. Anything already open closes first. Use **Only when a creative opens it** for a Pop-up that should only open this way.
+A press always opens the Pop-up, whatever its own **Show on**, **Show when**, share of visitors and **Show after** say, even if the visitor closed it before, and whatever the Recontact options of a survey inside say. Anything already open closes first. Use **Only when a Feedback button or Banner opens it** for a Pop-up that should only open this way.
 
 The Pop-up's **Settings** tab lists the creatives that open it. A creative that opens a Pop-up shows as **Paused** while the Pop-up isn't active, and comes back by itself when it is. Pausing, closing or archiving the Pop-up names those creatives first. A Pop-up that live creatives open can't be deleted; archived ones lose what they open.
 
@@ -150,7 +150,7 @@ Images and Section photos can be png, jpeg, webp or gif files of up to 5 MB. A l
 | Sections | 1 to 10 |
 | Content items per Section | 10 |
 | Survey or Button | One of them, once, in the whole Pop-up |
-| Headline, Button label, Text alternative, Name for screen readers | 200 characters per language |
+| Headline, Button label, Alternative text, Name for screen readers | 200 characters per language |
 | Text | 2,000 characters per language |
 | Link in a Text, Button link | 2,048 characters |
 | Image, Section photo | png, jpeg, webp, gif; 5 MB |

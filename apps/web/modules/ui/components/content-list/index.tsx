@@ -290,7 +290,7 @@ export const ContentList = <TSection extends TContentListSection>({
         onDragCancel={endDrag}
         accessibility={dragAccessibility}>
         <SortableContext items={list.map((section) => section.id)} strategy={verticalListSortingStrategy}>
-          <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white shadow-xs [&>*:first-child]:rounded-t-xl [&>*:last-child]:rounded-b-xl">
+          <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white shadow-xs [&>*:first-child]:rounded-t-xl [&>*:first-child>*:first-child]:rounded-t-[11px] [&>*:last-child]:rounded-b-xl">
             {list.map((section, index) => (
               <ContentListSectionGroup
                 key={section.id}

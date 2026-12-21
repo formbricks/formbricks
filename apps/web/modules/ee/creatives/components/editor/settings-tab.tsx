@@ -211,6 +211,9 @@ const PopupShowOn = ({
           </div>
         ))}
       </RadioGroup>
+      {distribution.showOn === "creative" && (
+        <p className="text-xs text-slate-500">{t("workspace.creatives.popup.show_when_not_applying")}</p>
+      )}
       {distribution.showOn !== "creative" && (
         <EditorField label={t("workspace.creatives.popup.show_after")} htmlFor={`${ids}-delay`}>
           <NumberStepper
@@ -269,6 +272,7 @@ export const SettingsTab = ({
   const { t } = useTranslation();
   const update = (patch: Partial<TCreativeDistributionForm>) =>
     onDistributionChange({ ...distribution, ...patch });
+  const opensOnlyFromCreative = popup !== null && distribution.showOn === "creative";
 
   return (
     <>
@@ -305,23 +309,26 @@ export const SettingsTab = ({
         )}
       </EditorPanel>
 
-      <ShowConditionsCard
-        value={distribution.conditions}
-        onChange={(conditions) => update({ conditions })}
-        showErrors={showConditionErrors}
-        displayPercentage={distribution.displayPercentage}>
-        {distribution.showOn === "creative" && (
-          <p className="rounded-md bg-slate-50 px-3 py-2 text-xs text-slate-600">
-            {t("workspace.creatives.popup.show_when_not_applying")}
-          </p>
-        )}
-        <ShareOfVisitors
-          displayPercentage={distribution.displayPercentage}
-          onChange={(displayPercentage) => update({ displayPercentage })}
-        />
-      </ShowConditionsCard>
+      {/* A press always opens a Pop-up that only creatives open: its own Show when and share don't apply. */}
+      {!opensOnlyFromCreative && (
+        <ShowConditionsCard
+          value={distribution.conditions}
+          onChange={(conditions) => update({ conditions })}
+          showErrors={showConditionErrors}
+          displayPercentage={distribution.displayPercentage}>
+          <ShareOfVisitors
+            displayPercentage={distribution.displayPercentage}
+            onChange={(displayPercentage) => update({ displayPercentage })}
+          />
+        </ShowConditionsCard>
+      )}
 
-      {popup && <PopupRecontactCard rule={popup.recontactRule} surveyHref={popup.surveyHref} />}
+      {popup && (
+        <PopupRecontactCard
+          rule={opensOnlyFromCreative ? "creative" : popup.recontactRule}
+          surveyHref={popup.surveyHref}
+        />
+      )}
 
       <ScheduleCard schedule={schedule} onChange={onScheduleChange} />
     </>

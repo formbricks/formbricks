@@ -41,6 +41,11 @@ every rule, including the ones no check can see, such as one primary button per 
 - **Dialogs.** Footer buttons are default size: Cancel `secondary` on the left, the confirm on the right,
   repeating the trigger's verb ("Delete response"). A confirmation title is a question ("Delete this
   response?"). `confirmation-modal` and `delete-dialog` draw this; a custom dialog footer copies it.
+- **Linked items.** When other items depend on what a dialog changes, such as the creatives that open a
+  survey or a Pop-up, the dialog names them in `linked-items-alert`: a title saying what links them
+  ("Creatives open this Pop-up"), what happens to them or what to do first, then their names. When they
+  block the action, check before the confirmation and show a "can't be" dialog instead ("This Pop-up can't
+  be deleted") whose button opens the first of them; a refusal from the server (409) opens the same dialog.
 - **Tooltips.** `tooltip` and `info-tooltip` are dark and open after 500 ms; no call site passes
   `delayDuration`. An icon-only button gets a tooltip, never a native `title`. A disabled control stays in
   place with a lock icon, and the reason is its tooltip, not a line of text.
@@ -166,6 +171,7 @@ disagree, the code is right.
 | Modal                                                                           | `dialog`; with tabs `modal-with-tabs`                                                                    |
 | Confirm an action                                                               | `confirmation-modal`, `alert-dialog`                                                                     |
 | Confirm a delete                                                                | `delete-dialog`                                                                                          |
+| Name what a confirmation affects or what blocks it (creatives that open it)     | `linked-items-alert` in the dialog body                                                                  |
 | Side panel                                                                      | `sheet`                                                                                                  |
 | Anchored panel, menu                                                            | `popover`, `dropdown-menu`                                                                               |
 | One button for a few variants of an action, each with icon tile and description | `action-menu-button`                                                                                     |

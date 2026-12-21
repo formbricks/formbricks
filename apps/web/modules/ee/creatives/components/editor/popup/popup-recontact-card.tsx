@@ -10,18 +10,21 @@ import { EditorPanel } from "../editor-primitives";
 
 /**
  * A Pop-up's Recontact options (PRO-320): read-only, as a Pop-up has no recontact setting of its own. It
- * says what decides how often it shows: the Recontact options of the survey it holds, else the visit.
+ * says what decides how often it shows: a press on the creative that opens it, the recontact options of the
+ * survey it holds, else the visit.
  */
 export const PopupRecontactCard = ({
   rule,
   surveyHref,
 }: Readonly<{
-  rule: TPopupRecontactRule;
+  /** `creative`: only a Feedback button or Banner opens it, so each press shows it. */
+  rule: TPopupRecontactRule | "creative";
   /** The held survey's editor, where its Recontact options are; `null` while no survey is picked. */
   surveyHref: string | null;
 }>) => {
   const { t } = useTranslation();
-  const texts: Record<TPopupRecontactRule, string> = {
+  const texts: Record<TPopupRecontactRule | "creative", string> = {
+    creative: t("workspace.creatives.popup.recontact_creative"),
     survey: t("workspace.creatives.popup.recontact_survey"),
     button: t("workspace.creatives.popup.recontact_button"),
     neither: t("workspace.creatives.popup.recontact_neither"),
