@@ -81,7 +81,7 @@ const failBundle = async (language: string) => {
   const fail = failBundles.get(language);
   if (!fail) throw new Error(`no ${language} bundle was requested`);
   failBundles.delete(language);
-  await act(async () => fail());
+  await act(() => Promise.resolve(fail()));
 };
 
 beforeEach(async () => {
