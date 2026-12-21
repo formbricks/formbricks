@@ -130,6 +130,8 @@ describe("link parameter keys", () => {
   });
 });
 
+const t = await createInstance().init({ lng: "cimode" });
+
 describe("Create survey invite in run detail", () => {
   const failed: TRunDetailCreateInviteRow = {
     kind: "create_invite",
@@ -150,13 +152,11 @@ describe("Create survey invite in run detail", () => {
     embeddedData: [],
   };
 
-  test("omits the expiry and link note when no invite was made", async () => {
-    const t = await createInstance().init({ lng: "cimode" });
+  test("omits the expiry and link note when no invite was made", () => {
     expect(getInviteRunResult(failed, t, "en-US", "UTC")).toBeNull();
   });
 
-  test("keeps the expiry and link note for an existing invite", async () => {
-    const t = await createInstance().init({ lng: "cimode" });
+  test("keeps the expiry and link note for an existing invite", () => {
     const row = { ...failed, badge: "succeeded" as const, error: null, inviteId: "inv_1", created: false };
 
     expect(getInviteRunResult(row, t, "en-US", "UTC")).toEqual({
@@ -166,8 +166,7 @@ describe("Create survey invite in run detail", () => {
     });
   });
 
-  test("a successful Test run shows the planned invite even without an ID", async () => {
-    const t = await createInstance().init({ lng: "cimode" });
+  test("a successful Test run shows the planned invite even without an ID", () => {
     const row: TRunDetailCreateInviteRow = {
       ...failed,
       badge: "would_create",
