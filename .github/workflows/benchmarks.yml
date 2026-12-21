@@ -1,0 +1,120 @@
+name: Benchmarks
+
+# Warn-only micro-benchmarks (ENG-3802): `pnpm --filter @formbricks/web bench` on the pull request's
+# merge base and on its head, in one job, five samples each. Nothing here can fail a check, and the job
+# is deliberately not in `PR Check Summary`'s needs (pr.yml).
+#
+# This job runs pull-request code (forks included), so it holds a read-only token and no secrets. It
+# only uploads its numbers as an artifact; `Benchmark Comment` (benchmark-comment.yml) reads that
+# artifact as untrusted input from a default-branch workflow and writes the PR comment.
+on:
+  pull_request:
+    paths:
+      - "apps/web/**"
+      - "packages/**"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/benchmarks.yml"
+
+permissions: {}
+
+concurrency:
+  group: benchmarks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  bench:
+    name: Benchmarks (warn only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      BASE_REF: ${{ github.event.pull_request.base.ref }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      SAMPLES: 5
+    steps:
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      # Full history: the merge base is computed from the base branch, not the merge commit.
+      - name: Check out the PR head
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Find the merge base
+        id: base
+        run: echo "sha=$(git merge-base "origin/$BASE_REF" "$HEAD_SHA")" >> "$GITHUB_OUTPUT"
+
+      - uses: ./.github/actions/setup-unit-tests
+        with:
+          cache-scope: web
+
+      # One sample is one `vitest bench` run. `--outputJson` is Vitest 4's: Vitest 5 removes it, so the
+      # upgrade has to move this to the replacement reporter. A merge base without the bench config
+      # (this workflow's first PR, or a branch cut before it) records nothing, which the comment reads
+      # as "no baseline".
+      - name: Benchmark the merge base
+        env:
+          BASE_SHA: ${{ steps.base.outputs.sha }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/bench"
+          git checkout --quiet --detach "$BASE_SHA"
+          if [ ! -f apps/web/vitest.bench.config.mts ]; then
+            echo "The merge base has no benchmarks."
+            exit 0
+          fi
+          pnpm install --frozen-lockfile --config.platform=linux --config.architecture=x64
+          pnpm turbo run build --filter='@formbricks/web^...'
+          for i in $(seq 1 "$SAMPLES"); do
+            pnpm --filter @formbricks/web run bench --outputJson "$RUNNER_TEMP/bench/base-$i.json"
+          done
+
+      - name: Benchmark the PR head
+        run: |
+          git checkout --quiet --detach "$HEAD_SHA"
+          pnpm install --frozen-lockfile --config.platform=linux --config.architecture=x64
+          pnpm turbo run build --filter='@formbricks/web^...'
+          for i in $(seq 1 "$SAMPLES"); do
+            pnpm --filter @formbricks/web run bench --outputJson "$RUNNER_TEMP/bench/head-$i.json"
+          done
+
+      # One file, keyed "<file> :: <group> :: <bench>", the mean of each sample in milliseconds.
+      - name: Collect the results
+        run: |
+          node --input-type=module <<'EOF'
+            import { existsSync, readFileSync, writeFileSync } from "node:fs";
+            const dir = `${process.env.RUNNER_TEMP}/bench`;
+            const samples = (side) => {
+              const out = [];
+              for (let i = 1; i <= Number(process.env.SAMPLES); i++) {
+                const file = `${dir}/${side}-${i}.json`;
+                if (!existsSync(file)) continue;
+                const means = {};
+                for (const f of JSON.parse(readFileSync(file, "utf8")).files) {
+                  const path = f.filepath.replace(/^.*?\/apps\/web\//, "");
+                  for (const g of f.groups) {
+                    const group = g.fullName.split(" > ").slice(1).join(" > ");
+                    for (const b of g.benchmarks) means[`${path} :: ${group} :: ${b.name}`] = b.mean;
+                  }
+                }
+                out.push(means);
+              }
+              return out;
+            };
+            writeFileSync(`${dir}/benchmark-results.json`,
+              JSON.stringify({ schema: 1, base: samples("base"), head: samples("head") }));
+          EOF
+          cat "$RUNNER_TEMP/bench/benchmark-results.json"
+
+      - name: Upload the results
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: benchmark-results
+          path: ${{ runner.temp }}/bench/benchmark-results.json
+          if-no-files-found: error
+          retention-days: 5
