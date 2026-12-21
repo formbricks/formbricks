@@ -19,6 +19,9 @@ const shadowFixture = `export const f = (value: number) => {
 
 const dirOf = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
+const buttonWithLabel = (spans: number) =>
+  `export const Named = () => <button type="button">${"<span>".repeat(spans)}Save${"</span>".repeat(spans)}</button>;\n`;
+
 // One workspace per tier, plus the repo-tooling config.
 const workspaces: Record<string, string> = {
   library: dirOf("../packages/logger/"),
@@ -81,8 +84,9 @@ describe("every tier runs oxlint's correctness and suspicious categories", () =>
           ...controlFixtures,
           "shadow.ts": shadowFixture,
           "empty-control.tsx": 'export const Empty = () => <button type="button" />;\n',
-          "nested-label.tsx":
-            'export const Named = () => <button type="button"><span><span>Save</span></span></button>;\n',
+          "two-spans.tsx": buttonWithLabel(2),
+          "three-spans.tsx": buttonWithLabel(3),
+          "four-spans.tsx": buttonWithLabel(4),
         }),
       ])
     );
@@ -90,12 +94,14 @@ describe("every tier runs oxlint's correctness and suspicious categories", () =>
   }, 120_000);
 
   describe.each(["react", "react-hooks", "next"])("%s controls", (tier) => {
-    test("requires an accessible name and accepts nested text", () => {
-      const ruleId = "jsx-a11y/control-has-associated-label";
-      expect(results[tier]["empty-control.tsx"]).toContainEqual(
-        expect.objectContaining({ ruleId, severity: "error" })
-      );
-      expect(results[tier]["nested-label.tsx"].map((diagnostic) => diagnostic.ruleId)).not.toContain(ruleId);
+    const ruleId = "jsx-a11y/control-has-associated-label";
+
+    test.each(["two-spans.tsx", "three-spans.tsx"])("accepts nested text in %s", (file) => {
+      expect(results[tier][file].map((diagnostic) => diagnostic.ruleId)).not.toContain(ruleId);
+    });
+
+    test.each(["empty-control.tsx", "four-spans.tsx"])("reports no label within depth 4 in %s", (file) => {
+      expect(results[tier][file]).toContainEqual(expect.objectContaining({ ruleId, severity: "error" }));
     });
   });
 
