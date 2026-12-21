@@ -61,6 +61,7 @@ export const runChoiceProvenanceJourney = async (page: Page, users: UsersFixture
   // ENG-8240: a reload while a save is still in flight leaves it in IndexedDB, and the offline queue
   // sends it again after the reload. Hold the first multi save until the reload so every run takes
   // that path, instead of only the runs where the reload happens to beat the response.
+  const firstMultiSave = Promise.withResolvers<void>();
   const firstReload = Promise.withResolvers<void>();
   const redSubmitted = Promise.withResolvers<void>();
   let heldFirstMultiSave = false;
@@ -72,6 +73,7 @@ export const runChoiceProvenanceJourney = async (page: Page, users: UsersFixture
         : null;
     if (!heldFirstMultiSave && body?.data?.multi) {
       heldFirstMultiSave = true;
+      firstMultiSave.resolve();
       await firstReload.promise;
       // The reload has cancelled this request. Playwright ignores the browser's refusal to continue a
       // cancelled request, so any error that still reaches here is a real interception failure.
@@ -103,7 +105,7 @@ export const runChoiceProvenanceJourney = async (page: Page, users: UsersFixture
   await next(1);
   await expect(page.getByRole("button", { name: "Add Blue to ranking", exact: true })).toBeVisible();
   // A reload exercises IndexedDB → renderer restoration before another interaction changes the answer.
-  await expect.poll(() => heldFirstMultiSave).toBe(true);
+  await firstMultiSave.promise;
   await page.reload();
   firstReload.resolve();
   await page.getByRole("button", { name: "Back", exact: true }).click();
