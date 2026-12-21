@@ -98,7 +98,7 @@ const ApiKeyLastUsed = ({
   const { t } = useTranslation();
   if (!lastUsedAt) return <span className="text-slate-500">{t("workspace.api_keys.never_used")}</span>;
   return (
-    <TooltipRenderer tooltipContent={formatDateTimeForDisplay(new Date(lastUsedAt), locale)}>
+    <TooltipRenderer tooltipContent={formatDateTimeForDisplay(new Date(lastUsedAt), locale)} focusableTrigger>
       <span>{timeSince(lastUsedAt, locale)}</span>
     </TooltipRenderer>
   );

@@ -115,7 +115,7 @@ describe("touchApiKeyLastUsed", () => {
 
     await vi.waitFor(() =>
       expect(logged).toHaveBeenCalledWith(
-        { err: failure, apiKeyId: "key_missing" },
+        { errName: "Error", errStack: expect.any(String), apiKeyId: "key_missing" },
         "Failed to record API key usage"
       )
     );

@@ -1,6 +1,7 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
+import { loggableError } from "@/lib/utils/loggable-error";
 
 /**
  * How stale `ApiKey.lastUsedAt` may get. The API keys list shows it as relative time ("3 minutes ago"),
@@ -35,6 +36,7 @@ export const touchApiKeyLastUsed = (apiKey: { id: string; lastUsedAt: Date | nul
       data: { lastUsedAt: new Date(now) },
     })
     .catch((error: unknown) => {
-      logger.error({ err: error, apiKeyId: apiKey.id }, "Failed to record API key usage");
+      // Name and frames only: a Prisma error message can quote the query.
+      logger.error({ ...loggableError(error), apiKeyId: apiKey.id }, "Failed to record API key usage");
     });
 };

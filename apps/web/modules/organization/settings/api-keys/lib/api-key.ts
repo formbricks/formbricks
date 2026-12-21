@@ -255,8 +255,9 @@ export const createApiKey = async (
 };
 
 /**
- * Rename a key. `organizationId` is the key's own, as the caller authorized it. Returns the fields the settings page shows — never the stored hashes, which have no
- * business leaving this module (they used to reach the caller and, through it, the audit log).
+ * Rename a key. `organizationId` is the key's own, as the caller authorized it. Returns the fields the
+ * settings page shows — never the stored hashes, which have no business leaving this module (they used to
+ * reach the caller and, through it, the audit log).
  */
 export const updateApiKey = async (
   apiKeyId: string,
