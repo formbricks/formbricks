@@ -31,3 +31,7 @@ grep -q 'port: metrics$' "$render_dir/enabled.yaml"
 
 render --set-string deployment.env.PROMETHEUS_ENABLED=1 --set serviceMonitor.enabled=false > "$render_dir/opt-out.yaml"
 expect_absent '^kind: ServiceMonitor$' "$render_dir/opt-out.yaml"
+
+helm template qa "$script_dir/.." --set formbricks.webappUrl=https://qa.example.com \
+  --set-string deployment.env.PROMETHEUS_ENABLED=1 > "$render_dir/no-operator.yaml"
+expect_absent '^kind: ServiceMonitor$' "$render_dir/no-operator.yaml"
