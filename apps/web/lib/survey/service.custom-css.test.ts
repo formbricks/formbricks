@@ -53,10 +53,7 @@ vi.mock("@/modules/custom-css/processor", () => ({
     return light === null && dark === null ? null : { light, dark };
   },
 }));
-vi.mock("@/modules/custom-css/lib/access", () => ({
-  CUSTOM_CSS_PLAN_REQUIRED_MESSAGE: "Adding or editing custom CSS requires the Scale plan.",
-  getCustomCssPlanAllowed: vi.fn(),
-}));
+vi.mock("@/modules/custom-css/lib/access");
 
 const storedCss: TCustomCssStored = {
   light: { source: ".a{}", compiled: "@layer fb-survey{.a}" },
@@ -152,12 +149,12 @@ describe("updateSurveyInternal custom CSS", () => {
   test("a downgraded organization cannot edit, and nothing is written", async () => {
     vi.mocked(getCustomCssPlanAllowed).mockResolvedValue(false);
 
-    await expect(
-      updateSurvey({
-        ...updateSurveyInput,
-        customCss: { light: { source: ".new{}", compiled: "" }, dark: null, processorVersion: 0 },
-      })
-    ).rejects.toBeInstanceOf(OperationNotAllowedError);
+    const update = updateSurvey({
+      ...updateSurveyInput,
+      customCss: { light: { source: ".new{}", compiled: "" }, dark: null, processorVersion: 0 },
+    });
+    await expect(update).rejects.toBeInstanceOf(OperationNotAllowedError);
+    await expect(update).rejects.toThrow("Adding or editing custom CSS requires Formbricks Pro.");
     expect(prisma.survey.update).not.toHaveBeenCalled();
   });
 
