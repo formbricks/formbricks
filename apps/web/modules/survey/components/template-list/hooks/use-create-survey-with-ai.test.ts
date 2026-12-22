@@ -174,6 +174,16 @@ describe("useCreateSurveyWithAI", () => {
     expect(result.current.statusIndex).toBeUndefined();
   });
 
+  test("a terminal quota error tells the user how long to wait before trying again", async () => {
+    emitEvents([{ type: "error", code: "ai_quota_exceeded", detail: "Busy", retryAfter: 60 }]);
+    const { result } = renderAiHook();
+
+    await submitWithPrompt(result);
+
+    expect(result.current.status).toBe("idle");
+    expect(result.current.errorMessage).toBe("workspace.surveys.import.errors.ai_busy 60");
+  });
+
   test("builds the draft from partial events and lands on review", async () => {
     emitEvents([
       { type: "start", requestId: "req_1" },

@@ -55,6 +55,7 @@ export const useCreateSurveyWithAI = ({
         if (event.type === "quota_wait") {
           setQuotaWait(event.seconds);
         } else {
+          if (event.type === "error") setQuotaWait(event.retryAfter ?? null);
           onEvent(event);
         }
       },
@@ -142,7 +143,10 @@ export const useCreateSurveyWithAI = ({
     submittedPrompt: draft.sourceLabel,
     canCreate: draft.canCreate,
     promptNeedsMoreDetail,
-    errorMessage: draft.errorMessage,
+    errorMessage:
+      draft.state.errorCode === "ai_quota_exceeded" && quotaWait !== null && quotaWait > 0
+        ? t("workspace.surveys.import.errors.ai_busy", { seconds: quotaWait })
+        : draft.errorMessage,
     generatingMessages,
     statusIndex,
     isNavigatingToEditor: draft.isNavigatingToEditor,

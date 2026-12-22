@@ -25,7 +25,7 @@ export type TSurveyGenerationStreamErrorCode =
 
 export type TSurveyGenerationStreamEvent =
   /**
-   * Emitted before the model is reached. Next only flushes response headers on the first chunk, so
+   * Always the first event on the wire. Next only flushes response headers on the first chunk, so
    * without this the client's `fetch()` would not resolve until the first token — and a stream that
    * silently buffers would be indistinguishable from a slow model.
    */

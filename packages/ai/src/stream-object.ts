@@ -1,4 +1,4 @@
-import { Output, streamText, wrapLanguageModel } from "ai";
+import { APICallError, Output, streamText, wrapLanguageModel } from "ai";
 import { AIOutputTokenLimitError, classifyAIProviderError } from "./errors";
 import { buildObjectRequestFields } from "./object-request";
 import { getAiModel } from "./provider";
@@ -9,11 +9,40 @@ import type {
   TStreamObjectResult,
 } from "./types";
 
+// The SDK substitutes a short exponential backoff for Retry-After values of a minute or more.
+// Surface those as terminal quota errors instead of calling the provider before it permits a retry.
+const SDK_RETRY_AFTER_LIMIT_SECONDS = 60;
+
+function quotaDelay(error: unknown, deadline: number): number | undefined {
+  if (!APICallError.isInstance(error) || !error.isRetryable || error.statusCode !== 429) return undefined;
+  const seconds = classifyAIProviderError(error)?.retryAfterSeconds;
+  if (seconds === undefined || !Number.isFinite(seconds) || seconds <= 0) return undefined;
+
+  if (seconds >= SDK_RETRY_AFTER_LIMIT_SECONDS || Date.now() + seconds * 1000 >= deadline) {
+    throw new APICallError({
+      message: "Provider quota exceeded",
+      url: error.url,
+      requestBodyValues: undefined,
+      statusCode: error.statusCode,
+      responseHeaders: error.responseHeaders,
+      isRetryable: false,
+    });
+  }
+  return seconds;
+}
+
 // The SDK handles retries inside streamText. Its onError only sees the terminal failure, so observe
-// individual attempts on the model, leaving the retry policy, timeout and cancellation to the SDK.
-function observeQuotaWait(model: AIResolvedLanguageModel, notify: (seconds: number | null) => void) {
+// individual attempts on the model, leaving backoff, timeout and cancellation to the SDK.
+function observeQuotaWait(
+  model: AIResolvedLanguageModel,
+  notify: (seconds: number | null) => void,
+  { maxRetries = 2, timeout }: Pick<TStreamObjectOptions, "maxRetries" | "timeout">
+) {
   if (model.specificationVersion !== "v3") return model;
 
+  const timeoutMs = typeof timeout === "number" ? timeout : timeout?.totalMs;
+  const deadline = timeoutMs === undefined ? Infinity : Date.now() + timeoutMs;
+  let attempts = 0;
   let waiting = false;
   return wrapLanguageModel({
     model,
@@ -24,12 +53,12 @@ function observeQuotaWait(model: AIResolvedLanguageModel, notify: (seconds: numb
           waiting = false;
           notify(null);
         }
+        attempts += 1;
         try {
           return await doStream();
         } catch (error) {
-          const info = classifyAIProviderError(error);
-          const seconds = info?.retryAfterSeconds;
-          if (info?.isQuotaExhausted && seconds !== undefined && Number.isFinite(seconds) && seconds > 0) {
+          const seconds = attempts <= maxRetries ? quotaDelay(error, deadline) : undefined;
+          if (seconds !== undefined) {
             waiting = true;
             notify(seconds);
           }
@@ -78,7 +107,7 @@ export const streamObject = async <T = unknown>(
   const request = {
     ...textOptions,
     ...objectRequestFields,
-    model: onQuotaWait ? observeQuotaWait(model, onQuotaWait) : model,
+    model: onQuotaWait ? observeQuotaWait(model, onQuotaWait, textOptions) : model,
     output: Output.object<T>({
       schema,
       name: schemaName,

@@ -355,6 +355,30 @@ describe("provider HTTP contracts", () => {
     }
   });
 
+  test.each([
+    { seconds: 30, maxRetries: 0, timeout: 45_000 },
+    { seconds: 60, maxRetries: 1, timeout: 90_000 },
+    { seconds: 45, maxRetries: 1, timeout: 45_000 },
+  ])(
+    "a terminal 429 does not announce a retry or call the provider early ($seconds s)",
+    async ({ seconds, maxRetries, timeout }) => {
+      fetchMock.mockResolvedValue(
+        Response.json(
+          { error: { message: "quota" } },
+          { status: 429, headers: { "Retry-After": String(seconds) } }
+        )
+      );
+      const onQuotaWait = vi.fn();
+      const result = await streamObject(
+        { prompt: "Label", schema, maxRetries, timeout, onQuotaWait },
+        compatible
+      );
+      await expect(result.completion).rejects.toMatchObject({ statusCode: 429 });
+      expect(onQuotaWait).not.toHaveBeenCalled();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    }
+  );
+
   test("Gemini streaming keeps the original quota error available to callers", async () => {
     fetchMock.mockResolvedValue(
       Response.json({ error: { code: 429, message: "quota", status: "RESOURCE_EXHAUSTED" } }, { status: 429 })
