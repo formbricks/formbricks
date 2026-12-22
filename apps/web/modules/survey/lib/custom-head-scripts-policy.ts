@@ -26,7 +26,8 @@ const matchesHostname = (pattern: string, hostname: string): boolean => {
  */
 const coversHostname = (trustedOrigin: string, hostname: string): boolean => {
   const address = trustedOrigin.replace(SCHEME, "");
-  const written = address.replace(/\/.*$/, "").replace(/:(?:\d+|\*)$/, "");
+  const [authority = ""] = address.split("/", 1);
+  const written = authority.replace(/:(?:\d+|\*)$/, "");
   const parsed = URL.canParse(`http://${address}`) ? new URL(`http://${address}`).hostname : written;
   return matchesHostname(written, hostname) || matchesHostname(parsed, hostname);
 };
