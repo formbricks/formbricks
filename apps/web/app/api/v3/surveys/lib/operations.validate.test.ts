@@ -289,7 +289,7 @@ describe("validateV3Survey", () => {
     });
 
     expect(response.status).toBe(200);
-    // See the create-branch note above: the patch dry run is gated at "read" too.
+    // As for a create document: the patch dry run is gated at "read" too.
     expect(vi.mocked(getAuthorizedV3Survey)).toHaveBeenCalledWith({
       surveyId: validSurveyId,
       authentication,

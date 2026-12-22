@@ -12,8 +12,8 @@ import { registerCreativeTools } from "./creatives";
 import { type ToolCallEra, callToolOverHttp, elicitingOAuthContext, errorText } from "./test-utils";
 
 /**
- * Pinned against the real SDK, like the ENG-2256 block in `surveys.test.ts`: every test above calls the
- * registered handler directly, which skips the SDK's input validation, and `create_creative` is the one
+ * Pinned against the real SDK, like the ENG-2256 block in `surveys.argument-validation.test.ts`: every test in
+ * `creatives.test.ts` calls the registered handler directly, which skips the SDK's input validation, and `create_creative` is the one
  * tool whose input is validated by the v3 create body behind a flat object. So the claim that a
  * mismatched `content` never reaches the operation is only provable through a real `tools/call`.
  */

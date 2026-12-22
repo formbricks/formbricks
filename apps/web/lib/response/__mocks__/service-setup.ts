@@ -71,7 +71,7 @@ vi.mock("@/modules/storage/lib/replaced-signature-files", () => ({
 export const mockResponseId = "response-123";
 
 /**
- * What the Prisma mocks below actually demand.
+ * What the Prisma mocks actually demand.
  *
  * `vi.mocked(prisma.response.findUnique)` types `mockResolvedValue` against the method's default
  * instantiation, so the `select` at the call site is invisible to it and it asks for the **whole**

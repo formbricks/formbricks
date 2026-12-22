@@ -20,7 +20,7 @@ let isRedisAvailable = false;
  * - Tests will be automatically skipped if REDIS_URL is empty or Redis client is not available
  *
  * Running the tests:
- * Local development: cd packages/cache && npx vitest run src/cache-integration.test.ts
+ * Local development: cd packages/cache && npx vitest run src/cache-integration
  * CI Environment: Tests run automatically in E2E workflow with Redis/Valkey service
  *
  * Test Scenarios:
@@ -49,37 +49,18 @@ let isRedisAvailable = false;
  *    - Expected: Value expires automatically and subsequent calls recompute
  *    - Failure Indicates: TTL not working correctly
  *
- * 5. Concurrent Cache Operations
- *    - Purpose: Test thread safety of cache operations
- *    - Method: Multiple concurrent get/set operations on same key
- *    - Expected: No corruption, consistent behavior
- *    - Failure Indicates: Race conditions in cache operations
- *
- * 6. Different Data Types
- *    - Purpose: Verify serialization works for various data types
- *    - Method: Store objects, arrays, primitives, complex nested data
- *    - Expected: Data round-trips correctly without corruption
- *    - Failure Indicates: Serialization/deserialization issues
- *
- * 7. Error Handling
- *    - Purpose: Verify graceful error handling when Redis is unavailable
- *    - Method: Test operations when Redis connection is lost
- *    - Expected: Graceful degradation, proper error types returned
- *    - Failure Indicates: Poor error handling
+ * The concurrency, data type and error handling scenarios are in
+ * `cache-integration.concurrency-and-failures.test.ts`.
  *
  * Success Indicators:
  * ✅ All cache operations complete successfully
  * ✅ Cache hits/misses behave as expected
  * ✅ TTL expiration works correctly
- * ✅ Data integrity maintained across operations
- * ✅ Proper error handling when Redis unavailable
  *
  * Failure Indicators:
  * ❌ Cache operations fail unexpectedly
  * ❌ Cache hits don't work (always executing expensive operations)
  * ❌ TTL not expiring keys
- * ❌ Data corruption or serialization issues
- * ❌ Poor error handling
  */
 
 describe("Cache Integration Tests - End-to-End Redis Operations", () => {

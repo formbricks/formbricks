@@ -2,12 +2,6 @@ import { afterEach, beforeEach, vi } from "vitest";
 import { codeAction, makeSurvey, makeWorkspaceState } from "@/tests/fixtures";
 import { resetPage } from "@/tests/page";
 
-/*
- * The web shell's side of the journey: setup, identify, track, a survey shows, storage, and the renderer
- * with its nonce, prefetch and live region. Each test drives `window.formbricks` on a fresh page with the
- * real SDK Core web build inside.
- */
-
 export const CHECKOUT: ReturnType<typeof codeAction> = codeAction("checkout");
 export const workspaceWith = (
   ...surveys: ReturnType<typeof makeSurvey>[]

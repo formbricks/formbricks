@@ -248,7 +248,7 @@ describe("License Core Logic", () => {
       expect(license).toMatchObject({ active: true, fallbackLevel: "grace", plan: "lite" });
     });
 
-    // Tripwire for the `NODE_ENV: "test"` key in the `@/lib/env` mock at the top of this file.
+    // Tripwire for the `NODE_ENV: "test"` key in the `@/lib/env` mock in `__mocks__/license-setup.ts`.
     // license.ts skips its in-memory cache only while env.NODE_ENV is "test"; drop the key and the
     // cache goes live, letting license state bleed between tests in this file. Without this test
     // that regression is silent — the suite just becomes order-dependent.

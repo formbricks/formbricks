@@ -5,7 +5,7 @@ import { cache } from "@/lib/cache";
  * `vitestSetup.ts` stubs `crypto.createHash` to the constant `"fake-hash"` for the license checks. This
  * module derives its cache key from `sha256(stateId)`, so under that stub every state id collapses onto
  * one key: two intents would overwrite each other and a key-derivation regression would be invisible.
- * Restore the real implementation for this file — the store below depends on keys actually differing.
+ * Restore the real implementation for these suites — the store depends on keys actually differing.
  */
 vi.mock("crypto", async () => await vi.importActual<typeof import("crypto")>("crypto"));
 

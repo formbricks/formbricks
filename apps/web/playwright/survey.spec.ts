@@ -9,6 +9,12 @@ import * as helper from "./utils/helper";
 import { createSurvey } from "./utils/helper";
 import { type TStoredBlock, type TStoredI18n, plain, requireWorkspaceId } from "./utils/survey-fixtures";
 
+// Uploads in the editor and on the survey link are answered by this mock, so no test here needs the
+// workspace's real file storage.
+test.beforeEach(async ({ page }) => {
+  await helper.mockStorageUploads(page);
+});
+
 const labelsOf = (items: unknown): string[] =>
   (items as { label: TStoredI18n }[]).map((item) => plain(item.label.default));
 

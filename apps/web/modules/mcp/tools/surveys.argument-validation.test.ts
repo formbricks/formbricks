@@ -21,7 +21,7 @@ import { registerSurveyTools } from "./surveys";
 import { type ToolCallEra, callToolOverHttp, errorText } from "./test-utils";
 
 /**
- * ENG-2256, pinned against the real SDK. Every other test in this file calls the registered handler
+ * ENG-2256, pinned against the real SDK. Every test in the other `surveys*.test.ts` files calls the registered handler
  * directly, which skips the SDK's `validateToolInput` — the exact reason a dropped argument was
  * invisible from our side of the boundary for as long as it was. This goes through a real `McpServer`
  * and a real `tools/call`.

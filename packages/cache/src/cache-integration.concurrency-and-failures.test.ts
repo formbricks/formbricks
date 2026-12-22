@@ -21,64 +21,38 @@ let isRedisAvailable = false;
  * - Tests will be automatically skipped if REDIS_URL is empty or Redis client is not available
  *
  * Running the tests:
- * Local development: cd packages/cache && npx vitest run src/cache-integration.test.ts
+ * Local development: cd packages/cache && npx vitest run src/cache-integration
  * CI Environment: Tests run automatically in E2E workflow with Redis/Valkey service
  *
  * Test Scenarios:
  *
- * 1. Basic Cache Operations
- *    - Purpose: Verify basic get/set/del operations work correctly
- *    - Method: Set a value, get it, delete it, verify deletion
- *    - Expected: All operations succeed with correct return values
- *    - Failure Indicates: Basic Redis connectivity or operation issues
- *
- * 2. withCache Miss/Hit Pattern
- *    - Purpose: Verify cache-aside pattern implementation
- *    - Method: Call withCache twice with expensive function
- *    - Expected: First call executes function (miss), second call returns cached value (hit)
- *    - Failure Indicates: Cache miss/hit logic not working correctly
- *
- * 3. Cache Invalidation
- *    - Purpose: Verify that del() clears cache and forces recomputation
- *    - Method: Cache a value, invalidate it, call withCache again
- *    - Expected: Function executes again after invalidation
- *    - Failure Indicates: Cache invalidation not working
- *
- * 4. TTL Expiry Behavior
- *    - Purpose: Verify automatic cache expiration
- *    - Method: Set value with short TTL, wait for expiration, verify gone
- *    - Expected: Value expires automatically and subsequent calls recompute
- *    - Failure Indicates: TTL not working correctly
- *
- * 5. Concurrent Cache Operations
+ * 1. Concurrent Cache Operations
  *    - Purpose: Test thread safety of cache operations
  *    - Method: Multiple concurrent get/set operations on same key
  *    - Expected: No corruption, consistent behavior
  *    - Failure Indicates: Race conditions in cache operations
  *
- * 6. Different Data Types
+ * 2. Different Data Types
  *    - Purpose: Verify serialization works for various data types
  *    - Method: Store objects, arrays, primitives, complex nested data
  *    - Expected: Data round-trips correctly without corruption
  *    - Failure Indicates: Serialization/deserialization issues
  *
- * 7. Error Handling
+ * 3. Error Handling
  *    - Purpose: Verify graceful error handling when Redis is unavailable
  *    - Method: Test operations when Redis connection is lost
  *    - Expected: Graceful degradation, proper error types returned
  *    - Failure Indicates: Poor error handling
  *
+ * The basic, withCache, invalidation and TTL scenarios are in `cache-integration.test.ts`.
+ *
  * Success Indicators:
  * ✅ All cache operations complete successfully
- * ✅ Cache hits/misses behave as expected
- * ✅ TTL expiration works correctly
  * ✅ Data integrity maintained across operations
  * ✅ Proper error handling when Redis unavailable
  *
  * Failure Indicators:
  * ❌ Cache operations fail unexpectedly
- * ❌ Cache hits don't work (always executing expensive operations)
- * ❌ TTL not expiring keys
  * ❌ Data corruption or serialization issues
  * ❌ Poor error handling
  */

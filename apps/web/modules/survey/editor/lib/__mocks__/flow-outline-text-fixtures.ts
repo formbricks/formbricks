@@ -1,6 +1,6 @@
 import { surveyFlowFixture } from "@formbricks/types/surveys/test-fixtures/survey-flow-fixture";
 
-// Every key reads as its last segment, so the operator labels below are the i18n keys' names; the
+// Every key reads as its last segment, so the operator labels are the i18n keys' names; the
 // sentences with placeholders read as their en-US text.
 export const t = ((key: string, options?: { blockNumber?: number; value?: string; field?: string }) => {
   if (key === "workspace.surveys.edit.block_n") return `Block ${options?.blockNumber}`;

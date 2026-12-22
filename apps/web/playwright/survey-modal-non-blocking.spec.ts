@@ -4,7 +4,8 @@ import { type AddressInfo } from "net";
 import { type UsersFixture } from "./fixtures/users";
 import { test } from "./lib/fixtures";
 import { seedAppSurvey } from "./utils/app-survey";
-import { HOST_PROSE, buildHostPage, trackAction } from "./utils/non-blocking-host-page";
+import { trackAction } from "./utils/js-fixtures";
+import { HOST_PROSE, buildHostPage } from "./utils/non-blocking-host-page";
 import { SDK_SCRIPTS, configuredAppUrl } from "./utils/sdk-host-page";
 
 /**

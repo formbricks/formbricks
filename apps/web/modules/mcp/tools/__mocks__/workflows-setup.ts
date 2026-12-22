@@ -55,7 +55,7 @@ export const apiKeyAuth = {
   ],
 };
 
-// Full-scope token used by the behavior tests below.
+// Full-scope token used by the behavior tests.
 export const authInfo = {
   token: "key_1",
   clientId: "key_1",

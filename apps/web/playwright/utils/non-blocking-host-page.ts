@@ -7,12 +7,6 @@ declare global {
   }
 }
 
-// `window.formbricks` is typed by @formbricks/js as optional; the spec has already waited for it.
-export const trackAction = (key: string) => {
-  if (!window.formbricks) throw new Error("Formbricks SDK is not loaded");
-  return window.formbricks.track(key);
-};
-
 // Prose long enough that a drag across it selects an unmistakable number of characters.
 export const HOST_PROSE =
   "The quick brown fox jumps over the lazy dog while the host page stays fully usable underneath.";

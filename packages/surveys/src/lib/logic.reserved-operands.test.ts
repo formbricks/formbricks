@@ -143,7 +143,7 @@ describe("reserved field operands (ENG-1840)", () => {
     // Pins the `reserved` coercion arm, which is defence in depth rather than a bug that was seen:
     // the catalog read seam types `durationSeconds` as a number, so the string below is the overlay
     // shape `mergeReservedValues` can still produce, passed directly. Both engines carry the same
-    // arm; `apps/web/lib/surveyLogic/utils.test.ts` pins the server twin and that read-seam invariant.
+    // arm; `apps/web/lib/surveyLogic/utils.reserved-operands.test.ts` pins the server twin and that read-seam invariant.
     const numberVariableSurvey = {
       ...buildReservedFieldSurvey(),
       variables: [{ id: "var_duration", name: "duration", type: "number", value: 150 }],

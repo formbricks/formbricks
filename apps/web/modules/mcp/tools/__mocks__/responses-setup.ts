@@ -20,7 +20,7 @@ import { registerResponseTools } from "../responses";
  * `vitestSetup.ts` stubs `createHash` globally to return the literal `"fake-hash"` — harmless for the
  * license checks it was added for, and silently fatal here: the batch confirmation is bound to a
  * digest of the id set, so under the stub every set hashes alike and the binding compares equal no
- * matter which responses the retry names. The guard would be inert and this file would still be green.
+ * matter which responses the retry names. The guard would be inert and the suites would still be green.
  */
 vi.mock("node:crypto", async (importOriginal) => await importOriginal<typeof import("node:crypto")>());
 vi.mock("crypto", async (importOriginal) => await importOriginal<typeof import("crypto")>());

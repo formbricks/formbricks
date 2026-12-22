@@ -11,7 +11,7 @@ import { getSurvey } from "../../survey/service";
  * builder, written by the real CSV/XLSX stream writers. Only the database and the survey/organization lookups are stubbed, so a
  * change to any header, the encoding, the line endings or the sheet name fails here.
  *
- * The later export work (Analysis export, recoding) must leave this file byte-identical; these
+ * The later export work (Analysis export, recoding) must leave these files byte-identical; the
  * assertions are the safety net for that.
  */
 

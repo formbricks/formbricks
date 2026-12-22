@@ -8,7 +8,7 @@ import { TSurvey } from "@formbricks/types/surveys/types";
  * next to the legacy columns, and since ENG-2412 those rows are the only thing the accessors read.
  * Fixtures that declare `variables` / `hiddenFields` alone describe a row nobody reads.
  */
-// Returns a full TSurvey because that is what every consumer below takes. Deliberately not
+// Returns a full TSurvey because that is what every consumer takes. Deliberately not
 // generic: inferring the type parameter from those uses made TypeScript demand the whole survey
 // shape from fixtures that are partial on purpose.
 export const asRead = (survey: Partial<TSurvey>): TSurvey =>

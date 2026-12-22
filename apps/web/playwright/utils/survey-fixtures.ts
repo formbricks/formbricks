@@ -1,12 +1,4 @@
 import { getTextContent } from "@formbricks/types/surveys/validation";
-import { test } from "../lib/fixtures";
-import * as helper from "../utils/helper";
-
-// Uploads in the editor and on the survey link are answered by this mock, so no test here needs the
-// workspace's real file storage.
-test.beforeEach(async ({ page }) => {
-  await helper.mockStorageUploads(page);
-});
 
 export const requireWorkspaceId = (user: { workspaceId?: string | null }): string => {
   if (!user.workspaceId) throw new Error("users.create() did not return a workspaceId");

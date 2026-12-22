@@ -10,7 +10,7 @@ import { V3_INVALID_PARAMS_MAX } from "./invalid-params";
 
 /**
  * `formatZodIssues` changed every v3 400 — an unsupported key is now named instead of the body — and
- * nothing exercised it. The one "Unsupported field" case in this file builds a `custom` issue through
+ * nothing exercised it. The one "Unsupported field" case in `api-wrapper.errors.test.ts` builds a `custom` issue through
  * `superRefine`, which never reaches the expansion, so reverting the function to Zod's base `map`
  * kept the suite green.
  *

@@ -18,7 +18,7 @@ import { getAuthIssuerUrl, getMcpResourceUrl } from "./oauth-urls";
  * `/oauth2/register` and (b) which bodies that endpoint will parse. Either could change under a
  * version bump, and either changing silently reopens the hole — a path upstream routes but the gate
  * does not match is a bypass, not a 404. So both are asserted here rather than reasoned about, the
- * same discipline as the `application_type` pair above.
+ * same discipline as the `application_type` pair in `mcp-oauth-dcr.test.ts`.
  */
 describe("DCR redirect-URI allowlist vs. the real plugin (ENG-3086)", () => {
   /** The pentest report's payload, byte for byte (ENG-3086). */

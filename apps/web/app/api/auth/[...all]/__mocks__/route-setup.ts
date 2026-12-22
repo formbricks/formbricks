@@ -11,7 +11,7 @@ import { vi } from "vitest";
 // vocabulary from — each endpoint function carries its declared path.
 const { handlerMock, runWithCtxMock, authContextMock, retryCleanupMock, settleMock } = vi.hoisted(() => ({
   // Parameter declared even though the body ignores it: `mock.calls` is typed from the signature, so
-  // without it `calls[0]` is a zero-length tuple and every `calls[0][0]` read below is a type error.
+  // without it `calls[0]` is a zero-length tuple and every `calls[0][0]` read is a type error.
   handlerMock: vi.fn((_request: Request) => Promise.resolve(new Response("ok", { status: 200 }))),
   runWithCtxMock: vi.fn((fn: () => unknown) => fn()),
   // The two things the route reads off `auth.$context` to diagnose the OAuth state cookie (ENG-6692).

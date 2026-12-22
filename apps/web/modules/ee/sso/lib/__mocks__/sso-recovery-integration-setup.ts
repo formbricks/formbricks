@@ -39,7 +39,7 @@ export const FULL_ORGANIZATION_ACCESS = {
 
 /**
  * `getApiKeyWithPermissions` refreshes `lastUsedAt` fire-and-forget whenever it is null or older than
- * 30s. Left alone, that write lands after the key has been deleted below and logs a P2025 that reads
+ * 30s. Left alone, that write lands after the key has been deleted and logs a P2025 that reads
  * like a test failure. Marking the keys as just used makes the lookup skip the write entirely.
  */
 export const markApiKeysAsJustUsed = (organizationId: string) =>
@@ -49,7 +49,7 @@ export const markApiKeysAsJustUsed = (organizationId: string) =>
  * Only the session-token cookie from a sign-in response, deliberately dropping `session_data`: with
  * `cookieCache` enabled, `getSession` serves a still-valid `session_data` cookie straight from its
  * signature without consulting Redis or Postgres. Carrying it along would make every revocation
- * assertion below pass OR fail for the wrong reason — the cache window (5 min) is a documented residual
+ * assertion pass OR fail for the wrong reason — the cache window (5 min) is a documented residual
  * of any revocation here, `revokeSessionsOnPasswordReset` included, not something these tests can bind.
  */
 export const sessionTokenCookie = (response: Response): string => {
@@ -68,7 +68,7 @@ export const signIn = (password: string): Promise<Response> =>
  * The squatter's starting state: an account on someone else's address, with a working password and an
  * unproven email. Built through `signUpEmail` rather than by hand on purpose — 1.7 filters
  * `findCredentialAccount` on `issuer`, so a hand-seeded credential row would reject a *correct* password
- * and every assertion below would pass for the wrong reason.
+ * and every assertion would pass for the wrong reason.
  *
  * Deliberately does NOT enrol 2FA: for a `twoFactorEnabled` user Better Auth's sign-in hook deletes the
  * just-minted session and answers with a challenge instead, so any test that needs a real session cookie

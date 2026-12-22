@@ -10,7 +10,7 @@ import { getWorkspaceStateData } from "./data";
  * `survey.hiddenFields.fieldIds` straight off this payload, and we do not control when a customer
  * upgrades their embed. ENG-2404 dropped the columns those keys came from, so they are now derived
  * from the EmbeddedData rows by `transformPrismaSurvey` — which is why these cases run the real
- * transform rather than the identity mock the rest of this file uses.
+ * transform rather than the identity mock `data.test.ts` uses.
  *
  * If the derivation ever stops, this fails: without it the payload would quietly stop carrying the
  * two keys and every old bundle in the wild would break silently.

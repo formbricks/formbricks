@@ -8,7 +8,7 @@ vi.mock("@formbricks/logger", () => ({
 }));
 vi.mock("@/lib/env", () => ({ env: { HUB_API_KEY: "hub-key", HUB_API_URL: "http://hub.test" } }));
 vi.mock("@/lib/survey/service", () => ({ getSurvey: vi.fn() }));
-// The select and the row-to-response mapping are the response service's; the rows below are already responses.
+// The select and the row-to-response mapping are the response service's; the rows are already responses.
 vi.mock("@/lib/response/service", () => ({
   responseSelection: {},
   mapResponsePrismaToResponse: (row: unknown) => row,

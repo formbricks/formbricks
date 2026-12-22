@@ -3,6 +3,12 @@ import { APP_URL, WORKSPACE_ID, makeSurvey } from "@/tests/fixtures";
 import { createFakeRenderer, lastRender, openPage, settle } from "@/tests/page";
 import { CHECKOUT, workspaceWith } from "./__mocks__/shell-setup";
 
+/*
+ * The web shell's side of the journey: setup, identify, track, a survey shows, storage, and the renderer
+ * with its nonce, prefetch and live region. Each test drives `window.formbricks` on a fresh page with the
+ * real SDK Core web build inside.
+ */
+
 describe("a survey shows", () => {
   test("track shows the survey through the renderer, with the shown event first", async () => {
     const renderer = createFakeRenderer();

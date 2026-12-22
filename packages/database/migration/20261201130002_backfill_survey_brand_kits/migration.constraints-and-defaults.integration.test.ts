@@ -13,8 +13,10 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { createBrandKits } from "../20261201130001_create_brand_kits/migration";
 import { getPgConnectionConfig } from "../../src/pg-connection-config";
 import type { PrismaClient } from "../../src/prisma";
+import { backfillSurveyBrandKits } from "./migration";
 
 const migrationDir = path.resolve(__dirname, "..");
 const readSql = (name: string) => readFile(path.join(migrationDir, name, "migration.sql"), "utf8");
@@ -35,6 +37,12 @@ describe.runIf(databaseUrl)("brand kit upgrade against PostgreSQL", () => {
       import("../../src/prisma-adapter"),
     ]);
     prisma = new PrismaClient({ adapter: createPrismaPgAdapter(url.toString()).adapter });
+
+    // The whole upgrade, as `migration.integration.test.ts` checks it step by step.
+    await client.query(await readSql("20261201130000_add_brand_kits"));
+    await prisma.$transaction((tx) => createBrandKits.run!({ prisma, tx }), { timeout: 60_000 });
+    await backfillSurveyBrandKits.run({ prisma, signal: new AbortController().signal });
+    await client.query(await readSql("20261201130003_require_brand_kits"));
   });
 
   afterAll(async () => {

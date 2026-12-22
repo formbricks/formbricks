@@ -16,7 +16,7 @@ import {
  * cannot catch this: a static scan has no way to know that a message which appears after an event
  * was never announced. These are the attribute half of that contract, for every error-capable element
  * type; the empty-required open-text case, which also needs real focus, stays in
- * `apps/web/playwright/survey-keyboard.spec.ts`.
+ * `apps/web/playwright/survey-keyboard-error-announcement.spec.ts`.
  */
 
 /** The required-field message every element type renders (surveys locale `errors.please_fill_out_this_field`). */
@@ -308,8 +308,8 @@ describe('the "Other" free-text box', () => {
     }
 
     // Where the failed submit puts focus is left to a browser: happy-dom's selector engine disagrees with
-    // browsers on focusFirstControl's query. apps/web/playwright/survey-keyboard.spec.ts checks that it
-    // lands on an empty "Other" box rather than the dropdown trigger.
+    // browsers on focusFirstControl's query. apps/web/playwright/survey-keyboard-error-announcement.spec.ts checks
+    // that it lands on an empty "Other" box rather than the dropdown trigger.
 
     // Typing clears the announcement and the association on the SAME node, leaving the region mounted.
     for (const variant of VARIANTS) {

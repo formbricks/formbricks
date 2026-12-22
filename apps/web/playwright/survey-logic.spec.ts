@@ -4,7 +4,7 @@ import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { surveys } from "@/playwright/utils/mock";
 import { test } from "./lib/fixtures";
 import { gotoSurveyList } from "./lib/utils";
-import { createSurveyWithLogic } from "./utils/helper";
+import { createSurveyWithLogic, mockStorageUploads } from "./utils/helper";
 import {
   type TStoredBlock,
   type TStoredCondition,
@@ -15,6 +15,12 @@ import {
   requireWorkspaceId,
 } from "./utils/survey-fixtures";
 import { LOGIC_SURVEY, seedLogicSurvey } from "./utils/survey-logic-seed";
+
+// Uploads in the editor and on the survey link are answered by this mock, so no test here needs the
+// workspace's real file storage.
+test.beforeEach(async ({ page }) => {
+  await mockStorageUploads(page);
+});
 
 test.describe("Survey logic", () => {
   test("saves the rules built on the Flow tab", async ({ page, users }) => {

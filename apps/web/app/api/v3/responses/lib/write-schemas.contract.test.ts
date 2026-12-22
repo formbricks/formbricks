@@ -28,7 +28,7 @@ import {
 vi.mock("server-only", () => ({}));
 
 /**
- * The caps live twice: as the constants above, and as `maxProperties` / `maxItems` in the contract.
+ * The caps live twice: as constants, and as `maxProperties` / `maxItems` in the contract.
  * The request shapes are generated from the contract, but these keywords are exactly the ones the
  * generator cannot carry, so the numbers are refinements here — and nothing but these tests ties a
  * constant to the bound the contract publishes.

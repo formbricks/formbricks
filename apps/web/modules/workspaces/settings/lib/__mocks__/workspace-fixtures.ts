@@ -174,7 +174,7 @@ vi.mock("@/modules/deletion-cleanup/lib/enqueue", () => ({
   enqueueWorkspaceDeletionCleanups: vi.fn().mockResolvedValue(undefined),
 }));
 
-// Existing cases exercise everything but the cap; it has its own describe below (ENG-3921).
+// Existing cases exercise everything but the cap; it has its own describe (ENG-3921).
 const NEW_ORGANIZATION = { workspaceLimit: null };
 
 const ORGANIZATION_KIT_ID = "clorgkit1111111111111111111";

@@ -23,7 +23,7 @@ import { transformPrismaSurvey } from "@/lib/survey/utils";
  *
  * 2. **Which names a write may newly declare (ENG-1839).** The guard is grandfathered, so its
  *    behaviour depends on what the survey already holds — which means a fixture with real stored rows
- *    is the only honest way to test it. The table below is the contract an integrator (and the MCP
+ *    is the only honest way to test it. The table in `api-back-compat.integration.test.ts` is the contract an integrator (and the MCP
  *    `patch_survey` tool, which comes through this same path) actually meets.
  */
 

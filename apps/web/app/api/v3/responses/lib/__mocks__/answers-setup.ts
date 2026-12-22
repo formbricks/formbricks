@@ -38,7 +38,7 @@ export const answer = (
  * `answers[0]` is the nine-member union, so `.selections` / `.fields` / `.rows` are not reachable on
  * it. `Extract<…, { elementType: "x" }>` does not work here: the grouped variants declare
  * `elementType` as a four-literal enum, so extracting on one literal yields `never` and every access
- * below it silently types as `never` while still compiling. The `in` operator narrows on the field
+ * after it silently types as `never` while still compiling. The `in` operator narrows on the field
  * that actually distinguishes them.
  */
 export const withSelections = (answer: TV3ResponseAnswer) => {

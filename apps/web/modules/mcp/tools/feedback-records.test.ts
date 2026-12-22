@@ -123,15 +123,15 @@ describe("feedback-record tool input schemas", () => {
  * pre-#8650 spelling `userId` (instead of `user_id`) had the unknown key stripped, so the query ran
  * unfiltered and returned the count for every record in the dataset while reporting success.
  *
- * Every other test in this file calls the registered handler directly, which skips the SDK's
+ * Every test in the other `feedback-records*.test.ts` files calls the registered handler directly, which skips the SDK's
  * `validateToolInput` entirely — the exact reason that was invisible from our side of the boundary for as
  * long as it was. These go through a real `McpServer` and a real `tools/call`.
  *
  * What this does NOT prove: that the `.strict()` on `ZMcpCountFeedbackRecordsInput` is load-bearing. That
  * schema extends the already-`.strict()` `ZV3FeedbackRecordFilters` and Zod 4's `.extend()` carries
  * strictness over, so these pass either way — for the feedback-record tools the hole closes on the v2
- * migration alone (a schema instance instead of a raw `.shape`). The equivalent test in `surveys.test.ts`
- * covers a plain `z.object` schema, where removing `.strict()` does fail.
+ * migration alone (a schema instance instead of a raw `.shape`). The equivalent test in
+ * `surveys.argument-validation.test.ts` covers a plain `z.object` schema, where removing `.strict()` does fail.
  */
 describe("tool arguments are validated by the SDK (ENG-2256)", () => {
   const callTool = (name: string, args: Record<string, unknown>, era?: ToolCallEra) =>

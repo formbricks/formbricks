@@ -5,9 +5,16 @@ import { type TSurveyBlock } from "@formbricks/types/surveys/blocks";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { surveys } from "@/playwright/utils/mock";
 import { test } from "./lib/fixtures";
+import { mockStorageUploads } from "./utils/helper";
 import { buildKitchenSinkQuestions, i18nValue } from "./utils/kitchen-sink";
 import { SEEDED_ENDING_HEADLINE, type TLegacyQuestions, seedPublishedSurvey } from "./utils/seed";
 import { localIsoDate, requireWorkspaceId } from "./utils/survey-fixtures";
+
+// Uploads in the editor and on the survey link are answered by this mock, so no test here needs the
+// workspace's real file storage.
+test.beforeEach(async ({ page }) => {
+  await mockStorageUploads(page);
+});
 
 // The matrix radio input is visually hidden (sr-only), so it never becomes actionable itself;
 // its wrapping <label> is the visible control. Click the label, then assert the radio state.

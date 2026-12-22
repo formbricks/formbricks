@@ -1,11 +1,15 @@
 import { createId } from "@paralleldrive/cuid2";
 import { type Page, expect } from "@playwright/test";
 import { test } from "./lib/fixtures";
+import { i18nValue } from "./utils/kitchen-sink";
 import { type TLegacyQuestions, seedPublishedSurvey } from "./utils/seed";
-import { ENDING_HEADLINE, i18nValue, navButton } from "./utils/survey-keyboard-fixtures";
+import { ENDING_HEADLINE, navButton } from "./utils/survey-keyboard-fixtures";
 
 /* -------------------------------------------------------------------------- *
- * ENG-1292 — validation errors must be announced, not just painted.
+ * ENG-1292 — validation errors must be announced, not just painted: the error a
+ * sighted user sees must reach a screen-reader user too. axe cannot catch this —
+ * a static scan has no way to know that a message which appears after an event
+ * was never announced — so these assertions ARE the regression guard.
  * -------------------------------------------------------------------------- */
 
 /** The required-field message every element type renders (surveys locale `errors.please_fill_out_this_field`). */
@@ -136,7 +140,7 @@ const controlDescribedBy = (page: Page, errorId: string) => page.locator(`[aria-
 
 test.describe("Survey validation error announcement @slow", () => {
   // Seeded once per worker process and reused: the test only reads the published
-  // survey (responses never mutate it), same rationale as the suite above.
+  // survey (responses never mutate it), same rationale as `survey-keyboard.spec.ts`.
   let seeded: SeededValidationSurvey | undefined;
 
   test.beforeEach(async ({ users }) => {

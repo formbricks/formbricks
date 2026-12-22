@@ -49,7 +49,7 @@ vi.mock("@/modules/ee/workflows/lib/api-client", () => ({
 }));
 
 // The real window is 2 s. The autosave tests wait it out many times, on real timers, so they run
-// with a shorter one: every wait below is derived from it, so the order of events is unchanged.
+// with a shorter one: every wait is derived from it, so the order of events is unchanged.
 const { AUTOSAVE_DELAY_MS } = vi.hoisted(() => ({ AUTOSAVE_DELAY_MS: 250 }));
 export const SETTLE_PAST_WINDOW_MS = AUTOSAVE_DELAY_MS * 2;
 vi.mock("@/modules/ee/workflows/lib/constants", () => ({ WORKFLOW_AUTOSAVE_DELAY_MS: AUTOSAVE_DELAY_MS }));
@@ -65,7 +65,7 @@ vi.mock("@/modules/ee/workflows/lib/analytics", () => ({
 
 // safeParse mimics real zod normalization: it returns a REBUILT object (defaults applied, keys in
 // schema order), never the input reference. The autosave dirty-tracking must stay immune to that —
-// see "a normalizing schema parse..." below.
+// see the "a normalizing schema parse..." test.
 vi.mock("@formbricks/workflows", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@formbricks/workflows")>()),
   ZWorkflowDefinitionInput: {

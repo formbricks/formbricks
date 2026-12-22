@@ -287,7 +287,7 @@ describe("recall utility functions", () => {
   describe("the grandfather rule at value-resolution time (ENG-1840)", () => {
     // These exercise `mergeReservedValues` — the one expression the guarantee rests on. Flip the two
     // spreads there and the second test goes red:
-    //   pnpm --filter=@formbricks/web test lib/utils/recall.test.ts
+    //   pnpm --filter=@formbricks/web test lib/utils/recall.recall-items.test.ts
     const reserved = { country: "DE", url: "https://app.test/s/abc" };
 
     test("a reserved token resolves from the projected value", () => {

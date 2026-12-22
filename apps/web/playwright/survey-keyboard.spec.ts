@@ -1,8 +1,29 @@
 import { createId } from "@paralleldrive/cuid2";
 import { type Page, expect } from "@playwright/test";
 import { test } from "./lib/fixtures";
+import { i18nValue } from "./utils/kitchen-sink";
 import { type TLegacyQuestions, seedPublishedSurvey } from "./utils/seed";
-import { ENDING_HEADLINE, i18nValue, navButton } from "./utils/survey-keyboard-fixtures";
+import { ENDING_HEADLINE, navButton } from "./utils/survey-keyboard-fixtures";
+
+/**
+ * Keyboard / assistive-technology gate for the rendered link survey.
+ *
+ * Covers the APG-aligned keyboard model of the survey player (ENG-1779):
+ * - radio-scale elements (single-select / NPS): one Tab stop, arrow keys move
+ *   focus WITHOUT selecting, Space/Enter select — so auto-progress can never
+ *   fire while a keyboard user is still browsing the options;
+ * - select dropdowns: ArrowDown moves from the embedded search input into the
+ *   options in both variants (previously a focus trap);
+ * - focus management: the new card's first control is focused after navigation,
+ *   and the first invalid control is focused after a failed submit.
+ *
+ * The announcement half of a failed submit (ENG-1292) is in `survey-keyboard-error-announcement.spec.ts`.
+ *
+ * Only what needs a real browser's focus and timing lives here. The attribute and
+ * structure contracts (per-element-type error wiring, the "Other" box, the modal's
+ * live regions, the language switcher's Escape, picture-selection roving) are
+ * component tests in packages/surveys/src/components/general/.
+ */
 
 const SINGLE_CHOICES = ["Free", "Pro", "Enterprise"];
 const DROPDOWN_CHOICES = ["Berlin", "Paris", "Madrid", "Lisbon", "Vienna"];

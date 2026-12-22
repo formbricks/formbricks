@@ -14,7 +14,7 @@ import {
 /**
  * Making and reading survey invites (spec 5.1, 5.2; ADR 0075). The rows a create leaves, the unique rule on
  * (survey, external reference) and a concurrent create are proven against PostgreSQL in
- * `invites.integration.test.ts`; this file proves the decisions: the refusals and their order, each row's
+ * `invites.integration.test.ts`; the suites on this setup prove the decisions: the refusals and their order, each row's
  * checks, a known reference returning its invite, and what is handed to the insert.
  */
 

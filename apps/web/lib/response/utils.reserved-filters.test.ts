@@ -94,7 +94,7 @@ describe("Response Utils", () => {
       const notEquals = buildWhereClause(reservedSurvey, {
         reserved: { country: { op: "notEquals", value: "DE" } },
       });
-      // Prisma.DbNull stringifies to {}, hence the regex assertion (same trick as notUploaded above).
+      // Prisma.DbNull stringifies to {}, hence the regex assertion (same trick as notUploaded in utils.test.ts).
       expect(JSON.stringify(notEquals.AND)).toMatch(
         /"OR":\[\{"meta":\{"path":\["country"\],"not":"DE"\}\},\{"meta":\{"path":\["country"\],"equals":\{\}\}\}\]/
       );

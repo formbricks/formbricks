@@ -4,9 +4,9 @@ import {
   TEnterpriseLicenseFeatures,
 } from "@/modules/ee/license-check/types/enterprise-license";
 
-// Hoisted so the memory-cache test below can flip NODE_ENV on the very object the module under
+// Hoisted so the memory-cache test in `license.test.ts` can flip NODE_ENV on the very object the module under
 // test reads. getEnterpriseLicense skips its in-memory cache while NODE_ENV is "test", so license
-// state cannot bleed between tests here; dropping that key re-enables the cache silently.
+// state cannot bleed between tests; dropping that key re-enables the cache silently.
 const { envMock } = vi.hoisted(() => ({
   envMock: {
     ENTERPRISE_LICENSE_KEY: "test-license-key",
@@ -101,7 +101,7 @@ vi.mock("@/lib/constants", async (importOriginal) => {
     IS_FORMBRICKS_CLOUD: false, // Default to self-hosted for most tests
     // Keep false so the normal instanceId + guard logic is exercised. No real
     // network calls are made: global.fetch and getInstanceId() are both mocked
-    // at the top of this file, so the license server is never actually reached.
+    // in this file, so the license server is never actually reached.
     E2E_TESTING: false,
     REVALIDATION_INTERVAL: 3600, // Example value
     ENTERPRISE_LICENSE_KEY: "test-license-key",

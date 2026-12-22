@@ -69,8 +69,8 @@ export const makeField = (
 
 /**
  * Sample catalog entries — synthetic names on purpose, so the mechanism tests keep exercising the
- * seam rather than accidentally re-asserting the production catalog's contents (which have their own
- * describe block below).
+ * seam rather than accidentally re-asserting the production catalog's contents (which
+ * `embedded-data-resolver.reserved-catalog.test.ts` covers).
  */
 export const countryEntry: TReservedFieldCatalogEntry = {
   name: "country",

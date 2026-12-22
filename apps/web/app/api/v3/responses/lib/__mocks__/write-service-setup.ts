@@ -77,7 +77,7 @@ const { Prisma } = await import("@formbricks/database/prisma");
 /**
  * The mocked constructor takes `(message, code, meta)`; the real one takes `(message, params)`, and
  * `vi.mock` replaces the value without replacing the type. Cast at the one place that builds one
- * rather than spreading `as never` through every assertion below.
+ * rather than spreading `as never` through every assertion.
  */
 export const knownRequestError = (message: string, code: string, meta?: Record<string, unknown>) =>
   new (Prisma.PrismaClientKnownRequestError as unknown as new (
