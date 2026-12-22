@@ -7,7 +7,7 @@ const PROGRESS_EVERY_BATCHES = 50;
 /**
  * ENG-8346 (ADR 0107, 0108): every invite made before the status column gets the status its timestamps
  * say, and an invite still without a distribution gets its survey's Survey link (the previous release's
- * pods made some after `20261221100003_backfill_distribution_ids` ran). The `survey_invite_status` trigger
+ * pods made some after `20261222120003_backfill_distribution_ids` ran). The `survey_invite_status` trigger
  * keeps both right from here on, for every writer.
  *
  * Outside the runner's transaction, in batches of 5,000 invites by id that commit on their own. Each batch
@@ -18,7 +18,7 @@ const PROGRESS_EVERY_BATCHES = 50;
 export const backfillSurveyInvites: AutocommitDataMigrationScript = {
   type: "data",
   id: "e288tnro23pxgdsje8gxixum",
-  name: "20261221120001_backfill_survey_invites",
+  name: "20261222120005_backfill_survey_invites",
   transactional: false,
   run: async ({ prisma, signal }) => {
     let afterId = "";

@@ -1,7 +1,7 @@
 -- ENG-8343 (ADRs 0108, 0110): distributions, schema step. The "Distribution" table, its enums and indexes,
 -- and the `distribution_survey_link` trigger that keeps every link survey's Survey link. Additive only: the
 -- previous release never reads the table. Every statement is guarded, so the file reruns on a database built
--- with `db:push`. `20261221100001_create_survey_links` then gives every existing link survey its Survey link.
+-- with `db:push`. `20261222120001_create_survey_links` then gives every existing link survey its Survey link.
 --
 -- The trigger, on "Survey", serves every writer the same way (the app, seeds, fixtures, and the previous
 -- release's pods during a rolling upgrade, which know nothing of distributions):

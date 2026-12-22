@@ -164,8 +164,9 @@ jobs:
           migration/20261209120003_delete_survey_invite_with_its_response/migration.integration.test.ts
           migration/20261210100001_backfill_brand_kit_email_logo/migration.integration.test.ts
           migration/20261210100200_backfill_send_email_step_brand_kit/migration.integration.test.ts
-          migration/20261221100001_create_survey_links/migration.integration.test.ts
-          migration/20261221100003_backfill_distribution_ids/migration.integration.test.ts
+          migration/20261222120001_create_survey_links/migration.integration.test.ts
+          migration/20261222120003_backfill_distribution_ids/migration.integration.test.ts
+          migration/20261222120005_backfill_survey_invites/migration.integration.test.ts
         env:
           ONLINE_UPGRADE_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
 

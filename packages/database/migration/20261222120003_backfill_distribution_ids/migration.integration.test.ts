@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
-import { createSurveyLinks } from "../20261221100001_create_survey_links/migration";
+import { createSurveyLinks } from "../20261222120001_create_survey_links/migration";
 import { getPgConnectionConfig } from "../../src/pg-connection-config";
 import type { PrismaClient } from "../../src/prisma";
 import { backfillDistributionIds } from "./migration";
@@ -118,7 +118,7 @@ describe.runIf(databaseUrl)("distribution ID backfill against PostgreSQL", () =>
     ]);
     prisma = new PrismaClient({ adapter: createPrismaPgAdapter(url.toString()).adapter });
 
-    await client.query(await readSql("20261221100000_add_distributions"));
+    await client.query(await readSql("20261222120000_add_distributions"));
     await prisma.$transaction((tx) => createSurveyLinks.run!({ prisma, tx }), { timeout: 60_000 });
     // A survey that was a link survey and is an app survey now: its Survey link stays.
     await client.query(`UPDATE "Survey" SET "type" = 'app' WHERE "id" = 's_was_link'`);
@@ -132,7 +132,7 @@ describe.runIf(databaseUrl)("distribution ID backfill against PostgreSQL", () =>
   });
 
   test("the schema step applies twice and fills nothing", async () => {
-    const sql = await readSql("20261221100002_add_distribution_ids");
+    const sql = await readSql("20261222120002_add_distribution_ids");
     await client.query(sql);
     await client.query(sql);
 

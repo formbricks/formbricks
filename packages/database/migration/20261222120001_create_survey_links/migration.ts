@@ -18,7 +18,7 @@ const CHUNK_SIZE = 5000;
 export const createSurveyLinks: MigrationScript = {
   type: "data",
   id: "d7m2q9xk4v1c8rz5t0bn3hwe",
-  name: "20261221100001_create_survey_links",
+  name: "20261222120001_create_survey_links",
   run: async ({ tx }) => {
     let afterId = "";
     let created = 0;

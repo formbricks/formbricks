@@ -7,7 +7,7 @@
 -- It also gives an invite inserted without a distribution its survey's Survey link: the previous release's
 -- pods never set one.
 --
--- `20261221120001_backfill_survey_invites` then writes the status of the invites made before this file.
+-- `20261222120005_backfill_survey_invites` then writes the status of the invites made before this file.
 -- The index is in ONLINE_INDEXES (src/scripts/online-indexes.ts), built concurrently after the backfill.
 --
 -- Guarded, so the file reruns on a database built with `db:push`.

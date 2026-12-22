@@ -108,7 +108,7 @@ describe.runIf(databaseUrl)("distributions upgrade against PostgreSQL", () => {
   });
 
   test("the schema step applies twice and creates no row", async () => {
-    const sql = await readSql("20261221100000_add_distributions");
+    const sql = await readSql("20261222120000_add_distributions");
     await client.query(sql);
     await client.query(sql);
 

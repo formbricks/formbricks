@@ -4,7 +4,7 @@
 -- including the backfill's, so every value written is valid. The previous release never writes the columns,
 -- so its writes stay valid.
 --
--- `20261221100003_backfill_distribution_ids` then points the existing rows of each link survey at its Survey
+-- `20261222120003_backfill_distribution_ids` then points the existing rows of each link survey at its Survey
 -- link. The indexes are in ONLINE_INDEXES (src/scripts/online-indexes.ts), built concurrently after the last
 -- migration, so the backfill writes without index upkeep.
 --

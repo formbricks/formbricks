@@ -79,7 +79,7 @@ export const ONLINE_INDEXES: readonly OnlineIndex[] = [
     columns: ["directoryId", "created_at", "id"],
   },
   // Distributions (ENG-8344): the numbers per distribution, and its foreign keys' deletes. Built after the
-  // backfill (20261221100003_backfill_distribution_ids) has filled `distributionId`.
+  // backfill (20261222120003_backfill_distribution_ids) has filled `distributionId`.
   {
     name: "Response_distributionId_created_at_idx",
     table: "Response",
@@ -95,7 +95,7 @@ export const ONLINE_INDEXES: readonly OnlineIndex[] = [
     table: "SurveyInvite",
     columns: ["distributionId", "created_at", "id"],
   },
-  // A Link's invites by status (ENG-8346, ADR 0107). Built after 20261221120001_backfill_survey_invites has
+  // A Link's invites by status (ENG-8346, ADR 0107). Built after 20261222120005_backfill_survey_invites has
   // written every invite's status.
   {
     name: "SurveyInvite_distributionId_status_created_at_id_idx",

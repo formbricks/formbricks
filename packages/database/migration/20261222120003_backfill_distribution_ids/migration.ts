@@ -118,7 +118,7 @@ const backfillTable = async (
 export const backfillDistributionIds: AutocommitDataMigrationScript = {
   type: "data",
   id: "ge6nkm7fmh5ls10h2s5fgj45",
-  name: "20261221100003_backfill_distribution_ids",
+  name: "20261222120003_backfill_distribution_ids",
   transactional: false,
   run: async ({ prisma, signal }) => {
     const written: Record<TBackfilledTable, number> = { Response: 0, Display: 0, SurveyInvite: 0 };

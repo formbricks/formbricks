@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
-import { createSurveyLinks } from "../20261221100001_create_survey_links/migration";
+import { createSurveyLinks } from "../20261222120001_create_survey_links/migration";
 import { getPgConnectionConfig } from "../../src/pg-connection-config";
 import type { PrismaClient } from "../../src/prisma";
 import { backfillSurveyInvites } from "./migration";
@@ -109,10 +109,10 @@ describe.runIf(databaseUrl)("survey invite status and distribution against Postg
       import("../../src/prisma-adapter"),
     ]);
     prisma = new PrismaClient({ adapter: createPrismaPgAdapter(url.toString()).adapter });
-    await client.query(await readSql("20261221100000_add_distributions"));
+    await client.query(await readSql("20261222120000_add_distributions"));
     await prisma.$transaction((tx) => createSurveyLinks.run!({ prisma, tx }), { timeout: 60_000 });
     // The ENG-8344 backfill already ran before this release's: the invites have no distribution yet.
-    await client.query(await readSql("20261221100002_add_distribution_ids"));
+    await client.query(await readSql("20261222120002_add_distribution_ids"));
     surveyLink = (
       await rows<{ id: string }>(
         `SELECT "id" FROM "Distribution" WHERE "surveyId" = 's_link' AND "isSurveyLink"`
@@ -128,7 +128,7 @@ describe.runIf(databaseUrl)("survey invite status and distribution against Postg
   });
 
   test("the schema step applies twice and rewrites no invite", async () => {
-    const sql = await readSql("20261221120000_add_survey_invite_status");
+    const sql = await readSql("20261222120004_add_survey_invite_status");
     await client.query(sql);
     await client.query(sql);
 
