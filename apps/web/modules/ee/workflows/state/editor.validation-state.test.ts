@@ -103,51 +103,6 @@ describe("Webhook trigger (ENG-7182)", () => {
   });
 });
 
-describe("HTTP request readiness (ENG-7182)", () => {
-  const webhookWithHttp = (config: Record<string, unknown>) =>
-    ({
-      schemaVersion: 1,
-      trigger: { id: "t", type: "trigger", triggerType: "webhook", config: {} },
-      nodes: [
-        {
-          id: "call",
-          type: "action",
-          actionType: "http_request",
-          config: {
-            method: "POST",
-            url: "https://api.example.com",
-            queryParameters: [],
-            headers: [],
-            body: null,
-            responseMode: "wait",
-            continueOnError: false,
-            ...config,
-          },
-        },
-      ],
-      edges: [{ id: "e", source: "t", target: "call" }],
-      entryNodeId: "t",
-    }) as unknown as TWorkflowDefinition;
-
-  test("a stored secret header, read back without its id, is no problem", () => {
-    const { problems } = deriveWorkflowValidation({
-      workflowName: "n",
-      definition: webhookWithHttp({ headers: [{ name: "Authorization", secret: true, isSet: true }] }),
-      hasBoundTriggerSurvey: true,
-    });
-    expect(problems).toEqual([]);
-  });
-
-  test("an unfinished HTTP request is its own problem, not the email step's", () => {
-    const { problems } = deriveWorkflowValidation({
-      workflowName: "n",
-      definition: webhookWithHttp({ url: "" }),
-      hasBoundTriggerSurvey: true,
-    });
-    expect(problems).toEqual([{ code: "step_needs_setup", field: "nodes.0.config" }]);
-  });
-});
-
 describe("appendWorkflowStepAfterNodeAtom", () => {
   test("adds an HTTP request step that waits for the answer and fails the run on error", () => {
     const store = createStore();

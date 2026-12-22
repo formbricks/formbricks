@@ -7728,6 +7728,7 @@
       "validation_problem_step_needs_setup": "Schließe die Einrichtung dieses Schritts ab.",
       "validation_problem_step_not_executable": "Dieser Schritttyp kann noch nicht ausgeführt werden. Entferne ihn, bevor du den Workflow aktivierst.",
       "validation_problem_trigger_ending_not_found": "Ein ausgewähltes Ende existiert nicht mehr in der verbundenen Umfrage.",
+      "validation_problem_trigger_expected_payload_missing": "Füge vor dem Aktivieren die erwartete Payload des Webhook-Triggers hinzu: Gib sie ein, füge sie aus der Zwischenablage ein oder verwende einen empfangenen Aufruf.",
       "validation_problem_trigger_missing": "Füge einen Trigger hinzu, um den Workflow zu starten.",
       "validation_problem_trigger_not_connected": "Verbinde einen Schritt nach dem Trigger.",
       "validation_problem_trigger_schedule_no_days": "Wähle mindestens einen Wochentag aus.",

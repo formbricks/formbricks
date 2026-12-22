@@ -89,6 +89,7 @@ export function registerContactDirectoryTools(server: McpServer): void {
     "list_contact_directories",
     {
       title: "List contact directories",
+      apiKeyAccess: "Contact directories: Read on the organization",
       description: [
         "List an organization's contact directories, archived ones included, with the workspaces linked to each, its matching key and its contact count. Never returns contacts.",
         UNTRUSTED_TEXT_NOTE,

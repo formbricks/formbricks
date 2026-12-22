@@ -7728,6 +7728,7 @@
       "validation_problem_step_needs_setup": "このステップの設定を完了してください。",
       "validation_problem_step_not_executable": "このステップタイプはまだ実行できません。ワークフローを有効にする前に削除してください。",
       "validation_problem_trigger_ending_not_found": "選択された終了条件が、接続されたアンケートに存在しなくなりました。",
+      "validation_problem_trigger_expected_payload_missing": "有効にする前に、Webhookトリガーで想定するペイロードを追加してください。直接入力するか、貼り付けるか、受信したリクエストを使用できます。",
       "validation_problem_trigger_missing": "ワークフローを開始するトリガーを追加してください。",
       "validation_problem_trigger_not_connected": "トリガーの後にステップを接続してください。",
       "validation_problem_trigger_schedule_no_days": "曜日を少なくとも1つ選択してください。",
