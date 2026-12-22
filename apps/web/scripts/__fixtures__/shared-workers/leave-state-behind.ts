@@ -29,7 +29,7 @@ export const expectCleanStartAndLeaveState = (): void => {
 
     globals.leaked = true;
     globals.fetch = "leaked";
-    process.env = { NEXT_PHASE: "leaked" };
+    process.env = { NODE_ENV: "test", NEXT_PHASE: "leaked" };
     process.on("unhandledRejection", () => undefined);
     vi.useFakeTimers();
   });
