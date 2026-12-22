@@ -34,6 +34,7 @@ interface ElementTextInputProps {
   readonly errorId: string;
   readonly issueFieldAttribute: string;
   readonly label: string;
+  readonly ariaLabel?: string;
   readonly labelClassName?: string;
   readonly placeholder?: string;
   readonly maxLength?: number;
@@ -62,6 +63,7 @@ export const ElementTextInput = ({
   errorId,
   issueFieldAttribute,
   label,
+  ariaLabel,
   labelClassName,
   placeholder,
   maxLength,
@@ -177,7 +179,7 @@ export const ElementTextInput = ({
                     id={id}
                     name={id}
                     placeholder={placeholder ?? getPlaceHolderById(id, t)}
-                    aria-label={label}
+                    aria-label={ariaLabel ?? label}
                     maxLength={maxLength}
                     ref={inputRef}
                     onBlur={onBlur}

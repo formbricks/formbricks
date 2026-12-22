@@ -603,6 +603,24 @@ const dropNotOfferedAnswers = (
 };
 
 /**
+ * With "any is true", the input type is checked first and on its own: a passing length rule must not let
+ * a wrong email address through.
+ */
+const validateFormField = (
+  field: TSurveyOpenTextElement,
+  answer: string,
+  languageCode: string,
+  options?: TValidationOptions
+): TValidationError[] => {
+  const check = (element: TSurveyOpenTextElement) =>
+    validateElementResponse(element, answer, languageCode, options).errors;
+  if (field.validation?.logic !== "or") return check(field);
+
+  const typeErrors = check({ ...field, validation: undefined });
+  return typeErrors.length > 0 ? typeErrors : check({ ...field, inputType: "text" });
+};
+
+/**
  * Each form field is checked as the open text question it amounts to, with its own rules and its own
  * All / Any switch; the form is valid when every field is. A form with only optional fields that a rule made
  * required (`requireAnswer`) requires all of them, which is what the form then shows.
@@ -624,7 +642,7 @@ const validateFormFields = (
       charLimit: { enabled: false },
       validation: field.validation,
     };
-    return validateElementResponse(asOpenText, answer ?? "", languageCode, options).errors.map((error) => ({
+    return validateFormField(asOpenText, answer ?? "", languageCode, options).map((error) => ({
       ...error,
       fieldId: field.id,
     }));
@@ -775,7 +793,7 @@ export const getFormFieldErrorMessages = (
   errorMap: TValidationErrorMap,
   elementId: string
 ): Record<string, string> => {
-  const messages: Record<string, string> = {};
+  const messages = Object.create(null) as Record<string, string>;
   for (const { fieldId, message } of errorMap[elementId] ?? []) {
     if (fieldId !== undefined) messages[fieldId] ??= message;
   }

@@ -9,6 +9,7 @@ import {
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import { collectDeclaredFieldNames } from "@formbricks/types/surveys/declared-field-guard";
 import { TSurveyElement, type TSurveyFormField } from "@formbricks/types/surveys/elements";
+import { DEFAULT_FIELD_CODE_NUMBER_PATTERN } from "@formbricks/types/surveys/form-fields";
 import { TSurvey } from "@formbricks/types/surveys/types";
 
 /**
@@ -177,7 +178,7 @@ const getDefaultFieldNumber = (fieldCode: string | undefined, questionCode: stri
   const prefix = `${questionCode}_`;
   if (!fieldCode?.startsWith(prefix)) return null;
   const position = fieldCode.slice(prefix.length);
-  return /^\d+$/.test(position) ? position : null;
+  return DEFAULT_FIELD_CODE_NUMBER_PATTERN.test(position) ? position : null;
 };
 
 /**

@@ -494,9 +494,13 @@ export type TSurveyContactInfoElement = z.infer<typeof ZSurveyContactInfoElement
  * shown and never changes; `code` is what exports, webhooks and integrations call it.
  */
 export const ZSurveyFormField = z.object({
-  id: z.string().min(1).regex(FORM_FIELD_ID_PATTERN, {
-    error: "Form field id not allowed, use only alphanumeric characters, hyphens, or underscores.",
-  }),
+  id: z
+    .string()
+    .min(1)
+    .regex(FORM_FIELD_ID_PATTERN, {
+      error: "Form field id not allowed, use only alphanumeric characters, hyphens, or underscores.",
+    })
+    .refine((id) => !isObjectPrototypeName(id), { error: "Form field id is not allowed" }),
   label: ZI18nString,
   placeholder: ZI18nString.optional(),
   required: z.boolean().prefault(false),

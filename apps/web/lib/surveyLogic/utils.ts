@@ -386,6 +386,21 @@ const getOperandField = (
   return "";
 };
 
+/** The right value as the left one compares with it: a number question stores its answer as text. */
+const matchNumberOnLeft = (
+  leftValue: unknown,
+  rightValue: unknown,
+  rightField: ReturnType<typeof getOperandField>
+): unknown => {
+  const isNumberQuestion =
+    typeof rightField === "object" &&
+    rightField.type === TSurveyElementTypeEnum.OpenText &&
+    rightField.inputType === "number";
+  return isNumberQuestion && typeof leftValue === "number" && typeof rightValue === "string"
+    ? getNumberAnswerValue(rightValue)
+    : rightValue;
+};
+
 /**
  * Resolves a condition's operands for comparison, or `undefined` when it can never match: a matrix
  * row condition naming a row or column id the matrix doesn't have (P48), negated operators included.
@@ -414,6 +429,8 @@ const resolveConditionValues = (
   const computedFields = getComputedEmbeddedFields(localSurvey);
   const leftField = getOperandField(elements, condition.leftOperand);
   const rightField = getOperandField(elements, condition.rightOperand);
+
+  rightValue = matchNumberOnLeft(leftValue, rightValue, rightField);
 
   if (
     condition.leftOperand.type === "variable" &&

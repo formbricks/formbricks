@@ -219,11 +219,20 @@ export const withRuleType = (
 ): TValidationRule[] =>
   updateRule(rules, ruleId, (rule) => ({ ...rule, type, params: createRuleParams(type) }));
 
+/**
+ * A typed 0 is a real largest number. `createRuleParams` reads 0 as "nothing usable was typed", which is
+ * what an emptied input and a rejected paste parse to, and gives those its default instead.
+ */
+const isZeroMaximum = (type: TValidationRuleType, value: string): boolean =>
+  (type === "maxValue" || type === "isLessThan") && value.trim() !== "" && Number(value) === 0;
+
 /** One rule with the text typed into its value input. */
 export const withRuleValue = (rules: TValidationRule[], ruleId: string, value: string): TValidationRule[] =>
   updateRule(rules, ruleId, (rule) => ({
     ...rule,
-    params: createRuleParams(rule.type, parseRuleValue(rule.type, value, RULE_TYPE_CONFIG[rule.type])),
+    params: isZeroMaximum(rule.type, value)
+      ? { max: 0 }
+      : createRuleParams(rule.type, parseRuleValue(rule.type, value, RULE_TYPE_CONFIG[rule.type])),
   }));
 
 /** One rule with `params` set as they are: relative date bounds and file extensions are not a single string. */

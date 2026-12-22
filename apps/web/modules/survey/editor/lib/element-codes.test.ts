@@ -119,6 +119,17 @@ describe("code updates", () => {
     expect(setElementCode(element, "")).toEqual({ code: undefined });
   });
 
+  test("setElementCode renames the default field codes and keeps typed ones", () => {
+    const typed = `q1_${"9".repeat(37)}`;
+    const fields = ["q1_1", typed, "seats"].map((code, i) => ({ id: `f${i}`, code }));
+    const form = { id: "form", type: "formFields", code: "q1", fields };
+    expect(setElementCode(form as never, "contact").fields?.map(({ code }) => code)).toEqual([
+      "contact_1",
+      typed,
+      "seats",
+    ]);
+  });
+
   test("setOptionCode changes one option and keeps the rest", () => {
     const element = mc("a", "q1", ["1", "2"]);
     const update = setOptionCode(element as never, "choices", "a-c1", "98");

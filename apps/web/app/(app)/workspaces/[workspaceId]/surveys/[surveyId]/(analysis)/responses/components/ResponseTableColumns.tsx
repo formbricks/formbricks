@@ -12,7 +12,7 @@ import {
 } from "@formbricks/types/embedded-data-resolver";
 import { TResponseTableData } from "@formbricks/types/responses";
 import { TSurveyElement, TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
-import { toFormFieldPath } from "@formbricks/types/surveys/form-fields";
+import { getFormFieldAnswer } from "@formbricks/types/surveys/form-fields";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { getTextContent } from "@formbricks/types/surveys/validation";
 import { TUserLocale } from "@formbricks/types/user";
@@ -167,8 +167,8 @@ const getElementColumnsData = (
             getFormFieldColumnName(element, index)
           ),
           cell: ({ row }) => {
-            const responseValue = row.original.responseData[toFormFieldPath(element.id, field.id)];
-            if (typeof responseValue !== "string") return EMPTY_CELL;
+            const responseValue = getFormFieldAnswer(row.original.responseData[element.id], field.id);
+            if (responseValue === undefined) return EMPTY_CELL;
             return (
               <p className={cn("text-slate-900", isExpanded ? "whitespace-pre-line" : "truncate")}>
                 {renderHyperlinkedContent(responseValue)}

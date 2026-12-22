@@ -2,6 +2,7 @@ import { createId } from "@paralleldrive/cuid2";
 import type { TI18nString } from "@formbricks/types/i18n";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import type { TSurveyElement } from "@formbricks/types/surveys/elements";
+import { MAX_FORM_FIELDS } from "@formbricks/types/surveys/form-fields";
 import type { TSurveyImportSheetRowSkipCause } from "@/modules/survey/import/types";
 import { createFormField } from "@/modules/survey/lib/element-presets";
 import { CHOICE_TYPES, PROPERTY_TYPES, type TExcelExportField } from "./labels";
@@ -11,6 +12,8 @@ type TSetFieldResult = { refusal: TSurveyImportSheetRowSkipCause } | { undo: () 
 const addFormField = (element: TSurveyElement, label: TI18nString): TSetFieldResult => {
   if (element.type !== TSurveyElementTypeEnum.FormFields) return { refusal: "field_not_in_question" };
   const { fields } = element;
+  // Refused row by row: a question the sheet creates would otherwise be dropped with its valid fields.
+  if (fields.length >= MAX_FORM_FIELDS) return { refusal: "invalid_question" };
   fields.push({ ...createFormField(Object.keys(label)), label });
   return { undo: () => fields.pop() };
 };

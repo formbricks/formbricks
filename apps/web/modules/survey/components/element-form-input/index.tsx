@@ -56,6 +56,8 @@ interface ElementFormInputProps {
   readonly isInvalid: boolean;
   readonly selectedLanguageCode?: string;
   readonly label: string;
+  /** Names the one-line input for assistive technology when it has no visible `label`. */
+  readonly ariaLabel?: string;
   readonly maxLength?: number;
   readonly placeholder?: string;
   readonly onBlur?: React.FocusEventHandler<HTMLInputElement>;
@@ -86,6 +88,7 @@ export const ElementFormInput = ({
   updateMatrixLabel,
   isInvalid,
   label,
+  ariaLabel,
   selectedLanguageCode = "default",
   maxLength,
   placeholder,
@@ -509,6 +512,7 @@ export const ElementFormInput = ({
       errorId={errorId}
       issueFieldAttribute={issueFieldAttribute}
       label={label}
+      ariaLabel={ariaLabel}
       labelClassName={labelClassName}
       placeholder={placeholder}
       maxLength={maxLength}

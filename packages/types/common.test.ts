@@ -42,12 +42,14 @@ describe("ZEndingCardUrl", () => {
     ["https://#recall:test123/fallback:example.com", "recall token without its closing #"],
     ["https://google#recall:id/fallback:#", "host completed by an empty fallback"],
     ["https://#recall:id/fallback:google#", "fallback that is not a web address"],
+    ["https://#recall:a.b.c/fallback:example.com#", "recall id the survey does not resolve"],
   ])("rejects %s (%s)", (url) => {
     expect(isValid(url)).toBe(false);
   });
 
   test.each([
     "https://#recall:url123/fallback:example.com#",
+    "https://#recall:org.site/fallback:example.com#",
     "https://example.com/?user=#recall:uid/fallback:anonymous#",
     "https://example.com/#recall:path/fallback:#",
     "https://foo#recall:id/fallback:.example.com#",

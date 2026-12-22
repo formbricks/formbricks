@@ -266,9 +266,15 @@ describe("formFields names each field it carries", () => {
     });
   });
 
-  test("leaves out a field holding only spaces, as exports and the response card do", () => {
-    const stored = { q1: { org: "Acme", site: "  ", old: " " } };
-    expect(answer([form], stored)).toMatchObject({ fields: [{ fieldId: "org", valueText: "Acme" }] });
+  test("returns blank values as stored, so a client can rebuild the answer from the list", () => {
+    const stored = { q1: { org: "Acme", site: "  ", old: "" } };
+    expect(answer([form], stored)).toMatchObject({
+      fields: [
+        { fieldId: "org", valueText: "Acme", match: "exact" },
+        { fieldId: "site", valueText: "  ", match: "exact" },
+        { fieldId: "old", valueText: "", match: "unmatched" },
+      ],
+    });
   });
 
   test("uses the response's language for the labels", () => {

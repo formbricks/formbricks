@@ -27,7 +27,7 @@
  */
 import { getDerivedColumnNames } from "./codes";
 import { getCopyGroups, getCopyableOptions } from "./copied-options";
-import { FORM_FIELDS_ELEMENT_TYPE } from "./form-fields";
+import { DEFAULT_FIELD_CODE_NUMBER_PATTERN, FORM_FIELDS_ELEMENT_TYPE } from "./form-fields";
 import { findRootWithCompression } from "./parent-map";
 
 type TRecord = Record<string, unknown>;
@@ -386,7 +386,7 @@ const fillFieldCodes = (
   for (const field of fields) {
     if (typeof field.code !== "string" || !field.code.startsWith(prefix)) continue;
     const position = field.code.slice(prefix.length);
-    if (NUMERIC_CODE_PATTERN.test(position)) highest = Math.max(highest, countedNumber(position));
+    if (DEFAULT_FIELD_CODE_NUMBER_PATTERN.test(position)) highest = Math.max(highest, Number(position));
   }
 
   const filled = (element.fields as unknown[]).map((field) => {

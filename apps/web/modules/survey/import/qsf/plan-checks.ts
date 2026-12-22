@@ -264,6 +264,7 @@ function fitsFixedForm(
   );
   const fields = entry.contactFields.map(({ field }) => field);
   return (
+    fields.length > 0 &&
     fields.length === question.choices.length &&
     new Set(fields).size === fields.length &&
     fields.every((field) => own.has(field))

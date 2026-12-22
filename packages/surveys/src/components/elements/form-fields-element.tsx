@@ -58,7 +58,7 @@ export function FormFieldsElement({
     required: field.required,
     type: getInputType(field.inputType),
     longAnswer: field.inputType === "text" && field.longAnswer === true,
-    errorMessage: fieldErrorMessages[field.id],
+    errorMessage: Object.hasOwn(fieldErrorMessages, field.id) ? fieldErrorMessages[field.id] : undefined,
   }));
 
   return (

@@ -3664,7 +3664,12 @@ const validateTextRightOperand = (
       const validElementTypes: TSurveyElementTypeEnum[] = [TSurveyElementTypeEnum.OpenText];
 
       if (inputType === "number") {
-        validElementTypes.push(...[TSurveyElementTypeEnum.Rating, TSurveyElementTypeEnum.NPS]);
+        validElementTypes.push(
+          TSurveyElementTypeEnum.Rating,
+          TSurveyElementTypeEnum.NPS,
+          TSurveyElementTypeEnum.CSAT,
+          TSurveyElementTypeEnum.CES
+        );
       }
 
       if (["equals", "doesNotEqual"].includes(condition.operator) && inputType !== "number") {

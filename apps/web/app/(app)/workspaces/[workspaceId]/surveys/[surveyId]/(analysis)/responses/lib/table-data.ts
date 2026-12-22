@@ -8,7 +8,6 @@ import {
 } from "@formbricks/types/responses";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import { TSurveyElement } from "@formbricks/types/surveys/elements";
-import { listFormFieldAnswers, toFormFieldPath } from "@formbricks/types/surveys/form-fields";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { TUserLocale } from "@formbricks/types/user";
 import { getReservedColumnValues } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/responses/lib/utils";
@@ -61,11 +60,6 @@ const extractResponseData = (
         break;
       case TSurveyElementTypeEnum.ContactInfo:
         Object.assign(responseData, formatContactInfoData(responseValue));
-        break;
-      case TSurveyElementTypeEnum.FormFields:
-        for (const { field, value } of listFormFieldAnswers(element, responseValue)) {
-          if (value !== undefined) responseData[toFormFieldPath(element.id, field.id)] = value;
-        }
         break;
       default:
         responseData[element.id] = responseValue;

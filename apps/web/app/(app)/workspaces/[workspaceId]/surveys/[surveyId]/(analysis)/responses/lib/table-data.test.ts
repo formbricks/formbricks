@@ -106,7 +106,7 @@ describe("mapResponsesToTableData", () => {
 });
 
 describe("mapResponsesToTableData: form fields", () => {
-  test("gives each filled field a cell of its own", () => {
+  test("keeps the form's answer apart from the row labels of a matrix", () => {
     const survey = {
       id: "survey1",
       embeddedFields: [],
@@ -123,16 +123,23 @@ describe("mapResponsesToTableData: form fields", () => {
                 { id: "seats", label: { default: "Seats" } },
               ],
             },
+            { id: "matrix", type: TSurveyElementTypeEnum.Matrix },
           ],
         },
       ],
     } as unknown as TSurvey;
     const [row] = mapResponsesToTableData(
-      [{ ...response("r1"), data: { form: { company: "Acme" } }, variables: {} }],
+      [
+        {
+          ...response("r1"),
+          data: { form: { company: "Acme" }, matrix: { "form.company": "Good" } },
+          variables: {},
+        },
+      ],
       survey,
       "en-US"
     );
-    expect(row.responseData["form.company"]).toBe("Acme");
-    expect(row.responseData["form.seats"] ?? "").toBe("");
+    expect(row.responseData.form).toEqual({ company: "Acme" });
+    expect(row.responseData["form.company"]).toBe("Good");
   });
 });

@@ -207,11 +207,11 @@ export const RecallItemSelect = ({
         return element.fields
           .map((field) => ({
             id: toFormFieldPath(element.id, field.id),
-            label: getTextContent(field.label[selectedLanguageCode] ?? "").trim(),
+            label: field.label[selectedLanguageCode] ?? "",
             type: "element" as const,
             icon,
           }))
-          .filter(({ id, label }) => label !== "" && !recallItemIds.includes(id));
+          .filter(({ id, label }) => getTextContent(label).trim() !== "" && !recallItemIds.includes(id));
       });
   }, [elementId, elements, recallItemIds, selectedLanguageCode]);
 

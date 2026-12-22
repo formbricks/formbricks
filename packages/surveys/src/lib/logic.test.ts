@@ -557,6 +557,34 @@ describe("conditions on a form", () => {
     expect(evaluate({ org: { seats: "12" } }, "equals", "seats", 12)).toBe(true);
   });
 
+  test("a number field equals a number question holding the same number", () => {
+    const withNumber = structuredClone(survey);
+    withNumber.blocks[0].elements.push({ id: "hours", type: "openText", inputType: "number" } as never);
+    const equals = (hours: string | undefined, operator = "equals") =>
+      evaluateLogic(
+        withNumber,
+        { org: { seats: "12" }, ...(hours !== undefined && { hours }) },
+        {},
+        {
+          id: "g",
+          connector: "and",
+          conditions: [
+            {
+              id: "c",
+              leftOperand: { type: "element", value: "org", meta: { fieldId: "seats" } },
+              operator,
+              rightOperand: { type: "element", value: "hours" },
+            },
+          ],
+        } as TConditionGroup,
+        "default"
+      );
+    expect(equals("12")).toBe(true);
+    expect(equals("12", "doesNotEqual")).toBe(false);
+    expect(equals("13")).toBe(false);
+    expect(equals(undefined)).toBe(false);
+  });
+
   test("the whole form is submitted once any field is filled", () => {
     expect(evaluate({ org: { name: "x" } }, "isSubmitted")).toBe(true);
     expect(evaluate({ org: {} }, "isSubmitted")).toBe(false);

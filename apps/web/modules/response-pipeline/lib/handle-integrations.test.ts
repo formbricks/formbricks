@@ -502,27 +502,43 @@ describe("form fields (one property or column per field)", () => {
     }
   });
 
-  test("Notion writes the field a property is mapped to", async () => {
+  const mapToNotion = async (survey: TSurvey, response: object, elementId: string, type: string) => {
+    const [data] = mockNotionIntegration.config.data;
+    const mapping = [
+      {
+        element: { id: elementId, name: "Mapped", type: TSurveyQuestionTypeEnum.OpenText },
+        column: { id: "c1", name: "Mapped", type },
+      },
+    ];
     const integration = {
       ...mockNotionIntegration,
-      config: {
-        ...mockNotionIntegration.config,
-        data: [
-          {
-            ...mockNotionIntegration.config.data[0],
-            mapping: [
-              {
-                element: { id: "form.company", name: "Company", type: TSurveyQuestionTypeEnum.OpenText },
-                column: { id: "c1", name: "Company", type: "rich_text" },
-              },
-            ],
-          },
-        ],
-      },
+      config: { ...mockNotionIntegration.config, data: [{ ...data, mapping }] },
     } as TIntegrationNotion;
+    await handleIntegrations(
+      [integration],
+      { ...input, response: { ...input.response, ...response } },
+      survey
+    );
+    return JSON.stringify(vi.mocked(writeNotionData).mock.calls[0]);
+  };
 
-    await handleIntegrations([integration], input, formSurvey);
+  test("Notion writes the field a property is mapped to", async () => {
+    expect(await mapToNotion(formSurvey, {}, "form.company", "rich_text")).toContain('"content":"Acme"');
+  });
 
-    expect(JSON.stringify(vi.mocked(writeNotionData).mock.calls[0])).toContain('"content":"Acme"');
+  test.each([
+    ["0", '"number":0'],
+    ["12", '"number":12'],
+    [undefined, '"number":null'],
+  ])("Notion gets a number field holding %s as %s", async (seats, written) => {
+    const data = { form: { company: "Acme", ...(seats !== undefined && { seats }) } };
+    expect(await mapToNotion(formSurvey, { data }, "form.seats", "number")).toContain(written);
+  });
+
+  test("a form whose id is `person` leaves the contact attributes to Notion", async () => {
+    const personForm = structuredClone(formSurvey);
+    personForm.blocks[0].elements[0].id = "person";
+    const response = { data: { person: { company: "Acme" } }, contactAttributes: { plan: "pro" } };
+    expect(await mapToNotion(personForm, response, "person.plan", "rich_text")).toContain('"content":"pro"');
   });
 });

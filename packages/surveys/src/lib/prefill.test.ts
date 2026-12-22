@@ -36,7 +36,10 @@ describe("getBlockPrefill on a form", () => {
   const form = {
     id: "org",
     type: TSurveyElementTypeEnum.FormFields,
-    fields: [{ id: "name" }, { id: "site" }],
+    fields: [
+      { id: "name", label: { default: "Name" }, inputType: "text" },
+      { id: "site", label: { default: "Site" }, inputType: "url" },
+    ],
   } as unknown as TSurveyElement;
 
   test("skipPrefilled waits until the link fills every field", () => {
@@ -45,7 +48,14 @@ describe("getBlockPrefill on a form", () => {
       autoSubmit: false,
     });
     expect(
-      getBlockPrefill({ elements: [form] }, { org: { name: "Acme", site: "acme.com" } }, true).autoSubmit
+      getBlockPrefill({ elements: [form] }, { org: { name: "Acme", site: "https://acme.com" } }, true)
+        .autoSubmit
     ).toBe(true);
+  });
+
+  test("skipPrefilled keeps the page open for a value the field refuses", () => {
+    expect(
+      getBlockPrefill({ elements: [form] }, { org: { name: "Acme", site: "not a url" } }, true).autoSubmit
+    ).toBe(false);
   });
 });

@@ -248,9 +248,11 @@ describe("checkQuestionRoles", () => {
         )
       )
     ).toEqual(["foreign_key"]);
-    expect(failureOf(checkQuestionRoles({ ...form, choices: [] }, entry("QID8", "formFields")))).toEqual([
-      "too_few_options",
-    ]);
+    for (const type of ["formFields", "contactInfo", "address"] as const) {
+      expect(failureOf(checkQuestionRoles({ ...form, choices: [] }, entry("QID8", type)))).toEqual([
+        "too_few_options",
+      ]);
+    }
   });
 
   test("keeps the first 20 fields of a longer form and leaves the rest out", () => {

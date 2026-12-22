@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SURVEY_RECALL_ID_SOURCE } from "./surveys/form-fields";
 import { isWebUrl } from "./web-url";
 
 export const ZBoolean = z.boolean();
@@ -108,7 +109,7 @@ const isValidHostname = (hostname: string): boolean => {
   return labels.every((label) => DOMAIN_LABEL.test(label)) && TOP_LEVEL_DOMAIN.test(topLevelDomain);
 };
 
-const RECALL_TOKEN_START = /#recall:[A-Za-z0-9_.-]+\/fallback:/y;
+const RECALL_TOKEN_START = new RegExp(`#recall:${SURVEY_RECALL_ID_SOURCE}/fallback:`, "y");
 
 // Replaces each complete `#recall:<id>/fallback:<value>#` token with its fallback, the way the survey
 // does at runtime when the value is missing. A token without its closing "#" is left as it is, as the

@@ -542,11 +542,13 @@ const buildNotionPayloadProperties = (
 
   mapping.forEach((map) => {
     const formFieldPath = parseFormFieldPath(map.element.id);
+    const form = formFieldPath && surveyElementsById.get(formFieldPath.elementId);
     if (
-      formFieldPath &&
-      surveyElementsById.get(formFieldPath.elementId)?.type === TSurveyElementTypeEnum.FormFields
+      form?.type === TSurveyElementTypeEnum.FormFields &&
+      form.fields.some(({ id }) => id === formFieldPath?.fieldId)
     ) {
-      // One form field, mapped by its path; the element ids checked first keep `person.*` apart from it.
+      // One form field, mapped by its path. Only a field the form has, so a question whose id is `person`
+      // does not take over the contact attributes mapped as `person.*`.
       properties[map.column.name] = {
         [map.column.type]: getNotionValue(
           map.column.type,
@@ -693,9 +695,11 @@ const getUrlValue = (value: TNotionValueInput) => {
   return content;
 };
 
-const getNotionValue = (colType: string, value: TNotionValueInput) =>
-  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- "", 0 and false go to Notion as null too
-  getValue(colType, value) || null;
+const getNotionValue = (colType: string, value: TNotionValueInput) => {
+  const notionValue = getValue(colType, value);
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- "" and false go to Notion as null too
+  return notionValue === 0 ? notionValue : notionValue || null;
+};
 
 const getValue = (colType: string, value: TNotionValueInput) => {
   try {
@@ -722,6 +726,9 @@ const getValue = (colType: string, value: TNotionValueInput) => {
         return value;
       case "number": {
         const numeric = typeof value === "number" ? value : Number(value);
+        // `Number` also reads a blank or empty answer as 0: only an answered 0 is one.
+        const isZeroAnswered = value === 0 || (typeof value === "string" && value.trim() !== "");
+        if (numeric === 0 && !isZeroAnswered) return null;
         return Number.isFinite(numeric) ? numeric : null;
       }
       case "phone_number":

@@ -5,7 +5,6 @@ import { MAX_RESPONSE_TTC } from "@formbricks/types/responses";
 import type { TSurveyBlock } from "@formbricks/types/surveys/blocks";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import type { TSurveyElement } from "@formbricks/types/surveys/elements";
-import { getFormFieldAnswer } from "@formbricks/types/surveys/form-fields";
 import { LINK_SURVEY_SYSTEM_PARAM_KEYS } from "@formbricks/types/surveys/validation";
 import { TTC_TOTAL_KEY } from "@/lib/response/utils";
 import { localizeSurveyString } from "./label-resolution";
@@ -397,7 +396,8 @@ const serializeMatrix = (
 
 /**
  * `formFields`: keyed by form field id, so each entry names its field whatever the order is now. Entries
- * under an id the form no longer has are kept, last, as `unmatched`: a stored value is never dropped.
+ * under an id the form no longer has are kept, last, as `unmatched`: a stored value is never dropped, not
+ * even a blank one, so a client can rebuild the stored answer from this list.
  */
 const serializeFormFields = (
   element: Extract<TSurveyElement, { type: "formFields" }>,
@@ -414,7 +414,7 @@ const serializeFormFields = (
       elementType: "formFields",
       fields: [
         ...element.fields
-          .filter(({ id }) => getFormFieldAnswer(raw, id) !== undefined)
+          .filter(({ id }) => Object.hasOwn(raw, id))
           .map(({ id, code, label }) => ({
             fieldId: id,
             fieldCode: code ?? null,
@@ -423,7 +423,7 @@ const serializeFormFields = (
             match: "exact" as const,
           })),
         ...Object.entries(raw)
-          .filter(([fieldId, value]) => !currentIds.has(fieldId) && value.trim() !== "")
+          .filter(([fieldId]) => !currentIds.has(fieldId))
           .map(([fieldId, valueText]) => ({
             fieldId,
             fieldCode: null,

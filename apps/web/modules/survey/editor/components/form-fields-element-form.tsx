@@ -4,7 +4,7 @@ import { DndContext } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { useAutoAnimate } from "@formkit/auto-animate/react";
 import { LockIcon, PlusIcon } from "lucide-react";
-import type { JSX } from "react";
+import { type JSX, useEffect, useRef } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import type { TSurveyQuota } from "@formbricks/types/quota";
@@ -60,6 +60,13 @@ export const FormFieldsElementForm = ({
   const [parent] = useAutoAnimate();
 
   const updateFields = (fields: TSurveyFormField[]) => updateElement(elementIdx, setFormFields(fields));
+
+  // A text input writes after a short pause, through the callback of an earlier render: read the fields as
+  // they are by then, so it does not undo what was switched or deleted in between.
+  const latestFieldsRef = useRef(element.fields);
+  useEffect(() => {
+    latestFieldsRef.current = element.fields;
+  }, [element.fields]);
 
   const deleteField = (field: TSurveyFormField, fieldIdx: number) => {
     const blocker = findFormFieldRemovalBlocker(localSurvey, quotas, element.id, field.id);
@@ -144,7 +151,7 @@ export const FormFieldsElementForm = ({
                   isStorageConfigured={isStorageConfigured}
                   isDeletable={element.fields.length > 1}
                   onUpdate={(attributes) =>
-                    updateFields(updateFormField(element.fields, field.id, attributes))
+                    updateFields(updateFormField(latestFieldsRef.current, field.id, attributes))
                   }
                   onDelete={() => deleteField(field, fieldIdx)}
                 />

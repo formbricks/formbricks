@@ -47,7 +47,7 @@ export const FormFieldRow = ({
   const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id: field.id });
   const name = getFormFieldName(field, fieldIdx, t);
 
-  const renderTextInput = (property: "label" | "placeholder", placeholder: string) => {
+  const renderTextInput = (property: "label" | "placeholder", placeholder: string, ariaLabel: string) => {
     const inputId = `field-${fieldIdx}-${property}`;
     return (
       <ElementFormInput
@@ -55,6 +55,7 @@ export const FormFieldRow = ({
         id={inputId}
         placeholder={placeholder}
         label=""
+        ariaLabel={ariaLabel}
         localSurvey={localSurvey}
         elementIdx={elementIdx}
         value={field[property]}
@@ -84,8 +85,16 @@ export const FormFieldRow = ({
       </div>
 
       <div className="flex w-full gap-x-2">
-        {renderTextInput("label", t("common.form_field_n", { n: fieldIdx + 1 }))}
-        {renderTextInput("placeholder", t("common.placeholder"))}
+        {renderTextInput(
+          "label",
+          t("common.form_field_n", { n: fieldIdx + 1 }),
+          t("workspace.surveys.edit.field_label", { field: name })
+        )}
+        {renderTextInput(
+          "placeholder",
+          t("common.placeholder"),
+          t("workspace.surveys.edit.field_placeholder", { field: name })
+        )}
       </div>
 
       <div className="flex w-28 shrink-0">

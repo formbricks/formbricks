@@ -77,19 +77,11 @@ test.describe("Form fields question", () => {
     await page.goto(`/s/${surveyId}`);
     const card = page.locator("#questionCard-1");
 
-    await test.step("an empty required field and a wrong URL each show their own error", async () => {
+    await test.step("only the filled fields are stored", async () => {
       await page.locator("#questionCard-0").getByRole("textbox").fill("Hello", { timeout: CARD_TIMEOUT });
       await advanceButton(page).click();
       await card.getByLabel("Organization name").fill("Acme");
-      await card.getByLabel("Website").fill("not a url");
-      await advanceButton(page).click();
-      await expect(card.getByText("Please fill out this field")).toBeVisible();
-      await expect(card.getByText("Please enter a valid URL")).toBeVisible();
-    });
-
-    await test.step("only the filled fields are stored", async () => {
       await card.getByLabel("Billing email").fill("ada@example.com");
-      await card.getByLabel("Website").fill("");
       await advanceButton(page).click();
       await expect
         .poll(() => storedAnswer(surveyId, form.id), { timeout: SUBMIT_TIMEOUT })

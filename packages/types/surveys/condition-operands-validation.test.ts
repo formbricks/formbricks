@@ -281,3 +281,12 @@ describe("block rule condition operands", () => {
     ]);
   });
 });
+
+describe("a number compared with a scored question", () => {
+  const lastBlock = surveyFlowFixture.blocks.length - 1;
+
+  test.each(["csat", "ces", "concept"])("a number open text accepts %s on the right", (id) => {
+    const condition = { leftOperand: element("hours"), operator: "equals", rightOperand: element(id) };
+    expect(operandIssues(condition, lastBlock)).toEqual([]);
+  });
+});

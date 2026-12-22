@@ -535,6 +535,22 @@ describe("form fields validation", () => {
     expect(failedFields(element, { f1: "a.b", f2: "a.b" })).toEqual([["f2", "long2"]]);
   });
 
+  test.each([
+    ["email", "not-an-email"],
+    ["url", "not a url"],
+    ["phone", "invalid-phone"],
+  ] as const)("a passing rule under any does not excuse a wrong %s", (inputType, answer) => {
+    const element = form([{ inputType, validation: { logic: "or", rules: [minLength("long", 5)] } }]);
+    expect(failedFields(element, { f1: answer })).toEqual([["f1", `__implicit_${inputType}__`]]);
+  });
+
+  test("under any, a right input type does not excuse failing every rule", () => {
+    const element = form([
+      { inputType: "email", validation: { logic: "or", rules: [minLength("long", 50)] } },
+    ]);
+    expect(failedFields(element, { f1: "a@example.com" })).toEqual([["f1", "long"]]);
+  });
+
   test("messages are listed by field, and changing one answer keeps the other fields' errors", () => {
     const element = form([{ required: true }, { required: true }], true);
     const errors = validateBlockResponses([element], {}, "en");

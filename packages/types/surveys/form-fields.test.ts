@@ -40,6 +40,21 @@ const block = (...elements: unknown[]) => [{ id: "b1", name: "Block 1", elements
 const fieldCodes = (blocks: { elements: unknown[] }[], elementIndex = 0) =>
   (blocks[0].elements[elementIndex] as { fields: { code?: string }[] }).fields.map((f) => f.code);
 
+describe("form field id", () => {
+  test("cannot be a name every object has", () => {
+    expect(ZSurveyElement.safeParse(form("el", [field("constructor")])).success).toBe(false);
+    expect(ZSurveyElement.safeParse(form("el", [field("company")])).success).toBe(true);
+  });
+});
+
+describe("numbering default field codes", () => {
+  test("does not count on from a long number the author typed", () => {
+    const code = "a".repeat(30);
+    const blocks = block(form("el", [field("a", { code: `${code}_999999999` }), field("b")], { code }));
+    expect(fieldCodes(fillMissingCodes(blocks, []))).toEqual([`${code}_999999999`, `${code}_1`]);
+  });
+});
+
 describe("form field path", () => {
   test("round-trips an element id and a field id", () => {
     expect(parseFormFieldPath(toFormFieldPath("el-1", "f_2"))).toEqual({ elementId: "el-1", fieldId: "f_2" });

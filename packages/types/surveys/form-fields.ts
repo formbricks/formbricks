@@ -20,6 +20,12 @@ export const DEFAULT_FORM_FIELD_COUNT = 2;
 /** What an id of a form field may be made of: the characters an element id may have, so no dot. */
 export const FORM_FIELD_ID_PATTERN = /^[A-Za-z0-9_-]+$/;
 
+/**
+ * The number a default field code ends in: `2` of `q5_2`. At most four digits, so a code the author typed
+ * with a long number stays theirs, and counting on from one never passes the field code's length limit.
+ */
+export const DEFAULT_FIELD_CODE_NUMBER_PATTERN = /^\d{1,4}$/;
+
 /** The `type` of a Form fields element, for the modules that read raw blocks. */
 export const FORM_FIELDS_ELEMENT_TYPE = "formFields";
 
@@ -53,7 +59,7 @@ export const SURVEY_RECALL_ID_SOURCE = String.raw`[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_
 
 /** The text typed into one form field, `undefined` when it was left empty or the answer is not a form's. */
 export const getFormFieldAnswer = (answer: unknown, fieldId: string): string | undefined => {
-  if (!isRecord(answer) || !Object.prototype.hasOwnProperty.call(answer, fieldId)) return undefined;
+  if (!isRecord(answer) || !Object.keys(answer).includes(fieldId)) return undefined;
   const value = answer[fieldId];
   if (typeof value === "number") return String(value);
   return typeof value === "string" && value.trim() !== "" ? value : undefined;
@@ -65,7 +71,7 @@ export const getAnswerByFormFieldPath = (
   path: string
 ): string | undefined => {
   const parsed = parseFormFieldPath(path);
-  if (!parsed || !Object.prototype.hasOwnProperty.call(data, parsed.elementId)) return undefined;
+  if (!parsed || !Object.keys(data).includes(parsed.elementId)) return undefined;
   return getFormFieldAnswer(data[parsed.elementId], parsed.fieldId);
 };
 

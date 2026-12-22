@@ -135,7 +135,7 @@ function FormField({
         <div className="space-y-3">
           {visibleFields.map((field) => {
             const fieldRequired = isFieldRequired(field);
-            const fieldValue = currentValues[field.id] ?? "";
+            const fieldValue = Object.keys(currentValues).includes(field.id) ? currentValues[field.id] : "";
             const fieldInputId = `${elementId}-${field.id}`;
 
             // Determine input type

@@ -103,6 +103,20 @@ describe("applyExcelExport: added rows", () => {
     });
   });
 
+  test("keeps the first 20 fields of a longer form and refuses the rest row by row", async () => {
+    const fields = Array.from({ length: 21 }, (_, index) =>
+      added("", `Field ${String(index + 1)}`, `Label ${String(index + 1)}`)
+    );
+    const applied = await importSheet((rows) =>
+      insertAfter(rows, "matrix", added("org", "Form fields", "Your organization"), ...fields)
+    );
+
+    expect(elementOf(applied.survey, "org").fields).toHaveLength(20);
+    expect(applied.issues.filter(({ code }) => code === "sheet_row_skipped")).toEqual([
+      expect.objectContaining({ params: expect.objectContaining({ cause: "invalid_question" }) }),
+    ]);
+  });
+
   test("adds a Form fields question from its field rows, and a field to it by the next row's name", async () => {
     const applied = await importSheet((rows) =>
       insertAfter(
