@@ -23,9 +23,12 @@ import {
   getRenderedServiceEnvironment,
   getServiceBlock,
   removeTempDirs,
+  renderDockerCompose,
   runDockerCompose,
   updateFormbricksWithoutIpv6,
   withRequiredComposeEnv,
+  writeDockerComposeFixture,
+  writeDockerComposeTemplate,
 } from "./formbricks-script-helpers";
 
 const legacyValkeyImage =
@@ -62,50 +65,6 @@ const addFormbricksTraefikLabels = (
     ],
     { encoding: "utf8" }
   );
-};
-
-const writeDockerComposeTemplate = (): string => {
-  const tempDir = createTempDir();
-  const composePath = join(tempDir, "docker-compose.yml");
-
-  writeFileSync(composePath, readFileSync(dockerComposeTemplatePath, "utf8"));
-
-  return composePath;
-};
-
-const writeDockerComposeFixture = (envContents: string): { composePath: string; envPath: string } => {
-  const composePath = writeDockerComposeTemplate();
-  const envPath = join(dirname(composePath), ".env");
-
-  writeFileSync(envPath, withRequiredComposeEnv(envContents));
-
-  return { composePath, envPath };
-};
-
-const renderDockerCompose = (
-  envContents: string,
-  processEnvironment: NodeJS.ProcessEnv = {}
-): RenderedDockerComposeConfig => {
-  const { composePath, envPath } = writeDockerComposeFixture(envContents);
-
-  return JSON.parse(
-    runDockerCompose(
-      [
-        "--env-file",
-        envPath,
-        "--profile",
-        "authzed-ops",
-        "-f",
-        composePath,
-        "--project-directory",
-        dirname(composePath),
-        "config",
-        "--format",
-        "json",
-      ],
-      processEnvironment
-    )
-  ) as RenderedDockerComposeConfig;
 };
 
 const getRenderedDockerComposeEnvironment = (
