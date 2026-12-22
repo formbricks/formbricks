@@ -53,7 +53,6 @@ import {
   addWorkflowTriggerAtom,
   closeWorkflowNodeConfigModalAtom,
   hasBoundTriggerSurveyAtom,
-  hasExpectedPayloadAtom,
   isCanvasLockedAtom,
   isWorkflowInspectorCollapsedAtom,
   isWorkflowNodeConfigModalOpenAtom,
@@ -131,18 +130,13 @@ const WorkflowCanvasContent = ({ isEditable }: Readonly<WorkflowCanvasProps>) =>
   // Unloaded state defaults to draft so a fresh page never flashes red before the workflow lands.
   const isDraft = workflow ? workflow.status === "draft" : true;
 
-  // Only editors can read the expected payload. The card and validation use the same saved sample.
+  // A Webhook trigger's card says whether a sample arrived ("Sample received · 9 Variables"). Only
+  // members who can edit read the webhook; the others keep the card's general summary.
   const isReadOnly = useAtomValue(isWorkflowReadOnlyAtom);
-  const editableWebhook = hasSavedWebhookTrigger(workflow) && !isReadOnly ? workflow : null;
   const webhook = useWorkflowWebhook({
-    workflowId: editableWebhook?.id ?? null,
-    enabled: editableWebhook !== null,
+    workflowId: workflow?.id ?? null,
+    enabled: hasSavedWebhookTrigger(workflow) && !isReadOnly,
   });
-  const setHasExpectedPayload = useSetAtom(hasExpectedPayloadAtom);
-  useEffect(() => {
-    setHasExpectedPayload(editableWebhook && webhook.isSuccess ? webhook.data.sample !== null : undefined);
-  }, [editableWebhook, webhook.isSuccess, webhook.data, setHasExpectedPayload]);
-
   const webhookSample = definition?.trigger?.triggerType === "webhook" ? webhook.data?.sample : null;
   const triggerSummary = webhookSample
     ? t("workspace.workflows.webhook_trigger_summary_sample", {

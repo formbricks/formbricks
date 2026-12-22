@@ -258,7 +258,7 @@ export const isWorkflowTransitioningAtom = atom((get) => get(workflowEditorAtom)
 // flashes as broken before the page syncs it.
 export const hasBoundTriggerSurveyAtom = atom<boolean>(true);
 
-// Only the readiness flag crosses from the canvas query. A pending or inaccessible sample is unknown.
+// Only the readiness flag crosses from the header query. A pending or inaccessible sample is unknown.
 export const hasExpectedPayloadAtom = atom<boolean | undefined>(undefined);
 
 // ENG-3395: the trigger's survey is restricted while survey visibility is enforced, so the server
@@ -381,7 +381,7 @@ export type TWorkflowValidity = {
   /** The trigger's surveyId resolves to a real survey (see hasBoundTriggerSurveyAtom). */
   hasBoundTriggerSurvey: boolean;
   /**
-   * The editor is hydrated and the derived problem list is empty. Matches the server's enable
+   * The editor is hydrated, the payload check has settled and the problem list is empty. Matches the server's enable
    * pre-flight except its ending-cards check, which needs server data (see the component-level
    * merge in WorkflowValidationStatus) — the server still rejects enable on stale endings.
    */
@@ -591,7 +591,7 @@ const getTriggerSurveyProblem = ({
  * The single implementation of the editor's live readiness rules (name, trigger setup,
  * executable-subset schema): one safeParse produces both the typed problem list the canvas
  * status indicator counts and the boolean validity the header's Enable gate reads. `isReady`
- * is defined AS "hydrated with an empty problem list", so the two views can never disagree.
+ * also waits for the Webhook payload check, since unknown does not mean missing.
  */
 export const deriveWorkflowValidation = ({
   workflowName,
@@ -656,13 +656,14 @@ export const deriveWorkflowValidation = ({
     return true;
   });
 
+  const awaitingPayload = definition?.trigger?.triggerType === "webhook" && hasExpectedPayload === undefined;
   return {
     problems: dedupedProblems,
     validity: {
       isNameValid,
       isDefinitionExecutable,
       hasBoundTriggerSurvey,
-      isReady: definition !== null && dedupedProblems.length === 0,
+      isReady: definition !== null && !awaitingPayload && dedupedProblems.length === 0,
     },
   };
 };

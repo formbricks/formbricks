@@ -1308,6 +1308,16 @@ describe("HTTP request readiness (ENG-7182)", () => {
       entryNodeId: "t",
     }) as unknown as TWorkflowDefinition;
 
+  test("a Webhook draft waits for the expected payload check without reporting a missing payload", () => {
+    const pending = deriveWorkflowValidation({
+      workflowName: "Order notification",
+      definition: webhookWithHttp({}),
+      hasBoundTriggerSurvey: false,
+    });
+    expect(pending.problems).toEqual([]);
+    expect(pending.validity.isReady).toBe(false);
+  });
+
   test("a Webhook draft needs its expected payload before it can be enabled", () => {
     const draft = {
       workflowName: "Order notification",
