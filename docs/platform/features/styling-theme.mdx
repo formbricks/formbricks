@@ -49,11 +49,11 @@ Choose **Edit** in a kit's menu. The editor has three tabs:
 - **Email**: the kit's [email style](#email-style), with a live preview of an email.
 - **Settings**: the workspaces the kit is available in, and the [lock](#allow-survey-level-styling).
 
-The header shows how many surveys and workflows a save changes. **Save** applies the kit to every survey and Send email step that uses it.
+The header shows how many surveys, Pop-ups and workflows a save changes. **Save** applies the kit to every survey, [Pop-up](/surveys/creatives/pop-up) and Send email step that uses it.
 
 ### Workspace default kit
 
-Every workspace has one Workspace default kit. New surveys and new Send email steps in the workspace start with it, and creatives without a destination survey use it. Changing it doesn't move existing surveys or steps: each keeps the kit it has.
+Every workspace has one Workspace default kit. New surveys, new Pop-ups and new Send email steps in the workspace start with it, and feedback buttons and banners without a destination survey use it. Changing it doesn't move existing surveys, Pop-ups or steps: each keeps the kit it has.
 
 Change it under **Default brand kit** on the workspace's **Appearance** page. Existing surveys keep their current brand kits, so update them one by one if they should switch too. A kit can only be the default of a workspace it is available in.
 
@@ -73,10 +73,10 @@ In the **Settings** tab, **Available in** decides where surveys can pick the kit
 
 ### Delete a kit or remove workspaces
 
-Deleting a kit never leaves a survey without a look, and a workspace that uses a kit can't be removed from its availability:
+Deleting a kit never leaves a survey or a Pop-up without a look, and a workspace that uses a kit can't be removed from its availability:
 
-- **Delete** on a kit nothing uses asks you to confirm. On a kit that surveys or workflows use, that is a Workspace default kit, or that is the Organization default kit, the dialog lists them and first asks which kit they switch to. Pick one and delete: every survey, Send email step and Workspace default kit moves to that kit in one step, and if the deleted kit was the Organization default kit, the kit you picked becomes the Organization default kit. If the kit you picked is available only in selected workspaces, it becomes available in every workspace that moved to it. **Delete** stays disabled until you pick a kit, and when the kit is the only one, create another first.
-- Saving **Selected workspaces** is refused when a workspace you removed has surveys or workflows on the kit or uses it as its default. Nothing is saved, and the **Settings** tab lists what still uses the kit there. Formbricks never moves a survey, or a workflow that uses the kit, to another kit on its own; only steps that don't count as use move, as described below.
+- **Delete** on a kit nothing uses asks you to confirm. On a kit that surveys, Pop-ups or workflows use, that is a Workspace default kit, or that is the Organization default kit, the dialog lists them and first asks which kit they switch to. Pick one and delete: every survey, Pop-up, Send email step and Workspace default kit moves to that kit in one step, so live Pop-ups take on the kit you picked at once, and if the deleted kit was the Organization default kit, the kit you picked becomes the Organization default kit. If the kit you picked is available only in selected workspaces, it becomes available in every workspace that moved to it. **Delete** stays disabled until you pick a kit, and when the kit is the only one, create another first.
+- Saving **Selected workspaces** is refused when a workspace you removed has surveys, Pop-ups or workflows on the kit or uses it as its default. Nothing is saved, and the **Settings** tab lists what still uses the kit there. Formbricks never moves a survey, a Pop-up, or a workflow that uses the kit, to another kit on its own; only steps that don't count as use move, as described below.
 
 A workflow uses a kit when its draft or its live version has a Send email step on the kit. Steps that don't count as use block neither a delete nor a narrowing: those of an archived workflow, of a workflow's older versions, and of a disabled workflow's versions. They move with the kit, to the kit you picked or, without one, to their workspace's default kit, so a restored or re-enabled workflow never names a kit that is gone or no longer available.
 
@@ -323,7 +323,7 @@ not part of a brand kit. With branding off for link surveys, the browser tab of 
 
 ## API and MCP
 
-The [Management API v3](/api-v3-reference/introduction) manages brand kits under `/brand-kits`, and sets the Workspace default kit and the Organization default kit with `defaultBrandKitId` on `PATCH /workspaces/{workspaceId}` and `PATCH /organizations/{organizationId}`. A survey's kit is its `brandKitId`. Brand kits are managed by organization owners and managers, and by API keys with organization access. `DELETE /brand-kits/{brandKitId}` still refuses a kit that surveys, workflows or workspaces use, and answers with what uses it: switch them to another kit first, as the dialog does for you.
+The [Management API v3](/api-v3-reference/introduction) manages brand kits under `/brand-kits`, and sets the Workspace default kit and the Organization default kit with `defaultBrandKitId` on `PATCH /workspaces/{workspaceId}` and `PATCH /organizations/{organizationId}`. A survey's kit is its `brandKitId`, and so is a Pop-up's (`styling.brandKitId`). Brand kits are managed by organization owners and managers, and by API keys with organization access. `DELETE /brand-kits/{brandKitId}` still refuses a kit that surveys, Pop-ups, workflows or workspaces use, and answers with what uses it: switch them to another kit first, as the dialog does for you.
 
 A kit's email style is its `email` object: `logo` (`{ "type": "survey" }`, `{ "type": "custom", "url": … }` or `{ "type": "none" }`), the six colors `brand`, `brandText`, `cardBackground`, `cardText`, `canvasBackground` and `canvasText`, `footer` (HTML), and `font` (`arial`, `helvetica`, `verdana`, `tahoma`, `trebuchet`, `georgia`, `times` or `courier`; `null` is the reader's system font). For the other fields, `null` means **From survey style**. `PATCH` merges the fields you send, and `"email": null` sets them all back to the survey style. A Send email step's kit is its `brandKitId`; see [Send an email](/workflows/send-email#pick-a-brand-kit).
 

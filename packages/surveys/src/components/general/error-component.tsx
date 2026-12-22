@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { cn } from "@/lib/utils";
 import { TResponseErrorCodesEnum } from "@/types/response-error-codes";
 
 interface ErrorComponentProps {
@@ -7,9 +8,11 @@ interface ErrorComponentProps {
     | TResponseErrorCodesEnum.InvalidDeviceError
     | TResponseErrorCodesEnum.ResponseAlreadyCompleted
     | TResponseErrorCodesEnum.ResponseSendingErrorPermanent;
+  /** Drawn in a frame the caller owns (`embedded`): no panel of its own, so it does not show as a box. */
+  readonly embedded?: boolean;
 }
 
-export function ErrorComponent({ errorType }: ErrorComponentProps) {
+export function ErrorComponent({ errorType, embedded = false }: ErrorComponentProps) {
   const { t } = useTranslation();
   const errorData = {
     [TResponseErrorCodesEnum.RecaptchaError]: {
@@ -34,7 +37,10 @@ export function ErrorComponent({ errorType }: ErrorComponentProps) {
 
   return (
     <div
-      className="bg-survey-bg text-heading flex flex-col items-center p-8 text-center"
+      className={cn(
+        "text-heading flex flex-col items-center text-center",
+        embedded ? "py-8" : "bg-survey-bg p-8"
+      )}
       role="alert"
       aria-live="assertive">
       <span className="mb-1.5 text-base leading-6 font-bold">{error.title}</span>

@@ -304,22 +304,15 @@ const createDropOffAccumulator = (
 
       const dropOffPercentageArr = new Array(elements.length).fill(0) as number[];
 
-      // When the welcome card is disabled, the first element's impressions should equal displayCount
-      // because every survey display is an impression of the first element
-      if (!survey.welcomeCard.enabled) {
-        dropOffArr[0] = displayCount - impressionsArr[0];
-
-        dropOffPercentageArr[0] =
-          impressionsArr[0] - displayCount >= 0
-            ? 0
-            : ((displayCount - impressionsArr[0]) / displayCount) * 100 || 0;
-
-        impressionsArr[0] = displayCount;
-      } else {
-        dropOffPercentageArr[0] = impressionsArr[0] > 0 ? (dropOffArr[0] / impressionsArr[0]) * 100 : 0;
+      // Without a welcome card, include displays that left before interacting with the first question.
+      if (!survey.welcomeCard.enabled && elements.length > 0) {
+        const firstQuestionDisplays = displayCount - notShownArr[0];
+        const additionalImpressions = Math.max(0, firstQuestionDisplays - impressionsArr[0]);
+        dropOffArr[0] += additionalImpressions;
+        impressionsArr[0] += additionalImpressions;
       }
 
-      for (let i = 1; i < elements.length; i++) {
+      for (let i = 0; i < elements.length; i++) {
         if (impressionsArr[i] !== 0) {
           dropOffPercentageArr[i] = (dropOffArr[i] / impressionsArr[i]) * 100;
         }

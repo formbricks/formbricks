@@ -27,6 +27,8 @@ import { ZV3CreateCreativeBody, ZV3PatchCreativeBody } from "../schemas";
 vi.mock("server-only", () => ({}));
 vi.mock("@/app/api/v3/lib/auth", async (importOriginal) => ({
   getV3SessionUserId: (await importOriginal<typeof import("@/app/api/v3/lib/auth")>()).getV3SessionUserId,
+  getV3AuthorizationActor: (await importOriginal<typeof import("@/app/api/v3/lib/auth")>())
+    .getV3AuthorizationActor,
   requireV3WorkspaceAccess: vi.fn(),
 }));
 vi.mock("@/modules/custom-css/lib/access", async (importOriginal) => ({
@@ -37,12 +39,13 @@ vi.mock("@/modules/core/rate-limit/helpers", () => ({ applyRateLimit: vi.fn() })
 vi.mock("@/app/api/v3/lib/audit", () => ({ queueV3AuditLog: vi.fn(), skipV3AuditLog: vi.fn() }));
 // The instance's licence (ENG-6602): `full` unless a test says otherwise.
 vi.mock("@/modules/ee/creatives/lib/access", () => ({ getCreativesAccess: vi.fn() }));
-vi.mock("@formbricks/logger", () => ({
-  logger: { withContext: vi.fn(() => ({ error: vi.fn(), warn: vi.fn(), info: vi.fn() })) },
-}));
+const mockLog = vi.hoisted(() => ({ error: vi.fn(), warn: vi.fn(), info: vi.fn() }));
+vi.mock("@formbricks/logger", () => ({ logger: { withContext: vi.fn(() => mockLog) } }));
+/** The logger mock, for tests that check what was logged (a hoisted variable can't be exported). */
+export const getMockLog = () => mockLog;
 
 export const WORKSPACE_ID = "clws1234567890123456789012";
-const OTHER_WORKSPACE_ID = "clwo1234567890123456789012";
+export const OTHER_WORKSPACE_ID = "clwo1234567890123456789012";
 export const ORGANIZATION_ID = "clor1234567890123456789012";
 export const USER_ID = "clus1234567890123456789012";
 export const APP_SURVEY_ID = "clsa1234567890123456789012";
@@ -56,6 +59,9 @@ export const FOREIGN_SURVEY_ID = "clsf1234567890123456789012";
 export const ACTION_CLASS_ID = "clac1234567890123456789012";
 export const OTHER_ACTION_CLASS_ID = "clad1234567890123456789012";
 export const UNKNOWN_ID = "clun1234567890123456789012";
+export const DEFAULT_KIT_ID = "clbk1234567890123456789012";
+export const OTHER_KIT_ID = "clbo1234567890123456789012";
+export const UNAVAILABLE_KIT_ID = "clbu1234567890123456789012";
 
 type TWorkspaceSurvey = TDestinationSurveyFacts & { workspaceId: string };
 
@@ -102,13 +108,35 @@ const toLanguages = (languages: NonNullable<TCreativeWriteData["languages"]>): T
     language: { code: languageId.replace("lang_", "") },
   }));
 
+/** The opened Pop-up as the record's include reads it: its name and the facts of its derived status. */
+const toPopupFacts = (popup: TCreativeRecord): NonNullable<TCreativeRecord["popup"]> => {
+  const survey = popup.surveyId ? SURVEYS.get(popup.surveyId) : undefined;
+  return {
+    id: popup.id,
+    name: popup.name,
+    type: popup.type,
+    status: popup.status,
+    archivedAt: popup.archivedAt,
+    startAt: popup.startAt,
+    endAt: popup.endAt,
+    content: popup.content,
+    surveyId: popup.surveyId,
+    linkUrl: popup.linkUrl,
+    showOn: popup.showOn,
+    survey: survey ? { status: survey.status, archivedAt: survey.archivedAt } : null,
+    _count: { triggers: popup.triggers.length },
+  };
+};
+
 export const withRelations = (record: TCreativeRecord): TCreativeRecord => {
   const survey = record.surveyId ? SURVEYS.get(record.surveyId) : undefined;
+  const popupRow = record.popupId ? store.get(record.popupId) : undefined;
+  const popup = popupRow ? toPopupFacts(popupRow) : null;
   if (survey) {
     const { workspaceId: _workspaceId, ...facts } = survey;
-    return { ...record, survey: facts };
+    return { ...record, survey: facts, popup };
   }
-  return { ...record, survey: null };
+  return { ...record, survey: null, popup };
 };
 
 function readStoredCreative(id: string, workspaceId: string) {
@@ -168,6 +196,7 @@ vi.mock("@/modules/ee/creatives/lib/repository", () => ({
         triggers: input.actionClassIds.map((actionClassId) => ({ actionClassId })),
         languages: toLanguages(input.languages),
         survey: null,
+        popup: null,
       };
       store.set(record.id, record);
       return Promise.resolve(withRelations(record));
@@ -216,6 +245,78 @@ vi.mock("@/modules/ee/creatives/lib/repository", () => ({
     store.delete(id);
     return Promise.resolve();
   }),
+  lockDestinationPopup: vi.fn((_tx: unknown, popupId: string, workspaceId: string) => {
+    const record = store.get(popupId);
+    return Promise.resolve(
+      record?.workspaceId === workspaceId
+        ? { id: record.id, type: record.type, archivedAt: record.archivedAt }
+        : null
+    );
+  }),
+  findWorkspaceDefaultBrandKitId: vi.fn(() => Promise.resolve(DEFAULT_KIT_ID)),
+  lockPopupForDelete: vi.fn((_tx: unknown, id: string, workspaceId: string) =>
+    Promise.resolve(store.get(id)?.workspaceId === workspaceId)
+  ),
+}));
+
+// The Pop-up side of a Destination over the same store; `linked-creatives.integration.test.ts` runs the
+// real queries behind `deleteCreative` against PostgreSQL.
+vi.mock("@/modules/ee/creatives/lib/linked-creatives", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/modules/ee/creatives/lib/linked-creatives")>()),
+  findPopupOpeners: vi.fn((_tx: unknown, { popupId }: { popupId: string }) =>
+    Promise.resolve(
+      [...store.values()]
+        .filter((record) => record.popupId === popupId && record.archivedAt === null)
+        .map(({ id, name }) => ({ id, name }))
+    )
+  ),
+  unlinkArchivedPopupOpeners: vi.fn((_tx: unknown, { popupId }: { popupId: string }) => {
+    const unlinked = [...store.values()].filter(
+      (record) => record.popupId === popupId && record.archivedAt !== null
+    );
+    for (const record of unlinked) store.set(record.id, { ...record, popupId: null });
+    return Promise.resolve(unlinked.map(({ id, name }) => ({ id, name })));
+  }),
+}));
+
+// Kits usable in the workspace: the Workspace default and one more; any other is of another organization.
+vi.mock("@/modules/brand-kits/lib/kit-use", () => ({
+  lockBrandKitsForUse: vi.fn((_tx: unknown, { brandKitIds }: { brandKitIds: string[] }) => {
+    const verdict = (id: string) => {
+      if (id === DEFAULT_KIT_ID || id === OTHER_KIT_ID) return "usable";
+      return id === UNAVAILABLE_KIT_ID ? "not_available" : "not_found";
+    };
+    return Promise.resolve(new Map(brandKitIds.map((id) => [id, verdict(id)])));
+  }),
+}));
+// The authorization half of a kit's use (SpiceDB); `kit-use-check.test.ts` covers it. Usable unless a test says not.
+vi.mock("@/modules/brand-kits/lib/kit-use-check", () => ({ assertBrandKitUsable: vi.fn() }));
+// A Pop-up's uploads as storage holds them: an image of its name's type, unless the test stores other bytes
+// under a name. Reading them back is how a save tells an upload's type from its bytes.
+export const storedFileBytes = new Map<string, Uint8Array>();
+export const PNG_HEAD = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d]);
+const GIF_HEAD = new TextEncoder().encode("GIF89a\u0001\u0000\u0001\u0000\u0080\u0000");
+vi.mock("@/modules/storage/service", () => ({
+  getFileStreamForDownload: vi.fn((fileName: string) => {
+    const bytes = storedFileBytes.get(fileName) ?? (fileName.endsWith(".gif") ? GIF_HEAD : PNG_HEAD);
+    return Promise.resolve({
+      ok: true,
+      data: {
+        body: new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(bytes);
+            controller.close();
+          },
+        }),
+        contentType: "application/octet-stream",
+        contentLength: bytes.length,
+      },
+    });
+  }),
+}));
+vi.mock("@/modules/ee/creatives/lib/popup-uploads", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/modules/ee/creatives/lib/popup-uploads")>()),
+  getInstanceOrigins: () => ["https://app.formbricks.test"],
 }));
 
 // ---- The stored daily counts (ENG-4000), as the flush job leaves them. ----
@@ -313,6 +414,18 @@ export const invalidParamNames = async (response: Response) => {
   const { invalid_params: params } = await readJson(response);
   assert.isDefined(params);
   return params.map(({ name }) => name);
+};
+
+export const firstInvalidParam = async (response: Response) => {
+  const { invalid_params: params } = await readJson(response);
+  assert.isDefined(params);
+  return params[0];
+};
+
+/** Narrows a creative resource to a Pop-up, so a test can read its Sections. */
+export const asPopup = (creative: Awaited<ReturnType<typeof readCreative>>) => {
+  if (creative.type !== "popup") throw new Error(`Expected a Pop-up, got ${creative.type}`);
+  return creative;
 };
 
 /** Creates a creative through the operation and returns its resource, checked against the contract. */

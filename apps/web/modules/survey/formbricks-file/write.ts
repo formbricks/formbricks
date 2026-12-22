@@ -151,6 +151,7 @@ const collectSharedEmbeddedFields = (survey: TSurvey): TFormbricksFileEmbeddedFi
  * A stored name as a file carries it: trimmed, and absent when blank. The editor and APIs store aliases
  * and attribute key names as typed, but a file refuses a blank name, so an export must not carry one.
  */
+// eslint-disable-next-line typescript/prefer-nullish-coalescing -- A blank file name counts as missing.
 const fileName = (name: string | null | undefined): string | null => name?.trim() || null;
 
 /** The aliases the survey's languages have in its workspace, which the survey part cannot carry. */

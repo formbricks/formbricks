@@ -510,7 +510,7 @@ export const replaceEndingCardHeadlineRecall = (survey: TSurvey, language: strin
   const modifiedSurvey = structuredClone(survey);
   modifiedSurvey.endings.forEach((ending) => {
     if (ending.type === "endScreen") {
-      ending.headline = recallToHeadline(ending.headline || {}, modifiedSurvey, false, language);
+      ending.headline = recallToHeadline(ending.headline ?? {}, modifiedSurvey, false, language);
     }
   });
   return modifiedSurvey;
@@ -692,7 +692,7 @@ export const getConditionOperatorOptions = (
     }
     const variables = getComputedFieldOptions(localSurvey);
     const variableType =
-      variables.find((variable) => variable.id === condition.leftOperand.value)?.type || "text";
+      variables.find((variable) => variable.id === condition.leftOperand.value)?.type ?? "text";
     return getLogicRules(t)[`variable.${variableType}`].options;
   } else if (condition.leftOperand.type === "hiddenField" || condition.leftOperand.type === "reserved") {
     // One lookup for both, because ENG-1853 gave them one rule: the operators follow the dataType the
@@ -1178,6 +1178,7 @@ export const getActionTargetOptions = (
       };
     } else {
       return {
+        // eslint-disable-next-line typescript/prefer-nullish-coalescing -- An empty redirect label still needs a title.
         label: ending.label || t("workspace.surveys.edit.redirect_thank_you_card"),
         value: ending.id,
       };
@@ -1408,7 +1409,7 @@ export const findElementUse = (survey: TSurvey, elementId: string): TUse | null 
     } else {
       // It's a TSingleCondition
       return (
-        (condition.rightOperand && isUsedInRightOperand(condition.rightOperand, "element", elementId)) ||
+        isUsedInRightOperand(condition.rightOperand, "element", elementId) ||
         isUsedInLeftOperand(condition.leftOperand, "element", elementId)
       );
     }
@@ -1508,7 +1509,10 @@ export const findBlockUsedInLogic = (survey: TSurvey, blockId: string): number =
       return false;
     }
 
-    return block.id !== blockId && (block.logic?.some(isUsedInLogicRule) || block.logicFallback === blockId);
+    return (
+      block.id !== blockId &&
+      (Boolean(block.logic?.some(isUsedInLogicRule)) || block.logicFallback === blockId)
+    );
   });
 
   if (blockUsageIndex !== -1) {
@@ -1545,7 +1549,7 @@ export const isUsedInQuota = (
   if (elementId) {
     return quota.logic.conditions.some(
       (condition) =>
-        (condition.rightOperand && isUsedInRightOperand(condition.rightOperand, "element", elementId)) ||
+        isUsedInRightOperand(condition.rightOperand, "element", elementId) ||
         isUsedInLeftOperand(condition.leftOperand, "element", elementId)
     );
   }
@@ -1553,8 +1557,7 @@ export const isUsedInQuota = (
   if (hiddenFieldId) {
     return quota.logic.conditions.some(
       (condition) =>
-        (condition.rightOperand &&
-          isUsedInRightOperand(condition.rightOperand, "hiddenField", hiddenFieldId)) ||
+        isUsedInRightOperand(condition.rightOperand, "hiddenField", hiddenFieldId) ||
         isUsedInLeftOperand(condition.leftOperand, "hiddenField", hiddenFieldId)
     );
   }
@@ -1562,7 +1565,7 @@ export const isUsedInQuota = (
   if (variableId) {
     return quota.logic.conditions.some(
       (condition) =>
-        (condition.rightOperand && isUsedInRightOperand(condition.rightOperand, "variable", variableId)) ||
+        isUsedInRightOperand(condition.rightOperand, "variable", variableId) ||
         isUsedInLeftOperand(condition.leftOperand, "variable", variableId)
     );
   }

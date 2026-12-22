@@ -2,6 +2,7 @@ import { apiClientMocks, offlineStorageMocks, resetSurveyMocks } from "./__mocks
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/preact";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { TJsWorkspaceStateSurvey } from "@formbricks/types/js";
+import { SurveyState } from "@/lib/survey-state";
 import { baseSurvey, flowSurvey, makeProgress, markingSurvey, startRule } from "./__fixtures__/survey-flow";
 import { Survey } from "./survey";
 
@@ -52,9 +53,13 @@ describe("Survey offline restore", () => {
 
     expect(apiClientMocks.createResponse).not.toHaveBeenCalled();
     expect(apiClientMocks.createDisplay).not.toHaveBeenCalled();
-    expect(offlineStorageMocks.patchSurveyProgressSnapshot).toHaveBeenCalledWith(baseSurvey.id, {
-      responseId: "response-recovered",
-    });
+    expect(offlineStorageMocks.patchSurveyProgressSnapshot).toHaveBeenCalledWith(
+      baseSurvey.id,
+      expect.any(SurveyState),
+      {
+        responseId: "response-recovered",
+      }
+    );
   });
 
   test("bootstraps create from restored progress when display lookup returns no response", async () => {
@@ -78,9 +83,13 @@ describe("Survey offline restore", () => {
 
     expect(apiClientMocks.updateResponse).not.toHaveBeenCalled();
     expect(apiClientMocks.createDisplay).not.toHaveBeenCalled();
-    expect(offlineStorageMocks.patchSurveyProgressSnapshot).toHaveBeenCalledWith(baseSurvey.id, {
-      responseId: "response-created",
-    });
+    expect(offlineStorageMocks.patchSurveyProgressSnapshot).toHaveBeenCalledWith(
+      baseSurvey.id,
+      expect.any(SurveyState),
+      {
+        responseId: "response-created",
+      }
+    );
   });
 
   test("creates a new display and bootstraps from restored progress when no ids are saved", async () => {
@@ -120,9 +129,13 @@ describe("Survey offline restore", () => {
       );
     });
 
-    expect(offlineStorageMocks.patchSurveyProgressSnapshot).toHaveBeenCalledWith(baseSurvey.id, {
-      displayId: "display-created",
-    });
+    expect(offlineStorageMocks.patchSurveyProgressSnapshot).toHaveBeenCalledWith(
+      baseSurvey.id,
+      expect.any(SurveyState),
+      {
+        displayId: "display-created",
+      }
+    );
   });
 
   test("sends the first ending id when the survey falls off the last block without a jump target", async () => {

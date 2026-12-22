@@ -1,1 +1,4 @@
-export { CreativeEditorPage as default, creativesMetadata as metadata } from "@/modules/ee/creatives/pages";
+export {
+  CreativeEditorPage as default,
+  generateCreativesMetadata as generateMetadata,
+} from "@/modules/ee/creatives/pages";

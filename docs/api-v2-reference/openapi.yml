@@ -9374,6 +9374,7 @@ components:
                               - jpeg
                               - jpg
                               - webp
+                              - gif
                               - ico
                               - pdf
                               - eml

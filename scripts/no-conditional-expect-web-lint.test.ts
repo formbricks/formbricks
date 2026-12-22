@@ -35,7 +35,21 @@ const cases: Record<string, { file: string; severity: "error" | undefined }> = {
     file: "app/api/v3/surveys/no-conditional-expect.test.ts",
     severity: "error",
   },
-  "app/api/v3/surveys, a backlog file (ENG-8249)": {
+  ...Object.fromEntries(
+    [
+      "parse-v3-surveys-list-query",
+      "prepare",
+      "prepare.invalid-stored-survey",
+      "prepare.patch",
+      "reference-validation",
+      "serializers.language-selectors",
+      "targeting.filter-references",
+    ].map((name) => {
+      const file = `app/api/v3/surveys/${name}.test.ts`;
+      return [file, { file, severity: "error" as const }];
+    })
+  ),
+  "app/api/v3/surveys, a backlog file (ENG-8395)": {
     file: "app/api/v3/surveys/schemas.test.ts",
     severity: undefined,
   },
