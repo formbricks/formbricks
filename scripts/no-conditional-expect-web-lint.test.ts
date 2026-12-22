@@ -42,6 +42,11 @@ const cases: Record<string, { file: string; severity: "error" | undefined }> = {
       "prepare.invalid-stored-survey",
       "prepare.patch",
       "reference-validation",
+      "schemas",
+      "schemas.app-surveys",
+      "schemas.block-operations",
+      "schemas.bounds",
+      "schemas.patch",
       "serializers.language-selectors",
       "targeting.filter-references",
     ].map((name) => {
@@ -49,10 +54,6 @@ const cases: Record<string, { file: string; severity: "error" | undefined }> = {
       return [file, { file, severity: "error" as const }];
     })
   ),
-  "app/api/v3/surveys, a backlog file (ENG-8395)": {
-    file: "app/api/v3/surveys/schemas.test.ts",
-    severity: undefined,
-  },
   "app/api/v1": { file: "app/api/v1/management/no-conditional-expect.test.ts", severity: "error" },
   "app/api/v2": { file: "app/api/v2/no-conditional-expect.test.ts", severity: "error" },
   "app/(app)": { file: "app/(app)/workspaces/no-conditional-expect.test.tsx", severity: "error" },
