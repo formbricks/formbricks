@@ -134,37 +134,69 @@ describe("getSurveySummaryDropOff", () => {
     expect(dropOff[1].ttc).toBe(10); // block-level TTC uses max block time per response
   });
 
-  test("drop-off attributed to last seen element when user doesn't reach next question", () => {
-    // Welcome card enabled so first element drop-off is NOT overridden by displayCount
-    const surveyWithWelcome: TSurvey = {
-      ...surveyWithBlocks,
-      welcomeCard: { enabled: true, headline: { default: "Welcome" } } as unknown as TSurvey["welcomeCard"],
-    };
-    const responses: TSummaryResponse[] = [
-      {
-        id: "r1",
-        data: { q1: "a" },
-        updatedAt: new Date(),
-        contact: null,
-        contactAttributes: {},
-        language: "en",
-        ttc: { q1: 10 }, // Only saw q1, never reached q2
-        finished: false,
-      },
-    ];
-    const displayCount = 1;
-    const dropOff = getSurveySummaryDropOff(
-      surveyWithWelcome,
-      getElementsFromBlocks(surveyWithWelcome.blocks),
-      responses,
-      displayCount
-    );
+  const leftAfterFirst: TSummaryResponse = {
+    id: "r1",
+    data: { q1: "a" },
+    updatedAt: new Date(),
+    contact: null,
+    contactAttributes: {},
+    language: "en",
+    ttc: { q1: 10 },
+    finished: false,
+  };
 
-    expect(dropOff[0].impressions).toBe(1); // Saw q1
-    expect(dropOff[0].dropOffCount).toBe(1); // Dropped at q1 (last seen element)
-    expect(dropOff[1].impressions).toBe(0); // Never saw q2
-    expect(dropOff[1].dropOffCount).toBe(0);
-  });
+  test.each([
+    { welcomeEnabled: false, displayCount: 1 },
+    { welcomeEnabled: true, displayCount: 1 },
+    { welcomeEnabled: false, displayCount: 0 },
+  ])(
+    "counts a drop-off after the first question with welcomeEnabled=$welcomeEnabled and displayCount=$displayCount",
+    ({ welcomeEnabled, displayCount }) => {
+      const survey = {
+        ...surveyWithBlocks,
+        welcomeCard: { ...surveyWithBlocks.welcomeCard, enabled: welcomeEnabled },
+      };
+
+      expect(
+        getSurveySummaryDropOff(survey, getElementsFromBlocks(survey.blocks), [leftAfterFirst], displayCount)
+      ).toMatchObject([
+        { elementId: "q1", impressions: 1, dropOffCount: 1, dropOffPercentage: 100 },
+        { elementId: "q2", impressions: 0, dropOffCount: 0, dropOffPercentage: 0 },
+      ]);
+    }
+  );
+
+  test.each([
+    { welcomeEnabled: false, impressions: 4, dropOffCount: 3, dropOffPercentage: 75 },
+    { welcomeEnabled: true, impressions: 2, dropOffCount: 1, dropOffPercentage: 50 },
+  ])(
+    "combines two unstarted displays, a first-question exit and a completion with welcomeEnabled=$welcomeEnabled",
+    ({ welcomeEnabled, impressions, dropOffCount, dropOffPercentage }) => {
+      const survey = {
+        ...surveyWithBlocks,
+        welcomeCard: { ...surveyWithBlocks.welcomeCard, enabled: welcomeEnabled },
+      };
+      const completed: TSummaryResponse = {
+        ...leftAfterFirst,
+        id: "r2",
+        data: { q1: "b", q2: "c" },
+        ttc: { q1: 10, q2: 5 },
+        finished: true,
+      };
+
+      const dropOff = getSurveySummaryDropOff(
+        survey,
+        getElementsFromBlocks(survey.blocks),
+        [leftAfterFirst, completed],
+        4
+      );
+
+      expect(dropOff).toMatchObject([
+        { elementId: "q1", impressions, dropOffCount, dropOffPercentage },
+        { elementId: "q2", impressions: 1, dropOffCount: 0, dropOffPercentage: 0 },
+      ]);
+    }
+  );
 
   test("handles logic jumps — impressions based on actual ttc/data, not logic replay", () => {
     // Survey with 4 questions across 4 blocks, logic on block2 jumps q2->q4 (skipping q3)
