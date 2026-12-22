@@ -26,6 +26,7 @@ import {
 } from "@/modules/ee/dashboard-access/lib/viewer-access-fields";
 import { listMemberAttributeKeys } from "@/modules/ee/member-attributes/lib/api-client";
 import { memberAttributeKeys } from "@/modules/ee/member-attributes/lib/query";
+import { Alert } from "@/modules/ui/components/alert";
 import { Button } from "@/modules/ui/components/button";
 import { Input } from "@/modules/ui/components/input";
 import { Label } from "@/modules/ui/components/label";
@@ -361,10 +362,12 @@ export const DashboardViewerAccessSection = ({
                 </TooltipRenderer>
               )}
               {warning && (
-                <Muted
+                <Alert
                   id={warningId}
-                  aria-live="polite"
-                  className="block w-full wrap-anywhere text-amber-700">
+                  variant="warning"
+                  size="small"
+                  alertRole="status"
+                  className="wrap-anywhere">
                   {warning.suggestion
                     ? t("workspace.settings.feedback_directories.dashboard_viewer_access_embedded_key_case", {
                         suggestion: warning.suggestion,
@@ -372,7 +375,7 @@ export const DashboardViewerAccessSection = ({
                     : t(
                         "workspace.settings.feedback_directories.dashboard_viewer_access_embedded_key_unknown"
                       )}
-                </Muted>
+                </Alert>
               )}
               {repeatedIds.has(condition.id) && (
                 <Muted className="block w-full text-amber-700">
