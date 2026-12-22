@@ -95,6 +95,12 @@ test.describe("Distribution editors", () => {
       await expect(page.getByText("Changes saved")).toBeVisible();
       expect((await stored()).access).toBe("invite_only");
     });
+
+    await test.step("an invite-only Link's page has no link to copy: opened bare, it refuses everyone", async () => {
+      await page.goto(`/workspaces/${workspaceId}/surveys/${surveyId}/distributions/${linkId}`);
+      await expect(page.getByText("Only people with an invite can answer through this link.")).toBeVisible();
+      await expect(page.getByTestId("distribution-link-input")).toHaveCount(0);
+    });
   });
 
   test("a QR code: downloaded as a draft, not open until published, then answered under it", async ({

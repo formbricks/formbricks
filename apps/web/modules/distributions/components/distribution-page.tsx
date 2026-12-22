@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import type { TSegment } from "@formbricks/types/segment";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
+import { Alert, AlertDescription } from "@/modules/ui/components/alert";
 import { Button } from "@/modules/ui/components/button";
 import { IconBar } from "@/modules/ui/components/iconbar";
 import { PageContentWrapper } from "@/modules/ui/components/page-content-wrapper";
@@ -90,7 +91,14 @@ export const DistributionPage = ({
       {distribution.type === "social_post" && (
         <SocialShareButtons link={distribution.link} text={surveyName} />
       )}
-      <DistributionLink link={distribution.link} />
+      {distribution.access === "invite_only" ? (
+        // Opened without an invite, this link refuses everyone, so there is nothing to copy.
+        <Alert variant="info" alertRole="note" className="max-w-3xl">
+          <AlertDescription>{t("workspace.surveys.distributions.invite_only_link_note")}</AlertDescription>
+        </Alert>
+      ) : (
+        <DistributionLink link={distribution.link} />
+      )}
       <DistributionStats surveyId={surveyId} distributionId={distributionId} />
 
       {distribution.type === "link" && (

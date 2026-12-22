@@ -4823,6 +4823,7 @@
         },
         "empty": "沒有可顯示的發送項目。",
         "invite_only": "僅限受邀者",
+        "invite_only_link_note": "只有收到邀請的人才能透過此連結填答。你可以從下方清單分享各自的邀請連結。",
         "invites": {
           "change_expiry": "變更到期日",
           "change_expiry_description": "邀請在所選日期當天結束前都有效。留空即可移除到期日。",

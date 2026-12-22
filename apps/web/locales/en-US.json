@@ -4823,6 +4823,7 @@
         },
         "empty": "No distributions to show.",
         "invite_only": "Invite only",
+        "invite_only_link_note": "Only people with an invite can answer through this link. Share their invite links from the list below.",
         "invites": {
           "change_expiry": "Change expiry",
           "change_expiry_description": "The invite works until the end of this day. Leave it empty to remove the expiry.",

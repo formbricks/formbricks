@@ -4823,6 +4823,7 @@
         },
         "empty": "Inga distributioner att visa.",
         "invite_only": "Endast inbjudna",
+        "invite_only_link_note": "Bara personer som har fått en inbjudan kan svara via den här länken. Dela deras inbjudningslänkar från listan nedan.",
         "invites": {
           "change_expiry": "Ändra utgångsdatum",
           "change_expiry_description": "Inbjudan fungerar till slutet av den här dagen. Lämna fältet tomt om du vill ta bort utgångsdatumet.",

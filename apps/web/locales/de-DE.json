@@ -4823,6 +4823,7 @@
         },
         "empty": "Keine Verteilungen vorhanden.",
         "invite_only": "Nur auf Einladung",
+        "invite_only_link_note": "Nur Personen mit einer Einladung können über diesen Link antworten. Teile ihre persönlichen Einladungslinks aus der Liste unten.",
         "invites": {
           "change_expiry": "Ablaufdatum ändern",
           "change_expiry_description": "Die Einladung ist bis zum Ende dieses Tages gültig. Lass das Feld leer, um das Ablaufdatum zu entfernen.",

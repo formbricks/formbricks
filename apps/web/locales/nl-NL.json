@@ -4823,6 +4823,7 @@
         },
         "empty": "Geen distributies om weer te geven.",
         "invite_only": "Alleen op uitnodiging",
+        "invite_only_link_note": "Alleen mensen met een uitnodiging kunnen via deze link antwoorden. Deel hun persoonlijke uitnodigingslinks vanuit de onderstaande lijst.",
         "invites": {
           "change_expiry": "Vervaldatum wijzigen",
           "change_expiry_description": "De uitnodiging is geldig tot het einde van deze dag. Laat het veld leeg om de vervaldatum te verwijderen.",

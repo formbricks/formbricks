@@ -4823,6 +4823,7 @@
         },
         "empty": "Aucune diffusion à afficher.",
         "invite_only": "Sur invitation uniquement",
+        "invite_only_link_note": "Seules les personnes invitées peuvent répondre via ce lien. Partage leurs liens d’invitation depuis la liste ci-dessous.",
         "invites": {
           "change_expiry": "Modifier la date d’expiration",
           "change_expiry_description": "L’invitation reste valable jusqu’à la fin de cette journée. Laisse le champ vide pour supprimer la date d’expiration.",

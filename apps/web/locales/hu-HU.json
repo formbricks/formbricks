@@ -4823,6 +4823,7 @@
         },
         "empty": "Nincs megjeleníthető terjesztés.",
         "invite_only": "Kizárólag meghívással",
+        "invite_only_link_note": "Ezen a hivatkozáson keresztül kizárólag a meghívóval rendelkező személyek válaszolhatnak. Kérjük, az alábbi listából ossza meg velük a személyre szóló meghívóhivatkozásukat.",
         "invites": {
           "change_expiry": "Lejárat módosítása",
           "change_expiry_description": "A meghívó a megadott nap végéig érvényes. A lejárat megszüntetéséhez kérjük, hagyja üresen a mezőt.",

@@ -4823,6 +4823,7 @@
         },
         "empty": "Não há distribuições para mostrar.",
         "invite_only": "Apenas por convite",
+        "invite_only_link_note": "Só as pessoas com convite podem responder através desta ligação. Partilha as respetivas ligações de convite a partir da lista abaixo.",
         "invites": {
           "change_expiry": "Alterar validade",
           "change_expiry_description": "O convite é válido até ao fim deste dia. Deixa o campo vazio para remover o prazo de validade.",

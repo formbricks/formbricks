@@ -35,7 +35,7 @@ export const EmbedCode = ({ code, className }: Readonly<{ code: string; classNam
 export const EmbedNotLiveNote = () => {
   const { t } = useTranslation();
   return (
-    <Alert variant="info" size="small" alertRole="status">
+    <Alert variant="info" alertRole="status">
       <AlertDescription>{t("workspace.surveys.distributions.editor.embed_not_live")}</AlertDescription>
     </Alert>
   );

@@ -4823,6 +4823,7 @@
         },
         "empty": "暂无分发记录。",
         "invite_only": "仅限受邀者",
+        "invite_only_link_note": "只有受邀者才能通过此链接作答。你可以从下方列表中分享他们各自的邀请链接。",
         "invites": {
           "change_expiry": "更改到期日期",
           "change_expiry_description": "邀请在所选日期当天结束前有效。留空则取消到期限制。",

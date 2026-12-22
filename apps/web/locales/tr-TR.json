@@ -4823,6 +4823,7 @@
         },
         "empty": "Gösterilecek dağıtım yok.",
         "invite_only": "Yalnızca davetle",
+        "invite_only_link_note": "Bu bağlantı üzerinden yalnızca davet edilen kişiler yanıt verebilir. Bu kişilerin davet bağlantılarını aşağıdaki listeden paylaşabilirsin.",
         "invites": {
           "change_expiry": "Son geçerlilik tarihini değiştir",
           "change_expiry_description": "Davet, seçtiğin günün sonuna kadar geçerlidir. Süre sınırını kaldırmak için boş bırak.",

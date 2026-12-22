@@ -150,7 +150,7 @@ export const ProtectionPanel = ({
                   onChange({ recaptcha: { enabled: true, threshold: Math.round(threshold * 10) / 10 } })
                 }
               />
-              <Alert variant="warning" size="small" className="mt-3" alertRole="status">
+              <Alert variant="warning" className="mt-3" alertRole="status">
                 <AlertTitle>{t("workspace.surveys.distributions.editor.spam_protection_note")}</AlertTitle>
               </Alert>
             </div>

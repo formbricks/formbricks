@@ -4823,6 +4823,7 @@
         },
         "empty": "No hay distribuciones que mostrar.",
         "invite_only": "Solo con invitación",
+        "invite_only_link_note": "Solo las personas que tengan una invitación pueden responder a través de este enlace. Comparte sus enlaces de invitación desde la lista de abajo.",
         "invites": {
           "change_expiry": "Cambiar caducidad",
           "change_expiry_description": "La invitación es válida hasta el final de este día. Deja el campo vacío para quitar la fecha de caducidad.",

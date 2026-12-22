@@ -4823,6 +4823,7 @@
         },
         "empty": "Nu există distribuiri de afișat.",
         "invite_only": "Doar pe bază de invitație",
+        "invite_only_link_note": "Doar persoanele care au primit o invitație pot răspunde prin acest link. Distribuie linkurile lor de invitație din lista de mai jos.",
         "invites": {
           "change_expiry": "Schimbă data de expirare",
           "change_expiry_description": "Invitația este valabilă până la sfârșitul zilei selectate. Lasă câmpul gol pentru a elimina data de expirare.",

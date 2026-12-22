@@ -216,8 +216,8 @@ export const LinkEditor = ({
           "aria-invalid": (showIssues && issues.includes("name_missing")) || undefined,
           maxLength: DISTRIBUTION_NAME_MAX,
           disabled: !canSave,
-        }}
-        afterName={<StatusBadge status={distribution.status} />}>
+        }}>
+        <StatusBadge status={distribution.status} />
         {canSave && isDraft && (
           <>
             <AutosaveNote
@@ -250,7 +250,7 @@ export const LinkEditor = ({
         {/* `relative`: absolutely positioned content (sr-only text) stays inside the scroll box. */}
         <div className="relative w-full shrink-0 space-y-4 overflow-y-auto border-r border-slate-200 bg-slate-50 p-5 lg:w-[30rem] xl:w-[34rem]">
           {!canSave && (
-            <Alert variant="info" size="small" alertRole="status">
+            <Alert variant="info" alertRole="status">
               <AlertDescription>
                 {isArchived
                   ? t("workspace.surveys.distributions.editor.archived_read_only")
@@ -259,7 +259,7 @@ export const LinkEditor = ({
             </Alert>
           )}
           {isUndoneBySurveyLink && (
-            <Alert variant="warning" size="small" alertRole="status">
+            <Alert variant="warning" alertRole="status">
               <AlertDescription>
                 {t("workspace.surveys.distributions.editor.survey_link_still_open")}
               </AlertDescription>
