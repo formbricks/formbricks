@@ -148,6 +148,21 @@ export class ResponseQueue {
     }
   }
 
+  /** The page queued after `dbId` on this display. It can go offline before its turn, so it needs the response id. */
+  private getNextQueuedPage(dbId: number): NextReplayPage | undefined {
+    const { responseId } = this.surveyState;
+    const id = this.queue
+      .map((responseUpdate) => this.pendingDbIds.get(responseUpdate))
+      .find((queuedId) => queuedId !== undefined && queuedId > dbId);
+    return id !== undefined && responseId ? { id, responseId } : undefined;
+  }
+
+  /** The page to hand a synced entry's response id to: from the replay, or queued while it was running. */
+  private getNextPage(dbId: number, state: SurveyState, nextPageId?: number): NextReplayPage | undefined {
+    if (nextPageId !== undefined && state.responseId) return { id: nextPageId, responseId: state.responseId };
+    return state === this.surveyState ? this.getNextQueuedPage(dbId) : undefined;
+  }
+
   private async retryProcessedDbIdCleanup() {
     for (const [dbId, nextPage] of Array.from(getProcessedDbIdsPendingRemoval(this.config.surveyId))) {
       const removed = await this.removePendingResponseFromIndexedDB(
@@ -222,7 +237,9 @@ export class ResponseQueue {
       // Remove from IndexedDB on successful send
       const dbId = this.pendingDbIds.get(responseUpdate);
       if (dbId !== undefined) {
-        await this.removePendingResponseFromIndexedDB(dbId, "Failed to remove sent response from IndexedDB");
+        await this.removePendingResponseFromIndexedDB(dbId, "Failed to remove sent response from IndexedDB", {
+          nextPage: this.getNextQueuedPage(dbId),
+        });
       }
 
       this.handleSuccessfulResponse(responseUpdate, result.quotaFullResponse);
@@ -422,10 +439,7 @@ export class ResponseQueue {
         : "Failed to remove stale response from IndexedDB",
       {
         removeTrackedDbIdOnSuccess: false,
-        nextPage:
-          result.ok && nextPageId !== undefined && state.responseId
-            ? { id: nextPageId, responseId: state.responseId }
-            : undefined,
+        nextPage: result.ok ? this.getNextPage(entry.id, state, nextPageId) : undefined,
       }
     );
     processedDbIds.add(entry.id);

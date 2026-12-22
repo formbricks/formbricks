@@ -541,3 +541,50 @@ test("a page of the open survey doesn't split an older attempt without any id", 
     expect.objectContaining({ responseId: "response-1", data: { page: "two" } })
   );
 });
+
+test.each(["send", "sync"])(
+  "a page queued during a slow %s keeps its response after another link replaces the saved progress",
+  async (path) => {
+    const surveyId = `slow-first-${path}`;
+    const config = { appUrl: "http://localhost", workspaceId: "ws1", retryAttempts: 1, persistOffline: true };
+    vi.stubGlobal("navigator", { onLine: path === "send" });
+    const queue = new ResponseQueue(
+      { ...config, surveyId, displayKey: "first" },
+      new SurveyState(surveyId, { singleUseId: "first" })
+    );
+    let finishCreate = () => {};
+    const create = vi
+      .spyOn(ApiClient.prototype, "createResponse")
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finishCreate = () => resolve(ok({ id: "first-response", quotaFull: false }));
+          })
+      )
+      .mockResolvedValue(err({ code: "bad_request", message: "Link already used", status: 409 }));
+    const update = vi
+      .spyOn(ApiClient.prototype, "updateResponse")
+      .mockResolvedValue(ok({ quotaFull: false }));
+
+    queue.add({ data: { page: 1 }, finished: false });
+    await vi.waitFor(async () => expect(await getPendingResponsesStrict(surveyId)).toHaveLength(1));
+    const sync = path === "sync" ? queue.syncPersistedResponses() : undefined;
+    await vi.waitFor(() => expect(create).toHaveBeenCalledOnce());
+    queue.add({ data: { page: 2 }, finished: false });
+    await vi.waitFor(async () => expect(await getPendingResponsesStrict(surveyId)).toHaveLength(2));
+    vi.stubGlobal("navigator", { onLine: false });
+    finishCreate();
+    await sync;
+    await vi.waitFor(async () => expect(await getPendingResponsesStrict(surveyId)).toHaveLength(1));
+
+    // Reopened on another link, which no longer has the first link's saved progress.
+    _syncLocks.clear();
+    const live = new SurveyState(surveyId, { singleUseId: "second" });
+    await new ResponseQueue({ ...config, surveyId, displayKey: "second" }, live).syncPersistedResponses();
+
+    expect(create).toHaveBeenCalledOnce();
+    expect(update).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ responseId: "first-response", data: { page: 2 } })
+    );
+  }
+);
