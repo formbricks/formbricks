@@ -390,7 +390,7 @@
     "created_at": "Gemaakt op",
     "created_by": "Gemaakt door",
     "creatives": "Creatives",
-    "custom_head_scripts_disabled": "Aangepaste scripts worden niet uitgevoerd op deze instantie omdat enquêtes hetzelfde domein gebruiken als de app. Om ze uit te voeren, kan je beheerder PUBLIC_URL instellen op een apart domein voor enquêtes.",
+    "custom_head_scripts_disabled": "Aangepaste scripts worden in deze instantie niet uitgevoerd, omdat enquêtes geen eigen domein hebben dat losstaat van de app. Vraag je beheerder om een apart domein voor enquêtes in te stellen.",
     "custom_overlay": "Aangepast",
     "customer_success": "Klantbeleving",
     "dark_overlay": "Donkere overlay",

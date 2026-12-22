@@ -390,7 +390,7 @@
     "created_at": "Created at",
     "created_by": "Created by",
     "creatives": "Creatives",
-    "custom_head_scripts_disabled": "Custom scripts don't run on this instance because surveys share a domain with the app. To run them, your administrator can set PUBLIC_URL to a separate survey domain.",
+    "custom_head_scripts_disabled": "Custom scripts don't run on this instance because surveys don't have a domain separate from the app's. Ask your administrator to set up a separate survey domain.",
     "custom_overlay": "Custom",
     "customer_success": "Customer experience",
     "dark_overlay": "Dark overlay",

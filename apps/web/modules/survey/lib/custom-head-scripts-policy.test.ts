@@ -90,6 +90,7 @@ describe("custom head scripts policy", () => {
     "https://*.example.com",
     "*.example.com",
     "https://survey?.example.com",
+    `https:${SURVEY_HOST}`,
     `HTTPS://SURVEYS.example.com/`,
   ])("PUBLIC_URL covered by an extra trusted origin is not a separate domain: %s", (origin) => {
     config.extraOrigins = ["https://partner.test", origin];

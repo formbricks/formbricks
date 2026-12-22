@@ -390,7 +390,7 @@
     "created_at": "Criado em",
     "created_by": "Criado por",
     "creatives": "Criativos",
-    "custom_head_scripts_disabled": "Os scripts personalizados não são executados nesta instância porque os inquéritos partilham um domínio com a aplicação. Para permitir a sua execução, o teu administrador pode definir PUBLIC_URL para um domínio separado para os inquéritos.",
+    "custom_head_scripts_disabled": "Os scripts personalizados não são executados nesta instância porque os inquéritos não têm um domínio separado do da aplicação. Pede ao teu administrador que configure um domínio separado para os inquéritos.",
     "custom_overlay": "Personalizado",
     "customer_success": "Experiência do cliente",
     "dark_overlay": "Sobreposição escura",

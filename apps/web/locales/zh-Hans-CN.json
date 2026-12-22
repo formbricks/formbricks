@@ -390,7 +390,7 @@
     "created_at": "创建 于",
     "created_by": "由 创建",
     "creatives": "创意素材",
-    "custom_head_scripts_disabled": "此实例无法运行自定义脚本，因为问卷与应用使用同一个域名。要运行自定义脚本，你的管理员可以将 PUBLIC_URL 设置为独立的问卷域名。",
+    "custom_head_scripts_disabled": "此实例无法运行自定义脚本，因为问卷与应用使用同一域名。请联系管理员，为问卷设置独立域名。",
     "custom_overlay": "自定义",
     "customer_success": "客户体验",
     "dark_overlay": "深色遮罩层",

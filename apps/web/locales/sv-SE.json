@@ -390,7 +390,7 @@
     "created_at": "Skapad",
     "created_by": "Skapad av",
     "creatives": "Kreativ",
-    "custom_head_scripts_disabled": "Anpassade skript körs inte på den här instansen eftersom enkäterna delar domän med appen. För att de ska kunna köras kan din administratör ställa in PUBLIC_URL på en separat domän för enkäter.",
+    "custom_head_scripts_disabled": "Anpassade skript körs inte i den här instansen eftersom enkäterna inte har en separat domän från appen. Be din administratör att konfigurera en separat domän för enkäter.",
     "custom_overlay": "Anpassad",
     "customer_success": "Kundupplevelse",
     "dark_overlay": "Mörkt överlägg",

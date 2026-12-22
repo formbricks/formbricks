@@ -7,7 +7,8 @@ import {
   IS_FORMBRICKS_CLOUD,
 } from "@/lib/constants";
 
-const SCHEME = /^[a-z][a-z\d+.-]*:\/\//i;
+/** A scheme, slashes optional after http(s) because `new URL()` accepts `https:example.com` too. */
+const SCHEME = /^(?:https?:\/*|[a-z][a-z\d+.-]*:\/\/)/i;
 
 /** Whether a hostname pattern, in which `*` and `?` are wildcards, matches the hostname. */
 const matchesHostname = (pattern: string, hostname: string): boolean => {
