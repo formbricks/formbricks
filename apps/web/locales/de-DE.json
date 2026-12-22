@@ -7715,6 +7715,7 @@
       "run_caller": "Aufrufer",
       "run_caller_editor_test": "Editor-Test",
       "run_caller_unknown": "Unbekannt",
+      "run_case_definition_unavailable": "Falldefinition nicht verfügbar",
       "run_case_unknown": "Entfernter Fall",
       "run_condition_matched": "{condition} (erfüllt)",
       "run_condition_not_matched": "{condition} (nicht erfüllt)",

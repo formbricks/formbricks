@@ -7715,6 +7715,7 @@
       "run_caller": "Aanroeper",
       "run_caller_editor_test": "Test in de editor",
       "run_caller_unknown": "Onbekend",
+      "run_case_definition_unavailable": "Dossierdefinitie niet beschikbaar",
       "run_case_unknown": "Verwijderde case",
       "run_condition_matched": "{condition} (voldaan)",
       "run_condition_not_matched": "{condition} (niet voldaan)",

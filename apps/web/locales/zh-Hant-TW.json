@@ -7715,6 +7715,7 @@
       "run_caller": "呼叫者",
       "run_caller_editor_test": "編輯器測試",
       "run_caller_unknown": "未知",
+      "run_case_definition_unavailable": "案例定義無法使用",
       "run_case_unknown": "已移除的條件",
       "run_condition_matched": "{condition}(符合)",
       "run_condition_not_matched": "{condition}(不符合)",

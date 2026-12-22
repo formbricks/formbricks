@@ -7715,6 +7715,7 @@
       "run_caller": "Hívó",
       "run_caller_editor_test": "Szerkesztői teszt",
       "run_caller_unknown": "Ismeretlen",
+      "run_case_definition_unavailable": "Az esetdefiníció nem érhető el",
       "run_case_unknown": "Eltávolított eset",
       "run_condition_matched": "{condition} (teljesült)",
       "run_condition_not_matched": "{condition} (nem teljesült)",
