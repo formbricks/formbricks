@@ -108,8 +108,8 @@ export const WorkflowRunsPage = ({
   });
   const run = runQuery.data;
   const rows = useMemo(
-    () => (run && graph.definition ? toRunDetailRows(run, graph.definition) : null),
-    [run, graph.definition]
+    () => (run && graph.definition ? toRunDetailRows(run, graph.definition, t) : null),
+    [run, graph.definition, t]
   );
 
   const triggerKind = getTestInputKind(builder.definition);

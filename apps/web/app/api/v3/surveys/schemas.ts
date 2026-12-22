@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { zCreativeType } from "@formbricks/api-v3-schemas";
 import { ZCustomCssInput, ZCustomCssScope } from "@formbricks/types/custom-css";
 import { ZSegmentFilters } from "@formbricks/types/segment";
 import { ZShowConditions } from "@formbricks/types/show-conditions";
@@ -1753,7 +1754,7 @@ export const ZV3SurveyCustomCssValidationRequest = z
     workspaceId: z.cuid2(),
     scope: ZCustomCssScope,
     surveyId: z.cuid2().optional(),
-    creativeType: z.enum(["feedbackButton", "banner"]).optional(),
+    creativeType: zCreativeType.optional(),
     data: z.object({ customCss: ZV3SurveyCustomCss }).strict(),
   })
   .strict()

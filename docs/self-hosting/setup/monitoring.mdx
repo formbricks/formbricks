@@ -168,19 +168,29 @@ The `PROMETHEUS_ENABLED` environment variable must be set to `1` to enable metri
 
 The exporter listens on all network interfaces (0.0.0.0) and exposes metrics at the `/metrics` endpoint.
 
-### Scrape with the Prometheus Operator (Helm)
+### Helm
 
-The Helm chart includes a `ServiceMonitor` for the app. `serviceMonitor.enabled` is `true` by default, and the chart
-creates the resource when your cluster has the `monitoring.coreos.com/v1` API. The app doesn't serve metrics until
-you turn the exporter on, so set both:
+By default, the chart leaves the exporter off and creates no Formbricks `ServiceMonitor`. To enable metrics,
+add this setting to your Helm values and upgrade the release.
 
 ```yaml
 deployment:
   env:
     PROMETHEUS_ENABLED: "1"
+```
 
+When the Prometheus Operator API (`monitoring.coreos.com/v1`) is available, the chart also creates a
+`ServiceMonitor` that scrapes `/metrics` on the `metrics` port (9464) every five seconds. Set
+`serviceMonitor.enabled: false` to run the exporter without the monitor.
+If you change `deployment.env.PROMETHEUS_EXPORTER_PORT`, set `deployment.ports.metrics.containerPort` to the same port.
+
+Helm cannot read the flag from `envFrom` or `valueFrom`. If you rely on the chart's monitor, set the flag
+directly as shown above before upgrading.
+
+If your Prometheus selects monitors by label, add that label. You can also change how often it scrapes:
+
+```yaml
 serviceMonitor:
-  enabled: true
   additionalLabels:
     release: kube-prometheus-stack # the label your Prometheus selects on
   endpoints:
@@ -188,10 +198,6 @@ serviceMonitor:
       path: /metrics
       interval: 15s
 ```
-
-The `metrics` port is `9464`. If you change `PROMETHEUS_EXPORTER_PORT`, change
-`deployment.ports.metrics.containerPort` to match. The default interval is 5 seconds. Without the Prometheus
-Operator, set `serviceMonitor.enabled: false` or leave it: the chart skips the resource.
 
 ### Available Metrics
 

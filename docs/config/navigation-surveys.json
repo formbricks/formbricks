@@ -23,6 +23,7 @@
             "surveys/general-features/flow-tab",
             "surveys/general-features/set-value",
             "surveys/general-features/show-if",
+            "surveys/general-features/carry-forward",
             "surveys/general-features/conditional-logic",
             "surveys/general-features/overwrite-styling",
             "surveys/general-features/custom-css",
@@ -153,6 +154,7 @@
         "surveys/creatives/overview",
         "surveys/creatives/feedback-button",
         "surveys/creatives/banner",
+        "surveys/creatives/pop-up",
         "surveys/creatives/when-it-shows",
         "surveys/creatives/measure-performance"
       ]

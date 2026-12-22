@@ -14,6 +14,7 @@ import {
 import { describe, expect, test } from "vitest";
 import * as XLSX from "xlsx";
 import type { TSurvey } from "@formbricks/types/surveys/types";
+import { questionByCode } from "@/modules/survey/excel-export/__fixtures__/apply-sheet";
 import { toEarlierExcelExport } from "@/modules/survey/excel-export/__fixtures__/earlier-export";
 import { editExcelExport, rowOf } from "@/modules/survey/excel-export/__fixtures__/edit-sheet";
 import { createIcuTranslate } from "@/modules/survey/excel-export/__fixtures__/translate";
@@ -194,9 +195,7 @@ describe("streamSurveyImport: an Excel export 6.2 wrote, of a survey the user ma
     await readEvents(await importFile(earlierOf(bytes)));
 
     const [{ survey: applied }] = mocks.exportFormbricksFile.mock.calls[0];
-    const added = (applied as TSurvey).blocks
-      .flatMap((block) => block.elements)
-      .find(({ id }) => id === "new_q");
+    const added = questionByCode(applied as TSurvey, "new_q");
     expect(added).toMatchObject({ type: "openText", headline: { default: "New?", de: "Neu?" } });
   });
 
@@ -214,9 +213,7 @@ describe("streamSurveyImport: an Excel export 6.2 wrote, of a survey the user ma
     await readEvents(await importFile(earlierOf(bytes)));
 
     const [{ survey: applied }] = mocks.exportFormbricksFile.mock.calls[0];
-    const added = (applied as TSurvey).blocks
-      .flatMap((block) => block.elements)
-      .find(({ id }) => id === "new_q");
+    const added = questionByCode(applied as TSurvey, "new_q");
     expect(added).toMatchObject({ type: "openText", headline: { default: "Neu?" } });
   });
 });

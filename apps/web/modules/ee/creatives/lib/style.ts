@@ -1,16 +1,24 @@
-import type { BannerThemeZodType, FeedbackButtonThemeZodType } from "@formbricks/api-v3-schemas";
+import type {
+  BannerThemeZodType,
+  FeedbackButtonThemeZodType,
+  PopupStylingZodType,
+} from "@formbricks/api-v3-schemas";
 import type {
   TCreativeColors,
   TCreativeCustomCss,
   TCreativeElementStyle,
   TCreativeStyle,
+  TPopupStyle,
+  TPopupTextStyle,
 } from "@formbricks/creatives";
-import { getContrastRatio, normalizeHex } from "@formbricks/types/colors";
+import { getContrastRatio, hexToRGBA, normalizeHex } from "@formbricks/types/colors";
 import type { TCustomCssInput, TCustomCssScope } from "@formbricks/types/custom-css";
 import { resolveDarkColors } from "@formbricks/types/dark-palette";
+import { getOverlayBackground, getOverlayPreset } from "@formbricks/types/overlay";
 import type { TBaseStyling, TStylingColor } from "@formbricks/types/styling";
 import { sanitizeThemeStyling } from "@formbricks/types/styling-values";
 import { STYLE_DEFAULTS } from "@/lib/styling/constants";
+import { POPUP_MAX_BORDER_RADIUS } from "./popup-limits";
 
 /**
  * A creative's look (ENG-3998, ENG-3580, ENG-3865): computed here, on the server for the environment
@@ -155,10 +163,16 @@ const getSurveyCardStyle = (
  * background set without a text colour. Dark: the author's dark value where set; otherwise a background
  * or text colour set here keeps its light pair (so its contrast holds), a border keeps its light value,
  * and a colour left to the workspace follows the workspace dark palette.
+ *
+ * `onlyLightValuesPair` (Pop-ups): only a colour set for light alone carries its light pair into dark. A
+ * colour with its own dark value is the author's choice for dark, so a colour left empty beside it follows
+ * the kit's dark palette, as the editor says, and as the survey inside the Pop-up does: one dark Text
+ * colour never turns the dark frame light around a dark survey.
  */
 const applyCustomColors = (
-  base: TCreativeElementStyle,
-  theme: TCreativeStyleSource["styling"]["theme"]
+  base: Pick<TCreativeElementStyle, "light" | "dark">,
+  theme: Pick<TCreativeStyleSource["styling"]["theme"], "backgroundColor" | "textColor" | "borderColor">,
+  onlyLightValuesPair = false
 ): Pick<TCreativeElementStyle, "light" | "dark"> => {
   const { backgroundColor, textColor, borderColor } = theme;
   const lightBackground = backgroundColor?.light ?? base.light.backgroundColor;
@@ -168,7 +182,9 @@ const applyCustomColors = (
     borderColor: borderColor?.light ?? base.light.borderColor,
   };
 
-  const keepsLightPair = backgroundColor !== null || textColor !== null;
+  const carriesPair = (color: typeof backgroundColor): boolean =>
+    color !== null && !(onlyLightValuesPair && color.dark);
+  const keepsLightPair = carriesPair(backgroundColor) || carriesPair(textColor);
   const darkBackground =
     backgroundColor?.dark ?? (keepsLightPair ? light.backgroundColor : base.dark.backgroundColor);
   const derivedDarkText = keepsLightPair ? light.textColor : base.dark.textColor;
@@ -223,7 +239,7 @@ const applyCustomStyles = (
  * survey's CSS, which applies only while the survey's style overrides do). `null` when there is none.
  */
 export const getAppliedCustomCssSource = (
-  theme: FeedbackButtonThemeZodType | BannerThemeZodType
+  theme: FeedbackButtonThemeZodType | BannerThemeZodType | PopupStylingZodType["theme"]
 ): TCustomCssInput | null => {
   if (!theme.customStyles || !theme.customCss) return null;
   const { light, dark } = theme.customCss;
@@ -253,5 +269,109 @@ export const getCreativeStyle = (
     button: source.type === "banner" ? surveyButton : null,
     pageFont: typeof ownPageFont === "boolean" ? ownPageFont : workspace.pageFont === true,
     customCss: theme.customStyles ? customCss : null,
+  };
+};
+
+/** A Pop-up's styling without its kit, which lives in its own column: a stored Pop-up or the editor's form. */
+export type TPopupStyleSource = Omit<PopupStylingZodType, "brandKitId">;
+
+/** Space around a Section's content when neither the Pop-up nor a phone value sets one. */
+export const POPUP_PADDING = { desktop: 24, phone: 16 } as const;
+
+/**
+ * A Pop-up's Headline is a dialog title, not a question: the kit has no token for it, so it is the kit's
+ * question headline scaled up, bold. The Text is the kit's question description.
+ */
+const POPUP_HEADLINE_SCALE = 1.5;
+const POPUP_HEADLINE_WEIGHT = 700;
+
+/** The backdrop: `null` for none, else the survey overlay's colour (a preset, or the custom colour). */
+const getPopupOverlay = ({ overlay, overlayColor, overlayOpacity }: TPopupStyleSource): string | null => {
+  if (overlay === "none") return null;
+  const appearance = { overlay, color: overlayColor, opacity: overlayOpacity };
+  const preset = getOverlayPreset(overlay);
+  return getOverlayBackground(appearance) ?? hexToRGBA(preset.color, preset.opacity / 100) ?? null;
+};
+
+/** One text class of the Pop-up in the kit's colours, or the author's text colour while custom styles apply. */
+const getPopupTextStyle = (
+  kitLight: string,
+  kitDark: string | undefined,
+  frame: TPopupStyle["frame"],
+  overridesKit: boolean,
+  fontSize: number,
+  fontWeight: number
+): TPopupTextStyle =>
+  overridesKit
+    ? { light: frame.light.textColor, dark: frame.dark.textColor, fontSize, fontWeight }
+    : { light: kitLight, dark: kitDark ?? kitLight, fontSize, fontWeight };
+
+/**
+ * Everything `renderPopup` needs to draw a Pop-up (spec 3.3), from the Pop-up's **own** brand kit (ADR
+ * 0109), never from the survey it holds. With custom styles off the frame is the kit's survey card and the
+ * values set here are kept but not applied, as for a banner; with them on each set value wins. The Button
+ * always looks like the kit's survey button. `customCss` is the Pop-up's own CSS as the processor compiled
+ * it, scoped to `.fb-creative-popup`; the width, the backdrop and `closeOnClickOutside` apply either way.
+ */
+export const getPopupStyle = (
+  styling: TPopupStyleSource,
+  kitStyling: TWorkspaceStylingInput | null | undefined,
+  customCss: TCreativeCustomCss | null = null
+): TPopupStyle => {
+  const kit = sanitizeThemeStyling(kitStyling ?? {});
+  const dark = resolveDarkColors(kit);
+  const card = getSurveyCardStyle(kit, dark);
+  const { theme } = styling;
+  const custom = theme.customStyles ? theme : null;
+
+  const colors = custom ? applyCustomColors(card, custom, true) : card;
+  const desktopPadding = custom?.padding.desktop ?? POPUP_PADDING.desktop;
+  const frame: TPopupStyle["frame"] = {
+    light: colors.light,
+    dark: colors.dark,
+    // The kit's roundness has no cap, so it gets the custom radius's: past it, the corner inset would leave
+    // the content no width.
+    borderRadius:
+      custom?.borderRadius ??
+      Math.min(toPx(kit.roundness, toPx(STYLE_DEFAULTS.roundness, 8)), POPUP_MAX_BORDER_RADIUS),
+    padding: {
+      desktop: desktopPadding,
+      phone: custom?.padding.phone ?? custom?.padding.desktop ?? POPUP_PADDING.phone,
+    },
+  };
+  // A colour the author set for the frame recolours both text classes, so they stay readable on it.
+  const overridesKitText = custom !== null && (custom.backgroundColor !== null || custom.textColor !== null);
+
+  const headlineSize = toPx(kit.elementHeadlineFontSize, toPx(STYLE_DEFAULTS.elementHeadlineFontSize, 16));
+  const descriptionLight =
+    lightOf(kit.elementDescriptionColor) ?? lightOf(STYLE_DEFAULTS.elementDescriptionColor) ?? DARK_TEXT;
+
+  return {
+    width: styling.width,
+    overlay: getPopupOverlay(styling),
+    frame,
+    headline: getPopupTextStyle(
+      card.light.textColor,
+      card.dark.textColor,
+      frame,
+      overridesKitText,
+      Math.round(headlineSize * POPUP_HEADLINE_SCALE),
+      POPUP_HEADLINE_WEIGHT
+    ),
+    text: getPopupTextStyle(
+      descriptionLight,
+      toHex(dark.elementDescriptionColor),
+      frame,
+      overridesKitText,
+      toPx(kit.elementDescriptionFontSize, toPx(STYLE_DEFAULTS.elementDescriptionFontSize, 14)),
+      toFontWeight(
+        kit.elementDescriptionFontWeight,
+        toFontWeight(STYLE_DEFAULTS.elementDescriptionFontWeight, 400)
+      )
+    ),
+    button: getSurveyButtonStyle(kit, dark),
+    pageFont: typeof custom?.pageFont === "boolean" ? custom.pageFont : kit.pageFont === true,
+    scrollbarColor: lightOf(kit.brandColor) ?? lightOf(STYLE_DEFAULTS.brandColor),
+    customCss: custom ? customCss : null,
   };
 };

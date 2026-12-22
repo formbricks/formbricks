@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import {
   type TWorkflowCondition,
   type TWorkflowDefinition,
@@ -12,6 +13,8 @@ import {
   isConditionStepNode,
 } from "@formbricks/workflows";
 import { formatStepDuration } from "@/modules/ee/workflows/lib/run-display";
+import { withStepVariables } from "./definition-to-flow";
+import type { TVariableLabels } from "./variable-name";
 
 /**
  * Run detail as rows (ENG-7182, mock screens 7–9): the trigger first, then each step the run walked,
@@ -20,8 +23,8 @@ import { formatStepDuration } from "@/modules/ee/workflows/lib/run-display";
  * request reads) lives here.
  *
  * The definition supplies what the run does not record: step labels, condition texts, case names
- * and the branch a step not taken sits on. It is the workflow's current one, so a run of an older version
- * may name a condition that is gone; that condition keeps its result without a text.
+ * and the branch a step not taken sits on. When only the current draft is available, a condition
+ * may be gone. It keeps its result without a text.
  */
 
 /**
@@ -66,6 +69,7 @@ export interface TRunDetailConditionResult {
   matched: boolean;
   /** The condition as the definition has it, or null when it is no longer there. */
   condition: TWorkflowCondition | null;
+  variableLabels: TVariableLabels;
 }
 
 export interface TRunDetailIfElseRow extends TRunDetailStepRowBase {
@@ -259,10 +263,16 @@ const findConditionsOf = (
 const withConditionTexts = (
   results: ReadonlyArray<{ id: string; matched: boolean }>,
   definition: TWorkflowDefinition | null,
-  stepId: string
+  stepId: string,
+  variableLabels: TVariableLabels
 ): TRunDetailConditionResult[] => {
   const conditions = findConditionsOf(definition, stepId);
-  return results.map(({ id, matched }) => ({ id, matched, condition: conditions.get(id) ?? null }));
+  return results.map(({ id, matched }) => ({
+    id,
+    matched,
+    condition: conditions.get(id) ?? null,
+    variableLabels,
+  }));
 };
 
 /**
@@ -280,7 +290,8 @@ const toStepRow = (
   step: TWorkflowRunStep,
   position: number,
   run: TWorkflowRunResource,
-  definition: TWorkflowDefinition | null
+  definition: TWorkflowDefinition | null,
+  variableLabels: TVariableLabels
 ): TRunDetailStepRow => {
   const base: TRunDetailStepRowBase = {
     position,
@@ -307,14 +318,14 @@ const toStepRow = (
         ...base,
         kind: "if_else",
         branch: detail.branch,
-        conditions: withConditionTexts(detail.conditions, definition, step.stepId),
+        conditions: withConditionTexts(detail.conditions, definition, step.stepId, variableLabels),
       };
     case "filter":
       return {
         ...base,
         kind: "filter",
         passed: detail.passed,
-        conditions: withConditionTexts(detail.conditions, definition, step.stepId),
+        conditions: withConditionTexts(detail.conditions, definition, step.stepId, variableLabels),
       };
     case "switch": {
       const node = findSwitchOf(definition, step.stepId);
@@ -384,7 +395,8 @@ export const getRunContentDeletedDays = (run: TWorkflowRunResource): number | nu
 
 export const toRunDetailRows = (
   run: TWorkflowRunResource,
-  definition: TWorkflowDefinition | null
+  definition: TWorkflowDefinition | null,
+  t: TFunction
 ): TRunDetailRow[] => {
   const contentDeleted = Boolean(run.contentDeletedAt);
   const trigger: TRunDetailTriggerRow = {
@@ -406,5 +418,6 @@ export const toRunDetailRows = (
   if (run.status === "skipped") return [];
   // A run whose details were deleted shows the notice instead of its steps.
   if (contentDeleted) return [trigger];
-  return [trigger, ...run.steps.map((step, index) => toStepRow(step, index + 2, run, definition))];
+  const labels = definition ? withStepVariables(definition, t).labels : new Map<string, string>();
+  return [trigger, ...run.steps.map((step, index) => toStepRow(step, index + 2, run, definition, labels))];
 };

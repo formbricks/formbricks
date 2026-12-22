@@ -78,7 +78,7 @@ export const placeNewBlock = (kind: TLayoutBlockKind, existing: TWidgetLayout[])
 /**
  * The image types an image block takes: those the storage upload allowlist accepts and browsers draw in an
  * `<img>`. SVG stays out, as for survey media: storage serves it from the app's origin unsanitized, an XSS
- * vector (`IMAGE_FILE_EXTENSIONS`); GIF is not uploadable at all.
+ * vector (`IMAGE_FILE_EXTENSIONS`). GIF is uploadable (Pop-up images) but not offered for image blocks.
  */
 export const DASHBOARD_IMAGE_EXTENSIONS = [
   "png",
