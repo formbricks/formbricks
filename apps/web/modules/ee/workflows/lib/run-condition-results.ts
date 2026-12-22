@@ -8,9 +8,9 @@ export const describeRunConditions = (
   t: TFunction,
   choiceLabels: TChoiceLabels
 ) =>
-  conditions.map(({ id, matched, condition }, index) => {
+  conditions.map(({ id, matched, condition, variableLabels }, index) => {
     const text =
-      (condition ? describeWorkflowCondition(condition, t, undefined, choiceLabels) : null) ??
+      (condition ? describeWorkflowCondition(condition, t, variableLabels, choiceLabels) : null) ??
       t("workspace.workflows.run_condition_unknown", { number: index + 1 });
     return {
       id,
