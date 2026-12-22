@@ -210,7 +210,7 @@ test(
     appendFileSync(
       envFile,
       "SMTP_PASSWORD='old\\'s\nfixture'\n" +
-        "NOTES='first\nSMTP_HOST=literal\nlast'\n" +
+        "NOTES[0]='first\nSMTP_HOST=literal\nINNER=\"text\nlast'\n" +
         "SMTP_REJECT_UNAUTHORIZED_TLS=0\n"
     );
 
@@ -218,7 +218,7 @@ test(
     for (const service of ["formbricks", "formbricks-migrate"]) {
       const env = getRenderedServiceEnvironment(config, service);
       expect(env).not.toHaveProperty("SMTP_PASSWORD");
-      expect(env.NOTES).toBe("first\nSMTP_HOST=literal\nlast");
+      expect(env["NOTES[0]"]).toBe('first\nSMTP_HOST=literal\nINNER="text\nlast');
       expect(env.SMTP_HOST).toBe("relay.example.test");
       expect(env.SMTP_REJECT_UNAUTHORIZED_TLS).toBe("0");
     }

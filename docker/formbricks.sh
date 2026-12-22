@@ -1014,7 +1014,7 @@ write_smtp_setting() {
       value = $0
       if (quote == "") {
         remove = $0 ~ "^[[:space:]]*(export[[:space:]]+)?" key "[[:space:]]*[=:]"
-        if (match(value, /^[[:space:]]*(export[[:space:]]+)?[[:alnum:]_.-]+[[:space:]]*[=:][[:space:]]*["\047]/)) {
+        if (match(value, /^[[:space:]]*(export[[:space:]]+)?[][[:alnum:]_.-]+[[:space:]]*[=:][[:space:]]*["\047]/)) {
           quote = substr(value, RLENGTH, 1)
           value = substr(value, RLENGTH + 1)
         }
