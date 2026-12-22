@@ -2,6 +2,7 @@ import { OWN_PRIVATE_SEGMENT, draftSurveyWithOwnPrivateSegment } from "./__mocks
 import { prisma } from "@/lib/__mocks__/database";
 import { mockedPrisma } from "@/lib/__mocks__/mocked-prisma";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import type { Survey } from "@formbricks/database/prisma";
 import { TActionClass } from "@formbricks/types/action-classes";
 import { InvalidInputError } from "@formbricks/types/errors";
 import { TSurveyBlock } from "@formbricks/types/surveys/blocks";

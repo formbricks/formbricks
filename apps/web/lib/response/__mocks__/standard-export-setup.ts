@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/__mocks__/database";
 import { mockedPrisma } from "@/lib/__mocks__/mocked-prisma";
 import { beforeEach, vi } from "vitest";
+import type { Prisma } from "@formbricks/database/prisma";
 import { embeddedFieldsFromLegacyInput } from "@formbricks/types/embedded-data-mapping";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { TSurvey } from "@formbricks/types/surveys/types";
