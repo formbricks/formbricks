@@ -1,0 +1,4 @@
+/* License page: plain-weight links in the "What features are free?" table */
+.license-feature-table table a {
+  font-weight: 400;
+}
