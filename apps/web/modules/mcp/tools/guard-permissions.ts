@@ -32,6 +32,11 @@ import {
   isMcpPermissionRequirement,
 } from "../permissions";
 
+const isApiKeyAuth = (authInfo: AuthInfo | undefined): boolean => {
+  const authentication = getMcpAuthentication(authInfo);
+  return authentication !== null && "apiKeyId" in authentication;
+};
+
 /**
  * The scopes the requirements map to, in declaration order and each once — Surveys and Survey styling
  * both need `surveys:read`. The token's scopes cap the grant: they are checked first, then the grant.
@@ -93,8 +98,7 @@ async function guardScopes(
     );
   }
 
-  const authentication = getMcpAuthentication(authInfo);
-  if (authentication && "apiKeyId" in authentication) {
+  if (isApiKeyAuth(authInfo)) {
     const scopes = toScopes(missing).join(", ");
     return await responseToMcpToolResult(
       problemForbidden(
@@ -213,8 +217,7 @@ const guardGrant = async (
   authInfo: AuthInfo | undefined,
   requestId: string
 ): Promise<CallToolResult | null> => {
-  const authentication = getMcpAuthentication(authInfo);
-  if (authentication && "apiKeyId" in authentication) return null;
+  if (isApiKeyAuth(authInfo)) return null;
 
   const grant = (authInfo as TMcpAuthInfo | undefined)?.extra?.grant;
   const missing = grant
@@ -370,11 +373,8 @@ export function registerMcpTool<
     const { result, reach } = await runRecordingMcpReach(() =>
       (handler as (input: unknown, ctx: unknown) => Promise<CallToolResult>)(input, ctx)
     );
-    if (apiKeyAccess && result.isError) {
-      const authentication = getMcpAuthentication(authInfo);
-      if (authentication && "apiKeyId" in authentication) {
-        return withApiKeyAccessHint(result, apiKeyAccess);
-      }
+    if (apiKeyAccess && result.isError && isApiKeyAuth(authInfo)) {
+      return withApiKeyAccessHint(result, apiKeyAccess);
     }
     // ADR-0042: what the grant doesn't reach doesn't exist. The guard's "Not permitted" above is about
     // levels, not reach, and stays.
