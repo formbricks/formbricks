@@ -1,9 +1,28 @@
-import { describe, expect, test } from "vitest";
+import DOMPurify from "isomorphic-dompurify";
+import { describe, expect, test, vi } from "vitest";
 // Kept out of `utils.test.ts`, which mocks isomorphic-dompurify away — these cases need
 // the real sanitizer to prove what survives it.
 import { sanitizeSurveyHtml, stripInlineStyles } from "./utils";
 
 describe("sanitizeSurveyHtml", () => {
+  test("leaves a hook another caller added in place", () => {
+    const otherHook = vi.fn();
+    // Added once while sanitizeSurveyHtml runs, so it is the last hook when that call cleans up its own.
+    const addOtherHook = vi.fn().mockImplementationOnce(() => {
+      DOMPurify.addHook("afterSanitizeAttributes", otherHook);
+    });
+    DOMPurify.addHook("beforeSanitizeElements", addOtherHook);
+    try {
+      sanitizeSurveyHtml("<p>x</p>");
+      DOMPurify.removeHook("beforeSanitizeElements", addOtherHook);
+      otherHook.mockClear();
+      DOMPurify.sanitize("<p>x</p>");
+      expect(otherHook).toHaveBeenCalled();
+    } finally {
+      DOMPurify.removeAllHooks();
+    }
+  });
+
   test("opens a link pasted as plain text in a new tab", () => {
     const sanitized = sanitizeSurveyHtml('<p>Read the <a href="https://example.com">policy</a></p>');
 
