@@ -5,6 +5,8 @@ import { forwardRef } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
 import { TruncationTooltip } from "@/modules/ui/components/info-tooltip";
+import { isElementCutOff } from "@/modules/ui/components/info-tooltip/lib/truncation";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { getChipRemoval } from "../lib/chip-removal";
 
 type TFilterChipProps = {
@@ -20,8 +22,7 @@ type TFilterChipProps = {
    */
   readonly size?: "sm" | "md";
   /**
-   * Set for everyone and not edited here: the chip shows a lock, says why on hover, and its body opens
-   * nothing. `onRemove` may still be given, to whoever may take it off.
+   * A locked chip explains why on focus and hover. Only someone allowed to unlock it gets `onRemove`.
    */
   readonly lockedHint?: string;
   /**
@@ -71,11 +72,12 @@ const LockedChipBody = ({
   const { t } = useTranslation();
   const LockGlyph = forYou ? UserLockIcon : LockIcon;
   return (
-    <span
-      title={hint}
-      className={cn(
-        "flex h-full min-w-0 items-center gap-1.5 py-0.5",
-        hasRemove ? "pr-1" : "pr-2",
+    <TooltipRenderer
+      tooltipContent={hint}
+      focusableTrigger
+      triggerClass={cn(
+        "flex h-full min-w-0 items-center gap-1.5 py-0.5 focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-hidden",
+        hasRemove ? "rounded-l-md pr-1" : "rounded-md pr-2",
         size === "sm" ? "pl-2" : "pl-3"
       )}>
       <LockGlyph className="size-3.5 shrink-0 text-slate-500" aria-hidden="true" />
@@ -88,7 +90,7 @@ const LockedChipBody = ({
           ? t("common.table_toolbar.locked_for_you_filter", { filter: accessibleName })
           : t("common.table_toolbar.locked_filter", { filter: accessibleName })}
       </span>
-    </span>
+    </TooltipRenderer>
   );
 };
 
@@ -124,10 +126,13 @@ export const FilterChip = forwardRef<HTMLButtonElement, TFilterChipProps>(
       <>
         <span className="shrink-0 whitespace-nowrap">{label}</span>
         {value && (
-          // A long value list (a viewer's eight countries) is cut off; the whole list shows on hover, in
-          // the info tooltip, only while it is. `title=""` keeps the chip's own native title from showing
-          // a second tooltip over it.
-          <span title="" className="flex min-w-0">
+          // Give a clipped value's tooltip priority over the lock hint or the editable chip's title.
+          <span
+            title={lockedHint ? undefined : ""}
+            className="flex min-w-0"
+            onPointerMove={(event) => {
+              if (lockedHint && isElementCutOff(event.currentTarget)) event.stopPropagation();
+            }}>
             <TruncationTooltip className="max-w-56 truncate rounded bg-slate-100 px-1.5 py-0.5 font-semibold text-slate-800">
               {value}
             </TruncationTooltip>
