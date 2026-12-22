@@ -1,5 +1,9 @@
+import "bcryptjs";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { type EvaluatedModules, TestRunner, vi } from "vitest";
+
+// `bcryptjs` is imported for its side effect: it keeps the `setImmediate` it finds when it loads. Loaded first by
+// a test with fake timers, it would hold the fake one, and every later hash in the worker would hang.
 
 type Properties = Record<string, PropertyDescriptor>;
 
