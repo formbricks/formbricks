@@ -4,6 +4,7 @@ import {
   SENTRY_CLIENT_RUNTIME_CONFIG_KEY,
   type TSentryClientRuntimeConfig,
 } from "@/lib/sentry/client-runtime-config";
+import { startCspViolationReporting, stripPageUrls } from "@/lib/sentry/report-csp-violations";
 
 let hasInitialized = false;
 
@@ -90,9 +91,11 @@ const initSentry = (config: TSentryClientRuntimeConfig) => {
         return null;
       }
 
-      return event;
+      return stripPageUrls(event);
     },
   });
+
+  startCspViolationReporting();
 
   scheduleReplay();
 };
