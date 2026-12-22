@@ -4897,6 +4897,8 @@
         "type_social_post": "社交媒体帖子",
         "type_website_embed": "嵌入网站"
       },
+      "distributions_not_copied": "复制时仅包含问卷链接，未包含原问卷的其他分发方式。",
+      "distributions_not_copied_preview": "此问卷除了问卷链接外，还有其他分发方式。副本会获得一个设置相同的新问卷链接，但不会包含其他分发方式。",
       "edit": {
         "activate_translations": "激活翻译",
         "add": "加",

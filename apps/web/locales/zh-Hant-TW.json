@@ -4897,6 +4897,8 @@
         "type_social_post": "社群貼文",
         "type_website_embed": "嵌入網站"
       },
+      "distributions_not_copied": "複製時僅包含問卷連結，未複製原問卷的其他發送管道。",
+      "distributions_not_copied_preview": "這份問卷除了問卷連結，還有其他發送管道。複本會取得設定相同的新問卷連結，但不會包含其他發送管道。",
       "edit": {
         "activate_translations": "啟用翻譯",
         "add": "加",

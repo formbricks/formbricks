@@ -4707,6 +4707,8 @@ checksums:
     workspace/surveys/distributions/type_qr_code: 48cb2a8c07a3d1647f766f93bb9e9382
     workspace/surveys/distributions/type_social_post: 26ef73d87b5bec3d2310209351acb2a5
     workspace/surveys/distributions/type_website_embed: 128338cf9bb8c68b3fff8c9ddafdff12
+    workspace/surveys/distributions_not_copied: f76c88b5ee0a053100577436c96a5cb0
+    workspace/surveys/distributions_not_copied_preview: 462687f5012613239296716e5cc49d62
     workspace/surveys/edit/activate_translations: af127c1bed2b47e2012e3a23e489ecb8
     workspace/surveys/edit/add: 87c4a663507f2bcbbf79934af8164e13
     workspace/surveys/edit/add_a_delay_or_auto_close_the_survey: b5fa358bf3ff324014060eb0baf6dd2f

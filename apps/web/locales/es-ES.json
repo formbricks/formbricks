@@ -4897,6 +4897,8 @@
         "type_social_post": "Publicación en redes sociales",
         "type_website_embed": "Inserción en sitio web"
       },
+      "distributions_not_copied": "Se ha copiado solo con su enlace de encuesta. No se han copiado los demás métodos de distribución de la encuesta original.",
+      "distributions_not_copied_preview": "Esta encuesta tiene otros métodos de distribución además de su enlace de encuesta. Las copias reciben un nuevo enlace de encuesta con la misma configuración, pero ninguno de los demás métodos de distribución.",
       "edit": {
         "activate_translations": "Activar traducciones",
         "add": "Sumar",

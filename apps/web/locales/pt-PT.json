@@ -4897,6 +4897,8 @@
         "type_social_post": "Publicação nas redes sociais",
         "type_website_embed": "Incorporação num site"
       },
+      "distributions_not_copied": "Copiado apenas com a sua ligação do inquérito. As outras distribuições do inquérito original não foram copiadas.",
+      "distributions_not_copied_preview": "Este inquérito tem outras distribuições além da ligação do inquérito. As cópias recebem uma nova ligação do inquérito com as mesmas definições, mas nenhuma das outras distribuições.",
       "edit": {
         "activate_translations": "Ativar traduções",
         "add": "Adicionar",

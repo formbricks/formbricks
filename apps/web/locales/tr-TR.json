@@ -4897,6 +4897,8 @@
         "type_social_post": "Sosyal medya gönderisi",
         "type_website_embed": "Web sitesine yerleştirme"
       },
+      "distributions_not_copied": "Yalnızca Anket bağlantısıyla kopyalandı. Orijinal anketin diğer dağıtımları kopyalanmadı.",
+      "distributions_not_copied_preview": "Bu anketin Anket bağlantısı dışında başka dağıtımları da var. Kopyalar için aynı ayarlara sahip yeni bir Anket bağlantısı oluşturulur; diğer dağıtımlar kopyalanmaz.",
       "edit": {
         "activate_translations": "Çevirileri etkinleştir",
         "add": "Ekle",

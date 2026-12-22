@@ -4897,6 +4897,8 @@
         "type_social_post": "Publicação em rede social",
         "type_website_embed": "Incorporação em site"
       },
+      "distributions_not_copied": "Copiada apenas com o link da pesquisa. As outras distribuições da pesquisa original não foram copiadas.",
+      "distributions_not_copied_preview": "Esta pesquisa tem outras distribuições além do link da pesquisa. As cópias recebem um novo link da pesquisa com as mesmas configurações, mas nenhuma das outras distribuições.",
       "edit": {
         "activate_translations": "Ativar traduções",
         "add": "Adicionar",

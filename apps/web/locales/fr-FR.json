@@ -4897,6 +4897,8 @@
         "type_social_post": "Publication sur les réseaux sociaux",
         "type_website_embed": "Intégration sur un site web"
       },
+      "distributions_not_copied": "Copié avec son lien de sondage uniquement. Les autres modes de diffusion du sondage d’origine n’ont pas été copiés.",
+      "distributions_not_copied_preview": "Ce sondage utilise d’autres modes de diffusion en plus de son lien de sondage. Les copies reçoivent un nouveau lien de sondage avec les mêmes paramètres, mais aucun des autres modes de diffusion.",
       "edit": {
         "activate_translations": "Activer les traductions",
         "add": "Ajouter",

@@ -4897,6 +4897,8 @@
         "type_social_post": "Bericht op sociale media",
         "type_website_embed": "Insluiten op website"
       },
+      "distributions_not_copied": "Alleen met de enquêtelink gekopieerd. De andere distributies van de oorspronkelijke enquête zijn niet gekopieerd.",
+      "distributions_not_copied_preview": "Deze enquête heeft naast de enquêtelink nog andere distributies. Kopieën krijgen een nieuwe enquêtelink met dezelfde instellingen, maar geen van de andere distributies.",
       "edit": {
         "activate_translations": "Vertalingen activeren",
         "add": "Optellen",

@@ -4897,6 +4897,8 @@
         "type_social_post": "Social-Media-Beitrag",
         "type_website_embed": "Einbettung auf einer Website"
       },
+      "distributions_not_copied": "Nur mit dem zugehörigen Umfragelink kopiert. Die anderen Verteilungskanäle der ursprünglichen Umfrage wurden nicht kopiert.",
+      "distributions_not_copied_preview": "Diese Umfrage hat neben dem Umfragelink noch weitere Verteilungskanäle. Kopien erhalten einen neuen Umfragelink mit denselben Einstellungen, aber keine der anderen Verteilungskanäle.",
       "edit": {
         "activate_translations": "Übersetzungen aktivieren",
         "add": "Addieren",

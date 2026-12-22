@@ -4897,6 +4897,8 @@
         "type_social_post": "SNS投稿",
         "type_website_embed": "ウェブサイトへの埋め込み"
       },
+      "distributions_not_copied": "アンケートリンクのみを含めてコピーしました。元のアンケートのその他の配信方法はコピーされませんでした。",
+      "distributions_not_copied_preview": "このアンケートには、アンケートリンク以外の配信方法もあります。コピーには同じ設定の新しいアンケートリンクが作成されますが、その他の配信方法は引き継がれません。",
       "edit": {
         "activate_translations": "翻訳を有効化",
         "add": "加算",

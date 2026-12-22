@@ -4897,6 +4897,8 @@
         "type_social_post": "Közösségimédia-bejegyzés",
         "type_website_embed": "Beágyazás webhelybe"
       },
+      "distributions_not_copied": "A másolás kizárólag a kérdőív hivatkozásával együtt történt meg. Az eredeti kérdőív egyéb terjesztési módjai nem kerültek másolásra.",
+      "distributions_not_copied_preview": "Ez a kérdőív a kérdőív hivatkozásán kívül további terjesztési módokkal is rendelkezik. A másolatok új kérdőívhivatkozást kapnak az eredetivel megegyező beállításokkal, az egyéb terjesztési módok azonban nem kerülnek másolásra.",
       "edit": {
         "activate_translations": "Fordítások aktiválása",
         "add": "Hozzáadás",

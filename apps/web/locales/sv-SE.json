@@ -4897,6 +4897,8 @@
         "type_social_post": "Inlägg i sociala medier",
         "type_website_embed": "Inbäddning på webbplats"
       },
+      "distributions_not_copied": "Kopierad med enbart sin enkätlänk. Den ursprungliga enkätens övriga distributioner kopierades inte.",
+      "distributions_not_copied_preview": "Den här enkäten har fler distributioner än enkätlänken. Kopior får en ny enkätlänk med samma inställningar, men inga av de övriga distributionerna.",
       "edit": {
         "activate_translations": "Aktivera översättningar",
         "add": "Lägg till",

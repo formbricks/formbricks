@@ -4897,6 +4897,8 @@
         "type_social_post": "Postare pe rețelele sociale",
         "type_website_embed": "Încorporare pe site"
       },
+      "distributions_not_copied": "Copiat doar cu linkul către sondaj. Celelalte modalități de distribuire ale sondajului original nu au fost copiate.",
+      "distributions_not_copied_preview": "Acest sondaj are și alte modalități de distribuire în afară de linkul către sondaj. Copiile primesc un nou link către sondaj, cu aceleași setări, dar niciuna dintre celelalte modalități de distribuire.",
       "edit": {
         "activate_translations": "Activează traducerile",
         "add": "Adună",
