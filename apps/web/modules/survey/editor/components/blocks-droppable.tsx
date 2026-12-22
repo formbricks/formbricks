@@ -2,6 +2,7 @@ import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable"
 import { useAutoAnimate } from "@formkit/auto-animate/react";
 import { type Dispatch, type SetStateAction, useMemo } from "react";
 import { TI18nString } from "@formbricks/types/i18n";
+import type { TSurveyQuota } from "@formbricks/types/quota";
 import { TSurveyElement } from "@formbricks/types/surveys/elements";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { TUserLocale } from "@formbricks/types/user";
@@ -13,6 +14,8 @@ interface BlocksDroppableProps {
   persistedSurvey: TSurvey;
   /** Responses the survey already has: a saved date question's order locks once there are any. */
   responseCount: number;
+  /** The survey's quotas: a form field one of them tests cannot be deleted. */
+  quotas: TSurveyQuota[];
   setLocalSurvey: Dispatch<SetStateAction<TSurvey>>;
   workspace: TWorkspaceWithoutCustomCss;
   moveElement: (elementIdx: number, up: boolean) => void;
@@ -54,6 +57,7 @@ export const BlocksDroppable = ({
   localSurvey,
   persistedSurvey,
   responseCount,
+  quotas,
   setLocalSurvey,
   moveElement,
   workspace,
@@ -97,6 +101,7 @@ export const BlocksDroppable = ({
               localSurvey={localSurvey}
               persistedSurvey={persistedSurvey}
               responseCount={responseCount}
+              quotas={quotas}
               setLocalSurvey={setLocalSurvey}
               workspace={workspace}
               block={block}

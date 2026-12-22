@@ -4,7 +4,7 @@ import { Result, err, ok } from "@formbricks/types/error-handlers";
 import { TI18nString } from "@formbricks/types/i18n";
 import { TSurveyBlock } from "@formbricks/types/surveys/blocks";
 import { collectDeclaredFieldNames } from "@formbricks/types/surveys/declared-field-guard";
-import { TSurveyElement } from "@formbricks/types/surveys/elements";
+import { TSurveyElement, TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { fillMissingCodes } from "@formbricks/types/surveys/fill-missing-codes";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { createI18nString } from "@/lib/i18n/utils";
@@ -24,9 +24,10 @@ export const withFilledCodes = (survey: TSurvey): TSurvey => ({
 });
 
 /** A copy of an element with its question code dropped, so the next fill gives the copy its own. */
-const withoutQuestionCode = (element: TSurveyElement): TSurveyElement => {
+export const withoutQuestionCode = (element: TSurveyElement): TSurveyElement => {
   const { code: _code, ...rest } = element as TSurveyElement & { code?: string };
-  return rest;
+  if (rest.type !== TSurveyElementTypeEnum.FormFields) return rest;
+  return { ...rest, fields: rest.fields.map(({ code: _fieldCode, ...field }) => field) };
 };
 
 /**

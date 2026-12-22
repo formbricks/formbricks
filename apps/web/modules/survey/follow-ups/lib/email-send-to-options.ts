@@ -1,6 +1,8 @@
 import type { TFunction } from "i18next";
 import { getIngestedEmbeddedFields } from "@formbricks/types/embedded-data-resolver";
+import type { TI18nString } from "@formbricks/types/i18n";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
+import { toFormFieldPath } from "@formbricks/types/surveys/form-fields";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { getTextContent } from "@formbricks/types/surveys/validation";
 import { isLiteralEmailRecipient } from "@formbricks/workflows";
@@ -8,10 +10,17 @@ import { normalizeEmailForComparison } from "@/lib/utils/email";
 import { recallToHeadline } from "@/lib/utils/recall";
 import type { TFollowUpEmailToUser } from "@/modules/survey/editor/types/survey-follow-up";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
+import { getFormFieldName } from "@/modules/survey/lib/form-field-name";
 
 /** A selectable recipient for a survey-response email (Follow-Ups + workflow send_email share this). */
 export interface EmailSendToOption {
-  type: "openTextElement" | "contactInfoElement" | "hiddenField" | "user" | "verifiedEmail";
+  type:
+    | "openTextElement"
+    | "contactInfoElement"
+    | "formFieldElement"
+    | "hiddenField"
+    | "user"
+    | "verifiedEmail";
   label: string;
   id: string;
   /**
@@ -24,7 +33,7 @@ export interface EmailSendToOption {
 
 /**
  * Builds the "who to send to" options for a survey-response email, identical to the survey
- * Follow-Ups recipient dropdown: OpenText(email) + ContactInfo(email.show) elements, hidden fields,
+ * Follow-Ups recipient dropdown: OpenText(email) + ContactInfo(email.show) elements and email form fields, hidden fields,
  * an optional verified-email entry, and the team roster (with the current user surfaced as
  * "Yourself"). Shared by `FollowUpModal` and the workflow `send_email` inspector form. Without a
  * survey (a Webhook workflow's email) only the team roster is offered.
@@ -44,16 +53,35 @@ export const buildEmailSendToOptions = ({
 }): EmailSendToOption[] => {
   const elements = survey ? getElementsFromBlocks(survey.blocks) : [];
 
-  const openTextAndContactElements = elements.filter((element) => {
-    if (element.type === TSurveyElementTypeEnum.ContactInfo) {
-      return element.email.show;
-    }
+  // `survey` is set whenever there are elements; the guard only narrows the type.
+  const toPlainText = (text: TI18nString): string =>
+    survey
+      ? getTextContent(recallToHeadline(text, survey, false, selectedLanguageCode)[selectedLanguageCode])
+      : "";
 
-    if (element.type === TSurveyElementTypeEnum.OpenText) {
-      return element.inputType === "email";
+  const elementOptions = elements.flatMap((element): EmailSendToOption[] => {
+    switch (element.type) {
+      case TSurveyElementTypeEnum.OpenText:
+        return element.inputType === "email"
+          ? [{ label: toPlainText(element.headline), id: element.id, type: "openTextElement" }]
+          : [];
+      case TSurveyElementTypeEnum.ContactInfo:
+        return element.email.show
+          ? [{ label: toPlainText(element.headline), id: element.id, type: "contactInfoElement" }]
+          : [];
+      // Each email field is a recipient of its own, stored by its path.
+      case TSurveyElementTypeEnum.FormFields:
+        return element.fields
+          .map((field, fieldIdx) => ({ field, name: getFormFieldName(field, fieldIdx, t) }))
+          .filter(({ field }) => field.inputType === "email")
+          .map(({ field, name }) => ({
+            label: `${name} (${toPlainText(element.headline)})`,
+            id: toFormFieldPath(element.id, field.id),
+            type: "formFieldElement",
+          }));
+      default:
+        return [];
     }
-
-    return false;
   });
 
   // ENG-2628: the survey's rows, like every other reader. The editor's Embedded Data cards edit them
@@ -83,18 +111,7 @@ export const buildEmailSendToOptions = ({
 
   return [
     ...verifiedEmailOption,
-    ...openTextAndContactElements.map((element) => ({
-      // `survey` is set whenever there are elements; the guard only narrows the type.
-      label: survey
-        ? getTextContent(
-            recallToHeadline(element.headline, survey, false, selectedLanguageCode)[selectedLanguageCode]
-          )
-        : element.id,
-      id: element.id,
-      type: (element.type === TSurveyElementTypeEnum.OpenText
-        ? "openTextElement"
-        : "contactInfoElement") as EmailSendToOption["type"],
-    })),
+    ...elementOptions,
     ...ingestedFields.map(({ field, link }) => ({
       label: field.name.trim() === "" ? link.storageKey : field.name,
       id: link.storageKey,

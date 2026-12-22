@@ -1,3 +1,4 @@
+import { v7 as uuidv7 } from "uuid";
 import {
   TSurveyElement,
   TSurveyElementTypeEnum,
@@ -10,6 +11,7 @@ import {
   TValidationRuleType,
 } from "@formbricks/types/surveys/validation-rules";
 import { RULE_TYPE_CONFIG } from "./validation-rules-config";
+import { createRuleParams } from "./validation-rules-utils";
 
 /**
  * The OpenText invariant: no validation rules means `inputType` must be `"text"`.
@@ -190,3 +192,43 @@ export const parseRuleValue = (
 
   return value;
 };
+
+const updateRule = (
+  rules: TValidationRule[],
+  ruleId: string,
+  update: (rule: TValidationRule) => TValidationRule
+): TValidationRule[] => rules.map((rule) => (rule.id === ruleId ? update(rule) : rule));
+
+/** A new rule of `type` with the value its input starts with. */
+export const createRule = (
+  type: TValidationRuleType,
+  element?: TSurveyElement,
+  field?: TValidationRule["field"]
+): TValidationRule => ({
+  id: uuidv7(),
+  type,
+  params: createRuleParams(type, getDefaultRuleValue(RULE_TYPE_CONFIG[type], element)),
+  field,
+});
+
+/** One rule switched to another type, starting over with that type's default params. */
+export const withRuleType = (
+  rules: TValidationRule[],
+  ruleId: string,
+  type: TValidationRuleType
+): TValidationRule[] =>
+  updateRule(rules, ruleId, (rule) => ({ ...rule, type, params: createRuleParams(type) }));
+
+/** One rule with the text typed into its value input. */
+export const withRuleValue = (rules: TValidationRule[], ruleId: string, value: string): TValidationRule[] =>
+  updateRule(rules, ruleId, (rule) => ({
+    ...rule,
+    params: createRuleParams(rule.type, parseRuleValue(rule.type, value, RULE_TYPE_CONFIG[rule.type])),
+  }));
+
+/** One rule with `params` set as they are: relative date bounds and file extensions are not a single string. */
+export const withRuleParams = (
+  rules: TValidationRule[],
+  ruleId: string,
+  params: TValidationRule["params"]
+): TValidationRule[] => updateRule(rules, ruleId, (rule) => ({ ...rule, params }));

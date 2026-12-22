@@ -16,6 +16,7 @@ describe("createExcelExportLabels", () => {
   test("reads a numbered field whatever its number, and a named field", () => {
     expect(labels.field("Choice 12")).toEqual({ kind: "choice" });
     expect(labels.field("row 3")).toEqual({ kind: "matrixRow" });
+    expect(labels.field("Field 2")).toEqual({ kind: "formField" });
     expect(labels.field("Column 2")).toEqual({ kind: "matrixColumn" });
     expect(labels.field("Lower label")).toEqual({ kind: "property", property: "lowerLabel" });
     expect(labels.field("Subheader")).toEqual({ kind: "property", property: "subheader" });

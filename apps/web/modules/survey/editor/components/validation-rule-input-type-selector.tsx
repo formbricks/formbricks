@@ -15,12 +15,15 @@ interface ValidationRuleInputTypeSelectorProps {
   value: TSurveyOpenTextElementInputType;
   onChange?: (value: TSurveyOpenTextElementInputType) => void;
   disabled?: boolean;
+  /** Names the picker where no visible label does. */
+  ariaLabel?: string;
 }
 
 export const ValidationRuleInputTypeSelector = ({
   value,
   onChange,
   disabled = false,
+  ariaLabel,
 }: Readonly<ValidationRuleInputTypeSelectorProps>) => {
   const { t } = useTranslation();
 
@@ -32,6 +35,7 @@ export const ValidationRuleInputTypeSelector = ({
       {/* w-auto, not the trigger's default w-full: this only ever sits on a single-line rule row, where
           a basis of 100% would make the row split into equal thirds and starve the value group. */}
       <SelectTrigger
+        aria-label={ariaLabel}
         className={cn("h-9 w-auto min-w-0 grow", disabled ? "cursor-not-allowed bg-slate-100" : "bg-white")}>
         <SelectValue />
       </SelectTrigger>

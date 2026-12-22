@@ -3,7 +3,17 @@ import type { TI18nString } from "@formbricks/types/i18n";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import type { TSurveyElement } from "@formbricks/types/surveys/elements";
 import type { TSurveyImportSheetRowSkipCause } from "@/modules/survey/import/types";
+import { createFormField } from "@/modules/survey/lib/element-presets";
 import { CHOICE_TYPES, PROPERTY_TYPES, type TExcelExportField } from "./labels";
+
+type TSetFieldResult = { refusal: TSurveyImportSheetRowSkipCause } | { undo: () => void };
+
+const addFormField = (element: TSurveyElement, label: TI18nString): TSetFieldResult => {
+  if (element.type !== TSurveyElementTypeEnum.FormFields) return { refusal: "field_not_in_question" };
+  const { fields } = element;
+  fields.push({ ...createFormField(Object.keys(label)), label });
+  return { undo: () => fields.pop() };
+};
 
 /**
  * Add `text` to `element` as `field`: why it can't be, or how to take it back out. `isCreated` says the
@@ -14,7 +24,7 @@ export const setField = (
   field: TExcelExportField,
   text: TI18nString,
   isCreated: boolean
-): { refusal: TSurveyImportSheetRowSkipCause } | { undo: () => void } => {
+): TSetFieldResult => {
   switch (field.kind) {
     case "choice": {
       if (!CHOICE_TYPES.has(element.type)) return { refusal: "field_not_in_question" };
@@ -35,6 +45,8 @@ export const setField = (
       list.push({ id: createId(), label: text });
       return { undo: () => list.pop() };
     }
+    case "formField":
+      return addFormField(element, text);
     case "property": {
       const types = PROPERTY_TYPES[field.property];
       if (types !== "all" && !types.has(element.type)) return { refusal: "field_not_in_question" };

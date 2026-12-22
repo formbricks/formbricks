@@ -19,12 +19,14 @@ import { AdvancedOptionToggle } from "@/modules/ui/components/advanced-option-to
 import { RULE_TYPE_CONFIG } from "../lib/validation-rules-config";
 import {
   applyRuleDeletion,
+  createRule,
   getAddressFields,
   getContactInfoFields,
-  getDefaultRuleValue,
   getRuleLabels,
-  parseRuleValue,
   shouldResetInputTypeToText,
+  withRuleParams,
+  withRuleType,
+  withRuleValue,
 } from "../lib/validation-rules-helpers";
 import { RULES_BY_INPUT_TYPE, createRuleParams, getAvailableRuleTypes } from "../lib/validation-rules-utils";
 import { ValidationLogicSelector } from "./validation-logic-selector";
@@ -80,16 +82,8 @@ export const ValidationRulesEditor = ({
       defaultField
     );
     if (availableRules.length > 0) {
-      const defaultRuleType = availableRules[0];
-      const config = RULE_TYPE_CONFIG[defaultRuleType];
-      const defaultValue = getDefaultRuleValue(config, element);
-      const newRule: TValidationRule = {
-        id: uuidv7(),
-        type: defaultRuleType,
-        params: createRuleParams(defaultRuleType, defaultValue),
-        // For address/contact info, set field to first available field if not set
-        field: needsFieldSelector && fieldOptions.length > 0 ? fieldOptions[0].value : undefined,
-      };
+      // For address/contact info, set field to first available field if not set
+      const newRule = createRule(availableRules[0], element, defaultField);
       onUpdateValidation({ rules: [newRule], logic: validationLogic });
     }
   };
@@ -119,21 +113,12 @@ export const ValidationRulesEditor = ({
     );
     if (availableRules.length === 0) return;
 
-    const newRuleType = availableRules[0];
-    const config = RULE_TYPE_CONFIG[newRuleType];
-    const defaultValue = getDefaultRuleValue(config, element);
-
     let defaultField: TValidationField;
     if (needsFieldSelector && fieldOptions.length > 0) {
       defaultField = fieldOptions[0].value;
     }
 
-    const newRule: TValidationRule = {
-      id: uuidv7(),
-      type: newRuleType,
-      params: createRuleParams(newRuleType, defaultValue),
-      field: defaultField,
-    };
+    const newRule = createRule(availableRules[0], element, defaultField);
     const newRules = [...validationRules];
     newRules.splice(insertAfterIndex + 1, 0, newRule);
     onUpdateValidation({ rules: newRules, logic: validationLogic });
@@ -173,15 +158,7 @@ export const ValidationRulesEditor = ({
       }
     }
 
-    const updated = validationRules.map((rule) => {
-      if (rule.id !== ruleId) return rule;
-      return {
-        ...rule,
-        type: newType,
-        params: createRuleParams(newType),
-      };
-    });
-    onUpdateValidation({ rules: updated, logic: validationLogic });
+    onUpdateValidation({ rules: withRuleType(validationRules, ruleId, newType), logic: validationLogic });
   };
 
   const handleFieldChange = (ruleId: string, field: TValidationField) => {
@@ -218,41 +195,17 @@ export const ValidationRulesEditor = ({
   };
 
   const handleRuleValueChange = (ruleId: string, value: string) => {
-    const updated = validationRules.map((rule) => {
-      if (rule.id !== ruleId) return rule;
-      const ruleType = rule.type;
-      const config = RULE_TYPE_CONFIG[ruleType];
-      const parsedValue = parseRuleValue(ruleType, value, config);
-
-      return {
-        ...rule,
-        params: createRuleParams(ruleType, parsedValue),
-      };
-    });
-    onUpdateValidation({ rules: updated, logic: validationLogic });
+    onUpdateValidation({ rules: withRuleValue(validationRules, ruleId, value), logic: validationLogic });
   };
 
   // Relative date bounds are objects, not a single string, so they bypass the shared
   // value-to-params channel and set params directly.
   const handleRuleParamsChange = (ruleId: string, params: TValidationRule["params"]) => {
-    const updated = validationRules.map((rule) => {
-      if (rule.id !== ruleId) return rule;
-      return { ...rule, params };
-    });
-    onUpdateValidation({ rules: updated, logic: validationLogic });
+    onUpdateValidation({ rules: withRuleParams(validationRules, ruleId, params), logic: validationLogic });
   };
 
   const handleFileExtensionChange = (ruleId: string, extensions: TAllowedFileExtension[]) => {
-    const updated = validationRules.map((r) => {
-      if (r.id !== ruleId) return r;
-      return {
-        ...r,
-        params: {
-          extensions,
-        },
-      };
-    });
-    onUpdateValidation({ rules: updated, logic: validationLogic });
+    handleRuleParamsChange(ruleId, { extensions });
   };
 
   // Handle input type change for OpenText

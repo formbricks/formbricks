@@ -45,6 +45,32 @@ describe("buildEmailSendToOptions", () => {
     mockGetTextContent.mockImplementation((value: string) => value);
   });
 
+  test("offers each email field of a form by its path", () => {
+    mockGetElementsFromBlocks.mockReturnValue([
+      {
+        id: "form",
+        type: TSurveyElementTypeEnum.FormFields,
+        headline: { default: "Your account" },
+        fields: [
+          { id: "name", inputType: "text", label: { default: "Name" } },
+          { id: "work", inputType: "email", label: { default: "Work email" } },
+        ],
+      },
+    ]);
+
+    const options = buildEmailSendToOptions({
+      survey: makeSurvey(),
+      teamMemberDetails: [],
+      userEmail: "me@example.com",
+      selectedLanguageCode: "default",
+      t,
+    });
+
+    expect(options.filter(({ type }) => type !== "user")).toEqual([
+      { id: "form.work", label: "Work email (Your account)", type: "formFieldElement" },
+    ]);
+  });
+
   test("includes OpenText(email) and ContactInfo(email.show) elements, skipping others", () => {
     mockGetElementsFromBlocks.mockReturnValue([
       { id: "q1", type: TSurveyElementTypeEnum.OpenText, inputType: "email", headline: { default: "Email" } },

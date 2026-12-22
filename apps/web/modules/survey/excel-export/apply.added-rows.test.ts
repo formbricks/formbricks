@@ -103,6 +103,36 @@ describe("applyExcelExport: added rows", () => {
     });
   });
 
+  test("adds a Form fields question from its field rows, and a field to it by the next row's name", async () => {
+    const applied = await importSheet((rows) =>
+      insertAfter(
+        rows,
+        "matrix",
+        added("org", "Form fields", "Your organization"),
+        added("org", "Field 1", "Organization name", "Name der Organisation"),
+        added("", "Field 2", "Website"),
+        added("matrix", "Field 1", "Not a form")
+      )
+    );
+
+    const form = elementOf(applied.survey, "org");
+    expect(form.type).toBe("formFields");
+    expect(form.fields).toEqual([
+      expect.objectContaining({
+        label: { default: "Organization name", de: "Name der Organisation" },
+        inputType: "text",
+        required: false,
+      }),
+      expect.objectContaining({ label: { default: "Website" } }),
+    ]);
+    expect(applied.issues).toContainEqual(
+      expect.objectContaining({
+        code: "sheet_row_skipped",
+        params: expect.objectContaining({ cause: "field_not_in_question" }),
+      })
+    );
+  });
+
   test("skips the rows it cannot read, saying why, and adds nothing for them", async () => {
     const applied = await importSheet((rows) =>
       insertAfter(

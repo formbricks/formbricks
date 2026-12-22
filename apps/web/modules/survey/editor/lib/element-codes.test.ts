@@ -114,8 +114,9 @@ describe("getOptionCodeLists", () => {
 
 describe("code updates", () => {
   test("setElementCode clears the code for an empty value", () => {
-    expect(setElementCode("q1")).toEqual({ code: "q1" });
-    expect(setElementCode("")).toEqual({ code: undefined });
+    const element = mc("a", "q1") as never;
+    expect(setElementCode(element, "q2")).toEqual({ code: "q2" });
+    expect(setElementCode(element, "")).toEqual({ code: undefined });
   });
 
   test("setOptionCode changes one option and keeps the rest", () => {

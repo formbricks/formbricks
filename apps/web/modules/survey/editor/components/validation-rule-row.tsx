@@ -23,6 +23,7 @@ import {
   getAvailableRuleTypes,
   getMaxRankedRuleMessage,
   getRuleValue,
+  hasInputTypeRules,
 } from "../lib/validation-rules-utils";
 import { ValidationRuleFieldSelector } from "./validation-rule-field-selector";
 import { ValidationRuleInputTypeSelector } from "./validation-rule-input-type-selector";
@@ -37,15 +38,16 @@ interface ValidationRuleRowProps {
   element?: TSurveyElement;
   inputType?: TSurveyOpenTextElementInputType;
   onInputTypeChange?: (inputType: TSurveyOpenTextElementInputType) => void;
-  fieldOptions: { value: TAddressField | TContactInfoField; label: string }[];
-  needsFieldSelector: boolean;
+  /** The fields of an address or contact info question; none for every other type. */
+  fieldOptions?: { value: TAddressField | TContactInfoField; label: string }[];
+  needsFieldSelector?: boolean;
   validationRules: TValidationRule[];
   ruleLabels: Record<string, string>;
-  onFieldChange: (ruleId: string, field: TAddressField | TContactInfoField | undefined) => void;
+  onFieldChange?: (ruleId: string, field: TAddressField | TContactInfoField | undefined) => void;
   onRuleTypeChange: (ruleId: string, newType: TValidationRuleType) => void;
   onRuleValueChange: (ruleId: string, value: string) => void;
   onRuleParamsChange: (ruleId: string, params: TValidationRule["params"]) => void;
-  onFileExtensionChange: (ruleId: string, extensions: TAllowedFileExtension[]) => void;
+  onFileExtensionChange?: (ruleId: string, extensions: TAllowedFileExtension[]) => void;
   onDelete: (ruleId: string) => void;
   onAdd: (insertAfterIndex: number) => void;
   canAddMore: boolean;
@@ -58,8 +60,8 @@ export const ValidationRuleRow = ({
   element,
   inputType,
   onInputTypeChange,
-  fieldOptions,
-  needsFieldSelector,
+  fieldOptions = [],
+  needsFieldSelector = false,
   validationRules,
   ruleLabels,
   onFieldChange,
@@ -82,7 +84,7 @@ export const ValidationRuleRow = ({
   const otherAvailableTypes = getAvailableRuleTypes(
     elementType,
     validationRules.filter((r) => r.id !== rule.id),
-    elementType === TSurveyElementTypeEnum.OpenText ? inputType : undefined,
+    hasInputTypeRules(elementType) ? inputType : undefined,
     ruleField
   ).filter((availableType) => availableType !== ruleType);
   const availableTypesForSelect = [ruleType, ...otherAvailableTypes];
@@ -93,7 +95,7 @@ export const ValidationRuleRow = ({
   const showInputTypeSelector = isOpenText && isFirstRule;
 
   const handleFileExtensionChange = (extensions: TAllowedFileExtension[]) => {
-    onFileExtensionChange(rule.id, extensions);
+    onFileExtensionChange?.(rule.id, extensions);
   };
 
   // Date rules put up to nine controls on the value side. The operator select soaks up whatever width
@@ -118,7 +120,7 @@ export const ValidationRuleRow = ({
       {needsFieldSelector && (
         <ValidationRuleFieldSelector
           value={rule.field}
-          onChange={(value) => onFieldChange(rule.id, value)}
+          onChange={(value) => onFieldChange?.(rule.id, value)}
           fieldOptions={fieldOptions}
         />
       )}

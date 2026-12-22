@@ -15,9 +15,10 @@ export type TExcelExportField =
   | { kind: "choice" }
   | { kind: "matrixRow" }
   | { kind: "matrixColumn" }
+  | { kind: "formField" }
   | { kind: "property"; property: TExcelExportAddableProperty };
 
-/** The fields a row may add to a question, besides its options. */
+/** The fields a row may add to a question, besides its options and form fields. */
 export type TExcelExportAddableProperty = Extract<
   TSurveyTextProperty,
   "subheader" | "placeholder" | "label" | "lowerLabel" | "upperLabel" | "ctaButtonLabel"
@@ -77,7 +78,8 @@ export const createExcelExportLabels = (translations: readonly TFunction[]): TEx
     numbered.push(
       { pattern: numberedName(t("common.choice_n", { n: NUMBER_MARK })), field: { kind: "choice" } },
       { pattern: numberedName(t("common.row_n", { n: NUMBER_MARK })), field: { kind: "matrixRow" } },
-      { pattern: numberedName(t("common.column_n", { n: NUMBER_MARK })), field: { kind: "matrixColumn" } }
+      { pattern: numberedName(t("common.column_n", { n: NUMBER_MARK })), field: { kind: "matrixColumn" } },
+      { pattern: numberedName(t("common.form_field_n", { n: NUMBER_MARK })), field: { kind: "formField" } }
     );
     for (const property of EXCEL_EXPORT_ADDABLE_PROPERTIES) {
       const name = normalize(getSurveyTextFieldLabel({ kind: "property", property }, t));

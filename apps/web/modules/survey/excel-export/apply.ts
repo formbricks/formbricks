@@ -334,6 +334,7 @@ class ExcelExportApplication {
     // Options come from the rows below, not from the editor's empty placeholders.
     if (CHOICE_TYPES.has(type)) Object.assign(element, { choices: [] });
     if (type === TSurveyElementTypeEnum.Matrix) Object.assign(element, { rows: [], columns: [] });
+    if (type === TSurveyElementTypeEnum.FormFields) Object.assign(element, { fields: [] });
 
     const index = this.anchorBlockIndex === null ? 0 : this.anchorBlockIndex + 1;
     const added = addBlock(this.context.t, this.survey, { elements: [element] }, index);
@@ -347,7 +348,7 @@ class ExcelExportApplication {
     this.issues.push({ code: "sheet_question_added", severity: "info", params: { row: row.row } });
   }
 
-  /** A field of a question: an option, a matrix row or column, or a text the question had none of. */
+  /** A field of a question: an option, a matrix row or column, a form field, or a text the question had none of. */
   private addField(row: TExcelExportRow, field: TExcelExportField): void {
     const elementId = row.questionId || this.currentElementId;
     const found = elementId ? findElement(this.survey, elementId) : null;
