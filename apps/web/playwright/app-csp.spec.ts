@@ -89,12 +89,15 @@ test.describe("App CSP", () => {
     const cspConsoleMessages = await collectCspViolations(page);
     await user.login();
 
-    await test.step("the survey summary and its distribute dialog", async () => {
-      // A link survey's Distribute button opens its Distributions tab; `?share=true` still opens the
-      // dialog until ENG-8354 removes it.
-      await page.goto(`/workspaces/${user.workspaceId}/surveys/${survey.id}/summary?share=true`);
-      await page.getByRole("dialog").getByRole("button", { name: "Distribute" }).click();
-      await page.getByRole("button", { name: "Email embed" }).click();
+    const addDistribution = async (type: "Email embed" | "Website embed") => {
+      await page.goto(`/workspaces/${user.workspaceId}/surveys/${survey.id}/distributions`);
+      await page.getByRole("button", { name: "New distribution" }).click();
+      await page.getByRole("menuitem", { name: type }).click();
+      await expect(page).toHaveURL(/\/distributions\/[^/]+\/edit$/);
+    };
+
+    await test.step("an Email embed's preview", async () => {
+      await addDistribution("Email embed");
 
       // A srcDoc frame inherits the page's policy, so its <style> needs the nonce too.
       const previewFrame = page.frameLocator('[data-testid="email-preview-frame"]');
@@ -110,7 +113,12 @@ test.describe("App CSP", () => {
           window[key] = { dsn: "https://fixture@sentry.invalid/1" };
         }
       }, SENTRY_CLIENT_RUNTIME_CONFIG_KEY);
-      await page.getByRole("button", { name: "Website embed" }).click();
+      await addDistribution("Website embed");
+      // A draft's preview shows the "not open yet" screen and keeps it after publishing, so the page
+      // reloads once the embed is live.
+      await page.getByRole("button", { name: "Publish" }).click();
+      await expect(page.getByText("Distribution published")).toBeVisible();
+      await page.reload();
       const preview = page.frameLocator('iframe[title="Preview"]');
       const question = preview.getByText(EMBED_SURVEY_PREVIEW_HEADLINE);
       await expect(question).toBeVisible();

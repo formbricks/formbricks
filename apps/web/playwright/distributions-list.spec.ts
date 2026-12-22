@@ -14,7 +14,7 @@ import { setTableToggle, tableRow } from "./utils/table-toolbar";
  * saves is unit-tested in `link-editor-form.test.ts` and `use-draft-autosave.test.ts`. QR codes and Social
  * posts (ENG-8351) get one walk each: which cards their editors show is unit-tested in `editor-layout.test.ts`
  * and the share URLs in `social-share.test.ts`. The embeds (ENG-8352) get one walk: their code is
- * unit-tested in `website-embed.test.ts` and `emailTemplate.link.test.ts`.
+ * unit-tested in `website-embed.test.ts` and `email-embed-html.link.test.ts`.
  */
 
 const TABLE = "distributions-list-table";

@@ -5,7 +5,7 @@ import type { TSurveyStyling } from "@formbricks/types/surveys/types";
 import { getSurvey } from "@/lib/survey/service";
 import { getSurveyBrandKitLook } from "@/modules/brand-kits/lib/service";
 import { createEmbedSurveyPreviewEmailSurvey } from "@/modules/email/fixtures/embed-survey-preview-email-fixture";
-import { getEmailEmbedHtml } from "./emailTemplate";
+import { getEmailEmbedHtml } from "./email-embed-html";
 
 vi.mock("@/lib/survey/service", () => ({ getSurvey: vi.fn() }));
 vi.mock("@/modules/brand-kits/lib/service", () => ({ getSurveyBrandKitLook: vi.fn() }));

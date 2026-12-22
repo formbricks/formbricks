@@ -4,9 +4,9 @@ import { getSurvey } from "@/lib/survey/service";
 import { getTranslate } from "@/lingodotdev/server";
 import { getSurveyBrandKitLook } from "@/modules/brand-kits/lib/service";
 import { getPreviewEmailTemplateHtml } from "@/modules/email/components/preview-email-template";
+import { extractEmailBodyFragment } from "@/modules/email/lib/email-body-fragment";
 import { getSurveyLinkUrl } from "@/modules/survey/lib/survey-link";
 import { resolveSurveyLook } from "@/modules/survey/lib/survey-look";
-import { extractEmailBodyFragment } from "./emailTemplateFragment";
 
 /**
  * The survey's first question as an email body, linking to `linkId`'s `/s/` link (an Email embed's own, or

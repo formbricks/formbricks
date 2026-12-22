@@ -9,7 +9,7 @@ import {
   EMBED_SURVEY_PREVIEW_SURVEY_ID,
   createEmbedSurveyPreviewEmailSurvey,
 } from "@/modules/email/fixtures/embed-survey-preview-email-fixture";
-import { getEmailEmbedHtml } from "./emailTemplate";
+import { getEmailEmbedHtml } from "./email-embed-html";
 
 vi.mock("@/lib/survey/service", () => ({ getSurvey: vi.fn() }));
 vi.mock("@/modules/brand-kits/lib/service", () => ({ getSurveyBrandKitLook: vi.fn() }));

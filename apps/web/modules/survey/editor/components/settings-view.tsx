@@ -12,6 +12,7 @@ import { SurveyRetentionCard } from "@/modules/ee/data-retention/components/surv
 import type { TSurveyDataRetentionContext } from "@/modules/ee/data-retention/types";
 import { QuotasCard } from "@/modules/ee/quotas/components/quotas-card";
 import { TTeamPermission } from "@/modules/ee/teams/workspace-teams/types/team";
+import { CustomHeadScriptsCard } from "@/modules/survey/editor/components/custom-head-scripts-card";
 import { useHistoryRevision } from "@/modules/survey/editor/components/history-revision-context";
 import { HowToSendCard } from "@/modules/survey/editor/components/how-to-send-card";
 import { RecontactOptionsCard } from "@/modules/survey/editor/components/recontact-options-card";
@@ -56,6 +57,12 @@ interface SettingsViewProps {
   /** The shared-segment edit open in the targeting card (ENG-6957). */
   sharedSegmentEdit: TSharedSegmentEdit | null;
   setSharedSegmentEdit: Dispatch<SetStateAction<TSharedSegmentEdit | null>>;
+  /** Custom head scripts are self-hosted only. */
+  isFormbricksCloud: boolean;
+  /** The workspace's own head scripts, which a survey's add to or replace. */
+  workspaceHeadScripts: string | null;
+  /** Manage access, which changing a survey's head scripts takes. */
+  canManageWorkspace: boolean;
 }
 
 export const SettingsView = ({
@@ -82,6 +89,9 @@ export const SettingsView = ({
   linkedCreatives,
   sharedSegmentEdit,
   setSharedSegmentEdit,
+  isFormbricksCloud,
+  workspaceHeadScripts,
+  canManageWorkspace,
 }: Readonly<SettingsViewProps>) => {
   const isAppSurvey = localSurvey.type === "app";
   const historyRevision = useHistoryRevision();
@@ -149,7 +159,6 @@ export const SettingsView = ({
         isSpamProtectionAllowed={isSpamProtectionAllowed}
         surveySchedulingConfig={surveySchedulingConfig}
         locale={locale}
-        linkedCreatives={linkedCreatives}
       />
 
       <RecontactOptionsCard
@@ -170,6 +179,15 @@ export const SettingsView = ({
       ) : null}
 
       {isAppSurvey && <SurveyPlacementCard localSurvey={localSurvey} setLocalSurvey={setLocalSurvey} />}
+
+      {localSurvey.type === "link" && !isFormbricksCloud && (
+        <CustomHeadScriptsCard
+          localSurvey={localSurvey}
+          setLocalSurvey={setLocalSurvey}
+          workspaceHeadScripts={workspaceHeadScripts}
+          canManage={canManageWorkspace}
+        />
+      )}
     </div>
   );
 };

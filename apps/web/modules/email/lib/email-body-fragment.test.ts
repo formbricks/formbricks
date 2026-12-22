@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { extractEmailBodyFragment } from "./emailTemplateFragment";
+import { extractEmailBodyFragment } from "./email-body-fragment";
 
 describe("extractEmailBodyFragment", () => {
   test("returns the body contents for rendered email documents", () => {

@@ -5,7 +5,6 @@ import { exampleData } from "@formbricks/email/src/lib/example-data";
 import { embedSurveyPreviewEmailHtml } from "@formbricks/email/src/lib/fixtures/embed-survey-preview-email-html";
 import { t as mockT } from "@formbricks/email/src/lib/mock-translate";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
-import { extractEmailBodyFragment } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/summary/lib/emailTemplateFragment";
 import { mixColor } from "@/lib/utils/colors";
 import { getPreviewEmailTemplateHtml } from "@/modules/email/components/preview-email-template";
 import {
@@ -24,6 +23,7 @@ import {
   EMBED_SURVEY_PREVIEW_SURVEY_URL,
   createEmbedSurveyPreviewEmailSurvey,
 } from "@/modules/email/fixtures/embed-survey-preview-email-fixture";
+import { extractEmailBodyFragment } from "@/modules/email/lib/email-body-fragment";
 
 const mockPreviewT = mockT as unknown as TFunction;
 

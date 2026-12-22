@@ -1,6 +1,5 @@
 import "server-only";
 import { InvalidInputError, TooManyRequestsError } from "@formbricks/types/errors";
-import { getEmailEmbedHtml } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/summary/lib/emailTemplate";
 import { requireSurveyActionAccess } from "@/app/api/internal/lib/survey-access";
 import { rateLimitedResponse } from "@/app/api/v3/lib/operation-rate-limit";
 import {
@@ -14,13 +13,14 @@ import type { TV3Authentication } from "@/app/api/v3/lib/types";
 import { getSurvey } from "@/lib/survey/service";
 import { getUser } from "@/lib/user/service";
 import { getOrganizationIdFromSurveyId } from "@/lib/utils/helper";
+import { getEmailEmbedHtml } from "@/modules/distributions/lib/email-embed-html";
 import { getEmailEmbedLinkId } from "@/modules/distributions/lib/email-embed-link";
 import { sendEmbedSurveyPreviewEmail } from "@/modules/email";
 
 /**
  * `POST /api/internal/surveys/{surveyId}/preview-emails`: email the caller the survey as an email embed,
- * linking to the named distribution (an Email embed's Send preview) or, with none, the Survey link (the
- * share modal's Email tab). A team email: its frame takes the organization default kit's email
+ * linking to the named distribution (an Email embed's Send preview) or, with none, the Survey link. A team
+ * email: its frame takes the organization default kit's email
  * logo (the sender reads it), the survey card inside wears the survey's kit. `survey.read` first, so a forbidden
  * survey and a missing one answer alike (ENG-3282). Rate-limited per sender by the email service itself
  * (and by the wrapper per user), as the server action it replaces was. Not audited: it changes nothing.

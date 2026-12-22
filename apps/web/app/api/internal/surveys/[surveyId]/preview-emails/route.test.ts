@@ -19,10 +19,9 @@ vi.mock("@/lib/authorization", () => ({ can: mocks.can }));
 vi.mock("@/lib/user/service", () => ({ getUser: mocks.getUser }));
 vi.mock("@/lib/survey/service", () => ({ getSurvey: mocks.getSurvey }));
 vi.mock("@/lib/utils/helper", () => ({ getOrganizationIdFromSurveyId: mocks.getOrganizationIdFromSurveyId }));
-vi.mock(
-  "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/summary/lib/emailTemplate",
-  () => ({ getEmailEmbedHtml: mocks.getEmailEmbedHtml })
-);
+vi.mock("@/modules/distributions/lib/email-embed-html", () => ({
+  getEmailEmbedHtml: mocks.getEmailEmbedHtml,
+}));
 vi.mock("@/modules/distributions/lib/service", () => ({ getDistribution: mocks.getDistribution }));
 vi.mock("@/modules/email", () => ({ sendEmbedSurveyPreviewEmail: mocks.sendEmbedSurveyPreviewEmail }));
 vi.mock("@/modules/auth/lib/session", () => ({ getSession: mocks.getSession }));

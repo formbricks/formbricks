@@ -4,11 +4,9 @@ import { Prisma } from "@formbricks/database/prisma";
 import { DatabaseError, ResourceNotFoundError, ValidationError } from "@formbricks/types/errors";
 import { MAX_ATTRIBUTE_CLASSES_PER_ENVIRONMENT } from "@/lib/constants";
 import { deleteResponsesInTransaction } from "@/lib/response/delete-responses";
-import { getSurvey } from "@/lib/survey/service";
 import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context";
 import { drainDeletionCleanups } from "@/modules/deletion-cleanup/lib/drain";
 import { enqueueResponsesDeletionCleanups } from "@/modules/deletion-cleanup/lib/enqueue";
-import { buildContactSurveyLink } from "@/modules/ee/contacts/lib/contact-survey-link";
 import {
   SEGMENT_SURVEY_FILTERS_NOT_VISIBLE_ERROR_CODE,
   SEGMENT_SURVEY_WORKSPACE_MISMATCH_ERROR_CODE,
@@ -23,9 +21,9 @@ import {
   buildContactWhereClause,
   buildDirectoryContactWhereClause,
   deleteContactInWorkspace,
-  generatePersonalLinks,
   getContactInWorkspace,
   getContactsInSegment,
+  getSegmentContactsForWorkspace,
 } from "./contacts";
 import { createContactsFromCSV } from "./contacts-csv-upload";
 
@@ -87,10 +85,6 @@ vi.mock("@/lib/utils/validate", () => ({
   validateInputs: vi.fn(),
 }));
 
-vi.mock("@/lib/survey/service", () => ({
-  getSurvey: vi.fn(),
-}));
-
 vi.mock("@/lib/response/delete-responses", () => ({
   deleteResponsesInTransaction: vi.fn(),
 }));
@@ -128,10 +122,6 @@ vi.mock("@/modules/ee/contacts/segments/lib/segments", async () => {
 
 vi.mock("@/modules/ee/contacts/segments/lib/filter/prisma-query", () => ({
   segmentFilterToPrismaQuery: vi.fn(),
-}));
-
-vi.mock("@/modules/ee/contacts/lib/contact-survey-link", () => ({
-  buildContactSurveyLink: vi.fn(),
 }));
 
 vi.mock("@formbricks/logger", () => ({
@@ -1360,234 +1350,11 @@ describe("Contacts Lib", () => {
     });
   });
 
-  describe("generatePersonalLinks", () => {
-    beforeEach(() => {
-      // Default: survey lives in the same workspace as the segment so the
-      // cross-tenant guard passes. Individual tests override as needed.
-      vi.mocked(getSurvey).mockResolvedValue({ workspaceId: mockWorkspaceId } as Awaited<
-        ReturnType<typeof getSurvey>
-      >);
-    });
-
-    test("generates survey links for contacts in segment", async () => {
-      const mockPrismaContactData = [
-        {
-          id: "contact-1",
-          attributes: [
-            { value: "john@example.com", attributeKey: { key: "email", name: "Email" } },
-            { value: "John", attributeKey: { key: "name", name: "Name" } },
-          ],
-        },
-        {
-          id: "contact-2",
-          attributes: [
-            { value: "jane@example.com", attributeKey: { key: "email", name: "Email" } },
-            { value: "Jane", attributeKey: { key: "name", name: "Name" } },
-          ],
-        },
-      ];
-
-      const mockSegmentData = {
-        id: mockSegmentId,
-        filters: [],
-        workspaceId: mockWorkspaceId,
-        directoryId: `dir-${mockWorkspaceId}`,
-      };
-
-      vi.mocked(getSegment, { partial: true, deep: true }).mockResolvedValue(mockSegmentData);
-      vi.mocked(segmentFilterToPrismaQuery).mockResolvedValue({
-        ok: true,
-        data: { whereClause: { workspaceId: mockWorkspaceId } },
-      } as unknown as Awaited<ReturnType<typeof segmentFilterToPrismaQuery>>);
-      vi.mocked(prisma.contact.findMany, { partial: true, deep: true }).mockResolvedValue(
-        mockPrismaContactData
-      );
-
-      vi.mocked(buildContactSurveyLink)
-        .mockReturnValueOnce({ ok: true, data: "https://survey.com/c/token1" })
-        .mockReturnValueOnce({ ok: true, data: "https://survey.com/c/token2" });
-
-      const result = await generatePersonalLinks(mockSurveyId, mockSegmentId, memberActor);
-
-      expect(result).toHaveLength(2);
-      expect(result![0]!.contactId).toBe("contact-1");
-      expect(result![0]!.surveyUrl).toBe("https://survey.com/c/token1");
-    });
-
-    test("loads the survey once and builds every link from it", async () => {
-      vi.mocked(getSegment, { partial: true, deep: true }).mockResolvedValue({
-        id: mockSegmentId,
-        filters: [],
-        workspaceId: mockWorkspaceId,
-        directoryId: `dir-${mockWorkspaceId}`,
-      });
-      vi.mocked(segmentFilterToPrismaQuery).mockResolvedValue({
-        ok: true,
-        data: { whereClause: { workspaceId: mockWorkspaceId } },
-      } as unknown as Awaited<ReturnType<typeof segmentFilterToPrismaQuery>>);
-      const segmentContacts = [
-        { id: "contact-1", attributes: [] },
-        { id: "contact-2", attributes: [] },
-        { id: "contact-3", attributes: [] },
-      ];
-      vi.mocked(prisma.contact.findMany, { partial: true, deep: true }).mockResolvedValue(segmentContacts);
-      vi.mocked(buildContactSurveyLink).mockReturnValue({ ok: true, data: "https://survey.com/c/token" });
-
-      const result = await generatePersonalLinks(mockSurveyId, mockSegmentId, memberActor);
-
-      expect(result).toHaveLength(3);
-      expect(getSurvey).toHaveBeenCalledTimes(1);
-      const survey = await vi.mocked(getSurvey).mock.results[0].value;
-      expect(buildContactSurveyLink).toHaveBeenCalledTimes(3);
-      for (const call of vi.mocked(buildContactSurveyLink).mock.calls) {
-        expect(call[1]).toBe(survey);
-      }
-    });
-
-    test("generates survey links with expiration", async () => {
-      const mockPrismaContactData = [
-        {
-          id: "contact-1",
-          attributes: [{ value: "john@example.com", attributeKey: { key: "email", name: "Email" } }],
-        },
-      ];
-
-      const mockSegmentData = {
-        id: mockSegmentId,
-        filters: [],
-        workspaceId: mockWorkspaceId,
-        directoryId: `dir-${mockWorkspaceId}`,
-      };
-
-      vi.mocked(getSegment, { partial: true, deep: true }).mockResolvedValue(mockSegmentData);
-      vi.mocked(segmentFilterToPrismaQuery).mockResolvedValue({
-        ok: true,
-        data: { whereClause: { workspaceId: mockWorkspaceId } },
-      } as unknown as Awaited<ReturnType<typeof segmentFilterToPrismaQuery>>);
-      vi.mocked(prisma.contact.findMany, { partial: true, deep: true }).mockResolvedValue(
-        mockPrismaContactData
-      );
-      vi.mocked(buildContactSurveyLink).mockReturnValue({
-        ok: true,
-        data: "https://survey.com/c/token1",
-      });
-
-      const result = await generatePersonalLinks(mockSurveyId, mockSegmentId, memberActor, 7);
-
-      const links = result!;
-      expect(links).toHaveLength(1);
-      expect(links[0]!.expirationDays).toBe(7);
-      expect(buildContactSurveyLink).toHaveBeenCalledWith(
-        "contact-1",
-        expect.objectContaining({ workspaceId: mockWorkspaceId }),
-        7
-      );
-    });
-
-    test("filters out failed survey link generations", async () => {
-      const mockPrismaContactData = [
-        {
-          id: "contact-1",
-          attributes: [{ value: "john@example.com", attributeKey: { key: "email", name: "Email" } }],
-        },
-        {
-          id: "contact-2",
-          attributes: [{ value: "jane@example.com", attributeKey: { key: "email", name: "Email" } }],
-        },
-      ];
-
-      const mockSegmentData = {
-        id: mockSegmentId,
-        filters: [],
-        workspaceId: mockWorkspaceId,
-        directoryId: `dir-${mockWorkspaceId}`,
-      };
-
-      vi.mocked(getSegment, { partial: true, deep: true }).mockResolvedValue(mockSegmentData);
-      vi.mocked(segmentFilterToPrismaQuery).mockResolvedValue({
-        ok: true,
-        data: { whereClause: { workspaceId: mockWorkspaceId } },
-      } as unknown as Awaited<ReturnType<typeof segmentFilterToPrismaQuery>>);
-      vi.mocked(prisma.contact.findMany, { partial: true, deep: true }).mockResolvedValue(
-        mockPrismaContactData
-      );
-      vi.mocked(buildContactSurveyLink)
-        .mockReturnValueOnce({ ok: true, data: "https://survey.com/c/token1" })
-        .mockReturnValueOnce({ ok: false, error: "Failed to generate link" } as unknown as ReturnType<
-          typeof buildContactSurveyLink
-        >);
-
-      const result = await generatePersonalLinks(mockSurveyId, mockSegmentId, memberActor);
-
-      const links = result!;
-      expect(links).toHaveLength(1);
-      expect(links[0]!.contactId).toBe("contact-1");
-    });
-
-    test("returns null when getContactsInSegment fails", async () => {
-      vi.mocked(getSegment).mockResolvedValue(null as unknown as Awaited<ReturnType<typeof getSegment>>);
-
-      const result = await generatePersonalLinks(mockSurveyId, mockSegmentId, memberActor);
-
-      expect(result).toBeNull();
-    });
-
-    test("handles empty segment", async () => {
-      const mockSegmentData = {
-        id: mockSegmentId,
-        filters: [],
-        workspaceId: mockWorkspaceId,
-        directoryId: `dir-${mockWorkspaceId}`,
-      };
-
-      vi.mocked(getSegment, { partial: true, deep: true }).mockResolvedValue(mockSegmentData);
-      vi.mocked(segmentFilterToPrismaQuery).mockResolvedValue({
-        ok: true,
-        data: { whereClause: { workspaceId: mockWorkspaceId } },
-      } as unknown as Awaited<ReturnType<typeof segmentFilterToPrismaQuery>>);
-      vi.mocked(prisma.contact.findMany, { partial: true }).mockResolvedValue([]);
-
-      const result = await generatePersonalLinks(mockSurveyId, mockSegmentId, memberActor);
-
-      expect(result).toEqual([]);
-    });
-
-    test("logs errors when link generation fails", async () => {
-      const mockPrismaContactData = [
-        {
-          id: "contact-1",
-          attributes: [{ value: "john@example.com", attributeKey: { key: "email", name: "Email" } }],
-        },
-      ];
-
-      const mockSegmentData = {
-        id: mockSegmentId,
-        filters: [],
-        workspaceId: mockWorkspaceId,
-        directoryId: `dir-${mockWorkspaceId}`,
-      };
-
-      vi.mocked(getSegment, { partial: true, deep: true }).mockResolvedValue(mockSegmentData);
-      vi.mocked(segmentFilterToPrismaQuery).mockResolvedValue({
-        ok: true,
-        data: { whereClause: { workspaceId: mockWorkspaceId } },
-      } as unknown as Awaited<ReturnType<typeof segmentFilterToPrismaQuery>>);
-      vi.mocked(prisma.contact.findMany, { partial: true, deep: true }).mockResolvedValue(
-        mockPrismaContactData
-      );
-      vi.mocked(buildContactSurveyLink).mockReturnValue({
-        ok: false,
-        error: "Generation failed",
-      } as unknown as ReturnType<typeof buildContactSurveyLink>);
-
-      const result = await generatePersonalLinks(mockSurveyId, mockSegmentId, memberActor);
-
-      expect(result).toHaveLength(0);
-    });
-
+  // The guards every read of a segment's contacts for a survey passes, such as "Invite a segment".
+  describe("getSegmentContactsForWorkspace", () => {
     // Decision 24: a shared segment made in another workspace of the survey's directory is the survey's
     // to use, even once that workspace is deleted; its contacts are read in the directory.
-    test("generates links for a shared segment another workspace of the directory made", async () => {
+    test("reads a shared segment another workspace of the directory made", async () => {
       vi.mocked(getSegment, { partial: true, deep: true }).mockResolvedValue({
         id: mockSegmentId,
         filters: [],
@@ -1600,7 +1367,9 @@ describe("Contacts Lib", () => {
       } as unknown as Awaited<ReturnType<typeof segmentFilterToPrismaQuery>>);
       vi.mocked(prisma.contact.findMany, { partial: true }).mockResolvedValue([]);
 
-      await expect(generatePersonalLinks(mockSurveyId, mockSegmentId, memberActor)).resolves.toEqual([]);
+      await expect(
+        getSegmentContactsForWorkspace(mockSegmentId, mockWorkspaceId, memberActor)
+      ).resolves.toEqual([]);
       expect(segmentFilterToPrismaQuery).toHaveBeenCalledWith(
         mockSegmentId,
         [],
@@ -1614,9 +1383,6 @@ describe("Contacts Lib", () => {
       // authorized against the survey's workspace, so reading the segment's
       // contacts would leak another workspace's PII. Must reject before any
       // contact is read.
-      vi.mocked(getSurvey).mockResolvedValue({ workspaceId: "workspace-A" } as Awaited<
-        ReturnType<typeof getSurvey>
-      >);
       vi.mocked(getSegment, { partial: true, deep: true }).mockResolvedValue({
         id: mockSegmentId,
         filters: [],
@@ -1624,17 +1390,16 @@ describe("Contacts Lib", () => {
         directoryId: "dir-workspace-B",
       });
 
-      await expect(generatePersonalLinks(mockSurveyId, mockSegmentId, memberActor)).rejects.toThrow(
+      await expect(getSegmentContactsForWorkspace(mockSegmentId, "workspace-A", memberActor)).rejects.toThrow(
         ValidationError
       );
       // Message is a stable error code the client maps to a localized string.
-      await expect(generatePersonalLinks(mockSurveyId, mockSegmentId, memberActor)).rejects.toThrow(
+      await expect(getSegmentContactsForWorkspace(mockSegmentId, "workspace-A", memberActor)).rejects.toThrow(
         SEGMENT_SURVEY_WORKSPACE_MISMATCH_ERROR_CODE
       );
 
       // No contacts should have been queried for the foreign segment.
       expect(prisma.contact.findMany).not.toHaveBeenCalled();
-      expect(buildContactSurveyLink).not.toHaveBeenCalled();
     });
 
     describe("survey visibility of the segment's filters (ENG-6870)", () => {
@@ -1671,7 +1436,7 @@ describe("Contacts Lib", () => {
           ReturnType<typeof getSegment>
         >;
 
-      /** Whatever reached the contact query would end up in the CSV. */
+      /** Whatever reached the contact query would reach the caller. */
       const mockSegmentContacts = () => {
         vi.mocked(segmentFilterToPrismaQuery).mockResolvedValue({
           ok: true,
@@ -1680,10 +1445,6 @@ describe("Contacts Lib", () => {
         vi.mocked(prisma.contact.findMany).mockResolvedValue([
           { id: "contact-restricted-respondent", attributes: [] },
         ] as unknown as Awaited<ReturnType<typeof prisma.contact.findMany>>);
-        vi.mocked(buildContactSurveyLink, { partial: true }).mockReturnValue({
-          ok: true,
-          data: "https://survey.com/c/t",
-        });
       };
 
       /** The clause a member's hidden surveys are found by: restricted and owned by someone else. */
@@ -1704,9 +1465,9 @@ describe("Contacts Lib", () => {
           ReturnType<typeof prisma.survey.findFirst>
         >);
 
-        await expect(generatePersonalLinks(mockSurveyId, mockSegmentId, memberActor)).rejects.toThrow(
-          new ValidationError(SEGMENT_SURVEY_FILTERS_NOT_VISIBLE_ERROR_CODE)
-        );
+        await expect(
+          getSegmentContactsForWorkspace(mockSegmentId, mockWorkspaceId, memberActor)
+        ).rejects.toThrow(new ValidationError(SEGMENT_SURVEY_FILTERS_NOT_VISIBLE_ERROR_CODE));
 
         expect(prisma.survey.findFirst).toHaveBeenCalledWith({
           where: {
@@ -1716,7 +1477,6 @@ describe("Contacts Lib", () => {
           select: { id: true },
         });
         expect(prisma.contact.findMany).not.toHaveBeenCalled();
-        expect(buildContactSurveyLink).not.toHaveBeenCalled();
       });
 
       // `any` scope only reads workspace-visible surveys (see `isWorkspaceVisibleForAnyScope`), so the
@@ -1724,7 +1484,7 @@ describe("Contacts Lib", () => {
       test("lets a member use an `any`-scope segment without a visibility lookup", async () => {
         vi.mocked(getSegment).mockResolvedValue(segmentWith(anyScopeFilters));
 
-        const result = await generatePersonalLinks(mockSurveyId, mockSegmentId, memberActor);
+        const result = await getSegmentContactsForWorkspace(mockSegmentId, mockWorkspaceId, memberActor);
 
         expect(result).toHaveLength(1);
         // The specific ids next to `any` are the only ones checked.
@@ -1760,9 +1520,9 @@ describe("Contacts Lib", () => {
           ReturnType<typeof prisma.survey.findFirst>
         >);
 
-        await expect(generatePersonalLinks(mockSurveyId, mockSegmentId, memberActor)).rejects.toThrow(
-          SEGMENT_SURVEY_FILTERS_NOT_VISIBLE_ERROR_CODE
-        );
+        await expect(
+          getSegmentContactsForWorkspace(mockSegmentId, mockWorkspaceId, memberActor)
+        ).rejects.toThrow(SEGMENT_SURVEY_FILTERS_NOT_VISIBLE_ERROR_CODE);
         expect(prisma.survey.findFirst).toHaveBeenCalledWith(
           expect.objectContaining({
             where: expect.objectContaining({ id: { in: [restrictedSurveyId] } }),
@@ -1771,23 +1531,14 @@ describe("Contacts Lib", () => {
         expect(prisma.contact.findMany).not.toHaveBeenCalled();
       });
 
-      test("generates links for an organization owner without a visibility query", async () => {
+      test("reads the contacts for an organization owner without a visibility query", async () => {
         vi.mocked(getSegment).mockResolvedValue(segmentWith(specificFilters));
 
-        const result = await generatePersonalLinks(mockSurveyId, mockSegmentId, adminActor);
+        const result = await getSegmentContactsForWorkspace(mockSegmentId, mockWorkspaceId, adminActor);
 
         expect(result).toHaveLength(1);
         expect(prisma.survey.findFirst).not.toHaveBeenCalled();
       });
-    });
-
-    test("returns null when the survey does not exist", async () => {
-      vi.mocked(getSurvey).mockResolvedValue(null as Awaited<ReturnType<typeof getSurvey>>);
-
-      const result = await generatePersonalLinks(mockSurveyId, mockSegmentId, memberActor);
-
-      expect(result).toBeNull();
-      expect(getSegment).not.toHaveBeenCalled();
     });
   });
 });

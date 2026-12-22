@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { getWebsiteEmbedCode, getWebsiteEmbedPreviewSrc } from "../../lib/website-embed";
 import { EmbedCode, EmbedNotLiveNote } from "./embed-code";
 
-/** A Website embed's preview (the Share dialog's embed preview) above the code to paste on a site. */
+/** A Website embed's preview above the code to paste on a site. */
 export const WebsiteEmbedPreview = ({ link, isLive }: Readonly<{ link: string; isLive: boolean }>) => {
   const { t } = useTranslation();
 

@@ -86,7 +86,7 @@ const DisplayCriteriaItem = ({ icon, title, titleSuffix, description }: DisplayC
   );
 };
 
-export const AppTab = () => {
+export const AppSurveyDetails = () => {
   const { t } = useTranslation();
   const { workspace } = useWorkspaceContext();
   const { survey } = useSurvey();

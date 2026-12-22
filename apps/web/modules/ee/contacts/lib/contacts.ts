@@ -11,7 +11,6 @@ import {
   ValidationError,
 } from "@formbricks/types/errors";
 import { deleteResponsesInTransaction } from "@/lib/response/delete-responses";
-import { getSurvey } from "@/lib/survey/service";
 import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { validateInputs } from "@/lib/utils/validate";
@@ -21,7 +20,6 @@ import {
   whereContactsOfWorkspace,
   withCreatingOrCallerWorkspace,
 } from "@/modules/ee/contacts/lib/contact-directory";
-import { buildContactSurveyLink } from "@/modules/ee/contacts/lib/contact-survey-link";
 import {
   SEGMENT_SURVEY_FILTERS_NOT_VISIBLE_ERROR_CODE,
   SEGMENT_SURVEY_WORKSPACE_MISMATCH_ERROR_CODE,
@@ -379,8 +377,8 @@ export const deleteContactOfWorkspace = async <T>(
 /**
  * The contacts of a segment, with their `userId`, `firstName`, `lastName` and `email` attributes, for a
  * survey's workspace: null when the segment doesn't exist or can't be read. Throws a `ValidationError`
- * carrying a stable error code when the caller may not use the segment there. Personal links and the
- * invites "Invite a segment" makes both read a segment through here, so they share its two guards.
+ * carrying a stable error code when the caller may not use the segment there. The invites "Invite a
+ * segment" makes read a segment through here, behind its two guards.
  */
 export const getSegmentContactsForWorkspace = async (
   segmentId: string,
@@ -411,48 +409,4 @@ export const getSegmentContactsForWorkspace = async (
   }
 
   return getContactsInSegment(segmentId, workspaceId);
-};
-
-export const generatePersonalLinks = async (
-  surveyId: string,
-  segmentId: string,
-  actor: TSurveyActorContext,
-  expirationDays?: number
-) => {
-  const survey = await getSurvey(surveyId);
-
-  if (!survey) {
-    return null;
-  }
-
-  const contactsResult = await getSegmentContactsForWorkspace(segmentId, survey.workspaceId, actor);
-
-  if (!contactsResult) {
-    return null;
-  }
-
-  // The survey is already loaded, so building a link is pure CPU work: no query per contact.
-  const contactLinks = contactsResult.map((contact) => {
-    const { contactId, attributes } = contact;
-
-    const surveyUrlResult = buildContactSurveyLink(contactId, survey, expirationDays);
-
-    if (!surveyUrlResult.ok) {
-      logger.error(
-        { error: surveyUrlResult.error, contactId: contactId, surveyId: surveyId },
-        "Failed to generate survey URL for contact"
-      );
-      return null;
-    }
-
-    return {
-      contactId,
-      attributes,
-      surveyUrl: surveyUrlResult.data,
-      expirationDays,
-    };
-  });
-
-  const filteredContactLinks = contactLinks.filter(Boolean);
-  return filteredContactLinks;
 };

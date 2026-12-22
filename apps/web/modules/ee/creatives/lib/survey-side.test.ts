@@ -4,7 +4,6 @@ import {
   type TSurveyLinkedCreative,
   getCreativeOpenedMode,
   getLinkedCreativesBlockers,
-  isDestinationSettingLocked,
   leavesSurveyUnopened,
   planSurveyStatusChange,
   shouldKeepCreativesPaused,
@@ -199,22 +198,6 @@ describe("getLinkedCreativesBlockers", () => {
 
     expect(getLinkedCreativesBlockers(conflict)).toBeNull();
     expect(getLinkedCreativesBlockers(new Error("survey_has_linked_creatives"))).toBeNull();
-  });
-});
-
-describe("isDestinationSettingLocked", () => {
-  const linked = [creative({ id: "tab" })];
-
-  test("a survey creatives open can't turn on single-use links or a PIN", () => {
-    expect(isDestinationSettingLocked({ creatives: linked, isOn: false })).toBe(true);
-  });
-
-  test("a setting already on can still be turned off", () => {
-    expect(isDestinationSettingLocked({ creatives: linked, isOn: true })).toBe(false);
-  });
-
-  test("a survey no creative opens is free to turn it on", () => {
-    expect(isDestinationSettingLocked({ creatives: [], isOn: false })).toBe(false);
   });
 });
 

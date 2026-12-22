@@ -13,10 +13,9 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/lib/authorization", () => ({ can: mocks.can }));
 vi.mock("@/lib/user/service", () => ({ getUser: mocks.getUser }));
-vi.mock(
-  "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/summary/lib/emailTemplate",
-  () => ({ getEmailEmbedHtml: mocks.getEmailEmbedHtml })
-);
+vi.mock("@/modules/distributions/lib/email-embed-html", () => ({
+  getEmailEmbedHtml: mocks.getEmailEmbedHtml,
+}));
 vi.mock("@/modules/distributions/lib/service", () => ({ getDistribution: mocks.getDistribution }));
 vi.mock("@/modules/auth/lib/session", () => ({ getSession: mocks.getSession }));
 vi.mock("@/app/api/v1/auth", () => ({ authenticateRequest: vi.fn() }));

@@ -1,6 +1,6 @@
 /**
  * A Website embed's code: its own link in an iframe, in embed mode (no page background around the survey).
- * The wrapper's markup is the Share dialog's, so a pasted embed looks as it did.
+ * The wrapper's markup is the one the old Share dialog gave, so an embed pasted from it looks the same.
  */
 
 const withParams = (link: string, params: Record<string, string>): string => {

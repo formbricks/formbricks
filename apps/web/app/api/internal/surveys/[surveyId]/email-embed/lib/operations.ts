@@ -1,9 +1,9 @@
 import "server-only";
-import { getEmailEmbedHtml } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/summary/lib/emailTemplate";
 import { requireSurveyActionAccess } from "@/app/api/internal/lib/survey-access";
 import { problemNotFound, problemUnauthorized, successResponse } from "@/app/api/v3/lib/response";
 import type { TV3Authentication } from "@/app/api/v3/lib/types";
 import { getUser } from "@/lib/user/service";
+import { getEmailEmbedHtml } from "@/modules/distributions/lib/email-embed-html";
 import { getEmailEmbedLinkId } from "@/modules/distributions/lib/email-embed-link";
 import type { TSurveyEmailEmbedResource } from "../serializers";
 
