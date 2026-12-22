@@ -238,7 +238,8 @@ test.describe("App CSP", () => {
     const download = page.waitForEvent("download");
     await page.getByTestId("export-submit").click();
     await expect(page.getByTestId("export-modal")).toBeHidden();
-    await page.getByRole("complementary").getByRole("link", { name: "Surveys", exact: true }).click();
+    // The sidebar is collapsed here, so its links show an icon only.
+    await page.getByRole("complementary").locator(`a[href$="/${user.workspaceId}/surveys"]`).last().click();
     await page.getByTestId("survey-list-table").getByRole("link", { name: draftName }).click();
     await page.waitForURL(`**/surveys/${draft.id}/edit`);
 
