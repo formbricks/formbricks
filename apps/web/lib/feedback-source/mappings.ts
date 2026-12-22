@@ -4,14 +4,15 @@ import { InvalidInputError, ResourceNotFoundError } from "@formbricks/types/erro
 import { THubFieldType } from "@formbricks/types/feedback-source";
 import { getSurvey } from "@/lib/survey/service";
 import { assertNewlyAttachedSurveysWorkspaceVisible } from "@/lib/survey/visibility/outbound";
-import type { TMappingsInput } from "./service";
+import type { TFormbricksMappingsInput } from "./service";
 import { indexSurveyElements } from "./survey-elements";
 
 type TResolvedSurveyMappings = {
+  surveyId: string;
   mappings: { surveyId: string; elementId: string; hubFieldType: THubFieldType }[];
   /**
    * Whether the selection covered every element of this survey that could be mapped. This is the one
-   * moment the full candidate set is known, so it is where the source's `elementScope` is decided —
+   * moment the full candidate set is known, so it is where the survey's `elementScope` is decided —
    * afterwards a survey that has gained a question is indistinguishable from one whose questions were
    * deliberately excluded.
    */
@@ -56,7 +57,7 @@ const resolveSurveyMappings = async (
     selected.has(elementId)
   );
 
-  return { mappings, coversEverySupportedElement };
+  return { surveyId, mappings, coversEverySupportedElement };
 };
 
 /**
@@ -64,8 +65,8 @@ const resolveSurveyMappings = async (
  * binds the mapped surveys to the workspace the caller was authorized on. Every survey must live in
  * `workspaceId`; unknown elements and element types with no Hub field are skipped with a warning.
  *
- * Also decides the source's `elementScope`, which later tells reconciliation whether a question added
- * to one of these surveys should be mapped automatically. It is derived here rather than accepted from
+ * Also decides the survey's `elementScope`, which later tells reconciliation whether a question added
+ * to this survey should be mapped automatically. It is derived here rather than accepted from
  * the caller so it can never disagree with the mapping rows it describes.
  */
 export const resolveFormbricksMappingsInput = async (
@@ -73,27 +74,31 @@ export const resolveFormbricksMappingsInput = async (
   workspaceId: string,
   /** Surveys the source already maps; only newly mapped ones must be workspace-visible (ENG-3283). */
   previousSurveyIds: ReadonlyArray<string> = []
-): Promise<TMappingsInput> => {
+): Promise<TFormbricksMappingsInput> => {
+  // An input can split a survey's selection across multiple entries. Resolve the union once.
+  const selections = Map.groupBy(entries, ({ surveyId }) => surveyId);
   const resolved = await Promise.all(
-    entries.map(({ surveyId, elementIds }) => resolveSurveyMappings(surveyId, elementIds, workspaceId))
+    Array.from(selections, ([surveyId, parts]) =>
+      resolveSurveyMappings(
+        surveyId,
+        parts.flatMap(({ elementIds }) => elementIds),
+        workspaceId
+      )
+    )
   );
-  // Only after every survey is pinned to this workspace: checked first, a foreign restricted survey
-  // would answer "not workspace-visible" instead of not-found, confirming that it exists.
-  await assertNewlyAttachedSurveysWorkspaceVisible(
-    entries.map(({ surveyId }) => surveyId),
-    previousSurveyIds
-  );
-  const flattenedMappings = resolved.flatMap(({ mappings }) => mappings);
-  if (flattenedMappings.length === 0) {
+  // Check visibility only after pinning every survey to the workspace to avoid disclosing foreign ids.
+  await assertNewlyAttachedSurveysWorkspaceVisible([...selections.keys()], previousSurveyIds);
+  const mappings = resolved.flatMap((selection) => selection.mappings);
+  if (mappings.length === 0) {
     throw new InvalidInputError("No supported survey questions selected for feedbackSource mapping");
   }
 
-  // "all" only when nothing mappable was left out of any mapped survey. A source that maps several
-  // surveys carries one scope for all of them, matching where the column lives; ENG-2341 tracks
-  // whether a source should map more than one survey at all.
-  const elementScope = resolved.every(({ coversEverySupportedElement }) => coversEverySupportedElement)
-    ? "all"
-    : "specific";
-
-  return { type: "formbricks_survey", mappings: flattenedMappings, elementScope };
+  const surveyScopes: TFormbricksMappingsInput["surveyScopes"] = resolved
+    .filter((selection) => selection.mappings.length > 0)
+    .map(({ surveyId, coversEverySupportedElement }) => ({
+      surveyId,
+      elementScope: coversEverySupportedElement ? "all" : "specific",
+    }));
+  const elementScope = surveyScopes.every((scope) => scope.elementScope === "all") ? "all" : "specific";
+  return { type: "formbricks_survey", mappings, surveyScopes, elementScope };
 };

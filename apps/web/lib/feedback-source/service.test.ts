@@ -29,15 +29,6 @@ vi.mock("@formbricks/database", () => ({
       update: vi.fn(),
       delete: vi.fn(),
     },
-    feedbackSourceFormbricksMapping: {
-      create: vi.fn(),
-      deleteMany: vi.fn(),
-    },
-    feedbackSourceFieldMapping: {
-      create: vi.fn(),
-      deleteMany: vi.fn(),
-    },
-    $transaction: vi.fn(),
   },
 }));
 
@@ -167,7 +158,7 @@ describe("getFeedbackSourcesToReconcile", () => {
   // after the resume would publish that answer.
   test("returns sources of every status, so a paused source's rows still get corrected", async () => {
     vi.mocked(prisma.feedbackSource.findMany).mockResolvedValue([
-      mockFeedbackSourceWithMappingsFromDb,
+      { ...mockFeedbackSourceWithMappingsFromDb, surveyScopes: [{ elementScope: "all" }] },
     ] as never);
 
     const result = await getFeedbackSourcesToReconcile(SURVEY_ID);
@@ -182,7 +173,7 @@ describe("getFeedbackSourcesToReconcile", () => {
     );
     const [[args]] = vi.mocked(prisma.feedbackSource.findMany).mock.calls;
     expect(args?.where).not.toHaveProperty("status");
-    expect(result).toHaveLength(1);
+    expect(result).toMatchObject([{ elementScope: "all" }]);
   });
 });
 

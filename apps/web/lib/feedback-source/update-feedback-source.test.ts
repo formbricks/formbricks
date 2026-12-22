@@ -51,8 +51,9 @@ describe("updateFeedbackSourceWithMappings", () => {
         updateMany: vi.fn(applyStatus),
         findUniqueOrThrow: vi.fn(),
       },
+      feedbackSourceSurveyScope: { createMany: vi.fn(), deleteMany: vi.fn(), findFirst: vi.fn() },
       feedbackSourceFormbricksMapping: {
-        create: vi.fn(),
+        createMany: vi.fn(),
         deleteMany: vi.fn(),
       },
       feedbackSourceFieldMapping: {
@@ -88,7 +89,7 @@ describe("updateFeedbackSourceWithMappings", () => {
   test("replaces formbricks mappings when provided", async () => {
     const tx = setupTransaction();
     tx.feedbackSourceFormbricksMapping.deleteMany.mockResolvedValue({ count: 1 });
-    tx.feedbackSourceFormbricksMapping.create.mockResolvedValue({});
+    tx.feedbackSourceFormbricksMapping.createMany.mockResolvedValue({});
     tx.feedbackSource.findUniqueOrThrow.mockResolvedValue(mockFeedbackSourceWithMappingsFromDb);
 
     await updateFeedbackSourceWithMappings(
@@ -98,14 +99,15 @@ describe("updateFeedbackSourceWithMappings", () => {
       {
         type: "formbricks_survey",
         elementScope: "all",
+        surveyScopes: [{ surveyId: SURVEY_ID, elementScope: "all" }],
         mappings: [{ surveyId: SURVEY_ID, elementId: "el-new", hubFieldType: "nps" }],
       }
     );
 
     expect(tx.feedbackSourceFormbricksMapping.deleteMany).toHaveBeenCalledWith({
-      where: { feedbackSourceId: FEEDBACK_SOURCE_ID, workspaceId: ENV_ID },
+      where: { feedbackSourceId: FEEDBACK_SOURCE_ID, workspaceId: ENV_ID, surveyId: { in: [SURVEY_ID] } },
     });
-    expect(tx.feedbackSourceFormbricksMapping.create).toHaveBeenCalledTimes(1);
+    expect(tx.feedbackSourceFormbricksMapping.createMany).toHaveBeenCalledTimes(1);
     // Re-derived on every save in the same transaction as the rows: this is also what gives sources
     // created before the column existed their real scope.
     expect(tx.feedbackSource.update).toHaveBeenCalledWith(
@@ -120,13 +122,14 @@ describe("updateFeedbackSourceWithMappings", () => {
   const seedUpdateTransaction = (initialStatus = "active") => {
     const tx = setupTransaction(initialStatus);
     tx.feedbackSourceFormbricksMapping.deleteMany.mockResolvedValue({ count: 1 });
-    tx.feedbackSourceFormbricksMapping.create.mockResolvedValue({});
+    tx.feedbackSourceFormbricksMapping.createMany.mockResolvedValue({});
     tx.feedbackSource.findUniqueOrThrow.mockResolvedValue(mockFeedbackSourceWithMappingsFromDb);
     return tx;
   };
   const formbricksMappings = {
     type: "formbricks_survey" as const,
     elementScope: "all" as const,
+    surveyScopes: [{ surveyId: SURVEY_ID, elementScope: "all" as const }],
     mappings: [{ surveyId: SURVEY_ID, elementId: "el-new", hubFieldType: "nps" as const }],
   };
 

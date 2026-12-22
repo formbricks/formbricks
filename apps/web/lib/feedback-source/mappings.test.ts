@@ -66,6 +66,10 @@ describe("resolveFormbricksMappingsInput", () => {
         { surveyId: SURVEY_ID, elementId: "el-rating", hubFieldType: "rating" },
         { surveyId: OTHER_SURVEY_ID, elementId: "el-nps", hubFieldType: "nps" },
       ],
+      surveyScopes: [
+        { surveyId: SURVEY_ID, elementScope: "specific" },
+        { surveyId: OTHER_SURVEY_ID, elementScope: "specific" },
+      ],
       // Neither survey had its full supported set selected.
       elementScope: "specific",
     });
@@ -111,18 +115,23 @@ describe("resolveFormbricksMappingsInput", () => {
       expect(result).toMatchObject({ elementScope: "specific" });
     });
 
-    // One scope covers the whole source, so a curated selection on any mapped survey must pull the
-    // source out of "all" — otherwise a later reconcile would re-add what was excluded there.
-    test("is 'specific' when one of several surveys is curated", async () => {
+    test("tracks each survey independently across entries for the same survey", async () => {
       const result = await resolveFormbricksMappingsInput(
         [
-          { surveyId: SURVEY_ID, elementIds: EVERY_SUPPORTED_ELEMENT },
+          { surveyId: SURVEY_ID, elementIds: ["el-text"] },
           { surveyId: OTHER_SURVEY_ID, elementIds: ["el-text"] },
+          { surveyId: SURVEY_ID, elementIds: ["el-rating", "el-nps"] },
         ],
         WORKSPACE_ID
       );
 
-      expect(result).toMatchObject({ elementScope: "specific" });
+      expect(result).toMatchObject({
+        elementScope: "specific",
+        surveyScopes: [
+          { surveyId: SURVEY_ID, elementScope: "all" },
+          { surveyId: OTHER_SURVEY_ID, elementScope: "specific" },
+        ],
+      });
     });
   });
 

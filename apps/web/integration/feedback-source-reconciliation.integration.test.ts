@@ -1,9 +1,17 @@
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { assert, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { flushAfter } from "@/integration/after";
 import { resetDb } from "@/integration/reset-db";
-import { selectSurvey } from "@/lib/survey/service";
+import { reconcileFeedbackSourcesForSurvey } from "@/lib/feedback-source/mapping-reconciliation";
+import { resolveFormbricksMappingsInput } from "@/lib/feedback-source/mappings";
+import { handleFeedbackSourcePipeline } from "@/lib/feedback-source/pipeline-handler";
+import {
+  createFeedbackSourceWithMappings,
+  updateFeedbackSourceWithMappings,
+} from "@/lib/feedback-source/service";
+import { getResponse } from "@/lib/response/service";
+import { getSurvey, selectSurvey } from "@/lib/survey/service";
 import { transformPrismaSurvey } from "@/lib/survey/utils";
 import { updateSurveyDraft } from "@/modules/survey/editor/lib/survey";
 
@@ -107,7 +115,7 @@ const seedSource = async (
   return source.id;
 };
 
-const seed = async (): Promise<void> => {
+const seedSurveys = async (): Promise<void> => {
   const organization = await prisma.organization.create({ data: { name: "ENG-2064 Org" } });
   const workspace = await prisma.workspace.create({
     data: { name: "ENG-2064 Workspace", organizationId: organization.id },
@@ -129,7 +137,13 @@ const seed = async (): Promise<void> => {
   // A second survey, mapped by the same source, that the test never saves.
   ids.sibling = (
     await prisma.survey.create({
-      data: { name: "Sibling", type: "link", status: "draft", workspaceId: workspace.id },
+      data: {
+        name: "Sibling",
+        blocks: BLOCKS as never,
+        type: "link",
+        status: "draft",
+        workspaceId: workspace.id,
+      },
       select: { id: true },
     })
   ).id;
@@ -142,7 +156,9 @@ const seed = async (): Promise<void> => {
   await prisma.feedbackDirectoryWorkspace.create({
     data: { feedbackDirectoryId: directory.id, workspaceId: workspace.id },
   });
+};
 
+const seedSources = async () => {
   // Tracks everything: must drop the stale row AND pick up every supported question, while the row it
   // holds for the sibling survey stays untouched.
   ids.trackAll = await seedSource("all", "all", [
@@ -186,7 +202,8 @@ const saveDraft = async (): Promise<void> => {
 describe("a survey save reconciles its feedback sources (ENG-2064)", () => {
   beforeEach(async () => {
     await resetDb();
-    await seed();
+    await seedSurveys();
+    await seedSources();
   });
 
   test("honouring elementScope, the zero-mapping hold-back and sibling surveys", async () => {
@@ -220,4 +237,98 @@ describe("a survey save reconciles its feedback sources (ENG-2064)", () => {
     });
     expect(statuses.map((source) => source.status)).toEqual(["active", "active", "active"]);
   });
+});
+
+const { publish } = vi.hoisted(() => ({ publish: vi.fn() }));
+vi.mock("@/modules/hub", () => ({ createFeedbackRecordsBatch: publish }));
+
+describe("editing one survey of a feedback source", () => {
+  beforeEach(async () => {
+    await resetDb();
+    await seedSurveys();
+    publish.mockReset().mockResolvedValue({ results: [{}] });
+  });
+
+  const all = [OPEN_TEXT, NPS];
+  const specific = [OPEN_TEXT];
+  const added = "q-new";
+  const tracked = [added, NPS, OPEN_TEXT];
+
+  test.each([
+    {
+      edit: "all",
+      initial: specific,
+      selected: all,
+      sibling: specific,
+      expectedA: tracked,
+      expectedB: specific,
+    },
+    {
+      edit: "specific",
+      initial: all,
+      selected: specific,
+      sibling: all,
+      expectedA: specific,
+      expectedB: tracked,
+    },
+    {
+      edit: "specific on a mixed source",
+      initial: specific,
+      selected: specific,
+      sibling: all,
+      expectedA: specific,
+      expectedB: tracked,
+    },
+  ])(
+    "saving $edit preserves the sibling selection and its answers",
+    async ({ initial, selected, sibling, expectedA, expectedB }) => {
+      const source = await createFeedbackSourceWithMappings(
+        ids.workspace,
+        { name: "Product feedback", type: "formbricks_survey", feedbackDirectoryId: ids.directory },
+        await resolveFormbricksMappingsInput(
+          [
+            { surveyId: ids.survey, elementIds: initial },
+            { surveyId: ids.sibling, elementIds: sibling },
+          ],
+          ids.workspace
+        )
+      );
+      const original = source.formbricksMappings.filter((m) => m.surveyId === ids.sibling);
+      const updated = await updateFeedbackSourceWithMappings(
+        source.id,
+        ids.workspace,
+        {},
+        await resolveFormbricksMappingsInput([{ surveyId: ids.survey, elementIds: selected }], ids.workspace)
+      );
+      const preserved = updated.formbricksMappings.filter((m) => m.surveyId === ids.sibling);
+      expect(preserved).toHaveLength(sibling.length);
+      expect(preserved).toEqual(expect.arrayContaining(original));
+
+      for (const surveyId of [ids.survey, ids.sibling]) {
+        const survey = await getSurvey(surveyId);
+        assert(survey);
+        const [block] = survey.blocks;
+        const blocks = [{ ...block, elements: [...block.elements, { ...block.elements[0], id: added }] }];
+        await prisma.survey.update({ where: { id: surveyId }, data: { blocks } });
+        await reconcileFeedbackSourcesForSurvey(surveyId, blocks);
+      }
+      expect(await elementIds(source.id, ids.survey)).toEqual(expectedA);
+      expect(await elementIds(source.id, ids.sibling)).toEqual(expectedB);
+
+      const { id } = await prisma.response.create({
+        data: { surveyId: ids.sibling, finished: true, data: { [OPEN_TEXT]: "Still connected" } },
+      });
+      const response = await getResponse(id);
+      const survey = await getSurvey(ids.sibling);
+      assert(response && survey);
+      await handleFeedbackSourcePipeline(response, survey, ids.workspace);
+      expect(publish).toHaveBeenCalledWith([
+        expect.objectContaining({
+          tenant_id: ids.directory,
+          field_id: OPEN_TEXT,
+          value_text: "Still connected",
+        }),
+      ]);
+    }
+  );
 });
