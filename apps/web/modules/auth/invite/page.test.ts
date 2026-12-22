@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { FormWrapper } from "@/modules/auth/components/form-wrapper";
 import { AcceptInvitation } from "./components/accept-invitation";
 import { ContentLayout } from "./components/content-layout";
 import { InvitePage } from "./page";
@@ -21,8 +22,14 @@ vi.mock("@formbricks/logger", () => ({ logger: { error: vi.fn() } }));
 
 type TPageElement = ReactElement<{ headline?: string; token?: string }>;
 
-const renderPage = async () =>
-  (await InvitePage({ searchParams: Promise.resolve({ token: "invite-token" }) })) as TPageElement;
+/** The screen inside the auth card, which every state of the page has to be wrapped in. */
+const renderPage = async () => {
+  const page = (await InvitePage({
+    searchParams: Promise.resolve({ token: "invite-token" }),
+  })) as ReactElement<{ children: TPageElement }>;
+  expect(page.type).toBe(FormWrapper);
+  return page.props.children;
+};
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -55,7 +62,7 @@ describe("InvitePage", () => {
       () => mocks.getInvite.mockResolvedValue({ id: "invite-1", expiresAt: new Date(0) }),
       "auth.invite.invite_expired",
     ],
-    ["no session", () => mocks.getSession.mockResolvedValue(null), "auth.invite.happy_to_have_you"],
+    ["no session", () => mocks.getSession.mockResolvedValue(null), "auth.invite.you_are_invited"],
     [
       "another user",
       () => mocks.getUser.mockResolvedValue({ id: "user-1", email: "other@example.com" }),
