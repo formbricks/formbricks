@@ -228,6 +228,7 @@ export const fetchBrandKitEmailPreview = ({
 }): Promise<TBrandKitEmailPreview> =>
   sendApiRequest<TBrandKitEmailPreview>(`${kitPath(organizationId, brandKitId)}/email-previews`, {
     method: "POST",
+    isRead: true,
     body: draft,
     signal,
   });

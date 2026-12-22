@@ -12,7 +12,6 @@ import type {
   TSurveySummaryItemResource,
   TSurveySummaryResource,
 } from "@/app/api/internal/surveys/[surveyId]/summary/serializers";
-import { holdPageWhile } from "@/lib/page-navigation";
 import { buildApiUrl, getApiData, sendApiRequest } from "@/modules/api/lib/internal-api-client";
 import { type TJsonUpdatedAt, reviveUpdatedAt } from "@/modules/api/lib/json-timestamps";
 
@@ -67,6 +66,7 @@ export const querySurveySummary = async ({
 }): Promise<TSurveySummary> => {
   const summary = await sendApiRequest<TSurveySummaryResource>(surveyPath(surveyId, "summary/queries"), {
     method: "POST",
+    isRead: true,
     body: { filterCriteria },
     timeoutMs: null,
   });
@@ -107,19 +107,14 @@ export const sendSurveyPreviewEmail = (surveyId: string) =>
 export const resetSurvey = (surveyId: string) =>
   sendApiRequest<TSurveyResetResource>(surveyPath(surveyId, "resets"), { method: "POST", timeoutMs: null });
 
-/**
- * Write AI-generated example responses into a survey with none. LLM calls: it can run for minutes, so it
- * holds the page, which opening the survey editor would otherwise replace.
- */
+/** Write AI-generated example responses into a survey with none. LLM calls: it can run for minutes. */
 export const generateExampleResponses = (surveyId: string) =>
-  holdPageWhile(() =>
-    sendApiRequest<TSurveyExampleResponsesResource>(surveyPath(surveyId, "example-responses"), {
-      method: "POST",
-      timeoutMs: null,
-    })
-  );
+  sendApiRequest<TSurveyExampleResponsesResource>(surveyPath(surveyId, "example-responses"), {
+    method: "POST",
+    timeoutMs: null,
+  });
 
-/** A CSV of personal links for a segment's contacts; a large segment takes a while, so it holds the page. */
+/** A CSV of personal links for a segment's contacts; a large segment takes a while. */
 export const generatePersonalLinks = ({
   surveyId,
   ...body
@@ -128,13 +123,11 @@ export const generatePersonalLinks = ({
   segmentId: string;
   expirationDays?: number;
 }) =>
-  holdPageWhile(() =>
-    sendApiRequest<TSurveyPersonalLinksResource>(surveyPath(surveyId, "personal-links"), {
-      method: "POST",
-      body,
-      timeoutMs: null,
-    })
-  );
+  sendApiRequest<TSurveyPersonalLinksResource>(surveyPath(surveyId, "personal-links"), {
+    method: "POST",
+    body,
+    timeoutMs: null,
+  });
 
 /** Switch the survey's link between multi-use and single-use, and its single-use ids' encryption. */
 export const saveSingleUseSettings = async ({

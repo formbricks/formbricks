@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { isPageHeld } from "@/lib/page-navigation";
 import { buildApiUrl, getApiData, sendApiRequest } from "./internal-api-client";
 import { V3ApiError } from "./v3-client";
 
@@ -55,6 +56,55 @@ describe("getApiData", () => {
 });
 
 describe("sendApiRequest", () => {
+  test.each([
+    ["an answer", () => json({ data: null })],
+    ["a refusal", () => json({ status: 403, detail: "Nope" }, 403)],
+  ])("holds the page until %s has been read", async (_, answer) => {
+    const pending = Promise.withResolvers<Response>();
+    fetchMock.mockReturnValue(pending.promise);
+
+    const write = sendApiRequest("/api/internal/things", { method: "DELETE" }).catch(() => {});
+    expect(isPageHeld()).toBe(true);
+
+    pending.resolve(answer());
+    await write;
+    expect(isPageHeld()).toBe(false);
+  });
+
+  test("keeps the page held between writes sent one after another", async () => {
+    fetchMock.mockImplementation(async () => json({ data: null }));
+    let isDone = false;
+    const heldAtEachTask: boolean[] = [];
+    // A click runs as a task of its own, so what a task sees is what a click would.
+    const watch = () => {
+      if (isDone) return;
+      heldAtEachTask.push(isPageHeld());
+      setTimeout(watch);
+    };
+
+    const writes = (async () => {
+      for (let i = 0; i < 5; i++) await sendApiRequest("/api/internal/things", { method: "DELETE" });
+      isDone = true;
+    })();
+    watch();
+    await writes;
+
+    expect(heldAtEachTask).not.toContain(false);
+    expect(isPageHeld()).toBe(false);
+  });
+
+  test.each([
+    ["a GET", () => getApiData("/api/internal/things")],
+    ["a read sent as a POST", () => sendApiRequest("/api/internal/things", { method: "POST", isRead: true })],
+  ])("%s does not hold the page", async (_, startRead) => {
+    const pending = Promise.withResolvers<Response>();
+    fetchMock.mockReturnValue(pending.promise);
+    const read = startRead();
+    expect(isPageHeld()).toBe(false);
+    pending.resolve(json({ data: null }));
+    await read;
+  });
+
   test("sends a JSON body with a timeout and returns the unwrapped data", async () => {
     fetchMock.mockResolvedValue(json({ data: { id: "1" } }, 201));
 

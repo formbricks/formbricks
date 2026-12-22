@@ -29,6 +29,6 @@ export const uploadTranslationsFile = async ({
 
   return sendApiRequest<TTranslationsPreviewRead>(
     `/api/internal/surveys/${encodeURIComponent(surveyId)}/translations/preview`,
-    { method: "POST", body, timeoutMs: UPLOAD_TIMEOUT_MS, signal }
+    { method: "POST", isRead: true, body, timeoutMs: UPLOAD_TIMEOUT_MS, signal }
   );
 };
