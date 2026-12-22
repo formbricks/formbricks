@@ -57,78 +57,88 @@ const selectSegmentContact = {
   },
 } satisfies Prisma.ContactSelect;
 
-export const getContactsInSegment = reactCache(async (segmentId: string, workspaceId: string) => {
-  try {
-    const segment = await getSegment(segmentId);
+/**
+ * The contacts a segment matches, with their attributes. With `maxContacts`, reading stops one contact past
+ * it, so a caller that refuses an oversized segment learns it is too big without loading it whole.
+ */
+export const getContactsInSegment = reactCache(
+  async (segmentId: string, workspaceId: string, maxContacts?: number) => {
+    try {
+      const segment = await getSegment(segmentId);
 
-    // A segment is evaluated against the contacts of its own directory (decision 24).
-    if (!segment?.directoryId) {
-      return null;
-    }
+      // A segment is evaluated against the contacts of its own directory (decision 24).
+      if (!segment?.directoryId) {
+        return null;
+      }
 
-    const segmentFilterToPrismaQueryResult = await segmentFilterToPrismaQuery(
-      segment.id,
-      segment.filters,
-      segment.directoryId,
-      workspaceId
-    );
-
-    if (!segmentFilterToPrismaQueryResult.ok) {
-      return null;
-    }
-
-    const { whereClause } = segmentFilterToPrismaQueryResult.data;
-
-    // Read the segment in pages: one `findMany` over a large segment would pull every contact and
-    // its attribute rows in a single query (ENG-3796). Each page starts strictly after the last row
-    // of the one before, by (`createdAt`, `id`): unlike Prisma's `cursor`, this keeps going when that
-    // row is deleted mid-read, and `id` breaks `createdAt` ties so no contact is skipped or repeated.
-    const contacts: Prisma.ContactGetPayload<{ select: typeof selectSegmentContact }>[] = [];
-    let last: { createdAt: Date; id: string } | undefined;
-    for (;;) {
-      const page = await prisma.contact.findMany({
-        where: last
-          ? {
-              AND: [
-                whereClause,
-                {
-                  OR: [
-                    { createdAt: { lt: last.createdAt } },
-                    { createdAt: last.createdAt, id: { lt: last.id } },
-                  ],
-                },
-              ],
-            }
-          : whereClause,
-        select: selectSegmentContact,
-        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-        take: SEGMENT_CONTACTS_PAGE_SIZE,
-      });
-      contacts.push(...page);
-      if (page.length < SEGMENT_CONTACTS_PAGE_SIZE) break;
-      last = page.at(-1);
-    }
-
-    const contactsWithAttributes = contacts.map((contact) => {
-      const attributes = contact.attributes.reduce(
-        (acc, attr) => {
-          acc[attr.attributeKey.key] = attr.value;
-          return acc;
-        },
-        {} as Record<string, string>
+      const segmentFilterToPrismaQueryResult = await segmentFilterToPrismaQuery(
+        segment.id,
+        segment.filters,
+        segment.directoryId,
+        workspaceId
       );
-      return {
-        contactId: contact.id,
-        attributes,
-      };
-    });
 
-    return contactsWithAttributes;
-  } catch (error) {
-    logger.error(error, "Failed to get contacts in segment");
-    return null;
+      if (!segmentFilterToPrismaQueryResult.ok) {
+        return null;
+      }
+
+      const { whereClause } = segmentFilterToPrismaQueryResult.data;
+
+      // Read the segment in pages: one `findMany` over a large segment would pull every contact and
+      // its attribute rows in a single query (ENG-3796). Each page starts strictly after the last row
+      // of the one before, by (`createdAt`, `id`): unlike Prisma's `cursor`, this keeps going when that
+      // row is deleted mid-read, and `id` breaks `createdAt` ties so no contact is skipped or repeated.
+      const contacts: Prisma.ContactGetPayload<{ select: typeof selectSegmentContact }>[] = [];
+      let last: { createdAt: Date; id: string } | undefined;
+      for (;;) {
+        const take =
+          maxContacts === undefined
+            ? SEGMENT_CONTACTS_PAGE_SIZE
+            : Math.min(SEGMENT_CONTACTS_PAGE_SIZE, maxContacts + 1 - contacts.length);
+        const page = await prisma.contact.findMany({
+          where: last
+            ? {
+                AND: [
+                  whereClause,
+                  {
+                    OR: [
+                      { createdAt: { lt: last.createdAt } },
+                      { createdAt: last.createdAt, id: { lt: last.id } },
+                    ],
+                  },
+                ],
+              }
+            : whereClause,
+          select: selectSegmentContact,
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          take,
+        });
+        contacts.push(...page);
+        if (page.length < take || (maxContacts !== undefined && contacts.length > maxContacts)) break;
+        last = page.at(-1);
+      }
+
+      const contactsWithAttributes = contacts.map((contact) => {
+        const attributes = contact.attributes.reduce(
+          (acc, attr) => {
+            acc[attr.attributeKey.key] = attr.value;
+            return acc;
+          },
+          {} as Record<string, string>
+        );
+        return {
+          contactId: contact.id,
+          attributes,
+        };
+      });
+
+      return contactsWithAttributes;
+    } catch (error) {
+      logger.error(loggableError(error), "Failed to get contacts in segment");
+      return null;
+    }
   }
-});
+);
 
 const selectContact = {
   id: true,
@@ -383,7 +393,8 @@ export const deleteContactOfWorkspace = async <T>(
 export const getSegmentContactsForWorkspace = async (
   segmentId: string,
   workspaceId: string,
-  actor: TSurveyActorContext
+  actor: TSurveyActorContext,
+  maxContacts?: number
 ) => {
   const segment = await getSegment(segmentId);
 
@@ -408,5 +419,5 @@ export const getSegmentContactsForWorkspace = async (
     throw new ValidationError(SEGMENT_SURVEY_FILTERS_NOT_VISIBLE_ERROR_CODE);
   }
 
-  return getContactsInSegment(segmentId, workspaceId);
+  return getContactsInSegment(segmentId, workspaceId, maxContacts);
 };

@@ -133,7 +133,12 @@ describe("POST /api/internal/surveys/{surveyId}/segment-invites", () => {
       id: SURVEY_ID,
     });
     // ENG-6870: the segment is read with the caller's survey visibility, in the survey's workspace.
-    expect(mocks.getSegmentContactsForWorkspace).toHaveBeenCalledWith(SEGMENT_ID, WORKSPACE_ID, memberActor);
+    expect(mocks.getSegmentContactsForWorkspace).toHaveBeenCalledWith(
+      SEGMENT_ID,
+      WORKSPACE_ID,
+      memberActor,
+      10_000
+    );
     expect(mocks.createSurveyInvites).toHaveBeenCalledWith(
       expect.objectContaining({
         survey,

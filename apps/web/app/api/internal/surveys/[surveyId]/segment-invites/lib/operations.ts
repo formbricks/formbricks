@@ -110,7 +110,7 @@ const loadSegmentContacts = async (
       invalid_params: [
         {
           name: "segmentId",
-          reason: `At most ${SURVEY_INVITES_MAX_SEGMENT_CONTACTS} contacts can be invited at once; this segment has ${contacts.length}.`,
+          reason: `At most ${SURVEY_INVITES_MAX_SEGMENT_CONTACTS} contacts can be invited at once; this segment has more.`,
           code: "limit_exceeded",
         },
       ],
@@ -170,7 +170,14 @@ export async function createSegmentInvitesOperation({
 
   const actor = await resolveSurveyActorContext({ type: "user", id: access.userId }, organizationId);
   const contacts = await loadSegmentContacts(
-    () => getSegmentContactsForWorkspace(body.segmentId, survey.workspaceId, actor),
+    // Read at most one contact past the cap: enough to refuse an oversized segment without loading it.
+    () =>
+      getSegmentContactsForWorkspace(
+        body.segmentId,
+        survey.workspaceId,
+        actor,
+        SURVEY_INVITES_MAX_SEGMENT_CONTACTS
+      ),
     requestId,
     instance
   );
