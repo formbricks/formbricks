@@ -22,7 +22,9 @@ vi.mock("@/lib/constants", async (importOriginal) => ({
 }));
 
 // Survey visibility (ENG-3282) is not enforced here: the readiness marker is off, not read from a database.
-vi.mock("@/lib/authzed/scope-readiness", () => ({ isSurveyVisibilityReady: vi.fn(async () => false) }));
+vi.mock("@/lib/authzed/scope-readiness", () => ({
+  isSurveyVisibilityReady: vi.fn(() => Promise.resolve(false)),
+}));
 vi.mock("@formbricks/database", () => ({
   prisma: {
     $transaction: vi.fn(),

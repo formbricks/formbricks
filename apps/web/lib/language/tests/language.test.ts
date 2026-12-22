@@ -18,6 +18,7 @@ import {
 } from "@formbricks/types/errors";
 import { TWorkspace } from "@formbricks/types/workspace";
 import { getWorkspace } from "@/lib/workspace/service";
+import { testInputValidation } from "@/vitestSetup";
 import {
   createLanguage,
   deleteLanguage,
@@ -49,17 +50,6 @@ const fakeWorkspace = {
   config: {},
 } as unknown as TWorkspace;
 
-const testInputValidation = async (
-  service: (workspaceId: string, ...functionArgs: never[]) => Promise<unknown>,
-  ...args: [string, ...unknown[]]
-): Promise<void> => {
-  test("throws ValidationError on bad input", async () => {
-    // The point is to call the service with arguments its types reject.
-    const callWithAnyInput = service as (...input: unknown[]) => Promise<unknown>;
-    await expect(callWithAnyInput(...args)).rejects.toThrow(ValidationError);
-  });
-};
-
 describe("createLanguage", () => {
   beforeEach(() => {
     vi.mocked(getWorkspace).mockResolvedValue(fakeWorkspace);
@@ -80,7 +70,7 @@ describe("createLanguage", () => {
   });
 
   describe("sad path", () => {
-    void testInputValidation(createLanguage, "bad-id", {});
+    testInputValidation(createLanguage, "bad-id", {});
 
     test("throws ValidationError on a malformed/unparseable code", async () => {
       await expect(createLanguage(mockWorkspaceId, { code: "not a language", alias: null })).rejects.toThrow(
@@ -160,7 +150,7 @@ describe("updateLanguage", () => {
   });
 
   describe("sad path", () => {
-    void testInputValidation(updateLanguage, "bad-id", mockLanguageId, {});
+    testInputValidation(updateLanguage, "bad-id", mockLanguageId, {});
 
     test("throws DatabaseError on PrismaKnownRequestError", async () => {
       const err = new Prisma.PrismaClientKnownRequestError("dup", {
@@ -203,9 +193,8 @@ describe("deleteLanguage", () => {
     const visibleSurveyWhere = { OR: [{ visibility: "workspace" as const }, { ownerId: "user-1" }] };
 
     const mockUsage = (total: number, visible: number, names: string[]) => {
-      vi.mocked(prisma.surveyLanguage.count).mockImplementation((async (args: {
-        where: { survey?: unknown };
-      }) => (args.where.survey ? visible : total)) as never);
+      vi.mocked(prisma.surveyLanguage.count).mockImplementation(((args: { where: { survey?: unknown } }) =>
+        Promise.resolve(args.where.survey ? visible : total)) as never);
       vi.mocked(prisma.surveyLanguage.findMany).mockResolvedValue(
         names.map((name) => ({ survey: { name } })) as never
       );
@@ -285,7 +274,7 @@ describe("deleteLanguage", () => {
   });
 
   describe("sad path", () => {
-    void testInputValidation(deleteLanguage, "bad-id", mockWorkspaceId, {});
+    testInputValidation(deleteLanguage, "bad-id", mockWorkspaceId, {});
 
     test("throws DatabaseError on PrismaKnownRequestError", async () => {
       const err = new Prisma.PrismaClientKnownRequestError("dup", {

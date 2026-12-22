@@ -14,6 +14,7 @@ import { IS_FORMBRICKS_CLOUD } from "@/lib/constants";
 import { updateUser } from "@/lib/user/service";
 import { getWorkspaces } from "@/lib/workspace/service";
 import { drainDeletionCleanups } from "@/modules/deletion-cleanup/lib/drain";
+import { POST_COMMIT_DRAIN_WAIT_MS } from "@/modules/deletion-cleanup/lib/drain-after-commit";
 import { enqueueOrganizationDeletionCleanups } from "@/modules/deletion-cleanup/lib/enqueue";
 import {
   cleanupStripeCustomer,
@@ -39,6 +40,7 @@ vi.mock("@formbricks/database", () => ({
   prisma: {
     $transaction: vi.fn(),
     $executeRaw: vi.fn(),
+    $queryRaw: vi.fn().mockResolvedValue([]),
     organization: {
       findUnique: vi.fn(),
       findFirst: vi.fn(),
@@ -509,6 +511,46 @@ describe("Organization Service", () => {
       vi.mocked(drainDeletionCleanups).mockResolvedValue({ done: 0, again: 0, failed: 0 });
     });
 
+    test("locks the organization, then workspaces and surveys, before marking the email audit for erasure", async () => {
+      const order: string[] = [];
+      const tx = {
+        $queryRaw: vi.fn().mockImplementation((strings: TemplateStringsArray) => {
+          const sql = strings.join("?");
+          order.push(
+            sql.includes('FROM "Organization"')
+              ? "organization"
+              : sql.includes('FROM "Workspace"')
+                ? "workspaces"
+                : "surveys"
+          );
+          return Promise.resolve([]);
+        }),
+        organization: {
+          delete: vi.fn().mockResolvedValue({
+            id: "org1",
+            name: "Test Org",
+            billing: null,
+            memberships: [],
+            workspaces: [],
+            teams: [],
+            apiKeys: [],
+            feedbackDirectories: [],
+          }),
+        },
+      };
+      vi.mocked(prisma.$transaction).mockImplementation(async (callback) => callback(tx as never));
+      vi.mocked(requestEmailAuditErasureRequired).mockImplementation(() => {
+        order.push("audit");
+        return Promise.resolve();
+      });
+
+      await deleteOrganization("org1");
+
+      // Knowledge-graph reassignment locks the organization before its workspaces; the same order here
+      // keeps the two from deadlocking.
+      expect(order).toEqual(["organization", "workspaces", "surveys", "audit"]);
+    });
+
     test("does not delete the organization when the audit erasure request fails", async () => {
       vi.mocked(requestEmailAuditErasureRequired).mockRejectedValueOnce(new Error("audit store unavailable"));
 
@@ -541,20 +583,23 @@ describe("Organization Service", () => {
 
     // ENG-7614: a failed purge used to be logged and forgotten, leaving the tenant's records in the Hub for good.
     test("queues a Hub purge per feedback directory inside the delete's transaction, and drains it after commit", async () => {
-      const tx = { organization: { delete: prisma.organization.delete } };
+      const tx = {
+        organization: { delete: prisma.organization.delete },
+        $queryRaw: vi.fn().mockResolvedValue([]),
+      };
       const order: string[] = [];
       vi.mocked(prisma.$transaction).mockImplementation(async (callback) => {
         const result = await callback(tx as never);
         order.push("commit");
         return result;
       });
-      vi.mocked(enqueueOrganizationDeletionCleanups).mockImplementation(async () => {
+      vi.mocked(enqueueOrganizationDeletionCleanups).mockImplementation(() => {
         order.push("enqueue");
-        return { drainNowIds: ["dc_1", "dc_2"] };
+        return Promise.resolve({ drainNowIds: ["dc_1", "dc_2"] });
       });
-      vi.mocked(drainDeletionCleanups).mockImplementation(async () => {
+      vi.mocked(drainDeletionCleanups).mockImplementation(() => {
         order.push("drain");
-        return { done: 2, again: 0, failed: 0 };
+        return Promise.resolve({ done: 2, again: 0, failed: 0 });
       });
       vi.mocked(prisma.organization.delete).mockResolvedValue({
         id: "org1",
@@ -635,6 +680,38 @@ describe("Organization Service", () => {
       );
       // The storage cleanup after it still runs.
       expect(deleteWorkspaceFilesBestEffort).toHaveBeenCalledTimes(1);
+    });
+
+    test("stops waiting for a hung Hub purge and still completes the delete", async () => {
+      vi.useFakeTimers();
+      try {
+        vi.mocked(enqueueOrganizationDeletionCleanups).mockResolvedValueOnce({ drainNowIds: ["dc_1"] });
+        vi.mocked(drainDeletionCleanups).mockReturnValueOnce(new Promise(() => {}));
+        vi.mocked(prisma.organization.delete).mockResolvedValue({
+          id: "org1",
+          billing: null,
+          memberships: [],
+          workspaces: [{ id: "workspace-1", legacyEnvironmentId: null }],
+          teams: [],
+          apiKeys: [],
+          feedbackDirectories: [{ id: "frd_1", workspaces: [] }],
+        } as unknown as Awaited<ReturnType<typeof prisma.organization.delete>>);
+
+        let settled = false;
+        const deletion = deleteOrganization("org1").then(() => {
+          settled = true;
+        });
+        await vi.advanceTimersByTimeAsync(POST_COMMIT_DRAIN_WAIT_MS - 1);
+        expect(settled).toBe(false);
+        await vi.advanceTimersByTimeAsync(1);
+        await deletion;
+
+        expect(drainDeletionCleanups).toHaveBeenCalledWith({ ids: ["dc_1"] });
+        // The storage cleanup after it still runs.
+        expect(deleteWorkspaceFilesBestEffort).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     // ENG-3197: the cascade wipes the workspace rows, so anything left in the bucket afterwards is

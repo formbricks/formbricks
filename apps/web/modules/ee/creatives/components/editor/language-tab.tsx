@@ -189,6 +189,7 @@ export const LanguageTab = ({
                 <th className="px-3 py-2 font-medium">{t("common.language")}</th>
                 <th className="px-3 py-2 font-medium">{t("workspace.surveys.edit.translated")}</th>
                 <th className="px-3 py-2 font-medium">{t("workspace.surveys.edit.visible")}</th>
+                {/* eslint-disable-next-line jsx-a11y/control-has-associated-label -- spacer above the named language menus */}
                 <th className="w-10 px-3 py-2" />
               </tr>
             </thead>
@@ -206,6 +207,7 @@ export const LanguageTab = ({
                 <td className="px-3 py-2.5">
                   <Switch checked disabled aria-label={t("workspace.surveys.edit.visible")} />
                 </td>
+                {/* eslint-disable-next-line jsx-a11y/control-has-associated-label -- the default language has no actions */}
                 <td />
               </tr>
               {languages.others.map(({ code, enabled }) => {

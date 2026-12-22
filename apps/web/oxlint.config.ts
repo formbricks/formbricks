@@ -315,9 +315,10 @@ export default defineConfig(
             rules: { "vitest/no-conditional-expect": "error" },
           },
           {
-            // Tests in selected modules (ENG-7986, ENG-7988, ENG-7989, ENG-7992).
+            // Tests in selected modules (ENG-7986, ENG-7987, ENG-7988, ENG-7989, ENG-7992).
             files: TEST_FILES.flatMap((pattern) => [
               `modules/{account,ai,analysis,api,auth,billing,brand-kits,core,custom-css,deletion-cleanup,email,embedded-data,entitlements,envoy-auth,gateway-auth,hub,integrations,mcp,organization,response-pipeline,settings,setup,show-conditions,storage,survey,survey-invites,traefik-auth,ui,workspaces}/${pattern}`,
+              `modules/ee/{ai-translation,analysis,audit-logs,auth,billing,contacts,creatives}/${pattern}`,
               `modules/ee/{dashboard-access,data-retention,feedback-directory,license-check,mailing,member-attributes,quotas,role-management,sso,teams,two-factor-auth,unify-feedback,whitelabel,workflows}/${pattern}`,
             ]),
             excludeFiles: ["modules/api/v2/{organizations,roles}/**"],

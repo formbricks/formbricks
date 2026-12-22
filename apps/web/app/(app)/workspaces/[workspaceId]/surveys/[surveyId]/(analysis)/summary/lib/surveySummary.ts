@@ -179,10 +179,12 @@ const createMetaAccumulator = (survey: TSurvey) => {
       blockTimes: Record<string, number> = getBlockTimesForResponse(response, survey)
     ) => {
       responseCount++;
-      if (response.finished) completedResponses++;
+      if (!response.finished) return;
+
+      completedResponses++;
 
       const responseBlockTtcTotal = Object.values(blockTimes).reduce((sum, ttc) => sum + ttc, 0);
-      // Fallback to _total for malformed surveys with no block mappings.
+      // Fall back to _total without block mappings.
       const responseTtcTotal =
         responseBlockTtcTotal > 0 ? responseBlockTtcTotal : (response.ttc?._total ?? 0);
       if (responseTtcTotal > 0) {

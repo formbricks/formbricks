@@ -39,16 +39,18 @@ vi.mock("@/lib/constants", async (importOriginal) => ({
   IS_RECAPTCHA_CONFIGURED: false,
   POSTHOG_KEY: "",
 }));
-vi.mock("@/modules/ee/license-check/lib/utils", () => ({ getIsCreativesEnabled: vi.fn(async () => false) }));
+vi.mock("@/modules/ee/license-check/lib/utils", () => ({
+  getIsCreativesEnabled: vi.fn(() => Promise.resolve(false)),
+}));
 vi.mock("@/modules/ee/contacts/lib/contact-directory", () => ({
-  getWorkspaceContactDirectory: vi.fn(async () => null),
+  getWorkspaceContactDirectory: vi.fn(() => Promise.resolve(null)),
 }));
 // The dashboard's translator loads locale files; each word here says which locale and key it came from.
 vi.mock("@/lingodotdev/server", () => ({
-  getTranslate: vi.fn(async (locale: string) => (key: string) => `${locale}|${key}`),
+  getTranslate: vi.fn((locale: string) => Promise.resolve((key: string) => `${locale}|${key}`)),
 }));
 vi.mock("@/modules/survey/link/lib/respondent-custom-css", () => ({
-  resolveRespondentCustomCss: vi.fn(async () => ({ surveys: new Map(), kits: new Map() })),
+  resolveRespondentCustomCss: vi.fn(() => Promise.resolve({ surveys: new Map(), kits: new Map() })),
 }));
 vi.mock("@/modules/storage/utils", () => ({
   resolveStorageUrlsInObject: vi.fn((value: unknown) => value),
@@ -142,11 +144,9 @@ const bannerOpening = (popupId: string, id = "creative-opener-1") => ({
  * openers' query (the one that filters on the Pop-up) reads `openers`.
  */
 const serveCreatives = (popups: unknown[], openers: unknown[] = []) => {
-  prisma.creative.findMany.mockImplementation((async (args: {
-    where: { type?: unknown; popup?: unknown };
-  }) => {
-    if (args.where.type === "popup") return popups;
-    return args.where.popup ? openers : [];
+  prisma.creative.findMany.mockImplementation(((args: { where: { type?: unknown; popup?: unknown } }) => {
+    if (args.where.type === "popup") return Promise.resolve(popups);
+    return Promise.resolve(args.where.popup ? openers : []);
   }) as never);
 };
 
@@ -212,9 +212,10 @@ describe("GET /api/v2/client/[workspaceId]/targeting: Pop-ups", () => {
     vi.mocked(getIsCreativesEnabled).mockResolvedValueOnce(true);
     serveWorkspace(251);
     serveCreatives([popupHolding(POPUP_SURVEY_ID)]);
-    prisma.survey.findMany.mockImplementation((async (args: { select: Record<string, unknown> }) => [
-      project({ ...storedSurvey(0), id: POPUP_SURVEY_ID, triggers: [] }, args.select),
-    ]) as never);
+    prisma.survey.findMany.mockImplementation(((args: { select: Record<string, unknown> }) =>
+      Promise.resolve([
+        project({ ...storedSurvey(0), id: POPUP_SURVEY_ID, triggers: [] }, args.select),
+      ])) as never);
 
     const body = (await (await callGet()).json()) as TBody;
     const surveys = body.data.data.surveys;

@@ -334,7 +334,11 @@ describe("list and create", () => {
     });
 
     expect(response.status).toBe(403);
-    expect((await json(response)).code).toBe("brand_kits_plan_required");
+    expect(await json(response)).toMatchObject({
+      code: "brand_kits_plan_required",
+      detail:
+        "Every plan has one brand kit. More brand kits need Formbricks Pro on Cloud or a Formbricks license when self-hosting.",
+    });
   });
 
   test("a name over its cap answers 422 naming the limit, on create and patch, before anything runs", async () => {

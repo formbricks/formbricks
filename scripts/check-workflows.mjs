@@ -3,14 +3,7 @@ import yaml from "js-yaml";
 import { readFileSync, readdirSync, realpathSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-
-// Defined here, not imported: lint.yml runs this file alone from a `git archive` of the base ref.
-/** Code-unit order, the same as the default `sort()` and independent of the machine's locale data. */
-const compareCodeUnits = (a, b) => {
-  if (a < b) return -1;
-  if (a > b) return 1;
-  return 0;
-};
+import { compareCodeUnits } from "./compare-code-units.mjs";
 
 const isMap = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 

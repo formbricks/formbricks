@@ -1,4 +1,3 @@
-import { createInMemoryResponseFindMany } from "./__mocks__/response-find-many.mock";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
@@ -6,21 +5,19 @@ import { PrismaErrorType } from "@formbricks/database/types/error";
 import { TCalBooking } from "@formbricks/types/cal-booking";
 import { DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
 import { TClientResponseUpdateInput } from "@formbricks/types/responses";
-import { TSurvey } from "@formbricks/types/surveys/types";
-import { deleteResponseFileUrls } from "@/modules/storage/lib/delete-response-files";
+import { drainDeletionCleanups } from "@/modules/deletion-cleanup/lib/drain";
+import { enqueueResponsesDeletionCleanups } from "@/modules/deletion-cleanup/lib/enqueue";
 import { enqueueReplacedSignatureFileCleanup } from "@/modules/storage/lib/replaced-signature-files";
-import { getOrganization } from "../organization/service";
 import { getSurvey } from "../survey/service";
 import { getSurveyFilteringValues } from "./filtering-values";
 import {
   deleteResponse,
-  getResponseDownloadFile,
   getResponseFilteringValues,
   lockResponseForUpdate,
   responseSelection,
   updateResponse,
 } from "./service";
-import { calculateTtcTotal, getResponsesJson } from "./utils";
+import { calculateTtcTotal } from "./utils";
 
 vi.mock("@formbricks/database", () => ({
   prisma: {
@@ -51,21 +48,13 @@ vi.mock("./utils", async (importOriginal) => {
       ...ttc,
       _total: Object.values(ttc).reduce((a, b) => a + b, 0),
     })),
-    extractSurveyDetails: vi.fn(() => ({
-      metaDataFields: [],
-      elements: [],
-      hiddenFields: [],
-      variables: [],
-      userAttributes: [],
-    })),
-    getResponsesJson: vi.fn(() => []),
   };
 });
 
 // The export marks contacts the workspace no longer reaches; here the workspace is on `directory-current`.
 vi.mock("@/modules/ee/contacts/lib/contact-directory", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/contacts/lib/contact-directory")>()),
-  getWorkspaceContactDirectoryId: vi.fn(async () => "directory-current"),
+  getWorkspaceContactDirectoryId: vi.fn(() => Promise.resolve("directory-current")),
 }));
 
 vi.mock("./filtering-values", () => ({
@@ -83,33 +72,16 @@ vi.mock("../survey/service", () => ({
   ),
 }));
 
-vi.mock("@/modules/survey/lib/organization", () => ({
-  getOrganizationIdFromWorkspaceId: vi.fn(() => Promise.resolve("org-123")),
+vi.mock("@/modules/deletion-cleanup/lib/enqueue", () => ({
+  enqueueResponsesDeletionCleanups: vi.fn(),
 }));
 
-vi.mock("@/modules/survey/lib/survey", () => ({
-  getOrganizationBilling: vi.fn(() => Promise.resolve({ limits: {} })),
-}));
-
-vi.mock("@/modules/ee/license-check/lib/utils", () => ({
-  getIsQuotasEnabled: vi.fn(() => Promise.resolve(false)),
-}));
-
-vi.mock("../organization/service", () => ({
-  getOrganization: vi.fn(),
-}));
-
-vi.mock("@/modules/storage/lib/delete-response-files", () => ({
-  deleteResponseFileUrls: vi.fn(),
+vi.mock("@/modules/deletion-cleanup/lib/drain", () => ({
+  drainDeletionCleanups: vi.fn().mockResolvedValue({ done: 0, again: 0, failed: 0 }),
 }));
 
 vi.mock("@/modules/storage/lib/replaced-signature-files", () => ({
   enqueueReplacedSignatureFileCleanup: vi.fn(),
-}));
-
-vi.mock("../utils/file-conversion", () => ({
-  convertToCsv: vi.fn(() => Promise.resolve("csv-content")),
-  convertToXlsxBuffer: vi.fn(() => Buffer.from("xlsx-content")),
 }));
 
 const mockResponseId = "response-123";
@@ -665,126 +637,73 @@ describe("updateResponse", () => {
 describe("deleteResponse", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(enqueueResponsesDeletionCleanups).mockResolvedValue({ drainNowIds: ["cln-1"] });
   });
 
   // The survey's only upload element was deleted, so no current element id matches the answer it left.
   // Its key is filed under the response's own survey, which is what makes the file this response's to
   // delete; matching on current element ids alone orphaned it in storage for good.
-  test("deletes an upload left by a removed element of the response's own survey", async () => {
+  test("queues file and Hub cleanup in the transaction and drains the files after commit", async () => {
     const ownFile = "/storage/workspace-123/private/surveys/survey-123/elements/removed-upload/a.png";
     const deletedRow = {
       ...createMockCurrentResponse({ displayId: null, data: { "removed-upload": [ownFile] } }),
       quotaLinks: [],
     };
-    vi.mocked(prisma.$transaction).mockImplementation(async (callback) =>
-      callback({ response: { delete: vi.fn().mockResolvedValue(deletedRow) } } as never)
-    );
-    vi.mocked(getSurvey).mockResolvedValueOnce({
-      id: "survey-123",
-      workspaceId: "workspace-123",
-      blocks: [],
-      questions: [],
-    } as unknown as TSurvey);
+    const tx = {
+      response: { delete: vi.fn().mockResolvedValue(deletedRow) },
+      survey: {
+        findUnique: vi.fn().mockResolvedValue({
+          blocks: [],
+          questions: [],
+          workspaceId: "workspace-123",
+          workspace: { organizationId: "org-123" },
+        }),
+      },
+    };
+    vi.mocked(prisma.$transaction).mockImplementation(async (callback) => callback(tx as never));
 
     await deleteResponse(mockResponseId);
 
-    expect(deleteResponseFileUrls).toHaveBeenCalledWith([ownFile], "workspace-123");
-  });
-});
-
-describe("getResponseDownloadFile", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.mocked(prisma.response.findMany, { partial: true }).mockResolvedValue([]);
-  });
-
-  test("forwards the organization display time zone to getResponsesJson", async () => {
-    vi.mocked(getOrganization, { partial: true }).mockResolvedValue({ displayTimeZone: "Asia/Manila" });
-
-    await getResponseDownloadFile("survey-123", "csv");
-
-    expect(getResponsesJson).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.anything(),
-      expect.anything(),
-      expect.anything(),
-      false,
-      "Asia/Manila"
-    );
-  });
-
-  test("defaults to UTC when the organization has no display time zone", async () => {
-    vi.mocked(getOrganization, { partial: true }).mockResolvedValue({ displayTimeZone: null });
-
-    await getResponseDownloadFile("survey-123", "csv");
-
-    expect(getResponsesJson).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.anything(),
-      expect.anything(),
-      expect.anything(),
-      false,
-      "UTC"
-    );
-  });
-
-  test("exports every response once across batches when ids differ from createdAt order", async () => {
-    // 3,100 responses, so the export needs two 3,000-row batches. Ids follow insertion order but
-    // createdAt does not, as with imported responses.
-    const start = Date.UTC(2026, 0, 1);
-    const rows = Array.from({ length: 3100 }, (_, i) => ({
-      id: `response-${String(i).padStart(4, "0")}`,
-      createdAt: new Date(start + ((i * 7919) % 3100) * 1000),
-      contact: null,
-      tags: [],
-      quotaLinks: [],
-    }));
-    vi.mocked(prisma.response.findMany).mockImplementation(createInMemoryResponseFindMany(rows) as never);
-
-    await getResponseDownloadFile("survey-123", "csv");
-
-    const exportedIds = vi.mocked(getResponsesJson).mock.calls[0][1].map((response) => response.id);
-    expect(prisma.response.findMany).toHaveBeenCalledTimes(2);
-    expect(exportedIds).toHaveLength(rows.length);
-    expect(new Set(exportedIds).size).toBe(rows.length);
-  });
-
-  // Decision 8: the contact's current userId belongs to the directory it sits in.
-  test("exports no current userId for a contact the workspace no longer reaches", async () => {
-    const contactIn = (id: string, directoryId: string) => ({
-      id,
-      directoryId,
-      attributes: [{ attributeKey: { key: "userId" }, value: `user-of-${id}` }],
+    expect(tx.survey.findUnique).toHaveBeenCalledWith({
+      where: { id: "survey-123" },
+      select: {
+        blocks: true,
+        questions: true,
+        workspaceId: true,
+        workspace: { select: { organizationId: true } },
+      },
     });
-    vi.mocked(prisma.response.findMany, { partial: true }).mockResolvedValue([
-      {
-        id: "response-reached",
-        createdAt: new Date("2026-11-02T00:00:00Z"),
-        contact: contactIn("contact-reached", "directory-current"),
-        contactAttributes: { userId: "saved-reached" },
-        tags: [],
-        quotaLinks: [],
-      },
-      {
-        id: "response-left",
-        createdAt: new Date("2026-11-01T00:00:00Z"),
-        contact: contactIn("contact-left", "directory-old"),
-        contactAttributes: { userId: "saved-left" },
-        tags: [],
-        quotaLinks: [],
-      },
-    ] as never);
+    expect(enqueueResponsesDeletionCleanups).toHaveBeenCalledWith(tx, {
+      organizationId: "org-123",
+      workspaceId: "workspace-123",
+      surveys: [{ surveyId: "survey-123", responseIds: [mockResponseId], fileUrls: [ownFile] }],
+    });
+    expect(drainDeletionCleanups).toHaveBeenCalledWith({ ids: ["cln-1"] });
+  });
 
-    await getResponseDownloadFile("survey-123", "csv");
+  test("rolls back the delete when cleanup cannot be queued, and drains nothing", async () => {
+    const deletedRow = {
+      ...createMockCurrentResponse({ displayId: null, data: {} }),
+      quotaLinks: [],
+    };
+    vi.mocked(prisma.$transaction).mockImplementation(async (callback) =>
+      callback({
+        response: { delete: vi.fn().mockResolvedValue(deletedRow) },
+        survey: {
+          findUnique: vi.fn().mockResolvedValue({
+            blocks: [],
+            questions: [],
+            workspaceId: "workspace-123",
+            workspace: { organizationId: "org-123" },
+          }),
+        },
+      } as never)
+    );
+    vi.mocked(enqueueResponsesDeletionCleanups).mockRejectedValueOnce(new Error("queue unavailable"));
 
-    const exported = vi.mocked(getResponsesJson).mock.calls[0][1];
-    expect(exported.map(({ contact, contactAttributes }) => ({ contact, contactAttributes }))).toEqual([
-      {
-        contact: { id: "contact-reached", userId: "user-of-contact-reached" },
-        contactAttributes: { userId: "saved-reached" },
-      },
-      { contact: { id: "contact-left", unavailable: true }, contactAttributes: { userId: "saved-left" } },
-    ]);
+    await expect(deleteResponse(mockResponseId)).rejects.toThrow("queue unavailable");
+
+    expect(drainDeletionCleanups).not.toHaveBeenCalled();
   });
 });
 

@@ -143,7 +143,7 @@ jobs:
 
       - name: Freeze the train being cut
         if: github.event.created
-        uses: linear/linear-release-action@7c338db3f9f3930c39ad7931e80ff25d4271ba92 # v0.18.4
+        uses: linear/linear-release-action@eaf8d4045a5a3c93622c61803982954f17206b2f # v0.18.6
         with:
           access_key: ${{ secrets.LINEAR_ACCESS_KEY }}
           command: update
@@ -155,7 +155,7 @@ jobs:
       # frozen train. The next main merge then scans from here.
       - name: Create the next train
         if: github.event.created
-        uses: linear/linear-release-action@7c338db3f9f3930c39ad7931e80ff25d4271ba92 # v0.18.4
+        uses: linear/linear-release-action@eaf8d4045a5a3c93622c61803982954f17206b2f # v0.18.6
         with:
           access_key: ${{ secrets.LINEAR_ACCESS_KEY }}
           version: ${{ steps.train.outputs.next }}
@@ -163,7 +163,7 @@ jobs:
 
       - name: Start the next train
         if: github.event.created
-        uses: linear/linear-release-action@7c338db3f9f3930c39ad7931e80ff25d4271ba92 # v0.18.4
+        uses: linear/linear-release-action@eaf8d4045a5a3c93622c61803982954f17206b2f # v0.18.6
         with:
           access_key: ${{ secrets.LINEAR_ACCESS_KEY }}
           command: update
@@ -174,7 +174,7 @@ jobs:
 
       - name: Sync stabilisation commits to the train
         if: ${{ !github.event.created && steps.train.outputs.shipped == 'false' }}
-        uses: linear/linear-release-action@7c338db3f9f3930c39ad7931e80ff25d4271ba92 # v0.18.4
+        uses: linear/linear-release-action@eaf8d4045a5a3c93622c61803982954f17206b2f # v0.18.6
         with:
           access_key: ${{ secrets.LINEAR_ACCESS_KEY }}
           version: ${{ steps.train.outputs.current }}
@@ -216,7 +216,7 @@ jobs:
           fi
 
       - name: Run the release command
-        uses: linear/linear-release-action@7c338db3f9f3930c39ad7931e80ff25d4271ba92 # v0.18.4
+        uses: linear/linear-release-action@eaf8d4045a5a3c93622c61803982954f17206b2f # v0.18.6
         with:
           access_key: ${{ secrets.LINEAR_ACCESS_KEY }}
           command: ${{ inputs.command }}

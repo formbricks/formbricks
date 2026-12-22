@@ -46,7 +46,7 @@ vi.mock("@/lib/constants", async (importOriginal) => ({
 // Fires inside setImmediate and calls getClientIpFromHeaders() outside a request scope.
 vi.mock("@/modules/ee/audit-logs/lib/handler", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/audit-logs/lib/handler")>()),
-  queueAuditEventBackground: vi.fn(async () => undefined),
+  queueAuditEventBackground: vi.fn().mockResolvedValue(undefined),
 }));
 
 const ATTACKER_PASSWORD = "Passw0rd!squatter";

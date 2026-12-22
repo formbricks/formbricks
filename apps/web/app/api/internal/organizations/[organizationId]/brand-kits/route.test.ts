@@ -43,7 +43,7 @@ vi.mock("@/modules/custom-css/lib/service", async () => {
   const { InvalidInputError, OperationNotAllowedError } = await import("@formbricks/types/errors");
   class CustomCssPlanRequiredError extends OperationNotAllowedError {
     constructor() {
-      super("Custom CSS needs the Scale plan");
+      super("Custom CSS requires Formbricks Pro");
     }
   }
   class CustomCssInvalidError extends InvalidInputError {

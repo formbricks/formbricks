@@ -693,6 +693,15 @@ describe("category label truncation", () => {
   const CLARITY_SCREENING = "CSAT With clarity of screening procedures";
   const CLARITY_INFO = "CSAT with clarity of information";
 
+  test("never cuts through an emoji, which is two UTF-16 units", () => {
+    const loneSurrogate = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+    for (const label of [`${"😀".repeat(10)} › Refunds`, "😀".repeat(30), `a${"😀".repeat(30)}`]) {
+      for (const width of [14, 28, 112, 140]) {
+        expect(truncateLabelToBox(label, width, 1)).not.toMatch(loneSurrogate);
+      }
+    }
+  });
+
   test("leaves a label that already fits alone", () => {
     expect(truncateLabelToBox("Gender", BOX_WIDTH, 1)).toBe("Gender");
   });
@@ -720,6 +729,37 @@ describe("category label truncation", () => {
     const capacity = Math.floor(BOX_WIDTH / 6.5);
 
     expect(truncateLabelToBox(CLARITY_SCREENING, BOX_WIDTH, 1).length).toBeLessThanOrEqual(capacity);
+  });
+
+  // ENG-6990: a middle cut through "Topic › Subtopic" can drop the separator and glue two halves together.
+  describe("a topic path", () => {
+    const PATH = "Onboarding and account setup › Two-factor authentication";
+
+    test("cuts the topic and keeps the subtopic whole", () => {
+      const cut = truncateLabelToBox(PATH, BOX_WIDTH, 2);
+
+      expect(cut.endsWith(" › Two-factor authentication")).toBe(true);
+      expect(cut).toContain("…");
+      expect(cut.length).toBeLessThanOrEqual(Math.floor(BOX_WIDTH / 6.5) * 2);
+    });
+
+    test("leaves a path that fits alone", () => {
+      expect(truncateLabelToBox("Billing › Refunds", BOX_WIDTH, 1)).toBe("Billing › Refunds");
+    });
+
+    test("falls back to cutting the whole label when the subtopic alone fills the box", () => {
+      const cut = truncateLabelToBox("A › " + "Very long subtopic name ".repeat(4), BOX_WIDTH, 1);
+
+      expect(cut.length).toBeLessThanOrEqual(Math.floor(BOX_WIDTH / 6.5));
+      expect(cut).toContain("…");
+    });
+
+    test("a rotated axis cuts the topic and keeps the subtopic", () => {
+      const cut = truncateRotatedLabel("Onboarding and account setup › Two-factor");
+
+      expect(cut.endsWith(" › Two-factor")).toBe(true);
+      expect(cut).toContain("…");
+    });
   });
 
   test("says something rather than nothing in a box with no room", () => {

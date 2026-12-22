@@ -403,15 +403,10 @@ export function renderSurveyCards(inputs: TRenderSurveyCardsInputs) {
     );
   };
 
-  // Survey instructions, available on every page. They live on the welcome card, which the
-  // respondent leaves after one click and can never get back to — so the text that explains what the
-  // survey is for was gone for the rest of it (the second half of the 2.4.2 VPAT finding).
-  //
-  // Rendered once here rather than inside getCardContent, which runs per card and would emit a
-  // duplicate id for every peeking card in the stacked layout. Visually hidden: the card designs
-  // have no room for a persistent block, and a sighted respondent has already read it on the
-  // welcome card. SurveyContainer points the form's aria-describedby at this id, so a screen reader
-  // announces it on entry to each page.
+  // Keep an enabled welcome card's subheader available to screen readers on every page (VPAT 2.4.2).
+  // A disabled card can retain text the survey owner never chose to show.
+  // Render once outside getCardContent so stacked cards share a single target for the form's
+  // aria-describedby in SurveyContainer.
   const instructions = hasSurveyInstructions(localSurvey) ? (
     <div id={SURVEY_INSTRUCTIONS_ID} className="sr-only">
       <Subheader

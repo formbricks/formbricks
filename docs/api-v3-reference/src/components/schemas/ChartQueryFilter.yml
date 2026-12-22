@@ -31,11 +31,12 @@ oneOf:
         type: array
         description: >-
           The values to compare against. Required by every operator except `set` and `notSet`,
-          which take none.
+          which take none. A value has at most 1,000 characters, except on a topic field, where it
+          has at most 4,099: two topic labels of up to 2,048 characters and the " › " between them.
         maxItems: 100
         items:
           type: string
-          maxLength: 1000
+          maxLength: 4099
     additionalProperties: false
   - type: object
     title: And group

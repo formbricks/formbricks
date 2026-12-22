@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { acknowledgement, readPayload, reply } from "./__mocks__/context-receiver";
 import { type IncomingMessage, type ServerResponse, createServer } from "node:http";
 import { setTimeout as delay } from "node:timers/promises";
 import { afterAll, afterEach, beforeEach, expect, test } from "vitest";
@@ -23,20 +23,6 @@ const fixture = async () => {
   const read = () =>
     prisma.taxonomyContextDelivery.findUniqueOrThrow({ where: { feedbackDirectoryId: dataset.id } });
   return { org, dataset, read };
-};
-const readPayload = async (request: IncomingMessage) => {
-  const chunks: Buffer[] = [];
-  for await (const chunk of request) chunks.push(Buffer.from(chunk));
-  return JSON.parse(Buffer.concat(chunks).toString("utf8"));
-};
-const acknowledgement = (payload: Awaited<ReturnType<typeof readPayload>>) => ({
-  ...payload,
-  content_hash: createHash("sha256").update(JSON.stringify(payload.document)).digest("hex"),
-  updated_at: "2026-12-07T00:00:00Z",
-});
-const reply = (response: ServerResponse, payload: Awaited<ReturnType<typeof readPayload>>) => {
-  response.writeHead(200, { "Content-Type": "application/json" });
-  response.end(JSON.stringify(acknowledgement(payload)));
 };
 const receiver = async (
   handler: (request: IncomingMessage, response: ServerResponse) => Promise<void>,

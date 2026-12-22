@@ -21,6 +21,7 @@ import { Alert, AlertTitle } from "@/modules/ui/components/alert";
 import { Button } from "@/modules/ui/components/button";
 import { EditorPanel } from "@/modules/ui/components/editor-panel";
 import { Input } from "@/modules/ui/components/input";
+import { Label } from "@/modules/ui/components/label";
 import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { ACTION_TYPE_ICON_LOOKUP } from "@/modules/workspaces/settings/(setup)/app-connection/utils";
 import { ActionDetailModal } from "@/modules/workspaces/settings/(setup)/components/ActionDetailModal";
@@ -359,25 +360,25 @@ export const WhenToSendCard = ({
               "workspace.surveys.edit.automatically_close_the_survey_if_the_user_does_not_respond_after_certain_number_of_seconds"
             )}
             childBorder={true}>
-            <label htmlFor="autoCloseSeconds" className="cursor-pointer p-4">
-              <p className="text-sm font-semibold text-slate-700">
-                <Trans
-                  i18nKey="workspace.surveys.edit.automatically_close_survey_after_n_seconds_if_no_response"
-                  components={{
-                    autoCloseInput: (
-                      <Input
-                        type="number"
-                        min="1"
-                        id="autoCloseSeconds"
-                        value={localSurvey.autoClose?.toString()}
-                        onChange={(e) => handleInputSeconds(e)}
-                        className="mx-2 inline w-16 bg-white text-center text-sm"
-                      />
-                    ),
-                  }}
-                />
-              </p>
-            </label>
+            <Label
+              htmlFor="autoCloseSeconds"
+              className="cursor-pointer p-4 leading-5 font-semibold text-slate-700">
+              <Trans
+                i18nKey="workspace.surveys.edit.automatically_close_survey_after_n_seconds_if_no_response"
+                components={{
+                  autoCloseInput: (
+                    <Input
+                      type="number"
+                      min="1"
+                      id="autoCloseSeconds"
+                      value={localSurvey.autoClose?.toString()}
+                      onChange={(e) => handleInputSeconds(e)}
+                      className="mx-2 inline w-16 bg-white text-center text-sm"
+                    />
+                  ),
+                }}
+              />
+            </Label>
           </AdvancedOptionToggle>
           <AdvancedOptionToggle
             htmlId="keepEndingCardOpen"
@@ -393,23 +394,23 @@ export const WhenToSendCard = ({
             title={t("workspace.surveys.edit.show_survey_to_users")}
             description={t("workspace.surveys.edit.only_display_the_survey_to_a_subset_of_the_users")}
             childBorder={true}>
-            <label htmlFor="small-range" className="cursor-pointer p-4">
-              <p className="text-sm font-semibold text-slate-700">
-                {t("workspace.surveys.edit.show_to_x_percentage_of_targeted_users", {
-                  percentage: localSurvey.displayPercentage,
-                })}
-                <Input
-                  id="small-range"
-                  type="number"
-                  step="0.01"
-                  min="0.01"
-                  max="100"
-                  value={localSurvey.displayPercentage ?? ""}
-                  onChange={handleRandomizerInput}
-                  className="mx-2 inline w-20 bg-white text-center text-sm"
-                />
-              </p>
-            </label>
+            <Label
+              htmlFor="small-range"
+              className="cursor-pointer p-4 leading-5 font-semibold text-slate-700">
+              {t("workspace.surveys.edit.show_to_x_percentage_of_targeted_users", {
+                percentage: localSurvey.displayPercentage,
+              })}
+              <Input
+                id="small-range"
+                type="number"
+                step="0.01"
+                min="0.01"
+                max="100"
+                value={localSurvey.displayPercentage ?? ""}
+                onChange={handleRandomizerInput}
+                className="mx-2 inline w-20 bg-white text-center text-sm"
+              />
+            </Label>
           </AdvancedOptionToggle>
         </div>
       </EditorPanel>

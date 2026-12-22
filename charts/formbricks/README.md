@@ -1,6 +1,6 @@
 # formbricks
 
-![Version: 6.2.7](https://img.shields.io/badge/Version-6.2.7-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 6.2.7](https://img.shields.io/badge/AppVersion-6.2.7-informational?style=flat-square)
+![Version: 6.3.1](https://img.shields.io/badge/Version-6.3.1-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 6.3.1](https://img.shields.io/badge/AppVersion-6.3.1-informational?style=flat-square)
 
 A Helm chart for Formbricks with PostgreSQL, Valkey
 
@@ -21,7 +21,7 @@ version at `0.0.0-dev`; the release workflow stamps the requested chart version 
 | ----------------------------------------------- | ------------ | ------- |
 | oci://registry-1.docker.io/bitnamicharts        | postgresql   | 16.4.16 |
 | oci://docker.io/envoyproxy                      | gateway-helm | v1.8.4  |
-| oci://registry-1.docker.io/bitnamicharts        | envoyRedis   | 20.11.2 |
+| oci://ghcr.io/valkey-io/valkey-helm             | envoyRedis   | 1.1.1   |
 | https://vllm-project.github.io/production-stack | vllm-stack   | 0.1.11  |
 
 ## Envoy CRD ownership
@@ -40,8 +40,9 @@ Gateway CRDs. The optional safe-upgrade policy remains disabled by default becau
 | Platform | Platform | Shared platform controller | [Shared controller](examples/envoy/shared-controller.yaml) |
 
 All examples enable Formbricks rate-limit policies. Bundled-controller examples use a dedicated external
-Redis/Valkey backend because chart 6.1.0's bundled Envoy Redis images are unavailable upstream. Replace
-`redis.example.internal:6379` with your backend and set `maxmemory-policy noeviction`. A shared controller
+Redis/Valkey backend; `envoyRedis.enabled=true` installs a bundled Valkey instead. Replace
+`redis.example.internal:6379` with your backend, cap its memory with `maxmemory` and set
+`maxmemory-policy allkeys-lru`, so a full store keeps counting. A shared controller
 must supply a compatible Redis backend itself. Configure the public ingress or load balancer to send traffic
 to the Envoy proxy before exposing the app. The shared controller's `controllerName` must own the named
 GatewayClass. If the class needs proxy settings, point

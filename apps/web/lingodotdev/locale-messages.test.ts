@@ -37,6 +37,15 @@ describe("en-US messages", () => {
     expect(invalid).toEqual([]);
   });
 
+  test("Delete page warns only once that the action cannot be undone", () => {
+    const description = enUS.workspace.general.this_action_cannot_be_undone;
+    const body = parse(enUS.workspace.analysis.dashboards.delete_page_confirmation).format({
+      name: "Overview",
+    });
+
+    expect([description, body].join(" ").match(/This action cannot be undone\./g)).toHaveLength(1);
+  });
+
   test("a brand kit's save warning and saved toast leave out a count of zero", () => {
     const kits = enUS.workspace.settings.brand_kits;
     const { save_applies: applies, saved } = kits.editor;
@@ -77,6 +86,13 @@ describe("en-US messages", () => {
       "Brand kit saved. It's used by 2 surveys and 1 workflow.",
       "Brand kit saved. It's used by 1 survey and 2 Pop-ups.",
     ]);
+  });
+
+  test("names the contact directory in a disabled workspace's picker hint", () => {
+    const hint = parse(enUS.workspace.settings.contact_directories.workspace_in_directory);
+
+    expect(hint.format({ directoryName: "Shared clients" })).toContain("Shared clients");
+    expect(hint.format({ directoryName: "Research panel" })).toContain("Research panel");
   });
 
   test("interpolates the API key label into the row's accessible name", () => {

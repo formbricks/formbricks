@@ -308,10 +308,10 @@ describe("importHistoricalResponses", () => {
     /** Runs `change` once, right after the import has published its first page. */
     const afterFirstPage = (change: () => void) => {
       let pages = 0;
-      reconcileFeedbackRecords.mockImplementation(async (records) => {
+      reconcileFeedbackRecords.mockImplementation((records) => {
         pages += 1;
         if (pages === 1) change();
-        return { created: records.length, reconciled: 0, superseded: 0, failures: [] };
+        return Promise.resolve({ created: records.length, reconciled: 0, superseded: 0, failures: [] });
       });
     };
 

@@ -37,11 +37,9 @@ describe("runSetupCheckoutUpgrade", () => {
       input[stage].mockRejectedValue(error);
 
       await expect(runSetupCheckoutUpgrade(input)).resolves.toEqual({ status: "unknown", error });
-      expect(input[stage]).toHaveBeenCalledOnce();
-      if (stage === "finalize") {
-        expect(input.confirm).not.toHaveBeenCalled();
-        expect(input.waitForPlan).not.toHaveBeenCalled();
-      }
+      expect(input.finalize).toHaveBeenCalledOnce();
+      expect(input.confirm).toHaveBeenCalledTimes(stage === "finalize" ? 0 : 1);
+      expect(input.waitForPlan).toHaveBeenCalledTimes(stage === "waitForPlan" ? 1 : 0);
     }
   );
 
