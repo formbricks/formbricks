@@ -118,6 +118,26 @@ describe("useDraftCreation", () => {
     expect(create).toHaveBeenCalledWith(payload);
   });
 
+  test("asks before leaving with an unopened draft, but not when the created survey opens", async () => {
+    const leaving = () => {
+      const event = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    const { result, onSuccess, submit } = renderDraftHook({ stream: scripted([{ type: "done", payload }]) });
+    let askedWhileOpening: boolean | undefined;
+    onSuccess.mockImplementation(() => {
+      askedWhileOpening = leaving();
+    });
+
+    await submit();
+    await waitFor(() => expect(result.current.status).toBe("review"));
+    expect(leaving()).toBe(true);
+
+    await act(() => Promise.resolve(result.current.handleOpenInEditor()));
+    await waitFor(() => expect(askedWhileOpening).toBe(false));
+  });
+
   test("regenerate without an argument replays the last input", async () => {
     const stream = scripted([{ type: "done", payload }]);
     const { result, submit } = renderDraftHook({ stream });

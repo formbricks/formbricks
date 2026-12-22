@@ -25,6 +25,7 @@ import type { TTemplateRole } from "@formbricks/types/templates";
 import type { TUserLocale } from "@formbricks/types/user";
 import { templates } from "@/app/lib/templates";
 import type { TAIUnavailableReason } from "@/lib/ai/service";
+import { openSurveyEditor } from "@/lib/survey/open-editor";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { type TWorkspaceWithoutCustomCss } from "@/modules/custom-css/lib/types";
 import { CreateWithAIDialog } from "@/modules/survey/components/template-list/components/create-with-ai-dialog";
@@ -146,10 +147,9 @@ export const FeaturedTemplates = ({
         surveyType,
         defaultLanguage: locale,
       });
-      router.push(`/workspaces/${workspace.id}/surveys/${survey.id}/edit`);
+      openSurveyEditor({ workspaceId: workspace.id, surveyId: survey.id });
     } catch (error) {
       toast.error(getV3ApiErrorMessage(error, t("common.something_went_wrong_please_try_again")));
-    } finally {
       setLoadingId(null);
     }
   };

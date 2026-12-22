@@ -8,6 +8,7 @@ import { type ComponentProps, createContext, useContext, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import type { TSurveyStatus, TSurveyVisibility } from "@formbricks/types/surveys/types";
 import type { TUserLocale } from "@formbricks/types/user";
+import { openSurveyEditor } from "@/lib/survey/open-editor";
 import { timeSince } from "@/lib/time";
 import { formatDateForDisplay } from "@/lib/utils/datetime";
 import { getSurveyBadgeStatus } from "@/modules/survey/lib/status-change";
@@ -125,12 +126,13 @@ const getSurveyColumns = ({
         />
       );
       // The name is the row's link, so the row opens with a keyboard and in a new tab too.
+      const NameLink = state?.opensEditor ? "a" : Link;
       return state?.href ? (
-        <Link
+        <NameLink
           href={state.href}
           className="flex min-w-0 items-center gap-1 font-medium text-slate-900 hover:underline focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-hidden">
           {nameCell}
-        </Link>
+        </NameLink>
       ) : (
         <div className="flex min-w-0 items-center gap-1 font-medium text-slate-900">{nameCell}</div>
       );
@@ -291,8 +293,12 @@ export const SurveysTable = ({
         onClearFilters={onClearFilters}
         isRowClickable={(row) => Boolean(rowStates.get(row.original.id)?.href)}
         onRowClick={(row) => {
-          const href = rowStates.get(row.original.id)?.href;
-          if (href) router.push(href);
+          const state = rowStates.get(row.original.id);
+          if (state?.opensEditor) {
+            openSurveyEditor({ workspaceId: row.original.workspaceId, surveyId: row.original.id });
+          } else if (state?.href) {
+            router.push(state.href);
+          }
         }}
         renderRowAddon={(row) =>
           rowStates.get(row.original.id)?.canMakeVisible ? (

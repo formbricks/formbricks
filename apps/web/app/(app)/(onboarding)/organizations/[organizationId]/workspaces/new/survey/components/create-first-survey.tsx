@@ -9,6 +9,7 @@ import { OnboardingOptionsContainer } from "@/app/(app)/(onboarding)/organizatio
 import { CUSTOM_SURVEY_TEMPLATE_ID } from "@/app/lib/templates";
 import { getAIUnavailableMessage } from "@/lib/ai/availability";
 import type { TAIUnavailableReason } from "@/lib/ai/service";
+import { openSurveyEditor } from "@/lib/survey/open-editor";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { useCreateSurveyFromTemplate } from "@/modules/survey/components/template-list/hooks/use-create-survey-from-template";
 import { AiGlyph } from "@/modules/ui/components/ai";
@@ -55,7 +56,7 @@ export const CreateFirstSurvey = ({
         defaultLanguage,
       });
 
-      router.push(`/workspaces/${workspaceId}/surveys/${survey.id}/edit?mode=cx`);
+      openSurveyEditor({ workspaceId, surveyId: survey.id, mode: "cx" });
     } catch (error) {
       toast.error(getV3ApiErrorMessage(error, t("common.something_went_wrong_please_try_again")));
     }

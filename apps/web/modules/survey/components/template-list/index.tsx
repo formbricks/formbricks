@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
@@ -11,6 +10,7 @@ import { ZWorkspaceConfigChannel, ZWorkspaceConfigIndustry } from "@formbricks/t
 import { CUSTOM_SURVEY_TEMPLATE_ID, templates } from "@/app/lib/templates";
 import type { TAIUnavailableReason } from "@/lib/ai/service";
 import { IS_DEVELOPMENT_BUILD } from "@/lib/env-client";
+import { openSurveyEditor } from "@/lib/survey/open-editor";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { type TWorkspaceWithoutCustomCss } from "@/modules/custom-css/lib/types";
 import { ImportSurveyCard } from "@/modules/survey/import/components/import-survey-card";
@@ -52,12 +52,12 @@ export const TemplateList = ({
   isAIAvailable = false,
   aiUnavailableReason,
 }: Readonly<TemplateListProps>) => {
-  const workspaceBasePath = `/workspaces/${workspace.id}`;
   const { t } = useTranslation();
-  const router = useRouter();
   const [activeTemplate, setActiveTemplate] = useState<TTemplate | null>(null);
   const [selectedFilter, setSelectedFilter] = useState<TTemplateFilter[]>([null, null, null]);
   const createSurveyMutation = useCreateSurveyFromTemplate();
+  // Still busy after the create: the editor takes a moment to load as a new page.
+  const isCreatingSurvey = createSurveyMutation.isPending || createSurveyMutation.isSuccess;
   const surveyType: TSurveyType = useMemo(() => {
     if (workspace.config.channel) {
       if (workspace.config.channel === "website") {
@@ -81,7 +81,7 @@ export const TemplateList = ({
         defaultLanguage,
       });
 
-      router.push(`${workspaceBasePath}/surveys/${survey.id}/edit`);
+      openSurveyEditor({ workspaceId: workspace.id, surveyId: survey.id });
     } catch (error) {
       toast.error(getV3ApiErrorMessage(error, t("common.something_went_wrong_please_try_again")));
     }
@@ -134,7 +134,7 @@ export const TemplateList = ({
           onTemplateClick={onTemplateClick}
           workspace={workspace}
           createSurvey={createSurvey}
-          loading={createSurveyMutation.isPending}
+          loading={isCreatingSurvey}
           noPreview={noPreview}
         />
         {showAICreateCard && (
@@ -157,7 +157,7 @@ export const TemplateList = ({
                 onTemplateClick={onTemplateClick}
                 workspace={workspace}
                 createSurvey={createSurvey}
-                loading={createSurveyMutation.isPending}
+                loading={isCreatingSurvey}
                 selectedFilter={selectedFilter}
                 noPreview={noPreview}
               />

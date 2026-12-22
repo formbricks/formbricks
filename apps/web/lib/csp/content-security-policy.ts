@@ -35,8 +35,8 @@ export type TFrameAncestors = "'self'" | "'none'" | "*";
  * - `workspace`: workspace pages, which render survey content (editor preview, summaries, responses)
  *   whose images can sit on any host.
  * - `editor`: the survey editor, a workspace page whose preview also embeds the Cal.com host the author
- *   sets. A page keeps the policy it was loaded with, so an editor opened from another workspace page
- *   keeps `workspace` until it is reloaded.
+ *   sets. A page keeps the policy it was loaded with, so links to the editor load it as a new page
+ *   (`lib/survey/open-editor.ts`).
  * - `survey`: the public survey pages, which also embed a Cal.com host the author chooses and, when
  *   self-hosted, run the survey's custom head scripts.
  */

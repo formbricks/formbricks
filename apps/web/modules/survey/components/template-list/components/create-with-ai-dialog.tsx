@@ -1,10 +1,10 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { type ReactNode, useCallback, useRef, useState, useTransition } from "react";
+import { type ReactNode, useCallback, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TUserLocale } from "@formbricks/types/user";
 import type { TAIUnavailableReason } from "@/lib/ai/service";
+import { openSurveyEditor } from "@/lib/survey/open-editor";
 import { CreateWithAIForm } from "@/modules/survey/components/template-list/components/create-with-ai-form";
 import { ImportSurveyDialog } from "@/modules/survey/import/components/import-survey-dialog";
 import { AiIcon } from "@/modules/ui/components/ai";
@@ -40,9 +40,8 @@ export const CreateWithAIDialog = ({
   onOpenChange,
 }: Readonly<CreateWithAIDialogProps>) => {
   const { t } = useTranslation();
-  const router = useRouter();
   const [internalOpen, setInternalOpen] = useState(false);
-  const [isNavigating, startEditorNavigationTransition] = useTransition();
+  const [isNavigating, setIsNavigating] = useState(false);
   const [hasUnsavedWork, setHasUnsavedWork] = useState(false);
   const [isConfirmingDiscard, setIsConfirmingDiscard] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
@@ -77,9 +76,8 @@ export const CreateWithAIDialog = ({
   };
 
   const handleSuccess = (surveyId: string) => {
-    startEditorNavigationTransition(() => {
-      router.push(`/workspaces/${workspaceId}/surveys/${surveyId}/edit`);
-    });
+    setIsNavigating(true);
+    openSurveyEditor({ workspaceId, surveyId });
   };
 
   // A questionnaire the user already has is imported, not described: the hint swaps this dialog for the

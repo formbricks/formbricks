@@ -11,6 +11,7 @@ import type { TWorkspaceConfigChannel } from "@formbricks/types/workspace";
 import { CUSTOM_SURVEY_TEMPLATE_ID } from "@/app/lib/templates";
 import type { TAIUnavailableReason } from "@/lib/ai/service";
 import { removeStaleFilterStorage } from "@/lib/stale-filter-storage";
+import { openSurveyEditor } from "@/lib/survey/open-editor";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { SurveyDeleteBlockedDialog } from "@/modules/ee/creatives/components/survey-side/survey-delete-blocked-dialog";
 import { CreateWithAIDialog } from "@/modules/survey/components/template-list/components/create-with-ai-dialog";
@@ -120,7 +121,7 @@ const NewSurveyMenu = ({
         defaultLanguage: defaultSurveyLanguage,
       });
 
-      router.push(`${workspaceBasePath}/surveys/${survey.id}/edit`);
+      openSurveyEditor({ workspaceId: workspace.id, surveyId: survey.id });
     } catch (error) {
       toast.error(getV3ApiErrorMessage(error, t("common.something_went_wrong_please_try_again")));
     }
@@ -151,7 +152,8 @@ const NewSurveyMenu = ({
             {t("workspace.surveys.ai_create.choose_template")}
           </DropdownMenuItem>
           <DropdownMenuItem
-            disabled={createSurveyMutation.isPending}
+            // Still busy after the create: the editor takes a moment to load as a new page.
+            disabled={createSurveyMutation.isPending || createSurveyMutation.isSuccess}
             icon={<PlusCircleIcon className="size-4" />}
             onSelect={(event) => {
               event.preventDefault();

@@ -176,4 +176,73 @@ test.describe("App CSP", () => {
       await expectNoCspViolations(page, cspConsoleMessages);
     });
   });
+
+  test("the editor opens as a new page, so its preview can embed the Cal.com host a survey sets", async ({
+    page,
+    users,
+  }) => {
+    const timestamp = Date.now();
+    const user = await users.create({
+      email: `app-csp-editor-${timestamp}@example.com`,
+      name: `app-csp-editor-${timestamp}`,
+      workspaceName: "CSP Editor Workspace",
+    });
+    if (!user.workspaceId) throw new Error("Workspace not seeded for test user");
+    const name = `CSP Draft ${timestamp}`;
+    const survey = await seedPublishedSurvey({
+      workspaceId: user.workspaceId,
+      userId: user.id,
+      name,
+      status: "draft",
+    });
+    const calHost = "https://cal.self-hosted.example";
+    await page.route(`${calHost}/**`, (route) =>
+      route.fulfill({ contentType: "text/html", body: "<p>Pick a time</p>" })
+    );
+    const cspConsoleMessages = await collectCspViolations(page);
+    await user.login();
+
+    const surveyList = `/workspaces/${user.workspaceId}/surveys`;
+    const row = page.getByTestId("survey-list-table").getByRole("row").filter({ hasText: name });
+    const expectEditorPage = async (open: () => Promise<void>, surveyId = "[^/]+") => {
+      await page.goto(surveyList);
+      const editorPath = new RegExp(String.raw`/surveys/${surveyId}/edit$`);
+      // A client-side navigation makes no such request, and would keep the list's policy.
+      const [response] = await Promise.all([
+        page.waitForResponse(
+          (candidate) =>
+            candidate.request().isNavigationRequest() && editorPath.test(new URL(candidate.url()).pathname)
+        ),
+        open(),
+      ]);
+      expect(directivesOf(response).get("frame-src")).toContain("https:");
+    };
+
+    await test.step("from a draft's name in the survey list", async () => {
+      await expectEditorPage(() => row.getByRole("link", { name }).click(), survey.id);
+      await page.evaluate((src) => {
+        const frame = document.createElement("iframe");
+        frame.src = src;
+        frame.title = "Cal";
+        document.body.append(frame);
+      }, `${calHost}/team/intro`);
+      await expect(page.frameLocator('iframe[title="Cal"]').getByText("Pick a time")).toBeAttached();
+      await expectNoCspViolations(page, cspConsoleMessages);
+    });
+
+    await test.step("from the row itself", () =>
+      expectEditorPage(() => row.getByText("Draft", { exact: true }).click(), survey.id));
+
+    await test.step("from the row's menu", () =>
+      expectEditorPage(async () => {
+        await row.getByTestId("survey-dropdown-trigger").click();
+        await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
+      }, survey.id));
+
+    await test.step("from a new survey", () =>
+      expectEditorPage(async () => {
+        await page.getByRole("button", { name: "New survey" }).click();
+        await page.getByRole("menuitem", { name: "Start from scratch" }).click();
+      }));
+  });
 });

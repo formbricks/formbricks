@@ -4,6 +4,7 @@ import { useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import type { TSurveyVisibility } from "@formbricks/types/surveys/types";
+import { getSurveyEditorUrl } from "@/lib/survey/open-editor";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { TSurveyListItem } from "@/modules/survey/list/types/survey-overview";
 import { RestrictedVisibilityMarker } from "@/modules/survey/visibility/components/restricted-visibility-marker";
@@ -95,6 +96,8 @@ export type TSurveyRowState = {
   canMakeVisible: boolean;
   /** Where clicking the row goes; null when the row is not clickable. */
   href: string | null;
+  /** `href` is the survey editor, which has to load as a new page: a plain `<a>`, not a `<Link>`. */
+  opensEditor: boolean;
 };
 
 /** Everything a survey row decides from the survey and the viewer, kept in one place for every cell. */
@@ -122,12 +125,12 @@ export const getSurveyRowState = ({
   // A read-only draft, or an archived draft (which has no summary), is not clickable. Archived surveys
   // are read-only, so they always open the summary, never the editor.
   const isNotClickable = survey.status === "draft" && (isReadOnly || isArchived);
+  const opensEditor = !isNotClickable && survey.status === "draft";
   let href: string | null = null;
   if (!isNotClickable) {
-    href =
-      survey.status === "draft" && !isArchived
-        ? `${workspaceBasePath}/surveys/${survey.id}/edit`
-        : `${workspaceBasePath}/surveys/${survey.id}/summary`;
+    href = opensEditor
+      ? getSurveyEditorUrl({ workspaceId: survey.workspaceId, surveyId: survey.id })
+      : `${workspaceBasePath}/surveys/${survey.id}/summary`;
   }
 
   return {
@@ -135,5 +138,6 @@ export const getSurveyRowState = ({
     isAuthorGone,
     canMakeVisible,
     href,
+    opensEditor,
   };
 };

@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useTranslation } from "react-i18next";
-import { useWorkspace } from "@/app/(app)/workspaces/[workspaceId]/context/workspace-context";
+import { useWorkspaceContext } from "@/app/(app)/workspaces/[workspaceId]/context/workspace-context";
 import { DocumentationLinks } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/summary/components/shareEmbedModal/documentation-links";
+import { getSurveyEditorUrl } from "@/lib/survey/open-editor";
 import { Alert, AlertButton, AlertDescription, AlertTitle } from "@/modules/ui/components/alert";
 
 interface DynamicPopupTabProps {
@@ -12,7 +12,7 @@ interface DynamicPopupTabProps {
 
 export const DynamicPopupTab = ({ surveyId }: DynamicPopupTabProps) => {
   const { t } = useTranslation();
-  const { workspace } = useWorkspace();
+  const { workspace } = useWorkspaceContext();
 
   return (
     <div className="flex h-full flex-col justify-between gap-y-4" data-testid="dynamic-popup-container">
@@ -20,9 +20,9 @@ export const DynamicPopupTab = ({ surveyId }: DynamicPopupTabProps) => {
         <AlertTitle>{t("workspace.surveys.share.dynamic_popup.alert_title")}</AlertTitle>
         <AlertDescription>{t("workspace.surveys.share.dynamic_popup.alert_description")}</AlertDescription>
         <AlertButton asChild>
-          <Link href={`/workspaces/${workspace?.id}/surveys/${surveyId}/edit`}>
+          <a href={getSurveyEditorUrl({ workspaceId: workspace.id, surveyId })}>
             {t("workspace.surveys.share.dynamic_popup.alert_button")}
-          </Link>
+          </a>
         </AlertButton>
       </Alert>
 

@@ -1,9 +1,9 @@
 "use client";
 
 import { UploadIcon } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { type ReactNode, useCallback, useState, useTransition } from "react";
+import { type ReactNode, useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { openSurveyEditor } from "@/lib/survey/open-editor";
 import { ImportSurveyForm } from "@/modules/survey/import/components/import-survey-form";
 import { ConfirmationModal } from "@/modules/ui/components/confirmation-modal";
 import {
@@ -38,9 +38,8 @@ export const ImportSurveyDialog = ({
   onOpenChange,
 }: Readonly<ImportSurveyDialogProps>) => {
   const { t } = useTranslation();
-  const router = useRouter();
   const [internalOpen, setInternalOpen] = useState(false);
-  const [isNavigating, startEditorNavigationTransition] = useTransition();
+  const [isNavigating, setIsNavigating] = useState(false);
   const [hasUnsavedWork, setHasUnsavedWork] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
   const [isConfirmingDiscard, setIsConfirmingDiscard] = useState(false);
@@ -69,9 +68,8 @@ export const ImportSurveyDialog = ({
   };
 
   const handleSuccess = (surveyId: string) => {
-    startEditorNavigationTransition(() => {
-      router.push(`/workspaces/${workspaceId}/surveys/${surveyId}/edit`);
-    });
+    setIsNavigating(true);
+    openSurveyEditor({ workspaceId, surveyId });
   };
 
   // Plain calls, not inside the ternary below: the translation scanner only sees `t("literal")`.

@@ -10,11 +10,12 @@ export const waitForSurveyCreateResponse = async (page: Page): Promise<string> =
 
     return SURVEY_CREATE_API_PATHS.has(url.pathname) && response.request().method() === "POST";
   });
-  const responseBody = await response.json().catch(() => null);
-  expect(response.status(), JSON.stringify(responseBody)).toBe(201);
+  expect(response.status()).toBe(201);
 
-  const surveyId = (responseBody as { data?: { id?: unknown } } | null)?.data?.id;
-  if (typeof surveyId !== "string") {
+  // The id comes from the header: opening the editor loads a new page, which can drop the body before it
+  // is read.
+  const surveyId = (await response.headerValue("location"))?.split("/").pop();
+  if (!surveyId) {
     throw new TypeError("Survey create response did not include a survey id");
   }
 
