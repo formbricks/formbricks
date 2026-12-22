@@ -15,13 +15,13 @@ export const SEGMENT_SURVEY_FILTERS_NOT_VISIBLE_ERROR_CODE = "segment_survey_fil
 export const getTranslatedPersonalLinkError = (errorCode: string, t: TFunction): string => {
   switch (errorCode) {
     case SEGMENT_SURVEY_WORKSPACE_MISMATCH_ERROR_CODE:
-      return t("workspace.surveys.share.personal_links.segment_survey_workspace_mismatch");
+      return t("workspace.segments.segment_survey_workspace_mismatch");
     case CONTACT_SURVEY_WORKSPACE_MISMATCH_ERROR_CODE:
       return t("workspace.contacts.contact_survey_workspace_mismatch");
     case NO_CONTACTS_IN_SEGMENT_ERROR_CODE:
-      return t("workspace.surveys.share.personal_links.no_contacts_in_segment");
+      return t("workspace.segments.no_contacts_in_segment");
     case SEGMENT_SURVEY_FILTERS_NOT_VISIBLE_ERROR_CODE:
-      return t("workspace.surveys.share.personal_links.segment_survey_filters_not_visible");
+      return t("workspace.segments.segment_survey_filters_not_visible");
     default:
       return errorCode;
   }

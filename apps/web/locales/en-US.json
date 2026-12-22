@@ -3552,6 +3552,7 @@
       "locked_rule_more_hidden_surveys": "{count, plural, one {+{count} survey you can't see} other {+{count} surveys you can't see}}",
       "most_active_users_in_the_last_30_days": "Most active users in the last 30 days",
       "no_attributes_yet": "No attributes yet!",
+      "no_contacts_in_segment": "No contacts found for the selected segment",
       "no_filters_yet": "There are no filters yet!",
       "no_segments_yet": "You currently have no saved segments.",
       "number": "number",
@@ -3617,6 +3618,8 @@
       "segment_from_another_contact_directory": "This survey targets a segment from another contact directory. It reaches nobody until you choose new targeting.",
       "segment_id": "Segment ID",
       "segment_saved_successfully": "Segment saved successfully",
+      "segment_survey_filters_not_visible": "This segment filters on surveys you don't have access to, so you can't use it here.",
+      "segment_survey_workspace_mismatch": "The selected segment belongs to a different workspace than this survey.",
       "segment_updated_successfully": "Segment updated successfully",
       "segment_used_in_other_surveys_make_changes_here": "This segment is used in other surveys. Make changes <segmentsLink>here</segmentsLink>.",
       "segments_help_you_target_users_with_same_characteristics_easily": "Segments help you target users with the same characteristics easily",
@@ -6493,13 +6496,6 @@
       "restore": "Restore",
       "restoring_survey": "Restoring survey…",
       "search_by_survey_name": "Search by survey name",
-      "share": {
-        "personal_links": {
-          "no_contacts_in_segment": "No contacts found for the selected segment",
-          "segment_survey_filters_not_visible": "The selected segment filters on surveys you don't have access to, so it can't be used for personal links.",
-          "segment_survey_workspace_mismatch": "The selected segment belongs to a different workspace than this survey."
-        }
-      },
       "status_action_close": "Close survey",
       "status_action_pause": "Pause survey",
       "status_action_reopen": "Reopen survey",
