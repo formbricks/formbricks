@@ -11,6 +11,7 @@ import { getUserVisibleSurveyWhere } from "@/lib/survey/visibility/actor-context
 import { getTranslate } from "@/lingodotdev/server";
 import { DistributionsList } from "@/modules/distributions/components/distributions-list";
 import { canEditDistributions } from "@/modules/distributions/lib/edit-access";
+import { hasDistributions } from "@/modules/distributions/lib/survey-distributions";
 import { redactSurveySegmentForViewer } from "@/modules/ee/contacts/segments/lib/segments";
 import { getSurveyAuth } from "@/modules/survey/lib/survey-auth";
 import { RestrictedSurveyBanner } from "@/modules/survey/visibility/components/restricted-survey-banner";
@@ -38,8 +39,7 @@ const Page = async (props: Readonly<{ params: Promise<{ workspaceId: string; sur
     getResponseCountBySurveyId(params.surveyId),
   ]);
 
-  // Only a link survey has distributions; an app survey's tab doesn't exist.
-  if (survey?.type !== "link") {
+  if (!survey || !hasDistributions(survey)) {
     return notFound();
   }
 

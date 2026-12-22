@@ -5,6 +5,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { useWorkspace } from "@/app/(app)/workspaces/[workspaceId]/context/workspace-context";
+import { hasDistributions } from "@/modules/distributions/lib/survey-distributions";
 import { SecondaryNavigation } from "@/modules/ui/components/secondary-navigation";
 
 interface SurveyAnalysisNavigationProps {
@@ -41,13 +42,13 @@ export const SurveyAnalysisNavigation = ({ survey, activeId }: SurveyAnalysisNav
       current: pathname?.includes("/responses"),
     },
     {
-      // Only a link survey has distributions. The response filter doesn't apply to them.
+      // The response filter doesn't apply to distributions.
       id: "distributions",
       label: t("workspace.surveys.distributions.title"),
       icon: <Share2Icon className="size-5" />,
       href: `${url}/distributions`,
       current: pathname?.includes("/distributions"),
-      hidden: survey.type !== "link",
+      hidden: !hasDistributions(survey),
     },
   ];
 

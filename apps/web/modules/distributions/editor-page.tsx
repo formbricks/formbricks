@@ -28,6 +28,7 @@ import {
 } from "./lib/service";
 import { getDistributionStats } from "./lib/stats";
 import { EMPTY_DISTRIBUTION_STATS } from "./lib/stats-math";
+import { hasDistributions } from "./lib/survey-distributions";
 
 type TParams = Promise<{ workspaceId: string; surveyId: string; distributionId: string }>;
 
@@ -58,7 +59,7 @@ export const DistributionEditorPage = async ({ params }: Readonly<{ params: TPar
     getSurveyLinkDistribution(surveyId),
   ]);
   const layout = record ? getEditorLayout(record.type) : null;
-  if (distributionSurvey?.type !== "link" || !record || !layout) notFound();
+  if (!distributionSurvey || !hasDistributions(distributionSurvey) || !record || !layout) notFound();
 
   const survey = await getSurveyWithMetadata(surveyId);
   const [distribution, canWrite, featureAccess, isSpamProtectionAllowed, workspaceContext, preview, user] =

@@ -1,187 +1,33 @@
-import { type Page, expect } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { prisma } from "@formbricks/database";
-import type { UsersFixture } from "./fixtures/users";
 import { test } from "./lib/fixtures";
-import { waitForAuthzedOutbox } from "./utils/authzed";
-import { CARD_TIMEOUT, answer, answerBox, expectEndingCard, openTextQuestion } from "./utils/link-survey";
-import { SEEDED_ENDING_HEADLINE, type TLegacyQuestions, seedPublishedSurvey } from "./utils/seed";
-import { setTableToggle, tableRow } from "./utils/table-toolbar";
+import {
+  DISTRIBUTIONS_TABLE,
+  DISTRIBUTION_QUESTION,
+  openDistributionsTab,
+  seedDistributionsSurvey,
+} from "./utils/distributions";
+import { CARD_TIMEOUT, answer, answerBox, expectEndingCard } from "./utils/link-survey";
+import { SEEDED_ENDING_HEADLINE } from "./utils/seed";
+import { tableRow } from "./utils/table-toolbar";
 
 /**
- * The Distributions tab (ENG-8348): the row menu's status moves, the Show archived switch and the delete
- * rules, against the real routes. Which items a row offers is unit-tested in `row-menu.test.ts`; this checks
- * the menu, the API and the list stay in step. The Link editor (ENG-8349) gets one walk through: what it
- * saves is unit-tested in `link-editor-form.test.ts` and `use-draft-autosave.test.ts`. QR codes and Social
- * posts (ENG-8351) get one walk each: which cards their editors show is unit-tested in `editor-layout.test.ts`
- * and the share URLs in `social-share.test.ts`. The embeds (ENG-8352) get one walk: their code is
- * unit-tested in `website-embed.test.ts` and `email-embed-html.link.test.ts`.
+ * Making each kind of distribution from the Distributions tab's New distribution menu, and answering
+ * through it. The Link editor (ENG-8349) gets one walk through: what it saves is unit-tested in
+ * `link-editor-form.test.ts` and `use-draft-autosave.test.ts`. QR codes and Social posts (ENG-8351) get one
+ * walk each: which cards their editors show is unit-tested in `editor-layout.test.ts` and the share URLs in
+ * `social-share.test.ts`. The embeds (ENG-8352) get one walk: their code is unit-tested in
+ * `website-embed.test.ts` and `email-embed-html.link.test.ts`.
  */
 
-const TABLE = "distributions-list-table";
-
-const QUESTION = openTextQuestion("What brought you here?");
-
-const seed = async (users: UsersFixture, type: "link" | "app" = "link") => {
-  const user = await users.create();
-  const { workspaceId } = user;
-  if (!workspaceId) throw new Error("The user fixture did not seed a workspace");
-  const { id: surveyId } = await seedPublishedSurvey({
-    workspaceId,
-    userId: user.id,
-    type,
-    elements: [QUESTION] as unknown as TLegacyQuestions,
-  });
-  await waitForAuthzedOutbox([surveyId]);
-  const addLink = (name: string) =>
-    prisma.distribution.create({
-      data: { name, type: "link", status: "active", surveyId, workspaceId },
-      select: { id: true },
-    });
-  return { user, workspaceId, surveyId, addLink };
-};
-
-const openTab = async (page: Page, workspaceId: string, surveyId: string) => {
-  await page.goto(`/workspaces/${workspaceId}/surveys/${surveyId}/distributions`);
-  await expect(tableRow(page, TABLE, "Survey link")).toBeVisible();
-};
-
-const openRowMenu = async (page: Page, name: string) => {
-  await tableRow(page, TABLE, name).getByRole("button", { name: "Open options" }).click();
-};
-
-/** Picks a row menu item and waits for its toast, so the write has landed before the list is read. */
-const runRowAction = async (page: Page, name: string, item: string, toast: string) => {
-  await openRowMenu(page, name);
-  await page.getByRole("menuitem", { name: item }).click();
-  await expect(page.getByText(toast)).toBeVisible();
-};
-
-const statusOf = async (id: string) =>
-  (await prisma.distribution.findUniqueOrThrow({ where: { id }, select: { status: true } })).status;
-
-test.describe("Distributions tab", () => {
-  test("the Distribute button opens the tab, which lists the Survey link first", async ({ page, users }) => {
-    const { user, workspaceId, surveyId, addLink } = await seed(users);
-    await addLink("Newsletter");
-    await user.login();
-
-    await page.goto(`/workspaces/${workspaceId}/surveys/${surveyId}/summary`);
-    await page.getByRole("link", { name: "Distribute" }).click();
-    await expect(page).toHaveURL(/\/distributions$/);
-    await expect(page.getByRole("link", { name: "Distribute" })).toHaveCount(0);
-
-    const rows = page.getByTestId(TABLE).getByRole("row");
-    // The header row, then the Survey link, then the Link made after it.
-    await expect(rows.nth(1)).toContainText("Survey link");
-    await expect(rows.nth(2)).toContainText("Newsletter");
-  });
-
-  test("an app survey has no Distributions tab", async ({ page, users }) => {
-    const { user, workspaceId, surveyId } = await seed(users, "app");
-    await user.login();
-
-    await page.goto(`/workspaces/${workspaceId}/surveys/${surveyId}/summary`);
-    await expect(page.getByRole("link", { name: "Summary" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Distributions" })).toHaveCount(0);
-  });
-
-  test("pausing and resuming a Link", async ({ page, users }) => {
-    const { user, workspaceId, surveyId, addLink } = await seed(users);
-    const link = await addLink("Newsletter");
-    await user.login();
-    await openTab(page, workspaceId, surveyId);
-
-    await runRowAction(page, "Newsletter", "Pause", "Distribution paused");
-    await expect(tableRow(page, TABLE, "Newsletter")).toContainText("Paused");
-    expect(await statusOf(link.id)).toBe("paused");
-
-    await runRowAction(page, "Newsletter", "Resume", "Distribution resumed");
-    await expect(tableRow(page, TABLE, "Newsletter")).toContainText("Active");
-    expect(await statusOf(link.id)).toBe("active");
-  });
-
-  test("an archived Link shows only with Show archived, and unarchives as paused", async ({
-    page,
-    users,
-  }) => {
-    const { user, workspaceId, surveyId, addLink } = await seed(users);
-    const link = await addLink("Newsletter");
-    await user.login();
-    await openTab(page, workspaceId, surveyId);
-
-    await runRowAction(page, "Newsletter", "Archive", "Distribution archived");
-    await expect(tableRow(page, TABLE, "Newsletter")).toHaveCount(0);
-    expect(await statusOf(link.id)).toBe("archived");
-
-    await setTableToggle(page, "Show archived", true);
-    await expect(tableRow(page, TABLE, "Newsletter")).toContainText("Archived");
-
-    await openRowMenu(page, "Newsletter");
-    await expect(page.getByRole("menuitem")).toHaveText(["Unarchive", "Delete"]);
-    await page.getByRole("menuitem", { name: "Unarchive" }).click();
-    await expect(page.getByText("Distribution unarchived")).toBeVisible();
-    await expect(tableRow(page, TABLE, "Newsletter")).toContainText("Paused");
-    expect(await statusOf(link.id)).toBe("paused");
-  });
-
-  test("delete: never the Survey link, not with responses, and a Link's invites go with it", async ({
-    page,
-    users,
-  }) => {
-    const { user, workspaceId, surveyId, addLink } = await seed(users);
-    const answered = await addLink("Answered");
-    await prisma.response.create({ data: { surveyId, distributionId: answered.id, finished: true } });
-    const invited = await addLink("Partner panel");
-    for (const n of [1, 2]) {
-      await prisma.surveyInvite.create({
-        data: {
-          surveyId,
-          workspaceId,
-          distributionId: invited.id,
-          tokenHash: `e2e-${invited.id}-${n}`,
-          tokenEncrypted: "encrypted",
-          source: "api",
-        },
-      });
-    }
-    await user.login();
-    await openTab(page, workspaceId, surveyId);
-
-    await test.step("the Survey link has no Archive or Delete", async () => {
-      await openRowMenu(page, "Survey link");
-      await expect(page.getByRole("menuitem", { name: "Pause" })).toBeVisible();
-      await expect(page.getByRole("menuitem", { name: "Archive" })).toHaveCount(0);
-      await expect(page.getByRole("menuitem", { name: "Delete" })).toHaveCount(0);
-      await page.keyboard.press("Escape");
-    });
-
-    await test.step("a Link with responses can't be deleted", async () => {
-      await openRowMenu(page, "Answered");
-      await expect(page.getByRole("menuitem", { name: "Delete" })).toBeDisabled();
-      await page.keyboard.press("Escape");
-    });
-
-    await test.step("deleting a Link says how many invites go with it", async () => {
-      await openRowMenu(page, "Partner panel");
-      await page.getByRole("menuitem", { name: "Delete" }).click();
-      const dialog = page.getByRole("dialog");
-      await expect(dialog).toContainText("Delete “Partner panel”?");
-      await expect(dialog).toContainText("This also deletes 2 invites. Their links stop working.");
-      await dialog.getByRole("button", { name: "Delete" }).click();
-      await expect(page.getByText("Distribution deleted")).toBeVisible();
-      await expect(tableRow(page, TABLE, "Partner panel")).toHaveCount(0);
-      expect(await prisma.distribution.count({ where: { id: invited.id } })).toBe(0);
-      expect(await prisma.surveyInvite.count({ where: { distributionId: invited.id } })).toBe(0);
-    });
-  });
-
+test.describe("Distribution editors", () => {
   test("a new Link: a draft until published, then its PIN applies while the Survey link stays open", async ({
     page,
     users,
   }) => {
-    const { user, workspaceId, surveyId } = await seed(users);
+    const { user, workspaceId, surveyId } = await seedDistributionsSurvey(users);
     await user.login();
-    await openTab(page, workspaceId, surveyId);
+    await openDistributionsTab(page, workspaceId, surveyId);
 
     await page.getByRole("button", { name: "New distribution" }).click();
     await page.getByRole("menuitem", { name: "Link" }).click();
@@ -218,10 +64,10 @@ test.describe("Distributions tab", () => {
       await expect(visitor.getByText("This survey is protected. Enter the PIN below.")).toBeVisible({
         timeout: CARD_TIMEOUT,
       });
-      await expect(answerBox(visitor, QUESTION)).toHaveCount(0);
+      await expect(answerBox(visitor, DISTRIBUTION_QUESTION)).toHaveCount(0);
       await visitor.getByRole("textbox", { name: "Digit 1 of 4" }).click();
       await visitor.keyboard.type("4321");
-      await answer(visitor, QUESTION, "Through the new Link");
+      await answer(visitor, DISTRIBUTION_QUESTION, "Through the new Link");
       await expectEndingCard(visitor, SEEDED_ENDING_HEADLINE);
       await expect
         .poll(() => prisma.response.count({ where: { surveyId, distributionId: linkId, finished: true } }))
@@ -230,7 +76,7 @@ test.describe("Distributions tab", () => {
 
     await test.step("the Survey link still opens without a PIN", async () => {
       await visitor.goto(`/s/${surveyId}`);
-      await answer(visitor, QUESTION, "Through the Survey link");
+      await answer(visitor, DISTRIBUTION_QUESTION, "Through the Survey link");
       await expectEndingCard(visitor, SEEDED_ENDING_HEADLINE);
     });
     await visitor.close();
@@ -255,9 +101,9 @@ test.describe("Distributions tab", () => {
     page,
     users,
   }) => {
-    const { user, workspaceId, surveyId } = await seed(users);
+    const { user, workspaceId, surveyId } = await seedDistributionsSurvey(users);
     await user.login();
-    await openTab(page, workspaceId, surveyId);
+    await openDistributionsTab(page, workspaceId, surveyId);
 
     await page.getByRole("button", { name: "New distribution" }).click();
     await page.getByRole("menuitem", { name: "QR code" }).click();
@@ -286,7 +132,7 @@ test.describe("Distributions tab", () => {
 
       const visitor = await page.context().newPage();
       await visitor.goto(`/s/${qrId}`);
-      await answer(visitor, QUESTION, "Scanned at the stand");
+      await answer(visitor, DISTRIBUTION_QUESTION, "Scanned at the stand");
       await expectEndingCard(visitor, SEEDED_ENDING_HEADLINE);
       await expect
         .poll(() => prisma.response.count({ where: { surveyId, distributionId: qrId, finished: true } }))
@@ -296,9 +142,9 @@ test.describe("Distributions tab", () => {
   });
 
   test("a Social post: its page shares the link tagged with each network", async ({ page, users }) => {
-    const { user, workspaceId, surveyId } = await seed(users);
+    const { user, workspaceId, surveyId } = await seedDistributionsSurvey(users);
     await user.login();
-    await openTab(page, workspaceId, surveyId);
+    await openDistributionsTab(page, workspaceId, surveyId);
 
     await page.getByRole("button", { name: "New distribution" }).click();
     await page.getByRole("menuitem", { name: "Social post" }).click();
@@ -342,7 +188,7 @@ test.describe("Distributions tab", () => {
       // The page's own host, whatever public domain the link was built with.
       const { pathname, search } = new URL(linkedinLink);
       await visitor.goto(`${pathname}${search}`);
-      await answer(visitor, QUESTION, "Saw it on LinkedIn");
+      await answer(visitor, DISTRIBUTION_QUESTION, "Saw it on LinkedIn");
       await expectEndingCard(visitor, SEEDED_ENDING_HEADLINE);
       await expect
         .poll(async () => {
@@ -379,9 +225,9 @@ test.describe("Distributions tab", () => {
     });
 
     await test.step("the list gives the post all of the survey's responses", async () => {
-      await openTab(page, workspaceId, surveyId);
+      await openDistributionsTab(page, workspaceId, surveyId);
       // Name, Type, Status, Opens, Responses, then "% of responses".
-      const share = (name: string) => tableRow(page, TABLE, name).getByRole("cell").nth(5);
+      const share = (name: string) => tableRow(page, DISTRIBUTIONS_TABLE, name).getByRole("cell").nth(5);
       await expect(share("Social post")).toHaveText("100%");
       await expect(share("Survey link")).toHaveText("0%");
     });
@@ -391,11 +237,11 @@ test.describe("Distributions tab", () => {
     page,
     users,
   }) => {
-    const { user, workspaceId, surveyId } = await seed(users);
+    const { user, workspaceId, surveyId } = await seedDistributionsSurvey(users);
     await user.login();
 
     const addEmbed = async (type: "Website embed" | "Email embed") => {
-      await openTab(page, workspaceId, surveyId);
+      await openDistributionsTab(page, workspaceId, surveyId);
       await page.getByRole("button", { name: "New distribution" }).click();
       await page.getByRole("menuitem", { name: type }).click();
       await expect(page).toHaveURL(/\/distributions\/[^/]+\/edit$/);
@@ -416,7 +262,7 @@ test.describe("Distributions tab", () => {
 
     await test.step("a response through the embed is stored under it", async () => {
       await visitor.goto(embedSrc);
-      await answer(visitor, QUESTION, "Through the website embed");
+      await answer(visitor, DISTRIBUTION_QUESTION, "Through the website embed");
       await expectEndingCard(visitor, SEEDED_ENDING_HEADLINE);
       await expect
         .poll(() =>
