@@ -2,13 +2,12 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 const setup = async (basePath = "") => {
   vi.doMock("@/lib/env-client", () => ({ NEXT_BASE_PATH: basePath }));
-  const listeners: ((event: { persisted: boolean }) => void)[] = [];
-  const location = { assign: vi.fn(), replace: vi.fn(), reload: vi.fn() };
-  vi.stubGlobal("window", {
-    location,
-    addEventListener: (_: string, listener: (typeof listeners)[number]) => listeners.push(listener),
-  });
-  return { ...(await import("./page-navigation")), location, listeners };
+  const location = { assign: vi.fn(), reload: vi.fn() };
+  const page = Object.assign(new EventTarget(), { location });
+  vi.stubGlobal("window", page);
+  const show = (persisted: boolean) =>
+    page.dispatchEvent(Object.assign(new Event("pageshow"), { persisted }));
+  return { ...(await import("./page-navigation")), location, show };
 };
 
 beforeEach(() => {
@@ -25,22 +24,15 @@ describe("openAsNewPage", () => {
     const { openAsNewPage, location } = await setup("/fb");
     openAsNewPage("/workspaces/w1");
     expect(location.assign).toHaveBeenCalledExactlyOnceWith("/fb/workspaces/w1");
-    expect(location.replace).not.toHaveBeenCalled();
-  });
-
-  test("can take the current page's place in the history", async () => {
-    const { openAsNewPage, location } = await setup();
-    openAsNewPage("/workspaces/w1", { replace: true });
-    expect(location.replace).toHaveBeenCalledExactlyOnceWith("/workspaces/w1");
-    expect(location.assign).not.toHaveBeenCalled();
   });
 
   test("reloads the page it left when the browser restores it from memory", async () => {
-    const { openAsNewPage, location, listeners } = await setup();
+    const { openAsNewPage, location, show } = await setup();
     openAsNewPage("/workspaces/w1");
-    listeners.forEach((listener) => listener({ persisted: false }));
+    // The first show of a page that was still loading when it was left.
+    show(false);
     expect(location.reload).not.toHaveBeenCalled();
-    listeners.forEach((listener) => listener({ persisted: true }));
+    show(true);
     expect(location.reload).toHaveBeenCalledOnce();
   });
 });

@@ -1,5 +1,5 @@
 import { Metadata } from "next";
-import Link from "next/link";
+import { NEXT_BASE_PATH } from "@/lib/env-client";
 import { getTranslate } from "@/lingodotdev/server";
 import { Button } from "@/modules/ui/components/button";
 
@@ -20,9 +20,10 @@ const NotFound = () => {
       <p className="mt-2 text-base text-zinc-600 dark:text-zinc-400" data-testid="error-message">
         Sorry, we couldn&apos;t find the page you&apos;re looking for.
       </p>
-      <Link href={"/"}>
+      {/* Not a <Link>: a missing page's policy blocks images the app needs, and would stay in force. */}
+      <a href={`${NEXT_BASE_PATH}/`}>
         <Button className="mt-8">Back to home</Button>
-      </Link>
+      </a>
     </div>
   );
 };

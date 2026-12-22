@@ -70,6 +70,7 @@ describe("redactRoute", () => {
     ["/auth/forgot-password", "/auth/forgot-password"],
     ["/workspaces/cm1abc2def3/surveys/cm9xyz/edit", "/workspaces/*/surveys/*/edit"],
     ["/s/customer", "/s/*"],
+    ["/S/customer", "/S/*"],
     ["/c/eyJhbGciOi.J9.abc", "/c/*"],
     ["/i/invitation", "/i/*"],
     ["/p/our-secret-launch", "/p/*"],

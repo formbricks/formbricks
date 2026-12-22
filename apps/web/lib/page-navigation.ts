@@ -4,13 +4,15 @@ import { NEXT_BASE_PATH } from "@/lib/env-client";
  * Opens one of the app's paths as a new page instead of with `router.push`. A page keeps the
  * Content-Security-Policy it was loaded with (`lib/csp/content-security-policy.ts`), so moving to a page
  * whose policy allows more needs a page load.
+ *
+ * It checks nothing: a path that comes from a URL has to pass `getRelativeCallbackUrl` first.
  */
-export const openAsNewPage = (path: string, { replace = false }: { replace?: boolean } = {}): void => {
+export const openAsNewPage = (path: string): void => {
   // Going back can restore this page as it was left, still waiting for the new one.
-  window.addEventListener("pageshow", (event) => event.persisted && window.location.reload(), { once: true });
-  const url = `${NEXT_BASE_PATH}${path}`;
-  if (replace) window.location.replace(url);
-  else window.location.assign(url);
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) window.location.reload();
+  });
+  window.location.assign(`${NEXT_BASE_PATH}${path}`);
 };
 
 let holds = 0;

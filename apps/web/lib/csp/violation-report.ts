@@ -39,7 +39,7 @@ const stripBasePath = (pathname: string, basePath: string): string =>
 
 export const redactRoute = (pathname: string, basePath = ""): string => {
   const segments = stripBasePath(pathname, basePath).split("/").filter(Boolean);
-  const isOpaque = OPAQUE_ROUTES.has(segments[0]);
+  const isOpaque = OPAQUE_ROUTES.has(segments[0]?.toLowerCase());
   const redacted = segments.map((segment, index) => {
     if (index === 0 && isOpaque) return segment;
     const isWord = ROUTE_WORD.test(segment) && segment.length <= MAX_ROUTE_WORD_LENGTH;

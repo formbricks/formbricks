@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { PROTECTED_ROUTE_PREFIXES } from "@/app/middleware/endpoint-validator";
 import {
   type TCspHosts,
   type TCspRouteProfile,
@@ -167,8 +168,16 @@ describe("buildReportOnlyPolicy", () => {
 });
 
 describe("getCspRoute", () => {
+  // `/environments` only holds legacy redirects.
+  test.each(PROTECTED_ROUTE_PREFIXES.filter((prefix) => prefix !== "/environments"))(
+    "gives the pages under %s, which need a session, the signed-in policy",
+    (prefix) => {
+      expect(getCspRoute(`${prefix}/x`).profile).toBe("signedIn");
+    }
+  );
+
   test.each([
-    ["/", "signedOut", "'self'"],
+    ["/", "signedIn", "'self'"],
     ["/auth/login", "signedOut", "'self'"],
     ["/auth/signup", "signedOut", "'self'"],
     ["/auth/forgot-password", "signedOut", "'self'"],
@@ -182,6 +191,9 @@ describe("getCspRoute", () => {
     ["/account/settings/profile", "signedIn", "'self'"],
     ["/invite", "signedIn", "'self'"],
     ["/setup/organization/create", "signedIn", "'self'"],
+    ["/Organizations/org1/settings/brand-kits", "signedIn", "'self'"],
+    ["/Workspaces/w1/Surveys/s1/Edit", "editor", "'self'"],
+    ["/SSO-recovery", "signedOut", "'none'"],
     ["/s/survey1", "survey", "*"],
     ["/c/token", "survey", "*"],
     ["/i/aB3dE5gH7jK9mN1pQ3sT5v", "survey", "*"],
