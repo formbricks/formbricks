@@ -1,7 +1,7 @@
 "use client";
 
 import { LockIcon, UserLockIcon, XIcon } from "lucide-react";
-import { forwardRef } from "react";
+import { forwardRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
 import { TruncationTooltip } from "@/modules/ui/components/info-tooltip";
@@ -57,29 +57,20 @@ const ChipRemoveButton = ({
 const LockedChipBody = ({
   hint,
   forYou,
-  hasRemove,
-  size,
+  className,
   accessibleName,
   children,
 }: Readonly<{
   hint: string;
   forYou: boolean;
-  hasRemove: boolean;
-  size: "sm" | "md";
+  className: string;
   accessibleName: string;
   children: React.ReactNode;
 }>) => {
   const { t } = useTranslation();
   const LockGlyph = forYou ? UserLockIcon : LockIcon;
   return (
-    <TooltipRenderer
-      tooltipContent={hint}
-      focusableTrigger
-      triggerClass={cn(
-        "flex h-full min-w-0 items-center gap-1.5 py-0.5 focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-hidden",
-        hasRemove ? "rounded-l-md pr-1" : "rounded-md pr-2",
-        size === "sm" ? "pl-2" : "pl-3"
-      )}>
+    <TooltipRenderer tooltipContent={hint} focusableTrigger triggerClass={className}>
       <LockGlyph className="size-3.5 shrink-0 text-slate-500" aria-hidden="true" />
       {/* Read as "<filter>, locked": the visible text alone would not say it cannot be changed. */}
       <span aria-hidden="true" className="flex min-w-0 items-center gap-1.5">
@@ -122,26 +113,35 @@ export const FilterChip = forwardRef<HTMLButtonElement, TFilterChipProps>(
       lockedFor,
     });
     const onRemove = removal === "none" ? undefined : onRemoveProp;
+    const bodyClass = cn(
+      "flex h-full min-w-0 items-center gap-1.5 py-0.5 focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-hidden",
+      onRemove ? "rounded-l-md pr-1" : "rounded-md pr-2",
+      size === "sm" ? "pl-2" : "pl-3"
+    );
+    const valueClass = "max-w-56 truncate rounded bg-slate-100 px-1.5 py-0.5 font-semibold text-slate-800";
+    // One tooltip per locked chip. Hovering a clipped value shows the full text until the pointer leaves it.
+    const [showFullValue, setShowFullValue] = useState(false);
     const body = (
       <>
         <span className="shrink-0 whitespace-nowrap">{label}</span>
-        {value && (
-          // Give a clipped value's tooltip priority over the lock hint or the editable chip's title.
-          <span
-            title={lockedHint ? undefined : ""}
-            className="flex min-w-0"
-            onPointerMove={(event) => {
-              if (lockedHint && isElementCutOff(event.currentTarget)) event.stopPropagation();
-            }}>
-            <TruncationTooltip className="max-w-56 truncate rounded bg-slate-100 px-1.5 py-0.5 font-semibold text-slate-800">
+        {value &&
+          (lockedHint ? (
+            <span
+              className={valueClass}
+              onPointerEnter={(event) => setShowFullValue(isElementCutOff(event.currentTarget))}
+              onPointerLeave={() => setShowFullValue(false)}>
               {value}
-            </TruncationTooltip>
-          </span>
-        )}
+            </span>
+          ) : (
+            <span title="" className="flex min-w-0">
+              <TruncationTooltip className={valueClass}>{value}</TruncationTooltip>
+            </span>
+          ))}
       </>
     );
     return (
       <span
+        onFocusCapture={() => setShowFullValue(false)}
         className={cn(
           "inline-flex max-w-full items-center rounded-md border border-slate-200 bg-white text-slate-700 transition-colors hover:border-slate-300",
           lockedHint && "border-slate-300 bg-slate-50",
@@ -151,10 +151,9 @@ export const FilterChip = forwardRef<HTMLButtonElement, TFilterChipProps>(
         )}>
         {lockedHint ? (
           <LockedChipBody
-            hint={lockedHint}
+            hint={showFullValue ? value : lockedHint}
             forYou={isLockedForYou}
-            hasRemove={Boolean(onRemove)}
-            size={size}
+            className={bodyClass}
             accessibleName={accessibleName}>
             {body}
           </LockedChipBody>
@@ -165,11 +164,7 @@ export const FilterChip = forwardRef<HTMLButtonElement, TFilterChipProps>(
             disabled={disabled}
             aria-label={t("common.table_toolbar.edit_filter", { filter: accessibleName })}
             title={value ? `${label} ${value}` : label}
-            className={cn(
-              "flex h-full min-w-0 items-center gap-1.5 py-0.5 focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-hidden",
-              onRemove ? "rounded-l-md pr-1" : "rounded-md pr-2",
-              size === "sm" ? "pl-2" : "pl-3"
-            )}
+            className={bodyClass}
             {...bodyProps}>
             {body}
           </button>
