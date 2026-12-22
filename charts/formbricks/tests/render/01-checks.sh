@@ -40,6 +40,7 @@ bash charts/formbricks/tests/email-verification-notes.sh
 bash charts/formbricks/tests/authzed-security-context.sh
 bash charts/formbricks/tests/authzed-hook-job-failures.sh
 bash charts/formbricks/tests/embeddings-external.sh
+bash charts/formbricks/tests/embeddings-image.sh
 bash charts/formbricks/tests/envoy-gateway.sh
 bash charts/formbricks/tests/envoy-valkey.sh
 bash charts/formbricks/tests/envoy-valkey-access.sh
