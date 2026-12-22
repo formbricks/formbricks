@@ -122,7 +122,9 @@ test: {
   exclude: ["playwright/**", "node_modules/**", ".next/**", "**/*.integration.test.ts"],
   setupFiles: ["./vitestSetup.ts"],
   isolate: false,
+  pool: recycledForks,
   runner: "./vitestRunner.ts",
+  sequence: { sequencer: ByEnvironmentSequencer },
   coverage: {
     provider: "v8",
     reporter: ["text", "html", "lcov"],
@@ -131,10 +133,14 @@ test: {
 }
 ```
 
-Test files share a worker, so packages load once and not once per file. `apps/web/vitestRunner.ts` clears
-modules, mocks, stubs, fake timers, environment variables, globals, the DOM and browser storage before each
-file. It cannot clear state inside a package from `node_modules`. A test that runs such a package for real
-goes into `OWN_WORKER_TESTS` in `apps/web/vite.config.mts`, which gives each of its files a worker of its own.
+Up to 50 unit test files that run in Node share a worker (`apps/web/vitestPool.ts`), so packages load once and
+not once per file. Component tests, other jsdom files and `*.rsc.test.ts` files get a worker each, and so does
+every file when Vitest runs a single worker.
+
+Before each file, `apps/web/vitestRunner.ts` clears modules, mocks, stubs, fake timers, environment variables
+and globals. It leaves alone the globals that loaded packages own (`PACKAGE_GLOBALS` and names that start with
+`__`) and cannot clear state inside a package from `node_modules`. A test that runs such a package for real goes
+into `OWN_WORKER_TESTS` in `apps/web/vite.config.mts`.
 
 If a test fails only next to other files, run the same files with `--isolate`. When that passes, a file is
 leaving state behind. `--sequence.seed=<n>` runs the suite in another order.

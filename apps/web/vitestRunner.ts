@@ -11,6 +11,7 @@ interface CleanState {
   env: NodeJS.ProcessEnv;
   envValues: NodeJS.ProcessEnv;
   globals: Properties;
+  errorListeners: Set<unknown>;
 }
 
 // On `globalThis` and not in this module: Vitest evaluates the runner again for every file, so a module
@@ -25,11 +26,14 @@ const worker = globalThis as typeof globalThis & {
 // server sets it first; here that would depend on which file the worker happens to run first.
 worker.AsyncLocalStorage ??= AsyncLocalStorage;
 
-/** What the worker held before its first test file, the DOM included. */
+const ERROR_EVENTS = ["uncaughtException", "unhandledRejection"] as const;
+
+/** What the worker held before its first test file. */
 const cleanState = (worker[CLEAN_STATE] ??= {
   env: process.env,
   envValues: { ...process.env },
   globals: Object.getOwnPropertyDescriptors(globalThis) as Properties,
+  errorListeners: new Set(ERROR_EVENTS.flatMap((event): unknown[] => process.listeners(event))),
 });
 
 const resetEnv = (): void => {
@@ -78,12 +82,13 @@ const resetGlobals = (): void => {
   }
 };
 
-const resetDom = (): void => {
-  if (typeof document === "undefined") return;
-  document.head.replaceChildren();
-  document.body.replaceChildren();
-  localStorage.clear();
-  sessionStorage.clear();
+/** Vitest reports an unhandled rejection only while no other listener takes it. */
+const resetErrorListeners = (): void => {
+  for (const event of ERROR_EVENTS) {
+    for (const listener of process.listeners(event)) {
+      if (!cleanState.errorListeners.has(listener)) process.off(event, listener);
+    }
+  }
 };
 
 /**
@@ -94,15 +99,21 @@ const resetDom = (): void => {
  * modules and mocks: a bare `vi.mock("x")` would get the factory mock another file wrote for `x`.
  */
 export default class SharedWorkerRunner extends TestRunner {
-  override onCollectStart(file: Parameters<TestRunner["onCollectStart"]>[0]): void {
-    this.resetModules();
-    vi.useRealTimers();
-    vi.unstubAllGlobals();
-    vi.unstubAllEnvs();
-    resetEnv();
-    resetGlobals();
-    resetDom();
-    super.onCollectStart(file);
+  /**
+   * The setup file is the first thing a test file loads, and Vitest waits for it. It does not wait for
+   * `onCollectStart`, so a reset there can come after the file has already read what the last one left.
+   */
+  override importFile(...[filepath, source]: Parameters<TestRunner["importFile"]>): unknown {
+    if (source === "setup") {
+      this.resetModules();
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+      resetEnv();
+      resetGlobals();
+      resetErrorListeners();
+    }
+    return super.importFile(filepath, source);
   }
 
   /** Not `vi.resetModules()`, which keeps the mocks. */

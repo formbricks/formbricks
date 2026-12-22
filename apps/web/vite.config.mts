@@ -4,7 +4,7 @@ import { PluginOption, loadEnv } from "vite";
 import tsconfigPaths from "vite-tsconfig-paths";
 import { configDefaults, defineConfig } from "vitest/config";
 import { FIXTURE_DIR_EXCLUDE } from "@formbricks/config-oxlint/fixture-dirs";
-import { recycledForks } from "./vitestPool.ts";
+import { isolateSingleWorker, recycledForks } from "./vitestPool.ts";
 import { ByEnvironmentSequencer } from "./vitestSequencer.ts";
 
 // CI runs the suite in shards (`vitest run --shard=<i>/<n> --reporter=blob`, see
@@ -40,7 +40,7 @@ export default defineConfig({
     // Node 25+ defines its own global localStorage and sessionStorage (undefined without
     // --localstorage-file), and they shadow jsdom's in the component tests. Tests get jsdom's storage.
     execArgv: ["--no-webstorage"],
-    // Files share a worker, so node_modules load once per worker and not once per file: that loading took
+    // Node test files share a worker, so node_modules load once per worker and not once per file: that loading took
     // about twice as long as the tests. vitestRunner.ts clears what one file could leave for the next.
     isolate: false,
     pool: recycledForks,
@@ -217,5 +217,5 @@ export default defineConfig({
           },
     },
   },
-  plugins: [tsconfigPaths(), react() as PluginOption],
+  plugins: [tsconfigPaths(), react() as PluginOption, isolateSingleWorker],
 });
