@@ -15,7 +15,7 @@ export const BRAND_KIT_CACHE_INVALIDATION_BATCH_SIZE = 500;
 /**
  * The workspaces a change to the kit reaches, in batches of at most `BRAND_KIT_CACHE_INVALIDATION_BATCH_SIZE`:
  * every workspace of the organization while the kit is available in all of them (paged by id), else the
- * workspaces it is available in, whose default it is, or whose surveys use it (a narrowing is refused
+ * workspaces it is available in, whose default it is, or whose surveys or Pop-ups use it (a narrowing is refused
  * while a workspace outside the selection uses the kit, so these stay within the at most 500 selected).
  */
 export async function* brandKitWorkspaceIdBatches(brandKitId: string): AsyncGenerator<string[]> {
@@ -43,6 +43,7 @@ export async function* brandKitWorkspaceIdBatches(brandKitId: string): AsyncGene
     SELECT "workspaceId" AS "id" FROM "BrandKitWorkspace" WHERE "brandKitId" = ${brandKitId}
     UNION SELECT "id" FROM "Workspace" WHERE "defaultBrandKitId" = ${brandKitId}
     UNION SELECT DISTINCT "workspaceId" FROM "Survey" WHERE "brandKitId" = ${brandKitId}
+    UNION SELECT DISTINCT "workspaceId" FROM "Creative" WHERE "brandKitId" = ${brandKitId}
   `;
   for (let start = 0; start < rows.length; start += BRAND_KIT_CACHE_INVALIDATION_BATCH_SIZE) {
     yield rows.slice(start, start + BRAND_KIT_CACHE_INVALIDATION_BATCH_SIZE).map(({ id }) => id);

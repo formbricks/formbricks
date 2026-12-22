@@ -43,7 +43,7 @@ const detailRow = (customCss: ReturnType<typeof css>) => ({
   availability: "all",
   defaultForOrganization: null,
   defaultForWorkspaces: [],
-  _count: { surveys: 0 },
+  _count: { surveys: 0, creatives: 0 },
   workspaces: [],
   customCss,
   linkPreviewImageUrl: null,
@@ -101,7 +101,11 @@ describe("updateBrandKit CSS budget", () => {
 describe("reading kits", () => {
   test("lists the organization's kits by name as summaries", async () => {
     vi.mocked(prisma.brandKit.findMany).mockResolvedValue([
-      { ...detailRow(css("a{}")), defaultForOrganization: { id: "org-1" }, _count: { surveys: 3 } },
+      {
+        ...detailRow(css("a{}")),
+        defaultForOrganization: { id: "org-1" },
+        _count: { surveys: 3, creatives: 0 },
+      },
     ] as never);
     vi.mocked(countBrandKitWorkflows).mockResolvedValueOnce(new Map([["kit-1", 2]]));
 
@@ -117,6 +121,7 @@ describe("reading kits", () => {
         defaultForWorkspaces: [],
         surveyCount: 3,
         workflowCount: 2,
+        popupCount: 0,
       },
     ]);
     // One workflow count for the organization's kits, not one per kit.
