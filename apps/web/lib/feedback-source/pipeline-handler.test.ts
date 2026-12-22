@@ -14,6 +14,7 @@ import {
 } from "./__mocks__/pipeline-handler-setup";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { logger } from "@formbricks/logger";
+import { NO_CONFIG_ERROR } from "@/modules/hub/utils";
 
 describe("handleFeedbackSourcePipeline", () => {
   beforeEach(() => {
@@ -31,7 +32,7 @@ describe("handleFeedbackSourcePipeline", () => {
   test("returns early when no feedbackSources for survey", async () => {
     vi.mocked(getFeedbackSourcesBySurveyId).mockResolvedValue([]);
 
-    await runPipeline();
+    await expect(runPipeline()).resolves.toBe("skipped");
 
     expect(transformResponseToFeedbackRecords).not.toHaveBeenCalled();
     expect(mockCreateFeedbackRecordsBatch).not.toHaveBeenCalled();
@@ -43,7 +44,8 @@ describe("handleFeedbackSourcePipeline", () => {
     vi.mocked(getFeedbackSourcesBySurveyId).mockResolvedValue([feedbackSource]);
     vi.mocked(transformResponseToFeedbackRecords).mockReturnValue([]);
 
-    await runPipeline();
+    // ENG-3765: nothing reached Hub, so the sink metric must not count a delivery.
+    await expect(runPipeline()).resolves.toBe("skipped");
 
     expect(transformResponseToFeedbackRecords).toHaveBeenCalledWith(
       mockResponse,
@@ -79,12 +81,25 @@ describe("handleFeedbackSourcePipeline", () => {
       results: [{ data: { id: "hub-1", ...oneFeedbackRecord[0] }, error: null }],
     });
 
-    await runPipeline();
+    await expect(runPipeline()).resolves.toBe("success");
 
     expect(mockCreateFeedbackRecordsBatch).toHaveBeenCalledWith(oneFeedbackRecord);
     expect(updateFeedbackSource).toHaveBeenCalledWith("conn-1", "env-1", {
       lastSyncAt: expect.any(Date),
     });
+  });
+
+  // ENG-3765: Hub without an API key sends nothing, so the sink metric must not count a failed delivery.
+  test("counts records as skipped when Hub is not configured", async () => {
+    vi.mocked(getFeedbackSourcesBySurveyId).mockResolvedValue([createFeedbackSource()]);
+    vi.mocked(transformResponseToFeedbackRecords, { partial: true, deep: true }).mockReturnValue(
+      oneFeedbackRecord
+    );
+    mockCreateFeedbackRecordsBatch.mockResolvedValue({
+      results: [{ data: null, error: { ...NO_CONFIG_ERROR } }],
+    });
+
+    await expect(runPipeline()).resolves.toBe("skipped");
   });
 
   test("does not update feedbackSource when all Hub creates fail", async () => {
@@ -98,7 +113,8 @@ describe("handleFeedbackSourcePipeline", () => {
       ],
     });
 
-    await runPipeline();
+    // ENG-3765: the pipeline's sink metric reads this, so a refused record is a failure, not a success.
+    await expect(runPipeline()).resolves.toBe("failure");
 
     expect(updateFeedbackSource).not.toHaveBeenCalled();
   });

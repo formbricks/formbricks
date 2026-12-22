@@ -1,11 +1,14 @@
 import {
+  GOOGLE_REQUEST_TIMEOUT_MS,
   authorizedIntegration,
   cacheMock,
   createFakeSheet,
   emptyHeaderRow,
   getSpreadsheetNameById,
+  googleClientOptions,
   lockExpiresAt,
   lockStore,
+  refreshAccessTokenMock,
   renewalsFail,
   respondAsync,
   sheetsMock,
@@ -26,6 +29,7 @@ import {
   GOOGLE_SHEET_INTEGRATION_INSUFFICIENT_SCOPES,
   GOOGLE_SHEET_INTEGRATION_INVALID_GRANT,
 } from "@/lib/googleSheet/constants";
+import { createOrUpdateIntegration } from "@/lib/integration/service";
 
 /**
  * The shape the integration has once ENG-2078's redaction has blanked `config.key`: schema-valid,
@@ -160,6 +164,38 @@ describe("writeData", () => {
     await expect(writeData(authorizedIntegration, "sheet1", ["answer"], ["question"])).rejects.toThrow(
       new UnknownError("Error while appending data: Requested entity was not found")
     );
+    expect(sheetsMock.append).not.toHaveBeenCalled();
+  });
+
+  // ENG-3765: googleapis sets no timeout, so a hung Google would hold the response pipeline worker.
+  test("bounds the token check, a token refresh and every Sheets call", async () => {
+    sheetsMock.update.mockImplementation(respondAsync(null));
+    sheetsMock.append.mockImplementation(respondAsync(null));
+
+    await writeData(authorizedIntegration, "sheet1", ["answer"], ["question"]);
+
+    expect(vi.mocked(fetch).mock.calls[0][1]?.signal).toBeInstanceOf(AbortSignal);
+    expect(googleClientOptions.oAuth2).toHaveBeenCalledWith(
+      expect.objectContaining({ transporterOptions: { timeout: GOOGLE_REQUEST_TIMEOUT_MS } })
+    );
+    expect(googleClientOptions.sheets).toHaveBeenCalledWith(
+      expect.objectContaining({ timeout: GOOGLE_REQUEST_TIMEOUT_MS })
+    );
+  });
+
+  // ENG-3765: a refresh saves the integration as this job loaded it, so a timed-out check must not start
+  // one: it could put back a mapping or a connection the owner changed meanwhile.
+  test("fails the write when the token check times out, without refreshing or saving the integration", async () => {
+    refreshAccessTokenMock.mockClear();
+    vi.mocked(createOrUpdateIntegration).mockClear();
+    vi.mocked(fetch).mockRejectedValue(new DOMException("The operation timed out.", "TimeoutError"));
+
+    await expect(writeData(authorizedIntegration, "sheet1", ["answer"], ["question"])).rejects.toThrow(
+      "The operation timed out."
+    );
+
+    expect(refreshAccessTokenMock).not.toHaveBeenCalled();
+    expect(createOrUpdateIntegration).not.toHaveBeenCalled();
     expect(sheetsMock.append).not.toHaveBeenCalled();
   });
 

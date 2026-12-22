@@ -116,8 +116,8 @@ export const noConfigError = {
  * Runs the pipeline to completion with fake timers, so the retry backoff costs no wall-clock time.
  * `runAllTimersAsync` keeps flushing until no timer is left, which covers every backoff step.
  */
-export const runPipeline = async (): Promise<void> => {
+export const runPipeline = async () => {
   const run = handleFeedbackSourcePipeline(mockResponse, mockSurvey, "env-1");
   await vi.runAllTimersAsync();
-  await run;
+  return await run;
 };

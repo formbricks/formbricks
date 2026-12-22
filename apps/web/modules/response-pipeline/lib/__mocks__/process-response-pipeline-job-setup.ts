@@ -20,6 +20,9 @@ const smtpPool = vi.hoisted(() => {
   };
 });
 const posthog = vi.hoisted(() => ({ key: undefined as string | undefined, count: vi.fn() }));
+const smtp = vi.hoisted(() => ({ configured: true }));
+// The outcome each sink reported to its duration metric, by sink.
+const sinkOutcomes = vi.hoisted(() => new Map<string, string>());
 vi.mock("../posthog-response-count", () => ({ countSurveyResponseForPostHog: posthog.count }));
 vi.mock("@/modules/brand-kits/lib/team-email-logo", () => ({ getTeamEmailLogo: emailLogo.get }));
 vi.mock("@/lib/upgrade/compatibility", () => ({
@@ -127,6 +130,22 @@ vi.mock(import("@/lib/constants"), async (importOriginal) => {
     get POSTHOG_KEY() {
       return posthog.key;
     },
+    get IS_SMTP_CONFIGURED() {
+      return smtp.configured;
+    },
+  };
+});
+
+vi.mock(import("../sink-metrics"), async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    measurePipelineSink: (sink, run, outcomeOf = () => "success") =>
+      actual.measurePipelineSink(sink, run, (result) => {
+        const outcome = outcomeOf(result);
+        sinkOutcomes.set(sink, outcome);
+        return outcome;
+      }),
   };
 });
 
@@ -295,5 +314,7 @@ export {
   mockSendTelemetryEvents,
   online,
   posthog,
+  sinkOutcomes,
+  smtp,
   smtpPool,
 };

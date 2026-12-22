@@ -140,6 +140,54 @@ describe("processResponsePipelineJob", () => {
     expect(mockEnqueueResponseCompletedWorkflowRuns).toHaveBeenCalledOnce();
   });
 
+  // ENG-3765: the sinks run side by side, so the retry waits until the others have finished; otherwise the
+  // retried attempt could write to an integration while the failed one still is.
+  test("rethrows a sink's pool exhaustion only after the other sinks have settled", async () => {
+    let releaseIntegrations: (() => void) | undefined;
+    mockGetIntegrations.mockResolvedValue([{ id: "integration_123", type: "airtable" }]);
+    mockHandleIntegrations.mockReturnValue(
+      new Promise<void>((resolve) => {
+        releaseIntegrations = resolve;
+      })
+    );
+    mockPrismaUserFindMany.mockResolvedValue([{ id: "a", email: "a@example.com", locale: "en-US" }]);
+    emailLogo.get.mockRejectedValue(
+      new Error("Timed out fetching a new connection from the connection pool")
+    );
+
+    let rejected = false;
+    const job = processResponsePipelineJob({ ...baseData, event: "responseFinished" }, baseContext).catch(
+      (error: unknown) => {
+        rejected = true;
+        return error;
+      }
+    );
+
+    await vi.waitFor(() => expect(emailLogo.get).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(rejected).toBe(false);
+
+    releaseIntegrations?.();
+    const error = await job;
+    expect(rejected).toBe(true);
+    expect(error).toMatchObject({ message: "Timed out fetching a new connection from the connection pool" });
+  });
+
+  // ENG-3765: only the alert step's own lookup retries the job, before any alert goes out. A follow-up
+  // failure, pool exhaustion included, is logged, so the alerts sent beside it are never sent again.
+  test("does not retry the job when follow-ups hit database pool exhaustion", async () => {
+    mockPrismaSurveyFindUnique.mockResolvedValue({ ...survey, followUps: [{ id: "followup_123" }] });
+    mockPrismaUserFindMany.mockResolvedValue([{ id: "a", email: "a@example.com", locale: "en-US" }]);
+    mockSendFollowUpsForResponse.mockRejectedValue(
+      new Error("Timed out fetching a new connection from the connection pool")
+    );
+
+    await expect(
+      processResponsePipelineJob({ ...baseData, event: "responseFinished" }, baseContext)
+    ).resolves.toBeUndefined();
+    expect(mockSendResponseFinishedEmail).toHaveBeenCalledTimes(1);
+  });
+
   test("retries the job when the email logo lookup hits database pool exhaustion", async () => {
     mockPrismaUserFindMany.mockResolvedValue([{ id: "a", email: "a@example.com", locale: "en-US" }]);
     emailLogo.get.mockRejectedValue(

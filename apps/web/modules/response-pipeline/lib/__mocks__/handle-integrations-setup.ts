@@ -28,6 +28,18 @@ import { TSurvey, TSurveyQuestionTypeEnum } from "@formbricks/types/surveys/type
 import { handleIntegrations } from "../handle-integrations";
 
 // Mock dependencies
+// The sinks handleIntegrations measured, in order.
+export const measuredSinks: string[] = [];
+vi.mock(import("../sink-metrics"), async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    measurePipelineSink: (sink, run, outcomeOf) => {
+      measuredSinks.push(sink);
+      return actual.measurePipelineSink(sink, run, outcomeOf);
+    },
+  };
+});
 vi.mock("@/lib/airtable/service");
 vi.mock("@/lib/googleSheet/service");
 vi.mock("@/lib/i18n/utils");
@@ -38,6 +50,11 @@ vi.mock("@/lib/utils/datetime");
 vi.mock("@/lib/utils/recall");
 vi.mock("@/lib/utils/strings");
 vi.mock("@formbricks/logger");
+// Spied so a test can still see the raw error (and its cause) that the safe log line was built from.
+vi.mock(import("@/lib/utils/loggable-error"), async (importOriginal) => {
+  const actual = await importOriginal();
+  return { ...actual, loggableError: vi.fn(actual.loggableError) };
+});
 
 // Mock data
 const surveyId = "survey1";

@@ -23,6 +23,7 @@ import { writeData as writeNotionData } from "@/lib/notion/service";
 import { processResponseData } from "@/lib/responses";
 import { writeDataToSlack } from "@/lib/slack/service";
 import { getFormattedDateTimeString } from "@/lib/utils/datetime";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { parseRecallInfo } from "@/lib/utils/recall";
 import { truncateText } from "@/lib/utils/strings";
 import { handleIntegrations } from "./handle-integrations";
@@ -222,9 +223,8 @@ describe("handleIntegrations", () => {
 
       await handleIntegrations([notionIntegration], pipelineInput, mockSurvey);
 
-      const logged = vi
-        .mocked(logger.error)
-        .mock.calls.find(([, message]) => message === "Error in notion integration")?.[0];
+      expect(logger.error).toHaveBeenCalledWith(expect.anything(), "Error in notion integration");
+      const logged = vi.mocked(loggableError).mock.calls[0]?.[0];
       expect(logged).toBeInstanceOf(Error);
       expect((logged as Error).message).toBe("Payload build failed!");
       expect((logged as Error).cause).toBeInstanceOf(TypeError);
@@ -237,7 +237,11 @@ describe("handleIntegrations", () => {
       await handleIntegrations([mockNotionIntegration], mockPipelineInput, mockSurvey);
 
       // Verify error was logged, remove checks on the return value
-      expect(logger.error).toHaveBeenCalledWith(error, "Error in notion integration");
+      expect(loggableError).toHaveBeenCalledWith(error);
+      expect(logger.error).toHaveBeenCalledWith(
+        { err: { errName: "Error", errStack: expect.any(String) } },
+        "Error in notion integration"
+      );
     });
   });
 

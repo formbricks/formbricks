@@ -1,7 +1,13 @@
 import { email, mocks, startPlainSmtpServer } from "./__mocks__/send-email-setup";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { TooManyRequestsError } from "@formbricks/types/errors";
-import { sendEmail, withPooledSmtpTransport } from "./send-email";
+import {
+  SMTP_CONNECTION_TIMEOUT_MS,
+  SMTP_GREETING_TIMEOUT_MS,
+  SMTP_SOCKET_TIMEOUT_MS,
+  sendEmail,
+  withPooledSmtpTransport,
+} from "./send-email";
 
 // ENG-7965: the alert emails of one pipeline job share one pooled SMTP transport.
 describe("withPooledSmtpTransport", () => {
@@ -41,8 +47,14 @@ describe("withPooledSmtpTransport", () => {
         tls: { rejectUnauthorized: true },
       })
     );
-    // Keeps nodemailer's default timeouts, as the per-send transport does.
-    expect(Object.keys(options).filter((key) => /timeout/i.test(key))).toEqual([]);
+    // ENG-3765: the same bounds as the per-send transport.
+    expect(options).toEqual(
+      expect.objectContaining({
+        connectionTimeout: SMTP_CONNECTION_TIMEOUT_MS,
+        greetingTimeout: SMTP_GREETING_TIMEOUT_MS,
+        socketTimeout: SMTP_SOCKET_TIMEOUT_MS,
+      })
+    );
     expect(mocks.sendMail).toHaveBeenCalledTimes(recipients.length);
     expect(mocks.close).toHaveBeenCalledOnce();
   });

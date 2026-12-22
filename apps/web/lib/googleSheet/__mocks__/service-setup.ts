@@ -69,19 +69,30 @@ const sheetsMock = vi.hoisted(() => ({
 }));
 
 const spreadsheetsGetMock = vi.hoisted(() => vi.fn());
+const googleClientOptions = vi.hoisted(() => ({ oAuth2: vi.fn(), sheets: vi.fn() }));
+const refreshAccessTokenMock = vi.hoisted(() =>
+  vi.fn().mockResolvedValue({ credentials: { access_token: "refreshed-token", expiry_date: 0 } })
+);
 
 vi.mock("googleapis", () => ({
   google: {
     auth: {
       OAuth2: class {
+        constructor(options: unknown) {
+          googleClientOptions.oAuth2(options);
+        }
         setCredentials() {}
+        refreshAccessToken = refreshAccessTokenMock;
       },
     },
-    sheets: () => ({ spreadsheets: { values: sheetsMock, get: spreadsheetsGetMock } }),
+    sheets: (options: unknown) => {
+      googleClientOptions.sheets(options);
+      return { spreadsheets: { values: sheetsMock, get: spreadsheetsGetMock } };
+    },
   },
 }));
 
-export const { alignRowToHeaders, getSpreadsheetNameById, writeData } =
+export const { alignRowToHeaders, getSpreadsheetNameById, GOOGLE_REQUEST_TIMEOUT_MS, writeData } =
   await import("@/lib/googleSheet/service");
 
 /** An integration whose stored access token is still valid, so `authorize` never has to refresh. */
@@ -170,4 +181,13 @@ export const createFakeSheet = () => {
   return rows;
 };
 
-export { cacheMock, lockExpiresAt, lockStore, renewalsFail, sheetsMock, spreadsheetsGetMock };
+export {
+  cacheMock,
+  lockExpiresAt,
+  lockStore,
+  renewalsFail,
+  googleClientOptions,
+  refreshAccessTokenMock,
+  sheetsMock,
+  spreadsheetsGetMock,
+};

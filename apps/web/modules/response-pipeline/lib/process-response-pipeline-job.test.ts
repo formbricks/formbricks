@@ -110,7 +110,7 @@ describe("processResponsePipelineJob", () => {
 
       expect(mockHandleFeedbackSourcePipeline).not.toHaveBeenCalled();
       expect(mockLoggerError).toHaveBeenCalledWith(
-        expect.objectContaining({ err: expect.any(Error) }),
+        expect.objectContaining({ err: expect.objectContaining({ errName: "Error" }) }),
         "Response pipeline feedbackSource handling failed"
       );
     });
