@@ -1,5 +1,6 @@
 import { longestStretchMs, seen } from "./__mocks__/pipeline-perf-setup";
 import { describe, expect, test } from "vitest";
+import { callsOf } from "@/lib/__fixtures__/work";
 import { cpuMsSince } from "../core/__fixtures__/cpu-time";
 import { SurveyImportInputError } from "../core/errors";
 import { checkImportDraft } from "../core/final-gate";
@@ -19,7 +20,7 @@ import {
   survey as surveyExport,
 } from "./__fixtures__/qsf-builders";
 import { answerAsMultipleChoice, loadRecordedPlan, recordedGenerate } from "./__fixtures__/recorded-plans";
-import { QSF_RECALL_FALLBACK } from "./piped-text";
+import { PIPED_TEXT_PATTERN, QSF_RECALL_FALLBACK } from "./piped-text";
 import { runQsfImport } from "./pipeline";
 import { prepareQsfImport } from "./prepare";
 
@@ -36,6 +37,19 @@ const cpuMs = (work: () => unknown): number => {
   const start = process.cpuUsage();
   work();
   return Math.min(cpuMsSince(start), performance.now() - startedAt);
+};
+
+/** The longest string `work` trims or matches against a regex: what bounds those scans on any machine. */
+const longestScanned = (work: () => unknown): number => {
+  let matched: ReturnType<typeof callsOf> = [];
+  const trimmed = callsOf(String.prototype, "trim", () => {
+    matched = callsOf(RegExp.prototype, "exec", work);
+  });
+  const lengths = [
+    ...trimmed.map(({ self }) => String(self)),
+    ...matched.map(({ args }) => String(args[0])),
+  ].map((text) => text.length);
+  return lengths.reduce((longest, length) => Math.max(longest, length), 0);
 };
 
 const runLarge = (prepared: ReturnType<typeof prepareQsfImport>) =>
@@ -70,8 +84,10 @@ describe("event loop", () => {
       ],
     };
 
-    // Structural: no text past the sanitizer's length is ever scanned for piped text.
-    expect(cpuMs(() => prepareQsfImport(qsf, "long-text.qsf"))).toBeLessThanOrEqual(50);
+    // No text past the sanitizer's length is ever trimmed, matched or scanned for piped text.
+    expect(longestScanned(() => prepareQsfImport(qsf, "long-text.qsf"))).toBeLessThanOrEqual(
+      SURVEY_IMPORT_MAX_TEXT_CHARS
+    );
     expect(seen.longestPipedScan).toBeLessThanOrEqual(SURVEY_IMPORT_MAX_TEXT_CHARS);
   });
 
@@ -109,12 +125,13 @@ describe("event loop", () => {
       ],
     };
 
-    const used = cpuMs(() => prepareQsfImport(qsf, "spread-noise.qsf"));
+    prepareQsfImport(qsf, "spread-noise.qsf");
 
-    // Structural: every text is scanned, none past the cap; the bound is on each scan's cost.
+    // Every text is scanned, none past the cap.
     expect(seen.longestPipedScan).toBe(noise.length);
-    // Coarse: ~15 ms of scanning, where a body that ran on to 200 characters took about 800.
-    expect(used).toBeLessThanOrEqual(200);
+    // A scan is linear because each body ends at the next `$`: one that ran on would take the second pipe
+    // here into the first.
+    expect("${e://${q://QID1}".match(PIPED_TEXT_PATTERN)).toEqual(["${q://QID1}"]);
   });
 
   test("prepareQsfImport cuts every other long string from the file before it trims or matches it", () => {
@@ -152,7 +169,11 @@ describe("event loop", () => {
       ],
     };
 
-    expect(cpuMs(() => prepareQsfImport(qsf, "long-strings.qsf"))).toBeLessThanOrEqual(50);
+    const longest = longestScanned(() => prepareQsfImport(qsf, "long-strings.qsf"));
+
+    // Some are read, so the counter sees the reader.
+    expect(longest).toBeGreaterThan(0);
+    expect(longest).toBeLessThanOrEqual(SURVEY_IMPORT_MAX_TEXT_CHARS);
   });
 
   // Normalizing every key against 400 options took about half a second at 20,000 variants and about 9 s at
@@ -161,6 +182,8 @@ describe("event loop", () => {
   // counts at both sizes.
   test.each([20_000, 390_000])(
     "prepareQsfImport refuses %i Language key variants on their count, before reading any key",
+    // Building the largest map takes over a second, and past the 5 s default on a loaded machine.
+    { timeout: 60_000 },
     (variants) => {
       const { qsf, reads, countedLanguage, firstKey } = buildLanguageVariantsQsf(variants);
       let refused: unknown;
@@ -212,14 +235,16 @@ describe("event loop", () => {
       }
 
       seen.yields = 0;
+      const start = process.cpuUsage();
       const stretchMs = await longestStretchMs(() => runLarge(prepared));
+      const totalMs = cpuMsSince(start);
 
       // Structural: over half a second of sanitizing comes in ~10 ms slices, so the import gives the
       // event loop back dozens of times; one that stops yielding does so a handful of times.
       expect(seen.yields).toBeGreaterThanOrEqual(20);
-      // Coarse: ~20 ms warm, the longest stretch one synchronous check of the draft; unsliced, the
-      // sanitizing alone is over half a second.
-      expect(stretchMs).toBeLessThan(400);
+      // The longest stretch is one synchronous check of the draft, about a twentieth of the whole;
+      // unsliced, it is the sanitizing, most of it. A slower machine stretches both alike.
+      expect(stretchMs / totalMs).toBeLessThan(0.25);
     }
   );
 });

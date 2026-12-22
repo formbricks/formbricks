@@ -8,6 +8,7 @@ export default defineConfig({
       // Sonar reads `coverage/lcov.info`; vitest's default reporters emit clover.xml instead, so this
       // package's coverage was invisible to the scan until lcov was added (ENG-2432).
       reporter: ["text", "json", "html", "lcov"],
+      exclude: ["**/__mocks__/**"],
     },
   },
   plugins: [
@@ -15,7 +16,7 @@ export default defineConfig({
       // Emit declarations rooted at `src` so the types sit next to the JS they describe
       // (`dist/index.d.ts` beside `dist/index.js`) instead of under a nested `dist/src/`.
       entryRoot: "src",
-      exclude: ["src/**/*.test.ts", "src/**/*.spec.ts"],
+      exclude: ["src/**/*.test.ts", "src/**/*.spec.ts", "src/**/__mocks__/**"],
     }),
   ],
   build: {
