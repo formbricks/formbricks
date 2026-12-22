@@ -276,9 +276,10 @@ redis:
       maxUnavailable: 0
 
 ##########################################################
-# Service Monitor to collect Prometheus metrices
+# Formbricks ServiceMonitor for Prometheus
 ##########################################################
 serviceMonitor:
+  # Requires deployment.env.PROMETHEUS_ENABLED: "1" and the Prometheus Operator API.
   enabled: true
 
   # Additional labels

@@ -19,6 +19,7 @@ import { RankingResponse } from "@/modules/ui/components/ranking-response";
 import { RatingResponse } from "@/modules/ui/components/rating-response";
 import { ResponseBadges } from "@/modules/ui/components/response-badges";
 import { SignatureResponse } from "@/modules/ui/components/signature-response";
+import { getRatingDisplay } from "../lib/rating-display";
 import { isEmptyResponseValue } from "../util";
 
 interface RenderResponseProps {
@@ -49,6 +50,20 @@ const handleArray = (data: string | number | string[]): string => {
   } else {
     return String(data);
   }
+};
+
+/** Rating, CSAT, CES and NPS answers, drawn as `getRatingDisplay` says. */
+const renderRatingResponse = (
+  element: TElementOfType<
+    | TSurveyElementTypeEnum.Rating
+    | TSurveyElementTypeEnum.CSAT
+    | TSurveyElementTypeEnum.CES
+    | TSurveyElementTypeEnum.NPS
+  >,
+  answer: number
+) => {
+  const { scale, range, addColors } = getRatingDisplay(element);
+  return <RatingResponse scale={scale} answer={answer} range={range} addColors={addColors} />;
 };
 
 /** A Matrix answer: one line per answered row, in the response's language. */
@@ -151,6 +166,16 @@ const renderTextParagraph = (content: React.ReactNode, isExpanded: boolean) => (
   </p>
 );
 
+/** An NPS answer in the number box; one stored as text (e.g. "9") shows as text rather than blank. */
+const renderNpsResponse = (
+  element: TElementOfType<TSurveyElementTypeEnum.NPS>,
+  responseData: TResponseDataValue,
+  isExpanded: boolean
+) =>
+  typeof responseData === "number"
+    ? renderRatingResponse(element, responseData)
+    : renderTextResponse(responseData, isExpanded);
+
 export const RenderResponse: React.FC<RenderResponseProps> = ({
   responseData,
   element,
@@ -170,17 +195,10 @@ export const RenderResponse: React.FC<RenderResponseProps> = ({
     case TSurveyElementTypeEnum.Rating:
     case TSurveyElementTypeEnum.CSAT:
     case TSurveyElementTypeEnum.CES:
-      if (typeof responseData === "number") {
-        return (
-          <RatingResponse
-            scale={element.scale}
-            answer={responseData}
-            range={element.range}
-            addColors={element.isColorCodingEnabled}
-          />
-        );
-      }
+      if (typeof responseData === "number") return renderRatingResponse(element, responseData);
       break;
+    case TSurveyElementTypeEnum.NPS:
+      return renderNpsResponse(element, responseData, isExpanded);
     case TSurveyElementTypeEnum.Date:
       if (typeof responseData === "string") {
         const formattedDate =
