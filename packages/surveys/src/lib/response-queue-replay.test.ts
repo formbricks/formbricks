@@ -352,3 +352,34 @@ test("a finished response the server accepted is reported even if its queued cop
   expect(result.success).toBe(false);
   expect(onResponseSendingFinished).toHaveBeenCalledOnce();
 });
+
+test("a queued page updates the response its single-use link already has, whoever opened the link", async () => {
+  const surveyId = "single-use-existing-response";
+  // The first page reached the server, but its response id was never saved in this browser.
+  await addPendingResponse({
+    surveyId,
+    responseUpdate: { data: { page: 2 }, finished: true },
+    surveyStateSnapshot: serializeSurveyState(
+      new SurveyState(surveyId, { singleUseId: "link", userId: "first" })
+    ),
+    createdAt: 1,
+  });
+  const create = vi.spyOn(ApiClient.prototype, "createResponse");
+  const update = vi.spyOn(ApiClient.prototype, "updateResponse").mockResolvedValue(ok({ quotaFull: false }));
+  const onResponseSendingFinished = vi.fn();
+  const live = new SurveyState(surveyId, {
+    singleUseId: "link",
+    userId: "second",
+    responseId: "existing-response",
+  });
+  const config = { appUrl: "http://localhost", workspaceId: "ws1", retryAttempts: 1, persistOffline: true };
+
+  await new ResponseQueue({ ...config, surveyId, onResponseSendingFinished }, live).syncPersistedResponses();
+
+  // A create would be rejected: the link has its one response, and the page would be dropped for good.
+  expect(create).not.toHaveBeenCalled();
+  expect(update).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ responseId: "existing-response", data: { page: 2 } })
+  );
+  expect(onResponseSendingFinished).not.toHaveBeenCalled();
+});

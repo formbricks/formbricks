@@ -177,6 +177,10 @@ export function prepareReplay(
         userId: snapshot.userId,
         contactId: snapshot.contactId,
         singleUseId: snapshot.singleUseId,
+        // The server already told this display which response the link has, so a page queued for another
+        // user of the link updates it. Updates send no user, so the response keeps its own.
+        responseId:
+          live.singleUseId && snapshot.singleUseId === live.singleUseId ? live.responseId : undefined,
         pinAuthToken: live.pinAuthToken,
       });
       state.updateDisplayId(snapshot.displayId);

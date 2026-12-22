@@ -143,7 +143,8 @@ export function useSurveyOfflineLifecycle(inputs: TUseSurveyOfflineLifecycleInpu
       const pendingCount = responseQueue ? await responseQueue.loadPersistedQueue() : 0;
 
       // If the survey is fully complete (no pending responses + finished), discard stale
-      // progress and start fresh instead of restoring to the ending card.
+      // progress and start fresh instead of restoring to the ending card. Whoever saved it: nothing is
+      // left to restore or send, so another respondent's answers needn't stay in this browser either.
       const isFinished = (entry: TSurveyProgress) => isFinishedProgress(localSurvey, entry);
       if (pendingCount === 0 && isFinished(progress)) {
         await clearSurveyProgress(survey.id, isFinished);
