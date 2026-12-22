@@ -191,7 +191,7 @@ const RenderConfirmationModal = (args: StoryProps) => {
   return (
     <div>
       <ConfirmationModal
-        trigger={args.trigger ?? <Button>Open Modal</Button>}
+        trigger={args.trigger ?? <Button variant="secondary">{buttonText}</Button>}
         dismissible={args.dismissible}
         open={isOpen}
         setOpen={(open) => {

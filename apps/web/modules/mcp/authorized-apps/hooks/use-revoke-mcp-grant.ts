@@ -17,6 +17,9 @@ export const useRevokeMcpGrant = () => {
     // A paused offline mutation would lock the confirmation dialog until the browser reconnects.
     networkMode: "always",
     mutationFn: (clientId: string) => revokeMcpGrant(clientId),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: authorizedMcpClientKeys.list() }),
+    onSettled: () => {
+      // Close the dialog and report the result even if the list takes longer to refresh.
+      void queryClient.invalidateQueries({ queryKey: authorizedMcpClientKeys.list() });
+    },
   });
 };
