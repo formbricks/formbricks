@@ -5,7 +5,7 @@ import { findMissingSourceRefs } from "./backfill-source-existence";
 
 vi.mock("server-only", () => ({}));
 vi.mock("./knowledge-graph", () => ({
-  readKnowledgeGraphProjectionReferences: async () => ({ graphs: [], organizationIds: [] }),
+  readKnowledgeGraphProjectionReferences: () => Promise.resolve({ graphs: [], organizationIds: [] }),
 }));
 
 describe("findMissingSourceRefs", () => {

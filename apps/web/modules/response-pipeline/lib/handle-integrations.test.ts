@@ -33,11 +33,24 @@ import { writeData as writeNotionData } from "@/lib/notion/service";
 import { processResponseData } from "@/lib/responses";
 import { writeDataToSlack } from "@/lib/slack/service";
 import { getFormattedDateTimeString } from "@/lib/utils/datetime";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { parseRecallInfo } from "@/lib/utils/recall";
 import { truncateText } from "@/lib/utils/strings";
 import { handleIntegrations } from "./handle-integrations";
 
 // Mock dependencies
+// The sinks handleIntegrations measured, in order.
+const measuredSinks = vi.hoisted(() => [] as string[]);
+vi.mock(import("./sink-metrics"), async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    measurePipelineSink: (sink, run, outcomeOf) => {
+      measuredSinks.push(sink);
+      return actual.measurePipelineSink(sink, run, outcomeOf);
+    },
+  };
+});
 vi.mock("@/lib/airtable/service");
 vi.mock("@/lib/googleSheet/service");
 vi.mock("@/lib/i18n/utils");
@@ -48,6 +61,11 @@ vi.mock("@/lib/utils/datetime");
 vi.mock("@/lib/utils/recall");
 vi.mock("@/lib/utils/strings");
 vi.mock("@formbricks/logger");
+// Spied so a test can still see the raw error (and its cause) that the safe log line was built from.
+vi.mock(import("@/lib/utils/loggable-error"), async (importOriginal) => {
+  const actual = await importOriginal();
+  return { ...actual, loggableError: vi.fn(actual.loggableError) };
+});
 
 // Mock data
 const surveyId = "survey1";
@@ -299,6 +317,7 @@ describe("handleIntegrations", () => {
 
   afterEach(() => {
     vi.clearAllMocks();
+    measuredSinks.length = 0;
   });
 
   test("should call correct handlers for each integration type", async () => {
@@ -322,6 +341,78 @@ describe("handleIntegrations", () => {
     expect(logger.error).not.toHaveBeenCalled();
   });
 
+  // ENG-3765: a provider that hangs (until its own deadline) must not hold the other integrations.
+  test("writes to the other integrations while one is still in flight", async () => {
+    let releaseAirtable: (() => void) | undefined;
+    vi.mocked(airtableWriteData).mockReturnValue(
+      new Promise<void>((resolve) => {
+        releaseAirtable = resolve;
+      })
+    );
+    vi.mocked(googleSheetWriteData).mockResolvedValue(undefined);
+    vi.mocked(writeDataToSlack).mockResolvedValue(undefined);
+    vi.mocked(writeNotionData).mockResolvedValue(undefined);
+
+    let settled = false;
+    const run = handleIntegrations(
+      [mockAirtableIntegration, mockGoogleSheetsIntegration, mockSlackIntegration, mockNotionIntegration],
+      mockPipelineInput,
+      mockSurvey
+    ).then(() => {
+      settled = true;
+    });
+
+    await vi.waitFor(() => {
+      expect(googleSheetWriteData).toHaveBeenCalledTimes(1);
+      expect(writeDataToSlack).toHaveBeenCalledTimes(1);
+      expect(writeNotionData).toHaveBeenCalledTimes(1);
+    });
+    expect(settled).toBe(false);
+
+    releaseAirtable?.();
+    await run;
+    expect(settled).toBe(true);
+  });
+
+  // A destination that rejects the write fails the integration without starving the survey's other destinations.
+  test.each([
+    ["airtable", () => mockAirtableIntegration, () => vi.mocked(airtableWriteData)],
+    ["notion", () => mockNotionIntegration, () => vi.mocked(writeNotionData)],
+    ["googleSheets", () => mockGoogleSheetsIntegration, () => vi.mocked(googleSheetWriteData)],
+    ["slack", () => mockSlackIntegration, () => vi.mocked(writeDataToSlack)],
+  ] as const)(
+    "writes the other %s destinations after one rejects",
+    async (_type, getIntegration, getWrite) => {
+      const integration = getIntegration();
+      const twoDestinations = {
+        ...integration,
+        config: { ...integration.config, data: [integration.config.data[0], integration.config.data[0]] },
+      } as typeof integration;
+      getWrite().mockRejectedValueOnce(new Error("rejected")).mockResolvedValueOnce(undefined);
+
+      await handleIntegrations([twoDestinations], mockPipelineInput, mockSurvey);
+
+      expect(getWrite()).toHaveBeenCalledTimes(2);
+      expect(logger.error).toHaveBeenCalledTimes(1);
+    }
+  );
+
+  // ENG-3765: an integration set up only for other surveys is not a delivery, so it is not measured either.
+  test("skips an integration with no mapping for this survey", async () => {
+    const otherSurveyOnly: TIntegrationAirtable = {
+      ...mockAirtableIntegration,
+      config: {
+        ...mockAirtableIntegration.config,
+        data: [{ ...mockAirtableIntegration.config.data[0], surveyId: "other-survey" }],
+      },
+    };
+
+    await handleIntegrations([otherSurveyOnly], mockPipelineInput, mockSurvey);
+
+    expect(airtableWriteData).not.toHaveBeenCalled();
+    expect(measuredSinks).toEqual([]);
+  });
+
   test("should log errors when integration handlers fail", async () => {
     const integrations = [mockAirtableIntegration, mockSlackIntegration];
     const airtableError = new Error("Airtable failed");
@@ -333,8 +424,16 @@ describe("handleIntegrations", () => {
 
     expect(airtableWriteData).toHaveBeenCalledTimes(1);
     expect(writeDataToSlack).toHaveBeenCalledTimes(1);
-    expect(logger.error).toHaveBeenCalledWith(airtableError, "Error in airtable integration");
-    expect(logger.error).toHaveBeenCalledWith(slackError, "Error in slack integration");
+    expect(loggableError).toHaveBeenCalledWith(airtableError);
+    expect(logger.error).toHaveBeenCalledWith(
+      { err: { errName: "Error", errStack: expect.any(String) } },
+      "Error in airtable integration"
+    );
+    expect(loggableError).toHaveBeenCalledWith(slackError);
+    expect(logger.error).toHaveBeenCalledWith(
+      { err: { errName: "Error", errStack: expect.any(String) } },
+      "Error in slack integration"
+    );
   });
 
   test("should handle empty integrations array", async () => {
@@ -402,7 +501,11 @@ describe("handleIntegrations", () => {
       await handleIntegrations([mockAirtableIntegration], mockPipelineInput, mockSurvey);
 
       // Verify error was logged, remove checks on the return value
-      expect(logger.error).toHaveBeenCalledWith(error, "Error in airtable integration");
+      expect(loggableError).toHaveBeenCalledWith(error);
+      expect(logger.error).toHaveBeenCalledWith(
+        { err: { errName: "Error", errStack: expect.any(String) } },
+        "Error in airtable integration"
+      );
     });
   });
 
@@ -577,7 +680,11 @@ describe("handleIntegrations", () => {
       await handleIntegrations([mockGoogleSheetsIntegration], mockPipelineInput, mockSurvey);
 
       // Verify error was logged, remove checks on the return value
-      expect(logger.error).toHaveBeenCalledWith(error, "Error in google sheets integration");
+      expect(loggableError).toHaveBeenCalledWith(error);
+      expect(logger.error).toHaveBeenCalledWith(
+        { err: { errName: "Error", errStack: expect.any(String) } },
+        "Error in google sheets integration"
+      );
     });
   });
 
@@ -595,7 +702,11 @@ describe("handleIntegrations", () => {
       await handleIntegrations([mockSlackIntegration], mockPipelineInput, mockSurvey);
 
       // Verify error was logged, remove checks on the return value
-      expect(logger.error).toHaveBeenCalledWith(error, "Error in slack integration");
+      expect(loggableError).toHaveBeenCalledWith(error);
+      expect(logger.error).toHaveBeenCalledWith(
+        { err: { errName: "Error", errStack: expect.any(String) } },
+        "Error in slack integration"
+      );
     });
   });
 
@@ -770,9 +881,8 @@ describe("handleIntegrations", () => {
 
       await handleIntegrations([notionIntegration], pipelineInput, mockSurvey);
 
-      const logged = vi
-        .mocked(logger.error)
-        .mock.calls.find(([, message]) => message === "Error in notion integration")?.[0];
+      expect(logger.error).toHaveBeenCalledWith(expect.anything(), "Error in notion integration");
+      const logged = vi.mocked(loggableError).mock.calls[0]?.[0];
       expect(logged).toBeInstanceOf(Error);
       expect((logged as Error).message).toBe("Payload build failed!");
       expect((logged as Error).cause).toBeInstanceOf(TypeError);
@@ -785,7 +895,11 @@ describe("handleIntegrations", () => {
       await handleIntegrations([mockNotionIntegration], mockPipelineInput, mockSurvey);
 
       // Verify error was logged, remove checks on the return value
-      expect(logger.error).toHaveBeenCalledWith(error, "Error in notion integration");
+      expect(loggableError).toHaveBeenCalledWith(error);
+      expect(logger.error).toHaveBeenCalledWith(
+        { err: { errName: "Error", errStack: expect.any(String) } },
+        "Error in notion integration"
+      );
     });
   });
 

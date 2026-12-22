@@ -19,7 +19,7 @@ import { gateSsoProvisioning, provisionSsoUserMemberships } from "./sso-provisio
 
 vi.mock("@formbricks/database", () => ({
   prisma: {
-    $transaction: vi.fn(async (cb: (tx: unknown) => unknown) =>
+    $transaction: vi.fn((cb: (tx: unknown) => Promise<unknown>) =>
       cb({ user: { findUnique: vi.fn().mockResolvedValue({ notificationSettings: {} }) } })
     ),
     invite: { findUnique: vi.fn() },
@@ -775,7 +775,7 @@ describe("provisionSsoUserMemberships", () => {
   });
 
   test("preserves existing alert settings and dedups the org in unsubscribedOrganizationIds", async () => {
-    vi.mocked(prisma.$transaction).mockImplementationOnce((async (cb: (tx: unknown) => unknown) =>
+    vi.mocked(prisma.$transaction).mockImplementationOnce(((cb: (tx: unknown) => Promise<unknown>) =>
       cb({
         user: {
           findUnique: vi.fn().mockResolvedValue({

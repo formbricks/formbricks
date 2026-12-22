@@ -42,6 +42,8 @@ bash charts/formbricks/tests/authzed-hook-job-failures.sh
 bash charts/formbricks/tests/embeddings-external.sh
 bash charts/formbricks/tests/embeddings-image.sh
 bash charts/formbricks/tests/envoy-gateway.sh
+bash charts/formbricks/tests/envoy-valkey.sh
+bash charts/formbricks/tests/envoy-valkey-access.sh
 bash charts/formbricks/tests/envoy-crd-preflight.sh
 bash charts/formbricks/tests/pdb-selectors.sh
 bash charts/formbricks/tests/statefulset-claim-templates.sh

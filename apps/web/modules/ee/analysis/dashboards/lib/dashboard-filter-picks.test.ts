@@ -279,12 +279,12 @@ describe("resolvePicksForDataset", () => {
       });
     });
 
-    test("applies a pick of the chart's topic and (No value): a response with a topic has no empty row", () => {
+    test("applies a pick of the chart's topic and Unclassified: a response with a topic has no empty row", () => {
       expect(resolveOn(savedForPayments, ["Payments", NO_VALUE_PICK]).unfilterable).toEqual([]);
       expect(resolveOn(savedForPayments, ["Login", NO_VALUE_PICK]).unfilterable).toEqual([topicFilter]);
     });
 
-    test("applies a Response subtopic pick with (No value) only where all of it can apply", () => {
+    test("applies a Response subtopic pick with Unclassified only where all of it can apply", () => {
       const subtopic: TDashboardFilter = {
         ...topicFilter,
         field: "FeedbackRecords.responseSubtopic",
@@ -294,7 +294,7 @@ describe("resolvePicksForDataset", () => {
       expect(
         resolveOn(savedForPayments, ["Payments › Refunds", NO_VALUE_PICK], [subtopic]).unfilterable
       ).toEqual([]);
-      // No Payments answer is in Login › Two-factor: only the "(No value)" half could apply, so it says so.
+      // No Payments answer is in Login › Two-factor: only the "Unclassified" half could apply, so it says so.
       expect(
         resolveOn(savedForPayments, ["Login › Two-factor", NO_VALUE_PICK], [subtopic]).unfilterable
       ).toEqual([subtopic]);

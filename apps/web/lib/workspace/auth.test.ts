@@ -80,8 +80,8 @@ describe("canUserNavigateWorkspace", () => {
   });
 
   test("admits the billing role, which cannot read the workspace", async () => {
-    vi.mocked(can).mockImplementation(
-      async (_actor, action) => action === "organization.read" || action === "organization.manage_billing"
+    vi.mocked(can).mockImplementation((_actor, action) =>
+      Promise.resolve(action === "organization.read" || action === "organization.manage_billing")
     );
 
     await expect(canUserNavigateWorkspace(userId, workspace)).resolves.toBe(true);
@@ -93,7 +93,7 @@ describe("canUserNavigateWorkspace", () => {
   });
 
   test("refuses an organization member with no grant for this workspace", async () => {
-    vi.mocked(can).mockImplementation(async (_actor, action) => action === "organization.read");
+    vi.mocked(can).mockImplementation((_actor, action) => Promise.resolve(action === "organization.read"));
 
     await expect(canUserNavigateWorkspace(userId, workspace)).resolves.toBe(false);
 
@@ -106,7 +106,7 @@ describe("canUserNavigateWorkspace", () => {
   // the note on canUserNavigateWorkspace. The real-database matrix in
   // navigation-access.integration.test.ts is what proves the legacy behaviour is unchanged.
   test("refuses a non-member even when a team grant would satisfy workspace.read", async () => {
-    vi.mocked(can).mockImplementation(async (_actor, action) => action === "workspace.read");
+    vi.mocked(can).mockImplementation((_actor, action) => Promise.resolve(action === "workspace.read"));
 
     await expect(canUserNavigateWorkspace(userId, workspace)).resolves.toBe(false);
 

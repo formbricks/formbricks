@@ -141,7 +141,7 @@ describe("createXlsxWorkbook", () => {
 });
 
 async function* batchesOf(...batches: (string | number | null)[][][]) {
-  for (const batch of batches) yield batch;
+  for (const batch of batches) yield Promise.resolve(batch);
 }
 
 const collect = async (stream: Readable): Promise<Buffer> => {
@@ -238,7 +238,7 @@ describe("streamXlsxSheet", () => {
       for (let i = 0; i < 400; i++) {
         pulled.push(i);
         // Incompressible, so the deflate stage cannot swallow it.
-        yield [[randomBytes(30_000).toString("base64")]];
+        yield Promise.resolve([[randomBytes(30_000).toString("base64")]]);
       }
     }
     const archive = streamXlsxSheet({ sheetName: "S", header: ["n"], batches: many() });
@@ -282,7 +282,7 @@ describe("streamXlsxSheet", () => {
   test("a failure while reading the batches destroys the stream with that error", async () => {
     async function* broken(): AsyncGenerator<(string | number | null)[][]> {
       yield [["1"]];
-      throw new Error("database went away");
+      await Promise.reject(new Error("database went away"));
     }
     await expect(stream(["a"], broken())).rejects.toThrow("database went away");
   });
@@ -291,7 +291,7 @@ describe("streamXlsxSheet", () => {
     let finished = false;
     async function* endless(): AsyncGenerator<(string | number | null)[][]> {
       try {
-        for (;;) yield [["x".repeat(1000)]];
+        for (;;) yield Promise.resolve([["x".repeat(1000)]]);
       } finally {
         finished = true;
       }

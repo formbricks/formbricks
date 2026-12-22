@@ -737,9 +737,9 @@ describe("openStandardExport: one set of responses, and what it refuses", () => 
 
   test("an abort while the survey is read stops it before any other query", async () => {
     const controller = new AbortController();
-    vi.mocked(getSurvey).mockImplementation(async () => {
+    vi.mocked(getSurvey).mockImplementation(() => {
       controller.abort();
-      return buildSurvey();
+      return Promise.resolve(buildSurvey());
     });
 
     await expect(
@@ -749,12 +749,16 @@ describe("openStandardExport: one set of responses, and what it refuses", () => 
     expect(vi.mocked(prisma.response.count)).not.toHaveBeenCalled();
   });
 
+  const abortOnBoundaryRead = (controller: AbortController) => {
+    vi.mocked(prisma.response.findFirst).mockImplementationOnce((() => {
+      controller.abort();
+      return Promise.resolve({ createdAt: new Date("2026-04-01") });
+    }) as never);
+  };
+
   test("an abort while the boundary queries run, with nothing dated ahead, stops it before the organization is looked up", async () => {
     const controller = new AbortController();
-    vi.mocked(prisma.response.findFirst).mockImplementationOnce((async () => {
-      controller.abort();
-      return { createdAt: new Date("2026-04-01") };
-    }) as never);
+    abortOnBoundaryRead(controller);
 
     await expect(
       openStandardExport({ surveyId: "survey-123", signal: controller.signal })
@@ -768,10 +772,7 @@ describe("openStandardExport: one set of responses, and what it refuses", () => 
       () => [defaultLanguageRow],
       Array.from({ length: 1001 }, (_, i) => ({ id: `ahead-${i}` }))
     );
-    vi.mocked(prisma.response.findFirst).mockImplementationOnce((async () => {
-      controller.abort();
-      return { createdAt: new Date("2026-04-01") };
-    }) as never);
+    abortOnBoundaryRead(controller);
 
     await expect(
       openStandardExport({ surveyId: "survey-123", signal: controller.signal })
@@ -782,9 +783,9 @@ describe("openStandardExport: one set of responses, and what it refuses", () => 
 
   test("an abort while the organization is looked up stops it before the count", async () => {
     const controller = new AbortController();
-    vi.mocked(getOrganizationIdFromWorkspaceId).mockImplementationOnce(async () => {
+    vi.mocked(getOrganizationIdFromWorkspaceId).mockImplementationOnce(() => {
       controller.abort();
-      return "org-123";
+      return Promise.resolve("org-123");
     });
 
     await expect(

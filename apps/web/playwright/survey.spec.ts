@@ -124,7 +124,7 @@ test.describe("Survey authoring", () => {
         .getByRole("switch")
         .click();
 
-      await page.getByRole("cell", { name: "German" }).click();
+      await page.getByRole("cell", { name: "German", exact: true }).click();
       await expect(page.getByRole("dialog")).toBeVisible();
       await helper.fillModalRichTranslation(page, "welcomeCard.headline", german.welcomeCard.headline);
       await helper.fillModalTranslation(page, "welcomeCard.buttonLabel", german.welcomeCard.buttonLabel);

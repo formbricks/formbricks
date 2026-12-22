@@ -1,3 +1,4 @@
+import { prisma } from "@/lib/__mocks__/database";
 import { afterEach, assert, beforeEach, describe, expect, test, vi } from "vitest";
 import { Prisma } from "@formbricks/database/prisma";
 import { TAttributeOperator, TBaseFilters, TSegmentFilterValue } from "@formbricks/types/segment";
@@ -14,17 +15,8 @@ const asClauseTree = (value: unknown) => value as TClauseTree;
 /** A leaf of that tree that holds a Date. */
 const asDate = (value: unknown) => value as Date;
 
-const mockQueryRawUnsafe = vi.fn();
-const mockFindFirst = vi.fn();
-
-vi.mock("@formbricks/database", () => ({
-  prisma: {
-    $queryRawUnsafe: (...args: unknown[]) => mockQueryRawUnsafe(...args),
-    contactAttribute: {
-      findFirst: (...args: unknown[]) => mockFindFirst(...args),
-    },
-  },
-}));
+const mockQueryRawUnsafe = prisma.$queryRawUnsafe;
+const mockFindFirst = vi.mocked(prisma.contactAttribute.findFirst, { partial: true });
 
 vi.mock("../segments", () => ({
   getSegment: vi.fn(),

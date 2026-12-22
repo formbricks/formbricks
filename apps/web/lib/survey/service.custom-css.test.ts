@@ -53,10 +53,7 @@ vi.mock("@/modules/custom-css/processor", () => ({
     return light === null && dark === null ? null : { light, dark };
   },
 }));
-vi.mock("@/modules/custom-css/lib/access", () => ({
-  CUSTOM_CSS_PLAN_REQUIRED_MESSAGE: "Adding or editing custom CSS requires the Scale plan.",
-  getCustomCssPlanAllowed: vi.fn(),
-}));
+vi.mock("@/modules/custom-css/lib/access");
 
 const storedCss: TCustomCssStored = {
   light: { source: ".a{}", compiled: "@layer fb-survey{.a}" },
@@ -152,12 +149,12 @@ describe("updateSurveyInternal custom CSS", () => {
   test("a downgraded organization cannot edit, and nothing is written", async () => {
     vi.mocked(getCustomCssPlanAllowed).mockResolvedValue(false);
 
-    await expect(
-      updateSurvey({
-        ...updateSurveyInput,
-        customCss: { light: { source: ".new{}", compiled: "" }, dark: null, processorVersion: 0 },
-      })
-    ).rejects.toBeInstanceOf(OperationNotAllowedError);
+    const update = updateSurvey({
+      ...updateSurveyInput,
+      customCss: { light: { source: ".new{}", compiled: "" }, dark: null, processorVersion: 0 },
+    });
+    await expect(update).rejects.toBeInstanceOf(OperationNotAllowedError);
+    await expect(update).rejects.toThrow("Adding or editing custom CSS requires Formbricks Pro.");
     expect(prisma.survey.update).not.toHaveBeenCalled();
   });
 
@@ -197,11 +194,11 @@ describe("updateSurveyInternal custom CSS", () => {
   test("reads the stored CSS from the row, so a clear is not mistaken for a no-op", async () => {
     // `getSurvey` no longer selects the column: only the dedicated read sees the stored CSS.
     const { customCss: _notSelected, ...rowWithoutCss } = storedRow;
-    vi.mocked(prisma.survey.findUnique).mockImplementation((async (args: {
-      select?: Record<string, unknown>;
-    }) => {
+    vi.mocked(prisma.survey.findUnique).mockImplementation(((args: { select?: Record<string, unknown> }) => {
       const select = args.select ?? {};
-      return Object.keys(select).length === 1 && select.customCss ? { customCss: storedCss } : rowWithoutCss;
+      return Promise.resolve(
+        Object.keys(select).length === 1 && select.customCss ? { customCss: storedCss } : rowWithoutCss
+      );
     }) as never);
     vi.mocked(getCustomCssPlanAllowed).mockResolvedValue(false);
 

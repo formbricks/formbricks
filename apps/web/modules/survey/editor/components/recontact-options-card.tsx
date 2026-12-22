@@ -230,27 +230,25 @@ export const RecontactOptionsCard = ({
               </Label>
               {option.id === "overwrite" && getWaitingTimeOption() === "overwrite" && (
                 <div className="border-t-none -mt-1.5 w-full rounded-b-lg border bg-slate-50 p-4">
-                  <label htmlFor="overwriteDays">
-                    <p className="text-sm text-slate-700">
-                      <Trans
-                        i18nKey="workspace.surveys.edit.wait_n_days_before_showing_this_survey_again"
-                        components={{
-                          daysInput: (
-                            <Input
-                              type="number"
-                              min="1"
-                              max="365"
-                              id="overwriteDays"
-                              disabled={isDisabled}
-                              value={inputDays}
-                              onChange={handleOverwriteDaysChange}
-                              className="mr-2 ml-2 inline w-20 bg-white text-center text-sm"
-                            />
-                          ),
-                        }}
-                      />
-                    </p>
-                  </label>
+                  <Label htmlFor="overwriteDays" className="block leading-5 font-normal text-slate-700">
+                    <Trans
+                      i18nKey="workspace.surveys.edit.wait_n_days_before_showing_this_survey_again"
+                      components={{
+                        daysInput: (
+                          <Input
+                            type="number"
+                            min="1"
+                            max="365"
+                            id="overwriteDays"
+                            disabled={isDisabled}
+                            value={inputDays}
+                            onChange={handleOverwriteDaysChange}
+                            className="mr-2 ml-2 inline w-20 bg-white text-center text-sm"
+                          />
+                        ),
+                      }}
+                    />
+                  </Label>
                 </div>
               )}
             </div>
@@ -311,26 +309,24 @@ export const RecontactOptionsCard = ({
               </Label>
               {option.id === "displaySome" && localSurvey.displayOption === "displaySome" && (
                 <div className="border-t-none -mt-1.5 w-full rounded-b-lg border bg-slate-50 p-4">
-                  <label htmlFor="displayLimit">
-                    <p className="text-sm text-slate-700">
-                      <Trans
-                        i18nKey="workspace.surveys.edit.show_survey_maximum_of_n_times"
-                        components={{
-                          displayLimitInput: (
-                            <Input
-                              type="number"
-                              min="1"
-                              id="displayLimit"
-                              disabled={isDisabled}
-                              value={displayLimit.toString()}
-                              onChange={(e) => handleDisplayLimitChange(e)}
-                              className="mr-2 ml-2 inline w-20 bg-white text-center text-sm"
-                            />
-                          ),
-                        }}
-                      />
-                    </p>
-                  </label>
+                  <Label htmlFor="displayLimit" className="block leading-5 font-normal text-slate-700">
+                    <Trans
+                      i18nKey="workspace.surveys.edit.show_survey_maximum_of_n_times"
+                      components={{
+                        displayLimitInput: (
+                          <Input
+                            type="number"
+                            min="1"
+                            id="displayLimit"
+                            disabled={isDisabled}
+                            value={displayLimit.toString()}
+                            onChange={(e) => handleDisplayLimitChange(e)}
+                            className="mr-2 ml-2 inline w-20 bg-white text-center text-sm"
+                          />
+                        ),
+                      }}
+                    />
+                  </Label>
                 </div>
               )}
             </div>
