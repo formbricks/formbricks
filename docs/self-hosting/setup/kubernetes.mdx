@@ -184,8 +184,10 @@ With `secret.enabled: false`, the chart no longer writes these values, so `app-s
 | `PUBLIC_URL`, `ENTERPRISE_LICENSE_KEY` | When you use a [split domain](/self-hosting/configuration/domain-configuration#on-kubernetes) or a license |
 
 <Warning>
-  On an existing installation, copy the current values from the `formbricks-app-secrets` Secret into your secret
-  manager first. A new `ENCRYPTION_KEY` makes data that is already encrypted unreadable.
+  On an existing installation, Helm deletes the generated `formbricks-app-secrets` Secret when you set
+  `secret.enabled: false`. Before you upgrade, copy all its current values into your secret manager and keep a backup.
+  If `ENCRYPTION_KEY` is lost or changes, data that is already encrypted can't be read anymore. After the upgrade,
+  check that the operator has created the Secret again before you restart any pods.
 </Warning>
 
 ### SpiceDB authorization

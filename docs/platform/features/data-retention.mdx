@@ -55,7 +55,7 @@ Nothing is deleted, archived or deactivated on the first night, even if it is lo
 
 ### Responses
 
-The period counts from the day each response was collected. When it ends, Formbricks deletes the response, the record that the survey was shown to that person, the files uploaded with it, and the feedback records made from it. The survey and the contact stay.
+The period counts from the day each response was collected. When it ends, Formbricks deletes the response, the record that the survey was shown to that person, the files uploaded with it, and the [Feedback Records](/unify-feedback/feedback-records) made from it. The survey and the contact stay.
 
 The first time a survey has responses coming due, one email goes out, and the survey's summary shows how many are due and from when. After that, responses are deleted as they reach the period, without another email, until the survey has none left that are due.
 
@@ -70,17 +70,17 @@ The first time a survey has responses coming due, one email goes out, and the su
 
 A survey is archived when every condition you tick has been true for the whole period:
 
-- **No responses for the period** counts from the last response, or from the creation of a survey with none.
+- **No responses for the period** counts from the last response that is still stored, or from the creation of a survey with none. A **Responses** policy with a shorter period deletes responses first, so the survey can come due sooner.
 - **No changes for the period** counts from the last change to the survey.
 - **Created longer ago than the period** counts from the creation. If it is the only condition, surveys still in use are archived too.
 
-Archiving stops a running survey. 30 days later, the survey is deleted for good with its responses, their files and their feedback records. A survey that is scheduled to start later is left alone.
+Archiving stops a running survey. 30 days later, the survey is deleted for good with its responses, their files and their Feedback Records. A survey that is scheduled to start later is left alone.
 
 To keep an archived survey, turn on **Show archived** in the survey list and choose **Restore** in the survey's menu before the 30 days are over. A survey that was running comes back paused. A survey the policy archived gets a full new period: its conditions start over, or, when **Created longer ago than the period** is the only one, it gets an exemption for one period.
 
 ### Members
 
-The period counts from the member's last sign-in or their reactivation. Use through MCP or the API doesn't count. For someone who never signed in, it counts from when the policy was switched on or last tightened, or from when their account was created, whichever is later.
+The period counts from the member's last sign-in or their reactivation. Staying signed in counts too. Use through MCP or the API doesn't count. For someone who never signed in, it counts from when the policy was switched on or last tightened, or from when their account was created, whichever is later.
 
 A deactivated member is signed out, can't sign in, and loses the MCP clients and apps they connected. Their surveys and other work stay, and the organization's API keys keep working.
 
@@ -94,7 +94,7 @@ These people are never deactivated:
 - **Responses and surveys**: the survey's owner. If they can't receive it, its creator, and otherwise an organization owner or manager. Each person gets one email a night that lists all their surveys. If nobody can be told, the survey is skipped.
 - **Members**: the member themselves. Signing in before the date keeps the account active.
 
-Activity cancels a survey or member notice. When the survey or member comes due again, a new notice runs in full.
+Signing in cancels a member's notice. A new response or a change cancels a survey's notice if you ticked the condition that counts it. If **Created longer ago than the period** is the only condition, nothing cancels the notice, so [add an exemption](#exempt-a-survey) to keep the survey. When the survey or member comes due again, a new notice runs in full.
 
 ## Exempt a survey
 
@@ -113,7 +113,7 @@ You can also exempt a survey from its editor: the **Data retention** card in the
 
 ## Check what happened
 
-The **History** tab lists each nightly run with how many notices it sent and how much it archived, deleted or deactivated. Turn off **Hide runs with no changes** to see every run. **Download CSV** exports the full history, including which surveys and members were affected and why any were skipped.
+The **History** tab lists each nightly run with how many notices it sent and how much it archived, deleted or deactivated. Turn off **Hide runs with no changes** to see every run. **Download CSV** exports the full history, including which surveys and members were affected and why any were skipped. Members are listed by user ID.
 
 ## When it runs
 

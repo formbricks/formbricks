@@ -78,18 +78,18 @@ Read more in [Dashboard Viewer](#dashboard-viewer-role) below.
 
 ## Member list
 
-**Settings → Organization → Members** lists members and open invites. Search by name or email, and use the settings menu next to the search to sort the list and to show or hide columns.
+**Settings → Organization → Members** lists members and open invites. Search by name or email, and use the settings menu next to the search to show or hide columns.
 
-- **Last sign-in**: the day each member last signed in, or **No sign-in recorded**. Only owners and managers see it. Sort by it to find accounts nobody uses.
+- **Last sign-in**: the day each member last signed in, or **No sign-in recorded**. Only owners and managers see it, and only they can sort the list.
 - **Status**: **Active** or **Inactive** for members, **Invited** or **Expired** for [invites](/platform/features/user-management/invite-members#invitation-status). An inactive member is deactivated and can't sign in.
 
-**Download member list** saves members and open invites as a CSV with their name, email, role, teams and [Member attributes](#member-attributes). You can edit the file and upload it again as a [bulk invite](/platform/features/user-management/invite-members#bulk-invitations). Owners and managers see the button when the plan includes **Access Control** and **Dashboards**.
+**Download member list** saves members and open invites as a CSV with their name, email, role, teams and [Member attributes](#member-attributes). You can edit the file and upload it again as a [bulk invite](/platform/features/user-management/invite-members#bulk-invitations). For people who are already members, the upload changes only their Member attributes, and an empty attribute cell clears the value. Owners and managers see the button when the plan includes **Access Control** and **Dashboards**.
 
 ### Reactivate a deactivated member
 
 Members can be deactivated by a [data retention policy](/platform/features/data-retention#members) or through the API. Their role, teams and work are kept.
 
-To let them back in, choose the **Reactivate** icon next to **Inactive** in their row. Owners can reactivate anyone, managers anyone except owners. This works without the data retention feature. Someone who also belongs to another organization can't be reactivated from here.
+To let them back in, choose the **Reactivate** icon next to **Inactive** in their row. Owners can reactivate anyone, managers anyone except owners. A self-hosted instance can limit this further with `USER_MANAGEMENT_MINIMUM_ROLE`. This works without the data retention feature. Someone who also belongs to another organization can't be reactivated from here.
 
 After reactivation, the member signs in again and reconnects their MCP clients.
 
@@ -116,7 +116,7 @@ Go to **Settings → Organization → Members** and choose **Leave organization*
 
 ### Delete an organization
 
-Only owners can delete an organization. It deletes all its workspaces, with their surveys, responses, contacts and actions.
+Only owners can delete an organization. It deletes all its workspaces, with their surveys, responses, contacts and actions, and its Feedback Records.
 
 1. Go to **Settings → Organization → General** and choose **Delete organization**.
 2. Type the organization's name to confirm, and delete it.

@@ -57,7 +57,7 @@ Use the plus button to add a row and the trash button to remove one. A question 
 | Multi-Select | Multi-select |
 | Net Promoter Score (NPS), Rating | Number |
 | Date | Date |
-| Statement (call to action), Consent, Schedule a meeting | Checkbox |
+| Statement (call to action), Consent | Checkbox |
 | Picture selection, File upload, Signature | URL |
 | Address, Contact info, Matrix, Ranking | Text |
 
@@ -71,6 +71,7 @@ You can also map values that aren't answers:
 If the types don't match, the row shows an error that names the types you can use, and you can't save until you fix
 it. A few limits apply:
 
+- Schedule a meeting questions can be mapped to a Checkbox property, but a booking doesn't tick it.
 - Customer satisfaction (CSAT) and Customer effort (CES) questions can't be mapped.
 - Notion fills in rollup, created by, created time, last edited by and last edited time itself, so you can't map to them.
 - Text properties hold up to about 2,000 characters. Longer answers are cut off.
