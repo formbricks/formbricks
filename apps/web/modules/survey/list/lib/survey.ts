@@ -30,7 +30,6 @@ import { resolveSurveyActorContext } from "@/lib/survey/visibility/actor-context
 import { resolveSurveyCreationFacts } from "@/lib/survey/visibility/creation";
 import { WorkspaceSurveyLimitError, assertWorkspaceSurveyLimit } from "@/lib/survey/visibility/limit";
 import { type TSurveyVisibilityFilter, buildSurveyAccessWhere } from "@/lib/survey/visibility/predicate";
-import { loggableError } from "@/lib/utils/loggable-error";
 import { validateInputs } from "@/lib/utils/validate";
 import { getTranslate } from "@/lingodotdev/server";
 import { resolveCopiedBrandKit } from "@/modules/brand-kits/lib/copied-kit";
@@ -804,6 +803,13 @@ export const copySurveyToOtherWorkspace = async (
           patch: { embeddedFields: copiedEmbeddedFields },
         });
 
+        await subscribeOrganizationMembersToSurveyResponses(
+          createdSurvey.id,
+          userId,
+          targetOrganizationId,
+          tx
+        );
+
         // The legacy keys this result has always carried (it is the audit log's `newObject`), derived
         // from the plan the rows were just written from, as every other read derives them.
         return {
@@ -824,16 +830,6 @@ export const copySurveyToOtherWorkspace = async (
       // reason.
       { timeout: 20_000, maxWait: 10_000 }
     );
-
-    // As on creation, the copy has committed. Reporting failure here could make a retry create another copy.
-    try {
-      await subscribeOrganizationMembersToSurveyResponses(newSurvey.id, userId, targetOrganizationId);
-    } catch (error) {
-      logger.error(
-        { ...loggableError(error), surveyId: newSurvey.id },
-        "Failed to subscribe the copier to response alerts"
-      );
-    }
 
     return newSurvey;
   } catch (error) {

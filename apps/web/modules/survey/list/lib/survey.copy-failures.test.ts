@@ -214,16 +214,13 @@ describe("copySurveyToOtherWorkspace", () => {
     expect(logger.error).toHaveBeenCalledWith(prismaError, "Error copying survey to other workspace");
   });
 
-  test("reports an alert subscription failure without failing a committed copy", async () => {
-    vi.mocked(subscribeOrganizationMembersToSurveyResponses).mockRejectedValueOnce(new Error("Write failed"));
+  test("aborts the copy when the alert subscription cannot be saved", async () => {
+    const failure = new Error("Write failed");
+    vi.mocked(subscribeOrganizationMembersToSurveyResponses).mockRejectedValueOnce(failure);
 
-    const copy = await copySurveyToOtherWorkspace(sourceWorkspaceId, surveyId, targetWorkspaceId, userId);
-
-    expect(copy.id).toBe(mockNewSurveyResult.id);
-    expect(logger.error).toHaveBeenCalledWith(
-      expect.objectContaining({ surveyId: copy.id, errName: "Error" }),
-      expect.stringContaining("response alerts")
-    );
+    await expect(
+      copySurveyToOtherWorkspace(sourceWorkspaceId, surveyId, targetWorkspaceId, userId)
+    ).rejects.toThrow(failure);
   });
 
   test("should rethrow unknown error during copy", async () => {

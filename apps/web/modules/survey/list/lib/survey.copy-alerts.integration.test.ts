@@ -19,7 +19,8 @@ test.each(["Duplicate", "Copy to another workspace"])(
     const { id: organizationId } = await prisma.organization.create({ data: { name: "Surveys" } });
     const workspace = (name: string) => prisma.workspace.create({ data: { name, organizationId } });
     const source = await workspace("Source");
-    const target = action === "Duplicate" ? source : await workspace("Destination");
+    const targets =
+      action === "Duplicate" ? [source] : await Promise.all([workspace("East"), workspace("West")]);
     const owner = (name: string) =>
       prisma.user.create({
         data: {
@@ -41,7 +42,11 @@ test.each(["Duplicate", "Copy to another workspace"])(
     });
     await synchronizeAuthzedIntegrationFixture();
 
-    const copy = () => copySurveyToOtherWorkspace(source.id, survey.id, target.id, copier.id);
+    // The Copy dialog sends one request per selected workspace in parallel.
+    const copy = () =>
+      Promise.all(
+        targets.map((target) => copySurveyToOtherWorkspace(source.id, survey.id, target.id, copier.id))
+      );
     const subscribed = await copy();
     await updateNotificationSetting(copier.id, {
       type: "organizationEmails",
@@ -51,7 +56,14 @@ test.each(["Duplicate", "Copy to another workspace"])(
     const unsubscribed = await copy();
 
     const alerts = async (userId: string) => (await getNotificationSettingsView(userId))?.settings.alert;
-    expect(await alerts(copier.id)).toMatchObject({ [subscribed.id]: true, [unsubscribed.id]: false });
-    expect(await alerts(author.id)).toMatchObject({ [subscribed.id]: false, [unsubscribed.id]: false });
+    const [copierAlerts, authorAlerts] = await Promise.all([alerts(copier.id), alerts(author.id)]);
+    for (const { id } of subscribed) {
+      expect(copierAlerts?.[id]).toBe(true);
+      expect(authorAlerts?.[id]).toBe(false);
+    }
+    for (const { id } of unsubscribed) {
+      expect(copierAlerts?.[id]).toBe(false);
+      expect(authorAlerts?.[id]).toBe(false);
+    }
   }
 );
