@@ -6,6 +6,7 @@ import {
   mockUpdatedLanguage,
   mockWorkspaceId,
 } from "./__mocks__/data.mock";
+import { mockedPrisma } from "@/lib/__mocks__/mocked-prisma";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
@@ -193,10 +194,11 @@ describe("deleteLanguage", () => {
     const visibleSurveyWhere = { OR: [{ visibility: "workspace" as const }, { ownerId: "user-1" }] };
 
     const mockUsage = (total: number, visible: number, names: string[]) => {
-      vi.mocked(prisma.surveyLanguage.count).mockImplementation(((args: { where: { survey?: unknown } }) =>
-        Promise.resolve(args.where.survey ? visible : total)) as never);
-      vi.mocked(prisma.surveyLanguage.findMany).mockResolvedValue(
-        names.map((name) => ({ survey: { name } })) as never
+      mockedPrisma(prisma).surveyLanguage.count.mockImplementation((args) =>
+        Promise.resolve(args.where?.survey ? visible : total)
+      );
+      mockedPrisma(prisma).surveyLanguage.findMany.mockResolvedValue(
+        names.map((name) => ({ survey: { name } }))
       );
     };
 
@@ -233,10 +235,10 @@ describe("deleteLanguage", () => {
     // a French-only creative would fall back to a language its texts don't have and show nothing.
     test("refuses while a creative uses the language, naming the creatives", async () => {
       vi.mocked(prisma.creativeLanguage.count).mockResolvedValue(2);
-      vi.mocked(prisma.creativeLanguage.findMany).mockResolvedValue([
+      mockedPrisma(prisma).creativeLanguage.findMany.mockResolvedValue([
         { creative: { name: "Pricing banner" } },
         { creative: { name: "Site feedback tab" } },
-      ] as never);
+      ]);
 
       await expect(deleteLanguage(mockLanguageId, mockWorkspaceId, visibleSurveyWhere)).rejects.toThrow(
         "This language is still used by the creatives Pricing banner, Site feedback tab. Remove the language from those creatives before deleting it."
@@ -337,7 +339,7 @@ describe("deleteLanguage", () => {
 describe("getSurveysUsingGivenLanguage (ENG-3282)", () => {
   beforeEach(() => {
     vi.mocked(prisma.surveyLanguage.findMany).mockReset();
-    vi.mocked(prisma.surveyLanguage.findMany).mockResolvedValue([{ survey: { name: "Visible" } }] as never);
+    mockedPrisma(prisma).surveyLanguage.findMany.mockResolvedValue([{ survey: { name: "Visible" } }]);
   });
 
   test("names only the surveys the caller's visibility predicate admits", async () => {
