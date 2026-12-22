@@ -39,10 +39,7 @@ vi.mock("@/modules/custom-css/processor", () => ({
     return light === null && dark === null ? null : { light, dark };
   },
 }));
-vi.mock("@/modules/custom-css/lib/access", () => ({
-  CUSTOM_CSS_PLAN_REQUIRED_MESSAGE: "Adding or editing custom CSS requires the Scale plan.",
-  getCustomCssPlanAllowed: vi.fn(),
-}));
+vi.mock("@/modules/custom-css/lib/access");
 vi.mock("@/lib/cache", () => ({ cache: { del: vi.fn() } }));
 vi.mock("@/modules/brand-kits/lib/authorization", () => ({ assertCanUseBrandKit: vi.fn() }));
 vi.mock("@/modules/core/rate-limit/helpers", () => ({ applyRateLimit: vi.fn() }));
@@ -1340,9 +1337,9 @@ describe("createV3Survey custom CSS (ENG-3641)", () => {
     vi.mocked(getCustomCssPlanAllowed).mockResolvedValue(false);
     const body = ZV3CreateSurveyBody.parse({ ...rawCreateBody, customCss: { light: "a{}", dark: null } });
 
-    await expect(createV3Survey(body, null, "req_css", "org_1")).rejects.toBeInstanceOf(
-      V3CustomCssPlanRequiredError
-    );
+    const creation = createV3Survey(body, null, "req_css", "org_1");
+    await expect(creation).rejects.toBeInstanceOf(V3CustomCssPlanRequiredError);
+    await expect(creation).rejects.toThrow("Adding or editing custom CSS requires Formbricks Pro.");
     expect(processCustomCss).not.toHaveBeenCalled();
     expect(createSurvey).not.toHaveBeenCalled();
     expect(prisma.language.upsert).not.toHaveBeenCalled();

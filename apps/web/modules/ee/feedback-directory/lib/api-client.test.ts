@@ -86,7 +86,7 @@ describe("dataset settings", () => {
   });
 
   test("reads and updates one dataset at its own path", async () => {
-    fetchMock.mockImplementation(async () => ok({ data: { id: "ds_1" } }));
+    fetchMock.mockImplementation(() => Promise.resolve(ok({ data: { id: "ds_1" } })));
 
     await getFeedbackDataset("ds_1");
     await updateFeedbackDataset("ds_1", { isArchived: true });

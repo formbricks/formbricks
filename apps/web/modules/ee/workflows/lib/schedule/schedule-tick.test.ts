@@ -1,11 +1,19 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { Prisma } from "@formbricks/database/prisma";
+import type { TWorkflowScheduleSkip } from "@formbricks/workflows";
 import { runWorkflowScheduleTick, toScheduleIdempotencyKey } from "./schedule-tick";
 
 const { db, tx, recordMeter, markDispatched, logger } = vi.hoisted(() => {
   const tx = {
     workflowSchedule: { updateMany: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
-    workflowRun: { create: vi.fn() },
+    workflowRun: {
+      create:
+        vi.fn<
+          (args: {
+            data: { idempotencyKey: string; triggerPayload: { skip?: TWorkflowScheduleSkip } };
+          }) => Promise<{ id: string; createdAt: Date }>
+        >(),
+    },
   };
   return {
     tx,

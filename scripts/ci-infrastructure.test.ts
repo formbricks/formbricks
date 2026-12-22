@@ -37,7 +37,7 @@ fi`
     // Setup, not the behaviour under test: a staging failure stops the test like a missing step does.
     if (staged.status !== 0) throw new Error(`Staging the CI network helper failed:\n${staged.stderr}`);
   }
-  // An older PR head need not contain either helper: the workflow uses its own staged revision.
+  // The step runs the staged helpers, so the working directory need not contain them.
   const result = spawnSync("bash", ["-c", build.run], { cwd: directory, env, encoding: "utf8" });
   expect(result.status, result.stdout + result.stderr).toBe(0);
   const commands = readFileSync(join(directory, "commands"), "utf8");

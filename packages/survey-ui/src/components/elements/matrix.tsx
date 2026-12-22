@@ -140,6 +140,7 @@ function Matrix({
                 <tr>
                   {/* Empty top-left corner: a plain data cell (not a header), so it is neither an
                       empty <th> nor announced. Each cell radio is named by its row + column header. */}
+                  {/* eslint-disable-next-line jsx-a11y/control-has-associated-label -- empty corner above the row labels */}
                   <td className="p-2" />
                   {columns.map((column) => {
                     const columnHeaderId = `${inputId}-col-${column.id}`;

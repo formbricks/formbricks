@@ -312,10 +312,15 @@ describe("a run with a Create invite step (real worker, queue and database)", ()
     expect(await prisma.surveyInvite.count({ where: { surveyId } })).toBe(1);
     const run = await readRun(second);
     expect(run.logs[0].output).toMatchObject({ created: false });
-    const notifyBodies = sent
+    const createdFlags = sent
       .filter((call) => new URL(call.url).host === "crm.example.com")
-      .map((call) => JSON.parse(call.body ?? "{}"));
-    expect(notifyBodies.map((sentBody: { created: boolean }) => sentBody.created)).toEqual([true, false]);
+      .map((call) => {
+        const body: unknown = JSON.parse(call.body ?? "{}");
+        if (!body || typeof body !== "object" || !("created" in body))
+          throw new Error("Missing created flag");
+        return body.created;
+      });
+    expect(createdFlags).toEqual([true, false]);
   }, 30_000);
 
   test("a Don't wait request whose invite is gone by the time it is sent fails for good, unsent", async () => {

@@ -37,7 +37,9 @@ A Signature is required by default. A required Signature that is left empty bloc
 
 ### Allow typed signature
 
-On by default. The respondent sees a **Draw** and **Type** switch above the signature pad. In **Type**, they enter their name with the keyboard, up to 60 characters, and it is shown in a cursive script that fits the pad. Switching between the two keeps what was entered until the respondent selects **Clear**. When both a drawing and a typed name exist, the tab that is visible when the respondent selects **Next** (**Draw** or **Type**) is the signature that is saved.
+On by default. The respondent sees a **Draw** and **Type** switch above the signature pad. In **Type**, they enter their name with the keyboard, up to 60 characters. Names in Latin script usually appear in a cursive font sized to fit the pad. For characters the font lacks, including those in Cyrillic, Greek, Arabic, Chinese, Japanese or Korean, the pad uses a font from the respondent's device that may not be cursive.
+
+Switching between **Draw** and **Type** keeps what was entered until the respondent selects **Clear**. When both a drawing and a typed name exist, the tab that is visible when the respondent selects **Next** (**Draw** or **Type**) is the signature that is saved.
 
 Turn the setting off to hide the switch, so respondents can only draw.
 
@@ -66,7 +68,7 @@ Use a Signature in [logic](/surveys/general-features/conditional-logic) with the
 
 Each signature is stored as one PNG image, always 900 by 450 pixels, with an opaque white background and near-black ink, whichever way the respondent signed and on whichever device. Signatures collected before this size changed are 900 by 300 pixels. Formbricks does not store whether the signature was drawn or typed, and it does not store the typed name as text. A signature image is about 40 KB, and Formbricks accepts at most 1 MB per signature, whatever the file size limit for file uploads is on your plan.
 
-Typed names use the Dancing Script font. It covers Latin and Latin Extended-A characters. A name in another script, such as Cyrillic or Chinese, is shown in the browser's own cursive font, so how it looks depends on the respondent's device.
+Typed names use a cursive font called Dancing Script. It covers most Latin and Latin Extended-A characters. For characters the font lacks, the pad uses a font from the respondent's device that may not be cursive.
 
 <Note>
   A signature is an image plus the response timestamp. Formbricks does not add an audit trail or tamper

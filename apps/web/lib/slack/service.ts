@@ -154,6 +154,7 @@ export const writeDataToSlack = async (
 
     const response = await fetch("https://slack.com/api/chat.postMessage", {
       method: "POST",
+      signal: AbortSignal.timeout(SLACK_REQUEST_TIMEOUT_MS),
       headers: {
         Authorization: `Bearer ${credentials.access_token}`,
         "Content-Type": "application/json",

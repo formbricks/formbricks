@@ -3,10 +3,17 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { FORMBRICKS_LOGGED_IN_WITH_LS } from "@/lib/localStorage";
 import { startSsoSignIn } from "./start-sso-sign-in";
 
-const { signInSocial } = vi.hoisted(() => ({ signInSocial: vi.fn() }));
+const { signInSocial } = vi.hoisted(() => ({
+  signInSocial: vi.fn<
+    () => Promise<{
+      data: { url: string; redirect: boolean } | null;
+      error: { status: number; message: string } | null;
+    }>
+  >(),
+}));
 
 vi.mock("@/modules/auth/lib/auth-client", () => ({
-  authClient: { signIn: { social: (...args: unknown[]) => signInSocial(...args) } },
+  authClient: { signIn: { social: signInSocial } },
 }));
 
 const storage = { setItem: vi.fn() };

@@ -389,6 +389,15 @@ overrides:
   # above (named `glob`/`globSync`). load-bearing: @sentry/nextjs>@sentry/bundler-plugins and react-email
   # (runtime, apps/web and @formbricks/email) ask for ^13. The workspace's own `glob` catalog entry is on 14.0.6.
   "glob@13": 14.0.6
+  # ENG-8375: pg-pool is only a dependency of pg, so without this entry any update that re-resolves the lockfile
+  # moves it past its `patchedDependencies` version below; pnpm then fails with ERR_PNPM_UNUSED_PATCH, which
+  # rejected every npm update Dependabot tried. The patch key, the selector and the version here move together,
+  # and this entry goes when the patch goes.
+  # Scoped to 3.13.0 so that it stops matching once pg asks for a newer line (pg 8.21.0 declares ^3.14.0). That
+  # update brings in an unpatched copy, which scripts/patched-dependencies.test.ts rejects; an unscoped entry
+  # would silently run pg on a pg-pool older than it declares.
+  # load-bearing: pg@8.20.0 declares ^3.13.0 and would resolve 3.14.0.
+  "pg-pool@3.13.0": 3.13.0
   # === Closed by ENG-2343 (kept as a record, like the section above) ===
   # GHSA-p2fr-6hmx-4528 (@better-auth/oauth-provider RFC 8707 resource-indicator confusion) was carried
   # here as an accepted risk for as long as the only patched line was a pre-release. It is fixed as of

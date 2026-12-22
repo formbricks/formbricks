@@ -77,10 +77,7 @@ vi.mock("@/modules/custom-css/processor", () => ({
     return light === null && dark === null ? null : { light, dark };
   },
 }));
-vi.mock("@/modules/custom-css/lib/access", () => ({
-  CUSTOM_CSS_PLAN_REQUIRED_MESSAGE: "Adding or editing custom CSS requires the Scale plan.",
-  getCustomCssPlanAllowed: vi.fn(),
-}));
+vi.mock("@/modules/custom-css/lib/access");
 vi.mock("@/lib/cache", () => ({ cache: { del: vi.fn() } }));
 vi.mock("@/modules/brand-kits/lib/authorization", () => ({ assertCanUseBrandKit: vi.fn() }));
 // The in-transaction availability check runs against real PostgreSQL in kit-use.integration.test.ts.
@@ -2490,13 +2487,13 @@ describe("patchV3Survey", () => {
     test("an addition without the plan is refused and nothing is written", async () => {
       vi.mocked(getCustomCssPlanAllowed).mockResolvedValue(false);
 
-      await expect(
-        patchV3Survey(
-          currentSurvey,
-          { customCss: { light: "a{}", dark: null } },
-          { requestId: "req", organizationId: "org_1" }
-        )
-      ).rejects.toBeInstanceOf(V3CustomCssPlanRequiredError);
+      const update = patchV3Survey(
+        currentSurvey,
+        { customCss: { light: "a{}", dark: null } },
+        { requestId: "req", organizationId: "org_1" }
+      );
+      await expect(update).rejects.toBeInstanceOf(V3CustomCssPlanRequiredError);
+      await expect(update).rejects.toThrow("Adding or editing custom CSS requires Formbricks Pro.");
       expect(processCustomCss).not.toHaveBeenCalled();
       expect(prisma.survey.update).not.toHaveBeenCalled();
     });

@@ -28,7 +28,7 @@ export function problemAIUnavailable(
 }
 
 /**
- * ENG-2949: adding or editing custom CSS needs the Scale plan on Formbricks Cloud. Independent of the
+ * ENG-2949: adding or editing custom CSS needs plan access on Cloud. Independent of the
  * resource, so it reveals nothing about it; removing CSS never answers this.
  */
 export function problemCustomCssPlanRequired(requestId: string, detail: string, instance?: string): Response {
@@ -124,17 +124,14 @@ export function problemDashboardAccessPlanRequired(requestId: string, instance?:
 }
 
 /**
- * ENG-7662: a second brand kit needs Scale on Formbricks Cloud or an Enterprise licence self-hosted. Only
- * answered after the caller's own access to the organization, and independent of any one kit.
+ * ENG-7662: a second brand kit needs the brand-kits feature. Returned only after checking
+ * the caller's access to the organization, independently of any one kit.
  */
-export function problemBrandKitsPlanRequired(requestId: string, instance?: string): Response {
-  return problemResponse(
-    403,
-    "Forbidden",
-    "Every plan has one brand kit. More brand kits need the Scale plan on Formbricks Cloud or an Enterprise licence.",
-    requestId,
-    { code: "brand_kits_plan_required", instance }
-  );
+export function problemBrandKitsPlanRequired(requestId: string, detail: string, instance?: string): Response {
+  return problemResponse(403, "Forbidden", detail, requestId, {
+    code: "brand_kits_plan_required",
+    instance,
+  });
 }
 
 export function problemBrandKitImagesPlanRequired(

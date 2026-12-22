@@ -33,9 +33,11 @@ vi.mock("@/lib/env", async (importOriginal) => {
   };
 });
 
-const mockGenerateOrganizationAIObject = vi.fn();
+const mockGenerateOrganizationAIObject = vi.hoisted(() =>
+  vi.fn<(input: { prompt: string; maxOutputTokens: number }) => Promise<{ object: Record<string, string> }>>()
+);
 vi.mock("@/lib/ai/service", () => ({
-  generateOrganizationAIObject: (...args: unknown[]) => mockGenerateOrganizationAIObject(...args),
+  generateOrganizationAIObject: mockGenerateOrganizationAIObject,
 }));
 
 vi.mock("@formbricks/logger", () => ({
@@ -176,7 +178,11 @@ describe("translateFields", () => {
 
     expect(mockGenerateOrganizationAIObject).toHaveBeenCalledTimes(3);
     expect(
-      mockGenerateOrganizationAIObject.mock.calls.map(([input]) => JSON.parse(input.prompt).length)
+      mockGenerateOrganizationAIObject.mock.calls.map(([input]) => {
+        const batch: unknown = JSON.parse(input.prompt);
+        if (!Array.isArray(batch)) throw new Error("Expected a translation batch");
+        return batch.length;
+      })
     ).toEqual([8, 8, 4]);
     expect(mockGenerateOrganizationAIObject.mock.calls.map(([input]) => input.maxOutputTokens)).toEqual([
       1280, 1280, 1024,

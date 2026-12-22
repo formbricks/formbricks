@@ -60,15 +60,15 @@ const mockOrganizationBillingRecord = {
 
 beforeEach(() => {
   // @ts-expect-error -- the Prisma client is mocked, so its methods carry no mock typings
-  prisma.response.create.mockImplementation(async (args) => {
+  prisma.response.create.mockImplementation((args) => {
     if (args.data.contact && args.data.contact.connect) {
-      return {
+      return Promise.resolve({
         ...mockResponse,
         contact: mockContact,
-      };
+      });
     }
 
-    return mockResponse;
+    return Promise.resolve(mockResponse);
   });
 
   // mocking the person findFirst call as it is used in the transformPrismaPerson function
@@ -77,20 +77,20 @@ beforeEach(() => {
   prisma.response.findUnique.mockResolvedValue(mockResponse);
 
   // @ts-expect-error -- the Prisma client is mocked, so its methods carry no mock typings
-  prisma.response.update.mockImplementation(async (args) => {
+  prisma.response.update.mockImplementation((args) => {
     if (args.data.finished === true) {
-      return {
+      return Promise.resolve({
         ...mockResponse,
         finished: true,
         data: mockResponseData,
-      };
+      });
     }
 
-    return {
+    return Promise.resolve({
       ...mockResponse,
       finished: false,
       data: mockResponseData,
-    };
+    });
   });
 
   prisma.response.findMany.mockResolvedValue([mockResponse]);
@@ -477,6 +477,9 @@ describe("Tests for deleteResponse service", () => {
     response: {
       delete: ReturnType<typeof vi.fn>;
     };
+    survey: {
+      findUnique: ReturnType<typeof vi.fn>;
+    };
   };
 
   let mockTx: MockTx;
@@ -486,6 +489,9 @@ describe("Tests for deleteResponse service", () => {
     mockTx = {
       response: {
         delete: vi.fn(),
+      },
+      survey: {
+        findUnique: vi.fn().mockResolvedValue(null),
       },
     };
     (prisma.$transaction as unknown as ReturnType<typeof vi.fn>) = vi.fn(

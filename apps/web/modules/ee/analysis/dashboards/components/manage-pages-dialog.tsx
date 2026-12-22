@@ -243,6 +243,7 @@ export function ManagePagesDialog({
             <table className="w-full table-fixed">
               <thead>
                 <tr className="border-b border-slate-200 text-left text-xs font-medium text-slate-500">
+                  {/* eslint-disable-next-line jsx-a11y/control-has-associated-label -- spacer above the named drag handles */}
                   <th className="w-8" />
                   <th className="w-1/3 py-2 pr-3 font-medium">{t("workspace.analysis.dashboards.page")}</th>
                   <th className="py-2 pr-2 font-medium">
@@ -253,6 +254,7 @@ export function ManagePagesDialog({
                       </InfoTooltip>
                     </span>
                   </th>
+                  {/* eslint-disable-next-line jsx-a11y/control-has-associated-label -- spacer above the named page actions */}
                   <th className="w-10" />
                 </tr>
               </thead>

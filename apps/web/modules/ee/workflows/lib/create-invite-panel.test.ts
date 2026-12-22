@@ -1,3 +1,4 @@
+import { createInstance } from "i18next";
 import { describe, expect, test } from "vitest";
 import {
   type TWorkflowCreateInviteActionConfig,
@@ -11,11 +12,13 @@ import {
   getAvailableLinkParameterKeys,
   getCreateInviteEmbeddedRows,
   getCreateInviteSurveyValidationProblems,
+  getInviteRunResult,
   isInviteSurveyGone,
   setCreateInviteEmbeddedValue,
   toExpiryDays,
   toInviteSurveyFacts,
 } from "./create-invite-panel";
+import type { TRunDetailCreateInviteRow } from "./run-detail-rows";
 
 const survey = {
   id: "srv_1",
@@ -123,6 +126,59 @@ describe("link parameter keys", () => {
       key: "prefill",
       questionId: "q2",
       value: "de",
+    });
+  });
+});
+
+const t = await createInstance().init({ lng: "cimode" });
+
+describe("Create survey invite in run detail", () => {
+  const failed: TRunDetailCreateInviteRow = {
+    kind: "create_invite",
+    position: 2,
+    stepId: "invite",
+    stepType: "create_invite",
+    badge: "failed",
+    label: null,
+    duration: null,
+    error: "No contact matched",
+    surveyId: "srv_1",
+    inviteId: null,
+    created: null,
+    contactId: null,
+    externalReference: null,
+    expiresAt: null,
+    link: null,
+    embeddedData: [],
+  };
+
+  test("omits the expiry and link note when no invite was made", () => {
+    expect(getInviteRunResult(failed, t, "en-US", "UTC")).toBeNull();
+  });
+
+  test("keeps the expiry and link note for an existing invite", () => {
+    const row = { ...failed, badge: "succeeded" as const, error: null, inviteId: "inv_1", created: false };
+
+    expect(getInviteRunResult(row, t, "en-US", "UTC")).toEqual({
+      created: "workspace.workflows.run_invite_existed",
+      expires: "workspace.workflows.create_invite_expires_never",
+      note: "workspace.workflows.run_invite_link_note",
+    });
+  });
+
+  test("a successful Test run shows the planned invite even without an ID", () => {
+    const row: TRunDetailCreateInviteRow = {
+      ...failed,
+      badge: "would_create",
+      error: null,
+      created: true,
+      expiresAt: "2026-12-31T22:59:00.000Z",
+    };
+
+    expect(getInviteRunResult(row, t, "en-US", "Europe/Berlin")).toEqual({
+      created: "workspace.workflows.run_invite_would_create",
+      expires: "Dec 31, 2026, 11:59 PM (Europe/Berlin)",
+      note: "workspace.workflows.run_invite_test_run_note",
     });
   });
 });

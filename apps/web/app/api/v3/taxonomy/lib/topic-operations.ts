@@ -13,6 +13,7 @@ import { mapV3ThrownError } from "@/app/api/v3/lib/errors";
 import { hubErrorToProblemResponse } from "@/app/api/v3/lib/hub-errors";
 import { createdResponse, problemForbidden, successResponse } from "@/app/api/v3/lib/response";
 import type { TV3AuditLog } from "@/app/api/v3/lib/types";
+import { invalidateDatasetTopics } from "@/modules/ee/analysis/lib/dataset-topics";
 import {
   createTaxonomyTopic,
   mergeTaxonomyTopic,
@@ -71,6 +72,7 @@ export async function createV3TaxonomyTopic(
         notFound: { resourceType: "Parent topic", resourceId: params.body.parentId },
       });
     recordTopicAuditResult(params, access.tenantId, result.data);
+    await invalidateDatasetTopics(access.tenantId);
     return createdResponse(result.data, {
       requestId: params.requestId,
       location: `/api/v3/taxonomy/topics/${result.data.topic_id}`,
@@ -109,6 +111,7 @@ export async function renameV3TaxonomyTopic(
         notFound: { resourceType: "Topic", resourceId: params.topicId },
       });
     recordTopicAuditResult(params, access.tenantId, result.data);
+    await invalidateDatasetTopics(access.tenantId);
     return successResponse(result.data, { requestId: params.requestId });
   } catch (error) {
     return mapV3ThrownError(error, {
@@ -144,6 +147,7 @@ export async function moveV3TaxonomyTopic(
         notFound: { resourceType: "Topic", resourceId: params.topicId },
       });
     recordTopicAuditResult(params, access.tenantId, result.data);
+    await invalidateDatasetTopics(access.tenantId);
     return successResponse(result.data, { requestId: params.requestId });
   } catch (error) {
     return mapV3ThrownError(error, {
@@ -179,6 +183,7 @@ export async function mergeV3TaxonomyTopic(
         notFound: { resourceType: "Topic", resourceId: params.topicId },
       });
     recordTopicAuditResult(params, access.tenantId, result.data);
+    await invalidateDatasetTopics(access.tenantId);
     return successResponse(result.data, { requestId: params.requestId });
   } catch (error) {
     return mapV3ThrownError(error, {
@@ -214,6 +219,7 @@ export async function removeV3TaxonomyTopic(
         notFound: { resourceType: "Topic", resourceId: params.topicId },
       });
     recordTopicAuditResult(params, access.tenantId, result.data);
+    await invalidateDatasetTopics(access.tenantId);
     return successResponse(result.data, { requestId: params.requestId });
   } catch (error) {
     return mapV3ThrownError(error, {

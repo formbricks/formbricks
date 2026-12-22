@@ -131,7 +131,7 @@ describe("extractLoomId", () => {
     expect(extractLoomId("https://www.loom.com/embed/abcdef123456")).toBe("abcdef123456");
   });
 
-  test("returns null for invalid Loom URLs", async () => {
+  test("returns null for invalid Loom URLs", () => {
     expect(extractLoomId("https://www.invalid.com/share/abcdef123456")).toBeNull();
     expect(extractLoomId("invalid-url")).toBeNull();
     expect(extractLoomId("https://loom.com/invalid/abcdef123456")).toBeNull();

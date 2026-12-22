@@ -70,6 +70,7 @@ const ALLOWED_CAPITALIZED_WORDS = new Set([
   "Secret",
   "Subtopics",
   "Topic",
+  "Topics",
   "Variable",
   "Variables",
   "Viewer",
