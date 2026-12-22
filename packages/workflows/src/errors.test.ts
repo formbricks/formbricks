@@ -8,6 +8,7 @@ import {
   toProblemResponse,
 } from "./errors";
 import type { WorkflowsLogger } from "./services/ports";
+import { ZWorkflowConditionGroup, ZWorkflowConditionValue } from "./types/conditions/base";
 
 const makeLogger = (): WorkflowsLogger => ({ warn: vi.fn(), error: vi.fn() });
 
@@ -122,6 +123,43 @@ describe("toProblemResponse", () => {
     expect(invalid_params[1].reason).toContain("expected string");
     expect(invalid_params[2].reason).toContain("expected string");
     expect(invalid_params.map(({ reason }) => reason).join(" ")).not.toMatch(/private-marker|42/);
+  });
+
+  test("breaks depth ties using the fields the condition group and Variable supplied", async () => {
+    const parsed = ZWorkflowConditionGroup.safeParse({
+      id: "root",
+      connector: "and",
+      conditions: [
+        { id: "nested", connector: "xor", conditions: [] },
+        { id: "leaf", left: { path: "response.q1" }, operator: "equals", right: { path: 42, fallback: 42 } },
+      ],
+    });
+    if (parsed.success) throw new Error("expected the parse to fail");
+
+    const res = toProblemResponse(parsed.error, makeCtx(makeLogger()));
+    const { invalid_params } = await readJson<{ invalid_params: WorkflowInvalidParam[] }>(res);
+    expect(invalid_params.map(({ name }) => name)).toEqual([
+      "conditions.0.connector",
+      "conditions.0.conditions",
+      "conditions.1.right.path",
+      "conditions.1.right.fallback",
+    ]);
+  });
+
+  test("caps expanded choice errors in both the response and the warning", async () => {
+    const parsed = ZWorkflowConditionValue.safeParse({ choiceIds: Array.from({ length: 51 }, () => 42) });
+    if (parsed.success) throw new Error("expected the parse to fail");
+    const logger = makeLogger();
+
+    const res = toProblemResponse(parsed.error, makeCtx(logger));
+    const { invalid_params } = await readJson<{ invalid_params: WorkflowInvalidParam[] }>(res);
+    expect(invalid_params).toHaveLength(50);
+    expect(invalid_params[48].name).toBe("choiceIds.48");
+    expect(invalid_params[49].reason).toContain("2 further problems");
+    expect(logger.warn).toHaveBeenCalledWith(
+      { statusCode: 400, invalidParams: invalid_params },
+      expect.any(String)
+    );
   });
 
   test("uses a known WorkflowApiError's own status and message", async () => {
