@@ -164,28 +164,28 @@ export const parseRuleValue = (
   ruleType: TValidationRuleType,
   value: string,
   config: (typeof RULE_TYPE_CONFIG)[TValidationRuleType]
-): string | number => {
+): string | number | undefined => {
   // Handle file extension formatting: auto-add dot if missing
   if (ruleType === "fileExtensionIs" || ruleType === "fileExtensionIsNot") {
     return normalizeFileExtension(value);
   }
 
   if (config.valueType === "number") {
+    // Maximum ranked distinguishes clearing the field, entering zero and rejecting a paste.
+    if (ruleType === "maxRanked" && value === "") return "";
+    const fallback = ruleType === "maxRanked" ? undefined : 0;
+
     // `onKeyDown` blocks the exponent keys but not paste, and `Number()` happily reads `1e5` as
     // 100000. Accept only a plain decimal — optionally signed, since the numeric rule params are
-    // bare `z.number()` and a negative threshold is legitimate — and treat anything else as 0.
+    // bare `z.number()` and a negative threshold is legitimate.
     // The fractional part is one group starting with the literal `.` rather than `\.?\d*`: the
     // latter lets a digit run be split between two `\d*`, so a long non-numeric paste backtracks
     // quadratically (Sonar S8786). Same accepted strings, linear time.
-    if (!/^-?\d*(\.\d*)?$/.test(value.trim())) return 0;
-    // The regex admits an arbitrarily long digit run, and `Number()` turns anything past ~1e308 into
-    // `Infinity`, which is truthy — so `Number(value) || 0` let it through. `createMinParams` /
-    // `createMaxParams` are also truthy-guarded, so it reached the stored rule, and `JSON.stringify`
-    // writes `Infinity` as `null`: a 400-digit paste stored `{ max: null }` against a `z.number()`
-    // param. `NaN` (from a lone `-`, `.` or `-.`, which the regex also admits) was already caught by
-    // the truthy guard; requiring a finite number covers both without relying on falsiness.
+    if (!/^-?\d*(\.\d*)?$/.test(value.trim())) return fallback;
+    // The regex also admits partial decimals and digit runs that overflow. JSON would
+    // serialize NaN or Infinity as null, which is invalid for a numeric rule.
     const parsed = Number(value.trim());
-    return Number.isFinite(parsed) ? parsed : 0;
+    return Number.isFinite(parsed) ? parsed : fallback;
   }
 
   return value;

@@ -216,14 +216,17 @@ export const ValidationRuleRow = ({
       ? getMaxRankedRuleMessage(rule, validationRules, element.choices.length, t)
       : null;
 
-  if (maxRankedMessage) {
+  // Keep the input mounted when a warning appears or clears so typing doesn't lose focus.
+  if (ruleType === "maxRanked") {
     return (
       <div className="flex w-full flex-col gap-1.5">
         {row}
-        <p role="alert" className="flex items-start gap-1.5 px-0.5 text-xs text-red-600">
-          <CircleAlertIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-          <span>{maxRankedMessage}</span>
-        </p>
+        {maxRankedMessage && (
+          <p role="alert" className="flex items-start gap-1.5 px-0.5 text-xs text-red-600">
+            <CircleAlertIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+            <span>{maxRankedMessage}</span>
+          </p>
+        )}
       </div>
     );
   }
