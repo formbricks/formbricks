@@ -25,6 +25,7 @@ import {
 } from "@/modules/ee/workflows/lib/schedule-display";
 import { workflowAtom } from "@/modules/ee/workflows/state/editor";
 import { Button } from "@/modules/ui/components/button";
+import { FormDescription } from "@/modules/ui/components/form";
 import { Input } from "@/modules/ui/components/input";
 import {
   Select,
@@ -56,35 +57,44 @@ const ScheduleTimeInput = ({
   disabled: boolean;
   onChange: (next: TWorkflowSchedule) => void;
 }>) => {
+  const { t } = useTranslation();
   const [draft, setDraft] = useState<string | null>(null);
 
-  const commit = () => {
-    if (draft === null) return;
-    setDraft(null);
-    const next = getScheduleWithTime(schedule, draft);
+  // Complete times go straight to workflow autosave, even while the field still has focus.
+  const handleChange = (text: string) => {
+    const next = getScheduleWithTime(schedule, text);
+    setDraft(next ? null : text);
     if (next && next.time !== schedule.time) onChange(next);
   };
 
   return (
-    <Input
-      id={id}
-      type="text"
-      autoComplete="off"
-      spellCheck={false}
-      maxLength={MAX_TIME_INPUT_LENGTH}
-      className="h-10 w-32 bg-white"
-      value={draft ?? schedule.time}
-      disabled={disabled}
-      aria-describedby={`${id}-hint`}
-      onChange={(event) => setDraft(event.target.value)}
-      onBlur={commit}
-      onKeyDown={(event) => {
-        if (event.key === "Enter") {
-          event.preventDefault();
-          commit();
-        }
-      }}
-    />
+    <div className="flex flex-col gap-2">
+      <WorkflowFieldLabel htmlFor={id}>{t("workspace.workflows.schedule_at")}</WorkflowFieldLabel>
+      <FormDescription id={`${id}-hint`}>
+        {schedule.days.length === WORKFLOW_SCHEDULE_DAYS.length
+          ? t("workspace.workflows.schedule_time_hint_daily")
+          : t("workspace.workflows.schedule_time_hint")}
+      </FormDescription>
+      <Input
+        id={id}
+        type="text"
+        autoComplete="off"
+        spellCheck={false}
+        maxLength={MAX_TIME_INPUT_LENGTH}
+        className="h-10 w-32 bg-white"
+        value={draft ?? schedule.time}
+        disabled={disabled}
+        aria-describedby={`${id}-hint`}
+        onChange={(event) => handleChange(event.target.value)}
+        onBlur={() => setDraft(null)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            setDraft(null);
+          }
+        }}
+      />
+    </div>
   );
 };
 
@@ -241,22 +251,12 @@ export const WorkflowScheduleTriggerForm = ({
                 </WorkflowFieldError>
               ) : null}
             </div>
-            <div className="flex flex-col gap-2">
-              <WorkflowFieldLabel htmlFor={`workflow-schedule-time-${node.id}`}>
-                {t("workspace.workflows.schedule_at")}
-              </WorkflowFieldLabel>
-              <ScheduleTimeInput
-                id={`workflow-schedule-time-${node.id}`}
-                schedule={schedule}
-                disabled={!isEditable}
-                onChange={setSchedule}
-              />
-            </div>
-            <p id={`workflow-schedule-time-${node.id}-hint`} className="text-xs text-slate-500">
-              {schedule.days.length === WORKFLOW_SCHEDULE_DAYS.length
-                ? t("workspace.workflows.schedule_time_hint_daily")
-                : t("workspace.workflows.schedule_time_hint")}
-            </p>
+            <ScheduleTimeInput
+              id={`workflow-schedule-time-${node.id}`}
+              schedule={schedule}
+              disabled={!isEditable}
+              onChange={setSchedule}
+            />
             <p className="text-xs text-slate-500">{t("workspace.workflows.schedule_dst_hint")}</p>
           </>
         );
