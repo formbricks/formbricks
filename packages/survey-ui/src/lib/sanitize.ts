@@ -134,21 +134,21 @@ export function wrapInlineRuns(root: DocumentFragment | Element): void {
   }
 }
 
-/**
- * Sanitize survey content for rendering, applying the link policy and grouping
- * inline runs into paragraphs on the sanitized DOM before serialization.
- * @param html - The HTML string to sanitize
- * @returns Sanitized HTML string, safe to pass to dangerouslySetInnerHTML
- */
-export const sanitizeSurveyHtml = (html: string): string => {
-  if (!html || !html.includes("<")) return html;
-
+/** Apply the survey allowlist and link policy before any display-only formatting. */
+export const sanitizeSurveyBody = (html: string): Element => {
   addHook("afterSanitizeAttributes", openLinksInNewTab);
   try {
-    const body = sanitize(stripInlineStyles(html), { ...SURVEY_HTML_SANITIZE_CONFIG, RETURN_DOM: true });
-    if (body.childElementCount) wrapInlineRuns(body);
-    return body.innerHTML;
+    return sanitize(stripInlineStyles(html), { ...SURVEY_HTML_SANITIZE_CONFIG, RETURN_DOM: true });
   } finally {
     removeHook("afterSanitizeAttributes");
   }
+};
+
+/** Group inline runs only for display, on the sanitized DOM before serialization. */
+export const sanitizeSurveyHtml = (html: string): string => {
+  if (!html || !html.includes("<")) return html;
+
+  const body = sanitizeSurveyBody(html);
+  if (body.childElementCount) wrapInlineRuns(body);
+  return body.innerHTML;
 };
