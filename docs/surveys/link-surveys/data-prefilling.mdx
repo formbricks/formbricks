@@ -112,6 +112,16 @@ Adds 'I love Formbricks' as the answer to the open text question:
 https://app.formbricks.com/s/clin3yxja52k8l80hpwmx4bjy?open_text_question=I%20love%20Formbricks
 ```
 
+### Form fields Question
+
+Each field is filled on its own, by its field code. With the question code `q5`, this fills the first and the second field:
+
+```sh Form fields Question
+https://app.formbricks.com/s/clin3yxja52k8l80hpwmx4bjy?q5_1=Acme&q5_2=https%3A%2F%2Facme.com
+```
+
+The parameter name can also be the Question ID and the field ID joined by a dot, `questionId.fieldId`. With `skipPrefilled=true`, the question is skipped only when the link fills every field.
+
 ### Consent Question
 
 Adds 'accepted' as the answer to the Consent question. Alternatively, you can set it to 'dismissed' to skip the question.
@@ -218,7 +228,7 @@ The URL validation works as follows:
 - **Consent type questions:** Valid values are "accepted" (consent given) and "dismissed" (consent not given).
 - **Picture Selection questions:** The response is parsed as comma-separated numbers (1-based indices) and verified against available choices.
 - **Single/Multi Select questions:** Values can be option IDs, exact label text or answer codes. The system tries the option ID first, then the label, then the answer code.
-- **Open Text questions:** Any string value is accepted.
+- **Open Text questions and form fields:** Any string value is accepted. An empty value for a form field is ignored.
 
 <Note>
   If an answer is invalid or doesn't match any option, the prefilling will be ignored and the question is presented as if not prefilled.
