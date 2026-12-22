@@ -2,7 +2,7 @@
 
 import { BellRing, Eye, LinkIcon, ListRestart, RefreshCcwIcon, SquarePenIcon } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
@@ -35,6 +35,8 @@ interface SurveyAnalysisCTAProps {
   publicDomain: string;
   responseCount: number;
   aiUnavailableReason: TAIUnavailableReason | null;
+  /** The Distributions tab, which is where the Distribute button leads, so it hides there. */
+  isOnDistributionsTab?: boolean;
 }
 
 export const SurveyAnalysisCTA = ({
@@ -43,10 +45,10 @@ export const SurveyAnalysisCTA = ({
   publicDomain,
   responseCount,
   aiUnavailableReason,
+  isOnDistributionsTab = false,
 }: Readonly<SurveyAnalysisCTAProps>) => {
   const { t } = useTranslation();
   const router = useRouter();
-  const pathname = usePathname();
   const [loading, setLoading] = useState(false);
   const [isAppSurveyDialogOpen, setIsAppSurveyDialogOpen] = useState(false);
   const [isResetModalOpen, setIsResetModalOpen] = useState(false);
@@ -56,7 +58,6 @@ export const SurveyAnalysisCTA = ({
 
   const { workspace } = useWorkspaceContext();
   const { survey } = useSurvey();
-  const isOnDistributionsTab = pathname?.endsWith("/distributions") ?? false;
   const { refreshAnalysisData } = useResponseFilter();
   // The Survey link keeps the survey's ID (ADR 0110). While it takes only invites (a survey that had
   // single-use links on), its bare address opens nothing, so it is neither previewed nor copied here.

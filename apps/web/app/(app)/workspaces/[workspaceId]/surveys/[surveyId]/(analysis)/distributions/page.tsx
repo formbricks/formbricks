@@ -66,6 +66,7 @@ const Page = async (props: Readonly<{ params: Promise<{ workspaceId: string; sur
             publicDomain={getPublicDomain()}
             responseCount={responseCount}
             aiUnavailableReason={getAISmartToolsUnavailableReason(aiConfig) ?? null}
+            isOnDistributionsTab
           />
         }>
         <SurveyAnalysisNavigation survey={survey} activeId="distributions" />
