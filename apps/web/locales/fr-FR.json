@@ -5382,6 +5382,7 @@
         "logic_jump_destination_missing": "La destination du saut dans la règle {ruleNumber} de « {blockName} » n'existe plus. Choisis une destination valide.",
         "logo_this_survey_only": "Ce sondage uniquement",
         "long_answer": "Longue réponse",
+        "long_answer_text_only": "Seuls les champs de texte peuvent contenir une réponse longue.",
         "long_answer_toggle_description": "Permettre aux répondants d'écrire des réponses plus longues et sur plusieurs lignes.",
         "lower_label": "Libellé inférieur",
         "make_default": "Définir par défaut",
@@ -5394,6 +5395,7 @@
         "max_file_size": "Taille maximale du fichier",
         "max_file_size_limit_is_mb": "La taille maximale du fichier est de {maxSize} Mo.",
         "max_form_fields": "Une question peut comporter jusqu’à {max} champs.",
+        "min_form_fields": "Une question doit comporter au moins un champ.",
         "missing_first": "Manquantes en premier",
         "missing_label": {
           "choice_image_alt_text": "Texte alternatif de l'image du choix {n}",

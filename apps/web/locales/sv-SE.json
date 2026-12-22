@@ -5382,6 +5382,7 @@
         "logic_jump_destination_missing": "Hoppmålet i regel {ruleNumber} för \"{blockName}\" finns inte längre. Välj ett giltigt mål.",
         "logo_this_survey_only": "Endast den här enkäten",
         "long_answer": "Långt svar",
+        "long_answer_text_only": "Bara textfält kan innehålla långa svar.",
         "long_answer_toggle_description": "Tillåt respondenter att skriva längre svar på flera rader.",
         "lower_label": "Etikett för lägsta värdet",
         "make_default": "Gör till standard",
@@ -5394,6 +5395,7 @@
         "max_file_size": "Max filstorlek",
         "max_file_size_limit_is_mb": "Maximal filstorleksgräns är {maxSize} MB.",
         "max_form_fields": "En fråga kan ha upp till {max} fält.",
+        "min_form_fields": "En fråga måste ha minst ett fält.",
         "missing_first": "Saknade först",
         "missing_label": {
           "choice_image_alt_text": "Alternativ text för bilden för alternativ {n}",

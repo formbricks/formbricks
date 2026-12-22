@@ -1,6 +1,6 @@
 import { type TResponseData, type TResponseVariables } from "@formbricks/types/responses";
 import { type TSurveyElement } from "@formbricks/types/surveys/elements";
-import { getAnswerByFormFieldPath } from "@formbricks/types/surveys/form-fields";
+import { SURVEY_RECALL_ID_SOURCE, getAnswerByFormFieldPath } from "@formbricks/types/surveys/form-fields";
 import { formatDateWithOrdinal, parseDateString } from "@/lib/date-time";
 import { isValidHTML } from "@/lib/html-utils";
 import { getLocalizedValue } from "@/lib/i18n";
@@ -40,7 +40,7 @@ const decodeStoredEntities = (value: string): string =>
 export type TRecallOutput = "rich" | "text";
 
 /** A recall token: `#recall:<id>/fallback:<text>#`. The id of one form field is its path, `<question>.<field>`. */
-const RECALL_TOKEN = /#recall:([A-Za-z0-9_.-]+)\/fallback:([^#]*)#/g;
+const RECALL_TOKEN = new RegExp(`#recall:(${SURVEY_RECALL_ID_SOURCE})/fallback:([^#]*)#`, "g");
 
 const formatRecallValue = (
   value: TResponseData[string] | null,

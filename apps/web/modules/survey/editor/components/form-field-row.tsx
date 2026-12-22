@@ -2,7 +2,7 @@
 
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { GripVerticalIcon, TrashIcon } from "lucide-react";
+import { GripVerticalIcon, LockIcon, TrashIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { TI18nString } from "@formbricks/types/i18n";
 import type { TSurveyFormField } from "@formbricks/types/surveys/elements";
@@ -104,7 +104,10 @@ export const FormFieldRow = ({
         />
       </div>
 
-      <TooltipRenderer tooltipContent={t("workspace.surveys.edit.delete_field")}>
+      <TooltipRenderer
+        tooltipContent={
+          isDeletable ? t("workspace.surveys.edit.delete_field") : t("workspace.surveys.edit.min_form_fields")
+        }>
         <Button
           type="button"
           variant="secondary"
@@ -112,7 +115,7 @@ export const FormFieldRow = ({
           aria-label={t("workspace.surveys.edit.delete_field")}
           disabled={!isDeletable}
           onClick={onDelete}>
-          <TrashIcon />
+          {isDeletable ? <TrashIcon /> : <LockIcon />}
         </Button>
       </TooltipRenderer>
     </div>

@@ -5382,6 +5382,7 @@
         "logic_jump_destination_missing": "A(z) „{blockName}“ {ruleNumber}. szabályában szereplő ugrási cél már nem létezik. Kérem, válasszon érvényes célt.",
         "logo_this_survey_only": "Kizárólag ez a felmérés",
         "long_answer": "Hosszú válasz",
+        "long_answer_text_only": "Hosszú válasz kizárólag szöveges mezőkben adható meg.",
         "long_answer_toggle_description": "Lehetővé tétel a válaszadóknak, hogy hosszabb, többsoros válaszokat írjanak.",
         "lower_label": "Alsó felirat",
         "make_default": "Beállítás alapértelmezettként",
@@ -5394,6 +5395,7 @@
         "max_file_size": "Legnagyobb fájlméret",
         "max_file_size_limit_is_mb": "A maximális fájlméret {maxSize} MB.",
         "max_form_fields": "Egy kérdéshez legfeljebb {max} mező tartozhat.",
+        "min_form_fields": "Minden kérdésnek legalább egy mezőt kell tartalmaznia.",
         "missing_first": "Hiányzók először",
         "missing_label": {
           "choice_image_alt_text": "A(z) {n}. választási lehetőség képének alternatív szövege",

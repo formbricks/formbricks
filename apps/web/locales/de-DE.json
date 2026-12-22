@@ -5382,6 +5382,7 @@
         "logic_jump_destination_missing": "Das Sprungziel in Regel {ruleNumber} von „{blockName}“ existiert nicht mehr. Wähle ein gültiges Ziel aus.",
         "logo_this_survey_only": "Nur diese Umfrage",
         "long_answer": "Lange Antwort",
+        "long_answer_text_only": "Nur Textfelder können lange Antworten aufnehmen.",
         "long_answer_toggle_description": "Erlaube Befragten, längere, mehrzeilige Antworten zu schreiben.",
         "lower_label": "Untere Beschriftung",
         "make_default": "Als Standard festlegen",
@@ -5394,6 +5395,7 @@
         "max_file_size": "Maximale Dateigröße",
         "max_file_size_limit_is_mb": "Die maximale Dateigröße beträgt {maxSize} MB.",
         "max_form_fields": "Eine Frage kann bis zu {max} Felder enthalten.",
+        "min_form_fields": "Eine Frage braucht mindestens ein Feld.",
         "missing_first": "Fehlende zuerst",
         "missing_label": {
           "choice_image_alt_text": "Bild-Alternativtext von Auswahlmöglichkeit {n}",

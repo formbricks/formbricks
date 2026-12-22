@@ -171,7 +171,12 @@ function FormField({
                   {field.longAnswer ? (
                     <Textarea {...inputProps} rows={3} />
                   ) : (
-                    <Input {...inputProps} type={inputType} />
+                    // Without `step`, the browser refuses decimals with a message of its own.
+                    <Input
+                      {...inputProps}
+                      type={inputType}
+                      step={inputType === "number" ? "any" : undefined}
+                    />
                   )}
                 </div>
               </div>

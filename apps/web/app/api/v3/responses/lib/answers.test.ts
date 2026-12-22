@@ -306,6 +306,11 @@ describe("formFields names each field it carries", () => {
     });
   });
 
+  test("leaves out a field holding only spaces, as exports and the response card do", () => {
+    const stored = { q1: { org: "Acme", site: "  ", old: " " } };
+    expect(answer([form], stored)).toMatchObject({ fields: [{ fieldId: "org", valueText: "Acme" }] });
+  });
+
   test("uses the response's language for the labels", () => {
     const { answers } = serializeAnswers(
       planFor([form], "de"),

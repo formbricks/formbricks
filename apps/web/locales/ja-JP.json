@@ -5382,6 +5382,7 @@
         "logic_jump_destination_missing": "「{blockName}」のルール {ruleNumber} のジャンプ先が存在しなくなりました。有効な移動先を選択してください。",
         "logo_this_survey_only": "このアンケートのみ",
         "long_answer": "長文回答",
+        "long_answer_text_only": "長文での回答に対応できるのはテキストフィールドだけです。",
         "long_answer_toggle_description": "回答者が長文の複数行の回答を書けるようにします。",
         "lower_label": "下限のラベル",
         "make_default": "デフォルトにする",
@@ -5394,6 +5395,7 @@
         "max_file_size": "最大ファイルサイズ",
         "max_file_size_limit_is_mb": "ファイルサイズの上限は{maxSize} MBです。",
         "max_form_fields": "1つの質問に追加できるフィールドは最大{max}個です。",
+        "min_form_fields": "質問には少なくとも1つのフィールドが必要です。",
         "missing_first": "未翻訳を優先",
         "missing_label": {
           "choice_image_alt_text": "選択肢{n}の画像の代替テキスト",

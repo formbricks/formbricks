@@ -13,6 +13,13 @@ vi.mock("./i18n", () => ({
 }));
 
 describe("replaceRecallInfo", () => {
+  test("leaves a token whose id is no question, field or form field path as text", () => {
+    // The check for external links reads ids with the same pattern: an id only the survey resolved would
+    // let a fallback put a link into a survey that may not have one.
+    const token = "#recall:a.b.c/fallback:ref=https://example.com#";
+    expect(replaceRecallInfo(token, {}, {})).toBe(token);
+  });
+
   const responseData: TResponseData = {
     name: "John Doe",
     email: "john.doe@example.com",

@@ -90,6 +90,25 @@ describe("Form fields question", () => {
     expect(describedBy(screen.getByLabelText("Work email"))).toBe("Please enter a valid email address");
   });
 
+  test("takes a decimal number, and leaves out a field holding only spaces", async () => {
+    const user = userEvent.setup({ delay: null });
+    const onResponse = vi.fn();
+    renderSurvey(
+      buildSurvey({
+        elements: [form([field("size", "Size", { inputType: "number" }), field("note", "Note")])],
+      }),
+      { onResponse }
+    );
+
+    await user.type(await screen.findByLabelText("Size"), "1.5");
+    await user.type(screen.getByLabelText("Note"), "  ");
+    fireEvent.click(navButton("common.finish"));
+
+    await waitFor(() =>
+      expect(onResponse).toHaveBeenCalledWith(expect.objectContaining({ data: { org: { size: "1.5" } } }))
+    );
+  });
+
   test("a form without required fields can be left empty", async () => {
     const onFinished = vi.fn();
     renderSurvey(buildSurvey({ elements: [form([field("a", "First"), field("b", "Second")])] }), {

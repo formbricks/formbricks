@@ -5382,6 +5382,7 @@
         "logic_jump_destination_missing": "Jump destination in rule {ruleNumber} of “{blockName}” no longer exists. Choose a valid destination.",
         "logo_this_survey_only": "This survey only",
         "long_answer": "Long answer",
+        "long_answer_text_only": "Only text fields can take a long answer.",
         "long_answer_toggle_description": "Allow respondents to write longer, multi-line answers.",
         "lower_label": "Lower label",
         "make_default": "Make default",
@@ -5394,6 +5395,7 @@
         "max_file_size": "Max file size",
         "max_file_size_limit_is_mb": "Max file size limit is {maxSize} MB.",
         "max_form_fields": "A question can have up to {max} fields.",
+        "min_form_fields": "A question needs at least one field.",
         "missing_first": "Missing first",
         "missing_label": {
           "choice_image_alt_text": "Image alt text of choice {n}",

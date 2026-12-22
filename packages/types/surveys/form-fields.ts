@@ -44,6 +44,13 @@ export const parseFormFieldPath = (path: string): TFormFieldPath | null => {
   return FORM_FIELD_ID_PATTERN.test(fieldId) ? { elementId: path.slice(0, dot), fieldId } : null;
 };
 
+/**
+ * The id in a recall token respondents see, `#recall:<id>/fallback:<text>#`: an element or Embedded Data id,
+ * or one form field's path. The survey renderer and the check for external links both read it, so a token
+ * the renderer resolves is always one the check saw.
+ */
+export const SURVEY_RECALL_ID_SOURCE = String.raw`[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)?`;
+
 /** The text typed into one form field, `undefined` when it was left empty or the answer is not a form's. */
 export const getFormFieldAnswer = (answer: unknown, fieldId: string): string | undefined => {
   if (!isRecord(answer) || !Object.prototype.hasOwnProperty.call(answer, fieldId)) return undefined;

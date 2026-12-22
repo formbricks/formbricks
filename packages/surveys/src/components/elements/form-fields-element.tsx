@@ -42,7 +42,7 @@ export function FormFieldsElement({
 
   const handleChange = (answers: Record<string, string>) => {
     onChange({
-      [element.id]: Object.fromEntries(Object.entries(answers).filter(([, answer]) => answer !== "")),
+      [element.id]: Object.fromEntries(Object.entries(answers).filter(([, answer]) => answer.trim() !== "")),
     });
   };
 

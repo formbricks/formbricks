@@ -3,7 +3,7 @@
 import { DndContext } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { useAutoAnimate } from "@formkit/auto-animate/react";
-import { PlusIcon } from "lucide-react";
+import { LockIcon, PlusIcon } from "lucide-react";
 import type { JSX } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
@@ -164,7 +164,7 @@ export const FormFieldsElementForm = ({
               disabled={isFull}
               onClick={() => updateFields([...element.fields, createFormField(surveyLanguageCodes)])}>
               {t("workspace.surveys.edit.add_field")}
-              <PlusIcon />
+              {isFull ? <LockIcon /> : <PlusIcon />}
             </Button>
           </TooltipRenderer>
         </div>

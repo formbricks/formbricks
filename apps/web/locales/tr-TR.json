@@ -5382,6 +5382,7 @@
         "logic_jump_destination_missing": "\"{blockName}\" bloğunun {ruleNumber} numaralı kuralındaki atlama hedefi artık mevcut değil. Geçerli bir hedef seçin.",
         "logo_this_survey_only": "Yalnızca bu anket",
         "long_answer": "Uzun yanıt",
+        "long_answer_text_only": "Yalnızca metin alanlarına uzun yanıt girilebilir.",
         "long_answer_toggle_description": "Yanıtlayanların daha uzun, çok satırlı cevaplar yazmasına izin ver.",
         "lower_label": "Alt sınır etiketi",
         "make_default": "Varsayılan yap",
@@ -5394,6 +5395,7 @@
         "max_file_size": "Maksimum dosya boyutu",
         "max_file_size_limit_is_mb": "Maksimum dosya boyutu sınırı {maxSize} MB.",
         "max_form_fields": "Bir soruda en fazla {max} alan olabilir.",
+        "min_form_fields": "Bir soruda en az bir alan olmalı.",
         "missing_first": "İlk eksik",
         "missing_label": {
           "choice_image_alt_text": "{n}. seçeneğin görsel alt metni",

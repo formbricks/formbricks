@@ -25,6 +25,7 @@ import { AdvancedOptionToggle } from "@/modules/ui/components/advanced-option-to
 import { Button } from "@/modules/ui/components/button";
 import { Label } from "@/modules/ui/components/label";
 import { Switch } from "@/modules/ui/components/switch";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 
 type TFieldValidation = NonNullable<TSurveyFormField["validation"]>;
 
@@ -124,33 +125,37 @@ export const FormFieldsSettings = ({ element, onUpdateFields }: FormFieldsSettin
 
   return (
     <div className="flex flex-col gap-4">
-      <AdvancedOptionToggle
-        isChecked={textFields.some(({ field }) => field.longAnswer === true)}
-        onToggle={setLongAnswers}
-        htmlId={`longAnswer-${element.id}`}
-        title={t("workspace.surveys.edit.long_answer")}
-        description={t("workspace.surveys.edit.long_answer_toggle_description")}
-        disabled={textFields.length === 0}
-        customContainerClass="p-0"
-        childrenContainerClass="flex-col items-start gap-2 space-x-0 p-3">
-        {textFields.map(({ field, name }) => (
-          <div key={field.id} className="flex items-center gap-2">
-            <Switch
-              id={`longAnswer-${element.id}-${field.id}`}
-              checked={field.longAnswer === true}
-              onCheckedChange={(longAnswer) =>
-                onUpdateFields(updateFormField(element.fields, field.id, { longAnswer }))
-              }
-            />
-            <Label htmlFor={`longAnswer-${element.id}-${field.id}`}>{name}</Label>
-          </div>
-        ))}
-      </AdvancedOptionToggle>
+      <TooltipRenderer
+        shouldRender={textFields.length === 0}
+        tooltipContent={t("workspace.surveys.edit.long_answer_text_only")}>
+        <AdvancedOptionToggle
+          isChecked={textFields.some(({ field }) => field.longAnswer === true)}
+          onToggle={setLongAnswers}
+          htmlId={`longAnswer-${element.id}`}
+          title={t("workspace.surveys.edit.long_answer")}
+          description={t("workspace.surveys.edit.long_answer_toggle_description")}
+          disabled={textFields.length === 0}
+          customContainerClass="p-0"
+          childrenContainerClass="flex-col items-start gap-2 space-x-0 p-3">
+          {textFields.map(({ field, name }) => (
+            <div key={field.id} className="flex items-center gap-2">
+              <Switch
+                id={`longAnswer-${element.id}-${field.id}`}
+                checked={field.longAnswer === true}
+                onCheckedChange={(longAnswer) =>
+                  onUpdateFields(updateFormField(element.fields, field.id, { longAnswer }))
+                }
+              />
+              <Label htmlFor={`longAnswer-${element.id}-${field.id}`}>{name}</Label>
+            </div>
+          ))}
+        </AdvancedOptionToggle>
+      </TooltipRenderer>
 
       <AdvancedOptionToggle
         isChecked={hasRules}
         onToggle={toggleRules}
-        htmlId="validation-rules-toggle"
+        htmlId={`validation-rules-${element.id}`}
         title={t("workspace.surveys.edit.validation_rules")}
         description={t("workspace.surveys.edit.validation_rules_description")}
         customContainerClass="p-0 mt-4"

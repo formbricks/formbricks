@@ -5382,6 +5382,7 @@
         "logic_jump_destination_missing": "「{blockName}」規則 {ruleNumber} 中的跳轉目的地已不存在。請選擇有效的目的地。",
         "logo_this_survey_only": "僅限這份問卷",
         "long_answer": "長回答",
+        "long_answer_text_only": "只有文字欄位能接受長篇回答。",
         "long_answer_toggle_description": "允許受訪者撰寫較長的多行回答。",
         "lower_label": "下限標籤",
         "make_default": "設為預設",
@@ -5394,6 +5395,7 @@
         "max_file_size": "最大檔案大小",
         "max_file_size_limit_is_mb": "檔案大小上限為 {maxSize} MB。",
         "max_form_fields": "每道問題最多可有 {max} 個欄位。",
+        "min_form_fields": "每個問題至少需要一個欄位。",
         "missing_first": "缺少的優先",
         "missing_label": {
           "choice_image_alt_text": "選項 {n} 的圖片替代文字",

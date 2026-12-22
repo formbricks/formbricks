@@ -5,6 +5,7 @@ import { MAX_RESPONSE_TTC } from "@formbricks/types/responses";
 import type { TSurveyBlock } from "@formbricks/types/surveys/blocks";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import type { TSurveyElement } from "@formbricks/types/surveys/elements";
+import { getFormFieldAnswer } from "@formbricks/types/surveys/form-fields";
 import { LINK_SURVEY_SYSTEM_PARAM_KEYS } from "@formbricks/types/surveys/validation";
 import { TTC_TOTAL_KEY } from "@/lib/response/utils";
 import { localizeSurveyString } from "./label-resolution";
@@ -413,7 +414,7 @@ const serializeFormFields = (
       elementType: "formFields",
       fields: [
         ...element.fields
-          .filter(({ id }) => Object.hasOwn(raw, id) && raw[id] !== "")
+          .filter(({ id }) => getFormFieldAnswer(raw, id) !== undefined)
           .map(({ id, code, label }) => ({
             fieldId: id,
             fieldCode: code ?? null,
@@ -422,7 +423,7 @@ const serializeFormFields = (
             match: "exact" as const,
           })),
         ...Object.entries(raw)
-          .filter(([fieldId, value]) => !currentIds.has(fieldId) && value !== "")
+          .filter(([fieldId, value]) => !currentIds.has(fieldId) && value.trim() !== "")
           .map(([fieldId, valueText]) => ({
             fieldId,
             fieldCode: null,
