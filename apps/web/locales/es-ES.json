@@ -1165,7 +1165,7 @@
       "setup_token_description_configured": "Introduce el valor de SETUP_TOKEN de la configuración de esta instancia.",
       "setup_token_docs_link": "Encuéntralo en Kubernetes y otros entornos",
       "setup_token_invalid": "El token de configuración es incorrecto.",
-      "setup_token_not_kept": "El token de configuración es correcto, pero tu navegador no ha guardado la cookie correspondiente. Permite las cookies y abre Formbricks en {{url}}.",
+      "setup_token_not_kept": "El token de configuración es correcto, pero tu navegador no ha guardado la cookie correspondiente. Permite las cookies y abre Formbricks en {url}.",
       "setup_token_required": "Introduce el token de configuración para crear la cuenta de administrador. A partir de ese momento, tendrás 10 minutos para terminar.",
       "sso_sign_in_not_started_here": "Este inicio de sesión no se ha iniciado desde esta página. Vuelve a intentarlo.",
       "this_user_has_all_the_power": "Este usuario tiene todo el poder."

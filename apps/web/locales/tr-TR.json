@@ -1165,7 +1165,7 @@
       "setup_token_description_configured": "Bu örneğin yapılandırmasındaki SETUP_TOKEN değerini gir.",
       "setup_token_docs_link": "Kubernetes ve diğer kurulumlarda belirteci bul",
       "setup_token_invalid": "Kurulum belirteci hatalı.",
-      "setup_token_not_kept": "Kurulum belirteci doğru, ancak tarayıcın buna ait çerezi kaydetmedi. Çerezlere izin ver ve {{url}} adresinden Formbricks’i aç.",
+      "setup_token_not_kept": "Kurulum belirteci doğru, ancak tarayıcın bu belirtecin çerezini saklamadı. Çerezlere izin ver ve {url} adresinden Formbricks’i aç.",
       "setup_token_required": "Yönetici hesabını oluşturmak için kurulum belirtecini gir. Ardından işlemi tamamlamak için 10 dakikan olacak.",
       "sso_sign_in_not_started_here": "Bu oturum açma işlemi bu sayfadan başlatılmadı. Tekrar dene.",
       "this_user_has_all_the_power": "Bu kullanıcı tüm yetkilere sahiptir."

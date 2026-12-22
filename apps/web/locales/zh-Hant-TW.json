@@ -1165,7 +1165,7 @@
       "setup_token_description_configured": "輸入這個執行個體設定中的 SETUP_TOKEN 值。",
       "setup_token_docs_link": "瞭解如何在 Kubernetes 和其他部署環境中找到權杖",
       "setup_token_invalid": "設定權杖不正確。",
-      "setup_token_not_kept": "設定權杖正確，但你的瀏覽器未儲存對應的 Cookie。請允許使用 Cookie，並前往 {{url}} 開啟 Formbricks。",
+      "setup_token_not_kept": "設定權杖正確，但你的瀏覽器未保留對應的 Cookie。請允許使用 Cookie，並前往 {url} 開啟 Formbricks。",
       "setup_token_required": "請輸入設定權杖以建立管理員帳號。輸入後，你有 10 分鐘可以完成設定。",
       "sso_sign_in_not_started_here": "這次登入不是從此頁面發起的，請再試一次。",
       "this_user_has_all_the_power": "此使用者擁有所有權限。"

@@ -1165,7 +1165,7 @@
       "setup_token_description_configured": "请输入此实例配置中的 SETUP_TOKEN 值。",
       "setup_token_docs_link": "了解如何在 Kubernetes 和其他部署环境中查找设置令牌",
       "setup_token_invalid": "设置令牌不正确。",
-      "setup_token_not_kept": "设置令牌正确，但你的浏览器没有保存对应的 Cookie。请允许使用 Cookie，然后通过 {{url}} 打开 Formbricks。",
+      "setup_token_not_kept": "设置令牌正确，但你的浏览器没有保存对应的 Cookie。请允许使用 Cookie，然后通过 {url} 打开 Formbricks。",
       "setup_token_required": "请输入设置令牌以创建管理员账号。输入后，你有 10 分钟的时间完成操作。",
       "sso_sign_in_not_started_here": "本次登录不是从此页面发起的，请重试。",
       "this_user_has_all_the_power": "此 用户 拥有 所有 权力。"

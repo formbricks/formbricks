@@ -1165,7 +1165,7 @@
       "setup_token_description_configured": "Voer de waarde van SETUP_TOKEN uit de configuratie van deze instantie in.",
       "setup_token_docs_link": "Vind het token in Kubernetes en andere omgevingen",
       "setup_token_invalid": "Het installatietoken is onjuist.",
-      "setup_token_not_kept": "Het installatietoken klopt, maar je browser heeft de bijbehorende cookie niet opgeslagen. Sta cookies toe en open Formbricks op {{url}}.",
+      "setup_token_not_kept": "Het installatietoken is correct, maar je browser heeft de bijbehorende cookie niet bewaard. Sta cookies toe en open Formbricks op {url}.",
       "setup_token_required": "Voer het installatietoken in om het beheerdersaccount aan te maken. Je hebt daarna 10 minuten om de installatie af te ronden.",
       "sso_sign_in_not_started_here": "Deze aanmeldpoging is niet vanaf deze pagina gestart. Probeer het opnieuw.",
       "this_user_has_all_the_power": "Deze gebruiker heeft alle macht."
