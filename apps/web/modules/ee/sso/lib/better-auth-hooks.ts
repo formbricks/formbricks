@@ -455,7 +455,9 @@ export const spentInviteRedirectAfterHandler = (ctx: AuthHookContext): void => {
   const responseHeaders = (ctx.context as { responseHeaders?: { get(name: string): string | null } })
     .responseHeaders;
   const location = responseHeaders?.get("location");
-  if (!location || new URL(location, WEBAPP_URL).pathname !== "/invite") return;
+  // Built as the sign-up form builds it, so a WEBAPP_URL with a trailing slash or a path still matches.
+  const invitePagePath = new URL(`${WEBAPP_URL}/invite`).pathname;
+  if (!location || new URL(location, WEBAPP_URL).pathname !== invitePagePath) return;
 
-  throw ctx.redirect(new URL("/", WEBAPP_URL).toString());
+  throw ctx.redirect(new URL(WEBAPP_URL).toString());
 };

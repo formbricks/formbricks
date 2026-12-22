@@ -1,6 +1,6 @@
-import { callbackCtx, loggerError } from "./__mocks__/better-auth-hooks-setup";
+import { callbackCtx, constants, loggerError } from "./__mocks__/better-auth-hooks-setup";
 import { APIError, getOAuthState } from "better-auth/api";
-import { describe, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { SIGNUP_EMAIL_DOMAIN_BLOCKED_ERROR_CODE, TooManyRequestsError } from "@formbricks/types/errors";
 import { getIsSamlSsoEnabled, getIsSsoEnabled } from "@/modules/ee/license-check/lib/utils";
@@ -312,24 +312,32 @@ describe("blockedSignupDomainRedirectAfter", () => {
 
 // ENG-8359: the callback URL is the invite's page, and the sign-up already spent the invite.
 describe("spentInviteRedirectAfterHandler", () => {
+  /** Runs the handler after a sign-up; throws `redirect:<url>` when it rewrites the redirect. */
   const redirectAfterSignUp = (location: string | null, inviteSpent: boolean) => {
-    const redirect = vi.fn((url: string) => new Error(`redirect:${url}`));
-    const ctx = { context: { responseHeaders: new Headers(location ? { location } : {}) }, redirect };
+    const ctx = {
+      context: { responseHeaders: new Headers(location ? { location } : {}) },
+      redirect: (url: string) => new Error(`redirect:${url}`),
+    };
     runWithSsoRequestContext(() => {
       if (inviteSpent) markSsoInviteSpent();
-      try {
-        spentInviteRedirectAfterHandler(ctx as never);
-      } catch {
-        // The handler throws the redirect.
-      }
+      spentInviteRedirectAfterHandler(ctx as never);
     });
-    return redirect;
   };
 
-  test("sends a member whose sign-up spent the invite to the app", () => {
-    expect(redirectAfterSignUp("http://localhost:3000/invite?token=tok", true)).toHaveBeenCalledWith(
-      "http://localhost:3000/"
-    );
+  afterEach(() => {
+    constants.WEBAPP_URL = "http://localhost:3000";
+  });
+
+  // The sign-up form appends `/invite` to WEBAPP_URL as it is configured.
+  test.each([
+    ["http://localhost:3000", "http://localhost:3000/"],
+    ["https://app.example.com/", "https://app.example.com/"],
+    ["https://example.com/feedback", "https://example.com/feedback"],
+  ])("sends a member whose sign-up spent the invite to the app at %s", (webAppUrl, target) => {
+    constants.WEBAPP_URL = webAppUrl;
+    expect(() => {
+      redirectAfterSignUp(`${webAppUrl}/invite?token=tok`, true);
+    }).toThrow(new Error(`redirect:${target}`));
   });
 
   test.each([
@@ -337,6 +345,8 @@ describe("spentInviteRedirectAfterHandler", () => {
     ["the redirect is not the invite page", "http://localhost:3000/auth/login?error=x", true],
     ["there is no redirect", null, true],
   ] as const)("keeps the redirect when %s", (_label, location, inviteSpent) => {
-    expect(redirectAfterSignUp(location, inviteSpent)).not.toHaveBeenCalled();
+    expect(() => {
+      redirectAfterSignUp(location, inviteSpent);
+    }).not.toThrow();
   });
 });

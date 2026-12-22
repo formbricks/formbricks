@@ -414,7 +414,8 @@ interface TSsoAssignment {
 /**
  * Whether the invite is what admitted the sign-up. With `DEFAULT_ORGANIZATION_ID` or `SKIP_INVITE_FOR_SSO`
  * the operator admits everyone at the IdP, so an invite that became unusable since the gate only costs the
- * user what it would have added. Everywhere else it costs them the membership.
+ * user what it would have added. Everywhere else, losing the invite the gate returned costs them the
+ * membership.
  */
 const isInviteRequired = ({ useDefaultOrganization, assignToDefaultTeam }: TSsoAssignmentArgs): boolean =>
   !useDefaultOrganization && !assignToDefaultTeam;
@@ -441,7 +442,8 @@ const writeSsoMembership = async (
 
   if (args.invite) {
     // Only an earlier attempt whose commit went through while its answer was lost can have written this.
-    // Its invite is gone, so writing again would drop the role and teams the invite granted.
+    // That attempt settled the role and spent the invite if it still could, so writing again would only
+    // replace the invite's role with the default one.
     const written = await tx.membership.findUnique({
       where: { userId_organizationId: { userId, organizationId } },
       select: { userId: true },

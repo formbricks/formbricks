@@ -42,7 +42,12 @@ vi.mock("@/modules/auth/lib/credential-signup-backstop", () => ({
   enforceCredentialSignupBackstop: vi.fn(),
 }));
 
-vi.mock("@/lib/constants", () => ({ WEBAPP_URL: "http://localhost:3000" }));
+const constants = vi.hoisted(() => ({ WEBAPP_URL: "http://localhost:3000" }));
+vi.mock("@/lib/constants", () => ({
+  get WEBAPP_URL() {
+    return constants.WEBAPP_URL;
+  },
+}));
 vi.mock("@/lib/instance/service", () => ({
   markInstanceSetupCompleted: vi.fn(() => Promise.resolve(undefined)),
 }));
@@ -83,3 +88,5 @@ beforeEach(() => {
 });
 
 export { loggerError, loggerWarn, loggerWithContext };
+
+export { constants };
