@@ -124,6 +124,17 @@ export const typescriptOverrides: OxlintOverride[] = [
     rules: { "typescript/no-unsafe-return": "error" },
   },
   {
+    // Unit tests and mocks in lib/, lingodotdev/ and the web root (ENG-8001).
+    files: [
+      "./*.test.{ts,tsx}",
+      "./__tests__/**",
+      "./__mocks__/**",
+      ...TEST_FILES.map((glob) => `{lib,lingodotdev}/${glob}`),
+    ],
+    excludeFiles: ["**/*.integration.test.ts"],
+    rules: { "typescript/require-await": "error" },
+  },
+  {
     // Enforce require-await as each group of tests clears its backlog (ENG-7997).
     files: TEST_FILES.map(
       (glob) => `app/api/v3/{brand-kits,charts,contact-attribute-keys,contacts,creatives,dashboards}/${glob}`

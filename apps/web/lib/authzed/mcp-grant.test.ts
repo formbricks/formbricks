@@ -54,12 +54,14 @@ const grantRow = (
 
 /** SpiceDB holds `observed`; keyed by `<resourceType>` for the grant being read. */
 const observe = (observed: Record<string, ReadonlyArray<TAuthzedRelationship>>): void => {
-  vi.mocked(readAllRelationships).mockImplementation(async (_client, filter) => ({
-    relationships: (observed[filter.resourceType] ?? []).filter(
-      (candidate) => candidate.subject.objectId === filter.subject?.objectId
-    ),
-    snapshot: null,
-  }));
+  vi.mocked(readAllRelationships).mockImplementation((_client, filter) =>
+    Promise.resolve({
+      relationships: (observed[filter.resourceType] ?? []).filter(
+        (candidate) => candidate.subject.objectId === filter.subject?.objectId
+      ),
+      snapshot: null,
+    })
+  );
 };
 
 const writtenUpdates = (): TAuthzedRelationshipUpdate[] =>
@@ -99,8 +101,8 @@ describe("reconcileMcpGrantRelationships", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     // The reconciling pass's transaction runs on the same mock, so its reads are the ones asserted.
-    vi.mocked(prisma.$transaction).mockImplementation((async (callback: (tx: unknown) => unknown) =>
-      callback(prisma)) as never);
+    vi.mocked(prisma.$transaction).mockImplementation(((callback: (tx: unknown) => unknown) =>
+      Promise.try(() => callback(prisma))) as never);
     vi.mocked(prisma.$queryRaw).mockResolvedValue([] as never);
     vi.mocked(isAuthzedEnabled).mockReturnValue(true);
     vi.mocked(getAuthzedClient).mockReturnValue(
@@ -150,15 +152,17 @@ describe("reconcileMcpGrantRelationships", () => {
       vi.mocked(prisma.mcpGrant.findMany).mockResolvedValue([
         grantRow({ access: "workspaces", workspaces: ["ws-1"] }),
       ] as never);
-      clientMocks.writeRelationships.mockImplementation(async () => {
+      clientMocks.writeRelationships.mockImplementation(() => {
         vi.setSystemTime(1_000_000 + 25_000);
-        throw new AuthzedError({
-          attempts: 3,
-          code: AUTHZED_ERROR_CODES.TIMEOUT,
-          grpcStatus: 4,
-          operation: "write_relationships",
-          retryable: true,
-        });
+        return Promise.reject(
+          new AuthzedError({
+            attempts: 3,
+            code: AUTHZED_ERROR_CODES.TIMEOUT,
+            grpcStatus: 4,
+            operation: "write_relationships",
+            retryable: true,
+          })
+        );
       });
       let settled = false;
       const reconciling = reconcileMcpGrantRelationships({ grantIds: [GRANT_ID] }).finally(() => {
@@ -374,11 +378,13 @@ describe("deleteMcpGrantRelationshipsBeforeCommit", () => {
 
   test("queues the grant's repair before it deletes, so a process exit before the commit leaves one", async () => {
     const steps: string[] = [];
-    vi.mocked(queueAuthzedOutboxEvents).mockImplementation(async (targetType, ids) => {
+    vi.mocked(queueAuthzedOutboxEvents).mockImplementation((targetType, ids) => {
       steps.push(`queued ${targetType} ${ids.join(",")}`);
+      return Promise.resolve();
     });
-    clientMocks.writeRelationships.mockImplementation(async () => {
+    clientMocks.writeRelationships.mockImplementation(() => {
       steps.push("deleted");
+      return Promise.resolve();
     });
 
     await deleteMcpGrantRelationshipsBeforeCommit(workspaces("ws-1"), { access: "all" });

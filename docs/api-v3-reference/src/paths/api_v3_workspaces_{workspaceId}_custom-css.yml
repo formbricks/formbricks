@@ -88,7 +88,7 @@ patch:
     so writing it takes what managing a kit takes: **organization owners and managers** for signed-in
     users (session or OAuth), and **Access Control write** on the organization for API keys — a
     workspace grant, even `manage`, is refused with **403**.
-    On Formbricks Cloud, adding or editing needs the Scale plan (**403**
+    On Formbricks Cloud, adding or editing needs Formbricks Pro (**403**
     `custom_css_plan_required`); clearing never does. Successful changes refresh the cached
     configuration the SDKs receive (they pick it up on their next configuration fetch). Saves that
     add or edit CSS count against a custom CSS budget of 60 per minute per user or API key, shared
@@ -168,8 +168,13 @@ patch:
     "403":
       description: >-
         Forbidden — no access to the workspace (404 not used; avoids existence leak), a principal
-        that may not write workspace CSS (`code: forbidden`), or an addition or edit on an
-        organization without the Scale plan (`code: custom_css_plan_required`).
+        that may not write workspace CSS (`code: forbidden`), or an addition or edit on a
+        Cloud plan without custom CSS (`code: custom_css_plan_required`).
+      headers:
+        X-Request-Id:
+          $ref: ../components/headers/V3RequestId.yml
+        Cache-Control:
+          $ref: ../components/headers/V3PrivateNoStore.yml
       content:
         application/problem+json:
           schema:

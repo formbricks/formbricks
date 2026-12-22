@@ -7,7 +7,7 @@ const option: TFilterProperty = {
   id: "FeedbackRecords.valueId",
   label: "Value (Option)",
   valueType: "enum",
-  options: [{ value: "none", label: "(No value)" }],
+  options: [{ value: "none", label: "(no value)" }],
   labelledValues: true,
   loadOptions,
 };

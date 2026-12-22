@@ -23,10 +23,12 @@ export class BrandKitNameRequiredError extends Error {
   }
 }
 
-/** Every plan has one kit; another needs Scale on Cloud or an Enterprise licence self-hosted (ENG-7130). */
+/** Every plan has one kit; another needs the brand-kits feature (ENG-7130). */
 export class BrandKitsPlanRequiredError extends Error {
   constructor() {
-    super("More than one brand kit needs the Scale plan on Formbricks Cloud or an Enterprise licence");
+    super(
+      "Every plan has one brand kit. More brand kits need Formbricks Pro on Cloud or a Formbricks license when self-hosting."
+    );
     this.name = "BrandKitsPlanRequiredError";
   }
 }

@@ -20,9 +20,11 @@ import { writeDataToSlack } from "@/lib/slack/service";
 import { getElementsFromBlocks } from "@/lib/survey/utils";
 import { buildServerEmbeddedValues } from "@/lib/surveyLogic/utils";
 import { getFormattedDateTimeString } from "@/lib/utils/datetime";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { parseRecallInfo } from "@/lib/utils/recall";
 import { truncateText } from "@/lib/utils/strings";
 import { resolveStorageUrlAuto } from "@/modules/storage/utils";
+import { type TPipelineSink, measurePipelineSink } from "./sink-metrics";
 
 type TIntegrationPipelineData = {
   // Widened from five keys to cover `TEmbeddedValueResponse` (ENG-2538): the Slack path resolves
@@ -168,59 +170,94 @@ const processDataForIntegration = (
   };
 };
 
+type TIntegrationWriter = {
+  sink: TPipelineSink;
+  errorMessage: string;
+  write: (
+    integration: TIntegration,
+    data: TIntegrationPipelineData,
+    survey: TPipelineIntegrationSurvey,
+    displayTimeZone: string
+  ) => Promise<Result<void>>;
+};
+
+/**
+ * Writes each of this survey's mappings in turn. A destination that rejects the write fails the
+ * integration, but the remaining destinations are still attempted.
+ */
+const writeEachMapping = async <T>(
+  mappings: T[],
+  write: (mapping: T) => Promise<void>
+): Promise<Result<void>> => {
+  let firstError: Error | undefined;
+  for (const mapping of mappings) {
+    try {
+      await write(mapping);
+    } catch (err) {
+      firstError ??= err instanceof Error ? err : new Error(String(err));
+    }
+  }
+  return firstError ? { ok: false, error: firstError } : { ok: true, data: undefined };
+};
+
+/** Every integration the pipeline writes to; n8n has no pipeline write. */
+const INTEGRATION_WRITERS: Partial<Record<TIntegrationType, TIntegrationWriter>> = {
+  googleSheets: {
+    sink: "google_sheets",
+    errorMessage: "Error in google sheets integration",
+    write: (integration, data, survey, displayTimeZone) =>
+      handleGoogleSheetsIntegration(integration as TIntegrationGoogleSheets, data, survey, displayTimeZone),
+  },
+  slack: {
+    sink: "slack",
+    errorMessage: "Error in slack integration",
+    write: (integration, data, survey, displayTimeZone) =>
+      handleSlackIntegration(integration as TIntegrationSlack, data, survey, displayTimeZone),
+  },
+  airtable: {
+    sink: "airtable",
+    errorMessage: "Error in airtable integration",
+    write: (integration, data, survey, displayTimeZone) =>
+      handleAirtableIntegration(integration as TIntegrationAirtable, data, survey, displayTimeZone),
+  },
+  notion: {
+    sink: "notion",
+    errorMessage: "Error in notion integration",
+    write: (integration, data, survey) =>
+      handleNotionIntegration(integration as TIntegrationNotion, data, survey),
+  },
+};
+
+/**
+ * Writes the response to every configured integration at once (ENG-3765). Each one is a separate
+ * provider with its own deadline, so a slow Airtable no longer holds Slack, Sheets and Notion behind it.
+ * A failure, returned or thrown, is logged and stops only its own integration; this never rejects.
+ */
 export const handleIntegrations = async (
   integrations: TIntegration[],
   data: TIntegrationPipelineData,
   survey: TPipelineIntegrationSurvey,
   displayTimeZone: string = "UTC"
 ) => {
-  for (const integration of integrations) {
-    switch (integration.type) {
-      case "googleSheets": {
-        const googleResult = await handleGoogleSheetsIntegration(
-          integration as TIntegrationGoogleSheets,
-          data,
-          survey,
-          displayTimeZone
+  await Promise.all(
+    integrations.map(async (integration) => {
+      const writer = INTEGRATION_WRITERS[integration.type];
+      // An integration set up only for other surveys writes nothing, so it is not a delivery.
+      if (!writer || !integration.config.data.some((element) => element.surveyId === data.surveyId)) return;
+      try {
+        const result = await measurePipelineSink(
+          writer.sink,
+          () => writer.write(integration, data, survey, displayTimeZone),
+          (written) => (written.ok ? "success" : "failure")
         );
-        if (!googleResult.ok) {
-          logger.error(googleResult.error, "Error in google sheets integration");
+        if (!result.ok) {
+          logger.error({ err: loggableError(result.error) }, writer.errorMessage);
         }
-        break;
+      } catch (error) {
+        logger.error({ err: loggableError(error) }, writer.errorMessage);
       }
-      case "slack": {
-        const slackResult = await handleSlackIntegration(
-          integration as TIntegrationSlack,
-          data,
-          survey,
-          displayTimeZone
-        );
-        if (!slackResult.ok) {
-          logger.error(slackResult.error, "Error in slack integration");
-        }
-        break;
-      }
-      case "airtable": {
-        const airtableResult = await handleAirtableIntegration(
-          integration as TIntegrationAirtable,
-          data,
-          survey,
-          displayTimeZone
-        );
-        if (!airtableResult.ok) {
-          logger.error(airtableResult.error, "Error in airtable integration");
-        }
-        break;
-      }
-      case "notion": {
-        const notionResult = await handleNotionIntegration(integration as TIntegrationNotion, data, survey);
-        if (!notionResult.ok) {
-          logger.error(notionResult.error, "Error in notion integration");
-        }
-        break;
-      }
-    }
-  }
+    })
+  );
 };
 
 const handleAirtableIntegration = async (
@@ -228,125 +265,83 @@ const handleAirtableIntegration = async (
   data: TIntegrationPipelineData,
   survey: TPipelineIntegrationSurvey,
   displayTimeZone: string
-): Promise<Result<void>> => {
-  try {
-    if (integration.config.data.length > 0) {
-      for (const element of integration.config.data) {
-        if (element.surveyId === data.surveyId) {
-          const values = processDataForIntegration(
-            "airtable",
-            data,
-            survey,
-            toIntegrationFieldSelection(element),
-            displayTimeZone
-          );
-          await airtableWriteData(
-            integration.config.key,
-            element,
-            values.responses,
-            values.elements,
-            values.legacyElements
-          );
-        }
-      }
+): Promise<Result<void>> =>
+  writeEachMapping(
+    integration.config.data.filter((element) => element.surveyId === data.surveyId),
+    async (element) => {
+      const values = processDataForIntegration(
+        "airtable",
+        data,
+        survey,
+        toIntegrationFieldSelection(element),
+        displayTimeZone
+      );
+      await airtableWriteData(
+        integration.config.key,
+        element,
+        values.responses,
+        values.elements,
+        values.legacyElements
+      );
     }
-
-    return {
-      ok: true,
-      data: undefined,
-    };
-  } catch (err) {
-    return {
-      ok: false,
-      error: err instanceof Error ? err : new Error(String(err)),
-    };
-  }
-};
+  );
 
 const handleGoogleSheetsIntegration = async (
   integration: TIntegrationGoogleSheets,
   data: TIntegrationPipelineData,
   survey: TPipelineIntegrationSurvey,
   displayTimeZone: string
-): Promise<Result<void>> => {
-  try {
-    if (integration.config.data.length > 0) {
-      for (const element of integration.config.data) {
-        if (element.surveyId === data.surveyId) {
-          const values = processDataForIntegration(
-            "googleSheets",
-            data,
-            survey,
-            toIntegrationFieldSelection(element),
-            displayTimeZone
-          );
-          const integrationData = structuredClone(integration);
-          integrationData.config.data.forEach((configItem) => {
-            configItem.createdAt = new Date(configItem.createdAt);
-          });
+): Promise<Result<void>> =>
+  writeEachMapping(
+    integration.config.data.filter((element) => element.surveyId === data.surveyId),
+    async (element) => {
+      const values = processDataForIntegration(
+        "googleSheets",
+        data,
+        survey,
+        toIntegrationFieldSelection(element),
+        displayTimeZone
+      );
+      const integrationData = structuredClone(integration);
+      integrationData.config.data.forEach((configItem) => {
+        configItem.createdAt = new Date(configItem.createdAt);
+      });
 
-          await writeData(
-            integrationData,
-            element.spreadsheetId,
-            values.responses,
-            values.elements,
-            values.legacyElements
-          );
-        }
-      }
+      await writeData(
+        integrationData,
+        element.spreadsheetId,
+        values.responses,
+        values.elements,
+        values.legacyElements
+      );
     }
-
-    return {
-      ok: true,
-      data: undefined,
-    };
-  } catch (err) {
-    return {
-      ok: false,
-      error: err instanceof Error ? err : new Error(String(err)),
-    };
-  }
-};
+  );
 
 const handleSlackIntegration = async (
   integration: TIntegrationSlack,
   data: TIntegrationPipelineData,
   survey: TPipelineIntegrationSurvey,
   displayTimeZone: string
-): Promise<Result<void>> => {
-  try {
-    if (integration.config.data.length > 0) {
-      for (const element of integration.config.data) {
-        if (element.surveyId === data.surveyId) {
-          const values = processDataForIntegration(
-            "slack",
-            data,
-            survey,
-            toIntegrationFieldSelection(element),
-            displayTimeZone
-          );
-          await writeDataToSlack(
-            integration.config.key,
-            element.channelId,
-            values.responses,
-            values.elements,
-            survey?.name
-          );
-        }
-      }
+): Promise<Result<void>> =>
+  writeEachMapping(
+    integration.config.data.filter((element) => element.surveyId === data.surveyId),
+    async (element) => {
+      const values = processDataForIntegration(
+        "slack",
+        data,
+        survey,
+        toIntegrationFieldSelection(element),
+        displayTimeZone
+      );
+      await writeDataToSlack(
+        integration.config.key,
+        element.channelId,
+        values.responses,
+        values.elements,
+        survey?.name
+      );
     }
-
-    return {
-      ok: true,
-      data: undefined,
-    };
-  } catch (err) {
-    return {
-      ok: false,
-      error: err instanceof Error ? err : new Error(String(err)),
-    };
-  }
-};
+  );
 
 // Helper to process a single element's response for integrations
 const processElementResponse = (
@@ -472,28 +467,14 @@ const handleNotionIntegration = async (
   integration: TIntegrationNotion,
   data: TIntegrationPipelineData,
   surveyData: TPipelineIntegrationSurvey
-): Promise<Result<void>> => {
-  try {
-    if (integration.config.data.length > 0) {
-      for (const element of integration.config.data) {
-        if (element.surveyId === data.surveyId) {
-          const properties = buildNotionPayloadProperties(element.mapping, data, surveyData);
-          await writeNotionData(element.databaseId, properties, integration.config);
-        }
-      }
+): Promise<Result<void>> =>
+  writeEachMapping(
+    integration.config.data.filter((element) => element.surveyId === data.surveyId),
+    async (element) => {
+      const properties = buildNotionPayloadProperties(element.mapping, data, surveyData);
+      await writeNotionData(element.databaseId, properties, integration.config);
     }
-
-    return {
-      ok: true,
-      data: undefined,
-    };
-  } catch (err) {
-    return {
-      ok: false,
-      error: err instanceof Error ? err : new Error(String(err)),
-    };
-  }
-};
+  );
 
 const buildNotionPayloadProperties = (
   mapping: TIntegrationNotionConfigData["mapping"],

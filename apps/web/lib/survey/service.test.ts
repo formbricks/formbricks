@@ -106,14 +106,14 @@ vi.mock("@/lib/membership/service", () => ({
 const mockDirectoryId = "cldirectory0000000000001";
 vi.mock("@/modules/ee/contacts/lib/contact-directory", () => ({
   CONTACT_DIRECTORY_MISSING_MESSAGE: "A contact directory needs to be set up for this workspace.",
-  getWorkspaceContactDirectoryId: vi.fn(async () => mockDirectoryId),
+  getWorkspaceContactDirectoryId: vi.fn(() => Promise.resolve(mockDirectoryId)),
   // Read by the recursion check's batched segment lookup (`getSegmentsByIds`).
-  getWorkspaceContactDirectory: vi.fn(async () => ({ id: mockDirectoryId, matchingKey: "email" })),
+  getWorkspaceContactDirectory: vi.fn(() => Promise.resolve({ id: mockDirectoryId, matchingKey: "email" })),
 }));
 
 // ENG-7746: the keys a save's filters name, held in its transaction; every key exists unless a test says so.
 vi.mock("@/modules/ee/contacts/segments/lib/attribute-key-use", () => ({
-  holdSegmentFilterAttributeKeys: vi.fn(async () => undefined),
+  holdSegmentFilterAttributeKeys: vi.fn(() => Promise.resolve()),
 }));
 
 vi.mock("@/modules/ee/contacts/segments/lib/segment-target-lock", () => ({
@@ -3345,7 +3345,7 @@ describe("Tests for createSurvey", () => {
         ).rejects.toThrow(new InvalidInputError(CONTACT_DIRECTORY_MISSING_MESSAGE));
         expect(prisma.survey.create).not.toHaveBeenCalled();
       } finally {
-        vi.mocked(getWorkspaceContactDirectoryId).mockImplementation(async () => mockDirectoryId);
+        vi.mocked(getWorkspaceContactDirectoryId).mockResolvedValue(mockDirectoryId);
       }
     });
 
@@ -4014,12 +4014,13 @@ describe("Tests for loadNewSegmentInSurvey", () => {
       prisma.survey.findUnique.mockResolvedValueOnce({ ...mockSurveyOutput });
       vi.mocked(prisma.segment.findFirst, { partial: true }).mockResolvedValueOnce({ isPrivate: false });
       const order: string[] = [];
-      vi.mocked(lockSavedSegmentTarget).mockImplementationOnce(async () => {
+      vi.mocked(lockSavedSegmentTarget).mockImplementationOnce(() => {
         order.push("lock");
+        return Promise.resolve();
       });
-      prisma.survey.update.mockImplementationOnce((async () => {
+      prisma.survey.update.mockImplementationOnce((() => {
         order.push("update");
-        return { ...mockSurveyOutput, segmentId: mockNewSegmentId };
+        return Promise.resolve({ ...mockSurveyOutput, segmentId: mockNewSegmentId });
       }) as never);
 
       // A client of its own, so the lock is seen to take the transaction's, not the global one.
@@ -4380,19 +4381,21 @@ describe("updateSurveyDraftAction", () => {
       const touch = () => {
         storedUpdatedAt = new Date(storedUpdatedAt.getTime() + 1);
       };
-      prisma.survey.updateMany.mockImplementation((async () => {
+      prisma.survey.updateMany.mockImplementation((() => {
         touch();
-        return { count: 1 };
+        return Promise.resolve({ count: 1 });
       }) as never);
-      prisma.survey.update.mockImplementation((async ({ where }: { where: { updatedAt?: Date } }) => {
+      prisma.survey.update.mockImplementation((({ where }: { where: { updatedAt?: Date } }) => {
         if (where.updatedAt && where.updatedAt.getTime() !== storedUpdatedAt.getTime()) {
-          throw new Prisma.PrismaClientKnownRequestError("Record to update not found.", {
-            code: PrismaErrorType.RecordNotFound,
-            clientVersion: "0.0.1",
-          });
+          return Promise.reject(
+            new Prisma.PrismaClientKnownRequestError("Record to update not found.", {
+              code: PrismaErrorType.RecordNotFound,
+              clientVersion: "0.0.1",
+            })
+          );
         }
         touch();
-        return mockSurveyOutput;
+        return Promise.resolve(mockSurveyOutput);
       }) as never);
 
       await expect(updateSurvey({ ...updateSurveyInput, type: "link" })).resolves.toBeDefined();
@@ -4940,7 +4943,7 @@ describe("app survey targeting in a workspace with no contact directory", () => 
   });
 
   afterEach(() => {
-    vi.mocked(getWorkspaceContactDirectoryId).mockImplementation(async () => mockDirectoryId);
+    vi.mocked(getWorkspaceContactDirectoryId).mockResolvedValue(mockDirectoryId);
   });
 
   const saveDraft = (filters: TBaseFilters) =>
@@ -5046,7 +5049,7 @@ describe("an app survey stored on another contact directory's segment (decisions
   });
 
   afterEach(() => {
-    vi.mocked(getWorkspaceContactDirectoryId).mockImplementation(async () => mockDirectoryId);
+    vi.mocked(getWorkspaceContactDirectoryId).mockResolvedValue(mockDirectoryId);
   });
 
   test("saves a status change and an edit after the workspace joined another directory", async () => {

@@ -24,8 +24,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.tryLock.mockResolvedValue({ ok: true, data: true });
   mocks.redisEval.mockResolvedValue(1);
-  mocks.runRedisOperation.mockImplementation(async (operation: (redis: unknown) => unknown) =>
-    operation({ eval: mocks.redisEval })
+  mocks.runRedisOperation.mockImplementation((operation: (redis: unknown) => unknown) =>
+    Promise.try(() => operation({ eval: mocks.redisEval }))
   );
 });
 
@@ -93,7 +93,7 @@ describe("acquireLock", () => {
   test("takes the lock its holder gives back just before the wait ends", async () => {
     vi.useFakeTimers();
     // The holder lets go at 990 ms of the 1,000 ms wait.
-    mocks.tryLock.mockImplementation(async () => ({ ok: true, data: performance.now() >= 990 }));
+    mocks.tryLock.mockImplementation(() => Promise.resolve({ ok: true, data: performance.now() >= 990 }));
 
     const pending = acquireLock(KEY, { ...REFUSE, ttlMs: 60_000, waitMs: 1_000 }, LABEL);
     await vi.advanceTimersByTimeAsync(1_000);
@@ -111,7 +111,7 @@ describe("acquireLock", () => {
       let now = 0;
       const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
       vi.useFakeTimers({ toFake: ["setTimeout"] });
-      mocks.tryLock.mockImplementation(async () => ({ ok: true, data: freeAtWake && now >= 1_100 }));
+      mocks.tryLock.mockImplementation(() => Promise.resolve({ ok: true, data: freeAtWake && now >= 1_100 }));
       try {
         const pending = acquireLock(KEY, { ...REFUSE, ttlMs: 60_000, waitMs: 1_000 }, LABEL);
         await vi.advanceTimersByTimeAsync(0);
