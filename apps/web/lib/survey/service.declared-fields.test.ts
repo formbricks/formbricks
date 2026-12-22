@@ -1,5 +1,6 @@
 import "./__mocks__/service-setup";
 import { prisma } from "@/lib/__mocks__/database";
+import { mockedPrisma } from "@/lib/__mocks__/mocked-prisma";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { ActionClass } from "@formbricks/database/prisma";
 import { TActionClass } from "@formbricks/types/action-classes";
@@ -86,7 +87,9 @@ describe("Tests for updateSurvey", () => {
     });
 
     test("keeps an unchanged stored URL on an unrelated save", async () => {
-      prisma.survey.findUnique.mockResolvedValueOnce(withCta(mockSurveyOutput, "mailto:support") as never);
+      mockedPrisma(prisma).survey.findUnique.mockResolvedValueOnce(
+        withCta(mockSurveyOutput, "mailto:support")
+      );
       prisma.survey.update.mockResolvedValueOnce(mockSurveyOutput);
 
       await updateSurvey({ ...withCta(updateSurveyInput, "mailto:support"), name: "Renamed" });
@@ -95,7 +98,9 @@ describe("Tests for updateSurvey", () => {
     });
 
     test("refuses a changed URL", async () => {
-      prisma.survey.findUnique.mockResolvedValueOnce(withCta(mockSurveyOutput, "mailto:support") as never);
+      mockedPrisma(prisma).survey.findUnique.mockResolvedValueOnce(
+        withCta(mockSurveyOutput, "mailto:support")
+      );
 
       await expect(updateSurvey(withCta(updateSurveyInput, "mailto:help"))).rejects.toThrow(
         expect.objectContaining({ name: "ValidationError", message: expect.stringContaining("buttonUrl") })
@@ -104,8 +109,8 @@ describe("Tests for updateSurvey", () => {
     });
 
     test("refuses publishing a draft that holds one", async () => {
-      prisma.survey.findUnique.mockResolvedValueOnce(
-        withCta(mockSurveyOutput, "mailto:support", "draft") as never
+      mockedPrisma(prisma).survey.findUnique.mockResolvedValueOnce(
+        withCta(mockSurveyOutput, "mailto:support", "draft")
       );
 
       await expect(updateSurvey(withCta(updateSurveyInput, "mailto:support"))).rejects.toThrow(
@@ -151,15 +156,11 @@ describe("Tests for updateSurvey", () => {
       // unaffected by the status.
       const grandfathered = {
         ...mockSurveyOutput,
-        status: "draft",
+        status: "draft" as const,
         hiddenFields: { enabled: true, fieldIds: ["country"] },
       };
-      prisma.survey.findUnique.mockResolvedValueOnce(
-        withRowsForColumns(grandfathered) as Awaited<ReturnType<typeof prisma.survey.findUnique>>
-      );
-      prisma.survey.update.mockResolvedValueOnce(
-        grandfathered as Awaited<ReturnType<typeof prisma.survey.update>>
-      );
+      mockedPrisma(prisma).survey.findUnique.mockResolvedValueOnce(withRowsForColumns(grandfathered));
+      mockedPrisma(prisma).survey.update.mockResolvedValueOnce(grandfathered);
 
       await expect(
         updateSurveyInternal(
@@ -192,13 +193,9 @@ describe("Tests for updateSurvey", () => {
 
     test("GRANDFATHER: a survey that already declares `country` as a VARIABLE keeps it", async () => {
       const variable = { id: "wcfy2mkgc1ky2rzq7pcpjrxk", name: "country", type: "text" as const, value: "" };
-      const grandfathered = { ...mockSurveyOutput, status: "draft", variables: [variable] };
-      prisma.survey.findUnique.mockResolvedValueOnce(
-        withRowsForColumns(grandfathered) as Awaited<ReturnType<typeof prisma.survey.findUnique>>
-      );
-      prisma.survey.update.mockResolvedValueOnce(
-        grandfathered as Awaited<ReturnType<typeof prisma.survey.update>>
-      );
+      const grandfathered = { ...mockSurveyOutput, status: "draft" as const, variables: [variable] };
+      mockedPrisma(prisma).survey.findUnique.mockResolvedValueOnce(withRowsForColumns(grandfathered));
+      mockedPrisma(prisma).survey.update.mockResolvedValueOnce(grandfathered);
 
       await expect(
         updateSurveyInternal({ ...updateSurveyInput, status: "draft", variables: [variable] }, true)
@@ -206,11 +203,9 @@ describe("Tests for updateSurvey", () => {
     });
 
     test("accepts adding an ordinary new hidden field name", async () => {
-      const draft = { ...mockSurveyOutput, status: "draft" };
-      prisma.survey.findUnique.mockResolvedValueOnce(
-        draft as Awaited<ReturnType<typeof prisma.survey.findUnique>>
-      );
-      prisma.survey.update.mockResolvedValueOnce(draft as Awaited<ReturnType<typeof prisma.survey.update>>);
+      const draft = { ...mockSurveyOutput, status: "draft" as const };
+      mockedPrisma(prisma).survey.findUnique.mockResolvedValueOnce(draft);
+      mockedPrisma(prisma).survey.update.mockResolvedValueOnce(draft);
 
       await expect(
         updateSurveyInternal(

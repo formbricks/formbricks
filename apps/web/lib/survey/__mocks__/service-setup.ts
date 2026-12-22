@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/__mocks__/database";
+import { mockedPrisma } from "@/lib/__mocks__/mocked-prisma";
 import { beforeEach, vi } from "vitest";
 import { TActionClass } from "@formbricks/types/action-classes";
 import { TSurveyCreateInput, TSurveyQuestionTypeEnum } from "@formbricks/types/surveys/types";
@@ -87,16 +88,15 @@ export const OWN_PRIVATE_SEGMENT = {
 /** The stored draft survey, as `getSurvey` reads it, on its own private segment (or `overrides` of it). */
 export const draftSurveyWithOwnPrivateSegment = (
   overrides: Partial<{ isPrivate: boolean; surveys: { id: string }[] }> = {}
-) =>
-  ({
-    ...mockSurveyOutput,
-    status: "draft",
-    segment: {
-      ...OWN_PRIVATE_SEGMENT,
-      surveys: OWN_PRIVATE_SEGMENT.surveys.map((id) => ({ id })),
-      ...overrides,
-    },
-  }) as never;
+) => ({
+  ...mockSurveyOutput,
+  status: "draft" as const,
+  segment: {
+    ...OWN_PRIVATE_SEGMENT,
+    surveys: OWN_PRIVATE_SEGMENT.surveys.map((id) => ({ id })),
+    ...overrides,
+  },
+});
 
 beforeEach(() => {
   vi.mocked(getMembershipByUserIdOrganizationId).mockResolvedValue({ role: "owner" } as never);
@@ -115,18 +115,19 @@ beforeEach(() => {
   // links so that reconcile is a no-op; the behaviour itself is covered by its own unit and
   // integration tests.
   vi.mocked(prisma.surveyEmbeddedData.findMany).mockResolvedValue([]);
-  vi.mocked(prisma.embeddedData.create).mockResolvedValue({ id: "ed_1" } as never);
-  vi.mocked(prisma.surveyEmbeddedData.create).mockResolvedValue({} as never);
+  mockedPrisma(prisma).embeddedData.create.mockResolvedValue({ id: "ed_1" });
+  mockedPrisma(prisma).surveyEmbeddedData.create.mockResolvedValue({});
   // `updateSurveyInternal` re-reads the survey after its Embedded Data reconcile (ENG-3228), so that
   // read has to be answered too. Echo the last thing `survey.update` actually resolved to, which is
   // each test's own fixture for what got persisted.
-  vi.mocked(prisma.survey.findUniqueOrThrow).mockImplementation((async () => {
-    for (const result of [...vi.mocked(prisma.survey.update).mock.results].reverse()) {
-      const value: unknown = result.value instanceof Promise ? await result.value : result.value;
-      if (value) return value;
+  mockedPrisma(prisma).survey.findUniqueOrThrow.mockImplementation(async () => {
+    const updates = mockedPrisma(prisma).survey.update.mock.results;
+    for (const update of updates.toReversed()) {
+      const updated = update.type === "return" ? await update.value : undefined;
+      if (updated) return updated;
     }
-    return undefined;
-  }) as never);
+    throw new Error("No survey.update call resolved to a survey");
+  });
 });
 export const mockWorkspaceId = "clxxxxxxxxxxxxxxxxxxxxxxxxx";
 export const mockUserId = "user123";
@@ -233,9 +234,9 @@ export const resetServiceMocks = () => {
   // `createSurvey` re-reads the survey after reconciling its Embedded Data rows (ENG-2412), so the
   // mock has to answer that read too. Echoing whatever the test made `survey.create` resolve to
   // keeps each test's own fixture the single source of truth for the created shape.
-  prisma.survey.findUniqueOrThrow.mockImplementation((async () => {
-    const created: unknown = prisma.survey.create.mock.results.at(-1)?.value;
-    const value: unknown = created instanceof Promise ? await created : created;
-    return value;
-  }) as never);
+  mockedPrisma(prisma).survey.findUniqueOrThrow.mockImplementation(async () => {
+    const created = mockedPrisma(prisma).survey.create.mock.results.at(-1);
+    if (created?.type !== "return") throw new Error("survey.create did not resolve");
+    return await created.value;
+  });
 };

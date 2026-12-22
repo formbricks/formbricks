@@ -140,7 +140,7 @@ describe("openStandardExport", () => {
       contactAttributes: i === count - 1 ? { plan: "pro" } : {},
     }));
     vi.mocked(prisma.response.count).mockResolvedValue(count);
-    stubFindMany(createInMemoryResponseFindMany(all) as never);
+    stubFindMany(createInMemoryResponseFindMany(all));
     return all;
   };
 
@@ -190,7 +190,7 @@ describe("openStandardExport", () => {
 
   test("an export with no responses has its header row and no rows", async () => {
     vi.mocked(prisma.response.count).mockResolvedValue(0);
-    stubFindMany(() => []);
+    stubFindMany(() => Promise.resolve([]));
 
     const exported = await openStandardExport({ surveyId: "survey-123" });
 

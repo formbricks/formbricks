@@ -9,6 +9,7 @@ import {
 } from "./__mocks__/data.mock";
 import { expectedResponseWithoutPerson } from "./__mocks__/response-setup";
 import { prisma } from "@/lib/__mocks__/database";
+import { mockedPrisma } from "@/lib/__mocks__/mocked-prisma";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { Prisma } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
@@ -139,9 +140,7 @@ describe("Tests for deleteResponse service", () => {
         findUnique: vi.fn().mockResolvedValue(null),
       },
     };
-    (prisma.$transaction as unknown as ReturnType<typeof vi.fn>) = vi.fn(
-      async (cb: (tx: MockTx) => Promise<unknown>) => cb(mockTx)
-    );
+    mockedPrisma(prisma).$transaction.mockImplementation(async (cb) => cb(mockTx));
   });
 
   describe("Happy Path", () => {

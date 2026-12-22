@@ -1,4 +1,5 @@
 import { TEST_AUTH_SECRET, expectMissingSecretsError, mockUser } from "./__mocks__/jwt-setup";
+import { mockedPrisma } from "@/lib/__mocks__/mocked-prisma";
 import jwt from "jsonwebtoken";
 import { type MockInstance, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
@@ -286,10 +287,10 @@ describe("JWT Functions - Comprehensive Security Tests", () => {
 
         // Prisma bumps the credential row's updatedAt on the password write. Note this holds even if the
         // reset set the *same* password, which binding to the hash itself would have missed.
-        vi.mocked(prisma.user.findUnique).mockResolvedValue({
+        mockedPrisma(prisma).user.findUnique.mockResolvedValue({
           ...mockUser,
           accounts: [{ updatedAt: CREDENTIAL_UPDATED_AT_AFTER_RESET }],
-        } as unknown as Awaited<ReturnType<typeof prisma.user.findUnique>>);
+        });
 
         await expect(verifyEmailChangeToken(token)).rejects.toThrow("Email change token is no longer valid");
         await expect(verifyEmailChangeToken(token)).rejects.toBeInstanceOf(InvalidEmailChangeTokenError);
@@ -316,10 +317,10 @@ describe("JWT Functions - Comprehensive Security Tests", () => {
       test("should reject a token once the credential account is gone", async () => {
         const token = await createEmailChangeToken(mockUser.id, "new@example.com");
 
-        vi.mocked(prisma.user.findUnique).mockResolvedValue({
+        mockedPrisma(prisma).user.findUnique.mockResolvedValue({
           ...mockUser,
           accounts: [],
-        } as unknown as Awaited<ReturnType<typeof prisma.user.findUnique>>);
+        });
 
         await expect(verifyEmailChangeToken(token)).rejects.toThrow("Email change token cannot be bound");
         await expect(verifyEmailChangeToken(token)).rejects.toBeInstanceOf(InvalidEmailChangeTokenError);

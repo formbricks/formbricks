@@ -12,6 +12,7 @@ import {
   stubFindMany,
 } from "./__mocks__/standard-export-setup";
 import { prisma } from "@/lib/__mocks__/database";
+import { mockedPrisma } from "@/lib/__mocks__/mocked-prisma";
 import { describe, expect, test, vi } from "vitest";
 import { logger } from "@formbricks/logger";
 import { embeddedFieldsFromLegacyInput } from "@formbricks/types/embedded-data-mapping";
@@ -45,9 +46,9 @@ describe("openStandardExport: one set of responses, and what it refuses", () => 
 
   /** The database holds `rows`: the count, the newest-response lookup and every read answer from them. */
   const holding = (rows: Row[]) => {
-    vi.mocked(prisma.response.findMany).mockImplementation(createInMemoryResponseFindMany(rows) as never);
-    vi.mocked(prisma.response.findFirst).mockImplementation(createInMemoryResponseFindFirst(rows) as never);
-    vi.mocked(prisma.response.count).mockImplementation(createInMemoryResponseCount(rows) as never);
+    mockedPrisma(prisma).response.findMany.mockImplementation(createInMemoryResponseFindMany(rows));
+    mockedPrisma(prisma).response.findFirst.mockImplementation(createInMemoryResponseFindFirst(rows));
+    mockedPrisma(prisma).response.count.mockImplementation(createInMemoryResponseCount(rows));
   };
 
   /**
@@ -65,10 +66,10 @@ describe("openStandardExport: one set of responses, and what it refuses", () => 
     filterCriteria?: Parameters<typeof openStandardExport>[0]["filterCriteria"];
   }) => {
     holding(before);
-    vi.mocked(prisma.response.count).mockImplementation((async (args: never) => {
+    mockedPrisma(prisma).response.count.mockImplementation(async (args) => {
       holding(after);
       return createInMemoryResponseCount(after)(args);
-    }) as never);
+    });
 
     const exported = await openStandardExport({ surveyId: "survey-123", filterCriteria });
     const rowIds: string[] = [];
@@ -91,10 +92,10 @@ describe("openStandardExport: one set of responses, and what it refuses", () => 
   });
 
   const abortOnBoundaryRead = (controller: AbortController) => {
-    vi.mocked(prisma.response.findFirst).mockImplementationOnce((() => {
+    mockedPrisma(prisma).response.findFirst.mockImplementationOnce(() => {
       controller.abort();
       return Promise.resolve({ createdAt: new Date("2026-04-01") });
-    }) as never);
+    });
   };
 
   test("every pass reads the set fixed when the export opened: up to the newest response dated no later than now", async () => {
@@ -229,11 +230,11 @@ describe("openStandardExport: one set of responses, and what it refuses", () => 
 
     test("a second batch is read after the first, from where it ended, and its attributes are columns", async () => {
       const findMany = createInMemoryResponseFindMany(pastOneBatch());
-      vi.mocked(prisma.response.findMany).mockImplementation((async (args: TFindManyArgs) => {
+      mockedPrisma(prisma).response.findMany.mockImplementation(async (args) => {
         // A pass that does not move on from its first batch would read it for ever: fail it instead.
         if (isKeyPass(args) && keyPassCalls().length > 3) throw new Error("the pass does not advance");
-        return findMany(args as never);
-      }) as never);
+        return findMany(args);
+      });
 
       const exported = await openStandardExport({ surveyId: "survey-123" });
 
@@ -245,11 +246,11 @@ describe("openStandardExport: one set of responses, and what it refuses", () => 
       const controller = new AbortController();
       holding(pastOneBatch());
       const findMany = createInMemoryResponseFindMany(pastOneBatch());
-      vi.mocked(prisma.response.findMany).mockImplementation((async (args: TFindManyArgs) => {
-        const batch = await findMany(args as never);
+      mockedPrisma(prisma).response.findMany.mockImplementation(async (args) => {
+        const batch = await findMany(args);
         if (isKeyPass(args)) controller.abort();
         return batch;
-      }) as never);
+      });
 
       await expect(
         openStandardExport({ surveyId: "survey-123", signal: controller.signal })
@@ -324,9 +325,11 @@ describe("openStandardExport: one set of responses, and what it refuses", () => 
     } as unknown as TSurvey;
     vi.mocked(getSurvey).mockResolvedValue(withHidden);
 
-    stubFindMany(() => [
-      { ...defaultLanguageRow, contactAttributes: { plan: "pro" }, data: { "person.plan": "gold" } },
-    ]);
+    stubFindMany(() =>
+      Promise.resolve([
+        { ...defaultLanguageRow, contactAttributes: { plan: "pro" }, data: { "person.plan": "gold" } },
+      ])
+    );
 
     const exported = await openStandardExport({ surveyId: "survey-123", excludedColumns: ["person"] });
 
@@ -366,7 +369,7 @@ describe("openStandardExport: one set of responses, and what it refuses", () => 
   test("an abort while the boundary queries run stops it before the fallback bound is read", async () => {
     const controller = new AbortController();
     stubFindMany(
-      () => [defaultLanguageRow],
+      () => Promise.resolve([defaultLanguageRow]),
       Array.from({ length: 1001 }, (_, i) => ({ id: `ahead-${i}` }))
     );
     abortOnBoundaryRead(controller);

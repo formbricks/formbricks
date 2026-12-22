@@ -7,6 +7,7 @@ import {
   resetServiceMocks,
 } from "./__mocks__/service-setup";
 import { prisma } from "@/lib/__mocks__/database";
+import { mockedPrisma } from "@/lib/__mocks__/mocked-prisma";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { InvalidInputError } from "@formbricks/types/errors";
 import { getMembershipByUserIdOrganizationId } from "@/lib/membership/service";
@@ -168,11 +169,11 @@ describe("Tests for createSurvey", () => {
       // `findUniqueOrThrow` is given links here while `create` is not, so this fails if the return
       // ever goes back to the pre-reconcile object.
       vi.mocked(getOrganizationByWorkspaceId).mockResolvedValueOnce(mockOrganizationOutput);
-      prisma.survey.create.mockResolvedValueOnce({
+      mockedPrisma(prisma).survey.create.mockResolvedValueOnce({
         ...mockSurveyOutput,
         embeddedDataLinks: [],
-      } as never);
-      prisma.survey.findUniqueOrThrow.mockResolvedValueOnce({
+      });
+      mockedPrisma(prisma).survey.findUniqueOrThrow.mockResolvedValueOnce({
         ...mockSurveyOutput,
         embeddedDataLinks: [
           {
@@ -186,7 +187,7 @@ describe("Tests for createSurvey", () => {
             },
           },
         ],
-      } as never);
+      });
 
       const result = await createSurvey(mockWorkspaceId, mockCreateSurveyInput, {
         creationFacts: WORKSPACE_CREATION_FACTS,
@@ -212,11 +213,14 @@ describe("Tests for createSurvey", () => {
       // reaches this branch. Nothing else passed `embeddedFields` to `createSurvey`, so deleting the
       // derive — or reverting the parsed body to the unvalidated one — used to keep the suite green.
       vi.mocked(getOrganizationByWorkspaceId).mockResolvedValueOnce(mockOrganizationOutput);
-      prisma.survey.create.mockResolvedValueOnce({ ...mockSurveyOutput, embeddedDataLinks: [] } as never);
-      prisma.survey.findUniqueOrThrow.mockResolvedValueOnce({
+      mockedPrisma(prisma).survey.create.mockResolvedValueOnce({
         ...mockSurveyOutput,
         embeddedDataLinks: [],
-      } as never);
+      });
+      mockedPrisma(prisma).survey.findUniqueOrThrow.mockResolvedValueOnce({
+        ...mockSurveyOutput,
+        embeddedDataLinks: [],
+      });
 
       await createSurvey(
         mockWorkspaceId,
@@ -271,7 +275,7 @@ describe("Tests for createSurvey", () => {
       vi.mocked(getOrganizationByWorkspaceId).mockResolvedValueOnce(mockOrganizationOutput);
       // Answers both calls: this path resolves the link before the transaction, and `reconcileEmbeddedData`
       // re-checks it inside.
-      vi.mocked(prisma.embeddedData.findMany).mockResolvedValue([
+      mockedPrisma(prisma).embeddedData.findMany.mockResolvedValue([
         {
           id: "clx000000000000000000009",
           key: "plan_tier",
@@ -281,12 +285,15 @@ describe("Tests for createSurvey", () => {
           defaultValue: 7,
           locked: true,
         },
-      ] as never);
-      prisma.survey.create.mockResolvedValueOnce({ ...mockSurveyOutput, embeddedDataLinks: [] } as never);
-      prisma.survey.findUniqueOrThrow.mockResolvedValueOnce({
+      ]);
+      mockedPrisma(prisma).survey.create.mockResolvedValueOnce({
         ...mockSurveyOutput,
         embeddedDataLinks: [],
-      } as never);
+      });
+      mockedPrisma(prisma).survey.findUniqueOrThrow.mockResolvedValueOnce({
+        ...mockSurveyOutput,
+        embeddedDataLinks: [],
+      });
 
       await createSurvey(
         mockWorkspaceId,
@@ -332,7 +339,7 @@ describe("Tests for createSurvey", () => {
       // The payload's key disagrees with the row's, so only a check that reads the library row sees
       // the shared field answer to `plan_tier` — the name the local variable already has.
       vi.mocked(getOrganizationByWorkspaceId).mockResolvedValueOnce(mockOrganizationOutput);
-      vi.mocked(prisma.embeddedData.findMany).mockResolvedValue([
+      mockedPrisma(prisma).embeddedData.findMany.mockResolvedValue([
         {
           id: "clx000000000000000000009",
           key: "plan_tier",
@@ -342,7 +349,7 @@ describe("Tests for createSurvey", () => {
           defaultValue: 7,
           locked: false,
         },
-      ] as never);
+      ]);
 
       await expect(
         createSurvey(

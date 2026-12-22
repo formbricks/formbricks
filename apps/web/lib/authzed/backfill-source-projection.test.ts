@@ -8,11 +8,13 @@ import {
   readSurveySource,
   readWorkspaceSource,
 } from "./__mocks__/backfill-source-fixtures";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { mockedPrisma } from "@/lib/__mocks__/mocked-prisma";
+import { beforeEach, describe, expect, test } from "vitest";
+import type { TSurveyProjectionRow } from "./survey-relationships";
 
 describe("brand kit sources (ADR-0068)", () => {
   test("an organization's expected graph holds its kits, their selected workspaces and the all-workspaces marker", async () => {
-    vi.mocked(prisma.brandKit.findMany).mockResolvedValue([
+    mockedPrisma(prisma).brandKit.findMany.mockResolvedValue([
       { availability: "all", id: "kit-all", organizationId: ORGANIZATION_ID, workspaces: [] },
       {
         availability: "workspaces",
@@ -23,7 +25,7 @@ describe("brand kit sources (ADR-0068)", () => {
           { workspace: { organizationId: "org-foreign" }, workspaceId: "ws-foreign" },
         ],
       },
-    ] as never);
+    ]);
 
     const source = await readOrganizationSource(ORGANIZATION_ID);
 
@@ -67,8 +69,8 @@ describe("dashboard sources (ADR-0060)", () => {
   });
 
   beforeEach(() => {
-    vi.mocked(prisma.dashboard.findMany).mockResolvedValue([dashboardRow()] as never);
-    vi.mocked(prisma.dashboardPage.findMany).mockResolvedValue([
+    mockedPrisma(prisma).dashboard.findMany.mockResolvedValue([dashboardRow()]);
+    mockedPrisma(prisma).dashboardPage.findMany.mockResolvedValue([
       {
         dashboard: { workspace: { organizationId: ORGANIZATION_ID } },
         dashboardId: "dash-1",
@@ -84,15 +86,16 @@ describe("dashboard sources (ADR-0060)", () => {
           { team: { organizationId: "org-foreign" }, teamId: "team-foreign" },
         ],
       },
-    ] as never);
+    ]);
     // Only the granted team's selection survives: the ungranted one holds no `WorkspaceTeam`, and the
     // foreign team never counts. The grant read is asked for exactly the selected pairs.
-    vi.mocked(prisma.workspaceTeam.findMany).mockImplementation(((args: { where?: { OR?: unknown } }) =>
-      Promise.resolve(args.where?.OR ? [{ teamId: "team-granted", workspaceId: "ws-1" }] : [])) as never);
+    mockedPrisma(prisma).workspaceTeam.findMany.mockImplementation((args) =>
+      Promise.resolve(args.where?.OR ? [{ teamId: "team-granted", workspaceId: "ws-1" }] : [])
+    );
   });
 
   test("an organization's expected graph holds its dashboards, pages and limited-team markers", async () => {
-    vi.mocked(prisma.team.findMany).mockImplementation(((args: { where?: { dashboardLimited?: boolean } }) =>
+    mockedPrisma(prisma).team.findMany.mockImplementation((args) =>
       Promise.resolve(
         args.where?.dashboardLimited
           ? [{ id: "team-granted" }]
@@ -100,7 +103,8 @@ describe("dashboard sources (ADR-0060)", () => {
               { id: "team-granted", organizationId: ORGANIZATION_ID },
               { id: "team-open", organizationId: ORGANIZATION_ID },
             ]
-      )) as never);
+      )
+    );
 
     const source = await readOrganizationSource(ORGANIZATION_ID);
 
@@ -132,7 +136,7 @@ describe("dashboard sources (ADR-0060)", () => {
   });
 
   test("a workspace's repair scope covers its dashboards and pages", async () => {
-    vi.mocked(prisma.workspace.findUnique).mockResolvedValue({ organizationId: ORGANIZATION_ID } as never);
+    mockedPrisma(prisma).workspace.findUnique.mockResolvedValue({ organizationId: ORGANIZATION_ID });
 
     const source = await readWorkspaceSource("ws-1");
 
@@ -150,10 +154,8 @@ describe("dashboard sources (ADR-0060)", () => {
   });
 
   test("reports a dashboard or page attached to a parent PostgreSQL contradicts", async () => {
-    vi.mocked(prisma.dashboard.findMany).mockResolvedValue([{ id: "dash-1", workspaceId: "ws-1" }] as never);
-    vi.mocked(prisma.dashboardPage.findMany).mockResolvedValue([
-      { dashboardId: "dash-1", id: "page-1" },
-    ] as never);
+    mockedPrisma(prisma).dashboard.findMany.mockResolvedValue([{ id: "dash-1", workspaceId: "ws-1" }]);
+    mockedPrisma(prisma).dashboardPage.findMany.mockResolvedValue([{ dashboardId: "dash-1", id: "page-1" }]);
 
     const edges = [
       { childId: "dash-1", childType: "dashboard", relation: "workspace", workspaceId: "ws-1" },
@@ -166,8 +168,8 @@ describe("dashboard sources (ADR-0060)", () => {
   });
 
   test("names dashboards and pages PostgreSQL no longer holds", async () => {
-    vi.mocked(prisma.dashboard.findMany).mockResolvedValue([{ id: "dash-1" }] as never);
-    vi.mocked(prisma.dashboardPage.findMany).mockResolvedValue([{ id: "page-1" }] as never);
+    mockedPrisma(prisma).dashboard.findMany.mockResolvedValue([{ id: "dash-1" }]);
+    mockedPrisma(prisma).dashboardPage.findMany.mockResolvedValue([{ id: "page-1" }]);
 
     await expect(
       findMissingSourceRefs([
@@ -184,9 +186,9 @@ describe("dashboard sources (ADR-0060)", () => {
 
   // ADR-0068: a kit's organization edge names the organization that owns it, or it is reported.
   test("reports a brand kit attached to an organization that does not own it", async () => {
-    vi.mocked(prisma.brandKit.findMany).mockResolvedValue([
+    mockedPrisma(prisma).brandKit.findMany.mockResolvedValue([
       { id: "kit-1", organizationId: ORGANIZATION_ID },
-    ] as never);
+    ]);
 
     const edges = [
       { childId: "kit-1", childType: "brand_kit", organizationId: ORGANIZATION_ID, relation: "organization" },
@@ -197,7 +199,7 @@ describe("dashboard sources (ADR-0060)", () => {
   });
 
   test("names brand kits PostgreSQL no longer holds", async () => {
-    vi.mocked(prisma.brandKit.findMany).mockResolvedValue([{ id: "kit-1" }] as never);
+    mockedPrisma(prisma).brandKit.findMany.mockResolvedValue([{ id: "kit-1" }]);
 
     await expect(
       findMissingSourceRefs([
@@ -209,7 +211,7 @@ describe("dashboard sources (ADR-0060)", () => {
 });
 
 describe("survey sources (ENG-3282)", () => {
-  const surveyRow = (id: string, overrides: Record<string, unknown> = {}) => ({
+  const surveyRow = (id: string, overrides: Partial<TSurveyProjectionRow> = {}): TSurveyProjectionRow => ({
     id,
     ownerId: "user-1",
     visibility: "restricted",
@@ -219,7 +221,7 @@ describe("survey sources (ENG-3282)", () => {
   });
 
   test("pages survey ids by keyset", async () => {
-    vi.mocked(prisma.survey.findMany).mockResolvedValue([{ id: "s-2" }, { id: "s-3" }] as never);
+    mockedPrisma(prisma).survey.findMany.mockResolvedValue([{ id: "s-2" }, { id: "s-3" }]);
 
     await expect(readSurveyIdPage({ afterSurveyId: "s-1", limit: 2 })).resolves.toEqual(["s-2", "s-3"]);
     expect(prisma.survey.findMany).toHaveBeenCalledWith({
@@ -231,7 +233,7 @@ describe("survey sources (ENG-3282)", () => {
   });
 
   test("derives the expected edges with the projector's own function, for rows that still exist", async () => {
-    vi.mocked(prisma.survey.findMany).mockResolvedValue([surveyRow("s-1")] as never);
+    mockedPrisma(prisma).survey.findMany.mockResolvedValue([surveyRow("s-1")]);
 
     await expect(readSurveySource(["s-1", "s-gone"])).resolves.toEqual({
       expectedRelationships: [
@@ -256,10 +258,8 @@ describe("survey sources (ENG-3282)", () => {
   });
 
   test("includes a workspace's surveys in its repair scope", async () => {
-    vi.mocked(prisma.workspace.findUnique).mockResolvedValue({ organizationId: ORGANIZATION_ID } as never);
-    vi.mocked(prisma.survey.findMany).mockResolvedValue([
-      surveyRow("s-1", { visibility: "workspace" }),
-    ] as never);
+    mockedPrisma(prisma).workspace.findUnique.mockResolvedValue({ organizationId: ORGANIZATION_ID });
+    mockedPrisma(prisma).survey.findMany.mockResolvedValue([surveyRow("s-1", { visibility: "workspace" })]);
 
     const source = await readWorkspaceSource("ws-1");
 
@@ -270,7 +270,7 @@ describe("survey sources (ENG-3282)", () => {
   });
 
   test("reports a survey edge that names a workspace other than the survey's own", async () => {
-    vi.mocked(prisma.survey.findMany).mockResolvedValue([{ id: "s-1", workspaceId: "ws-1" }] as never);
+    mockedPrisma(prisma).survey.findMany.mockResolvedValue([{ id: "s-1", workspaceId: "ws-1" }]);
 
     await expect(
       findMismatchedParentEdges([
@@ -283,7 +283,7 @@ describe("survey sources (ENG-3282)", () => {
   });
 
   test("names a survey with no row as missing", async () => {
-    vi.mocked(prisma.survey.findMany).mockResolvedValue([{ id: "s-1" }] as never);
+    mockedPrisma(prisma).survey.findMany.mockResolvedValue([{ id: "s-1" }]);
 
     await expect(
       findMissingSourceRefs([
@@ -296,10 +296,10 @@ describe("survey sources (ENG-3282)", () => {
 
 describe("MCP grant selections (ENG-7153)", () => {
   test("an organization's expected graph holds its grant selections, and only those of the matching mode", async () => {
-    vi.mocked(prisma.mcpGrantOrganization.findMany).mockResolvedValue([{ grantId: "grant-org" }] as never);
-    vi.mocked(prisma.mcpGrantWorkspace.findMany).mockResolvedValue([
+    mockedPrisma(prisma).mcpGrantOrganization.findMany.mockResolvedValue([{ grantId: "grant-org" }]);
+    mockedPrisma(prisma).mcpGrantWorkspace.findMany.mockResolvedValue([
       { grantId: "grant-ws", workspaceId: "ws-1" },
-    ] as never);
+    ]);
 
     const source = await readOrganizationSource(ORGANIZATION_ID);
 
@@ -334,7 +334,7 @@ describe("MCP grant selections (ENG-7153)", () => {
   });
 
   test("a selection row whose grant no longer selects that kind is missing", async () => {
-    vi.mocked(prisma.mcpGrantWorkspace.findMany).mockResolvedValue([] as never);
+    mockedPrisma(prisma).mcpGrantWorkspace.findMany.mockResolvedValue([]);
 
     const missing = await findMissingSourceRefs([
       { grantId: "grant-1", kind: "mcpGrantSelection", resourceId: "ws-1", resourceType: "workspace" },

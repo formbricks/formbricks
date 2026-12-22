@@ -1,5 +1,6 @@
 import { OWN_PRIVATE_SEGMENT, SURVEY_SERVICE_TEST_TIMEOUT_MS } from "./__mocks__/service-setup";
 import { prisma } from "@/lib/__mocks__/database";
+import { mockedPrisma } from "@/lib/__mocks__/mocked-prisma";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { Prisma } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
@@ -224,23 +225,23 @@ describe("updateSurveyDraftAction", () => {
     // The save's own segment write moves `updatedAt` too: a published app survey saved as a link survey
     // unlinks its segment in the same save, which must not read as another save having won.
     test("saves a published app survey as a link survey without refusing its own segment write", async () => {
-      prisma.survey.findUnique.mockResolvedValue({
+      mockedPrisma(prisma).survey.findUnique.mockResolvedValue({
         ...mockSurveyOutput,
         type: "app",
         segment: { ...OWN_PRIVATE_SEGMENT, surveys: OWN_PRIVATE_SEGMENT.surveys.map((id) => ({ id })) },
-      } as never);
+      });
       // The row as Postgres keeps it: every write to it moves `updatedAt`, and a write that names an
       // older `updatedAt` matches no row.
       let storedUpdatedAt = mockSurveyOutput.updatedAt;
       const touch = () => {
         storedUpdatedAt = new Date(storedUpdatedAt.getTime() + 1);
       };
-      prisma.survey.updateMany.mockImplementation((() => {
+      mockedPrisma(prisma).survey.updateMany.mockImplementation(() => {
         touch();
         return Promise.resolve({ count: 1 });
-      }) as never);
-      prisma.survey.update.mockImplementation((({ where }: { where: { updatedAt?: Date } }) => {
-        if (where.updatedAt && where.updatedAt.getTime() !== storedUpdatedAt.getTime()) {
+      });
+      mockedPrisma(prisma).survey.update.mockImplementation(({ where }) => {
+        if (where.updatedAt instanceof Date && where.updatedAt.getTime() !== storedUpdatedAt.getTime()) {
           return Promise.reject(
             new Prisma.PrismaClientKnownRequestError("Record to update not found.", {
               code: PrismaErrorType.RecordNotFound,
@@ -250,7 +251,7 @@ describe("updateSurveyDraftAction", () => {
         }
         touch();
         return Promise.resolve(mockSurveyOutput);
-      }) as never);
+      });
 
       await expect(updateSurvey({ ...updateSurveyInput, type: "link" })).resolves.toBeDefined();
       expect(prisma.survey.updateMany).toHaveBeenCalledWith(

@@ -4,6 +4,7 @@ import {
   mockDirectoryId,
 } from "./__mocks__/service-setup";
 import { prisma } from "@/lib/__mocks__/database";
+import { mockedPrisma } from "@/lib/__mocks__/mocked-prisma";
 import { createId } from "@paralleldrive/cuid2";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { TActionClass } from "@formbricks/types/action-classes";
@@ -196,9 +197,9 @@ describe("Tests for updateSurvey", () => {
           mockSurveyLanguages.map(({ language }) => language)
         );
         // The payload keeps English, but a concurrent save has made German the stored default.
-        vi.mocked(prisma.surveyLanguage.findFirst).mockResolvedValueOnce({
+        mockedPrisma(prisma).surveyLanguage.findFirst.mockResolvedValueOnce({
           languageId: mockSurveyLanguages[1].language.id,
-        } as never);
+        });
         vi.mocked(prisma.response.count).mockResolvedValueOnce(1);
 
         await expect(
@@ -212,17 +213,17 @@ describe("Tests for updateSurvey", () => {
       // The save's own segment write goes first, so the two wait for each other rather than deadlock.
       test("writes its own segment's filters before the default language check locks the survey", async () => {
         vi.mocked(prisma.survey.findUnique, { partial: true }).mockResolvedValueOnce({
-          ...(draftSurveyWithOwnPrivateSegment() as object),
+          ...draftSurveyWithOwnPrivateSegment(),
           type: "app",
         });
         vi.mocked(prisma.language.findMany).mockResolvedValueOnce(
           mockSurveyLanguages.map(({ language }) => language)
         );
-        vi.mocked(prisma.segment.findUnique).mockResolvedValueOnce({ directoryId: mockDirectoryId } as never);
+        mockedPrisma(prisma).segment.findUnique.mockResolvedValueOnce({ directoryId: mockDirectoryId });
         // The stored default differs from the payload's, so the check locks the survey row.
-        vi.mocked(prisma.surveyLanguage.findFirst).mockResolvedValueOnce({
+        mockedPrisma(prisma).surveyLanguage.findFirst.mockResolvedValueOnce({
           languageId: mockSurveyLanguages[1].language.id,
-        } as never);
+        });
         vi.mocked(prisma.response.count).mockResolvedValueOnce(0);
         vi.mocked(prisma.survey.update, { partial: true }).mockResolvedValueOnce(mockSurveyOutput);
 
@@ -279,14 +280,14 @@ describe("Tests for updateSurvey", () => {
       const withElement = (element: unknown) => [{ id: "block1", name: "Block 1", elements: [element] }];
       const stored = {
         ...mockSurveyOutput,
-        status: "draft",
+        status: "draft" as const,
         blocks: withElement(dateElement("M-d-y")),
-      } as never;
+      };
       const incoming = (format: string) =>
         ({ ...updateSurveyInput, status: "draft", blocks: withElement(dateElement(format)) }) as never;
 
       test("refuses a changed order once the survey has responses, after locking the survey row", async () => {
-        prisma.survey.findUnique.mockResolvedValueOnce(stored).mockResolvedValueOnce(stored);
+        mockedPrisma(prisma).survey.findUnique.mockResolvedValueOnce(stored).mockResolvedValueOnce(stored);
         vi.mocked(prisma.response.findFirst, { partial: true }).mockResolvedValueOnce({ id: "response-1" });
 
         await expect(updateSurveyInternal(incoming("y-M-d"))).rejects.toThrow(
@@ -301,7 +302,7 @@ describe("Tests for updateSurvey", () => {
       });
 
       test("saves a changed order while the survey has no responses", async () => {
-        prisma.survey.findUnique.mockResolvedValueOnce(stored).mockResolvedValueOnce(stored);
+        mockedPrisma(prisma).survey.findUnique.mockResolvedValueOnce(stored).mockResolvedValueOnce(stored);
         vi.mocked(prisma.response.findFirst).mockResolvedValueOnce(null);
         vi.mocked(prisma.survey.update, { partial: true }).mockResolvedValueOnce(mockSurveyOutput);
 
@@ -311,7 +312,7 @@ describe("Tests for updateSurvey", () => {
       });
 
       test("does not read responses when no order changes", async () => {
-        prisma.survey.findUnique.mockResolvedValueOnce(stored).mockResolvedValueOnce(stored);
+        mockedPrisma(prisma).survey.findUnique.mockResolvedValueOnce(stored).mockResolvedValueOnce(stored);
         vi.mocked(prisma.survey.update, { partial: true }).mockResolvedValueOnce(mockSurveyOutput);
 
         await updateSurveyInternal(incoming("M-d-y"));
@@ -321,8 +322,12 @@ describe("Tests for updateSurvey", () => {
 
       test("compares against the order stored under the lock, not the copy read before the save", async () => {
         // Another save changed the order to y-M-d after this save read the survey; this one sends M-d-y back.
-        const storedNow = { ...mockSurveyOutput, status: "draft", blocks: withElement(dateElement("y-M-d")) };
-        prisma.survey.findUnique.mockResolvedValueOnce(stored).mockResolvedValueOnce(storedNow as never);
+        const storedNow = {
+          ...mockSurveyOutput,
+          status: "draft" as const,
+          blocks: withElement(dateElement("y-M-d")),
+        };
+        mockedPrisma(prisma).survey.findUnique.mockResolvedValueOnce(stored).mockResolvedValueOnce(storedNow);
         vi.mocked(prisma.response.findFirst, { partial: true }).mockResolvedValueOnce({ id: "response-1" });
 
         await expect(updateSurveyInternal(incoming("M-d-y"))).rejects.toThrow(

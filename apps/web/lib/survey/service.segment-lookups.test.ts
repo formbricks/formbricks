@@ -9,6 +9,7 @@ import {
   resetServiceMocks,
 } from "./__mocks__/service-setup";
 import { prisma } from "@/lib/__mocks__/database";
+import { mockedPrisma } from "@/lib/__mocks__/mocked-prisma";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { Prisma, Survey } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
@@ -250,7 +251,7 @@ describe("Tests for loadNewSegmentInSurvey", () => {
 
     // ENG-6957: re-loading the survey's current segment writes nothing.
     test("re-loading the survey's current segment returns it and writes nothing", async () => {
-      prisma.survey.findUnique.mockResolvedValueOnce(draftSurveyWithOwnPrivateSegment());
+      mockedPrisma(prisma).survey.findUnique.mockResolvedValueOnce(draftSurveyWithOwnPrivateSegment());
 
       const result = await loadNewSegmentInSurvey(updateSurveyInput.id, OWN_PRIVATE_SEGMENT.id, loadActor);
 
@@ -298,14 +299,14 @@ describe("Tests for loadNewSegmentInSurvey", () => {
         order.push("lock");
         return Promise.resolve();
       });
-      prisma.survey.update.mockImplementationOnce((() => {
+      mockedPrisma(prisma).survey.update.mockImplementationOnce(() => {
         order.push("update");
         return Promise.resolve({ ...mockSurveyOutput, segmentId: mockNewSegmentId });
-      }) as never);
+      });
 
       // A client of its own, so the lock is seen to take the transaction's, not the global one.
       const tx = { survey: prisma.survey, segment: prisma.segment, $executeRaw: prisma.$executeRaw };
-      vi.mocked(prisma.$transaction).mockImplementationOnce(async (callback) => callback(tx as never));
+      mockedPrisma(prisma).$transaction.mockImplementationOnce(async (callback) => callback(tx));
 
       await loadNewSegmentInSurvey(mockSurveyId, mockNewSegmentId, loadActor);
 

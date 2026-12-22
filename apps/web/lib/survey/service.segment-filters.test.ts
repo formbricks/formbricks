@@ -4,6 +4,7 @@ import {
   mockDirectoryId,
 } from "./__mocks__/service-setup";
 import { prisma } from "@/lib/__mocks__/database";
+import { mockedPrisma } from "@/lib/__mocks__/mocked-prisma";
 import { createId } from "@paralleldrive/cuid2";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { TActionClass } from "@formbricks/types/action-classes";
@@ -31,7 +32,7 @@ describe("Tests for updateSurvey", () => {
     // Locks the draft UX the bounds check must not regress: a half-built (semantically invalid,
     // within-bounds) filter tree still saves when validation is skipped.
     test("still saves a draft whose segment filters are within bounds but semantically invalid", async () => {
-      prisma.survey.findUnique.mockResolvedValueOnce(draftSurveyWithOwnPrivateSegment());
+      mockedPrisma(prisma).survey.findUnique.mockResolvedValueOnce(draftSurveyWithOwnPrivateSegment());
       vi.mocked(prisma.segment.findUnique, { partial: true }).mockResolvedValueOnce({
         directoryId: mockDirectoryId,
       });
@@ -124,16 +125,16 @@ describe("Tests for updateSurvey", () => {
       beforeEach(() => {
         // Since ENG-6957 a save writes filters only to the survey's own private segment, so that is the
         // segment these tests save through.
-        prisma.survey.findUnique.mockResolvedValueOnce({
+        mockedPrisma(prisma).survey.findUnique.mockResolvedValueOnce({
           ...mockSurveyOutput,
           status: "draft",
           segment: ownSegment([]),
-        } as unknown as Awaited<ReturnType<typeof prisma.survey.findUnique>>);
-        prisma.segment.findUnique.mockResolvedValueOnce({
+        });
+        mockedPrisma(prisma).segment.findUnique.mockResolvedValueOnce({
           directoryId: mockDirectoryId,
           workspaceId: updateSurveyInput.workspaceId,
-        } as unknown as Awaited<ReturnType<typeof prisma.segment.findUnique>>);
-        prisma.survey.update.mockResolvedValueOnce({ ...mockSurveyOutput, status: "draft" } as never);
+        });
+        mockedPrisma(prisma).survey.update.mockResolvedValueOnce({ ...mockSurveyOutput, status: "draft" });
       });
 
       test("refuses new filters when the organization has no Contacts licence", async () => {
@@ -154,9 +155,9 @@ describe("Tests for updateSurvey", () => {
 
       test("refuses filters that add a nested private segment, even as a malformed node (ENG-7269)", async () => {
         const privateSegmentId = "clprivatesegment000000001";
-        prisma.segment.findMany.mockResolvedValue([
+        mockedPrisma(prisma).segment.findMany.mockResolvedValue([
           { id: privateSegmentId, isPrivate: true, filters: [] },
-        ] as never);
+        ]);
 
         await expect(save([{ type: "segment", segmentId: privateSegmentId }])).rejects.toThrow(
           "A segment filter can't use a survey's own targeting segment"
@@ -183,11 +184,11 @@ describe("Tests for updateSurvey", () => {
       test("keeps saving unchanged filters after the licence lapsed", async () => {
         vi.mocked(getIsContactsEnabled).mockResolvedValue(false);
         prisma.survey.findUnique.mockReset();
-        prisma.survey.findUnique.mockResolvedValueOnce({
+        mockedPrisma(prisma).survey.findUnique.mockResolvedValueOnce({
           ...mockSurveyOutput,
           status: "draft",
           segment: ownSegment(attributeFilters),
-        } as unknown as Awaited<ReturnType<typeof prisma.survey.findUnique>>);
+        });
 
         await save(attributeFilters);
 
@@ -199,15 +200,15 @@ describe("Tests for updateSurvey", () => {
         const nested = [{ id: createId(), connector: null, resource: selfReferencingFilters }];
         await expect(save(nested)).rejects.toThrow("Recursive segment filter is not allowed");
 
-        prisma.survey.findUnique.mockResolvedValueOnce({
+        mockedPrisma(prisma).survey.findUnique.mockResolvedValueOnce({
           ...mockSurveyOutput,
           status: "draft",
           segment: ownSegment([]),
-        } as unknown as Awaited<ReturnType<typeof prisma.survey.findUnique>>);
-        prisma.segment.findUnique.mockResolvedValueOnce({
+        });
+        mockedPrisma(prisma).segment.findUnique.mockResolvedValueOnce({
           directoryId: mockDirectoryId,
           workspaceId: updateSurveyInput.workspaceId,
-        } as unknown as Awaited<ReturnType<typeof prisma.segment.findUnique>>);
+        });
         const malformed = [
           ...selfReferencingFilters,
           { id: "junk", resource: { root: { type: "attribute" } } },
@@ -228,10 +229,10 @@ describe("Tests for updateSurvey", () => {
       // whatever filters the client sends with it, so the licence is asked on those.
       test("refuses linking a shared segment with stored filters without the licence, whatever filters are sent", async () => {
         vi.mocked(getIsContactsEnabled).mockResolvedValueOnce(false);
-        prisma.segment.findFirst.mockResolvedValue({
+        mockedPrisma(prisma).segment.findFirst.mockResolvedValue({
           isPrivate: false,
           filters: attributeFilters,
-        } as unknown as Awaited<ReturnType<typeof prisma.segment.findFirst>>);
+        });
 
         const link = updateSurveyInternal(
           {
@@ -329,9 +330,9 @@ describe("Tests for updateSurvey", () => {
             resource: { root: { type: "segment", segmentId: SEGMENT_ID } },
           },
         ];
-        prisma.segment.findMany.mockResolvedValueOnce([
+        mockedPrisma(prisma).segment.findMany.mockResolvedValueOnce([
           { id: otherSegmentId, filters: referenceToThisSegment },
-        ] as never);
+        ]);
 
         const malformed = [
           {

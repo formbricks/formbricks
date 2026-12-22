@@ -7,6 +7,7 @@ import {
 } from "./__mocks__/data.mock";
 import { expectedResponseWithoutPerson } from "./__mocks__/response-setup";
 import { prisma } from "@/lib/__mocks__/database";
+import { mockedPrisma } from "@/lib/__mocks__/mocked-prisma";
 import { describe, expect, test } from "vitest";
 import { Prisma } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
@@ -103,9 +104,7 @@ describe("Tests for getResponseWithQuotas service", () => {
     });
 
     test("Returns an empty quotas array when no quotaLinks are screened in", async () => {
-      prisma.response.findUnique.mockResolvedValue({ ...mockResponse, quotaLinks: [] } as Awaited<
-        ReturnType<typeof prisma.response.findUnique>
-      >);
+      mockedPrisma(prisma).response.findUnique.mockResolvedValue({ ...mockResponse, quotaLinks: [] });
 
       const result = await getResponseWithQuotas(mockResponse.id);
 
@@ -113,9 +112,7 @@ describe("Tests for getResponseWithQuotas service", () => {
     });
 
     test("Selects only screened-in quotaLinks", async () => {
-      prisma.response.findUnique.mockResolvedValue({ ...mockResponse, quotaLinks: [] } as Awaited<
-        ReturnType<typeof prisma.response.findUnique>
-      >);
+      mockedPrisma(prisma).response.findUnique.mockResolvedValue({ ...mockResponse, quotaLinks: [] });
 
       await getResponseWithQuotas(mockResponse.id);
 
