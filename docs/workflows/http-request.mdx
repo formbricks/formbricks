@@ -68,8 +68,8 @@ response the step gets.
 
 ## Secret headers
 
-Select the lock next to a header's value to make it secret. Do this for anything that grants access, such as `Authorization: Bearer …` or `X-Api-Key`.
-`Authorization` and headers whose name contains `token`, `key`, `secret` or `cookie` are secret by default.
+Select the open lock next to a header's value to make it secret. Do this for anything that grants access, such as `Authorization: Bearer …` or `X-Api-Key`.
+`Authorization` and headers whose name contains `token`, `key`, `secret` or `cookie` are locked by default. Leave them locked: selecting a closed lock unlocks the header and shows its value as plain text.
 
 - **The value is stored encrypted and never shown again.** The editor, the API, run detail and the audit log show
   `••••••` instead. To change it, select **Replace** and enter a new value. The new value is used from the next

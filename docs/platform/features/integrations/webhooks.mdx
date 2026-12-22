@@ -135,7 +135,7 @@ Every webhook request includes the following headers:
 
 | Header              | Description                                          | Example                                |
 | ------------------- | ---------------------------------------------------- | -------------------------------------- |
-| `webhook-id`        | Unique message identifier                            | `5f2b9c0e7d…` (64 characters)             |
+| `webhook-id`        | Unique message identifier. Treat it as an opaque string: **Test endpoint** sends a UUID instead | `5f2b9c0e7d…` (64 characters) |
 | `webhook-timestamp` | Unix timestamp (seconds) when the webhook was sent   | `1704547200`                           |
 | `webhook-signature` | HMAC-SHA256 signature (only if secret is configured) | `v1,K3Q2bXlzZWNyZXQ=`                  |
 

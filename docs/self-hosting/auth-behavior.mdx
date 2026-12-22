@@ -36,10 +36,10 @@ In self-hosted Formbricks, user management and authentication can be customized 
 ### `AUTH_SSO_DEFAULT_TEAM_ID`
 
 - **Type:** String (Team ID, a valid cuid)
-- **Default:** None (needed when `AUTH_SKIP_INVITE_FOR_SSO=1`)
+- **Default:** None (needed when `AUTH_SKIP_INVITE_FOR_SSO=1` on an instance limited to one organization)
 - **Description:**
   - When `AUTH_SKIP_INVITE_FOR_SSO=1` is set, a new user who signs up via SSO joins the organization that owns this team and is added to the team.
-  - `AUTH_SKIP_INVITE_FOR_SSO=1` needs this variable, unless `AUTH_SSO_DEFAULT_ORGANIZATION_ID` is set. Without either, new SSO users can't join an instance that has one organization.
+  - If your license doesn't allow several organizations, `AUTH_SKIP_INVITE_FOR_SSO=1` needs this variable, unless `AUTH_SSO_DEFAULT_ORGANIZATION_ID` is set. Without either, new SSO users can't sign up once the instance is set up.
   - It has no effect on users who sign up with an invitation while `AUTH_SKIP_INVITE_FOR_SSO` is `0`.
   - This is useful for onboarding users into a default team, ensuring they have access to relevant Workspaces and resources immediately after joining.
 - **Use case:**
