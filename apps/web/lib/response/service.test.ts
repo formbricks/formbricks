@@ -1,3 +1,4 @@
+import { mockedPrisma } from "@/lib/__mocks__/mocked-prisma";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
@@ -531,10 +532,10 @@ describe("updateResponse", () => {
       const currentResponse = createMockCurrentResponse({
         data: { question1: "answer1" },
         language: "de-DE",
-      }) as unknown as NonNullable<Awaited<ReturnType<typeof prisma.response.findUnique>>>;
+      });
 
-      vi.mocked(prisma.response.findUnique).mockResolvedValue(currentResponse);
-      vi.mocked(prisma.response.update).mockResolvedValue(currentResponse);
+      mockedPrisma(prisma).response.findUnique.mockResolvedValue(currentResponse);
+      mockedPrisma(prisma).response.update.mockResolvedValue(currentResponse);
 
       await updateResponse(mockResponseId, { finished: true });
 
@@ -662,7 +663,7 @@ describe("deleteResponse", () => {
         }),
       },
     };
-    vi.mocked(prisma.$transaction).mockImplementation(async (callback) => callback(tx as never));
+    mockedPrisma(prisma).$transaction.mockImplementation(async (callback) => callback(tx));
 
     await deleteResponse(mockResponseId);
 
@@ -688,7 +689,7 @@ describe("deleteResponse", () => {
       ...createMockCurrentResponse({ displayId: null, data: {} }),
       quotaLinks: [],
     };
-    vi.mocked(prisma.$transaction).mockImplementation(async (callback) =>
+    mockedPrisma(prisma).$transaction.mockImplementation(async (callback) =>
       callback({
         response: { delete: vi.fn().mockResolvedValue(deletedRow) },
         survey: {
@@ -699,7 +700,7 @@ describe("deleteResponse", () => {
             workspace: { organizationId: "org-123" },
           }),
         },
-      } as never)
+      })
     );
     vi.mocked(enqueueResponsesDeletionCleanups).mockRejectedValueOnce(new Error("queue unavailable"));
 
@@ -735,7 +736,7 @@ describe("updateResponse — Cal.com booking details", () => {
     } = currentResponse;
     vi.mocked(prisma.response.findUnique).mockResolvedValue(currentResponse);
     // The update's own `select` has no `calBookings`, so that is what the database hands back.
-    vi.mocked(prisma.response.update).mockResolvedValue(returned as never);
+    mockedPrisma(prisma).response.update.mockResolvedValue(returned);
     return updateResponse(mockResponseId, input);
   };
 
@@ -779,9 +780,9 @@ describe("updateResponse — Cal.com booking details", () => {
     const notShown = { elements: ["cal1"] };
 
     beforeEach(() => {
-      vi.mocked(prisma.survey.findUnique).mockResolvedValue({
+      mockedPrisma(prisma).survey.findUnique.mockResolvedValue({
         blocks: [{ id: "b1", elements: [{ id: "cal1" }, { id: "cal2" }] }],
-      } as never);
+      });
     });
 
     test("loses its stored booking with its answer, though the payload carries no booking", async () => {

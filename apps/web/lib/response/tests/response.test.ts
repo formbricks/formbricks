@@ -13,6 +13,7 @@ import {
   mockWorkspaceId,
 } from "./__mocks__/data.mock";
 import { prisma } from "@/lib/__mocks__/database";
+import { mockedPrisma } from "@/lib/__mocks__/mocked-prisma";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { Prisma } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
@@ -100,12 +101,8 @@ beforeEach(() => {
 
   prisma.response.count.mockResolvedValue(1);
 
-  prisma.organization.findFirst.mockResolvedValue(
-    mockOrganizationOutput as unknown as Awaited<ReturnType<typeof prisma.organization.findFirst>>
-  );
-  prisma.organization.findUnique.mockResolvedValue(
-    mockOrganizationOutput as unknown as Awaited<ReturnType<typeof prisma.organization.findUnique>>
-  );
+  mockedPrisma(prisma).organization.findFirst.mockResolvedValue(mockOrganizationOutput);
+  mockedPrisma(prisma).organization.findUnique.mockResolvedValue(mockOrganizationOutput);
   vi.mocked(prisma.organizationBilling.findUnique, { partial: true }).mockResolvedValue(
     mockOrganizationBillingRecord
   );
@@ -189,7 +186,7 @@ describe("Tests for getResponse service", () => {
 
 describe("Tests for getResponseWithQuotas service", () => {
   // The card reads the survey's workspace and type; an app survey's response names no distribution.
-  const APP_SURVEY = { workspaceId: "workspace1", type: "app" };
+  const APP_SURVEY = { workspaceId: "workspace1", type: "app" as const };
 
   describe("Happy Path", () => {
     test("Returns the response with screened-in quotas", async () => {
@@ -209,11 +206,11 @@ describe("Tests for getResponseWithQuotas service", () => {
     });
 
     test("Returns an empty quotas array when no quotaLinks are screened in", async () => {
-      prisma.response.findUnique.mockResolvedValue({
+      mockedPrisma(prisma).response.findUnique.mockResolvedValue({
         ...mockResponse,
         quotaLinks: [],
         survey: APP_SURVEY,
-      } as Awaited<ReturnType<typeof prisma.response.findUnique>>);
+      });
 
       const result = await getResponseWithQuotas(mockResponse.id);
 
@@ -221,11 +218,11 @@ describe("Tests for getResponseWithQuotas service", () => {
     });
 
     test("Selects only screened-in quotaLinks", async () => {
-      prisma.response.findUnique.mockResolvedValue({
+      mockedPrisma(prisma).response.findUnique.mockResolvedValue({
         ...mockResponse,
         quotaLinks: [],
         survey: APP_SURVEY,
-      } as Awaited<ReturnType<typeof prisma.response.findUnique>>);
+      });
 
       await getResponseWithQuotas(mockResponse.id);
 
@@ -504,9 +501,7 @@ describe("Tests for deleteResponse service", () => {
         findUnique: vi.fn().mockResolvedValue(null),
       },
     };
-    (prisma.$transaction as unknown as ReturnType<typeof vi.fn>) = vi.fn(
-      async (cb: (tx: MockTx) => Promise<unknown>) => cb(mockTx)
-    );
+    mockedPrisma(prisma).$transaction.mockImplementation(async (cb) => cb(mockTx));
   });
 
   describe("Happy Path", () => {

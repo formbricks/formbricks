@@ -1,3 +1,4 @@
+import { mockedPrisma } from "@/lib/__mocks__/mocked-prisma";
 import jwt from "jsonwebtoken";
 import { createHmac } from "node:crypto";
 import { type MockInstance, beforeEach, describe, expect, test, vi } from "vitest";
@@ -253,9 +254,7 @@ describe("JWT Functions - Comprehensive Security Tests", () => {
     });
 
     test("should refuse to mint a token for a user without a credential account", async () => {
-      vi.mocked(prisma.user.findUnique).mockResolvedValue({ ...mockUser, accounts: [] } as unknown as Awaited<
-        ReturnType<typeof prisma.user.findUnique>
-      >);
+      mockedPrisma(prisma).user.findUnique.mockResolvedValue({ ...mockUser, accounts: [] });
 
       await expect(createEmailChangeToken(mockUser.id, "new@example.com")).rejects.toThrow(
         "Email change token cannot be bound"
@@ -810,10 +809,10 @@ describe("JWT Functions - Comprehensive Security Tests", () => {
 
         // Prisma bumps the credential row's updatedAt on the password write. Note this holds even if the
         // reset set the *same* password, which binding to the hash itself would have missed.
-        vi.mocked(prisma.user.findUnique).mockResolvedValue({
+        mockedPrisma(prisma).user.findUnique.mockResolvedValue({
           ...mockUser,
           accounts: [{ updatedAt: CREDENTIAL_UPDATED_AT_AFTER_RESET }],
-        } as unknown as Awaited<ReturnType<typeof prisma.user.findUnique>>);
+        });
 
         await expect(verifyEmailChangeToken(token)).rejects.toThrow("Email change token is no longer valid");
         await expect(verifyEmailChangeToken(token)).rejects.toBeInstanceOf(InvalidEmailChangeTokenError);
@@ -840,10 +839,10 @@ describe("JWT Functions - Comprehensive Security Tests", () => {
       test("should reject a token once the credential account is gone", async () => {
         const token = await createEmailChangeToken(mockUser.id, "new@example.com");
 
-        vi.mocked(prisma.user.findUnique).mockResolvedValue({
+        mockedPrisma(prisma).user.findUnique.mockResolvedValue({
           ...mockUser,
           accounts: [],
-        } as unknown as Awaited<ReturnType<typeof prisma.user.findUnique>>);
+        });
 
         await expect(verifyEmailChangeToken(token)).rejects.toThrow("Email change token cannot be bound");
         await expect(verifyEmailChangeToken(token)).rejects.toBeInstanceOf(InvalidEmailChangeTokenError);
