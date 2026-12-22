@@ -9,14 +9,17 @@ Read before the first test, `pnpm db:up`, app start or Playwright run in a cloud
 `bad option: --no-webstorage`. Install the pinned version beside the container's own:
 
 ```bash
-V=$(cat .nvmrc); D=<scratch>/node; mkdir -p "$D" && cd "$D"
-curl -sSfO "https://nodejs.org/dist/v$V/node-v$V-linux-x64.tar.xz"
-curl -sSf "https://nodejs.org/dist/v$V/SHASUMS256.txt" | grep "node-v$V-linux-x64.tar.xz" | sha256sum -c -
-tar -xJf "node-v$V-linux-x64.tar.xz"
-export PATH="$D/node-v$V-linux-x64/bin:$PATH"
+V=$(cat .nvmrc); F="node-v$V-linux-x64"; mkdir -p <scratch>/node
+(cd <scratch>/node && curl -sSfO "https://nodejs.org/dist/v$V/$F.tar.xz" &&
+  curl -sSf "https://nodejs.org/dist/v$V/SHASUMS256.txt" | grep "$F.tar.xz" | sha256sum -c - &&
+  tar -xJf "$F.tar.xz")
 ```
 
-Repeat the `export` in every command when your shell state does not persist.
+Then start every command that runs tests or the app with this, from the repo root:
+
+```bash
+export PATH="<scratch>/node/node-v$(cat .nvmrc)-linux-x64/bin:$PATH"
+```
 
 ## Docker
 
@@ -71,6 +74,7 @@ PW_WORKERS=1 pnpm test:e2e:local <spec>
   restricted surveys fail.
 - One worker, because parallel specs slow the dev server past the 5-second assertion timeouts. A route's
   first compile can too: open the spec's pages once before you run it.
+- `billing.spec.ts` needs a second server in Cloud mode; `playwright.config.ts` says how to point at it.
 
 CI also starts an AuthZed outbox worker, because its app runs with `NODE_ENV=test`, which turns off the app's
 own delivery job. The dev server delivers the outbox itself every few seconds. If specs still fail with
