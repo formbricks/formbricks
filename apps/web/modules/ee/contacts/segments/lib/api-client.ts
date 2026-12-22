@@ -21,7 +21,9 @@ const surveySegmentPath = (surveyId: string) =>
   `/api/internal/surveys/${encodeURIComponent(surveyId)}/segment`;
 
 /** A segment as the editors hold it, with its dates back as `Date`s. */
-const toSegment = (segment: TSegmentResource): TSegment => ({
+const toSegment = <T extends TSegmentResource>(
+  segment: T
+): Omit<T, "createdAt" | "updatedAt"> & TSegment => ({
   ...segment,
   createdAt: new Date(segment.createdAt),
   updatedAt: new Date(segment.updatedAt),
@@ -35,8 +37,13 @@ export const getSegment = async (
   segmentId: string,
   workspaceId: string,
   { signal }: { signal?: AbortSignal } = {}
-): Promise<TSegment> =>
-  toSegment(await getApiData<TSegmentResource>(segmentInWorkspacePath(segmentId, workspaceId), { signal }));
+) =>
+  toSegment(
+    await getApiData<TSegmentResource & { canEdit: boolean }>(
+      segmentInWorkspacePath(segmentId, workspaceId),
+      { signal }
+    )
+  );
 
 /** Create a segment, for the survey `surveyId` names when it isn't empty. */
 export const createSegment = async ({ surveyId, ...input }: TSegmentCreateInput): Promise<TSegment> =>

@@ -3798,6 +3798,7 @@
       "segment_from_another_contact_directory": "此問卷鎖定的是另一個聯絡人目錄中的區隔。在您選擇新的目標對象之前,不會觸及任何人。",
       "segment_id": "區隔 ID",
       "segment_saved_successfully": "區隔已成功儲存",
+      "segment_targets_unwritable_surveys": "這個區隔的目標對象設定適用於你無權編輯的問卷，因此你無法修改此區隔。請複製此區隔，以調整你自己問卷的目標對象設定。",
       "segment_updated_successfully": "區隔已成功更新！",
       "segment_used_in_other_surveys_make_changes_here": "此區隔已用於其他問卷。請<segmentsLink>在此</segmentsLink>進行變更。",
       "segments_help_you_target_users_with_same_characteristics_easily": "區隔可協助您輕鬆針對具有相同特徵的使用者",

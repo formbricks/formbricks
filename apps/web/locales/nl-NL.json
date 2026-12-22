@@ -3798,6 +3798,7 @@
       "segment_from_another_contact_directory": "Deze enquête richt zich op een segment uit een andere contactmap. Zolang je geen nieuwe targeting kiest, bereikt de enquête niemand.",
       "segment_id": "Segment-ID",
       "segment_saved_successfully": "Segment succesvol opgeslagen",
+      "segment_targets_unwritable_surveys": "Dit segment is gericht op enquêtes die je niet kunt bewerken. Daarom kun je het segment niet wijzigen. Maak er een kopie van om de doelgroepinstellingen van je eigen enquête te wijzigen.",
       "segment_updated_successfully": "Segment succesvol bijgewerkt!",
       "segment_used_in_other_surveys_make_changes_here": "Dit segment wordt gebruikt in andere enquêtes. Breng wijzigingen aan <segmentsLink>hier</segmentsLink>.",
       "segments_help_you_target_users_with_same_characteristics_easily": "Met segmenten kunt u eenvoudig gebruikers met dezelfde kenmerken targeten",

@@ -3798,6 +3798,7 @@
       "segment_from_another_contact_directory": "Cette enquête cible un segment d'un autre répertoire de contacts. Elle n'atteint personne tant que tu n'as pas choisi un nouveau ciblage.",
       "segment_id": "ID de segment",
       "segment_saved_successfully": "Segment enregistré avec succès",
+      "segment_targets_unwritable_surveys": "Ce segment cible des enquêtes que tu ne peux pas modifier. Tu ne peux donc pas le modifier non plus. Copie-le pour modifier le ciblage de ta propre enquête.",
       "segment_updated_successfully": "Segment mis à jour avec succès !",
       "segment_used_in_other_surveys_make_changes_here": "Ce segment est utilisé dans d'autres sondages. Fais les modifications <segmentsLink>ici</segmentsLink>.",
       "segments_help_you_target_users_with_same_characteristics_easily": "Les segments permettent de cibler facilement les utilisateurs ayant les mêmes caractéristiques.",

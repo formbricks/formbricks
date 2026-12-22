@@ -3798,6 +3798,7 @@
       "segment_from_another_contact_directory": "このアンケートは、別のコンタクトディレクトリのセグメントをターゲットにしています。新しいターゲティングを選択するまで、誰にも配信されません。",
       "segment_id": "セグメントID",
       "segment_saved_successfully": "セグメントを保存しました",
+      "segment_targets_unwritable_surveys": "このセグメントは編集権限のないアンケートを対象にしているため、変更できません。自分のアンケートのターゲティングを変更するには、このセグメントをコピーしてください。",
       "segment_updated_successfully": "セグメントを更新しました！",
       "segment_used_in_other_surveys_make_changes_here": "このセグメントは他のアンケートで使用されています。変更は<segmentsLink>こちら</segmentsLink>から行ってください。",
       "segments_help_you_target_users_with_same_characteristics_easily": "セグメントを使うと、同じ特性を持つユーザーを簡単にターゲティングできます",

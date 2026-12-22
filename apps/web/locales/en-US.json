@@ -3798,6 +3798,7 @@
       "segment_from_another_contact_directory": "This survey targets a segment from another contact directory. It reaches nobody until you choose new targeting.",
       "segment_id": "Segment ID",
       "segment_saved_successfully": "Segment saved successfully",
+      "segment_targets_unwritable_surveys": "This segment targets surveys you can't edit, so you can't change it. Copy it to change your own survey's targeting.",
       "segment_updated_successfully": "Segment updated successfully",
       "segment_used_in_other_surveys_make_changes_here": "This segment is used in other surveys. Make changes <segmentsLink>here</segmentsLink>.",
       "segments_help_you_target_users_with_same_characteristics_easily": "Segments help you target users with the same characteristics easily",

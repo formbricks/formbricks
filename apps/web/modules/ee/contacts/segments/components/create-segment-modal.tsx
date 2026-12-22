@@ -24,28 +24,31 @@ import {
 } from "@/modules/ui/components/dialog";
 import { Input } from "@/modules/ui/components/input";
 import { AddFilterModal } from "./add-filter-modal";
+import { SegmentCopyButton } from "./segment-copy-button";
 import { SegmentEditor } from "./segment-editor";
 
 interface TCreateSegmentModalProps {
   segments: TSegment[];
   contactAttributeKeys: TContactAttributeKey[];
   workspaceId: string;
+  copyFrom?: TSegment;
 }
 
 export function CreateSegmentModal({
   contactAttributeKeys,
   segments,
   workspaceId,
+  copyFrom,
 }: Readonly<TCreateSegmentModalProps>) {
   const { t } = useTranslation();
   const router = useRouter();
   // A function, not an object built during render: the timestamps are read once for the initial
   // state and again on each reset, never on a re-render.
   const createInitialSegmentState = (): TSegment => ({
-    title: "",
-    description: "",
+    title: copyFrom ? `${copyFrom.title} ${t("common.duplicate_copy")}` : "",
+    description: copyFrom?.description ?? "",
     isPrivate: false,
-    filters: [],
+    filters: copyFrom?.filters ?? [],
     workspaceId,
     id: "",
     surveys: [],
@@ -141,14 +144,14 @@ export function CreateSegmentModal({
 
   return (
     <>
-      <Button
-        onClick={() => {
-          setOpen(true);
-        }}
-        size="sm">
-        {t("common.create_segment")}
-        <PlusIcon />
-      </Button>
+      {copyFrom ? (
+        <SegmentCopyButton segment={copyFrom} onCopy={() => setOpen(true)} />
+      ) : (
+        <Button onClick={() => setOpen(true)} size="sm">
+          {t("common.create_segment")}
+          <PlusIcon />
+        </Button>
+      )}
 
       <Dialog
         open={open}

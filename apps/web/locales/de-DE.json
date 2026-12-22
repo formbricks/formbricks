@@ -3798,6 +3798,7 @@
       "segment_from_another_contact_directory": "Diese Umfrage zielt auf ein Segment aus einem anderen Kontaktverzeichnis ab. Sie erreicht niemanden, bis Du ein neues Targeting auswählst.",
       "segment_id": "Segment-ID",
       "segment_saved_successfully": "Segment erfolgreich gespeichert",
+      "segment_targets_unwritable_surveys": "Dieses Segment wird für die Zielgruppenauswahl von Umfragen verwendet, die du nicht bearbeiten kannst. Deshalb kannst du es nicht ändern. Erstelle eine Kopie davon, um die Zielgruppenauswahl deiner eigenen Umfrage anzupassen.",
       "segment_updated_successfully": "Segment erfolgreich aktualisiert",
       "segment_used_in_other_surveys_make_changes_here": "Dieses Segment wird in anderen Umfragen verwendet. Nimm Änderungen <segmentsLink>hier</segmentsLink> vor.",
       "segments_help_you_target_users_with_same_characteristics_easily": "Segmente helfen dir, Nutzer mit gleichen Merkmalen einfach anzusprechen",

@@ -20,7 +20,7 @@ import { TSegmentActivitySummary } from "./segment-activity-utils";
 interface EditSegmentModalProps {
   readonly open: boolean;
   readonly setOpen: (open: boolean) => void;
-  readonly currentSegment: TSegmentWithSurveyRefs;
+  readonly currentSegment: TSegmentWithSurveyRefs & { canEdit: boolean };
   readonly activitySummary: TSegmentActivitySummary;
   readonly segments: TSegment[];
   readonly contactAttributeKeys: TContactAttributeKey[];

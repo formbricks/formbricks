@@ -3798,6 +3798,7 @@
       "segment_from_another_contact_directory": "Ez a felmérés egy másik kapcsolattartói címtár szegmensét célozza. Új célzás megadásáig senkit sem ér el.",
       "segment_id": "Szegmensazonosító",
       "segment_saved_successfully": "A szegmens sikeresen elmentve",
+      "segment_targets_unwritable_surveys": "Ez a szegmens olyan kérdőívek célközönségét határozza meg, amelyek szerkesztésére Ön nem jogosult, ezért a szegmenst nem módosíthatja. Saját kérdőíve célközönségének módosításához kérjük, készítsen másolatot a szegmensről.",
       "segment_updated_successfully": "A szegmens sikeresen frissítve",
       "segment_used_in_other_surveys_make_changes_here": "Ez a szegmens más kérdőívekben is használva van. <segmentsLink>Itt</segmentsLink> végezze el a változtatásokat.",
       "segments_help_you_target_users_with_same_characteristics_easily": "A szegmensek segítik a hasonló jellemzőkkel rendelkező felhasználók könnyű megcélzását",

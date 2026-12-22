@@ -3798,6 +3798,7 @@
       "segment_from_another_contact_directory": "Этот опрос нацелен на сегмент из другого справочника контактов. Он никого не охватит, пока вы не выберете новый таргетинг.",
       "segment_id": "ID сегмента",
       "segment_saved_successfully": "Сегмент успешно сохранён",
+      "segment_targets_unwritable_surveys": "Этот сегмент используется для таргетинга опросов, которые ты не можешь редактировать, поэтому изменить его нельзя. Создай его копию, чтобы изменить таргетинг своего опроса.",
       "segment_updated_successfully": "Сегмент успешно обновлён!",
       "segment_used_in_other_surveys_make_changes_here": "Этот сегмент используется в других опросах. Внесите изменения <segmentsLink>здесь</segmentsLink>.",
       "segments_help_you_target_users_with_same_characteristics_easily": "Сегменты помогают легко находить пользователей с одинаковыми характеристиками",

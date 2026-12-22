@@ -3662,6 +3662,7 @@ checksums:
     workspace/segments/segment_from_another_contact_directory: 9729b962415f55daaa43d4c0a0d04b46
     workspace/segments/segment_id: 875b44f7289197810baf2e1c03de5c77
     workspace/segments/segment_saved_successfully: ce116c8dc576cac49753082eb2ecb413
+    workspace/segments/segment_targets_unwritable_surveys: f950d16afcd85de17ec75a639e1c108a
     workspace/segments/segment_updated_successfully: 2eca3ff5c645bdccd16c306d663114a1
     workspace/segments/segment_used_in_other_surveys_make_changes_here: 64a5cb0e02c4868af68db022717a4f95
     workspace/segments/segments_help_you_target_users_with_same_characteristics_easily: b18b75bda13fe408a467dd625611ea06
