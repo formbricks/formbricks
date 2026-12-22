@@ -3,8 +3,12 @@ import { getDistributionRowMenu } from "./row-menu";
 
 const row = (
   status: "draft" | "active" | "paused" | "archived",
-  { isSurveyLink = false, responses = 0 }: { isSurveyLink?: boolean; responses?: number } = {}
-) => ({ status, isSurveyLink, stats: { responses } });
+  {
+    isSurveyLink = false,
+    access = "anyone",
+    responses = 0,
+  }: { isSurveyLink?: boolean; access?: "anyone" | "invite_only"; responses?: number } = {}
+) => ({ status, isSurveyLink, access, stats: { responses } });
 
 describe("getDistributionRowMenu", () => {
   test("an active Link offers edit, copy, pause, rename, archive and delete", () => {
@@ -58,6 +62,18 @@ describe("getDistributionRowMenu", () => {
       actions: ["unarchive", "delete"],
       isDeleteBlocked: true,
     });
+  });
+
+  test("an invite-only Link has no link to copy, so a member who can't edit gets no menu", () => {
+    const inviteOnly = row("active", { access: "invite_only" });
+    expect(getDistributionRowMenu(inviteOnly, { canEdit: true }).actions).toEqual([
+      "edit",
+      "pause",
+      "rename",
+      "archive",
+      "delete",
+    ]);
+    expect(getDistributionRowMenu(inviteOnly, { canEdit: false }).actions).toEqual([]);
   });
 
   test("a member who can't edit only copies the link", () => {
