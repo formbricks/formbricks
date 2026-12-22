@@ -228,12 +228,15 @@ describe("docker/formbricks.sh update repairs installs made without the RustFS s
       const changed = compose.replace(from, () => to);
       expect(changed).not.toBe(compose);
       writeFileSync(composePath, changed);
+      const before = readFileSync(host.envPath, "utf8");
 
       const { stdout } = host.update();
 
       expect(stdout).toContain("The app is missing settings for the bundled file storage");
       expect(stdout).not.toContain("Connected the app");
       expect(stdout).toContain("Formbricks updated successfully!");
+      // A half-made repair would make the next update skip it.
+      expect(readFileSync(host.envPath, "utf8")).toBe(before);
       expect(readdirSync(dirname(host.envPath)).filter((name) => name.startsWith(".env.tmp"))).toEqual([]);
     },
     dockerComposeTestTimeout

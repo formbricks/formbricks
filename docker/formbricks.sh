@@ -259,10 +259,10 @@ rendered_storage_settings() {
 # The 6.3.0 and 6.3.1 installers set up the bundled RustFS without giving the app its S3_* settings, so file uploads
 # were off. Adds them to .env when the app has none, from what the installer did write. One setting made by the
 # operator, in any file Compose loads, leaves all of them alone. External S3 answers were stored nowhere, so only the
-# operator can set them again. Run in the installation's directory. The new .env replaces the old one in one step, so a
-# failure leaves uploads as they were, and never holds back an update.
+# operator can set them again. Run in the installation's directory. The old .env comes back unless the app then has every
+# setting, so a failure leaves uploads as they were and the next update tries again. It never holds back an update.
 repair_rustfs_app_settings() {
-  local rendered_config present files_host entrypoints tmp_file="" scheme="http"
+  local rendered_config present files_host entrypoints tmp_file="" backup_file="" scheme="http"
 
   grep -q 'FORMBRICKS_RUSTFS_SERVICE_USER' .env || return 0
   if ! rendered_config=$(sudo docker compose config --format json 2>/dev/null) ||
@@ -282,14 +282,19 @@ repair_rustfs_app_settings() {
     scheme="https"
   fi
   if [ -n "$files_host" ] && tmp_file=$(mktemp .env.tmp.XXXXXX) && cp .env "$tmp_file" &&
+    backup_file=$(mktemp .env.tmp.XXXXXX) && cp .env "$backup_file" &&
     write_rustfs_app_settings "$scheme://$files_host" "$tmp_file" && mv "$tmp_file" .env &&
     present=$(sudo docker compose config --format json 2>/dev/null | rendered_storage_settings) &&
     [ "$(printf '%s\n' "$present" | grep -c .)" -eq "${#storage_setting_keys[@]}" ]; then
+    rm -f "$backup_file"
     echo "🗄️  Connected the app to the bundled file storage: added the missing S3_* settings to .env."
     return 0
   fi
-  if [ -n "$tmp_file" ]; then
-    rm -f "$tmp_file"
+  # The staged file is gone only once it replaced .env.
+  if [ -n "$tmp_file" ] && [ ! -e "$tmp_file" ]; then
+    mv "$backup_file" .env
+  else
+    rm -f ${tmp_file:+"$tmp_file"} ${backup_file:+"$backup_file"}
   fi
   echo "⚠️ The app is missing settings for the bundled file storage, so file uploads are off. Set the S3_* settings yourself:"
   echo "   https://formbricks.com/docs/self-hosting/configuration/file-uploads"
