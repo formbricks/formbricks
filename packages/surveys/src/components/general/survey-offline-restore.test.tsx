@@ -9,14 +9,14 @@ import {
   saveSurveyProgress,
 } from "@/lib/offline-storage";
 import { serializeSurveyState } from "@/lib/response-payload";
-import { SurveyState } from "@/lib/survey-state";
+import { SurveyState, type TRespondent } from "@/lib/survey-state";
 import { buildSurvey, i18n, navButton, renderSurvey, screen } from "./__fixtures__/rendered-survey";
 
 const survey = buildSurvey({
   elements: [{ id: "reason", type: "openText", headline: i18n("Why?"), inputType: "text" }],
 });
 
-type TRespondentProps = { singleUseId?: string; contactId?: string; userId?: string };
+type TRespondentProps = Partial<Record<keyof TRespondent, string>>;
 
 const mountSurvey = async (onResponseCreated = vi.fn(), respondent: TRespondentProps = {}) => {
   vi.spyOn(ApiClient.prototype, "createDisplay").mockResolvedValue({ ok: true, data: { id: "display" } });
@@ -159,35 +159,38 @@ test.each<{ link: string; saved: TRespondentProps; opened: TRespondentProps }>([
   { link: "another single-use link", saved: { singleUseId: "first" }, opened: { singleUseId: "second" } },
   { link: "another personal link", saved: { contactId: "first" }, opened: { contactId: "second" } },
   { link: "a link for another user ID", saved: { userId: "first" }, opened: { userId: "second" } },
-  { link: "the anonymous link", saved: { singleUseId: "first" }, opened: {} },
-  { link: "a single-use link after the anonymous link", saved: {}, opened: { singleUseId: "second" } },
-])("$link starts empty and leaves the saved progress alone", async ({ saved, opened }) => {
-  await saveUnfinishedProgress(saved);
-  const before = await getSurveyProgress(survey.id);
-  const createResponse = vi
-    .spyOn(ApiClient.prototype, "createResponse")
-    .mockResolvedValue({ ok: true, data: { id: "second-response", quotaFull: false } });
-  const updateResponse = vi.spyOn(ApiClient.prototype, "updateResponse");
+  { link: "the multi-use link", saved: { singleUseId: "first" }, opened: {} },
+  { link: "a single-use link after the multi-use link", saved: {}, opened: { singleUseId: "second" } },
+])(
+  "$link opens empty without touching the saved progress, and answers its own response",
+  async ({ saved, opened }) => {
+    await saveUnfinishedProgress(saved);
+    const before = await getSurveyProgress(survey.id);
+    const createResponse = vi
+      .spyOn(ApiClient.prototype, "createResponse")
+      .mockResolvedValue({ ok: true, data: { id: "second-response", quotaFull: false } });
+    const updateResponse = vi.spyOn(ApiClient.prototype, "updateResponse");
 
-  // The display and its id are saved into the progress entry, so mounting is what could overwrite it.
-  const field = await mountSurvey(undefined, opened);
-  expect(field.value).toBe("");
-  expect(await getSurveyProgress(survey.id)).toEqual(before);
+    // The display and its id are saved into the progress entry, so mounting is what could overwrite it.
+    const field = await mountSurvey(undefined, opened);
+    expect(field.value).toBe("");
+    expect(await getSurveyProgress(survey.id)).toEqual(before);
 
-  fireEvent.input(field, { target: { value: "Second person's answer" } });
-  fireEvent.click(navButton("common.finish"));
-  await waitFor(() =>
-    expect(createResponse).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: { reason: "Second person's answer" },
-        singleUseId: opened.singleUseId ?? null,
-        contactId: opened.contactId ?? null,
-        userId: opened.userId ?? null,
-      })
-    )
-  );
-  expect(updateResponse).not.toHaveBeenCalled();
-});
+    fireEvent.input(field, { target: { value: "Second person's answer" } });
+    fireEvent.click(navButton("common.finish"));
+    await waitFor(() =>
+      expect(createResponse).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: { reason: "Second person's answer" },
+          singleUseId: opened.singleUseId ?? null,
+          contactId: opened.contactId ?? null,
+          userId: opened.userId ?? null,
+        })
+      )
+    );
+    expect(updateResponse).not.toHaveBeenCalled();
+  }
+);
 
 test("the same single-use link restores its own progress", async () => {
   await saveUnfinishedProgress({ singleUseId: "first" });

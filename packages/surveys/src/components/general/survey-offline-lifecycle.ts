@@ -37,9 +37,6 @@ type TUseSurveyOfflineLifecycleInputs = Readonly<{
   readonly persistSurveyStateSnapshot: ReturnType<typeof useSurveyStartState>["persistSurveyStateSnapshot"];
   readonly setBlockId: ReturnType<typeof useSurveyDisplaySession>["setBlockId"];
   readonly responseQueue: ResponseQueue | null;
-  readonly setIsResponseSendingFinished: ReturnType<
-    typeof useSurveyInteractionState
-  >["setIsResponseSendingFinished"];
   readonly isSurveyFinished: ReturnType<typeof useSurveyInteractionState>["isSurveyFinished"];
   readonly setSelectedLanguage: ReturnType<typeof useSurveyInteractionState>["setSelectedLanguage"];
   readonly history: string[];
@@ -71,7 +68,6 @@ export function useSurveyOfflineLifecycle(inputs: TUseSurveyOfflineLifecycleInpu
     persistSurveyStateSnapshot,
     setBlockId,
     responseQueue,
-    setIsResponseSendingFinished,
     isSurveyFinished,
     setSelectedLanguage,
     history,
@@ -145,11 +141,7 @@ export function useSurveyOfflineLifecycle(inputs: TUseSurveyOfflineLifecycleInpu
 
       // Another link of this survey was used in this browser: start empty instead of showing, and
       // writing to, that respondent's answers. Their queued answers are still sent (`prepareReplay`).
-      if (
-        surveyState &&
-        progress.surveyStateSnapshot &&
-        !isSameRespondent(progress.surveyStateSnapshot, surveyState)
-      ) {
+      if (surveyState && !isSameRespondent(progress.surveyStateSnapshot, surveyState)) {
         setProgressRestored(true);
         return;
       }
@@ -252,10 +244,6 @@ export function useSurveyOfflineLifecycle(inputs: TUseSurveyOfflineLifecycleInpu
           // A replay can finish while the respondent is still answering. Keep their current
           // position and answers for the next reload, just as we do on mount.
           await clearSurveyProgress(survey.id, (progress) => isFinishedProgress(localSurvey, progress));
-
-          if (result.syncedCount > 0) {
-            setIsResponseSendingFinished(true);
-          }
         }
       } finally {
         isSyncingRef.current = false;
@@ -271,7 +259,6 @@ export function useSurveyOfflineLifecycle(inputs: TUseSurveyOfflineLifecycleInpu
     localSurvey,
     survey.id,
     setIsSyncing,
-    setIsResponseSendingFinished,
     setPendingSyncCount,
   ]);
 

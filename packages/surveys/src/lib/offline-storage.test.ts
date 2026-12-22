@@ -264,6 +264,20 @@ describe("offline-storage (IndexedDB)", () => {
       expect(result?.surveyStateSnapshot.displayId).toBe("display-1");
     });
 
+    test.each([
+      { saved: "another single-use link", progress: { surveyStateSnapshot: { singleUseId: "first" } } },
+      { saved: "an older bundle without a snapshot", progress: { surveyStateSnapshot: undefined } },
+    ])("patchSurveyProgressSnapshot leaves the progress of $saved alone", async ({ progress }) => {
+      const entry = { surveyId: "survey-1", ...makeProgress(progress) };
+      await saveSurveyProgress(entry);
+
+      await patchSurveyProgressSnapshot("survey-1", makeSurveyStateSnapshot({ singleUseId: "second" }), {
+        responseId: "response-1",
+      });
+
+      expect(await getSurveyProgress("survey-1")).toEqual(entry);
+    });
+
     test("patchSurveyProgressSnapshot is a no-op when survey progress does not exist", async () => {
       await expect(
         patchSurveyProgressSnapshot("missing-survey", makeSurveyStateSnapshot(), { responseId: "response-1" })

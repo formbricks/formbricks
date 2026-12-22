@@ -200,13 +200,13 @@ test.each(["old-response", "new-response"])(
   }
 );
 
-test("offline pages of different single-use links never share a response", async () => {
+test("interleaved offline pages of different single-use links stay in their own responses", async () => {
   const surveyId = "replay-by-link";
   // Offline from the start: no page got a display or response id.
-  for (const [index, singleUseId] of ["first", "second", "third"].entries()) {
+  for (const [index, singleUseId] of ["first", "second", "third", "first"].entries()) {
     await addPendingResponse({
       surveyId,
-      responseUpdate: { data: { link: singleUseId }, finished: false },
+      responseUpdate: { data: { link: singleUseId, page: index }, finished: false },
       surveyStateSnapshot: serializeSurveyState(new SurveyState(surveyId, { singleUseId })),
       createdAt: index,
     });
@@ -229,14 +229,69 @@ test("offline pages of different single-use links never share a response", async
   };
   expect(await new ResponseQueue(config, live).syncPersistedResponses()).toEqual({
     success: true,
-    syncedCount: 3,
+    syncedCount: 4,
   });
 
-  expect(update).not.toHaveBeenCalled();
   expect(create.mock.calls.map(([payload]) => [payload.singleUseId, payload.data])).toEqual([
-    ["first", { link: "first" }],
-    ["second", { link: "second" }],
-    ["third", { link: "third" }],
+    ["first", { link: "first", page: 0 }],
+    ["second", { link: "second", page: 1 }],
+    ["third", { link: "third", page: 2 }],
   ]);
+  expect(update).toHaveBeenCalledOnce();
+  expect(update).toHaveBeenCalledWith(
+    expect.objectContaining({ responseId: "response-first", data: { link: "first", page: 3 } })
+  );
   expect(live.responseId).toBe("response-third");
+});
+
+test("a single-use link reopened without its progress continues the response its queued page creates", async () => {
+  const surveyId = "single-use-reopened";
+  const previous = new SurveyState(surveyId, { singleUseId: "first" });
+  previous.updateDisplayId("old-display");
+  await addPendingResponse({
+    surveyId,
+    responseUpdate: { data: { page: 1 }, finished: false },
+    surveyStateSnapshot: serializeSurveyState(previous),
+    createdAt: 1,
+  });
+  vi.spyOn(ApiClient.prototype, "createResponse").mockResolvedValue(
+    ok({ id: "first-response", quotaFull: false })
+  );
+  const live = new SurveyState(surveyId, { singleUseId: "first" });
+  live.updateDisplayId("new-display");
+  const config = { appUrl: "http://localhost", workspaceId: "ws1", retryAttempts: 1, persistOffline: true };
+
+  await new ResponseQueue({ ...config, surveyId }, live).syncPersistedResponses();
+
+  // A second create for the same single-use ID would be rejected, and the new answers dropped.
+  expect(live.responseId).toBe("first-response");
+});
+
+test.each([
+  { response: "the response on screen", singleUseId: "first", calls: 1 },
+  { response: "another respondent's response", singleUseId: "second", calls: 0 },
+])("syncing the last page of $response reports a finished survey $calls time(s)", async (testCase) => {
+  const surveyId = `finished-${testCase.singleUseId}`;
+  await addPendingResponse({
+    surveyId,
+    responseUpdate: { data: { page: 1 }, finished: true },
+    surveyStateSnapshot: serializeSurveyState(new SurveyState(surveyId, { singleUseId: "first" })),
+    createdAt: 1,
+  });
+  vi.spyOn(ApiClient.prototype, "createResponse").mockResolvedValue(ok({ id: "response", quotaFull: false }));
+  const onResponseSendingFinished = vi.fn();
+  const queue = new ResponseQueue(
+    {
+      appUrl: "http://localhost",
+      workspaceId: "ws1",
+      retryAttempts: 1,
+      persistOffline: true,
+      surveyId,
+      onResponseSendingFinished,
+    },
+    new SurveyState(surveyId, { singleUseId: testCase.singleUseId })
+  );
+
+  expect(await queue.syncPersistedResponses()).toEqual({ success: true, syncedCount: 1 });
+  expect(onResponseSendingFinished).toHaveBeenCalledTimes(testCase.calls);
 });

@@ -336,6 +336,7 @@ export class ResponseQueue {
 
     this.isSyncing = true;
     let syncedCount = 0;
+    let finishedLiveResponse = false;
 
     try {
       if (!(await this.retryProcessedDbIdCleanup())) return { success: false, syncedCount };
@@ -354,6 +355,7 @@ export class ResponseQueue {
         }
         if (outcome === "synced") {
           syncedCount++;
+          finishedLiveResponse ||= page.state === this.surveyState && page.entry.responseUpdate.finished;
           onProgress?.(syncedCount, entriesToSync.length);
         }
       }
@@ -364,6 +366,8 @@ export class ResponseQueue {
       return { success: false, syncedCount };
     } finally {
       this.isSyncing = false;
+      // Not for an older response or another respondent's: the one on screen can still be unsent.
+      if (finishedLiveResponse) this.config.onResponseSendingFinished?.();
     }
 
     // processQueue checks isSyncing immediately. Resume answers added during replay only after unlocking.

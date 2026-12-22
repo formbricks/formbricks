@@ -453,7 +453,6 @@ export function Survey({
     persistSurveyStateSnapshot,
     setBlockId,
     responseQueue,
-    setIsResponseSendingFinished,
     isSurveyFinished,
     setSelectedLanguage,
     history,

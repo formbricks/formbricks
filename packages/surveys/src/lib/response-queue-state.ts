@@ -131,6 +131,8 @@ export function removePendingDbId(pendingDbIds: Map<TResponseUpdate, number>, db
 
 function belongsToLiveResponse(snapshot: SerializedSurveyState, live: SurveyState): boolean {
   if (snapshot.responseId && live.responseId) return snapshot.responseId === live.responseId;
+  // A single-use ID has one response, whichever display its pages were answered in.
+  if (live.singleUseId) return snapshot.singleUseId === live.singleUseId;
   if (snapshot.displayId) return snapshot.displayId === live.displayId;
   // A restored form can have queued answers from before either id was assigned.
   return live.restoredFromProgress && isSameRespondent(snapshot, live);
@@ -142,6 +144,10 @@ export interface ReplayEntry {
   nextPageId?: number;
 }
 
+/** The response an older entry without a response id belongs to. */
+const getIsolatedChainKey = ({ singleUseId, displayId, contactId, userId }: SerializedSurveyState): string =>
+  JSON.stringify(singleUseId ? [singleUseId] : [displayId, contactId, userId]);
+
 /** IndexedDB holds answers for the whole survey, while the live queue belongs to one display. */
 export function prepareReplay(
   entries: PendingResponseEntry[],
@@ -149,25 +155,21 @@ export function prepareReplay(
   pendingIds: Iterable<number>
 ): ReplayEntry[] {
   const liveIds = new Set(pendingIds);
-  // Pages from the current display can be interleaved with an older replay.
-  const unfinished: { live?: ReplayEntry; isolated?: ReplayEntry } = {};
+  // Pages of several responses can be interleaved: the live one, older ones, other respondents'.
+  const unfinished = new Map<string, ReplayEntry>();
 
   return entries.map((entry) => {
     const snapshot = entry.surveyStateSnapshot;
     const chain =
       (entry.id !== undefined && liveIds.has(entry.id)) || belongsToLiveResponse(snapshot, live)
         ? "live"
-        : "isolated";
-    const previous = unfinished[chain];
+        : getIsolatedChainKey(snapshot);
+    const previous = unfinished.get(chain);
 
     let state: SurveyState;
     if (chain === "live") {
       state = live;
-    } else if (
-      previous &&
-      previous.state.displayId === snapshot.displayId &&
-      isSameRespondent(previous.state, snapshot)
-    ) {
+    } else if (previous) {
       state = previous.state;
     } else {
       state = new SurveyState(live.surveyId, {
@@ -181,7 +183,8 @@ export function prepareReplay(
 
     if (previous?.state === state && !snapshot.responseId) previous.nextPageId = entry.id;
     const page = { entry, state };
-    unfinished[chain] = entry.responseUpdate.finished ? undefined : page;
+    if (entry.responseUpdate.finished) unfinished.delete(chain);
+    else unfinished.set(chain, page);
     return page;
   });
 }

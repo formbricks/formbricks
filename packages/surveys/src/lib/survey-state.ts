@@ -11,7 +11,7 @@ export type TSurveyStateOptions = {
   inviteToken?: string | null;
 };
 
-/** Who a link was opened for. All `null` on an anonymous link, which nothing tells apart. */
+/** Who a link was opened for. All `null` on a multi-use link, which nothing tells apart. */
 export type TRespondent = Readonly<{
   singleUseId: string | null;
   contactId: string | null;
@@ -20,12 +20,13 @@ export type TRespondent = Readonly<{
 
 /**
  * Offline data is stored per survey and browser, so it can come from a different link of the same survey.
- * Only the respondent it was saved for may continue it.
+ * Only the respondent it was saved for may continue it. An entry without a snapshot
+ * counts as saved from a multi-use link.
  */
-export const isSameRespondent = (a: TRespondent, b: TRespondent): boolean =>
-  (a.singleUseId ?? "") === (b.singleUseId ?? "") &&
-  (a.contactId ?? "") === (b.contactId ?? "") &&
-  (a.userId ?? "") === (b.userId ?? "");
+export const isSameRespondent = (saved: TRespondent | undefined, current: TRespondent): boolean =>
+  (saved?.singleUseId ?? "") === (current.singleUseId ?? "") &&
+  (saved?.contactId ?? "") === (current.contactId ?? "") &&
+  (saved?.userId ?? "") === (current.userId ?? "");
 
 export class SurveyState {
   responseId: string | null = null;
