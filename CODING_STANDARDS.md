@@ -76,7 +76,9 @@ These remain review checks until their enforcement handles the repository's exis
 - Follow React hooks rules, keep effects focused, and avoid unnecessary `useMemo`/`useCallback`.
 - Prefer type inference and shared types from `@formbricks/types`. `any` is a lint error everywhere
   (`typescript/no-explicit-any`); in tests, type mocks with `vi.mocked(fn)` (`{ partial: true }` for a
-  partial fixture) rather than casting.
+  partial fixture) rather than casting. In apps/web, `mockedPrisma(prisma)`
+  (`apps/web/lib/__mocks__/mocked-prisma.ts`) lets a mocked Prisma method return partial rows and included
+  relations, and a mocked `$transaction` run its callback on a stand-in client, without `as never`.
 - Keep components focused, avoid deep nesting, and ensure basic accessibility.
 - A file stays under 5,000 tokens (about 20 KB of source). Past that, split it along its responsibilities
   instead of growing it. A change that pushes a file over the limit splits it in the same PR. Generated
