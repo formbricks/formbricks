@@ -90,7 +90,8 @@ export const CreateFirstSurvey = ({
       description: t("organizations.workspaces.new.survey.start_from_scratch_description"),
       icon: PencilLineIcon,
       onClick: () => void handleStartFromScratch(),
-      isLoading: createSurveyMutation.isPending,
+      // Still busy after the create: the editor takes a moment to load as a new page.
+      isLoading: createSurveyMutation.isPending || createSurveyMutation.isSuccess,
     },
   ];
 

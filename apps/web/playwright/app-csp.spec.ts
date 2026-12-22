@@ -5,6 +5,7 @@ import {
   createEmbedSurveyPreviewEmailSurvey,
 } from "@/modules/email/fixtures/embed-survey-preview-email-fixture";
 import { test } from "./lib/fixtures";
+import { clickUntilVisible } from "./utils/click-until";
 import { collectCspViolations, expectNoCspViolations } from "./utils/sdk-host-page";
 import { seedPublishedSurvey } from "./utils/seed";
 
@@ -204,6 +205,8 @@ test.describe("App CSP", () => {
 
     const surveyList = `/workspaces/${user.workspaceId}/surveys`;
     const row = page.getByTestId("survey-list-table").getByRole("row").filter({ hasText: name });
+    const menuTrigger = row.getByTestId("survey-dropdown-trigger");
+    const editItem = page.getByRole("menuitem", { name: "Edit", exact: true });
     const expectEditorPage = async (open: () => Promise<void>, surveyId = "[^/]+") => {
       await page.goto(surveyList);
       const editorPath = new RegExp(String.raw`/surveys/${surveyId}/edit$`);
@@ -231,18 +234,25 @@ test.describe("App CSP", () => {
     });
 
     await test.step("from the row itself", () =>
-      expectEditorPage(() => row.getByText("Draft", { exact: true }).click(), survey.id));
+      expectEditorPage(async () => {
+        // The menu opening is what shows the list is hydrated; an earlier click on the row would be lost.
+        await clickUntilVisible(menuTrigger, editItem);
+        await page.keyboard.press("Escape");
+        await expect(editItem).toBeHidden();
+        await row.getByText("Draft", { exact: true }).click();
+      }, survey.id));
 
     await test.step("from the row's menu", () =>
       expectEditorPage(async () => {
-        await row.getByTestId("survey-dropdown-trigger").click();
-        await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
+        await clickUntilVisible(menuTrigger, editItem);
+        await editItem.click();
       }, survey.id));
 
     await test.step("from a new survey", () =>
       expectEditorPage(async () => {
-        await page.getByRole("button", { name: "New survey" }).click();
-        await page.getByRole("menuitem", { name: "Start from scratch" }).click();
+        const startFromScratch = page.getByRole("menuitem", { name: "Start from scratch" });
+        await clickUntilVisible(page.getByRole("button", { name: "New survey" }), startFromScratch);
+        await startFromScratch.click();
       }));
   });
 });
