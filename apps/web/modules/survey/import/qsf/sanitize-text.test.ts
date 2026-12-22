@@ -1,29 +1,8 @@
-import { describe, expect, test, vi } from "vitest";
+import { countYields } from "./__mocks__/count-yields";
+import { describe, expect, test } from "vitest";
 import { loadQsfFixture } from "./__fixtures__/load-fixture";
 import { readQsf } from "./read-qsf";
 import { sanitizeQsfTexts } from "./sanitize-text";
-
-const yields = vi.hoisted(() => ({ count: 0, cpuAtLast: 0, longestCpu: 0 }));
-/** This process's CPU time so far. Read at every yield, for the most spent without one. */
-const markCpu = vi.hoisted(() => () => {
-  const { user, system } = process.cpuUsage();
-  yields.longestCpu = Math.max(yields.longestCpu, user + system - yields.cpuAtLast);
-  yields.cpuAtLast = user + system;
-  return yields.cpuAtLast;
-});
-vi.mock("node:timers/promises", async (importOriginal) => {
-  const original = await importOriginal<typeof import("node:timers/promises")>();
-  return {
-    ...original,
-    // Counted once the event loop has run, not when asked for: a yield nobody awaits gives nothing back.
-    setImmediate: async (...args: Parameters<typeof original.setImmediate>) => {
-      const value = await original.setImmediate(...args);
-      yields.count += 1;
-      markCpu();
-      return value;
-    },
-  };
-});
 
 describe("sanitizeQsfTexts", () => {
   test("sanitizes every text in every language, with one report line per question and code", async () => {
@@ -67,15 +46,9 @@ describe("sanitizeQsfTexts", () => {
     const survey = readQsf(loadQsfFixture("large-150.qsf"));
     const controller = new AbortController();
     controller.abort();
-    // Make every text costly enough that the loop has to yield, which is where it checks the signal.
-    let costly = 0;
-    for (const text of survey.texts.values()) {
-      if (text.format === "rich" && costly++ < 5) {
-        text.byLanguage.set(survey.defaultLanguage, "<span>x</span>".repeat(250));
-      }
-    }
-
-    await expect(sanitizeQsfTexts(survey, controller.signal)).rejects.toThrow("This operation was aborted");
+    await expect(countYields(() => sanitizeQsfTexts(survey, controller.signal))).rejects.toThrow(
+      "This operation was aborted"
+    );
   });
 
   test(
@@ -89,18 +62,8 @@ describe("sanitizeQsfTexts", () => {
         text.byLanguage.set(survey.defaultLanguage, "<span>x</span>".repeat(30));
       }
 
-      const startedAt = markCpu();
-      yields.count = 0;
-      yields.longestCpu = 0;
-      await sanitizeQsfTexts(survey, new AbortController().signal);
-      const spent = markCpu() - startedAt;
-
-      // Structural: over half a second of work in ~10 ms slices gives the event loop back dozens of
-      // times; a sanitizer that stops yielding gives it back none.
-      expect(yields.count).toBeGreaterThanOrEqual(20);
-      // Each slice runs ~10 ms plus one small text, a small part of the whole. A slower machine takes
-      // longer for the whole, not for a slice, so the share only shrinks there.
-      expect(yields.longestCpu / spent).toBeLessThan(0.2);
+      const { yields } = await countYields(() => sanitizeQsfTexts(survey, new AbortController().signal));
+      expect(yields).toBe(survey.texts.size);
     }
   );
 });
