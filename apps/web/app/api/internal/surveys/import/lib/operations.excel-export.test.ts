@@ -329,7 +329,7 @@ describe("streamSurveyImport: an Excel export 6.2 wrote, of a survey the user ma
     const [{ survey: applied }] = mocks.exportFormbricksFile.mock.calls[0];
     const added = (applied as TSurvey).blocks
       .flatMap((block) => block.elements)
-      .find(({ id }) => id === "new_q");
+      .find((element) => "code" in element && element.code === "new_q");
     expect(added).toMatchObject({ type: "openText", headline: { default: "New?", de: "Neu?" } });
   });
 
@@ -349,7 +349,7 @@ describe("streamSurveyImport: an Excel export 6.2 wrote, of a survey the user ma
     const [{ survey: applied }] = mocks.exportFormbricksFile.mock.calls[0];
     const added = (applied as TSurvey).blocks
       .flatMap((block) => block.elements)
-      .find(({ id }) => id === "new_q");
+      .find((element) => "code" in element && element.code === "new_q");
     expect(added).toMatchObject({ type: "openText", headline: { default: "Neu?" } });
   });
 });

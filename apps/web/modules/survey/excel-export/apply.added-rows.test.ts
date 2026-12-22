@@ -11,6 +11,7 @@ import {
   exported,
   germanT,
   importSheet,
+  questionByCode,
 } from "./__fixtures__/apply-sheet";
 import { rowOf } from "./__fixtures__/edit-sheet";
 
@@ -26,8 +27,8 @@ describe("applyExcelExport: added rows", () => {
       insertAfter(
         rows,
         "single",
-        added("fav_color", "Single-Select", "Favourite colour?", "Lieblingsfarbe?"),
-        added("fav_color", "Choice 1", "Green", "Grün"),
+        added("Q9", "Single-Select", "Favourite colour?", "Lieblingsfarbe?"),
+        added("Q9", "Choice 1", "Green", "Grün"),
         // Without a Question ID, a field row belongs to the question above it.
         added("", "Choice 2", "Yellow")
       )
@@ -38,19 +39,47 @@ describe("applyExcelExport: added rows", () => {
       applied.survey.blocks[1].id,
       ...SURVEY.blocks.slice(1).map((block) => block.id),
     ]);
-    expect(applied.survey.blocks[1].elements.map((element) => element.id)).toEqual(["fav_color"]);
-    const question = elementOf(applied.survey, "fav_color");
-    expect(question.type).toBe("multipleChoiceSingle");
-    // One line, as the other imports store a plain headline.
-    expect(question.headline).toEqual({ default: "Favourite colour?", de: "Lieblingsfarbe?" });
-    expect((question.choices as { label: unknown }[]).map((choice) => choice.label)).toEqual([
-      { default: "Green", de: "Grün" },
-      { default: "Yellow" },
-    ]);
-    // The new block is the editor's, and the question gets its codes like any the editor adds.
+    const { elements } = applied.survey.blocks[1];
+    expect(elements).toHaveLength(1);
+    const [question] = elements;
+    expect(question.id.toLowerCase()).not.toBe("q9");
+    expect(question).toMatchObject({
+      type: "multipleChoiceSingle",
+      code: "q9",
+      headline: { default: "Favourite colour?", de: "Lieblingsfarbe?" },
+      choices: [{ label: { default: "Green", de: "Grün" } }, { label: { default: "Yellow" } }],
+    });
     expect(applied.survey.blocks[1].buttonLabel).toEqual({ default: "Next" });
-    expect(question.code).toEqual(expect.any(String));
     expect(codes(applied)).toEqual(expect.arrayContaining(["sheet_question_added", "sheet_option_added"]));
+  });
+
+  test("keeps sheet references distinct when a code is taken or invalid", async () => {
+    const applied = await importSheet((rows) => [
+      ...rows,
+      // "open" is an existing question's ID. "123" cannot start a question code.
+      added("OPEN", "Single-Select", "Pick a day"),
+      added("123", "Free text", "Why?"),
+      added("OPEN", "Free text", "Duplicate reference"),
+      added("OPEN", "Choice 1", "Monday"),
+      added("OPEN", "Choice 2", "Tuesday"),
+    ]);
+
+    const questions = elementsOf(applied.survey).slice(elementsOf(SURVEY).length);
+    expect(questions).toMatchObject([
+      {
+        code: expect.stringMatching(/^q\d+$/),
+        choices: [{ label: { default: "Monday" } }, { label: { default: "Tuesday" } }],
+      },
+      { code: expect.stringMatching(/^q\d+$/), headline: { default: "Why?" } },
+    ]);
+    expect(questions.map(({ id }) => id)).not.toContain("OPEN");
+    expect(questions.map(({ id }) => id)).not.toContain("123");
+    expect(applied.issues).toContainEqual(
+      expect.objectContaining({
+        code: "sheet_row_skipped",
+        params: expect.objectContaining({ cause: "id_taken" }),
+      })
+    );
   });
 
   test("reads a question type named in the export's language, or by its id", async () => {
@@ -65,8 +94,8 @@ describe("applyExcelExport: added rows", () => {
       { bytes: exported(SURVEY, germanT, "de-DE") }
     );
 
-    expect(elementOf(applied.survey, "q_de").type).toBe("openText");
-    expect(elementOf(applied.survey, "q_id").type).toBe("nps");
+    expect(questionByCode(applied.survey, "q_de")?.type).toBe("openText");
+    expect(questionByCode(applied.survey, "q_id")?.type).toBe("nps");
   });
 
   test("adds an option to an existing question, before its Other option", async () => {
@@ -148,8 +177,8 @@ describe("applyExcelExport: added rows", () => {
       )
     );
 
-    expect(elementsOf(applied.survey).map((element) => element.id)).not.toContain("empty_choice");
-    expect(elementOf(applied.survey, "ok_text").type).toBe("openText");
+    expect(questionByCode(applied.survey, "empty_choice")).toBeUndefined();
+    expect(questionByCode(applied.survey, "ok_text")?.type).toBe("openText");
     expect(applied.survey.blocks).toHaveLength(SURVEY.blocks.length + 1);
     expect(applied.issues).toContainEqual(
       expect.objectContaining({
@@ -196,7 +225,7 @@ describe("applyExcelExport: added rows", () => {
       return edited;
     });
 
-    expect(elementOf(applied.survey, "inserted").headline).toEqual({
+    expect(questionByCode(applied.survey, "inserted")?.headline).toEqual({
       default: "Inserted?",
       de: "Eingefügt?",
     });

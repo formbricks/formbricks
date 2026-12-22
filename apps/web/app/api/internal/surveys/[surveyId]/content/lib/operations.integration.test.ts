@@ -487,11 +487,12 @@ describe("an Excel export, matched with the survey it names (ENG-6809)", () => {
     const elements = (
       after.blocks as { elements: { id: string; type: string; headline: unknown }[] }[]
     ).flatMap((block) => block.elements);
-    expect(elements.map(({ id, type }) => ({ id, type }))).toEqual([
+    expect(elements).toMatchObject([
       { id: "color", type: "multipleChoiceSingle" },
       { id: "feedback", type: "openText" },
-      { id: "anything_more", type: "openText" },
+      { code: "anything_more", type: "openText" },
     ]);
+    expect(elements[2].id).not.toBe("anything_more");
     expect(elements[1].headline).toEqual({ default: "Anything else to add?" });
     expect(elements[2].headline).toEqual({ default: "Anything more?" });
     expect(after.name).toBe("Onboarding");
