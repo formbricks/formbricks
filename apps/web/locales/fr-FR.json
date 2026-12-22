@@ -7731,6 +7731,7 @@
       "validation_problem_step_needs_setup": "Termine la configuration de cette étape.",
       "validation_problem_step_not_executable": "Ce type d'étape ne peut pas encore s'exécuter. Supprime-le avant d'activer le workflow.",
       "validation_problem_trigger_ending_not_found": "Une fin sélectionnée n'existe plus dans le questionnaire connecté.",
+      "validation_problem_trigger_expected_payload_missing": "Ajoute la charge utile attendue par le déclencheur Webhook avant l’activation : saisis-la, colle-la ou utilise un appel reçu.",
       "validation_problem_trigger_missing": "Ajoute un déclencheur pour lancer le workflow.",
       "validation_problem_trigger_not_connected": "Connecte une étape après le déclencheur.",
       "validation_problem_trigger_schedule_no_days": "Sélectionne au moins un jour de la semaine.",

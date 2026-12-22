@@ -7731,6 +7731,7 @@
       "validation_problem_step_needs_setup": "Kérjük, fejezze be a lépés beállítását.",
       "validation_problem_step_not_executable": "Ez a lépéstípust még nem lehet futtatni. Távolítsa el a munkafolyamat engedélyezése előtt.",
       "validation_problem_trigger_ending_not_found": "Egy kiválasztott befejezés többé már nem létezik a csatlakoztatott kérdőívnél.",
+      "validation_problem_trigger_expected_payload_missing": "Az engedélyezés előtt szíveskedjen megadni a webhook-eseményindító várt adattartalmát: írja be vagy illessze be, illetve használjon egy beérkezett hívást.",
       "validation_problem_trigger_missing": "Aktiváló hozzáadása a munkafolyamat indításához.",
       "validation_problem_trigger_not_connected": "Lépés csatlakoztatása az aktiváló után.",
       "validation_problem_trigger_schedule_no_days": "Szíveskedjen a hét legalább egy napját kiválasztani.",

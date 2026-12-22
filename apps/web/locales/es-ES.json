@@ -7731,6 +7731,7 @@
       "validation_problem_step_needs_setup": "Termina de configurar este paso.",
       "validation_problem_step_not_executable": "Este tipo de paso aún no puede ejecutarse. Elimínalo antes de activar el flujo de trabajo.",
       "validation_problem_trigger_ending_not_found": "Un final seleccionado ya no existe en la encuesta conectada.",
+      "validation_problem_trigger_expected_payload_missing": "Añade el contenido esperado de la solicitud del activador de webhook antes de habilitarlo: escríbelo, pégalo o usa una llamada recibida.",
       "validation_problem_trigger_missing": "Añade un disparador para iniciar el flujo de trabajo.",
       "validation_problem_trigger_not_connected": "Conecta un paso después del disparador.",
       "validation_problem_trigger_schedule_no_days": "Elige al menos un día de la semana.",

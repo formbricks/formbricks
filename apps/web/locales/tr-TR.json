@@ -7731,6 +7731,7 @@
       "validation_problem_step_needs_setup": "Bu adımın kurulumunu tamamla.",
       "validation_problem_step_not_executable": "Bu adım türü henüz çalıştırılamıyor. İş akışını etkinleştirmeden önce kaldır.",
       "validation_problem_trigger_ending_not_found": "Seçilen son, bağlı ankette artık mevcut değil.",
+      "validation_problem_trigger_expected_payload_missing": "Etkinleştirmeden önce Webhook tetikleyicisinin beklediği veri yükünü ekle: yazarak veya yapıştırarak ekleyebilir ya da alınan bir çağrıyı kullanabilirsin.",
       "validation_problem_trigger_missing": "İş akışını başlatmak için bir tetikleyici ekle.",
       "validation_problem_trigger_not_connected": "Tetikleyiciden sonra bir adım bağla.",
       "validation_problem_trigger_schedule_no_days": "Haftanın en az bir gününü seç.",
