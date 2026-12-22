@@ -1,5 +1,5 @@
 import { TEST_VISIBILITY, rawCreateBody, survey, workspaceId } from "./__mocks__/prepare-setup";
-import { describe, expect, test } from "vitest";
+import { assert, describe, expect, test } from "vitest";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { prepareV3SurveyCreateInput, prepareV3SurveyPatchInput } from "./prepare";
 import { serializeV3SurveyResource } from "./serializers";
@@ -102,12 +102,10 @@ describe("v3 survey preparation", () => {
 
     for (const [field, patch] of cases) {
       const preparation = prepareV3SurveyPatchInput(survey, { name: "Renamed", ...patch });
-      expect(preparation.ok, field).toBe(false);
-      if (!preparation.ok) {
-        expect(preparation.validation.invalidParams).toEqual([
-          expect.objectContaining({ name: field, code: "read_only_field" }),
-        ]);
-      }
+      assert.isFalse(preparation.ok, field);
+      expect(preparation.validation.invalidParams).toEqual([
+        expect.objectContaining({ name: field, code: "read_only_field" }),
+      ]);
     }
   });
 
@@ -116,17 +114,15 @@ describe("v3 survey preparation", () => {
       languages: [{ code: "de-DE", default: true, enabled: true }],
     });
 
-    expect(preparation.ok).toBe(false);
-    if (!preparation.ok) {
-      expect(preparation.validation.invalidParams).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({
-            name: "languages.0.default",
-            reason: "The default language entry must match defaultLanguage",
-          }),
-        ])
-      );
-    }
+    assert.isFalse(preparation.ok);
+    expect(preparation.validation.invalidParams).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: "languages.0.default",
+          reason: "The default language entry must match defaultLanguage",
+        }),
+      ])
+    );
   });
 
   test("preserves omitted fields while replacing provided top-level patch fields", () => {
@@ -222,17 +218,15 @@ describe("v3 survey preparation", () => {
       languages: [{ code: "gu", enabled: true }],
     });
 
-    expect(canonicalPreparation.ok).toBe(false);
-    if (!canonicalPreparation.ok) {
-      expect(canonicalPreparation.validation.invalidParams).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({
-            name: "languages.0.code",
-            code: "invalid_locale",
-          }),
-        ])
-      );
-    }
+    assert.isFalse(canonicalPreparation.ok);
+    expect(canonicalPreparation.validation.invalidParams).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: "languages.0.code",
+          code: "invalid_locale",
+        }),
+      ])
+    );
   });
 
   test("still rejects undeclared canonical locale keys in patch translatable fields", () => {
@@ -242,17 +236,15 @@ describe("v3 survey preparation", () => {
       },
     });
 
-    expect(preparation.ok).toBe(false);
-    if (!preparation.ok) {
-      expect(preparation.validation.invalidParams).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({
-            name: "metadata.title.de-DE",
-            code: "unsupported_locale",
-          }),
-        ])
-      );
-    }
+    assert.isFalse(preparation.ok);
+    expect(preparation.validation.invalidParams).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: "metadata.title.de-DE",
+          code: "unsupported_locale",
+        }),
+      ])
+    );
   });
 
   test("rejects non-draft element id changes on non-draft surveys", () => {
@@ -276,20 +268,18 @@ describe("v3 survey preparation", () => {
       }
     );
 
-    expect(preparation.ok).toBe(false);
-    if (!preparation.ok) {
-      expect(preparation.validation.invalidParams).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({
-            name: "blocks.0.elements.0.id",
-            reason: expect.stringContaining("cannot be changed"),
-            code: "immutable_identifier",
-            identifier: "satisfaction",
-            referenceType: "element",
-          }),
-        ])
-      );
-    }
+    assert.isFalse(preparation.ok);
+    expect(preparation.validation.invalidParams).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: "blocks.0.elements.0.id",
+          reason: expect.stringContaining("cannot be changed"),
+          code: "immutable_identifier",
+          identifier: "satisfaction",
+          referenceType: "element",
+        }),
+      ])
+    );
   });
 
   test("accepts its own GET output unchanged — the round trip (ENG-3069)", () => {
@@ -325,16 +315,14 @@ describe("v3 survey preparation", () => {
     resource.languages[german].alias = "Deutsch";
     const changed = prepareV3SurveyPatchInput(withAlias, resource);
 
-    expect(changed.ok).toBe(false);
-    if (!changed.ok) {
-      expect(changed.validation.invalidParams).toEqual([
-        expect.objectContaining({
-          name: `languages.${german}.alias`,
-          code: "read_only_field",
-          identifier: "Deutsch",
-        }),
-      ]);
-    }
+    assert.isFalse(changed.ok);
+    expect(changed.validation.invalidParams).toEqual([
+      expect.objectContaining({
+        name: `languages.${german}.alias`,
+        code: "read_only_field",
+        identifier: "Deutsch",
+      }),
+    ]);
   });
 
   test("surfaces a round-tripped updatedAt as the write precondition, without comparing it", () => {
@@ -342,22 +330,18 @@ describe("v3 survey preparation", () => {
 
     const preparation = prepareV3SurveyPatchInput(survey, { name: "Renamed", updatedAt: stale });
 
-    expect(preparation.ok).toBe(true);
-    if (preparation.ok) {
-      // Not an error here: staleness is enforced by the compare-and-set at the write.
-      expect(preparation.precondition).toEqual({ expectedUpdatedAt: new Date(stale) });
-    }
+    assert.isTrue(preparation.ok);
+    // Not an error here: staleness is enforced by the compare-and-set at the write.
+    expect(preparation.precondition).toEqual({ expectedUpdatedAt: new Date(stale) });
   });
 
   test("rejects an updatedAt that is not a date-time", () => {
     const preparation = prepareV3SurveyPatchInput(survey, { name: "Renamed", updatedAt: "yesterday" });
 
-    expect(preparation.ok).toBe(false);
-    if (!preparation.ok) {
-      expect(preparation.validation.invalidParams).toEqual([
-        expect.objectContaining({ name: "updatedAt", code: "read_only_field" }),
-      ]);
-    }
+    assert.isFalse(preparation.ok);
+    expect(preparation.validation.invalidParams).toEqual([
+      expect.objectContaining({ name: "updatedAt", code: "read_only_field" }),
+    ]);
   });
 
   test("a survey that already contains a forward recall stays patchable (ENG-3070 class)", () => {
@@ -402,12 +386,10 @@ describe("v3 survey preparation", () => {
   test("but a patch that introduces a new forward recall is rejected", () => {
     const preparation = prepareV3SurveyPatchInput(survey, forwardRecallPatch);
 
-    expect(preparation.ok).toBe(false);
-    if (!preparation.ok) {
-      expect(preparation.validation.invalidParams).toEqual(
-        expect.arrayContaining([expect.objectContaining({ code: "misordered_reference" })])
-      );
-    }
+    assert.isFalse(preparation.ok);
+    expect(preparation.validation.invalidParams).toEqual(
+      expect.arrayContaining([expect.objectContaining({ code: "misordered_reference" })])
+    );
   });
 
   test("create does not reject a forward recall — deliberately not a breaking change here", () => {
