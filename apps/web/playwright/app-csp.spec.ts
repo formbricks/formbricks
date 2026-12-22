@@ -6,6 +6,7 @@ import {
 } from "@/modules/email/fixtures/embed-survey-preview-email-fixture";
 import { test } from "./lib/fixtures";
 import { logInThroughForm } from "./utils/auth-forms";
+import { waitForAuthzedProjection } from "./utils/authzed";
 import { clickUntilVisible } from "./utils/click-until";
 import { collectCspViolations, expectNoCspViolations } from "./utils/sdk-host-page";
 import { seedPublishedSurvey, seedResponse } from "./utils/seed";
@@ -203,6 +204,8 @@ test.describe("App CSP", () => {
     await page.goto("/auth/login");
     expect(await loadsImage(), "the login page itself allows no such host").toBe(false);
 
+    // `user.login()` waits for this too: before it, the app finds no organization for the user.
+    await waitForAuthzedProjection(user.id);
     // The fixture's password is the user's name.
     await logInThroughForm(page, { email: `${name}@example.com`, password: name });
     await page.waitForURL(new RegExp(`/workspaces/${user.workspaceId}/`));
@@ -237,7 +240,11 @@ test.describe("App CSP", () => {
     await clickUntilVisible(page.getByTestId("fb__custom-filter-export"), page.getByTestId("export-modal"));
     const download = page.waitForEvent("download");
     await page.getByTestId("export-submit").click();
-    await expect(page.getByTestId("export-modal")).toBeHidden();
+    // The window stays open with the progress, and may be closed meanwhile.
+    const exportDialog = page.getByRole("dialog", { name: "Export options" });
+    await expect(exportDialog.getByRole("button", { name: "Exporting…" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(exportDialog).toBeHidden();
     // The sidebar is collapsed here, so its links show an icon only.
     await page.getByRole("complementary").locator(`a[href$="/${user.workspaceId}/surveys"]`).last().click();
     await page.getByTestId("survey-list-table").getByRole("link", { name: draftName }).click();
