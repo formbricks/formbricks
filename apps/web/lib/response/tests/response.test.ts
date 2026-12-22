@@ -258,9 +258,11 @@ describe("Tests for openStandardExport", () => {
       });
       prisma.survey.findUnique.mockResolvedValue(exportedSurvey);
       prisma.response.count.mockResolvedValue(1);
-      prisma.response.findMany.mockRejectedValue(errToThrow);
+      // The responses dated ahead of now are asked for first, then the contact attributes.
+      prisma.response.findMany.mockResolvedValueOnce([]).mockRejectedValueOnce(errToThrow);
 
       await expect(openStandardExport({ surveyId: mockSurveyId })).rejects.toThrow(DatabaseError);
+      expect(prisma.response.findMany).toHaveBeenCalledTimes(2);
     });
 
     test("Throws DatabaseError on PrismaClientKnownRequestError, when the count fails", async () => {
