@@ -255,7 +255,7 @@ describe("offline-storage (IndexedDB)", () => {
         }),
       });
 
-      await patchSurveyProgressSnapshot("survey-1", { responseId: "response-1" });
+      await patchSurveyProgressSnapshot("survey-1", makeSurveyStateSnapshot(), { responseId: "response-1" });
 
       const result = await getSurveyProgress("survey-1");
       expect(result?.blockId).toBe("block-1");
@@ -265,9 +265,9 @@ describe("offline-storage (IndexedDB)", () => {
     });
 
     test("patchSurveyProgressSnapshot is a no-op when survey progress does not exist", async () => {
-      await expect(patchSurveyProgressSnapshot("missing-survey", { responseId: "response-1" })).resolves.toBe(
-        undefined
-      );
+      await expect(
+        patchSurveyProgressSnapshot("missing-survey", makeSurveyStateSnapshot(), { responseId: "response-1" })
+      ).resolves.toBe(undefined);
       expect(await getSurveyProgress("missing-survey")).toBeUndefined();
     });
 

@@ -153,6 +153,7 @@ export function Survey({
     persistSurveyStateSnapshot,
   } = useSurveyStartState({
     appUrl,
+    surveyState,
     isPreviewMode,
     survey,
     languageCode,

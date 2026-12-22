@@ -5,7 +5,7 @@ import { TResponseUpdate } from "@formbricks/types/responses";
 import { TResponseErrorCodesEnum } from "@/types/response-error-codes";
 import type { NextReplayPage, PendingResponseEntry, SerializedSurveyState } from "./offline-storage";
 import type { ResponseQueue } from "./response-queue";
-import { SurveyState } from "./survey-state";
+import { SurveyState, isSameRespondent } from "./survey-state";
 
 export interface QueueConfig {
   appUrl: string;
@@ -133,7 +133,7 @@ function belongsToLiveResponse(snapshot: SerializedSurveyState, live: SurveyStat
   if (snapshot.responseId && live.responseId) return snapshot.responseId === live.responseId;
   if (snapshot.displayId) return snapshot.displayId === live.displayId;
   // A restored form can have queued answers from before either id was assigned.
-  return live.restoredFromProgress;
+  return live.restoredFromProgress && isSameRespondent(snapshot, live);
 }
 
 export interface ReplayEntry {
@@ -163,7 +163,11 @@ export function prepareReplay(
     let state: SurveyState;
     if (chain === "live") {
       state = live;
-    } else if (previous && previous.state.displayId === snapshot.displayId) {
+    } else if (
+      previous &&
+      previous.state.displayId === snapshot.displayId &&
+      isSameRespondent(previous.state, snapshot)
+    ) {
       state = previous.state;
     } else {
       state = new SurveyState(live.surveyId, {

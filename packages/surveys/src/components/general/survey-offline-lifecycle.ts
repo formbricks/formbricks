@@ -11,7 +11,7 @@ import { type TPreselectionState, createPreselectionState } from "@/lib/preselec
 import { useResponseProvenance } from "@/lib/response-provenance";
 import { ResponseQueue } from "@/lib/response-queue";
 import { getRestorableHistory } from "@/lib/survey-navigation";
-import { SurveyState } from "@/lib/survey-state";
+import { SurveyState, isSameRespondent } from "@/lib/survey-state";
 import type { useSurveyDisplayLifecycle } from "./survey-display-lifecycle";
 import type { useSurveyDisplaySession } from "./survey-display-session";
 import type { useSurveyInteractionState } from "./survey-interaction-state";
@@ -139,6 +139,17 @@ export function useSurveyOfflineLifecycle(inputs: TUseSurveyOfflineLifecycleInpu
       const isExpired = (entry: TSurveyProgress) => Date.now() - entry.updatedAt > PROGRESS_MAX_AGE_MS;
       if (isExpired(progress)) {
         await clearSurveyProgress(survey.id, isExpired);
+        setProgressRestored(true);
+        return;
+      }
+
+      // Another link of this survey was used in this browser: start empty instead of showing, and
+      // writing to, that respondent's answers. Their queued answers are still sent (`prepareReplay`).
+      if (
+        surveyState &&
+        progress.surveyStateSnapshot &&
+        !isSameRespondent(progress.surveyStateSnapshot, surveyState)
+      ) {
         setProgressRestored(true);
         return;
       }
