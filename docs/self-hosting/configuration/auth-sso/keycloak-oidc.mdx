@@ -126,7 +126,7 @@ AUTH_SSO_DEFAULT_TEAM_ID=your-team-id-here
 ### Finding Your Team ID
 
 1. Log in to Formbricks as an admin.
-2. Go to **Settings → Organization → Teams**.
+2. Go to **Settings → Organization → Members**.
 3. Click **Manage team** on the team you want to use as the default.
 4. The Team ID is displayed in the modal.
 
@@ -167,7 +167,7 @@ AUTH_SSO_DEFAULT_TEAM_ID=your-team-id-here
     This means the user was added to the organization but not assigned to a team. Verify that:
     - `AUTH_SSO_DEFAULT_TEAM_ID` is set correctly (the env variable name is `AUTH_SSO_DEFAULT_TEAM_ID`, not `DEFAULT_TEAM_ID`).
     - The Team ID is a valid cuid that exists in your database.
-    - The team is linked to a Workspace: under **Settings → Organization → Teams**, open **Manage team** and check **Workspaces**.
+    - The team is linked to a Workspace: under **Settings → Organization → Members**, open **Manage team** and check **Workspaces**.
 
     You can verify the team exists by checking your database:
     ```sql
