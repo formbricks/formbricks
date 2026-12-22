@@ -122,6 +122,8 @@ The web app's Vitest configuration (`apps/web/vite.config.mts`) includes:
 test: {
   exclude: ["playwright/**", "node_modules/**", ".next/**", "**/*.integration.test.ts"],
   setupFiles: ["./vitestSetup.ts"],
+  isolate: false,
+  runner: "./vitestRunner.ts",
   coverage: {
     provider: "v8",
     reporter: ["text", "html", "lcov"],
@@ -129,6 +131,14 @@ test: {
   },
 }
 ```
+
+Test files share a worker, so packages load once and not once per file. `apps/web/vitestRunner.ts` clears
+modules, mocks, stubs, fake timers and environment variables before each file. It cannot clear state held
+elsewhere, such as a property set on `globalThis` or inside a package from `node_modules`: a test that
+changes either puts it back in `afterEach`.
+
+If a test fails only next to other files, run the same files with `--isolate`. When that passes, a file is
+leaving state behind.
 
 ### Test Utilities
 

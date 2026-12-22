@@ -29,6 +29,10 @@ export default defineConfig({
     // Node 25+ defines its own global localStorage and sessionStorage (undefined without
     // --localstorage-file), and they shadow jsdom's in the component tests. Tests get jsdom's storage.
     execArgv: ["--no-webstorage"],
+    // Files share a worker, so node_modules load once per worker and not once per file: that loading took
+    // about twice as long as the tests. vitestRunner.ts clears what one file could leave for the next.
+    isolate: false,
+    runner: "./vitestRunner.ts",
     // Environment selection (ENG-1680): Vitest 4 removed `environmentMatchGlobs`, so environments
     // are assigned via projects. *.test.ts run in node; *.test.tsx (component tests) run in jsdom
     // automatically - no `@vitest-environment` pragma needed.
