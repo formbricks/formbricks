@@ -7728,6 +7728,7 @@
       "validation_problem_step_needs_setup": "Завершите настройку этого шага.",
       "validation_problem_step_not_executable": "Этот тип шага пока не может выполняться. Удали его перед включением рабочего процесса.",
       "validation_problem_trigger_ending_not_found": "Выбранное окончание больше не существует в подключенном опросе.",
+      "validation_problem_trigger_expected_payload_missing": "Перед включением добавь ожидаемые данные для триггера вебхука: введи или вставь их либо используй данные полученного вызова.",
       "validation_problem_trigger_missing": "Добавь триггер для запуска рабочего процесса.",
       "validation_problem_trigger_not_connected": "Подключи шаг после триггера.",
       "validation_problem_trigger_schedule_no_days": "Выбери хотя бы один день недели.",

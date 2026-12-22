@@ -7728,6 +7728,7 @@
       "validation_problem_step_needs_setup": "Slutför konfigurationen av det här steget.",
       "validation_problem_step_not_executable": "Den här steptypen kan inte köras än. Ta bort den innan du aktiverar arbetsflödet.",
       "validation_problem_trigger_ending_not_found": "Ett valt avslut finns inte längre i den anslutna enkäten.",
+      "validation_problem_trigger_expected_payload_missing": "Lägg till den förväntade nyttolasten för webhook-utlösaren innan du aktiverar arbetsflödet: skriv eller klistra in den, eller använd ett mottaget anrop.",
       "validation_problem_trigger_missing": "Lägg till en utlösare för att starta arbetsflödet.",
       "validation_problem_trigger_not_connected": "Koppla ett steg efter utlösaren.",
       "validation_problem_trigger_schedule_no_days": "Välj minst en veckodag.",
