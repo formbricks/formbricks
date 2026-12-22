@@ -49,28 +49,31 @@ jobs:
 
             // The open PR whose head is this run's commit, on this run's repository and branch. A
             // same-repository PR is listed on the event; a fork's is not, so it is looked up by head.
+            // One head can be open against two bases. The run does not say which one it measured, so
+            // then nothing is posted: a comparison on the wrong PR is worse than none.
             const matches = (pr) =>
               pr?.state === "open" &&
               pr.head.sha === run.head_sha &&
               pr.head.repo?.id === run.head_repository.id &&
               pr.head.ref === run.head_branch;
-            let pr = null;
+            let found = [];
             for (const candidate of run.pull_requests ?? []) {
               const { data } = await github.rest.pulls.get({ ...context.repo, pull_number: candidate.number });
-              if (matches(data)) pr = data;
+              if (matches(data)) found.push(data);
             }
-            if (!pr) {
+            if (found.length === 0) {
               const open = await github.paginate(github.rest.pulls.list, {
                 ...context.repo,
                 state: "open",
                 per_page: 100,
               });
-              pr = open.find(matches) ?? null;
+              found = open.filter(matches);
             }
-            if (!pr) {
-              core.info("No open pull request has this run's head; nothing to comment on.");
+            if (found.length !== 1) {
+              core.info(`${found.length} open pull requests have this run's head; commenting needs exactly one.`);
               return;
             }
+            const [pr] = found;
 
             const { data } = await github.rest.actions.listWorkflowRunArtifacts({
               ...context.repo,
@@ -204,28 +207,33 @@ jobs:
             const existing = comments.find(
               (c) => c.user?.login === "github-actions[bot]" && c.body?.startsWith(MARKER)
             );
-            // Quiet unless there is something to see: a new comment only for a regression or a
-            // benchmark without a baseline; an existing one is always brought up to date.
-            if (!existing && flagged === 0 && unmatched === 0) {
+            const compared = names.length - unmatched;
+            // Quiet unless there is something to see: a new comment only for a regression, a benchmark
+            // on one side only, a dropped result, or no comparison at all; an existing one is always
+            // brought up to date.
+            if (!existing && compared > 0 && flagged === 0 && unmatched === 0 && dropped === 0) {
               core.info("No benchmark moved past the threshold.");
               return;
             }
 
-            const summary =
-              flagged > 0
-                ? `⚠️ ${flagged} benchmark(s) more than ${THRESHOLD * 100}% slower than the merge base.`
-                : `No benchmark is more than ${THRESHOLD * 100}% slower than the merge base.`;
+            // Only a benchmark with a result on both sides was compared, so only those are vouched for.
+            const verdict =
+              compared === 0
+                ? "Not comparable: no benchmark has a result on both the merge base and this PR."
+                : flagged > 0
+                  ? `⚠️ ${flagged} of ${compared} compared benchmark(s) more than ${THRESHOLD * 100}% slower than the merge base.`
+                  : `None of the ${compared} compared benchmark(s) is more than ${THRESHOLD * 100}% slower than the merge base.`;
+            const summary = dropped > 0 ? `${verdict} ${dropped} unusable result(s) left out.` : verdict;
             const body = [
               MARKER,
               "### Benchmarks (warn only)",
               "",
               summary,
               "",
-              "| Benchmark | Merge base | This PR | Change |",
-              "| --- | ---: | ---: | ---: |",
-              ...rows,
-              "",
-              `Median of ${head.length} runs on each side, on a shared runner: treat a single flag as a`,
+              ...(rows.length > 0
+                ? ["| Benchmark | Merge base | This PR | Change |", "| --- | ---: | ---: | ---: |", ...rows, ""]
+                : []),
+              `Median of up to ${Math.max(base.length, head.length)} runs on each side, on a shared runner: treat a single flag as a`,
               "prompt to look, not a measurement. This check never fails the PR.",
             ].join("\n");
 
