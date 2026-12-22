@@ -30,4 +30,14 @@ export const holdPage = (): (() => void) => {
   };
 };
 
+/** Holds the page until the work settles, even when the component that started it is gone by then. */
+export const holdPageWhile = async <T>(work: () => Promise<T>): Promise<T> => {
+  const release = holdPage();
+  try {
+    return await work();
+  } finally {
+    release();
+  }
+};
+
 export const isPageHeld = (): boolean => holds > 0;

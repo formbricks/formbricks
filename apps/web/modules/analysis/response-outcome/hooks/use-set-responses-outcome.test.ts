@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { type ReactNode, createElement } from "react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { isPageHeld } from "@/lib/page-navigation";
 import { OutcomeBatchError, type setResponsesOutcomeBatch } from "../lib/client";
 import { useSetResponsesOutcome } from "./use-set-responses-outcome";
 
@@ -93,6 +94,26 @@ describe("useSetResponsesOutcome", () => {
     const rolledBack = applyOutcomes.mock.calls.at(-1)?.[0] as Record<string, unknown>;
     expect(Object.keys(rolledBack)).toEqual(ids.slice(100));
     expect(result.current.error).toBeInstanceOf(OutcomeBatchError);
+  });
+
+  test("holds the page until the last batch is saved, though the selection bar is gone by then", async () => {
+    const lastBatch = Promise.withResolvers<{ updated: number }>();
+    client.setResponsesOutcomeBatch
+      .mockResolvedValueOnce({ updated: 100 })
+      .mockReturnValueOnce(lastBatch.promise);
+    const ids = Array.from({ length: 150 }, (_, index) => `r${index}`);
+    const { result, unmount } = renderHook(
+      () => useSetResponsesOutcome({ workspaceId: "ws", applyOutcomes }),
+      { wrapper }
+    );
+
+    act(() => result.current.mutate({ ids, outcome: null, previous: {} }));
+    await waitFor(() => expect(client.setResponsesOutcomeBatch).toHaveBeenCalledTimes(2));
+    unmount();
+    expect(isPageHeld()).toBe(true);
+
+    lastBatch.resolve({ updated: 50 });
+    await waitFor(() => expect(isPageHeld()).toBe(false));
   });
 
   test("reports the result and the failure through the hook-level callbacks", async () => {

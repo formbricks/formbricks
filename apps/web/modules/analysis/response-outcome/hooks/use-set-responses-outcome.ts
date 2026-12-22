@@ -2,6 +2,7 @@
 
 import { useMutation } from "@tanstack/react-query";
 import type { TResponseOutcome } from "@formbricks/types/responses";
+import { holdPageWhile } from "@/lib/page-navigation";
 import { OutcomeBatchError, setOutcomeInBatches, setResponsesOutcomeBatch } from "../lib/client";
 import type { TOutcomeChanges } from "../lib/outcome";
 
@@ -35,8 +36,9 @@ export const useSetResponsesOutcome = ({
 }) =>
   useMutation({
     mutationFn: async ({ ids, outcome }: TVariables) => {
-      const { updated } = await setOutcomeInBatches(ids, (chunk) =>
-        setResponsesOutcomeBatch(workspaceId, chunk, outcome)
+      // Opening the survey editor as a new page would stop a bulk run between two batches.
+      const { updated } = await holdPageWhile(() =>
+        setOutcomeInBatches(ids, (chunk) => setResponsesOutcomeBatch(workspaceId, chunk, outcome))
       );
       return { updated };
     },

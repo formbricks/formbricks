@@ -48,3 +48,16 @@ test("the page is held until every piece of work let go, each counted once", asy
   releaseSecond();
   expect(isPageHeld()).toBe(false);
 });
+
+test("work holds the page until it settles, also when it fails", async () => {
+  const { holdPageWhile, isPageHeld } = await setup();
+  const { promise, resolve } = Promise.withResolvers<string>();
+  const work = holdPageWhile(() => promise);
+  expect(isPageHeld()).toBe(true);
+  resolve("done");
+  await expect(work).resolves.toBe("done");
+  expect(isPageHeld()).toBe(false);
+
+  await expect(holdPageWhile(() => Promise.reject(new Error("failed")))).rejects.toThrow("failed");
+  expect(isPageHeld()).toBe(false);
+});

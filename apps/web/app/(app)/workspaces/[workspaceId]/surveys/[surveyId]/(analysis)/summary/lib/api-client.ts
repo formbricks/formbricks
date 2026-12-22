@@ -12,6 +12,7 @@ import type {
   TSurveySummaryItemResource,
   TSurveySummaryResource,
 } from "@/app/api/internal/surveys/[surveyId]/summary/serializers";
+import { holdPageWhile } from "@/lib/page-navigation";
 import { buildApiUrl, getApiData, sendApiRequest } from "@/modules/api/lib/internal-api-client";
 import { type TJsonUpdatedAt, reviveUpdatedAt } from "@/modules/api/lib/json-timestamps";
 
@@ -106,14 +107,19 @@ export const sendSurveyPreviewEmail = (surveyId: string) =>
 export const resetSurvey = (surveyId: string) =>
   sendApiRequest<TSurveyResetResource>(surveyPath(surveyId, "resets"), { method: "POST", timeoutMs: null });
 
-/** Write AI-generated example responses into a survey with none. LLM calls: it can run for minutes. */
+/**
+ * Write AI-generated example responses into a survey with none. LLM calls: it can run for minutes, so it
+ * holds the page, which opening the survey editor would otherwise replace.
+ */
 export const generateExampleResponses = (surveyId: string) =>
-  sendApiRequest<TSurveyExampleResponsesResource>(surveyPath(surveyId, "example-responses"), {
-    method: "POST",
-    timeoutMs: null,
-  });
+  holdPageWhile(() =>
+    sendApiRequest<TSurveyExampleResponsesResource>(surveyPath(surveyId, "example-responses"), {
+      method: "POST",
+      timeoutMs: null,
+    })
+  );
 
-/** A CSV of personal links for a segment's contacts; a large segment takes a while. */
+/** A CSV of personal links for a segment's contacts; a large segment takes a while, so it holds the page. */
 export const generatePersonalLinks = ({
   surveyId,
   ...body
@@ -122,11 +128,13 @@ export const generatePersonalLinks = ({
   segmentId: string;
   expirationDays?: number;
 }) =>
-  sendApiRequest<TSurveyPersonalLinksResource>(surveyPath(surveyId, "personal-links"), {
-    method: "POST",
-    body,
-    timeoutMs: null,
-  });
+  holdPageWhile(() =>
+    sendApiRequest<TSurveyPersonalLinksResource>(surveyPath(surveyId, "personal-links"), {
+      method: "POST",
+      body,
+      timeoutMs: null,
+    })
+  );
 
 /** Switch the survey's link between multi-use and single-use, and its single-use ids' encryption. */
 export const saveSingleUseSettings = async ({

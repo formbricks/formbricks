@@ -195,6 +195,7 @@ describe("getCspRoute", () => {
     ["/Workspaces/w1/Surveys/s1/Edit", "editor", "'self'"],
     ["/SSO-recovery", "signedOut", "'none'"],
     ["/s/survey1", "survey", "*"],
+    ["/S/survey1", "survey", "*"],
     ["/c/token", "survey", "*"],
     ["/i/aB3dE5gH7jK9mN1pQ3sT5v", "survey", "*"],
     ["/p/pretty-slug", "signedOut", "'self'"],
