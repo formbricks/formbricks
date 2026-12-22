@@ -28,6 +28,7 @@ vi.mock("@formbricks/database", () => ({
       delete: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
+      updateMany: vi.fn(),
     },
   },
 }));
@@ -84,3 +85,26 @@ vi.mock("@/lib/crypto", () => ({
     (stored: string | null | undefined, computed: string) => !!stored && stored === computed
   ),
 }));
+
+// Spelled out on purpose: every API-key read that leaves the server must carry exactly these fields and
+// never `hashedKey` / `lookupHash` (ENG-7312).
+export const expectedClientSelect = {
+  id: true,
+  label: true,
+  createdAt: true,
+  organizationAccess: true,
+  apiKeyWorkspaces: { select: { permission: true, workspaceId: true } },
+};
+
+// What the settings list reads on top (ENG-7393): when the key was last used, and its creator's name and
+// membership of this organization only. Never the creator's email or any other organization's membership.
+export const expectedListSelect = (organizationId: string) => ({
+  ...expectedClientSelect,
+  lastUsedAt: true,
+  creator: {
+    select: {
+      name: true,
+      memberships: { where: { organizationId }, select: { userId: true }, take: 1 },
+    },
+  },
+});
