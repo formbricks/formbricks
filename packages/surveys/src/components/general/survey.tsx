@@ -154,6 +154,7 @@ export function Survey({
     persistSurveyStateSnapshot,
   } = useSurveyStartState({
     appUrl,
+    surveyState,
     isPreviewMode,
     survey,
     languageCode,
@@ -457,7 +458,6 @@ export function Survey({
     persistSurveyStateSnapshot,
     setBlockId,
     responseQueue,
-    setIsResponseSendingFinished,
     isSurveyFinished,
     setSelectedLanguage,
     history,
