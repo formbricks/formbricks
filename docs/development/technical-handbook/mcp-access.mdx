@@ -99,7 +99,7 @@ forgetting `registerMcpTool`'s permissions argument — but it cannot stop a mod
 system reaches that. The checks that do: a test pins `registerMcpTool` as the only export of
 `guard-permissions.ts`, `tool-permissions.test.ts` pins every registered tool's permissions and the
 scopes they map to (it records `registerMcpTool`'s calls, so a tool registered straight through the fake
-server's `registerTool` would not show up there), and `feedback-records.test.ts` drives all ten tools with the opposite scope, which
+server's `registerTool` would not show up there), and `feedback-records.update-and-delete.test.ts` drives all ten tools with the opposite scope, which
 goes red if a tool is registered unguarded _or_ wired to the wrong scope.
 
 **A new scope is advertised only together with a migration that grants it to existing clients.**

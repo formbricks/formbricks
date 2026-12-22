@@ -260,7 +260,7 @@ jobs:
       - name: Run Cache Integration Tests
         run: |
           echo "Running cache integration tests with Redis/Valkey..."
-          cd packages/cache && pnpm vitest run src/cache-integration.test.ts
+          cd packages/cache && pnpm vitest run src/cache-integration
         shell: bash
 
       - name: Check for Enterprise License
