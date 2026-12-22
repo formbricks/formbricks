@@ -27,13 +27,13 @@ done it before.
 Do not spend the pass re-checking these. They run on every pull request, and if one regresses the
 Playwright job fails before a human ever looks:
 
-| Already asserted in CI                                                      | Where                          |
-| --------------------------------------------------------------------------- | ------------------------------ |
-| Zero WCAG 2.1/2.2 AA axe violations on every card, in 10 variants           | `survey-accessibility.spec.ts` |
-| One `h1` naming the survey, card headlines as `h2`, no skipped level        | `survey-accessibility.spec.ts` |
-| Validation errors reach a resolvable live region; failed submit moves focus | `survey-keyboard.spec.ts`      |
-| Progress is a determinate `progressbar` matching the painted width          | `survey-progress-a11y.spec.ts` |
-| Arrow keys browse without selecting; Space selects and advances once        | `survey-keyboard.spec.ts`      |
+| Already asserted in CI                                                      | Where                                        |
+| --------------------------------------------------------------------------- | -------------------------------------------- |
+| Zero WCAG 2.1/2.2 AA axe violations on every card, in 10 variants           | `survey-accessibility.spec.ts`               |
+| One `h1` naming the survey, card headlines as `h2`, no skipped level        | `survey-accessibility.spec.ts`               |
+| Validation errors reach a resolvable live region; failed submit moves focus | `survey-keyboard-error-announcement.spec.ts` |
+| Progress is a determinate `progressbar` matching the painted width          | `survey-progress-a11y.spec.ts`               |
+| Arrow keys browse without selecting; Space selects and advances once        | `survey-keyboard.spec.ts`                    |
 
 What is left for a human is everything above that involves judgement or hearing: whether the
 announcement that fires is the *right* one, whether the focus stop that exists is the *expected*

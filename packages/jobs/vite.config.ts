@@ -31,7 +31,7 @@ export default defineConfig({
   plugins: [
     dts({
       include: ["src/**/*"],
-      exclude: ["src/**/*.test.ts"],
+      exclude: ["src/**/*.test.ts", "src/**/__mocks__/**"],
       entryRoot: "src",
       outDir: "dist",
     }),

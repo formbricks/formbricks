@@ -96,7 +96,8 @@ const categoryRulesOff = {
  * new open schema beside it still fails. The list only shrinks.
  */
 export const LOOSE_SCHEMA_ALLOWLIST = {
-  "apps/web/app/api/v3/lib/bounded-parse.test.ts": "Test fixtures for the bounded parser; no write.",
+  "apps/web/app/api/v3/lib/bounded-parse.refusals-and-intersections.test.ts":
+    "Test fixtures for the bounded parser; no write.",
   "apps/web/modules/mcp/tools/output-schemas.ts":
     "MCP tool output schemas: describe what a tool returns, never parse input.",
   "apps/web/modules/mcp/tools/survey-output-schemas.ts":

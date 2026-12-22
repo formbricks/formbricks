@@ -165,6 +165,7 @@ jobs:
           migration/20261104140000_backfill_matrix_condition_ids/migration.integration.test.ts
           migration/20261201120002_backfill_contact_directories/migration.integration.test.ts
           migration/20261201130002_backfill_survey_brand_kits/migration.integration.test.ts
+          migration/20261201130002_backfill_survey_brand_kits/migration.constraints-and-defaults.integration.test.ts
           migration/20261209120003_delete_survey_invite_with_its_response/migration.integration.test.ts
           migration/20261210100001_backfill_brand_kit_email_logo/migration.integration.test.ts
           migration/20261210100200_backfill_send_email_step_brand_kit/migration.integration.test.ts

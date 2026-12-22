@@ -24,7 +24,7 @@ export default defineConfig({
   plugins: [
     dts({
       include: ["src/**/*"],
-      exclude: ["src/**/*.test.ts", "src/**/*.spec.ts"],
+      exclude: ["src/**/*.test.ts", "src/**/*.spec.ts", "src/**/__mocks__/**"],
       entryRoot: "src",
       outDir: "dist",
       beforeWriteFile: rewriteNodeNextDtsSpecifiers,
