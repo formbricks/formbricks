@@ -208,6 +208,73 @@ describe("provider HTTP contracts", () => {
     expect(modelInit).toHaveProperty("dispatcher.dispatch", expect.any(Function));
   });
 
+  const oauthTokenUrl = "https://idp.example.test/oauth/token";
+  const authModes: Record<string, AIEnvironment> = {
+    "api-key": {},
+    "oauth2-client-credentials": {
+      AI_OPENAI_COMPATIBLE_API_KEY: undefined,
+      AI_OPENAI_COMPATIBLE_AUTH_MODE: "oauth2-client-credentials",
+      AI_OPENAI_COMPATIBLE_OAUTH_TOKEN_URL: oauthTokenUrl,
+      AI_OPENAI_COMPATIBLE_OAUTH_CLIENT_ID: "test-client",
+      AI_OPENAI_COMPATIBLE_OAUTH_CLIENT_SECRET: "test-secret",
+    },
+  };
+  const openAIUrl = "https://api.openai.com/v1";
+  const today = { max_tokens: 1200, temperature: 0 };
+  const reasoning = { max_completion_tokens: 1200 };
+
+  describe.each(Object.keys(authModes))("OpenAI sampling and limit parameters with %s auth", (authMode) => {
+    test.each([
+      ["gpt-6-luna", openAIUrl, reasoning],
+      ["gpt-5.6-luna", "https://eu.api.openai.com/v1/", reasoning],
+      ["gpt-10", openAIUrl, reasoning],
+      ["o4-mini", openAIUrl, reasoning],
+      ["ft:gpt-6-luna:org::id", openAIUrl, reasoning],
+      ["gpt-4.1-mini", openAIUrl, today],
+      ["gpt-4o-mini", openAIUrl, today],
+      ["ft:gpt-4.1-mini:org::id", openAIUrl, today],
+      ["Qwen/Qwen3-8B", "http://localhost:8000/v1", today],
+      ["gpt-6-luna", "https://llm.example.test/v1", today],
+      ["gpt-6-luna", "https://api.openai.com.example.test/v1", today],
+    ])("%s at %s", async (model, baseURL, expected) => {
+      const environment: AIEnvironment = {
+        ...compatible,
+        ...authModes[authMode],
+        AI_MODEL: model,
+        AI_OPENAI_COMPATIBLE_BASE_URL: baseURL,
+      };
+      const bodies: Record<string, unknown>[] = [];
+      fetchMock.mockImplementation(async (input, init) => {
+        const request = new Request(input, init);
+        if (request.url === oauthTokenUrl) {
+          return Response.json({ access_token: "test-token", token_type: "Bearer", expires_in: 600 });
+        }
+        const body = (await request.json()) as Record<string, unknown>;
+        bodies.push(body);
+        return body.stream === true
+          ? new Response(`data: ${JSON.stringify(compatibleResponse(output, true))}\n\ndata: [DONE]\n\n`, {
+              headers: { "content-type": "text/event-stream" },
+            })
+          : Response.json(compatibleResponse(output, false));
+      });
+      const options = { prompt: "Label", schema, temperature: 0, maxOutputTokens: 1200, maxRetries: 0 };
+
+      await generateObject(options, environment);
+      await (
+        await streamObject(options, environment)
+      ).completion;
+
+      const common = {
+        model,
+        messages: [{ role: "user", content: "Label" }],
+        response_format: expect.objectContaining({ type: "json_schema" }) as unknown,
+        ...expected,
+      };
+      // Exact bodies: an endpoint that needs no change must see no added, dropped or renamed field.
+      expect(bodies).toEqual([common, { ...common, stream: true }]);
+    });
+  });
+
   test("Gemini defaults are left to the selected model when callers omit provider options", async () => {
     fetchMock.mockResolvedValue(Response.json(googleResponse(output)));
     await generateText({ prompt: "Label this cluster", temperature: 0 }, google);
