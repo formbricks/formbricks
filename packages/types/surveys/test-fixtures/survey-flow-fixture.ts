@@ -913,6 +913,38 @@ const profileBlock: TSurveyBlock = {
       required: false,
       allowTypedSignature: true,
     },
+    {
+      // Form fields, last for the same reason: a condition reads one field (`meta.fieldId`).
+      id: "account",
+      code: "account",
+      type: TSurveyElementTypeEnum.FormFields,
+      headline: i18n("Tell us about your streaming account"),
+      required: false,
+      fields: [
+        {
+          id: "account_name",
+          code: "account_1",
+          label: i18n("Account name"),
+          required: false,
+          inputType: "text",
+          longAnswer: false,
+        },
+        {
+          id: "account_email",
+          code: "account_2",
+          label: i18n("Account email"),
+          required: false,
+          inputType: "email",
+        },
+        {
+          id: "account_seats",
+          code: "account_3",
+          label: i18n("Number of profiles"),
+          required: false,
+          inputType: "number",
+        },
+      ],
+    },
   ],
   logic: [
     // A matrix row condition (ENG-6934: row and column ids next to the positions row 0, column 1)

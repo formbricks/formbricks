@@ -65,7 +65,9 @@ export const validateElementForm = (
 
   if (
     element.type === TSurveyElementTypeEnum.Address ||
-    element.type === TSurveyElementTypeEnum.ContactInfo
+    element.type === TSurveyElementTypeEnum.ContactInfo ||
+    // Checked field by field by the evaluator before this runs.
+    element.type === TSurveyElementTypeEnum.FormFields
   ) {
     return true;
   }

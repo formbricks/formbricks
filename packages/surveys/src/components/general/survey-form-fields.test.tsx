@@ -1,0 +1,104 @@
+import { cleanup, fireEvent, waitFor } from "@testing-library/preact";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { buildSurvey, i18n, navButton, renderSurvey, screen } from "./__fixtures__/rendered-survey";
+
+afterEach(cleanup);
+
+const field = (id: string, label: string, overrides: Record<string, unknown> = {}) => ({
+  id,
+  label: i18n(label),
+  required: false,
+  inputType: "text",
+  ...overrides,
+});
+
+const form = (fields: Record<string, unknown>[], overrides: Record<string, unknown> = {}) => ({
+  id: "org",
+  type: "formFields",
+  headline: i18n("Tell us about your organization"),
+  required: fields.some(({ required }) => required),
+  fields,
+  ...overrides,
+});
+
+const describedBy = (input: HTMLElement): string =>
+  document.getElementById(input.getAttribute("aria-describedby") ?? "")?.textContent ?? "";
+
+describe("Form fields question", () => {
+  test("shows every field on one card and submits only the filled ones, by field id", async () => {
+    const user = userEvent.setup({ delay: null });
+    const onResponse = vi.fn();
+    renderSurvey(
+      buildSurvey({
+        elements: [
+          form([
+            field("name", "Organization name", { required: true, placeholder: i18n("Acme Inc.") }),
+            field("site", "Website", { inputType: "url" }),
+            field("about", "About", { longAnswer: true }),
+          ]),
+        ],
+      }),
+      { onResponse }
+    );
+
+    const name = await screen.findByLabelText<HTMLInputElement>("Organization name*");
+    expect(name.placeholder).toBe("Acme Inc.");
+    expect(screen.getByLabelText<HTMLInputElement>("Website").type).toBe("url");
+    expect(screen.getByLabelText("About").tagName).toBe("TEXTAREA");
+
+    await user.type(name, "Formbricks");
+    await user.type(screen.getByLabelText("About"), "x");
+    await user.clear(screen.getByLabelText("About"));
+    fireEvent.click(navButton("common.finish"));
+
+    await waitFor(() =>
+      expect(onResponse).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { org: { name: "Formbricks" } } })
+      )
+    );
+  });
+
+  test("shows each error next to its field, and fixing one field leaves the others' errors", async () => {
+    const user = userEvent.setup({ delay: null });
+    const onResponse = vi.fn();
+    renderSurvey(
+      buildSurvey({
+        elements: [
+          form([
+            field("name", "Organization name", { required: true }),
+            field("mail", "Work email", { inputType: "email" }),
+            field("site", "Website"),
+          ]),
+        ],
+      }),
+      { onResponse }
+    );
+
+    await user.type(await screen.findByLabelText("Work email"), "not-an-email");
+    fireEvent.click(navButton("common.finish"));
+
+    await waitFor(() =>
+      expect(describedBy(screen.getByLabelText("Organization name*"))).toBe("Please fill out this field")
+    );
+    expect(describedBy(screen.getByLabelText("Work email"))).toBe("Please enter a valid email address");
+    expect(screen.getByLabelText("Website").getAttribute("aria-invalid")).toBeNull();
+    expect(onResponse).not.toHaveBeenCalled();
+
+    await user.type(screen.getByLabelText("Organization name*"), "Formbricks");
+    expect(screen.getByLabelText("Organization name*").getAttribute("aria-invalid")).toBeNull();
+    expect(describedBy(screen.getByLabelText("Work email"))).toBe("Please enter a valid email address");
+  });
+
+  test("a form without required fields can be left empty", async () => {
+    const onFinished = vi.fn();
+    renderSurvey(buildSurvey({ elements: [form([field("a", "First"), field("b", "Second")])] }), {
+      onFinished,
+    });
+
+    await screen.findByLabelText("First");
+    fireEvent.click(navButton("common.finish"));
+
+    await waitFor(() => expect(onFinished).toHaveBeenCalled());
+  });
+});

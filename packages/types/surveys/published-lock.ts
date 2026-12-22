@@ -2,7 +2,7 @@
  * The published lock (ADR 0020, GLOSSARY "Published").
  *
  * Once a survey has left draft (active, paused or completed; a scheduled survey is paused until its
- * publish date, so it counts) its question codes, answer codes, question types and option text are
+ * publish date, so it counts) its question codes, field codes, answer codes, question types and option text are
  * locked (for a picture question, with its single or multiple selection), and an option that existed at launch
  * cannot be deleted. Responses store the label text, not an option ID, so the export finds an answer's option
  * by matching text; the lock keeps that match valid.
@@ -36,6 +36,7 @@ import {
 export type TPublishedLockViolationKind =
   | "question_code_changed"
   | "answer_code_changed"
+  | "field_code_changed"
   | "question_type_changed"
   | "option_text_changed"
   | "option_text_emptied"
@@ -351,6 +352,28 @@ const checkOptionList = (
   return violations;
 };
 
+/** A form field's code is a question code for one field: locked, while its label, order and settings stay free. */
+const checkFieldCodes = (stored: TLocatedElement, next: TLocatedElement): TPublishedLockViolation[] => {
+  const nextFields = optionsOf(next.raw, "fields");
+  const nextIndexById = indexOptionsById(nextFields);
+  return optionsOf(stored.raw, "fields").flatMap((storedField): TPublishedLockViolation[] => {
+    const storedCode = codeOf(storedField.code);
+    const nextIndex = typeof storedField.id === "string" ? nextIndexById.get(storedField.id) : undefined;
+    // Deleting a form field stays allowed, as deleting a question does.
+    if (storedCode === undefined || nextIndex === undefined) return [];
+    if (!isCodeChange(storedCode, nextFields[nextIndex].code)) return [];
+    return [
+      {
+        kind: "field_code_changed",
+        path: ["blocks", next.blockIndex, "elements", next.elementIndex, "fields", nextIndex, "code"],
+        elementId: next.id,
+        optionId: storedField.id as string,
+        message: `The field code "${storedCode}" in question "${next.id}" cannot be changed after the survey is published.`,
+      },
+    ];
+  });
+};
+
 /**
  * Every way `next` breaks the published lock of `stored`. Empty when the stored survey is a draft.
  * Matches by element id and option id, so reordering and moving between blocks are not violations.
@@ -411,6 +434,8 @@ export const getPublishedLockViolations = (
     for (const list of OPTION_LISTS) {
       violations.push(...checkOptionList(storedElement, nextElement, list, unlocked));
     }
+
+    violations.push(...checkFieldCodes(storedElement, nextElement));
   }
 
   return violations;

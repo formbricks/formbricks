@@ -20,7 +20,12 @@ import { getBlockPrefill } from "@/lib/prefill";
 import { getRevealedElementIds } from "@/lib/revealed-elements";
 import { type SignatureDraftStore } from "@/lib/signature-answer";
 import { cn } from "@/lib/utils";
-import { getFirstErrorMessage, validateBlockResponses } from "@/lib/validation/evaluator";
+import {
+  getFirstErrorMessage,
+  getFormFieldErrorMessages,
+  getUnchangedFieldErrors,
+  validateBlockResponses,
+} from "@/lib/validation/evaluator";
 import { focusFirstControl, validateElementForm } from "./block-dom";
 
 const AUTO_PROGRESS_SUBMIT_DELAY_MS = 350;
@@ -219,11 +224,13 @@ export function BlockConditional({
     if (elementId !== currentElementId) {
       setCurrentElementId(elementId);
     }
-    // Clear error for this element when user makes a change
+    // Clear error for this element when user makes a change; a form keeps the errors of its other fields
     if (elementErrors[elementId]) {
       setElementErrors((prev: TValidationErrorMap) => {
         const updated = { ...prev };
         delete updated[elementId];
+        const remaining = getUnchangedFieldErrors(prev[elementId], value[elementId], responseData[elementId]);
+        if (remaining.length > 0) updated[elementId] = remaining;
         return updated;
       });
     }
@@ -457,6 +464,7 @@ export function BlockConditional({
                   }}
                   onTtcCollect={handleTtcCollect}
                   errorMessage={getFirstErrorMessage(elementErrors, element.id)}
+                  fieldErrorMessages={getFormFieldErrorMessages(elementErrors, element.id)}
                   signatureDrafts={signatureDrafts}
                   registerSubmitContributor={registerSubmitContributor}
                   disabled={isSubmitting}

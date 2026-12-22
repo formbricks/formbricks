@@ -1,6 +1,14 @@
 import type { TResponseData } from "@formbricks/types/responses";
 import type { TSurveyBlock } from "@formbricks/types/surveys/blocks";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
+import { listFormFieldAnswers } from "@formbricks/types/surveys/form-fields";
 import { type TPreselections, resolvePreselectedAnswer } from "@formbricks/types/surveys/preselect-answer";
+
+/** A link can fill some fields of a form only: the page then stays open for the others. */
+const isPrefilled = (element: TSurveyBlock["elements"][number], answer: TResponseData[string] | undefined) =>
+  element.type === TSurveyElementTypeEnum.FormFields
+    ? listFormFieldAnswers(element, answer).every(({ value }) => value !== undefined)
+    : answer !== undefined;
 
 /**
  * What a page does with URL prefill when it mounts: the prefilled answers it applies, and whether
@@ -22,7 +30,7 @@ export const getBlockPrefill = (
     if (prefilledResponseData[element.id] !== undefined) data[element.id] = prefilledResponseData[element.id];
   }
   const hasAny = Object.keys(data).length > 0;
-  const allPrefilled = elements.every((element) => prefilledResponseData[element.id] !== undefined);
+  const allPrefilled = elements.every((element) => isPrefilled(element, prefilledResponseData[element.id]));
 
   return { data, autoSubmit: Boolean(skipPrefilled) && hasAny && allPrefilled };
 };

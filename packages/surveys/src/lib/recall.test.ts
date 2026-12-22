@@ -308,3 +308,13 @@ describe("parseRecallInformation", () => {
     expect(result.subheader?.en).toBe("");
   });
 });
+
+describe("recall of one form field", () => {
+  const text = "Hi #recall:org.name/fallback:there#";
+
+  test("inserts the field's answer, and the fallback when it was left empty", () => {
+    expect(replaceRecallInfo(text, { org: { name: "Acme", site: "x" } }, {}, "en")).toBe("Hi Acme");
+    expect(replaceRecallInfo(text, { org: { site: "x" } }, {}, "en")).toBe("Hi there");
+    expect(replaceRecallInfo(text, {}, {}, "en")).toBe("Hi there");
+  });
+});

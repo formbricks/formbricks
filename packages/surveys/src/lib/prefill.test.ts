@@ -31,3 +31,21 @@ describe("getBlockPrefill: what a page does with URL prefill", () => {
     expect(getBlockPrefill(block, undefined, true)).toEqual({ data: {}, autoSubmit: false });
   });
 });
+
+describe("getBlockPrefill on a form", () => {
+  const form = {
+    id: "org",
+    type: TSurveyElementTypeEnum.FormFields,
+    fields: [{ id: "name" }, { id: "site" }],
+  } as unknown as TSurveyElement;
+
+  test("skipPrefilled waits until the link fills every field", () => {
+    expect(getBlockPrefill({ elements: [form] }, { org: { name: "Acme" } }, true)).toEqual({
+      data: { org: { name: "Acme" } },
+      autoSubmit: false,
+    });
+    expect(
+      getBlockPrefill({ elements: [form] }, { org: { name: "Acme", site: "acme.com" } }, true).autoSubmit
+    ).toBe(true);
+  });
+});

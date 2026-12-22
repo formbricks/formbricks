@@ -17,6 +17,7 @@ import { ContactInfoElement } from "@/components/elements/contact-info-element";
 import { CTAElement } from "@/components/elements/cta-element";
 import { DateElement } from "@/components/elements/date-element";
 import { FileUploadElement } from "@/components/elements/file-upload-element";
+import { FormFieldsElement } from "@/components/elements/form-fields-element";
 import { MatrixElement } from "@/components/elements/matrix-element";
 import { MultipleChoiceMultiElement } from "@/components/elements/multiple-choice-multi-element";
 import { MultipleChoiceSingleElement } from "@/components/elements/multiple-choice-single-element";
@@ -41,7 +42,7 @@ const asNumber = (value: TResponseDataValue): number | undefined =>
 const asList = (value: TResponseDataValue): string[] | undefined =>
   Array.isArray(value) ? value : undefined;
 
-/** The answer if it is a record (a matrix answer), else an empty one. */
+/** The answer if it is a record (a matrix or form fields answer), else an empty one. */
 const asRecord = (value: TResponseDataValue): Record<string, string> =>
   typeof value === "object" && !Array.isArray(value) ? value : {};
 
@@ -62,6 +63,7 @@ interface ElementConditionalProps {
   formRef?: (ref: HTMLFormElement | null) => void; // Callback to expose the form element
   onTtcCollect?: (elementId: string, ttc: number) => void; // Callback to collect TTC synchronously
   errorMessage?: string; // Validation error message from centralized validation
+  fieldErrorMessages?: Record<string, string>; // The error of each form field, by field id (Form fields only)
   surveyLanguages: TSurveyLanguage[];
   signatureDrafts: SignatureDraftStore; // The survey's in-memory Signature drawings
   registerSubmitContributor: (elementId: string, contributor: SubmitContributor | null) => void; // Lets an element produce its answer on Next
@@ -86,6 +88,7 @@ export function ElementConditional({
   onTtcCollect,
   surveyLanguages,
   errorMessage,
+  fieldErrorMessages,
   signatureDrafts,
   registerSubmitContributor,
   disabled,
@@ -410,6 +413,21 @@ export function ElementConditional({
             autoFocusEnabled={autoFocusEnabled}
             dir={dir}
             errorMessage={errorMessage}
+          />
+        );
+      case TSurveyElementTypeEnum.FormFields:
+        return (
+          <FormFieldsElement
+            key={element.id}
+            element={element}
+            value={recordOrEmpty}
+            onChange={onChange}
+            languageCode={languageCode}
+            ttc={ttc}
+            setTtc={wrappedSetTtc}
+            currentElementId={currentElementId}
+            dir={dir}
+            fieldErrorMessages={fieldErrorMessages}
           />
         );
       default:

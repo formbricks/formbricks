@@ -18,4 +18,5 @@ export enum TSurveyElementTypeEnum {
   CSAT = "csat",
   CES = "ces",
   Signature = "signature",
+  FormFields = "formFields",
 }

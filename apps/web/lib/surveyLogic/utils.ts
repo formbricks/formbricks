@@ -27,6 +27,7 @@ import { compareConditionValues } from "@formbricks/types/surveys/condition-comp
 import { compareDateValues, isDateFieldOperand } from "@formbricks/types/surveys/date-comparison";
 import { TSurveyElement, TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { evaluateSetValue } from "@formbricks/types/surveys/expression-evaluation";
+import { getConditionFieldId, getFormFieldAnswer } from "@formbricks/types/surveys/form-fields";
 import { findByLocalizedLabel, findMatrixRowKey } from "@formbricks/types/surveys/localized-label";
 import { TConditionGroup, TSingleCondition } from "@formbricks/types/surveys/logic";
 import { evaluateConditionGroup } from "@formbricks/types/surveys/logic-evaluation";
@@ -369,6 +370,8 @@ interface TConditionValues {
   rightValue: unknown;
   leftField: TSurveyElement | string;
   rightField: TSurveyElement | string;
+  /** Whether the left side is one form field, compared as open text, rather than the whole element. */
+  isFormField: boolean;
   /** How a date field operand orders against the other side, when one side is a date field. */
   dateOrder: number | undefined;
 }
@@ -439,6 +442,15 @@ const resolveConditionValues = (
     }
   }
 
+  // A condition on a form field its question no longer has never matches, negated operators included.
+  const formFieldId =
+    condition.leftOperand.type === "element" ? getConditionFieldId(condition.leftOperand.meta) : undefined;
+  const isFormField =
+    typeof leftField === "object" &&
+    leftField.type === TSurveyElementTypeEnum.FormFields &&
+    formFieldId !== undefined;
+  if (isFormField && !leftField.fields.some((field) => field.id === formFieldId)) return undefined;
+
   // ENG-6935: a date field (computed or ingested) holding a timestamp equals a picked day when it
   // falls on that day, as "is before" and "is after" read it; see `compareDateValues`.
   const embeddedFields = getSurveyEmbeddedFields(localSurvey);
@@ -447,7 +459,15 @@ const resolveConditionValues = (
     isDateFieldOperand(condition.rightOperand, embeddedFields);
   const dateOrder = onDateField ? compareDateValues(leftValue, rightValue) : undefined;
 
-  return { condition, leftValue, rightValue, leftField, rightField, dateOrder };
+  return { condition, leftValue, rightValue, leftField, rightField, isFormField, dateOrder };
+};
+
+const getLeftElementType = ({
+  leftField,
+  isFormField,
+}: TConditionValues): TSurveyElementTypeEnum | undefined => {
+  if (isFormField) return TSurveyElementTypeEnum.OpenText;
+  return typeof leftField === "object" ? leftField.type : undefined;
 };
 
 const evaluateSingleCondition = (
@@ -470,7 +490,7 @@ const evaluateSingleCondition = (
     if (!values) return false;
     // ADR 0046: the comparison survey logic and workflow conditions share.
     return compareConditionValues(condition.operator, values.leftValue, values.rightValue, {
-      leftElementType: typeof values.leftField === "object" ? values.leftField.type : undefined,
+      leftElementType: getLeftElementType(values),
       rightElementType: typeof values.rightField === "object" ? values.rightField.type : undefined,
       dateOrder: values.dateOrder,
     });
@@ -575,6 +595,14 @@ const getElementOperandValue = (
 
   if (currentElement.type === TSurveyElementTypeEnum.OpenText && currentElement.inputType === "number") {
     return getNumberAnswerValue(responseValue);
+  }
+
+  // One form field compares like an open text question of its input type.
+  const fieldId = getConditionFieldId(leftOperand.meta);
+  if (currentElement.type === TSurveyElementTypeEnum.FormFields && fieldId !== undefined) {
+    const fieldAnswer = getFormFieldAnswer(responseValue, fieldId);
+    const field = currentElement.fields.find((candidate) => candidate.id === fieldId);
+    return field?.inputType === "number" ? getNumberAnswerValue(fieldAnswer) : fieldAnswer;
   }
 
   if (

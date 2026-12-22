@@ -1,5 +1,6 @@
 import { TSurveyElementTypeEnum } from "./constants";
 import { isDateAfter, isDateBefore } from "./date-comparison";
+import { hasFormFieldAnswer } from "./form-fields";
 import type { TSurveyLogicConditionsOperator } from "./logic";
 
 /**
@@ -130,6 +131,7 @@ const compareLists = (
 ): boolean => Array.isArray(leftValue) && Array.isArray(rightValue) && match(leftValue, rightValue);
 
 const isSubmittedValue = (leftValue: unknown, context: TConditionComparisonContext): boolean => {
+  if (context.leftElementType === TSurveyElementTypeEnum.FormFields) return hasFormFieldAnswer(leftValue);
   if (typeof leftValue === "string") {
     if (context.leftElementType === TSurveyElementTypeEnum.FileUpload && leftValue) {
       return leftValue !== "skipped";
@@ -166,6 +168,8 @@ const compare = (
     case "isSubmitted":
       return isSubmittedValue(leftValue, context);
     case "isSkipped":
+      if (context.leftElementType === TSurveyElementTypeEnum.FormFields)
+        return !hasFormFieldAnswer(leftValue);
       return (
         (Array.isArray(leftValue) && leftValue.length === 0) ||
         leftValue === "" ||

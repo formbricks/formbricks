@@ -1,7 +1,16 @@
 import type { TFunction } from "i18next";
 import type { TResponseData, TResponseDataValue } from "@formbricks/types/responses";
-import type { TSurveyElement } from "@formbricks/types/surveys/elements";
+import type {
+  TSurveyElement,
+  TSurveyFormFieldsElement,
+  TSurveyOpenTextElement,
+} from "@formbricks/types/surveys/elements";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
+import {
+  getFormFieldAnswer,
+  isFormRequired,
+  listFormFieldAnswers,
+} from "@formbricks/types/surveys/form-fields";
 import { getElementOptionsNotShownFromRecord } from "@formbricks/types/surveys/not-shown";
 import {
   type TElementOptionsNotShown,
@@ -594,6 +603,36 @@ const dropNotOfferedAnswers = (
 };
 
 /**
+ * Each form field is checked as the open text question it amounts to, with its own rules and its own
+ * All / Any switch; the form is valid when every field is. A form with only optional fields that a rule made
+ * required (`requireAnswer`) requires all of them, which is what the form then shows.
+ */
+const validateFormFields = (
+  element: TSurveyFormFieldsElement,
+  value: TResponseDataValue,
+  languageCode: string,
+  options?: TValidationOptions
+): TValidationResult => {
+  const requiresAll = element.required && !isFormRequired(element.fields);
+  const errors = listFormFieldAnswers(element, value).flatMap(({ field, value: answer }) => {
+    const asOpenText: TSurveyOpenTextElement = {
+      id: element.id,
+      type: TSurveyElementTypeEnum.OpenText,
+      headline: field.label,
+      required: field.required || requiresAll,
+      inputType: field.inputType,
+      charLimit: { enabled: false },
+      validation: field.validation,
+    };
+    return validateElementResponse(asOpenText, answer ?? "", languageCode, options).errors.map((error) => ({
+      ...error,
+      fieldId: field.id,
+    }));
+  });
+  return { valid: errors.length === 0, errors };
+};
+
+/**
  * Single entrypoint for validating an element's response value.
  * Called by block-conditional.tsx during form submission.
  *
@@ -609,6 +648,10 @@ export const validateElementResponse = (
   languageCode: string,
   options?: TValidationOptions
 ): TValidationResult => {
+  if (element.type === TSurveyElementTypeEnum.FormFields) {
+    return validateFormFields(element, value, languageCode, options);
+  }
+
   const errors: TValidationError[] = [];
   // Always create translation function from surveys package's i18n instance
   const t: TFunction = getTranslations(languageCode);
@@ -619,24 +662,13 @@ export const validateElementResponse = (
     errors.push(requiredError);
   }
 
-  const singleSelectOtherError = validateSingleSelectOtherValue(element, value, languageCode, t);
-  if (singleSelectOtherError) {
-    errors.push(singleSelectOtherError);
-  }
-
-  const multiSelectOtherError = validateMultiSelectOtherValue(element, value, t);
-  if (multiSelectOtherError) {
-    errors.push(multiSelectOtherError);
-  }
-
-  const rankingOtherError = validateRankingOtherValue(element, value, t);
-  if (rankingOtherError) {
-    errors.push(rankingOtherError);
-  }
-
-  const invalidOptionError = validateChoiceMembership(element, value, t);
-  if (invalidOptionError) {
-    errors.push(invalidOptionError);
+  for (const error of [
+    validateSingleSelectOtherValue(element, value, languageCode, t),
+    validateMultiSelectOtherValue(element, value, t),
+    validateRankingOtherValue(element, value, t),
+    validateChoiceMembership(element, value, t),
+  ]) {
+    if (error) errors.push(error);
   }
 
   // Validation rules apply to matrix elements regardless of required status
@@ -737,3 +769,27 @@ export const getFirstErrorMessage = (
   const errors = errorMap[elementId];
   return errors?.[0]?.message;
 };
+
+/** The first error of each form field, by field id: a Form fields element shows each next to its field. */
+export const getFormFieldErrorMessages = (
+  errorMap: TValidationErrorMap,
+  elementId: string
+): Record<string, string> => {
+  const messages: Record<string, string> = {};
+  for (const { fieldId, message } of errorMap[elementId] ?? []) {
+    if (fieldId !== undefined) messages[fieldId] ??= message;
+  }
+  return messages;
+};
+
+/** The errors about form fields whose answer is the same as before: editing one field leaves the others' errors. */
+export const getUnchangedFieldErrors = (
+  errors: TValidationError[] | undefined,
+  previousAnswer: TResponseDataValue,
+  answer: TResponseDataValue
+): TValidationError[] =>
+  (errors ?? []).filter(
+    ({ fieldId }) =>
+      fieldId !== undefined &&
+      getFormFieldAnswer(previousAnswer, fieldId) === getFormFieldAnswer(answer, fieldId)
+  );

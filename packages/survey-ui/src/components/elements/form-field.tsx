@@ -3,6 +3,7 @@ import { ElementError, getElementErrorAria } from "@/components/general/element-
 import { ElementHeader } from "@/components/general/element-header";
 import { Input } from "@/components/general/input";
 import { Label } from "@/components/general/label";
+import { Textarea } from "@/components/general/textarea";
 
 /**
  * Form field configuration
@@ -20,6 +21,10 @@ export interface FormFieldConfig {
   required?: boolean;
   /** Whether this field should be shown */
   show?: boolean;
+  /** Whether a text field takes several lines */
+  longAnswer?: boolean;
+  /** Error message about this field, shown above its input */
+  errorMessage?: string;
 }
 
 interface FormFieldProps {
@@ -141,23 +146,34 @@ function FormField({
               inputType = "tel";
             }
 
+            const fieldErrorAria = getElementErrorAria(fieldInputId, field.errorMessage);
+            const inputProps = {
+              id: fieldInputId,
+              value: fieldValue,
+              placeholder: field.placeholder,
+              onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+                handleFieldChange(field.id, e.target.value);
+              },
+              required: fieldRequired,
+              disabled,
+              dir,
+              "aria-invalid": errorAria.ariaInvalid || fieldErrorAria.ariaInvalid || undefined,
+              "aria-describedby": fieldErrorAria.ariaDescribedBy,
+            };
+
             return (
               <div key={field.id} className="space-y-2">
                 <Label htmlFor={fieldInputId} variant="default">
                   {fieldRequired ? `${field.label}*` : field.label}
                 </Label>
-                <Input
-                  id={fieldInputId}
-                  type={inputType}
-                  value={fieldValue}
-                  onChange={(e) => {
-                    handleFieldChange(field.id, e.target.value);
-                  }}
-                  required={fieldRequired}
-                  disabled={disabled}
-                  dir={dir}
-                  aria-invalid={errorAria.ariaInvalid || undefined}
-                />
+                <div className="relative">
+                  <ElementError errorMessage={field.errorMessage} dir={dir} id={fieldErrorAria.errorId} />
+                  {field.longAnswer ? (
+                    <Textarea {...inputProps} rows={3} />
+                  ) : (
+                    <Input {...inputProps} type={inputType} />
+                  )}
+                </div>
               </div>
             );
           })}
