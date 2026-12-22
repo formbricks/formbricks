@@ -16,7 +16,7 @@ import { prisma } from "@/lib/__mocks__/database";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { Prisma } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
-import { DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
+import { DatabaseError, ResourceNotFoundError, ValidationError } from "@formbricks/types/errors";
 import { TResponse } from "@formbricks/types/responses";
 import { TTag } from "@formbricks/types/tags";
 import { getSurveySummary } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/summary/lib/surveySummary";
@@ -33,13 +33,13 @@ import {
   getResponseBySingleUseId,
   getResponseCountByContactId,
   getResponseCountBySurveyId,
-  getResponseDownloadFile,
   getResponseWithQuotas,
   getResponsesByContactId,
   getResponsesByWorkspaceId,
   responseSelection,
   updateResponse,
 } from "../service";
+import { openStandardExport } from "../standard-export";
 
 vi.mock("@/modules/email/lib/email-audit-maintenance", () => ({
   requestEmailAuditErasureRequired: vi.fn().mockResolvedValue(undefined),
@@ -60,15 +60,15 @@ const mockOrganizationBillingRecord = {
 
 beforeEach(() => {
   // @ts-expect-error -- the Prisma client is mocked, so its methods carry no mock typings
-  prisma.response.create.mockImplementation(async (args) => {
+  prisma.response.create.mockImplementation((args) => {
     if (args.data.contact && args.data.contact.connect) {
-      return {
+      return Promise.resolve({
         ...mockResponse,
         contact: mockContact,
-      };
+      });
     }
 
-    return mockResponse;
+    return Promise.resolve(mockResponse);
   });
 
   // mocking the person findFirst call as it is used in the transformPrismaPerson function
@@ -77,20 +77,20 @@ beforeEach(() => {
   prisma.response.findUnique.mockResolvedValue(mockResponse);
 
   // @ts-expect-error -- the Prisma client is mocked, so its methods carry no mock typings
-  prisma.response.update.mockImplementation(async (args) => {
+  prisma.response.update.mockImplementation((args) => {
     if (args.data.finished === true) {
-      return {
+      return Promise.resolve({
         ...mockResponse,
         finished: true,
         data: mockResponseData,
-      };
+      });
     }
 
-    return {
+    return Promise.resolve({
       ...mockResponse,
       finished: false,
       data: mockResponseData,
-    };
+    });
   });
 
   prisma.response.findMany.mockResolvedValue([mockResponse]);
@@ -297,76 +297,92 @@ describe("Tests for getSurveySummary service", () => {
   });
 });
 
-describe("Tests for getResponseDownloadUrl service", () => {
+describe("Tests for openStandardExport", () => {
+  const readRows = async (exported: Awaited<ReturnType<typeof openStandardExport>>) => {
+    const rows: Record<string, string | number>[] = [];
+    for await (const batch of exported.rows()) rows.push(...batch);
+    return rows;
+  };
+
   describe("Happy Path", () => {
-    test("Returns a download URL for the csv response file", async () => {
+    test("Opens the export of a survey with its header row, its response count and its rows", async () => {
       prisma.survey.findUnique.mockResolvedValue(mockSurveyOutput);
       prisma.response.count.mockResolvedValue(1);
       prisma.response.findMany.mockResolvedValue([mockResponseWithQuotas]);
       prisma.surveyQuota.findMany.mockResolvedValue([]);
 
-      const result = await getResponseDownloadFile(mockSurveyId, "csv");
-      const fileExtension = result.fileName.split(".").pop();
-      expect(fileExtension).toEqual("csv");
+      const exported = await openStandardExport({ surveyId: mockSurveyId });
+
+      expect(exported.responseCount).toBe(1);
+      expect(exported.headers).toContain("Response ID");
+      const rows = await readRows(exported);
+      expect(rows).toHaveLength(1);
+      expect(rows[0]["Response ID"]).toBe(mockResponseWithQuotas.id);
     });
 
-    test("Returns a download URL for the xlsx response file", async () => {
+    test("Leaves the switched-off Include columns out of the header row", async () => {
       prisma.survey.findUnique.mockResolvedValue(mockSurveyOutput);
       prisma.response.count.mockResolvedValue(1);
       prisma.response.findMany.mockResolvedValue([mockResponseWithQuotas]);
 
-      const result = await getResponseDownloadFile(mockSurveyId, "xlsx", { finished: true });
-      const fileExtension = result.fileName.split(".").pop();
-      expect(fileExtension).toEqual("xlsx");
+      const exported = await openStandardExport({ surveyId: mockSurveyId, excludedColumns: ["tags"] });
+
+      expect(exported.headers).not.toContain("Tags");
+      expect(exported.headers).toContain("Response ID");
     });
   });
 
   describe("Sad Path", () => {
-    testInputValidation(getResponseDownloadFile, mockSurveyId, 123);
-
-    test("Throws error if response file is of different format than expected", async () => {
-      prisma.survey.findUnique.mockResolvedValue(mockSurveyOutput);
-      prisma.response.count.mockResolvedValue(1);
-      prisma.response.findMany.mockResolvedValue([mockResponseWithQuotas]);
-
-      const result = await getResponseDownloadFile(mockSurveyId, "csv", { finished: true });
-      const fileExtension = result.fileName.split(".").pop();
-      expect(fileExtension).not.toEqual("xlsx");
+    test("Refuses an id that is not a survey id", async () => {
+      await expect(openStandardExport({ surveyId: "123#" })).rejects.toThrow(ValidationError);
     });
 
-    test("Throws DatabaseError on PrismaClientKnownRequestError, when the getResponses fails", async () => {
-      const mockErrorMessage = "Mock error message";
-      const errToThrow = new Prisma.PrismaClientKnownRequestError(mockErrorMessage, {
+    test("Throws DatabaseError on PrismaClientKnownRequestError, when the contact attribute pass fails", async () => {
+      const errToThrow = new Prisma.PrismaClientKnownRequestError("Mock error message", {
         code: PrismaErrorType.UniqueConstraintViolation,
         clientVersion: "0.0.1",
       });
       prisma.survey.findUnique.mockResolvedValue(mockSurveyOutput);
-      prisma.response.findMany.mockRejectedValue(errToThrow);
-
-      await expect(getResponseDownloadFile(mockSurveyId, "csv")).rejects.toThrow(DatabaseError);
-    });
-
-    test("Throws DatabaseError on PrismaClientKnownRequestError, when the getResponses fails", async () => {
-      const mockErrorMessage = "Mock error message";
-      const errToThrow = new Prisma.PrismaClientKnownRequestError(mockErrorMessage, {
-        code: PrismaErrorType.UniqueConstraintViolation,
-        clientVersion: "0.0.1",
-      });
-
-      prisma.survey.findUnique.mockResolvedValue(mockSurveyOutput);
       prisma.response.count.mockResolvedValue(1);
       prisma.response.findMany.mockRejectedValue(errToThrow);
 
-      await expect(getResponseDownloadFile(mockSurveyId, "csv")).rejects.toThrow(DatabaseError);
+      await expect(openStandardExport({ surveyId: mockSurveyId })).rejects.toThrow(DatabaseError);
+    });
+
+    test("Throws DatabaseError on PrismaClientKnownRequestError, when the count fails", async () => {
+      const errToThrow = new Prisma.PrismaClientKnownRequestError("Mock error message", {
+        code: PrismaErrorType.UniqueConstraintViolation,
+        clientVersion: "0.0.1",
+      });
+      prisma.survey.findUnique.mockResolvedValue(mockSurveyOutput);
+      prisma.response.count.mockRejectedValue(errToThrow);
+
+      await expect(openStandardExport({ surveyId: mockSurveyId })).rejects.toThrow(DatabaseError);
+    });
+
+    test("Throws DatabaseError when reading the rows fails part way", async () => {
+      const errToThrow = new Prisma.PrismaClientKnownRequestError("Mock error message", {
+        code: PrismaErrorType.UniqueConstraintViolation,
+        clientVersion: "0.0.1",
+      });
+      prisma.survey.findUnique.mockResolvedValue(mockSurveyOutput);
+      prisma.response.count.mockResolvedValue(1);
+      // The responses dated ahead of now are asked for first, then the contact attributes; the rows come after.
+      prisma.response.findMany
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([mockResponseWithQuotas])
+        .mockRejectedValueOnce(errToThrow);
+
+      const exported = await openStandardExport({ surveyId: mockSurveyId });
+
+      await expect(readRows(exported)).rejects.toThrow(DatabaseError);
     });
 
     test("Throws a generic Error for unexpected problems", async () => {
-      const mockErrorMessage = "Mock error message";
-
       // error from getSurvey
-      prisma.survey.findUnique.mockRejectedValue(new Error(mockErrorMessage));
+      prisma.survey.findUnique.mockRejectedValue(new Error("Mock error message"));
 
-      await expect(getResponseDownloadFile(mockSurveyId, "xlsx")).rejects.toThrow(Error);
+      await expect(openStandardExport({ surveyId: mockSurveyId })).rejects.toThrow(Error);
     });
   });
 });
@@ -461,6 +477,9 @@ describe("Tests for deleteResponse service", () => {
     response: {
       delete: ReturnType<typeof vi.fn>;
     };
+    survey: {
+      findUnique: ReturnType<typeof vi.fn>;
+    };
   };
 
   let mockTx: MockTx;
@@ -470,6 +489,9 @@ describe("Tests for deleteResponse service", () => {
     mockTx = {
       response: {
         delete: vi.fn(),
+      },
+      survey: {
+        findUnique: vi.fn().mockResolvedValue(null),
       },
     };
     (prisma.$transaction as unknown as ReturnType<typeof vi.fn>) = vi.fn(

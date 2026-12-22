@@ -1,6 +1,10 @@
+import type { Result } from "@formbricks/types/error-handlers";
+import type { ApiErrorResponse } from "@formbricks/types/errors";
 import { TQuotaFullResponse } from "@formbricks/types/quota";
 import { TResponseUpdate } from "@formbricks/types/responses";
 import { TResponseErrorCodesEnum } from "@/types/response-error-codes";
+import type { NextReplayPage, PendingResponseEntry, SerializedSurveyState } from "./offline-storage";
+import type { ResponseQueue } from "./response-queue";
 import { SurveyState } from "./survey-state";
 
 export interface QueueConfig {
@@ -35,7 +39,9 @@ export const syncingBySurvey = new Map<string, boolean>();
 
 export const requestInProgressBySurvey = new Map<string, boolean>();
 
-export const processedDbIdsPendingRemovalBySurvey = new Map<string, Set<number>>();
+// A failed delete must retry the same transaction, including any response id written to the next page.
+type PendingRemovals = Map<number, NextReplayPage | undefined>;
+export const processedDbIdsPendingRemovalBySurvey = new Map<string, PendingRemovals>();
 
 // The answers waiting to be sent, and their IndexedDB ids, are shared the same way, but per display of the
 // survey: a display that ends with an unsent answer must not hand it to the next one. The survey component
@@ -103,13 +109,13 @@ export function removeProcessedQueueItemsByDbId(
   }
 }
 
-export function getProcessedDbIdsPendingRemoval(surveyId?: string): Set<number> {
-  if (!surveyId) return new Set();
+export function getProcessedDbIdsPendingRemoval(surveyId?: string): PendingRemovals {
+  if (!surveyId) return new Map();
 
   const existingIds = processedDbIdsPendingRemovalBySurvey.get(surveyId);
   if (existingIds) return existingIds;
 
-  const ids = new Set<number>();
+  const ids: PendingRemovals = new Map();
   processedDbIdsPendingRemovalBySurvey.set(surveyId, ids);
   return ids;
 }
@@ -121,4 +127,85 @@ export function removePendingDbId(pendingDbIds: Map<TResponseUpdate, number>, db
       return;
     }
   }
+}
+
+function belongsToLiveResponse(snapshot: SerializedSurveyState, live: SurveyState): boolean {
+  if (snapshot.responseId && live.responseId) return snapshot.responseId === live.responseId;
+  if (snapshot.displayId) return snapshot.displayId === live.displayId;
+  // A restored form can have queued answers from before either id was assigned.
+  return live.restoredFromProgress;
+}
+
+export interface ReplayEntry {
+  entry: PendingResponseEntry;
+  state: SurveyState;
+  nextPageId?: number;
+}
+
+/** IndexedDB holds answers for the whole survey, while the live queue belongs to one display. */
+export function prepareReplay(
+  entries: PendingResponseEntry[],
+  live: SurveyState,
+  pendingIds: Iterable<number>
+): ReplayEntry[] {
+  const liveIds = new Set(pendingIds);
+  // Pages from the current display can be interleaved with an older replay.
+  const unfinished: { live?: ReplayEntry; isolated?: ReplayEntry } = {};
+
+  return entries.map((entry) => {
+    const snapshot = entry.surveyStateSnapshot;
+    const chain =
+      (entry.id !== undefined && liveIds.has(entry.id)) || belongsToLiveResponse(snapshot, live)
+        ? "live"
+        : "isolated";
+    const previous = unfinished[chain];
+
+    let state: SurveyState;
+    if (chain === "live") {
+      state = live;
+    } else if (previous && previous.state.displayId === snapshot.displayId) {
+      state = previous.state;
+    } else {
+      state = new SurveyState(live.surveyId, {
+        userId: snapshot.userId,
+        contactId: snapshot.contactId,
+        singleUseId: snapshot.singleUseId,
+        pinAuthToken: live.pinAuthToken,
+      });
+      state.updateDisplayId(snapshot.displayId);
+    }
+
+    if (previous?.state === state && !snapshot.responseId) previous.nextPageId = entry.id;
+    const page = { entry, state };
+    unfinished[chain] = entry.responseUpdate.finished ? undefined : page;
+    return page;
+  });
+}
+
+/**
+ * Sends one persisted entry. Only restores responseId from the snapshot when it was set at capture
+ * time; otherwise the responseId from the previous sendResponse carries forward (i.e., a create
+ * response in the previous iteration sets the responseId for updates).
+ */
+export async function sendPersistedEntry(
+  queue: Pick<ResponseQueue, "sendResponse">,
+  entry: PendingResponseEntry,
+  state: SurveyState
+): Promise<Result<boolean | TQuotaFullResponse, ApiErrorResponse>> {
+  if (entry.surveyStateSnapshot.responseId) {
+    state.updateResponseId(entry.surveyStateSnapshot.responseId);
+  }
+
+  const result = await queue.sendResponse(entry.responseUpdate, state);
+
+  // If updateResponse returned 404, the original createResponse likely never reached
+  // the server. Reset responseId and retry as a fresh createResponse.
+  if (!result.ok && result.error?.status === 404 && state.responseId !== null) {
+    state.responseId = null;
+    if (entry.surveyStateSnapshot.displayId) {
+      state.updateDisplayId(entry.surveyStateSnapshot.displayId);
+    }
+    return queue.sendResponse(entry.responseUpdate, state);
+  }
+  return result;
 }

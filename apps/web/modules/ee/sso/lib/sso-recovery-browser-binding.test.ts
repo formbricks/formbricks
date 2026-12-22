@@ -41,11 +41,13 @@ describe("sso-recovery", () => {
       // The completion reads back the intent this start stored, not the shared Google fixture, so the
       // attacker's provider and subject are what reach the proof check.
       const intents = new Map<string, unknown>();
-      mocks.createSsoRecoveryIntent.mockImplementation(async (intent: Record<string, unknown>) => {
+      mocks.createSsoRecoveryIntent.mockImplementation((intent: Record<string, unknown>) => {
         intents.set("attacker-state", { ...intent, createdAt: Date.now() });
-        return "attacker-state";
+        return Promise.resolve("attacker-state");
       });
-      mocks.readSsoRecoveryIntent.mockImplementation(async (stateId: string) => intents.get(stateId) ?? null);
+      mocks.readSsoRecoveryIntent.mockImplementation((stateId: string) =>
+        Promise.resolve(intents.get(stateId) ?? null)
+      );
       await startSsoRecovery({
         existingUser: {
           id: "user_1",

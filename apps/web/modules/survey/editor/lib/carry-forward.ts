@@ -156,8 +156,10 @@ const syncOnce = (survey: TSurvey, createId: () => string): TSurvey => {
  */
 export const syncCarriedForwardOptions = (survey: TSurvey, createId: () => string): TSurvey => {
   let current = survey;
-  // Each pass settles one more link of a chain; sources sit above their targets, so it ends.
-  for (let pass = 0; pass <= survey.blocks.length; pass++) {
+  // Each pass settles one more link of a chain, and a chain can run through every question, even
+  // inside one block; sources sit above their targets, so it ends.
+  const passes = flatElements(survey).length;
+  for (let pass = 0; pass <= passes; pass++) {
     const next = syncOnce(current, createId);
     if (next === current) return current;
     current = next;

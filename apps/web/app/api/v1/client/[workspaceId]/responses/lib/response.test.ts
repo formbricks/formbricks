@@ -48,7 +48,7 @@ vi.mock("@/lib/utils/helper", () => ({
 vi.mock("@/lib/response/utils", async (importOriginal) => ({
   // keep the real normalizeResponseLanguage; calculateTtcTotal stays mockable (tests configure it)
   ...(await importOriginal<typeof import("@/lib/response/utils")>()),
-  calculateTtcTotal: vi.fn((ttc) => ttc),
+  calculateTtcTotal: vi.fn(<T>(ttc: T) => ttc),
 }));
 
 vi.mock("@/lib/utils/validate", () => ({

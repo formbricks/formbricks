@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { type TBaseFilters, ZSegmentCreateInput, ZSegmentUpdateInput } from "@formbricks/types/segment";
+import {
+  type TBaseFilters,
+  ZRedactedSegmentFilters,
+  ZSegmentCreateInput,
+  requireAtLeastOneSegmentFilter,
+} from "@formbricks/types/segment";
 import { ZStoredText } from "@/app/api/internal/lib/stored-text";
 import {
   SEGMENT_DESCRIPTION_MAX_LENGTH,
@@ -119,7 +124,11 @@ export const ZV3PatchSegmentBody = z
   .strictObject({
     title: ZTitle.optional(),
     description: ZDescription.optional(),
-    filters: strictFilterTree(ZSegmentUpdateInput.shape.filters.unwrap()).optional(),
+    // ENG-7539: a `specific` survey-interaction filter may come back with no survey id, as a filter whose
+    // surveys are all hidden from the caller reads. The operation keeps it only when it is such a stored
+    // filter (it puts the hidden ids back), then validates the tree with `ZSegmentFilters`: any other
+    // empty `specific` filter answers 422.
+    filters: strictFilterTree(requireAtLeastOneSegmentFilter(ZRedactedSegmentFilters)).optional(),
     expectedUpdatedAt: z.iso.datetime({ offset: true }).optional(),
   })
   .superRefine((body, ctx) => {

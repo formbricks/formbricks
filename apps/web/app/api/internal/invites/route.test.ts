@@ -116,8 +116,8 @@ const callerIs = (role: string | null) =>
     role ? { userId: USER_ID, organizationId: ORG_ID, role, accepted: true } : null
   );
 const denyFloor = () =>
-  mocks.can.mockImplementation(
-    async (_actor: unknown, action: string) => action !== "organization.manage_access"
+  mocks.can.mockImplementation((_actor: unknown, action: string) =>
+    Promise.resolve(action !== "organization.manage_access")
   );
 const detail = async (response: Response) => (await response.json()).detail;
 
@@ -331,9 +331,8 @@ describe("POST /api/internal/invites", () => {
   ])("holds a team admin to their rules: %s", async (_label, body, reason, status) => {
     callerIs("member");
     mocks.getTeamsWhereUserIsAdmin.mockResolvedValue([TEAM_ID]);
-    mocks.can.mockImplementation(
-      async (_actor: unknown, action: string, resource: { id: string }) =>
-        action === "team.manage" && resource.id === TEAM_ID
+    mocks.can.mockImplementation((_actor: unknown, action: string, resource: { id: string }) =>
+      Promise.resolve(action === "team.manage" && resource.id === TEAM_ID)
     );
 
     const response = await invite(body);
@@ -465,7 +464,9 @@ describe("POST /api/internal/invites/batches", () => {
     mocks.can.mockResolvedValue(true);
     callerIs("member");
     mocks.getTeamsWhereUserIsAdmin.mockResolvedValue([TEAM_ID]);
-    mocks.can.mockImplementation(async (_actor: unknown, action: string) => action === "team.manage");
+    mocks.can.mockImplementation((_actor: unknown, action: string) =>
+      Promise.resolve(action === "team.manage")
+    );
     expect((await bulk([row("a@example.com", "member", [TEAM_ID])])).status).toBe(403);
     expect(mocks.inviteUser).not.toHaveBeenCalled();
   });

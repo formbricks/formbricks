@@ -1844,7 +1844,12 @@ paths:
         '401':
           $ref: '#/components/responses/V3Unauthorized'
         '403':
-          description: 'Forbidden — no write access, missing external URL permission, missing Contacts entitlement for app-survey targeting, or workspace does not exist (404 not used; avoids existence leak). Survey custom CSS on an organization without the Scale plan (Formbricks Cloud) is refused with `code: custom_css_plan_required`. A `brandKitId` not available in the workspace is a 403. A create asking for `visibility: restricted` while survey visibility is not enabled for the organization (or the deployment''s readiness marker is unset) is refused with `code: visibility_not_enabled`; nothing is written, and the survey is never silently created as `workspace` instead.'
+          description: 'Forbidden — no write access, missing external URL permission, missing Contacts entitlement for app-survey targeting, or workspace does not exist (404 not used; avoids existence leak). Survey custom CSS on a Cloud plan without that feature is refused with `code: custom_css_plan_required`. A `brandKitId` not available in the workspace is a 403. A create asking for `visibility: restricted` while survey visibility is not enabled for the organization (or the deployment''s readiness marker is unset) is refused with `code: visibility_not_enabled`; nothing is written, and the survey is never silently created as `workspace` instead.'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
           content:
             application/problem+json:
               schema:
@@ -2652,7 +2657,12 @@ paths:
         '401':
           $ref: '#/components/responses/V3Unauthorized'
         '403':
-          description: 'Forbidden — no write access, missing external URL permission, missing Contacts entitlement for app-survey targeting, targeting (filters or a saved segment) in a workspace with no contact directory, or survey does not exist (404 not used; avoids existence leak). Adding or editing `customCss` on an organization without the Scale plan (Formbricks Cloud) is refused with `code: custom_css_plan_required`; clearing it, or a patch that leaves it unchanged, is not. A new `brandKitId` not available in the survey''s workspace is a 403.'
+          description: 'Forbidden — no write access, missing external URL permission, missing Contacts entitlement for app-survey targeting, targeting (filters or a saved segment) in a workspace with no contact directory, or survey does not exist (404 not used; avoids existence leak). Adding or editing `customCss` on a Cloud plan without that feature is refused with `code: custom_css_plan_required`; clearing it, or a patch that leaves it unchanged, is not. A new `brandKitId` not available in the survey''s workspace is a 403.'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
           content:
             application/problem+json:
               schema:
@@ -4643,7 +4653,7 @@ paths:
 
         **It scope-filters rather than rejecting.** Ids belonging to another workspace, and ids that no longer exist, are ignored; the ids in the caller's own workspace are deleted and `deleted` reports how many that was. Rejecting the whole call on a foreign id would do two bad things at once: leak that the id exists somewhere, and break retries — after a partially-applied call, an already-deleted id is indistinguishable from a foreign one. Scope-filtering is idempotent and leaks nothing, so a client can safely retry the same batch.
 
-        Because `deleted` can therefore be lower than the number of ids sent — or zero — do not treat a shortfall as an error. Deletion also removes the responses' uploaded files and their Hub copies: both are queued in the delete's transaction and cleaned up after it commits, files at once and Hub feedback records within minutes, retried until done. This differs from the single-response delete, which does not yet remove the Hub copy (see that operation).
+        Because `deleted` can therefore be lower than the number of ids sent — or zero — do not treat a shortfall as an error. Deletion also removes the responses' uploaded files and their Hub copies: both are queued in the delete's transaction and cleaned up after it commits, files at once and Hub feedback records within minutes, retried until done, as for the single-response delete.
 
         **`workspaceId` is the scope, and it is required.** Unlike the single-response delete — which resolves the workspace *from* the response so a caller cannot pair someone else's id with a scope it happens to hold — a batch has no single response to resolve from, and scope-filtering is only meaningful against a known workspace. Supplying it is safe here because the same value is both what `manage` is checked against and what the delete is filtered by: the two cannot diverge, so a foreign id matches nothing rather than being deleted under a scope the caller does hold.
       tags:
@@ -5147,9 +5157,7 @@ paths:
       description: |
         Permanently deletes a response. Requires `manage` access; the workspace is resolved from the response, and an unknown or inaccessible `responseId` answers **403**.
 
-        Deletion cascades to any files uploaded with the response, which are removed from storage after the row is committed. No `responseDeleted` webhook is emitted — no such trigger exists. A response that came from a survey invite (`inviteId` set) takes its invite with it: the invite's link stops working, and its external reference is free again.
-
-        **The Hub copy is not removed.** A submission forwarded to the Hub stays there and stays searchable through the feedback-record endpoints after this returns 204. That cascade is ENG-2855 and lands after the Hub release; until then, an erasure workflow has to delete the feedback record itself. Stated because a caller cannot cheaply verify deletion semantics on a destructive endpoint.
+        Deletion also removes the response's uploaded files and its Hub copy: both are queued in the delete's transaction and cleaned up after it commits, files at once and the Hub feedback record within minutes, retried until done. So a submission forwarded to the Hub can stay searchable through the feedback-record endpoints for a few minutes after this returns 204. No `responseDeleted` webhook is emitted — no such trigger exists. A response that came from a survey invite (`inviteId` set) takes its invite with it: the invite's link stops working, and its external reference is free again.
       tags:
         - V3 Responses
       parameters:
@@ -6684,7 +6692,8 @@ paths:
         Creates a chart on a Feedback Dataset. The chart query goes through the chart query validator
         (422 naming each problem); write it against `GET /api/v3/charts/fields` and check it with
         `POST /api/v3/charts/preview` first. Needs write access to the workspace and to the Feedback
-        Dataset. A name already used in the workspace answers 409.
+        Dataset. A name already used in the workspace answers 409. A query naming a topic field answers 502
+        when the dataset's topics cannot be loaded; retrying later is safe.
       tags:
         - V3 Charts
       requestBody:
@@ -6737,6 +6746,8 @@ paths:
           $ref: '#/components/responses/V3TooManyRequests'
         '500':
           $ref: '#/components/responses/V3InternalServerError'
+        '502':
+          $ref: '#/components/responses/V3ChartQueryFailed'
       security:
         - sessionAuth: []
         - apiKeyAuth: []
@@ -6750,6 +6761,19 @@ paths:
         kind, type, label, description, filter operators and granularities, plus the date presets.
         Write chart queries against this list — the chart query validator refuses any field that is not
         in it, so the catalog cannot drift from what the API accepts.
+
+        A dataset with an active taxonomy also lists its topic fields: `FeedbackRecords.topic` and
+        `subtopic` (the record's own topic, for counts, sentiment and emotions) and
+        `FeedbackRecords.responseTopic` and `responseSubtopic` (the topics of the response, for NPS, CSAT,
+        CES, rating and unique responses). Subtopics are written "Topic › Subtopic". A chart query that
+        names one is written and previewed only while the dataset has an active taxonomy and the
+        organization has Feedback Datasets and Topic labeling, and its `equals` and `notEquals` filter values
+        must be current labels. A saved chart keeps running if the taxonomy later goes away.
+
+        The response's topic fields are checked one topic of the response at a time, so ANDed conditions on
+        them are accepted only when one topic can meet them all: on one field, the values of one condition
+        within every other's; a `responseSubtopic` beside a `responseTopic`, each subtopic under one of the
+        topics. Other combinations answer 422 rather than an empty chart.
 
         Needs read access to the workspace and to the Feedback Dataset. `x-api-key` or a Bearer token.
       tags:
@@ -6805,6 +6829,9 @@ paths:
         occurs — an `equals` filter on a picked value cannot miss on casing or spacing. Only fields the
         catalog marks `valueLookup: true` qualify; any other field, or one outside the catalog, answers
         422. Narrow a field with more values using `search`. The list is not paged.
+
+        A topic field lists the dataset's current topic labels from its active taxonomy, including labels
+        no record has yet; a dataset without one answers 422.
 
         Needs read access to the workspace and the Feedback Dataset. Counts against the chart-query
         budget (600 per minute, 20 at once, per user or API key), not the v3 default.
@@ -6890,8 +6917,10 @@ paths:
       description: |
         Runs an unsaved chart and returns its rows, so a caller can check it shows what was meant before
         saving it. Saves nothing. The chart query is checked by the chart query validator first: a field
-        outside the catalog, a refused Cube option, a `timezone`, a bound exceeded or an invalid date
-        range answers 422 naming each problem in `invalid_params`. On a chart grouped by time
+        outside the catalog, a refused Cube option, a `timezone`, a bound exceeded, a topic field or label
+        the dataset's taxonomy does not have, conditions on the response's topics that cannot hold together
+        (see `GET /api/v3/charts/fields`) or an invalid date range answers 422 naming each problem in
+        `invalid_params`. On a chart grouped by time
         alone, a date range wider than 10,000 buckets of its granularity is one such bound
         (`limit_exceeded`).
 
@@ -7009,7 +7038,8 @@ paths:
         cannot change. Needs write access to the chart's workspace and, while its Feedback Dataset is
         assigned to that workspace and not archived, to the dataset, as a delete does. Once the dataset is
         unassigned or archived, the chart can still be renamed or restyled, but its `query` and `type` can
-        no longer change.
+        no longer change. A new `query` naming a topic field answers 502 when the dataset's topics cannot be
+        loaded; retrying later is safe.
       tags:
         - V3 Charts
       parameters:
@@ -7059,6 +7089,8 @@ paths:
           $ref: '#/components/responses/V3TooManyRequests'
         '500':
           $ref: '#/components/responses/V3InternalServerError'
+        '502':
+          $ref: '#/components/responses/V3ChartQueryFailed'
       security:
         - sessionAuth: []
         - apiKeyAuth: []
@@ -8122,8 +8154,9 @@ paths:
         - **Filters.** Each `filter[<id>]` with values in `picks[<id>]` is ANDed onto the chart's saved
           filters and never widens them; a saved rule on the same field is kept, at any depth. A filter
           on a field the chart's Feedback Dataset lacks answers empty `rows` and names the filter in
-          `unfilterableFilters`, as does a Sentiment, Sentiment Score or Emotions filter that needs a
-          value, on a chart that reads no text answer (see `unfilterableFilters`). Picks may take at
+          `unfilterableFilters`, as does a Sentiment, Sentiment Score, Emotions, Topic or Subtopic filter
+          that needs a value, on a chart that reads no text answer, and a Response topic or Response
+          subtopic filter whose topics clash with the chart's own (see `unfilterableFilters`). Picks may take at
           most 4000 characters in all, each value counted percent-encoded as the URL carries it
           (`MAX_DASHBOARD_FILTER_PICKS_CHARS`); past it the request answers 422 naming `picks` with
           `limit_exceeded`.
@@ -8400,13 +8433,17 @@ paths:
   /api/v3/dashboards/{dashboardId}/filter-fields:
     get:
       operationId: listDashboardFilterFieldsV3
-      summary: List a dashboard's embedded-data filter fields
+      summary: List a dashboard's embedded-data and topic filter fields
       description: |
         The embedded-data fields a filter on this dashboard can use: the keys of the Feedback Datasets its
         charts read, and of no other dataset, each once as the `FeedbackRecords.ed_*` member a
         `filter[<id>]` names. The other fields a dashboard filter can use are the same for every dataset
         (see `GET /api/v3/charts/fields`). Each field carries its `type` on this dashboard: a `number`
         key also compares with `gt`, `gte`, `lt` and `lte`.
+
+        `topicFields` lists the four topic fields (`FeedbackRecords.topic`, `subtopic`, `responseTopic` and
+        `responseSubtopic`) when a Feedback Dataset its charts read, and the caller may read, has an active
+        taxonomy; it is empty otherwise. A response topic field takes only `equals`, `set` and `notSet`.
 
         A dashboard-bound read: it needs read access to the dashboard's workspace, which a Dashboard viewer
         has, unlike the field catalog. A Feedback Dataset the caller cannot read through the dashboard is
@@ -8424,7 +8461,7 @@ paths:
         - $ref: '#/components/parameters/ViewAsQuery'
       responses:
         '200':
-          description: The dashboard's embedded-data filter fields
+          description: The dashboard's embedded-data filter fields, and its topic fields
           headers:
             X-Request-Id:
               required: true
@@ -8640,7 +8677,7 @@ paths:
 
         **Languages.** Every text map must hold `defaultLanguage`, and any other locale key must be declared in `languages` (**422** `unsupported_locale` otherwise). A missing translation is fine: visitors see the default language.
 
-        **Custom CSS** (`styling.theme.customCss`). Adding it needs the Scale plan on Formbricks Cloud (**403** `custom_css_plan_required`), and CSS that cannot be processed answers **422** naming `styling.theme.customCss`. Processing counts against the custom CSS budget shared with surveys; beyond it the request is a **429** and nothing is written.
+        **Custom CSS** (`styling.theme.customCss`). Adding it needs Formbricks Pro on Cloud (**403** `custom_css_plan_required`), and CSS that cannot be processed answers **422** naming `styling.theme.customCss`. Processing counts against the custom CSS budget shared with surveys; beyond it the request is a **429** and nothing is written.
       tags:
         - V3 Creatives
       requestBody:
@@ -9739,7 +9776,7 @@ paths:
 
         Saves or clears the workspace's shared survey CSS. `customCss` replaces both fields; `null` clears all of it. The source is processed by the same processor every save path uses: constructs it removes come back as top-level `warnings`, and CSS it rejects is a **422** that leaves the saved CSS in effect. The replaced value becomes `previous`, the one recoverable revision — restore it by sending its source back. Unchanged source writes nothing.
 
-        Workspace CSS is the CSS of the workspace's default brand kit, which other workspaces may share, so writing it takes what managing a kit takes: **organization owners and managers** for signed-in users (session or OAuth), and **Access Control write** on the organization for API keys — a workspace grant, even `manage`, is refused with **403**. On Formbricks Cloud, adding or editing needs the Scale plan (**403** `custom_css_plan_required`); clearing never does. Successful changes refresh the cached configuration the SDKs receive (they pick it up on their next configuration fetch). Saves that add or edit CSS count against a custom CSS budget of 60 per minute per user or API key, shared with custom CSS validation and with survey writes that add or edit custom CSS; beyond it they return **429**. Re-saving the same CSS and clearing it are never counted.
+        Workspace CSS is the CSS of the workspace's default brand kit, which other workspaces may share, so writing it takes what managing a kit takes: **organization owners and managers** for signed-in users (session or OAuth), and **Access Control write** on the organization for API keys — a workspace grant, even `manage`, is refused with **403**. On Formbricks Cloud, adding or editing needs Formbricks Pro (**403** `custom_css_plan_required`); clearing never does. Successful changes refresh the cached configuration the SDKs receive (they pick it up on their next configuration fetch). Saves that add or edit CSS count against a custom CSS budget of 60 per minute per user or API key, shared with custom CSS validation and with survey writes that add or edit custom CSS; beyond it they return **429**. Re-saving the same CSS and clearing it are never counted.
       tags:
         - V3 Workspaces
       parameters:
@@ -9808,7 +9845,12 @@ paths:
         '401':
           $ref: '#/components/responses/V3Unauthorized'
         '403':
-          description: 'Forbidden — no access to the workspace (404 not used; avoids existence leak), a principal that may not write workspace CSS (`code: forbidden`), or an addition or edit on an organization without the Scale plan (`code: custom_css_plan_required`).'
+          description: 'Forbidden — no access to the workspace (404 not used; avoids existence leak), a principal that may not write workspace CSS (`code: forbidden`), or an addition or edit on a Cloud plan without custom CSS (`code: custom_css_plan_required`).'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
           content:
             application/problem+json:
               schema:
@@ -10026,7 +10068,7 @@ paths:
       summary: Create a brand kit
       description: |
         Creates a kit with Formbricks' default theme, unlocked and available in all workspaces. Every plan
-        has one kit; another needs the Scale plan on Formbricks Cloud or an Enterprise licence (**403**
+        has one kit; another needs Formbricks Pro on Cloud or a Formbricks license when self-hosting (**403**
         `brand_kits_plan_required`, the same answer the Brand kits page gives). An organization holds at
         most 100 kits (**422** `brand_kit_limit_reached`, with `count` and `limit` in `details`). Organization owners and
         managers, or an API key of the organization with Access Control write. Audited.
@@ -12037,8 +12079,8 @@ paths:
         A segment's `surveys`, `activeSurveys` and `inactiveSurveys` only list surveys of the linked
         workspaces the caller can read, and only those the caller may see. The `surveyIds` of its
         survey-interaction filters follow the same rule, with one exception: they also keep, by id only, the
-        surveys of linked workspaces the caller can't read, since a shared segment can target them. Any other
-        survey id is taken out. Requires the Contacts entitlement (**403** without it). The cursor is bound to
+        surveys of linked workspaces the caller can't read that the caller may see, since a shared segment can
+        target them. Any other survey id is taken out, including a Restricted survey the caller may not see. Requires the Contacts entitlement (**403** without it). The cursor is bound to
         `sortBy` and `filter[title][contains]`; changing either while paging → **400** naming `cursor`. Unknown query
         parameters → **400**. `x-api-key` or a Bearer token.
       tags:
@@ -12195,7 +12237,7 @@ paths:
       operationId: getSegmentV3
       summary: Get a segment
       description: |
-        Returns one shared segment of the contact directory, with its filters and the surveys that use it, under the rules of the segment list: `surveys`, `activeSurveys` and `inactiveSurveys` only list surveys of the linked workspaces you can read that you may see, and the survey ids of its survey-interaction filters also keep, by id only, the surveys of linked workspaces you can't read. Read on any workspace linked to the directory. An unknown directory, one you can't reach, a segment that does not exist or belongs to another directory, and a survey's own private targeting segment all answer **403**. Requires the Contacts entitlement (**403** without it). Takes no query parameters: any query parameter answers **400**.
+        Returns one shared segment of the contact directory, with its filters and the surveys that use it, under the rules of the segment list: `surveys`, `activeSurveys` and `inactiveSurveys` only list surveys of the linked workspaces you can read that you may see, and the survey ids of its survey-interaction filters also keep, by id only, the surveys of linked workspaces you can't read that you may see. Read on any workspace linked to the directory. An unknown directory, one you can't reach, a segment that does not exist or belongs to another directory, and a survey's own private targeting segment all answer **403**. Requires the Contacts entitlement (**403** without it). Takes no query parameters: any query parameter answers **400**.
       tags:
         - V3 Segments
       parameters:
@@ -12274,7 +12316,7 @@ paths:
       description: |
         Changes a shared segment's title, description or filters (see `PatchSegmentRequest`). Every survey that uses the segment is targeted with the change. Write on any workspace linked to the directory; an unknown directory, one you can't write, a segment that does not exist or belongs to another directory, and a survey's own private targeting segment all answer **403**. So does a segment that targets a survey you can't write in a workspace you can write. Requires the Contacts entitlement (**403** without it). Counts against the per-workspace segment write limit the app applies (**429**).
 
-        A title another segment holds answers **409** `segment_title_taken`. Filters that refer back to the segment, or name an attribute key, segment or survey you can't use, answer **422**. Send `expectedUpdatedAt` to have the change refused with **409** `conflict` when the segment changed since your read; a survey connected to the segment, or its filters changed, while the request ran also answer **409** `conflict`. Each change, an empty one excepted, moves `updatedAt`.
+        A title another segment holds answers **409** `segment_title_taken`. Filters that refer back to the segment, or name an attribute key, segment or survey you can't use, answer **422**. A survey-interaction filter that names surveys you can't see (your read leaves them out) is locked: send it back as you read it to keep them, or leave it out to remove it with them; changing its operator, survey scope, time window or surveys answers **422**. One whose surveys are all hidden reads as a `specific` filter with no `surveyIds`; any other `specific` filter with no `surveyIds` answers **422**. Send `expectedUpdatedAt` to have the change refused with **409** `conflict` when the segment changed since your read; a survey connected to the segment, or its filters changed, while the request ran also answer **409** `conflict`. Each change, an empty one excepted, moves `updatedAt`.
       tags:
         - V3 Segments
       parameters:
@@ -17506,7 +17548,7 @@ components:
               $ref: '#/components/schemas/SegmentFilterValue'
           additionalProperties: false
         - title: SurveyInteractionFilter
-          description: Matches on how the contact interacted with surveys within a time window. `surveyIds` names the surveys of the listed workspace the caller may see, and surveys of other workspaces on the same contact directory (ids only); ids of other surveys the segment targets are left out.
+          description: Matches on how the contact interacted with surveys within a time window. `surveyIds` names the surveys of the listed workspace the caller may see, and surveys of other workspaces on the same contact directory that the caller may see (ids only); ids of other surveys the segment targets are left out.
           type: object
           required:
             - id
@@ -17619,6 +17661,7 @@ components:
       properties:
         filters:
           $ref: '#/components/schemas/SegmentFilters'
+          description: 'The survey''s own targeting filters. Naming a Restricted survey in a `surveyInteraction` filter''s `value.surveyIds` is deprecated: it is still accepted here, but the app no longer lets anyone add a Restricted survey to a segment, so don''t rely on it. A survey''s filters may always name the survey itself.'
       additionalProperties: false
     SurveySegmentTargeting:
       type: object
@@ -18117,7 +18160,7 @@ components:
           anyOf:
             - $ref: '#/components/schemas/CustomCssInput'
             - type: 'null'
-          description: Optional survey custom CSS source. Processed by the server; constructs it removes come back as top-level `warnings` on the 201. Adding CSS needs the Scale plan on Formbricks Cloud (403 `custom_css_plan_required`); CSS that cannot be processed is a 422 with `details.errors`. Processing counts against the custom CSS budget of 60 per minute per user or API key, shared with custom CSS validation; beyond it the create is a 429 and nothing is written.
+          description: Optional survey custom CSS source. Processed by the server; constructs it removes come back as top-level `warnings` on the 201. Adding CSS needs Formbricks Pro on Cloud (403 `custom_css_plan_required`); CSS that cannot be processed is a 422 with `details.errors`. Processing counts against the custom CSS budget of 60 per minute per user or API key, shared with custom CSS validation; beyond it the create is a 429 and nothing is written.
         brandKitId:
           type: string
           format: cuid2
@@ -18502,7 +18545,7 @@ components:
           anyOf:
             - $ref: '#/components/schemas/CustomCssInput'
             - type: 'null'
-          description: 'Survey custom CSS source. Omitted: unchanged. `null`: clears both fields. An object replaces both fields and needs both keys. Change is judged on normalized source, so echoing the value `GET` returned is a no-op that needs no plan. Adding or editing needs the Scale plan on Formbricks Cloud (403 `custom_css_plan_required`); clearing never does. A failed write keeps the saved CSS. Only an addition or edit is processed, so only it counts against the custom CSS budget of 60 per minute per user or API key, shared with custom CSS validation; beyond it the patch is a 429.'
+          description: 'Survey custom CSS source. Omitted: unchanged. `null`: clears both fields. An object replaces both fields and needs both keys. Change is judged on normalized source, so echoing the value `GET` returned is a no-op that needs no plan. Adding or editing needs Formbricks Pro on Cloud (403 `custom_css_plan_required`); clearing never does. A failed write keeps the saved CSS. Only an addition or edit is processed, so only it counts against the custom CSS budget of 60 per minute per user or API key, shared with custom CSS validation; beyond it the patch is a 429.'
         unlockedOptionTexts:
           type: array
           maxItems: 10000
@@ -22017,6 +22060,8 @@ components:
           type: string
           minLength: 1
           maxLength: 120
+          pattern: ^\s*[^\s\u0000][^\u0000]*$
+          description: The server trims leading and trailing whitespace. The 120-character limit includes this whitespace.
         description:
           type:
             - string
@@ -22748,6 +22793,7 @@ components:
         Partial workflow update. `name` and `description` are accepted in any state except `archived`; `definition` is only accepted while the workflow is `draft` or `disabled`. At least one of the three must be sent.
 
         The workflow `GET` returns can be sent straight back with only the fields to change edited. Its server-owned fields are accepted and verified, never written: `id`, `workspaceId`, `status`, `createdBy` and `createdAt` must keep the value `GET` returned, and `triggerType` and `surveyId` (derived from `definition.trigger`) must match the stored value or the one the submitted `definition` derives. Any other value is a **422** `read_only_field`. `creator`, `lastRun` and `runCount` change on their own, so whatever is sent is ignored. The returned `definition` sent back unchanged is not an edit, so an `enabled` workflow accepts it. A round-tripped `updatedAt` also acts as an optimistic-concurrency precondition, and a stale one is rejected with **409**.
+        If an existing name contains only whitespace, omit it or supply a new name.
         `status` is never changed here — use the lifecycle endpoints.
       minProperties: 1
       anyOf:
@@ -22762,6 +22808,8 @@ components:
           type: string
           minLength: 1
           maxLength: 120
+          pattern: ^\s*[^\s\u0000][^\u0000]*$
+          description: The server trims leading and trailing whitespace. The 120-character limit includes this whitespace.
         description:
           type:
             - string
@@ -22827,7 +22875,8 @@ components:
           type: string
           minLength: 1
           maxLength: 120
-          description: Optional name for the duplicate. If omitted, the server chooses a non-conflicting copy name.
+          pattern: ^\s*[^\s\u0000][^\u0000]*$
+          description: Optional name for the duplicate. Omit it to add a copy suffix to the original name. The server trims leading and trailing whitespace. The 120-character limit includes this whitespace.
       additionalProperties: false
     WorkflowTestResult:
       type: object
@@ -23236,11 +23285,11 @@ components:
                 - lte
             values:
               type: array
-              description: The values to compare against. Required by every operator except `set` and `notSet`, which take none.
+              description: 'The values to compare against. Required by every operator except `set` and `notSet`, which take none. A value has at most 1,000 characters, except on a topic field, where it has at most 4,099: two topic labels of up to 2,048 characters and the " › " between them.'
               maxItems: 100
               items:
                 type: string
-                maxLength: 1000
+                maxLength: 4099
           additionalProperties: false
         - type: object
           title: And group
@@ -23686,6 +23735,7 @@ components:
         - datePresets
         - answerQuestions
         - questions
+        - topicsStatus
       properties:
         fields:
           type: array
@@ -23711,6 +23761,14 @@ components:
           description: 'The questions of the Feedback Dataset a question filter may name: filter `FeedbackRecords.fieldId` with `equals` and a question''s `id` to keep that question''s records, however its text is later edited or translated. Multi-select, matrix and ranking questions are not listed: their records carry a per-option id. Empty for a dataset without surveys.'
           items:
             $ref: '#/components/schemas/ChartQuestion'
+        topicsStatus:
+          type: string
+          enum:
+            - active
+            - inactive
+            - unavailable
+            - forbidden
+          description: 'Whether `fields` lists the dataset''s topic fields: `active` when it does; `inactive` when the dataset has no active taxonomy yet; `unavailable` when its topics could not be loaded, so retry later; `forbidden` when the organization lacks Feedback Datasets or the Topic labeling add-on.'
       additionalProperties: false
     ChartPreviewRequest:
       type: object
@@ -23940,7 +23998,7 @@ components:
       additionalProperties: false
     DashboardFilter:
       type: object
-      description: 'A locked dashboard filter: a field, an operator and the values an editor locked it to, saved on the dashboard. Every dashboard-bound chart data and value list read applies it, whoever reads, before the caller''s own filters (`filter[<id>]` with `picks[<id>]`); a request cannot name, replace or drop it. Like a caller''s filter it is ANDed onto every chart''s saved query and never widens it. A chart whose Feedback Dataset lacks the field shows no data, and so does a chart that reads no text answer under a Sentiment, Sentiment Score or Emotions filter that needs a value.'
+      description: 'A locked dashboard filter: a field, an operator and the values an editor locked it to, saved on the dashboard. Every dashboard-bound chart data and value list read applies it, whoever reads, before the caller''s own filters (`filter[<id>]` with `picks[<id>]`); a request cannot name, replace or drop it. Like a caller''s filter it is ANDed onto every chart''s saved query and never widens it. A chart whose Feedback Dataset lacks the field shows no data, and so does a chart that reads no text answer under a Sentiment, Sentiment Score, Emotions, Topic or Subtopic filter that needs a value.'
       required:
         - id
         - field
@@ -24486,7 +24544,7 @@ components:
       additionalProperties: false
     DashboardChartData:
       type: object
-      description: 'A chart''s rows read through its dashboard, after the dashboard date range, the dashboard''s locked filters and the caller''s own filters narrowed its saved query. `unfilterableFilters` lists those filters the chart cannot be narrowed by: its Feedback Dataset does not have their field, or they need a value of `FeedbackRecords.sentiment`, `sentimentScore` or `emotions` — which AI enrichment sets on text answers only — on a chart whose saved query reads no text answer (its saved filters pin `FeedbackRecords.fieldType` to `nps`, `csat`, `ces`, `rating`, `number`, `boolean` or `date`, or every measure is an NPS, CSAT, CES or rating one). A filter a record without a value passes (`notEquals`, `notContains`, `notSet`, or a list pick with "no value") still applies. When it is not empty, `rows` is empty: the chart cannot be narrowed to the pick, so it shows nothing rather than more than was picked.'
+      description: 'A chart''s rows read through its dashboard, after the dashboard date range, the dashboard''s locked filters and the caller''s own filters narrowed its saved query. `unfilterableFilters` lists those filters the chart cannot be narrowed by: its Feedback Dataset does not have their field (a topic field where the dataset has no active taxonomy), or they need a value of `FeedbackRecords.sentiment`, `sentimentScore` or `emotions` — which AI enrichment sets on text answers only — or of `FeedbackRecords.topic` or `subtopic`, which only classified text answers have, on a chart whose saved query reads no text answer (its saved filters pin `FeedbackRecords.fieldType` to `nps`, `csat`, `ces`, `rating`, `number`, `boolean` or `date`, or every measure is an NPS, CSAT, CES or rating one), or they are a `FeedbackRecords.responseTopic` or `responseSubtopic` filter whose topics clash with a condition the chart or an earlier filter already has on the response''s topics — both would have to hold for one topic at once and match nothing, so "mentions Login" on a chart saved for "mentions Payments" is unfilterable, while "mentions Payments" on it still applies. A filter a record without a value passes (`notEquals`, `notContains`, `notSet`, or a list pick with "no value") still applies. When it is not empty, `rows` is empty: the chart cannot be narrowed to the pick, so it shows nothing rather than more than was picked.'
       required:
         - rows
         - optionLabels
@@ -24548,10 +24606,29 @@ components:
       additionalProperties: false
     DashboardFilterFields:
       type: object
-      description: 'The embedded-data fields a filter on the dashboard can use: each key of the Feedback Datasets its charts read, once, in key order, with the type the key has on this dashboard. Datasets the caller cannot read through the dashboard are left out.'
+      description: 'The fields a filter on the dashboard can use beyond the built-in ones: each embedded-data key of the Feedback Datasets its charts read, once, in key order, with the type the key has on this dashboard, and the four topic fields (`topicFields`) when one of those datasets has topics. Datasets the caller cannot read through the dashboard are left out.'
       required:
         - fields
+        - topicFields
       properties:
+        topicFields:
+          type: array
+          description: 'The topic fields a filter can use (`FeedbackRecords.topic`, `FeedbackRecords.subtopic`, `FeedbackRecords.responseTopic`, `FeedbackRecords.responseSubtopic`): all four when a chart of the dashboard reads a Feedback Dataset with an active taxonomy the caller may read, none otherwise. Their values are listed by `GET /api/v3/dashboards/{dashboardId}/filters/{filterId}/values`. A response topic field takes only `equals`, `set` and `notSet`.'
+          items:
+            type: object
+            required:
+              - name
+              - label
+            properties:
+              name:
+                type: string
+                description: The member a filter names in `filter[<id>]=<operator>:<name>`.
+                example: FeedbackRecords.topic
+              label:
+                type: string
+                description: The field's English name.
+                example: Topic
+            additionalProperties: false
         fields:
           type: array
           items:
@@ -25217,7 +25294,7 @@ components:
           anyOf:
             - $ref: '#/components/schemas/CustomCssInput'
             - type: 'null'
-          description: The creative's own Custom CSS **source**, `null` (or absent) when it has none. It applies only with `customStyles` on, only to this creative, and is scoped to its element `.fb-creative-button` inside the creative's shadow root; a brand kit's Custom CSS never reaches a creative. The server processes it on every write that adds or edits it, silently removing `@import`, `@font-face` and external `url()`. Adding or editing it needs the Scale plan on Formbricks Cloud (403 `custom_css_plan_required`); CSS that cannot be processed is a 422 naming `styling.theme.customCss`. Removing it, or sending it back unchanged, needs no plan. Limited to 20 000 UTF-8 bytes.
+          description: The creative's own Custom CSS **source**, `null` (or absent) when it has none. It applies only with `customStyles` on, only to this creative, and is scoped to its element `.fb-creative-button` inside the creative's shadow root; a brand kit's Custom CSS never reaches a creative. The server processes it on every write that adds or edits it, silently removing `@import`, `@font-face` and external `url()`. Adding or editing it needs Formbricks Pro on Cloud (403 `custom_css_plan_required`); CSS that cannot be processed is a 422 naming `styling.theme.customCss`. Removing it, or sending it back unchanged, needs no plan. Limited to 20 000 UTF-8 bytes.
       additionalProperties: false
     FeedbackButtonStyling:
       type: object
@@ -25457,7 +25534,7 @@ components:
           anyOf:
             - $ref: '#/components/schemas/CustomCssInput'
             - type: 'null'
-          description: The creative's own Custom CSS **source**, `null` (or absent) when it has none. It applies only with `customStyles` on, only to this creative, and is scoped to its element `.fb-creative-banner` inside the creative's shadow root; a brand kit's Custom CSS never reaches a creative. The server processes it on every write that adds or edits it, silently removing `@import`, `@font-face` and external `url()`. Adding or editing it needs the Scale plan on Formbricks Cloud (403 `custom_css_plan_required`); CSS that cannot be processed is a 422 naming `styling.theme.customCss`. Removing it, or sending it back unchanged, needs no plan. Limited to 20 000 UTF-8 bytes.
+          description: The creative's own Custom CSS **source**, `null` (or absent) when it has none. It applies only with `customStyles` on, only to this creative, and is scoped to its element `.fb-creative-banner` inside the creative's shadow root; a brand kit's Custom CSS never reaches a creative. The server processes it on every write that adds or edits it, silently removing `@import`, `@font-face` and external `url()`. Adding or editing it needs Formbricks Pro on Cloud (403 `custom_css_plan_required`); CSS that cannot be processed is a 422 naming `styling.theme.customCss`. Removing it, or sending it back unchanged, needs no plan. Limited to 20 000 UTF-8 bytes.
       additionalProperties: false
     BannerStyling:
       type: object
@@ -26061,7 +26138,7 @@ components:
           description: 'Whether this caller may PATCH it: organization owners and managers for signed-in users, Access Control write on the workspace''s organization for API keys. A key''s `manage` grant on the workspace is not enough. Whether the plan allows the write is `planAllowed`.'
         planAllowed:
           type: boolean
-          description: Whether the organization's plan allows additions and edits (Scale on Formbricks Cloud; every self-hosted plan). Removing CSS is always allowed.
+          description: Whether the organization's plan allows additions and edits (Formbricks Pro on Cloud or any self-hosted plan). Removing CSS is always allowed.
       additionalProperties: false
     PatchWorkspaceCustomCssRequest:
       type: object
@@ -26072,7 +26149,7 @@ components:
           anyOf:
             - $ref: '#/components/schemas/CustomCssInput'
             - type: 'null'
-          description: Replaces both fields. `null` clears all workspace CSS. Adding or editing CSS needs the Scale plan on Formbricks Cloud; clearing either field or all CSS never does.
+          description: Replaces both fields. `null` clears all workspace CSS. Adding or editing CSS needs Formbricks Pro on Cloud; clearing either field or all CSS never does.
       additionalProperties: false
     OrganizationResource:
       type: object
@@ -26922,7 +26999,7 @@ components:
           anyOf:
             - $ref: '#/components/schemas/CustomCssInput'
             - type: 'null'
-          description: Source only. Adding or editing needs the Scale plan on Formbricks Cloud (**403** `custom_css_plan_required`); clearing never does. CSS that cannot be processed is a **422**. Constructs the processor removes come back as top-level `warnings`.
+          description: Source only. Adding or editing needs Formbricks Pro on Cloud (**403** `custom_css_plan_required`); clearing never does. CSS that cannot be processed is a **422**. Constructs the processor removes come back as top-level `warnings`.
         faviconUrl:
           type:
             - string
@@ -27216,7 +27293,7 @@ components:
       additionalProperties: false
     ContactAttributesInput:
       type: object
-      description: 'Attribute values keyed by attribute key: a string, or a JSON number for a `number` key. At most 250 keys.'
+      description: 'Attribute values keyed by attribute key: a string, or a JSON number for a `number` key. At most 250 keys. A string over 500 characters is stored cut to its first 500 characters, except a `userId` or `email`, which is refused with 400 instead.'
       maxProperties: 250
       additionalProperties:
         oneOf:
@@ -29419,6 +29496,25 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
+    V3ChartQueryFailed:
+      description: 'Bad Gateway (`code: bad_gateway`) — the chart query could not be run: the analytics engine was unreachable, refused it, or it ran longer than the one-minute limit and was stopped. The engine''s own error is never returned. Also when a query naming a topic field could not load the dataset''s topics. Retrying later is safe; a query that timed out needs a narrower date range or grouping.'
+      headers:
+        X-Request-Id:
+          required: true
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          required: true
+          schema:
+            type: string
+            enum:
+              - private, no-store
+          example: private, no-store
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
     V3ChartQueryTooManyRequests:
       description: 'Too Many Requests (`code: too_many_requests`). Chart data, preview and field-value lookups share one budget of 600 requests per minute per user or API key, separate from the 100 per minute of the rest of v3, so a dashboard can load every widget''s data. At most 20 of them run at once per user or key; past that the answer is 429 with `Retry-After: 1`. `Retry-After` says when to retry.'
       headers:
@@ -29438,25 +29534,6 @@ components:
           schema:
             type: integer
           description: Seconds until the budget refills.
-      content:
-        application/problem+json:
-          schema:
-            $ref: '#/components/schemas/Problem'
-    V3ChartQueryFailed:
-      description: 'Bad Gateway (`code: bad_gateway`) — the chart query could not be run: the analytics engine was unreachable, refused it, or it ran longer than the one-minute limit and was stopped. The engine''s own error is never returned. Retrying later is safe; a query that timed out needs a narrower date range or grouping.'
-      headers:
-        X-Request-Id:
-          required: true
-          schema:
-            type: string
-          description: Request correlation ID
-        Cache-Control:
-          required: true
-          schema:
-            type: string
-            enum:
-              - private, no-store
-          example: private, no-store
       content:
         application/problem+json:
           schema:
@@ -29536,7 +29613,7 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
     V3BrandKitsForbidden:
-      description: 'Forbidden — the caller may not manage this organization''s brand kits (`code: forbidden`): not an organization owner or manager, or an API key without Access Control read (reads) or write (writes). Creating a second kit on a plan without more kits answers `brand_kits_plan_required`; setting a new favicon or link preview image without a plan that can remove branding answers `brand_kit_images_plan_required`; adding or editing custom CSS without the Scale plan on Formbricks Cloud answers `custom_css_plan_required`.'
+      description: 'Forbidden — the caller may not manage this organization''s brand kits (`code: forbidden`): not an organization owner or manager, or an API key without Access Control read (reads) or write (writes). Creating a second kit on a plan without more kits answers `brand_kits_plan_required`; setting a new favicon or link preview image without a plan that can remove branding answers `brand_kit_images_plan_required`; adding or editing custom CSS on a Cloud plan without that feature answers `custom_css_plan_required`.'
       headers:
         X-Request-Id:
           required: true

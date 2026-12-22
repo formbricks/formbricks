@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
-import { TSurveyQuota, TSurveyQuotaInput } from "@formbricks/types/quota";
+import { TSurveyQuota } from "@formbricks/types/quota";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { createQuota, deleteQuota, getQuotaResponseCount } from "@/modules/ee/quotas/lib/api-client";
@@ -85,13 +85,8 @@ export const QuotasCard = ({ localSurvey, quotas, hasResponses }: QuotasCardProp
   };
 
   const duplicateQuota = async (quota: TSurveyQuota) => {
-    const { id: _id, createdAt: _createdAt, updatedAt: _updatedAt, ...rest } = quota;
-    const quotaInput: TSurveyQuotaInput = {
-      ...rest,
-      name: `${quota.name} (Copy)`,
-    };
     try {
-      await createQuota(quotaInput);
+      await createQuota({ ...quota, name: `${quota.name} (Copy)` });
       toast.success(t("workspace.surveys.edit.quotas.quota_duplicated_successfull_toast"));
       router.refresh();
     } catch (error) {

@@ -2222,7 +2222,7 @@ export const zContactResource = z.strictObject({
 export type ContactResourceZodType = z.infer<typeof zContactResource>;
 
 /**
- * Attribute values keyed by attribute key: a string, or a JSON number for a `number` key. At most 250 keys.
+ * Attribute values keyed by attribute key: a string, or a JSON number for a `number` key. At most 250 keys. A string over 500 characters is stored cut to its first 500 characters, except a `userId` or `email`, which is refused with 400 instead.
  */
 export const zContactAttributesInput = z.record(z.string(), z.union([z.string().max(10000), z.number()]));
 

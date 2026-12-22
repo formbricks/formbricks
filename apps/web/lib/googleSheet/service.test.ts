@@ -35,32 +35,32 @@ const cacheMock = vi.hoisted(() => {
   };
   return {
     tryLock: vi.fn(
-      async (
+      (
         key: string,
         value: string,
         ttlMs: number
       ): Promise<{ ok: true; data: boolean } | { ok: false; error: { code: string } }> => {
-        if (liveLock(key) !== undefined) return { ok: true, data: false };
+        if (liveLock(key) !== undefined) return Promise.resolve({ ok: true, data: false });
         lockStore.set(key, value);
         lockExpiresAt.set(key, Date.now() + ttlMs);
-        return { ok: true, data: true };
+        return Promise.resolve({ ok: true, data: true });
       }
     ),
     runRedisOperation: vi.fn(async (operation: (redis: unknown) => Promise<unknown>) =>
       operation({
         // The two token-checked scripts the service runs: PEXPIRE renews the lease, otherwise DEL releases it.
-        eval: async (script: string, options: { keys: string[]; arguments: string[] }) => {
+        eval: (script: string, options: { keys: string[]; arguments: string[] }) => {
           const [key] = options.keys;
           const renewing = script.includes("PEXPIRE");
-          if (renewing && renewalsFail.current) throw new Error("Connection is closed.");
-          if (liveLock(key) !== options.arguments[0]) return 0;
+          if (renewing && renewalsFail.current) return Promise.reject(new Error("Connection is closed."));
+          if (liveLock(key) !== options.arguments[0]) return Promise.resolve(0);
           if (renewing) {
             lockExpiresAt.set(key, Date.now() + Number(options.arguments[1]));
-            return 1;
+            return Promise.resolve(1);
           }
           lockStore.delete(key);
           lockExpiresAt.delete(key);
-          return 1;
+          return Promise.resolve(1);
         },
       })
     ),

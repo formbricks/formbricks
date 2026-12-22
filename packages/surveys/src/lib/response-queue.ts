@@ -5,8 +5,9 @@ import { TResponseUpdate } from "@formbricks/types/responses";
 import { TResponseErrorCodesEnum } from "@/types/response-error-codes";
 import { ApiClient } from "./api-client";
 import {
-  type PendingResponseEntry,
+  type NextReplayPage,
   addPendingResponse,
+  clearSurveyProgress,
   countPendingResponsesStrict,
   getPendingResponsesStrict,
   removePendingResponseStrict,
@@ -16,17 +17,21 @@ import {
   getTerminalClientErrorCode,
   isQuotaFullResponse,
   isRecaptchaError,
+  isResponseAlreadyCompletedError,
   isTerminalClientError,
 } from "./response-queue-errors";
 import {
   type QueueConfig,
+  type ReplayEntry,
   delay,
   getProcessedDbIdsPendingRemoval,
   pendingDbIdsByDisplay,
+  prepareReplay,
   queueByDisplay,
   removePendingDbId,
   removeProcessedQueueItemsByDbId,
   requestInProgressBySurvey,
+  sendPersistedEntry,
   sharedFor,
   syncingBySurvey,
 } from "./response-queue-state";
@@ -121,29 +126,36 @@ export class ResponseQueue {
   private async removePendingResponseFromIndexedDB(
     dbId: number,
     context: string,
-    options: { removeTrackedDbIdOnSuccess?: boolean } = {}
+    options: { removeTrackedDbIdOnSuccess?: boolean; nextPage?: NextReplayPage } = {}
   ): Promise<boolean> {
     try {
-      await removePendingResponseStrict(dbId);
+      if (options.nextPage) {
+        await removePendingResponseStrict(dbId, options.nextPage);
+      } else {
+        await removePendingResponseStrict(dbId);
+      }
       getProcessedDbIdsPendingRemoval(this.config.surveyId).delete(dbId);
       if (options.removeTrackedDbIdOnSuccess ?? true) {
         removePendingDbId(this.pendingDbIds, dbId);
       }
       return true;
     } catch (error) {
-      getProcessedDbIdsPendingRemoval(this.config.surveyId).add(dbId);
+      getProcessedDbIdsPendingRemoval(this.config.surveyId).set(dbId, options.nextPage);
       this.logOfflinePersistenceError(context, error);
       return false;
     }
   }
 
   private async retryProcessedDbIdCleanup() {
-    for (const dbId of Array.from(getProcessedDbIdsPendingRemoval(this.config.surveyId))) {
-      await this.removePendingResponseFromIndexedDB(
+    for (const [dbId, nextPage] of Array.from(getProcessedDbIdsPendingRemoval(this.config.surveyId))) {
+      const removed = await this.removePendingResponseFromIndexedDB(
         dbId,
-        "Failed to remove processed response from IndexedDB"
+        "Failed to remove processed response from IndexedDB",
+        { nextPage }
       );
+      if (!removed && nextPage) return false;
     }
+    return true;
   }
 
   add(responseUpdate: TResponseUpdate) {
@@ -305,10 +317,8 @@ export class ResponseQueue {
    * Drains all persisted pending responses by sending them to the server in order.
    * Reads directly from IndexedDB to avoid object-identity issues with the in-memory queue.
    *
-   * responseId propagation: If a snapshot has responseId=null, the first sendResponse call
-   * will create a new response and set surveyState.responseId. Subsequent entries with
-   * null responseId in their snapshot will correctly use the now-set responseId because
-   * we only restore from snapshot when it has a non-null value.
+   * Only this display's entries may update the live form. Older entries carry their response id
+   * forward within the replay, even when multiple pages were saved before the first create succeeded.
    */
   async syncPersistedResponses(
     onProgress?: (synced: number, total: number) => void
@@ -328,17 +338,16 @@ export class ResponseQueue {
     let syncedCount = 0;
 
     try {
-      await this.retryProcessedDbIdCleanup();
+      if (!(await this.retryProcessedDbIdCleanup())) return { success: false, syncedCount };
       const entries = await getPendingResponsesStrict(this.config.surveyId);
       const entriesToSync = entries.filter((entry) => {
         return entry.id === undefined || !getProcessedDbIdsPendingRemoval(this.config.surveyId).has(entry.id);
       });
-      if (entriesToSync.length === 0) return { success: true, syncedCount: 0 };
-
       const processedDbIds = new Set<number>();
 
-      for (const entry of entriesToSync) {
-        const outcome = await this.syncPersistedEntry(entry, processedDbIds);
+      const replay = prepareReplay(entriesToSync, this.surveyState, this.pendingDbIds.values());
+      for (const page of replay) {
+        const outcome = await this.syncPersistedEntry(page, processedDbIds);
         if (outcome === "stop") {
           removeProcessedQueueItemsByDbId(this.queue, this.pendingDbIds, processedDbIds);
           return { success: false, syncedCount };
@@ -350,45 +359,18 @@ export class ResponseQueue {
       }
 
       removeProcessedQueueItemsByDbId(this.queue, this.pendingDbIds, processedDbIds);
-
-      // Kick off processQueue for any entries added during sync
-      if (this.queue.length > 0) {
-        this.processQueueInBackground("Failed to process queue after persisted response sync");
-      }
-
-      return { success: true, syncedCount };
     } catch (error) {
       this.logOfflinePersistenceError("Failed to sync persisted responses from IndexedDB", error);
       return { success: false, syncedCount };
     } finally {
       this.isSyncing = false;
     }
-  }
 
-  /**
-   * Sends one persisted entry. Only restores responseId from the snapshot when it was set at capture
-   * time; otherwise the responseId from the previous sendResponse carries forward (i.e., a create
-   * response in the previous iteration sets the responseId for updates).
-   */
-  private async sendPersistedEntry(
-    entry: PendingResponseEntry
-  ): Promise<Result<boolean | TQuotaFullResponse, ApiErrorResponse>> {
-    if (entry.surveyStateSnapshot.responseId) {
-      this.surveyState.updateResponseId(entry.surveyStateSnapshot.responseId);
+    // processQueue checks isSyncing immediately. Resume answers added during replay only after unlocking.
+    if (this.queue.length > 0) {
+      this.processQueueInBackground("Failed to process queue after persisted response sync");
     }
-
-    const result = await this.sendResponse(entry.responseUpdate);
-
-    // If updateResponse returned 404, the original createResponse likely never reached
-    // the server. Reset responseId and retry as a fresh createResponse.
-    if (!result.ok && result.error?.status === 404 && this.surveyState.responseId !== null) {
-      this.surveyState.responseId = null;
-      if (entry.surveyStateSnapshot.displayId) {
-        this.surveyState.updateDisplayId(entry.surveyStateSnapshot.displayId);
-      }
-      return this.sendResponse(entry.responseUpdate);
-    }
-    return result;
+    return { success: true, syncedCount };
   }
 
   /**
@@ -398,21 +380,37 @@ export class ResponseQueue {
    * entry stays for the next attempt, or an entry IndexedDB would not let go of.
    */
   private async syncPersistedEntry(
-    entry: PendingResponseEntry,
+    { entry, state, nextPageId }: ReplayEntry,
     processedDbIds: Set<number>
   ): Promise<"synced" | "skipped" | "stop"> {
-    const result = await this.sendPersistedEntry(entry);
+    const result = await sendPersistedEntry(this, entry, state);
 
     const isTerminal = !result.ok && Boolean(result.error) && isTerminalClientError(result.error);
     if (!result.ok && (entry.id === undefined || !isTerminal)) return "stop";
     if (entry.id === undefined) return "synced";
+
+    // A different tab may have finished this response. The survey can already have
+    // progress for a newer response, so only discard the one the server rejected.
+    const responseId = state.responseId;
+    if (!result.ok && responseId && isResponseAlreadyCompletedError(result.error)) {
+      await clearSurveyProgress(
+        entry.surveyId,
+        (progress) => progress.surveyStateSnapshot?.responseId === responseId
+      );
+    }
 
     const removed = await this.removePendingResponseFromIndexedDB(
       entry.id,
       result.ok
         ? "Failed to remove synced response from IndexedDB"
         : "Failed to remove stale response from IndexedDB",
-      { removeTrackedDbIdOnSuccess: false }
+      {
+        removeTrackedDbIdOnSuccess: false,
+        nextPage:
+          result.ok && nextPageId !== undefined && state.responseId
+            ? { id: nextPageId, responseId: state.responseId }
+            : undefined,
+      }
     );
     processedDbIds.add(entry.id);
     if (!removed) return "stop";
@@ -525,37 +523,38 @@ export class ResponseQueue {
   }
 
   async sendResponse(
-    responseUpdate: TResponseUpdate
+    responseUpdate: TResponseUpdate,
+    state = this.surveyState
   ): Promise<Result<boolean | TQuotaFullResponse, ApiErrorResponse>> {
     try {
       let response;
-      if (this.surveyState.responseId !== null) {
+      if (state.responseId !== null) {
         response = await this.api.updateResponse({
           ...responseUpdate,
-          responseId: this.surveyState.responseId,
+          responseId: state.responseId,
           // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty value is sent as null
-          pinAuthToken: this.surveyState.pinAuthToken || null,
-          inviteToken: this.surveyState.inviteToken ?? undefined,
+          pinAuthToken: state.pinAuthToken || null,
+          inviteToken: state.inviteToken ?? undefined,
         });
 
         if (!response.ok) {
           return err(response.error);
         }
       } else {
-        const createPayload = getResponseCreatePayload(responseUpdate, this.surveyState);
+        const createPayload = getResponseCreatePayload(responseUpdate, state);
         response = await this.api.createResponse({
           ...createPayload,
-          surveyId: this.surveyState.surveyId,
+          surveyId: state.surveyId,
           // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty value is sent as null
-          contactId: this.surveyState.contactId || null,
+          contactId: state.contactId || null,
           // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty value is sent as null
-          userId: this.surveyState.userId || null,
+          userId: state.userId || null,
           // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty value is sent as null
-          singleUseId: this.surveyState.singleUseId || null,
-          displayId: this.surveyState.displayId,
+          singleUseId: state.singleUseId || null,
+          displayId: state.displayId,
           // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty value is sent as null
-          pinAuthToken: this.surveyState.pinAuthToken || null,
-          inviteToken: this.surveyState.inviteToken ?? undefined,
+          pinAuthToken: state.pinAuthToken || null,
+          inviteToken: state.inviteToken ?? undefined,
           recaptchaToken: this.responseRecaptchaToken ?? undefined,
         });
 
@@ -563,11 +562,11 @@ export class ResponseQueue {
           return err(response.error);
         }
 
-        this.surveyState.updateResponseId(response.data.id);
-        this.surveyState.disableBootstrapResponseCreate();
-        this.config.onResponseCreated?.(response.data.id);
-        if (this.config.setSurveyState) {
-          this.config.setSurveyState(this.surveyState);
+        state.updateResponseId(response.data.id);
+        state.disableBootstrapResponseCreate();
+        if (state === this.surveyState) {
+          this.config.onResponseCreated?.(response.data.id);
+          this.config.setSurveyState?.(state);
         }
       }
 

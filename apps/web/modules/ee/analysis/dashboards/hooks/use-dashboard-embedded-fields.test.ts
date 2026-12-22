@@ -16,7 +16,9 @@ let queryClient: QueryClient;
 let wrapper: ReturnType<typeof dashboardQueryWrapper>;
 
 const fieldsResponse = (...fields: Array<{ name: string; key: string }>) =>
-  Response.json({ data: { fields: fields.map((field) => ({ ...field, label: field.key })) } });
+  Response.json({
+    data: { fields: fields.map((field) => ({ ...field, label: field.key })), topicFields: [] },
+  });
 
 describe("useDashboardEmbeddedFields", () => {
   beforeEach(() => {
@@ -27,8 +29,8 @@ describe("useDashboardEmbeddedFields", () => {
   });
 
   test("reads the dashboard's filter fields once, through the dashboard, and only while enabled", async () => {
-    fetchMock.mockImplementation(async () =>
-      fieldsResponse({ name: PLAN, key: "Plan" }, { name: TIER, key: "Tier" })
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(fieldsResponse({ name: PLAN, key: "Plan" }, { name: TIER, key: "Tier" }))
     );
 
     const disabled = renderHook(
@@ -52,6 +54,22 @@ describe("useDashboardEmbeddedFields", () => {
     ]);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0][0]).toBe(`/api/v3/dashboards/${DASHBOARD_ID}/filter-fields`);
+  });
+
+  test("hands on the topic fields the dashboard lists, none by default (ENG-6990)", async () => {
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(
+        Response.json({
+          data: { fields: [], topicFields: [{ name: "FeedbackRecords.topic", label: "Topic" }] },
+        })
+      )
+    );
+    const { result } = renderHook(
+      () => useDashboardEmbeddedFields({ dashboardId: DASHBOARD_ID, datasetIds: ["ds1"] }),
+      { wrapper }
+    );
+    expect(result.current.topicFields).toEqual([]);
+    await waitFor(() => expect(result.current.topicFields).toEqual([{ name: "FeedbackRecords.topic" }]));
   });
 
   test("reads filter fields as the member chosen by the server page", async () => {
@@ -79,8 +97,8 @@ describe("useDashboardEmbeddedFields", () => {
   });
 
   test("reports a failed read so the editor can say so and retry, instead of raw member names", async () => {
-    fetchMock.mockImplementation(async () =>
-      Response.json({ title: "Boom", status: 500, detail: "Boom" }, { status: 500 })
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(Response.json({ title: "Boom", status: 500, detail: "Boom" }, { status: 500 }))
     );
 
     const { result } = renderHook(
@@ -91,7 +109,7 @@ describe("useDashboardEmbeddedFields", () => {
     expect(result.current.isLoading).toBe(false);
     expect(result.current.embeddedFields).toEqual([]);
 
-    fetchMock.mockImplementation(async () => fieldsResponse({ name: PLAN, key: "Plan" }));
+    fetchMock.mockImplementation(() => Promise.resolve(fieldsResponse({ name: PLAN, key: "Plan" })));
     result.current.retry();
     await waitFor(() => expect(result.current.embeddedFields).toHaveLength(1));
     expect(result.current.error).toBeNull();

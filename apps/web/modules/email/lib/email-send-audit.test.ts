@@ -121,9 +121,9 @@ describe("outbound email audit", () => {
   test("preserves the attempt start through a KMS wait and derives private actor recovery keys", async () => {
     const startedAt = Date.parse("2026-11-02T10:00:00Z");
     const clock = vi.spyOn(Date, "now").mockReturnValue(startedAt);
-    mocks.getMac.mockImplementationOnce(async () => {
+    mocks.getMac.mockImplementationOnce(() => {
       clock.mockReturnValue(startedAt + 60_000);
-      return "recipient-mac";
+      return Promise.resolve("recipient-mac");
     });
     try {
       await beginEmailSendAudit("invite", "person@example.com", snapshot, {

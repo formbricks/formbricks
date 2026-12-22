@@ -5,11 +5,13 @@ import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { TChartQuery } from "@formbricks/types/analysis";
 
-const mockPreviewChart = vi.fn();
+const mockPreviewChart = vi.hoisted(() =>
+  vi.fn<(input: { signal: AbortSignal }) => Promise<ReturnType<typeof previewOf>>>()
+);
 
 vi.mock("@/modules/ee/analysis/lib/api-client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/analysis/lib/api-client")>()),
-  previewChart: (...args: unknown[]) => mockPreviewChart(...args),
+  previewChart: mockPreviewChart,
 }));
 
 vi.mock("react-i18next", () => ({
@@ -228,7 +230,7 @@ describe("useChartQuery", () => {
 
     expect(firstResponse).toBeNull();
     // The superseded request is aborted, not left to finish in the background.
-    expect((mockPreviewChart.mock.calls[0][0] as { signal: AbortSignal }).signal.aborted).toBe(true);
+    expect(mockPreviewChart.mock.calls[0][0].signal.aborted).toBe(true);
     expect(secondResponse).toEqual({
       query: { ...sampleQuery, dimensions: ["FeedbackRecords.status"] },
       data: secondData,
@@ -253,7 +255,7 @@ describe("useChartQuery", () => {
       { initialProps: { feedbackDirectoryId: DIRECTORY_ID } }
     );
 
-    await act(async () => {
+    act(() => {
       void result.current.runQuery(sampleQuery, "bar");
     });
 
@@ -278,7 +280,7 @@ describe("useChartQuery", () => {
     );
   });
 
-  test("stops loading when the data source changes while a request is in flight", async () => {
+  test("stops loading when the data source changes while a request is in flight", () => {
     // The superseded request never settles here: the scope change itself must end the loading state.
     mockPreviewChart.mockReturnValueOnce(new Promise(() => undefined));
 
@@ -288,7 +290,7 @@ describe("useChartQuery", () => {
       { initialProps: { feedbackDirectoryId: DIRECTORY_ID } }
     );
 
-    await act(async () => {
+    act(() => {
       void result.current.runQuery(sampleQuery, "bar");
     });
     expect(result.current.isLoading).toBe(true);
@@ -296,7 +298,7 @@ describe("useChartQuery", () => {
     rerender({ feedbackDirectoryId: "frd-2" });
 
     expect(result.current.isLoading).toBe(false);
-    expect((mockPreviewChart.mock.calls[0][0] as { signal: AbortSignal }).signal.aborted).toBe(true);
+    expect(mockPreviewChart.mock.calls[0][0].signal.aborted).toBe(true);
   });
 
   test("clears the previous data source's error when the data source changes", async () => {
@@ -335,7 +337,7 @@ describe("useChartQuery", () => {
     });
 
     let response: Promise<unknown> = Promise.resolve();
-    await act(async () => {
+    act(() => {
       response = result.current.runQuery(sampleQuery, "bar");
     });
 

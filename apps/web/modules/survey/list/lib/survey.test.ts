@@ -24,6 +24,10 @@ import { assertCanUseBrandKit } from "@/modules/brand-kits/lib/authorization";
 import { BrandKitNotUsableError } from "@/modules/brand-kits/lib/kit-errors";
 import { lockBrandKitForUse } from "@/modules/brand-kits/lib/kit-use";
 import { resolveCopiedSurveyCustomCss } from "@/modules/custom-css/lib/service";
+import {
+  RESTRICTED_SURVEY_IN_SEGMENT_MESSAGE,
+  SegmentRuleRefusedError,
+} from "@/modules/ee/contacts/segments/lib/segment-errors";
 import { getIsQuotasEnabled } from "@/modules/ee/license-check/lib/utils";
 import { getQuotas } from "@/modules/ee/quotas/lib/quotas";
 import { buildWhereClause } from "@/modules/survey/lib/utils";
@@ -40,20 +44,24 @@ const UNENFORCED_CONTEXT = {
 } as const;
 
 // Survey visibility (ENG-3282) is not enforced here: the readiness marker is off, not read from a database.
-vi.mock("@/lib/authzed/scope-readiness", () => ({ isSurveyVisibilityReady: vi.fn(async () => false) }));
+vi.mock("@/lib/authzed/scope-readiness", () => ({
+  isSurveyVisibilityReady: vi.fn(() => Promise.resolve(false)),
+}));
 vi.mock("server-only", () => ({}));
 const targetingMocks = vi.hoisted(() => ({
   assertNoAddedPrivateSegmentReferences: vi.fn(),
+  assertNoAddedRestrictedSurveyReferences: vi.fn(),
   assertSegmentSurveyFiltersVisible: vi.fn(),
   resolveSurveyActorContext: vi.fn(),
 }));
 // Each workspace is on a contact directory of its own, `dir_<workspaceId>`, unless a test says otherwise.
 vi.mock("@/modules/ee/contacts/lib/contact-directory", () => ({
-  getWorkspaceContactDirectoryId: vi.fn(async (workspaceId: string) => `dir_${workspaceId}`),
+  getWorkspaceContactDirectoryId: vi.fn((workspaceId: string) => Promise.resolve(`dir_${workspaceId}`)),
 }));
 
 vi.mock("@/modules/ee/contacts/segments/lib/helper", () => ({
   assertNoAddedPrivateSegmentReferences: targetingMocks.assertNoAddedPrivateSegmentReferences,
+  assertNoAddedRestrictedSurveyReferences: targetingMocks.assertNoAddedRestrictedSurveyReferences,
   assertSegmentSurveyFiltersVisible: targetingMocks.assertSegmentSurveyFiltersVisible,
 }));
 vi.mock("@/lib/survey/visibility/actor-context", () => ({
@@ -104,28 +112,31 @@ vi.mock("@/modules/ee/license-check/lib/utils", () => ({
 // ENG-2949: the copy's CSS decision is the shared service's (its rules have their own suite); here only
 // that the copy asks it, with the destination's organization, and acts on the answer.
 vi.mock("@/modules/custom-css/lib/service", () => ({
-  resolveCopiedSurveyCustomCss: vi.fn(async () => ({ customCss: null })),
+  resolveCopiedSurveyCustomCss: vi.fn(() => Promise.resolve({ customCss: null })),
 }));
 
 // ENG-7664: whether the source's kit is usable in the target is SpiceDB's decision (its own suite,
 // `authorization.integration.test.ts`); here only that the copy asks it and acts on the answer.
 vi.mock("@/modules/brand-kits/lib/authorization", () => ({
-  assertCanUseBrandKit: vi.fn(async () => undefined),
+  assertCanUseBrandKit: vi.fn(() => Promise.resolve()),
 }));
 
 // The database half of the kit check (its own suite, `kit-use.integration.test.ts`).
-vi.mock("@/modules/brand-kits/lib/kit-use", () => ({ lockBrandKitForUse: vi.fn(async () => undefined) }));
+vi.mock("@/modules/brand-kits/lib/kit-use", () => ({
+  lockBrandKitForUse: vi.fn(() => Promise.resolve()),
+}));
 
 vi.mock("@/modules/ee/quotas/lib/quotas", () => ({
   getQuotas: vi.fn(),
 }));
 
 vi.mock("@/lingodotdev/server", () => ({
-  getTranslate: async () => (key: string, params?: Record<string, unknown>) => {
-    if (key === "common.duplicate_copy") return "(copy)";
-    if (key === "common.duplicate_copy_number") return `(copy ${String(params?.copyNumber)})`;
-    return key;
-  },
+  getTranslate: () =>
+    Promise.resolve((key: string, params?: Record<string, unknown>) => {
+      if (key === "common.duplicate_copy") return "(copy)";
+      if (key === "common.duplicate_copy_number") return `(copy ${String(params?.copyNumber)})`;
+      return key;
+    }),
 }));
 
 vi.mock("@formbricks/database", () => ({
@@ -1097,6 +1108,75 @@ describe("copySurveyToOtherWorkspace", () => {
       targetWorkspaceId,
       `dir_${targetWorkspaceId}`
     );
+    expect(prisma.survey.create).not.toHaveBeenCalled();
+  });
+
+  test("refuses a copy whose private segment names a Restricted survey, its source included (ENG-7539)", async () => {
+    const surveyWithPrivateSegment = {
+      ...mockExistingSurveyDetails,
+      segment: { id: "seg_private", isPrivate: true, filters: [{ type: "user", value: "test" }] },
+    };
+    vi.mocked(prisma.survey.findUnique, { partial: true, deep: true }).mockResolvedValue(
+      surveyWithPrivateSegment
+    );
+    targetingMocks.assertNoAddedRestrictedSurveyReferences.mockRejectedValueOnce(
+      new SegmentRuleRefusedError(RESTRICTED_SURVEY_IN_SEGMENT_MESSAGE)
+    );
+
+    await expect(
+      copySurveyToOtherWorkspace(sourceWorkspaceId, surveyId, targetWorkspaceId, userId)
+    ).rejects.toThrow(RESTRICTED_SURVEY_IN_SEGMENT_MESSAGE);
+    // Every reference of the copy is new: no survey is exempt.
+    // Every id is looked up among the source's surveys (CodeRabbit 4928619113).
+    expect(targetingMocks.assertNoAddedRestrictedSurveyReferences).toHaveBeenCalledWith(
+      surveyWithPrivateSegment.segment.filters,
+      [],
+      { workspaceIds: [sourceWorkspaceId], directoryId: null }
+    );
+    expect(prisma.survey.create).not.toHaveBeenCalled();
+  });
+
+  test("refuses a copy naming a Restricted survey of the target's scope, outside the source's (ENG-7539)", async () => {
+    const surveyWithPrivateSegment = {
+      ...mockExistingSurveyDetails,
+      segment: { id: "seg_private", isPrivate: true, filters: [{ type: "user", value: "test" }] },
+    };
+    vi.mocked(prisma.survey.findUnique, { partial: true, deep: true }).mockResolvedValue(
+      surveyWithPrivateSegment
+    );
+    // The source's scope holds no Restricted survey; the target's does (CodeRabbit 4929380472).
+    targetingMocks.assertNoAddedRestrictedSurveyReferences
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new SegmentRuleRefusedError(RESTRICTED_SURVEY_IN_SEGMENT_MESSAGE));
+
+    await expect(
+      copySurveyToOtherWorkspace(sourceWorkspaceId, surveyId, targetWorkspaceId, userId)
+    ).rejects.toThrow(RESTRICTED_SURVEY_IN_SEGMENT_MESSAGE);
+    expect(targetingMocks.assertNoAddedRestrictedSurveyReferences).toHaveBeenLastCalledWith(
+      surveyWithPrivateSegment.segment.filters,
+      [],
+      expect.objectContaining({ workspaceIds: [targetWorkspaceId] })
+    );
+    expect(prisma.survey.create).not.toHaveBeenCalled();
+  });
+
+  test("refuses a cross-workspace copy whose recreated shared segment names a Restricted survey (ENG-7539)", async () => {
+    const surveyWithPublicSegment = {
+      ...mockExistingSurveyDetails,
+      segment: { id: "seg_public", title: "Public Segment", isPrivate: false, filters: [{ id: "f" }] },
+    };
+    vi.mocked(prisma.survey.findUnique, { partial: true }).mockResolvedValue(surveyWithPublicSegment);
+    vi.mocked(doesWorkspaceExist).mockResolvedValue(sourceWorkspaceId);
+    vi.mocked(getWorkspaceWithLanguages)
+      .mockResolvedValueOnce(mockSourceWorkspace)
+      .mockResolvedValueOnce(mockTargetWorkspace);
+    targetingMocks.assertNoAddedRestrictedSurveyReferences.mockRejectedValueOnce(
+      new SegmentRuleRefusedError(RESTRICTED_SURVEY_IN_SEGMENT_MESSAGE)
+    );
+
+    await expect(
+      copySurveyToOtherWorkspace(sourceWorkspaceId, surveyId, targetWorkspaceId, userId)
+    ).rejects.toThrow(SegmentRuleRefusedError);
     expect(prisma.survey.create).not.toHaveBeenCalled();
   });
 

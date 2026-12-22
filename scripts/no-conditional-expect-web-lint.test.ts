@@ -76,6 +76,12 @@ const cases: Record<string, { file: string; severity: "error" | undefined }> = {
   "modules/api source file": { file: "modules/api/lib/no-conditional-expect.ts", severity: undefined },
   ...Object.fromEntries(
     [
+      "modules/ee/ai-translation",
+      "modules/ee/audit-logs",
+      "modules/ee/auth",
+      "modules/ee/billing",
+      "modules/ee/contacts",
+      "modules/ee/creatives",
       "modules/ee/dashboard-access",
       "modules/ee/data-retention",
       "modules/ee/feedback-directory",
@@ -94,12 +100,32 @@ const cases: Record<string, { file: string; severity: "error" | undefined }> = {
       "modules/organization",
     ].map((dir) => [dir, { file: `${dir}/lib/no-conditional-expect.test.ts`, severity: "error" as const }])
   ),
+  "modules/ee/analysis": {
+    file: "modules/ee/analysis/lib/no-conditional-expect.integration.test.ts",
+    severity: "error",
+  },
+  "modules/ee/contacts source file": {
+    file: "modules/ee/contacts/lib/no-conditional-expect.ts",
+    severity: undefined,
+  },
   "EE source file": { file: "modules/ee/workflows/lib/no-conditional-expect.ts", severity: undefined },
   "unlisted EE module": {
     file: "modules/ee/knowledge-graphs/no-conditional-expect.test.ts",
     severity: undefined,
   },
-  "modules (not yet)": { file: "modules/survey/no-conditional-expect.test.ts", severity: undefined },
+  "modules/survey (ENG-7989)": { file: "modules/survey/no-conditional-expect.test.ts", severity: "error" },
+  "modules/survey, nested": {
+    file: "modules/survey/editor/lib/no-conditional-expect.test.ts",
+    severity: "error",
+  },
+  "modules/survey source file": {
+    file: "modules/survey/editor/lib/no-conditional-expect.ts",
+    severity: undefined,
+  },
+  "unlisted module starting with survey": {
+    file: "modules/survey-tools/no-conditional-expect.test.ts",
+    severity: undefined,
+  },
   "modules, a name that starts with auth (not yet)": {
     file: "modules/authorization/no-conditional-expect.test.ts",
     severity: undefined,

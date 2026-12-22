@@ -1,10 +1,8 @@
 import * as yaml from "yaml";
 import { createDocument } from "zod-openapi";
-import { ZApiKeyData } from "@formbricks/database/zod/api-keys";
 import { ZContact } from "@formbricks/database/zod/contact";
 import { ZContactAttributeKey } from "@formbricks/database/zod/contact-attribute-keys";
 import { ZContactAttribute } from "@formbricks/database/zod/contact-attributes";
-import { ZResponse } from "@formbricks/database/zod/responses";
 import { ZRoles } from "@formbricks/database/zod/roles";
 import { ZSurveyWithoutQuestionType } from "@formbricks/database/zod/surveys";
 import { ZTeam } from "@formbricks/database/zod/teams";
@@ -14,9 +12,11 @@ import { ZWorkspaceTeam } from "@formbricks/database/zod/workspace-teams";
 import { healthPaths } from "@/modules/api/v2/health/lib/openapi";
 import { ZOverallHealthStatus } from "@/modules/api/v2/health/types/health-status";
 import { responsePaths } from "@/modules/api/v2/management/responses/lib/openapi";
+import { ZResponseOutput } from "@/modules/api/v2/management/responses/types/responses";
 import { surveyPaths } from "@/modules/api/v2/management/surveys/lib/openapi";
 import { webhookPaths } from "@/modules/api/v2/management/webhooks/lib/openapi";
 import { mePaths } from "@/modules/api/v2/me/lib/openapi";
+import { ZMeResponse } from "@/modules/api/v2/me/types/me";
 import { teamPaths } from "@/modules/api/v2/organizations/[organizationId]/teams/lib/openapi";
 import { userPaths } from "@/modules/api/v2/organizations/[organizationId]/users/lib/openapi";
 import { workspaceTeamPaths } from "@/modules/api/v2/organizations/[organizationId]/workspace-teams/lib/openapi";
@@ -122,8 +122,8 @@ const document = createDocument({
     schemas: {
       health: ZOverallHealthStatus,
       role: ZRoles,
-      me: ZApiKeyData,
-      response: ZResponse,
+      me: ZMeResponse,
+      response: ZResponseOutput,
       contact: ZContact,
       contactAttribute: ZContactAttribute,
       contactAttributeKey: ZContactAttributeKey,

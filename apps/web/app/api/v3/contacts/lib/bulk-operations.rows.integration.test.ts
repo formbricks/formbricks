@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import {
@@ -22,7 +23,7 @@ import { ZV3CreateContactBody, ZV3PatchContactBody } from "@/app/api/v3/contacts
 const entitlement = vi.hoisted(() => ({ contacts: true }));
 vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/license-check/lib/utils")>()),
-  getIsContactsEnabled: vi.fn(async () => entitlement.contacts),
+  getIsContactsEnabled: vi.fn(() => Promise.resolve(entitlement.contacts)),
 }));
 
 beforeAll(seed, 120_000);
@@ -182,5 +183,46 @@ describe("matching follows the v2 rules", () => {
     expect((await problemOf(missing)).invalid_params).toEqual([
       expect.objectContaining({ name: "contacts.0.attributes.userId", code: "missing_required_field" }),
     ]);
+  });
+});
+
+// ENG-1744: a long incompressible value overflowed the `(attributeKeyId, value)` index and failed the whole
+// batch. A custom value is stored cut to 500 characters; the row and the batch's other rows still go through.
+describe("values past the 500-character cap", () => {
+  test("accepts a matched contact's legacy userId and refuses a change past the cap", async () => {
+    const email = uniqueEmail();
+    const userId = "x".repeat(501);
+    const { id } = await insertContact(layout.directoryD, layout.workspaceA, { email, userId }, new Date());
+
+    const updated = await bulk(keyAuth("writeA"), layout.directoryD, [{ email, userId, plan: "paid" }]);
+    expect((await resultOf(updated)).rows[0]).toMatchObject({ status: "updated", contactId: id });
+    expect(await valueOf(id, "userId")).toMatchObject({ value: userId });
+    expect(await valueOf(id, "plan")).toMatchObject({ value: "paid" });
+
+    const changed = await bulk(keyAuth("writeA"), layout.directoryD, [{ email, userId: userId + "y" }]);
+    expect(changed.status).toBe(400);
+    expect((await problemOf(changed)).invalid_params).toMatchObject([
+      { name: "contacts.0.attributes.userId", reason: "userId must be at most 500 characters" },
+    ]);
+    expect(await valueOf(id, "userId")).toMatchObject({ value: userId });
+  });
+
+  test("a 9,000-character incompressible value is stored truncated, with the rest of the batch", async () => {
+    const token = randomBytes(4500).toString("hex");
+    const [first, second] = [uniqueEmail(), uniqueEmail()];
+
+    const result = await resultOf(
+      await bulk(keyAuth("writeA"), layout.directoryD, [
+        { email: first, plan: token },
+        { email: second, plan: "pro" },
+      ])
+    );
+
+    expect(result.summary).toEqual({ created: 2, updated: 0, failed: 0 });
+    expect(await valueOf(result.rows[0].contactId!, "plan")).toEqual({
+      value: token.slice(0, 500),
+      valueNumber: null,
+    });
+    expect(await valueOf(result.rows[1].contactId!, "plan")).toEqual({ value: "pro", valueNumber: null });
   });
 });

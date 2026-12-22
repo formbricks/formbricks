@@ -7,7 +7,7 @@ import { BrandKitNotUsableError } from "@/modules/brand-kits/lib/kit-errors";
 import { copySurveyToOtherWorkspace } from "@/modules/survey/list/lib/survey";
 
 // The copy's name suffix is translated from the request's locale; there is no request here.
-vi.mock("@/lingodotdev/server", () => ({ getTranslate: async () => (key: string) => key }));
+vi.mock("@/lingodotdev/server", () => ({ getTranslate: () => Promise.resolve((key: string) => key) }));
 
 /**
  * ENG-7664 (ADR-0067) against a real PostgreSQL and SpiceDB: a survey copied to another workspace keeps

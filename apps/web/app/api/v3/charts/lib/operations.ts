@@ -29,7 +29,12 @@ import { type TChartQueryIssue, validateChartQuery } from "@/modules/ee/analysis
 import type { TDatasetChartFields } from "@/modules/ee/analysis/lib/field-catalog";
 import { type TV3ChartOperationContext, getSessionUserId, loadAuthorizedChart } from "./access";
 import { loadDatasetChartFields } from "./dataset-fields";
-import { chartNameTaken, refuseChartQuery, refuseMatrixUntilUpgraded } from "./problems";
+import {
+  chartNameTaken,
+  refuseChartQuery,
+  refuseMatrixUntilUpgraded,
+  refuseTopicsUnavailable,
+} from "./problems";
 import type { TV3ChartCreateBody, TV3ChartListQuery, TV3ChartUpdateBody } from "./schemas";
 import { serializeV3Chart } from "./serializers";
 import {
@@ -164,9 +169,12 @@ export async function createV3Chart({
     );
     if (refused) return refused;
 
-    const validated = validateChartQuery(body.query, {
-      dataset: await loadDatasetChartFields(authentication, access, body.datasetId, body.query),
+    const dataset = await loadDatasetChartFields(authentication, access, body.datasetId, body.query, {
+      checkTopics: true,
     });
+    const topicsUnavailable = refuseTopicsUnavailable(dataset, context);
+    if (topicsUnavailable) return topicsUnavailable;
+    const validated = validateChartQuery(body.query, { dataset });
     if (!validated.ok) return refuseChartQuery(validated.issues, context);
 
     const matrixRefused = await refuseMatrixUntilUpgraded(body.type, context);
@@ -308,8 +316,11 @@ export async function updateV3Chart({
             context.authentication,
             loaded.access,
             loaded.row.feedbackDirectoryId,
-            body.query
+            body.query,
+            { checkTopics: true }
           );
+    const topicsUnavailable = refuseTopicsUnavailable(dataset, context);
+    if (topicsUnavailable) return topicsUnavailable;
     const update = chartUpdateOf(body, loaded.row.query, dataset);
     if (!update.ok) return refuseChartQuery(update.issues, context);
 

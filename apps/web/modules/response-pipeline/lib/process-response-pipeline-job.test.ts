@@ -28,7 +28,9 @@ const smtp = vi.hoisted(() => ({ configured: true }));
 const sinkOutcomes = vi.hoisted(() => new Map<string, string>());
 vi.mock("./posthog-response-count", () => ({ countSurveyResponseForPostHog: posthog.count }));
 vi.mock("@/modules/brand-kits/lib/team-email-logo", () => ({ getTeamEmailLogo: emailLogo.get }));
-vi.mock("@/lib/upgrade/compatibility", () => ({ isNewReleaseWorkEnabled: async () => online.enabled }));
+vi.mock("@/lib/upgrade/compatibility", () => ({
+  isNewReleaseWorkEnabled: () => Promise.resolve(online.enabled),
+}));
 vi.mock("./process-webhook-delivery-job", () => ({ processWebhookDeliveryJob: online.deliver }));
 
 // vitestSetup.ts stubs crypto.createHash to a constant for the license checks. The webhook-id derivation
@@ -292,7 +294,7 @@ describe("processResponsePipelineJob", () => {
     vi.clearAllMocks();
     online.enabled = true;
     posthog.key = undefined;
-    mockFilterAuthorizedUserIds.mockImplementation(async (ids: string[]) => new Set(ids));
+    mockFilterAuthorizedUserIds.mockImplementation((ids: string[]) => Promise.resolve(new Set(ids)));
     mockPrismaOrganizationFindFirst.mockResolvedValue(organization);
     emailLogo.get.mockResolvedValue(teamEmailLogo);
     mockPrismaSurveyFindUnique.mockResolvedValue(survey);

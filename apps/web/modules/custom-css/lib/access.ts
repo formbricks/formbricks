@@ -6,12 +6,11 @@ export const WORKSPACE_CUSTOM_CSS_PERMISSION_MESSAGE =
   "Only organization owners and managers can change workspace custom CSS. API keys need Access Control write access to the organization.";
 
 export const CUSTOM_CSS_PLAN_REQUIRED_MESSAGE =
-  "Adding or editing custom CSS requires the Scale plan. Existing custom CSS keeps applying, and you can still remove it.";
+  "Adding or editing custom CSS requires Formbricks Pro. Existing custom CSS keeps applying, and you can still remove it.";
 
 /**
- * Whether the organization's plan allows custom CSS additions and edits (ENG-2949, D15). Cloud: the
- * Scale entitlement `custom-css`. Self-hosted: every plan, no license. Removal never consults this, and
- * neither does an unrelated save that leaves the CSS untouched.
+ * Whether the organization's plan allows custom CSS additions and edits (ENG-2949, D15). Cloud checks
+ * `custom-css`. Self-hosted instances always allow edits. Removals and unchanged saves skip this check.
  */
 export const getCustomCssPlanAllowed = async (organizationId: string): Promise<boolean> =>
   isFeatureOn(organizationId, "custom-css");

@@ -11,9 +11,13 @@ import {
   type TWorkspaceContactDirectory,
   withWorkspaceDirectory,
 } from "@/modules/ee/contacts/lib/contact-directory";
-import { CONTACTS_OLDEST_FIRST, groupContactsByIdentity } from "@/modules/ee/contacts/lib/contact-identity";
-import { lockUniqueValues } from "@/modules/ee/contacts/lib/directory-contact-writes";
-import { getUniqueValueKey } from "@/modules/ee/contacts/types/contact";
+import {
+  CONTACTS_OLDEST_FIRST,
+  findIdentityLengthIssue,
+  groupContactsByIdentity,
+} from "@/modules/ee/contacts/lib/contact-identity";
+import { lockMatchedContacts, lockUniqueValues } from "@/modules/ee/contacts/lib/directory-contact-writes";
+import { getUniqueValueKey } from "@/modules/ee/contacts/types/contact-api-requests";
 import {
   collectValuesByKey,
   newKeysRefusal,
@@ -55,7 +59,7 @@ import { upsertAttributeKeysInBatches, upsertAttributesInBatches } from "./direc
  * matches (`FOR NO KEY UPDATE`, in id order, as an update locks its contact). Locking the values first also
  * fixes the matched set against the writes that take those locks: a create or an update gives a contact
  * one of the batch's values only while holding its lock, so none appears after the row locks (the SDK's
- * identify and the CSV import take no value locks, as `directory-contact-writes` notes). A capped batch that creates keys then takes the
+ * identify takes no value locks and CSV locks only its matching key). A capped batch then takes the
  * directory's key lock, last, and re-reads its new keys under it (`settleNewKeysUnderLock`). Whatever
  * lock another writer takes, a key it created meanwhile keeps its type and name: the key INSERT returns
  * the stored types and checks them (`typesAsStored`). Every read the decision depends on runs after those
@@ -88,6 +92,7 @@ export type TBulkContactRowsRefusal =
 
 /** What the directory's state refuses: the whole batch, before anything is written. */
 export type TBulkContactRefusal =
+  | { reason: "identity_too_long"; index: number; key: TContactDirectoryMatchingKey; message: string }
   /** New keys that aren't safe identifiers. */
   | { reason: "invalid_new_keys"; keys: string[] }
   /** New keys reserved for future default attributes. */
@@ -147,29 +152,6 @@ export const findBulkContactRowsRefusal = (
     if (indices.length > 0) return { reason: "duplicate_values", key, indices };
   }
   return null;
-};
-
-/**
- * Locks, by id, the rows of the directory's contacts holding one of `identityValues` as their matching
- * key's value. Taken after the values' advisory locks (`lockUniqueValues`), never before.
- */
-const lockMatchedContacts = async (
-  tx: TTransaction,
-  directoryId: string,
-  identityKey: string,
-  identityValues: string[]
-): Promise<void> => {
-  await tx.$executeRaw`
-    SELECT c."id" FROM "Contact" c
-    WHERE c."directoryId" = ${directoryId}
-      AND EXISTS (
-        SELECT 1 FROM "ContactAttribute" a
-        JOIN "ContactAttributeKey" k ON k."id" = a."attributeKeyId"
-        WHERE a."contactId" = c."id" AND k."directoryId" = ${directoryId} AND k."key" = ${identityKey}
-          AND a."value" = ANY(${identityValues}::text[])
-      )
-    ORDER BY c."id"
-    FOR NO KEY UPDATE OF c`;
 };
 
 type TKeyUpserts = ReturnType<typeof keysToUpsert>;
@@ -353,6 +335,13 @@ export const upsertDirectoryContactsBulk = async ({
         identityKey,
         rows
       );
+
+      const issue = findIdentityLengthIssue(
+        rows.map((row) => ({ userId: valueOf(row, "userId"), email: valueOf(row, "email") })),
+        identityKey,
+        matches
+      );
+      if (issue) return refuse({ reason: "identity_too_long", ...issue });
 
       const valuesByKey = collectValuesByKey(rows);
       const newKeysProblem = newKeysRefusal([...valuesByKey.keys()].filter((key) => !existingByKey.has(key)));

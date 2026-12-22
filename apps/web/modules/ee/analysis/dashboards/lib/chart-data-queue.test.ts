@@ -48,7 +48,7 @@ describe("takeChartDataTurn", () => {
     const busy = Array.from({ length: MAX_CHART_DATA_IN_FLIGHT }, () =>
       takeChartDataTurn(undefined, request)
     );
-    const cancelled = takeChartDataTurn(AbortSignal.abort(null), async () => "ran");
+    const cancelled = takeChartDataTurn(AbortSignal.abort(null), () => Promise.resolve("ran"));
     for (const release of releases) release();
     await Promise.all(busy);
 
@@ -62,11 +62,11 @@ describe("takeChartDataTurn", () => {
     );
     const controller = new AbortController();
     let abortedRan = false;
-    const aborted = takeChartDataTurn(controller.signal, async () => {
+    const aborted = takeChartDataTurn(controller.signal, () => {
       abortedRan = true;
-      return 0;
+      return Promise.resolve(0);
     });
-    const next = takeChartDataTurn(undefined, async () => "next ran");
+    const next = takeChartDataTurn(undefined, () => Promise.resolve("next ran"));
 
     controller.abort();
     await expect(aborted).rejects.toMatchObject({ name: "AbortError" });
@@ -81,12 +81,10 @@ describe("takeChartDataTurn", () => {
 
   test("frees the turn when a request fails", async () => {
     const failing = Array.from({ length: MAX_CHART_DATA_IN_FLIGHT }, () =>
-      takeChartDataTurn(undefined, async () => {
-        throw new Error("502");
-      }).catch(() => "failed")
+      takeChartDataTurn(undefined, () => Promise.reject(new Error("502"))).catch(() => "failed")
     );
     await Promise.all(failing);
-    expect(await takeChartDataTurn(undefined, async () => "ran")).toBe("ran");
+    expect(await takeChartDataTurn(undefined, () => Promise.resolve("ran"))).toBe("ran");
   });
 
   test("serves a waiting request before one that asks later", async () => {
@@ -102,8 +100,9 @@ describe("takeChartDataTurn", () => {
 
     releases.shift()?.();
     // Asks in the same tick the turn is freed, before the waiter has resumed.
-    const newcomer = takeChartDataTurn(undefined, async () => {
+    const newcomer = takeChartDataTurn(undefined, () => {
       started.push("newcomer");
+      return Promise.resolve();
     });
     await flush();
     expect(started).toEqual(["waiter"]);

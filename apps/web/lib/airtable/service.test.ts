@@ -39,33 +39,39 @@ const airtable = {
   records: [] as Record<string, string>[],
 };
 
-const json = (body: unknown) => ({ ok: true, json: async () => body, text: async () => "" });
-
-const fetchMock = vi.fn(async (url: string, init?: { method?: string; body?: string }) => {
-  if (url.endsWith("/meta/bases/base1/tables")) {
-    return json({
-      tables: [
-        {
-          id: "table1",
-          name: "Responses",
-          fields: airtable.fieldNames.map((name, i) => ({ id: `f${i}`, name })),
-        },
-      ],
-    });
-  }
-  if (url.endsWith("/meta/bases/base1/tables/table1/fields") && init?.method === "POST") {
-    const { name } = JSON.parse(init.body ?? "{}") as { name: string };
-    airtable.createdFields.push(name);
-    airtable.fieldNames.push(name);
-    return json({ id: `new-${name}`, name });
-  }
-  if (url.endsWith("/v0/base1/table1") && init?.method === "POST") {
-    const { fields } = JSON.parse(init.body ?? "{}") as { fields: Record<string, string> };
-    airtable.records.push(fields);
-    return json({ id: "rec1", fields });
-  }
-  throw new Error(`Unexpected Airtable request: ${init?.method ?? "GET"} ${url}`);
+const json = (body: unknown) => ({
+  ok: true,
+  json: () => Promise.resolve(body),
+  text: () => Promise.resolve(""),
 });
+
+const fetchMock = vi.fn((url: string, init?: { method?: string; body?: string }) =>
+  Promise.try(() => {
+    if (url.endsWith("/meta/bases/base1/tables")) {
+      return json({
+        tables: [
+          {
+            id: "table1",
+            name: "Responses",
+            fields: airtable.fieldNames.map((name, i) => ({ id: `f${i}`, name })),
+          },
+        ],
+      });
+    }
+    if (url.endsWith("/meta/bases/base1/tables/table1/fields") && init?.method === "POST") {
+      const { name } = JSON.parse(init.body ?? "{}") as { name: string };
+      airtable.createdFields.push(name);
+      airtable.fieldNames.push(name);
+      return json({ id: `new-${name}`, name });
+    }
+    if (url.endsWith("/v0/base1/table1") && init?.method === "POST") {
+      const { fields } = JSON.parse(init.body ?? "{}") as { fields: Record<string, string> };
+      airtable.records.push(fields);
+      return json({ id: "rec1", fields });
+    }
+    throw new Error(`Unexpected Airtable request: ${init?.method ?? "GET"} ${url}`);
+  })
+);
 
 beforeEach(() => {
   airtable.fieldNames = [];
