@@ -19,6 +19,7 @@ import {
   ZSurveyVisibility,
   ZSurveyWelcomeCard,
 } from "@formbricks/types/surveys/types";
+import { expandUnionIssue } from "@formbricks/workflows";
 import { lengthBoundedArray } from "@/app/api/v3/lib/bounded-array";
 import { boundedSchema } from "@/app/api/v3/lib/bounded-parse";
 import { BoundedInvalidParams, referenceDetailOf } from "@/app/api/v3/lib/invalid-params";
@@ -1815,7 +1816,7 @@ function toV3InvalidParamReason(message: string): string {
 export function formatV3ZodInvalidParams(error: z.ZodError, fallbackName: string): InvalidParam[] {
   const invalidParams = new BoundedInvalidParams();
 
-  for (const issue of error.issues) {
+  for (const issue of error.issues.flatMap(expandUnionIssue)) {
     invalidParams.push(() => {
       const params = "params" in issue && isPlainObject(issue.params) ? issue.params : {};
       const code = isInvalidParamCode(params.code) ? params.code : undefined;

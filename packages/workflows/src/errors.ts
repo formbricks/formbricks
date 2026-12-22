@@ -1,6 +1,7 @@
 import { ZodError, type z } from "zod";
 import { buildV3Headers } from "./http";
 import type { WorkflowsLogger } from "./services/ports";
+import { expandUnionIssue } from "./union-issues";
 
 /**
  * Typed domain errors thrown by the workflow service/handlers, plus a single mapper to
@@ -175,7 +176,7 @@ export const validateOutput = <S extends z.ZodType>(schema: S, value: unknown): 
 };
 
 const invalidParamsFromZodError = (error: ZodError): WorkflowInvalidParam[] =>
-  error.issues.map((issue) => ({
+  error.issues.flatMap(expandUnionIssue).map((issue) => ({
     name: issue.path.map(String).join("."),
     reason: issue.message,
   }));

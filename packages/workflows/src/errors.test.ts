@@ -1,6 +1,12 @@
 import { describe, expect, test, vi } from "vitest";
 import { z } from "zod";
-import { WorkflowConflictError, isUniqueConstraintViolation, toProblemResponse } from "./errors";
+import { ZCreateWorkflowInput } from "./contracts/inputs";
+import {
+  WorkflowConflictError,
+  type WorkflowInvalidParam,
+  isUniqueConstraintViolation,
+  toProblemResponse,
+} from "./errors";
 import type { WorkflowsLogger } from "./services/ports";
 
 const makeLogger = (): WorkflowsLogger => ({ warn: vi.fn(), error: vi.fn() });
@@ -61,6 +67,61 @@ describe("toProblemResponse", () => {
     expect(body.code).toBe("bad_request");
     expect(Array.isArray(body.invalid_params)).toBe(true);
     expect(logger.warn).toHaveBeenCalled();
+  });
+
+  test("reports the inner fields of malformed conditions, choice values and email recipients", async () => {
+    const left = { path: "response.q1" };
+    const condition = {
+      id: "root",
+      connector: "and",
+      conditions: [
+        { id: "first", left, operator: "private-marker" },
+        {
+          id: "group",
+          connector: "or",
+          conditions: [{ id: "nested", left, operator: "equals", right: { choiceIds: [42] } }],
+        },
+      ],
+    };
+    const parsed = ZCreateWorkflowInput.safeParse({
+      workspaceId: "clseedworkspace000000000",
+      name: "Draft",
+      definition: {
+        trigger: null,
+        entryNodeId: null,
+        nodes: [
+          { id: "check", type: "if_else", config: { condition } },
+          {
+            id: "mail",
+            type: "action",
+            actionType: "send_email",
+            config: {
+              to: { type: "variable", ref: 42 },
+              from: "sender@example.com",
+              replyTo: [],
+              subject: "Test",
+              body: "Test",
+              attachResponseData: false,
+            },
+          },
+        ],
+      },
+    });
+    if (parsed.success) throw new Error("expected the parse to fail");
+
+    const res = toProblemResponse(parsed.error, makeCtx(makeLogger()));
+    const { invalid_params } = await readJson<{ invalid_params: WorkflowInvalidParam[] }>(res);
+
+    expect(res.status).toBe(400);
+    expect(invalid_params.map(({ name }) => name)).toEqual([
+      "definition.nodes.0.config.condition.conditions.0.operator",
+      "definition.nodes.0.config.condition.conditions.1.conditions.0.right.choiceIds.0",
+      "definition.nodes.1.config.to.ref",
+    ]);
+    expect(invalid_params[0].reason).toContain("equals");
+    expect(invalid_params[1].reason).toContain("expected string");
+    expect(invalid_params[2].reason).toContain("expected string");
+    expect(invalid_params.map(({ reason }) => reason).join(" ")).not.toMatch(/private-marker|42/);
   });
 
   test("uses a known WorkflowApiError's own status and message", async () => {

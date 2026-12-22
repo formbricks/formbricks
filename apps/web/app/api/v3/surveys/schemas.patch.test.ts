@@ -164,6 +164,17 @@ describe("ZV3PatchSurveyBody", () => {
     const invalidParamsOf = (result: ReturnType<typeof patchApp.safeParse>) =>
       result.success ? [] : formatV3ZodInvalidParams(result.error, "body");
 
+    test("names the invalid filter field inside the targeting union", () => {
+      const result = patchApp.safeParse({
+        targeting: { filters: [{ id: 42, connector: null, resource: [] }] },
+      });
+
+      const params = invalidParamsOf(result);
+      expect(params.map(({ name }) => name)).toEqual(["targeting.filters.0.id"]);
+      expect(params[0].reason).toContain("expected string");
+      expect(params[0].reason).not.toContain("42");
+    });
+
     test("accepts a segmentId", () => {
       expect(patchApp.parse({ targeting: { segmentId: SEGMENT_ID } }).targeting).toEqual({
         segmentId: SEGMENT_ID,
