@@ -15,6 +15,7 @@ import {
   type TMemberTableRow,
   getAttributeSuggestions,
   getChangedAttributes,
+  getMemberAttributeHelp,
 } from "@/modules/organization/settings/teams/lib/member-table";
 import { Button } from "@/modules/ui/components/button";
 import { DeleteDialog } from "@/modules/ui/components/delete-dialog";
@@ -301,9 +302,11 @@ export const MemberSettingsDialog = ({
               <div className="flex flex-col gap-y-1">
                 <Label>{t("workspace.settings.member_attributes.title")}</Label>
                 <Muted className="text-xs text-slate-500">
-                  {isAttributeEditable
-                    ? t("workspace.settings.members.attributes_help")
-                    : t("workspace.settings.members.attributes_read_only_help")}
+                  {getMemberAttributeHelp(t, {
+                    isEditable: isAttributeEditable,
+                    currentUserRole,
+                    memberRole: row.role,
+                  })}
                 </Muted>
               </div>
               {attributeKeys.map(({ key, label }) => (

@@ -143,7 +143,7 @@ export async function patchV3WorkspaceCustomCss({
 
     if (!outcome.ok) {
       if (outcome.code === "plan_required") {
-        log.warn({ statusCode: 403 }, "Workspace custom CSS change needs the Scale plan");
+        log.warn({ statusCode: 403 }, "Workspace custom CSS change refused by the plan");
         return problemCustomCssPlanRequired(requestId, CUSTOM_CSS_PLAN_REQUIRED_MESSAGE, instance);
       }
       log.warn({ statusCode: 422, errorCount: outcome.errors.length }, "Workspace custom CSS rejected");
