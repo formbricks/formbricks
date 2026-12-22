@@ -4,6 +4,7 @@ import { CANONICAL_LANGUAGE_CODES } from "@formbricks/i18n-utils/canonical";
 import { validateElementLabels } from "@formbricks/types/surveys/elements-validation";
 import { findArrayBudgetViolation } from "@/app/api/v3/lib/array-budget";
 import { V3_INVALID_PARAMS_MAX, V3_INVALID_PARAM_REASON_MAX_CHARS } from "@/app/api/v3/lib/invalid-params";
+import { LINEAR_COST_GROWTH, costGrowth } from "@/lib/__fixtures__/work";
 import {
   V3_SURVEY_BLOCK_OPS_MAX,
   V3_SURVEY_BLOCK_ORDER_MAX,
@@ -1136,16 +1137,24 @@ describe("ZV3CreateSurveyBody", () => {
     });
 
     // One bad leaf under a deep chain of condition groups with big valid levels: a guard that checks a
-    // level's whole subtree at every level spent ~9 s here for one issue. The timeout is a complexity
-    // guard, not a benchmark: the linear walk needs well under 100 ms.
+    // level's whole subtree at every level spent ~9 s here for one issue, reading the leaf once per level.
     test("one error deep in a wide condition tree costs one pass", () => {
       const condition = (index: number) => ({
         id: `c${index}`,
         leftOperand: { type: "element", value: "q1" },
         operator: "isSubmitted",
       });
-      let tree: unknown = group([{ ...condition(0), operator: "zzz" }]);
-      for (let depth = 0; depth < 118; depth += 1) {
+      let reads = 0;
+      const badLeaf = {
+        ...condition(0),
+        get operator() {
+          reads += 1;
+          return "zzz";
+        },
+      };
+      const levels = 118;
+      let tree: unknown = group([badLeaf]);
+      for (let depth = 0; depth < levels; depth += 1) {
         tree = { ...group([...repeat(200, () => condition(depth)), tree]), id: `g${depth}` };
       }
       const body = {
@@ -1154,13 +1163,16 @@ describe("ZV3CreateSurveyBody", () => {
       };
       expect(findArrayBudgetViolation(body)).toBeNull();
 
+      reads = 0;
       const result = ZV3CreateSurveyBody.safeParse(body);
 
+      expect(reads).toBeGreaterThan(0);
+      expect(reads).toBeLessThan(levels / 2);
       expect(result.success).toBe(false);
       if (!result.success) {
         expect(result.error.issues).toHaveLength(1);
       }
-    }, 2_000);
+    });
 
     // An element union is split by its `type`, so an ordinary mistake reads as one problem, not one per
     // element type.
@@ -1737,30 +1749,30 @@ describe("formatV3ZodInvalidParams", () => {
   // A caller-supplied language code reaches `reason` verbatim (createZV3SurveyLanguageTag interpolates
   // it and only trims the ends), so a long interior whitespace run is reachable from one request. The
   // previous `/\s*-fLang-\s*/` implementation was quadratic on exactly that input — ~5s server-side at
-  // 100k characters. The timeout is a complexity guard, not a benchmark: the linear implementation
-  // needs microseconds, so the margin here is several orders of magnitude.
+  // 100k characters.
   test.each([
-    ["no marker present", 100_000, false],
-    ["marker present", 100_000, true],
-  ])(
-    "stays linear on a %s whitespace run",
-    (_label, runLength, withMarker) => {
-      const run = " ".repeat(runLength);
+    ["no marker present", false],
+    ["marker present", true],
+  ])("stays linear on a %s whitespace run", (_label, withMarker) => {
+    const errorWithRun = (runLength: number) => {
+      const code = `a${" ".repeat(runLength)}b`;
       const message = withMarker
-        ? `Language 'a${run}b' is not valid: -fLang- de-DE`
-        : `Language 'a${run}b' is not a valid locale code`;
-      const issue = { code: "custom", message, path: ["languages", 0, "code"] } as z.core.$ZodIssue;
+        ? `Language '${code}' is not valid: -fLang- de-DE`
+        : `Language '${code}' is not a valid locale code`;
+      return new z.ZodError([{ code: "custom", message, path: ["languages", 0, "code"] }]);
+    };
+    const format = (error: z.ZodError) => formatV3ZodInvalidParams(error, "body");
 
-      const [invalidParam] = formatV3ZodInvalidParams(new z.ZodError([issue]), "body");
+    const error = errorWithRun(32_000);
+    const [invalidParam] = format(error);
 
-      // Whole expected string, not fragments: the caller's interior run survives untouched, only the
-      // marker and the whitespace adjoining it are collapsed, and a marker-free message is identical,
-      // up to the reply's echo limit (ENG-4100).
-      const expected = withMarker ? `Language 'a${run}b' is not valid: de-DE` : message;
-      expect(invalidParam.reason).toBe(`${expected.slice(0, V3_INVALID_PARAM_REASON_MAX_CHARS)}…`);
-    },
-    2_000
-  );
+    // Whole expected string, not fragments: the caller's interior run survives untouched, only the
+    // marker and the whitespace adjoining it are collapsed, and a marker-free message is identical,
+    // up to the reply's echo limit (ENG-4100).
+    const expected = error.issues[0].message.replace(" -fLang-", "");
+    expect(invalidParam.reason).toBe(`${expected.slice(0, V3_INVALID_PARAM_REASON_MAX_CHARS)}…`);
+    expect(costGrowth(errorWithRun, format, 32_000)).toBeLessThan(LINEAR_COST_GROWTH);
+  });
 });
 
 describe("block operation bodies are bounded (ENG-1652)", () => {

@@ -1,8 +1,8 @@
-import type { Declaration } from "lightningcss";
+import { type Declaration, transform } from "lightningcss";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import {
   CUSTOM_CSS_MAX_SOURCE_BYTES,
   type TCustomCssScope,
@@ -24,12 +24,29 @@ import {
   processCustomCss,
 } from "./index";
 
+vi.mock("lightningcss", async (importOriginal) => {
+  const original = await importOriginal<typeof import("lightningcss")>();
+  return { ...original, transform: vi.fn(original.transform) };
+});
+
 const run = (
   light: string | null,
   dark: string | null = null,
   scope: TCustomCssScope = "survey",
   options?: TCustomCssProcessOptions
 ) => processCustomCss({ scope, input: { light, dark } }, options);
+
+/** `run`, with what lightningcss was made to do: the sheets it parsed, and the bytes of CSS it printed. */
+const runCounted = (source: string) => {
+  vi.mocked(transform).mockClear();
+  const result = run(source, null, "workspace");
+  const { results } = vi.mocked(transform).mock;
+  return {
+    result,
+    parsed: results.length,
+    printed: results.reduce((sum, { type, value }) => sum + (type === "return" ? value.code.length : 0), 0),
+  };
+};
 
 const compile = (light: string | null, dark: string | null = null, scope: TCustomCssScope = "survey") => {
   const result = run(light, dark, scope);
@@ -715,6 +732,7 @@ describe("limits and failures", () => {
     ]);
   });
 
+  // Refused by the pre-scan, which is linear (`prescan.test.ts`), before the native parser sees the source.
   test.each([
     ["deep nesting", ".a{".repeat(10_000) + "}".repeat(10_000)],
     ["deep functions", `.a{width:${"calc(".repeat(10_000)}1px${")".repeat(10_000)}}`],
@@ -722,15 +740,22 @@ describe("limits and failures", () => {
     ["deep brackets in a custom property", `.a{--x:${"[{(".repeat(5_000)}}`],
     ["deep nesting hidden behind url(/*)", `.a{b:url(/*)}${".a{".repeat(10_000)}`],
     ["many rules", `.a{b:c}`.repeat(CUSTOM_CSS_MAX_RULES + 1)],
+  ])("rejects %s with limit_exceeded before parsing it", (_, source) => {
+    const { result, ...work } = runCounted(source);
+    expect(work).toEqual({ parsed: 0, printed: 0 });
+    expect(result.ok || result.errors[0].code).toBe("limit_exceeded");
+    expect(result.ok).toBe(false);
+  });
+
+  test.each([
     ["a huge selector list", `${Array.from({ length: 5_000 }, (_, i) => `.s${i}`).join(",")}{color:red}`],
     ["a huge :is() list", `:is(${Array.from({ length: 1_000 }, (_, i) => `.s${i}`).join(",")}){color:red}`],
     ["a long selector", `${Array.from({ length: 40 }, (_, i) => `.s${i}`).join(" ")}{color:red}`],
     ["a universal chain", "#fbjs * * * *:not(.x) { outline: 0 }"],
     ["a universal chain built by nesting", "* { * { * { color: red } } }"],
-  ])("rejects %s quickly with limit_exceeded", (_, source) => {
-    const start = performance.now();
-    const result = run(source, null, "workspace");
-    expect(performance.now() - start).toBeLessThan(2_000);
+  ])("rejects %s with limit_exceeded after one parse, before printing it", (_, source) => {
+    const { result, ...work } = runCounted(source);
+    expect(work).toEqual({ parsed: 1, printed: 0 });
     expect(result.ok || result.errors[0].code).toBe("limit_exceeded");
     expect(result.ok).toBe(false);
   });
@@ -739,9 +764,8 @@ describe("limits and failures", () => {
     // Each level's `&` repeats the whole parent list: 8 levels of 8 selectors would print 8^8 copies.
     const list = Array.from({ length: 8 }, (_, i) => `.s${i}`).join(",");
     const source = `${list}{`.repeat(8) + "color:red" + "}".repeat(8);
-    const start = performance.now();
-    const result = run(source, null, "workspace");
-    expect(performance.now() - start).toBeLessThan(2_000);
+    const { result, ...work } = runCounted(source);
+    expect(work).toEqual({ parsed: 1, printed: 0 });
     expect(result.ok || result.errors[0].code).toBe("output_too_large");
   });
 
