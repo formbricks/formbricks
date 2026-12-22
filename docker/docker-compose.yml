@@ -41,7 +41,7 @@ x-environment: &environment
     CRON_SECRET:
 
     # Note 11.
-    REDIS_URL: redis://redis:6379
+    REDIS_URL: ${REDIS_URL:-redis://redis:6379}
 
     # Note 12.
     HUB_API_KEY: ${HUB_API_KEY:-}
@@ -92,13 +92,13 @@ x-environment: &environment
     ############################################## OPTIONAL (APP CONFIGURATION) ##############################################
 
     # Note 26.
-    EMAIL_VERIFICATION_DISABLED: 1
+    EMAIL_VERIFICATION_DISABLED: ${EMAIL_VERIFICATION_DISABLED:-1}
 
     # Formbricks Cloud only. Ignored on self-hosted instances.
     # SIGNUP_BLOCKED_DOMAINS: ""
 
     # Note 27.
-    PASSWORD_RESET_DISABLED: 1
+    PASSWORD_RESET_DISABLED: ${PASSWORD_RESET_DISABLED:-1}
 
     # Note 28.
 

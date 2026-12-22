@@ -1,7 +1,7 @@
 import { WORKSPACE_ID, assembleFixture, element, elements } from "./__mocks__/assemble-fixtures";
 import { describe, expect, test } from "vitest";
+import { callsOf } from "@/lib/__fixtures__/work";
 import deDE from "@/locales/de-DE.json";
-import { cpuMsSince } from "../core/__fixtures__/cpu-time";
 import { disambiguateLabels } from "../core/choice-labels";
 import { checkImportDraft } from "../core/final-gate";
 import { isObjectMemberName } from "../core/id-registry";
@@ -270,11 +270,15 @@ describe("assembleQsfDraft", () => {
         enabled: true,
       },
     ];
-    const startedAt = process.cpuUsage();
 
-    expect(disambiguateLabels(items, ["en-US"], languages)).toBe(true);
+    const lookups = callsOf(Set.prototype, "has", () => {
+      expect(disambiguateLabels(items, ["en-US"], languages)).toBe(true);
+    });
 
-    expect(cpuMsSince(startedAt)).toBeLessThan(100);
+    // One lookup per label, and under two per label to find the numbers. Starting every search over at
+    // `(2)` took over ten thousand.
+    expect(lookups.length).toBeGreaterThanOrEqual(items.length);
+    expect(lookups.length).toBeLessThanOrEqual(3 * items.length);
     const labels = items.map((item) => item.label["en-US"]);
     expect(new Set(labels).size).toBe(200);
   });

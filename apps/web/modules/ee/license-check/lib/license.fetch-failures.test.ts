@@ -248,12 +248,11 @@ describe("License Core Logic", () => {
         json: () => Promise.resolve({ data: mockLicense }),
       });
 
-      const startTime = Date.now();
       const license = await getEnterpriseLicense();
-      const elapsed = Date.now() - startTime;
 
-      // Should NOT have waited for polling — should complete quickly
-      expect(elapsed).toBeLessThan(5000);
+      // Not polled: the cached license is read once, before the lock.
+      const licenseReads = mockCache.get.mock.calls.filter(([key]) => String(key).endsWith(":status"));
+      expect(licenseReads).toHaveLength(1);
       expect(fetch).toHaveBeenCalledTimes(1);
       expect(mockLogger.warn).toHaveBeenCalledWith(
         "Redis unavailable during license fetch lock; skipping poll and fetching directly"

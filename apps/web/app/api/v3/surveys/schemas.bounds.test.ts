@@ -165,16 +165,24 @@ describe("ZV3CreateSurveyBody", () => {
     });
 
     // One bad leaf under a deep chain of condition groups with big valid levels: a guard that checks a
-    // level's whole subtree at every level spent ~9 s here for one issue. The timeout is a complexity
-    // guard, not a benchmark: the linear walk needs well under 100 ms.
+    // level's whole subtree at every level spent ~9 s here for one issue, reading the leaf once per level.
     test("one error deep in a wide condition tree costs one pass", () => {
       const condition = (index: number) => ({
         id: `c${index}`,
         leftOperand: { type: "element", value: "q1" },
         operator: "isSubmitted",
       });
-      let tree: unknown = group([{ ...condition(0), operator: "zzz" }]);
-      for (let depth = 0; depth < 118; depth += 1) {
+      let reads = 0;
+      const badLeaf = {
+        ...condition(0),
+        get operator() {
+          reads += 1;
+          return "zzz";
+        },
+      };
+      const levels = 118;
+      let tree: unknown = group([badLeaf]);
+      for (let depth = 0; depth < levels; depth += 1) {
         tree = { ...group([...repeat(200, () => condition(depth)), tree]), id: `g${depth}` };
       }
       const body = {
@@ -183,13 +191,16 @@ describe("ZV3CreateSurveyBody", () => {
       };
       expect(findArrayBudgetViolation(body)).toBeNull();
 
+      reads = 0;
       const result = ZV3CreateSurveyBody.safeParse(body);
 
+      expect(reads).toBeGreaterThan(0);
+      expect(reads).toBeLessThan(levels / 2);
       expect(result.success).toBe(false);
       if (!result.success) {
         expect(result.error.issues).toHaveLength(1);
       }
-    }, 2_000);
+    });
 
     // An element union is split by its `type`, so an ordinary mistake reads as one problem, not one per
     // element type.

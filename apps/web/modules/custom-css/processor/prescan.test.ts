@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { LINEAR_COST_GROWTH, costGrowth } from "@/lib/__fixtures__/work";
 import { prescanCustomCss, removePrescanImports } from "./prescan";
 
 const LIMITS = { maxNestingDepth: 3, maxFunctionDepth: 3, maxBlocks: 10 };
@@ -84,20 +85,15 @@ describe("prescanCustomCss", () => {
   });
 
   test("rejects pathological depth in linear time", () => {
-    const start = performance.now();
-    const deep = prescanCustomCss(".a{".repeat(50_000), {
-      maxNestingDepth: 8,
-      maxFunctionDepth: 16,
-      maxBlocks: 100_000,
-    });
-    expect(deep).toMatchObject({ ok: false, kind: "nesting" });
-    const wide = prescanCustomCss("a{b:c}".repeat(20_000), {
-      maxNestingDepth: 8,
-      maxFunctionDepth: 16,
-      maxBlocks: 100_000,
-    });
-    expect(wide).toEqual({ ok: true, blocks: 20_000, imports: [] });
-    expect(performance.now() - start).toBeLessThan(1_000);
+    const limits = { maxNestingDepth: 8, maxFunctionDepth: 16, maxBlocks: 100_000 };
+    const prescan = (source: string) => prescanCustomCss(source, limits);
+    const deep = (blocks: number) => ".a{".repeat(blocks);
+    const wide = (blocks: number) => "a{b:c}".repeat(blocks);
+
+    expect(prescan(deep(50_000))).toMatchObject({ ok: false, kind: "nesting" });
+    expect(prescan(wide(20_000))).toEqual({ ok: true, blocks: 20_000, imports: [] });
+    expect(costGrowth(deep, prescan, 16_000)).toBeLessThan(LINEAR_COST_GROWTH);
+    expect(costGrowth(wide, prescan, 16_000)).toBeLessThan(LINEAR_COST_GROWTH);
   });
 });
 

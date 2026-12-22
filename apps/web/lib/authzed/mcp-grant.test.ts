@@ -163,12 +163,19 @@ describe("reconcileMcpGrantRelationships", () => {
         retryable: true,
       })
     );
-    const startedAt = Date.now();
+    vi.useFakeTimers();
+    try {
+      let result: unknown;
+      void reconcileMcpGrantRelationships({ grantIds: [GRANT_ID] }).then((settled) => {
+        result = settled;
+      });
 
-    await expect(reconcileMcpGrantRelationships({ grantIds: [GRANT_ID] })).resolves.toMatchObject({
-      status: "failed",
-    });
-    expect(Date.now() - startedAt).toBeLessThan(1_000);
+      // No time passes, so a pass that waited would still be pending.
+      await vi.advanceTimersByTimeAsync(0);
+      expect(result).toMatchObject({ status: "failed" });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test("reports disabled and touches nothing when AuthZed is off", async () => {

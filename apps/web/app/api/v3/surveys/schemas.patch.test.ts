@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 import { z } from "zod";
 import { validateElementLabels } from "@formbricks/types/surveys/elements-validation";
 import { V3_INVALID_PARAM_REASON_MAX_CHARS } from "@/app/api/v3/lib/invalid-params";
+import { LINEAR_COST_GROWTH, costGrowth } from "@/lib/__fixtures__/work";
 import {
   ZV3CreateSurveyBody,
   ZV3PatchSurveyBody,
@@ -289,28 +290,28 @@ describe("formatV3ZodInvalidParams", () => {
   // A caller-supplied language code reaches `reason` verbatim (createZV3SurveyLanguageTag interpolates
   // it and only trims the ends), so a long interior whitespace run is reachable from one request. The
   // previous `/\s*-fLang-\s*/` implementation was quadratic on exactly that input — ~5s server-side at
-  // 100k characters. The timeout is a complexity guard, not a benchmark: the linear implementation
-  // needs microseconds, so the margin here is several orders of magnitude.
+  // 100k characters.
   test.each([
-    ["no marker present", 100_000, false],
-    ["marker present", 100_000, true],
-  ])(
-    "stays linear on a %s whitespace run",
-    (_label, runLength, withMarker) => {
-      const run = " ".repeat(runLength);
+    ["no marker present", false],
+    ["marker present", true],
+  ])("stays linear on a %s whitespace run", (_label, withMarker) => {
+    const errorWithRun = (runLength: number) => {
+      const code = `a${" ".repeat(runLength)}b`;
       const message = withMarker
-        ? `Language 'a${run}b' is not valid: -fLang- de-DE`
-        : `Language 'a${run}b' is not a valid locale code`;
-      const issue = { code: "custom", message, path: ["languages", 0, "code"] } as z.core.$ZodIssue;
+        ? `Language '${code}' is not valid: -fLang- de-DE`
+        : `Language '${code}' is not a valid locale code`;
+      return new z.ZodError([{ code: "custom", message, path: ["languages", 0, "code"] }]);
+    };
+    const format = (error: z.ZodError) => formatV3ZodInvalidParams(error, "body");
 
-      const [invalidParam] = formatV3ZodInvalidParams(new z.ZodError([issue]), "body");
+    const error = errorWithRun(32_000);
+    const [invalidParam] = format(error);
 
-      // Whole expected string, not fragments: the caller's interior run survives untouched, only the
-      // marker and the whitespace adjoining it are collapsed, and a marker-free message is identical,
-      // up to the reply's echo limit (ENG-4100).
-      const expected = withMarker ? `Language 'a${run}b' is not valid: de-DE` : message;
-      expect(invalidParam.reason).toBe(`${expected.slice(0, V3_INVALID_PARAM_REASON_MAX_CHARS)}…`);
-    },
-    2_000
-  );
+    // Whole expected string, not fragments: the caller's interior run survives untouched, only the
+    // marker and the whitespace adjoining it are collapsed, and a marker-free message is identical,
+    // up to the reply's echo limit (ENG-4100).
+    const expected = error.issues[0].message.replace(" -fLang-", "");
+    expect(invalidParam.reason).toBe(`${expected.slice(0, V3_INVALID_PARAM_REASON_MAX_CHARS)}…`);
+    expect(costGrowth(errorWithRun, format, 32_000)).toBeLessThan(LINEAR_COST_GROWTH);
+  });
 });
