@@ -91,7 +91,7 @@ if (process.argv.includes("--dependencies")) {
     "@grpc/grpc-js": "1.14.5",
     sharp: "0.35.5",
     "ip-address": "10.7.1",
-    mysql2: "3.23.1",
+    mysql2: "3.25.0",
     "source-map-js": "1.2.2",
     "@opentelemetry/instrumentation-cassandra-driver": "0.66.0",
     "@opentelemetry/instrumentation-knex": "0.65.0",
