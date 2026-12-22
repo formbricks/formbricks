@@ -4,6 +4,7 @@ import { PluginOption, loadEnv } from "vite";
 import tsconfigPaths from "vite-tsconfig-paths";
 import { configDefaults, defineConfig } from "vitest/config";
 import { FIXTURE_DIR_EXCLUDE } from "@formbricks/config-oxlint/fixture-dirs";
+import { recycledForks } from "./vitestPool.ts";
 import { ByEnvironmentSequencer } from "./vitestSequencer.ts";
 
 // CI runs the suite in shards (`vitest run --shard=<i>/<n> --reporter=blob`, see
@@ -42,6 +43,7 @@ export default defineConfig({
     // Files share a worker, so node_modules load once per worker and not once per file: that loading took
     // about twice as long as the tests. vitestRunner.ts clears what one file could leave for the next.
     isolate: false,
+    pool: recycledForks,
     runner: "./vitestRunner.ts",
     sequence: { sequencer: ByEnvironmentSequencer },
     // Environment selection (ENG-1680): Vitest 4 removed `environmentMatchGlobs`, so environments

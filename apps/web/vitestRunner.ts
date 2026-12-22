@@ -34,11 +34,32 @@ const resetEnv = (): void => {
 const isSameProperty = (a: PropertyDescriptor | undefined, b: PropertyDescriptor): boolean =>
   a !== undefined && Object.is(a.value, b.value) && a.get === b.get && a.set === b.set;
 
-/** Names in `__double_underscores` belong to Vitest and to packages that stay loaded. */
+/**
+ * Globals that packages add when they load, and look for later. A package loads once per worker, so removing
+ * its global breaks the next file that uses it. Names in `__double_underscores` are treated the same.
+ */
+const PACKAGE_GLOBALS = new Set([
+  "AsyncLocalStorage",
+  "CSS",
+  "DEBUG",
+  "DEBUG_COLORS",
+  "IS_REACT_ACT_ENVIRONMENT",
+  "NODE_CLIENT",
+  "PRISMA_INSTRUMENTATION",
+  "PRISMA_WASM_PANIC_REGISTRY",
+  "Prism",
+  "V7_PRISMA_INSTRUMENTATION",
+  "_traceGlobals",
+  "awslambda",
+  "self",
+]);
+
+const isOwnedByPackage = (name: string): boolean => name.startsWith("__") || PACKAGE_GLOBALS.has(name);
+
 const resetGlobals = (): void => {
   const current = Object.getOwnPropertyDescriptors(globalThis) as Properties;
   for (const name of Object.keys(current)) {
-    if (!name.startsWith("__") && !(name in cleanState.globals)) Reflect.deleteProperty(globalThis, name);
+    if (!(name in cleanState.globals) && !isOwnedByPackage(name)) Reflect.deleteProperty(globalThis, name);
   }
   for (const [name, clean] of Object.entries(cleanState.globals)) {
     if (name.startsWith("__") || isSameProperty(current[name], clean)) continue;
