@@ -185,6 +185,7 @@ const RenderConfirmationModal = (args: StoryProps) => {
           setOpen?.(open);
         }}
         title={title}
+        wrapTitle={args.wrapTitle}
         description={description}
         body={body}
         buttonText={buttonText}
@@ -287,6 +288,16 @@ export const NoDescription: Story = {
         story: "Modal without description text, showing only title and body content.",
       },
     },
+  },
+};
+
+export const LongTitle: Story = {
+  render: RenderConfirmationModal,
+  args: {
+    title: "Revoke this MCP client’s access to all the workspaces in your Formbricks account?",
+    wrapTitle: true,
+    body: "Research assistant",
+    buttonText: "Revoke",
   },
 };
 

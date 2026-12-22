@@ -3,6 +3,7 @@
 import { CircleAlert } from "lucide-react";
 import React from "react";
 import { useTranslation } from "react-i18next";
+import { cn } from "@/lib/cn";
 import { Button } from "@/modules/ui/components/button";
 import {
   Dialog,
@@ -24,6 +25,7 @@ interface SecondaryButtonProps {
 
 interface ConfirmationModalProps {
   readonly title: string;
+  readonly wrapTitle?: boolean;
   readonly open: boolean;
   readonly setOpen: React.Dispatch<React.SetStateAction<boolean>>;
   readonly onConfirm: () => void;
@@ -43,6 +45,7 @@ interface ConfirmationModalProps {
 
 export const ConfirmationModal = ({
   title,
+  wrapTitle = false,
   open,
   setOpen,
   onConfirm,
@@ -119,7 +122,10 @@ export const ConfirmationModal = ({
             <CircleAlert className="size-4 text-slate-500" />
           )}
           <div className="flex flex-col gap-1">
-            <DialogTitle className="w-full truncate text-left">{title}</DialogTitle>
+            <DialogTitle
+              className={cn("w-full text-left", wrapTitle ? "pr-6 leading-snug wrap-anywhere" : "truncate")}>
+              {title}
+            </DialogTitle>
             <DialogDescription className="w-full text-left">
               <span className="whitespace-pre-wrap">
                 {description ?? t("workspace.general.this_action_cannot_be_undone")}
