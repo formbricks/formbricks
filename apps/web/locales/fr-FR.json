@@ -3788,6 +3788,7 @@
       "remove_all_filters": "Supprimer tous les filtres",
       "remove_all_filters_question": "Supprimer tous les filtres ?",
       "reset_all_filters": "Réinitialiser tous les filtres",
+      "restricted_surveys_cannot_be_used_in_segments": "Les enquêtes à accès restreint ne peuvent pas être utilisées dans les segments.",
       "save_as_new_segment": "Enregistrer comme nouveau segment",
       "save_as_new_segment_locked_hint": "Une règle utilise des enquêtes auxquelles tu n’as pas accès. Tu ne peux donc pas enregistrer ceci comme nouveau segment.",
       "save_segment_changes_before_saving": "Enregistre ou annule les modifications de ton segment dans la section « Public cible » avant d’enregistrer l’enquête.",

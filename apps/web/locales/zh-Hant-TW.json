@@ -3788,6 +3788,7 @@
       "remove_all_filters": "移除所有篩選器",
       "remove_all_filters_question": "要移除所有篩選條件嗎？",
       "reset_all_filters": "重設所有篩選器",
+      "restricted_surveys_cannot_be_used_in_segments": "受限的問卷無法用於區隔。",
       "save_as_new_segment": "另存為新區隔",
       "save_as_new_segment_locked_hint": "其中一項規則使用了你無權查看的問卷，因此無法將此另存為新的區隔。",
       "save_segment_changes_before_saving": "儲存問卷前，請先在「目標受眾」下儲存或取消分眾的變更。",

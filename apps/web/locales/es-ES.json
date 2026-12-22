@@ -3788,6 +3788,7 @@
       "remove_all_filters": "Eliminar todos los filtros",
       "remove_all_filters_question": "¿Eliminar todos los filtros?",
       "reset_all_filters": "Restablecer todos los filtros",
+      "restricted_surveys_cannot_be_used_in_segments": "Las encuestas restringidas no se pueden usar en los segmentos.",
       "save_as_new_segment": "Guardar como nuevo segmento",
       "save_as_new_segment_locked_hint": "Una regla utiliza encuestas que no puedes ver, por lo que no puedes guardar esto como un segmento nuevo.",
       "save_segment_changes_before_saving": "Guarda o cancela los cambios de tu segmento en Público objetivo antes de guardar la encuesta.",

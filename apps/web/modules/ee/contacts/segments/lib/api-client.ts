@@ -5,6 +5,7 @@ import type {
   TSurveySegmentResource,
 } from "@/app/api/internal/segments/serializers";
 import { buildApiUrl, getApiData, sendApiRequest } from "@/modules/api/lib/internal-api-client";
+import type { TSegmentPermissions } from "./access";
 
 const SEGMENTS_PATH = "/api/internal/segments";
 
@@ -21,9 +22,7 @@ const surveySegmentPath = (surveyId: string) =>
   `/api/internal/surveys/${encodeURIComponent(surveyId)}/segment`;
 
 /** A segment as the editors hold it, with its dates back as `Date`s. */
-const toSegment = <T extends TSegmentResource>(
-  segment: T
-): Omit<T, "createdAt" | "updatedAt"> & TSegment => ({
+const toSegment = (segment: TSegmentResource): TSegment => ({
   ...segment,
   createdAt: new Date(segment.createdAt),
   updatedAt: new Date(segment.updatedAt),
@@ -37,13 +36,13 @@ export const getSegment = async (
   segmentId: string,
   workspaceId: string,
   { signal }: { signal?: AbortSignal } = {}
-) =>
-  toSegment(
-    await getApiData<TSegmentResource & { canEdit: boolean }>(
-      segmentInWorkspacePath(segmentId, workspaceId),
-      { signal }
-    )
+): Promise<TSegment & TSegmentPermissions> => {
+  const { canEdit, canCopy, ...segment } = await getApiData<TSegmentResource & TSegmentPermissions>(
+    segmentInWorkspacePath(segmentId, workspaceId),
+    { signal }
   );
+  return { ...toSegment(segment), canEdit, canCopy };
+};
 
 /** Create a segment, for the survey `surveyId` names when it isn't empty. */
 export const createSegment = async ({ surveyId, ...input }: TSegmentCreateInput): Promise<TSegment> =>

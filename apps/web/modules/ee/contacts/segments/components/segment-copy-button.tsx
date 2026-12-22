@@ -9,13 +9,17 @@ import { hasLockedSurveyInteractionRule } from "../lib/survey-interaction-rule";
 // Copying a locked rule would drop the surveys the viewer can't see (ENG-7539).
 export function SegmentCopyButton({
   segment,
+  canCopy,
   onCopy,
   label,
-}: Readonly<{ segment: TSegment; onCopy: () => void; label?: string }>) {
+}: Readonly<{ segment: TSegment; canCopy: boolean; onCopy: () => void; label?: string }>) {
   const { t } = useTranslation();
   const hintId = useId();
-  const locked = hasLockedSurveyInteractionRule(segment.filters);
-  const hint = t("workspace.segments.clone_and_edit_segment_locked_hint");
+  const hidden = hasLockedSurveyInteractionRule(segment.filters);
+  const locked = hidden || !canCopy;
+  const hint = hidden
+    ? t("workspace.segments.clone_and_edit_segment_locked_hint")
+    : t("workspace.segments.restricted_surveys_cannot_be_used_in_segments");
 
   return (
     <TooltipRenderer shouldRender={locked} tooltipContent={hint}>

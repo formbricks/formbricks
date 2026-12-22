@@ -20,7 +20,6 @@ import { can } from "@/lib/authorization";
 import { capturePostHogEvent } from "@/lib/posthog";
 import { loadNewSegmentInSurvey } from "@/lib/survey/service";
 import { getUserVisibleSurveyWhere, resolveSurveyActorContext } from "@/lib/survey/visibility/actor-context";
-import { buildVisibleSurveyWhere } from "@/lib/survey/visibility/predicate";
 import {
   getOrganizationIdFromSurveyId,
   getOrganizationIdFromWorkspaceId,
@@ -38,6 +37,7 @@ import {
 import {
   assertCanTargetWithSegment,
   checkAdvancedTargetingPermission,
+  getSegmentPermissions,
 } from "@/modules/ee/contacts/segments/lib/access";
 import {
   assertNoAddedPrivateSegmentReferences,
@@ -520,20 +520,11 @@ export async function getSegmentOperation({
     if (await isPrivateSegmentOfHiddenSurvey(segment, actor)) {
       throw new ResourceNotFoundError("segment", segmentId);
     }
-    // The editor receives only visible references. Check the original set against the same
-    // rule as PATCH. Only a filter change needs the additional nesting check at save time.
-    const [resource, canWriteWorkspace, hasUnwritableSurveys] = await Promise.all([
+    const [resource, permissions] = await Promise.all([
       serializeSegmentForViewer(segment, { userId, organizationId, workspaceId }),
-      can({ type: "user", id: userId }, "workspace.write", { type: "workspace", id: workspaceId }),
-      hasUnwritableTargetedSurveys(segment.surveys, {
-        workspaceScope: workspaceId,
-        visibleSurveyWhere: buildVisibleSurveyWhere(actor),
-      }),
+      getSegmentPermissions(segment, workspaceId, actor),
     ]);
-    return successResponse(
-      { ...resource, canEdit: canWriteWorkspace && !hasUnwritableSurveys },
-      { requestId }
-    );
+    return successResponse({ ...resource, ...permissions }, { requestId });
   } catch (error) {
     return refusalOrThrow(error, context);
   }

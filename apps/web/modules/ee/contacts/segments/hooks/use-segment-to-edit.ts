@@ -4,7 +4,10 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import type { TSegmentWithSurveyRefs } from "@formbricks/types/segment";
 import { contactQueryKeys } from "../../lib/query-keys";
+import type { TSegmentPermissions } from "../lib/access";
 import { getSegment } from "../lib/api-client";
+
+export type TSegmentToEdit = TSegmentWithSurveyRefs & TSegmentPermissions;
 
 /** Both editors need the current write decision, including surveys omitted from the list. */
 export const useSegmentDetail = (workspaceId: string, segmentId?: string) =>
@@ -46,7 +49,7 @@ export const useSegmentToEdit = (workspaceId: string) => {
   );
   const close = useCallback(() => setRow(null), []);
 
-  const segment = row && query.data?.id === row.id ? { ...row, ...query.data } : null;
+  const segment: TSegmentToEdit | null = row && query.data?.id === row.id ? { ...row, ...query.data } : null;
   return {
     segment,
     error: row && query.isError && query.data === undefined ? query.error : null,

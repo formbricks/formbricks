@@ -3788,6 +3788,7 @@
       "remove_all_filters": "Tüm filtreleri kaldır",
       "remove_all_filters_question": "Tüm filtreler kaldırılsın mı?",
       "reset_all_filters": "Tüm filtreleri sıfırla",
+      "restricted_surveys_cannot_be_used_in_segments": "Kısıtlı anketler segmentlerde kullanılamaz.",
       "save_as_new_segment": "Yeni segment olarak kaydet",
       "save_as_new_segment_locked_hint": "Bir kural, göremediğin anketleri kullandığı için bunu yeni bir segment olarak kaydedemezsin.",
       "save_segment_changes_before_saving": "Anketi kaydetmeden önce Hedef kitle bölümündeki segment değişikliklerini kaydet veya iptal et.",

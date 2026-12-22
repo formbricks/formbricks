@@ -30,7 +30,10 @@ import { NextRequest } from "next/server";
 import { describe, expect, test } from "vitest";
 import { InvalidInputError, OperationNotAllowedError, ResourceNotFoundError } from "@formbricks/types/errors";
 import { MAX_SEGMENT_SURVEYS } from "@formbricks/types/segment";
-import { SegmentSurveysChangedError } from "@/modules/ee/contacts/segments/lib/segment-errors";
+import {
+  SegmentRuleRefusedError,
+  SegmentSurveysChangedError,
+} from "@/modules/ee/contacts/segments/lib/segment-errors";
 import { GET } from "./[segmentId]/route";
 import {
   SEGMENT_FILTER_NUMBER_MAX,
@@ -213,7 +216,14 @@ describe("GET /api/internal/segments/{segmentId} (ENG-7539)", () => {
     const response = await read();
 
     expect(response.status).toBe(200);
-    expect((await response.json()).data).toEqual(serialized({ surveys: [SURVEY_ID], canEdit: false }));
+    expect((await response.json()).data).toEqual(
+      serialized({ surveys: [SURVEY_ID], canEdit: false, canCopy: true })
+    );
+    expect(mocks.getExistingWorkspaceSurveyIds).toHaveBeenCalledWith(
+      WORKSPACE_ID,
+      [SURVEY_ID, SURVEY_2_ID],
+      expect.objectContaining({ OR: expect.arrayContaining([{ ownerId: memberActor.userId }]) })
+    );
     expect(mocks.getVisibleFilterSurveyIds).toHaveBeenCalledWith([SURVEY_ID, SURVEY_2_ID], {
       workspaceIds: [WORKSPACE_ID],
       directoryId: null,
@@ -221,12 +231,22 @@ describe("GET /api/internal/segments/{segmentId} (ENG-7539)", () => {
     });
   });
 
+  test("marks a visible Restricted survey rule as unavailable for a new copy", async () => {
+    mocks.assertNoAddedRestrictedSurveyReferences.mockRejectedValue(
+      new SegmentRuleRefusedError("Restricted surveys can't be used in segments.")
+    );
+
+    const response = await read();
+
+    expect((await response.json()).data).toMatchObject({ canEdit: true, canCopy: false });
+  });
+
   test("keeps a workspace reader read-only even when every connected survey is visible", async () => {
     mocks.can.mockImplementation((_actor, action) => Promise.resolve(action === "workspace.read"));
 
     const response = await read();
 
-    expect((await response.json()).data).toEqual(serialized({ canEdit: false }));
+    expect((await response.json()).data).toEqual(serialized({ canEdit: false, canCopy: false }));
   });
 
   test("allows a writer when the only omitted survey belongs to a linked workspace", async () => {
@@ -237,7 +257,9 @@ describe("GET /api/internal/segments/{segmentId} (ENG-7539)", () => {
 
     const response = await read();
 
-    expect((await response.json()).data).toEqual(serialized({ surveys: [SURVEY_ID], canEdit: true }));
+    expect((await response.json()).data).toEqual(
+      serialized({ surveys: [SURVEY_ID], canEdit: true, canCopy: true })
+    );
   });
 
   test("answers the segment as the edit modal opens it, read now and redacted for the caller", async () => {
@@ -251,7 +273,12 @@ describe("GET /api/internal/segments/{segmentId} (ENG-7539)", () => {
 
     expect(response.status).toBe(200);
     expect((await response.json()).data).toEqual(
-      serialized({ title: "Renamed since the page loaded", filters: lockedRule, canEdit: true })
+      serialized({
+        title: "Renamed since the page loaded",
+        filters: lockedRule,
+        canEdit: true,
+        canCopy: true,
+      })
     );
     expect(mocks.getSegmentInWorkspace).toHaveBeenCalledWith(SEGMENT_ID, WORKSPACE_ID);
     expect(mocks.redactSegmentsForViewer).toHaveBeenCalledWith(expect.any(Array), {

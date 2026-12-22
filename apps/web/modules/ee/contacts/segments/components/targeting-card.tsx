@@ -96,6 +96,7 @@ const useTargetingSegmentAccess = (
   const { data, error } = useSegmentDetail(survey.workspaceId, sharedSegmentId);
   return {
     canEdit: segment?.isPrivate ? true : data?.canEdit,
+    canCopy: data?.canCopy,
     isSegmentUsedInOtherSurveys: (segment?.surveys.length ?? 0) > 1,
     readError: data ? null : error,
     isOtherDirectorySegment: segment?.id === otherDirectorySegmentId && segment.filters.length > 0,
@@ -144,7 +145,7 @@ export function TargetingCard({
     setSharedSegmentEdit((edit) => keepSharedSegmentEditFor(edit, segment?.id));
   }, [segment?.id, setSharedSegmentEdit]);
 
-  const { canEdit, isSegmentUsedInOtherSurveys, readError, isOtherDirectorySegment } =
+  const { canEdit, canCopy, isSegmentUsedInOtherSurveys, readError, isOtherDirectorySegment } =
     useTargetingSegmentAccess(localSurvey, segment, otherDirectorySegmentId);
   const showEditor = isSegmentEditorOpen && canEdit;
 
@@ -371,8 +372,11 @@ export function TargetingCard({
           )}
         </Button>
 
-        {canEdit === false || isSegmentUsedInOtherSurveys ? (
+        {!isSegmentEditorOpen &&
+        canCopy !== undefined &&
+        (canEdit === false || isSegmentUsedInOtherSurveys) ? (
           <SegmentCopyButton
+            canCopy={canCopy}
             segment={segment}
             onCopy={() => void handleCloneSegment()}
             label={canEdit === false ? t("common.copy") : t("workspace.segments.clone_and_edit_segment")}
@@ -397,9 +401,11 @@ export function TargetingCard({
         <p className="text-sm text-slate-600">{t("workspace.segments.segment_targets_unwritable_surveys")}</p>
       )}
       {readError && (
-        <p role="alert">
-          {getV3ApiErrorMessage(readError, t("common.something_went_wrong_please_try_again"))}
-        </p>
+        <Alert variant="error">
+          <AlertDescription>
+            {getV3ApiErrorMessage(readError, t("common.something_went_wrong_please_try_again"))}
+          </AlertDescription>
+        </Alert>
       )}
       {canEdit && isSegmentUsedInOtherSurveys ? (
         <p className="mt-1 flex items-center text-xs text-slate-500">

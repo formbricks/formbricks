@@ -3788,6 +3788,7 @@
       "remove_all_filters": "Remover todos os filtros",
       "remove_all_filters_question": "Remover todos os filtros?",
       "reset_all_filters": "Redefinir todos os filtros",
+      "restricted_surveys_cannot_be_used_in_segments": "Pesquisas restritas não podem ser usadas em segmentos.",
       "save_as_new_segment": "Salvar como novo segmento",
       "save_as_new_segment_locked_hint": "Uma regra usa pesquisas que você não pode ver, então não é possível salvar isso como um novo segmento.",
       "save_segment_changes_before_saving": "Salve ou cancele as alterações no segmento em Público-alvo antes de salvar a pesquisa.",

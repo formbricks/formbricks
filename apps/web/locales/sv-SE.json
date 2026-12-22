@@ -3788,6 +3788,7 @@
       "remove_all_filters": "Ta bort alla filter",
       "remove_all_filters_question": "Ta bort alla filter?",
       "reset_all_filters": "Återställ alla filter",
+      "restricted_surveys_cannot_be_used_in_segments": "Enkäter med begränsad åtkomst kan inte användas i segment.",
       "save_as_new_segment": "Spara som nytt segment",
       "save_as_new_segment_locked_hint": "En regel använder enkäter som du inte har åtkomst till, så du kan inte spara det här som ett nytt segment.",
       "save_segment_changes_before_saving": "Spara eller avbryt dina segmentändringar under Målgrupp innan du sparar enkäten.",

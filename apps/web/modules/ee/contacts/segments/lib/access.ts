@@ -2,13 +2,19 @@ import "server-only";
 import type { Prisma } from "@formbricks/database/prisma";
 import { OperationNotAllowedError, ResourceNotFoundError } from "@formbricks/types/errors";
 import type { TSegment } from "@formbricks/types/segment";
+import { can } from "@/lib/authorization";
 import { getOrganization } from "@/lib/organization/service";
 import { type TSurveyActorContext, resolveSurveyActorContext } from "@/lib/survey/visibility/actor-context";
+import { buildVisibleSurveyWhere } from "@/lib/survey/visibility/predicate";
 import {
+  assertNoAddedRestrictedSurveyReferences,
   assertSegmentSurveyFiltersVisible,
   isPrivateSegmentOfHiddenSurvey,
 } from "@/modules/ee/contacts/segments/lib/helper";
 import { getIsContactsEnabled } from "@/modules/ee/license-check/lib/utils";
+import { SegmentRuleRefusedError } from "./segment-errors";
+import { hasUnwritableTargetedSurveys } from "./segment-write-rules";
+import type { TSegmentWithDirectory } from "./segments";
 
 export const ADVANCED_TARGETING_NOT_ALLOWED_MESSAGE =
   "Advanced targeting is not allowed for this organization";
@@ -64,4 +70,40 @@ export const assertActorCanTargetWithSegment = async (
     throw new ResourceNotFoundError("segment", segment.id);
   }
   await assertSegmentSurveyFiltersVisible(segment.filters, workspaceId, actor, segment.id, client);
+};
+
+// A copy adds every filter reference anew. Even a Restricted survey the viewer owns cannot
+// be named in a new shared segment. Use the copy route's rule without disclosing which survey.
+const canCopySegmentRules = async (segment: TSegmentWithDirectory, workspaceId: string) => {
+  try {
+    await assertNoAddedRestrictedSurveyReferences(segment.filters, [], {
+      workspaceIds: [workspaceId],
+      directoryId: segment.directoryId,
+    });
+    return true;
+  } catch (error) {
+    if (error instanceof SegmentRuleRefusedError) return false;
+    throw error;
+  }
+};
+
+export type TSegmentPermissions = { canEdit: boolean; canCopy: boolean };
+
+/** The two session editors receive only visible references. Check the full set before redaction.
+ * Only a filter change needs PATCH's additional nesting check at save time. */
+export const getSegmentPermissions = async (
+  segment: TSegmentWithDirectory,
+  workspaceId: string,
+  actor: TSurveyActorContext
+): Promise<TSegmentPermissions> => {
+  if (actor.kind !== "user") return { canEdit: false, canCopy: false };
+  const [canWriteWorkspace, hasUnwritableSurveys, canCopyRules] = await Promise.all([
+    can({ type: "user", id: actor.userId }, "workspace.write", { type: "workspace", id: workspaceId }),
+    hasUnwritableTargetedSurveys(segment.surveys, {
+      workspaceScope: workspaceId,
+      visibleSurveyWhere: buildVisibleSurveyWhere(actor),
+    }),
+    canCopySegmentRules(segment, workspaceId),
+  ]);
+  return { canEdit: canWriteWorkspace && !hasUnwritableSurveys, canCopy: canWriteWorkspace && canCopyRules };
 };
