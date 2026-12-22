@@ -9,6 +9,7 @@ import {
   elementsOf,
   exported,
   importSheet,
+  questionByCode,
 } from "./__fixtures__/apply-sheet";
 import { toEarlierExcelExport } from "./__fixtures__/earlier-export";
 import { rowOf } from "./__fixtures__/edit-sheet";
@@ -56,7 +57,7 @@ describe("applyExcelExport: an export 6.2 wrote (format 1, ENG-7065)", () => {
       bytes: earlier(),
     });
 
-    expect(elementOf(applied.survey, "new_q")).toMatchObject({
+    expect(questionByCode(applied.survey, "new_q")).toMatchObject({
       type: "openText",
       headline: { default: "New?", de: "Neu?" },
     });
