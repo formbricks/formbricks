@@ -471,7 +471,8 @@ export const sendMemberRetentionNoticeEmail = async ({
 
 /**
  * The organization's name for the invite emails, or "" when it has nothing displayable or could not be read:
- * the email then leaves it out, since an optional name must not hold back the invite.
+ * the email then leaves it out, since an optional name must not hold back the invite. It catches every error,
+ * timeouts included, because no retry owns these sends: rethrowing would lose the email, not repeat it.
  */
 const getDisplayedOrganizationName = async (organizationId: string): Promise<string> => {
   try {

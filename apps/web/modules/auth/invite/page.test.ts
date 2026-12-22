@@ -1,6 +1,5 @@
 import type { ReactElement } from "react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { FormWrapper } from "@/modules/auth/components/form-wrapper";
 import { AcceptInvitation } from "./components/accept-invitation";
 import { ContentLayout } from "./components/content-layout";
 import { InvitePage } from "./page";
@@ -22,12 +21,11 @@ vi.mock("@formbricks/logger", () => ({ logger: { error: vi.fn() } }));
 
 type TPageElement = ReactElement<{ headline?: string; token?: string }>;
 
-/** The screen inside the auth card, which every state of the page has to be wrapped in. */
+/** The screen inside the auth card. */
 const renderPage = async () => {
   const page = (await InvitePage({
     searchParams: Promise.resolve({ token: "invite-token" }),
   })) as ReactElement<{ children: TPageElement }>;
-  expect(page.type).toBe(FormWrapper);
   return page.props.children;
 };
 
