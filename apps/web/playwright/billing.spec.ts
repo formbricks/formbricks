@@ -2,6 +2,7 @@ import { type Page, expect } from "@playwright/test";
 import Stripe from "stripe";
 import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
+import { billingPath, planCard, requireStripeSandbox } from "./utils/billing-page";
 import {
   DAY_MS,
   createCloudOrganization,
@@ -31,29 +32,6 @@ import {
  * is the one staging uses, so the upgrade stops at the hand-off to Checkout and never completes a
  * payment: a completed checkout for an organization staging doesn't know makes staging's webhook fail.
  */
-
-const STRIPE_SECRET_KEY = process.env.STRIPE_SECRET_KEY;
-const stripe = STRIPE_SECRET_KEY ? new Stripe(STRIPE_SECRET_KEY) : null;
-
-/** The billing page renders the Stripe catalog, so without a sandbox key it cannot render at all. */
-const requireStripeSandbox = (): Stripe => {
-  if (stripe) return stripe;
-  const message = "STRIPE_SECRET_KEY is not set: the billing page needs the Stripe sandbox catalog.";
-  if (process.env.CI)
-    throw new Error(`${message} CI must pass the sandbox key to the Cloud server and tests.`);
-  test.skip(true, message);
-  throw new Error(message);
-};
-
-const billingPath = (organizationId: string) => `/organizations/${organizationId}/settings/billing`;
-
-/** A plan card on the billing page: the innermost element holding both its heading and its button. */
-const planCard = (page: Page, plan: string) =>
-  page
-    .locator("div")
-    .filter({ has: page.getByRole("heading", { level: 3, name: plan, exact: true }) })
-    .filter({ has: page.getByRole("button") })
-    .last();
 
 test.describe("Billing on Formbricks Cloud", () => {
   test("a Hobby organization meets the paywall, sees the Pro trial, and buying Pro hands off to Stripe Checkout", async ({

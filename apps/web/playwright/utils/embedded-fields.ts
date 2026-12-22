@@ -6,7 +6,7 @@ import { clickUntilVisible } from "@/playwright/utils/click-until";
  * Driving the editor's Embedded Data card (ENG-1851).
  *
  * Shared rather than per-spec: `survey-editor-embedded-fields.spec.ts` exercises the card itself and
- * `survey.spec.ts` only needs two calculated fields on its way to the logic editor, and a second copy
+ * `survey-logic.spec.ts` only needs two calculated fields on its way to the logic editor, and a second copy
  * of "open the card, open the dialog, pick a source" is exactly the duplication that goes stale when
  * the card changes.
  */
