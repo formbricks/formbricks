@@ -5,8 +5,12 @@ set -euo pipefail
 chart_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$chart_dir"
 
-locked="$(yq -e '.dependencies[] | .name + " " + .version' Chart.lock | sort)"
-declared="$(yq -e '.dependencies[] | .name + " " + .version' Chart.yaml | sort)"
+pinned_dependencies() {
+  yq -e '.dependencies[] | .name + " " + .version' "$1" | sort
+}
+
+locked="$(pinned_dependencies Chart.lock)"
+declared="$(pinned_dependencies Chart.yaml)"
 if ! diff -u --label Chart.lock --label Chart.yaml <(echo "$locked") <(echo "$declared"); then
   echo "Update Chart.lock to match the pinned dependencies in Chart.yaml." >&2
   exit 1

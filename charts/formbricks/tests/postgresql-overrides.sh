@@ -166,7 +166,8 @@ assert_case() {
 }
 
 render_case default
-if grep -Eq 'secretName: "?formbricks-app-secrets"?$' "${temp_dir}/default.yaml"; then
+if sed -n '/^kind: StatefulSet$/,/^---$/p' "${temp_dir}/default.yaml" |
+  grep -E 'secretName: "?formbricks-app-secrets"?$' >/dev/null; then
   echo "PostgreSQL must read individual password keys without mounting the entire app Secret." >&2
   exit 1
 fi
