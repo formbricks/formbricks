@@ -5,7 +5,7 @@ import { promisify } from "node:util";
 import { expect, test } from "vitest";
 
 const VITEST = join(dirname(createRequire(import.meta.url).resolve("vitest/package.json")), "vitest.mjs");
-const CONFIG = join(import.meta.dirname, "__fixtures__/shared-workers/vitest.config.mts");
+const CONFIG = join(import.meta.dirname, "__fixtures__/shared-workers/vitest.config.ts");
 const FILES = 4;
 const TESTS = 6;
 
