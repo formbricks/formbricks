@@ -262,7 +262,6 @@ const createResponseForRequest = async ({
 type TSurveyInviteCheck = Awaited<ReturnType<typeof checkSurveyInviteCreate>>;
 type TAllowedSurveyInviteCheck = Exclude<TSurveyInviteCheck, { response: Response }>;
 
-/** The gate's decision for a create that carries an invite token (ADR 0094), or null without one. */
 /**
  * The distribution the response goes through (ADR 0109): an invite's own, else the one the browser names.
  * `checkSurveyValidity` refuses it when it isn't open.
@@ -280,6 +279,7 @@ const checkResponseDistribution = (
 const getCheckedDistributionId = (check: TWriteDistributionCheck) =>
   check.refused ? null : (check.distribution?.id ?? null);
 
+/** The gate's decision for a create that carries an invite token (ADR 0094), or null without one. */
 const getSurveyInviteCheck = async (
   inviteToken: string | undefined,
   survey: TResponseSurvey,
