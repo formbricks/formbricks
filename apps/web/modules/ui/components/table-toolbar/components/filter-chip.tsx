@@ -5,6 +5,7 @@ import { forwardRef } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
 import { TruncationTooltip } from "@/modules/ui/components/info-tooltip";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { getChipRemoval } from "../lib/chip-removal";
 
 type TFilterChipProps = {
@@ -72,13 +73,24 @@ const LockedChipBody = ({
   const LockGlyph = forYou ? UserLockIcon : LockIcon;
   return (
     <span
-      title={hint}
+      title={`${accessibleName}\n${hint}`}
       className={cn(
         "flex h-full min-w-0 items-center gap-1.5 py-0.5",
         hasRemove ? "pr-1" : "pr-2",
         size === "sm" ? "pl-2" : "pl-3"
       )}>
-      <LockGlyph className="size-3.5 shrink-0 text-slate-500" aria-hidden="true" />
+      {/* `title=""` keeps the chip's own native title from showing a second tooltip over this one. */}
+      <span title="" className="flex shrink-0">
+        <TooltipRenderer
+          triggerClass="flex"
+          tooltipContent={
+            forYou
+              ? t("common.table_toolbar.attribute_based_filter_tooltip")
+              : t("common.table_toolbar.locked_filter_tooltip")
+          }>
+          <LockGlyph className="size-3.5 text-slate-500" aria-hidden="true" />
+        </TooltipRenderer>
+      </span>
       {/* Read as "<filter>, locked": the visible text alone would not say it cannot be changed. */}
       <span aria-hidden="true" className="flex min-w-0 items-center gap-1.5">
         {children}
@@ -122,13 +134,15 @@ export const FilterChip = forwardRef<HTMLButtonElement, TFilterChipProps>(
     const onRemove = removal === "none" ? undefined : onRemoveProp;
     const body = (
       <>
-        <span className="shrink-0 whitespace-nowrap">{label}</span>
+        {/* A label wider than the bar (nine fields joined by "or") gives way first, all of it before any of
+            the value; the chip's native title has it in full. */}
+        <span className="min-w-0 shrink-[9999] truncate">{label}</span>
         {value && (
           // A long value list (a viewer's eight countries) is cut off; the whole list shows on hover, in
           // the info tooltip, only while it is. `title=""` keeps the chip's own native title from showing
           // a second tooltip over it.
           <span title="" className="flex min-w-0">
-            <TruncationTooltip className="max-w-56 truncate rounded bg-slate-100 px-1.5 py-0.5 font-semibold text-slate-800">
+            <TruncationTooltip className="max-w-28 truncate rounded bg-slate-100 px-1.5 py-0.5 font-semibold text-slate-800 sm:max-w-56">
               {value}
             </TruncationTooltip>
           </span>
