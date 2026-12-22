@@ -56,6 +56,14 @@ export const excelExportOtherSurvey = (): SurveyImportInputError =>
 // Inline formatting a plain cell cannot carry: a text that had any of it loses it when edited.
 const FORMATTING_TAG = /<(?:a|b|strong|i|em|u|s|strike|del|code|mark|sub|sup|ul|ol|li|h[1-6]|blockquote)\b/i;
 
+/** A new question's lists start empty: options come from its rows, not from the editor's empty placeholders. */
+const emptyLists = (type: TSurveyElementTypeEnum): Record<string, never[]> => {
+  if (CHOICE_TYPES.has(type)) return { choices: [] };
+  if (type === TSurveyElementTypeEnum.Matrix) return { rows: [], columns: [] };
+  if (type === TSurveyElementTypeEnum.FormFields) return { fields: [] };
+  return {};
+};
+
 /** The element id a text key names, for texts that belong to an element: `element.<id>.…`. */
 const elementIdOfKey = (key: string): string | null => {
   const [kind, id] = key.split(".");
@@ -334,10 +342,7 @@ class ExcelExportApplication {
     if (!headline) return this.skip(row.row, "no_text");
 
     const element = { ...this.context.newElement(type), headline };
-    // Options come from the rows below, not from the editor's empty placeholders.
-    if (CHOICE_TYPES.has(type)) Object.assign(element, { choices: [] });
-    if (type === TSurveyElementTypeEnum.Matrix) Object.assign(element, { rows: [], columns: [] });
-    if (type === TSurveyElementTypeEnum.FormFields) Object.assign(element, { fields: [] });
+    Object.assign(element, emptyLists(type));
 
     const code = questionCodeFromLabel(row.questionId);
     if (code && element.type !== TSurveyElementTypeEnum.CTA) element.code = code;

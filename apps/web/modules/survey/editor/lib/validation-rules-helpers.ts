@@ -186,7 +186,7 @@ export const parseRuleValue = (
     // The fractional part is one group starting with the literal `.` rather than `\.?\d*`: the
     // latter lets a digit run be split between two `\d*`, so a long non-numeric paste backtracks
     // quadratically (Sonar S8786). Same accepted strings, linear time.
-    if (!/^-?\d*(\.\d*)?$/.test(value.trim())) return fallback;
+    if (!PLAIN_DECIMAL_PATTERN.test(value.trim())) return fallback;
     // The regex also admits partial decimals and digit runs that overflow. JSON would
     // serialize NaN or Infinity as null, which is invalid for a numeric rule.
     const parsed = Number(value.trim());

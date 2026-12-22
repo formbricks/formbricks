@@ -183,7 +183,7 @@ describe("applyExcelExport: added rows", () => {
       insertAfter(rows, "matrix", added("org", "Form fields", "Your organization"), ...fields)
     );
 
-    expect(elementOf(applied.survey, "org").fields).toHaveLength(20);
+    expect(questionByCode(applied.survey, "org")).toHaveProperty("fields.length", 20);
     expect(applied.issues.filter(({ code }) => code === "sheet_row_skipped")).toEqual([
       expect.objectContaining({ params: expect.objectContaining({ cause: "invalid_question" }) }),
     ]);
@@ -201,15 +201,16 @@ describe("applyExcelExport: added rows", () => {
       )
     );
 
-    const form = elementOf(applied.survey, "org");
-    expect(form.type).toBe("formFields");
-    expect(form.fields).toEqual([
+    const form = questionByCode(applied.survey, "org");
+    expect(form).toHaveProperty("type", "formFields");
+    expect(form).toHaveProperty("fields", [
       expect.objectContaining({
+        code: "org_1",
         label: { default: "Organization name", de: "Name der Organisation" },
         inputType: "text",
         required: false,
       }),
-      expect.objectContaining({ label: { default: "Website" } }),
+      expect.objectContaining({ code: "org_2", label: { default: "Website" } }),
     ]);
     expect(applied.issues).toContainEqual(
       expect.objectContaining({

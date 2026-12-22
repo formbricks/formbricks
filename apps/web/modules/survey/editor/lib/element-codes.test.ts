@@ -144,6 +144,11 @@ describe("code updates", () => {
     expect(update.choices).toHaveLength(2);
     expect(update.choices?.every((c) => c.code === undefined)).toBe(true);
   });
+
+  test("resetElementCodes clears the field codes of a form with its question code", () => {
+    const form = { id: "a", type: "formFields", code: "q1", fields: [{ id: "f1", code: "q1_1" }] };
+    expect(resetElementCodes(form as never)).toEqual({ code: undefined, fields: [{ id: "f1" }] });
+  });
 });
 
 describe("normalizeCode", () => {
