@@ -100,7 +100,7 @@ describe("sanitizeQsfTexts", () => {
       expect(yields.count).toBeGreaterThanOrEqual(20);
       // Each slice runs ~10 ms plus one small text, a small part of the whole. A slower machine takes
       // longer for the whole, not for a slice, so the share only shrinks there.
-      expect(yields.longestCpu / spent).toBeLessThan(0.5);
+      expect(yields.longestCpu / spent).toBeLessThan(0.2);
     }
   );
 });
