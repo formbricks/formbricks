@@ -2,11 +2,13 @@ import { validCreateBody } from "./__mocks__/schemas-fixtures";
 import { assert, describe, expect, test } from "vitest";
 import { z } from "zod";
 import { validateElementLabels } from "@formbricks/types/surveys/elements-validation";
+import { formatZodIssues } from "@/app/api/v3/lib/api-wrapper-input";
 import { V3_INVALID_PARAM_REASON_MAX_CHARS } from "@/app/api/v3/lib/invalid-params";
 import { LINEAR_COST_GROWTH, costGrowth } from "@/lib/__fixtures__/work";
 import {
   ZV3CreateSurveyBody,
   ZV3PatchSurveyBody,
+  ZV3SurveyDocumentBase,
   createZV3PatchSurveyBodySchema,
   formatV3ZodInvalidParams,
 } from "./schemas";
@@ -163,6 +165,35 @@ describe("ZV3PatchSurveyBody", () => {
     const patchApp = createZV3PatchSurveyBodySchema("en-US", undefined, "app");
     const invalidParamsOf = (result: ReturnType<typeof patchApp.safeParse>) =>
       result.success ? [] : formatV3ZodInvalidParams(result.error, "body");
+
+    test("names the invalid filter field inside the targeting union", () => {
+      const result = patchApp.safeParse({
+        targeting: { filters: [{ id: 42, connector: null, resource: [] }] },
+      });
+
+      const params = invalidParamsOf(result);
+      expect(params.map(({ name }) => name)).toEqual(["targeting.filters.0.id"]);
+      expect(params[0].reason).toContain("expected string");
+      expect(params[0].reason).not.toContain("42");
+    });
+
+    test("the create wrapper and survey validation agree on a nested filter error", () => {
+      const targeting = {
+        filters: [{ id: SEGMENT_ID, connector: null, resource: [{ id: 42, connector: null, resource: [] }] }],
+      };
+      const create = ZV3CreateSurveyBody.safeParse({ ...validCreateBody, type: "app", targeting });
+      const document = ZV3SurveyDocumentBase.safeParse({
+        name: validCreateBody.name,
+        blocks: validCreateBody.blocks,
+        targeting,
+      });
+      assert.isFalse(create.success);
+      assert.isFalse(document.success);
+
+      const params = formatZodIssues(create.error, "body");
+      expect(params.map(({ name }) => name)).toEqual(["targeting.filters.0.resource.0.id"]);
+      expect(params).toEqual(formatV3ZodInvalidParams(document.error, "body"));
+    });
 
     test("accepts a segmentId", () => {
       expect(patchApp.parse({ targeting: { segmentId: SEGMENT_ID } }).targeting).toEqual({
