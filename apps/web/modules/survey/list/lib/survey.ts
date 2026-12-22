@@ -19,7 +19,10 @@ import {
 import { withoutEarlierLabels } from "@formbricks/types/surveys/earlier-labels";
 import { TSurveyFilterCriteria } from "@formbricks/types/surveys/types";
 import { reconcileEmbeddedData } from "@/lib/embedded-data/reconcile";
-import { getOrganizationByWorkspaceId } from "@/lib/organization/service";
+import {
+  getOrganizationByWorkspaceId,
+  subscribeOrganizationMembersToSurveyResponses,
+} from "@/lib/organization/service";
 import { fillSurveyBlockCodes } from "@/lib/survey/fill-codes";
 import { checkForInvalidMediaInBlocks } from "@/lib/survey/utils";
 import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context";
@@ -27,6 +30,7 @@ import { resolveSurveyActorContext } from "@/lib/survey/visibility/actor-context
 import { resolveSurveyCreationFacts } from "@/lib/survey/visibility/creation";
 import { WorkspaceSurveyLimitError, assertWorkspaceSurveyLimit } from "@/lib/survey/visibility/limit";
 import { type TSurveyVisibilityFilter, buildSurveyAccessWhere } from "@/lib/survey/visibility/predicate";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { validateInputs } from "@/lib/utils/validate";
 import { getTranslate } from "@/lingodotdev/server";
 import { resolveCopiedBrandKit } from "@/modules/brand-kits/lib/copied-kit";
@@ -820,6 +824,16 @@ export const copySurveyToOtherWorkspace = async (
       // reason.
       { timeout: 20_000, maxWait: 10_000 }
     );
+
+    // As on creation, the copy has committed. Reporting failure here could make a retry create another copy.
+    try {
+      await subscribeOrganizationMembersToSurveyResponses(newSurvey.id, userId, targetOrganizationId);
+    } catch (error) {
+      logger.error(
+        { ...loggableError(error), surveyId: newSurvey.id },
+        "Failed to subscribe the copier to response alerts"
+      );
+    }
 
     return newSurvey;
   } catch (error) {

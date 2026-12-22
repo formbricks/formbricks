@@ -18,7 +18,10 @@ import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { DatabaseError, InvalidInputError, ResourceNotFoundError } from "@formbricks/types/errors";
-import { getOrganizationByWorkspaceId } from "@/lib/organization/service";
+import {
+  getOrganizationByWorkspaceId,
+  subscribeOrganizationMembersToSurveyResponses,
+} from "@/lib/organization/service";
 import { checkForInvalidMediaInBlocks } from "@/lib/survey/utils";
 import { validateInputs } from "@/lib/utils/validate";
 import { getIsQuotasEnabled } from "@/modules/ee/license-check/lib/utils";
@@ -209,6 +212,18 @@ describe("copySurveyToOtherWorkspace", () => {
       copySurveyToOtherWorkspace(sourceWorkspaceId, surveyId, targetWorkspaceId, userId)
     ).rejects.toThrow(DatabaseError);
     expect(logger.error).toHaveBeenCalledWith(prismaError, "Error copying survey to other workspace");
+  });
+
+  test("reports an alert subscription failure without failing a committed copy", async () => {
+    vi.mocked(subscribeOrganizationMembersToSurveyResponses).mockRejectedValueOnce(new Error("Write failed"));
+
+    const copy = await copySurveyToOtherWorkspace(sourceWorkspaceId, surveyId, targetWorkspaceId, userId);
+
+    expect(copy.id).toBe(mockNewSurveyResult.id);
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ surveyId: copy.id, errName: "Error" }),
+      expect.stringContaining("response alerts")
+    );
   });
 
   test("should rethrow unknown error during copy", async () => {
