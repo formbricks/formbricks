@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { BootstrapAdminMarker } from "@formbricks/database/prisma";
+import { flushAfter } from "@/integration/after";
 import { type TOidcProvider, startOidcProvider } from "@/integration/oidc-provider";
 import { resetDb } from "@/integration/reset-db";
 import { applySetCookies } from "@/integration/set-cookies";
@@ -46,6 +47,15 @@ vi.hoisted(() => {
   process.env.E2E_TESTING = "0";
   process.env.SETUP_TOKEN = "";
 });
+
+// Creating a user reads the request's locale and attribution cookie, and this suite has no Next request.
+vi.mock("next/headers", () => ({
+  cookies: () => Promise.resolve({ get: () => undefined, getAll: () => [] }),
+  headers: () => Promise.resolve(new Headers()),
+}));
+vi.mock("next/server", async (importOriginal) =>
+  (await import("@/integration/after")).withAfterMock(await importOriginal<typeof import("next/server")>())
+);
 
 const PINNED_CALLBACK_PATH = "/api/auth/oauth2/callback/openid";
 const SUBJECT = { sub: "oidc-subject-1234", email: "existing@example.com", name: "Existing User" };
@@ -101,6 +111,7 @@ beforeEach(async () => {
 
 // Cleans up after itself as well as before: the next suite in this serial run shares the database and Redis.
 afterEach(async () => {
+  await flushAfter();
   // Sessions live in Redis as well as Postgres, and resetDb only clears Postgres.
   if (seededUserId) await deleteSessions(seededUserId);
   await resetDb();
@@ -240,8 +251,9 @@ describe("claiming a fresh instance over SSO (ENG-7531)", () => {
   };
 
   test("creates the administrator in the browser that entered the setup token", async () => {
-    await signInThroughBrowser(await enterSetupToken());
+    const { callback } = await signInThroughBrowser(await enterSetupToken());
 
+    expect(new URL(callback.headers.get("location") ?? "", appOrigin).searchParams.get("error")).toBeNull();
     const user = await prisma.user.findFirstOrThrow();
     seededUserId = user.id;
     expect(user.email).toBe(SUBJECT.email);
@@ -265,8 +277,11 @@ describe("claiming a fresh instance over SSO (ENG-7531)", () => {
     // Someone else's sign-in up to the callback, whose state cookie then ends up in the owner's browser.
     const { callbackUrl, cookie } = await startSignIn();
 
-    await GET(new Request(callbackUrl, { headers: { cookie: `${cookie}; ${ownerCookie}` } }));
+    const callback = await GET(
+      new Request(callbackUrl, { headers: { cookie: `${cookie}; ${ownerCookie}` } })
+    );
 
+    expect(callback.headers.get("location")).toContain("error=setup_token_required");
     expect(provider.exchangedCodes()).toBe(1);
     expect(await prisma.user.count()).toBe(0);
   });
