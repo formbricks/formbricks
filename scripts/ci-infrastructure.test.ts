@@ -223,11 +223,6 @@ test.each([
     const apt = join(directory, "apt");
     mkdirSync(join(apt, "apt.conf.d"), { recursive: true });
     mkdirSync(join(apt, "sources.list.d"));
-    // GitHub can try all three hosts before Playwright retries.
-    writeFileSync(
-      join(apt, "apt-mirrors.txt"),
-      "http://azure.archive.ubuntu.com/ubuntu/\tpriority:1\nhttps://archive.ubuntu.com/ubuntu/\tpriority:2\nhttps://security.ubuntu.com/ubuntu/\tpriority:3\n"
-    );
     const legacyUri =
       source === "http://archive.ubuntu.com/ubuntu"
         ? "http://us-east-2.ec2.archive.ubuntu.com/ubuntu"
