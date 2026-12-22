@@ -5,7 +5,7 @@ import { TResponseUpdate } from "@formbricks/types/responses";
 import { TResponseErrorCodesEnum } from "@/types/response-error-codes";
 import type { NextReplayPage, PendingResponseEntry, SerializedSurveyState } from "./offline-storage";
 import type { ResponseQueue } from "./response-queue";
-import { SurveyState, isSameRespondent } from "./survey-state";
+import { SurveyState, type TRespondent, isSameRespondent } from "./survey-state";
 
 export interface QueueConfig {
   appUrl: string;
@@ -149,11 +149,33 @@ export interface ReplayEntry {
 const getIsolatedChainKey = ({ singleUseId, displayId, contactId, userId }: SerializedSurveyState): string =>
   JSON.stringify([singleUseId ?? null, singleUseId ? null : displayId, contactId, userId]);
 
+/** A single-use link has one response, whoever opens it: the server hands it to every display of the link. */
+export const isSameSingleUseLink = (a: TRespondent, b: TRespondent): boolean =>
+  Boolean(a.singleUseId) && a.singleUseId === b.singleUseId;
+
+/**
+ * The response an older entry without a response id already has, as far as this browser knows. Creating it
+ * again would be rejected and the queued answers dropped. Updates send no user, so the response keeps its own.
+ */
+const findKnownResponseId = (
+  snapshot: SerializedSurveyState,
+  live: SurveyState,
+  savedProgress?: SerializedSurveyState
+): string | null => {
+  if (isSameSingleUseLink(snapshot, live) && live.responseId) return live.responseId;
+  const isSavedResponse =
+    savedProgress &&
+    (snapshot.singleUseId ?? snapshot.displayId) &&
+    getIsolatedChainKey(savedProgress) === getIsolatedChainKey(snapshot);
+  return isSavedResponse ? savedProgress.responseId : null;
+};
+
 /** IndexedDB holds answers for the whole survey, while the live queue belongs to one display. */
 export function prepareReplay(
   entries: PendingResponseEntry[],
   live: SurveyState,
-  pendingIds: Iterable<number>
+  pendingIds: Iterable<number>,
+  savedProgress?: SerializedSurveyState
 ): ReplayEntry[] {
   const liveIds = new Set(pendingIds);
   // Pages of several responses can be interleaved: the live one, older ones, other respondents'.
@@ -177,10 +199,7 @@ export function prepareReplay(
         userId: snapshot.userId,
         contactId: snapshot.contactId,
         singleUseId: snapshot.singleUseId,
-        // The server already told this display which response the link has, so a page queued for another
-        // user of the link updates it. Updates send no user, so the response keeps its own.
-        responseId:
-          live.singleUseId && snapshot.singleUseId === live.singleUseId ? live.responseId : undefined,
+        responseId: findKnownResponseId(snapshot, live, savedProgress),
         pinAuthToken: live.pinAuthToken,
       });
       state.updateDisplayId(snapshot.displayId);

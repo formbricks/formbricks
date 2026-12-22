@@ -10,6 +10,7 @@ import {
   clearSurveyProgress,
   countPendingResponsesStrict,
   getPendingResponsesStrict,
+  getSurveyProgress,
   removePendingResponseStrict,
 } from "./offline-storage";
 import { getResponseCreatePayload, serializeSurveyState } from "./response-payload";
@@ -25,6 +26,7 @@ import {
   type ReplayEntry,
   delay,
   getProcessedDbIdsPendingRemoval,
+  isSameSingleUseLink,
   pendingDbIdsByDisplay,
   prepareReplay,
   queueByDisplay,
@@ -346,7 +348,13 @@ export class ResponseQueue {
       });
       const processedDbIds = new Set<number>();
 
-      const replay = prepareReplay(entriesToSync, this.surveyState, this.pendingDbIds.values());
+      const savedProgress = await getSurveyProgress(this.config.surveyId);
+      const replay = prepareReplay(
+        entriesToSync,
+        this.surveyState,
+        this.pendingDbIds.values(),
+        savedProgress?.surveyStateSnapshot
+      );
       for (const page of replay) {
         const { outcome, accepted } = await this.syncPersistedEntry(page, processedDbIds);
         finishedLiveResponse ||=
@@ -390,6 +398,10 @@ export class ResponseQueue {
     processedDbIds: Set<number>
   ): Promise<{ outcome: "synced" | "skipped" | "stop"; accepted: boolean }> {
     const result = await sendPersistedEntry(this, entry, state);
+    // The open survey then continues this response instead of creating a second one for its link.
+    if (result.ok && isSameSingleUseLink(state, this.surveyState)) {
+      this.surveyState.responseId ??= state.responseId;
+    }
 
     const isTerminal = !result.ok && Boolean(result.error) && isTerminalClientError(result.error);
     if (!result.ok && (entry.id === undefined || !isTerminal)) return { outcome: "stop", accepted: false };

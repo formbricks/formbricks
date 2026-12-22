@@ -324,7 +324,8 @@ test("a single-use link reopened for another user sends queued pages as the user
   expect(update).toHaveBeenCalledExactlyOnceWith(
     expect.objectContaining({ responseId: "first-response", data: { page: 2 } })
   );
-  expect(live.responseId).toBeNull();
+  // The link has one response, so a second create from the open survey would be rejected.
+  expect(live.responseId).toBe("first-response");
   expect(onResponseSendingFinished).not.toHaveBeenCalled();
 });
 
@@ -382,4 +383,40 @@ test("a queued page updates the response its single-use link already has, whoeve
     expect.objectContaining({ responseId: "existing-response", data: { page: 2 } })
   );
   expect(onResponseSendingFinished).not.toHaveBeenCalled();
+});
+
+test("a queued page of another link uses the response id saved with that link's progress", async () => {
+  const surveyId = "saved-response-id";
+  // The first page was created and its id saved with the progress, but not yet on the queued page.
+  const first = new SurveyState(surveyId, { singleUseId: "first" });
+  await addPendingResponse({
+    surveyId,
+    responseUpdate: { data: { page: 2 }, finished: true },
+    surveyStateSnapshot: serializeSurveyState(first),
+    createdAt: 1,
+  });
+  first.updateResponseId("first-response");
+  await saveSurveyProgress({
+    surveyId,
+    blockId: "block",
+    responseData: {},
+    ttc: {},
+    currentVariables: {},
+    history: [],
+    selectedLanguage: "default",
+    surveyStateSnapshot: serializeSurveyState(first),
+    updatedAt: Date.now(),
+  });
+  const create = vi.spyOn(ApiClient.prototype, "createResponse");
+  const update = vi.spyOn(ApiClient.prototype, "updateResponse").mockResolvedValue(ok({ quotaFull: false }));
+  const live = new SurveyState(surveyId, { singleUseId: "second" });
+  const config = { appUrl: "http://localhost", workspaceId: "ws1", retryAttempts: 1, persistOffline: true };
+
+  await new ResponseQueue({ ...config, surveyId }, live).syncPersistedResponses();
+
+  expect(create).not.toHaveBeenCalled();
+  expect(update).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ responseId: "first-response", data: { page: 2 } })
+  );
+  expect(live.responseId).toBeNull();
 });
