@@ -12,6 +12,7 @@ import {
   oauthQuery,
   ownRow,
   refreshCtx,
+  resetOauthGrantRevocationMocks,
   storedRow,
   thisSecond,
 } from "./__mocks__/oauth-grant-revocation-setup";
@@ -210,11 +211,7 @@ describe("revokeOAuthConsentBeforeHandler audit", () => {
 });
 
 describe("revokeTokensBeyondConsentAfterHandler", () => {
-  beforeEach(() => {
-    mocks.getSessionFromCtx.mockResolvedValue({ user: { id: "user-1" } });
-    mocks.getOAuthProviderState.mockResolvedValue({ query: oauthQuery });
-    mocks.consents = [ownRow("consent-1", NARROW, new Date("2026-10-08T10:00:00Z"))];
-  });
+  beforeEach(resetOauthGrantRevocationMocks);
 
   test.each([
     ["another path", ctx("/oauth2/token", { accept: true, oauth_query: oauthQuery })],

@@ -1,12 +1,14 @@
 import {
-  RESOURCE_VISIBILITY,
   authResult,
   authentication,
+  blockA,
+  blockB,
   instance,
   requestId,
+  resetOperationsMocks,
   serializedUpdatedSurvey,
+  serializedWithBlocks,
   survey,
-  updatedSurvey,
 } from "./__mocks__/operations-setup";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { TooManyRequestsError } from "@formbricks/types/errors";
@@ -25,23 +27,7 @@ import { V3SurveyTargetingChangedError, V3SurveyTargetingRateLimitedError } from
 import { editV3SurveyBlocksResponse } from "./operations";
 
 describe("editV3SurveyBlocksResponse", () => {
-  const blockA = { id: "blk_a", name: "A", elements: [] };
-  const blockB = { id: "blk_b", name: "B", elements: [] };
-  const serializedWithBlocks = { id: "survey_1", name: "Customer Survey", blocks: [blockA, blockB] };
-
-  beforeEach(() => {
-    vi.resetAllMocks();
-    vi.mocked(getAuthorizedV3Survey, { partial: true, deep: true }).mockResolvedValue({
-      survey,
-      authResult,
-      response: null,
-      visibility: RESOURCE_VISIBILITY,
-    });
-    vi.mocked(patchV3Survey, { partial: true, deep: true }).mockResolvedValue(updatedSurvey);
-    vi.mocked(serializeV3SurveyResource, { partial: true, deep: true }).mockImplementation((input) =>
-      input.name === "Updated Survey" ? serializedUpdatedSurvey : serializedWithBlocks
-    );
-  });
+  beforeEach(resetOperationsMocks);
 
   const call = (body: unknown, auditLog?: TV3AuditLog): Promise<Response> =>
     editV3SurveyBlocksResponse({

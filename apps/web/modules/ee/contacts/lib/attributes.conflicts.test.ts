@@ -1,8 +1,8 @@
 import {
   attributeKeys,
   contactId,
-  directoryId,
   keyRow,
+  resetAttributesMocks,
   runTransactionCallbacks,
   userId,
   workspaceId,
@@ -18,19 +18,10 @@ import {
   hasEmailAttribute,
   hasUserIdAttribute,
 } from "@/modules/ee/contacts/lib/contact-attributes";
-import { requireWorkspaceContactDirectory } from "@/modules/ee/contacts/lib/contact-directory";
 import { ContactIdentityTooLongError, updateAttributes } from "./attributes";
 
 describe("updateAttributes", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.mocked(requireWorkspaceContactDirectory).mockResolvedValue({ id: directoryId, matchingKey: "email" });
-    // Set default mock return values - these will be overridden in individual tests
-    vi.mocked(getContactAttributes).mockResolvedValue({});
-    vi.mocked(hasUserIdAttribute).mockResolvedValue(false);
-    vi.mocked(prisma.contactAttribute.deleteMany).mockResolvedValue({ count: 0 });
-    vi.mocked(prisma.$transaction).mockResolvedValue(undefined);
-  });
+  beforeEach(resetAttributesMocks);
 
   test("preserves existing values when both email and userId would be cleared", async () => {
     const attributeKeysWithBoth: TContactAttributeKey[] = [

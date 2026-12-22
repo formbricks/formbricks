@@ -1,3 +1,4 @@
+import "./__mocks__/utils-setup";
 import "@testing-library/jest-dom/vitest";
 import { TFunction } from "i18next";
 import { beforeEach, describe, expect, test, vi } from "vitest";
@@ -17,14 +18,6 @@ import {
   getWelcomeCardText,
   isValueIncomplete,
 } from "./utils";
-
-vi.mock("@/lib/i18n/utils", async () => {
-  const actual = await vi.importActual("@/lib/i18n/utils");
-  return {
-    ...actual,
-    isLabelValidForAllLanguages: vi.fn(),
-  };
-});
 
 describe("utils", () => {
   describe("getIndex", () => {

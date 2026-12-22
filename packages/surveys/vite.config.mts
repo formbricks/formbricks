@@ -241,7 +241,7 @@ const config = async ({ command, mode }) => {
         reporter: ["text", "html", "lcov"],
         reportsDirectory: "./coverage",
         include: ["src/lib/**/*.ts"],
-        exclude: ["**/*.tsx"],
+        exclude: ["**/*.tsx", "**/__mocks__/**"],
       },
     },
     build: {

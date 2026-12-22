@@ -1,16 +1,11 @@
-import { mockCache, mockLogger } from "./__mocks__/utils-setup";
+import { mockCache, mockLogger, resetUtilsMocks } from "./__mocks__/utils-setup";
 import { type Mock, afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { createAuditIdentifier, hashPassword, shouldLogAuthFailure, verifyPassword } from "./utils";
 
 const PASSWORD_HASH_TEST_TIMEOUT_MS = 45_000;
 
 describe("Auth Utils", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockCache.runRedisOperation.mockImplementation(async (operation: (client: unknown) => unknown) =>
-      operation(await mockCache.getRedisClient())
-    );
-  });
+  beforeEach(resetUtilsMocks);
 
   afterEach(() => {
     vi.clearAllTimers();

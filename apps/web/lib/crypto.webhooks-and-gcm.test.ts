@@ -1,3 +1,4 @@
+import "./__mocks__/crypto-setup";
 import * as crypto from "node:crypto";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { logger } from "@formbricks/logger";
@@ -11,13 +12,6 @@ import {
 
 // Unmock crypto for these tests since we want to test the actual crypto functions
 vi.unmock("crypto");
-
-// Mock the logger
-vi.mock("@formbricks/logger", () => ({
-  logger: {
-    warn: vi.fn(),
-  },
-}));
 
 describe("Crypto Utils", () => {
   describe("Webhook Signature Functions", () => {

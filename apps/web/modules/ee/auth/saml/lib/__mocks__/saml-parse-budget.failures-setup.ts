@@ -100,3 +100,9 @@ export const spendingTheAllowance = (budget: Awaited<ReturnType<typeof load>>) =
   expect(whole / 2).toBeLessThanOrEqual(SAML_PARSE_TIME_BUDGET_MS);
   return [whole / 2, whole / 2];
 };
+
+export const setUpSamlParseBudgetTest = () => {
+  vi.useFakeTimers();
+  state.workers = [];
+  state.throwOnCreate = false;
+};

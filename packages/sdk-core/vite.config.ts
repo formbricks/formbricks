@@ -109,6 +109,7 @@ export default defineConfig(({ mode }) => {
         exclude: [
           "src/tests/**",
           "src/**/tests/**",
+          "**/__mocks__/**",
           "**/*.test.*",
           "src/types/**",
           "src/mobile.ts",

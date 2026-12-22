@@ -39,12 +39,6 @@ export const buildHostPage = (appUrl: string, scriptPath: string): string => `<!
       window.__hostEscapeDefaultPrevented = null;
       window.__hostChordDefaultPrevented = null;
 
-      // Stand in for a native SDK. Only the mobile SDKs pass \`onCardRectChange\` — a web host has
-      // no use for it, since CSS pointer-events already keeps a no-overlay survey from swallowing
-      // clicks. So there is no way to observe the contract through the normal widget path, and it
-      // is wrapped here instead. Worth the artificiality: this exact contract silently stopped
-      // firing for the Flutter SDK once (it scraped the DOM for the card, and an a11y fix moved the
-      // attribute it matched on), and nothing failed anywhere until a user reported a dead survey.
       window.__cardRects = [];
       // Stand in for a native SDK. Only the mobile SDKs pass \`onCardRectChange\` — a web host has no
       // use for it, since CSS pointer-events already keeps a no-overlay survey from swallowing

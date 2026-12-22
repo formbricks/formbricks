@@ -4,6 +4,7 @@ import {
   mockSegmentId,
   mockSurveyId,
   mockWorkspaceId,
+  resetContactsMocks,
 } from "./__mocks__/contacts-setup";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
@@ -291,13 +292,7 @@ describe("Contacts Lib", () => {
   });
 
   describe("generatePersonalLinks", () => {
-    beforeEach(() => {
-      // Default: survey lives in the same workspace as the segment so the
-      // cross-tenant guard passes. Individual tests override as needed.
-      vi.mocked(getSurvey).mockResolvedValue({ workspaceId: mockWorkspaceId } as Awaited<
-        ReturnType<typeof getSurvey>
-      >);
-    });
+    beforeEach(resetContactsMocks);
 
     test("generates survey links for contacts in segment", async () => {
       const mockPrismaContactData = [

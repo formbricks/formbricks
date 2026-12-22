@@ -1,10 +1,19 @@
-import { criteriaFor, model, survey } from "./__mocks__/response-table-filters-fixtures";
+import { criteriaFor, model, survey, t } from "./__mocks__/response-table-filters-fixtures";
 import { describe, expect, test } from "vitest";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
+import {
+  SURVEY_FLOW_FIXTURE_IDS,
+  surveyFlowFixture,
+} from "@formbricks/types/surveys/test-fixtures/survey-flow-fixture";
+import type { TSurvey } from "@formbricks/types/surveys/types";
 import { OptionsType } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/components/response-filter-options";
-import { getFormattedFilters } from "@/app/lib/surveys/surveys";
+import { generateElementAndFilterOptions, getFormattedFilters } from "@/app/lib/surveys/surveys";
 import type { TTableFilter } from "@/modules/ui/components/table-toolbar/lib/types";
-import { filterValueToTableFilter, toResponseFilterState } from "./response-table-filters";
+import {
+  buildResponseFilterModel,
+  filterValueToTableFilter,
+  toResponseFilterState,
+} from "./response-table-filters";
 
 const property = (id: string) => model.properties.find((item) => item.id === id);
 const ticked = (values: string[]): TTableFilter[] => [{ property: "status", operator: "in", values }];
@@ -211,5 +220,90 @@ describe("filterValueToTableFilter", () => {
         survey
       )
     ).toBeNull();
+  });
+});
+
+describe("shown / not shown (ENG-6951)", () => {
+  const { heavyUsers } = SURVEY_FLOW_FIXTURE_IDS.blocks;
+  // The fixture hides no matrix column: this copy hides `col_good`, so every target kind is offered.
+  const flowSurvey: TSurvey = {
+    ...surveyFlowFixture,
+    blocks: surveyFlowFixture.blocks.map((block) => ({
+      ...block,
+      elements: block.elements.map((element) =>
+        element.id === "brand_grid" && "columns" in element
+          ? {
+              ...element,
+              columns: element.columns.map((column) =>
+                column.id === "col_good" ? { ...column, hidden: true } : column
+              ),
+            }
+          : element
+      ),
+    })),
+  };
+  const flowOptions = generateElementAndFilterOptions({
+    survey: flowSurvey,
+    environmentTags: [],
+    attributes: {},
+    reservedValues: {},
+    hiddenFields: {},
+    variableValues: {},
+    quotas: [],
+    t,
+  });
+  const flowModel = buildResponseFilterModel({
+    survey: flowSurvey,
+    elementOptions: flowOptions.elementOptions,
+    elementFilterOptions: flowOptions.elementFilterOptions,
+    tagNames: [],
+    t,
+  });
+  const flowCriteria = (filters: TTableFilter[]) => {
+    const { selectedFilter, dateRange } = toResponseFilterState(filters, flowModel.fields, "UTC");
+    return getFormattedFilters(flowSurvey, selectedFilter, dateRange);
+  };
+
+  test("offers `is` Shown / Not shown, with help, grouped right under the questions", () => {
+    expect(flowModel.properties.find((item) => item.id === "shown.option.fav.apple")).toMatchObject({
+      ruleOperators: ["equals"],
+      valueType: "enum",
+      options: [
+        { value: "shown", label: "common.shown" },
+        { value: "notShown", label: "workspace.surveys.filter.not_shown" },
+      ],
+      description: "workspace.surveys.filter.shown_help",
+    });
+    const groups = [...new Set(flowModel.properties.map((item) => item.group).filter(Boolean))];
+    expect(groups.indexOf("workspace.surveys.filter.shown_group")).toBe(
+      groups.indexOf("common.elements") + 1
+    );
+  });
+
+  test("each target kind reaches the `shown` criteria group with its operator", () => {
+    expect(
+      flowCriteria([
+        { property: `shown.block.${heavyUsers}`, operator: "equals", values: ["shown"] },
+        { property: "shown.question.apple_reason", operator: "equals", values: ["notShown"] },
+        { property: "shown.option.fav.apple", operator: "equals", values: ["notShown"] },
+        { property: "shown.row.brand_grid.row_disney", operator: "equals", values: ["shown"] },
+        { property: "shown.column.brand_grid.col_good", operator: "equals", values: ["notShown"] },
+      ]).shown
+    ).toEqual([
+      { target: "block", blockId: heavyUsers, op: "shown" },
+      { target: "element", elementId: "apple_reason", op: "notShown" },
+      { target: "option", elementId: "fav", itemId: "apple", op: "notShown" },
+      { target: "row", elementId: "brand_grid", itemId: "row_disney", op: "shown" },
+      { target: "column", elementId: "brand_grid", itemId: "col_good", op: "notShown" },
+    ]);
+  });
+
+  test("any other operator or value is left out rather than sent", () => {
+    expect(
+      flowCriteria([
+        { property: "shown.option.fav.apple", operator: "notEquals", values: ["shown"] },
+        { property: "shown.question.apple_reason", operator: "equals", values: ["maybe"] },
+      ])
+    ).toEqual({});
   });
 });

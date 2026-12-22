@@ -62,4 +62,10 @@ vi.mock("@formbricks/logger", () => ({
   },
 }));
 
+export const resetProxyMocks = () => {
+  vi.clearAllMocks();
+  mockIsPublicDomainConfigured.mockReturnValue(false);
+  mockIsRequestFromPublicDomain.mockReturnValue(false);
+};
+
 export { mockGetProxySession, mockIsPublicDomainConfigured, mockIsRequestFromPublicDomain };

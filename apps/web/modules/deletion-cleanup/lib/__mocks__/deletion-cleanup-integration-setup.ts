@@ -1,4 +1,8 @@
 import { vi } from "vitest";
+import { prisma } from "@formbricks/database";
+import { resetDb } from "@/integration/reset-db";
+import { deleteFeedbackRecord, listFeedbackRecords } from "@/modules/hub/service";
+import { deleteFile, deleteSurveyUploadFolder } from "@/modules/storage/service";
 
 // Run budgets a test can shrink; read through getters, so the drain sees the current value.
 const budgets = vi.hoisted(() => ({ hubCalls: 0, runMs: 0 }));
@@ -46,5 +50,31 @@ vi.mock("@/modules/ee/audit-logs/lib/handler", () => ({
 const DAY = 24 * 60 * 60 * 1000;
 export const NOW = new Date();
 export const daysAgo = (days: number) => new Date(NOW.getTime() - days * DAY);
+
+export let organizationId: string;
+
+export let workspaceId: string;
+
+export let directoryIds: string[];
+
+export const resetDeletionCleanupMocks = async () => {
+  vi.clearAllMocks();
+  budgets.hubCalls = 0;
+  budgets.runMs = 0;
+  await resetDb();
+  organizationId = (await prisma.organization.create({ data: { name: "Acme" } })).id;
+  workspaceId = (await prisma.workspace.create({ data: { name: "Europe", organizationId } })).id;
+  directoryIds = [
+    (await prisma.feedbackDirectory.create({ data: { name: "Main", organizationId } })).id,
+    (await prisma.feedbackDirectory.create({ data: { name: "Old", organizationId, isArchived: true } })).id,
+  ];
+  const otherOrganizationId = (await prisma.organization.create({ data: { name: "Other" } })).id;
+  await prisma.feedbackDirectory.create({ data: { name: "Theirs", organizationId: otherOrganizationId } });
+
+  vi.mocked(deleteSurveyUploadFolder).mockResolvedValue(true);
+  vi.mocked(deleteFile).mockResolvedValue({ ok: true, data: undefined } as never);
+  vi.mocked(deleteFeedbackRecord).mockResolvedValue({ data: { deleted: true }, error: null });
+  vi.mocked(listFeedbackRecords).mockResolvedValue({ data: { data: [] }, error: null } as never);
+};
 
 export { budgets };

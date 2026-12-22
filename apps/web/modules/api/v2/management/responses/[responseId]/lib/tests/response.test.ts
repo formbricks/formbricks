@@ -1,4 +1,4 @@
-import "./__mocks__/response-setup";
+import { resetResponseMocks } from "./__mocks__/response-setup";
 import { response, responseId, survey } from "./__mocks__/response.mock";
 import { assert, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
@@ -12,11 +12,7 @@ import { deleteDisplay } from "../display";
 import { deleteResponse, getResponse, getResponseForPipeline } from "../response";
 
 describe("Response Lib", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.mocked(prisma.$transaction).mockImplementation(async (callback) => callback(prisma));
-    vi.mocked(requestEmailAuditErasureRequired).mockResolvedValue(undefined);
-  });
+  beforeEach(resetResponseMocks);
 
   describe("getResponse", () => {
     test("return the response when found", async () => {

@@ -3,6 +3,7 @@ import {
   mockSurveys,
   mockWorkspace,
   mockWorkspaceStateData,
+  resetEnvironmentStateMocks,
   workspaceId,
 } from "./__mocks__/environmentState-setup";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -15,16 +16,7 @@ import { WorkspaceStateData, getWorkspaceStateData } from "./data";
 import { getWorkspaceState } from "./environmentState";
 
 describe("getWorkspaceState", () => {
-  beforeEach(() => {
-    vi.resetAllMocks();
-
-    vi.mocked(cache.get).mockResolvedValue({ ok: true, data: null });
-    vi.mocked(cache.set).mockResolvedValue({ ok: true, data: undefined });
-
-    // Default mocks for successful retrieval
-    vi.mocked(getWorkspaceStateData).mockResolvedValue(mockWorkspaceStateData);
-    vi.mocked(prisma.workspace.updateMany).mockResolvedValue({ count: 1 });
-  });
+  beforeEach(resetEnvironmentStateMocks);
 
   afterEach(() => {
     vi.resetAllMocks();

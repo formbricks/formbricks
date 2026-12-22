@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 import { prisma } from "@formbricks/database";
-import { TSegmentCreateInput } from "@formbricks/types/segment";
+import { TEvaluateSegmentUserData, TSegmentCreateInput } from "@formbricks/types/segment";
 import { type TSegmentWithDirectory } from "../segments";
 
 // Mock dependencies
@@ -105,3 +105,11 @@ export const mockSegmentCreateInput = {
   isPrivate: false,
   filters: [],
 } as unknown as TSegmentCreateInput;
+
+export const userId = "user-123";
+
+export const userData = {
+  userId,
+  attributes: { email: "test@example.com", plan: "premium", age: 30 },
+  deviceType: "desktop" as const,
+} as unknown as TEvaluateSegmentUserData;

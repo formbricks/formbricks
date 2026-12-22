@@ -1,15 +1,11 @@
 import {
   GOOGLE_REQUEST_TIMEOUT_MS,
   authorizedIntegration,
-  cacheMock,
   createFakeSheet,
-  emptyHeaderRow,
   getSpreadsheetNameById,
   googleClientOptions,
-  lockExpiresAt,
-  lockStore,
   refreshAccessTokenMock,
-  renewalsFail,
+  resetServiceMocks,
   respondAsync,
   sheetsMock,
   spreadsheetsGetMock,
@@ -124,18 +120,7 @@ describe("getSpreadsheetNameById", () => {
 // escaped `writeData`'s own `try/catch` and surfaced as an unhandled rejection while `writeData` itself
 // resolved — the pipeline recorded a success and the customer's sheet quietly stopped filling up.
 describe("writeData", () => {
-  beforeEach(() => {
-    lockStore.clear();
-    lockExpiresAt.clear();
-    renewalsFail.current = false;
-    cacheMock.tryLock.mockClear();
-    cacheMock.runRedisOperation.mockClear();
-    sheetsMock.get.mockReset();
-    sheetsMock.update.mockReset();
-    sheetsMock.append.mockReset();
-    sheetsMock.get.mockImplementation(emptyHeaderRow);
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true }));
-  });
+  beforeEach(resetServiceMocks);
 
   afterEach(() => {
     vi.unstubAllGlobals();

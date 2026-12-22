@@ -2,18 +2,16 @@ import {
   MEMBER_TARGETING_ACTOR,
   OWNER_TARGETING_ACTOR,
   WORKSPACE_CREATION_FACTS,
-  mockActionClasses,
   mockCreateSurveyInput,
   mockDirectoryId,
   mockWorkspaceId,
+  resetServiceMocks,
 } from "./__mocks__/service-setup";
 import { prisma } from "@/lib/__mocks__/database";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { TActionClass } from "@formbricks/types/action-classes";
 import { InvalidInputError, ResourceNotFoundError } from "@formbricks/types/errors";
 import { TBaseFilters } from "@formbricks/types/segment";
 import { TSurveyFollowUp } from "@formbricks/types/surveys/follow-up";
-import { getActionClasses } from "@/lib/actionClass/service";
 import { getOrganizationByWorkspaceId } from "@/lib/organization/service";
 import {
   CONTACT_DIRECTORY_MISSING_MESSAGE,
@@ -24,17 +22,7 @@ import { mockOrganizationOutput, mockSurveyOutput } from "./__mock__/survey.mock
 import { createSurvey } from "./service";
 
 describe("Tests for createSurvey", () => {
-  beforeEach(() => {
-    vi.mocked(getActionClasses).mockResolvedValue(mockActionClasses as TActionClass[]);
-    // `createSurvey` re-reads the survey after reconciling its Embedded Data rows (ENG-2412), so the
-    // mock has to answer that read too. Echoing whatever the test made `survey.create` resolve to
-    // keeps each test's own fixture the single source of truth for the created shape.
-    prisma.survey.findUniqueOrThrow.mockImplementation((async () => {
-      const created: unknown = prisma.survey.create.mock.results.at(-1)?.value;
-      const value: unknown = created instanceof Promise ? await created : created;
-      return value;
-    }) as never);
-  });
+  beforeEach(resetServiceMocks);
 
   describe("Happy Path", () => {
     test("creates a private segment for app surveys", async () => {

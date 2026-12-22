@@ -26,3 +26,12 @@ vi.mock("@formbricks/database", () => ({
     $queryRaw: vi.fn(),
   },
 }));
+
+export const mockDirectory = { id: "directory_123", matchingKey: "email" as const };
+
+export const resetContactMocks = () => {
+  vi.clearAllMocks();
+  vi.mocked(prisma.workspace.findUnique, { partial: true }).mockResolvedValue({
+    contactDirectory: mockDirectory,
+  } as never);
+};

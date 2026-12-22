@@ -286,6 +286,34 @@ export const webhookRow = { id: "webhook_123" };
 export const expectedWebhookMessageId = (jobId: string, webhookId: string, event: string): string =>
   createHash("sha256").update(`${jobId}:${webhookId}:${event}`).digest("hex");
 
+export const resetProcessResponsePipelineJobMocks = () => {
+  vi.clearAllMocks();
+  online.enabled = true;
+  posthog.key = undefined;
+  mockFilterAuthorizedUserIds.mockImplementation((ids: string[]) => Promise.resolve(new Set(ids)));
+  mockPrismaOrganizationFindFirst.mockResolvedValue(organization);
+  emailLogo.get.mockResolvedValue(teamEmailLogo);
+  mockPrismaSurveyFindUnique.mockResolvedValue(survey);
+  mockGetIntegrations.mockResolvedValue([]);
+  mockPrismaWebhookFindMany.mockResolvedValue([]);
+  mockPrismaUserFindMany.mockResolvedValue([]);
+  mockIsSurveyVisibilityReady.mockResolvedValue(false);
+  mockGetResponseCountBySurveyId.mockResolvedValue(7);
+  mockGetFinishedResponseCountBySurveyId.mockResolvedValue(1);
+  mockHandleIntegrations.mockResolvedValue(undefined);
+  mockEnqueueWebhookDeliveryJob.mockResolvedValue({ id: "whd-job_123-webhook_123" });
+  mockQueueAuditEventWithoutRequest.mockResolvedValue(undefined);
+  mockRecordResponseCreatedMeterEvent.mockResolvedValue(undefined);
+  mockSendResponseFinishedEmail.mockResolvedValue(undefined);
+  mockSendFollowUpsForResponse.mockResolvedValue({ ok: true, data: [] });
+  mockEnqueueResponseCompletedWorkflowRuns.mockResolvedValue(undefined);
+  mockSendTelemetryEvents.mockResolvedValue(undefined);
+  mockPrismaSurveyUpdate.mockResolvedValue(undefined);
+  mockPrismaResponseFindUnique.mockResolvedValue({ outcome: null });
+  mockPrismaResponseFindFirst.mockResolvedValue({ id: "response_123" });
+  mockHandleFeedbackSourcePipeline.mockResolvedValue(undefined);
+};
+
 export {
   emailLogo,
   mockCaptureSurveyResponsePostHogEvent,

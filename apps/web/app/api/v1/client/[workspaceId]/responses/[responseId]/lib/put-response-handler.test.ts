@@ -3,13 +3,13 @@ import {
   getBaseExistingResponse,
   getBaseResponseUpdateInput,
   getBaseSurvey,
-  getBaseUpdatedResponse,
   mocks,
+  resetPutResponseHandlerMocks,
   responseId,
   surveyId,
   workspaceId,
 } from "./__mocks__/put-response-handler-setup";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test } from "vitest";
 import {
   DatabaseError,
   InvalidInputError,
@@ -21,21 +21,7 @@ import { responses } from "@/app/lib/api/response";
 import { putResponseHandler } from "./put-response-handler";
 
 describe("putResponseHandler", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-
-    mocks.getValidatedResponseUpdateInput.mockResolvedValue({
-      responseUpdateInput: getBaseResponseUpdateInput(),
-    });
-    mocks.getResponse.mockResolvedValue(getBaseExistingResponse());
-    mocks.getSurvey.mockResolvedValue(getBaseSurvey());
-    mocks.resolveClientApiIds.mockResolvedValue({ workspaceId });
-    mocks.updateResponseWithQuotaEvaluation.mockResolvedValue(getBaseUpdatedResponse());
-    mocks.validateClientFileUploads.mockReturnValue(true);
-    mocks.validateOtherOptionLengthForMultipleChoice.mockReturnValue(null);
-    mocks.validateResponseData.mockReturnValue(null);
-    mocks.verifyLinkSurveyPinToken.mockReturnValue(true);
-  });
+  beforeEach(resetPutResponseHandlerMocks);
 
   test("passes the stored response's survey for quota evaluation, never one from the request (ENG-3285)", async () => {
     mocks.getValidatedResponseUpdateInput.mockResolvedValue({

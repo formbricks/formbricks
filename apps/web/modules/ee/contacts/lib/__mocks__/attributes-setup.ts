@@ -1,6 +1,8 @@
 import { vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { TContactAttributeKey } from "@formbricks/types/contact-attribute-key";
+import { getContactAttributes, hasUserIdAttribute } from "@/modules/ee/contacts/lib/contact-attributes";
+import { requireWorkspaceContactDirectory } from "@/modules/ee/contacts/lib/contact-directory";
 
 vi.mock("@/lib/constants", () => ({
   MAX_ATTRIBUTE_CLASSES_PER_ENVIRONMENT: 2,
@@ -94,3 +96,13 @@ export const runTransactionCallbacks = () =>
     .mockImplementation(async (arg: unknown) =>
       typeof arg === "function" ? (arg as (tx: typeof prisma) => unknown)(prisma) : undefined
     );
+
+export const resetAttributesMocks = () => {
+  vi.clearAllMocks();
+  vi.mocked(requireWorkspaceContactDirectory).mockResolvedValue({ id: directoryId, matchingKey: "email" });
+  // Set default mock return values - these will be overridden in individual tests
+  vi.mocked(getContactAttributes).mockResolvedValue({});
+  vi.mocked(hasUserIdAttribute).mockResolvedValue(false);
+  vi.mocked(prisma.contactAttribute.deleteMany).mockResolvedValue({ count: 0 });
+  vi.mocked(prisma.$transaction).mockResolvedValue(undefined);
+};

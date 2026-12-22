@@ -1,4 +1,5 @@
 import "@/lib/__mocks__/database";
+import { prisma } from "@/lib/__mocks__/database";
 import { vi } from "vitest";
 import { type TOutcomeCleanupRow, reconcileResponseOutcomes } from "../hub-outcome";
 
@@ -151,3 +152,44 @@ export const createdRecords = () =>
 export const run = async (...rows: TOutcomeCleanupRow[]) => reconcileResponseOutcomes(rows, budget());
 export const resultOf = (results: Awaited<ReturnType<typeof run>>, row: TOutcomeCleanupRow) =>
   results.get(row.id);
+
+export let responses: Map<string, TRow>;
+
+export const addResponse = (id: string, overrides: Partial<TRow> = {}): TRow => {
+  const row: TRow = {
+    id,
+    outcome: null,
+    finished: true,
+    surveyId: SURVEY,
+    data: { "el-text": `answer of ${id}`, "el-nps": 9 },
+    ...overrides,
+  };
+  responses.set(id, row);
+  return row;
+};
+
+/** The next listings the Hub answers with, one page per call; an empty page once they run out. */
+export let listPages: unknown[];
+
+export const resetHubOutcomeMocks = () => {
+  vi.clearAllMocks();
+  responses = new Map();
+  listPages = [];
+
+  vi.mocked(listFeedbackRecords).mockImplementation(() =>
+    Promise.resolve(hubOk({ data: listPages.shift() ?? [] }))
+  );
+  vi.mocked(deleteFeedbackRecord).mockResolvedValue(hubOk({ deleted: true }));
+  vi.mocked(updateFeedbackRecord).mockResolvedValue(hubOk({ id: "existing" }));
+  vi.mocked(createFeedbackRecordsBatch).mockImplementation((inputs: unknown[]) =>
+    Promise.resolve({
+      results: inputs.map(() => hubOk({ id: "created" })),
+    })
+  );
+  vi.mocked(getSurvey).mockResolvedValue(survey() as never);
+  vi.mocked(getFeedbackSourcesBySurveyId).mockResolvedValue([source()] as never);
+  vi.mocked(prisma.response.findMany).mockImplementation(((args: { where: { id: { in: string[] } } }) =>
+    Promise.resolve(
+      args.where.id.in.flatMap((id) => (responses.has(id) ? [dbRow(responses.get(id) as TRow)] : []))
+    )) as never);
+};

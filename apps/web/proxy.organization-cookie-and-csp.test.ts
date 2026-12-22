@@ -1,20 +1,12 @@
-import {
-  mockGetProxySession,
-  mockIsPublicDomainConfigured,
-  mockIsRequestFromPublicDomain,
-} from "./__mocks__/proxy-setup";
+import { mockGetProxySession, resetProxyMocks } from "./__mocks__/proxy-setup";
 import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
 import { NextRequest } from "next/server";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test } from "vitest";
 import { FORMBRICKS_CLIENT_IP_HEADER } from "@/lib/utils/client-ip";
 import { INGEST_REQUEST_BODY_LIMIT_BYTES, config, proxy } from "./proxy";
 
 describe("proxy", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockIsPublicDomainConfigured.mockReturnValue(false);
-    mockIsRequestFromPublicDomain.mockReturnValue(false);
-  });
+  beforeEach(resetProxyMocks);
 
   test("sets the active-organization cookie from an /organizations/[organizationId] path", async () => {
     mockGetProxySession.mockResolvedValue({

@@ -1,3 +1,4 @@
+import { block } from "./__mocks__/blocks-fixtures";
 import { describe, expect, test } from "vitest";
 import {
   type TV3PublicBlock,
@@ -6,12 +7,6 @@ import {
   reorderSurveyBlocks,
 } from "./blocks";
 import type { TV3SurveyBlockOp } from "./schemas";
-
-const block = (id: string, name = id): TV3PublicBlock => ({
-  id,
-  name,
-  elements: [{ id: `${id}-el`, type: "openText", headline: { "en-US": name }, required: false }],
-});
 
 const A = block("blk_a");
 const B = block("blk_b");

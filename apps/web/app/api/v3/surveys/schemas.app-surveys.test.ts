@@ -1,25 +1,7 @@
+import { validCreateBody } from "./__mocks__/schemas-fixtures";
 import { describe, expect, test } from "vitest";
 import { V3_INVALID_PARAMS_MAX } from "@/app/api/v3/lib/invalid-params";
 import { ZV3CreateSurveyBody, ZV3PatchSurveyBody, formatV3ZodInvalidParams } from "./schemas";
-
-const validCreateBody = {
-  workspaceId: "clxx1234567890123456789012",
-  name: "Product Feedback",
-  blocks: [
-    {
-      id: "clbk1234567890123456789012",
-      name: "Main Block",
-      elements: [
-        {
-          id: "satisfaction",
-          type: "openText",
-          headline: { "en-US": "What should we improve?" },
-          required: true,
-        },
-      ],
-    },
-  ],
-};
 
 describe("ZV3CreateSurveyBody", () => {
   test("rejects the internal default translation key in public v3 input", () => {

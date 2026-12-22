@@ -24,7 +24,7 @@ vi.mock("@/app/api/v3/surveys/lib/operations", () => ({
   setV3SurveyBlockOrderResponse: vi.fn(),
   // Real behaviour, not a vi.fn: the handler mints insert ids through this before building the
   // `applied` list, so stubbing it out would hide whether the id reaches the caller. The real
-  // implementation is covered in app/api/v3/surveys/lib/operations.test.ts.
+  // implementation is covered in app/api/v3/surveys/lib/operations.edit-blocks.test.ts.
   withGeneratedInsertIds: (ops: { op: string; block?: Record<string, unknown> }[]) =>
     ops.map((op) =>
       op.op === "insert" && op.block?.id === undefined

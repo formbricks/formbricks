@@ -1,9 +1,21 @@
-import { PERIOD, WARN, ago } from "./__mocks__/responses-sweeper-integration-setup";
+import {
+  PERIOD,
+  WARN,
+  addResponses,
+  addUser,
+  ago,
+  canRead,
+  organizationId,
+  ownerId,
+  resetResponsesSweeperData,
+  setReadableBy,
+  surveyId,
+  sweep,
+  workspaceId,
+} from "./__mocks__/responses-sweeper-integration-setup";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
-import { resetDb } from "@/integration/reset-db";
 import { sendSurveyRetentionNoticeEmail } from "@/modules/email";
-import { deleteFile, deleteSurveyUploadFolder } from "@/modules/storage/service";
 import { updateRetentionPolicy } from "../lib/policies-service";
 import { getRetentionClockCutoffs } from "../lib/schedule";
 import { createResponsesSweeper, deleteDueResponses } from "./responses-sweeper";
@@ -12,34 +24,6 @@ import { createSurveysSweeper } from "./surveys-sweeper";
 import { runDataRetentionSweep } from "./sweep";
 
 describe("responses sweeper (real Postgres)", () => {
-  let organizationId: string;
-  let workspaceId: string;
-  let ownerId: string;
-  let surveyId: string;
-  let readable: Set<string> | null;
-
-  const canRead = async (actor: { id: string }, surveyIds: ReadonlyArray<string>) =>
-    new Set(surveyIds.filter(() => readable === null || readable.has(actor.id)));
-
-  const sweep = () =>
-    runDataRetentionSweep({
-      checkLicence: async () => true,
-      sweepers: { responses: createResponsesSweeper(canRead) },
-    });
-
-  const addUser = async (
-    email: string,
-    role: "owner" | "manager" | "member" | "billing",
-    isActive = true
-  ) => {
-    const user = await prisma.user.create({ data: { name: email, email, isActive, locale: "en-US" } });
-    await prisma.membership.create({ data: { userId: user.id, organizationId, role, accepted: true } });
-    return user.id;
-  };
-
-  const addResponses = (ages: number[], survey = surveyId) =>
-    prisma.response.createMany({ data: ages.map((age) => ({ surveyId: survey, createdAt: ago(age) })) });
-
   const notice = () =>
     prisma.retentionNotice.findUnique({ where: { surveyId_entity: { surveyId, entity: "responses" } } });
 
@@ -53,30 +37,7 @@ describe("responses sweeper (real Postgres)", () => {
   const runItems = () =>
     prisma.retentionRunItem.findMany({ orderBy: { run: { startedAt: "asc" } }, include: { run: true } });
 
-  beforeEach(async () => {
-    vi.clearAllMocks();
-    await resetDb();
-    readable = null;
-    vi.mocked(sendSurveyRetentionNoticeEmail).mockResolvedValue(true);
-    vi.mocked(deleteFile).mockResolvedValue({ ok: true, data: undefined } as never);
-    vi.mocked(deleteSurveyUploadFolder).mockResolvedValue(true);
-
-    organizationId = (await prisma.organization.create({ data: { name: "Acme" } })).id;
-    workspaceId = (await prisma.workspace.create({ data: { name: "Europe", organizationId } })).id;
-    await prisma.feedbackDirectory.create({ data: { name: "Main", organizationId } });
-    ownerId = await addUser("owner@example.com", "member");
-    surveyId = (await prisma.survey.create({ data: { name: "Site visit", workspaceId, ownerId } })).id;
-    await prisma.retentionPolicy.create({
-      data: {
-        organizationId,
-        entity: "responses",
-        enabled: true,
-        enabledAt: ago(1000),
-        warnDays: WARN,
-        periodDays: PERIOD,
-      },
-    });
-  });
+  beforeEach(resetResponsesSweeperData);
 
   test("first night: reminds the survey's owner once, and deletes nothing", async () => {
     await addResponses([400, 340, 10]);
@@ -350,7 +311,7 @@ describe("responses sweeper (real Postgres)", () => {
     test("falls back from an owner who can't read the survey to its creator", async () => {
       const creatorId = await addUser("creator@example.com", "member");
       await prisma.survey.update({ where: { id: surveyId }, data: { createdBy: creatorId } });
-      readable = new Set([creatorId]);
+      setReadableBy([creatorId]);
       await addResponses([400]);
 
       await sweep();
@@ -375,7 +336,7 @@ describe("responses sweeper (real Postgres)", () => {
     });
 
     test("skips a survey nobody eligible can be told about, claiming nothing", async () => {
-      readable = new Set();
+      setReadableBy([]);
       await addResponses([400]);
 
       await sweep();

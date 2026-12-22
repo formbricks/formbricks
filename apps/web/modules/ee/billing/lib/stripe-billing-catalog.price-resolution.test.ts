@@ -1,29 +1,15 @@
 import {
   EXPECTED_RESPONSE_OVERAGE,
   TEST_TIMEOUT_MS,
-  cacheStore,
   catalogWithProResponses,
   createPrice,
   mocks,
+  resetStripeBillingCatalogMocks,
 } from "./__mocks__/stripe-billing-catalog-setup";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
 describe("stripe-billing-catalog", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.resetModules();
-    cacheStore.clear();
-
-    mocks.cacheWithCache.mockImplementation(async (fn: () => Promise<unknown>, key: string) => {
-      if (cacheStore.has(key)) {
-        return cacheStore.get(key);
-      }
-
-      const value = await fn();
-      cacheStore.set(key, value);
-      return value;
-    });
-  });
+  beforeEach(resetStripeBillingCatalogMocks);
 
   describe("responses price resolution (ENG-1971)", () => {
     test(

@@ -2,12 +2,12 @@ import {
   EXPECTED_RESPONSE_OVERAGE,
   RESPONSE_PRICE_TIERS,
   TEST_TIMEOUT_MS,
-  cacheStore,
   catalogWithProResponses,
   createPrice,
   mocks,
+  resetStripeBillingCatalogMocks,
 } from "./__mocks__/stripe-billing-catalog-setup";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test } from "vitest";
 
 // A metered workflow-run price (ENG-1936). No Q4_26 plan has one today; the loader still reads it on Pro. Its metadata kind is what keeps it from being
 // misread as "responses" by the usage_type fallback.
@@ -89,21 +89,7 @@ const STANDARD_CATALOG_PRICES = [
 ];
 
 describe("stripe-billing-catalog", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.resetModules();
-    cacheStore.clear();
-
-    mocks.cacheWithCache.mockImplementation(async (fn: () => Promise<unknown>, key: string) => {
-      if (cacheStore.has(key)) {
-        return cacheStore.get(key);
-      }
-
-      const value = await fn();
-      cacheStore.set(key, value);
-      return value;
-    });
-  });
+  beforeEach(resetStripeBillingCatalogMocks);
 
   test(
     "sells Free and Pro of the Q4_26 catalog",

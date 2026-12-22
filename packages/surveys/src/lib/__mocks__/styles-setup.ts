@@ -1,5 +1,6 @@
 import { vi } from "vitest";
 import { type TWorkspaceStyling } from "@formbricks/types/workspace";
+import { setStyleNonce } from "../styles";
 
 // Mock CSS module imports
 vi.mock("@/styles/global.css?inline", () => ({ default: ".global {}" }));
@@ -51,4 +52,18 @@ export const getCssVariables = (styleElement: HTMLStyleElement | null): Record<s
     }
   });
   return variables;
+};
+
+export const setUpStylesTest = () => {
+  document.head.innerHTML = "";
+  document.body.innerHTML = "";
+  setStyleNonce(undefined);
+};
+
+export const cleanUpStylesTest = () => {
+  const styleElement = document.getElementById("formbricks__css__custom");
+  if (styleElement) {
+    styleElement.remove();
+  }
+  setStyleNonce(undefined);
 };

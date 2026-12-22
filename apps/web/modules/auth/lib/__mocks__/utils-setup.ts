@@ -63,4 +63,11 @@ vi.mock("@formbricks/cache", () => ({
   },
 }));
 
+export const resetUtilsMocks = () => {
+  vi.clearAllMocks();
+  mockCache.runRedisOperation.mockImplementation(async (operation: (client: unknown) => unknown) =>
+    operation(await mockCache.getRedisClient())
+  );
+};
+
 export { mockCache, mockLogger };

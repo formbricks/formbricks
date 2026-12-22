@@ -1,7 +1,13 @@
 import { vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import type { TSurvey } from "@formbricks/types/surveys/types";
+import { getActionClasses } from "@/lib/actionClass/service";
+import { getOrganizationByWorkspaceId } from "@/lib/organization/service";
+import { createSurvey, getSurveyWithCustomCss } from "@/lib/survey/service";
+import { resolveSurveyCreationFacts } from "@/lib/survey/visibility/creation";
+import { getExternalUrlsPermission } from "@/modules/survey/lib/permission";
 import { ZV3CreateSurveyBody } from "../schemas";
+import { resolveV3ContactsEntitlement } from "../targeting";
 
 vi.mock("server-only", () => ({}));
 
@@ -137,3 +143,44 @@ export type TLanguageUpsertArgs = Parameters<typeof prisma.language.upsert>[0];
 export type TLanguageUpsertReturn = ReturnType<typeof prisma.language.upsert>;
 
 export const WORKSPACE_FACTS = { ownerId: null, visibility: "workspace" } as const;
+
+export const resetCreateMocks = () => {
+  vi.resetAllMocks();
+  vi.mocked(prisma.language.upsert).mockImplementation((args: TLanguageUpsertArgs): TLanguageUpsertReturn => {
+    const workspaceIdCode = args.where.workspaceId_code;
+    if (!workspaceIdCode) {
+      throw new Error("Expected workspaceId_code upsert selector");
+    }
+
+    return Promise.resolve({
+      id: `cllang${workspaceIdCode.code.toLowerCase().replaceAll("-", "")}`,
+      code: workspaceIdCode.code,
+      alias: null,
+      workspaceId: workspaceIdCode.workspaceId,
+      createdAt: new Date("2026-04-21T10:00:00.000Z"),
+      updatedAt: new Date("2026-04-21T10:00:00.000Z"),
+    }) as TLanguageUpsertReturn;
+  });
+  vi.mocked(createSurvey).mockResolvedValue(createdSurvey);
+  vi.mocked(getOrganizationByWorkspaceId).mockResolvedValue({
+    id: "org_1",
+    name: "Organization",
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    billing: {
+      limits: { monthly: { responses: 1000 }, workspaces: 1 },
+      stripeCustomerId: null,
+      usageCycleAnchor: null,
+    },
+    isAISmartToolsEnabled: false,
+    whitelabel: undefined,
+  });
+  vi.mocked(getExternalUrlsPermission).mockResolvedValue(true);
+  vi.mocked(getActionClasses).mockResolvedValue([]);
+  vi.mocked(resolveV3ContactsEntitlement).mockResolvedValue({
+    resolvedOrganizationId: "org_1",
+    isContactsEnabled: true,
+  });
+  vi.mocked(getSurveyWithCustomCss).mockResolvedValue(createdSurvey);
+  vi.mocked(resolveSurveyCreationFacts).mockResolvedValue(WORKSPACE_FACTS);
+};

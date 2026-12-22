@@ -6,6 +6,7 @@ import {
   authInfo,
   createToolServer,
   readOnlyAuthInfo,
+  resetWorkflowsMocks,
 } from "./__mocks__/workflows-setup";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { z } from "zod";
@@ -18,18 +19,12 @@ import {
   successResponse,
 } from "@/app/api/v3/lib/response";
 import type { TV3AuditLog } from "@/app/api/v3/lib/types";
-import { buildWorkflowApiContext, workflowsHandlers } from "@/app/api/v3/workflows/lib/context";
+import { workflowsHandlers } from "@/app/api/v3/workflows/lib/context";
 
 const noScopeAuthInfo = { ...readOnlyAuthInfo, scopes: [] as string[] };
 
 describe("registerWorkflowTools", () => {
-  beforeEach(() => {
-    vi.resetAllMocks();
-    vi.mocked(buildWorkflowApiContext).mockReturnValue({ __ctx: true } as unknown as ReturnType<
-      typeof buildWorkflowApiContext
-    >);
-    vi.mocked(queueV3AuditLog).mockResolvedValue(undefined);
-  });
+  beforeEach(resetWorkflowsMocks);
 
   test("delete_workflow queues a deleted audit log", async () => {
     const { tools } = createToolServer();
@@ -224,13 +219,7 @@ describe("save-time rules on MCP writes", () => {
 });
 
 describe("MCP scope enforcement (ENG-1967)", () => {
-  beforeEach(() => {
-    vi.resetAllMocks();
-    vi.mocked(buildWorkflowApiContext).mockReturnValue({ __ctx: true } as unknown as ReturnType<
-      typeof buildWorkflowApiContext
-    >);
-    vi.mocked(queueV3AuditLog).mockResolvedValue(undefined);
-  });
+  beforeEach(resetWorkflowsMocks);
 
   // The detail names the scope the denied call needed, so each case asserts its own — a regression that
   // dropped or mislabelled the scope would slip past a generic prefix match.

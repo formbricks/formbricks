@@ -4,29 +4,16 @@ import {
   directoryId,
   organizationId,
   recordId,
+  resetFeedbackRecordsGatewayMocks,
   userPrincipal,
-  workspaceA,
   workspaceB,
 } from "./__mocks__/feedback-records-gateway-setup";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { can } from "@/lib/authorization";
 import { getFeedbackDirectoryAuthContext } from "@/modules/ee/feedback-directory/lib/feedback-directory";
-import { getIsFeedbackDirectoriesEnabled } from "@/modules/ee/license-check/lib/utils";
-import { getFeedbackRecordTenant } from "./service";
 
 describe("feedbackRecordsGatewayAuthorizer", () => {
-  beforeEach(() => {
-    vi.resetAllMocks();
-    vi.mocked(getFeedbackDirectoryAuthContext).mockResolvedValue({
-      organizationId,
-      // The directory is shared: workspace A ingests records, workspace B also has access.
-      workspaceIds: [workspaceA, workspaceB],
-      isArchived: false,
-    });
-    vi.mocked(getIsFeedbackDirectoriesEnabled).mockResolvedValue(true);
-    vi.mocked(getFeedbackRecordTenant).mockResolvedValue({ data: { tenantId: directoryId }, error: null });
-    vi.mocked(can).mockResolvedValue(true);
-  });
+  beforeEach(resetFeedbackRecordsGatewayMocks);
 
   // ENG-1770: records in a shared directory carry no workspace, so a workspace permission cannot
   // authorize changing or deleting them — only the organization role can.

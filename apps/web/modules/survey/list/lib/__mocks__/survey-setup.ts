@@ -13,6 +13,7 @@ import { getOrganizationByWorkspaceId } from "@/lib/organization/service";
 import { checkForInvalidMediaInBlocks } from "@/lib/survey/utils";
 import { validateInputs } from "@/lib/utils/validate";
 import { assertCanUseBrandKit } from "@/modules/brand-kits/lib/authorization";
+import { getIsQuotasEnabled } from "@/modules/ee/license-check/lib/utils";
 import { getQuotas } from "@/modules/ee/quotas/lib/quotas";
 import { buildWhereClause } from "@/modules/survey/lib/utils";
 import { doesWorkspaceExist, getWorkspaceWithLanguages } from "@/modules/survey/list/lib/workspace";
@@ -365,6 +366,26 @@ export const mockSourceSurvey = (columns: Record<string, unknown>) => {
     Promise.resolve(
       Object.fromEntries(Object.keys(select).map((column) => [column, sourceSurvey[column]]))
     )) as never);
+};
+
+export const resetSurveyMocks = () => {
+  resetMocks();
+  vi.mocked(createId).mockReturnValue("new_cuid2_id");
+  vi.mocked(prisma.survey.findUnique, { partial: true }).mockResolvedValue(mockExistingSurveyDetails);
+  vi.mocked(doesWorkspaceExist).mockResolvedValue(sourceWorkspaceId);
+  vi.mocked(getWorkspaceWithLanguages)
+    .mockResolvedValueOnce(mockSourceWorkspace)
+    .mockResolvedValueOnce(mockTargetWorkspace);
+  vi.mocked(getIsQuotasEnabled).mockResolvedValue(true);
+  vi.mocked(prisma.survey.create, { partial: true }).mockResolvedValue(mockNewSurveyResult);
+  vi.mocked(prisma.segment.findFirst).mockResolvedValue(null);
+  vi.mocked(prisma.actionClass.findMany).mockResolvedValue([]);
+  vi.mocked(prisma.surveyQuota.findMany).mockResolvedValue([]);
+  vi.mocked(getQuotas).mockResolvedValue([]);
+  vi.mocked(getOrganizationByWorkspaceId).mockResolvedValue({
+    billing: {},
+    id: "org_123",
+  } as Awaited<ReturnType<typeof getOrganizationByWorkspaceId>>);
 };
 
 export { targetingMocks };

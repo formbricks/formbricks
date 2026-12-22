@@ -1,16 +1,7 @@
+import { createSurvey } from "./__mocks__/utils-fixtures";
 import { describe, expect, test } from "vitest";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
-import type { TSurvey } from "@formbricks/types/surveys/types";
 import { makeLanguageSoleDefault, removeAllTranslations, swapDefaultLanguage } from "./utils";
-
-const createSurvey = (survey: Record<string, unknown>): TSurvey =>
-  ({
-    welcomeCard: { enabled: false },
-    blocks: [],
-    endings: [],
-    metadata: {},
-    ...survey,
-  }) as unknown as TSurvey;
 
 describe("multi-language survey utils", () => {
   describe("changing the default language", () => {

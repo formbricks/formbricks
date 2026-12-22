@@ -1,8 +1,12 @@
 import { NextRequest } from "next/server";
 import { vi } from "vitest";
 import type { TAuthenticationApiKey } from "@formbricks/types/auth";
+import { can } from "@/lib/authorization";
+import { getFeedbackDirectoryAuthContext } from "@/modules/ee/feedback-directory/lib/feedback-directory";
+import { getIsFeedbackDirectoriesEnabled } from "@/modules/ee/license-check/lib/utils";
 import type { TGatewayAuthenticatedPrincipal } from "@/modules/gateway-auth/lib/request";
 import { feedbackRecordsGatewayAuthorizer } from "../feedback-records-gateway";
+import { getFeedbackRecordTenant } from "../service";
 
 vi.mock("server-only", () => ({}));
 
@@ -87,4 +91,17 @@ export const authorize = async (
     principal,
     requestId: "req_1",
   });
+};
+
+export const resetFeedbackRecordsGatewayMocks = () => {
+  vi.resetAllMocks();
+  vi.mocked(getFeedbackDirectoryAuthContext).mockResolvedValue({
+    organizationId,
+    // The directory is shared: workspace A ingests records, workspace B also has access.
+    workspaceIds: [workspaceA, workspaceB],
+    isArchived: false,
+  });
+  vi.mocked(getIsFeedbackDirectoriesEnabled).mockResolvedValue(true);
+  vi.mocked(getFeedbackRecordTenant).mockResolvedValue({ data: { tenantId: directoryId }, error: null });
+  vi.mocked(can).mockResolvedValue(true);
 };

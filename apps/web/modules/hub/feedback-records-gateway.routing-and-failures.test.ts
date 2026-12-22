@@ -4,6 +4,7 @@ import {
   directoryId,
   organizationId,
   recordId,
+  resetFeedbackRecordsGatewayMocks,
   userPrincipal,
   workspaceA,
   workspaceB,
@@ -14,23 +15,11 @@ import { can } from "@/lib/authorization";
 import { withAuthorizationSurface } from "@/lib/authorization/context";
 import { getFeedbackDirectoryAuthContext } from "@/modules/ee/feedback-directory/lib/feedback-directory";
 import { getIsFeedbackDirectoriesEnabled } from "@/modules/ee/license-check/lib/utils";
-import { getFeedbackRecordTenant } from "./service";
 
 const otherDirectoryId = "clfe1234567890123456789012";
 
 describe("feedbackRecordsGatewayAuthorizer", () => {
-  beforeEach(() => {
-    vi.resetAllMocks();
-    vi.mocked(getFeedbackDirectoryAuthContext).mockResolvedValue({
-      organizationId,
-      // The directory is shared: workspace A ingests records, workspace B also has access.
-      workspaceIds: [workspaceA, workspaceB],
-      isArchived: false,
-    });
-    vi.mocked(getIsFeedbackDirectoriesEnabled).mockResolvedValue(true);
-    vi.mocked(getFeedbackRecordTenant).mockResolvedValue({ data: { tenantId: directoryId }, error: null });
-    vi.mocked(can).mockResolvedValue(true);
-  });
+  beforeEach(resetFeedbackRecordsGatewayMocks);
 
   // The Hub matches JSON keys case-insensitively and keeps the last of a repeated key, while this
   // authorizer reads exact keys. A body either side could read differently must never reach `can()`

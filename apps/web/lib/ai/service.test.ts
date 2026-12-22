@@ -1,5 +1,5 @@
-import { mocks } from "./__mocks__/service-setup";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { mocks, resetServiceMocks } from "./__mocks__/service-setup";
+import { beforeEach, describe, expect, test } from "vitest";
 import { z } from "zod";
 import { OperationNotAllowedError, ResourceNotFoundError } from "@formbricks/types/errors";
 import {
@@ -11,17 +11,7 @@ import {
 } from "./service";
 
 describe("AI organization service", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-
-    mocks.isAiConfigured.mockReturnValue(true);
-    mocks.classifyAIProviderError.mockReturnValue(undefined);
-    mocks.getOrganization.mockResolvedValue({
-      id: "org_1",
-      isAISmartToolsEnabled: true,
-    });
-    mocks.isFeatureOn.mockResolvedValue(true);
-  });
+  beforeEach(resetServiceMocks);
 
   test("returns the instance AI status and organization settings", async () => {
     const configured = isInstanceAIConfigured();

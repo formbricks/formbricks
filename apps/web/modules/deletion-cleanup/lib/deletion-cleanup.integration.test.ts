@@ -1,10 +1,16 @@
-import { NOW, budgets, daysAgo } from "./__mocks__/deletion-cleanup-integration-setup";
+import {
+  NOW,
+  daysAgo,
+  directoryIds,
+  organizationId,
+  resetDeletionCleanupMocks,
+  workspaceId,
+} from "./__mocks__/deletion-cleanup-integration-setup";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
-import { resetDb } from "@/integration/reset-db";
-import { deleteFeedbackRecord, listFeedbackRecords } from "@/modules/hub/service";
-import { deleteFile, deleteSurveyUploadFolder } from "@/modules/storage/service";
+import { listFeedbackRecords } from "@/modules/hub/service";
+import { deleteSurveyUploadFolder } from "@/modules/storage/service";
 import { purgeExpiredArchivedSurveys } from "@/modules/survey/archive/lib/process-survey-archive-purge-job";
 import { deleteSurvey, restoreSurvey } from "@/modules/survey/lib/surveys";
 import { CLEANUP_SETTLE_MS } from "./constants";
@@ -13,10 +19,6 @@ import { enqueueSurveyDeletionCleanups } from "./enqueue";
 const PURGE_CUTOFF = daysAgo(30);
 
 describe("deletion cleanup (real Postgres)", () => {
-  let organizationId: string;
-  let workspaceId: string;
-  let directoryIds: string[];
-
   const createSurvey = async (data: { archivedAt?: Date } = {}) =>
     (await prisma.survey.create({ data: { name: "Site visit", workspaceId, ...data } })).id;
 
@@ -36,25 +38,7 @@ describe("deletion cleanup (real Postgres)", () => {
 
   const queueRows = () => prisma.deletionCleanup.findMany({ orderBy: { kind: "asc" } });
 
-  beforeEach(async () => {
-    vi.clearAllMocks();
-    budgets.hubCalls = 0;
-    budgets.runMs = 0;
-    await resetDb();
-    organizationId = (await prisma.organization.create({ data: { name: "Acme" } })).id;
-    workspaceId = (await prisma.workspace.create({ data: { name: "Europe", organizationId } })).id;
-    directoryIds = [
-      (await prisma.feedbackDirectory.create({ data: { name: "Main", organizationId } })).id,
-      (await prisma.feedbackDirectory.create({ data: { name: "Old", organizationId, isArchived: true } })).id,
-    ];
-    const otherOrganizationId = (await prisma.organization.create({ data: { name: "Other" } })).id;
-    await prisma.feedbackDirectory.create({ data: { name: "Theirs", organizationId: otherOrganizationId } });
-
-    vi.mocked(deleteSurveyUploadFolder).mockResolvedValue(true);
-    vi.mocked(deleteFile).mockResolvedValue({ ok: true, data: undefined } as never);
-    vi.mocked(deleteFeedbackRecord).mockResolvedValue({ data: { deleted: true }, error: null });
-    vi.mocked(listFeedbackRecords).mockResolvedValue({ data: { data: [] }, error: null } as never);
-  });
+  beforeEach(resetDeletionCleanupMocks);
 
   describe("deleting a survey", () => {
     test("queues its Hub cleanup for every directory of its organisation, and drains storage at once", async () => {

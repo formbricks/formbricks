@@ -1,5 +1,6 @@
+import { makeUnifySurvey } from "./__mocks__/utils-fixtures";
 import { describe, expect, test, vi } from "vitest";
-import { MAX_CSV_VALUES, TFieldMapping, TSourceField, TUnifySurvey } from "./types";
+import { MAX_CSV_VALUES, TFieldMapping, TSourceField } from "./types";
 import {
   areAllRequiredCsvFieldsMapped,
   getCsvIdentityMappingAlert,
@@ -18,16 +19,6 @@ vi.mock("react-hot-toast", () => ({
 }));
 
 const mockT = (key: string) => key;
-
-const makeUnifySurvey = (overrides: Partial<TUnifySurvey> = {}): TUnifySurvey => ({
-  id: "survey-1",
-  name: "Survey 1",
-  status: "active",
-  elements: [],
-  createdAt: new Date("2026-01-01T00:00:00Z"),
-  visibility: "workspace",
-  ...overrides,
-});
 
 const createMockFile = (name: string, size: number, type: string): File => {
   const file = new File([], name, { type });

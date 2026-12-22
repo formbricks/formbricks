@@ -181,6 +181,19 @@ export const createFakeSheet = () => {
   return rows;
 };
 
+export const resetServiceMocks = () => {
+  lockStore.clear();
+  lockExpiresAt.clear();
+  renewalsFail.current = false;
+  cacheMock.tryLock.mockClear();
+  cacheMock.runRedisOperation.mockClear();
+  sheetsMock.get.mockReset();
+  sheetsMock.update.mockReset();
+  sheetsMock.append.mockReset();
+  sheetsMock.get.mockImplementation(emptyHeaderRow);
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true }));
+};
+
 export {
   cacheMock,
   lockExpiresAt,

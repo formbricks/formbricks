@@ -2,6 +2,7 @@ import {
   mockGetProxySession,
   mockIsPublicDomainConfigured,
   mockIsRequestFromPublicDomain,
+  resetProxyMocks,
 } from "./__mocks__/proxy-setup";
 import { prisma } from "@/lib/__mocks__/database";
 import { NextRequest } from "next/server";
@@ -10,11 +11,7 @@ import { isRouteAllowedForDomain } from "@/app/middleware/endpoint-validator";
 import { proxy } from "./proxy";
 
 describe("proxy", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockIsPublicDomainConfigured.mockReturnValue(false);
-    mockIsRequestFromPublicDomain.mockReturnValue(false);
-  });
+  beforeEach(resetProxyMocks);
 
   test.each([
     { split: true, publicHost: true, suffix: "secret-token", status: 200 },

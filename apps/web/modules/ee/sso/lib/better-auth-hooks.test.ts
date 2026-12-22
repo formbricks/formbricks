@@ -183,7 +183,7 @@ describe("ssoDatabaseHooks.user.create.before", () => {
     // `user.emailVerified`, so the hook passes it through rather than deciding again. Asserting the
     // pass-through here is what stops a future edit re-introducing a blanket `true` that would
     // silently discard the mapper's answer — the claim-reading itself is covered in
-    // better-auth-providers.test.ts and end to end in better-auth-oidc-email-verified.test.ts.
+    // better-auth-providers.oidc-saml.test.ts and end to end in better-auth-oidc-email-verified.test.ts.
     test.each(["openid", "azuread"])("%s: passes the mapper-resolved claim through", async (id) => {
       const genericCtx = { path: "/callback/:providerId", params: { providerId: id } };
       const denied = await runWithSsoRequestContext(() =>

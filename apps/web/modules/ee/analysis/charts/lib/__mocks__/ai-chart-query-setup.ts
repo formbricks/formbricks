@@ -33,4 +33,10 @@ vi.mock("@/modules/ee/analysis/lib/ai-data-profile.server", () => ({
   getAIDataProfile: mocks.getAIDataProfile,
 }));
 
+export const resetAiChartQueryMocks = () => {
+  aiTimeoutEnv.multiplier = 1;
+  vi.clearAllMocks();
+  mocks.getAIDataProfile.mockResolvedValue(null);
+};
+
 export { aiTimeoutEnv, mocks };

@@ -103,3 +103,21 @@ export const mockApiAuthentication = {
   organizationId: "org-1",
   organizationAccess: "all" as const,
 } as unknown as TAuthenticationApiKey;
+
+export const resetWithApiLoggingMocks = () => {
+  vi.resetModules();
+
+  vi.doMock("@/lib/constants", () => ({
+    AUDIT_LOG_ENABLED: true,
+    IS_PRODUCTION: true,
+    SENTRY_DSN: "dsn",
+    ENCRYPTION_KEY: "test-key",
+    REDIS_URL: "redis://localhost:6379",
+    ENVOY_RATE_LIMITING_ENABLED: true,
+    WEBAPP_URL: "https://app.test",
+    AUTH_TRUSTED_ORIGINS: ["https://app.test"],
+    BETTER_AUTH_ENV_TRUSTED_ORIGINS: [],
+  }));
+
+  vi.clearAllMocks();
+};

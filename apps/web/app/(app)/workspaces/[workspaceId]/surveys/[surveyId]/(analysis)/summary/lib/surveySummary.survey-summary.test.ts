@@ -5,6 +5,7 @@ import {
   mockQuotas,
   mockResponses,
   mockSurveyId,
+  resetSurveySummaryMocks,
 } from "./__mocks__/surveySummary-setup";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
@@ -23,13 +24,7 @@ import { getElementSummary, getSurveySummary } from "./surveySummary";
 import { convertFloatTo2Decimal } from "./utils";
 
 describe("getQuestionSummary", () => {
-  beforeEach(() => {
-    vi.mocked(getLocalizedValue).mockImplementation((val, _) => val?.default || "");
-    vi.mocked(convertFloatTo2Decimal).mockImplementation((num) =>
-      num !== undefined && num !== null ? parseFloat(num.toFixed(2)) : 0
-    );
-    // React cache is already mocked globally - no need to mock it again
-  });
+  beforeEach(resetSurveySummaryMocks);
 
   describe("Ranking question type tests", () => {
     test("getQuestionSummary correctly processes ranking question with non-default language responses", async () => {

@@ -1,7 +1,7 @@
 import {
   cloudPlan,
-  defaultEntitlementsContext,
   defaultFeatures,
+  resetUtilsMocks,
   selfHostedLicense,
   useCloudPlan,
   useSelfHostedLicense,
@@ -29,16 +29,7 @@ import {
 } from "./utils";
 
 describe("License Utils", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-
-    vi.mocked(constants).IS_FORMBRICKS_CLOUD = false;
-    vi.mocked(constants).IS_RECAPTCHA_CONFIGURED = true;
-    vi.mocked(constants).AUDIT_LOG_ENABLED = true;
-
-    vi.mocked(getLicenseFeatures).mockResolvedValue(defaultFeatures);
-    vi.mocked(getOrganizationEntitlementsContext).mockResolvedValue(defaultEntitlementsContext);
-  });
+  beforeEach(resetUtilsMocks);
 
   describe("branding permissions", () => {
     test("returns self-hosted remove-branding permission from active license feature", async () => {

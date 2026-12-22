@@ -1,14 +1,12 @@
-import "./__mocks__/service-setup";
+import { resetServiceMocks } from "./__mocks__/service-setup";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
-import { lookupAuthorizedOrganizationIds } from "@/lib/authorization/resource-list";
 import { IS_FORMBRICKS_CLOUD } from "@/lib/constants";
 import { updateUser } from "@/lib/user/service";
 import { ensureCloudStripeSetupForOrganization } from "@/modules/ee/billing/lib/organization-billing";
-import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
 import {
   createOrganization,
   createOrganizationIfNoneExists,
@@ -20,12 +18,7 @@ import {
 } from "./service";
 
 describe("Organization Service", () => {
-  beforeEach(() => {
-    vi.mocked(ensureCloudStripeSetupForOrganization).mockResolvedValue(undefined);
-    vi.mocked(lookupAuthorizedOrganizationIds).mockResolvedValue(["org1"]);
-    vi.mocked(prisma.$transaction).mockImplementation(async (callback) => callback(prisma));
-    vi.mocked(requestEmailAuditErasureRequired).mockResolvedValue(undefined);
-  });
+  beforeEach(resetServiceMocks);
 
   afterEach(() => {
     vi.clearAllMocks();

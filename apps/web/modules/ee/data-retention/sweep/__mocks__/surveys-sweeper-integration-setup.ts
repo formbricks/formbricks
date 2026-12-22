@@ -1,6 +1,8 @@
 import { vi } from "vitest";
 import { prisma } from "@formbricks/database";
-import { Prisma } from "@formbricks/database/prisma";
+import { Prisma, type RetentionSurveyCondition } from "@formbricks/database/prisma";
+import { resetDb } from "@/integration/reset-db";
+import { sendSurveyRetentionNoticeEmail } from "@/modules/email";
 import { createSurveysSweeper } from "../surveys-sweeper";
 import { runDataRetentionSweep } from "../sweep";
 
@@ -69,6 +71,50 @@ export const travel = async (surveyId: string, days: number, minutes = 0) => {
       UPDATE "RetentionNotice"
       SET "sentAt" = "sentAt" - ${by}, "deliveredAt" = "deliveredAt" - ${by}, "clockAt" = "clockAt" - ${by}
       WHERE "surveyId" = ${surveyId}`;
+};
+
+export let organizationId: string;
+
+export let workspaceId: string;
+
+export let ownerId: string;
+
+export const createSurvey = async (
+  name: string,
+  { age, status }: { age: number; status?: "inProgress" | "draft" }
+) => {
+  const id = (
+    await prisma.survey.create({ data: { name, workspaceId, ownerId, status: status ?? "inProgress" } })
+  ).id;
+  await setSurveyTimes(id, { createdAt: ago(age), updatedAt: ago(age) });
+  return id;
+};
+
+export const enablePolicy = (conditions: RetentionSurveyCondition[]) =>
+  prisma.retentionPolicy.create({
+    data: {
+      organizationId,
+      entity: "surveys",
+      enabled: true,
+      enabledAt: ago(1000),
+      warnDays: WARN,
+      periodDays: PERIOD,
+      conditions,
+    },
+  });
+
+export const resetSurveysSweeperMocks = async () => {
+  vi.clearAllMocks();
+  caps.notices = 0;
+  caps.actions = 0;
+  await resetDb();
+  vi.mocked(sendSurveyRetentionNoticeEmail).mockResolvedValue(true);
+  organizationId = (await prisma.organization.create({ data: { name: "Acme" } })).id;
+  workspaceId = (await prisma.workspace.create({ data: { name: "Europe", organizationId } })).id;
+  ownerId = (await prisma.user.create({ data: { name: "Ada", email: "ada@example.com" } })).id;
+  await prisma.membership.create({
+    data: { userId: ownerId, organizationId, role: "member", accepted: true },
+  });
 };
 
 export { caps };

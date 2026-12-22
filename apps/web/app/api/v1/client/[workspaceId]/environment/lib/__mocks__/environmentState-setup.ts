@@ -1,8 +1,10 @@
 import { vi } from "vitest";
+import { prisma } from "@formbricks/database";
 import { TActionClass } from "@formbricks/types/action-classes";
 import { TJsWorkspaceStateSurvey, TJsWorkspaceStateWorkspaceSetting } from "@formbricks/types/js";
 import { TSurvey } from "@formbricks/types/surveys/types";
-import { WorkspaceStateData } from "../data";
+import { cache } from "@/lib/cache";
+import { WorkspaceStateData, getWorkspaceStateData } from "../data";
 
 vi.mock("server-only", () => ({}));
 // Banner words come from the dashboard translator (getTranslate); its session-locale lookup is unused here.
@@ -163,4 +165,15 @@ export const mockWorkspaceStateData: WorkspaceStateData = {
   surveys: mockSurveys as unknown as TJsWorkspaceStateSurvey[],
   actionClasses: mockActionClasses,
   creatives: [],
+};
+
+export const resetEnvironmentStateMocks = () => {
+  vi.resetAllMocks();
+
+  vi.mocked(cache.get).mockResolvedValue({ ok: true, data: null });
+  vi.mocked(cache.set).mockResolvedValue({ ok: true, data: undefined });
+
+  // Default mocks for successful retrieval
+  vi.mocked(getWorkspaceStateData).mockResolvedValue(mockWorkspaceStateData);
+  vi.mocked(prisma.workspace.updateMany).mockResolvedValue({ count: 1 });
 };

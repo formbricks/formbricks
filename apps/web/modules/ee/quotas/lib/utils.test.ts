@@ -1,5 +1,4 @@
 import {
-  type MockTx,
   asTx,
   mockEndingCardId,
   mockQuota,
@@ -7,19 +6,15 @@ import {
   mockQuotaId,
   mockResponseId,
   mockSurveyId,
+  mockTx,
+  resetUtilsMocks,
 } from "./__mocks__/utils-setup";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { prisma } from "@formbricks/database";
-import { logger } from "@formbricks/logger";
 import { TJsWorkspaceStateSurvey } from "@formbricks/types/js";
 import { TResponseData, TResponseVariables } from "@formbricks/types/responses";
 import { TSurveyQuestionTypeEnum } from "@formbricks/types/surveys/types";
-import { updateResponse } from "@/lib/response/service";
 import { evaluateLogic } from "@/lib/surveyLogic/utils";
-import { validateInputs } from "@/lib/utils/validate";
 import { evaluateQuotas, upsertResponseQuotaLinks } from "./utils";
-
-let mockTx: MockTx;
 
 describe("Quota Utils", () => {
   const mockSurvey: TJsWorkspaceStateSurvey = {
@@ -83,33 +78,7 @@ describe("Quota Utils", () => {
 
   const mockVariablesData: TResponseVariables = {};
 
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockTx = {
-      responseQuotaLink: {
-        deleteMany: vi.fn(),
-        createMany: vi.fn(),
-        updateMany: vi.fn(),
-        count: vi.fn(),
-        groupBy: vi.fn(),
-      },
-    };
-    vi.mocked(prisma.$transaction).mockImplementation(((cb: (tx: MockTx) => Promise<unknown>) =>
-      cb(mockTx)) as never);
-
-    vi.mocked(validateInputs).mockImplementation(() => {
-      return [];
-    });
-    vi.mocked(evaluateLogic).mockReturnValue(true);
-
-    vi.mocked(mockTx.responseQuotaLink.deleteMany).mockResolvedValue({ count: 0 });
-    vi.mocked(mockTx.responseQuotaLink.createMany).mockResolvedValue({ count: 0 });
-    vi.mocked(mockTx.responseQuotaLink.updateMany).mockResolvedValue({ count: 0 });
-    vi.mocked(mockTx.responseQuotaLink.count).mockResolvedValue(0);
-    vi.mocked(mockTx.responseQuotaLink.groupBy).mockResolvedValue([]);
-    vi.mocked(updateResponse, { partial: true }).mockResolvedValue({});
-    vi.mocked(logger.error).mockImplementation(() => {});
-  });
+  beforeEach(resetUtilsMocks);
 
   afterEach(() => {
     vi.clearAllMocks();

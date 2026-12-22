@@ -1,5 +1,5 @@
-import { mockGetOriginalFileNameFromUrl } from "./__mocks__/utils-setup";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { resetUtilsMocks } from "./__mocks__/utils-setup";
+import { beforeEach, describe, expect, test } from "vitest";
 import { TResponseData } from "@formbricks/types/responses";
 import { TSurveyBlock } from "@formbricks/types/surveys/blocks";
 import { TSurveyQuestion } from "@formbricks/types/surveys/types";
@@ -11,18 +11,7 @@ import {
 } from "@/modules/storage/utils";
 
 describe("storage utils", () => {
-  beforeEach(() => {
-    vi.resetAllMocks();
-
-    // Default: derive filename from URL path for positive-path tests
-    mockGetOriginalFileNameFromUrl.mockImplementation((url: string) => {
-      try {
-        return new URL(url).pathname.split("/").filter(Boolean).pop();
-      } catch {
-        return undefined;
-      }
-    });
-  });
+  beforeEach(resetUtilsMocks);
 
   describe("collectReplacedSignatureFileUrls", () => {
     const surveyId = "survey-1";

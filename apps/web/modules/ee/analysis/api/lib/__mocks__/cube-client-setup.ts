@@ -1,4 +1,5 @@
 import { vi } from "vitest";
+import { getAuditRequestMetadata } from "@/modules/ee/audit-logs/lib/request-metadata";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/modules/ee/audit-logs/lib/request-metadata", () => ({
@@ -86,6 +87,32 @@ type TCubeJsMock = {
 export const getCubeJsMock = async (): Promise<TCubeJsMock> => {
   const cubeModule = (await vi.importMock("@cubejs-client/core")) as { default: TCubeJsMock };
   return cubeModule.default;
+};
+
+export const resetCubeClientMocks = () => {
+  vi.restoreAllMocks();
+  vi.clearAllMocks();
+  vi.resetModules();
+  auditFlags.enabled = true;
+  vi.stubEnv("NODE_ENV", "test");
+  vi.stubEnv("DATABASE_URL", "postgresql://postgres:postgres@localhost:5432/formbricks?schema=public");
+  vi.stubEnv("ENCRYPTION_KEY", "12345678901234567890123456789012");
+  vi.stubEnv("HUB_API_URL", "https://hub.formbricks.local");
+  vi.stubEnv("HUB_API_KEY", "test-hub-api-key");
+  vi.stubEnv("CUBEJS_API_URL", "https://cube.example.com");
+  vi.stubEnv("CUBEJS_API_SECRET", "cube-secret");
+  vi.stubEnv("CUBEJS_JWT_AUDIENCE", "formbricks-cube-test");
+  vi.stubEnv("CUBEJS_JWT_ISSUER", "formbricks-web-test");
+  vi.mocked(getAuditRequestMetadata).mockResolvedValue({
+    ipAddress: "203.0.113.7",
+    userAgent: "cube-test-agent",
+  });
+  mockLoad.mockResolvedValue(stubResultSet());
+  mockGetOrganization.mockResolvedValue({ displayTimeZone: null });
+  mockQueueAuditEventWithoutRequest.mockResolvedValue(undefined);
+  mockTablePivot.mockReturnValue([{ id: "1", count: 42 }]);
+  mockGetEmbeddedKeysForQuery.mockResolvedValue([]);
+  mockGetAnswerQuestions.mockResolvedValue([]);
 };
 
 export {

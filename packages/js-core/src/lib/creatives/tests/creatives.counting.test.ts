@@ -1,67 +1,18 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { type TCreativePayload } from "@formbricks/creatives";
-import { Config } from "@/lib/common/config";
-import { setIsSetup } from "@/lib/common/status";
-import { reconcileCreatives } from "@/lib/creatives/creatives";
-import { mockSurvey } from "@/lib/survey/tests/__mocks__/widget.mock";
-import { getOpenSurveyIds } from "@/lib/survey/widget";
-import type { TConfig, TWorkspaceStateSurvey } from "@/types/config";
 import {
-  NOW,
-  browserStorage,
   feedbackButton,
   sendEvents,
   sentEvents,
+  setUpCreativesTest,
   shownButtons,
-  tabStorage,
+  state,
 } from "./__mocks__/creatives-setup";
+import { reconcileCreatives } from "@/lib/creatives/creatives";
+import { mockSurvey } from "@/lib/survey/tests/__mocks__/widget.mock";
+import { getOpenSurveyIds } from "@/lib/survey/widget";
 
-vi.mock("@/lib/survey/widget", () => ({
-  getOpenSurveyIds: vi.fn(() => []),
-  openSurveyForCreative: vi.fn(() => Promise.resolve(true)),
-  loadFormbricksSurveysExternally: vi.fn(() => Promise.resolve({})),
-}));
-
-let state: {
-  creatives: TCreativePayload[];
-  surveys: TWorkspaceStateSurvey[];
-  clockOffset?: number;
-  language?: string;
-};
-
-beforeEach(() => {
-  vi.useFakeTimers({ now: NOW });
-  setIsSetup(true);
-  window.history.replaceState({}, "", "/");
-  sendEvents.mockClear();
-  vi.stubGlobal("fetch", sendEvents);
-  // Node's own `localStorage` global shadows jsdom's, so storage is a stand-in.
-  vi.stubGlobal("localStorage", {
-    getItem: (key: string) => browserStorage.get(key) ?? null,
-    setItem: (key: string, value: string) => browserStorage.set(key, value),
-    clear: () => browserStorage.clear(),
-  });
-  tabStorage.clear();
-  vi.stubGlobal("sessionStorage", {
-    getItem: (key: string) => tabStorage.get(key) ?? null,
-    setItem: (key: string, value: string) => tabStorage.set(key, value),
-  });
-  state = { creatives: [feedbackButton()], surveys: [mockSurvey] };
-  vi.spyOn(Config, "getInstance").mockReturnValue({
-    get: () =>
-      ({
-        appUrl: "https://app.formbricks.test",
-        workspaceId: "clws1234567890123456789012",
-        workspace: {
-          expiresAt: new Date(NOW + 3_600_000),
-          clockOffset: state.clockOffset,
-          data: { surveys: state.surveys, actionClasses: [], creatives: state.creatives, settings: {} },
-        },
-        user: { data: { language: state.language } },
-      }) as unknown as TConfig,
-  } as unknown as Config);
-});
+beforeEach(setUpCreativesTest);
 
 describe("counting Impressions and Clicks", () => {
   const EVENTS_URL = "https://app.formbricks.test/api/v2/client/clws1234567890123456789012/creatives/events";

@@ -1,6 +1,14 @@
+import {
+  DAY,
+  WARN,
+  addMember,
+  ageNotice,
+  ago,
+  organizationId,
+  resetMembersSweeperMocks,
+} from "./__mocks__/members-sweeper-integration-setup";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
-import { resetDb } from "@/integration/reset-db";
 import { revokeUserSessionsExcept } from "@/modules/auth/lib/session-revocation";
 import { sendMemberRetentionNoticeEmail } from "@/modules/email";
 import { getRetentionClockCutoffs } from "../lib/schedule";
@@ -13,11 +21,6 @@ vi.mock("@/modules/auth/lib/session-revocation", () => ({ revokeUserSessionsExce
 vi.mock("@/modules/ee/audit-logs/lib/handler", () => ({
   queueAuditEventWithoutRequest: vi.fn().mockResolvedValue(undefined),
 }));
-
-const DAY = 24 * 60 * 60 * 1000;
-const ago = (days: number) => new Date(Date.now() - days * DAY);
-const WARN = 30;
-const PERIOD = 365;
 
 /**
  * Better Auth's own session calls, so its database hooks run exactly as they do for a request: a request
@@ -38,53 +41,13 @@ const renewSession = async (token: string) =>
 const signOut = async (token: string) => (await betterAuthSessions()).deleteSession(token);
 
 describe("members sweeper (real Postgres)", () => {
-  let organizationId: string;
-
   const sweep = () =>
     runDataRetentionSweep({ checkLicence: async () => true, sweepers: { members: createMembersSweeper() } });
-
-  const addMember = async (
-    email: string,
-    role: "owner" | "manager" | "member",
-    {
-      lastActiveAt,
-      org = organizationId,
-      // Accounts predate the policy unless a test says otherwise: a sign-in can't come before creation.
-      createdAt = ago(2000),
-    }: { lastActiveAt: Date | null; org?: string; createdAt?: Date }
-  ) => {
-    const user = await prisma.user.create({ data: { name: email, email, lastActiveAt, createdAt } });
-    await prisma.membership.create({ data: { userId: user.id, organizationId: org, role, accepted: true } });
-    return user.id;
-  };
-
-  const ageNotice = (userId: string, days: number) =>
-    prisma.retentionNotice.update({
-      where: { userId_organizationId_entity: { userId, organizationId, entity: "members" } },
-      data: { sentAt: ago(days), deliveredAt: ago(days) },
-    });
 
   const isActive = async (userId: string) =>
     (await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { isActive: true } })).isActive;
 
-  beforeEach(async () => {
-    vi.clearAllMocks();
-    await resetDb();
-    vi.mocked(sendMemberRetentionNoticeEmail).mockResolvedValue(true);
-    vi.mocked(revokeUserSessionsExcept).mockResolvedValue(0);
-    organizationId = (await prisma.organization.create({ data: { name: "Acme" } })).id;
-    await prisma.retentionPolicy.create({
-      data: {
-        organizationId,
-        entity: "members",
-        enabled: true,
-        enabledAt: ago(1000),
-        warnDays: WARN,
-        periodDays: PERIOD,
-      },
-    });
-    await addMember("boss@example.com", "owner", { lastActiveAt: ago(1) });
-  });
+  beforeEach(resetMembersSweeperMocks);
 
   test("warns the member, then deactivates them after the full warning and ends their access", async () => {
     const idle = await addMember("idle@example.com", "member", { lastActiveAt: ago(400) });

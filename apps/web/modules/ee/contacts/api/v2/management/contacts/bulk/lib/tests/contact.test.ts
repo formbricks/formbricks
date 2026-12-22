@@ -1,11 +1,10 @@
-import "./__mocks__/contact-setup";
+import { mockDirectory, resetContactMocks } from "./__mocks__/contact-setup";
 import { assert, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { upsertBulkContacts } from "@/modules/ee/contacts/api/v2/management/contacts/bulk/lib/contact";
 
 describe("upsertBulkContacts", () => {
   const mockWorkspaceId = "workspace_123";
-  const mockDirectory = { id: "directory_123", matchingKey: "email" as const };
 
   const existingAttributeKeys = [
     { id: "attr-key-email", key: "email", workspaceId: mockWorkspaceId, name: "Email" },
@@ -13,12 +12,7 @@ describe("upsertBulkContacts", () => {
     { id: "attr-key-name", key: "name", workspaceId: mockWorkspaceId, name: "Name" },
   ];
 
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.mocked(prisma.workspace.findUnique, { partial: true }).mockResolvedValue({
-      contactDirectory: mockDirectory,
-    } as never);
-  });
+  beforeEach(resetContactMocks);
 
   test("should create new contacts when all provided contacts have unique user IDs and emails", async () => {
     // Mock data: two contacts with unique userId and email

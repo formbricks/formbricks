@@ -1,97 +1,27 @@
 import {
-  type TQueueModule,
+  dedicatedQueueMock,
   mockCloseRedisConnection,
   mockLogger,
   mockProcessJob,
+  mockWorkerConstructor,
+  queueMock,
+  resetRuntimeMocks,
+  retentionQueueMock,
+  workerMocks,
+  workflowRunsQueueMock,
 } from "./__mocks__/runtime-setup";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import {
-  type MockRedisConnection,
-  type MockWorker,
-  asQueue,
-  asRedisConnection,
-  asWorker,
-  createMockQueue,
-  createMockRedisConnection,
-  createMockWorker,
-} from "../test/boundary-mocks";
-import {
-  AUTHZED_PROJECTION_QUEUE_NAME,
-  AUTHZED_RECONCILIATION_QUEUE_NAME,
-  DATA_RETENTION_QUEUE_NAME,
   DEDICATED_JOBS_QUEUE_NAMES,
   JOBS_PREFIX,
   JOBS_QUEUE_NAME,
   JOB_NAMES,
-  TAXONOMY_CONTEXT_QUEUE_NAME,
   WORKFLOW_RUNS_QUEUE_NAME,
 } from "./constants";
 import { startJobsRuntime } from "./runtime";
 
-let producerConnection = createMockRedisConnection();
-let queueMock = createMockQueue();
-let dedicatedQueueMock = createMockQueue();
-let contextQueueMock = createMockQueue();
-let retentionQueueMock = createMockQueue();
-let reconciliationQueueMock = createMockQueue();
-let workflowRunsQueueMock = createMockQueue();
-let workerConnections: MockRedisConnection[] = [];
-let workerMocks: MockWorker[] = [];
-const mockCreateProducerConnection = vi.fn((_: unknown) => asRedisConnection(producerConnection));
-const mockCreateWorkerConnection = vi.fn((_: unknown) => {
-  const workerConnection = createMockRedisConnection();
-  workerConnections.push(workerConnection);
-  return asRedisConnection(workerConnection);
-});
-const mockCreateJobsQueues = vi.fn((_: unknown) => ({
-  [JOBS_QUEUE_NAME]: asQueue(queueMock),
-  [AUTHZED_PROJECTION_QUEUE_NAME]: asQueue(dedicatedQueueMock),
-  [AUTHZED_RECONCILIATION_QUEUE_NAME]: asQueue(reconciliationQueueMock),
-  [DATA_RETENTION_QUEUE_NAME]: asQueue(retentionQueueMock),
-  [TAXONOMY_CONTEXT_QUEUE_NAME]: asQueue(contextQueueMock),
-  [WORKFLOW_RUNS_QUEUE_NAME]: asQueue(workflowRunsQueueMock),
-}));
-const mockWorkerConstructor = vi.fn(function MockWorker(_: string, __: unknown, ___?: unknown) {
-  const worker = createMockWorker();
-  workerMocks.push(worker);
-  return asWorker(worker);
-});
-
-vi.mock("./connection", () => ({
-  createProducerConnection: (config: unknown) => mockCreateProducerConnection(config),
-  createWorkerConnection: (config: unknown) => mockCreateWorkerConnection(config),
-  closeRedisConnection: (connection: unknown) => mockCloseRedisConnection(connection),
-}));
-
-vi.mock("./queue", async () => {
-  const actual: TQueueModule = await vi.importActual("./queue");
-
-  return {
-    ...actual,
-    createJobsQueues: (options: unknown) => mockCreateJobsQueues(options),
-  };
-});
-
-vi.mock("bullmq", () => ({
-  Queue: vi.fn(),
-  Worker: function MockWorker(queueName: string, processor: unknown, options?: unknown) {
-    return mockWorkerConstructor(queueName, processor, options);
-  },
-}));
-
 describe("@formbricks/jobs runtime", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    producerConnection = createMockRedisConnection();
-    queueMock = createMockQueue();
-    dedicatedQueueMock = createMockQueue();
-    contextQueueMock = createMockQueue();
-    retentionQueueMock = createMockQueue();
-    reconciliationQueueMock = createMockQueue();
-    workflowRunsQueueMock = createMockQueue();
-    workerConnections = [];
-    workerMocks = [];
-  });
+  beforeEach(resetRuntimeMocks);
 
   test("passes handler overrides into the processor bridge", async () => {
     const overrideHandler = vi.fn().mockResolvedValue(undefined);

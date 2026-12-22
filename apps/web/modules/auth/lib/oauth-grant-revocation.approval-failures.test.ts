@@ -1,13 +1,14 @@
 import {
   NARROW,
   ORG_GRANT,
-  WORKSPACE_GRANT,
   approveAccess,
   ctx,
   endedTokensBeyondConsent,
   mocks,
   oauthQuery,
   ownRow,
+  resetOauthGrantRevocationApprovalFailuresMocks,
+  resetOauthGrantRevocationMocks,
   thisSecond,
 } from "./__mocks__/oauth-grant-revocation-setup";
 import { APIError } from "better-auth/api";
@@ -28,18 +29,10 @@ import { revokeTokensBeyondConsentAfterHandler } from "./oauth-grant-revocation"
 import { markOAuthRevocation } from "./oauth-revocation-marker";
 
 describe("revokeTokensBeyondConsentAfterHandler", () => {
-  beforeEach(() => {
-    mocks.getSessionFromCtx.mockResolvedValue({ user: { id: "user-1" } });
-    mocks.getOAuthProviderState.mockResolvedValue({ query: oauthQuery });
-    mocks.consents = [ownRow("consent-1", NARROW, new Date("2026-10-08T10:00:00Z"))];
-  });
+  beforeEach(resetOauthGrantRevocationMocks);
 
   describe("an approval that chooses organization & workspace access", () => {
-    beforeEach(() => {
-      mocks.grantRows = [WORKSPACE_GRANT];
-      vi.mocked(resolveMcpGrantSelection).mockReset();
-      mocks.tx.mcpGrant.upsert.mockResolvedValue({ ...WORKSPACE_GRANT, permissions: { surveys: "read" } });
-    });
+    beforeEach(resetOauthGrantRevocationApprovalFailuresMocks);
 
     describe("a failed approval leaves the consent as it was", () => {
       const WIDE_SCOPES = ["surveys:read", "responses:read", "offline_access"];

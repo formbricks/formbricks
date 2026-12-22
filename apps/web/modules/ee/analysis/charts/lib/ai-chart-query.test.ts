@@ -1,4 +1,4 @@
-import { aiTimeoutEnv, mocks } from "./__mocks__/ai-chart-query-setup";
+import { aiTimeoutEnv, mocks, resetAiChartQueryMocks } from "./__mocks__/ai-chart-query-setup";
 import { NoObjectGeneratedError } from "ai";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { InvalidInputError } from "@formbricks/types/errors";
@@ -6,11 +6,7 @@ import { AI_CHART_PROMPT_ERROR_CODE } from "./ai-chart-errors";
 import { ZAIQueryResponse, generateAIChartQuery } from "./ai-chart-query.server";
 
 describe("generateAIChartQuery", () => {
-  beforeEach(() => {
-    aiTimeoutEnv.multiplier = 1;
-    vi.clearAllMocks();
-    mocks.getAIDataProfile.mockResolvedValue(null);
-  });
+  beforeEach(resetAiChartQueryMocks);
 
   afterEach(() => {
     vi.restoreAllMocks();

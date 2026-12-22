@@ -1,3 +1,4 @@
+import { validCreateBody } from "./__mocks__/schemas-fixtures";
 import { describe, expect, test } from "vitest";
 import { z } from "zod";
 import { validateElementLabels } from "@formbricks/types/surveys/elements-validation";
@@ -8,25 +9,6 @@ import {
   createZV3PatchSurveyBodySchema,
   formatV3ZodInvalidParams,
 } from "./schemas";
-
-const validCreateBody = {
-  workspaceId: "clxx1234567890123456789012",
-  name: "Product Feedback",
-  blocks: [
-    {
-      id: "clbk1234567890123456789012",
-      name: "Main Block",
-      elements: [
-        {
-          id: "satisfaction",
-          type: "openText",
-          headline: { "en-US": "What should we improve?" },
-          required: true,
-        },
-      ],
-    },
-  ],
-};
 
 describe("ZV3PatchSurveyBody", () => {
   test("accepts a strict top-level partial and preserves omitted defaults", () => {

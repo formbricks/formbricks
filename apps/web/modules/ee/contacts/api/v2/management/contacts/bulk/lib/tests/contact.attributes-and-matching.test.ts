@@ -1,18 +1,12 @@
-import "./__mocks__/contact-setup";
+import { mockDirectory, resetContactMocks } from "./__mocks__/contact-setup";
 import { assert, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { upsertBulkContacts } from "@/modules/ee/contacts/api/v2/management/contacts/bulk/lib/contact";
 
 describe("upsertBulkContacts", () => {
   const mockWorkspaceId = "workspace_123";
-  const mockDirectory = { id: "directory_123", matchingKey: "email" as const };
 
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.mocked(prisma.workspace.findUnique, { partial: true }).mockResolvedValue({
-      contactDirectory: mockDirectory,
-    } as never);
-  });
+  beforeEach(resetContactMocks);
 
   test("should return bad request when payload creates reserved future default keys", async () => {
     const mockContacts = [

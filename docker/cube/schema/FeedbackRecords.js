@@ -656,7 +656,7 @@ asyncModule(async () => {
       },
 
       // Each arm is the verbatim filter of the matching *Count bucket measure above, so a band and
-      // its bucket count can never disagree (schema-definition.score-buckets.test.ts compares them textually).
+      // its bucket count can never disagree (schema-definition.test.ts compares them textually).
       valueBand: {
         sql: `CASE
           WHEN ${CUBE}.field_type = 'nps' AND ${CUBE}.value_number >= 9 THEN 'promoter'

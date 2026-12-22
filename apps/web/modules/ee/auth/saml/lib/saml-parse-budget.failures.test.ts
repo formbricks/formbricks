@@ -4,6 +4,7 @@ import {
   KEY,
   load,
   mainPort,
+  setUpSamlParseBudgetTest,
   settle,
   spendingTheAllowance,
   state,
@@ -12,11 +13,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { SamlDecryption } from "./saml-parse-worker";
 
 describe("probeSamlResponseParse failure paths", () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-    state.workers = [];
-    state.throwOnCreate = false;
-  });
+  beforeEach(setUpSamlParseBudgetTest);
   afterEach(() => {
     vi.useRealTimers();
   });

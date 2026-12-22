@@ -1,5 +1,7 @@
 import { expect, vi } from "vitest";
 import { ApiKeyPermission } from "@formbricks/database/prisma";
+import { queueV3AuditLog } from "@/app/api/v3/lib/audit";
+import { buildWorkflowApiContext } from "@/app/api/v3/workflows/lib/context";
 import { FULL_MCP_GRANT, type TToolHandler } from "../test-utils";
 import { registerWorkflowTools } from "../workflows";
 
@@ -104,3 +106,11 @@ export function createToolServer() {
   registerWorkflowTools(server as unknown as Parameters<typeof registerWorkflowTools>[0]);
   return { server, tools };
 }
+
+export const resetWorkflowsMocks = () => {
+  vi.resetAllMocks();
+  vi.mocked(buildWorkflowApiContext).mockReturnValue({ __ctx: true } as unknown as ReturnType<
+    typeof buildWorkflowApiContext
+  >);
+  vi.mocked(queueV3AuditLog).mockResolvedValue(undefined);
+};

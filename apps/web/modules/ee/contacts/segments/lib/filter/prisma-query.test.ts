@@ -1,4 +1,4 @@
-import { asClauseTree, mockFindFirst, mockQueryRawUnsafe } from "./__mocks__/prisma-query-setup";
+import { asClauseTree, resetPrismaQueryMocks } from "./__mocks__/prisma-query-setup";
 import { afterEach, assert, beforeEach, describe, expect, test, vi } from "vitest";
 import { TBaseFilters } from "@formbricks/types/segment";
 import { type TSegmentWithDirectory, getSegment } from "../segments";
@@ -9,13 +9,7 @@ describe("segmentFilterToPrismaQuery", () => {
   const mockDirectoryId = "directory-456";
   const mockWorkspaceId = "workspace-456";
 
-  beforeEach(() => {
-    vi.clearAllMocks();
-    // Default: backfill is complete, no un-migrated rows
-    mockFindFirst.mockResolvedValue(null);
-    // Fallback path mock: raw SQL returns one matching contact when un-migrated rows exist
-    mockQueryRawUnsafe.mockResolvedValue([{ contactId: "mock-contact-1" }]);
-  });
+  beforeEach(resetPrismaQueryMocks);
 
   afterEach(() => {
     vi.resetAllMocks();

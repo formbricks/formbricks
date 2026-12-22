@@ -4,8 +4,12 @@ import {
   WARN,
   ageNotice,
   ago,
-  caps,
+  createSurvey,
+  enablePolicy,
   notice,
+  organizationId,
+  ownerId,
+  resetSurveysSweeperMocks,
   setSurveyTimes,
   sweep,
   travel,
@@ -13,7 +17,6 @@ import {
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { type RetentionSurveyCondition } from "@formbricks/database/prisma";
-import { resetDb } from "@/integration/reset-db";
 import { queueAuditEventWithoutRequest } from "@/modules/ee/audit-logs/lib/handler";
 import { sendSurveyRetentionNoticeEmail } from "@/modules/email";
 import { restoreSurvey } from "@/modules/survey/lib/surveys";
@@ -22,34 +25,6 @@ import { sendSurveyNotices } from "./survey-notices";
 import { createSurveysSweeper } from "./surveys-sweeper";
 
 describe("surveys sweeper (real Postgres)", () => {
-  let organizationId: string;
-  let workspaceId: string;
-  let ownerId: string;
-
-  const createSurvey = async (
-    name: string,
-    { age, status }: { age: number; status?: "inProgress" | "draft" }
-  ) => {
-    const id = (
-      await prisma.survey.create({ data: { name, workspaceId, ownerId, status: status ?? "inProgress" } })
-    ).id;
-    await setSurveyTimes(id, { createdAt: ago(age), updatedAt: ago(age) });
-    return id;
-  };
-
-  const enablePolicy = (conditions: RetentionSurveyCondition[]) =>
-    prisma.retentionPolicy.create({
-      data: {
-        organizationId,
-        entity: "surveys",
-        enabled: true,
-        enabledAt: ago(1000),
-        warnDays: WARN,
-        periodDays: PERIOD,
-        conditions,
-      },
-    });
-
   /** History's record that the surveys policy archived it (what lets a restore start its period over). */
   const recordPolicyArchive = async (surveyId: string) => {
     const run = await prisma.retentionRun.create({
@@ -60,19 +35,7 @@ describe("surveys sweeper (real Postgres)", () => {
     });
   };
 
-  beforeEach(async () => {
-    vi.clearAllMocks();
-    caps.notices = 0;
-    caps.actions = 0;
-    await resetDb();
-    vi.mocked(sendSurveyRetentionNoticeEmail).mockResolvedValue(true);
-    organizationId = (await prisma.organization.create({ data: { name: "Acme" } })).id;
-    workspaceId = (await prisma.workspace.create({ data: { name: "Europe", organizationId } })).id;
-    ownerId = (await prisma.user.create({ data: { name: "Ada", email: "ada@example.com" } })).id;
-    await prisma.membership.create({
-      data: { userId: ownerId, organizationId, role: "member", accepted: true },
-    });
-  });
+  beforeEach(resetSurveysSweeperMocks);
 
   test("notifies, then archives after the full warning, pausing a live survey", async () => {
     await enablePolicy(["noChange"]);

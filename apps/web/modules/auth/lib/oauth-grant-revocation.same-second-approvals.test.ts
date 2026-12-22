@@ -7,8 +7,9 @@ import {
   ctx,
   endedTokensBeyondConsent,
   mocks,
-  oauthQuery,
   ownRow,
+  resetOauthGrantRevocationApprovalFailuresMocks,
+  resetOauthGrantRevocationMocks,
   thisSecond,
 } from "./__mocks__/oauth-grant-revocation-setup";
 import { APIError } from "better-auth/api";
@@ -24,11 +25,7 @@ import { MCP_GRANT_NOT_SAVED_CODE, MCP_GRANT_SELECTION_UNAVAILABLE_CODE } from "
 import { revokeTokensBeyondConsentAfterHandler } from "./oauth-grant-revocation";
 
 describe("revokeTokensBeyondConsentAfterHandler", () => {
-  beforeEach(() => {
-    mocks.getSessionFromCtx.mockResolvedValue({ user: { id: "user-1" } });
-    mocks.getOAuthProviderState.mockResolvedValue({ query: oauthQuery });
-    mocks.consents = [ownRow("consent-1", NARROW, new Date("2026-10-08T10:00:00Z"))];
-  });
+  beforeEach(resetOauthGrantRevocationMocks);
 
   test("on a same-second tie, a widening re-approval keeps what the user approved", async () => {
     const WIDE = ["surveys:read", "responses:read", "offline_access"];
@@ -237,11 +234,7 @@ describe("revokeTokensBeyondConsentAfterHandler", () => {
   });
 
   describe("an approval that chooses organization & workspace access", () => {
-    beforeEach(() => {
-      mocks.grantRows = [WORKSPACE_GRANT];
-      vi.mocked(resolveMcpGrantSelection).mockReset();
-      mocks.tx.mcpGrant.upsert.mockResolvedValue({ ...WORKSPACE_GRANT, permissions: { surveys: "read" } });
-    });
+    beforeEach(resetOauthGrantRevocationApprovalFailuresMocks);
 
     test("locks the user's row, then the grant and the consents, and narrows SpiceDB only once nothing can refuse, then saves", async () => {
       vi.mocked(resolveMcpGrantSelection).mockResolvedValue({

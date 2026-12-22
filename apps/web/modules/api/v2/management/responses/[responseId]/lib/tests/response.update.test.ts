@@ -1,20 +1,21 @@
-import { anchor, existingResponseRow, responseWorkspaceId, validDisplay } from "./__mocks__/response-setup";
+import {
+  anchor,
+  existingResponseRow,
+  resetResponseMocks,
+  responseWorkspaceId,
+  validDisplay,
+} from "./__mocks__/response-setup";
 import { response, responseId, responseInput } from "./__mocks__/response.mock";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
 import { getDisplayForResponseValidation } from "@/lib/display/service";
-import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
 import { enqueueReplacedSignatureFileCleanup } from "@/modules/storage/lib/replaced-signature-files";
 import { updateResponse } from "../response";
 
 describe("Response Lib", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.mocked(prisma.$transaction).mockImplementation(async (callback) => callback(prisma));
-    vi.mocked(requestEmailAuditErasureRequired).mockResolvedValue(undefined);
-  });
+  beforeEach(resetResponseMocks);
 
   describe("updateResponse", () => {
     // ENG-1923: updateResponse now validates the caller-supplied contactId/displayId against the

@@ -1,8 +1,11 @@
 import { vi } from "vitest";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import type { TV3Authentication } from "@/app/api/v3/lib/types";
+import { getAuthorizedV3Survey } from "../../authorization";
 import { parseV3SurveysListQuery } from "../../parse-v3-surveys-list-query";
+import { patchV3Survey } from "../../patch-entry";
 import { ZV3CreateSurveyBody } from "../../schemas";
+import { serializeV3SurveyResource } from "../../serializers";
 
 vi.mock("@formbricks/logger", () => ({
   logger: {
@@ -213,5 +216,25 @@ export function mockListQuery(overrides: Record<string, unknown> = {}) {
     ...overrides,
   });
 }
+
+export const blockA = { id: "blk_a", name: "A", elements: [] };
+
+export const blockB = { id: "blk_b", name: "B", elements: [] };
+
+export const serializedWithBlocks = { id: "survey_1", name: "Customer Survey", blocks: [blockA, blockB] };
+
+export const resetOperationsMocks = () => {
+  vi.resetAllMocks();
+  vi.mocked(getAuthorizedV3Survey, { partial: true, deep: true }).mockResolvedValue({
+    survey,
+    authResult,
+    response: null,
+    visibility: RESOURCE_VISIBILITY,
+  });
+  vi.mocked(patchV3Survey, { partial: true, deep: true }).mockResolvedValue(updatedSurvey);
+  vi.mocked(serializeV3SurveyResource, { partial: true, deep: true }).mockImplementation((input) =>
+    input.name === "Updated Survey" ? serializedUpdatedSurvey : serializedWithBlocks
+  );
+};
 
 export { RESOURCE_VISIBILITY, VISIBILITY_CONTEXT, visibilityOverride };

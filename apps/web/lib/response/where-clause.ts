@@ -39,8 +39,8 @@ type TReservedFilterLocator =
 /**
  * Where each filterable reserved field physically lives on the Response row. The catalog carries
  * typed `read` accessors instead of path strings on purpose (see the rationale in
- * embedded-data-resolver.ts), so the DB layer owns this map; the anti-drift test in
- * utils.reserved-filters.test.ts pins that every entry `getReservedFilterEntries` can offer has a locator. `durationSeconds` is
+ * embedded-data-resolver.ts), so the DB layer owns this map; the anti-drift test in utils.test.ts
+ * pins that every entry `getReservedFilterEntries` can offer has a locator. `durationSeconds` is
  * the one computed entry — it filters the stored `ttc._total` milliseconds through windows that
  * reproduce the read seam's `Math.round(ms / 1000)` projection exactly. `inviteId` is the one entry
  * stored in a column of its own (ADR 0079).

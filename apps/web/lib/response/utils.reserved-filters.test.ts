@@ -1,26 +1,10 @@
-import { asRead } from "./__mocks__/utils-fixtures";
+import { asRead, reservedSurvey } from "./__mocks__/utils-fixtures";
 import { describe, expect, test } from "vitest";
-import { TSurvey } from "@formbricks/types/surveys/types";
 import { getReservedFilterEntries } from "./utils";
-import { RESERVED_FILTER_LOCATORS, buildWhereClause } from "./where-clause";
+import { buildWhereClause } from "./where-clause";
 
 describe("Response Utils", () => {
   describe("buildWhereClause – reserved + variables filters (ENG-1848)", () => {
-    const reservedSurvey = asRead({
-      id: "s3",
-      name: "ReservedSurvey",
-      blocks: [],
-      questions: [],
-      type: "link",
-      hiddenFields: { enabled: true, fieldIds: [] },
-      variables: [{ id: "var_score", name: "score", type: "number" as const, value: 0 }],
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      workspaceId: "e3",
-      createdBy: "u3",
-      status: "inProgress",
-    });
-
     test("reserved string field filters its meta path with the catalog name", () => {
       const result = buildWhereClause(reservedSurvey, {
         reserved: { utmSource: { op: "equals", value: "newsletter" } },
@@ -290,24 +274,6 @@ describe("Response Utils", () => {
       expect(negated.AND).toContainEqual({
         AND: [{ NOT: { data: { path: ["plan"], string_ends_with: "-trial" } } }],
       });
-    });
-
-    test("anti-drift: every filterable catalog entry has a storage locator", () => {
-      // The most permissive survey (nothing shadowed, nothing anonymized, IP captured) offers the
-      // full filterable set — derived from the real function, so the rule lives in one place.
-      const permissiveSurvey = {
-        ...reservedSurvey,
-        hiddenFields: { enabled: true, fieldIds: [] },
-        variables: [],
-        embeddedFields: [],
-        isAnonymizeResponsesEnabled: false,
-        isCaptureIpEnabled: true,
-      } as TSurvey;
-      const filterableNames = getReservedFilterEntries(permissiveSurvey).map((entry) => entry.name);
-      expect(filterableNames.length).toBeGreaterThan(20);
-      for (const name of filterableNames) {
-        expect(RESERVED_FILTER_LOCATORS[name], `catalog entry "${name}" has no filter locator`).toBeDefined();
-      }
     });
   });
 

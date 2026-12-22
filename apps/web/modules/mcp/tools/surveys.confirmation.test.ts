@@ -281,7 +281,7 @@ describe("registerSurveyTools", () => {
       problemForbidden("req_forbidden", "You are not authorized to access this resource", "/api/mcp")
     );
 
-    // An API key cannot be asked, so its `confirm` stands in for the user (see the gate tests below).
+    // An API key cannot be asked, so its `confirm` stands in for the user (see the gate tests above).
     const result = await tools.get("archive_survey")!.handler(
       {
         surveyId: "clxx1234567890123456789012",

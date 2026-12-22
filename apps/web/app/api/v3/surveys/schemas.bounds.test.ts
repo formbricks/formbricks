@@ -1,3 +1,4 @@
+import { validCreateBody } from "./__mocks__/schemas-fixtures";
 import { describe, expect, test } from "vitest";
 import { CANONICAL_LANGUAGE_CODES } from "@formbricks/i18n-utils/canonical";
 import { findArrayBudgetViolation } from "@/app/api/v3/lib/array-budget";
@@ -9,25 +10,6 @@ import {
   ZV3PatchSurveyBody,
   formatV3ZodInvalidParams,
 } from "./schemas";
-
-const validCreateBody = {
-  workspaceId: "clxx1234567890123456789012",
-  name: "Product Feedback",
-  blocks: [
-    {
-      id: "clbk1234567890123456789012",
-      name: "Main Block",
-      elements: [
-        {
-          id: "satisfaction",
-          type: "openText",
-          headline: { "en-US": "What should we improve?" },
-          required: true,
-        },
-      ],
-    },
-  ],
-};
 
 describe("ZV3CreateSurveyBody", () => {
   // ENG-4100: whatever the shape, a document inside the request budgets builds no more than the reply

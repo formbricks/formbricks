@@ -1,14 +1,15 @@
 import {
   IDP_VERIFICATION,
   ISSUER,
-  PARSED,
   applyIPRateLimitMock,
   b64,
   callback,
   chargeMock,
   decryptionKeyMock,
   jacksonError,
+  movePastLogThrottle,
   probeMock,
+  resetRouteMocks,
   samlResponseMock,
 } from "./__mocks__/route-setup";
 import { createRequire } from "node:module";
@@ -21,15 +22,7 @@ import { samlResponseWithoutAssertion } from "@/modules/ee/auth/saml/lib/saml-re
 import { JACKSON_RELAY_STATE_PREFIX, POST } from "./route";
 
 describe("SAML callback route", () => {
-  let clock = Date.now();
-  beforeEach(() => {
-    vi.clearAllMocks();
-    probeMock.mockResolvedValue(PARSED);
-    // Cheap-path refusal logs are throttled per window: move past it so each test sees its own line.
-    vi.useFakeTimers({ toFake: ["Date"] });
-    clock += 60_000;
-    vi.setSystemTime(clock);
-  });
+  beforeEach(resetRouteMocks);
   afterEach(() => {
     vi.useRealTimers();
   });
@@ -216,8 +209,7 @@ describe("SAML callback route", () => {
       for (let i = 0; i < 5; i++) expect((await POST(doctype())).status).toBe(400);
       expect(warn).toHaveBeenCalledTimes(1);
 
-      clock += 60_000;
-      vi.setSystemTime(clock);
+      movePastLogThrottle();
       await POST(doctype());
       expect(warn).toHaveBeenLastCalledWith(
         expect.objectContaining({ reason: "declaration", suppressedSinceLast: 4 }),

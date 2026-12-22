@@ -5,10 +5,13 @@ import {
   baseInput,
   constantsOverrides,
   createdUser,
-  requestHeaders,
+  deletedCookies,
+  mockNextRequestData,
+  requestCookies,
+  resetRouteMocks,
+  setCookies,
   signUp,
 } from "./__mocks__/route-setup";
-import { cookies, headers } from "next/headers";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { logger } from "@formbricks/logger";
 import {
@@ -20,7 +23,7 @@ import {
 } from "@formbricks/types/errors";
 import { flushAfter } from "@/integration/after";
 import { getIsFreshInstance, markInstanceSetupCompleted } from "@/lib/instance/service";
-import { createEmailToken, verifyInviteToken } from "@/lib/jwt";
+import { verifyInviteToken } from "@/lib/jwt";
 import { capturePostHogEvent } from "@/lib/posthog";
 import { getUserByEmail } from "@/lib/user/service";
 import { auth } from "@/modules/auth/lib/auth";
@@ -33,28 +36,8 @@ import {
 } from "@/modules/auth/lib/signup-intent";
 import { updateUser } from "@/modules/auth/lib/user";
 import { acceptInviteInTransaction, resolveInviteMatch } from "@/modules/auth/signup/lib/invite";
-import { applyIPRateLimit } from "@/modules/core/rate-limit/helpers";
 import { queueAuditEvent, queueAuditEventWithoutRequest } from "@/modules/ee/audit-logs/lib/handler";
-import { getIsMultiOrgEnabled } from "@/modules/ee/license-check/lib/utils";
 import { subscribeUserToMailingList } from "@/modules/ee/mailing/lib/mailing-subscription";
-
-/** Captures cookies the route sets and clears, so the response's `Set-Cookie`s can be asserted on. */
-let setCookies: { name: string; value: string; options: unknown }[] = [];
-let deletedCookies: string[] = [];
-/** Cookies the request arrives with. */
-let requestCookies: Record<string, string> = {};
-const mockNextRequestData = () => {
-  setCookies = [];
-  deletedCookies = [];
-  requestCookies = {};
-  vi.mocked(headers).mockResolvedValue(requestHeaders);
-  vi.mocked(cookies).mockResolvedValue({
-    get: (name: string) => (name in requestCookies ? { name, value: requestCookies[name] } : undefined),
-    getAll: () => Object.entries(requestCookies).map(([name, value]) => ({ name, value })),
-    set: (name: string, value: string, options: unknown) => setCookies.push({ name, value, options }),
-    delete: (name: string) => deletedCookies.push(name),
-  } as never);
-};
 
 const reasonOf = async (response: Response) => (await response.json()).details?.reason;
 const asExistingAddress = () =>
@@ -62,28 +45,7 @@ const asExistingAddress = () =>
     user: { ...createdUser, id: "synthetic-generated-id" },
   } as never);
 
-beforeEach(() => {
-  vi.resetAllMocks();
-  mockNextRequestData();
-  constantsOverrides.IS_FORMBRICKS_CLOUD = false;
-  constantsOverrides.SIGNUP_DOMAIN_CHECK_ON_INVITES = false;
-  constantsOverrides.SIGNUP_ENABLED = true;
-  constantsOverrides.IS_TURNSTILE_CONFIGURED = false;
-  constantsOverrides.TURNSTILE_SECRET_KEY = undefined;
-  constantsOverrides.SETUP_TOKEN = undefined;
-  vi.mocked(getIsFreshInstance).mockResolvedValue(true);
-  vi.mocked(markInstanceSetupCompleted).mockResolvedValue(undefined);
-  vi.mocked(applyIPRateLimit).mockResolvedValue({ allowed: true });
-  vi.mocked(getUserByEmail).mockResolvedValue(createdUser as never);
-  vi.mocked(getIsMultiOrgEnabled).mockResolvedValue(false);
-  vi.mocked(isPasswordCompromisedError).mockReturnValue(false);
-  vi.mocked(queueAuditEvent).mockResolvedValue(undefined);
-  vi.mocked(queueAuditEventWithoutRequest).mockResolvedValue(undefined);
-  vi.mocked(createEmailToken).mockReturnValue("display-token");
-  // Real Better Auth resolves with the user it wrote; the route compares that id against the persisted
-  // row to tell a creation from a duplicate (ENG-2091). Matching ids => "created".
-  vi.mocked(auth.api.signUpEmail).mockResolvedValue({ user: createdUser } as never);
-});
+beforeEach(resetRouteMocks);
 
 describe("POST /api/internal/signups — signup verification email callbackURL", () => {
   // Regression: an invite binds a role in an organization to one address. Accepting it only on a valid
@@ -152,7 +114,7 @@ describe("POST /api/internal/signups — signup verification email callbackURL",
   test("answers a created and a registered address alike, cookies included", async () => {
     const observe = async () => {
       mockNextRequestData();
-      requestCookies = { fb_attribution: "{}" };
+      Object.assign(requestCookies, { fb_attribution: "{}" });
       const response = await signUp();
       return {
         status: response.status,
@@ -178,7 +140,9 @@ describe("POST /api/internal/signups — signup verification email callbackURL",
   // account — and learn which path ran. So a registered address always gets a fresh decoy.
   test("replaces a held valid cookie with a decoy when the address is registered", async () => {
     asExistingAddress();
-    requestCookies = { [SIGNUP_INTENT_COOKIE_NAME]: createSignupIntentToken("attackers-own-account") };
+    Object.assign(requestCookies, {
+      [SIGNUP_INTENT_COOKIE_NAME]: createSignupIntentToken("attackers-own-account"),
+    });
 
     await signUp();
 

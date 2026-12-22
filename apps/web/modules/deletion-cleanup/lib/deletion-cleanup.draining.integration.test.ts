@@ -1,7 +1,13 @@
-import { budgets, daysAgo } from "./__mocks__/deletion-cleanup-integration-setup";
+import {
+  budgets,
+  daysAgo,
+  directoryIds,
+  organizationId,
+  resetDeletionCleanupMocks,
+  workspaceId,
+} from "./__mocks__/deletion-cleanup-integration-setup";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
-import { resetDb } from "@/integration/reset-db";
 import { deleteFeedbackRecord, listFeedbackRecords } from "@/modules/hub/service";
 import { deleteFile, deleteSurveyUploadFolder } from "@/modules/storage/service";
 import { CLEANUP_SETTLE_MS } from "./constants";
@@ -16,34 +22,12 @@ const hubRecord = (id: string, tenantId: string, surveyId: string) => ({
 });
 
 describe("deletion cleanup (real Postgres)", () => {
-  let organizationId: string;
-  let workspaceId: string;
-  let directoryIds: string[];
-
   const createSurvey = async (data: { archivedAt?: Date } = {}) =>
     (await prisma.survey.create({ data: { name: "Site visit", workspaceId, ...data } })).id;
 
   const queueRows = () => prisma.deletionCleanup.findMany({ orderBy: { kind: "asc" } });
 
-  beforeEach(async () => {
-    vi.clearAllMocks();
-    budgets.hubCalls = 0;
-    budgets.runMs = 0;
-    await resetDb();
-    organizationId = (await prisma.organization.create({ data: { name: "Acme" } })).id;
-    workspaceId = (await prisma.workspace.create({ data: { name: "Europe", organizationId } })).id;
-    directoryIds = [
-      (await prisma.feedbackDirectory.create({ data: { name: "Main", organizationId } })).id,
-      (await prisma.feedbackDirectory.create({ data: { name: "Old", organizationId, isArchived: true } })).id,
-    ];
-    const otherOrganizationId = (await prisma.organization.create({ data: { name: "Other" } })).id;
-    await prisma.feedbackDirectory.create({ data: { name: "Theirs", organizationId: otherOrganizationId } });
-
-    vi.mocked(deleteSurveyUploadFolder).mockResolvedValue(true);
-    vi.mocked(deleteFile).mockResolvedValue({ ok: true, data: undefined } as never);
-    vi.mocked(deleteFeedbackRecord).mockResolvedValue({ data: { deleted: true }, error: null });
-    vi.mocked(listFeedbackRecords).mockResolvedValue({ data: { data: [] }, error: null } as never);
-  });
+  beforeEach(resetDeletionCleanupMocks);
 
   describe("draining", () => {
     const queueHubSurvey = (surveyId: string, data: { nextAttemptAt?: Date } = {}) =>

@@ -1,12 +1,11 @@
 import {
-  type MockTx,
   mockQuota,
   mockResponseData,
   mockSurvey,
   mockSurveyId,
+  resetEvaluationServiceMocks,
 } from "./__mocks__/evaluation-service-setup";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { getSurvey } from "@/lib/survey/service";
@@ -14,21 +13,8 @@ import { loadQuotaEvaluationContext, screenResponseQuotas } from "./evaluation-s
 import { getQuotas } from "./quotas";
 import { evaluateQuotas } from "./utils";
 
-let mockTx: MockTx;
-
 describe("Quota Evaluation Service", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-
-    mockTx = {
-      $transaction: vi.fn(),
-      response: {
-        findUnique: vi.fn(),
-      },
-    };
-    vi.mocked(prisma.$transaction).mockImplementation(((cb: (tx: MockTx) => Promise<unknown>) =>
-      cb(mockTx)) as never);
-  });
+  beforeEach(resetEvaluationServiceMocks);
 
   afterEach(() => {
     vi.clearAllMocks();

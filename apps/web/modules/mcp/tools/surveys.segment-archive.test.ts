@@ -302,7 +302,7 @@ describe("registerSurveyTools", () => {
     vi.mocked(buildV3AuditLog, { partial: true }).mockReturnValue(auditLog);
     vi.mocked(archiveV3Survey).mockResolvedValue(successResponse(ack, { requestId: "req_tool" }));
 
-    // An API key cannot be asked, so its `confirm` stands in for the user (see the gate tests below).
+    // An API key cannot be asked, so its `confirm` stands in for the user (see surveys.confirmation.test.ts).
     const result = await tools.get("archive_survey")!.handler(
       {
         surveyId: "clxx1234567890123456789012",

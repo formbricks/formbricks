@@ -2,45 +2,19 @@ import {
   createRequest,
   feedbackDirectoryId,
   feedbackRecordId,
-  mockApplyRateLimit,
   mockAuthenticateApiKeyFromHeaders,
-  mockCan,
   mockGetApiKeyFromHeaders,
   mockGetBearerTokenFromHeaders,
   mockGetFeedbackDirectoryAuthContext,
-  mockGetFeedbackRecordTenant,
   mockGetIsFeedbackDirectoriesEnabled,
-  mockGetProxySession,
-  mockUserFindUnique,
   mockVerifyFeedbackRecordsGatewayToken,
+  resetServiceMocks,
 } from "./__mocks__/service-setup";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test } from "vitest";
 import { authorizeEnvoyRequest } from "./service";
 
 describe("authorizeEnvoyRequest", () => {
-  beforeEach(() => {
-    vi.resetAllMocks();
-    mockApplyRateLimit.mockResolvedValue({ allowed: true });
-    mockGetApiKeyFromHeaders.mockReturnValue(null);
-    mockGetBearerTokenFromHeaders.mockReturnValue(null);
-    mockAuthenticateApiKeyFromHeaders.mockResolvedValue(null);
-    mockGetProxySession.mockResolvedValue(null);
-    mockVerifyFeedbackRecordsGatewayToken.mockImplementation(() => {
-      throw new Error("invalid token");
-    });
-    mockGetFeedbackDirectoryAuthContext.mockResolvedValue({
-      organizationId: "org_1",
-      workspaceIds: ["workspace_1"],
-      isArchived: false,
-    });
-    mockGetFeedbackRecordTenant.mockResolvedValue({
-      data: { tenantId: feedbackDirectoryId },
-      error: null,
-    });
-    mockCan.mockResolvedValue(true);
-    mockUserFindUnique.mockResolvedValue({ id: "user_1", isActive: true });
-    mockGetIsFeedbackDirectoriesEnabled.mockResolvedValue(true);
-  });
+  beforeEach(resetServiceMocks);
 
   test("returns 403 when an API key has no matching workspace or org-level access", async () => {
     mockGetApiKeyFromHeaders.mockReturnValue("fbk_test");

@@ -1,11 +1,11 @@
-import { asRead, textSurvey } from "./__mocks__/utils-fixtures";
+import { asRead, reservedSurvey, textSurvey } from "./__mocks__/utils-fixtures";
 import { describe, expect, test } from "vitest";
 import { Prisma } from "@formbricks/database/prisma";
 import { MAX_RESPONSE_TTC, TResponseFilterCriteria } from "@formbricks/types/responses";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { TSurvey } from "@formbricks/types/surveys/types";
-import { calculateTtcTotal, clampTtcBuckets, getChoiceIdByValue } from "./utils";
-import { buildWhereClause } from "./where-clause";
+import { calculateTtcTotal, clampTtcBuckets, getChoiceIdByValue, getReservedFilterEntries } from "./utils";
+import { RESERVED_FILTER_LOCATORS, buildWhereClause } from "./where-clause";
 
 describe("Response Utils", () => {
   describe("calculateTtcTotal", () => {
@@ -492,6 +492,26 @@ describe("Response Utils", () => {
           ],
         },
       ]);
+    });
+  });
+
+  describe("buildWhereClause – reserved + variables filters (ENG-1848)", () => {
+    test("anti-drift: every filterable catalog entry has a storage locator", () => {
+      // The most permissive survey (nothing shadowed, nothing anonymized, IP captured) offers the
+      // full filterable set — derived from the real function, so the rule lives in one place.
+      const permissiveSurvey = {
+        ...reservedSurvey,
+        hiddenFields: { enabled: true, fieldIds: [] },
+        variables: [],
+        embeddedFields: [],
+        isAnonymizeResponsesEnabled: false,
+        isCaptureIpEnabled: true,
+      } as TSurvey;
+      const filterableNames = getReservedFilterEntries(permissiveSurvey).map((entry) => entry.name);
+      expect(filterableNames.length).toBeGreaterThan(20);
+      for (const name of filterableNames) {
+        expect(RESERVED_FILTER_LOCATORS[name], `catalog entry "${name}" has no filter locator`).toBeDefined();
+      }
     });
   });
 });

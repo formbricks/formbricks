@@ -1,5 +1,10 @@
-import { type TSummaryResponse, asSummaryOf, mockBaseSurvey } from "./__mocks__/surveySummary-setup";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import {
+  type TSummaryResponse,
+  asSummaryOf,
+  mockBaseSurvey,
+  resetSurveySummaryMocks,
+} from "./__mocks__/surveySummary-setup";
+import { beforeEach, describe, expect, test } from "vitest";
 import { embeddedFieldsFromLegacyInput } from "@formbricks/types/embedded-data-mapping";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import {
@@ -8,11 +13,10 @@ import {
   TSurveyElementSummaryRanking,
   TSurveySummary,
 } from "@formbricks/types/surveys/types";
-import { getLocalizedValue } from "@/lib/i18n/utils";
 import { getElementsFromBlocks } from "@/lib/survey/utils";
 import { getElementSummary } from "./surveySummary";
+
 // Ensure this path is correct
-import { convertFloatTo2Decimal } from "./utils";
 
 describe("getQuestionSummary", () => {
   const survey: TSurvey = {
@@ -63,13 +67,7 @@ describe("getQuestionSummary", () => {
   ];
   const mockDropOff: TSurveySummary["dropOff"] = []; // Simplified for this test
 
-  beforeEach(() => {
-    vi.mocked(getLocalizedValue).mockImplementation((val, _) => val?.default || "");
-    vi.mocked(convertFloatTo2Decimal).mockImplementation((num) =>
-      num !== undefined && num !== null ? parseFloat(num.toFixed(2)) : 0
-    );
-    // React cache is already mocked globally - no need to mock it again
-  });
+  beforeEach(resetSurveySummaryMocks);
 
   test("summarizes OpenText questions", async () => {
     const summary = await getElementSummary(

@@ -6,28 +6,19 @@ import {
   mockEnqueueResponseCompletedWorkflowRuns,
   mockEnqueueWebhookDeliveryJob,
   mockFilterAuthorizedUserIds,
-  mockGetFinishedResponseCountBySurveyId,
   mockGetIntegrations,
-  mockGetResponseCountBySurveyId,
-  mockHandleFeedbackSourcePipeline,
   mockHandleIntegrations,
-  mockIsSurveyVisibilityReady,
   mockLoggerError,
   mockPrismaOrganizationFindFirst,
   mockPrismaResponseFindFirst,
-  mockPrismaResponseFindUnique,
   mockPrismaSurveyFindUnique,
   mockPrismaSurveyUpdate,
   mockPrismaUserFindMany,
   mockPrismaWebhookFindMany,
-  mockQueueAuditEventWithoutRequest,
-  mockRecordResponseCreatedMeterEvent,
   mockSendFollowUpsForResponse,
   mockSendResponseFinishedEmail,
-  mockSendTelemetryEvents,
   online,
-  organization,
-  posthog,
+  resetProcessResponsePipelineJobMocks,
   smtpPool,
   survey,
   teamEmailLogo,
@@ -38,33 +29,7 @@ import { UnrecoverableError } from "@formbricks/jobs";
 import { processResponsePipelineJob } from "./process-response-pipeline-job";
 
 describe("processResponsePipelineJob", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    online.enabled = true;
-    posthog.key = undefined;
-    mockFilterAuthorizedUserIds.mockImplementation((ids: string[]) => Promise.resolve(new Set(ids)));
-    mockPrismaOrganizationFindFirst.mockResolvedValue(organization);
-    emailLogo.get.mockResolvedValue(teamEmailLogo);
-    mockPrismaSurveyFindUnique.mockResolvedValue(survey);
-    mockGetIntegrations.mockResolvedValue([]);
-    mockPrismaWebhookFindMany.mockResolvedValue([]);
-    mockPrismaUserFindMany.mockResolvedValue([]);
-    mockIsSurveyVisibilityReady.mockResolvedValue(false);
-    mockGetResponseCountBySurveyId.mockResolvedValue(7);
-    mockGetFinishedResponseCountBySurveyId.mockResolvedValue(1);
-    mockHandleIntegrations.mockResolvedValue(undefined);
-    mockEnqueueWebhookDeliveryJob.mockResolvedValue({ id: "whd-job_123-webhook_123" });
-    mockQueueAuditEventWithoutRequest.mockResolvedValue(undefined);
-    mockRecordResponseCreatedMeterEvent.mockResolvedValue(undefined);
-    mockSendResponseFinishedEmail.mockResolvedValue(undefined);
-    mockSendFollowUpsForResponse.mockResolvedValue({ ok: true, data: [] });
-    mockEnqueueResponseCompletedWorkflowRuns.mockResolvedValue(undefined);
-    mockSendTelemetryEvents.mockResolvedValue(undefined);
-    mockPrismaSurveyUpdate.mockResolvedValue(undefined);
-    mockPrismaResponseFindUnique.mockResolvedValue({ outcome: null });
-    mockPrismaResponseFindFirst.mockResolvedValue({ id: "response_123" });
-    mockHandleFeedbackSourcePipeline.mockResolvedValue(undefined);
-  });
+  beforeEach(resetProcessResponsePipelineJobMocks);
 
   // ENG-7964: N alert recipients share the organization and email logo the job resolved once.
   test("resolves the organization and email logo once for every alert email", async () => {

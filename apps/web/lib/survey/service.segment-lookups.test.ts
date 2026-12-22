@@ -3,18 +3,16 @@ import {
   OWN_PRIVATE_SEGMENT,
   WORKSPACE_CREATION_FACTS,
   draftSurveyWithOwnPrivateSegment,
-  mockActionClasses,
   mockCreateSurveyInput,
   mockDirectoryId,
   mockWorkspaceId,
+  resetServiceMocks,
 } from "./__mocks__/service-setup";
 import { prisma } from "@/lib/__mocks__/database";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { Prisma, Survey } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
-import { TActionClass } from "@formbricks/types/action-classes";
 import { DatabaseError, InvalidInputError, ResourceNotFoundError } from "@formbricks/types/errors";
-import { getActionClasses } from "@/lib/actionClass/service";
 import { getOrganizationByWorkspaceId } from "@/lib/organization/service";
 import { SegmentSurveysChangedError } from "@/modules/ee/contacts/segments/lib/segment-errors";
 import { lockSavedSegmentTarget } from "@/modules/ee/contacts/segments/lib/segment-target-lock";
@@ -23,17 +21,7 @@ import { mockId, mockOrganizationOutput, mockSurveyOutput, updateSurveyInput } f
 import { createSurvey, getSurveysBySegmentId, loadNewSegmentInSurvey } from "./service";
 
 describe("Tests for createSurvey", () => {
-  beforeEach(() => {
-    vi.mocked(getActionClasses).mockResolvedValue(mockActionClasses as TActionClass[]);
-    // `createSurvey` re-reads the survey after reconciling its Embedded Data rows (ENG-2412), so the
-    // mock has to answer that read too. Echoing whatever the test made `survey.create` resolve to
-    // keeps each test's own fixture the single source of truth for the created shape.
-    prisma.survey.findUniqueOrThrow.mockImplementation((async () => {
-      const created: unknown = prisma.survey.create.mock.results.at(-1)?.value;
-      const value: unknown = created instanceof Promise ? await created : created;
-      return value;
-    }) as never);
-  });
+  beforeEach(resetServiceMocks);
 
   describe("Sad Path", () => {
     testInputValidation(createSurvey, "123#", mockCreateSurveyInput, {

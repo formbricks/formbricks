@@ -416,7 +416,7 @@ The PR's Coverage table names each row's level with one of six words, and the fi
 reviewer can check: `unit (red on main)` fails against the old code, so it proves the bug existed;
 `unit (mutation)` only fails if you break the fix, because the code under test is new; `unit (guard)` passes
 either way, protecting against a future regression; `integration` (a test against a real database or
-dependency: an `*.integration.test.ts`, or the cache and jobs packages' `cache-integration.test.ts` and
+dependency: an `*.integration.test.ts`, or the cache and jobs packages' `cache-integration*.test.ts` and
 `jobs-integration.test.ts`), `e2e` and `manual` say where the check ran. Every `unit`, `integration` and
 `e2e` row names the test or spec it rests on, in the row or in a `Rerun:` line that names it — a bare
 `pnpm test` names nothing. A `unit (red on main)` row is rerunnable from the `Rerun:` command, or names

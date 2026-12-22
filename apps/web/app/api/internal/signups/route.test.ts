@@ -6,24 +6,23 @@ import {
   constantsOverrides,
   createdUser,
   requestHeaders,
+  resetRouteMocks,
   signUp,
   validInvite,
 } from "./__mocks__/route-setup";
-import { cookies, headers } from "next/headers";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { TooManyRequestsError } from "@formbricks/types/errors";
 import { PRE_LOGIN_BODY_LIMIT_BYTES } from "@/app/api/internal/lib/limits";
 import { flushAfter } from "@/integration/after";
 import { reconcileOrganizationMembership } from "@/lib/authzed/organization-membership";
 import { reconcileTeamWorkspaceRelationships } from "@/lib/authzed/team-workspace";
-import { getIsFreshInstance, markInstanceSetupCompleted } from "@/lib/instance/service";
+import { getIsFreshInstance } from "@/lib/instance/service";
 import { createEmailToken } from "@/lib/jwt";
 import { createMembership } from "@/lib/membership/service";
 import { createOrganization } from "@/lib/organization/service";
 import { capturePostHogEvent } from "@/lib/posthog";
 import { getUserByEmail } from "@/lib/user/service";
 import { auth } from "@/modules/auth/lib/auth";
-import { isPasswordCompromisedError } from "@/modules/auth/lib/better-auth-hibp";
 import { updateUser } from "@/modules/auth/lib/user";
 import {
   InviteNoLongerValidError,
@@ -40,48 +39,10 @@ import { subscribeUserToMailingList } from "@/modules/ee/mailing/lib/mailing-sub
 import { sendInviteAcceptedEmail } from "@/modules/email";
 import { createWorkspace } from "@/modules/workspaces/settings/lib/workspace";
 
-/** Captures cookies the route sets and clears, so the response's `Set-Cookie`s can be asserted on. */
-let setCookies: { name: string; value: string; options: unknown }[] = [];
-let deletedCookies: string[] = [];
-/** Cookies the request arrives with. */
-let requestCookies: Record<string, string> = {};
-const mockNextRequestData = () => {
-  setCookies = [];
-  deletedCookies = [];
-  requestCookies = {};
-  vi.mocked(headers).mockResolvedValue(requestHeaders);
-  vi.mocked(cookies).mockResolvedValue({
-    get: (name: string) => (name in requestCookies ? { name, value: requestCookies[name] } : undefined),
-    getAll: () => Object.entries(requestCookies).map(([name, value]) => ({ name, value })),
-    set: (name: string, value: string, options: unknown) => setCookies.push({ name, value, options }),
-    delete: (name: string) => deletedCookies.push(name),
-  } as never);
-};
 /** The `created` record a new account gets after the response (ENG-7094). */
 const createdAuditEvents = () => vi.mocked(queueAuditEventWithoutRequest).mock.calls.map(([event]) => event);
 
-beforeEach(() => {
-  vi.resetAllMocks();
-  mockNextRequestData();
-  constantsOverrides.IS_FORMBRICKS_CLOUD = false;
-  constantsOverrides.SIGNUP_DOMAIN_CHECK_ON_INVITES = false;
-  constantsOverrides.SIGNUP_ENABLED = true;
-  constantsOverrides.IS_TURNSTILE_CONFIGURED = false;
-  constantsOverrides.TURNSTILE_SECRET_KEY = undefined;
-  constantsOverrides.SETUP_TOKEN = undefined;
-  vi.mocked(getIsFreshInstance).mockResolvedValue(true);
-  vi.mocked(markInstanceSetupCompleted).mockResolvedValue(undefined);
-  vi.mocked(applyIPRateLimit).mockResolvedValue({ allowed: true });
-  vi.mocked(getUserByEmail).mockResolvedValue(createdUser as never);
-  vi.mocked(getIsMultiOrgEnabled).mockResolvedValue(false);
-  vi.mocked(isPasswordCompromisedError).mockReturnValue(false);
-  vi.mocked(queueAuditEvent).mockResolvedValue(undefined);
-  vi.mocked(queueAuditEventWithoutRequest).mockResolvedValue(undefined);
-  vi.mocked(createEmailToken).mockReturnValue("display-token");
-  // Real Better Auth resolves with the user it wrote; the route compares that id against the persisted
-  // row to tell a creation from a duplicate (ENG-2091). Matching ids => "created".
-  vi.mocked(auth.api.signUpEmail).mockResolvedValue({ user: createdUser } as never);
-});
+beforeEach(resetRouteMocks);
 
 describe("POST /api/internal/signups — the answer and the guards around it", () => {
   test("answers { success: true } without a session", async () => {

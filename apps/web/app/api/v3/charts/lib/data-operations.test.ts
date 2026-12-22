@@ -8,6 +8,7 @@ import {
   internalWorkspaceId,
   organizationId,
   problemOf,
+  resetDataOperationsMocks,
 } from "./__mocks__/data-operations-setup";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import {
@@ -63,23 +64,7 @@ describe("chart query budget", () => {
 });
 
 describe("chart queries within budget", () => {
-  beforeEach(() => {
-    vi.mocked(applyRateLimit).mockResolvedValue(undefined as never);
-    vi.mocked(acquireInFlightSlot).mockResolvedValue({
-      allowed: true,
-      slot: { key: "k", member: "m", released: false },
-    });
-    vi.mocked(requireDashboardsAccess).mockResolvedValue(access);
-    vi.mocked(refuseUnlessFeedbackDatasetAccess).mockResolvedValue(null);
-    vi.mocked(runChartQuery).mockImplementation(({ query }) =>
-      Promise.resolve({
-        rows: [{ "FeedbackRecords.sourceName": "Web", "FeedbackRecords.count": 3 }],
-        optionLabels: undefined as never,
-        fieldLabels: { "FeedbackRecords.count": "Responses" },
-        effectiveQuery: query,
-      })
-    );
-  });
+  beforeEach(resetDataOperationsMocks);
 
   describe("previewV3Chart", () => {
     const preview = (overrides: Record<string, unknown> = {}, authentication = context.authentication) =>

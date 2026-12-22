@@ -8,6 +8,7 @@ export default defineConfig({
       // Sonar reads `coverage/lcov.info`; vitest's default reporters emit clover.xml instead, so this
       // package's coverage was invisible to the scan until lcov was added (ENG-2432).
       reporter: ["text", "json", "html", "lcov"],
+      exclude: ["**/__mocks__/**"],
     },
   },
   plugins: [

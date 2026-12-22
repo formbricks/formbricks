@@ -1,3 +1,4 @@
+import { SOURCE, condition } from "./__mocks__/chart-query-validator-fixtures";
 import { describe, expect, test } from "vitest";
 import {
   MAX_FIELDS,
@@ -18,14 +19,8 @@ import {
 
 const COUNT = "FeedbackRecords.count";
 const NPS = "FeedbackRecords.npsScore";
-const SOURCE = "FeedbackRecords.sourceName";
-const COLLECTED_AT = "FeedbackRecords.collectedAt";
 
-const condition = (member = SOURCE, operator = "equals", values: string[] | undefined = ["web"]) => ({
-  member,
-  operator,
-  ...(values ? { values } : {}),
-});
+const COLLECTED_AT = "FeedbackRecords.collectedAt";
 
 const issuesOf = (input: unknown) => {
   const result = validateChartQuery(input);

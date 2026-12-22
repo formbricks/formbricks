@@ -3,10 +3,10 @@ import {
   authorizedIntegration,
   cacheMock,
   createFakeSheet,
-  emptyHeaderRow,
   lockExpiresAt,
   lockStore,
   renewalsFail,
+  resetServiceMocks,
   respondAsync,
   sheetsMock,
   writeData,
@@ -18,18 +18,7 @@ import { UnknownError } from "@formbricks/types/errors";
 // escaped `writeData`'s own `try/catch` and surfaced as an unhandled rejection while `writeData` itself
 // resolved — the pipeline recorded a success and the customer's sheet quietly stopped filling up.
 describe("writeData", () => {
-  beforeEach(() => {
-    lockStore.clear();
-    lockExpiresAt.clear();
-    renewalsFail.current = false;
-    cacheMock.tryLock.mockClear();
-    cacheMock.runRedisOperation.mockClear();
-    sheetsMock.get.mockReset();
-    sheetsMock.update.mockReset();
-    sheetsMock.append.mockReset();
-    sheetsMock.get.mockImplementation(emptyHeaderRow);
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true }));
-  });
+  beforeEach(resetServiceMocks);
 
   afterEach(() => {
     vi.unstubAllGlobals();

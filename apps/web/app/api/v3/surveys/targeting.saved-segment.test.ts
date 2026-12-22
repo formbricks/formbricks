@@ -112,7 +112,7 @@ describe("assertV3SurveySegmentTarget (ENG-7746)", () => {
 
 describe("lockV3SurveySegmentTarget (ENG-7746)", () => {
   // Holding the rows (a delete waits, a filter edit after the checks is refused) is proven by
-  // `lib/segment-targeting.integration.test.ts`; here, the refusals and the re-check's mapping.
+  // `lib/segment-targeting.concurrent-writes.integration.test.ts`; here, the refusals and the re-check's mapping.
   const actor = { enforced: true, kind: "apiKey" } as const;
   const target = {
     workspaceId: "ws_1",

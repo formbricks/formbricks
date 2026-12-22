@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { type TCreativePayload } from "@formbricks/creatives";
+import { NOW, feedbackButton, setUpCreativesTest, shownButtons, state } from "./__mocks__/creatives-setup";
 import type { TShowConditionGroup, TShowConditionSingle } from "@formbricks/types/show-conditions";
 import { setAppearance } from "@/lib/common/appearance";
-import { Config } from "@/lib/common/config";
 import { setIsSetup } from "@/lib/common/status";
 import { reconcileCreatives, showCachedCreatives } from "@/lib/creatives/creatives";
 import { trackAction } from "@/lib/survey/action";
@@ -15,61 +14,8 @@ import {
 } from "@/lib/survey/widget";
 import { resetDeviceCache } from "@/lib/visit/device";
 import { recordNavigation, recordPageLoad } from "@/lib/visit/visit-store";
-import type { TConfig, TWorkspaceStateSurvey } from "@/types/config";
-import {
-  NOW,
-  browserStorage,
-  feedbackButton,
-  sendEvents,
-  shownButtons,
-  tabStorage,
-} from "./__mocks__/creatives-setup";
 
-vi.mock("@/lib/survey/widget", () => ({
-  getOpenSurveyIds: vi.fn(() => []),
-  openSurveyForCreative: vi.fn(() => Promise.resolve(true)),
-  loadFormbricksSurveysExternally: vi.fn(() => Promise.resolve({})),
-}));
-
-let state: {
-  creatives: TCreativePayload[];
-  surveys: TWorkspaceStateSurvey[];
-  clockOffset?: number;
-  language?: string;
-};
-
-beforeEach(() => {
-  vi.useFakeTimers({ now: NOW });
-  setIsSetup(true);
-  window.history.replaceState({}, "", "/");
-  sendEvents.mockClear();
-  vi.stubGlobal("fetch", sendEvents);
-  // Node's own `localStorage` global shadows jsdom's, so storage is a stand-in.
-  vi.stubGlobal("localStorage", {
-    getItem: (key: string) => browserStorage.get(key) ?? null,
-    setItem: (key: string, value: string) => browserStorage.set(key, value),
-    clear: () => browserStorage.clear(),
-  });
-  tabStorage.clear();
-  vi.stubGlobal("sessionStorage", {
-    getItem: (key: string) => tabStorage.get(key) ?? null,
-    setItem: (key: string, value: string) => tabStorage.set(key, value),
-  });
-  state = { creatives: [feedbackButton()], surveys: [mockSurvey] };
-  vi.spyOn(Config, "getInstance").mockReturnValue({
-    get: () =>
-      ({
-        appUrl: "https://app.formbricks.test",
-        workspaceId: "clws1234567890123456789012",
-        workspace: {
-          expiresAt: new Date(NOW + 3_600_000),
-          clockOffset: state.clockOffset,
-          data: { surveys: state.surveys, actionClasses: [], creatives: state.creatives, settings: {} },
-        },
-        user: { data: { language: state.language } },
-      }) as unknown as TConfig,
-  } as unknown as Config);
-});
+beforeEach(setUpCreativesTest);
 
 describe("reconcileCreatives", () => {
   test("shows the creatives the cached state delivers", () => {
@@ -375,7 +321,7 @@ describe("language (ENG-4003)", () => {
   });
 
   test("labels a creative in the language the site set", () => {
-    state = { creatives: [bilingualButton], surveys: [mockSurvey], language: "de-DE" };
+    Object.assign(state, { creatives: [bilingualButton], surveys: [mockSurvey], language: "de-DE" });
 
     reconcileCreatives();
 
@@ -384,7 +330,7 @@ describe("language (ENG-4003)", () => {
   });
 
   test("decides a regional variant on the page at once, without loading the surveys bundle", () => {
-    state = { creatives: [bilingualButton], surveys: [mockSurvey], language: "de-AT" };
+    Object.assign(state, { creatives: [bilingualButton], surveys: [mockSurvey], language: "de-AT" });
 
     reconcileCreatives();
 
@@ -394,7 +340,7 @@ describe("language (ENG-4003)", () => {
   });
 
   test("hides a creative at once when its survey lacks the language the site set", () => {
-    state = { creatives: [bilingualButton], surveys: [mockSurvey], language: "fr-FR" };
+    Object.assign(state, { creatives: [bilingualButton], surveys: [mockSurvey], language: "fr-FR" });
 
     reconcileCreatives();
 

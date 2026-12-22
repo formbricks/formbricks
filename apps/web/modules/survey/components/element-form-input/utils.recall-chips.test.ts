@@ -1,15 +1,8 @@
+import "./__mocks__/utils-setup";
 import "@testing-library/jest-dom/vitest";
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, test } from "vitest";
 import { TSurveyElement } from "@formbricks/types/surveys/elements";
 import { computeRecallItemRemoval, isRequiredToggleDisabled, segmentRecallChips } from "./utils";
-
-vi.mock("@/lib/i18n/utils", async () => {
-  const actual = await vi.importActual("@/lib/i18n/utils");
-  return {
-    ...actual,
-    isLabelValidForAllLanguages: vi.fn(),
-  };
-});
 
 /**
  * ENG-2931. `RecallWrapper` calls this from an effect keyed on the state it writes, so the

@@ -3,6 +3,7 @@ import { prisma } from "@formbricks/database";
 import type { TChartQuery } from "@formbricks/types/analysis";
 import { synchronizeAuthzedIntegrationFixture } from "@/integration/authzed";
 import { cubeFake, resetCubeFake } from "@/integration/cube-fake";
+import { createTestDashboard } from "@/integration/dashboard-rows";
 import { type TDashboardsFixture, seedDashboardsFixture, sessionOf } from "@/integration/dashboards-fixture";
 import {
   type TMemoryRecord,
@@ -137,3 +138,38 @@ beforeEach(() => {
 });
 
 afterEach(() => resetCubeFake());
+
+let sequence = 0;
+/** A number no other row of this file carries, for names that must differ. */
+export const nextSequence = () => ++sequence;
+
+export const createChart = (query: TChartQuery, datasetId = fixture.datasetId) =>
+  prisma.chart.create({
+    data: {
+      name: `Chart ${nextSequence()}`,
+      type: "bar",
+      workspaceId: fixture.workspaceId,
+      feedbackDirectoryId: datasetId,
+      query,
+      config: {},
+    },
+    select: { id: true },
+  });
+
+/** A dashboard holding `charts` side by side, with `filters` locked on it. */
+export const createDashboard = async (chartIds: string[], filters: TLockedDashboardFilter[] = []) =>
+  createTestDashboard({
+    data: {
+      name: `Board ${nextSequence()}`,
+      workspaceId: fixture.workspaceId,
+      filters,
+      widgets: {
+        create: chartIds.map((chartId, order) => ({
+          chartId,
+          layout: { x: (order % 3) * 4, y: Math.floor(order / 3) * 4, w: 4, h: 4 },
+          order,
+        })),
+      },
+    },
+    select: { id: true, updatedAt: true },
+  });

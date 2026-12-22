@@ -1,4 +1,5 @@
 import { vi } from "vitest";
+import { prisma } from "@formbricks/database";
 import { TSurveyQuota } from "@formbricks/types/quota";
 import { TResponseData } from "@formbricks/types/responses";
 import { TSurveyQuestionTypeEnum } from "@formbricks/types/surveys/types";
@@ -145,4 +146,19 @@ export const mockQuota: TSurveyQuota = {
 
 export const mockResponseData: TResponseData = {
   q1: "22",
+};
+
+export let mockTx: MockTx;
+
+export const resetEvaluationServiceMocks = () => {
+  vi.clearAllMocks();
+
+  mockTx = {
+    $transaction: vi.fn(),
+    response: {
+      findUnique: vi.fn(),
+    },
+  };
+  vi.mocked(prisma.$transaction).mockImplementation(((cb: (tx: MockTx) => Promise<unknown>) =>
+    cb(mockTx)) as never);
 };

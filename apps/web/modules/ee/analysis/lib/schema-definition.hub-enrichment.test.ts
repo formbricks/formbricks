@@ -1,6 +1,5 @@
+import { readChartCubeSchema, readDockerCubeSchema } from "./__mocks__/schema-definition-fixtures";
 import type { TFunction } from "i18next";
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { HUB_EMOTION_VALUES, HUB_SENTIMENT_VALUES } from "@formbricks/types/feedback-source";
 import {
@@ -14,16 +13,6 @@ import {
   getTranslatedFieldLabel,
 } from "./schema-definition";
 import { TOPIC_FIELDS } from "./topic-field-definitions";
-
-const chartCubeSchemaPath = fileURLToPath(
-  new URL("../../../../../../charts/formbricks/cube/schema/FeedbackRecords.js", import.meta.url)
-);
-const dockerCubeSchemaPath = fileURLToPath(
-  new URL("../../../../../../docker/cube/schema/FeedbackRecords.js", import.meta.url)
-);
-
-const readChartCubeSchema = (): string => readFileSync(chartCubeSchemaPath, "utf8");
-const readDockerCubeSchema = (): string => readFileSync(dockerCubeSchemaPath, "utf8");
 
 describe("schema-definition", () => {
   describe("Hub enrichment fields (sentiment + emotions)", () => {

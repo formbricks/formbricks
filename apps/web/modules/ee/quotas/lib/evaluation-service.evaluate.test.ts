@@ -4,9 +4,10 @@ import {
   mockResponseData,
   mockSurvey,
   mockSurveyId,
+  mockTx,
+  resetEvaluationServiceMocks,
 } from "./__mocks__/evaluation-service-setup";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { prisma } from "@formbricks/database";
 import { Prisma, Response } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { TSurveyQuota } from "@formbricks/types/quota";
@@ -17,7 +18,6 @@ import { QuotaEvaluationInput, TQuotaEvaluationContext, evaluateResponseQuotas }
 import { getQuotas } from "./quotas";
 import { evaluateQuotas, handleQuotas } from "./utils";
 
-let mockTx: MockTx;
 const asTx = (tx: MockTx) => tx as unknown as Prisma.TransactionClient;
 
 describe("Quota Evaluation Service", () => {
@@ -48,18 +48,7 @@ describe("Quota Evaluation Service", () => {
     displayId: null,
   };
 
-  beforeEach(() => {
-    vi.clearAllMocks();
-
-    mockTx = {
-      $transaction: vi.fn(),
-      response: {
-        findUnique: vi.fn(),
-      },
-    };
-    vi.mocked(prisma.$transaction).mockImplementation(((cb: (tx: MockTx) => Promise<unknown>) =>
-      cb(mockTx)) as never);
-  });
+  beforeEach(resetEvaluationServiceMocks);
 
   afterEach(() => {
     vi.clearAllMocks();

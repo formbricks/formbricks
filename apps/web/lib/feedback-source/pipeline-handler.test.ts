@@ -8,6 +8,7 @@ import {
   mockUpdateFeedbackRecord,
   noConfigError,
   oneFeedbackRecord,
+  resetPipelineHandlerMocks,
   runPipeline,
   transformResponseToFeedbackRecords,
   updateFeedbackSource,
@@ -17,13 +18,7 @@ import { logger } from "@formbricks/logger";
 import { NO_CONFIG_ERROR } from "@/modules/hub/utils";
 
 describe("handleFeedbackSourcePipeline", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockCreateFeedbackRecordsBatch.mockReset();
-    mockListFeedbackRecords.mockReset();
-    mockUpdateFeedbackRecord.mockReset();
-    vi.useFakeTimers();
-  });
+  beforeEach(resetPipelineHandlerMocks);
 
   afterEach(() => {
     vi.useRealTimers();

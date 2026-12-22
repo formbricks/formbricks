@@ -83,4 +83,16 @@ vi.mock("@/lib/posthog/ai-tracing", () => ({
   wrapAiModelWithTracing: mocks.wrapAiModelWithTracing,
 }));
 
+export const resetServiceMocks = () => {
+  vi.clearAllMocks();
+
+  mocks.isAiConfigured.mockReturnValue(true);
+  mocks.classifyAIProviderError.mockReturnValue(undefined);
+  mocks.getOrganization.mockResolvedValue({
+    id: "org_1",
+    isAISmartToolsEnabled: true,
+  });
+  mocks.isFeatureOn.mockResolvedValue(true);
+};
+
 export { mocks };

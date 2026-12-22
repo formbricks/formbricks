@@ -1,3 +1,4 @@
+import { baseState, stripIds } from "./__mocks__/query-builder-fixtures";
 import { describe, expect, test } from "vitest";
 import type { TChartQuery } from "@formbricks/types/analysis";
 import {
@@ -16,25 +17,9 @@ import {
   wrapFilterNodeInGroup,
 } from "./query-builder";
 
-const baseState: ChartBuilderState = {
-  selectedMeasures: ["FeedbackRecords.count"],
-  selectedDimensions: [],
-  filters: [],
-  filterLogic: "and",
-  timeDimension: null,
-};
-
 /** Load a saved query into builder state and serialize it straight back out. */
 const roundTrip = (query: TChartQuery): TChartQuery =>
   buildCubeQuery({ ...baseState, ...parseQueryToState(query) });
-
-/** Compare filter trees without the generated node ids. */
-const stripIds = (nodes: FilterNode[]): unknown[] =>
-  nodes.map((node) =>
-    isFilterGroup(node)
-      ? { logic: node.logic, children: stripIds(node.children) }
-      : { field: node.field, operator: node.operator, values: node.values }
-  );
 
 describe("query-builder", () => {
   describe("round-trip", () => {

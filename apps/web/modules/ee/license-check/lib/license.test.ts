@@ -3,53 +3,15 @@ import {
   mockCache,
   mockFetchedLicenseDetailsFeatures,
   mockLicenseCache,
-  mockLogger,
+  originalProcessEnv,
+  resetLicenseMocks,
 } from "./__mocks__/license-setup";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { Mock } from "vitest";
-import { prisma } from "@formbricks/database";
-import { getInstanceId, getInstanceInfo } from "@/lib/instance";
 import { TEnterpriseLicenseDetails } from "@/modules/ee/license-check/types/enterprise-license";
 
 describe("License Core Logic", () => {
-  let originalProcessEnv: NodeJS.ProcessEnv;
-
-  beforeEach(() => {
-    originalProcessEnv = { ...process.env };
-    vi.resetAllMocks();
-    mockCache.get.mockReset();
-    mockCache.set.mockReset();
-    mockCache.del.mockReset();
-    mockCache.exists.mockReset();
-    mockCache.tryLock.mockReset();
-    mockCache.withCache.mockReset();
-    mockLogger.error.mockReset();
-    mockLogger.warn.mockReset();
-    mockLogger.info.mockReset();
-    mockLogger.debug.mockReset();
-    vi.stubGlobal("fetch", vi.fn());
-
-    // Set up default mock implementations for Result types
-    // fetchLicense uses get with TCachedFetchResult wrapper + distributed lock; getPreviousResult uses get with :previous_result key
-    mockCache.get.mockResolvedValue({ ok: true, data: null });
-    mockCache.exists.mockResolvedValue({ ok: true, data: false }); // default: cache miss
-    mockCache.tryLock.mockResolvedValue({ ok: true, data: true }); // default: lock acquired
-    mockCache.set.mockResolvedValue({ ok: true });
-
-    vi.mocked(prisma.response.count).mockResolvedValue(100);
-    vi.mocked(prisma.organization.findFirst).mockResolvedValue({
-      id: "test-org-id",
-      createdAt: new Date("2024-01-01"),
-    } as Awaited<ReturnType<typeof prisma.organization.findFirst>>);
-    vi.mocked(getInstanceId).mockResolvedValue("test-hashed-instance-id");
-    vi.mocked(getInstanceInfo).mockResolvedValue({
-      instanceId: "test-hashed-instance-id",
-      createdAt: new Date("2024-01-01"),
-    });
-    vi.clearAllMocks();
-    // Mock window to be undefined for server-side tests
-    vi.stubGlobal("window", undefined);
-  });
+  beforeEach(resetLicenseMocks);
 
   afterEach(() => {
     process.env = originalProcessEnv;

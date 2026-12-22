@@ -1,15 +1,11 @@
-import { aiTimeoutEnv, mocks } from "./__mocks__/ai-chart-query-setup";
+import { mocks, resetAiChartQueryMocks } from "./__mocks__/ai-chart-query-setup";
 import { LEAKY_AI_ERRORS, findPlantedContent } from "@/lib/ai/__mocks__/leaky-ai-errors";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { InvalidInputError } from "@formbricks/types/errors";
 import { ZAIQueryResponse, buildAIQueryResponseSchema, generateAIChartQuery } from "./ai-chart-query.server";
 
 describe("generateAIChartQuery", () => {
-  beforeEach(() => {
-    aiTimeoutEnv.multiplier = 1;
-    vi.clearAllMocks();
-    mocks.getAIDataProfile.mockResolvedValue(null);
-  });
+  beforeEach(resetAiChartQueryMocks);
 
   afterEach(() => {
     vi.restoreAllMocks();

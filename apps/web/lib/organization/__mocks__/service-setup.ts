@@ -1,4 +1,8 @@
 import { vi } from "vitest";
+import { prisma } from "@formbricks/database";
+import { lookupAuthorizedOrganizationIds } from "@/lib/authorization/resource-list";
+import { ensureCloudStripeSetupForOrganization } from "@/modules/ee/billing/lib/organization-billing";
+import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
 
 vi.mock("@formbricks/database", () => ({
   prisma: {
@@ -83,3 +87,10 @@ vi.mock("@/modules/storage/service", () => ({
 vi.mock("@/modules/email/lib/email-audit-maintenance", () => ({
   requestEmailAuditErasureRequired: vi.fn().mockResolvedValue(undefined),
 }));
+
+export const resetServiceMocks = () => {
+  vi.mocked(ensureCloudStripeSetupForOrganization).mockResolvedValue(undefined);
+  vi.mocked(lookupAuthorizedOrganizationIds).mockResolvedValue(["org1"]);
+  vi.mocked(prisma.$transaction).mockImplementation(async (callback) => callback(prisma));
+  vi.mocked(requestEmailAuditErasureRequired).mockResolvedValue(undefined);
+};

@@ -1,4 +1,4 @@
-import { mockGetOriginalFileNameFromUrl } from "./__mocks__/utils-setup";
+import { mockGetOriginalFileNameFromUrl, resetUtilsMocks } from "./__mocks__/utils-setup";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import {
   getStorageUrlSurveyId,
@@ -9,18 +9,7 @@ import {
 } from "@/modules/storage/utils";
 
 describe("storage utils", () => {
-  beforeEach(() => {
-    vi.resetAllMocks();
-
-    // Default: derive filename from URL path for positive-path tests
-    mockGetOriginalFileNameFromUrl.mockImplementation((url: string) => {
-      try {
-        return new URL(url).pathname.split("/").filter(Boolean).pop();
-      } catch {
-        return undefined;
-      }
-    });
-  });
+  beforeEach(resetUtilsMocks);
 
   describe("getStorageUrlSurveyId", () => {
     test.each([

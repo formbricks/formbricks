@@ -1,6 +1,10 @@
 import { vi } from "vitest";
-import { openSurveyImportUploadInProcess } from "@/modules/survey/import/core/__fixtures__/in-process-upload";
+import {
+  openSurveyImportUploadInProcess,
+  openedUploads,
+} from "@/modules/survey/import/core/__fixtures__/in-process-upload";
 import type { TSurveyImportResult } from "@/modules/survey/import/core/lane";
+import { type TRunQsfImportParams } from "@/modules/survey/import/qsf/pipeline";
 import { streamSurveyImport } from "../operations";
 
 const mocks = vi.hoisted(() => ({
@@ -154,5 +158,24 @@ export const readEvents = async (response: Response) =>
 /** Every argument any log call received, flattened, to search for leaked file content. */
 export const allLogged = () =>
   JSON.stringify([...mocks.log.info.mock.calls, ...mocks.log.warn.mock.calls, ...mocks.log.error.mock.calls]);
+
+export const resetOperationsMocks = () => {
+  aiTimeoutEnv.multiplier = 1;
+  vi.clearAllMocks();
+  openedUploads.length = 0;
+  mocks.requireV3WorkspaceAccess.mockResolvedValue({
+    organizationId: "org_1",
+    workspaceId: body.workspaceId,
+  });
+  mocks.assertOrganizationAIConfigured.mockResolvedValue({ isInstanceConfigured: true });
+  mocks.applyRateLimit.mockResolvedValue(undefined);
+  mocks.prepareQsfImport.mockImplementation(mocks.realPrepareQsfImport);
+  mocks.readFormbricksFile.mockImplementation(mocks.realReadFormbricksFile);
+  mocks.runQsfImport.mockImplementation(async ({ onProgress }: TRunQsfImportParams) => {
+    onProgress("ai");
+    onProgress("assembling");
+    return importResult;
+  });
+};
 
 export { aiTimeoutEnv, mocks };

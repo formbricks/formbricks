@@ -3,6 +3,8 @@ import {
   mockSegment,
   mockSegmentPrisma,
   segmentId,
+  userData,
+  userId,
   workspaceId,
 } from "./__mocks__/segments-setup";
 import { createId } from "@paralleldrive/cuid2";
@@ -10,7 +12,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
-import { TBaseFilters, TEvaluateSegmentUserData } from "@formbricks/types/segment";
+import { TBaseFilters } from "@formbricks/types/segment";
 import { getWorkspaceContactDirectory } from "@/modules/ee/contacts/lib/contact-directory";
 import { compareValues, evaluateSegment } from "./evaluate-segment";
 import { getOtherWorkspaceSurveyIds, getSegmentInWorkspace } from "./segments";
@@ -205,13 +207,6 @@ describe("Segment Service Tests", () => {
   });
 
   describe("evaluateSegment", () => {
-    const userId = "user-123";
-    const userData = {
-      userId,
-      attributes: { email: "test@example.com", plan: "premium", age: 30 },
-      deviceType: "desktop" as const,
-    } as unknown as TEvaluateSegmentUserData;
-
     beforeEach(() => {
       vi.clearAllMocks();
     });

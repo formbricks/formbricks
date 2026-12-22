@@ -1,67 +1,13 @@
 import { type Mock, type MockInstance, afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { createMockFormbricksSurveys, getFormbricksSurveys, mockLogger } from "./__mocks__/widget-setup";
 import { setAppearance } from "@/lib/common/appearance";
 import { Config } from "@/lib/common/config";
 import { onFormbricksEvent } from "@/lib/common/events";
 import { Logger } from "@/lib/common/logger";
-import type * as CommonUtils from "@/lib/common/utils";
 import { filterSurveys, getBrowserLanguageCodes, shouldDisplayBasedOnPercentage } from "@/lib/common/utils";
 import { mockSurvey } from "@/lib/survey/tests/__mocks__/widget.mock";
 import * as widget from "@/lib/survey/widget";
 import { type TWorkspaceStateSurvey } from "@/types/config";
-import {
-  createMockFormbricksSurveys,
-  getFormbricksSurveys,
-  mockLogger,
-  mockUpdateQueue,
-} from "./__mocks__/widget-setup";
-
-vi.mock("@/lib/common/config", () => ({
-  Config: {
-    getInstance: vi.fn(() => ({
-      get: vi.fn(),
-      update: vi.fn(),
-    })),
-  },
-  CONTAINER_ID: "formbricks-container",
-  RN_ASYNC_STORAGE_KEY: "formbricks-react-native",
-}));
-
-vi.mock("@/lib/common/logger", () => ({
-  Logger: {
-    getInstance: vi.fn(() => ({
-      debug: vi.fn(),
-      error: vi.fn(),
-    })),
-  },
-}));
-
-vi.mock("@/lib/common/timeout-stack", () => ({
-  TimeoutStack: {
-    getInstance: vi.fn(() => ({
-      add: vi.fn(),
-      markFired: vi.fn(),
-    })),
-  },
-}));
-
-vi.mock("@/lib/common/utils", async (importOriginal) => {
-  const actual = await importOriginal<typeof CommonUtils>();
-  return {
-    ...actual,
-    filterSurveys: vi.fn(),
-    getBrowserLanguageCodes: vi.fn(() => []),
-    getPageFont: vi.fn(() => false),
-    getStyling: vi.fn(),
-    shouldDisplayBasedOnPercentage: vi.fn(),
-    wrapThrowsAsync: vi.fn(),
-  };
-});
-
-vi.mock("@/lib/user/update-queue", () => ({
-  UpdateQueue: {
-    getInstance: vi.fn(() => mockUpdateQueue),
-  },
-}));
 
 describe("widget-file", () => {
   let getInstanceConfigMock: MockInstance<() => Config>;

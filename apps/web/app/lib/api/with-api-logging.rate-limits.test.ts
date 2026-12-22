@@ -4,6 +4,7 @@ import {
   createMockRequest,
   mockApiAuthentication,
   mockContextualLoggerError,
+  resetWithApiLoggingMocks,
 } from "./__mocks__/with-api-logging-setup";
 import { Mock, beforeEach, describe, expect, test, vi } from "vitest";
 import { logger } from "@formbricks/logger";
@@ -11,23 +12,7 @@ import { TooManyRequestsError } from "@formbricks/types/errors";
 import { responses } from "./response";
 
 describe("withV1ApiWrapper", () => {
-  beforeEach(() => {
-    vi.resetModules();
-
-    vi.doMock("@/lib/constants", () => ({
-      AUDIT_LOG_ENABLED: true,
-      IS_PRODUCTION: true,
-      SENTRY_DSN: "dsn",
-      ENCRYPTION_KEY: "test-key",
-      REDIS_URL: "redis://localhost:6379",
-      ENVOY_RATE_LIMITING_ENABLED: true,
-      WEBAPP_URL: "https://app.test",
-      AUTH_TRUSTED_ORIGINS: ["https://app.test"],
-      BETTER_AUTH_ENV_TRUSTED_ORIGINS: [],
-    }));
-
-    vi.clearAllMocks();
-  });
+  beforeEach(resetWithApiLoggingMocks);
 
   // The gate is getIsAuditLogsEnabled inside queueAuditEvent (handler.test.ts). A second, env-only check
   // here is how the licence came to be ignored (ENG-3374), so the wrapper must not make the call itself.

@@ -16,7 +16,7 @@ const isLoopbackHost = (hostname: string): boolean =>
 // Mirrors isSecureCredentialUrl in packages/ai: the client secret is sent to this URL, so plain http is
 // only acceptable on loopback. Not imported from @formbricks/ai on purpose — next.config.mjs and the
 // pre-build scripts load this module, and that package drags the whole AI SDK graph in with it. The
-// two copies are held together by `env.openai-oauth-and-cube.test.ts` ("agrees with @formbricks/ai"),
+// two copies are held together by `env.openai-oauth-cube-and-scheduling.test.ts` ("agrees with @formbricks/ai"),
 // which checks startup validation against the package's predicate over the same table of URLs.
 const isSecureCredentialUrl = (value: string): boolean => {
   try {

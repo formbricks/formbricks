@@ -1,6 +1,5 @@
 import {
   ISSUER,
-  PARSED,
   applyIPRateLimitMock,
   b64,
   callback,
@@ -8,6 +7,7 @@ import {
   jacksonError,
   jacksonMock,
   probeMock,
+  resetRouteMocks,
   samlResponseMock,
 } from "./__mocks__/route-setup";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -18,15 +18,7 @@ import { SAML_RESPONSE_MARKUP_BUDGET } from "@/modules/ee/auth/saml/lib/saml-res
 import { POST, type SamlErrorCode, buildLoginErrorUrl } from "./route";
 
 describe("SAML callback route", () => {
-  let clock = Date.now();
-  beforeEach(() => {
-    vi.clearAllMocks();
-    probeMock.mockResolvedValue(PARSED);
-    // Cheap-path refusal logs are throttled per window: move past it so each test sees its own line.
-    vi.useFakeTimers({ toFake: ["Date"] });
-    clock += 60_000;
-    vi.setSystemTime(clock);
-  });
+  beforeEach(resetRouteMocks);
   afterEach(() => {
     vi.useRealTimers();
   });

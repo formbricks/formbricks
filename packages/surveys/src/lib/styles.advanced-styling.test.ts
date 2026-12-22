@@ -1,24 +1,19 @@
 // @vitest-environment happy-dom
-import { getBaseWorkspaceStyling, getCssVariables } from "./__mocks__/styles-setup";
+import {
+  cleanUpStylesTest,
+  getBaseWorkspaceStyling,
+  getCssVariables,
+  setUpStylesTest,
+} from "./__mocks__/styles-setup";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { type TSurveyStyling } from "@formbricks/types/surveys/types";
 import { AA_CONTRAST_RATIO, getContrastRatio } from "./color";
 import { addCustomThemeToDom, setStyleNonce } from "./styles";
 
 describe("addCustomThemeToDom", () => {
-  beforeEach(() => {
-    document.head.innerHTML = "";
-    document.body.innerHTML = "";
-    setStyleNonce(undefined);
-  });
+  beforeEach(setUpStylesTest);
 
-  afterEach(() => {
-    const styleElement = document.getElementById("formbricks__css__custom");
-    if (styleElement) {
-      styleElement.remove();
-    }
-    setStyleNonce(undefined);
-  });
+  afterEach(cleanUpStylesTest);
 
   test("should apply advanced styling properties", () => {
     const styling: TSurveyStyling = {

@@ -1,18 +1,12 @@
+import { block } from "./__mocks__/blocks-fixtures";
 import { describe, expect, test } from "vitest";
 import {
-  type TV3PublicBlock,
   applySurveyBlockOperations,
   findDuplicateBlockId,
   remapBlockInvalidParamPath,
   reorderSurveyBlocks,
 } from "./blocks";
 import type { TV3SurveyBlockOp } from "./schemas";
-
-const block = (id: string, name = id): TV3PublicBlock => ({
-  id,
-  name,
-  elements: [{ id: `${id}-el`, type: "openText", headline: { "en-US": name }, required: false }],
-});
 
 describe("remapBlockInvalidParamPath", () => {
   // Post-op index → caller-visible prefix: block 1 came from op 3, block 0 is stored block 0, and block 2

@@ -1,12 +1,15 @@
 /* eslint-disable @typescript-eslint/require-await -- async helpers mock cache interfaces that must return promises without awaiting anything */
-import { cacheService, checkRedisAvailability, delay } from "./__mocks__/cache-integration-fixtures";
+import {
+  cacheService,
+  delay,
+  isRedisAvailable,
+  setUpCacheIntegrationSuite,
+  tearDownCacheIntegrationSuite,
+} from "./__mocks__/cache-integration-fixtures";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { logger } from "@formbricks/logger";
 import { createCacheKey } from "./cache-keys";
 import { ErrorCode } from "./types/error";
-
-// Check if Redis is available
-let isRedisAvailable = false;
 
 /**
  * Cache Integration Tests - End-to-End Redis Operations
@@ -58,45 +61,9 @@ let isRedisAvailable = false;
  */
 
 describe("Cache Integration Tests - End-to-End Redis Operations", () => {
-  beforeAll(async () => {
-    // Check Redis availability first
-    isRedisAvailable = await checkRedisAvailability();
+  beforeAll(setUpCacheIntegrationSuite);
 
-    if (!isRedisAvailable) {
-      logger.info("🟡 Cache Integration Tests: Redis not available - tests will be skipped");
-      logger.info("   To run these tests locally, ensure Redis is running and REDIS_URL is set");
-      return;
-    }
-
-    logger.info("🟢 Cache Integration Tests: Redis available - tests will run");
-
-    // Clear any existing test keys
-    if (cacheService) {
-      const redis = cacheService.getRedisClient();
-      if (redis) {
-        const testKeys = await redis.keys("fb:cache:test:*");
-        if (testKeys.length > 0) {
-          await redis.del(testKeys);
-        }
-      }
-    }
-  });
-
-  afterAll(async () => {
-    // Clean up test keys
-    if (!isRedisAvailable || !cacheService) {
-      logger.info("Skipping cleanup: Redis not available");
-      return;
-    }
-
-    const redis = cacheService.getRedisClient();
-    if (redis) {
-      const testKeys = await redis.keys("fb:cache:test:*");
-      if (testKeys.length > 0) {
-        await redis.del(testKeys);
-      }
-    }
-  });
+  afterAll(tearDownCacheIntegrationSuite);
 
   test("Concurrent cache operations: thread safety", async () => {
     if (!isRedisAvailable || !cacheService) {

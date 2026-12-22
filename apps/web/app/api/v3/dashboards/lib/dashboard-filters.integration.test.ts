@@ -5,6 +5,8 @@ import {
   FREE_TEXT,
   LANGUAGE,
   SOURCE,
+  createChart,
+  createDashboard,
   ctx,
   dataOf,
   filterOf,
@@ -15,51 +17,13 @@ import {
 } from "./__mocks__/dashboard-filters-integration-setup";
 import { describe, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
-import type { TChartQuery } from "@formbricks/types/analysis";
 import { cubeFake } from "@/integration/cube-fake";
-import { createTestDashboard } from "@/integration/dashboard-rows";
 import { apiKeyOf, outcomeOf, sessionOf } from "@/integration/dashboards-fixture";
-import {
-  NO_VALUE_PICK,
-  type TLockedDashboardFilter,
-} from "@/modules/ee/analysis/dashboards/lib/dashboard-filters";
+import { NO_VALUE_PICK } from "@/modules/ee/analysis/dashboards/lib/dashboard-filters";
 import { getV3DashboardChartData } from "./chart-data-operations";
 import { duplicateV3Dashboard, getV3Dashboard, replaceV3Dashboard } from "./operations";
 import { type TV3DashboardResource } from "./resources";
 import { ZV3DashboardReplaceBody } from "./schemas";
-
-let sequence = 0;
-
-const createChart = (query: TChartQuery, datasetId = fixture.datasetId) =>
-  prisma.chart.create({
-    data: {
-      name: `Chart ${++sequence}`,
-      type: "bar",
-      workspaceId: fixture.workspaceId,
-      feedbackDirectoryId: datasetId,
-      query,
-      config: {},
-    },
-    select: { id: true },
-  });
-
-/** A dashboard holding `charts` side by side, with `filters` locked on it. */
-const createDashboard = async (chartIds: string[], filters: TLockedDashboardFilter[] = []) =>
-  createTestDashboard({
-    data: {
-      name: `Board ${++sequence}`,
-      workspaceId: fixture.workspaceId,
-      filters,
-      widgets: {
-        create: chartIds.map((chartId, order) => ({
-          chartId,
-          layout: { x: (order % 3) * 4, y: Math.floor(order / 3) * 4, w: 4, h: 4 },
-          order,
-        })),
-      },
-    },
-    select: { id: true, updatedAt: true },
-  });
 
 describe("saving dashboard filters (ENG-6900)", () => {
   test("saves filters with their values in order with the one-call save, reads them back, and keeps them on a save without", async () => {

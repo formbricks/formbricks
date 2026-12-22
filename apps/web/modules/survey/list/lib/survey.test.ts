@@ -2,32 +2,28 @@ import {
   UNENFORCED_CONTEXT,
   makePrismaKnownError,
   mockExistingSurveyDetails,
-  mockNewSurveyResult,
   mockSourceSurvey,
   mockSourceWorkspace,
-  mockTargetWorkspace,
   resetMocks,
+  resetSurveyMocks,
   sourceWorkspaceId,
   surveyId,
   targetWorkspaceId,
   userId,
   workspaceId,
 } from "./__mocks__/survey-setup";
-import { createId } from "@paralleldrive/cuid2";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
+import { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { AuthorizationError, DatabaseError, OperationNotAllowedError } from "@formbricks/types/errors";
 import { can } from "@/lib/authorization";
-import { getOrganizationByWorkspaceId } from "@/lib/organization/service";
 import { checkForInvalidMediaInBlocks } from "@/lib/survey/utils";
 import { validateInputs } from "@/lib/utils/validate";
 import { assertCanUseBrandKit } from "@/modules/brand-kits/lib/authorization";
 import { BrandKitNotUsableError } from "@/modules/brand-kits/lib/kit-errors";
 import { lockBrandKitForUse } from "@/modules/brand-kits/lib/kit-use";
-import { getIsQuotasEnabled } from "@/modules/ee/license-check/lib/utils";
-import { getQuotas } from "@/modules/ee/quotas/lib/quotas";
-import { doesWorkspaceExist, getWorkspaceWithLanguages } from "@/modules/survey/list/lib/workspace";
+import { getWorkspaceWithLanguages } from "@/modules/survey/list/lib/workspace";
 // Import the module to be tested
 import { copySurveyToOtherWorkspace, getSurveyCount } from "./survey";
 
@@ -61,25 +57,7 @@ describe("getSurveyCount", () => {
 });
 
 describe("copySurveyToOtherWorkspace", () => {
-  beforeEach(() => {
-    resetMocks();
-    vi.mocked(createId).mockReturnValue("new_cuid2_id");
-    vi.mocked(prisma.survey.findUnique, { partial: true }).mockResolvedValue(mockExistingSurveyDetails);
-    vi.mocked(doesWorkspaceExist).mockResolvedValue(sourceWorkspaceId);
-    vi.mocked(getWorkspaceWithLanguages)
-      .mockResolvedValueOnce(mockSourceWorkspace)
-      .mockResolvedValueOnce(mockTargetWorkspace);
-    vi.mocked(getIsQuotasEnabled).mockResolvedValue(true);
-    vi.mocked(prisma.survey.create, { partial: true }).mockResolvedValue(mockNewSurveyResult);
-    vi.mocked(prisma.segment.findFirst).mockResolvedValue(null);
-    vi.mocked(prisma.actionClass.findMany).mockResolvedValue([]);
-    vi.mocked(prisma.surveyQuota.findMany).mockResolvedValue([]);
-    vi.mocked(getQuotas).mockResolvedValue([]);
-    vi.mocked(getOrganizationByWorkspaceId).mockResolvedValue({
-      billing: {},
-      id: "org_123",
-    } as Awaited<ReturnType<typeof getOrganizationByWorkspaceId>>);
-  });
+  beforeEach(resetSurveyMocks);
 
   test("should copy survey to a different workspace successfully", async () => {
     const newSurvey = await copySurveyToOtherWorkspace(
@@ -308,6 +286,53 @@ describe("copySurveyToOtherWorkspace", () => {
 
     expect(can).not.toHaveBeenCalled();
     expect(prisma.survey.create).toHaveBeenCalled();
+  });
+
+  test("accounts for every Survey column, so a new one cannot be dropped silently", async () => {
+    // The copy is built by spreading whatever `getExistingSurvey` selects, so a column that is
+    // neither selected nor listed below is reset to its database default without anyone noticing.
+    // That is the ENG-2144 bug, and #6802 before it. Adding a Survey column fails this test until
+    // you decide which side it belongs on.
+    const RESET_ON_COPY = new Set([
+      "variables",
+      "hiddenFields",
+      "ownershipInitialized",
+      // Identity and ownership: the copy is a new row in a workspace the caller chose.
+      "id",
+      "createdAt",
+      "updatedAt",
+      "workspaceId",
+      "createdBy",
+      // Not reset: the copy reconnects or recreates the segment through the `segment` relation.
+      "segmentId",
+      // Lifecycle: every copy starts as an unpublished, unarchived draft with its own link.
+      "status",
+      "archivedAt",
+      "purgingAt",
+      "slug",
+      "publishOn",
+      "closeOn",
+      // Visibility (ENG-3282): the copy gets its own creation facts — owned by the actor, restricted or
+      // workspace-visible by who made it — never the source survey's owner, state or history.
+      "visibility",
+      "ownerId",
+      "visibilityVersion",
+      "visibilityProjectedVersion",
+      "visibilityPending",
+      "visibilityChangedAt",
+      "visibilityChangedById",
+      // Not reset: the copy connects a kit it can use through the `brandKit` relation (ENG-7664).
+      "brandKitId",
+    ]);
+
+    await copySurveyToOtherWorkspace(sourceWorkspaceId, surveyId, sourceWorkspaceId, userId);
+
+    const { select } = vi.mocked(prisma.survey.findUnique).mock.calls[0][0];
+    const unaccounted = Object.keys(Prisma.SurveyScalarFieldEnum).filter(
+      (column) => !(column in (select ?? {})) && !RESET_ON_COPY.has(column)
+    );
+
+    expect(unaccounted).toEqual([]);
   });
 
   describe("brand kit (ENG-7664)", () => {

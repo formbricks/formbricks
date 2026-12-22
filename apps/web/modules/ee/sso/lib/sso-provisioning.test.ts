@@ -1,14 +1,24 @@
-import { constantsOverrides } from "./__mocks__/sso-provisioning-setup";
+import { baseArgs, constantsOverrides } from "./__mocks__/sso-provisioning-setup";
 import { describe, expect, test, vi } from "vitest";
-import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
+import { reconcileOrganizationMembership } from "@/lib/authzed/organization-membership";
+import { reconcileTeamWorkspaceRelationships } from "@/lib/authzed/team-workspace";
 import { getIsFreshInstance } from "@/lib/instance/service";
-import { verifyInviteToken } from "@/lib/jwt";
+import { createMembership } from "@/lib/membership/service";
+import { capturePostHogEvent } from "@/lib/posthog";
+import { createBrevoCustomer } from "@/modules/auth/lib/brevo";
 import { resolveInviteMatch } from "@/modules/auth/signup/lib/invite";
 import { getAccessControlPermission, getIsMultiOrgEnabled } from "@/modules/ee/license-check/lib/utils";
 import { getFirstOrganization } from "@/modules/ee/sso/lib/organization";
 import { getOrganizationByTeamId } from "@/modules/ee/sso/lib/team";
-import { gateSsoProvisioning } from "./sso-provisioning";
+import { gateSsoProvisioning, provisionSsoUserMemberships } from "./sso-provisioning";
+
+const projectionFailed = {
+  status: "failed",
+  attempts: 1,
+  code: "authzed_unavailable",
+  retryable: true,
+} as never;
 
 describe("gateSsoProvisioning — bypass branches", () => {
   // ENG-2247: fresh AND single-org, so freshness is what admits this sign-up — the row carries the
@@ -249,125 +259,56 @@ describe("gateSsoProvisioning — provisions", () => {
   });
 });
 
-// ENG-7097: the invite's role reaches the write phase only through a valid invite token, never through
-// an email match, because the IdP may assert an email it does not vouch for.
-describe("gateSsoProvisioning — invite role", () => {
-  const inviteCallback = "/invite?token=tok";
-
-  test("carries the role of the invite whose token the callback URL holds", async () => {
-    vi.mocked(resolveInviteMatch).mockResolvedValue("valid");
-    vi.mocked(prisma.invite.findUnique).mockResolvedValue({
-      role: "manager",
-      organizationId: "org-1",
-      expiresAt: new Date(Date.now() + 60_000),
-    } as never);
-    const decision = await gateSsoProvisioning({ email: "A@b.com", callbackUrl: inviteCallback });
-    expect(verifyInviteToken).toHaveBeenCalledWith("tok");
-    expect(prisma.invite.findUnique).toHaveBeenCalledWith({
-      where: { id: "inv-1" },
-      select: { role: true, organizationId: true, expiresAt: true },
-    });
-    expect(decision).toMatchObject({ action: "provision", organizationId: "org-1", inviteRole: "manager" });
+describe("provisionSsoUserMemberships", () => {
+  test("logs (does not throw) when assignment fails on every attempt, and still syncs analytics", async () => {
+    vi.mocked(createMembership).mockRejectedValue(new Error("db down"));
+    await expect(provisionSsoUserMemberships(baseArgs)).resolves.toBeUndefined();
+    expect(createMembership).toHaveBeenCalledTimes(2); // initial + one retry
+    expect(reconcileOrganizationMembership).not.toHaveBeenCalled();
+    expect(logger.error).toHaveBeenCalledTimes(1);
+    expect(createBrevoCustomer).toHaveBeenCalled();
+    expect(capturePostHogEvent).toHaveBeenCalled();
   });
 
-  test("ignores an invite that belongs to another organization", async () => {
-    vi.mocked(resolveInviteMatch).mockResolvedValue("valid");
-    vi.mocked(prisma.invite.findUnique).mockResolvedValue({
-      role: "owner",
-      organizationId: "other-org",
-      expiresAt: new Date(Date.now() + 60_000),
-    } as never);
-    const decision = await gateSsoProvisioning({ email: "a@b.com", callbackUrl: inviteCallback });
-    expect(decision).toMatchObject({ action: "provision" });
-    expect(decision).not.toHaveProperty("inviteRole");
+  test("retries once and succeeds without logging an error", async () => {
+    vi.mocked(createMembership)
+      .mockRejectedValueOnce(new Error("transient"))
+      .mockResolvedValue(undefined as never);
+    await provisionSsoUserMemberships(baseArgs);
+    expect(createMembership).toHaveBeenCalledTimes(2);
+    expect(reconcileOrganizationMembership).toHaveBeenCalledWith("org-1", "u1");
+    expect(logger.error).not.toHaveBeenCalled();
   });
 
-  test("ignores an expired invite", async () => {
-    vi.mocked(resolveInviteMatch).mockResolvedValue("valid");
-    vi.mocked(prisma.invite.findUnique).mockResolvedValue({
-      role: "owner",
-      organizationId: "org-1",
-      expiresAt: new Date(Date.now() - 60_000),
-    } as never);
-    const decision = await gateSsoProvisioning({ email: "a@b.com", callbackUrl: inviteCallback });
-    expect(decision).not.toHaveProperty("inviteRole");
+  // ENG-7097: once the membership is committed, a retry must not write the role again, or it would
+  // undo a role change an administrator made between the attempts.
+  test("retries only the projection when it fails after the membership committed", async () => {
+    vi.mocked(createMembership).mockResolvedValue(undefined as never);
+    vi.mocked(reconcileOrganizationMembership).mockResolvedValueOnce(projectionFailed);
+    await provisionSsoUserMemberships(baseArgs);
+    expect(createMembership).toHaveBeenCalledTimes(1);
+    expect(reconcileOrganizationMembership).toHaveBeenCalledTimes(2);
+    expect(logger.error).not.toHaveBeenCalled();
   });
 
-  test("ignores a token issued for another email", async () => {
-    constantsOverrides.SKIP_INVITE_FOR_SSO = true;
-    vi.mocked(verifyInviteToken).mockReturnValue({ inviteId: "inv-1", email: "someone@else.com" });
-    const decision = await gateSsoProvisioning({ email: "a@b.com", callbackUrl: inviteCallback });
-    expect(decision).toMatchObject({ action: "provision" });
-    expect(decision).not.toHaveProperty("inviteRole");
-    expect(prisma.invite.findUnique).not.toHaveBeenCalled();
-  });
-
-  test("keeps the default role and still provisions when the token cannot be read", async () => {
-    constantsOverrides.SKIP_INVITE_FOR_SSO = true;
-    vi.mocked(verifyInviteToken).mockImplementation(() => {
-      throw new Error("bad token");
-    });
-    const decision = await gateSsoProvisioning({ email: "a@b.com", callbackUrl: inviteCallback });
-    expect(decision).toMatchObject({ action: "provision" });
-    expect(decision).not.toHaveProperty("inviteRole");
-    expect(logger.warn).toHaveBeenCalledWith(
-      expect.objectContaining({ errName: expect.any(String) }),
-      "SSO provisioning: could not read the sign-up's invite token"
-    );
-  });
-
-  // A valid billing invite must not land as member just because the lookup failed: the invite page
-  // keeps an existing role, so nothing would correct it later. Rejecting lets the user sign in again.
-  test("rejects the sign-up when the invite cannot be looked up", async () => {
-    vi.mocked(resolveInviteMatch).mockResolvedValue("valid");
-    vi.mocked(prisma.invite.findUnique).mockRejectedValue(new Error("db down"));
-    expect(await gateSsoProvisioning({ email: "a@b.com", callbackUrl: inviteCallback })).toEqual({
-      action: "reject",
-      reason: "invite_token_validation_error",
-    });
+  test("logs once when the projection fails on every attempt, without rewriting the membership", async () => {
+    vi.mocked(createMembership).mockResolvedValue(undefined as never);
+    vi.mocked(reconcileOrganizationMembership).mockResolvedValue(projectionFailed);
+    await expect(provisionSsoUserMemberships(baseArgs)).resolves.toBeUndefined();
+    expect(createMembership).toHaveBeenCalledTimes(1);
+    expect(reconcileOrganizationMembership).toHaveBeenCalledTimes(2);
     expect(logger.error).toHaveBeenCalledWith(
       expect.objectContaining({ errName: expect.any(String) }),
-      "SSO provisioning: could not look up the sign-up's invite"
+      "SSO provisioning: failed to project new SSO user's organization membership"
     );
   });
 
-  test("rejects the sign-up when the invite cannot be looked up with DEFAULT_ORGANIZATION_ID set", async () => {
-    constantsOverrides.DEFAULT_ORGANIZATION_ID = "default-org";
-    vi.mocked(prisma.invite.findUnique).mockRejectedValue(new Error("db down"));
-    expect(await gateSsoProvisioning({ email: "a@b.com", callbackUrl: inviteCallback })).toEqual({
-      action: "reject",
-      reason: "invite_token_validation_error",
-    });
-  });
-
-  test("carries a valid billing invite's role", async () => {
-    vi.mocked(resolveInviteMatch).mockResolvedValue("valid");
-    vi.mocked(prisma.invite.findUnique).mockResolvedValue({
-      role: "billing",
-      organizationId: "org-1",
-      expiresAt: new Date(Date.now() + 60_000),
-    } as never);
-    const decision = await gateSsoProvisioning({ email: "a@b.com", callbackUrl: inviteCallback });
-    expect(decision).toMatchObject({ action: "provision", inviteRole: "billing" });
-  });
-
-  // The reported escalation: an identity whose email the IdP does not vouch for, signing up without
-  // an invite link while an owner invite for that email is pending, used to become owner.
-  test("grants no invite role without a token, even with DEFAULT_ORGANIZATION_ID set", async () => {
-    constantsOverrides.DEFAULT_ORGANIZATION_ID = "default-org";
-    const decision = await gateSsoProvisioning({ email: "a@b.com", callbackUrl: "" });
-    expect(decision).not.toHaveProperty("inviteRole");
-    expect(prisma.invite.findUnique).not.toHaveBeenCalled();
-  });
-
-  test("carries a valid invite's role with DEFAULT_ORGANIZATION_ID set", async () => {
-    constantsOverrides.DEFAULT_ORGANIZATION_ID = "default-org";
-    vi.mocked(prisma.invite.findUnique).mockResolvedValue({
-      role: "manager",
-      organizationId: "default-org",
-      expiresAt: new Date(Date.now() + 60_000),
-    } as never);
-    const decision = await gateSsoProvisioning({ email: "a@b.com", callbackUrl: inviteCallback });
-    expect(decision).toMatchObject({ useDefaultOrganization: true, inviteRole: "manager" });
+  test("retries when the default-team projection reports a failure", async () => {
+    vi.mocked(createMembership).mockResolvedValue(undefined as never);
+    vi.mocked(reconcileTeamWorkspaceRelationships).mockResolvedValueOnce(projectionFailed);
+    await provisionSsoUserMemberships({ ...baseArgs, assignToDefaultTeam: true });
+    expect(createMembership).toHaveBeenCalledTimes(1);
+    expect(reconcileTeamWorkspaceRelationships).toHaveBeenCalledTimes(2);
+    expect(logger.error).not.toHaveBeenCalled();
   });
 });

@@ -372,7 +372,7 @@ describe("coerceToEmbeddedDataType", () => {
 
 /*
  * The shared redaction, tested directly. Both surfaces that apply `privacy: "redactQuery"` call this
- * one function — the projections below, and the "Anonymize responses" toggle at ingest
+ * one function — the projections, and the "Anonymize responses" toggle at ingest
  * (`apps/web/lib/response/anonymize.ts`) — so the rule is pinned here rather than once per caller.
  */
 describe("redactUrlQuery", () => {

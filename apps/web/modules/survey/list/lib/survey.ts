@@ -105,7 +105,7 @@ const getExistingSurvey = async (surveyId: string) => {
       // select returns, so a settings column missing here is not reset on purpose — it is never read,
       // and the new row silently falls back to its database default. That is how duplicates lost PIN
       // protection, response limits and redirect URLs (ENG-2144), and the recontact fields before
-      // that (#6802). Add new Survey settings columns here; `survey.copy-fields.test.ts` fails if you forget.
+      // that (#6802). Add new Survey settings columns here; `survey.test.ts` fails if you forget.
       redirectUrl: true,
       autoComplete: true,
       autoClose: true,

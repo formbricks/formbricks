@@ -1,33 +1,17 @@
-import {
-  type TLanguageUpsertArgs,
-  type TLanguageUpsertReturn,
-  type TSurveyUpdateReturn,
-  createBody,
-  currentSurvey,
-  readBackUpdatedSurvey,
-  workspaceId,
-} from "./__mocks__/patch-setup";
+import { createBody, currentSurvey, resetPatchMocks, workspaceId } from "./__mocks__/patch-setup";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import { DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
-import { getActionClasses } from "@/lib/actionClass/service";
 import { getOrganizationByWorkspaceId } from "@/lib/organization/service";
-import {
-  getWorkspaceContactDirectory,
-  getWorkspaceContactDirectoryId,
-} from "@/modules/ee/contacts/lib/contact-directory";
-import { getIsQuotasEnabled } from "@/modules/ee/license-check/lib/utils";
 import { getExternalUrlsPermission } from "@/modules/survey/lib/permission";
 import {
   isSurveySchedulingDue,
-  normalizeSurveyScheduling,
   reconcileDueSurveySchedules,
 } from "@/modules/survey/scheduling/lib/survey-scheduling";
 import { patchV3Survey } from "./patch-entry";
 import { V3SurveyReferenceValidationError } from "./reference-validation";
 import { ZV3CreateSurveyBody } from "./schemas";
-import { areV3SurveyTargetingFiltersEqual, resolveV3ContactsEntitlement } from "./targeting";
 import { V3SurveyWritePermissionError } from "./write-permissions";
 
 const createExternalCtaBlock = () => ({
@@ -46,81 +30,7 @@ const createExternalCtaBlock = () => ({
 });
 
 describe("patchV3Survey", () => {
-  beforeEach(() => {
-    vi.resetAllMocks();
-    // The survey's segment sits in the workspace's own directory unless a test says otherwise.
-    vi.mocked(getWorkspaceContactDirectoryId).mockResolvedValue("dir_1");
-    vi.mocked(prisma.segment.findUnique).mockResolvedValue({ directoryId: "dir_1" } as never);
-    vi.mocked(prisma.language.upsert).mockImplementation(
-      (args: TLanguageUpsertArgs): TLanguageUpsertReturn => {
-        const workspaceIdCode = args.where.workspaceId_code;
-        if (!workspaceIdCode) {
-          throw new Error("Expected workspaceId_code upsert selector");
-        }
-
-        return Promise.resolve({
-          id:
-            workspaceIdCode.code === "en-US"
-              ? "cllangenus000000000000000"
-              : `cllang${workspaceIdCode.code.toLowerCase().replaceAll("-", "")}`,
-          code: workspaceIdCode.code,
-          alias: null,
-          workspaceId: workspaceIdCode.workspaceId,
-          createdAt: new Date("2026-04-21T10:00:00.000Z"),
-          updatedAt: new Date("2026-04-21T10:00:00.000Z"),
-        }) as TLanguageUpsertReturn;
-      }
-    );
-    vi.mocked(prisma.survey.update).mockImplementation(
-      (): TSurveyUpdateReturn => Promise.resolve({ id: currentSurvey.id }) as unknown as TSurveyUpdateReturn
-    );
-    vi.mocked(prisma.survey.findUniqueOrThrow).mockImplementation((() =>
-      Promise.resolve(
-        readBackUpdatedSurvey(vi.mocked(prisma.survey.update).mock.calls.at(0)?.[0].data)
-      )) as unknown as typeof prisma.survey.findUniqueOrThrow);
-    vi.mocked(prisma.$transaction).mockImplementation(async (callback) => callback(prisma));
-    // ENG-1837: the patch reconciles the EmbeddedData rows in the same transaction as the survey
-    // write, so the models that reconcile touches have to answer. Left as the real reconcile rather
-    // than a module mock, so these tests keep proving it runs through the transaction's client.
-    vi.mocked(prisma.surveyEmbeddedData.findMany).mockResolvedValue([]);
-    vi.mocked(prisma.surveyEmbeddedData.deleteMany).mockResolvedValue({ count: 0 });
-    vi.mocked(prisma.surveyEmbeddedData.create).mockResolvedValue({} as never);
-    vi.mocked(prisma.embeddedData.create).mockResolvedValue({ id: "ed_1" } as never);
-    vi.mocked(prisma.embeddedData.deleteMany).mockResolvedValue({ count: 0 });
-    vi.mocked(prisma.embeddedData.updateMany).mockResolvedValue({ count: 0 });
-    vi.mocked(normalizeSurveyScheduling).mockImplementation(({ closeOn, publishOn }) => ({
-      closeOn,
-      publishOn,
-    }));
-    vi.mocked(isSurveySchedulingDue).mockReturnValue(false);
-    vi.mocked(reconcileDueSurveySchedules).mockResolvedValue({
-      closedCount: 0,
-      publishedCount: 0,
-      surveyUpdated: false,
-    });
-    vi.mocked(getOrganizationByWorkspaceId).mockResolvedValue({
-      id: "org_1",
-      name: "Organization",
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      billing: {
-        limits: { monthly: { responses: 1000 }, workspaces: 1 },
-        stripeCustomerId: null,
-        usageCycleAnchor: null,
-      },
-      isAISmartToolsEnabled: false,
-      whitelabel: undefined,
-    });
-    vi.mocked(getExternalUrlsPermission).mockResolvedValue(true);
-    vi.mocked(getIsQuotasEnabled).mockResolvedValue(true);
-    vi.mocked(getActionClasses).mockResolvedValue([]);
-    vi.mocked(resolveV3ContactsEntitlement).mockResolvedValue({
-      resolvedOrganizationId: "org_1",
-      isContactsEnabled: true,
-    });
-    vi.mocked(areV3SurveyTargetingFiltersEqual).mockReturnValue(true);
-    vi.mocked(getWorkspaceContactDirectory).mockResolvedValue({ id: "dir_1", matchingKey: "email" });
-  });
+  beforeEach(resetPatchMocks);
 
   test("throws not found when schedule reconciliation updates a survey that cannot be refetched", async () => {
     vi.mocked(isSurveySchedulingDue).mockReturnValue(true);

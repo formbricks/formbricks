@@ -3,6 +3,7 @@ import {
   mockGetSession,
   mockLoggerWarn,
   mockQueueAuditEvent,
+  resetApiWrapperMocks,
 } from "./__mocks__/api-wrapper-setup";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -13,11 +14,7 @@ import { reportApiError } from "@/app/lib/api/api-error-reporter";
 import { formatZodIssues, withV3ApiWrapper } from "./api-wrapper";
 
 describe("withV3ApiWrapper", () => {
-  beforeEach(() => {
-    vi.resetAllMocks();
-    mockGetSession.mockResolvedValue(null);
-    mockAuthenticateRequest.mockResolvedValue(null);
-  });
+  beforeEach(resetApiWrapperMocks);
 
   afterEach(() => {
     vi.clearAllMocks();
@@ -204,11 +201,7 @@ describe("cross-origin protection (ENG-3380, ENG-3984)", () => {
     expires: "2026-01-01",
   };
 
-  beforeEach(() => {
-    vi.resetAllMocks();
-    mockGetSession.mockResolvedValue(null);
-    mockAuthenticateRequest.mockResolvedValue(null);
-  });
+  beforeEach(resetApiWrapperMocks);
 
   const write = (headers: Record<string, string>, method = "POST") =>
     new NextRequest("http://localhost/api/internal/things", { method, headers });

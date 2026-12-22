@@ -2,9 +2,9 @@ import {
   SURVEY,
   TENANT,
   type TRow,
+  addResponse,
   createFeedbackRecordsBatch,
   createdRecords,
-  dbRow,
   deleteFeedbackRecord,
   getFeedbackSourcesBySurveyId,
   getSurvey,
@@ -13,36 +13,19 @@ import {
   hubOk,
   hubRecord,
   listFeedbackRecords,
+  listPages,
   outcomeRow,
+  resetHubOutcomeMocks,
+  responses,
   resultOf,
   run,
-  source,
   survey,
-  updateFeedbackRecord,
 } from "./__mocks__/hub-outcome-setup";
-import { prisma } from "@/lib/__mocks__/database";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { CLEANUP_SETTLE_MS } from "./constants";
 
 const { logger } = await import("@formbricks/logger");
 
-let responses: Map<string, TRow>;
-
-const addResponse = (id: string, overrides: Partial<TRow> = {}): TRow => {
-  const row: TRow = {
-    id,
-    outcome: null,
-    finished: true,
-    surveyId: SURVEY,
-    data: { "el-text": `answer of ${id}`, "el-nps": 9 },
-    ...overrides,
-  };
-  responses.set(id, row);
-  return row;
-};
-
-/** The next listings the Hub answers with, one page per call; an empty page once they run out. */
-let listPages: unknown[];
 const listsNext = (...pages: unknown[][]) => listPages.push(...pages);
 
 const setOutcome = (id: string, outcome: TRow["outcome"]) => {
@@ -50,28 +33,7 @@ const setOutcome = (id: string, outcome: TRow["outcome"]) => {
 };
 
 describe("reconcileResponseOutcomes", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    responses = new Map();
-    listPages = [];
-
-    vi.mocked(listFeedbackRecords).mockImplementation(() =>
-      Promise.resolve(hubOk({ data: listPages.shift() ?? [] }))
-    );
-    vi.mocked(deleteFeedbackRecord).mockResolvedValue(hubOk({ deleted: true }));
-    vi.mocked(updateFeedbackRecord).mockResolvedValue(hubOk({ id: "existing" }));
-    vi.mocked(createFeedbackRecordsBatch).mockImplementation((inputs: unknown[]) =>
-      Promise.resolve({
-        results: inputs.map(() => hubOk({ id: "created" })),
-      })
-    );
-    vi.mocked(getSurvey).mockResolvedValue(survey() as never);
-    vi.mocked(getFeedbackSourcesBySurveyId).mockResolvedValue([source()] as never);
-    vi.mocked(prisma.response.findMany).mockImplementation(((args: { where: { id: { in: string[] } } }) =>
-      Promise.resolve(
-        args.where.id.in.flatMap((id) => (responses.has(id) ? [dbRow(responses.get(id) as TRow)] : []))
-      )) as never);
-  });
+  beforeEach(resetHubOutcomeMocks);
 
   afterEach(() => {
     vi.restoreAllMocks();

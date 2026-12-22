@@ -56,4 +56,10 @@ vi.mock("@formbricks/logger", () => ({
   },
 }));
 
+export const resetApiWrapperMocks = () => {
+  vi.resetAllMocks();
+  mockGetSession.mockResolvedValue(null);
+  mockAuthenticateRequest.mockResolvedValue(null);
+};
+
 export { mockAuthenticateRequest, mockGetSession, mockLoggerWarn, mockQueueAuditEvent };

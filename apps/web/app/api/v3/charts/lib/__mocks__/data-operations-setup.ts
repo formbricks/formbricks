@@ -1,6 +1,12 @@
 import { beforeEach, vi } from "vitest";
 import { TooManyRequestsError } from "@formbricks/types/errors";
+import {
+  refuseUnlessFeedbackDatasetAccess,
+  requireDashboardsAccess,
+} from "@/app/api/v3/lib/dashboards-access";
 import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
+import { acquireInFlightSlot } from "@/modules/core/rate-limit/in-flight";
+import { runChartQuery } from "@/modules/ee/analysis/lib/run-chart-query";
 
 /**
  * The chart-query budget (ENG-6586): preview and data spend from one 600/min bucket per user or API
@@ -60,3 +66,21 @@ type TProblem = {
   invalid_params?: { name: string; reason: string; code?: string }[];
 };
 export const problemOf = async (response: Response) => (await response.json()) as TProblem;
+
+export const resetDataOperationsMocks = () => {
+  vi.mocked(applyRateLimit).mockResolvedValue(undefined as never);
+  vi.mocked(acquireInFlightSlot).mockResolvedValue({
+    allowed: true,
+    slot: { key: "k", member: "m", released: false },
+  });
+  vi.mocked(requireDashboardsAccess).mockResolvedValue(access);
+  vi.mocked(refuseUnlessFeedbackDatasetAccess).mockResolvedValue(null);
+  vi.mocked(runChartQuery).mockImplementation(({ query }) =>
+    Promise.resolve({
+      rows: [{ "FeedbackRecords.sourceName": "Web", "FeedbackRecords.count": 3 }],
+      optionLabels: undefined as never,
+      fieldLabels: { "FeedbackRecords.count": "Responses" },
+      effectiveQuery: query,
+    })
+  );
+};

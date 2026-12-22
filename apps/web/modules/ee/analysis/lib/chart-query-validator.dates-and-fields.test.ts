@@ -1,3 +1,4 @@
+import { SOURCE, condition } from "./__mocks__/chart-query-validator-fixtures";
 import { describe, expect, test } from "vitest";
 import { MAX_ANSWER_RULES } from "./answer-filter";
 import {
@@ -9,14 +10,8 @@ import type { TDatasetChartFields } from "./field-catalog";
 
 const COUNT = "FeedbackRecords.count";
 const NPS = "FeedbackRecords.npsScore";
-const SOURCE = "FeedbackRecords.sourceName";
-const COLLECTED_AT = "FeedbackRecords.collectedAt";
 
-const condition = (member = SOURCE, operator = "equals", values: string[] | undefined = ["web"]) => ({
-  member,
-  operator,
-  ...(values ? { values } : {}),
-});
+const COLLECTED_AT = "FeedbackRecords.collectedAt";
 
 describe("legacy relative date ranges", () => {
   const withRange = (dateRange: string) => ({

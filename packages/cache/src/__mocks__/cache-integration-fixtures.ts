@@ -33,3 +33,46 @@ export async function checkRedisAvailability(): Promise<boolean> {
     return false;
   }
 }
+
+// Check if Redis is available
+export let isRedisAvailable = false;
+
+export const setUpCacheIntegrationSuite = async () => {
+  // Check Redis availability first
+  isRedisAvailable = await checkRedisAvailability();
+
+  if (!isRedisAvailable) {
+    logger.info("🟡 Cache Integration Tests: Redis not available - tests will be skipped");
+    logger.info("   To run these tests locally, ensure Redis is running and REDIS_URL is set");
+    return;
+  }
+
+  logger.info("🟢 Cache Integration Tests: Redis available - tests will run");
+
+  // Clear any existing test keys
+  if (cacheService) {
+    const redis = cacheService.getRedisClient();
+    if (redis) {
+      const testKeys = await redis.keys("fb:cache:test:*");
+      if (testKeys.length > 0) {
+        await redis.del(testKeys);
+      }
+    }
+  }
+};
+
+export const tearDownCacheIntegrationSuite = async () => {
+  // Clean up test keys
+  if (!isRedisAvailable || !cacheService) {
+    logger.info("Skipping cleanup: Redis not available");
+    return;
+  }
+
+  const redis = cacheService.getRedisClient();
+  if (redis) {
+    const testKeys = await redis.keys("fb:cache:test:*");
+    if (testKeys.length > 0) {
+      await redis.del(testKeys);
+    }
+  }
+};

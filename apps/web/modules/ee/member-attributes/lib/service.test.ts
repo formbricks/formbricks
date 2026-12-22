@@ -1,3 +1,4 @@
+import { key, t0 } from "./__mocks__/service-fixtures";
 import { prisma } from "@/lib/__mocks__/database";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { Prisma } from "@formbricks/database/prisma";
@@ -23,17 +24,8 @@ import {
 vi.mock("server-only", () => ({}));
 
 const ORG = "org_1";
-const t0 = new Date("2026-01-01T00:00:00.000Z");
-const t1 = new Date("2026-01-02T00:00:00.000Z");
 
-const key = (id: string, keyName: string) => ({
-  id,
-  key: keyName,
-  label: keyName.toUpperCase(),
-  description: null,
-  createdAt: t0,
-  updatedAt: t0,
-});
+const t1 = new Date("2026-01-02T00:00:00.000Z");
 
 const knownError = (code: string) =>
   new Prisma.PrismaClientKnownRequestError("db error", { code, clientVersion: "test" });

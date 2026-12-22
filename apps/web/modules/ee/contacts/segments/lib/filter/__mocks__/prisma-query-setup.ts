@@ -18,3 +18,11 @@ vi.mock("../../segments", () => ({
 vi.mock("react", () => ({
   cache: <T>(fn: T) => fn,
 }));
+
+export const resetPrismaQueryMocks = () => {
+  vi.clearAllMocks();
+  // Default: backfill is complete, no un-migrated rows
+  mockFindFirst.mockResolvedValue(null);
+  // Fallback path mock: raw SQL returns one matching contact when un-migrated rows exist
+  mockQueryRawUnsafe.mockResolvedValue([{ contactId: "mock-contact-1" }]);
+};

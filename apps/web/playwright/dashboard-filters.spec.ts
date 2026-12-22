@@ -1,13 +1,13 @@
 import { type Page, expect } from "@playwright/test";
 import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
-import { lockedChip } from "./utils/dashboard-filters-fixtures";
 import {
   SENTIMENT_FIELD,
   addDashboardViewer,
   addFilterRule,
   dashboardUrl,
   filterChips,
+  lockedChip,
   loginOn,
   setupDashboard,
 } from "./utils/dashboards";

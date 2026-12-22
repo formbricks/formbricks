@@ -5,11 +5,12 @@ import {
   getBaseSurvey,
   getBaseUpdatedResponse,
   mocks,
+  resetPutResponseHandlerMocks,
   responseId,
   surveyId,
   workspaceId,
 } from "./__mocks__/put-response-handler-setup";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test } from "vitest";
 import { MAX_INGESTED_VALUE_BYTES } from "@formbricks/types/embedded-data-ingest";
 import {
   DatabaseError,
@@ -20,21 +21,7 @@ import {
 import { putResponseHandler } from "./put-response-handler";
 
 describe("putResponseHandler", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-
-    mocks.getValidatedResponseUpdateInput.mockResolvedValue({
-      responseUpdateInput: getBaseResponseUpdateInput(),
-    });
-    mocks.getResponse.mockResolvedValue(getBaseExistingResponse());
-    mocks.getSurvey.mockResolvedValue(getBaseSurvey());
-    mocks.resolveClientApiIds.mockResolvedValue({ workspaceId });
-    mocks.updateResponseWithQuotaEvaluation.mockResolvedValue(getBaseUpdatedResponse());
-    mocks.validateClientFileUploads.mockReturnValue(true);
-    mocks.validateOtherOptionLengthForMultipleChoice.mockReturnValue(null);
-    mocks.validateResponseData.mockReturnValue(null);
-    mocks.verifyLinkSurveyPinToken.mockReturnValue(true);
-  });
+  beforeEach(resetPutResponseHandlerMocks);
 
   test("returns not found when the response disappears during update", async () => {
     mocks.updateResponseWithQuotaEvaluation.mockRejectedValue(

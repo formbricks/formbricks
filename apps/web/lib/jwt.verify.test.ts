@@ -1,4 +1,4 @@
-import { CREDENTIAL_UPDATED_AT, TEST_AUTH_SECRET, expectMissingSecretsError } from "./__mocks__/jwt-setup";
+import { TEST_AUTH_SECRET, expectMissingSecretsError, mockUser } from "./__mocks__/jwt-setup";
 import jwt from "jsonwebtoken";
 import { type MockInstance, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
@@ -17,12 +17,6 @@ const DIFFERENT_SECRET = "different-secret";
 const CREDENTIAL_UPDATED_AT_AFTER_RESET = new Date("2026-01-02T09:30:00.000Z");
 
 describe("JWT Functions - Comprehensive Security Tests", () => {
-  const mockUser = {
-    id: "test-user-id",
-    email: "test@example.com",
-    accounts: [{ updatedAt: CREDENTIAL_UPDATED_AT }],
-  };
-
   let mockSymmetricDecrypt: MockInstance<typeof crypto.symmetricDecrypt>;
 
   beforeEach(() => {

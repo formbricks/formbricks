@@ -8,15 +8,10 @@ import {
   internalWorkspaceId,
   organizationId,
   problemOf,
+  resetDataOperationsMocks,
 } from "./__mocks__/data-operations-setup";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import {
-  refuseUnlessFeedbackDatasetAccess,
-  requireDashboardsAccess,
-} from "@/app/api/v3/lib/dashboards-access";
 import { problemForbidden } from "@/app/api/v3/lib/response";
-import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
-import { acquireInFlightSlot } from "@/modules/core/rate-limit/in-flight";
 import { CubeQueryError } from "@/modules/ee/analysis/api/lib/cube-client";
 import { runChartQuery } from "@/modules/ee/analysis/lib/run-chart-query";
 import { loadAuthorizedChart } from "./access";
@@ -27,23 +22,7 @@ import type { TChartResourceRow } from "./service";
 const chartId = "clch000000000000000000001";
 
 describe("chart queries within budget", () => {
-  beforeEach(() => {
-    vi.mocked(applyRateLimit).mockResolvedValue(undefined as never);
-    vi.mocked(acquireInFlightSlot).mockResolvedValue({
-      allowed: true,
-      slot: { key: "k", member: "m", released: false },
-    });
-    vi.mocked(requireDashboardsAccess).mockResolvedValue(access);
-    vi.mocked(refuseUnlessFeedbackDatasetAccess).mockResolvedValue(null);
-    vi.mocked(runChartQuery).mockImplementation(({ query }) =>
-      Promise.resolve({
-        rows: [{ "FeedbackRecords.sourceName": "Web", "FeedbackRecords.count": 3 }],
-        optionLabels: undefined as never,
-        fieldLabels: { "FeedbackRecords.count": "Responses" },
-        effectiveQuery: query,
-      })
-    );
-  });
+  beforeEach(resetDataOperationsMocks);
 
   describe("runV3ChartQuery with dashboard picks (C6)", () => {
     const run = (extraFilters: unknown[]) =>

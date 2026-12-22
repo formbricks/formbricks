@@ -1,68 +1,14 @@
-import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { fileURLToPath } from "node:url";
-import { createContext, runInContext } from "node:vm";
+import {
+  BAND_OF_BUCKET,
+  type CubeDefinition,
+  bandArms,
+  bucketPredicate,
+  chartCubeSchemaPath,
+  dockerCubeSchemaPath,
+  evaluateCubeSchema,
+} from "./__mocks__/schema-definition-fixtures";
 import { describe, expect, test } from "vitest";
 import { FEEDBACK_FIELDS } from "./schema-definition";
-
-const chartCubeSchemaPath = fileURLToPath(
-  new URL("../../../../../../charts/formbricks/cube/schema/FeedbackRecords.js", import.meta.url)
-);
-const dockerCubeSchemaPath = fileURLToPath(
-  new URL("../../../../../../docker/cube/schema/FeedbackRecords.js", import.meta.url)
-);
-
-interface CubeMember {
-  sql?: string;
-  description?: string;
-  filters?: { sql: string }[];
-  public?: boolean;
-}
-interface CubeDefinition {
-  dimensions: Record<string, CubeMember>;
-  measures: Record<string, CubeMember>;
-}
-
-/**
- * Runs a deployed Cube schema file for real and hands back the model it defines, with `${CUBE}`
- * resolved to the table alias `TBL`. Reading the evaluated model rather than the file text is what
- * keeps these assertions honest: a member added or renamed later cannot sidestep them.
- */
-const evaluateCubeSchema = (path: string): CubeDefinition => {
-  let captured: CubeDefinition | undefined;
-  // The model is compiled per dataset inside `asyncModule` (ENG-6893) and joins the AnswerFilterN
-  // aliases (ENG-6894) and the taxonomy topic cubes (ENG-6989); it is evaluated here for a dataset
-  // without embedded-data keys.
-  process.env.CUBEJS_API_SECRET = process.env.CUBEJS_API_SECRET || "cube-secret";
-  const cubeConfig = createRequire(import.meta.url)(
-    path.replace(/schema\/FeedbackRecords\.js$/, "cube.js")
-  ) as { ANSWER_FILTER_ALIAS_COUNT: number };
-  const sandbox: Record<string, unknown> = {
-    CUBE: "TBL",
-    COMPILE_CONTEXT: { securityContext: {} },
-    require: () => cubeConfig,
-    asyncModule: (define: () => unknown) => {
-      void define();
-    },
-    cube: (name: string, definition: CubeDefinition) => {
-      if (name === "FeedbackRecords") captured = definition;
-    },
-  };
-  for (let index = 1; index <= cubeConfig.ANSWER_FILTER_ALIAS_COUNT; index += 1) {
-    sandbox[`AnswerFilter${index}`] = `AF${index}`;
-  }
-  // `${RecordTopic}` in a join names the alias; `${RecordTopic.topic}` in a dimension names its member.
-  for (const [name, alias] of [
-    ["RecordTopic", "RT"],
-    ["ResponseTopic", "RST"],
-  ]) {
-    sandbox[name] = { toString: () => alias, topic: `${alias}.topic`, subtopic: `${alias}.subtopic` };
-  }
-  createContext(sandbox);
-  runInContext(readFileSync(path, "utf8"), sandbox);
-  if (!captured) throw new Error(`No cube() definition found in ${path}`);
-  return captured;
-};
 
 interface CubeRecord {
   fieldType: string;
@@ -189,12 +135,6 @@ describe("schema-definition", () => {
     const NPS_VALUES = NPS_BUCKET_CASES.map(([value]) => value);
     const CSAT_VALUES = CSAT_BUCKET_CASES.map(([value]) => value);
 
-    const bucketPredicate = (model: CubeDefinition, measure: string): string => {
-      const filters = model.measures[measure]?.filters ?? [];
-      expect(filters).toHaveLength(1);
-      return filters[0].sql.replace(/\s+/g, " ").trim();
-    };
-
     /** The `COUNT(CASE WHEN … THEN 1 END)` arms of a score measure, deduplicated. */
     const scoreArms = (model: CubeDefinition, measure: string): Set<string> => {
       const sql = model.measures[measure]?.sql ?? "";
@@ -208,30 +148,10 @@ describe("schema-definition", () => {
     const matchingBuckets = (model: CubeDefinition, buckets: string[], record: CubeRecord): string[] =>
       buckets.filter((measure) => evaluateSqlPredicate(bucketPredicate(model, measure), record));
 
-    /** The `WHEN … THEN '<token>'` arms of the valueBand CASE, keyed by the band token. */
-    const bandArms = (model: CubeDefinition): Record<string, string> => {
-      const sql = (model.dimensions.valueBand?.sql ?? "").replace(/\s+/g, " ");
-      return Object.fromEntries(
-        [...sql.matchAll(/WHEN (.+?) THEN '([a-z]+)'/g)].map(([, predicate, token]) => [
-          token,
-          predicate.trim(),
-        ])
-      );
-    };
-
     /** The band the CASE assigns: the first arm that holds, as Postgres evaluates it. */
     const bandFor = (model: CubeDefinition, record: CubeRecord): string | null =>
       Object.entries(bandArms(model)).find(([, predicate]) => evaluateSqlPredicate(predicate, record))?.[0] ??
       null;
-
-    const BAND_OF_BUCKET: Record<string, string> = {
-      promoterCount: "promoter",
-      passiveCount: "passive",
-      detractorCount: "detractor",
-      csatSatisfiedCount: "satisfied",
-      csatNeutralCount: "neutral",
-      csatDissatisfiedCount: "dissatisfied",
-    };
 
     describe.each([
       ["docker", dockerCubeSchemaPath],
@@ -294,16 +214,6 @@ describe("schema-definition", () => {
             bucketPredicate(model, "detractorCount"),
             "TBL.field_type = 'nps' AND TBL.value_number IS NOT NULL",
           ])
-        );
-      });
-
-      test("valueBand assigns each band with the same predicate as its bucket measure (ENG-3331)", () => {
-        // A band written out a second time could drift from its *Count measure, and a breakdown by
-        // band would then disagree with the promoter/passive/detractor counts beside it.
-        expect(bandArms(model)).toEqual(
-          Object.fromEntries(
-            Object.entries(BAND_OF_BUCKET).map(([bucket, band]) => [band, bucketPredicate(model, bucket)])
-          )
         );
       });
 

@@ -72,6 +72,20 @@ export const callback = (fields: Record<string, string>) =>
     body: new URLSearchParams(fields),
   });
 
+let clock = Date.now();
+/** Cheap-path refusal logs are throttled per window: move past it, so each test sees its own line. */
+export const movePastLogThrottle = () => {
+  clock += 60_000;
+  vi.setSystemTime(clock);
+};
+
+export const resetRouteMocks = () => {
+  vi.clearAllMocks();
+  probeMock.mockResolvedValue(PARSED);
+  vi.useFakeTimers({ toFake: ["Date"] });
+  movePastLogThrottle();
+};
+
 export {
   IDP_VERIFICATION,
   applyIPRateLimitMock,

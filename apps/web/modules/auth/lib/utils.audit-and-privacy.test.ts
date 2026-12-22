@@ -1,4 +1,4 @@
-import { mockCache } from "./__mocks__/utils-setup";
+import { resetUtilsMocks } from "./__mocks__/utils-setup";
 import * as Sentry from "@sentry/nextjs";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { queueAuditEventBackground } from "@/modules/ee/audit-logs/lib/handler";
@@ -13,12 +13,7 @@ import {
 } from "./utils";
 
 describe("Auth Utils", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockCache.runRedisOperation.mockImplementation(async (operation: (client: unknown) => unknown) =>
-      operation(await mockCache.getRedisClient())
-    );
-  });
+  beforeEach(resetUtilsMocks);
 
   afterEach(() => {
     vi.clearAllTimers();

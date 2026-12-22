@@ -7,12 +7,12 @@ import {
   importResult,
   mocks,
   readEvents,
+  resetOperationsMocks,
 } from "./__mocks__/operations-setup";
 import { APICallError } from "ai";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { TooManyRequestsError } from "@formbricks/types/errors";
 import { toError } from "@/lib/utils/to-error";
-import { openedUploads } from "@/modules/survey/import/core/__fixtures__/in-process-upload";
 import { SurveyImportFailedError, SurveyImportTimeoutError } from "@/modules/survey/import/core/errors";
 import type { TSurveyImportResult } from "@/modules/survey/import/core/lane";
 import { SURVEY_IMPORT_DEADLINE_MS } from "@/modules/survey/import/limits";
@@ -30,24 +30,7 @@ const hangUntilAborted = () =>
   );
 
 describe("streamSurveyImport", () => {
-  beforeEach(() => {
-    aiTimeoutEnv.multiplier = 1;
-    vi.clearAllMocks();
-    openedUploads.length = 0;
-    mocks.requireV3WorkspaceAccess.mockResolvedValue({
-      organizationId: "org_1",
-      workspaceId: body.workspaceId,
-    });
-    mocks.assertOrganizationAIConfigured.mockResolvedValue({ isInstanceConfigured: true });
-    mocks.applyRateLimit.mockResolvedValue(undefined);
-    mocks.prepareQsfImport.mockImplementation(mocks.realPrepareQsfImport);
-    mocks.readFormbricksFile.mockImplementation(mocks.realReadFormbricksFile);
-    mocks.runQsfImport.mockImplementation(async ({ onProgress }: TRunQsfImportParams) => {
-      onProgress("ai");
-      onProgress("assembling");
-      return importResult;
-    });
-  });
+  beforeEach(resetOperationsMocks);
 
   afterEach(() => {
     vi.useRealTimers();

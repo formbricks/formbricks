@@ -216,7 +216,8 @@ describe("reconcileMcpGrantRelationships", () => {
   });
 
   // That a reconcile racing a narrowing waits for it and leaves the narrowed relationships is a database
-  // behaviour, checked on real Postgres and SpiceDB in `mcp-workspace-access.integration.test.ts`.
+  // behaviour, checked on real Postgres and SpiceDB in
+  // `mcp-workspace-access.grant-lifecycle.integration.test.ts`.
 
   test("deletes every observed relationship of a grant that no longer exists", async () => {
     vi.mocked(prisma.mcpGrant.findMany).mockResolvedValue([] as never);

@@ -7,12 +7,10 @@ import {
   finalAttemptContext,
   lastRunWrite,
   mockAdmitWorkflowRun,
-  mockBuildHtml,
   mockCapturePostHogEvent,
   mockGetOrganizationByWorkspaceId,
   mockGetResponse,
   mockGetSurvey,
-  mockGetWorkspaceMemberEmails,
   mockLoggerInfo,
   mockLoggerWarn,
   mockResponse,
@@ -24,7 +22,7 @@ import {
   mockWorkflowRunLogUpdate,
   mockWorkflowRunLogUpdateMany,
   mockWorkflowRunUpdateMany,
-  resetRunQueueMocks,
+  resetProcessWorkflowRunJobMocks,
   writtenStatuses,
 } from "./__mocks__/process-workflow-run-job-setup";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -39,24 +37,7 @@ const makeP2002 = (): Error =>
   });
 
 describe("processWorkflowRunJob", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    resetRunQueueMocks();
-    mockWorkflowRunFindFirst.mockResolvedValue(baseRun);
-    mockWorkflowRunUpdateMany.mockResolvedValue({ count: 1 });
-    // No prior step log by default → the step gets claimed via create({status:"running"}) then sent.
-    mockWorkflowRunLogFindFirst.mockResolvedValue(null);
-    mockWorkflowRunLogCreate.mockResolvedValue(undefined);
-    mockWorkflowRunLogUpdate.mockResolvedValue(undefined);
-    mockWorkflowRunLogUpdateMany.mockResolvedValue({ count: 1 });
-    mockSendEmail.mockResolvedValue(true);
-    mockBuildHtml.mockResolvedValue("<html>branded</html>");
-    mockGetResponse.mockResolvedValue(mockResponse);
-    mockGetSurvey.mockResolvedValue(mockSurvey);
-    mockGetOrganizationByWorkspaceId.mockResolvedValue({ id: "org1", whitelabel: { logoUrl: "logo.png" } });
-    // Recipient allowlist (ENG-2029): the literal addresses the send tests target are org members.
-    mockGetWorkspaceMemberEmails.mockResolvedValue(new Set(["teammate@example.com", "jane@example.com"]));
-  });
+  beforeEach(resetProcessWorkflowRunJobMocks);
 
   afterEach(() => {
     vi.clearAllMocks();

@@ -1,4 +1,4 @@
-import { mocks } from "./__mocks__/service-setup";
+import { mocks, resetServiceMocks } from "./__mocks__/service-setup";
 import { LEAKY_AI_ERRORS, buildRetryError, findPlantedContent } from "@/lib/ai/__mocks__/leaky-ai-errors";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { z } from "zod";
@@ -10,17 +10,7 @@ import {
 } from "./service";
 
 describe("AI organization service", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-
-    mocks.isAiConfigured.mockReturnValue(true);
-    mocks.classifyAIProviderError.mockReturnValue(undefined);
-    mocks.getOrganization.mockResolvedValue({
-      id: "org_1",
-      isAISmartToolsEnabled: true,
-    });
-    mocks.isFeatureOn.mockResolvedValue(true);
-  });
+  beforeEach(resetServiceMocks);
 
   // Casts rather than `any`: `@formbricks/ai` is mocked here, so the schema is never read — but the input
   // types still require a real one.

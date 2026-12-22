@@ -1,4 +1,4 @@
-import { anchor, existingResponseRow, validDisplay } from "./__mocks__/response-setup";
+import { anchor, existingResponseRow, resetResponseMocks, validDisplay } from "./__mocks__/response-setup";
 import { response, responseId, responseInput } from "./__mocks__/response.mock";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
@@ -10,7 +10,6 @@ import {
   evaluateResponseQuotas,
   loadQuotaEvaluationContext,
 } from "@/modules/ee/license-check/lib/quotas-api";
-import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
 import { updateResponseWithQuotaEvaluation } from "../response";
 
 // Mock quota object for testing
@@ -31,11 +30,7 @@ const mockQuota: TSurveyQuota = {
 };
 
 describe("Response Lib", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.mocked(prisma.$transaction).mockImplementation(async (callback) => callback(prisma));
-    vi.mocked(requestEmailAuditErasureRequired).mockResolvedValue(undefined);
-  });
+  beforeEach(resetResponseMocks);
 
   describe("updateResponseWithQuotaEvaluation", () => {
     type MockTx = {

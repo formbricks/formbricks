@@ -102,6 +102,30 @@ export const createRequest = (
     body,
   });
 
+export const resetServiceMocks = () => {
+  vi.resetAllMocks();
+  mockApplyRateLimit.mockResolvedValue({ allowed: true });
+  mockGetApiKeyFromHeaders.mockReturnValue(null);
+  mockGetBearerTokenFromHeaders.mockReturnValue(null);
+  mockAuthenticateApiKeyFromHeaders.mockResolvedValue(null);
+  mockGetProxySession.mockResolvedValue(null);
+  mockVerifyFeedbackRecordsGatewayToken.mockImplementation(() => {
+    throw new Error("invalid token");
+  });
+  mockGetFeedbackDirectoryAuthContext.mockResolvedValue({
+    organizationId: "org_1",
+    workspaceIds: ["workspace_1"],
+    isArchived: false,
+  });
+  mockGetFeedbackRecordTenant.mockResolvedValue({
+    data: { tenantId: feedbackDirectoryId },
+    error: null,
+  });
+  mockCan.mockResolvedValue(true);
+  mockUserFindUnique.mockResolvedValue({ id: "user_1", isActive: true });
+  mockGetIsFeedbackDirectoriesEnabled.mockResolvedValue(true);
+};
+
 export {
   mockApplyRateLimit,
   mockAuthenticateApiKeyFromHeaders,

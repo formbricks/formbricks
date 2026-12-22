@@ -1,10 +1,17 @@
+import { cookies, headers } from "next/headers";
 import { NextRequest } from "next/server";
 import { afterEach, vi } from "vitest";
 import { SAME_ORIGIN_HEADERS } from "@/app/api/v3/lib/test-utils";
 import { flushAfter } from "@/integration/after";
-import { verifyInviteToken } from "@/lib/jwt";
+import { getIsFreshInstance, markInstanceSetupCompleted } from "@/lib/instance/service";
+import { createEmailToken, verifyInviteToken } from "@/lib/jwt";
+import { getUserByEmail } from "@/lib/user/service";
+import { auth } from "@/modules/auth/lib/auth";
+import { isPasswordCompromisedError } from "@/modules/auth/lib/better-auth-hibp";
 import { acceptInviteInTransaction, getInvite, resolveInviteMatch } from "@/modules/auth/signup/lib/invite";
-import { queueAuditEvent } from "@/modules/ee/audit-logs/lib/handler";
+import { applyIPRateLimit } from "@/modules/core/rate-limit/helpers";
+import { queueAuditEvent, queueAuditEventWithoutRequest } from "@/modules/ee/audit-logs/lib/handler";
+import { getIsMultiOrgEnabled } from "@/modules/ee/license-check/lib/utils";
 import { POST } from "../route";
 
 vi.mock("next/headers", () => ({ cookies: vi.fn(), headers: vi.fn() }));
@@ -156,5 +163,49 @@ afterEach(async () => {
   // Nothing a test scheduled may leak into the next one.
   await flushAfter();
 });
+
+/** Captures cookies the route sets and clears, so the response's `Set-Cookie`s can be asserted on. */
+export let setCookies: { name: string; value: string; options: unknown }[] = [];
+
+export let deletedCookies: string[] = [];
+
+/** Cookies the request arrives with. */
+export let requestCookies: Record<string, string> = {};
+
+export const mockNextRequestData = () => {
+  setCookies = [];
+  deletedCookies = [];
+  requestCookies = {};
+  vi.mocked(headers).mockResolvedValue(requestHeaders);
+  vi.mocked(cookies).mockResolvedValue({
+    get: (name: string) => (name in requestCookies ? { name, value: requestCookies[name] } : undefined),
+    getAll: () => Object.entries(requestCookies).map(([name, value]) => ({ name, value })),
+    set: (name: string, value: string, options: unknown) => setCookies.push({ name, value, options }),
+    delete: (name: string) => deletedCookies.push(name),
+  } as never);
+};
+
+export const resetRouteMocks = () => {
+  vi.resetAllMocks();
+  mockNextRequestData();
+  constantsOverrides.IS_FORMBRICKS_CLOUD = false;
+  constantsOverrides.SIGNUP_DOMAIN_CHECK_ON_INVITES = false;
+  constantsOverrides.SIGNUP_ENABLED = true;
+  constantsOverrides.IS_TURNSTILE_CONFIGURED = false;
+  constantsOverrides.TURNSTILE_SECRET_KEY = undefined;
+  constantsOverrides.SETUP_TOKEN = undefined;
+  vi.mocked(getIsFreshInstance).mockResolvedValue(true);
+  vi.mocked(markInstanceSetupCompleted).mockResolvedValue(undefined);
+  vi.mocked(applyIPRateLimit).mockResolvedValue({ allowed: true });
+  vi.mocked(getUserByEmail).mockResolvedValue(createdUser as never);
+  vi.mocked(getIsMultiOrgEnabled).mockResolvedValue(false);
+  vi.mocked(isPasswordCompromisedError).mockReturnValue(false);
+  vi.mocked(queueAuditEvent).mockResolvedValue(undefined);
+  vi.mocked(queueAuditEventWithoutRequest).mockResolvedValue(undefined);
+  vi.mocked(createEmailToken).mockReturnValue("display-token");
+  // Real Better Auth resolves with the user it wrote; the route compares that id against the persisted
+  // row to tell a creation from a duplicate (ENG-2091). Matching ids => "created".
+  vi.mocked(auth.api.signUpEmail).mockResolvedValue({ user: createdUser } as never);
+};
 
 export { constantsOverrides };

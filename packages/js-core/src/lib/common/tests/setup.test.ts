@@ -1,47 +1,17 @@
 import { type Mock, type MockInstance, afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { mockLogger } from "./__mocks__/setup-suite-setup";
 import { Config } from "@/lib/common/config";
 import { startDebugSession } from "@/lib/common/debug";
 import { Logger } from "@/lib/common/logger";
 import { setup } from "@/lib/common/setup";
 import { setIsSetup } from "@/lib/common/status";
 import { filterSurveys, getIsDebug, isNowExpired } from "@/lib/common/utils";
-import type * as Utils from "@/lib/common/utils";
 import { prefetchSurveysScriptIfEligible, setSurveysScriptPrefetchAllowed } from "@/lib/survey/prefetch";
 import { addLiveRegionContainer } from "@/lib/survey/widget";
 import { DEFAULT_USER_STATE_NO_USER_ID } from "@/lib/user/state";
 import { startVisitTracking } from "@/lib/visit/visit-tracking";
 import { fetchWorkspaceState } from "@/lib/workspace/state";
 import type { TConfig } from "@/types/config";
-
-// 2) Mock Config
-vi.mock("@/lib/common/config", () => ({
-  JS_LOCAL_STORAGE_KEY: "formbricks-js",
-  Config: {
-    getInstance: vi.fn(() => ({
-      get: vi.fn(),
-      update: vi.fn(),
-      resetConfig: vi.fn(),
-    })),
-  },
-}));
-
-// 3) Mock logger
-vi.mock("@/lib/common/logger", () => ({
-  Logger: {
-    getInstance: vi.fn(() => ({
-      debug: vi.fn(),
-      error: vi.fn(),
-      configure: vi.fn(),
-    })),
-  },
-}));
-
-// 4) Mock event-listeners
-vi.mock("@/lib/common/event-listeners", () => ({
-  addEventListeners: vi.fn(),
-  addCleanupEventListeners: vi.fn(),
-  removeAllEventListeners: vi.fn(),
-}));
 
 // The visit store and the debug panel have their own tests; here they only need to stay out of the way.
 vi.mock("@/lib/visit/visit-tracking", () => ({
@@ -56,17 +26,6 @@ vi.mock("@/lib/common/debug", () => ({
 vi.mock("@/lib/workspace/state", () => ({
   fetchWorkspaceState: vi.fn(),
 }));
-
-// 6) Mock filterSurveys
-vi.mock("@/lib/common/utils", async (importOriginal) => {
-  const originalModule = await importOriginal<typeof Utils>();
-  return {
-    ...originalModule,
-    filterSurveys: vi.fn(),
-    isNowExpired: vi.fn(),
-    getIsDebug: vi.fn(),
-  };
-});
 
 // 7) Mock user/update
 vi.mock("@/lib/user/update", () => ({
@@ -99,12 +58,6 @@ vi.mock("@/lib/survey/prefetch", () => ({
 describe("setup.ts", () => {
   let getInstanceConfigMock: MockInstance<() => Config>;
   let getInstanceLoggerMock: MockInstance<() => Logger>;
-
-  const mockLogger = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    configure: vi.fn(),
-  };
 
   beforeEach(() => {
     vi.clearAllMocks();

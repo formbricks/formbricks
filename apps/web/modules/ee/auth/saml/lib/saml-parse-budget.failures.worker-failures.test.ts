@@ -3,6 +3,7 @@ import {
   KEY,
   load,
   mainPort,
+  setUpSamlParseBudgetTest,
   settle,
   spendingTheAllowance,
   state,
@@ -10,11 +11,7 @@ import {
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 describe("probeSamlResponseParse failure paths", () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-    state.workers = [];
-    state.throwOnCreate = false;
-  });
+  beforeEach(setUpSamlParseBudgetTest);
   afterEach(() => {
     vi.useRealTimers();
   });

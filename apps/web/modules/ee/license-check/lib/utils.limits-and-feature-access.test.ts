@@ -1,6 +1,7 @@
 import {
   defaultEntitlementsContext,
   defaultFeatures,
+  resetUtilsMocks,
   useCloudPlan,
   useSelfHostedLicense,
 } from "./__mocks__/utils-setup";
@@ -13,16 +14,7 @@ import { getLicenseFeatures } from "./license";
 import { getIsAuditLogsEnabled, getIsSpamProtectionEnabled, getOrganizationWorkspacesLimit } from "./utils";
 
 describe("License Utils", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-
-    vi.mocked(constants).IS_FORMBRICKS_CLOUD = false;
-    vi.mocked(constants).IS_RECAPTCHA_CONFIGURED = true;
-    vi.mocked(constants).AUDIT_LOG_ENABLED = true;
-
-    vi.mocked(getLicenseFeatures).mockResolvedValue(defaultFeatures);
-    vi.mocked(getOrganizationEntitlementsContext).mockResolvedValue(defaultEntitlementsContext);
-  });
+  beforeEach(resetUtilsMocks);
 
   describe("getIsSpamProtectionEnabled", () => {
     test("returns false when recaptcha is not configured", async () => {

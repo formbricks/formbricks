@@ -1,8 +1,8 @@
 import {
   fileUploadElementIds,
   firstUrl,
-  mockGetOriginalFileNameFromUrl,
   otherSurveyId,
+  resetUtilsMocks,
   scopedUrl,
   secondUrl,
   surveyId,
@@ -19,18 +19,7 @@ import {
 } from "@/modules/storage/utils";
 
 describe("storage utils", () => {
-  beforeEach(() => {
-    vi.resetAllMocks();
-
-    // Default: derive filename from URL path for positive-path tests
-    mockGetOriginalFileNameFromUrl.mockImplementation((url: string) => {
-      try {
-        return new URL(url).pathname.split("/").filter(Boolean).pop();
-      } catch {
-        return undefined;
-      }
-    });
-  });
+  beforeEach(resetUtilsMocks);
 
   describe("collectResponseFileUrls", () => {
     describe("refusal log", () => {

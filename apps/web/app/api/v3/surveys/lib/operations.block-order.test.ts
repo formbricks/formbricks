@@ -1,49 +1,23 @@
 import {
-  RESOURCE_VISIBILITY,
-  authResult,
   authentication,
+  blockA,
+  blockB,
   instance,
-  mockListQuery,
   requestId,
-  serializedUpdatedSurvey,
-  sessionAuthentication,
+  resetOperationsMocks,
+  serializedWithBlocks,
   survey,
-  updatedSurvey,
-  visibilityOverride,
-  workspaceId,
 } from "./__mocks__/operations-setup";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { requireV3WorkspaceAccess } from "@/app/api/v3/lib/auth";
-import { readJson } from "@/app/api/v3/lib/test-utils";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { TV3AuditLog } from "@/app/api/v3/lib/types";
-import { recordSurveyListPredicateMismatch } from "@/lib/authorization/metrics";
-import { filterReadableSurveyIds } from "@/lib/authorization/resource-list";
-import { getSurveyCount, getWorkspaceSurveyCount } from "@/modules/survey/list/lib/survey";
-import { getSurveyListPage } from "@/modules/survey/list/lib/survey-page";
 import { getAuthorizedV3Survey } from "../authorization";
 import { patchV3Survey } from "../patch-entry";
 import { V3SurveyReferenceValidationError } from "../reference-validation";
-import { serializeV3SurveyListItem, serializeV3SurveyResource } from "../serializers";
-import { listV3Surveys, setV3SurveyBlockOrderResponse } from "./operations";
+import { serializeV3SurveyResource } from "../serializers";
+import { setV3SurveyBlockOrderResponse } from "./operations";
 
 describe("setV3SurveyBlockOrderResponse", () => {
-  const blockA = { id: "blk_a", name: "A", elements: [] };
-  const blockB = { id: "blk_b", name: "B", elements: [] };
-  const serializedWithBlocks = { id: "survey_1", name: "Customer Survey", blocks: [blockA, blockB] };
-
-  beforeEach(() => {
-    vi.resetAllMocks();
-    vi.mocked(getAuthorizedV3Survey, { partial: true, deep: true }).mockResolvedValue({
-      survey,
-      authResult,
-      response: null,
-      visibility: RESOURCE_VISIBILITY,
-    });
-    vi.mocked(patchV3Survey, { partial: true, deep: true }).mockResolvedValue(updatedSurvey);
-    vi.mocked(serializeV3SurveyResource, { partial: true, deep: true }).mockImplementation((input) =>
-      input.name === "Updated Survey" ? serializedUpdatedSurvey : serializedWithBlocks
-    );
-  });
+  beforeEach(resetOperationsMocks);
 
   const call = (body: unknown, auditLog?: TV3AuditLog): Promise<Response> =>
     setV3SurveyBlockOrderResponse({
@@ -191,141 +165,5 @@ describe("setV3SurveyBlockOrderResponse", () => {
 
     expect(response.status).toBe(400);
     expect(vi.mocked(getAuthorizedV3Survey)).not.toHaveBeenCalled();
-  });
-});
-
-describe("listV3Surveys visibility (ENG-3282)", () => {
-  const enforcedMember = {
-    actorContext: { enforced: true, isOrganizationAdmin: false, kind: "user", userId: "user_1" },
-    gates: { entitled: true, ready: true },
-  };
-
-  beforeEach(() => {
-    vi.resetAllMocks();
-    mockListQuery();
-    vi.mocked(requireV3WorkspaceAccess).mockResolvedValue(authResult);
-    vi.mocked(getSurveyCount).mockResolvedValue(2);
-    vi.mocked(getWorkspaceSurveyCount).mockResolvedValue(2);
-    vi.mocked(serializeV3SurveyListItem).mockImplementation(
-      (row) => ({ id: row.id }) as ReturnType<typeof serializeV3SurveyListItem>
-    );
-  });
-
-  afterEach(() => {
-    visibilityOverride.context = null;
-  });
-
-  test("scopes the page and both counts with the caller's context", async () => {
-    visibilityOverride.context = enforcedMember;
-    mockListQuery({ visibilityFilter: { visibility: ["restricted"] } });
-    vi.mocked(getSurveyListPage, { partial: true, deep: true }).mockResolvedValue({
-      surveys: [],
-      nextCursor: null,
-    });
-    vi.mocked(filterReadableSurveyIds).mockResolvedValue(new Set());
-
-    await listV3Surveys({
-      searchParams: new URLSearchParams({ workspaceId }),
-      authentication: sessionAuthentication,
-      requestId,
-      instance,
-    });
-
-    expect(getSurveyListPage).toHaveBeenCalledWith(
-      workspaceId,
-      expect.objectContaining({
-        actorContext: enforcedMember.actorContext,
-        visibilityFilter: { visibility: ["restricted"] },
-      })
-    );
-    expect(getSurveyCount).toHaveBeenCalledWith(workspaceId, {}, enforcedMember.actorContext, {
-      visibility: ["restricted"],
-    });
-    expect(getWorkspaceSurveyCount).toHaveBeenCalledWith(workspaceId, enforcedMember.actorContext);
-  });
-
-  test("drops and counts a row the graph denies even though the SQL predicate admitted it", async () => {
-    visibilityOverride.context = enforcedMember;
-    vi.mocked(getSurveyListPage, { partial: true, deep: true }).mockResolvedValue({
-      surveys: [{ id: "survey_ok" }, { id: "survey_leak" }],
-      nextCursor: null,
-    });
-    vi.mocked(filterReadableSurveyIds).mockResolvedValue(new Set(["survey_ok"]));
-
-    const response = await listV3Surveys({
-      searchParams: new URLSearchParams({ workspaceId }),
-      authentication: sessionAuthentication,
-      requestId,
-      instance,
-    });
-
-    expect(filterReadableSurveyIds).toHaveBeenCalledWith({ type: "user", id: "user_1" }, [
-      "survey_ok",
-      "survey_leak",
-    ]);
-    expect(recordSurveyListPredicateMismatch).toHaveBeenCalledWith(1);
-    expect((await readJson(response)).data).toEqual([{ id: "survey_ok" }]);
-  });
-
-  test("confirms only settled rows against the graph: a pending one is decided from PostgreSQL", async () => {
-    visibilityOverride.context = enforcedMember;
-    const settled = { visibilityProjectedVersion: 1, visibilityVersion: 1 };
-    vi.mocked(getSurveyListPage).mockResolvedValue({
-      surveys: [
-        { id: "survey_ok", ...settled },
-        // Just created: its initial projection, so the graph holds nothing for it yet.
-        { id: "survey_fresh", visibilityProjectedVersion: -1, visibilityVersion: 0 },
-        { id: "survey_leak", ...settled },
-      ],
-      nextCursor: null,
-    } as never);
-    vi.mocked(filterReadableSurveyIds).mockResolvedValue(new Set(["survey_ok"]));
-
-    const response = await listV3Surveys({
-      searchParams: new URLSearchParams({ workspaceId }),
-      authentication: sessionAuthentication,
-      requestId,
-      instance,
-    });
-
-    expect(filterReadableSurveyIds).toHaveBeenCalledWith({ type: "user", id: "user_1" }, [
-      "survey_ok",
-      "survey_leak",
-    ]);
-    expect(recordSurveyListPredicateMismatch).toHaveBeenCalledWith(1);
-    expect((await readJson(response)).data).toEqual([{ id: "survey_ok" }, { id: "survey_fresh" }]);
-  });
-
-  test("skips the bulk check entirely while visibility is not enforced", async () => {
-    vi.mocked(getSurveyListPage, { partial: true, deep: true }).mockResolvedValue({
-      surveys: [{ id: "survey_ok" }],
-      nextCursor: null,
-    });
-
-    await listV3Surveys({
-      searchParams: new URLSearchParams({ workspaceId }),
-      authentication,
-      requestId,
-      instance,
-    });
-
-    expect(filterReadableSurveyIds).not.toHaveBeenCalled();
-  });
-
-  test("refuses the owner filter for an API key with 400", async () => {
-    mockListQuery({ visibilityFilter: { owner: ["me"] } });
-
-    const response = await listV3Surveys({
-      searchParams: new URLSearchParams({ workspaceId }),
-      authentication,
-      requestId,
-      instance,
-    });
-
-    expect(response.status).toBe(400);
-    expect((await readJson(response)).invalid_params).toEqual([
-      expect.objectContaining({ name: "filter[owner][in]" }),
-    ]);
-    expect(getSurveyListPage).not.toHaveBeenCalled();
   });
 });

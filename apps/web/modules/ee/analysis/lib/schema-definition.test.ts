@@ -1,8 +1,14 @@
+import {
+  BAND_OF_BUCKET,
+  bandArms,
+  bucketPredicate,
+  chartCubeSchemaPath,
+  dockerCubeSchemaPath,
+  evaluateCubeSchema,
+  readChartCubeSchema,
+  readDockerCubeSchema,
+} from "./__mocks__/schema-definition-fixtures";
 import type { TFunction } from "i18next";
-import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { fileURLToPath } from "node:url";
-import { createContext, runInContext } from "node:vm";
 import { describe, expect, test } from "vitest";
 import {
   FEEDBACK_FIELDS,
@@ -17,68 +23,7 @@ import {
 } from "./schema-definition";
 import { TOPIC_FIELDS } from "./topic-field-definitions";
 
-const chartCubeSchemaPath = fileURLToPath(
-  new URL("../../../../../../charts/formbricks/cube/schema/FeedbackRecords.js", import.meta.url)
-);
-const dockerCubeSchemaPath = fileURLToPath(
-  new URL("../../../../../../docker/cube/schema/FeedbackRecords.js", import.meta.url)
-);
-
-const readChartCubeSchema = (): string => readFileSync(chartCubeSchemaPath, "utf8");
-const readDockerCubeSchema = (): string => readFileSync(dockerCubeSchemaPath, "utf8");
 const getCubeMemberName = (id: string): string => id.replace("FeedbackRecords.", "");
-
-interface CubeMember {
-  sql?: string;
-  description?: string;
-  filters?: { sql: string }[];
-  public?: boolean;
-}
-interface CubeDefinition {
-  dimensions: Record<string, CubeMember>;
-  measures: Record<string, CubeMember>;
-}
-
-/**
- * Runs a deployed Cube schema file for real and hands back the model it defines, with `${CUBE}`
- * resolved to the table alias `TBL`. Reading the evaluated model rather than the file text is what
- * keeps these assertions honest: a member added or renamed later cannot sidestep them.
- */
-const evaluateCubeSchema = (path: string): CubeDefinition => {
-  let captured: CubeDefinition | undefined;
-  // The model is compiled per dataset inside `asyncModule` (ENG-6893) and joins the AnswerFilterN
-  // aliases (ENG-6894) and the taxonomy topic cubes (ENG-6989); it is evaluated here for a dataset
-  // without embedded-data keys.
-  process.env.CUBEJS_API_SECRET = process.env.CUBEJS_API_SECRET || "cube-secret";
-  const cubeConfig = createRequire(import.meta.url)(
-    path.replace(/schema\/FeedbackRecords\.js$/, "cube.js")
-  ) as { ANSWER_FILTER_ALIAS_COUNT: number };
-  const sandbox: Record<string, unknown> = {
-    CUBE: "TBL",
-    COMPILE_CONTEXT: { securityContext: {} },
-    require: () => cubeConfig,
-    asyncModule: (define: () => unknown) => {
-      void define();
-    },
-    cube: (name: string, definition: CubeDefinition) => {
-      if (name === "FeedbackRecords") captured = definition;
-    },
-  };
-  for (let index = 1; index <= cubeConfig.ANSWER_FILTER_ALIAS_COUNT; index += 1) {
-    sandbox[`AnswerFilter${index}`] = `AF${index}`;
-  }
-  // `${RecordTopic}` in a join names the alias; `${RecordTopic.topic}` in a dimension names its member.
-  for (const [name, alias] of [
-    ["RecordTopic", "RT"],
-    ["ResponseTopic", "RST"],
-  ]) {
-    sandbox[name] = { toString: () => alias, topic: `${alias}.topic`, subtopic: `${alias}.subtopic` };
-  }
-  createContext(sandbox);
-  runInContext(readFileSync(path, "utf8"), sandbox);
-  if (!captured) throw new Error(`No cube() definition found in ${path}`);
-  return captured;
-};
 
 describe("schema-definition", () => {
   describe("getFilterOperatorsForType", () => {
@@ -352,6 +297,25 @@ describe("schema-definition", () => {
       expect(getTranslatedFieldDescription("FeedbackRecords.metadataDurationSeconds", "fallback", t)).toBe(
         "workspace.analysis.charts.field_description_time_to_complete"
       );
+    });
+  });
+
+  describe("NPS and CSAT bucket predicates (ENG-3147)", () => {
+    describe.each([
+      ["docker", dockerCubeSchemaPath],
+      ["helm chart", chartCubeSchemaPath],
+    ])("%s cube schema", (_label, schemaPath) => {
+      const model = evaluateCubeSchema(schemaPath);
+
+      test("valueBand assigns each band with the same predicate as its bucket measure (ENG-3331)", () => {
+        // A band written out a second time could drift from its *Count measure, and a breakdown by
+        // band would then disagree with the promoter/passive/detractor counts beside it.
+        expect(bandArms(model)).toEqual(
+          Object.fromEntries(
+            Object.entries(BAND_OF_BUCKET).map(([bucket, band]) => [band, bucketPredicate(model, bucket)])
+          )
+        );
+      });
     });
   });
 });

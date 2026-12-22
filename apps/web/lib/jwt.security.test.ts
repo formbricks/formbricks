@@ -1,9 +1,15 @@
-import { CREDENTIAL_UPDATED_AT, TEST_AUTH_SECRET, type TMutableConstants } from "./__mocks__/jwt-setup";
+import {
+  TEST_AUTH_SECRET,
+  type TMutableConstants,
+  mockSymmetricDecrypt,
+  mockSymmetricEncrypt,
+  mockUser,
+  resetJwtMocks,
+} from "./__mocks__/jwt-setup";
 import jwt from "jsonwebtoken";
 import { createHmac } from "node:crypto";
-import { type MockInstance, beforeEach, describe, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
-import * as crypto from "@/lib/crypto";
 import {
   createEmailToken,
   createToken,
@@ -15,29 +21,7 @@ import {
 } from "./jwt";
 
 describe("JWT Functions - Comprehensive Security Tests", () => {
-  const mockUser = {
-    id: "test-user-id",
-    email: "test@example.com",
-    accounts: [{ updatedAt: CREDENTIAL_UPDATED_AT }],
-  };
-
-  let mockSymmetricEncrypt: MockInstance<typeof crypto.symmetricEncrypt>;
-  let mockSymmetricDecrypt: MockInstance<typeof crypto.symmetricDecrypt>;
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-
-    // Setup default crypto mocks
-    mockSymmetricEncrypt = vi
-      .spyOn(crypto, "symmetricEncrypt")
-      .mockImplementation((text: string) => `encrypted_${text}`);
-
-    mockSymmetricDecrypt = vi
-      .spyOn(crypto, "symmetricDecrypt")
-      .mockImplementation((encryptedText: string) => encryptedText.replace("encrypted_", ""));
-
-    vi.mocked(prisma.user.findUnique, { partial: true }).mockResolvedValue(mockUser);
-  });
+  beforeEach(resetJwtMocks);
 
   // SECURITY SCENARIO TESTS
   describe("Security Scenarios", () => {

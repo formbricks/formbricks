@@ -4,6 +4,7 @@ import {
   mockSourceWorkspace,
   mockTargetWorkspace,
   resetMocks,
+  resetSurveyMocks,
   sourceWorkspaceId,
   surveyId,
   targetWorkspaceId,
@@ -26,25 +27,7 @@ import { doesWorkspaceExist, getWorkspaceWithLanguages } from "@/modules/survey/
 import { copySurveyToOtherWorkspace } from "./survey";
 
 describe("copySurveyToOtherWorkspace", () => {
-  beforeEach(() => {
-    resetMocks();
-    vi.mocked(createId).mockReturnValue("new_cuid2_id");
-    vi.mocked(prisma.survey.findUnique, { partial: true }).mockResolvedValue(mockExistingSurveyDetails);
-    vi.mocked(doesWorkspaceExist).mockResolvedValue(sourceWorkspaceId);
-    vi.mocked(getWorkspaceWithLanguages)
-      .mockResolvedValueOnce(mockSourceWorkspace)
-      .mockResolvedValueOnce(mockTargetWorkspace);
-    vi.mocked(getIsQuotasEnabled).mockResolvedValue(true);
-    vi.mocked(prisma.survey.create, { partial: true }).mockResolvedValue(mockNewSurveyResult);
-    vi.mocked(prisma.segment.findFirst).mockResolvedValue(null);
-    vi.mocked(prisma.actionClass.findMany).mockResolvedValue([]);
-    vi.mocked(prisma.surveyQuota.findMany).mockResolvedValue([]);
-    vi.mocked(getQuotas).mockResolvedValue([]);
-    vi.mocked(getOrganizationByWorkspaceId).mockResolvedValue({
-      billing: {},
-      id: "org_123",
-    } as Awaited<ReturnType<typeof getOrganizationByWorkspaceId>>);
-  });
+  beforeEach(resetSurveyMocks);
 
   // ENG-6870: a same-workspace copy keeps the targeting, so the copier must see what it reads.
   test("refuses a copy whose targeting reads a survey hidden from the copier where it lands", async () => {

@@ -7,6 +7,7 @@ import {
   authInfo,
   createToolServer,
   readOnlyAuthInfo,
+  resetWorkflowsMocks,
   runsOnlyGrantAuthInfo,
   sessionAuthInfo,
 } from "./__mocks__/workflows-setup";
@@ -67,13 +68,7 @@ describe("buildListWorkflowRunsSearchParams", () => {
 });
 
 describe("registerWorkflowTools", () => {
-  beforeEach(() => {
-    vi.resetAllMocks();
-    vi.mocked(buildWorkflowApiContext).mockReturnValue({ __ctx: true } as unknown as ReturnType<
-      typeof buildWorkflowApiContext
-    >);
-    vi.mocked(queueV3AuditLog).mockResolvedValue(undefined);
-  });
+  beforeEach(resetWorkflowsMocks);
 
   test("registers all read + mutation tools with correct annotations", () => {
     const { server, tools } = createToolServer();

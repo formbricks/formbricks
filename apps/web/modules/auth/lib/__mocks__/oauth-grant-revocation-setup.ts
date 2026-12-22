@@ -1,6 +1,7 @@
 import { APIError } from "better-auth/api";
 import { beforeEach, expect, vi } from "vitest";
 import { deleteMcpGrantRelationshipsBeforeCommit } from "@/lib/authzed/mcp-grant";
+import { resolveMcpGrantSelection } from "@/modules/mcp/access-options";
 import { revokeOAuthConsentBeforeHandler } from "../mcp-grant-revocation";
 
 /**
@@ -271,5 +272,17 @@ export const approveAccess = (access: Record<string, unknown>) =>
     { accept: true, mcp_grant: { permissions: { surveys: "read" }, ...access } },
     { redirect: true, url: "https://client/cb" }
   );
+
+export const resetOauthGrantRevocationMocks = () => {
+  mocks.getSessionFromCtx.mockResolvedValue({ user: { id: "user-1" } });
+  mocks.getOAuthProviderState.mockResolvedValue({ query: oauthQuery });
+  mocks.consents = [ownRow("consent-1", NARROW, new Date("2026-10-08T10:00:00Z"))];
+};
+
+export const resetOauthGrantRevocationApprovalFailuresMocks = () => {
+  mocks.grantRows = [WORKSPACE_GRANT];
+  vi.mocked(resolveMcpGrantSelection).mockReset();
+  mocks.tx.mcpGrant.upsert.mockResolvedValue({ ...WORKSPACE_GRANT, permissions: { surveys: "read" } });
+};
 
 export { mocks };

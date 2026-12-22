@@ -57,3 +57,18 @@ export const textSurvey: Partial<TSurvey> = {
   createdBy: "u2",
   status: "inProgress",
 };
+
+export const reservedSurvey = asRead({
+  id: "s3",
+  name: "ReservedSurvey",
+  blocks: [],
+  questions: [],
+  type: "link",
+  hiddenFields: { enabled: true, fieldIds: [] },
+  variables: [{ id: "var_score", name: "score", type: "number" as const, value: 0 }],
+  createdAt: new Date(),
+  updatedAt: new Date(),
+  workspaceId: "e3",
+  createdBy: "u3",
+  status: "inProgress",
+});

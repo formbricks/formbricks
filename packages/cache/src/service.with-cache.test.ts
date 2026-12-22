@@ -1,43 +1,16 @@
+import { type MockRedisClient, createMockRedisClient } from "./__mocks__/service-setup";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { logger } from "@formbricks/logger";
 import { CacheService } from "./service";
 import type { RedisClient } from "./types/client";
 import type { CacheKey } from "./types/keys";
 
-// Mock logger
-vi.mock("@formbricks/logger", () => ({
-  logger: {
-    error: vi.fn(),
-    warn: vi.fn(),
-    info: vi.fn(),
-    debug: vi.fn(),
-  },
-}));
-
-interface MockRedisClient {
-  get: ReturnType<typeof vi.fn>;
-  setEx: ReturnType<typeof vi.fn>;
-  del: ReturnType<typeof vi.fn>;
-  exists: ReturnType<typeof vi.fn>;
-  ping: ReturnType<typeof vi.fn>;
-  isReady: boolean;
-  isOpen: boolean;
-}
-
 describe("CacheService", () => {
   let mockRedis: MockRedisClient;
   let cacheService: CacheService;
 
   beforeEach(() => {
-    mockRedis = {
-      get: vi.fn(),
-      setEx: vi.fn(),
-      del: vi.fn(),
-      exists: vi.fn(),
-      ping: vi.fn().mockResolvedValue("PONG"),
-      isReady: true,
-      isOpen: true,
-    };
+    mockRedis = createMockRedisClient();
     cacheService = new CacheService(mockRedis as unknown as RedisClient);
   });
 

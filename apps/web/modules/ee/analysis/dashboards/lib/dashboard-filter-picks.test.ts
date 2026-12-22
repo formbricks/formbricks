@@ -1,3 +1,4 @@
+import { A, B, C, SOURCE, filters } from "./__mocks__/dashboard-filter-picks-fixtures";
 import { describe, expect, test } from "vitest";
 import type { TChartQuery } from "@formbricks/types/analysis";
 import {
@@ -10,17 +11,7 @@ import {
 } from "./dashboard-filter-picks";
 import { NO_VALUE_PICK, type TDashboardFilter } from "./dashboard-filters";
 
-const SOURCE = "FeedbackRecords.sourceName";
 const UTC_CLOCK = { timeZone: "UTC" };
-const A = "clfi000000000000000000001";
-const B = "clfi000000000000000000002";
-const C = "clfi000000000000000000003";
-
-const filters: TDashboardFilter[] = [
-  { id: A, field: SOURCE, operator: "equals", label: "Source" },
-  { id: B, field: "FeedbackRecords.valueText", operator: "contains", label: "Answer" },
-  { id: C, field: "FeedbackRecords.ed_region", operator: "equals", label: "Region" },
-];
 
 describe("narrowWithFilters", () => {
   test("appends picks after the saved filters, keeping a saved top-level rule and nested groups as they are", () => {

@@ -1,30 +1,12 @@
-import { type TEmbeddedDimensionSpec, securityContext } from "./__mocks__/cube-query-rewrite-fixtures";
+import { cubeConfig, cubeConfigPath, securityContext } from "./__mocks__/cube-query-rewrite-fixtures";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 const require = createRequire(import.meta.url);
-const cubeConfigPath = require.resolve("../../../../../../../docker/cube/cube.js");
 const chartCubeConfigPath = require.resolve("../../../../../../../charts/formbricks/cube/cube.js");
 const cubeSchemaPath = require.resolve("../../../../../../../docker/cube/schema/FeedbackRecords.js");
 
-const cubeConfig = require(cubeConfigPath) as {
-  queryRewrite: (
-    query: Record<string, unknown>,
-    context: { securityContext?: Record<string, unknown> }
-  ) => Record<string, unknown>;
-  contextToAppId: (context: { securityContext?: Record<string, unknown> }) => string;
-  compilerCacheSize?: number;
-  maxCompiledMembers?: number;
-  getEmbeddedDimensionSpecs: (compileContext: {
-    securityContext?: Record<string, unknown>;
-  }) => TEmbeddedDimensionSpec[];
-  getEmbeddedContainmentSql: (keyLiteral: string, values: string[]) => string;
-  getEmbeddedKeys: (securityContext?: Record<string, unknown>) => string[];
-  toSafeSqlStringLiteral: (value: string) => string;
-  toSafeNumericSql: (textSql: string) => string;
-  ANSWER_FILTER_ALIAS_COUNT: number;
-};
 const { queryRewrite } = cubeConfig;
 
 describe("cube queryRewrite", () => {

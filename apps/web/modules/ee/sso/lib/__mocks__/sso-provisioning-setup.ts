@@ -9,6 +9,7 @@ import { getAccessControlPermission, getIsMultiOrgEnabled } from "@/modules/ee/l
 import { ensureDefaultOrganization } from "@/modules/ee/sso/lib/default-organization";
 import { getFirstOrganization } from "@/modules/ee/sso/lib/organization";
 import { getOrganizationByTeamId } from "@/modules/ee/sso/lib/team";
+import { provisionSsoUserMemberships } from "../sso-provisioning";
 
 vi.mock("@formbricks/database", () => ({
   prisma: {
@@ -102,5 +103,14 @@ beforeEach(() => {
   vi.mocked(prisma.invite.findUnique).mockResolvedValue(null);
   vi.mocked(verifyInviteToken).mockReturnValue({ inviteId: "inv-1", email: "a@b.com" });
 });
+
+export const baseArgs = {
+  userId: "u1",
+  email: "new@example.com",
+  provider: "google",
+  organizationId: "org-1" as string | null,
+  assignToDefaultTeam: false,
+  signupSource: "direct",
+} as Parameters<typeof provisionSsoUserMemberships>[0];
 
 export { constantsOverrides };

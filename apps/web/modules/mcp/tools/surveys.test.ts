@@ -195,7 +195,8 @@ describe("registerSurveyTools", () => {
         idempotentHint: true,
       },
     });
-    // Both advertise the v3 lifecycle ack, and the schema is the one parsed below in the handler tests:
+    // Both advertise the v3 lifecycle ack, and the schema is the one the handler tests in
+    // surveys.segment-archive.test.ts parse:
     // deleting the registration's outputSchema or weakening the shared schema fails here.
     expect(tools.get("archive_survey")?.config.outputSchema).toBe(ZMcpSurveyLifecycleOutput);
     expect(tools.get("restore_survey")?.config.outputSchema).toBe(ZMcpSurveyLifecycleOutput);

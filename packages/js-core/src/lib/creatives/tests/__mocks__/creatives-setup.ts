@@ -1,8 +1,17 @@
 import { afterEach, beforeAll, vi } from "vitest";
 import { DEFAULT_CREATIVE_STYLE, type TCreativePayload } from "@formbricks/creatives";
 import { setAppearance } from "@/lib/common/appearance";
+import { Config } from "@/lib/common/config";
+import { setIsSetup } from "@/lib/common/status";
 import { removeCreatives } from "@/lib/creatives/creatives";
 import { mockSurvey } from "@/lib/survey/tests/__mocks__/widget.mock";
+import type { TConfig, TWorkspaceStateSurvey } from "@/types/config";
+
+vi.mock("@/lib/survey/widget", () => ({
+  getOpenSurveyIds: vi.fn(() => []),
+  openSurveyForCreative: vi.fn(() => Promise.resolve(true)),
+  loadFormbricksSurveysExternally: vi.fn(() => Promise.resolve({})),
+}));
 
 export const NOW = Date.parse("2026-10-20T01:59:00.000Z");
 
@@ -49,6 +58,47 @@ export const sentEvents = () =>
     init,
     body: JSON.parse(init.body as string) as unknown,
   }));
+
+/** What the stubbed `Config` hands out; a test changes it in place. */
+export let state: {
+  creatives: TCreativePayload[];
+  surveys: TWorkspaceStateSurvey[];
+  clockOffset?: number;
+  language?: string;
+};
+
+export const setUpCreativesTest = () => {
+  vi.useFakeTimers({ now: NOW });
+  setIsSetup(true);
+  window.history.replaceState({}, "", "/");
+  sendEvents.mockClear();
+  vi.stubGlobal("fetch", sendEvents);
+  // Node's own `localStorage` global shadows jsdom's, so storage is a stand-in.
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => browserStorage.get(key) ?? null,
+    setItem: (key: string, value: string) => browserStorage.set(key, value),
+    clear: () => browserStorage.clear(),
+  });
+  tabStorage.clear();
+  vi.stubGlobal("sessionStorage", {
+    getItem: (key: string) => tabStorage.get(key) ?? null,
+    setItem: (key: string, value: string) => tabStorage.set(key, value),
+  });
+  state = { creatives: [feedbackButton()], surveys: [mockSurvey] };
+  vi.spyOn(Config, "getInstance").mockReturnValue({
+    get: () =>
+      ({
+        appUrl: "https://app.formbricks.test",
+        workspaceId: "clws1234567890123456789012",
+        workspace: {
+          expiresAt: new Date(NOW + 3_600_000),
+          clockOffset: state.clockOffset,
+          data: { surveys: state.surveys, actionClasses: [], creatives: state.creatives, settings: {} },
+        },
+        user: { data: { language: state.language } },
+      }) as unknown as TConfig,
+  } as unknown as Config);
+};
 
 afterEach(() => {
   setAppearance("light");

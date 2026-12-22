@@ -6,7 +6,7 @@ vi.mock("@/modules/auth/lib/oauth-consent-rows", async (importOriginal) => ({
   readConsentedScopes: vi.fn(),
 }));
 vi.mock("../access-options", () => ({ readMcpGrantReadableWorkspaceIds: vi.fn() }));
-// Tested in `grant-store.test.ts`: here, the entries name what they were prepared from.
+// Tested in `grant-audit.test.ts`: here, the entries name what they were prepared from.
 vi.mock("../grant-audit", () => ({
   prepareMcpGrantAudits: vi.fn(async (_tx: unknown, changes: unknown[]) =>
     changes.map((change) => ({ ...(change as object), organizationIds: [] }))

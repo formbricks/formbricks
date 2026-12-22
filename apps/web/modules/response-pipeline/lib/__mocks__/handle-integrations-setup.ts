@@ -25,6 +25,11 @@ import {
 import { TResponse, TResponseMeta } from "@formbricks/types/responses";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { TSurvey, TSurveyQuestionTypeEnum } from "@formbricks/types/surveys/types";
+import { getLocalizedValue } from "@/lib/i18n/utils";
+import { processResponseData } from "@/lib/responses";
+import { getFormattedDateTimeString } from "@/lib/utils/datetime";
+import { parseRecallInfo } from "@/lib/utils/recall";
+import { truncateText } from "@/lib/utils/strings";
 import { handleIntegrations } from "../handle-integrations";
 
 // Mock dependencies
@@ -283,4 +288,21 @@ export const mockNotionIntegration: TIntegrationNotion = {
       } as TIntegrationNotionConfigData,
     ],
   },
+};
+
+export const resetHandleIntegrationsMocks = () => {
+  vi.resetAllMocks();
+  // Refine mock to explicitly handle string inputs
+  vi.mocked(processResponseData).mockImplementation((data) => {
+    if (typeof data === "string") {
+      return data; // Directly return string inputs
+    }
+    // Handle arrays and null/undefined as before
+    if (Array.isArray(data)) return data.join(", ");
+    return typeof data === "number" ? data.toString() : "";
+  });
+  vi.mocked(getLocalizedValue).mockImplementation((value, _) => value?.default || "");
+  vi.mocked(parseRecallInfo).mockImplementation((text, _, __) => text || "");
+  vi.mocked(getFormattedDateTimeString).mockReturnValue("2024-01-01 12:00");
+  vi.mocked(truncateText).mockImplementation((text, limit) => text.slice(0, limit));
 };

@@ -121,3 +121,11 @@ export const runPipeline = async () => {
   await vi.runAllTimersAsync();
   return await run;
 };
+
+export const resetPipelineHandlerMocks = () => {
+  vi.clearAllMocks();
+  mockCreateFeedbackRecordsBatch.mockReset();
+  mockListFeedbackRecords.mockReset();
+  mockUpdateFeedbackRecord.mockReset();
+  vi.useFakeTimers();
+};

@@ -1,5 +1,7 @@
 import { responseId, responseInput } from "../__mocks__/response.mock";
 import { vi } from "vitest";
+import { prisma } from "@formbricks/database";
+import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
 
 // ENG-1923 fixtures: the response's own tenant + a display that legitimately belongs to it.
 export const responseWorkspaceId = "ws_mock_workspace_id";
@@ -67,3 +69,9 @@ vi.mock("@formbricks/database", () => ({
     },
   },
 }));
+
+export const resetResponseMocks = () => {
+  vi.clearAllMocks();
+  vi.mocked(prisma.$transaction).mockImplementation(async (callback) => callback(prisma));
+  vi.mocked(requestEmailAuditErasureRequired).mockResolvedValue(undefined);
+};

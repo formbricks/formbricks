@@ -123,4 +123,20 @@ export const getBaseUpdatedResponse = () =>
     quotaFull: undefined,
   }) as const;
 
+export const resetPutResponseHandlerMocks = () => {
+  vi.clearAllMocks();
+
+  mocks.getValidatedResponseUpdateInput.mockResolvedValue({
+    responseUpdateInput: getBaseResponseUpdateInput(),
+  });
+  mocks.getResponse.mockResolvedValue(getBaseExistingResponse());
+  mocks.getSurvey.mockResolvedValue(getBaseSurvey());
+  mocks.resolveClientApiIds.mockResolvedValue({ workspaceId });
+  mocks.updateResponseWithQuotaEvaluation.mockResolvedValue(getBaseUpdatedResponse());
+  mocks.validateClientFileUploads.mockReturnValue(true);
+  mocks.validateOtherOptionLengthForMultipleChoice.mockReturnValue(null);
+  mocks.validateResponseData.mockReturnValue(null);
+  mocks.verifyLinkSurveyPinToken.mockReturnValue(true);
+};
+
 export { mocks };

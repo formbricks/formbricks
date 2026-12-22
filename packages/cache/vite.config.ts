@@ -35,6 +35,7 @@ export default defineConfig({
     globals: true,
     coverage: {
       reporter: ["text", "json", "html", "lcov"],
+      exclude: ["**/__mocks__/**"],
     },
   },
 });

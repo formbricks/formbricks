@@ -3,7 +3,6 @@ import { type Browser, type Page, expect } from "@playwright/test";
 import { prisma } from "@formbricks/database";
 import { createUsersFixture } from "./fixtures/users";
 import { test } from "./lib/fixtures";
-import { lockedChip } from "./utils/dashboard-filters-fixtures";
 import {
   type DashboardSetup,
   type SeedLockedFilter,
@@ -11,6 +10,7 @@ import {
   addFilterRule,
   dashboardUrl,
   filterChips,
+  lockedChip,
   loginOn,
 } from "./utils/dashboards";
 import { type HubRecord, createHubRecords, deleteHubTenant, isHubAndCubeReachable } from "./utils/hub";

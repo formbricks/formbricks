@@ -1,3 +1,4 @@
+import { key } from "./__mocks__/service-fixtures";
 import { prisma } from "@/lib/__mocks__/database";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { MemberAttributeWriteTargetGoneError } from "./errors";
@@ -12,16 +13,6 @@ import {
 vi.mock("server-only", () => ({}));
 
 const ORG = "org_1";
-const t0 = new Date("2026-01-01T00:00:00.000Z");
-
-const key = (id: string, keyName: string) => ({
-  id,
-  key: keyName,
-  label: keyName.toUpperCase(),
-  description: null,
-  createdAt: t0,
-  updatedAt: t0,
-});
 
 const runTransactionsInline = () => {
   prisma.$transaction.mockImplementation(((fn: (tx: typeof prisma) => unknown) => fn(prisma)) as never);

@@ -13,7 +13,7 @@ vi.mock("@/lib/constants", () => ({
 
 /**
  * Enqueueing against a real database (rows committed with the delete, rolled back with it, drained in
- * order) is proven in `deletion-cleanup.integration.test.ts`. These pin which rows each delete queues,
+ * order) is proven in `deletion-cleanup*.integration.test.ts`. These pin which rows each delete queues,
  * and which of them are drained straight after commit.
  */
 export const NOW = new Date("2030-01-10T00:00:00.000Z");

@@ -1,4 +1,9 @@
-import { mockAuthenticateRequest, mockGetSession, mockLoggerWarn } from "./__mocks__/api-wrapper-setup";
+import {
+  mockAuthenticateRequest,
+  mockGetSession,
+  mockLoggerWarn,
+  resetApiWrapperMocks,
+} from "./__mocks__/api-wrapper-setup";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { z } from "zod";
@@ -7,11 +12,7 @@ import { DEFAULT_REQUEST_BODY_LIMIT_BYTES } from "@/app/lib/api/request-body";
 import { getDefaultRateLimitConfig, withV3ApiWrapper } from "./api-wrapper";
 
 describe("withV3ApiWrapper", () => {
-  beforeEach(() => {
-    vi.resetAllMocks();
-    mockGetSession.mockResolvedValue(null);
-    mockAuthenticateRequest.mockResolvedValue(null);
-  });
+  beforeEach(resetApiWrapperMocks);
 
   afterEach(() => {
     vi.clearAllMocks();

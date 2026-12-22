@@ -3,6 +3,7 @@ import * as constants from "@/lib/constants";
 import type { TEnterpriseLicenseFeatures } from "@/modules/ee/license-check/types/enterprise-license";
 import { getOrganizationEntitlementsContext } from "@/modules/entitlements/lib/provider";
 import type { TEntitlementFeature, TOrganizationEntitlementsContext } from "@/modules/entitlements/lib/types";
+import { getLicenseFeatures } from "../license";
 
 vi.mock("@/lib/constants", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/constants")>();
@@ -117,4 +118,15 @@ export const useCloudPlan = (features: TEntitlementFeature[]) => {
 export const useSelfHostedLicense = (license?: Parameters<typeof selfHostedLicense>[0]) => {
   vi.mocked(constants).IS_FORMBRICKS_CLOUD = false;
   vi.mocked(getOrganizationEntitlementsContext).mockResolvedValue(selfHostedLicense(license));
+};
+
+export const resetUtilsMocks = () => {
+  vi.clearAllMocks();
+
+  vi.mocked(constants).IS_FORMBRICKS_CLOUD = false;
+  vi.mocked(constants).IS_RECAPTCHA_CONFIGURED = true;
+  vi.mocked(constants).AUDIT_LOG_ENABLED = true;
+
+  vi.mocked(getLicenseFeatures).mockResolvedValue(defaultFeatures);
+  vi.mocked(getOrganizationEntitlementsContext).mockResolvedValue(defaultEntitlementsContext);
 };

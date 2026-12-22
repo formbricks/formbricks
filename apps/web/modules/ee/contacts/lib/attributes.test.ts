@@ -1,4 +1,11 @@
-import { attributeKeys, contactId, directoryId, userId, workspaceId } from "./__mocks__/attributes-setup";
+import {
+  attributeKeys,
+  contactId,
+  directoryId,
+  resetAttributesMocks,
+  userId,
+  workspaceId,
+} from "./__mocks__/attributes-setup";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { TContactAttributeKey } from "@formbricks/types/contact-attribute-key";
@@ -8,19 +15,10 @@ import {
   hasEmailAttribute,
   hasUserIdAttribute,
 } from "@/modules/ee/contacts/lib/contact-attributes";
-import { requireWorkspaceContactDirectory } from "@/modules/ee/contacts/lib/contact-directory";
 import { updateAttributes } from "./attributes";
 
 describe("updateAttributes", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.mocked(requireWorkspaceContactDirectory).mockResolvedValue({ id: directoryId, matchingKey: "email" });
-    // Set default mock return values - these will be overridden in individual tests
-    vi.mocked(getContactAttributes).mockResolvedValue({});
-    vi.mocked(hasUserIdAttribute).mockResolvedValue(false);
-    vi.mocked(prisma.contactAttribute.deleteMany).mockResolvedValue({ count: 0 });
-    vi.mocked(prisma.$transaction).mockResolvedValue(undefined);
-  });
+  beforeEach(resetAttributesMocks);
 
   test("writes nothing when the contact is not in the directory the keys come from", async () => {
     // The workspace changed directory after the caller found the contact.

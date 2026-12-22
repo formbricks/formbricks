@@ -8,6 +8,7 @@ import {
   questionId1,
   questionId2,
   questionId3,
+  resetHandleIntegrationsMocks,
 } from "./__mocks__/handle-integrations-setup";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { logger } from "@formbricks/logger";
@@ -18,35 +19,15 @@ import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { TSurvey, TSurveyQuestionTypeEnum } from "@formbricks/types/surveys/types";
 import { writeData as airtableWriteData } from "@/lib/airtable/service";
 import { writeData as googleSheetWriteData } from "@/lib/googleSheet/service";
-import { getLocalizedValue } from "@/lib/i18n/utils";
 import { writeData as writeNotionData } from "@/lib/notion/service";
-import { processResponseData } from "@/lib/responses";
 import { writeDataToSlack } from "@/lib/slack/service";
-import { getFormattedDateTimeString } from "@/lib/utils/datetime";
 import { loggableError } from "@/lib/utils/loggable-error";
-import { parseRecallInfo } from "@/lib/utils/recall";
-import { truncateText } from "@/lib/utils/strings";
 import { handleIntegrations } from "./handle-integrations";
 
 type TIntegrationPipelineInput = Parameters<typeof handleIntegrations>[1];
 
 describe("handleIntegrations", () => {
-  beforeEach(() => {
-    vi.resetAllMocks();
-    // Refine mock to explicitly handle string inputs
-    vi.mocked(processResponseData).mockImplementation((data) => {
-      if (typeof data === "string") {
-        return data; // Directly return string inputs
-      }
-      // Handle arrays and null/undefined as before
-      if (Array.isArray(data)) return data.join(", ");
-      return typeof data === "number" ? data.toString() : "";
-    });
-    vi.mocked(getLocalizedValue).mockImplementation((value, _) => value?.default || "");
-    vi.mocked(parseRecallInfo).mockImplementation((text, _, __) => text || "");
-    vi.mocked(getFormattedDateTimeString).mockReturnValue("2024-01-01 12:00");
-    vi.mocked(truncateText).mockImplementation((text, limit) => text.slice(0, limit));
-  });
+  beforeEach(resetHandleIntegrationsMocks);
 
   afterEach(() => {
     vi.clearAllMocks();

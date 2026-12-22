@@ -13,7 +13,7 @@ import { getSurveyOwnerId, getSurveyWithMetadata } from "./data";
  * never version-skewed the way an embedded SDK bundle is — but the shape is still a contract the
  * renderer's recall and logic engines read. ENG-2404 dropped the two columns it came from, so
  * `variables` / `hiddenFields` are now derived from the Embedded Data rows by `transformPrismaSurvey`
- * (mocked in this file) — which makes the rows in the select the whole contract.
+ * (mocked in `__mocks__/data-setup.ts`) — which makes the rows in the select the whole contract.
  */
 describe("legacy Embedded Data shape on the wire (ENG-1838)", () => {
   test("the link-survey query asks for the rows the legacy keys are derived from", async () => {

@@ -7,6 +7,7 @@ import {
   callback,
   probeMock,
   redirectMock,
+  resetRouteMocks,
   samlResponseMock,
 } from "./__mocks__/route-setup";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -20,15 +21,7 @@ import {
 import { POST } from "./route";
 
 describe("SAML callback route", () => {
-  let clock = Date.now();
-  beforeEach(() => {
-    vi.clearAllMocks();
-    probeMock.mockResolvedValue(PARSED);
-    // Cheap-path refusal logs are throttled per window: move past it so each test sees its own line.
-    vi.useFakeTimers({ toFake: ["Date"] });
-    clock += 60_000;
-    vi.setSystemTime(clock);
-  });
+  beforeEach(resetRouteMocks);
   afterEach(() => {
     vi.useRealTimers();
   });

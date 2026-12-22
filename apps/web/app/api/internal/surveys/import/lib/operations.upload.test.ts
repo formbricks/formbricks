@@ -1,11 +1,11 @@
 import {
-  aiTimeoutEnv,
   body,
   call,
   importFile,
   importResult,
   mocks,
   readEvents,
+  resetOperationsMocks,
   upload,
 } from "./__mocks__/operations-setup";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -18,7 +18,6 @@ import {
 } from "@/app/api/v3/lib/array-budget";
 import { problemForbidden } from "@/app/api/v3/lib/response";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
-import { openedUploads } from "@/modules/survey/import/core/__fixtures__/in-process-upload";
 import { zipOf } from "@/modules/survey/import/core/__fixtures__/zip-builders";
 import { docx, p } from "@/modules/survey/import/document/__fixtures__/docx-builders";
 import {
@@ -27,7 +26,6 @@ import {
   SURVEY_IMPORT_WORD_MAX_TABLES,
   SURVEY_IMPORT_ZIP_MAX_ENTRIES,
 } from "@/modules/survey/import/limits";
-import type { TRunQsfImportParams } from "@/modules/survey/import/qsf/pipeline";
 
 /** A one-sheet workbook of text rows, as Excel would save it. */
 const xlsxOf = (rows: string[][]): Uint8Array<ArrayBuffer> => {
@@ -37,24 +35,7 @@ const xlsxOf = (rows: string[][]): Uint8Array<ArrayBuffer> => {
 };
 
 describe("streamSurveyImport", () => {
-  beforeEach(() => {
-    aiTimeoutEnv.multiplier = 1;
-    vi.clearAllMocks();
-    openedUploads.length = 0;
-    mocks.requireV3WorkspaceAccess.mockResolvedValue({
-      organizationId: "org_1",
-      workspaceId: body.workspaceId,
-    });
-    mocks.assertOrganizationAIConfigured.mockResolvedValue({ isInstanceConfigured: true });
-    mocks.applyRateLimit.mockResolvedValue(undefined);
-    mocks.prepareQsfImport.mockImplementation(mocks.realPrepareQsfImport);
-    mocks.readFormbricksFile.mockImplementation(mocks.realReadFormbricksFile);
-    mocks.runQsfImport.mockImplementation(async ({ onProgress }: TRunQsfImportParams) => {
-      onProgress("ai");
-      onProgress("assembling");
-      return importResult;
-    });
-  });
+  beforeEach(resetOperationsMocks);
 
   afterEach(() => {
     vi.useRealTimers();

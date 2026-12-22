@@ -1,71 +1,23 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import {
+  feedbackButton,
+  sentEvents,
+  setUpCreativesTest,
+  state,
+  tabStorage,
+} from "./__mocks__/creatives-setup";
 import { type TBannerPayload, type TCreativePayload } from "@formbricks/creatives";
-import { Config } from "@/lib/common/config";
-import { setIsSetup } from "@/lib/common/status";
 import { reconcileCreatives, removeCreatives } from "@/lib/creatives/creatives";
 import { mockSurvey } from "@/lib/survey/tests/__mocks__/widget.mock";
 import { getOpenSurveyIds, openSurveyForCreative } from "@/lib/survey/widget";
 import type * as Widget from "@/lib/survey/widget";
-import type { TConfig, TWorkspaceStateSurvey } from "@/types/config";
-import {
-  NOW,
-  browserStorage,
-  feedbackButton,
-  sendEvents,
-  sentEvents,
-  tabStorage,
-} from "./__mocks__/creatives-setup";
-
-vi.mock("@/lib/survey/widget", () => ({
-  getOpenSurveyIds: vi.fn(() => []),
-  openSurveyForCreative: vi.fn(() => Promise.resolve(true)),
-  loadFormbricksSurveysExternally: vi.fn(() => Promise.resolve({})),
-}));
 
 // Imported with this file, not inside a test: `vitest.setup.ts` resets the module registry before each
 // test, and a later import would get a `Config` other than the one the tests stub.
 const actualWidget = await vi.importActual<typeof Widget>("@/lib/survey/widget");
 
-let state: {
-  creatives: TCreativePayload[];
-  surveys: TWorkspaceStateSurvey[];
-  clockOffset?: number;
-  language?: string;
-};
-
-beforeEach(() => {
-  vi.useFakeTimers({ now: NOW });
-  setIsSetup(true);
-  window.history.replaceState({}, "", "/");
-  sendEvents.mockClear();
-  vi.stubGlobal("fetch", sendEvents);
-  // Node's own `localStorage` global shadows jsdom's, so storage is a stand-in.
-  vi.stubGlobal("localStorage", {
-    getItem: (key: string) => browserStorage.get(key) ?? null,
-    setItem: (key: string, value: string) => browserStorage.set(key, value),
-    clear: () => browserStorage.clear(),
-  });
-  tabStorage.clear();
-  vi.stubGlobal("sessionStorage", {
-    getItem: (key: string) => tabStorage.get(key) ?? null,
-    setItem: (key: string, value: string) => tabStorage.set(key, value),
-  });
-  state = { creatives: [feedbackButton()], surveys: [mockSurvey] };
-  vi.spyOn(Config, "getInstance").mockReturnValue({
-    get: () =>
-      ({
-        appUrl: "https://app.formbricks.test",
-        workspaceId: "clws1234567890123456789012",
-        workspace: {
-          expiresAt: new Date(NOW + 3_600_000),
-          clockOffset: state.clockOffset,
-          data: { surveys: state.surveys, actionClasses: [], creatives: state.creatives, settings: {} },
-        },
-        user: { data: { language: state.language } },
-      }) as unknown as TConfig,
-  } as unknown as Config);
-});
+beforeEach(setUpCreativesTest);
 
 describe("banners (ENG-3576)", () => {
   const banner = (

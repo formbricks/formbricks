@@ -1,7 +1,9 @@
 import { expect, vi } from "vitest";
 import { TSurvey, TSurveySummary } from "@formbricks/types/surveys/types";
 import { TLanguage } from "@formbricks/types/workspace";
+import { getLocalizedValue } from "@/lib/i18n/utils";
 import { getElementSummary } from "../surveySummary";
+import { convertFloatTo2Decimal } from "../utils";
 
 export type TSummaryEntry = TSurveySummary["summary"][number];
 export type TSummaryResponse = Parameters<typeof getElementSummary>[2][number];
@@ -159,3 +161,11 @@ export const mockQuotas = [
     percentage: 50,
   },
 ];
+
+export const resetSurveySummaryMocks = () => {
+  vi.mocked(getLocalizedValue).mockImplementation((val, _) => val?.default || "");
+  vi.mocked(convertFloatTo2Decimal).mockImplementation((num) =>
+    num !== undefined && num !== null ? parseFloat(num.toFixed(2)) : 0
+  );
+  // React cache is already mocked globally - no need to mock it again
+};

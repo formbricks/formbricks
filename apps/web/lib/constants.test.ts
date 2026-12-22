@@ -142,7 +142,7 @@ describe("auth secret and URL resolution", () => {
     // every consumer's guard *and* lets Better Auth fall through to its own hardcoded default secret,
     // on an instance whose NEXTAUTH_SECRET was perfectly good.
     //
-    // env.ts rejects a blank secret outright (see env.openai-oauth-and-cube.test.ts), so this is the second line of defence,
+    // env.ts rejects a blank secret outright (see env.auth-secret.test.ts), so this is the second line of defence,
     // driven through a mocked env because the first one would otherwise stop the case from arising.
     // It keeps the invariant local to the resolution instead of resting on a distant schema.
     const loadWithEnv = async (values: Record<string, string | undefined>) => {

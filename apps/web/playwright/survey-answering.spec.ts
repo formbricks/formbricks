@@ -5,6 +5,7 @@ import { type TSurveyBlock } from "@formbricks/types/surveys/blocks";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { surveys } from "@/playwright/utils/mock";
 import { test } from "./lib/fixtures";
+import { runChoiceProvenanceJourney } from "./utils/choice-provenance";
 import { mockStorageUploads } from "./utils/helper";
 import { buildKitchenSinkQuestions, i18nValue } from "./utils/kitchen-sink";
 import { SEEDED_ENDING_HEADLINE, type TLegacyQuestions, seedPublishedSurvey } from "./utils/seed";
@@ -433,4 +434,8 @@ test.describe("Answering a survey", () => {
       await expectWelcomeHeadlineForGermanBrowser(browser, surveyId, false, english.welcomeHeadline);
     });
   });
+});
+
+test("respondent choice identities survive matching labels and ranking moves", async ({ page, users }) => {
+  await runChoiceProvenanceJourney(page, users);
 });

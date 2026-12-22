@@ -1,10 +1,9 @@
-import "./__mocks__/service-setup";
+import { resetServiceMocks } from "./__mocks__/service-setup";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
-import { lookupAuthorizedOrganizationIds } from "@/lib/authorization/resource-list";
 import { reconcileApiKeyRelationships } from "@/lib/authzed/api-key";
 import { reconcileFeedbackDirectoryRelationships } from "@/lib/authzed/feedback-directory";
 import { deleteOrganizationRelationships } from "@/lib/authzed/organization-membership";
@@ -16,10 +15,7 @@ import { getWorkspaces } from "@/lib/workspace/service";
 import { drainDeletionCleanups } from "@/modules/deletion-cleanup/lib/drain";
 import { POST_COMMIT_DRAIN_WAIT_MS } from "@/modules/deletion-cleanup/lib/drain-after-commit";
 import { enqueueOrganizationDeletionCleanups } from "@/modules/deletion-cleanup/lib/enqueue";
-import {
-  cleanupStripeCustomer,
-  ensureCloudStripeSetupForOrganization,
-} from "@/modules/ee/billing/lib/organization-billing";
+import { cleanupStripeCustomer } from "@/modules/ee/billing/lib/organization-billing";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
 import { deleteHubTenantData } from "@/modules/hub/service";
 import { deleteWorkspaceFilesBestEffort } from "@/modules/storage/service";
@@ -30,12 +26,7 @@ import {
 } from "./service";
 
 describe("Organization Service", () => {
-  beforeEach(() => {
-    vi.mocked(ensureCloudStripeSetupForOrganization).mockResolvedValue(undefined);
-    vi.mocked(lookupAuthorizedOrganizationIds).mockResolvedValue(["org1"]);
-    vi.mocked(prisma.$transaction).mockImplementation(async (callback) => callback(prisma));
-    vi.mocked(requestEmailAuditErasureRequired).mockResolvedValue(undefined);
-  });
+  beforeEach(resetServiceMocks);
 
   afterEach(() => {
     vi.clearAllMocks();

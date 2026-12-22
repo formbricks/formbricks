@@ -1,7 +1,8 @@
+import { makeUnifySurvey } from "./__mocks__/utils-fixtures";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { TFeedbackSourceWithMappings } from "@formbricks/types/feedback-source";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
-import { TSourceField, TUnifySurvey } from "./types";
+import { TSourceField } from "./types";
 import {
   areAllRequiredCsvFieldsMapped,
   autoMapCsvSourceFields,
@@ -18,16 +19,6 @@ vi.mock("react-hot-toast", () => ({
 }));
 
 const { toast } = await import("react-hot-toast");
-
-const makeUnifySurvey = (overrides: Partial<TUnifySurvey> = {}): TUnifySurvey => ({
-  id: "survey-1",
-  name: "Survey 1",
-  status: "active",
-  elements: [],
-  createdAt: new Date("2026-01-01T00:00:00Z"),
-  visibility: "workspace",
-  ...overrides,
-});
 
 describe("autoMapCsvSourceFields", () => {
   const buildSourceFields = (names: string[]): TSourceField[] =>

@@ -1,4 +1,5 @@
 import { vi } from "vitest";
+import { getSurvey } from "@/lib/survey/service";
 import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context";
 
 vi.mock("@formbricks/database", () => ({
@@ -141,4 +142,12 @@ export const mockPrismaContact = {
       attributeKey: { key: "name", name: "Name" },
     },
   ],
+};
+
+export const resetContactsMocks = () => {
+  // Default: survey lives in the same workspace as the segment so the
+  // cross-tenant guard passes. Individual tests override as needed.
+  vi.mocked(getSurvey).mockResolvedValue({ workspaceId: mockWorkspaceId } as Awaited<
+    ReturnType<typeof getSurvey>
+  >);
 };

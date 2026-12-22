@@ -249,8 +249,8 @@ describe("a hidden field under an element's id, at the v1 / v2 write boundary", 
  * legacy keys decide the rows, and v1 serves them back in the same shape.
  *
  * The fourth route, the duplicate, needs two workspaces and two libraries to say anything
- * interesting, so its rows live in embedded-data-reconcile.integration.test.ts beside the shared-link
- * cases they exist to contrast with.
+ * interesting, so its rows live in embedded-data-reconcile.survey-copy.integration.test.ts beside the
+ * shared-link cases they exist to contrast with.
  */
 describe("no embeddedFields, no change — one row per legacy write route", () => {
   const LEGACY_PAYLOAD = {

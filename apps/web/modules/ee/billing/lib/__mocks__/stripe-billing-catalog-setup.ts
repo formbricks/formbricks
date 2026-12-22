@@ -101,4 +101,20 @@ export const catalogWithProResponses = (proResponsePrices: ReturnType<typeof cre
   ...proResponsePrices,
 ];
 
+export const resetStripeBillingCatalogMocks = () => {
+  vi.clearAllMocks();
+  vi.resetModules();
+  cacheStore.clear();
+
+  mocks.cacheWithCache.mockImplementation(async (fn: () => Promise<unknown>, key: string) => {
+    if (cacheStore.has(key)) {
+      return cacheStore.get(key);
+    }
+
+    const value = await fn();
+    cacheStore.set(key, value);
+    return value;
+  });
+};
+
 export { cacheStore, mocks };
