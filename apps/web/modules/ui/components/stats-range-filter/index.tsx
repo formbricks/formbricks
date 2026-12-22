@@ -4,6 +4,14 @@ import type { TFunction } from "i18next";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import {
+  STATS_RANGE_PRESETS,
+  type TStatsRange,
+  type TStatsRangePreset,
+  type TStatsRangeSelection,
+  formatStatsRange,
+  getStatsToday,
+} from "@/lib/stats-range";
 import { parseLocalDay } from "@/lib/utils/datetime";
 import { useClickOutside } from "@/lib/utils/hooks/useClickOutside";
 import { DateRangeCalendar, type TDateRangeValue } from "@/modules/ui/components/date-picker";
@@ -15,19 +23,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/modules/ui/components/dropdown-menu";
-import type { TStatsRange } from "../../lib/stats";
-import {
-  CREATIVE_STATS_PRESETS,
-  type TCreativeStatsPreset,
-  type TCreativeStatsRangeSelection,
-  formatStatsRange,
-  getStatsToday,
-} from "../../lib/summary";
-import { getUiLocale } from "../../lib/ui-locale";
 
 // The survey summary's date presets and words (its `CustomFilter` is bound to the responses filter, so
 // it isn't reused as a whole). Literal `t()` calls keep the keys visible to the translation scanner.
-const PRESET_LABELS: Record<TCreativeStatsPreset, (t: TFunction) => string> = {
+const PRESET_LABELS: Record<TStatsRangePreset, (t: TFunction) => string> = {
   today: (t) => t("workspace.analysis.charts.date_preset_today"),
   yesterday: (t) => t("workspace.analysis.charts.date_preset_yesterday"),
   "last 7 days": (t) => t("workspace.surveys.summary.last_7_days"),
@@ -43,17 +42,20 @@ const PRESET_LABELS: Record<TCreativeStatsPreset, (t: TFunction) => string> = {
 };
 
 interface StatsRangeFilterProps {
-  selection: TCreativeStatsRangeSelection;
+  selection: TStatsRangeSelection;
   /** The UTC days the selection resolved to, named next to the preset. */
   range: TStatsRange;
   now: Date;
-  onChange: (selection: TCreativeStatsRangeSelection) => void;
+  onChange: (selection: TStatsRangeSelection) => void;
 }
 
-/** A preset or a custom range of UTC days, the way the survey summary's date filter offers them. */
+/**
+ * A preset or a custom range of UTC days, the way the survey summary's date filter offers them. Used by the
+ * creative summary and a distribution's page.
+ */
 export const StatsRangeFilter = ({ selection, range, now, onChange }: Readonly<StatsRangeFilterProps>) => {
   const { t, i18n } = useTranslation();
-  const locale = getUiLocale(i18n);
+  const locale = i18n.resolvedLanguage ?? i18n.language ?? "en-US";
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   // The days being picked while the calendar is open; the query keeps the last complete range meanwhile.
   const [draft, setDraft] = useState<TDateRangeValue | null>(null);
@@ -87,7 +89,7 @@ export const StatsRangeFilter = ({ selection, range, now, onChange }: Readonly<S
         <DropdownMenuContent
           align="start"
           className="max-h-[var(--radix-dropdown-menu-content-available-height)]">
-          {CREATIVE_STATS_PRESETS.map((preset) => (
+          {STATS_RANGE_PRESETS.map((preset) => (
             <DropdownMenuItem key={preset} onClick={() => onChange({ preset })}>
               <p className="text-slate-700">{PRESET_LABELS[preset](t)}</p>
             </DropdownMenuItem>
@@ -98,7 +100,7 @@ export const StatsRangeFilter = ({ selection, range, now, onChange }: Readonly<S
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuLabel className="text-xs font-normal text-slate-500">
-            {t("workspace.creatives.summary.days_in_utc")}
+            {t("common.days_in_utc")}
           </DropdownMenuLabel>
         </DropdownMenuContent>
       </DropdownMenu>

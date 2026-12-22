@@ -11,7 +11,7 @@ import { XIcon } from "@/modules/ui/components/icons/x-icon";
 import { type TSocialNetwork, getSocialShareLinks } from "../lib/social-share";
 
 // Brand names, the same in every language.
-const NETWORKS: Record<TSocialNetwork, { name: string; Icon: ComponentType }> = {
+export const SOCIAL_NETWORK_BRANDS: Record<TSocialNetwork, { name: string; Icon: ComponentType }> = {
   linkedin: { name: "LinkedIn", Icon: LinkedinIcon },
   threads: { name: "Threads", Icon: ThreadsIcon },
   facebook: { name: "Facebook", Icon: FacebookIcon },
@@ -32,7 +32,7 @@ export const SocialShareButtons = ({ link, text }: Readonly<{ link: string; text
         {t("workspace.surveys.distributions.social_post.share_buttons_label")}
       </legend>
       {getSocialShareLinks(link, text).map(({ network, shareUrl }) => {
-        const { name, Icon } = NETWORKS[network];
+        const { name, Icon } = SOCIAL_NETWORK_BRANDS[network];
         return (
           <Button
             key={network}

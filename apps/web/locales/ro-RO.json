@@ -397,6 +397,7 @@
     "data_refreshed_successfully": "Datele au fost actualizate cu succes",
     "date": "Dată",
     "days": "zile",
+    "days_in_utc": "Zilele sunt calculate după fusul orar UTC",
     "decrease": "Micșorează",
     "default": "Implicit",
     "delete": "Șterge",
@@ -2955,7 +2956,6 @@
         "click_rate_hint": "Clicuri împărțite la impresii",
         "clicks_tooltip": "Apăsări care au deschis ceea ce deschide creativul. Închiderea unui banner nu este un clic.",
         "daily_totals": "Totaluri zilnice",
-        "days_in_utc": "Zilele sunt numărate în UTC",
         "freshness": "Cifrele pot avea până la un minut întârziere",
         "impressions_tooltip": "Vizualizări de pagină în care a fost afișat. Afișarea lui din nou pe aceeași pagină nu adaugă o impresie.",
         "no_data_description": "Cifrele apar în maximum un minut de la prima vizualizare a paginii care o afișează.",
@@ -4866,8 +4866,22 @@
         "rename_description": "Respondenții nu văd acest nume.",
         "rename_title": "Redenumește distribuirea",
         "resume": "Reia",
+        "share_of_responses": "% din răspunsuri",
         "social_post": {
           "share_buttons_label": "Distribuie pe rețelele sociale"
+        },
+        "stats": {
+          "by_network": "După rețea",
+          "completion_rate_tooltip": "Numărul de răspunsuri finalizate împărțit la numărul de deschideri.",
+          "network": "Rețea",
+          "no_data_description": "Aici apar deschiderile și răspunsurile înregistrate prin linkul acestei distribuiri.",
+          "no_data_title": "Nimic înregistrat în acest interval de date",
+          "opens_and_responses": "Deschideri și răspunsuri",
+          "opens_tooltip": "De câte ori a fost deschis sondajul prin linkul acestei distribuiri.",
+          "responses_tooltip": "Răspunsurile primite prin linkul acestei distribuiri, finalizate sau nu.",
+          "title": "Statistici",
+          "untagged": "Fără rețea",
+          "untagged_hint": "Fără rețea: sondajul a fost deschis sau completat printr-un link fără eticheta unei rețele ori a fost deschis înainte ca deschiderile să fie numărate pentru fiecare rețea."
         },
         "title": "Distribuiri",
         "toast_archived": "Distribuire arhivată",

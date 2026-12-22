@@ -54,6 +54,9 @@ export const storedResponseDistributionId = async (responseId: string) =>
     })
   ).distributionId;
 
+export const storedDisplaySource = async (displayId: string) =>
+  (await prisma.display.findUniqueOrThrow({ where: { id: displayId }, select: { source: true } })).source;
+
 export const storedDisplayDistributionId = async (displayId: string) =>
   (
     await prisma.display.findUniqueOrThrow({

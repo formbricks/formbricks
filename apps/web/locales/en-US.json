@@ -397,6 +397,7 @@
     "data_refreshed_successfully": "Data refreshed successfully",
     "date": "Date",
     "days": "days",
+    "days_in_utc": "Days are counted in UTC",
     "decrease": "Decrease",
     "default": "Default",
     "delete": "Delete",
@@ -2955,7 +2956,6 @@
         "click_rate_hint": "Clicks divided by impressions",
         "clicks_tooltip": "Presses that opened what it opens. Closing a banner isn't a click.",
         "daily_totals": "Daily totals",
-        "days_in_utc": "Days are counted in UTC",
         "freshness": "Counts can be up to a minute behind",
         "impressions_tooltip": "Page views on which it showed. Showing it again on the same page doesn't add one.",
         "no_data_description": "Numbers show up within a minute of the first page view that shows it.",
@@ -4866,8 +4866,22 @@
         "rename_description": "Respondents don't see this name.",
         "rename_title": "Rename distribution",
         "resume": "Resume",
+        "share_of_responses": "% of responses",
         "social_post": {
           "share_buttons_label": "Share on social media"
+        },
+        "stats": {
+          "by_network": "By network",
+          "completion_rate_tooltip": "Completed responses divided by opens.",
+          "network": "Network",
+          "no_data_description": "Opens and responses through this distribution's link show up here.",
+          "no_data_title": "Nothing counted in this date range",
+          "opens_and_responses": "Opens and responses",
+          "opens_tooltip": "How often the survey was opened through this distribution's link.",
+          "responses_tooltip": "Responses that came through this distribution's link, finished or not.",
+          "title": "Numbers",
+          "untagged": "No network",
+          "untagged_hint": "No network: opened or answered through a link without a network's tag, or opened before opens were counted per network."
         },
         "title": "Distributions",
         "toast_archived": "Distribution archived",

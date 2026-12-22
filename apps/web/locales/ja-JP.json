@@ -397,6 +397,7 @@
     "data_refreshed_successfully": "データが正常に更新されました",
     "date": "日付",
     "days": "日",
+    "days_in_utc": "日数はUTC（協定世界時）で集計されます",
     "decrease": "減らす",
     "default": "デフォルト",
     "delete": "削除",
@@ -2955,7 +2956,6 @@
         "click_rate_hint": "クリック数 ÷ インプレッション数",
         "clicks_tooltip": "開く対象を開いたクリックやタップの数です。バナーを閉じる操作はクリックに含まれません。",
         "daily_totals": "日別合計",
-        "days_in_utc": "日付はUTCで集計されます",
         "freshness": "数値は最大1分遅れることがあります",
         "impressions_tooltip": "表示されたページビュー数です。同じページで再表示されても加算されません。",
         "no_data_description": "最初にそのページが表示されてから1分以内に数値が反映されます。",
@@ -4866,8 +4866,22 @@
         "rename_description": "この名前は回答者には表示されません。",
         "rename_title": "配信名を変更",
         "resume": "再開",
+        "share_of_responses": "回答の割合（%）",
         "social_post": {
           "share_buttons_label": "SNSでシェア"
+        },
+        "stats": {
+          "by_network": "ネットワーク別",
+          "completion_rate_tooltip": "回答完了数を開封数で割った値です。",
+          "network": "ネットワーク",
+          "no_data_description": "この配信のリンク経由の開封数と回答数がここに表示されます。",
+          "no_data_title": "この期間には集計データがありません",
+          "opens_and_responses": "開封数と回答数",
+          "opens_tooltip": "この配信のリンクからアンケートが開かれた回数です。",
+          "responses_tooltip": "この配信のリンク経由の回答です。未完了の回答も含まれます。",
+          "title": "統計",
+          "untagged": "ネットワークなし",
+          "untagged_hint": "ネットワークなし：ネットワークのタグが付いていないリンク経由で開かれた、または回答されたもの、あるいはネットワーク別の開封数の集計開始前に開かれたものです。"
         },
         "title": "配信",
         "toast_archived": "配信をアーカイブしました",

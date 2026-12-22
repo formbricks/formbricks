@@ -397,6 +397,7 @@
     "data_refreshed_successfully": "数据刷新成功",
     "date": "日期",
     "days": "天",
+    "days_in_utc": "天数按 UTC 计算",
     "decrease": "减少",
     "default": "默认",
     "delete": "删除",
@@ -2955,7 +2956,6 @@
         "click_rate_hint": "点击次数除以展示次数",
         "clicks_tooltip": "打开其目标内容的点按次数。关闭横幅不算点击。",
         "daily_totals": "每日总计",
-        "days_in_utc": "日期按 UTC 计算",
         "freshness": "计数可能最多延迟一分钟",
         "impressions_tooltip": "显示过它的页面浏览次数。在同一页面上再次显示不会重复计数。",
         "no_data_description": "页面首次被浏览后,一分钟内就会显示数据。",
@@ -4866,8 +4866,22 @@
         "rename_description": "受访者不会看到此名称。",
         "rename_title": "重命名分发",
         "resume": "恢复",
+        "share_of_responses": "答卷占比",
         "social_post": {
           "share_buttons_label": "分享到社交媒体"
+        },
+        "stats": {
+          "by_network": "按网络划分",
+          "completion_rate_tooltip": "已完成的答卷数除以打开次数。",
+          "network": "网络",
+          "no_data_description": "通过此分发链接产生的打开次数和答卷会显示在这里。",
+          "no_data_title": "此日期范围内暂无统计数据",
+          "opens_and_responses": "打开次数和答卷数",
+          "opens_tooltip": "通过此分发链接打开问卷的次数。",
+          "responses_tooltip": "通过此分发链接提交的答卷，包括已完成和未完成的答卷。",
+          "title": "数据统计",
+          "untagged": "无网络标签",
+          "untagged_hint": "无网络标签：通过不带网络标签的链接打开或填写问卷，或在开始按网络统计打开次数之前打开了问卷。"
         },
         "title": "分发",
         "toast_archived": "分发已归档",

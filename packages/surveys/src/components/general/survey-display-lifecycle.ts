@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { SurveyContainerProps } from "@formbricks/types/formbricks-surveys";
 import { ApiClient } from "@/lib/api-client";
+import { readSourceParam } from "@/lib/browser-context";
 import { type TFinishOnLoad } from "@/lib/finish-on-load";
 import { type TLowQualityFlag, startLowQualityFlag } from "@/lib/low-quality-flag";
 import { ResponseQueue } from "@/lib/response-queue";
@@ -64,6 +65,8 @@ export function useSurveyDisplayLifecycle(inputs: TUseSurveyDisplayLifecycleInpu
           ...(contactId && { contactId }),
           ...(creativeId && { creativeId }),
           ...(surveyState.distributionId && { distributionId: surveyState.distributionId }),
+          // Only a distribution's link keeps a source; a host page's own `?source=` says nothing about it.
+          ...(surveyState.distributionId && { source: readSourceParam() }),
         });
 
         if (!display.ok) {

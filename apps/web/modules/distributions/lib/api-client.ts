@@ -3,13 +3,16 @@ import type {
   DistributionZodType,
   PatchDistributionRequestZodType,
 } from "@formbricks/api-v3-schemas";
+import type { TStatsRange } from "@/lib/stats-range";
 import {
   type TApiListPage,
+  buildApiUrl,
   getApiData,
   getApiPage,
   sendApiRequest,
 } from "@/modules/api/lib/internal-api-client";
 import { DISTRIBUTIONS_LIST_MAX_LIMIT } from "./limits";
+import type { TDistributionRangeStatsResponse } from "./stats-math";
 
 // The Distributions tab's calls to `/api/v3/surveys/{surveyId}/distributions` and its query keys.
 
@@ -25,6 +28,10 @@ export const distributionKeys = {
   details: (surveyId: string) => [...distributionKeys.all, "detail", surveyId] as const,
   detail: (surveyId: string, distributionId: string) =>
     [...distributionKeys.details(surveyId), distributionId] as const,
+  /** Keyed by the UTC days, so a range that rolls into a new day is a new query. */
+  stats: (surveyId: string, distributionId: string, range: TStatsRange) =>
+    [...distributionKeys.all, "stats", surveyId, distributionId, range] as const,
+  responseShares: (surveyId: string) => [...distributionKeys.all, "response-shares", surveyId] as const,
 };
 
 const basePath = (surveyId: string) => `/api/v3/surveys/${encodeURIComponent(surveyId)}/distributions`;
@@ -127,3 +134,36 @@ export const publishDistribution = ({
   distributionId: string;
 }): Promise<TDistribution> =>
   sendApiRequest<TDistribution>(`${itemPath(surveyId, distributionId)}/publish`, { method: "POST" });
+
+// The numbers the v3 API leaves out, from `/api/internal`: a distribution's days and the list's shares.
+
+const internalPath = (surveyId: string) =>
+  `/api/internal/surveys/${encodeURIComponent(surveyId)}/distributions`;
+
+export const getDistributionRangeStats = ({
+  surveyId,
+  distributionId,
+  range,
+  signal,
+}: {
+  surveyId: string;
+  distributionId: string;
+  range: TStatsRange;
+  signal?: AbortSignal;
+}): Promise<TDistributionRangeStatsResponse> =>
+  getApiData<TDistributionRangeStatsResponse>(
+    buildApiUrl(`${internalPath(surveyId)}/${encodeURIComponent(distributionId)}/stats`, {
+      from: range.from,
+      to: range.to,
+    }),
+    { signal }
+  );
+
+export const getDistributionResponseShares = ({
+  surveyId,
+  signal,
+}: {
+  surveyId: string;
+  signal?: AbortSignal;
+}): Promise<{ distributionId: string; share: number }[]> =>
+  getApiData(`${internalPath(surveyId)}/response-shares`, { signal });

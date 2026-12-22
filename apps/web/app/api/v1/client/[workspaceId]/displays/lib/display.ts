@@ -12,7 +12,7 @@ import { getContactByUserId } from "./contact";
 export const createDisplay = async (displayInput: TDisplayCreateInput): Promise<{ id: string }> => {
   validateInputs([displayInput, ZDisplayCreateInput]);
 
-  const { workspaceId, userId, surveyId, creativeId, distributionId } = displayInput;
+  const { workspaceId, userId, surveyId, creativeId, distributionId, source } = displayInput;
 
   try {
     // The survey is checked before anything else, because a `userId` below may create a contact: this
@@ -85,6 +85,7 @@ export const createDisplay = async (displayInput: TDisplayCreateInput): Promise<
         ...(openedBy && { creativeId: openedBy.id }),
         ...(distributionCheck.distribution && {
           distribution: { connect: { id: distributionCheck.distribution.id } },
+          ...(source && { source }),
         }),
       },
       select: { id: true, contactId: true, surveyId: true },

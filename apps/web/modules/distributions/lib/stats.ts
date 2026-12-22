@@ -1,6 +1,17 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
-import { type TDistributionStats, toDistributionStats } from "./stats-math";
+import { Prisma } from "@formbricks/database/prisma";
+import type { TStatsRange } from "@/lib/stats-range";
+import { SOCIAL_NETWORKS } from "./social-share";
+import {
+  type TDistributionNetworkStats,
+  type TDistributionStats,
+  type TDistributionTimeSeries,
+  toDistributionStats,
+  toDistributionTimeSeries,
+  toNetworkStats,
+  toResponseShares,
+} from "./stats-math";
 
 /**
  * The numbers of some distributions of one survey (spec "Numbers"): opens are displays, responses and the
@@ -51,4 +62,108 @@ export const getDistributionStats = async ({
   }
 
   return new Map([...counts].map(([id, entry]) => [id, toDistributionStats(entry)]));
+};
+
+/**
+ * The rows of `"Display"` or `"Response"` (aliased `alias`) a distribution counts in a range of UTC days.
+ * On a link survey the Survey link also counts the survey's rows that name no distribution. `created_at` holds UTC without
+ * a zone, so the days compare as plain timestamps.
+ */
+const countedRows = (alias: "d" | "r", { survey, distribution, range }: TTimeSeriesInput): Prisma.Sql => {
+  const column = (name: string) => Prisma.raw(`${alias}."${name}"`);
+  const ofDistribution =
+    distribution.isSurveyLink && survey.type === "link"
+      ? Prisma.sql`(${column("distributionId")} = ${distribution.id} OR ${column("distributionId")} IS NULL)`
+      : Prisma.sql`${column("distributionId")} = ${distribution.id}`;
+  return Prisma.sql`${column("surveyId")} = ${survey.id} AND ${ofDistribution}
+    AND ${column("created_at")} >= ${range.from}::timestamp
+    AND ${column("created_at")} < ${range.to}::timestamp + interval '1 day'`;
+};
+
+type TTimeSeriesInput = {
+  survey: { id: string; type: "link" | "app" };
+  distribution: { id: string; isSurveyLink: boolean; type: string };
+  range: TStatsRange;
+};
+
+/**
+ * The network a `source` names when it is one of a Social post's networks, else null: grouping by it
+ * keeps the rows bounded whatever `?source=` people typed.
+ */
+const networkOf = (source: Prisma.Sql) =>
+  Prisma.sql`CASE WHEN ${source} IN (${Prisma.join([...SOCIAL_NETWORKS])}) THEN ${source} END`;
+
+/**
+ * A distribution's opens, responses and completion rate per UTC day of a range, for its page (spec
+ * "Numbers"; UI-only, so not in the v3 API). A Social post's are also split by network.
+ */
+export const getDistributionTimeSeries = async (
+  input: TTimeSeriesInput
+): Promise<TDistributionTimeSeries & { networks: TDistributionNetworkStats[] | null }> => {
+  const displays = countedRows("d", input);
+  const responses = countedRows("r", input);
+  const [opensByDay, responsesByDay] = await Promise.all([
+    prisma.$queryRaw<{ day: string; count: number }[]>`
+      SELECT to_char(d."created_at", 'YYYY-MM-DD') AS day, count(*)::int AS count
+      FROM "Display" d WHERE ${displays} GROUP BY 1
+    `,
+    prisma.$queryRaw<{ day: string; responses: number; completedResponses: number }[]>`
+      SELECT to_char(r."created_at", 'YYYY-MM-DD') AS day, count(*)::int AS responses,
+        (count(*) FILTER (WHERE r."finished"))::int AS "completedResponses"
+      FROM "Response" r WHERE ${responses} GROUP BY 1
+    `,
+  ]);
+  const series = toDistributionTimeSeries({
+    range: input.range,
+    opens: opensByDay,
+    responses: responsesByDay,
+  });
+  if (input.distribution.type !== "social_post") return { ...series, networks: null };
+
+  const [opensByNetwork, responsesByNetwork] = await Promise.all([
+    prisma.$queryRaw<{ source: string | null; count: number }[]>`
+      SELECT ${networkOf(Prisma.sql`d."source"`)} AS source, count(*)::int AS count
+      FROM "Display" d WHERE ${displays} GROUP BY 1
+    `,
+    prisma.$queryRaw<{ source: string | null; count: number }[]>`
+      SELECT ${networkOf(Prisma.sql`r."meta"->>'source'`)} AS source, count(*)::int AS count
+      FROM "Response" r WHERE ${responses} GROUP BY 1
+    `,
+  ]);
+  return {
+    ...series,
+    networks: toNetworkStats({
+      opens: opensByNetwork,
+      responses: responsesByNetwork,
+    }),
+  };
+};
+
+/**
+ * Each distribution's share of a link survey's responses, by distribution ID, adding up to 100 when the
+ * survey has responses. Every response of a link survey belongs to one distribution: one that names none
+ * counts under the Survey link, and a distribution with responses can't be deleted.
+ */
+export const getDistributionResponseShares = async (survey: {
+  id: string;
+  type: "link" | "app";
+}): Promise<Map<string, number>> => {
+  const surveyId = survey.id;
+  const [distributions, counts] = await Promise.all([
+    prisma.distribution.findMany({
+      where: { surveyId },
+      select: { id: true, isSurveyLink: true },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    }),
+    prisma.response.groupBy({ by: ["distributionId"], where: { surveyId }, _count: { _all: true } }),
+  ]);
+  const surveyLinkId =
+    survey.type === "link" ? distributions.find(({ isSurveyLink }) => isSurveyLink)?.id : undefined;
+  const responsesById = new Map(distributions.map(({ id }) => [id, 0]));
+  for (const row of counts) {
+    const id = row.distributionId ?? surveyLinkId;
+    const current = id === undefined ? undefined : responsesById.get(id);
+    if (id !== undefined && current !== undefined) responsesById.set(id, current + row._count._all);
+  }
+  return toResponseShares(responsesById);
 };

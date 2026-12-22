@@ -397,6 +397,7 @@
     "data_refreshed_successfully": "Data uppdaterades",
     "date": "Datum",
     "days": "dagar",
+    "days_in_utc": "Dagar räknas enligt UTC",
     "decrease": "Minska",
     "default": "Standard",
     "delete": "Ta bort",
@@ -2955,7 +2956,6 @@
         "click_rate_hint": "Klick delat med visningar",
         "clicks_tooltip": "Tryck som öppnade det den ska öppna. Att stänga en banner räknas inte som ett klick.",
         "daily_totals": "Dagliga summor",
-        "days_in_utc": "Dagar räknas i UTC",
         "freshness": "Siffrorna kan ligga upp till en minut efter",
         "impressions_tooltip": "Sidvisningar där den visades. Att visa den igen på samma sida räknas inte som en ny.",
         "no_data_description": "Siffrorna visas inom en minut efter den första sidvisningen som visar den.",
@@ -4866,8 +4866,22 @@
         "rename_description": "De som svarar ser inte det här namnet.",
         "rename_title": "Byt namn på distributionen",
         "resume": "Återuppta",
+        "share_of_responses": "% av svaren",
         "social_post": {
           "share_buttons_label": "Dela på sociala medier"
+        },
+        "stats": {
+          "by_network": "Per nätverk",
+          "completion_rate_tooltip": "Antalet slutförda svar delat med antalet öppningar.",
+          "network": "Nätverk",
+          "no_data_description": "Här visas öppningar och svar via länken för det här utskicket.",
+          "no_data_title": "Inget registrerat under den här perioden",
+          "opens_and_responses": "Öppningar och svar",
+          "opens_tooltip": "Hur ofta enkäten öppnades via länken för det här utskicket.",
+          "responses_tooltip": "Svar som kom in via länken för det här utskicket, oavsett om de slutfördes eller inte.",
+          "title": "Statistik",
+          "untagged": "Inget nätverk",
+          "untagged_hint": "Inget nätverk: enkäten öppnades eller besvarades via en länk utan nätverkstagg, eller öppnades innan öppningar började räknas per nätverk."
         },
         "title": "Distributioner",
         "toast_archived": "Distributionen har arkiverats",

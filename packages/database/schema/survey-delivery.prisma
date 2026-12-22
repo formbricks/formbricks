@@ -89,6 +89,10 @@ model Display {
   /// is deleted. Omitted from reads without a `select` (PRISMA_GLOBAL_OMIT).
   distribution   Distribution? @relation(fields: [distributionId], references: [id], onDelete: SetNull)
   distributionId String?
+  /// The `source` link parameter of the link that showed the survey, kept only with a distribution: a
+  /// Social post's network, so its opens split by network like its responses (`meta.source`). Null on
+  /// opens from before it was kept. Omitted from reads without a `select` (PRISMA_GLOBAL_OMIT).
+  source         String?
 
   @@index([surveyId, createdAt])
   @@index([distributionId, createdAt])

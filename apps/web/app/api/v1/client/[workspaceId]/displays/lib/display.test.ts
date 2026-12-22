@@ -92,6 +92,7 @@ const mockDisplay = {
   responseId: null,
   creativeId: null,
   distributionId: null,
+  source: null,
   createdAt: new Date(),
   updatedAt: new Date(),
 };
@@ -103,6 +104,7 @@ const mockDisplayWithoutContact = {
   responseId: null,
   creativeId: null,
   distributionId: null,
+  source: null,
   createdAt: new Date(),
   updatedAt: new Date(),
 };

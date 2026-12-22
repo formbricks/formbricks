@@ -11,9 +11,11 @@ import { Badge } from "@/modules/ui/components/badge";
 import { Button } from "@/modules/ui/components/button";
 import { StatusBadge } from "@/modules/ui/components/survey-status-indicator";
 import { ListTable, TableToolbar } from "@/modules/ui/components/table-toolbar";
+import { useDistributionResponseShares } from "../hooks/use-distribution-stats";
 import { useDistributionsList } from "../hooks/use-distributions";
 import type { TDistribution } from "../lib/api-client";
 import { getDistributionPath } from "../lib/paths";
+import { formatStatsRate } from "../lib/stats-format";
 import { DistributionRowMenu } from "./distribution-row-menu";
 import { DistributionTypeIcon, getDistributionTypeLabel } from "./distribution-type";
 import { NewDistributionMenu } from "./new-distribution-menu";
@@ -28,11 +30,14 @@ const getColumns = ({
   locale,
   workspaceId,
   canEdit,
+  shares,
 }: {
   t: TFunction;
   locale: string;
   workspaceId: string;
   canEdit: boolean;
+  /** Each distribution's share of the survey's responses; absent while it loads. */
+  shares: ReadonlyMap<string, number>;
 }): ColumnDef<TDistribution>[] => [
   {
     id: "name",
@@ -75,6 +80,20 @@ const getColumns = ({
     cell: ({ row }) => (
       <NumberCell distribution={row.original} value={String(row.original.stats.responses)} />
     ),
+  },
+  {
+    id: "shareOfResponses",
+    header: t("workspace.surveys.distributions.share_of_responses"),
+    size: 130,
+    cell: ({ row }) => {
+      const share = shares.get(row.original.id);
+      return (
+        <NumberCell
+          distribution={row.original}
+          value={share === undefined ? "—" : formatStatsRate(share, locale)}
+        />
+      );
+    },
   },
   {
     id: "completionRate",
@@ -121,10 +140,11 @@ export const DistributionsList = ({
   const locale = i18n.resolvedLanguage ?? i18n.language ?? "en-US";
   const [showArchived, setShowArchived] = useState(false);
   const list = useDistributionsList({ surveyId, showArchived });
+  const { shares } = useDistributionResponseShares(surveyId);
 
   const columns = useMemo(
-    () => getColumns({ t, locale, workspaceId, canEdit: !isReadOnly }),
-    [t, locale, workspaceId, isReadOnly]
+    () => getColumns({ t, locale, workspaceId, canEdit: !isReadOnly, shares }),
+    [t, locale, workspaceId, isReadOnly, shares]
   );
 
   const table = useReactTable({

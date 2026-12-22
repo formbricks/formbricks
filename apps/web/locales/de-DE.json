@@ -397,6 +397,7 @@
     "data_refreshed_successfully": "Daten erfolgreich aktualisiert",
     "date": "Datum",
     "days": "Tage",
+    "days_in_utc": "Tage werden nach UTC gezählt",
     "decrease": "Verringern",
     "default": "Standard",
     "delete": "Löschen",
@@ -2955,7 +2956,6 @@
         "click_rate_hint": "Klicks geteilt durch Impressionen",
         "clicks_tooltip": "Klicks, die das geöffnet haben, was das Creative öffnet. Das Schließen eines Banners zählt nicht als Klick.",
         "daily_totals": "Tagessummen",
-        "days_in_utc": "Tage werden in UTC gezählt",
         "freshness": "Die Zahlen können bis zu eine Minute hinterherhinken",
         "impressions_tooltip": "Seitenaufrufe, bei denen es angezeigt wurde. Wird es auf derselben Seite erneut angezeigt, zählt das nicht doppelt.",
         "no_data_description": "Die Zahlen erscheinen innerhalb einer Minute nach dem ersten Seitenaufruf, bei dem es angezeigt wird.",
@@ -4866,8 +4866,22 @@
         "rename_description": "Teilnehmende sehen diesen Namen nicht.",
         "rename_title": "Verteilung umbenennen",
         "resume": "Fortsetzen",
+        "share_of_responses": "% der Antworten",
         "social_post": {
           "share_buttons_label": "In sozialen Medien teilen"
+        },
+        "stats": {
+          "by_network": "Nach Netzwerk",
+          "completion_rate_tooltip": "Anzahl abgeschlossener Antworten geteilt durch die Anzahl der Aufrufe.",
+          "network": "Netzwerk",
+          "no_data_description": "Hier erscheinen Aufrufe und Antworten über den Link dieser Verteilung.",
+          "no_data_title": "Keine Aufrufe oder Antworten in diesem Zeitraum",
+          "opens_and_responses": "Aufrufe und Antworten",
+          "opens_tooltip": "Wie oft die Umfrage über den Link dieser Verteilung geöffnet wurde.",
+          "responses_tooltip": "Antworten, die über den Link dieser Verteilung eingegangen sind, ob abgeschlossen oder nicht.",
+          "title": "Zahlen",
+          "untagged": "Kein Netzwerk",
+          "untagged_hint": "Kein Netzwerk: Über einen Link ohne Netzwerk-Tag geöffnet oder beantwortet oder geöffnet, bevor Aufrufe pro Netzwerk gezählt wurden."
         },
         "title": "Verteilungen",
         "toast_archived": "Verteilung archiviert",
