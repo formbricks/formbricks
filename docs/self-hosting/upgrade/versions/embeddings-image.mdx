@@ -15,15 +15,17 @@ Docker or use an external embeddings runtime.
   instead of the bare `cpu-1.10` tag, so every node runs the same build. It is the image that `cpu-1.10` pointed
   to when the chart was tested.
 - **Your own image is not pinned for you.** If you set another `hub.embeddings.image.repository` or `tag`, the
-  chart renders it as before. Set the new `hub.embeddings.image.digest` to pin it.
+  chart renders it as before. Set the new `hub.embeddings.image.digest` to pin it. Leaving `digest` empty does not
+  unpin the default image.
 - **Invalid image values stop the upgrade.** Helm fails with a message if a digest is malformed or set twice, or if
   the tag is an unquoted number in your values file, such as `tag: 1.10`.
 
 ## Before
 
-Do this only if your nodes pull `ghcr.io` images through a registry mirror you fill yourself, and you did not
-change `hub.embeddings.image.repository`. The mirror must hold the image under the digest above. `docker pull` and
-`docker push` may store it under another one, so copy it with a tool that keeps the digest:
+Do this only if you use the default image and your nodes cannot pull from `ghcr.io` themselves.
+
+If they pull through a registry mirror you fill yourself, the mirror must hold the image under the digest above.
+`docker pull` and `docker push` may store it under another one, so copy it with a tool that keeps the digest:
 
 ```bash
 skopeo copy --all --preserve-digests \
@@ -31,12 +33,19 @@ skopeo copy --all --preserve-digests \
   docker://<your-mirror>/huggingface/text-embeddings-inference:cpu-1.10
 ```
 
+If your mirror already holds the image under another digest, you can set `hub.embeddings.image.digest` to that one
+instead.
+
+If you load images onto the nodes by hand, an image stored only under the `cpu-1.10` tag may not match the new
+reference. Push it to a registry the nodes can reach, and set `hub.embeddings.image.repository` to it.
+
 ## During
 
 Run the [Kubernetes upgrade](/self-hosting/upgrade/kubernetes). The embeddings pods restart once, because their
 image reference changes.
 
-## If the Embeddings Pods Cannot Pull the Image
+## If the embeddings pods cannot pull the image
 
-`ImagePullBackOff` on an embeddings pod means the mirror does not hold that digest. Copy the image as above; the
-pods recover without another upgrade.
+`ImagePullBackOff` on an embeddings pod means the nodes cannot find that digest. Semantic search and new embeddings
+wait until they can. Copy the image as above, and the pods start on their own. If `helm upgrade` timed out in the
+meantime, run the same upgrade again so that its remaining steps run.
