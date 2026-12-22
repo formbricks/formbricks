@@ -200,6 +200,3 @@ export const addFilterRule = async (
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden();
 };
-
-// A locked chip says so in screen-reader text: "<filter>, locked".
-export const lockedChip = (page: Page, name: RegExp) => filterChips(page).getByText(name);

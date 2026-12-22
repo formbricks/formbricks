@@ -30,7 +30,7 @@ export const PLAYWRIGHT_WORKER_CONNECTION_LIMIT = 4;
 
 /**
  * How long, in seconds, a worker's query waits for one of its pooled connections. The default 5 s is sized
- * for a request; a burst like js-targeting.spec.ts's 39 seeded surveys queues behind 4 connections, and a test has
+ * for a request; a burst like js.spec.ts's 39 seeded surveys queues behind 4 connections, and a test has
  * 120 s, so a slow runner waits instead of failing.
  */
 export const PLAYWRIGHT_WORKER_POOL_TIMEOUT_SECONDS = 30;
