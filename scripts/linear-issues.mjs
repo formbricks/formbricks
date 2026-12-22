@@ -105,12 +105,11 @@ async function findIssue(apiKey, titlePrefix) {
   return data.issues.nodes[0] ?? null;
 }
 
-// Every `Backport to release/…` ticket of the team, open, closed or archived (except an open one that is
-// archived, below), with its parent and its
-// description (which names the alerts it covers): one paginated read per run, so the gate can find a
-// package's backport whatever state its Dependabot ticket is in. A few pages at most; `first: 250` with
-// these fields stays well under Linear's 10,000-point complexity cap. Past MAX_BACKPORT_PAGES the read
-// fails, and with it the reconcile pass, rather than deciding on a partial list.
+// Every `Backport to release/…` ticket of the team, open or closed, archived closed ones included, with
+// its parent and its description (which names the alerts it covers): one paginated read per run, so the
+// gate can find a package's backport whatever state its Dependabot ticket is in. A few pages at most;
+// `first: 250` with these fields stays well under Linear's 10,000-point complexity cap. Past
+// MAX_BACKPORT_PAGES the read fails, and with it the reconcile pass, rather than deciding on a partial list.
 const MAX_BACKPORT_PAGES = 20;
 // An open backport someone archived is left out, with a warning: it no longer holds its Dependabot
 // ticket, and it is no decision either, so a line that is still vulnerable gets a new backport. Only a

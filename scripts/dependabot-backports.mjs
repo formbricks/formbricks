@@ -158,13 +158,14 @@ export async function syncBackport(linearKey, group, ctx) {
   const hold = (holds, note) => holds.forEach(({ alert }) => ctx.held.set(alert.number, note));
   if (openFound.length > 0) {
     const open = openFound[0].ticket;
-    const listed = new Set(openFound.flatMap(({ covers }) => [...covers]));
-    const unlisted = group.holds.map(({ alert }) => alert.number).filter((number) => !listed.has(number));
+    const listing = (number) => openFound.find(({ covers }) => covers.has(number))?.ticket;
+    const unlisted = group.holds.map(({ alert }) => alert.number).filter((number) => !listing(number));
     // One open backport per package and line carries the bump; if its fix misses an alert no open
-    // backport lists, that alert gets its own backport once this one closes.
+    // backport lists, that alert gets its own once every open one closes.
     if (unlisted.length > 0)
       annotate(`${open.identifier} holds ${refs(unlisted)} too, which no open backport lists`);
-    hold(group.holds, `backport ${open.identifier}`);
+    for (const entry of group.holds)
+      hold([entry], `backport ${(listing(entry.alert.number) ?? open).identifier}`);
     return;
   }
   // Only a cancel is a person's decision to leave the line as it is. A Done backport claimed a fix the

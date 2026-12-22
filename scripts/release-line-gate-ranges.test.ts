@@ -12,10 +12,12 @@ describe("isInVulnerableRange with a partial bound", () => {
     expect(isInVulnerableRange("7.0.6", "< 7.x")).toBeNull();
   });
 
-  test("on < or >= is padded with zeros, which is exact for those two", () => {
+  test("on < or >= is padded with zeros, and a prerelease sorts below it", () => {
     expect(isInVulnerableRange("7.0.6", "< 7.1")).toBe(true);
     expect(isInVulnerableRange("16.0.0", ">= 13.0, < 14.2.30")).toBe(false);
     expect(isInVulnerableRange("14.0.0", ">= 0, < 15.3.0")).toBe(true);
+    expect(isInVulnerableRange("7.1.0-rc.1", "< 7.1")).toBe(true);
+    expect(isInVulnerableRange("7.1.0-rc.1", ">= 7.1")).toBe(false);
   });
 
   test("a full bound with a v prefix, prerelease or build metadata still parses", () => {

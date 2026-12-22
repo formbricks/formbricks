@@ -88,7 +88,7 @@ describe("the gate acts only on what it checked", () => {
     expect(warnings(log)).toEqual(["::warning::ENG-2000 holds #1006 too, which no open backport lists"]);
   });
 
-  test("no warning when another open backport lists the alert", async () => {
+  test("an alert another open backport lists is held by that one, without a warning", async () => {
     const tickets = { 1005: ticket(1005), 1006: ticket(1006) };
     const second = backport({
       id: "b2",
@@ -101,5 +101,8 @@ describe("the gate acts only on what it checked", () => {
 
     expect(await reconcile([alert(), alert({ number: 1006 })])).toEqual({ ...newCounts(), held: 2 });
     expect(warnings(log)).toEqual([]);
+    const lines = log.mock.calls.map(([line]) => String(line));
+    expect(lines.filter((line) => line.includes("ENG-2000"))).toHaveLength(1);
+    expect(lines.filter((line) => line.includes("ENG-2001"))).toHaveLength(1);
   });
 });

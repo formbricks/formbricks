@@ -66,10 +66,9 @@ export function isInVulnerableRange(version, range) {
   if (!parsed || !range) return null;
   for (const part of range.split(",")) {
     const match = /^\s*(<=|>=|<|>|=)\s*(\S+)\s*$/.exec(part);
-    // A partial bound padded with zeros is exact for `<` and `>=` (`< 7.1` is `< 7.1.0`), or holds: a
-    // prerelease of the bound itself reads as vulnerable. For `<=`, `>`
-    // and `=` it means the whole major or minor in npm's reading: `<= 7` parsed as 7.0.0 would read
-    // 7.0.6 as clean, so it is unknown and the ticket holds. `7.x` is never padded.
+    // A partial bound on `<` or `>=` is padded with zeros: `< 7.1` is `< 7.1.0`. On `<=`, `>` and `=` it
+    // means the whole major or minor in npm's reading: `<= 7` parsed as 7.0.0 would read 7.0.6 as clean,
+    // so it is unknown and the ticket holds. `7.x` is never padded.
     const exact =
       match && (FULL_VERSION.test(match[2]) || (PADDABLE.has(match[1]) && PARTIAL_VERSION.test(match[2])));
     const bound = exact && parseVersion(match[2]);
