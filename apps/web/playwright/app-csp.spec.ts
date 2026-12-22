@@ -213,6 +213,12 @@ test.describe("App CSP", () => {
 
     await page.goto(`/organizations/${user.organizationId}/settings/general`);
     expect(await loadsImage()).toBe(true);
+
+    // A dead email-change link leaves the user signed in, so its "Log in" leads straight into the app.
+    await page.goto("/verify-email-change?token=expired");
+    await page.getByRole("link", { name: "Log in", exact: true }).click();
+    await page.waitForURL(new RegExp(`/workspaces/${user.workspaceId}/`));
+    expect(await loadsImage()).toBe(true);
   });
 
   test("a running response export outlives opening the editor", async ({ page, users }) => {

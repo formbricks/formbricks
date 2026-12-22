@@ -38,8 +38,9 @@ export type TFrameAncestors = "'self'" | "'none'" | "*";
  *   self-hosted, run the survey's custom head scripts.
  *
  * A page keeps the policy it was loaded with, whatever the router shows on it later. So the ways into a
- * profile that allows more load a new page (`lib/page-navigation.ts`): signing in, and links to the editor. The editor is the exception while an export runs in the page,
- * or after a duplicate that leaves a notice to read: it then keeps the `signedIn` policy.
+ * profile that allows more load a new page (`lib/page-navigation.ts`): signing in, and links to the editor.
+ * The editor is the exception while an export runs in the page, or after a duplicate that leaves a notice
+ * to read: it then keeps the `signedIn` policy.
  */
 export type TCspRouteProfile = "signedOut" | "signedIn" | "editor" | "survey";
 
@@ -48,7 +49,8 @@ export interface TCspRoute {
   frameAncestors: TFrameAncestors;
 }
 
-// Next matches routes case-insensitively, so these do too.
+// Next matches routes case-insensitively, so all the patterns below do too.
+
 // Link surveys (/s), contact survey links (/c) and survey invite links (/i). Pretty URLs (/p) only redirect
 // to /s.
 const SURVEY_PATH = /^\/[sci](?:\/|$)/i;
