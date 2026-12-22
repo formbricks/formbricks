@@ -9,7 +9,7 @@
 # releases (a new .nvmrc version), not as OS package upgrades. Node trusts its bundled list, not the OS
 # store; that list also blocks the compromised eMudhra intermediates (ENG-4065), and NODE_EXTRA_CA_CERTS
 # adds private CAs on top.
-FROM node:26.15.1-trixie-slim@sha256:733cc443cf6497f7bbaa3e522c0367f36a806b53713eae68cbc28bfbc5e8849b AS base
+FROM node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS base
 
 # The runtime gets only the node binary: no npm, npx, corepack or yarn. libatomic1 is the one library the
 # binary links that Debian's slim image lacks. Prisma's schema engine, which runs the migrations, is a

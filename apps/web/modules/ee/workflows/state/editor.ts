@@ -5,18 +5,15 @@ import { atom } from "jotai";
 import { selectAtom } from "jotai/utils";
 import type { SetStateAction } from "react";
 import {
-  type TWorkflowCreateInviteActionNode,
   type TWorkflowDefinition,
   type TWorkflowResource,
   type TWorkflowSendEmailActionConfig,
   type TWorkflowTriggerType,
   WORKFLOW_LIMITS,
   ZWorkflowEnableDefinition,
-  findWorkflowFixedEmailWithInviteLink,
   getBlankSendEmailContentFields,
   hasInvalidWorkflowEmailLinkTarget,
   insertsOnlyWorkflowInviteLinks,
-  insertsOnlyWorkflowTriggerOwnVariables,
   isVariableEmailRecipient,
 } from "@formbricks/workflows";
 import {
@@ -51,6 +48,7 @@ import {
   createDefaultWorkflowStep,
   getBranchHandles,
   getBranchLegOffset,
+  getCreateInviteProblemCode,
   isBranchingStep,
   removeBranchingStepWithBranches,
 } from "@/modules/ee/workflows/lib/workflow-steps";
@@ -404,6 +402,7 @@ export type TWorkflowValidationProblemCode =
   | "email_body_not_fixed"
   | "email_link_target_invalid"
   | "create_invite_fixed_email_link_parameter"
+  | "create_invite_survey_missing"
   | "definition_invalid";
 
 export type TWorkflowValidationProblem = {
@@ -461,27 +460,6 @@ export const getEmailBodyProblem = (
   return hasInvalidWorkflowEmailLinkTarget(config.body) ? "email_link_target_invalid" : null;
 };
 
-/**
- * A Create invite step's problem at a link parameter: one that uses a step's output while the step's
- * link goes into a fixed email (ADR 0082); else a general one.
- */
-const getCreateInviteProblemCode = (
-  configPath: string[],
-  node: TWorkflowCreateInviteActionNode,
-  definition: TWorkflowDefinition
-): TWorkflowValidationProblemCode => {
-  const [configField, index] = configPath;
-  const parameter = configField === "linkParameters" ? node.config.linkParameters[Number(index)] : undefined;
-  if (
-    parameter &&
-    !insertsOnlyWorkflowTriggerOwnVariables(parameter.value) &&
-    findWorkflowFixedEmailWithInviteLink(definition.nodes, node.id)
-  ) {
-    return "create_invite_fixed_email_link_parameter";
-  }
-  return "step_needs_setup";
-};
-
 // The `nodes…` part of categorizeDefinitionIssue; null for a path it doesn't bucket.
 const categorizeNodeIssue = (
   path: string[],
@@ -497,9 +475,7 @@ const categorizeNodeIssue = (
     return { code: "step_not_executable", field };
   }
   if (third === "config") {
-    // Grouped per step, not per field, so the badge count matches what the user perceives as one
-    // unfinished step. An email step says which of its problems it has; any other step (an HTTP
-    // request without a URL, an If/else on a Variable it can't see) gets a general message.
+    // Group repeated problems by step. Email and invite steps can name the specific setup issue.
     const nodeIndex = Number(path[1]);
     const node = definition.nodes[nodeIndex];
     let code: TWorkflowValidationProblemCode = "step_needs_setup";
