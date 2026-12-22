@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import DOMPurify from "dompurify";
 import { describe, expect, test, vi } from "vitest";
 import { isSafeHtml } from "./safe-html";
 
@@ -41,8 +42,16 @@ describe("isSafeHtml", () => {
     expect(parse).not.toHaveBeenCalled();
   });
 
-  test("judges each string on its own", () => {
-    expect(isSafeHtml('<img src="x" onerror="alert(1)">')).toBe(false);
-    expect(isSafeHtml("<p>x</p>")).toBe(true);
+  test("ignores hooks the app has on the shared DOMPurify", () => {
+    const allowHandlers = (_: Element, data: { attrName: string; forceKeepAttr?: boolean }) => {
+      if (data.attrName === "onerror") data.forceKeepAttr = true;
+    };
+    DOMPurify.addHook("uponSanitizeAttribute", allowHandlers);
+    try {
+      expect(DOMPurify.sanitize('<img src="x" onerror="alert(1)">')).toContain("onerror");
+      expect(isSafeHtml('<img src="x" onerror="alert(1)">')).toBe(false);
+    } finally {
+      DOMPurify.removeHook("uponSanitizeAttribute", allowHandlers);
+    }
   });
 });

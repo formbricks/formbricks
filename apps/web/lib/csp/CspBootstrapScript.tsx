@@ -1,10 +1,10 @@
 import { FORMBRICKS_APP_URL, IS_FORMBRICKS_SURVEYS_CONFIGURED, POSTHOG_KEY } from "@/lib/constants";
 import { env } from "@/lib/env";
 import { NEXT_BASE_PATH } from "@/lib/env-client";
-import { buildCspBootstrapScript, getTrustedScriptPrefixes } from "./bootstrap-script";
+import { buildCspBootstrapScript, getTrustedScripts } from "./bootstrap-script";
 
 const BOOTSTRAP_SCRIPT = buildCspBootstrapScript(
-  getTrustedScriptPrefixes({
+  getTrustedScripts({
     basePath: NEXT_BASE_PATH,
     assetPrefixUrl: env.ASSET_PREFIX_URL,
     posthogKey: POSTHOG_KEY,

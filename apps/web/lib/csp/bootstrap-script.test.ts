@@ -1,19 +1,19 @@
 import { runInNewContext } from "node:vm";
 import { describe, expect, test, vi } from "vitest";
-import { MAX_QUEUED_VIOLATIONS, buildCspBootstrapScript, getTrustedScriptPrefixes } from "./bootstrap-script";
+import { MAX_QUEUED_VIOLATIONS, buildCspBootstrapScript, getTrustedScripts } from "./bootstrap-script";
 import type { TCspBrowserState } from "./browser-state";
 
 const ORIGIN = "https://app.example.com";
 
 interface TPolicyRules {
-  createHTML: (value: string) => string | null;
+  createHTML: (value: string, type?: string, sink?: string) => string | null;
   createScriptURL: (value: string, type: string, sink: string) => string | null;
   createScript?: unknown;
 }
 
 /** Runs the script as the browser would, on a window holding only what it reads. */
 const boot = (
-  config: Partial<Parameters<typeof getTrustedScriptPrefixes>[0]> = {},
+  config: Partial<Parameters<typeof getTrustedScripts>[0]> = {},
   {
     trustedTypes = true,
     state,
@@ -32,7 +32,7 @@ const boot = (
     ...(state && { __formbricksCsp: state }),
     ...(trustedTypes && { trustedTypes: { createPolicy } }),
   };
-  runInNewContext(buildCspBootstrapScript(getTrustedScriptPrefixes({ basePath: "", ...config })), {
+  runInNewContext(buildCspBootstrapScript(getTrustedScripts({ basePath: "", ...config })), {
     window,
     URL,
   });
@@ -80,6 +80,7 @@ describe("script URLs", () => {
     ["the SDK's own scripts", "/js/formbricks.umd.cjs"],
     ["PostHog's bundle", "/ingest/static/array.js"],
     ["Stripe", "https://js.stripe.com/v3/"],
+    ["Cal.com's embed", "https://cal.com/embed.js"],
     ["reCAPTCHA's loader", "https://www.google.com/recaptcha/api.js?render=k"],
     ["reCAPTCHA's code", "https://www.gstatic.com/recaptcha/releases/x/recaptcha__en.js"],
   ])("allows %s", (_, url) => {
@@ -91,9 +92,12 @@ describe("script URLs", () => {
     ["an uploaded file named like a chunk", "/storage/w1/public/_next/static/evil.js"],
     ["a path that climbs out of the build", "/_next/static/../../storage/w1/public/evil.js"],
     ["an encoded path that climbs out", "/_next/static/..%2f..%2fstorage/w1/public/evil.js"],
+    ["the same with a backslash", "/_next/static/..%5c..%5cstorage/w1/public/evil.js"],
     ["another host", "https://evil.example/_next/static/a.js"],
     ["a host that only starts like a vendor's", "https://js.stripe.com.evil.example/v3/"],
     ["another path on a vendor's host", "https://www.google.com/complete/search?jsonp=alert"],
+    ["another script of reCAPTCHA's site", "https://www.google.com/recaptcha/about/js/main.min.js"],
+    ["a name that only starts like the loader's", "https://www.google.com/recaptcha/api.json"],
     ["a data URL", "data:text/javascript,alert(1)"],
     ["a blob run as a script", `blob:${ORIGIN}/1`],
     ["something that is no URL", "https://"],
@@ -104,7 +108,9 @@ describe("script URLs", () => {
   test("allows the page's own blob URLs for workers only", () => {
     const { rules } = boot();
     const allowed = `blob:${ORIGIN}/1`;
-    expect(rules.createScriptURL(allowed, "TrustedScriptURL", "Worker constructor")).toBe(allowed);
+    for (const sink of ["Worker constructor", "SharedWorker constructor"]) {
+      expect(rules.createScriptURL(allowed, "TrustedScriptURL", sink), sink).toBe(allowed);
+    }
     expect(
       rules.createScriptURL("blob:https://evil.example/1", "TrustedScriptURL", "Worker constructor")
     ).toBeNull();
@@ -163,6 +169,16 @@ describe("HTML", () => {
     state.isSafeHtml = (html) => html === "<p>x</p>";
     expect(rules.createHTML("<p>x</p>")).toBe("<p>x</p>");
     expect(rules.createHTML("<p>y</p>")).toBeNull();
+  });
+
+  test("refuses document.write, which can split a handler over pieces that each look safe", () => {
+    const { rules, state } = boot();
+    state.isSafeHtml = () => true;
+    for (const sink of ["Document write", "Document writeln"]) {
+      expect(rules.createHTML("<img ", "TrustedHTML", sink), sink).toBeNull();
+      expect(rules.createHTML(" onerror=alert(1) ", "TrustedHTML", sink), sink).toBeNull();
+    }
+    expect(rules.createHTML("<p>x</p>", "TrustedHTML", "Element innerHTML")).toBe("<p>x</p>");
   });
 
   test("uses the checker of a bundle that ran before the script", () => {

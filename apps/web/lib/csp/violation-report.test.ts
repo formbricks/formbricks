@@ -71,6 +71,7 @@ describe("redactRoute", () => {
     ["/workspaces/cm1abc2def3/surveys/cm9xyz/edit", "/workspaces/*/surveys/*/edit"],
     ["/s/customer", "/s/*"],
     ["/c/eyJhbGciOi.J9.abc", "/c/*"],
+    ["/i/invitation", "/i/*"],
     ["/p/our-secret-launch", "/p/*"],
     ["/x/abcdefghijklmnopqrstuvwx", "/x/*"],
   ])("%s becomes %s", (pathname, expected) => {

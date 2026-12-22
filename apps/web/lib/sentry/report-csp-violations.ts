@@ -9,7 +9,10 @@ import {
 } from "@/lib/csp/violation-report";
 import { NEXT_BASE_PATH } from "@/lib/env-client";
 
-/** Reports one page load may send, so a page that violates in a loop cannot use up the Sentry quota. */
+/**
+ * Reports one page load may send per disposition, so a page that violates in a loop cannot use up the Sentry
+ * quota, and what is only reported cannot crowd out what was blocked.
+ */
 export const MAX_REPORTS_PER_PAGE_LOAD = 5;
 /** Share of public survey page loads that report. Anyone can open those pages, any number of times. */
 export const SURVEY_PAGE_SAMPLE_RATE = 0.1;
@@ -28,7 +31,7 @@ const sendReport = (report: TCspViolationReport): void => {
 };
 
 /**
- * Sends the page's CSP violations to Sentry: each distinct one once, up to MAX_REPORTS_PER_PAGE_LOAD.
+ * Sends the page's CSP violations to Sentry: each distinct one once, up to the cap of its disposition.
  * Takes over the queue the bootstrap script filled before this bundle ran.
  */
 export const startCspViolationReporting = (): void => {
@@ -46,14 +49,14 @@ export const startCspViolationReporting = (): void => {
     return;
   }
 
-  const seen = new Set<string>();
+  const seen = { enforce: new Set<string>(), report: new Set<string>() };
   state.report = (event) => {
-    if (seen.size >= MAX_REPORTS_PER_PAGE_LOAD || isExtensionViolation(event)) return;
+    const sent = seen[event.disposition];
+    if (sent.size >= MAX_REPORTS_PER_PAGE_LOAD || isExtensionViolation(event)) return;
     const report = toCspViolationReport(event, window.location, NEXT_BASE_PATH);
-    const { directive, disposition, blocked, sink } = report;
-    const key = [disposition, directive, blocked, sink].join("|");
-    if (seen.has(key)) return;
-    seen.add(key);
+    const key = [report.directive, report.blocked, report.sink].join("|");
+    if (sent.has(key)) return;
+    sent.add(key);
     sendReport(report);
   };
   queue.forEach(state.report);

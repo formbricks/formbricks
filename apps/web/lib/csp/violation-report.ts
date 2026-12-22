@@ -20,7 +20,7 @@ const BUNDLE_PATH = /\/(?:_next\/static|js)\/[\w./~-]+$/;
 // A sample is the sink, `|`, then the start of the value, which is page content.
 const SINK = /^([A-Za-z]+ [A-Za-z]+)\|/;
 const KEYWORD = /^[a-z][a-z-]*$/;
-// Words of our own routes. Ids, tokens and slugs carry digits or capitals, or sit under SURVEY_ROUTE.
+// Words of our own routes. Ids, tokens and slugs carry digits or capitals, or sit under OPAQUE_ROUTES.
 const ROUTE_WORD = /^\(?[a-z]+(?:-[a-z]+)*\)?$/;
 const MAX_ROUTE_WORD_LENGTH = 20;
 // Everything after these is an id, a token or a slug its author chose.

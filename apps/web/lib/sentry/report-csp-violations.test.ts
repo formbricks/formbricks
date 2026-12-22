@@ -58,6 +58,18 @@ describe("startCspViolationReporting", () => {
     expect(captureEvent).toHaveBeenCalledTimes(MAX_REPORTS_PER_PAGE_LOAD);
   });
 
+  test("still sends what was blocked after a page full of report-only violations", () => {
+    const state = openPage("/auth/login");
+    for (let i = 0; i < 10; i++) {
+      state.report?.(violation(`https://host${i}.example`, { disposition: "report" }));
+    }
+    captureEvent.mockClear();
+    state.report?.(violation("https://a.example"));
+    expect(captureEvent).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ message: "CSP blocked https://a.example (img-src)" })
+    );
+  });
+
   test("ignores browser extensions", () => {
     openPage("/auth/login", [violation("inline", { sourceFile: "chrome-extension://abc/x.js" })]);
     expect(captureEvent).not.toHaveBeenCalled();

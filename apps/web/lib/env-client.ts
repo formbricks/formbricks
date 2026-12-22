@@ -9,9 +9,9 @@
  * `NODE_ENV` is the one variable that legitimately belongs on both sides. It is set by the
  * Next.js build itself rather than by a deployment, and the bundler inlines it into the client
  * bundle at build time, so there is nothing for the schema to validate and no way for it to go
- * missing at runtime. Next's own `basePath` constant is inlined the same way. This module is
- * therefore the single sanctioned client-side read of `process.env` — anything an operator
- * configures stays server-side, behind `lib/env.ts`.
+ * missing at runtime. Next inlines its `basePath` the same way, which an operator can set, but only
+ * for the build. This module is therefore the single sanctioned client-side read of `process.env` —
+ * anything an operator configures at runtime stays server-side, behind `lib/env.ts`.
  */
 
 // oxlint-disable-next-line formbricks/restricted-syntax -- inlined at build time; see above
