@@ -1,5 +1,6 @@
 import { MEMBER_TARGETING_ACTOR, mockDirectoryId } from "./__mocks__/service-setup";
 import { prisma } from "@/lib/__mocks__/database";
+import { mockedPrisma } from "@/lib/__mocks__/mocked-prisma";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { TActionClass } from "@formbricks/types/action-classes";
 import { InvalidInputError, ValidationError } from "@formbricks/types/errors";
@@ -58,7 +59,7 @@ describe("app survey targeting on save only reads surveys the saver can see (ENG
    * workspace (tenancy guard), and, when it is another segment the save links to, its stored filters.
    */
   const storeSegment = (storedFilters: unknown, { ownSegment = true, connected = [] as string[] } = {}) => {
-    prisma.survey.findUnique.mockResolvedValueOnce({
+    mockedPrisma(prisma).survey.findUnique.mockResolvedValueOnce({
       ...mockSurveyOutput,
       status: "draft",
       segment: ownSegment
@@ -74,12 +75,15 @@ describe("app survey targeting on save only reads surveys the saver can see (ENG
             updatedAt: new Date(),
           }
         : null,
-    } as never);
-    prisma.segment.findUnique.mockResolvedValueOnce({ directoryId: mockDirectoryId } as never);
+    });
+    mockedPrisma(prisma).segment.findUnique.mockResolvedValueOnce({ directoryId: mockDirectoryId });
     if (!ownSegment) {
-      prisma.segment.findFirst.mockResolvedValueOnce({ isPrivate: false, filters: storedFilters } as never);
+      mockedPrisma(prisma).segment.findFirst.mockResolvedValueOnce({
+        isPrivate: false,
+        filters: storedFilters,
+      });
     }
-    prisma.survey.update.mockResolvedValueOnce({ ...mockSurveyOutput, status: "draft" } as never);
+    mockedPrisma(prisma).survey.update.mockResolvedValueOnce({ ...mockSurveyOutput, status: "draft" });
   };
 
   beforeEach(() => {
@@ -189,7 +193,7 @@ describe("app survey targeting on save only reads surveys the saver can see (ENG
     const visibleId = "clvisible000000000000000001";
     const stored = interaction([visibleId, restrictedId]);
     storeSegment(stored);
-    vi.mocked(prisma.survey.findMany).mockResolvedValue([{ id: visibleId }] as never);
+    mockedPrisma(prisma).survey.findMany.mockResolvedValue([{ id: visibleId }]);
     vi.mocked(prisma.survey.findFirst, { partial: true }).mockResolvedValueOnce({ id: restrictedId });
 
     await expect(
@@ -224,7 +228,7 @@ describe("app survey targeting on save only reads surveys the saver can see (ENG
       storeSegment(interaction([restrictedId]));
       // The stored survey is live, like the save.
       prisma.survey.findUnique.mockReset();
-      prisma.survey.findUnique.mockResolvedValueOnce({
+      mockedPrisma(prisma).survey.findUnique.mockResolvedValueOnce({
         ...mockSurveyOutput,
         status: "inProgress",
         segment: {
@@ -238,7 +242,7 @@ describe("app survey targeting on save only reads surveys the saver can see (ENG
           createdAt: new Date(),
           updatedAt: new Date(),
         },
-      } as never);
+      });
       const [base] = interaction([]);
       const redacted = [
         { ...base, resource: { ...base.resource, value: { ...base.resource.value, hiddenSurveyCount: 1 } } },
@@ -293,11 +297,11 @@ describe("app survey targeting on save only reads surveys the saver can see (ENG
       updatedAt: new Date(),
     };
     prisma.survey.findUnique.mockReset();
-    prisma.survey.findUnique.mockResolvedValueOnce({
+    mockedPrisma(prisma).survey.findUnique.mockResolvedValueOnce({
       ...mockSurveyOutput,
       status: "inProgress",
       segment: { ...sharedSegment, filters: interaction([restrictedId]) },
-    } as never);
+    });
 
     await expect(
       updateSurveyInternal(
@@ -352,7 +356,7 @@ describe("app survey targeting on save only reads surveys the saver can see (ENG
   test("restores a locked mixed rule saved unchanged, without counting its hidden survey as added", async () => {
     const visibleId = "clvisible000000000000000001";
     storeSegment(interaction([visibleId, restrictedId]));
-    vi.mocked(prisma.survey.findMany).mockResolvedValue([{ id: visibleId }] as never);
+    mockedPrisma(prisma).survey.findMany.mockResolvedValue([{ id: visibleId }]);
     const [base] = interaction([visibleId]);
     const redacted = [
       { ...base, resource: { ...base.resource, value: { ...base.resource.value, hiddenSurveyCount: 1 } } },
@@ -370,7 +374,7 @@ describe("app survey targeting on save only reads surveys the saver can see (ENG
     const visibleId = "clvisible000000000000000001";
     const otherVisibleId = "clvisible000000000000000002";
     storeSegment(interaction([visibleId, restrictedId]));
-    vi.mocked(prisma.survey.findMany).mockResolvedValue([{ id: visibleId }, { id: otherVisibleId }] as never);
+    mockedPrisma(prisma).survey.findMany.mockResolvedValue([{ id: visibleId }, { id: otherVisibleId }]);
     const [base] = interaction([otherVisibleId]);
     const edited = [
       { ...base, resource: { ...base.resource, value: { ...base.resource.value, hiddenSurveyCount: 1 } } },

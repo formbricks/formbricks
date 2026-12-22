@@ -4,6 +4,7 @@ import {
   mockDirectoryId,
 } from "./__mocks__/service-setup";
 import { prisma } from "@/lib/__mocks__/database";
+import { mockedPrisma } from "@/lib/__mocks__/mocked-prisma";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { Prisma } from "@formbricks/database/prisma";
 import { TActionClass } from "@formbricks/types/action-classes";
@@ -37,11 +38,13 @@ describe("Tests for updateSurvey", () => {
         { surveys: [{ id: updateSurveyInput.id }, { id: "clothersurvey00000000001" }] },
       ],
     ])("does not write %s", async (_case, overrides) => {
-      prisma.survey.findUnique.mockResolvedValueOnce(draftSurveyWithOwnPrivateSegment(overrides));
-      prisma.segment.findUnique.mockResolvedValueOnce({
+      mockedPrisma(prisma).survey.findUnique.mockResolvedValueOnce(
+        draftSurveyWithOwnPrivateSegment(overrides)
+      );
+      mockedPrisma(prisma).segment.findUnique.mockResolvedValueOnce({
         directoryId: mockDirectoryId,
-      } as never);
-      prisma.survey.update.mockResolvedValueOnce({ ...mockSurveyOutput, status: "draft" } as never);
+      });
+      mockedPrisma(prisma).survey.update.mockResolvedValueOnce({ ...mockSurveyOutput, status: "draft" });
 
       await updateSurveyInternal(
         { ...updateSurveyInput, status: "draft", type: "app", segment: OWN_PRIVATE_SEGMENT } as never,
@@ -52,11 +55,11 @@ describe("Tests for updateSurvey", () => {
     });
 
     test("does not write a segment the survey is not on, nor link it unless segment.surveys names it", async () => {
-      prisma.survey.findUnique.mockResolvedValueOnce(draftSurveyWithOwnPrivateSegment());
-      prisma.segment.findUnique.mockResolvedValueOnce({
+      mockedPrisma(prisma).survey.findUnique.mockResolvedValueOnce(draftSurveyWithOwnPrivateSegment());
+      mockedPrisma(prisma).segment.findUnique.mockResolvedValueOnce({
         directoryId: mockDirectoryId,
-      } as never);
-      prisma.survey.update.mockResolvedValueOnce({ ...mockSurveyOutput, status: "draft" } as never);
+      });
+      mockedPrisma(prisma).survey.update.mockResolvedValueOnce({ ...mockSurveyOutput, status: "draft" });
 
       await updateSurveyInternal(
         {
@@ -74,8 +77,8 @@ describe("Tests for updateSurvey", () => {
     });
 
     test("ignores a segment without an id, even one that names the survey", async () => {
-      prisma.survey.findUnique.mockResolvedValueOnce(draftSurveyWithOwnPrivateSegment());
-      prisma.survey.update.mockResolvedValueOnce({ ...mockSurveyOutput, status: "draft" } as never);
+      mockedPrisma(prisma).survey.findUnique.mockResolvedValueOnce(draftSurveyWithOwnPrivateSegment());
+      mockedPrisma(prisma).survey.update.mockResolvedValueOnce({ ...mockSurveyOutput, status: "draft" });
 
       await updateSurveyInternal(
         {
@@ -93,10 +96,10 @@ describe("Tests for updateSurvey", () => {
     });
 
     test("refuses the save when the own segment changed since it was read", async () => {
-      prisma.survey.findUnique.mockResolvedValueOnce(draftSurveyWithOwnPrivateSegment());
-      prisma.segment.findUnique.mockResolvedValueOnce({
+      mockedPrisma(prisma).survey.findUnique.mockResolvedValueOnce(draftSurveyWithOwnPrivateSegment());
+      mockedPrisma(prisma).segment.findUnique.mockResolvedValueOnce({
         directoryId: mockDirectoryId,
-      } as never);
+      });
       prisma.segment.updateMany.mockResolvedValueOnce({ count: 0 });
 
       await expect(
@@ -112,10 +115,10 @@ describe("Tests for updateSurvey", () => {
     });
 
     test("keeps a failed segment write's error, which can quote the filters, off the thrown one", async () => {
-      prisma.survey.findUnique.mockResolvedValueOnce(draftSurveyWithOwnPrivateSegment());
-      prisma.segment.findUnique.mockResolvedValueOnce({
+      mockedPrisma(prisma).survey.findUnique.mockResolvedValueOnce(draftSurveyWithOwnPrivateSegment());
+      mockedPrisma(prisma).segment.findUnique.mockResolvedValueOnce({
         directoryId: mockDirectoryId,
-      } as never);
+      });
       prisma.segment.updateMany.mockRejectedValueOnce(new Error("filters: secret-attribute-value"));
 
       const error: unknown = await updateSurveyInternal(
@@ -129,12 +132,12 @@ describe("Tests for updateSurvey", () => {
     });
 
     test("links the survey to a shared segment that segment.surveys names it on", async () => {
-      prisma.survey.findUnique.mockResolvedValueOnce(draftSurveyWithOwnPrivateSegment());
-      prisma.segment.findUnique.mockResolvedValueOnce({
+      mockedPrisma(prisma).survey.findUnique.mockResolvedValueOnce(draftSurveyWithOwnPrivateSegment());
+      mockedPrisma(prisma).segment.findUnique.mockResolvedValueOnce({
         directoryId: mockDirectoryId,
-      } as never);
-      prisma.segment.findFirst.mockResolvedValueOnce({ isPrivate: false, filters: [] } as never);
-      prisma.survey.update.mockResolvedValue({ ...mockSurveyOutput, status: "draft" } as never);
+      });
+      mockedPrisma(prisma).segment.findFirst.mockResolvedValueOnce({ isPrivate: false, filters: [] });
+      mockedPrisma(prisma).survey.update.mockResolvedValue({ ...mockSurveyOutput, status: "draft" });
 
       await updateSurveyInternal(
         {
@@ -173,11 +176,11 @@ describe("Tests for updateSurvey", () => {
     });
 
     test("refuses to link the survey to another survey's private segment", async () => {
-      prisma.survey.findUnique.mockResolvedValueOnce(draftSurveyWithOwnPrivateSegment());
-      prisma.segment.findUnique.mockResolvedValueOnce({
+      mockedPrisma(prisma).survey.findUnique.mockResolvedValueOnce(draftSurveyWithOwnPrivateSegment());
+      mockedPrisma(prisma).segment.findUnique.mockResolvedValueOnce({
         directoryId: mockDirectoryId,
-      } as never);
-      prisma.segment.findFirst.mockResolvedValueOnce({ isPrivate: true, filters: [] } as never);
+      });
+      mockedPrisma(prisma).segment.findFirst.mockResolvedValueOnce({ isPrivate: true, filters: [] });
 
       await expect(
         updateSurveyInternal(
@@ -203,9 +206,9 @@ describe("Tests for updateSurvey", () => {
     // ENG-6957: leaving app targeting acts on the segment the survey is stored with, not on the one the
     // client sent, and keeps a private segment another survey still uses.
     test("leaving app targeting unlinks the stored segment and deletes it only when unused", async () => {
-      prisma.survey.findUnique.mockResolvedValueOnce(draftSurveyWithOwnPrivateSegment());
+      mockedPrisma(prisma).survey.findUnique.mockResolvedValueOnce(draftSurveyWithOwnPrivateSegment());
       prisma.survey.updateMany.mockResolvedValueOnce({ count: 1 });
-      prisma.survey.update.mockResolvedValue({ ...mockSurveyOutput, status: "draft" } as never);
+      mockedPrisma(prisma).survey.update.mockResolvedValue({ ...mockSurveyOutput, status: "draft" });
 
       await updateSurveyInternal(
         {
@@ -236,7 +239,7 @@ describe("Tests for updateSurvey", () => {
     });
 
     test("leaving app targeting refuses when the survey moved to another segment since it was read", async () => {
-      prisma.survey.findUnique.mockResolvedValueOnce(draftSurveyWithOwnPrivateSegment());
+      mockedPrisma(prisma).survey.findUnique.mockResolvedValueOnce(draftSurveyWithOwnPrivateSegment());
       prisma.survey.updateMany.mockResolvedValueOnce({ count: 0 });
 
       await expect(
@@ -270,11 +273,11 @@ describe("Tests for updateSurvey", () => {
         };
 
       beforeEach(() => {
-        prisma.survey.findUnique.mockResolvedValueOnce({
+        mockedPrisma(prisma).survey.findUnique.mockResolvedValueOnce({
           ...mockSurveyOutput,
           status: "draft",
           segment: null,
-        } as never);
+        });
         // The survey row is written first; the segment link is the update after it.
         vi.mocked(prisma.survey.update).mockResolvedValueOnce(mockSurveyOutput);
         vi.mocked(prisma.survey.update).mockResolvedValue(mockSurveyOutput);
@@ -306,7 +309,7 @@ describe("Tests for updateSurvey", () => {
       ])(
         "is refused, as input, before any segment write, when %s holds its id as title",
         async (_label, holder) => {
-          vi.mocked(prisma.segment.findMany).mockResolvedValueOnce([holder] as never);
+          mockedPrisma(prisma).segment.findMany.mockResolvedValueOnce([holder]);
 
           await expect(switchToApp()).rejects.toThrow(
             new InvalidInputError(SURVEY_ID_TITLE_HELD_BY_OTHER_SEGMENT_MESSAGE)
@@ -323,14 +326,14 @@ describe("Tests for updateSurvey", () => {
 
       test("in a workspace without a directory, looks only by workspace and takes its own segment left in a former directory", async () => {
         vi.mocked(getWorkspaceContactDirectoryId).mockResolvedValue(null);
-        vi.mocked(prisma.segment.findMany).mockResolvedValueOnce([
+        mockedPrisma(prisma).segment.findMany.mockResolvedValueOnce([
           {
             isPrivate: true,
             directoryId: "former-directory",
             workspaceId: mockSurveyOutput.workspaceId,
             surveys: [],
           },
-        ] as never);
+        ]);
 
         await switchToApp();
 
@@ -343,9 +346,9 @@ describe("Tests for updateSurvey", () => {
       });
 
       test("takes its own private segment, no other survey on it", async () => {
-        vi.mocked(prisma.segment.findMany).mockResolvedValueOnce([
+        mockedPrisma(prisma).segment.findMany.mockResolvedValueOnce([
           { isPrivate: true, directoryId: mockDirectoryId, surveys: [] },
-        ] as never);
+        ]);
 
         await switchToApp();
 

@@ -5,6 +5,7 @@ import {
   mockDirectoryId,
 } from "./__mocks__/service-setup";
 import { prisma } from "@/lib/__mocks__/database";
+import { mockedPrisma } from "@/lib/__mocks__/mocked-prisma";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { Prisma } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
@@ -92,14 +93,13 @@ describe("Tests for updateSurvey", () => {
         elements: Record<string, unknown>[];
       }[];
       const [firstElement, ...otherElements] = firstBlock.elements;
-      // eslint-disable-next-line typescript/no-unnecessary-type-assertion -- tsc 5.9, which typechecks apps/web, still needs it
-      prisma.survey.findUnique.mockResolvedValueOnce({
+      mockedPrisma(prisma).survey.findUnique.mockResolvedValueOnce({
         ...mockSurveyOutput,
         blocks: [
           { ...firstBlock, elements: [{ ...firstElement, code: "age" }, ...otherElements] },
           ...otherBlocks,
         ],
-      } as never);
+      });
       prisma.survey.update.mockResolvedValueOnce(mockSurveyOutput);
 
       await updateSurvey(updateSurveyInput);
@@ -325,11 +325,11 @@ describe("Tests for updateSurvey", () => {
     test("connects none of the other surveys listed in segment.surveys (app survey update)", async () => {
       // Draft row and draft payload: this exercises the skip-validation path, which the
       // ENG-1939/ENG-2115 guard restricts to draft-to-draft writes.
-      prisma.survey.findUnique.mockResolvedValueOnce(draftSurveyWithOwnPrivateSegment());
-      prisma.segment.findUnique.mockResolvedValueOnce({
+      mockedPrisma(prisma).survey.findUnique.mockResolvedValueOnce(draftSurveyWithOwnPrivateSegment());
+      mockedPrisma(prisma).segment.findUnique.mockResolvedValueOnce({
         directoryId: mockDirectoryId,
-      } as never); // segment.id belongs to the survey workspace's directory (passes the segment guard)
-      prisma.survey.update.mockResolvedValueOnce({ ...mockSurveyOutput, status: "draft" } as never);
+      }); // segment.id belongs to the survey workspace's directory (passes the segment guard)
+      mockedPrisma(prisma).survey.update.mockResolvedValueOnce({ ...mockSurveyOutput, status: "draft" });
 
       await updateSurveyInternal(
         {
@@ -386,9 +386,9 @@ describe("Tests for updateSurvey", () => {
         );
 
       beforeEach(() => {
-        prisma.survey.findUnique.mockResolvedValueOnce(draftSurveyWithOwnPrivateSegment());
-        prisma.segment.findUnique.mockResolvedValue({ directoryId: mockDirectoryId } as never);
-        prisma.survey.update.mockResolvedValueOnce({ ...mockSurveyOutput, status: "draft" } as never);
+        mockedPrisma(prisma).survey.findUnique.mockResolvedValueOnce(draftSurveyWithOwnPrivateSegment());
+        mockedPrisma(prisma).segment.findUnique.mockResolvedValue({ directoryId: mockDirectoryId });
+        mockedPrisma(prisma).survey.update.mockResolvedValueOnce({ ...mockSurveyOutput, status: "draft" });
       });
 
       test("holds them in the save's transaction before writing the filters", async () => {
@@ -417,9 +417,9 @@ describe("Tests for updateSurvey", () => {
     // A v3 targeting write locks the segment, then the survey: the editor's save takes them in the same
     // order, so two saves of one survey wait for each other instead of deadlocking.
     test("writes its own segment's filters before the survey row", async () => {
-      prisma.survey.findUnique.mockResolvedValueOnce(draftSurveyWithOwnPrivateSegment());
-      prisma.segment.findUnique.mockResolvedValueOnce({ directoryId: mockDirectoryId } as never);
-      prisma.survey.update.mockResolvedValueOnce({ ...mockSurveyOutput, status: "draft" } as never);
+      mockedPrisma(prisma).survey.findUnique.mockResolvedValueOnce(draftSurveyWithOwnPrivateSegment());
+      mockedPrisma(prisma).segment.findUnique.mockResolvedValueOnce({ directoryId: mockDirectoryId });
+      mockedPrisma(prisma).survey.update.mockResolvedValueOnce({ ...mockSurveyOutput, status: "draft" });
 
       await updateSurveyInternal(
         { ...updateSurveyInput, status: "draft", type: "app", segment: OWN_PRIVATE_SEGMENT } as never,

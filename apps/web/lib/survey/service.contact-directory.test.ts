@@ -4,6 +4,7 @@ import {
   mockDirectoryId,
 } from "./__mocks__/service-setup";
 import { prisma } from "@/lib/__mocks__/database";
+import { mockedPrisma } from "@/lib/__mocks__/mocked-prisma";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { TActionClass } from "@formbricks/types/action-classes";
 import { InvalidInputError, ResourceNotFoundError } from "@formbricks/types/errors";
@@ -60,12 +61,12 @@ describe("app survey targeting in a workspace with no contact directory", () => 
     );
 
   test("saves the survey's own private segment again", async () => {
-    prisma.survey.findUnique.mockResolvedValueOnce(draftSurveyWithOwnPrivateSegment());
-    prisma.segment.findUnique.mockResolvedValueOnce({
+    mockedPrisma(prisma).survey.findUnique.mockResolvedValueOnce(draftSurveyWithOwnPrivateSegment());
+    mockedPrisma(prisma).segment.findUnique.mockResolvedValueOnce({
       directoryId: null,
       workspaceId: updateSurveyInput.workspaceId,
-    } as never);
-    prisma.survey.update.mockResolvedValueOnce({ ...mockSurveyOutput, status: "draft" } as never);
+    });
+    mockedPrisma(prisma).survey.update.mockResolvedValueOnce({ ...mockSurveyOutput, status: "draft" });
 
     await saveDraft([]);
 
@@ -73,11 +74,11 @@ describe("app survey targeting in a workspace with no contact directory", () => 
   });
 
   test("refuses filters, which could match no contact", async () => {
-    prisma.survey.findUnique.mockResolvedValueOnce(draftSurveyWithOwnPrivateSegment());
-    prisma.segment.findUnique.mockResolvedValueOnce({
+    mockedPrisma(prisma).survey.findUnique.mockResolvedValueOnce(draftSurveyWithOwnPrivateSegment());
+    mockedPrisma(prisma).segment.findUnique.mockResolvedValueOnce({
       directoryId: null,
       workspaceId: updateSurveyInput.workspaceId,
-    } as never);
+    });
 
     await expect(saveDraft(PLAN_FILTER)).rejects.toThrow(
       new InvalidInputError(CONTACT_DIRECTORY_MISSING_MESSAGE)
@@ -87,11 +88,11 @@ describe("app survey targeting in a workspace with no contact directory", () => 
 
   test("still refuses another workspace's segment", async () => {
     // Stored with no segment, so the one sent is not the survey's own (that one is kept, see below).
-    prisma.survey.findUnique.mockResolvedValueOnce({ ...mockSurveyOutput, status: "draft" } as never);
-    prisma.segment.findUnique.mockResolvedValueOnce({
+    mockedPrisma(prisma).survey.findUnique.mockResolvedValueOnce({ ...mockSurveyOutput, status: "draft" });
+    mockedPrisma(prisma).segment.findUnique.mockResolvedValueOnce({
       directoryId: null,
       workspaceId: "clotherworkspace1234567890",
-    } as never);
+    });
 
     await expect(saveDraft([])).rejects.toThrow(ResourceNotFoundError);
     expect(prisma.segment.updateMany).not.toHaveBeenCalled();
@@ -113,17 +114,16 @@ describe("an app survey stored on another contact directory's segment (decisions
   ] as unknown as TBaseFilters;
 
   /** The live survey as stored: on its own private segment, which sits in the directory it left. */
-  const storedSurvey = () =>
-    ({
-      ...mockSurveyOutput,
-      status: "inProgress",
-      type: "app",
-      segment: {
-        ...OWN_PRIVATE_SEGMENT,
-        filters: OLD_DIRECTORY_FILTER,
-        surveys: [{ id: updateSurveyInput.id }],
-      },
-    }) as never;
+  const storedSurvey = () => ({
+    ...mockSurveyOutput,
+    status: "inProgress" as const,
+    type: "app" as const,
+    segment: {
+      ...OWN_PRIVATE_SEGMENT,
+      filters: OLD_DIRECTORY_FILTER,
+      surveys: [{ id: updateSurveyInput.id }],
+    },
+  });
 
   const pause = (filters: TBaseFilters = OLD_DIRECTORY_FILTER, segmentId = OWN_PRIVATE_SEGMENT.id) =>
     updateSurvey({
@@ -155,11 +155,11 @@ describe("an app survey stored on another contact directory's segment (decisions
   });
 
   test("saves a status change and an edit after the workspace joined another directory", async () => {
-    prisma.survey.findUnique.mockResolvedValueOnce(storedSurvey());
-    prisma.segment.findUnique.mockResolvedValueOnce({
+    mockedPrisma(prisma).survey.findUnique.mockResolvedValueOnce(storedSurvey());
+    mockedPrisma(prisma).segment.findUnique.mockResolvedValueOnce({
       directoryId: "cloldirectory00000000001",
       workspaceId: updateSurveyInput.workspaceId,
-    } as never);
+    });
     prisma.survey.update.mockResolvedValueOnce(mockSurveyOutput);
 
     await pause();
@@ -173,11 +173,11 @@ describe("an app survey stored on another contact directory's segment (decisions
 
   test("saves when the workspace has no directory, filters and all", async () => {
     vi.mocked(getWorkspaceContactDirectoryId).mockResolvedValue(null);
-    prisma.survey.findUnique.mockResolvedValueOnce(storedSurvey());
-    prisma.segment.findUnique.mockResolvedValueOnce({
+    mockedPrisma(prisma).survey.findUnique.mockResolvedValueOnce(storedSurvey());
+    mockedPrisma(prisma).segment.findUnique.mockResolvedValueOnce({
       directoryId: "cloldirectory00000000001",
       workspaceId: updateSurveyInput.workspaceId,
-    } as never);
+    });
     prisma.survey.update.mockResolvedValueOnce(mockSurveyOutput);
 
     await pause();
@@ -186,11 +186,11 @@ describe("an app survey stored on another contact directory's segment (decisions
   });
 
   test("writes no filter edit to that segment", async () => {
-    prisma.survey.findUnique.mockResolvedValueOnce(storedSurvey());
-    prisma.segment.findUnique.mockResolvedValueOnce({
+    mockedPrisma(prisma).survey.findUnique.mockResolvedValueOnce(storedSurvey());
+    mockedPrisma(prisma).segment.findUnique.mockResolvedValueOnce({
       directoryId: "cloldirectory00000000001",
       workspaceId: updateSurveyInput.workspaceId,
-    } as never);
+    });
     prisma.survey.update.mockResolvedValueOnce(mockSurveyOutput);
 
     await pause([]);
@@ -199,11 +199,11 @@ describe("an app survey stored on another contact directory's segment (decisions
   });
 
   test("still refuses another directory's segment the survey is not stored with", async () => {
-    prisma.survey.findUnique.mockResolvedValueOnce(storedSurvey());
-    prisma.segment.findUnique.mockResolvedValueOnce({
+    mockedPrisma(prisma).survey.findUnique.mockResolvedValueOnce(storedSurvey());
+    mockedPrisma(prisma).segment.findUnique.mockResolvedValueOnce({
       directoryId: "cloldirectory00000000001",
       workspaceId: updateSurveyInput.workspaceId,
-    } as never);
+    });
 
     await expect(pause(OLD_DIRECTORY_FILTER, "clforeignsegment00000001")).rejects.toThrow(
       ResourceNotFoundError

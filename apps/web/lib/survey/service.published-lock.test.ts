@@ -1,5 +1,6 @@
 import { OWN_PRIVATE_SEGMENT, draftSurveyWithOwnPrivateSegment } from "./__mocks__/service-setup";
 import { prisma } from "@/lib/__mocks__/database";
+import { mockedPrisma } from "@/lib/__mocks__/mocked-prisma";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { TActionClass } from "@formbricks/types/action-classes";
 import { InvalidInputError } from "@formbricks/types/errors";
@@ -40,8 +41,11 @@ describe("Tests for updateSurvey", () => {
         ...overrides,
       });
       const withElement = (element: unknown) => [{ id: "block1", name: "Block 1", elements: [element] }];
-      const stored = (status: string) =>
-        ({ ...mockSurveyOutput, status, blocks: withElement(choiceElement()) }) as never;
+      const stored = (status: Survey["status"]) => ({
+        ...mockSurveyOutput,
+        status,
+        blocks: withElement(choiceElement()),
+      });
       const incoming = (element: unknown, status = "inProgress") =>
         ({ ...updateSurveyInput, status, blocks: withElement(element) }) as never;
 
@@ -86,7 +90,7 @@ describe("Tests for updateSurvey", () => {
           /question code/,
         ],
       ])("refuses %s on a published survey and does not write", async (_label, change, message) => {
-        prisma.survey.findUnique.mockResolvedValueOnce(stored("inProgress"));
+        mockedPrisma(prisma).survey.findUnique.mockResolvedValueOnce(stored("inProgress"));
 
         const attempt = updateSurveyInternal(incoming(choiceElement(change)));
 
@@ -96,8 +100,8 @@ describe("Tests for updateSurvey", () => {
         expect(prisma.survey.update).not.toHaveBeenCalled();
       });
 
-      test.each(["paused", "completed"])("also applies to a %s survey", async (status) => {
-        prisma.survey.findUnique.mockResolvedValueOnce(stored(status));
+      test.each(["paused", "completed"] as const)("also applies to a %s survey", async (status) => {
+        mockedPrisma(prisma).survey.findUnique.mockResolvedValueOnce(stored(status));
 
         await expect(
           updateSurveyInternal(incoming(choiceElement({ code: "renamed" }), status))
@@ -105,8 +109,8 @@ describe("Tests for updateSurvey", () => {
       });
 
       test("does not apply to a draft", async () => {
-        prisma.survey.findUnique.mockResolvedValueOnce(stored("draft"));
-        prisma.survey.update.mockResolvedValueOnce({ ...mockSurveyOutput, status: "draft" } as never);
+        mockedPrisma(prisma).survey.findUnique.mockResolvedValueOnce(stored("draft"));
+        mockedPrisma(prisma).survey.update.mockResolvedValueOnce({ ...mockSurveyOutput, status: "draft" });
 
         await updateSurveyInternal(incoming(choiceElement({ code: "renamed" }), "draft"), true);
 
@@ -114,7 +118,7 @@ describe("Tests for updateSurvey", () => {
       });
 
       test("saves an unlocked option text and keeps the replaced one as its earlier text (ADR 0069)", async () => {
-        prisma.survey.findUnique.mockResolvedValueOnce(stored("inProgress"));
+        mockedPrisma(prisma).survey.findUnique.mockResolvedValueOnce(stored("inProgress"));
         prisma.survey.update.mockResolvedValueOnce(mockSurveyOutput);
         const renamed = {
           choices: [
@@ -146,7 +150,7 @@ describe("Tests for updateSurvey", () => {
       });
 
       test("allows adding an option and editing the headline on a published survey", async () => {
-        prisma.survey.findUnique.mockResolvedValueOnce(stored("inProgress"));
+        mockedPrisma(prisma).survey.findUnique.mockResolvedValueOnce(stored("inProgress"));
         prisma.survey.update.mockResolvedValueOnce(mockSurveyOutput);
 
         await updateSurveyInternal(
@@ -357,7 +361,7 @@ describe("Tests for updateSurvey", () => {
       // refusal first is what keeps a rejected update from half-applying. The save carries a segment
       // edit the survey could write (its own private segment), so a segment write before the refusal
       // would show up below.
-      prisma.survey.findUnique.mockResolvedValueOnce(draftSurveyWithOwnPrivateSegment());
+      mockedPrisma(prisma).survey.findUnique.mockResolvedValueOnce(draftSurveyWithOwnPrivateSegment());
       vi.mocked(prisma.segment.findUnique, { partial: true }).mockResolvedValue({
         workspaceId: updateSurveyInput.workspaceId,
       });

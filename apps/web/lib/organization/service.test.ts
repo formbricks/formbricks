@@ -1,4 +1,5 @@
 import { resetServiceMocks } from "./__mocks__/service-setup";
+import { mockedPrisma } from "@/lib/__mocks__/mocked-prisma";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
@@ -46,7 +47,7 @@ describe("Organization Service", () => {
         whitelabel: false,
       };
 
-      vi.mocked(prisma.organization.findUnique).mockResolvedValue(mockOrganization as never);
+      mockedPrisma(prisma).organization.findUnique.mockResolvedValue(mockOrganization);
 
       const result = await getOrganization("org1");
 
@@ -100,7 +101,7 @@ describe("Organization Service", () => {
         },
       ];
 
-      vi.mocked(prisma.organization.findMany).mockResolvedValue(mockOrganizations as never);
+      mockedPrisma(prisma).organization.findMany.mockResolvedValue(mockOrganizations);
 
       const result = await getOrganizationsByUserId("user1");
 
@@ -125,11 +126,9 @@ describe("Organization Service", () => {
   });
 
   describe("createOrganizationIfNoneExists (ENG-7313)", () => {
-    const created = { id: "org1", name: "First", billing: {} } as never;
-
     beforeEach(() => {
       vi.mocked(prisma.$transaction).mockImplementation(async (callback) => callback(prisma));
-      vi.mocked(prisma.organization.create).mockResolvedValue(created);
+      mockedPrisma(prisma).organization.create.mockResolvedValue({ id: "org1", name: "First", billing: {} });
     });
 
     test("takes the instance-wide lock, then creates the organization when none exists", async () => {
@@ -150,7 +149,7 @@ describe("Organization Service", () => {
     });
 
     test("creates nothing, and logs nothing, when an organization already exists", async () => {
-      vi.mocked(prisma.organization.findFirst).mockResolvedValue({ id: "existing" } as never);
+      mockedPrisma(prisma).organization.findFirst.mockResolvedValue({ id: "existing" });
 
       await expect(createOrganizationIfNoneExists({ name: "Second" })).resolves.toBeNull();
       expect(prisma.organization.create).not.toHaveBeenCalled();
@@ -201,7 +200,7 @@ describe("Organization Service", () => {
         whitelabel: false,
       };
 
-      vi.mocked(prisma.organization.create).mockResolvedValue(mockOrganization as never);
+      mockedPrisma(prisma).organization.create.mockResolvedValue(mockOrganization);
 
       const result = await createOrganization({ name: "Test Org" });
 
@@ -269,15 +268,10 @@ describe("Organization Service", () => {
         displayTimeZone: null,
         whitelabel: false,
         memberships: [{ userId: "user1" }, { userId: "user2" }],
-        workspaces: [
-          {
-            environments: [{ id: "env1" }, { id: "env2" }],
-          },
-        ],
       };
 
-      vi.mocked(prisma.organization.update).mockResolvedValue(mockOrganization as never);
-      vi.mocked(prisma.$transaction).mockImplementation(
+      mockedPrisma(prisma).organization.update.mockResolvedValue(mockOrganization);
+      mockedPrisma(prisma).$transaction.mockImplementation(
         async (fn) =>
           await fn({
             organization: {
@@ -287,7 +281,7 @@ describe("Organization Service", () => {
             organizationBilling: {
               upsert: prisma.organizationBilling.upsert,
             },
-          } as never)
+          })
       );
 
       const result = await updateOrganization("org1", { name: "Updated Org" });
@@ -322,7 +316,7 @@ describe("Organization Service", () => {
         clientVersion: "5.0.0",
       });
 
-      vi.mocked(prisma.$transaction).mockImplementation(
+      mockedPrisma(prisma).$transaction.mockImplementation(
         async (fn) =>
           await fn({
             organization: {
@@ -332,7 +326,7 @@ describe("Organization Service", () => {
             organizationBilling: {
               upsert: prisma.organizationBilling.upsert,
             },
-          } as never)
+          })
       );
 
       await expect(updateOrganization("org1", { name: "Updated Org" })).rejects.toThrow(

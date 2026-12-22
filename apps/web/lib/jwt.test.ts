@@ -7,8 +7,9 @@ import {
   mockUser,
   resetJwtMocks,
 } from "./__mocks__/jwt-setup";
+import { mockedPrisma } from "@/lib/__mocks__/mocked-prisma";
 import jwt from "jsonwebtoken";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
 import {
   createEmailChangeToken,
@@ -152,9 +153,7 @@ describe("JWT Functions - Comprehensive Security Tests", () => {
     });
 
     test("should refuse to mint a token for a user without a credential account", async () => {
-      vi.mocked(prisma.user.findUnique).mockResolvedValue({ ...mockUser, accounts: [] } as unknown as Awaited<
-        ReturnType<typeof prisma.user.findUnique>
-      >);
+      mockedPrisma(prisma).user.findUnique.mockResolvedValue({ ...mockUser, accounts: [] });
 
       await expect(createEmailChangeToken(mockUser.id, "new@example.com")).rejects.toThrow(
         "Email change token cannot be bound"

@@ -1,5 +1,6 @@
 import "./__mocks__/service-setup";
 import { prisma } from "@/lib/__mocks__/database";
+import { mockedPrisma } from "@/lib/__mocks__/mocked-prisma";
 import { createId } from "@paralleldrive/cuid2";
 import { describe, expect, test, vi } from "vitest";
 import { Prisma } from "@formbricks/database/prisma";
@@ -341,9 +342,9 @@ describe("Tests for getSurveysWithCustomCssAndOwnerName (ENG-6861)", () => {
 
   test("reads the batch in one query scoped to the workspace and the caller's visibility", async () => {
     const surveyIds = [createId(), createId()];
-    prisma.survey.findMany.mockResolvedValueOnce([
+    mockedPrisma(prisma).survey.findMany.mockResolvedValueOnce([
       { ...mockSurveyOutput, owner: { name: "Grace" } },
-    ] as never);
+    ]);
 
     const surveys = await getSurveysWithCustomCssAndOwnerName(mockId, surveyIds, visibleWhere);
 
@@ -357,7 +358,7 @@ describe("Tests for getSurveysWithCustomCssAndOwnerName (ENG-6861)", () => {
 
   test("adds no visibility clause when enforcement contributes none, and reads a missing owner as null", async () => {
     const surveyIds = [createId()];
-    prisma.survey.findMany.mockResolvedValueOnce([{ ...mockSurveyOutput, owner: null }] as never);
+    mockedPrisma(prisma).survey.findMany.mockResolvedValueOnce([{ ...mockSurveyOutput, owner: null }]);
 
     const surveys = await getSurveysWithCustomCssAndOwnerName(mockId, surveyIds, {});
 

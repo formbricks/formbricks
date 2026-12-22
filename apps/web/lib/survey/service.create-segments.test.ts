@@ -8,6 +8,7 @@ import {
   resetServiceMocks,
 } from "./__mocks__/service-setup";
 import { prisma } from "@/lib/__mocks__/database";
+import { mockedPrisma } from "@/lib/__mocks__/mocked-prisma";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { InvalidInputError, ResourceNotFoundError } from "@formbricks/types/errors";
 import { TBaseFilters } from "@formbricks/types/segment";
@@ -364,9 +365,9 @@ describe("Tests for createSurvey", () => {
     test("refuses a new survey's own targeting that nests another survey's private segment (ENG-7269)", async () => {
       vi.mocked(getOrganizationByWorkspaceId).mockResolvedValueOnce(mockOrganizationOutput);
       const privateSegmentId = "clprivatesegment000000001";
-      prisma.segment.findMany.mockResolvedValue([
+      mockedPrisma(prisma).segment.findMany.mockResolvedValue([
         { id: privateSegmentId, isPrivate: true, filters: [] },
-      ] as never);
+      ]);
 
       await expect(
         createSurvey(mockWorkspaceId, mockCreateSurveyInput, {
@@ -391,11 +392,11 @@ describe("Tests for createSurvey", () => {
 
     test("refuses linking a new survey to another survey's private segment (ENG-7269)", async () => {
       vi.mocked(getOrganizationByWorkspaceId).mockResolvedValueOnce(mockOrganizationOutput);
-      prisma.segment.findUnique.mockResolvedValueOnce({
+      mockedPrisma(prisma).segment.findUnique.mockResolvedValueOnce({
         workspaceId: mockWorkspaceId,
         directoryId: mockDirectoryId,
         isPrivate: true,
-      } as never);
+      });
 
       await expect(
         createSurvey(

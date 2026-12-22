@@ -1,5 +1,6 @@
 import { mockContact, mockDisplay, mockResponse, mockResponseData, mockTags } from "../__mocks__/data.mock";
 import { prisma } from "@/lib/__mocks__/database";
+import { mockedPrisma } from "@/lib/__mocks__/mocked-prisma";
 import { beforeEach, vi } from "vitest";
 import { TResponse } from "@formbricks/types/responses";
 import { TTag } from "@formbricks/types/tags";
@@ -64,12 +65,8 @@ beforeEach(() => {
 
   prisma.response.count.mockResolvedValue(1);
 
-  prisma.organization.findFirst.mockResolvedValue(
-    mockOrganizationOutput as unknown as Awaited<ReturnType<typeof prisma.organization.findFirst>>
-  );
-  prisma.organization.findUnique.mockResolvedValue(
-    mockOrganizationOutput as unknown as Awaited<ReturnType<typeof prisma.organization.findUnique>>
-  );
+  mockedPrisma(prisma).organization.findFirst.mockResolvedValue(mockOrganizationOutput);
+  mockedPrisma(prisma).organization.findUnique.mockResolvedValue(mockOrganizationOutput);
   vi.mocked(prisma.organizationBilling.findUnique, { partial: true }).mockResolvedValue(
     mockOrganizationBillingRecord
   );

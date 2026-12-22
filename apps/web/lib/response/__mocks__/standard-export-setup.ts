@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/__mocks__/database";
+import { mockedPrisma } from "@/lib/__mocks__/mocked-prisma";
 import { beforeEach, vi } from "vitest";
 import { embeddedFieldsFromLegacyInput } from "@formbricks/types/embedded-data-mapping";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
@@ -170,17 +171,16 @@ const arabicRow = {
   },
 };
 
-export type TFindManyArgs = { select?: Record<string, unknown> };
+export type TFindManyArgs = Prisma.ResponseFindManyArgs;
+const findManyMock = mockedPrisma(prisma).response.findMany;
+type TFindManyImplementation = Parameters<typeof findManyMock.mockImplementation>[0];
 
 /** The query for responses dated ahead of now (ids only), which `openStandardExport` makes before any read. */
 export const isAheadQuery = (args: TFindManyArgs) => Object.keys(args.select ?? {}).join() === "id";
 
 /** `prisma.response.findMany`: the responses dated ahead of now are `ahead`; every other read goes to `readRows`. */
-export const stubFindMany = (readRows: (args: never) => unknown, ahead: { id: string }[] = []) =>
-  vi
-    .mocked(prisma.response.findMany)
-    .mockImplementation(((args: TFindManyArgs) =>
-      Promise.resolve(isAheadQuery(args) ? ahead : readRows(args as never))) as never);
+export const stubFindMany = (readRows: TFindManyImplementation, ahead: { id: string }[] = []) =>
+  findManyMock.mockImplementation((args) => (isAheadQuery(args) ? Promise.resolve(ahead) : readRows(args)));
 
 /** The reads of the responses themselves: not the query for the ones dated ahead. */
 export const readCalls = () =>
@@ -190,8 +190,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(getSurvey).mockResolvedValue(buildSurvey());
   vi.mocked(getOrganization).mockResolvedValue({ displayTimeZone: "UTC" } as never);
-  stubFindMany(() => [defaultLanguageRow, arabicRow]);
+  stubFindMany(() => Promise.resolve([defaultLanguageRow, arabicRow]));
   vi.mocked(prisma.response.count).mockResolvedValue(2);
   // The newest response dated no later than now: the bound of the read, later than anything the fixtures hold.
-  vi.mocked(prisma.response.findFirst).mockResolvedValue({ createdAt: new Date("2026-04-01") } as never);
+  mockedPrisma(prisma).response.findFirst.mockResolvedValue({ createdAt: new Date("2026-04-01") });
 });

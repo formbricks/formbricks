@@ -11,7 +11,8 @@ import {
   resetApiKeyProjectionMocks,
   setStableSnapshot,
 } from "./__mocks__/api-key-fixtures";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { mockedPrisma } from "@/lib/__mocks__/mocked-prisma";
+import { beforeEach, describe, expect, test } from "vitest";
 
 describe("API key relationship projection", () => {
   beforeEach(resetApiKeyProjectionMocks);
@@ -243,7 +244,7 @@ describe("API key relationship projection", () => {
   );
 
   test("projects multiple workspace scopes independently", async () => {
-    vi.mocked(prisma.apiKey.findMany).mockResolvedValue([
+    mockedPrisma(prisma).apiKey.findMany.mockResolvedValue([
       {
         ...createSnapshot({ permission: null }),
         apiKeyWorkspaces: [
@@ -251,7 +252,7 @@ describe("API key relationship projection", () => {
           { permission: "manage", workspaceId: "workspace-b" },
         ],
       },
-    ] as never);
+    ]);
 
     await reconcileApiKeyRelationships({ apiKeyIds: [API_KEY_ID] });
 
@@ -268,11 +269,11 @@ describe("API key relationship projection", () => {
   test("deletes a workspace scope observed before a concurrent source removal", async () => {
     const withScope = createSnapshot({ permission: "manage" });
     const withoutScope = createSnapshot({ permission: null });
-    vi.mocked(prisma.apiKey.findMany)
-      .mockResolvedValueOnce([withScope] as never)
-      .mockResolvedValueOnce([withoutScope] as never)
-      .mockResolvedValueOnce([withoutScope] as never)
-      .mockResolvedValueOnce([withoutScope] as never);
+    mockedPrisma(prisma)
+      .apiKey.findMany.mockResolvedValueOnce([withScope])
+      .mockResolvedValueOnce([withoutScope])
+      .mockResolvedValueOnce([withoutScope])
+      .mockResolvedValueOnce([withoutScope]);
 
     await expect(reconcileApiKeyRelationships({ apiKeyIds: [API_KEY_ID] })).resolves.toEqual({
       passes: 2,
