@@ -504,7 +504,7 @@ export const subscribeOrganizationMembersToSurveyResponses = async (
     const [creator] = await tx.$queryRaw<
       { notificationSettings: Partial<TUserNotificationSettings> | null }[]
     >`
-      SELECT "notificationSettings" FROM "User" WHERE id = ${createdBy} FOR NO KEY UPDATE
+      SELECT "notificationSettings" FROM "User" WHERE id = ${createdBy} AND "isActive" = true FOR NO KEY UPDATE
     `;
     if (!creator) throw new ResourceNotFoundError("User", createdBy);
 
