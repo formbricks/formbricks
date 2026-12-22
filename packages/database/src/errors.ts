@@ -3,6 +3,12 @@ import { Prisma } from "./prisma";
 import type { PrismaClientKnownRequestError } from "./prisma";
 
 /**
+ * The enum's values. Consumers import the enum from source but this signature from `dist`, which
+ * makes them two enum types to `typescript/no-unsafe-enum-assignment`; the values match either.
+ */
+type TPrismaErrorCode = `${PrismaErrorType}`;
+
+/**
  * Type guard for Prisma "known request" errors, optionally narrowed to one of the given error codes.
  * Returns a type predicate so callers can read `error.code`/`error.meta` after the check.
  *
@@ -12,7 +18,7 @@ import type { PrismaClientKnownRequestError } from "./prisma";
  */
 export const isPrismaKnownRequestError = (
   error: unknown,
-  ...codes: PrismaErrorType[]
+  ...codes: TPrismaErrorCode[]
 ): error is PrismaClientKnownRequestError =>
   error instanceof Prisma.PrismaClientKnownRequestError &&
   (codes.length === 0 || codes.some((code) => hasPrismaErrorCode(error, code)));
@@ -23,8 +29,8 @@ export const isPrismaKnownRequestError = (
  */
 export function hasPrismaErrorCode(
   error: PrismaClientKnownRequestError,
-  code: PrismaErrorType,
-  ...moreCodes: PrismaErrorType[]
+  code: TPrismaErrorCode,
+  ...moreCodes: TPrismaErrorCode[]
 ): boolean {
   const expected: readonly string[] = [code, ...moreCodes];
   return expected.includes(error.code);
