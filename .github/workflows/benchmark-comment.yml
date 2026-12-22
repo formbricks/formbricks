@@ -61,7 +61,9 @@ jobs:
               const { data } = await github.rest.pulls.get({ ...context.repo, pull_number: candidate.number });
               if (matches(data)) found.push(data);
             }
-            if (found.length === 0) {
+            // Only when the event lists none: if it lists PRs and none matches, the measured PR has moved
+            // on, and another PR with the same head was not the one measured.
+            if (!run.pull_requests?.length) {
               const open = await github.paginate(github.rest.pulls.list, {
                 ...context.repo,
                 state: "open",
@@ -106,6 +108,7 @@ jobs:
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           PR_NUMBER: ${{ steps.find.outputs.pr }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           RESULTS_FILE: ${{ runner.temp }}/benchmark-results/benchmark-results.json
         with:
           script: |
@@ -227,6 +230,9 @@ jobs:
             const body = [
               MARKER,
               "### Benchmarks (warn only)",
+              "",
+              // A push can land while this job runs, so the comment names the commit it measured.
+              `Measured at \`${process.env.HEAD_SHA.slice(0, 10)}\`.`,
               "",
               summary,
               "",
