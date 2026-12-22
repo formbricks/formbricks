@@ -156,14 +156,15 @@ export const deleteMembership = async (
           // removed member, which would let them straight back in with its role (ENG-8359). The address is
           // matched ignoring case, as the invite's acceptance does.
           const now = new Date();
-          const sentByOrToMember: Prisma.InviteWhereInput[] = [{ creatorId: userId }];
-          if (target) {
-            sentByOrToMember.push({
-              email: { equals: escapeLikePattern(target.user.email), mode: "insensitive" },
-            });
-          }
+          const addressedToMember = target
+            ? [{ email: { equals: escapeLikePattern(target.user.email), mode: "insensitive" as const } }]
+            : [];
           await tx.invite.updateMany({
-            where: { organizationId, OR: sentByOrToMember, expiresAt: { gt: now } },
+            where: {
+              organizationId,
+              OR: [{ creatorId: userId }, ...addressedToMember],
+              expiresAt: { gt: now },
+            },
             data: { expiresAt: now },
           });
 
