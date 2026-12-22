@@ -19,9 +19,6 @@ export const SOCIAL_NETWORK_BRANDS: Record<TSocialNetwork, { name: string; Icon:
   x: { name: "X", Icon: XIcon },
 };
 
-const SHARE_WINDOW_FEATURES =
-  "width=1024,height=768,location=no,toolbar=no,status=no,menubar=no,scrollbars=yes,resizable=yes,noopener=yes,noreferrer=yes";
-
 /** A Social post's share buttons (mock screen 10b): each opens a network's share page with the tagged link. */
 export const SocialShareButtons = ({ link, text }: Readonly<{ link: string; text: string }>) => {
   const { t } = useTranslation();
@@ -38,7 +35,13 @@ export const SocialShareButtons = ({ link, text }: Readonly<{ link: string; text
             key={network}
             variant="outline"
             className="w-fit bg-white"
-            onClick={() => window.open(shareUrl, "share-dialog", SHARE_WINDOW_FEATURES)}>
+            onClick={() =>
+              window.open(
+                shareUrl,
+                "share-dialog",
+                "width=1024,height=768,location=no,toolbar=no,status=no,menubar=no,scrollbars=yes,resizable=yes,noopener=yes,noreferrer=yes"
+              )
+            }>
             {name}
             <Icon />
           </Button>
