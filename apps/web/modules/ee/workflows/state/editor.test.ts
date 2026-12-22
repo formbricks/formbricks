@@ -1308,6 +1308,24 @@ describe("HTTP request readiness (ENG-7182)", () => {
       entryNodeId: "t",
     }) as unknown as TWorkflowDefinition;
 
+  test("a Webhook draft needs its expected payload before it can be enabled", () => {
+    const draft = {
+      workflowName: "Order notification",
+      definition: webhookWithHttp({}),
+      hasBoundTriggerSurvey: false,
+    };
+
+    const missing = deriveWorkflowValidation({ ...draft, hasExpectedPayload: false });
+    expect(missing.problems).toEqual([
+      { code: "trigger_expected_payload_missing", field: "trigger.expectedPayload" },
+    ]);
+    expect(missing.validity.isReady).toBe(false);
+
+    const configured = deriveWorkflowValidation({ ...draft, hasExpectedPayload: true });
+    expect(configured.problems).toEqual([]);
+    expect(configured.validity.isReady).toBe(true);
+  });
+
   test("a stored secret header, read back without its id, is no problem", () => {
     const { problems } = deriveWorkflowValidation({
       workflowName: "n",

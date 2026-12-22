@@ -7725,6 +7725,7 @@
       "validation_problem_step_needs_setup": "Conclua a configuração desta etapa.",
       "validation_problem_step_not_executable": "Este tipo de etapa ainda não pode ser executado. Remova-o antes de ativar o fluxo de trabalho.",
       "validation_problem_trigger_ending_not_found": "Um encerramento selecionado não existe mais na pesquisa conectada.",
+      "validation_problem_trigger_expected_payload_missing": "Adicione o payload esperado do gatilho de webhook antes de ativar: digite ou cole o conteúdo, ou use uma chamada recebida.",
       "validation_problem_trigger_missing": "Adicione um gatilho para iniciar o fluxo de trabalho.",
       "validation_problem_trigger_not_connected": "Conecte uma etapa após o gatilho.",
       "validation_problem_trigger_schedule_no_days": "Selecione pelo menos um dia da semana.",

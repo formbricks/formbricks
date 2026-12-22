@@ -258,6 +258,9 @@ export const isWorkflowTransitioningAtom = atom((get) => get(workflowEditorAtom)
 // flashes as broken before the page syncs it.
 export const hasBoundTriggerSurveyAtom = atom<boolean>(true);
 
+// Only the readiness flag crosses from the canvas query. A pending or inaccessible sample is unknown.
+export const hasExpectedPayloadAtom = atom<boolean | undefined>(undefined);
+
 // ENG-3395: the trigger's survey is restricted while survey visibility is enforced, so the server
 // refuses to enable or test the workflow and the runner skips its responses. Owned by the builder
 // page, which holds the server-side gate and the survey list; false (today's behaviour) until synced.
@@ -391,6 +394,7 @@ export type TWorkflowValidationProblemCode =
   | "trigger_survey_unbound"
   | "trigger_survey_restricted"
   | "trigger_ending_not_found"
+  | "trigger_expected_payload_missing"
   | "trigger_not_connected"
   | "trigger_schedule_no_days"
   | "flow_invalid"
@@ -421,6 +425,7 @@ export const workflowProblemFields = {
   trigger: "trigger",
   triggerSurveyId: "trigger.config.surveyId",
   triggerEndingCardIds: "trigger.config.endingCardIds",
+  triggerExpectedPayload: "trigger.expectedPayload",
   /** A weekday schedule with no day chosen (ADR 0085): a draft saves, enabling refuses. */
   triggerScheduleDays: "trigger.config.schedule.days",
   /** The step-level path `step_incomplete` groups a send_email node's blank fields under. */
@@ -583,7 +588,7 @@ const getTriggerSurveyProblem = ({
 };
 
 /**
- * The single implementation of the editor's live readiness rules (name, survey binding,
+ * The single implementation of the editor's live readiness rules (name, trigger setup,
  * executable-subset schema): one safeParse produces both the typed problem list the canvas
  * status indicator counts and the boolean validity the header's Enable gate reads. `isReady`
  * is defined AS "hydrated with an empty problem list", so the two views can never disagree.
@@ -592,11 +597,13 @@ export const deriveWorkflowValidation = ({
   workflowName,
   definition,
   hasBoundTriggerSurvey,
+  hasExpectedPayload,
   isTriggerSurveyRestricted = false,
 }: {
   workflowName: string;
   definition: TWorkflowDefinition | null;
   hasBoundTriggerSurvey: boolean;
+  hasExpectedPayload?: boolean;
   /** ENG-3395: the bound survey is restricted, which the server's enable/test pre-flight refuses. */
   isTriggerSurveyRestricted?: boolean;
 }): TWorkflowValidation => {
@@ -621,6 +628,12 @@ export const deriveWorkflowValidation = ({
       isTriggerSurveyRestricted,
     });
     if (triggerSurveyProblem) problems.push(triggerSurveyProblem);
+    if (definition.trigger?.triggerType === "webhook" && hasExpectedPayload === false) {
+      problems.push({
+        code: "trigger_expected_payload_missing",
+        field: workflowProblemFields.triggerExpectedPayload,
+      });
+    }
 
     // Secret headers are checked in the shape the server will store them in (see the helper).
     const parsed = ZWorkflowEnableDefinition.safeParse(withSecretIdsForCheck(definition));
@@ -655,7 +668,7 @@ export const deriveWorkflowValidation = ({
 };
 
 /**
- * The one readiness rule that needs server data: whether the trigger's configured ending cards
+ * Check whether the trigger's configured ending cards
  * still exist on the bound survey. Server data lives in the TanStack Query cache (never mirrored
  * into Jotai), so WorkflowValidationStatus merges this at the component level instead of inside
  * workflowValidationProblemsAtom — meaning workflowValidityAtom.isReady (the header's Enable
@@ -674,7 +687,7 @@ export const deriveTriggerEndingProblems = (
 };
 
 // Live validation, recomputed on every draft edit. Mirrors the server's enable/test checks
-// (ZWorkflowEnableDefinition plus the survey binding) so the editor can flag an unready
+// (ZWorkflowEnableDefinition plus trigger setup) so the editor can flag an unready
 // workflow immediately instead of after a round-trip. Private: consumers read the slices below.
 const workflowValidationAtom = atom<TWorkflowValidation>((get) => {
   const state = get(workflowEditorAtom);
@@ -682,6 +695,7 @@ const workflowValidationAtom = atom<TWorkflowValidation>((get) => {
     workflowName: state.workflowName,
     definition: state.definition,
     hasBoundTriggerSurvey: get(hasBoundTriggerSurveyAtom),
+    hasExpectedPayload: get(hasExpectedPayloadAtom),
     isTriggerSurveyRestricted: get(isTriggerSurveyRestrictedAtom),
   });
 });
@@ -796,6 +810,7 @@ export const hydrateWorkflowEditorAtom = atom(
     // Optimistic default until the builder page re-syncs it from the authoring context;
     // without the reset, a previous workflow's "unbound" state would flash on the next one.
     set(hasBoundTriggerSurveyAtom, true);
+    set(hasExpectedPayloadAtom, undefined);
     set(isTriggerSurveyRestrictedAtom, false);
     // Same reasoning: a previous workflow's pruned ids must not leak into this one's trigger form.
     set(prunedTriggerEndingCardIdsAtom, []);
