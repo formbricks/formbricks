@@ -124,8 +124,9 @@ describe("docker/formbricks.sh passes the storage settings to the app", () => {
     });
     expect(statSync(host.envPath).mode & 0o777).toBe(0o600);
 
-    host.install([...domainAnswers("y"), ...noEmail, "n"]);
+    const { stdout } = host.install([...domainAnswers("y"), ...noEmail, "n"]);
     expect(host.readSettings("formbricks")).toEqual({});
+    expect(stdout).not.toContain("Formbricks keeps using that storage");
   });
 
   dockerComposeTest("external S3 reaches the app, and a rerun replaces every earlier answer", () => {
@@ -147,7 +148,8 @@ describe("docker/formbricks.sh passes the storage settings to the app", () => {
     expect(host.readSettings("formbricks")).toEqual(thirdParty);
 
     // Skipping the question keeps storage the operator runs elsewhere.
-    host.install([...domainAnswers("n"), ...noEmail, "n"]);
+    const { stdout } = host.install([...domainAnswers("n"), ...noEmail, "n"]);
+    expect(stdout).toContain("Formbricks keeps using that storage");
     expect(host.readSettings("formbricks")).toEqual(thirdParty);
 
     // AWS S3 has no endpoint.

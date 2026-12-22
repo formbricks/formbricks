@@ -292,7 +292,7 @@ repair_rustfs_app_settings() {
   fi
   # The staged file is gone only once it replaced .env.
   if [ -n "$tmp_file" ] && [ ! -e "$tmp_file" ]; then
-    mv "$backup_file" .env
+    mv "$backup_file" .env || echo "⚠️ Could not restore .env. Its previous version is in $backup_file."
   else
     rm -f ${tmp_file:+"$tmp_file"} ${backup_file:+"$backup_file"}
   fi
@@ -1460,7 +1460,7 @@ EOT
   else
     rustfs_storage="n"
     use_external_s3="n"
-    echo "⚠️ File uploads are disabled. Proceeding without S3-compatible storage configuration."
+    echo "⚠️ Proceeding without setting up file uploads."
   fi
 
   echo "📥 Downloading docker-compose.yml from Formbricks GitHub repository..."
@@ -1502,6 +1502,9 @@ EOT
     echo "🚗 RustFS S3 configuration updated successfully!"
   else
     remove_rustfs_app_settings ".env"
+    if grep -Eq '^[[:space:]]*(export[[:space:]]+)?S3_[A-Z_]+[[:space:]]*[=:]' .env; then
+      echo "ℹ️  .env still has S3_* settings, so Formbricks keeps using that storage. Remove them to turn file uploads off."
+    fi
   fi
 
   # Step 1: Add Traefik labels to formbricks service
