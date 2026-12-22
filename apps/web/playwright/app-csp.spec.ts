@@ -32,7 +32,7 @@ const directivesOf = (response: Response | null): Map<string, string[]> => {
 const gotoWithPolicy = async (page: Page, path: string) => {
   const response = await page.goto(path);
   expect(response?.status(), path).toBeLessThan(400);
-  return directivesOf(response);
+  return { directives: directivesOf(response), headers: response?.headers() ?? {} };
 };
 
 test.describe("App CSP", () => {
@@ -42,7 +42,7 @@ test.describe("App CSP", () => {
     for (const path of ["/auth/login", "/auth/signup", "/auth/forgot-password"]) {
       await test.step(path, async () => {
         const cspConsoleMessages = await collectCspViolations(page);
-        const directives = await gotoWithPolicy(page, path);
+        const { directives, headers } = await gotoWithPolicy(page, path);
 
         expect(directives.get("script-src")).toEqual(expect.arrayContaining(["'strict-dynamic'"]));
         for (const name of ["script-src", "style-src"]) {
@@ -51,6 +51,10 @@ test.describe("App CSP", () => {
         for (const [name, sources] of directives) {
           expect(sources, name).not.toContain("https:");
         }
+        // Report-only, but the browser fires the same event for it: no violation below means the default
+        // policy accepted every script URL and markup string this page used.
+        expect(headers["content-security-policy-report-only"]).toBe("require-trusted-types-for 'script'");
+        expect(await page.evaluate(() => Boolean(window.trustedTypes?.defaultPolicy))).toBe(true);
 
         // Hydrated: the page's own scripts ran under the policy.
         await expect(
@@ -59,6 +63,42 @@ test.describe("App CSP", () => {
         await expectNoCspViolations(page, cspConsoleMessages);
       });
     }
+  });
+
+  test("a violation reaches Sentry once, without the page's address or the value it blocked", async ({
+    page,
+    baseURL,
+  }) => {
+    // CI has no Sentry DSN. One on the app's own origin is allowed by connect-src, and is answered here.
+    const dsn = new URL("/1", baseURL);
+    dsn.username = "fixture";
+    await page.addInitScript(({ key, config }) => Object.assign(window, { [key]: config }), {
+      key: SENTRY_CLIENT_RUNTIME_CONFIG_KEY,
+      config: { dsn: dsn.href },
+    });
+    const reports: string[] = [];
+    await page.route("**/api/1/envelope/**", async (route) => {
+      const body = route.request().postData() ?? "";
+      if (body.includes('"csp.directive"')) reports.push(body);
+      await route.fulfill({ json: {} });
+    });
+
+    await page.goto("/auth/login?email=s3cret");
+    await expect(page.getByRole("button", { name: "Log in with email" })).toBeVisible();
+    await page.evaluate(() => {
+      const target = document.createElement("div");
+      const blockTwice = ["a", "b"].map((name) => `https://blocked.example/${name}.png?s3cret`);
+      for (const src of blockTwice) new Image().src = src;
+      // Refused by the Trusted Types default policy, and still applied: the policy is report-only.
+      target.innerHTML = "<p onclick='s3cret()'>s3cret</p>";
+      if (!target.firstElementChild?.hasAttribute("onclick")) throw new Error("the markup was changed");
+    });
+
+    await expect.poll(() => reports.length).toBe(2);
+    const sent = reports.join("\n");
+    expect(sent).toContain("CSP blocked https://blocked.example (img-src)");
+    expect(sent).toContain("CSP would block Element innerHTML (require-trusted-types-for)");
+    expect(sent).not.toContain("s3cret");
   });
 
   test("a signed-in journey through a survey's summary, distribute dialog and embed previews raises no violation", async ({
@@ -126,7 +166,7 @@ test.describe("App CSP", () => {
     });
 
     await test.step("the link survey a respondent opens", async () => {
-      const directives = await gotoWithPolicy(page, `/s/${survey.id}`);
+      const { directives } = await gotoWithPolicy(page, `/s/${survey.id}`);
       expect(directives.get("frame-ancestors")).toEqual(["*"]);
 
       await expect(page.locator("#fbjs").getByText("Apples", { exact: true })).toBeVisible({
