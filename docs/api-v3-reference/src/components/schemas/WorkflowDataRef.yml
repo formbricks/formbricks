@@ -3,7 +3,8 @@ description: >-
   Reference to a workflow Variable, mirroring `ZWorkflowDataRef`. The path is a dot path whose
   first segment says where the value comes from: `payload.<path>` (Webhook trigger payload),
   `steps.<stepId>.status` or `steps.<stepId>.body.<path>` (an earlier HTTP request's answer) or
-  `response.<name>` (on a Response completed run: a question's answer, an Embedded Data field, or a
+  `response.<name>` (on a Response completed run: a question's answer, one field of a Form fields
+  question as `response.<questionId>.<fieldId>`, an Embedded Data field, or a
   built-in value of the response: `responseId`, `surveyId`, `responseLink`, `contactId`,
   `startedAt`, `finishedAt`, `durationSeconds`, `country`, `browser`, `os`, `deviceType`,
   `openedByCreativeId` and `openedByCreativeName`, with the URL, language and other Survey info

@@ -7,6 +7,11 @@ import {
   getSetValueExpressionIssues,
 } from "@formbricks/types/surveys/expression-types";
 import type { TExpression } from "@formbricks/types/surveys/expressions";
+import {
+  type TFormFieldPath,
+  getConditionFieldId,
+  parseFormFieldPath,
+} from "@formbricks/types/surveys/form-fields";
 import type { TConditionGroup, TDynamicLogicFieldValue } from "@formbricks/types/surveys/logic";
 import {
   type TFindMatrix,
@@ -39,6 +44,8 @@ type TNamedReference = {
 
 type TReferenceLookup = {
   elementIds: Set<string>;
+  /** The form fields of each Form fields element, by element id. */
+  formFieldIds: ReadonlyMap<string, ReadonlySet<string>>;
   variableIds: Set<string>;
   hiddenFieldIds: Set<string>;
   findMatrix: TFindMatrix;
@@ -149,6 +156,12 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/** A recall token's id: a Question ID, a field, or one form field's path (`<question>.<field>`). */
+const RECALL_REFERENCE = /#recall:([A-Za-z0-9_.-]+)/g;
+
+const hasFormField = (references: TReferenceLookup, { elementId, fieldId }: TFormFieldPath): boolean =>
+  references.formFieldIds.get(elementId)?.has(fieldId) ?? false;
+
 function addRecallReferenceIssues(
   value: unknown,
   path: string,
@@ -161,15 +174,17 @@ function addRecallReferenceIssues(
     // full — `getIntroducedIssues` compares it with the stored survey's — and capped at the response.
     const seen = new Set<string>();
 
-    for (const match of value.matchAll(/#recall:([A-Za-z0-9_-]+)/g)) {
+    for (const match of value.matchAll(RECALL_REFERENCE)) {
       const recallId = match[1];
       if (seen.has(recallId)) {
         continue;
       }
       seen.add(recallId);
 
+      const formFieldPath = parseFormFieldPath(recallId);
       const isKnownReference =
         references.elementIds.has(recallId) ||
+        (formFieldPath !== null && hasFormField(references, formFieldPath)) ||
         references.variableIds.has(recallId) ||
         references.hiddenFieldIds.has(recallId);
 
@@ -229,6 +244,23 @@ function validateDynamicOperand(
       identifier: operand.value,
       referenceType: "element",
       missingId: operand.value,
+    });
+  }
+
+  // One form field of a Form fields element, named next to the element's id.
+  const fieldId = operand.type === "element" ? getConditionFieldId(operand.meta) : undefined;
+  if (
+    fieldId !== undefined &&
+    references.elementIds.has(operand.value) &&
+    !hasFormField(references, { elementId: operand.value, fieldId })
+  ) {
+    issues.push({
+      name: `${path}.meta.fieldId`,
+      reason: `Form field id '${fieldId}' is not defined in element '${operand.value}'`,
+      code: "dangling_reference",
+      identifier: fieldId,
+      referenceType: "element",
+      missingId: fieldId,
     });
   }
 
@@ -532,6 +564,13 @@ export function getV3SurveyReferenceInvalidParams(input: TReferenceValidationInp
   ]);
   const references = {
     elementIds: new Set(elementIds),
+    formFieldIds: new Map(
+      input.blocks
+        .flatMap((block) => block.elements)
+        .flatMap((element) =>
+          "fields" in element ? [[element.id, new Set(element.fields.map(({ id }) => id))] as const] : []
+        )
+    ),
     variableIds: new Set([...variableIds, ...computedOnlyIds]),
     hiddenFieldIds: new Set(hiddenFieldIds),
     findMatrix: getMatrixLookup(input.blocks),
@@ -796,9 +835,9 @@ function addRecallViolationsInText(
   positions: Map<string, TElementPosition>,
   violations: Map<string, TPrecedenceViolation>
 ): void {
-  for (const match of text.matchAll(/#recall:([A-Za-z0-9_-]+)/g)) {
+  for (const match of text.matchAll(RECALL_REFERENCE)) {
     const recallId = match[1];
-    const target = positions.get(recallId);
+    const target = positions.get(parseFormFieldPath(recallId)?.elementId ?? recallId);
     // Unknown ids, variables and hidden fields are not position-checked: the first is a dangling
     // reference (reported elsewhere) and the other two are available from the start.
     if (!target || target.flatIndex < position) {

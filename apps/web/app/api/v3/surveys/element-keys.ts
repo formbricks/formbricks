@@ -34,6 +34,7 @@ const ALL_ELEMENT_EXTRA_KEYS = new Set([
   "ctaButtonLabel",
   "displayType",
   "email",
+  "fields",
   "firstName",
   "format",
   "html",
@@ -103,6 +104,7 @@ const ELEMENT_KEYS_BY_TYPE = {
     "allowedFileExtensions",
     "validation",
   ]),
+  formFields: new Set([...CODED_ELEMENT_BASE_KEYS, "fields"]),
   matrix: new Set([...CODED_ELEMENT_BASE_KEYS, "rows", "columns", "shuffleOption", "validation"]),
   // `rowsShownIf` (ENG-7264) is deliberately not listed: it is write-only and the fill in
   // `server-fill.ts` expands it before the schema sees the document. Listing it here would let a

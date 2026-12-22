@@ -39,6 +39,7 @@ properties:
       - ranking
       - contactInfo
       - signature
+      - formFields
     description: >-
       The element's type in the current survey definition. Matches the `type` of the corresponding
       `SurveyElement`.

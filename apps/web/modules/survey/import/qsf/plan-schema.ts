@@ -43,6 +43,7 @@ export const QSF_PLAN_ELEMENT_TYPES = [
   "signature",
   "contactInfo",
   "address",
+  "formFields",
   "consent",
   "cta",
 ] as const satisfies readonly `${TSurveyElementTypeEnum}`[];
@@ -60,8 +61,17 @@ export const QSF_PLAN_ADDRESS_FIELDS = [
   "country",
 ] as const;
 export type TQsfPlanAddressField = (typeof QSF_PLAN_ADDRESS_FIELDS)[number];
-/** A form question's fields: a contact form's or an address's, both mapped in `contactFields`. */
-export const QSF_PLAN_FORM_FIELDS = [...QSF_PLAN_CONTACT_FIELDS, ...QSF_PLAN_ADDRESS_FIELDS] as const;
+/**
+ * What an entry of `contactFields` may call a form's choice: a contact form's field, an address's, or,
+ * for a Form fields question, what the field takes (`email` and `phone` are both).
+ */
+export const QSF_PLAN_FORM_FIELDS = [
+  ...QSF_PLAN_CONTACT_FIELDS,
+  ...QSF_PLAN_ADDRESS_FIELDS,
+  "text",
+  "url",
+  "number",
+] as const;
 export type TQsfPlanFormField = (typeof QSF_PLAN_FORM_FIELDS)[number];
 
 export const QSF_PLAN_INPUT_TYPES = ["text", "email", "url", "number", "phone"] as const;
@@ -94,7 +104,9 @@ export const ZQsfImportPlanForAI = z.object({
           .array(z.object({ field: z.enum(QSF_PLAN_FORM_FIELDS), key: z.string() }))
           .nullable()
           .default([])
-          .describe("contactInfo and address only: which choice key each field of the form is"),
+          .describe(
+            "contactInfo and address: which choice key each field of the form is; formFields: the input type of each choice key (text, email, url, number or phone)"
+          ),
         inputType: z.enum(QSF_PLAN_INPUT_TYPES).nullable().default(null),
         scale: z.enum(QSF_PLAN_SCALES).nullable().default(null),
         range: z
@@ -184,7 +196,7 @@ export const ZQsfPlanQuestion = z.object({
     .transform((keys) => keys ?? []),
   contactFields: z
     .array(z.object({ field: z.enum(QSF_PLAN_FORM_FIELDS), key: ZKey }))
-    .max(QSF_PLAN_FORM_FIELDS.length)
+    .max(SURVEY_IMPORT_QSF_PLAN_MAX_EXCLUDED_KEYS)
     .nullish()
     .transform((fields) => fields ?? []),
   inputType: z.enum(QSF_PLAN_INPUT_TYPES).nullable(),

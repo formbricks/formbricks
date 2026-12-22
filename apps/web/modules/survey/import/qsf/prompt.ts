@@ -326,7 +326,7 @@ export function buildQsfPlanSystemPrompt(): string {
     '- RO: ranking, choicesFrom "choices", 2 to 25 options; otherwise skip it.',
     "- TE with selector SL, ML or ESTB: openText. inputType from contentType: ValidEmail email, ValidNumber number, ValidPhone or ValidUSPhone phone, ValidURL url, otherwise text.",
     "- TE with contentType ValidDate: date. format from dateFormat: d-M-y for day-first, y-M-d for year-first, otherwise M-d-y.",
-    "- TE with selector FORM: contactInfo when its fields are a first name, last name, email, phone or company; address when they are address lines, city, state, zip or country. Map each field in contactFields to its choice key; leave out a field neither fits; skip a form whose fields are neither.",
+    "- TE with selector FORM: contactInfo when every field is one of first name, last name, email, phone and company, each once; address when every field is one of the address lines, city, state, zip and country, each once. Map each field in contactFields to its choice key. Any other form, one with a full name, a website or mixed fields included: formFields, which keeps every field with its own label; in contactFields name the input type of each choice key (text, email, url, number or phone). Never skip a form.",
     "- Slider with one statement: rating with scale number (star for STAR). Formbricks sizes its range from the slider, so any allowed range will do. A slider with several statements: skip it.",
     "- A rating-like scale question may be csat (range 5) or ces (range 5 or 7) when its wording asks for satisfaction or effort.",
     "- DB (descriptive text): cta. FileUpload: fileUpload. Signature: signature.",

@@ -1,0 +1,45 @@
+type: object
+description: >-
+  One labelled text input inside a `formFields` element. Conditions name a field with the element's id in
+  `value` and the field's id in `meta.fieldId`; recall tokens and link parameters name it by its path,
+  `<element id>.<field id>`.
+required:
+  - id
+  - label
+properties:
+  id:
+    type: string
+    minLength: 1
+    pattern: ^[A-Za-z0-9_-]+$
+    description: >-
+      Stable field id, unique within the element. Answers are keyed by it. Generated when omitted on
+      create and in an inserted block.
+  label:
+    $ref: ./TranslatableText.yml
+  placeholder:
+    $ref: ./TranslatableText.yml
+  required:
+    type: boolean
+    default: false
+  inputType:
+    type: string
+    enum:
+      - text
+      - email
+      - url
+      - number
+      - phone
+    default: text
+    description: Decides the keyboard, the built-in format check and which logic operators the field takes.
+  longAnswer:
+    type: boolean
+    description: Several lines instead of one. Only applies to `text` fields.
+  code:
+    $ref: ./SurveyFieldCode.yml
+  validation:
+    allOf:
+      - $ref: ./SurveyValidation.yml
+    description: >-
+      The field's own rules, joined by its own `logic`. Takes the rules an `openText` element of the same
+      `inputType` takes. The form is valid when every field is.
+additionalProperties: false

@@ -49,9 +49,25 @@ const CHOICE_KINDS: ReadonlySet<TDocumentPlanKind> = new Set([
   "ranking",
 ]);
 const LABEL_KINDS: ReadonlySet<TDocumentPlanKind> = new Set(["rating", "csat", "ces", "nps"]);
-/** The form kinds, whose options are the fields the file lists, each naming one of the kind's fields. */
-const isFormKind = (kind: TDocumentPlanKind): kind is keyof typeof DOCUMENT_PLAN_FORM_FIELDS =>
+/** The form kinds with fixed fields, whose options each name one of the kind's fields. */
+const isFixedFormKind = (kind: TDocumentPlanKind): kind is keyof typeof DOCUMENT_PLAN_FORM_FIELDS =>
   kind === "address" || kind === "contactInfo";
+/** The form kinds, whose options are the fields the file lists. */
+const isFormKind = (kind: TDocumentPlanKind): boolean => kind === "formFields" || isFixedFormKind(kind);
+
+/**
+ * The kind an entry is imported as. An address or contact form holds a question only when each option is
+ * a field of its own, named once; any other form is a Form fields element, whatever the model called it,
+ * so no field of the file is dropped or refused for having no place in the fixed ones.
+ */
+const settledKind = (kind: TDocumentPlanKind, entry: TDocumentPlanEntry): TDocumentPlanKind => {
+  if (!isFixedFormKind(kind) || entry.options.length === 0) return kind;
+  const own: ReadonlySet<string> = new Set(DOCUMENT_PLAN_FORM_FIELDS[kind]);
+  const fields = entry.options.map((option) => option.field);
+  const fits =
+    new Set(fields).size === fields.length && fields.every((field) => field !== null && own.has(field));
+  return fits ? kind : "formFields";
+};
 
 export type TDocumentPlanFailure =
   | TImportCallFailure
@@ -69,7 +85,6 @@ export type TDocumentPlanFailure =
   | "too_few_options"
   | "too_many_options"
   | "invalid_range"
-  | "invalid_field"
   | "silent_answer";
 
 /** A text the file holds, in each of its languages, as the cells hold it (whitespace collapsed). */
@@ -80,7 +95,7 @@ export interface TDocumentPlannedOption {
   code: string | null;
   isOther: boolean;
   text: TDocumentText;
-  /** The field an address or contact form's option is; `null` on any other kind. */
+  /** The field an address or contact form's option is, or what a Form fields' one takes; else `null`. */
   field: TDocumentPlanFormField | null;
 }
 
@@ -325,16 +340,6 @@ function checkShape(kind: TDocumentPlanKind, entry: TDocumentPlanEntry, fail: TF
   if (hasTooFewOptions(kind, entry)) fail("too_few_options");
   if (kind === "ranking" && entry.options.length > SURVEY_IMPORT_PLAN_MAX_RANKING_OPTIONS)
     fail("too_many_options");
-  if (isFormKind(kind)) {
-    // Each option a field of the form's own, named once: a field shows one label.
-    const allowed: ReadonlySet<string> = new Set(DOCUMENT_PLAN_FORM_FIELDS[kind]);
-    const fields = entry.options.map((option) => option.field);
-    if (
-      fields.some((field) => field === null || !allowed.has(field)) ||
-      new Set(fields).size !== fields.length
-    )
-      fail("invalid_field");
-  }
 
   if (kind === "rating" || kind === "csat" || kind === "ces") {
     // A scale whose points the file does not give is the editor's default five, which every one of
@@ -380,7 +385,7 @@ export function checkEntry(
   { retry }: { retry: boolean }
 ): TEntryResult {
   if (!ALLOWED_KINDS.has(entry.kind)) return { ok: false, reasons: ["type_not_allowed"] };
-  const kind = entry.kind as TDocumentPlanKind;
+  const kind = settledKind(entry.kind as TDocumentPlanKind, entry);
   const first = context.lineAt(entry.ref);
   if (first === undefined) return { ok: false, reasons: ["foreign_cell"] };
   const span = { first, last: first + SURVEY_IMPORT_DOCUMENT_MAX_ENTRY_LINES };

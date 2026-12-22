@@ -49,6 +49,15 @@ export interface TDraftToggleInput {
   placeholder: TSurveyImportLocaleText;
 }
 
+/** One form field of a Form fields element. Its code is set by `applyImportCodes`, with the question's. */
+export interface TDraftFormField {
+  id: string;
+  label: TSurveyImportLocaleText;
+  required: boolean;
+  inputType: TSurveyOpenTextElementInputType;
+  code?: string;
+}
+
 export type TSurveyImportDraftElement = TDraftElementBase &
   (
     | {
@@ -80,6 +89,7 @@ export type TSurveyImportDraftElement = TDraftElementBase &
     | { type: "signature"; allowTypedSignature: true }
     | ({ type: "contactInfo" } & Record<TSurveyImportContactField, TDraftToggleInput>)
     | ({ type: "address" } & Record<TSurveyImportAddressField, TDraftToggleInput>)
+    | { type: "formFields"; fields: TDraftFormField[] }
     | { type: "consent"; label: TSurveyImportLocaleText }
     | { type: "cta"; buttonExternal: false }
   );

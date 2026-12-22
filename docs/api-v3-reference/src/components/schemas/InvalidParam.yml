@@ -62,7 +62,8 @@ properties:
       `immutable_question_code`, `immutable_answer_code`, `immutable_question_type`,
       `immutable_option_text` and `immutable_option_deletion` come from the published-survey lock: once
       a survey has left `draft` (`inProgress`, `paused` or `completed`; a scheduled survey is `paused`),
-      question codes, answer codes, question types and option text in every language are locked, and an
+      question codes, form field codes (refused as `immutable_question_code`), answer codes, question types
+      and option text in every language are locked, and an
       option, matrix row or matrix column that existed when the survey was published cannot be deleted.
       `name` points at the offending field (at the option list for a deletion) and `identifier` is the
       option id, or the element id when the option is not the subject. Adding questions and options is

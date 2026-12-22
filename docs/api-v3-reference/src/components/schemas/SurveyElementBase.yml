@@ -30,6 +30,7 @@ properties:
       - ranking
       - contactInfo
       - signature
+      - formFields
   headline:
     $ref: ./TranslatableText.yml
   subheader:

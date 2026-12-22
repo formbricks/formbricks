@@ -53,6 +53,8 @@ const ELEMENT_SKELETON_BYTES = 256;
 const CONTACT_SKELETON_BYTES = 448;
 /** An option's id and keys: `{"id":"<cuid>","label":{}},`. */
 const OPTION_SKELETON_BYTES = 48;
+/** A form field's id and keys: `{"id":"<cuid>","label":{},"required":false,"inputType":"number"},`. */
+const FORM_FIELD_SKELETON_BYTES = 96;
 /** A block's id and keys, besides its name. */
 const BLOCK_SKELETON_BYTES = 64;
 /** The document's own keys, the workspace id, an ending's keys and ids. */
@@ -189,10 +191,11 @@ export function fitQsfSurveyToCreateLimit(
     BLOCK_SKELETON_BYTES + Math.max(jsonBytes(textIn(page.blockNameKey, defaultLanguage) ?? ""), 12);
   const questionWeight = (question: TQsfQuestion) => {
     const options = question.choices.length + question.answers.length;
+    const optionBytes = question.formChoiceKeys ? FORM_FIELD_SKELETON_BYTES : OPTION_SKELETON_BYTES;
     const skeleton =
       options === 0
         ? ELEMENT_SKELETON_BYTES
-        : Math.max(ELEMENT_SKELETON_BYTES + OPTION_SKELETON_BYTES * options, CONTACT_SKELETON_BYTES);
+        : Math.max(ELEMENT_SKELETON_BYTES + optionBytes * options, CONTACT_SKELETON_BYTES);
     return skeleton + questionIn(question, defaultLanguage);
   };
 

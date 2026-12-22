@@ -4,6 +4,7 @@ import type {
   TSurveyElementSummaryContactInfo,
   TSurveyElementSummaryDate,
   TSurveyElementSummaryFileUpload,
+  TSurveyElementSummaryFormFields,
   TSurveyElementSummaryHiddenFields,
   TSurveyElementSummaryOpenText,
   TSurveyElementSummarySignature,
@@ -32,6 +33,7 @@ type TTimestampedSummaryItem =
   | TSurveyElementSummaryDate
   | TSurveyElementSummaryAddress
   | TSurveyElementSummaryContactInfo
+  | TSurveyElementSummaryFormFields
   | TSurveyElementSummaryHiddenFields
   | TSurveyElementSummaryFileUpload
   | TSurveyElementSummarySignature;
@@ -41,6 +43,7 @@ export type TSurveySummaryItemResource =
   | TJsonSamples<TSurveyElementSummaryDate, "samples">
   | TJsonSamples<TSurveyElementSummaryAddress, "samples">
   | TJsonSamples<TSurveyElementSummaryContactInfo, "samples">
+  | TJsonSamples<TSurveyElementSummaryFormFields, "samples">
   | TJsonSamples<TSurveyElementSummaryHiddenFields, "samples">
   | TJsonSamples<TSurveyElementSummaryFileUpload, "files">
   | TJsonSamples<TSurveyElementSummarySignature, "signatures">
@@ -64,6 +67,8 @@ const serializeSummaryItem = (item: TSurveySummaryItem): TSurveySummaryItemResou
     case TSurveyElementTypeEnum.Address:
       return { ...item, samples: item.samples.map(toJsonSample) };
     case TSurveyElementTypeEnum.ContactInfo:
+      return { ...item, samples: item.samples.map(toJsonSample) };
+    case TSurveyElementTypeEnum.FormFields:
       return { ...item, samples: item.samples.map(toJsonSample) };
     case "hiddenField":
       return { ...item, samples: item.samples.map(toJsonSample) };

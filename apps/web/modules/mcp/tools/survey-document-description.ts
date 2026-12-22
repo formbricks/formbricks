@@ -1,4 +1,5 @@
 import { SURVEY_STRUCTURE_ID_RULE } from "@formbricks/types/common";
+import { FIELD_CODE_MAX_LENGTH } from "@formbricks/types/surveys/codes";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import {
   MAX_SERVER_FILLED_OPTIONS,
@@ -7,9 +8,11 @@ import {
 import {
   ZSurveyCesElement,
   ZSurveyCsatElement,
+  ZSurveyOpenTextElementInputType,
   ZSurveyRatingElement,
 } from "@formbricks/types/surveys/elements";
 import { EXPRESSION_FUNCTIONS } from "@formbricks/types/surveys/expressions";
+import { MAX_FORM_FIELDS } from "@formbricks/types/surveys/form-fields";
 import { APPLICABLE_RULES } from "@formbricks/types/surveys/validation-rules";
 import { V3_REQUEST_ARRAY_MAX_ITEMS } from "@/app/api/v3/lib/array-budget";
 import { V3_SURVEY_DOCUMENT_MAX_BYTES } from "@/app/api/v3/surveys/stored-size";
@@ -142,14 +145,14 @@ const SURVEY_LOGIC_DESCRIPTION = [
  */
 const SURVEY_ID_RULES_DESCRIPTION = [
   "every id is optional on create_survey and in an inserted block — the server generates the ids of blocks,",
-  "elements, options, matrix rows and columns, endings, rules, conditions, actions and validation rules you",
+  "elements, options, form fields, matrix rows and columns, endings, rules, conditions, actions and validation rules you",
   "leave out. Send an id only when something in the same call refers to it (a jump target, a condition operand,",
   "an `after` anchor, `optionsCopiedFrom`). On patch_survey and a block `update`, blocks, elements, options,",
-  "matrix rows and columns, endings and variables must keep their ids, since stored answers, response",
+  "form fields, matrix rows and columns, endings and variables must keep their ids, since stored answers, response",
   "endings, variable values, the record of which blocks a respondent saw and start-at links are keyed by them;",
   "rule, condition, action and validation-rule ids are still generated. Element ids allow letters, digits, `_`",
   "and `-` and may not be a reserved link parameter (`userId`, `source`, `suid`, ...) or an object-prototype",
-  "name; option and validation-rule ids are any",
+  "name; form field ids letters, digits, `_` and `-`; option and validation-rule ids are any",
   `string; block, ending, variable, rule, condition and action ids allow ${SURVEY_STRUCTURE_ID_RULE}.`,
 ].join(" ");
 
@@ -166,6 +169,20 @@ const SURVEY_VALIDATION_RULES_DESCRIPTION = [
     .join("; ")}.`,
   "Other element types take no validation rules. An `openText` rule should suit its `inputType` (the value rules",
   "for `number`), and an `address` or `contactInfo` rule names its sub-field in `field`.",
+].join(" ");
+
+/** The Form fields element, whose fields are answers of their own. The input types are the schema's. */
+const SURVEY_FORM_FIELDS_DESCRIPTION = [
+  "Form fields: a `formFields` element asks for several short text answers on one card, in",
+  `\`fields: [{ id?, label, placeholder?, required?, inputType?, longAnswer?, code?, validation? }]\` (1 to ${String(MAX_FORM_FIELDS)}),`,
+  `with \`inputType\` one of ${ZSurveyOpenTextElementInputType.options.join("|")} (\`text\` when omitted) and \`validation\` as on an`,
+  "`openText` of that input type. Use it for labelled answers such as Organization name and Website;",
+  "`contactInfo` and `address` have fixed fields. `required` is set per field, and the element's own is derived",
+  `from it. A field \`code\` (at most ${String(FIELD_CODE_MAX_LENGTH)} characters, \`<question code>_1\` when omitted) names the field in exports and`,
+  "webhooks, follows the question code rules and is locked with them. A condition reads one field with",
+  '`leftOperand: { "type": "element", "value": "<element id>", "meta": { "fieldId": "<field id>" } }` and the',
+  "operators of an `openText` of its input type; without `meta` it takes only `isSubmitted` and `isSkipped`. Recall one",
+  "field with `#recall:<element id>.<field id>/fallback:<text>#`.",
 ].join(" ");
 
 export const SURVEY_BLOCKS_DESCRIPTION = [
@@ -190,6 +207,7 @@ export const SURVEY_BLOCKS_DESCRIPTION = [
   `${CSAT_RANGE}; a \`ces\` needs \`scale\` (${CES_SCALES.join("|")}) and a \`range\` of`,
   `${CES_RANGES.join(" or ")}; a \`pictureSelection\` needs two or more choices. A missing or invalid`,
   "field is reported at its path, such as `blocks.0.elements.0.scale`, so fix the field it names.",
+  SURVEY_FORM_FIELDS_DESCRIPTION,
   "Show-if: a block or an element may carry an optional `showIf`, a condition group in the block `logic`",
   "format (`{ id, connector: and|or, conditions: [{ id, leftOperand: { type: element|variable|hiddenField|reserved,",
   "value }, operator, rightOperand? } or a nested group] }`), and is shown only when it matches; an empty group",

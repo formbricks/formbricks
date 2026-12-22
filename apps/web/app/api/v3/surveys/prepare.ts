@@ -381,6 +381,8 @@ function getImmutableElementIdIssues(
 const PUBLISHED_LOCK_INVALID_PARAM_CODES = {
   question_code_changed: "immutable_question_code",
   answer_code_changed: "immutable_answer_code",
+  // A field code is the question code of one form field.
+  field_code_changed: "immutable_question_code",
   question_type_changed: "immutable_question_type",
   option_text_changed: "immutable_option_text",
   option_text_emptied: "immutable_option_text",
