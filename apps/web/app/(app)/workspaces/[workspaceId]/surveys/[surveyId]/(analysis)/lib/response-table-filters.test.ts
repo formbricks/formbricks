@@ -18,6 +18,7 @@ import { OptionsType } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surve
 import { generateElementAndFilterOptions, getFormattedFilters } from "@/app/lib/surveys/surveys";
 import { getReservedFieldIcon } from "@/modules/embedded-data/lib/field-display";
 import { getElementIcon } from "@/modules/survey/lib/elements";
+import { getFilterValuesQuery } from "@/modules/ui/components/table-toolbar/lib/filter-values-query";
 import type { TTableFilter } from "@/modules/ui/components/table-toolbar/lib/types";
 import {
   applicableResponseFilters,
@@ -618,6 +619,31 @@ describe("distribution (ENG-8347)", () => {
         { value: "clnewsletter000000000000", label: "Newsletter" },
       ],
     });
+  });
+
+  test("the value list loaded before the distributions arrive isn't the one shown once they have", async () => {
+    const property = (model: ReturnType<typeof withDistributions>) => {
+      const found = model.properties.find((item) => item.id === "distribution");
+      if (!found) throw new Error("no distribution filter");
+      return found;
+    };
+    const beforeData = buildResponseFilterModel({
+      survey,
+      elementOptions: options.elementOptions,
+      elementFilterOptions: options.elementFilterOptions,
+      tagNames: [],
+      distributions: [],
+      t,
+    });
+    const before = getFilterValuesQuery(property(beforeData), "");
+    const after = getFilterValuesQuery(property(withDistributions(survey)), "");
+
+    // The empty list cached while the filter data loaded must not stand in for the arrived one.
+    expect(after.queryKey).not.toEqual(before.queryKey);
+    expect((await after.queryFn({ signal: new AbortController().signal })).options).toEqual([
+      { value: "clsurveylink000000000000", label: "Survey link" },
+      { value: "clnewsletter000000000000", label: "Newsletter" },
+    ]);
   });
 
   test("an app survey has no distribution filter", () => {

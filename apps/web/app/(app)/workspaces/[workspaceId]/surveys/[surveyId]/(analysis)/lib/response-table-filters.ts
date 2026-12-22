@@ -413,8 +413,15 @@ const trailingProperties = (
             valueType: "enum",
             quick: true,
             options: distributionOptions,
-            // Like tags, the distributions arrive with the filter data, after the page does.
+            // Like tags, the distributions arrive with the filter data, after the page does. Keyed by
+            // them, so a list opened while they loaded is cached apart and shows them once they arrive.
             loadOptions: () => Promise.resolve({ options: distributionOptions, hasMore: false }),
+            queryKey: (search) => [
+              "response-filter-distributions",
+              survey.id,
+              distributionOptions.map(({ value }) => value),
+              search,
+            ],
             ruleOperators: ["equals", "notEquals"],
             group: t("common.other_filters"),
           },
