@@ -89,6 +89,7 @@ describe("custom head scripts policy", () => {
     `https://${SURVEY_HOST}:8443`,
     "https://*.example.com",
     "*.example.com",
+    "https://survey?.example.com",
     `HTTPS://SURVEYS.example.com/`,
   ])("PUBLIC_URL covered by an extra trusted origin is not a separate domain: %s", (origin) => {
     config.extraOrigins = ["https://partner.test", origin];
@@ -108,6 +109,13 @@ describe("custom head scripts policy", () => {
     config.publicUrl = `https://${SURVEY_HOST}`;
 
     expect(canRunCustomHeadScripts(SURVEY_HOST)).toBe(true);
+  });
+
+  test("an extra trusted origin is normalized before it is compared", () => {
+    config.extraOrigins = ["https://umfragen.müller.example"];
+    config.publicUrl = "https://umfragen.xn--mller-kva.example";
+
+    expect(areCustomHeadScriptsEnabled()).toBe(false);
   });
 
   test("they stay off when no app URL is configured to compare with", () => {

@@ -7,20 +7,27 @@ import {
   IS_FORMBRICKS_CLOUD,
 } from "@/lib/constants";
 
-/**
- * Whether a trusted-origin entry covers the hostname, on any port. `BETTER_AUTH_TRUSTED_ORIGINS` also takes
- * wildcards (`https://*.example.com`) and entries without a scheme, which `new URL()` can't read.
- */
-const coversHostname = (trustedOrigin: string, hostname: string): boolean => {
-  const pattern = trustedOrigin
-    .toLowerCase()
-    .replace(/^[a-z][a-z\d+.-]*:\/\//, "")
-    .replace(/\/.*$/, "")
-    .replace(/:(?:\d+|\*)$/, "")
+const SCHEME = /^[a-z][a-z\d+.-]*:\/\//i;
+
+/** Whether a hostname pattern, in which `*` and `?` are wildcards, matches the hostname. */
+const matchesHostname = (pattern: string, hostname: string): boolean => {
+  const source = pattern
     .replace(/[.+^${}()|[\]\\]/g, String.raw`\$&`)
     .replace(/\*+/g, ".*")
     .replaceAll("?", ".");
-  return new RegExp(`^${pattern}$`).test(hostname);
+  return new RegExp(`^${source}$`, "i").test(hostname);
+};
+
+/**
+ * Whether a trusted-origin entry covers the hostname, on any port. An entry is read both as a URL, which
+ * normalizes it as the app's origin check does, and as written: `BETTER_AUTH_TRUSTED_ORIGINS` also takes
+ * wildcards (`https://*.example.com`) and entries without a scheme.
+ */
+const coversHostname = (trustedOrigin: string, hostname: string): boolean => {
+  const address = trustedOrigin.replace(SCHEME, "");
+  const written = address.replace(/\/.*$/, "").replace(/:(?:\d+|\*)$/, "");
+  const parsed = URL.canParse(`http://${address}`) ? new URL(`http://${address}`).hostname : written;
+  return matchesHostname(written, hostname) || matchesHostname(parsed, hostname);
 };
 
 /**

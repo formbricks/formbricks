@@ -5,7 +5,7 @@ icon: "code"
 ---
 
 **Applies to:** self-hosted instances that use [custom head scripts](/surveys/link-surveys/custom-head-scripts)
-and serve surveys from the same hostname as the app. Nothing changes if you don't use custom head scripts, or if
+and serve surveys from a hostname the app uses. Nothing changes if you don't use custom head scripts, or if
 `PUBLIC_URL` is on a hostname that `WEBAPP_URL`, `BETTER_AUTH_URL`, `NEXTAUTH_URL` and
 `BETTER_AUTH_TRUSTED_ORIGINS` don't cover.
 
@@ -22,6 +22,8 @@ Choose one:
 - **Recommended:** serve surveys from their own hostname with
   [`PUBLIC_URL`](/self-hosting/configuration/domain-configuration). Read that page first: survey links and SDK
   setups that use the app's domain need to move to the new one.
+- **Already on a separate `PUBLIC_URL`:** remove or narrow any `BETTER_AUTH_TRUSTED_ORIGINS` entry that covers it,
+  such as `https://*.example.com`. The survey domain needs no entry there.
 - **Keep the old behavior:** set `DANGEROUSLY_ALLOW_CUSTOM_HEAD_SCRIPTS_ON_APP_DOMAIN=1`. Do this only if you
   fully trust everyone who can edit head scripts: Owners, Managers, and members or API keys with Manage access.
 
