@@ -30,6 +30,7 @@ interface PinScreenProps {
   PRIVACY_URL?: string;
   TERMS_URL?: string;
   IS_FORMBRICKS_CLOUD: boolean;
+  canRunHeadScripts: boolean;
   verifiedEmail?: string;
   languageCode: string;
   /** Locale for the gate's own chrome, resolved server-side from `?lang=` or Accept-Language. */
@@ -59,6 +60,7 @@ export const PinScreen = (props: Readonly<PinScreenProps>) => {
     PRIVACY_URL,
     TERMS_URL,
     IS_FORMBRICKS_CLOUD,
+    canRunHeadScripts,
     verifiedEmail,
     languageCode,
     locale,
@@ -183,6 +185,7 @@ export const PinScreen = (props: Readonly<PinScreenProps>) => {
       PRIVACY_URL={PRIVACY_URL}
       TERMS_URL={TERMS_URL}
       IS_FORMBRICKS_CLOUD={IS_FORMBRICKS_CLOUD}
+      canRunHeadScripts={canRunHeadScripts}
       pinAuthToken={pinAuthToken}
       customCss={customCss}
       rendererVersion={rendererVersion}

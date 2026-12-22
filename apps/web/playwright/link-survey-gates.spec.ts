@@ -43,7 +43,11 @@ test.describe("Link survey gates", () => {
       workspaceId,
       userId: user.id,
       elements: [question] as unknown as TLegacyQuestions,
-      data: { pin: "1234" },
+      // Custom head scripts stay off while surveys share the app's domain, as they do here (ENG-8360).
+      data: {
+        pin: "1234",
+        customHeadScripts: "<script>document.documentElement.dataset.headScript = 'ran'</script>",
+      },
     });
 
     await page.goto(`/s/${surveyId}`);
@@ -84,6 +88,10 @@ test.describe("Link survey gates", () => {
         (response) => ({ finished: response.finished, answer: response.data[question.id] }),
         "The response given behind the PIN was not stored"
       ).toEqual({ finished: true, answer: "A PIN-protected answer" });
+    });
+
+    await test.step("the survey's custom head script has not run on the app's domain", async () => {
+      await expect(page.locator("html")).not.toHaveAttribute("data-head-script");
     });
   });
 

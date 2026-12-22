@@ -33,6 +33,7 @@ interface InviteSurveyProps {
   PRIVACY_URL?: string;
   TERMS_URL?: string;
   IS_FORMBRICKS_CLOUD: boolean;
+  canRunHeadScripts: boolean;
   /** The app's release version, which the survey renderer is loaded under. */
   rendererVersion?: string;
 }

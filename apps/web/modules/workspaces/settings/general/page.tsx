@@ -1,6 +1,7 @@
 import { SettingsCard } from "@/app/(app)/workspaces/[workspaceId]/settings/components/SettingsCard";
 import { IS_FORMBRICKS_CLOUD } from "@/lib/constants";
 import { getTranslate } from "@/lingodotdev/server";
+import { areCustomHeadScriptsEnabled } from "@/modules/survey/lib/custom-head-scripts-policy";
 import { IdBadge } from "@/modules/ui/components/id-badge";
 import { PageContentWrapper } from "@/modules/ui/components/page-content-wrapper";
 import { PageHeader } from "@/modules/ui/components/page-header";
@@ -37,7 +38,11 @@ export const GeneralSettingsPage = async (props: { readonly params: Promise<{ wo
         <SettingsCard
           title={t("workspace.general.custom_scripts")}
           description={t("workspace.general.custom_scripts_card_description")}>
-          <CustomScriptsForm workspace={workspace} isReadOnly={!isOwnerOrManager} />
+          <CustomScriptsForm
+            workspace={workspace}
+            isReadOnly={!isOwnerOrManager}
+            areHeadScriptsEnabled={areCustomHeadScriptsEnabled()}
+          />
         </SettingsCard>
       )}
       <SettingsCard

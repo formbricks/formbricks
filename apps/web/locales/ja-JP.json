@@ -390,6 +390,7 @@
     "created_at": "作成日時",
     "created_by": "作成者",
     "creatives": "クリエイティブ",
+    "custom_head_scripts_disabled": "このインスタンスでは、アンケートとアプリが同じドメインを共有しているため、カスタムスクリプトは実行されません。実行するには、管理者がPUBLIC_URLをアンケート専用の別ドメインに設定する必要があります。",
     "custom_overlay": "カスタム",
     "customer_success": "顧客体験",
     "dark_overlay": "暗いオーバーレイ",

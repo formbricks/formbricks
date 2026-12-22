@@ -100,6 +100,7 @@ There is nothing to configure. One setup needs a check: **a reverse proxy that a
 frame to the app's pages**, such as an analytics snippet or a support widget. Without the nonce, the browser
 blocks it and reports a Content Security Policy violation in its console. For a survey page, add the script as a
 [custom head script](/surveys/link-surveys/custom-head-scripts) instead. Keep such scripts off the other pages.
+From 6.4, custom head scripts [need a separate survey domain](/self-hosting/upgrade/versions/custom-head-scripts).
 
 On survey pages, custom head scripts still run and may send requests to any host. A `<style>` element, a
 stylesheet or a font that such a script adds from another host is blocked.

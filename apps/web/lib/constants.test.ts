@@ -231,4 +231,17 @@ describe("self-hosted DANGEROUSLY_* switches on Formbricks Cloud", () => {
     expect(cloud.ALLOW_WORKFLOW_PLAIN_HTTP).toBe(false);
     expect(selfHosted.ALLOW_WORKFLOW_PLAIN_HTTP).toBe(true);
   });
+
+  test("head scripts on the app's domain need the switch, which Cloud ignores", async () => {
+    const unset = await loadWithEnv({});
+    const selfHosted = await loadWithEnv({ DANGEROUSLY_ALLOW_CUSTOM_HEAD_SCRIPTS_ON_APP_DOMAIN: "1" });
+    const cloud = await loadWithEnv({
+      IS_FORMBRICKS_CLOUD: "1",
+      DANGEROUSLY_ALLOW_CUSTOM_HEAD_SCRIPTS_ON_APP_DOMAIN: "1",
+    });
+
+    expect(unset.ALLOW_CUSTOM_HEAD_SCRIPTS_ON_APP_DOMAIN).toBe(false);
+    expect(selfHosted.ALLOW_CUSTOM_HEAD_SCRIPTS_ON_APP_DOMAIN).toBe(true);
+    expect(cloud.ALLOW_CUSTOM_HEAD_SCRIPTS_ON_APP_DOMAIN).toBe(false);
+  });
 });

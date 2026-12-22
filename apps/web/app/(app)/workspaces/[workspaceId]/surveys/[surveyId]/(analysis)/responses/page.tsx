@@ -20,6 +20,7 @@ import { hasLinkedCreatives } from "@/modules/ee/creatives/lib/linked-creatives"
 import { getIsQuotasEnabled } from "@/modules/ee/license-check/lib/utils";
 import { getQuotas } from "@/modules/ee/quotas/lib/quotas";
 import { getFeatureAccess } from "@/modules/entitlements/lib/feature-access";
+import { areCustomHeadScriptsEnabled } from "@/modules/survey/lib/custom-head-scripts-policy";
 import { getOrganizationBilling } from "@/modules/survey/lib/survey";
 import { getSurveyAuth } from "@/modules/survey/lib/survey-auth";
 import { RestrictedSurveyBanner } from "@/modules/survey/visibility/components/restricted-survey-banner";
@@ -126,6 +127,7 @@ const Page = async (
             contactsAccess={contactsAccess}
             isOwnerOrManager={isOwner || isManager}
             isFormbricksCloud={IS_FORMBRICKS_CLOUD}
+            areHeadScriptsEnabled={areCustomHeadScriptsEnabled()}
             isStorageConfigured={IS_STORAGE_CONFIGURED}
             aiUnavailableReason={aiUnavailableReason}
           />

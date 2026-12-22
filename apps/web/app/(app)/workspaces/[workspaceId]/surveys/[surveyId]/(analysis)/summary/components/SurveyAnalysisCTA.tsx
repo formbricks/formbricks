@@ -39,6 +39,7 @@ interface SurveyAnalysisCTAProps {
   contactsAccess: TFeatureAccess;
   isOwnerOrManager: boolean;
   isFormbricksCloud: boolean;
+  areHeadScriptsEnabled: boolean;
   isStorageConfigured: boolean;
   aiUnavailableReason: TAIUnavailableReason | null;
 }
@@ -58,6 +59,7 @@ export const SurveyAnalysisCTA = ({
   contactsAccess,
   isOwnerOrManager,
   isFormbricksCloud,
+  areHeadScriptsEnabled,
   isStorageConfigured,
   aiUnavailableReason,
 }: Readonly<SurveyAnalysisCTAProps>) => {
@@ -317,6 +319,7 @@ export const SurveyAnalysisCTA = ({
           contactsAccess={contactsAccess}
           isOwnerOrManager={isOwnerOrManager}
           isFormbricksCloud={isFormbricksCloud}
+          areHeadScriptsEnabled={areHeadScriptsEnabled}
           isReadOnly={isReadOnly}
           canManage={canManage}
           isStorageConfigured={isStorageConfigured}

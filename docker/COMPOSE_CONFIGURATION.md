@@ -605,3 +605,11 @@ Runtime settings: [docker-compose.yml](docker-compose.yml).
 ```yaml
 # Cube sets it as each query's Postgres statement_timeout (Cube's default is 10 minutes).
 ```
+
+## Explanation 96
+
+```yaml
+# Survey custom head scripts run only when PUBLIC_URL puts surveys on a hostname of their own. Set to 1 to
+# also run them on the app's domain (only if you fully trust everyone who can edit them)
+# DANGEROUSLY_ALLOW_CUSTOM_HEAD_SCRIPTS_ON_APP_DOMAIN:
+```

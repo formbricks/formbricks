@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { type Response } from "@formbricks/database/prisma-browser";
 import { TSurvey } from "@formbricks/types/surveys/types";
@@ -14,6 +15,7 @@ import {
 import { getPublicDomain } from "@/lib/getPublicUrl";
 import { getCreativeAttribution } from "@/modules/ee/creatives/lib/attribution";
 import { getIsContactsEnabled } from "@/modules/ee/license-check/lib/utils";
+import { canRunCustomHeadScripts } from "@/modules/survey/lib/custom-head-scripts-policy";
 import { resolveSurveyLook } from "@/modules/survey/lib/survey-look";
 import { InviteSurvey } from "@/modules/survey/link/components/invite-survey";
 import { PinScreen } from "@/modules/survey/link/components/pin-screen";
@@ -168,6 +170,7 @@ export const renderSurvey = async ({
 
   const { styling } = resolveSurveyLook({ kit: workspace, survey });
   const publicDomain = getPublicDomain();
+  const canRunHeadScripts = canRunCustomHeadScripts((await headers()).get("host"));
   const [canReadUserIdFromUrl, customCss, creativeId] = await Promise.all([
     allowUrlUserIdLookup && !contactId && hasUserIdSearchParam(searchParams)
       ? getIsContactsEnabled(workspaceContext.organizationId)
@@ -202,6 +205,7 @@ export const renderSurvey = async ({
         PRIVACY_URL={PRIVACY_URL}
         TERMS_URL={TERMS_URL}
         IS_FORMBRICKS_CLOUD={IS_FORMBRICKS_CLOUD}
+        canRunHeadScripts={canRunHeadScripts}
         rendererVersion={APP_RELEASE_VERSION}
       />
     );
@@ -223,6 +227,7 @@ export const renderSurvey = async ({
         PRIVACY_URL={PRIVACY_URL}
         TERMS_URL={TERMS_URL}
         IS_FORMBRICKS_CLOUD={IS_FORMBRICKS_CLOUD}
+        canRunHeadScripts={canRunHeadScripts}
         verifiedEmail={verifiedEmail}
         languageCode={languageCode}
         locale={gateLocale}
@@ -260,6 +265,7 @@ export const renderSurvey = async ({
       PRIVACY_URL={PRIVACY_URL}
       TERMS_URL={TERMS_URL}
       IS_FORMBRICKS_CLOUD={IS_FORMBRICKS_CLOUD}
+      canRunHeadScripts={canRunHeadScripts}
       customCss={customCss}
       creativeId={creativeId}
       rendererVersion={APP_RELEASE_VERSION}

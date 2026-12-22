@@ -390,6 +390,7 @@
     "created_at": "Erstellt am",
     "created_by": "Erstellt von",
     "creatives": "Creatives",
+    "custom_head_scripts_disabled": "Benutzerdefinierte Skripte werden auf dieser Instanz nicht ausgeführt, weil die Umfragen dieselbe Domain wie die App nutzen. Damit die Skripte ausgeführt werden können, kann dein Administrator PUBLIC_URL auf eine separate Domain für Umfragen setzen.",
     "custom_overlay": "Benutzerdefiniert",
     "customer_success": "Kundenerlebnis",
     "dark_overlay": "Dunkle Überlagerung",

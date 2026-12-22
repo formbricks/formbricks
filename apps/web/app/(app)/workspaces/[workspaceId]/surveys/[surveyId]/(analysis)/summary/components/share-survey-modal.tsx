@@ -54,6 +54,7 @@ interface ShareSurveyModalProps {
   contactsAccess: TFeatureAccess;
   isOwnerOrManager: boolean;
   isFormbricksCloud: boolean;
+  areHeadScriptsEnabled: boolean;
   isReadOnly: boolean;
   canManage: boolean;
   isStorageConfigured: boolean;
@@ -71,6 +72,7 @@ export const ShareSurveyModal = ({
   contactsAccess,
   isOwnerOrManager,
   isFormbricksCloud,
+  areHeadScriptsEnabled,
   isReadOnly,
   canManage,
   isStorageConfigured,
@@ -204,7 +206,13 @@ export const ShareSurveyModal = ({
         title: t("workspace.surveys.share.custom_html.nav_title"),
         description: t("workspace.surveys.share.custom_html.description"),
         // Survey head scripts take Manage access, not the Read & write that `isReadOnly` reflects.
-        content: <CustomHtmlTab workspaceCustomScripts={workspaceCustomScripts} isReadOnly={!canManage} />,
+        content: (
+          <CustomHtmlTab
+            workspaceCustomScripts={workspaceCustomScripts}
+            isReadOnly={!canManage}
+            areHeadScriptsEnabled={areHeadScriptsEnabled}
+          />
+        ),
       },
     ];
 
@@ -230,6 +238,7 @@ export const ShareSurveyModal = ({
     contactsAccess,
     isOwnerOrManager,
     isFormbricksCloud,
+    areHeadScriptsEnabled,
     email,
     isStorageConfigured,
     workspaceCustomScripts,

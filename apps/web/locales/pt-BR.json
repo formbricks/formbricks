@@ -390,6 +390,7 @@
     "created_at": "Data de criação",
     "created_by": "Criado por",
     "creatives": "Criativos",
+    "custom_head_scripts_disabled": "Os scripts personalizados não são executados nesta instância porque as pesquisas compartilham um domínio com o aplicativo. Para executá-los, seu administrador pode definir PUBLIC_URL como um domínio separado para as pesquisas.",
     "custom_overlay": "Personalizado",
     "customer_success": "Experiência do cliente",
     "dark_overlay": "sobreposição escura",

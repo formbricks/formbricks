@@ -40,6 +40,9 @@ export const SERVER_ENV_SCHEMA = {
   BREVO_API_KEY: z.string().optional(),
   BREVO_LIST_ID: z.string().optional(),
   DATABASE_URL: z.url(),
+  // Survey head scripts on the app's own origin (ENG-8338). Hard-ignored on Cloud (see
+  // `ALLOW_CUSTOM_HEAD_SCRIPTS_ON_APP_DOMAIN` in constants.ts).
+  DANGEROUSLY_ALLOW_CUSTOM_HEAD_SCRIPTS_ON_APP_DOMAIN: z.enum(["1", "0"]).optional(),
   DANGEROUSLY_ALLOW_WEBHOOK_INTERNAL_URLS: z.enum(["1", "0"]).optional(),
   // Bounded so a misconfiguration cannot pin a background-worker slot for minutes.
   WEBHOOK_DELIVERY_TIMEOUT_MS: z.coerce.number().int().min(1_000).max(30_000).optional(),

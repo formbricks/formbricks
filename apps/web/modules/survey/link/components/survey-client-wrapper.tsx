@@ -50,6 +50,8 @@ export interface SurveyClientWrapperProps {
   readonly PRIVACY_URL?: string;
   readonly TERMS_URL?: string;
   readonly IS_FORMBRICKS_CLOUD: boolean;
+  /** Decided on the server from the request's host (`canRunCustomHeadScripts`). */
+  readonly canRunHeadScripts: boolean;
   readonly pinAuthToken?: string;
   /** The survey invite's token on an `/i/` page (ADR 0094), which every save carries. */
   readonly inviteToken?: string;
@@ -94,6 +96,7 @@ export const SurveyClientWrapper = ({
   PRIVACY_URL,
   TERMS_URL,
   IS_FORMBRICKS_CLOUD,
+  canRunHeadScripts,
   pinAuthToken,
   inviteToken,
   inviteEmbeddedData,
@@ -288,8 +291,8 @@ export const SurveyClientWrapper = ({
 
   return (
     <>
-      {/* Inject custom scripts for tracking/analytics (self-hosted only) */}
-      {!IS_FORMBRICKS_CLOUD && !isPreview && (
+      {/* Inject custom scripts for tracking/analytics (self-hosted only, never with the app's session) */}
+      {canRunHeadScripts && !isPreview && (
         <CustomScriptsInjector
           workspaceScripts={workspace.customHeadScripts}
           surveyScripts={survey.customHeadScripts}

@@ -390,6 +390,7 @@
     "created_at": "Creat la",
     "created_by": "Creat de",
     "creatives": "Materiale creative",
+    "custom_head_scripts_disabled": "Scripturile personalizate nu rulează pe această instanță, deoarece sondajele folosesc același domeniu ca aplicația. Pentru a le rula, administratorul tău poate seta PUBLIC_URL la un domeniu separat pentru sondaje.",
     "custom_overlay": "Personalizat",
     "customer_success": "Experiența clienților",
     "dark_overlay": "Suprapunere întunecată",

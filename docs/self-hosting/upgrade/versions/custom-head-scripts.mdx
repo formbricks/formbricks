@@ -1,0 +1,30 @@
+---
+title: "6.4: Custom head scripts need a separate survey domain"
+description: "Custom head scripts stop running on instances that serve surveys from the app's own domain."
+icon: "code"
+---
+
+**Applies to:** self-hosted instances that use [custom head scripts](/surveys/link-surveys/custom-head-scripts)
+and serve surveys from the same hostname as the app. Nothing changes if `PUBLIC_URL` is on a different hostname
+from `WEBAPP_URL` and `BETTER_AUTH_URL`, or if you don't use custom head scripts.
+
+## What changes
+
+Custom head scripts no longer run on surveys served from the app's domain, which keeps third-party
+scripts away from the domain your team signs in on. Analytics, pixels, fonts and styles added this way stop
+loading on those surveys. The surveys themselves keep working, and the saved scripts are kept.
+
+## Before
+
+Choose one:
+
+- **Recommended:** serve surveys from their own hostname with
+  [`PUBLIC_URL`](/self-hosting/configuration/domain-configuration). Read that page first: survey links and SDK
+  setups that use the app's domain need to move to the new one.
+- **Keep the old behavior:** set `DANGEROUSLY_ALLOW_CUSTOM_HEAD_SCRIPTS_ON_APP_DOMAIN=1`. Do this only if you
+  fully trust everyone who can edit head scripts: Owners, Managers, and members or API keys with Manage access.
+
+## After
+
+Open a survey link, without `?preview=true`, and check that your scripts load. If they are off,
+**Settings → Workspace → General** shows a notice above the scripts.

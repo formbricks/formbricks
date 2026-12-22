@@ -10,6 +10,11 @@ Custom Head Scripts allow you to inject custom HTML code into the `<head>` secti
   Custom Head Scripts is only available for **Link Surveys on self-hosted instances**. This feature is not available for Website & App Surveys or on Formbricks Cloud.
 </Note>
 
+<Warning>
+  Scripts run only when surveys have a domain of their own, set with `PUBLIC_URL`. On an instance that serves
+  the app and surveys from one domain they are off. See [Which domain scripts run on](#which-domain-scripts-run-on).
+</Warning>
+
 ## When to Use Custom Head Scripts
 
 Use Custom Head Scripts when you need to:
@@ -19,6 +24,23 @@ Use Custom Head Scripts when you need to:
 - Include custom JavaScript for advanced survey behavior
 - Add third-party widgets or chatbots
 - Inject custom meta tags or stylesheets
+
+## Which domain scripts run on
+
+Formbricks keeps third-party scripts away from the domain your team signs in on, so Custom Head Scripts run
+only on a separate survey domain:
+
+| Setup | Scripts |
+| --- | --- |
+| `PUBLIC_URL` on a different hostname from `WEBAPP_URL` and `BETTER_AUTH_URL` | Run on survey pages of the `PUBLIC_URL` domain |
+| No `PUBLIC_URL`, or the same hostname as the app (another port doesn't count) | Off |
+| `DANGEROUSLY_ALLOW_CUSTOM_HEAD_SCRIPTS_ON_APP_DOMAIN=1` | Run on every domain that serves surveys |
+
+To turn them on, set up a [separate survey domain](/self-hosting/configuration/domain-configuration). Set
+`DANGEROUSLY_ALLOW_CUSTOM_HEAD_SCRIPTS_ON_APP_DOMAIN=1` only if you fully trust everyone who can
+edit head scripts.
+
+Saved scripts are kept while scripts are off, and the settings show a notice.
 
 ## Configuration Guide
 
@@ -125,7 +147,7 @@ Override or extend workspace scripts for **specific surveys**.
 
 - **Self-Hosted Only** — This feature is only available on self-hosted instances. Formbricks Cloud does not support Custom Head Scripts for security and performance reasons.
 
-- **Permissions** — Only Owners, Managers, and members with Manage access can configure Custom Head Scripts.
+- **Permissions** — Only Owners, Managers, members with Manage access, and API keys with Manage access can configure Custom Head Scripts.
 
 ## Common Use Cases
 
@@ -188,6 +210,7 @@ Load custom fonts for all your surveys:
 If your scripts aren't loading, check:
 
 1. **Is it a self-hosted instance?** Custom scripts only work on self-hosted Formbricks.
-2. **Are you in preview mode?** Scripts don't load in preview—test with the actual survey link.
-3. **Check the browser console** for JavaScript errors that might prevent script execution.
-4. **Verify your HTML syntax** is correct (properly closed tags, valid attributes).
+2. **Do surveys have their own domain?** See [Which domain scripts run on](#which-domain-scripts-run-on). If `PUBLIC_URL` is set, your reverse proxy must pass the original `Host` header on.
+3. **Are you in preview mode?** Scripts don't load in preview—test with the actual survey link.
+4. **Check the browser console** for JavaScript errors that might prevent script execution.
+5. **Verify your HTML syntax** is correct (properly closed tags, valid attributes).

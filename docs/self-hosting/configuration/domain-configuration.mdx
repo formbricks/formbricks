@@ -42,6 +42,7 @@ Publicly available images uploaded before the domain split (logos, images in Pic
 ### Why Use Domain Split?
 
 - **Enhanced Security**: Separate public-facing surveys from your admin interface
+- **Custom head scripts**: Surveys run [custom head scripts](/surveys/link-surveys/custom-head-scripts#which-domain-scripts-run-on) only on a domain separate from the app
 - **Better Organization**: Use dedicated domains for different purposes (e.g., `admin.company.com` for management, `surveys.company.com` for public surveys)
 
 ### Configuration
@@ -162,6 +163,7 @@ If `PUBLIC_URL` is not set:
 - All content (admin and public) is served from `WEBAPP_URL`
 - The system behaves as a single domain setup
 - No domain separation occurs
+- [Custom head scripts](/surveys/link-surveys/custom-head-scripts#which-domain-scripts-run-on) on surveys don't run
 
 ### Reverting to a Single Domain
 While it's possible to revert to a Single Domain setup, please take into account the following:

@@ -390,6 +390,7 @@
     "created_at": "建立時間",
     "created_by": "建立者",
     "creatives": "素材",
+    "custom_head_scripts_disabled": "由於問卷與應用程式共用同一個網域，自訂指令碼無法在這個執行個體上執行。若要執行自訂指令碼，管理員可以將 PUBLIC_URL 設為獨立的問卷網域。",
     "custom_overlay": "自訂",
     "customer_success": "顧客體驗",
     "dark_overlay": "深色覆蓋",

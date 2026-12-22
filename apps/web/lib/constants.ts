@@ -40,6 +40,14 @@ export const WORKFLOW_ALLOW_INTERNAL_URLS = isSelfHostedSwitchOn(
     isCloud: IS_FORMBRICKS_CLOUD,
   }
 );
+// Custom head scripts run on a survey the app's own domain serves only when the operator opts in (ENG-8338). See
+// `modules/survey/lib/custom-head-scripts-policy.ts`.
+export const ALLOW_CUSTOM_HEAD_SCRIPTS_ON_APP_DOMAIN = isSelfHostedSwitchOn(
+  env.DANGEROUSLY_ALLOW_CUSTOM_HEAD_SCRIPTS_ON_APP_DOMAIN,
+  {
+    isCloud: IS_FORMBRICKS_CLOUD,
+  }
+);
 export const WEBHOOK_DELIVERY_TIMEOUT_MS = env.WEBHOOK_DELIVERY_TIMEOUT_MS ?? 5_000;
 export const DEBUG_SHOW_RESET_LINK = !IS_PRODUCTION && env.DEBUG_SHOW_RESET_LINK === "1";
 export const PASSWORD_RESET_DISABLED = env.PASSWORD_RESET_DISABLED === "1";

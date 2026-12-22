@@ -24,6 +24,8 @@ import { patchWorkspaceSettings } from "../../lib/api-client";
 interface CustomScriptsFormProps {
   workspace: TWorkspace;
   isReadOnly: boolean;
+  /** Off on an instance whose surveys share the app's domain (`areCustomHeadScriptsEnabled`). */
+  areHeadScriptsEnabled: boolean;
 }
 
 const ZCustomScriptsInput = z.object({
@@ -32,7 +34,11 @@ const ZCustomScriptsInput = z.object({
 
 type TCustomScriptsFormValues = z.infer<typeof ZCustomScriptsInput>;
 
-export const CustomScriptsForm: React.FC<CustomScriptsFormProps> = ({ workspace, isReadOnly }) => {
+export const CustomScriptsForm: React.FC<CustomScriptsFormProps> = ({
+  workspace,
+  isReadOnly,
+  areHeadScriptsEnabled,
+}) => {
   const { t } = useTranslation();
   const form = useForm<TCustomScriptsFormValues>({
     defaultValues: {
@@ -61,6 +67,11 @@ export const CustomScriptsForm: React.FC<CustomScriptsFormProps> = ({ workspace,
     <>
       <FormProvider {...form}>
         <form className="flex w-full flex-col gap-y-4" onSubmit={form.handleSubmit(updateCustomScripts)}>
+          {!areHeadScriptsEnabled && (
+            <Alert variant="info" alertRole="status">
+              <AlertDescription>{t("common.custom_head_scripts_disabled")}</AlertDescription>
+            </Alert>
+          )}
           <Alert variant="warning" className="flex items-start gap-2" alertRole="status">
             <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" />
             <AlertDescription>{t("workspace.general.custom_scripts_warning")}</AlertDescription>

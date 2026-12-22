@@ -1,0 +1,98 @@
+import { beforeEach, describe, expect, test, vi } from "vitest";
+import { areCustomHeadScriptsEnabled, canRunCustomHeadScripts } from "./custom-head-scripts-policy";
+
+const config = vi.hoisted(() => ({
+  isCloud: false,
+  optIn: false,
+  appOrigins: ["https://app.example.com"],
+  publicUrl: undefined as string | undefined,
+}));
+
+vi.mock("@/lib/constants", () => ({
+  get IS_FORMBRICKS_CLOUD() {
+    return config.isCloud;
+  },
+  get ALLOW_CUSTOM_HEAD_SCRIPTS_ON_APP_DOMAIN() {
+    return config.optIn;
+  },
+  get AUTH_TRUSTED_ORIGINS() {
+    return config.appOrigins;
+  },
+}));
+
+vi.mock("@/lib/env", () => ({
+  env: {
+    get PUBLIC_URL() {
+      return config.publicUrl;
+    },
+  },
+}));
+
+const APP_HOST = "app.example.com";
+const SURVEY_HOST = "surveys.example.com";
+
+beforeEach(() => {
+  config.isCloud = false;
+  config.optIn = false;
+  config.appOrigins = [`https://${APP_HOST}`];
+  config.publicUrl = undefined;
+});
+
+describe("custom head scripts policy", () => {
+  test("a single-domain instance runs no head scripts", () => {
+    expect(areCustomHeadScriptsEnabled()).toBe(false);
+    expect(canRunCustomHeadScripts(APP_HOST)).toBe(false);
+  });
+
+  test("a single-domain instance runs them once the operator opts in", () => {
+    config.optIn = true;
+
+    expect(areCustomHeadScriptsEnabled()).toBe(true);
+    expect(canRunCustomHeadScripts(APP_HOST)).toBe(true);
+  });
+
+  test("with a separate survey domain they run there and nowhere else", () => {
+    config.publicUrl = `https://${SURVEY_HOST}`;
+
+    expect(areCustomHeadScriptsEnabled()).toBe(true);
+    expect(canRunCustomHeadScripts(SURVEY_HOST)).toBe(true);
+    expect(canRunCustomHeadScripts(APP_HOST)).toBe(false);
+    expect(canRunCustomHeadScripts("10.0.0.5:3000")).toBe(false);
+    expect(canRunCustomHeadScripts(null)).toBe(false);
+  });
+
+  test.each([
+    ["the same URL", `https://${APP_HOST}`],
+    ["another port, which shares the session cookie", `https://${APP_HOST}:8443`],
+  ])("PUBLIC_URL on the app's hostname is not a separate domain: %s", (_, publicUrl) => {
+    config.publicUrl = publicUrl;
+
+    expect(areCustomHeadScriptsEnabled()).toBe(false);
+    expect(canRunCustomHeadScripts(new URL(publicUrl).host)).toBe(false);
+  });
+
+  test("PUBLIC_URL on any hostname the app signs users in on is not a separate domain", () => {
+    config.appOrigins = ["https://internal.example.com", `https://${APP_HOST}:8443`];
+    config.publicUrl = `https://${APP_HOST}`;
+
+    expect(areCustomHeadScriptsEnabled()).toBe(false);
+    expect(canRunCustomHeadScripts(APP_HOST)).toBe(false);
+  });
+
+  test("they stay off when no app URL is configured to compare with", () => {
+    config.appOrigins = [];
+    config.publicUrl = `https://${SURVEY_HOST}`;
+
+    expect(areCustomHeadScriptsEnabled()).toBe(false);
+    expect(canRunCustomHeadScripts(SURVEY_HOST)).toBe(false);
+  });
+
+  test("Formbricks Cloud never runs them, opt-in or not", () => {
+    config.isCloud = true;
+    config.optIn = true;
+    config.publicUrl = `https://${SURVEY_HOST}`;
+
+    expect(areCustomHeadScriptsEnabled()).toBe(false);
+    expect(canRunCustomHeadScripts(SURVEY_HOST)).toBe(false);
+  });
+});

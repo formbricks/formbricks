@@ -58,7 +58,7 @@ Run before each step above:
 2. Old SDK with the new renderer: a survey opens and answers save, on web, iOS and Android. Mobile shows no Custom CSS.
 3. New SDK with an old self-hosted server: surveys stay light, with no errors.
 4. A survey with saved CSS and **Use custom styling for this survey** off: respondents get the workspace CSS only; turning it back on brings the survey's CSS back.
-5. Self-hosted: existing Custom Head Scripts still run.
+5. Self-hosted: existing Custom Head Scripts still run, on an instance with a separate survey domain (`PUBLIC_URL`) or the opt-in.
 6. A CMS-style stylesheet (synthetic, never a customer's file) shows one removed-import warning, and its ported hooks style the preview and the live survey in light and dark.
 
 ## SDK Handoff

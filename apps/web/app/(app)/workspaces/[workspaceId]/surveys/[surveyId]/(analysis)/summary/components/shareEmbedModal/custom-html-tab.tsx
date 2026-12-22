@@ -25,6 +25,8 @@ import { TabToggle } from "@/modules/ui/components/tab-toggle";
 interface CustomHtmlTabProps {
   workspaceCustomScripts: string | null | undefined;
   isReadOnly: boolean;
+  /** Off on an instance whose surveys share the app's domain (`areCustomHeadScriptsEnabled`). */
+  areHeadScriptsEnabled: boolean;
 }
 
 interface CustomHtmlFormData {
@@ -32,7 +34,11 @@ interface CustomHtmlFormData {
   customHeadScriptsMode: TSurvey["customHeadScriptsMode"];
 }
 
-export const CustomHtmlTab = ({ workspaceCustomScripts, isReadOnly }: Readonly<CustomHtmlTabProps>) => {
+export const CustomHtmlTab = ({
+  workspaceCustomScripts,
+  isReadOnly,
+  areHeadScriptsEnabled,
+}: Readonly<CustomHtmlTabProps>) => {
   const { t } = useTranslation();
   const router = useRouter();
   const { survey, replaceSurvey } = useSurvey();
@@ -84,6 +90,11 @@ export const CustomHtmlTab = ({ workspaceCustomScripts, isReadOnly }: Readonly<C
     <div className="px-1">
       <FormProvider {...form}>
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+          {!areHeadScriptsEnabled && (
+            <Alert variant="info" alertRole="status">
+              <AlertDescription>{t("common.custom_head_scripts_disabled")}</AlertDescription>
+            </Alert>
+          )}
           {/* Mode Toggle */}
           <div className="space-y-2">
             <FormLabel>{t("workspace.surveys.share.custom_html.script_mode")}</FormLabel>

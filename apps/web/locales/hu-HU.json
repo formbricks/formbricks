@@ -390,6 +390,7 @@
     "created_at": "Létrehozva",
     "created_by": "Létrehozta",
     "creatives": "Kreatívok",
+    "custom_head_scripts_disabled": "Az egyéni szkriptek nem futnak ezen a példányon, mivel a kérdőívek és az alkalmazás közös tartományt használnak. Futtatásuk lehetővé tétele érdekében az Ön rendszergazdája a PUBLIC_URL értékét egy, a kérdőívek számára fenntartott külön tartományra állíthatja.",
     "custom_overlay": "Egyéni",
     "customer_success": "Ügyfélélmény",
     "dark_overlay": "Sötét rávetítés",
