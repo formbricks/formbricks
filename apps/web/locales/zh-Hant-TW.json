@@ -7715,6 +7715,7 @@
       "undo": "復原",
       "validation_failed": "工作流程驗證失敗。",
       "validation_problem_create_invite_fixed_email_link_parameter": "此邀請的連結會放在寄往酬載中電子郵件地址的郵件內，因此連結參數只能使用酬載變數和固定文字。",
+      "validation_problem_create_invite_survey_missing": "選擇透過此邀請開啟的問卷。",
       "validation_problem_email_body_not_fixed": "寄送至酬載中地址的電子郵件，內文格式固定：只能插入「建立問卷邀請」連結，不能插入其他內容。請移除內文中的其他變數。",
       "validation_problem_email_link_target_invalid": "電子郵件內文中的某個連結指向變數。連結只能指向網址，或指向在這封電子郵件之前執行的「建立問卷邀請」步驟所產生的連結，且前後不能加上任何內容。",
       "validation_problem_fix_label": "修正：{problem}",

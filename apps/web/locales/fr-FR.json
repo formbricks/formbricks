@@ -7715,6 +7715,7 @@
       "undo": "Annuler",
       "validation_failed": "La validation du workflow a échoué.",
       "validation_problem_create_invite_fixed_email_link_parameter": "Le lien de cette invitation est inséré dans un e-mail envoyé à une adresse issue des données de l’événement. Ses paramètres de lien ne peuvent donc contenir que des Variables issues de ces données et du texte fixe.",
+      "validation_problem_create_invite_survey_missing": "Choisis le questionnaire qui s’ouvrira avec cette invitation.",
       "validation_problem_email_body_not_fixed": "Un e-mail envoyé à une adresse provenant des données de la requête a un corps fixe : seul un lien issu d’une étape « Créer une invitation à une enquête » peut y être inséré. Supprime les autres variables du corps de l’e-mail.",
       "validation_problem_email_link_target_invalid": "Un lien dans le corps de l’e-mail pointe vers une variable. Un lien peut pointer vers une adresse web ou vers le lien d’une étape « Créer une invitation à une enquête » exécutée avant cet e-mail, sans rien avant ni après ce lien.",
       "validation_problem_fix_label": "Corriger : {problem}",

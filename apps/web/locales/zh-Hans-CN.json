@@ -7715,6 +7715,7 @@
       "undo": "撤销",
       "validation_failed": "工作流验证失败。",
       "validation_problem_create_invite_fixed_email_link_parameter": "此邀请的链接会放入发送到载荷中地址的电子邮件中，因此其链接参数只能使用载荷变量和固定文本。",
+      "validation_problem_create_invite_survey_missing": "选择通过此邀请打开的问卷。",
       "validation_problem_email_body_not_fixed": "发送到载荷中地址的邮件使用固定正文：只能插入“创建问卷邀请”链接，不能插入其他内容。请移除正文中的其他变量。",
       "validation_problem_email_link_target_invalid": "邮件正文中的某个链接指向了一个变量。链接可以指向网址，也可以指向在此邮件之前运行的“创建问卷邀请”步骤生成的链接，且前后不能附加任何内容。",
       "validation_problem_fix_label": "修复：{problem}",

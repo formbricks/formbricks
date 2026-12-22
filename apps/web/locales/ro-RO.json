@@ -7715,6 +7715,7 @@
       "undo": "Anulează",
       "validation_failed": "Validarea fluxului de lucru a eșuat.",
       "validation_problem_create_invite_fixed_email_link_parameter": "Linkul acestei invitații este inclus într-un e-mail trimis la o adresă din datele transmise, așa că parametrii linkului acceptă doar variabile din datele transmise și text fix.",
+      "validation_problem_create_invite_survey_missing": "Alege chestionarul pe care îl deschide această invitație.",
       "validation_problem_email_body_not_fixed": "Un e-mail trimis la o adresă din payload are un corp fix: poate include un link de la un pas „Creează o invitație la sondaj” și nimic altceva. Elimină celelalte variabile din corpul e-mailului.",
       "validation_problem_email_link_target_invalid": "Un link din corpul e-mailului duce la o variabilă. Un link poate duce la o adresă web sau la linkul unui pas „Creează o invitație la sondaj” care se execută înaintea acestui e-mail, fără nimic înainte sau după link.",
       "validation_problem_fix_label": "Remediază: {problem}",

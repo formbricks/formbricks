@@ -7715,6 +7715,7 @@
       "undo": "Deshacer",
       "validation_failed": "Falló la validación del flujo de trabajo.",
       "validation_problem_create_invite_fixed_email_link_parameter": "El enlace de esta invitación se incluye en un correo electrónico dirigido a una dirección de la carga útil, por lo que sus parámetros de enlace solo admiten Variables de la carga útil y texto fijo.",
+      "validation_problem_create_invite_survey_missing": "Elige la encuesta que se abrirá con esta invitación.",
       "validation_problem_email_body_not_fixed": "Un correo electrónico dirigido a una dirección de los datos de entrada tiene un cuerpo fijo: solo se puede insertar un enlace de un paso «Crear invitación a una encuesta». Elimina las demás variables del cuerpo.",
       "validation_problem_email_link_target_invalid": "Un enlace del cuerpo del correo electrónico apunta a una variable. Un enlace puede apuntar a una dirección web o al enlace de un paso «Crear invitación a una encuesta» que se ejecute antes de este correo, sin nada delante ni detrás.",
       "validation_problem_fix_label": "Solución: {problem}",
