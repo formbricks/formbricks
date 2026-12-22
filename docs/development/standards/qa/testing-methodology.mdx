@@ -133,9 +133,9 @@ test: {
 ```
 
 Test files share a worker, so packages load once and not once per file. `apps/web/vitestRunner.ts` clears
-modules, mocks, stubs, fake timers and environment variables before each file. It cannot clear state held
-elsewhere, such as a property set on `globalThis` or inside a package from `node_modules`: a test that
-changes either puts it back in `afterEach`.
+modules, mocks, stubs, fake timers, environment variables and globals before each file. It cannot clear
+state held elsewhere, such as inside a package from `node_modules`, in `localStorage` or in a listener on
+`window`: a test that changes one of those puts it back in `afterEach`.
 
 If a test fails only next to other files, run the same files with `--isolate`. When that passes, a file is
 leaving state behind.

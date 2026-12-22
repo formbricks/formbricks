@@ -1,6 +1,39 @@
 import { type EvaluatedModules, TestRunner, vi } from "vitest";
 
-const initialEnv = { ...process.env };
+const env = process.env;
+const initialEnv = { ...env };
+
+/** What `globalThis` held before the worker's first test file, its DOM included. */
+let initialGlobals: Record<string, PropertyDescriptor> | undefined;
+
+const isSameProperty = (a: PropertyDescriptor | undefined, b: PropertyDescriptor): boolean =>
+  a !== undefined && Object.is(a.value, b.value) && a.get === b.get && a.set === b.set;
+
+/** Names in `__double_underscores` belong to Vitest and to packages that stay loaded. */
+const resetGlobals = (): void => {
+  const current = Object.getOwnPropertyDescriptors(globalThis) as Record<string, PropertyDescriptor>;
+  if (!initialGlobals) {
+    initialGlobals = current;
+    return;
+  }
+  for (const name of Object.keys(current)) {
+    if (!name.startsWith("__") && !(name in initialGlobals)) Reflect.deleteProperty(globalThis, name);
+  }
+  for (const [name, initial] of Object.entries(initialGlobals)) {
+    if (name.startsWith("__") || isSameProperty(current[name], initial)) continue;
+    Reflect.defineProperty(globalThis, name, initial);
+  }
+};
+
+const resetEnv = (): void => {
+  // The object too, not only its values: a test may assign `process.env`, and `vi.stubEnv` writes through to
+  // the original one.
+  process.env = env;
+  for (const name of Object.keys(env)) {
+    if (!(name in initialEnv)) delete env[name];
+  }
+  Object.assign(env, initialEnv);
+};
 
 /**
  * Gives every test file a clean start while the files share a worker (`isolate: false`).
@@ -11,26 +44,23 @@ const initialEnv = { ...process.env };
  */
 export default class SharedWorkerRunner extends TestRunner {
   override onCollectStart(file: Parameters<TestRunner["onCollectStart"]>[0]): void {
-    this.resetWorker();
+    this.resetModules();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    resetEnv();
+    resetGlobals();
     super.onCollectStart(file);
   }
 
-  private resetWorker(): void {
+  /** Not `vi.resetModules()`, which keeps the mocks. */
+  private resetModules(): void {
     // Vitest declares `workerState` private, so the type does not show it to a subclass.
     const { workerState } = this as unknown as { workerState?: { evaluatedModules?: EvaluatedModules } };
     // Without this the files leak into each other silently, so a Vitest upgrade that moves it has to fail.
     if (!workerState?.evaluatedModules) {
       throw new Error("vitestRunner.ts: Vitest no longer exposes its evaluated modules");
     }
-    // Not `vi.resetModules()`: it keeps the mocks.
     workerState.evaluatedModules.clear();
-
-    vi.useRealTimers();
-    vi.unstubAllGlobals();
-    vi.unstubAllEnvs();
-    for (const name of Object.keys(process.env)) {
-      if (!(name in initialEnv)) delete process.env[name];
-    }
-    Object.assign(process.env, initialEnv);
   }
 }
