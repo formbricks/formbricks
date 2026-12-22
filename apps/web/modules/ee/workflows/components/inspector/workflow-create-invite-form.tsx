@@ -69,8 +69,12 @@ export const WorkflowCreateInviteForm = ({
   const inviteSurvey = useCreateInviteSurvey(config.surveyId);
   const inviteLinks = useCreateInviteLinks(config.surveyId);
 
+  const [showMissingSurvey, setShowMissingSurvey] = useState(false);
   useWorkflowNodeFieldFocus({
     nodeId: node.id,
+    onRequest: (field) => {
+      if (field === "surveyId") setShowMissingSurvey(true);
+    },
     resolveElement: (field) => {
       if (field === "surveyId") return document.getElementById(`workflow-invite-survey-${node.id}`);
       if (field === "distributionId") return document.getElementById(`workflow-invite-link-${node.id}`);
@@ -99,13 +103,12 @@ export const WorkflowCreateInviteForm = ({
       : new Map<string, TWorkflowCreateInviteProblem>();
   const problemText = (configPath: string): string | null => {
     const problem = problems.get(configPath);
-    // An empty survey or Link is a setting not made yet, not a mistake: the label marks it required.
-    if (
-      !problem ||
-      (problem.code === "create_invite_survey_missing" && config.surveyId === "") ||
-      problem.code === "create_invite_distribution_missing"
-    ) {
-      return null;
+    // An empty Link is a setting not made yet, not a mistake: the label marks it required.
+    if (!problem || problem.code === "create_invite_distribution_missing") return null;
+    if (problem.code === "create_invite_survey_missing" && config.surveyId === "") {
+      return showMissingSurvey
+        ? t("workspace.workflows.validation_problem_create_invite_survey_missing")
+        : null;
     }
     const name = problem.name ?? "";
     // Literal keys, so the translation scan finds them: the same codes as the server's Enable problems.

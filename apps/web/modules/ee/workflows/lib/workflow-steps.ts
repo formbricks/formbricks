@@ -1,11 +1,14 @@
 import { createId } from "@paralleldrive/cuid2";
 import {
+  type TWorkflowCreateInviteActionNode,
   type TWorkflowDefinition,
   type TWorkflowNode,
   type TWorkflowSwitchNode,
   WORKFLOW_ACTIONS,
+  findWorkflowFixedEmailWithInviteLink,
   getBlankSendEmailContentFields,
   getSwitchBranches,
+  insertsOnlyWorkflowTriggerOwnVariables,
 } from "@formbricks/workflows";
 import {
   type TWorkflowCanvasDirection,
@@ -38,6 +41,25 @@ export const getFirstBlankStepField = (node: TStepNode) => {
     case "create_invite":
       return node.config.surveyId ? null : "surveyId";
   }
+};
+
+export const getCreateInviteProblemCode = (
+  configPath: string[],
+  node: TWorkflowCreateInviteActionNode,
+  definition: TWorkflowDefinition
+) => {
+  const [configField, index] = configPath;
+  if (configField === "surveyId") return "create_invite_survey_missing";
+
+  const parameter = configField === "linkParameters" ? node.config.linkParameters[Number(index)] : undefined;
+  if (
+    parameter &&
+    !insertsOnlyWorkflowTriggerOwnVariables(parameter.value) &&
+    findWorkflowFixedEmailWithInviteLink(definition.nodes, node.id)
+  ) {
+    return "create_invite_fixed_email_link_parameter";
+  }
+  return "step_needs_setup";
 };
 
 /**
