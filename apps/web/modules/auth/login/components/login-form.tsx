@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FormProvider, SubmitHandler, useForm } from "react-hook-form";
 import { toast } from "react-hot-toast";
@@ -10,6 +10,7 @@ import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { cn } from "@/lib/cn";
 import { FORMBRICKS_LOGGED_IN_WITH_LS, readLocalStorage, writeLocalStorage } from "@/lib/localStorage";
+import { openAsNewPage } from "@/lib/page-navigation";
 import { buildAttributionQuerySuffix } from "@/modules/auth/lib/attribution";
 import { authClient } from "@/modules/auth/lib/auth-client";
 import { getOAuthErrorVariant } from "@/modules/auth/lib/oauth-error";
@@ -82,7 +83,7 @@ export const LoginForm = ({
   resolvedCallbackPath,
   resolvedCallbackUrl,
 }: Readonly<LoginFormProps>) => {
-  const router = useRouter();
+  const [isOpeningApp, setIsOpeningApp] = useState(false);
   const searchParams = useSearchParams();
   const emailRef = useRef<HTMLInputElement>(null);
   // Any SSO callback failure lands here as `?error=<code>`; classify it so the user is told what
@@ -156,6 +157,12 @@ export const LoginForm = ({
     resolver: zodResolver(ZLoginForm),
   });
 
+  // As a new page: this one's policy blocks the images of survey content.
+  const openApp = () => {
+    setIsOpeningApp(true);
+    openAsNewPage(resolvedCallbackPath || "/");
+  };
+
   const onSubmit: SubmitHandler<TLoginForm> = async (data) => {
     writeLocalStorage(FORMBRICKS_LOGGED_IN_WITH_LS, "Email");
     try {
@@ -171,7 +178,7 @@ export const LoginForm = ({
           return;
         }
 
-        router.push(resolvedCallbackPath || "/");
+        openApp();
         return;
       }
 
@@ -207,7 +214,7 @@ export const LoginForm = ({
         return;
       }
 
-      router.push(resolvedCallbackPath || "/");
+      openApp();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : String(error));
     }
@@ -354,7 +361,7 @@ export const LoginForm = ({
                       }
                 }
                 className="h-11 w-full min-w-0 justify-center sm:h-9"
-                loading={form.formState.isSubmitting}>
+                loading={form.formState.isSubmitting || isOpeningApp}>
                 <span className="truncate">
                   {totpLogin ? t("common.submit") : t("auth.login.login_with_email")}
                 </span>

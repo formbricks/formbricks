@@ -36,7 +36,7 @@ const build = (
     })
   );
 
-const PROFILES: TCspRouteProfile[] = ["app", "workspace", "editor", "survey"];
+const PROFILES: TCspRouteProfile[] = ["signedOut", "signedIn", "editor", "survey"];
 
 describe("createCspNonce", () => {
   test("is 128 random bits, base64-encoded, and new every time", () => {
@@ -60,7 +60,7 @@ describe("buildContentSecurityPolicy", () => {
   });
 
   test("allows no whole scheme or wildcard on pages without survey content", () => {
-    for (const [name, sources] of build("app")) {
+    for (const [name, sources] of build("signedOut")) {
       expect(sources, name).not.toContain("https:");
       expect(sources, name).not.toContain("http:");
       expect(sources, name).not.toContain("*");
@@ -68,7 +68,7 @@ describe("buildContentSecurityPolicy", () => {
   });
 
   test("allows survey images from any HTTPS host where survey content is shown, and nothing else", () => {
-    const workspace = build("workspace");
+    const workspace = build("signedIn");
     expect(workspace.get("img-src")).toContain("https:");
     for (const [name, sources] of [...workspace].filter(([directive]) => directive !== "img-src")) {
       expect(sources, name).not.toContain("https:");
@@ -83,7 +83,7 @@ describe("buildContentSecurityPolicy", () => {
   });
 
   test("lets the Plain chat load the fonts it ships", () => {
-    expect(build("workspace").get("font-src")).toContain("https://chat.cdn-plain.com");
+    expect(build("signedIn").get("font-src")).toContain("https://chat.cdn-plain.com");
   });
 
   test("lets public surveys reach the hosts their authors choose, but never for scripts or styles", () => {
@@ -118,7 +118,7 @@ describe("buildContentSecurityPolicy", () => {
   });
 
   test("allows the configured app, storage and Sentry origins where the browser uses them", () => {
-    const policy = build("app", {
+    const policy = build("signedOut", {
       hosts: {
         appOrigins: ["https://surveys.example.com"],
         storageOrigins: ["https://files.example.com"],
@@ -140,7 +140,7 @@ describe("buildContentSecurityPolicy", () => {
   });
 
   test("lets development run React's eval and unnonced dev styles", () => {
-    const policy = build("app", { isDevelopment: true });
+    const policy = build("signedOut", { isDevelopment: true });
     expect(policy.get("script-src")).toContain("'unsafe-eval'");
     expect(policy.get("style-src")).toContain("'unsafe-inline'");
     expect(policy.get("style-src")).not.toContain("'nonce-abc123=='");
@@ -161,31 +161,36 @@ describe("buildReportOnlyPolicy", () => {
 
   test("leaves out the survey pages that run custom head scripts, and development", () => {
     expect(reportOnly("survey", true)).toBeUndefined();
-    expect(reportOnly("workspace", true)).toBeDefined();
-    expect(reportOnly("app", false, true)).toBeUndefined();
+    expect(reportOnly("signedIn", true)).toBeDefined();
+    expect(reportOnly("signedOut", false, true)).toBeUndefined();
   });
 });
 
 describe("getCspRoute", () => {
   test.each([
-    ["/", "app", "'self'"],
-    ["/auth/login", "app", "'self'"],
-    ["/auth/signup", "app", "'self'"],
-    ["/auth/forgot-password", "app", "'self'"],
-    ["/setup/intro", "app", "'self'"],
-    ["/sso-recovery/confirm", "app", "'none'"],
-    ["/workspaces/ws1/surveys", "workspace", "'self'"],
+    ["/", "signedOut", "'self'"],
+    ["/auth/login", "signedOut", "'self'"],
+    ["/auth/signup", "signedOut", "'self'"],
+    ["/auth/forgot-password", "signedOut", "'self'"],
+    ["/setup/intro", "signedOut", "'self'"],
+    ["/sso-recovery/confirm", "signedOut", "'none'"],
+    ["/workspaces/ws1/surveys", "signedIn", "'self'"],
     ["/workspaces/ws1/surveys/s1/edit", "editor", "'self'"],
-    ["/workspaces/ws1/surveys/s1/summary", "workspace", "'self'"],
-    ["/workspaces/ws1/surveys/s1/edit/x", "workspace", "'self'"],
+    ["/workspaces/ws1/surveys/s1/summary", "signedIn", "'self'"],
+    ["/workspaces/ws1/surveys/s1/edit/x", "signedIn", "'self'"],
+    ["/organizations/org1/settings/brand-kits", "signedIn", "'self'"],
+    ["/account/settings/profile", "signedIn", "'self'"],
+    ["/invite", "signedIn", "'self'"],
+    ["/setup/organization/create", "signedIn", "'self'"],
     ["/s/survey1", "survey", "*"],
     ["/c/token", "survey", "*"],
     ["/i/aB3dE5gH7jK9mN1pQ3sT5v", "survey", "*"],
-    ["/p/pretty-slug", "app", "'self'"],
+    ["/p/pretty-slug", "signedOut", "'self'"],
     // Prefixes only match whole segments.
-    ["/sso-recoveryx", "app", "'self'"],
-    ["/share/x", "app", "'self'"],
-    ["/workspacesx", "app", "'self'"],
+    ["/sso-recoveryx", "signedOut", "'self'"],
+    ["/share/x", "signedOut", "'self'"],
+    ["/workspacesx", "signedOut", "'self'"],
+    ["/setup/organizations", "signedOut", "'self'"],
   ])("%s gets the %s profile, framable by %s", (pathname, profile, frameAncestors) => {
     expect(getCspRoute(pathname)).toEqual({ profile, frameAncestors });
   });

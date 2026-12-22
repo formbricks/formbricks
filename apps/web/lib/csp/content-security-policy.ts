@@ -31,16 +31,18 @@ export type TFrameAncestors = "'self'" | "'none'" | "*";
 
 /**
  * What a route shows decides how far its policy reaches:
- * - `app`: pages with no survey content (auth, setup, invites, settings).
- * - `workspace`: workspace pages, which render survey content (editor preview, summaries, responses)
- *   whose images can sit on any host.
- * - `editor`: the survey editor, a workspace page whose preview also embeds the Cal.com host the author
- *   sets. A page keeps the policy it was loaded with, so links to the editor load it as a new page
- *   (`lib/survey/open-editor.ts`), except after duplicating a survey with a notice to show.
+ * - `signedOut`: the pages anyone can open (auth, first setup, errors), which show no customer content.
+ * - `signedIn`: the app itself, whose survey content, brand kits and contacts have images on any host.
+ * - `editor`: the survey editor, whose preview also embeds the Cal.com host the author sets.
  * - `survey`: the public survey pages, which also embed a Cal.com host the author chooses and, when
  *   self-hosted, run the survey's custom head scripts.
+ *
+ * A page keeps the policy it was loaded with, whatever the router shows on it later. So the ways into a
+ * profile that allows more load a new page (`lib/page-navigation.ts`): signing in, `/` sending the user to
+ * their workspace, and links to the editor. The editor is the exception while an export runs in the page,
+ * or after a duplicate that leaves a notice to read: it then keeps the `signedIn` policy.
  */
-export type TCspRouteProfile = "app" | "workspace" | "editor" | "survey";
+export type TCspRouteProfile = "signedOut" | "signedIn" | "editor" | "survey";
 
 export interface TCspRoute {
   profile: TCspRouteProfile;
@@ -51,7 +53,9 @@ export interface TCspRoute {
 // to /s.
 const SURVEY_PATH = /^\/[sci](?:\/|$)/;
 const EDITOR_PATH = /^\/workspaces\/[^/]+\/surveys\/[^/]+\/edit\/?$/;
-const WORKSPACE_PATH = /^\/workspaces(?:\/|$)/;
+// `/invite` and `/setup/organization` lead into the app without a page load.
+const SIGNED_IN_PATH =
+  /^\/(?:workspaces|organizations|account|attachment-exports|billing-confirmation|invite|setup\/organization)(?:\/|$)/;
 const SSO_RECOVERY_PATH = /^\/sso-recovery(?:\/|$)/;
 
 /**
@@ -63,10 +67,10 @@ export const getCspRoute = (pathname: string): TCspRoute => {
   if (SURVEY_PATH.test(pathname)) {
     return { profile: "survey", frameAncestors: "*" };
   }
-  if (SSO_RECOVERY_PATH.test(pathname)) return { profile: "app", frameAncestors: "'none'" };
+  if (SSO_RECOVERY_PATH.test(pathname)) return { profile: "signedOut", frameAncestors: "'none'" };
   if (EDITOR_PATH.test(pathname)) return { profile: "editor", frameAncestors: "'self'" };
-  if (WORKSPACE_PATH.test(pathname)) return { profile: "workspace", frameAncestors: "'self'" };
-  return { profile: "app", frameAncestors: "'self'" };
+  if (SIGNED_IN_PATH.test(pathname)) return { profile: "signedIn", frameAncestors: "'self'" };
+  return { profile: "signedOut", frameAncestors: "'self'" };
 };
 
 /** Hosts the browser talks to that depend on how the instance is configured. */
@@ -138,7 +142,7 @@ export const buildContentSecurityPolicy = ({
 }: TBuildCspInput): string => {
   const { appOrigins, storageOrigins, sentryOrigins, loopbackOrigins } = hosts;
   const isSurvey = route.profile === "survey";
-  const showsSurveyContent = route.profile !== "app";
+  const showsCustomerImages = route.profile !== "signedOut";
 
   const scriptSources = ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'"];
   if (isDevelopment) scriptSources.push("'unsafe-eval'");
@@ -157,8 +161,8 @@ export const buildContentSecurityPolicy = ({
     ...IMAGE_HOSTS,
     ...PLAIN_IMAGE_HOSTS,
   ];
-  // Survey images, logos and backgrounds are URLs the author or the API may point anywhere.
-  if (showsSurveyContent) imageSources.push("https:");
+  // Survey images, logos, backgrounds and brand kits are URLs the author or the API may point anywhere.
+  if (showsCustomerImages) imageSources.push("https:");
 
   const connectSources = [
     "'self'",
