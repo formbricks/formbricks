@@ -272,9 +272,14 @@ describe("extractYoutubeId — stored-value denial of service (ENG-2789)", () =>
     const stored = `https://youtube.com/${"youtube.com/".repeat(1_000)}`;
 
     const startsWith = vi.spyOn(String.prototype, "startsWith");
-    const result = convertToEmbedUrl(stored);
-    const looks = startsWith.mock.calls.length;
-    startsWith.mockRestore();
+    let result: string | undefined;
+    let looks: number;
+    try {
+      result = convertToEmbedUrl(stored);
+      looks = startsWith.mock.calls.length;
+    } finally {
+      startsWith.mockRestore();
+    }
 
     expect(result).toBeUndefined();
     // Each of the two markers (`v=`, `embed/`) is looked for once at each position after the first host.

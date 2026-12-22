@@ -25,6 +25,8 @@ describe("textStart", () => {
     expect(textStart(`${"<".repeat(50_000)}x`)).toBe("<<<<<<<<<<<<<<<<<<<<<<<<…");
     expect(textStart(`${" ".repeat(1_999)}x`)).toBe("x");
     expect(textStart(`${" ".repeat(2_000)}x`)).toBe("");
+    // Cut before the tags are stripped: this one closes past the cut, so it is still there.
+    expect(textStart(`<${"b".repeat(2_000)}>x`)).toBe(`<${"b".repeat(23)}…`);
   });
 });
 

@@ -25,6 +25,8 @@ describe("cleanImportCode", () => {
   test("reads only a hostile label's first 200 characters, so its length costs nothing", () => {
     expect(cleanImportCode(`${"_".repeat(100)}${". -".repeat(100_000)}`)).toBe("");
     expect(cleanImportCode(`${"_".repeat(150)}${"a".repeat(100_000)}`)).toBe("a".repeat(50));
+    // Cut before the separators are trimmed: the letter behind them is never reached.
+    expect(cleanImportCode(`${"_".repeat(200)}a`)).toBe("");
   });
 });
 

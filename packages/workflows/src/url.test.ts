@@ -12,9 +12,14 @@ describe("withoutTrailingSlashes", () => {
     const input = `${"/".repeat(1_000)}x`;
     // Every regex method of a string goes through `exec`.
     const exec = vi.spyOn(RegExp.prototype, "exec");
-    const result = withoutTrailingSlashes(input);
-    const regexRuns = exec.mock.calls.length;
-    exec.mockRestore();
+    let result: string;
+    let regexRuns: number;
+    try {
+      result = withoutTrailingSlashes(input);
+      regexRuns = exec.mock.calls.length;
+    } finally {
+      exec.mockRestore();
+    }
 
     expect(result).toBe(input);
     expect(regexRuns).toBe(0);

@@ -182,6 +182,8 @@ describe("event loop", () => {
   // counts at both sizes.
   test.each([20_000, 390_000])(
     "prepareQsfImport refuses %i Language key variants on their count, before reading any key",
+    // Building the largest map takes over a second, and past the 5 s default on a loaded machine.
+    { timeout: 60_000 },
     (variants) => {
       const { qsf, reads, countedLanguage, firstKey } = buildLanguageVariantsQsf(variants);
       let refused: unknown;

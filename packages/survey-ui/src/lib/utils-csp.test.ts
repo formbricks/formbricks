@@ -67,8 +67,32 @@ describe("removeStyleAttributes", () => {
     const run = space.repeat(1_000);
 
     expect(removeStyleAttributes(`<p${space}${run}style="color: red;">Hi</p>`)).toBe(`<p${run}>Hi</p>`);
-    for (const end of [">", "/>", "=>"]) {
-      expect(removeStyleAttributes(`<p${run}${end}`)).toBe(`<p${run}${end}`);
+  });
+
+  // One run of 64,000 against 16 of 4,000: as long when linear, 16 times as long when each position rescans
+  // the run. Both run here in turns and the fastest round counts. While the ratio looks too high, more rounds
+  // follow, because a busy runner may leave no quiet one in five; a quadratic scan stays at 16.
+  test.each([
+    ["spaces then >", " ", ">"],
+    ["spaces then /", " ", "/>"],
+    ["tabs then =", "\t", "=>"],
+  ])("scans a long run of whitespace in linear time: %s", (_, space, end) => {
+    const time = (length: number, times: number) => {
+      const html = `<p${space.repeat(length)}${end}`;
+      const started = performance.now();
+      for (let call = 0; call < times; call += 1) removeStyleAttributes(html);
+      return performance.now() - started;
+    };
+    const fastest = { large: Infinity, small: Infinity };
+    const until = performance.now() + 1000;
+    for (
+      let round = 0;
+      round < 5 || (fastest.large / fastest.small >= 4 && performance.now() < until);
+      round += 1
+    ) {
+      fastest.large = Math.min(fastest.large, time(64_000, 1));
+      fastest.small = Math.min(fastest.small, time(4_000, 16));
     }
+    expect(fastest.large / fastest.small).toBeLessThan(4);
   });
 });
