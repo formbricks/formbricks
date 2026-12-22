@@ -1,6 +1,7 @@
 "use client";
 
-import { CircleAlertIcon, InfoIcon, PlusIcon, TrashIcon } from "lucide-react";
+import { InfoIcon, PlusIcon, TrashIcon } from "lucide-react";
+import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { TAllowedFileExtension } from "@formbricks/types/storage";
 import {
@@ -16,6 +17,7 @@ import {
 } from "@formbricks/types/surveys/validation-rules";
 import { cn } from "@/lib/cn";
 import { Button } from "@/modules/ui/components/button";
+import { FieldError, getFieldErrorAria } from "@/modules/ui/components/field-error";
 import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { RULE_TYPE_CONFIG } from "../lib/validation-rules-config";
 import {
@@ -75,6 +77,11 @@ export const ValidationRuleRow = ({
   const ruleType = rule.type;
   const config = RULE_TYPE_CONFIG[ruleType];
   const currentValue = getRuleValue(rule);
+  const errorId = useId();
+  const maxRankedMessage =
+    ruleType === "maxRanked" && element?.type === TSurveyElementTypeEnum.Ranking
+      ? getMaxRankedRuleMessage(rule, validationRules, element.choices.length, t)
+      : null;
 
   // Get available types for this rule (current type + unused types, no duplicates)
   // For address/contact info, filter by selected field
@@ -155,6 +162,7 @@ export const ValidationRuleRow = ({
             ruleType={ruleType}
             config={config}
             currentValue={currentValue}
+            errorAria={getFieldErrorAria(errorId, maxRankedMessage)}
             onChange={(value) => onRuleValueChange(rule.id, value)}
             onParamsChange={(params) => onRuleParamsChange(rule.id, params)}
             onFileExtensionChange={handleFileExtensionChange}
@@ -207,27 +215,18 @@ export const ValidationRuleRow = ({
     </div>
   );
 
-  // A relative date rule is an offset expression; the sentence under the row says what it accepts.
-  const relativeSummary = config.supportsRelative ? describeRelativeDateRule(ruleType, rule.params, t) : null;
-
-  // A Maximum ranked rule that contradicts the question's other rules or options; saving refuses it too.
-  const maxRankedMessage =
-    ruleType === "maxRanked" && element?.type === TSurveyElementTypeEnum.Ranking
-      ? getMaxRankedRuleMessage(rule, validationRules, element.choices.length, t)
-      : null;
-
-  if (maxRankedMessage) {
+  // Keep the input mounted when a warning appears or clears so typing doesn't lose focus.
+  if (ruleType === "maxRanked") {
     return (
-      <div className="flex w-full flex-col gap-1.5">
+      <div className="w-full">
         {row}
-        <p role="alert" className="flex items-start gap-1.5 px-0.5 text-xs text-red-600">
-          <CircleAlertIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-          <span>{maxRankedMessage}</span>
-        </p>
+        <FieldError id={errorId} message={maxRankedMessage} className="mt-1.5 empty:mt-0" />
       </div>
     );
   }
 
+  // A relative date rule is an offset expression; the sentence under the row says what it accepts.
+  const relativeSummary = config.supportsRelative ? describeRelativeDateRule(ruleType, rule.params, t) : null;
   if (!relativeSummary) return row;
 
   return (
