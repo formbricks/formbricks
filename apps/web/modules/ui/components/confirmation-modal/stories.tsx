@@ -62,6 +62,11 @@ const meta: Meta<StoryProps> = {
       },
       order: 4,
     },
+    dismissible: {
+      control: "boolean",
+      description: "Allow Cancel, Close, Escape and outside clicks to dismiss the dialog",
+      table: { category: "Behavior", defaultValue: { summary: "true" } },
+    },
     onConfirm: {
       action: "onConfirm",
       description: "Function called when confirmation button is clicked",
@@ -82,6 +87,11 @@ const meta: Meta<StoryProps> = {
     },
 
     // Component Props - Appearance Category
+    wrapTitle: {
+      control: "boolean",
+      description: "Wrap long questions across lines",
+      table: { category: "Appearance", defaultValue: { summary: "false" } },
+    },
     buttonVariant: {
       control: "select",
       options: ["default", "destructive"],
@@ -96,6 +106,11 @@ const meta: Meta<StoryProps> = {
     },
 
     // Component Props - Content Category
+    trigger: {
+      control: false,
+      description: "Button that opens the dialog and receives focus on dismissal",
+      table: { category: "Content" },
+    },
     title: {
       control: "text",
       description: "Title text displayed in the modal header",
@@ -175,10 +190,9 @@ const RenderConfirmationModal = (args: StoryProps) => {
 
   return (
     <div>
-      <Button variant="default" onClick={() => setIsOpen(true)}>
-        Open Modal
-      </Button>
       <ConfirmationModal
+        trigger={args.trigger ?? <Button>Open Modal</Button>}
+        dismissible={args.dismissible}
         open={isOpen}
         setOpen={(open) => {
           setIsOpen(open);

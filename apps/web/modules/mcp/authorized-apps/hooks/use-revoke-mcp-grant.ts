@@ -14,6 +14,8 @@ import { authorizedMcpClientKeys } from "../lib/query";
 export const useRevokeMcpGrant = () => {
   const queryClient = useQueryClient();
   return useMutation({
+    // A paused offline mutation would lock the confirmation dialog until the browser reconnects.
+    networkMode: "always",
     mutationFn: (clientId: string) => revokeMcpGrant(clientId),
     onSettled: () => queryClient.invalidateQueries({ queryKey: authorizedMcpClientKeys.list() }),
   });

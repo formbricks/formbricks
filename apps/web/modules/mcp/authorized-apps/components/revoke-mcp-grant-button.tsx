@@ -28,27 +28,25 @@ export const RevokeMcpGrantButton = ({ clientId, clientName }: Readonly<RevokeMc
   };
 
   return (
-    <>
-      <Button
-        type="button"
-        variant="secondary"
-        size="sm"
-        aria-label={t("auth.oauth.revoke_access_label", { clientName })}
-        onClick={() => setOpen(true)}>
-        {t("auth.oauth.revoke")}
-      </Button>
-      <ConfirmationModal
-        open={open}
-        setOpen={(nextOpen) => {
-          if (!revoke.isPending) setOpen(nextOpen);
-        }}
-        title={t("auth.oauth.revoke_confirmation")}
-        wrapTitle
-        body={<span className="wrap-anywhere">{clientName}</span>}
-        buttonText={t("auth.oauth.revoke")}
-        buttonLoading={revoke.isPending}
-        onConfirm={handleRevoke}
-      />
-    </>
+    <ConfirmationModal
+      trigger={
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          aria-label={t("auth.oauth.revoke_access_label", { clientName })}>
+          {t("auth.oauth.revoke")}
+        </Button>
+      }
+      open={open}
+      setOpen={setOpen}
+      title={t("auth.oauth.revoke_confirmation")}
+      wrapTitle
+      body={<span className="wrap-anywhere">{clientName}</span>}
+      buttonText={t("auth.oauth.revoke")}
+      buttonLoading={revoke.isPending}
+      dismissible={!revoke.isPending}
+      onConfirm={handleRevoke}
+    />
   );
 };
