@@ -56,10 +56,14 @@ When someone opens the link, Formbricks:
   A link is only spent once the response is **finished**. If a respondent drops off halfway, they
   can reopen the same link and do not need a new one. The survey starts empty at the first question,
   and the new answers go into the same response. To let respondents continue where they stopped, use
-  [invite links](/surveys/link-surveys/invite-links), or add `offlineSupport=true` to the link: the
-  same browser then restores their answers for up to 24 hours. See
-  [Offline support](/surveys/link-surveys/offline-support).
+  [invite links](/surveys/link-surveys/invite-links).
 </Note>
+
+<Warning>
+  Don't add `offlineSupport=true` to single-use links that several people may open in the same browser.
+  [Offline support](/surveys/link-surveys/offline-support#limitations) saves progress per survey, not per
+  link, so the next person can see and continue the answers of the one before.
+</Warning>
 
 The `suId` is stored on the response, and the database enforces one response per `suId` per survey.
 So even if two people open the same link at the same time, only the first submission is accepted.
