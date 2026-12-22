@@ -20,7 +20,7 @@ import { HARNESS_REDIS_DB, assertTestDatabaseName } from "./test-database";
  */
 // These overrides are interpolated into shell commands below, so validate them — a hostile value
 // (e.g. TEST_DB_CONTAINER="x; rm -rf /") must not be able to inject commands. Container/db names are
-// alphanumerics + _ . - ; the Redis DB index is digits. Anything else aborts the harness loudly.
+// alphanumerics + _ . - ; the Redis database is fixed, never an override. Anything else aborts the harness loudly.
 const safeEnv = (value: string, pattern: RegExp, name: string): string => {
   if (!pattern.test(value)) {
     throw new Error(`Unsafe ${name} for the integration harness: ${JSON.stringify(value)}`);
@@ -44,7 +44,6 @@ const REDIS_CONTAINER = safeEnv(
   NAME_PATTERN,
   "TEST_REDIS_CONTAINER"
 );
-const REDIS_TEST_DB = safeEnv(process.env.TEST_REDIS_DB ?? HARNESS_REDIS_DB, /^\d+$/, "TEST_REDIS_DB");
 
 const sh = (cmd: string): string => execSync(cmd, { stdio: "pipe" }).toString();
 
@@ -87,10 +86,10 @@ export default function setup(): void {
 
   // Isolate Better Auth's Redis secondary storage (db 15) from the dev cache (db 0).
   try {
-    sh(`docker exec ${REDIS_CONTAINER} redis-cli -n ${REDIS_TEST_DB} flushdb`);
+    sh(`docker exec ${REDIS_CONTAINER} redis-cli -n ${HARNESS_REDIS_DB} flushdb`);
   } catch (error) {
     // redis-cli may be unavailable under that container name; the DB-backed assertions don't need it,
     // so this is non-fatal — but surface it so a genuinely failing flush isn't silently swallowed.
-    console.warn(`[integration] skipped Redis flush (db ${REDIS_TEST_DB}): ${String(error)}`);
+    console.warn(`[integration] skipped Redis flush (db ${HARNESS_REDIS_DB}): ${String(error)}`);
   }
 }

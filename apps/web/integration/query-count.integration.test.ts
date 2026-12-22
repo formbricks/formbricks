@@ -152,9 +152,9 @@ describe("statement normalisation", () => {
 describe("cold reset", () => {
   test("refuses to flush a Redis database other than the harness's", async () => {
     const original = process.env.REDIS_URL;
-    process.env.REDIS_URL = "redis://localhost:6379/0";
+    process.env.REDIS_URL = "redis://localhost:6379/0#/15";
     try {
-      await expect(resetToCold()).rejects.toThrow(/REDIS_URL must end in \/15/);
+      await expect(resetToCold()).rejects.toThrow(/REDIS_URL is not database 15 on this machine/);
     } finally {
       process.env.REDIS_URL = original;
     }
