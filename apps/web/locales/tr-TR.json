@@ -7733,6 +7733,7 @@
       "undo": "Geri al",
       "validation_failed": "İş akışı doğrulaması başarısız oldu.",
       "validation_problem_create_invite_fixed_email_link_parameter": "Bu davetin bağlantısı, veri yükündeki bir adrese gönderilen e-postaya eklenir. Bu nedenle bağlantı parametreleri yalnızca veri yükü Değişkenleri ve sabit metin içerebilir.",
+      "validation_problem_create_invite_survey_missing": "Bu davetin açacağı anketi seç.",
       "validation_problem_email_body_not_fixed": "Yük verisindeki bir adrese gönderilen e-postanın gövdesi sabittir: yalnızca Anket daveti oluştur bağlantısı eklenebilir. Gövdedeki diğer Değişkenleri kaldır.",
       "validation_problem_email_link_target_invalid": "E-posta gövdesindeki bir bağlantı, bir Değişkene yönlendiriyor. Bağlantılar bir web adresine veya bu e-postadan önce çalışan bir Anket daveti oluştur adımının bağlantısına yönlendirebilir. Bağlantının önünde veya arkasında başka hiçbir şey bulunmamalıdır.",
       "validation_problem_fix_label": "Düzelt: {problem}",

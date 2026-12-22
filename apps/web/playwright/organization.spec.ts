@@ -8,7 +8,7 @@ import { seedPublishedSurvey } from "./utils/seed";
 /**
  * Inviting from the members page: one member, one Dashboard viewer into a team, and Dashboard viewers in
  * bulk from a CSV. The CSV's size bound is proven by unit tests (`member-csv-import.test.ts` for the
- * planner, `app/api/internal/invites/route.test.ts` for the batch endpoint), so a few rows do here.
+ * planner, `app/api/internal/invites/route.batches.test.ts` for the batch endpoint), so a few rows do here.
  */
 test.describe("Invite organization members", () => {
   test("an owner invites a member, a Dashboard viewer and a CSV of Dashboard viewers", async ({

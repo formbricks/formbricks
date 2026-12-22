@@ -7733,6 +7733,7 @@
       "undo": "Desfazer",
       "validation_failed": "Falha na validação do workflow.",
       "validation_problem_create_invite_fixed_email_link_parameter": "O link deste convite é incluído em um e-mail enviado para um endereço do payload, então os parâmetros do link aceitam apenas Variáveis do payload e texto fixo.",
+      "validation_problem_create_invite_survey_missing": "Escolha a pesquisa que este convite abre.",
       "validation_problem_email_body_not_fixed": "Um e-mail enviado para um endereço do payload tem um corpo fixo: só é possível inserir um link da etapa Criar convite para pesquisa, e nada mais. Remova as outras Variáveis do corpo.",
       "validation_problem_email_link_target_invalid": "Um link no corpo do e-mail aponta para uma Variável. Um link pode apontar para um endereço da web ou para o link de uma etapa Criar convite para pesquisa executada antes deste e-mail, sem nada antes ou depois dele.",
       "validation_problem_fix_label": "Corrigir: {problem}",

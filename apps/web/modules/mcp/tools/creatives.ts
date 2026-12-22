@@ -44,7 +44,7 @@ import { runMcpMutation } from "./run-mcp-mutation";
  *
  * Every tool is a thin adapter: it maps its input onto the operation and relays the answer, so what an
  * agent can do here is exactly what an API key can do over HTTP, and validation, status rules and
- * tenancy are tested once, at `app/api/v3/creatives/lib/operations.test.ts`.
+ * tenancy are tested once, at `app/api/v3/creatives/lib/operations*.test.ts`.
  *
  * **There is no `creatives:*` scope**. Reads gate on `surveys:read` and writes on
  * `surveys:write`, so any client already allowed to manage surveys can manage creatives and nothing new

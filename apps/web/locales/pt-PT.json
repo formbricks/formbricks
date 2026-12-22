@@ -7733,6 +7733,7 @@
       "undo": "Anular",
       "validation_failed": "A validação do workflow falhou.",
       "validation_problem_create_invite_fixed_email_link_parameter": "A ligação deste convite é incluída num e-mail enviado para um endereço do payload, pelo que os parâmetros da ligação só aceitam Variáveis do payload e texto fixo.",
+      "validation_problem_create_invite_survey_missing": "Escolhe o inquérito que este convite abre.",
       "validation_problem_email_body_not_fixed": "Um e-mail enviado para um endereço do payload tem um corpo fixo: só pode incluir uma ligação de um passo Criar convite para inquérito e nada mais. Remove as outras Variáveis do corpo.",
       "validation_problem_email_link_target_invalid": "Uma ligação no corpo do e-mail aponta para uma Variável. Uma ligação pode apontar para um endereço Web ou para a ligação de um passo Criar convite para inquérito que seja executado antes deste e-mail, sem nada antes nem depois da ligação.",
       "validation_problem_fix_label": "Corrigir: {problem}",
