@@ -28,4 +28,22 @@ describe("getEditorLayout", () => {
       preview: "link_preview",
     });
   });
+
+  test("a Website embed holds no invites and no share card, and previews the embedded survey", () => {
+    expect(getEditorLayout("website_embed")).toEqual({
+      whoMayAnswer: false,
+      shareCard: false,
+      prettyUrl: false,
+      preview: "website_embed",
+    });
+  });
+
+  test("an Email embed holds no invites and no share card, and previews the email", () => {
+    expect(getEditorLayout("email_embed")).toEqual({
+      whoMayAnswer: false,
+      shareCard: false,
+      prettyUrl: false,
+      preview: "email_embed",
+    });
+  });
 });

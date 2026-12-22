@@ -343,15 +343,25 @@ const buildSurveyEmailUrl = (surveyUrl: string, entries: Array<[string, string]>
   return url.toString();
 };
 
-export const getPreviewSurveyUrl = (surveyUrl: string): string =>
-  buildSurveyEmailUrl(surveyUrl, [["preview", "true"]]);
+/**
+ * Which links the email carries: `preview` opens the survey in preview mode, which stores no response (the
+ * app's preview frame); `live` collects real responses (the code to paste, the emailed preview).
+ */
+export type TSurveyEmailLinkMode = "preview" | "live";
 
-export const getPrefilledSurveyUrl = (surveyUrl: string, questionId: string, value: string): string =>
-  buildSurveyEmailUrl(surveyUrl, [
-    ["preview", "true"],
-    [questionId, value],
-    ["skipPrefilled", "true"],
-  ]);
+const getModeEntries = (mode: TSurveyEmailLinkMode): Array<[string, string]> =>
+  mode === "preview" ? [["preview", "true"]] : [];
+
+export const getPreviewSurveyUrl = (surveyUrl: string, mode: TSurveyEmailLinkMode): string =>
+  buildSurveyEmailUrl(surveyUrl, getModeEntries(mode));
+
+export const getPrefilledSurveyUrl = (
+  surveyUrl: string,
+  questionId: string,
+  value: string,
+  mode: TSurveyEmailLinkMode
+): string =>
+  buildSurveyEmailUrl(surveyUrl, [...getModeEntries(mode), [questionId, value], ["skipPrefilled", "true"]]);
 
 const getChoiceBlockStyle = (styleTokens: PreviewEmailStyleTokens): CSSProperties => ({
   ...getForcedBackgroundStyle(styleTokens.optionBackgroundColor),

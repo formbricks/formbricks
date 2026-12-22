@@ -13,7 +13,8 @@ import { setTableToggle, tableRow } from "./utils/table-toolbar";
  * the menu, the API and the list stay in step. The Link editor (ENG-8349) gets one walk through: what it
  * saves is unit-tested in `link-editor-form.test.ts` and `use-draft-autosave.test.ts`. QR codes and Social
  * posts (ENG-8351) get one walk each: which cards their editors show is unit-tested in `editor-layout.test.ts`
- * and the share URLs in `social-share.test.ts`.
+ * and the share URLs in `social-share.test.ts`. The embeds (ENG-8352) get one walk: their code is
+ * unit-tested in `website-embed.test.ts` and `emailTemplate.link.test.ts`.
  */
 
 const TABLE = "distributions-list-table";
@@ -353,6 +354,62 @@ test.describe("Distributions tab", () => {
         })
         .toBe("linkedin");
       await visitor.close();
+    });
+  });
+
+  test("embeds: each one's code carries its own link, which takes responses only while it is live", async ({
+    page,
+    users,
+  }) => {
+    const { user, workspaceId, surveyId } = await seed(users);
+    await user.login();
+
+    const addEmbed = async (type: "Website embed" | "Email embed") => {
+      await openTab(page, workspaceId, surveyId);
+      await page.getByRole("button", { name: "New distribution" }).click();
+      await page.getByRole("menuitem", { name: type }).click();
+      await expect(page).toHaveURL(/\/distributions\/[^/]+\/edit$/);
+      return /\/distributions\/([^/]+)\/edit$/.exec(page.url())?.[1] ?? "";
+    };
+
+    const websiteEmbedId = await addEmbed("Website embed");
+    const embedSrc = `/s/${websiteEmbedId}?embed=true`;
+
+    await test.step("a Website embed's code embeds its own link, and it offers no invites", async () => {
+      await expect(page.locator("code")).toContainText(embedSrc);
+      await expect(page.getByRole("radio", { name: /Only people with an invite/ })).toHaveCount(0);
+      await page.getByRole("button", { name: "Publish" }).click();
+      await expect(page.getByText("Distribution published")).toBeVisible();
+    });
+
+    const visitor = await page.context().newPage();
+
+    await test.step("a response through the embed is stored under it", async () => {
+      await visitor.goto(embedSrc);
+      await answer(visitor, QUESTION, "Through the website embed");
+      await expectEndingCard(visitor, SEEDED_ENDING_HEADLINE);
+      await expect
+        .poll(() =>
+          prisma.response.count({ where: { surveyId, distributionId: websiteEmbedId, finished: true } })
+        )
+        .toBe(1);
+    });
+
+    await test.step("a paused embed's link shows the paused screen", async () => {
+      await prisma.distribution.update({ where: { id: websiteEmbedId }, data: { status: "paused" } });
+      await visitor.goto(embedSrc);
+      await expect(visitor.getByText("This survey is temporarily paused.")).toBeVisible({
+        timeout: CARD_TIMEOUT,
+      });
+    });
+    await visitor.close();
+
+    await test.step("an Email embed's code links each answer to its own link, outside preview", async () => {
+      const emailEmbedId = await addEmbed("Email embed");
+      const code = page.locator("code");
+      await expect(code).toContainText(`/s/${emailEmbedId}`);
+      await expect(code).not.toContainText("preview=true");
+      await expect(page.getByRole("button", { name: "Send preview" })).toBeVisible();
     });
   });
 });

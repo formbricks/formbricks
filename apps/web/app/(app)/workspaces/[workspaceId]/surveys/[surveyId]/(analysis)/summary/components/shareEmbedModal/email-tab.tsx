@@ -1,7 +1,7 @@
 "use client";
 
 import { CopyIcon, SendIcon } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { copyToClipboard } from "@/lib/utils/clipboard";
@@ -26,13 +26,8 @@ export const EmailTab = ({ surveyId, email }: EmailTabProps) => {
   const isEmailEmbedFailed = emailEmbed.isError && !emailEmbed.isFetching;
   const { t } = useTranslation();
 
-  const emailHtml = useMemo(() => {
-    if (!emailHtmlPreview) return "";
-    return emailHtmlPreview
-      .replaceAll("?preview=true&amp;", "?")
-      .replaceAll("?preview=true&;", "?")
-      .replaceAll("?preview=true", "");
-  }, [emailHtmlPreview]);
+  // The code to paste: the same email, with links that collect responses rather than open the preview.
+  const emailHtml = emailEmbed.data?.code ?? "";
 
   const tabs = [
     {
