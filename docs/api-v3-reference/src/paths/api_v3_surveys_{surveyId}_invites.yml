@@ -178,6 +178,12 @@ post:
     survey's) answers **422**; an archived Link answers **409** `distribution_archived`.
 
 
+    **Breaking change after 6.3.** `distributionId` is required. In 6.3 the body had no such field and
+    every invite belonged to the survey; a call without it now answers **400**. To make invites as
+    before, send the ID of the survey's Survey link: the distribution with `isSurveyLink: true` in
+    `GET /api/v3/surveys/{surveyId}/distributions`.
+
+
     **The same external reference again.** A survey has at most one invite per `externalReference`,
     across all its Links. When a row's reference already has an invite on the same Link, that invite
     comes back unchanged and the row's other values are ignored; `created` says which rows this call

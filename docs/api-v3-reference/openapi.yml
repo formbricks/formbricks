@@ -4327,6 +4327,8 @@ paths:
 
         **Link.** Every invite of the call belongs to the Link distribution `distributionId` names. A draft, active or paused Link of the survey takes invites, whoever its own address lets answer. A distribution that isn't a Link of this survey (a QR code, Social post or embed, or another survey's) answers **422**; an archived Link answers **409** `distribution_archived`.
 
+        **Breaking change after 6.3.** `distributionId` is required. In 6.3 the body had no such field and every invite belonged to the survey; a call without it now answers **400**. To make invites as before, send the ID of the survey's Survey link: the distribution with `isSurveyLink: true` in `GET /api/v3/surveys/{surveyId}/distributions`.
+
         **The same external reference again.** A survey has at most one invite per `externalReference`, across all its Links. When a row's reference already has an invite on the same Link, that invite comes back unchanged and the row's other values are ignored; `created` says which rows this call made. When it has one on another Link, the row is refused with **422**. The call answers **201** when it made at least one invite and **200** when every row already existed, also when two calls with the same reference arrive together. A revoked invite keeps its reference. A row without a reference always makes a new invite. No `Idempotency-Key` header is read.
 
         **Survey.** Only link surveys take invites: an app survey answers **422**. A draft, in progress, paused or completed survey takes them; an archived one answers **409** `survey_archived`.
