@@ -1,5 +1,5 @@
+import { prisma } from "@/lib/__mocks__/database";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import { DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
 import {
@@ -19,19 +19,6 @@ import {
   mockFeedbackSourceWithMappingsFromDb,
 } from "./service-test-fixtures";
 
-vi.mock("@formbricks/database", () => ({
-  prisma: {
-    feedbackSource: {
-      findMany: vi.fn(),
-      findUnique: vi.fn(),
-      findUniqueOrThrow: vi.fn(),
-      create: vi.fn(),
-      update: vi.fn(),
-      delete: vi.fn(),
-    },
-  },
-}));
-
 vi.mock("@/lib/utils/validate", () => ({
   validateInputs: vi.fn(),
 }));
@@ -46,9 +33,7 @@ describe("getFeedbackSourcesWithMappings", () => {
   });
 
   test("returns feedbackSources for the given environment", async () => {
-    vi.mocked(prisma.feedbackSource.findMany).mockResolvedValue([
-      mockFeedbackSourceWithMappingsFromDb,
-    ] as never);
+    vi.mocked(prisma.feedbackSource.findMany).mockResolvedValue([mockFeedbackSourceWithMappingsFromDb]);
 
     const result = await getFeedbackSourcesWithMappings(ENV_ID);
 
@@ -63,7 +48,7 @@ describe("getFeedbackSourcesWithMappings", () => {
   });
 
   test("applies pagination when page is provided", async () => {
-    vi.mocked(prisma.feedbackSource.findMany).mockResolvedValue([] as never);
+    vi.mocked(prisma.feedbackSource.findMany).mockResolvedValue([]);
 
     await getFeedbackSourcesWithMappings(ENV_ID, 2);
 
@@ -76,7 +61,7 @@ describe("getFeedbackSourcesWithMappings", () => {
   });
 
   test("returns empty array when no feedbackSources exist", async () => {
-    vi.mocked(prisma.feedbackSource.findMany).mockResolvedValue([] as never);
+    vi.mocked(prisma.feedbackSource.findMany).mockResolvedValue([]);
 
     const result = await getFeedbackSourcesWithMappings(ENV_ID);
     expect(result).toEqual([]);
@@ -106,9 +91,7 @@ describe("getFeedbackSourceWithMappingsById", () => {
   });
 
   test("returns the feedbackSource when found", async () => {
-    vi.mocked(prisma.feedbackSource.findUnique).mockResolvedValue(
-      mockFeedbackSourceWithMappingsFromDb as never
-    );
+    vi.mocked(prisma.feedbackSource.findUnique).mockResolvedValue(mockFeedbackSourceWithMappingsFromDb);
 
     const result = await getFeedbackSourceWithMappingsById(FEEDBACK_SOURCE_ID, ENV_ID);
 
@@ -157,9 +140,11 @@ describe("getFeedbackSourcesToReconcile", () => {
   // its stale mapping, and resuming submits no mappings so nothing would fix it — the first response
   // after the resume would publish that answer.
   test("returns sources of every status, so a paused source's rows still get corrected", async () => {
-    vi.mocked(prisma.feedbackSource.findMany).mockResolvedValue([
-      { ...mockFeedbackSourceWithMappingsFromDb, surveyScopes: [{ elementScope: "all" }] },
-    ] as never);
+    const source = {
+      ...mockFeedbackSourceWithMappingsFromDb,
+      surveyScopes: [{ elementScope: "all" as const }],
+    };
+    vi.mocked(prisma.feedbackSource.findMany).mockResolvedValue([source]);
 
     const result = await getFeedbackSourcesToReconcile(SURVEY_ID);
 
@@ -167,7 +152,7 @@ describe("getFeedbackSourcesToReconcile", () => {
       expect.objectContaining({
         where: {
           type: "formbricks_survey",
-          formbricksMappings: { some: { surveyId: SURVEY_ID } },
+          surveyScopes: { some: { surveyId: SURVEY_ID } },
         },
       })
     );
@@ -183,9 +168,7 @@ describe("getFeedbackSourcesBySurveyId", () => {
   });
 
   test("returns active formbricks feedbackSources linked to the survey", async () => {
-    vi.mocked(prisma.feedbackSource.findMany).mockResolvedValue([
-      mockFeedbackSourceWithMappingsFromDb,
-    ] as never);
+    vi.mocked(prisma.feedbackSource.findMany).mockResolvedValue([mockFeedbackSourceWithMappingsFromDb]);
 
     const result = await getFeedbackSourcesBySurveyId(SURVEY_ID);
 
@@ -202,7 +185,7 @@ describe("getFeedbackSourcesBySurveyId", () => {
   });
 
   test("returns empty when no feedbackSources match", async () => {
-    vi.mocked(prisma.feedbackSource.findMany).mockResolvedValue([] as never);
+    vi.mocked(prisma.feedbackSource.findMany).mockResolvedValue([]);
 
     const result = await getFeedbackSourcesBySurveyId(SURVEY_ID);
     expect(result).toEqual([]);
@@ -233,7 +216,7 @@ describe("updateFeedbackSource", () => {
 
   test("updates feedbackSource name and returns the result", async () => {
     const updated = { ...mockFeedbackSource, name: "Renamed" };
-    vi.mocked(prisma.feedbackSource.update).mockResolvedValue(updated as never);
+    vi.mocked(prisma.feedbackSource.update).mockResolvedValue(updated);
 
     const result = await updateFeedbackSource(FEEDBACK_SOURCE_ID, ENV_ID, { name: "Renamed" });
 
@@ -247,8 +230,8 @@ describe("updateFeedbackSource", () => {
   });
 
   test("updates feedbackSource status", async () => {
-    const updated = { ...mockFeedbackSource, status: "paused" };
-    vi.mocked(prisma.feedbackSource.update).mockResolvedValue(updated as never);
+    const updated = { ...mockFeedbackSource, status: "paused" as const };
+    vi.mocked(prisma.feedbackSource.update).mockResolvedValue(updated);
 
     const result = await updateFeedbackSource(FEEDBACK_SOURCE_ID, ENV_ID, { status: "paused" });
     expect(result.status).toBe("paused");
@@ -260,8 +243,8 @@ describe("updateFeedbackSource", () => {
    * runtime — the setting would silently stop round-tripping with nothing going red.
    */
   test("persists importMode and selects it back", async () => {
-    const updated = { ...mockFeedbackSource, importMode: "all" };
-    vi.mocked(prisma.feedbackSource.update).mockResolvedValue(updated as never);
+    const updated = { ...mockFeedbackSource, importMode: "all" as const };
+    vi.mocked(prisma.feedbackSource.update).mockResolvedValue(updated);
 
     const result = await updateFeedbackSource(FEEDBACK_SOURCE_ID, ENV_ID, { importMode: "all" });
 
@@ -315,7 +298,7 @@ describe("deleteFeedbackSource", () => {
   });
 
   test("deletes the feedbackSource and returns it", async () => {
-    vi.mocked(prisma.feedbackSource.delete).mockResolvedValue(mockFeedbackSource as never);
+    vi.mocked(prisma.feedbackSource.delete).mockResolvedValue(mockFeedbackSource);
 
     const result = await deleteFeedbackSource(FEEDBACK_SOURCE_ID, ENV_ID);
 

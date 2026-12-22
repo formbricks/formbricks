@@ -11,6 +11,7 @@ export const mockFeedbackSource = {
   name: "Test FeedbackSource",
   type: "formbricks_survey" as const,
   status: "active" as const,
+  elementScope: "specific" as const,
   importMode: "completedOnly" as const,
   workspaceId: ENV_ID,
   feedbackDirectoryId: FRD_ID,

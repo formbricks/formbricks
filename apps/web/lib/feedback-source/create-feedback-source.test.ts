@@ -1,5 +1,5 @@
+import { prisma } from "@/lib/__mocks__/database";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { prisma } from "@formbricks/database";
 import { Prisma, type PrismaClientKnownRequestError } from "@formbricks/database/prisma";
 import { DatabaseError, InvalidInputError } from "@formbricks/types/errors";
 import { createFeedbackSourceWithMappings } from "./service";
@@ -12,8 +12,6 @@ import {
   mockFeedbackSourceWithMappings,
   mockFeedbackSourceWithMappingsFromDb,
 } from "./service-test-fixtures";
-
-vi.mock("@formbricks/database", () => ({ prisma: { $transaction: vi.fn() } }));
 
 vi.mock("@/lib/utils/validate", () => ({
   validateInputs: vi.fn(),
@@ -51,6 +49,7 @@ describe("createFeedbackSourceWithMappings", () => {
 
   const setupTransaction = () => {
     const txMethods = {
+      $queryRaw: vi.fn().mockResolvedValue([]),
       feedbackSource: {
         create: vi.fn(),
         findUniqueOrThrow: vi.fn(),

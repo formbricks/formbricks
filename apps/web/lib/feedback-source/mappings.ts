@@ -1,8 +1,10 @@
 import "server-only";
+import { prisma } from "@formbricks/database";
+import type { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { InvalidInputError, ResourceNotFoundError } from "@formbricks/types/errors";
 import { THubFieldType } from "@formbricks/types/feedback-source";
-import { getSurvey } from "@/lib/survey/service";
+import type { TSurveyBlock } from "@formbricks/types/surveys/blocks";
 import { assertNewlyAttachedSurveysWorkspaceVisible } from "@/lib/survey/visibility/outbound";
 import type { TFormbricksMappingsInput } from "./service";
 import { indexSurveyElements } from "./survey-elements";
@@ -19,23 +21,12 @@ type TResolvedSurveyMappings = {
   coversEverySupportedElement: boolean;
 };
 
-const resolveSurveyMappings = async (
+const resolveSurveyMappings = (
   surveyId: string,
   elementIds: string[],
-  workspaceId: string
-): Promise<TResolvedSurveyMappings> => {
-  const survey = await getSurvey(surveyId);
-  // Mapping rows are written with the feedback source's workspaceId, and the composite FK
-  // (surveyId, workspaceId) → Survey(id, workspaceId) already makes a survey from another workspace
-  // impossible to persist. Reject it here so the caller gets a clean not-found instead of a raw
-  // Prisma FK error, and so the app-level check matches the workspace the caller was authorized on
-  // rather than the whole organization. Not-found rather than unauthorized: the response must not
-  // confirm that a foreign survey id exists.
-  if (survey?.workspaceId !== workspaceId) {
-    throw new ResourceNotFoundError("Survey", surveyId);
-  }
-
-  const { supportedHubFieldTypes } = indexSurveyElements(survey.blocks);
+  blocks: TSurveyBlock[]
+): TResolvedSurveyMappings => {
+  const { supportedHubFieldTypes } = indexSurveyElements(blocks);
 
   const mappings = elementIds.flatMap((elementId) => {
     const hubFieldType = supportedHubFieldTypes.get(elementId);
@@ -77,28 +68,57 @@ export const resolveFormbricksMappingsInput = async (
 ): Promise<TFormbricksMappingsInput> => {
   // An input can split a survey's selection across multiple entries. Resolve the union once.
   const selections = Map.groupBy(entries, ({ surveyId }) => surveyId);
-  const resolved = await Promise.all(
-    Array.from(selections, ([surveyId, parts]) =>
-      resolveSurveyMappings(
-        surveyId,
-        parts.flatMap(({ elementIds }) => elementIds),
-        workspaceId
-      )
-    )
-  );
+  const surveys = await prisma.survey.findMany({
+    where: { workspaceId, id: { in: [...selections.keys()] } },
+    select: { id: true, blocks: true },
+    take: selections.size,
+  });
+  const blocksBySurvey = new Map(surveys.map(({ id, blocks }) => [id, blocks]));
+  const resolved = Array.from(selections, ([surveyId, parts]) => {
+    const blocks = blocksBySurvey.get(surveyId);
+    if (!blocks) throw new ResourceNotFoundError("Survey", surveyId);
+    return resolveSurveyMappings(
+      surveyId,
+      parts.flatMap(({ elementIds }) => elementIds),
+      blocks
+    );
+  });
   // Check visibility only after pinning every survey to the workspace to avoid disclosing foreign ids.
   await assertNewlyAttachedSurveysWorkspaceVisible([...selections.keys()], previousSurveyIds);
   const mappings = resolved.flatMap((selection) => selection.mappings);
-  if (mappings.length === 0) {
+  if (mappings.length === 0 || resolved.some((selection) => selection.mappings.length === 0)) {
     throw new InvalidInputError("No supported survey questions selected for feedbackSource mapping");
   }
 
-  const surveyScopes: TFormbricksMappingsInput["surveyScopes"] = resolved
-    .filter((selection) => selection.mappings.length > 0)
-    .map(({ surveyId, coversEverySupportedElement }) => ({
+  const surveyScopes: TFormbricksMappingsInput["surveyScopes"] = resolved.map(
+    ({ surveyId, coversEverySupportedElement }) => ({
       surveyId,
       elementScope: coversEverySupportedElement ? "all" : "specific",
-    }));
+    })
+  );
   const elementScope = surveyScopes.every((scope) => scope.elementScope === "all") ? "all" : "specific";
   return { type: "formbricks_survey", mappings, surveyScopes, elementScope };
+};
+
+/** Recheck new attachments under lock. An existing connection may be edited after restriction. */
+export const checkSurveyAttachments = async (
+  tx: Prisma.TransactionClient,
+  workspaceId: string,
+  feedbackSourceId: string,
+  surveyIds: string[]
+) => {
+  const added = await tx.$queryRaw<{ id: string }[]>`
+    SELECT s.id FROM "Survey" s
+    WHERE s."workspaceId" = ${workspaceId} AND s.id = ANY(${surveyIds}::text[])
+      AND NOT EXISTS (
+        SELECT FROM "FeedbackSourceFormbricksMapping" m
+        WHERE m."workspaceId" = s."workspaceId" AND m.feedback_source_id = ${feedbackSourceId}
+          AND m."surveyId" = s.id
+      )
+    ORDER BY s.id FOR SHARE OF s`;
+  await assertNewlyAttachedSurveysWorkspaceVisible(
+    added.map(({ id }) => id),
+    [],
+    tx
+  );
 };

@@ -27,6 +27,7 @@ import {
 } from "@formbricks/types/feedback-source";
 import { ITEMS_PER_PAGE } from "../constants";
 import { validateInputs } from "../utils/validate";
+import { checkSurveyAttachments } from "./mappings";
 
 const selectFeedbackSourceWithMappings = {
   id: true,
@@ -205,7 +206,7 @@ export const getFeedbackSourcesToReconcile = async (surveyId: string) => {
     const feedbackSources = await prisma.feedbackSource.findMany({
       where: {
         type: "formbricks_survey",
-        formbricksMappings: { some: { surveyId } },
+        surveyScopes: { some: { surveyId } },
       },
       select: {
         id: true,
@@ -390,6 +391,12 @@ export const createFeedbackSourceWithMappings = async (
       });
 
       if (mappingsInput?.type === "formbricks_survey") {
+        await checkSurveyAttachments(
+          tx,
+          workspaceId,
+          feedbackSource.id,
+          mappingsInput.surveyScopes.map(({ surveyId }) => surveyId)
+        );
         await insertSurveyMappings(tx, feedbackSource.id, workspaceId, mappingsInput);
       } else if (mappingsInput?.type === "field") {
         await Promise.all(
@@ -468,22 +475,28 @@ export const updateFeedbackSourceWithMappings = async (
           workspaceId,
           surveyId: { in: mappingsInput.surveyScopes.map(({ surveyId }) => surveyId) },
         };
+        await checkSurveyAttachments(tx, workspaceId, feedbackSourceId, where.surveyId.in);
         await tx.feedbackSourceFormbricksMapping.deleteMany({ where });
         await tx.feedbackSourceSurveyScope.deleteMany({ where });
         await insertSurveyMappings(tx, feedbackSourceId, workspaceId, mappingsInput);
 
         // Update the legacy summary last. Updating it before the individual scopes lets the
         // deferred legacy trigger propagate an edit to siblings that shared the old scope.
-        const curated = await tx.feedbackSourceSurveyScope.findFirst({
-          where: { feedbackSourceId, workspaceId, elementScope: "specific" },
-          select: { surveyId: true },
-        });
-        const elementScope = curated ? "specific" : "all";
-        if (source.elementScope !== elementScope) {
-          await tx.feedbackSource.update({
-            where: { id: feedbackSourceId, workspaceId },
-            data: { elementScope },
-          });
+        // Only change the parent when a mapped survey disagrees with its old value.
+        // An unmapped survey may still hold a selection, but the trigger ignores it.
+        if (source.elementScope !== mappingsInput.elementScope) {
+          const hasCuratedSibling =
+            mappingsInput.elementScope === "all" &&
+            (await tx.feedbackSourceSurveyScope.findFirst({
+              where: { feedbackSourceId, workspaceId, elementScope: "specific" },
+              select: { surveyId: true },
+            }));
+          if (!hasCuratedSibling) {
+            await tx.feedbackSource.update({
+              where: { id: feedbackSourceId, workspaceId },
+              data: { elementScope: mappingsInput.elementScope },
+            });
+          }
         }
       } else if (mappingsInput?.type === "field") {
         await tx.feedbackSourceFieldMapping.deleteMany({

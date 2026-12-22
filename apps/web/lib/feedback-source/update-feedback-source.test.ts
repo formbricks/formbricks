@@ -1,5 +1,5 @@
+import { prisma } from "@/lib/__mocks__/database";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import { DatabaseError, InvalidInputError, ResourceNotFoundError } from "@formbricks/types/errors";
 import { updateFeedbackSourceWithMappings } from "./service";
@@ -11,8 +11,6 @@ import {
   mockFeedbackSourceWithMappings,
   mockFeedbackSourceWithMappingsFromDb,
 } from "./service-test-fixtures";
-
-vi.mock("@formbricks/database", () => ({ prisma: { $transaction: vi.fn() } }));
 
 vi.mock("@/lib/utils/validate", () => ({
   validateInputs: vi.fn(),
@@ -44,6 +42,7 @@ describe("updateFeedbackSourceWithMappings", () => {
     };
 
     const txMethods = {
+      $queryRaw: vi.fn().mockResolvedValue([]),
       feedbackSource: {
         update: vi.fn(applyStatus),
         // The error -> active reset runs as its own updateMany, so that a healthy source is a no-op
