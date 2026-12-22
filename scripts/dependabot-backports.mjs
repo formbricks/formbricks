@@ -134,6 +134,21 @@ async function closeCleanBackports(linearKey, openFound, group, ctx) {
   }
 }
 
+// Holds each alert's ticket by the open backport that lists it, or by the first open one when none does.
+// One open backport per package and line carries the bump; if its fix misses an alert no open backport
+// lists, that alert gets its own once every open one closes.
+function holdByOpenBackports(openFound, group, ctx) {
+  const first = openFound[0].ticket;
+  const unlisted = [];
+  for (const { alert } of group.holds) {
+    const listing = openFound.find(({ covers }) => covers.has(alert.number))?.ticket;
+    if (!listing) unlisted.push(alert.number);
+    ctx.held.set(alert.number, `backport ${(listing ?? first).identifier}`);
+  }
+  if (unlisted.length > 0)
+    annotate(`${first.identifier} holds ${refs(unlisted)} too, which no open backport lists`);
+}
+
 /**
  * Brings one package's backport sub-ticket for the line in step with the branch, and records which
  * Dependabot tickets it holds open. The package's backports are found by line and parent among every
@@ -155,19 +170,11 @@ export async function syncBackport(linearKey, group, ctx) {
     await closeCleanBackports(linearKey, openFound, group, ctx);
     return;
   }
-  const hold = (holds, note) => holds.forEach(({ alert }) => ctx.held.set(alert.number, note));
   if (openFound.length > 0) {
-    const open = openFound[0].ticket;
-    const listing = (number) => openFound.find(({ covers }) => covers.has(number))?.ticket;
-    const unlisted = group.holds.map(({ alert }) => alert.number).filter((number) => !listing(number));
-    // One open backport per package and line carries the bump; if its fix misses an alert no open
-    // backport lists, that alert gets its own once every open one closes.
-    if (unlisted.length > 0)
-      annotate(`${open.identifier} holds ${refs(unlisted)} too, which no open backport lists`);
-    for (const entry of group.holds)
-      hold([entry], `backport ${(listing(entry.alert.number) ?? open).identifier}`);
+    holdByOpenBackports(openFound, group, ctx);
     return;
   }
+  const hold = (holds, note) => holds.forEach(({ alert }) => ctx.held.set(alert.number, note));
   // Only a cancel is a person's decision to leave the line as it is. A Done backport claimed a fix the
   // lockfile does not show, so its alerts are not covered.
   const heldAlerts = new Set(group.holds.map(({ alert }) => alert.number));
