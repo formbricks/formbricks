@@ -150,14 +150,31 @@ export const updateQuota = async (quota: TSurveyQuotaInput, id: string): Promise
     // Persisting a caller-supplied surveyId here would let an authorized quota owner re-point their
     // quota onto another tenant's survey, so it is stripped from the update payload.
     const { surveyId: _surveyId, ...quotaData } = quota;
-    const updatedQuota = await prisma.surveyQuota.update({
-      omit: { screenedInCount: true },
-      where: { id },
-      // The survey the stored quota belongs to, never the caller's surveyId (ENG-1749 above).
-      data: { ...quotaData, logic: await withQuotaMatrixIds(quotaData.logic, { quotas: { some: { id } } }) },
+    // Resolve matrix ids on the root client before opening the transaction.
+    const logic = await withQuotaMatrixIds(quotaData.logic, { quotas: { some: { id } } });
+    return await prisma.$transaction(async (tx) => {
+      // A rename writes the unique (surveyId, name) key. Take the stronger lock up front
+      // so we never upgrade behind a link insert holding KEY SHARE and waiting to count.
+      // A separate count statement sees links committed while the lock was waiting.
+      const [stored] = await tx.$queryRaw<{ countPartialSubmissions: boolean }[]>`
+        SELECT "countPartialSubmissions" FROM "SurveyQuota" WHERE id = ${id} FOR UPDATE
+      `;
+      const recount = stored && stored.countPartialSubmissions !== quotaData.countPartialSubmissions;
+      const screenedInCount = recount
+        ? await tx.responseQuotaLink.count({
+            where: {
+              quotaId: id,
+              status: "screenedIn",
+              ...(quotaData.countPartialSubmissions ? {} : { response: { finished: true } }),
+            },
+          })
+        : undefined;
+      return tx.surveyQuota.update({
+        omit: { screenedInCount: true },
+        where: { id },
+        data: { ...quotaData, logic, screenedInCount },
+      });
     });
-
-    return updatedQuota;
   } catch (error) {
     if (isUniqueConstraintError(error)) {
       throw new QuotaNameTakenError();
