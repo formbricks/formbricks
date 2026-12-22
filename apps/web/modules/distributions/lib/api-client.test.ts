@@ -17,4 +17,10 @@ describe("buildDistributionListUrl", () => {
     expect(params.getAll("filter[status][in]")).toEqual([]);
     expect(params.get("cursor")).toBe("c2");
   });
+
+  test("reads a smaller page when asked, as the copy dialog does", () => {
+    expect(
+      query(buildDistributionListUrl({ surveyId: "s1", showArchived: true, limit: 2 })).get("limit")
+    ).toBe("2");
+  });
 });

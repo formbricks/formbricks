@@ -249,6 +249,11 @@ expiry; its link carries only a random token. The six operations live under the 
 /api/v3/surveys/{surveyId}/invites/{inviteId}`, and `POST /api/v3/surveys/{surveyId}/invites/{inviteId}/revoke`.
 Making an invite sends nothing: deliver each `link` yourself.
 
+- **Every invite belongs to a Link.** A create call names it with `distributionId`: a draft, active or paused Link of
+  the survey. Another type, or an ID the survey doesn't have, answers `422`; an archived Link answers `409`
+  `distribution_archived`. Each invite returns its `distributionId`, and the list takes `distributionId` to show one
+  Link's invites. Invites made before distributions existed belong to the Survey link.
+
 - **`link` depends on who asks.** Only a caller who can write gets it: an API key with write on the workspace, a
   user who can edit the survey, or an MCP grant with write on Invites. A read-only key gets every invite with
   `link: null` and every other field. **Whoever holds the link of an unfinished invite sees the answers given so
@@ -257,7 +262,7 @@ Making an invite sends nothing: deliver each `link` yourself.
   bad row by its position (at most 50) and makes nothing, so a refused call can be sent again whole.
 - **The body limit binds first.** A create body is at most 8 MB (`413` over it). 1,000 rows with 16 KB of Embedded
   Data each are about 16 MB, so send rows that large in smaller batches.
-- **Retries are safe with an external reference.** A survey has at most one invite per `externalReference`. A row
+- **Retries are safe with an external reference.** A survey has at most one invite per `externalReference`, across all its Links. A row
   whose reference already has an invite returns that invite unchanged with `created: false`, and the call answers
   `200` when no row made a new invite. Use `created` to tell a new invite from one made earlier, so that what you do once
   per occasion, such as delivering the link, happens once. A row

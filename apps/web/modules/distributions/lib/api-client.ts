@@ -43,13 +43,15 @@ export const buildDistributionListUrl = ({
   surveyId,
   showArchived,
   cursor,
+  limit = DISTRIBUTIONS_LIST_MAX_LIMIT,
 }: {
   surveyId: string;
   showArchived: boolean;
   cursor?: string | null;
+  limit?: number;
 }): string => {
-  // The API's page-size ceiling: a survey rarely has more distributions, so the tab mostly reads one page.
-  const params = new URLSearchParams({ limit: String(DISTRIBUTIONS_LIST_MAX_LIMIT) });
+  // The API's page-size ceiling by default: a survey rarely has more, so the tab mostly reads one page.
+  const params = new URLSearchParams({ limit: String(limit) });
   if (!showArchived) {
     for (const status of ["draft", "active", "paused"] as const) params.append("filter[status][in]", status);
   }
@@ -61,6 +63,7 @@ export const listDistributions = (input: {
   surveyId: string;
   showArchived: boolean;
   cursor?: string | null;
+  limit?: number;
   signal?: AbortSignal;
 }): Promise<TApiListPage<TDistribution>> =>
   getApiPage<TDistribution>(buildDistributionListUrl(input), { signal: input.signal });

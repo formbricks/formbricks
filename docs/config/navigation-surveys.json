@@ -63,6 +63,7 @@
           "icon": "link",
           "pages": [
             "surveys/link-surveys/quickstart",
+            "surveys/link-surveys/distributions",
             {
               "group": "Features",
               "icon": "wrench",

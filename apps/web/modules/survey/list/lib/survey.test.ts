@@ -351,6 +351,7 @@ const mockExistingSurveyDetails = {
   workspaceOverwrites: null,
   styling: { brandColor: { light: "#64748b" } },
   brandKit: { id: "kit_source", name: "Source kit" },
+  _count: { distributions: 0 },
   segment: null,
   followUps: [{ name: "Follow Up 1", trigger: {}, action: {} }],
   displayOption: "respondMultiple" as const,

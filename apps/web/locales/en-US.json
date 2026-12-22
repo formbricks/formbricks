@@ -4897,6 +4897,8 @@
         "type_social_post": "Social post",
         "type_website_embed": "Website embed"
       },
+      "distributions_not_copied": "Copied with its Survey link only. The original survey's other distributions weren't copied.",
+      "distributions_not_copied_preview": "This survey has more distributions than its Survey link. Copies get a new Survey link with the same settings, and none of the others.",
       "edit": {
         "activate_translations": "Activate translations",
         "add": "Add",

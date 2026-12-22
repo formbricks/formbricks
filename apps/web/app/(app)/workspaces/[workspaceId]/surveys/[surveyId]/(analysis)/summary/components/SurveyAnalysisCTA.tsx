@@ -21,6 +21,7 @@ import { getSurveyLinkUrl } from "@/modules/survey/lib/survey-link";
 import { copySurvey } from "@/modules/survey/list/lib/api-client";
 import { getBrandKitCopyNotice } from "@/modules/survey/list/lib/brand-kit-notice";
 import { getCustomCssCopyNotice } from "@/modules/survey/list/lib/custom-css-notice";
+import { getDistributionCopyNotice } from "@/modules/survey/list/lib/distribution-notice";
 import { AiGlyph, AiStatusLine } from "@/modules/ui/components/ai";
 import { Button } from "@/modules/ui/components/button";
 import { ConfirmationModal } from "@/modules/ui/components/confirmation-modal";
@@ -79,6 +80,8 @@ export const SurveyAnalysisCTA = ({
       if (customCssNotice) toast.error(customCssNotice, { duration: 8000 });
       const brandKitNotice = getBrandKitCopyNotice(copy, t);
       if (brandKitNotice) toast(brandKitNotice, { duration: 8000 });
+      const distributionNotice = getDistributionCopyNotice(copy, t);
+      if (distributionNotice) toast(distributionNotice, { duration: 8000 });
       router.push(`/workspaces/${workspace?.id}/surveys/${copy.id}/edit`);
     } catch (error) {
       toast.error(getV3ApiErrorMessage(error, t("common.something_went_wrong_please_try_again")));
