@@ -3,7 +3,6 @@
   "include": [
     "next-env.d.ts",
     "vitestSetup.ts",
-    "vitestRunner.ts",
     "**/*.d.ts",
     "lib/**/*.ts",
     "lib/**/*.tsx",
