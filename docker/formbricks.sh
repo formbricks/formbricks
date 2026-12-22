@@ -1000,11 +1000,29 @@ END {
   mv "$tmp_file" "$compose_file"
 }
 
-# Leave blank answers unset. Startup validation rejects empty SMTP credentials.
+# Removes every assignment of a key, in any spelling Compose accepts.
+remove_dotenv_var() {
+  local key="$1"
+  local env_file="${2:-.env}"
+  local tmp_file
+
+  tmp_file=$(mktemp "${env_file}.tmp.XXXXXX") || return 1
+  if ! awk -v key="$key" '
+    $0 ~ "^[[:space:]]*(export[[:space:]]+)?" key "[[:space:]]*[=:]" { next }
+    { print }
+  ' "$env_file" >"$tmp_file" || ! mv "$tmp_file" "$env_file"; then
+    rm -f "$tmp_file"
+    return 1
+  fi
+}
+
+# Replaces whatever an earlier attempt left in .env, so a retry cannot send an old password to a new relay. Leave
+# blank answers unset: startup validation rejects empty SMTP credentials.
 write_smtp_setting() {
   local scalar
-  [[ -n "$2" ]] || return 0
   scalar=$(serialize_dotenv_value "$2") || return 1
+  remove_dotenv_var "$1" || return 1
+  [[ -n "$2" ]] || return 0
   upsert_dotenv_var "$1" "$scalar"
 }
 
@@ -1355,16 +1373,18 @@ EOT
   fi
 
   if [[ -n $mail_from ]]; then
+    if [[ $smtp_authenticated == "0" ]]; then
+      smtp_user=""
+      smtp_password=""
+    fi
     write_smtp_setting MAIL_FROM "$mail_from"
     write_smtp_setting MAIL_FROM_NAME "$mail_from_name"
     write_smtp_setting SMTP_HOST "$smtp_host"
     write_smtp_setting SMTP_PORT "$smtp_port"
     write_smtp_setting SMTP_SECURE_ENABLED "$smtp_secure_enabled"
     write_smtp_setting SMTP_AUTHENTICATED "${smtp_authenticated:-1}"
-    if [[ $smtp_authenticated != "0" ]]; then
-      write_smtp_setting SMTP_USER "$smtp_user"
-      write_smtp_setting SMTP_PASSWORD "$smtp_password"
-    fi
+    write_smtp_setting SMTP_USER "$smtp_user"
+    write_smtp_setting SMTP_PASSWORD "$smtp_password"
   fi
 
   if [[ $use_external_s3 == "y" ]]; then

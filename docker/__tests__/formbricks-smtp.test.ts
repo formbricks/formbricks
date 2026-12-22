@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, expect, test } from "vitest";
 import {
@@ -34,15 +34,22 @@ const withPlaceholders = template.replace(
 
 const installWithEmail = (
   compose: string,
-  { user = "", password = "", authenticated = "0", secure = "" } = {}
+  {
+    host = "relay.example.test",
+    port = "25",
+    user = "",
+    password = "",
+    authenticated = "0",
+    secure = "",
+    cwd = createTempDir(),
+  } = {}
 ) => {
-  const cwd = createTempDir();
   writeFileSync(join(cwd, "template.yml"), compose);
-  // Use local downloads and leave the host and daemon alone. Render the finished file with real Compose.
+  // Use local downloads and leave the host and daemon alone; only config rendering is real. Render the finished file with real Compose.
   const install = `
     source "$1"
     sudo() { :; }
-    docker() { :; }
+    docker() { [[ " $* " != *" config "* ]] || command docker "$@"; }
     curl() {
       if [[ "$3" == docker-compose.yml ]]; then
         cp ../template.yml "$3"
@@ -62,8 +69,8 @@ const installWithEmail = (
       "y",
       "sender@example.test",
       "",
-      "relay.example.test",
-      "25",
+      host,
+      port,
       user,
       password,
       authenticated,
@@ -136,6 +143,61 @@ test(
     expect(statSync(envFile).mode & 0o077).toBe(0);
     expect(env.SMTP_AUTHENTICATED).toBe("1");
     expect(env.SMTP_SECURE_ENABLED).toBe("1");
+  },
+  dockerComposeTestTimeout
+);
+
+test.each([
+  {
+    name: "authentication disabled",
+    answers: { host: "new-relay.example.test", authenticated: "0" },
+    expected: { SMTP_HOST: "new-relay.example.test", SMTP_PORT: "25", SMTP_AUTHENTICATED: "0" },
+    absent: ["MAIL_FROM_NAME", "SMTP_USER", "SMTP_PASSWORD", "SMTP_SECURE_ENABLED"],
+  },
+  {
+    name: "default authentication",
+    answers: { host: "new-relay.example.test", authenticated: "" },
+    expected: { SMTP_HOST: "new-relay.example.test", SMTP_PORT: "25", SMTP_AUTHENTICATED: "1" },
+    absent: ["MAIL_FROM_NAME", "SMTP_USER", "SMTP_PASSWORD", "SMTP_SECURE_ENABLED"],
+  },
+  {
+    name: "a blank host and port",
+    answers: { host: "", port: "", user: "new-user", password: "new-fixture", authenticated: "1" },
+    expected: { SMTP_USER: "new-user", SMTP_PASSWORD: "new-fixture", SMTP_AUTHENTICATED: "1" },
+    absent: ["MAIL_FROM_NAME", "SMTP_HOST", "SMTP_PORT", "SMTP_SECURE_ENABLED"],
+  },
+])(
+  "clears SMTP settings from an earlier attempt with $name",
+  ({ answers, expected, absent }) => {
+    const cwd = createTempDir();
+    const first = installWithEmail(template, {
+      cwd,
+      host: "old-relay.example.test",
+      port: "465",
+      user: "old-user",
+      password: "old-fixture",
+      authenticated: "1",
+      secure: "1",
+    });
+    // Older installers wrote blank answers, and a hand-edited file can use the other spellings Compose accepts.
+    appendFileSync(
+      first.envFile,
+      'MAIL_FROM_NAME=""\nexport SMTP_PASSWORD = old-fixture\nSMTP_USER: old-user\nSMTP_REJECT_UNAUTHORIZED_TLS=0\n'
+    );
+
+    const { config, envFile } = installWithEmail(template, { ...answers, cwd });
+    for (const service of ["formbricks", "formbricks-migrate"]) {
+      const env = getRenderedServiceEnvironment(config, service);
+      expect(env).toMatchObject({
+        ...expected,
+        MAIL_FROM: "sender@example.test",
+        SMTP_REJECT_UNAUTHORIZED_TLS: "0",
+      });
+      for (const key of absent) {
+        expect(env).not.toHaveProperty(key);
+      }
+    }
+    expect(statSync(envFile).mode & 0o077).toBe(0);
   },
   dockerComposeTestTimeout
 );
