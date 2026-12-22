@@ -277,8 +277,8 @@ describe("streamV3SurveyGeneration", () => {
 
     await call(controller.signal);
 
-    const passedSignal = mocks.streamOrganizationAIObject.mock.calls.at(-1)?.[0]?.abortSignal;
-    expect(passedSignal?.aborted).toBe(true);
+    const requestSignal = mocks.streamOrganizationAIObject.mock.calls.at(-1)?.[0]?.abortSignal;
+    expect(requestSignal?.aborted).toBe(true);
   });
 
   test("reports a mid-generation failure in band and still closes cleanly", async () => {

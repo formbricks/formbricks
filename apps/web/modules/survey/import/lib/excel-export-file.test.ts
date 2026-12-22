@@ -258,7 +258,7 @@ describe("getExcelExportArchiveKind: the translations workbook", () => {
   test("finds header texts stored past the first shared strings it parses", () => {
     const [header] = translationRows();
     const preamble = Array.from({ length: 14 }, (_, row) =>
-      Array.from({ length: 10 }, (_, column) => `Note ${row}-${column}`)
+      Array.from({ length: 10 }, (_column, column) => `Note ${row}-${column}`)
     );
 
     expect(kindOf(workbookOf({ Translations: [...preamble, header ?? []] }, { bookSST: true }))).toBe(

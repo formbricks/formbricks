@@ -37,7 +37,7 @@ vi.mock("@/modules/brand-kits/lib/kit-use", () => ({ lockBrandKitForUse: vi.fn()
 vi.mock("@/modules/core/rate-limit/helpers", () => ({ applyRateLimit: vi.fn() }));
 
 vi.mock("@formbricks/database", () => {
-  const prisma = {
+  const mockPrisma = {
     language: {
       upsert: vi.fn(),
     },
@@ -80,9 +80,9 @@ vi.mock("@formbricks/database", () => {
     },
     // Interactive transaction: run the callback with the mocked client as the tx client.
     $executeRaw: vi.fn(),
-    $transaction: vi.fn((callback: (tx: typeof prisma) => Promise<unknown>) => callback(prisma)),
+    $transaction: vi.fn((callback: (tx: typeof mockPrisma) => Promise<unknown>) => callback(mockPrisma)),
   };
-  return { prisma };
+  return { prisma: mockPrisma };
 });
 
 vi.mock("@/lib/survey/service", () => ({
@@ -115,11 +115,11 @@ vi.mock("../targeting", async () => {
   const { isOwnPrivateSegment } = await vi.importActual<typeof import("@/lib/survey/segment-ownership")>(
     "@/lib/survey/segment-ownership"
   );
-  const areV3SurveyTargetingFiltersEqual = vi.fn();
+  const mockFiltersEqual = vi.fn();
   return {
     setV3SurveySegmentFilters: vi.fn(),
     assertV3OwnSegmentNotNestedElsewhere: vi.fn(),
-    areV3SurveyTargetingFiltersEqual,
+    areV3SurveyTargetingFiltersEqual: mockFiltersEqual,
     // The real decision for a saved segment; for filters, equality is read through the mock above, so a
     // test says "the filters changed" in one place.
     getV3SurveyTargetingChange: (
@@ -132,7 +132,7 @@ vi.mock("../targeting", async () => {
         return actual.getV3SurveyTargetingChange(survey, targeting);
       }
       const filters = targeting?.filters ?? [];
-      return areV3SurveyTargetingFiltersEqual(survey.segment?.filters ?? [], filters)
+      return mockFiltersEqual(survey.segment?.filters ?? [], filters)
         ? { kind: "none" }
         : { kind: "filters", filters };
     },

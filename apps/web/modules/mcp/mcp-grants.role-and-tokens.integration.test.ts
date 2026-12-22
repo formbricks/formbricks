@@ -77,10 +77,10 @@ describe("a connection's grant", () => {
   // The control for the skipConsent case (mcp-skip-consent-grant.integration.test.ts): a consent client's
   // pending code, issued before Revoke, is refused at the exchange too, and so after every bulk end.
   test.each([
-    ["Revoke", (setup: TSetup) => revokeMcpClient({ userId: setup.userId, clientId: setup.clientId })],
+    ["Revoke", (fixture: TSetup) => revokeMcpClient({ userId: fixture.userId, clientId: fixture.clientId })],
     [
       "ending every grant the user holds",
-      (setup: TSetup) => prisma.$transaction((tx) => revokeAllUserOAuthGrants(tx, setup.userId)),
+      (fixture: TSetup) => prisma.$transaction((tx) => revokeAllUserOAuthGrants(tx, fixture.userId)),
     ],
   ])("a sign-in code issued before %s is refused at the exchange", async (_case, end) => {
     await grant(setup.cookie, setup.clientId, EVERYTHING);
