@@ -161,6 +161,9 @@ export const normalizeFileExtension = (value: string): string => {
   return value.startsWith(".") ? value : `.${value}`;
 };
 
+/** A plain decimal, optionally signed. See `parseRuleValue` for why nothing else, and why in this form. */
+const PLAIN_DECIMAL_PATTERN = /^-?\d*(\.\d*)?$/;
+
 // Helper function to parse and validate rule value based on rule type
 export const parseRuleValue = (
   ruleType: TValidationRuleType,
@@ -179,7 +182,7 @@ export const parseRuleValue = (
     // The fractional part is one group starting with the literal `.` rather than `\.?\d*`: the
     // latter lets a digit run be split between two `\d*`, so a long non-numeric paste backtracks
     // quadratically (Sonar S8786). Same accepted strings, linear time.
-    if (!/^-?\d*(\.\d*)?$/.test(value.trim())) return 0;
+    if (!PLAIN_DECIMAL_PATTERN.test(value.trim())) return 0;
     // The regex admits an arbitrarily long digit run, and `Number()` turns anything past ~1e308 into
     // `Infinity`, which is truthy — so `Number(value) || 0` let it through. `createMinParams` /
     // `createMaxParams` are also truthy-guarded, so it reached the stored rule, and `JSON.stringify`
@@ -224,7 +227,10 @@ export const withRuleType = (
  * what an emptied input and a rejected paste parse to, and gives those its default instead.
  */
 const isZeroMaximum = (type: TValidationRuleType, value: string): boolean =>
-  (type === "maxValue" || type === "isLessThan") && value.trim() !== "" && Number(value) === 0;
+  (type === "maxValue" || type === "isLessThan") &&
+  value.trim() !== "" &&
+  PLAIN_DECIMAL_PATTERN.test(value.trim()) &&
+  Number(value) === 0;
 
 /** One rule with the text typed into its value input. */
 export const withRuleValue = (rules: TValidationRule[], ruleId: string, value: string): TValidationRule[] =>

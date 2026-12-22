@@ -412,5 +412,6 @@ describe("withRuleValue: a maximum of zero", () => {
   test("falls back to the default when the input is emptied or refused", () => {
     expect(maxOf("maxValue", "")).toEqual({ max: 100 });
     expect(maxOf("maxValue", "1e5")).toEqual({ max: 100 });
+    expect(maxOf("maxValue", "0e5")).toEqual({ max: 100 });
   });
 });

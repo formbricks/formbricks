@@ -25,6 +25,8 @@ export const FORM_FIELD_ID_PATTERN = /^[A-Za-z0-9_-]+$/;
  * with a long number stays theirs, and counting on from one never passes the field code's length limit.
  */
 export const DEFAULT_FIELD_CODE_NUMBER_PATTERN = /^\d{1,4}$/;
+/** The largest number that pattern takes: numbering starts over at 1 after it. */
+export const MAX_DEFAULT_FIELD_CODE_NUMBER = 9999;
 
 /** The `type` of a Form fields element, for the modules that read raw blocks. */
 export const FORM_FIELDS_ELEMENT_TYPE = "formFields";

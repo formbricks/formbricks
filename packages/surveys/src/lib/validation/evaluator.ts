@@ -602,6 +602,10 @@ const dropNotOfferedAnswers = (
   return withoutLabels;
 };
 
+/** The browser only takes digits in a number field; a prefilled link or an API caller can send any text. */
+const isWrongNumber = (field: TSurveyOpenTextElement, answer: string): boolean =>
+  field.inputType === "number" && answer.trim() !== "" && !Number.isFinite(Number(answer));
+
 /**
  * With "any is true", the input type is checked first and on its own: a passing length rule must not let
  * a wrong email address through.
@@ -614,6 +618,11 @@ const validateFormField = (
 ): TValidationError[] => {
   const check = (element: TSurveyOpenTextElement) =>
     validateElementResponse(element, answer, languageCode, options).errors;
+  if (isWrongNumber(field, answer)) {
+    const t = getTranslations(languageCode);
+    // `ruleType` is structural only, as it is for "required": a number has no rule of its own.
+    return [{ ruleId: "__implicit_number__", ruleType: "minValue", message: t("errors.invalid_format") }];
+  }
   if (field.validation?.logic !== "or") return check(field);
 
   const typeErrors = check({ ...field, validation: undefined });

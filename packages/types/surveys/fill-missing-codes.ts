@@ -27,7 +27,11 @@
  */
 import { getDerivedColumnNames } from "./codes";
 import { getCopyGroups, getCopyableOptions } from "./copied-options";
-import { DEFAULT_FIELD_CODE_NUMBER_PATTERN, FORM_FIELDS_ELEMENT_TYPE } from "./form-fields";
+import {
+  DEFAULT_FIELD_CODE_NUMBER_PATTERN,
+  FORM_FIELDS_ELEMENT_TYPE,
+  MAX_DEFAULT_FIELD_CODE_NUMBER,
+} from "./form-fields";
 import { findRootWithCompression } from "./parent-map";
 
 type TRecord = Record<string, unknown>;
@@ -389,9 +393,17 @@ const fillFieldCodes = (
     if (DEFAULT_FIELD_CODE_NUMBER_PATTERN.test(position)) highest = Math.max(highest, Number(position));
   }
 
+  // Past the largest default number it starts over at 1, once: with every one taken it counts on instead.
+  let startedOver = false;
+  const nextNumber = (current: number): number => {
+    if (current !== MAX_DEFAULT_FIELD_CODE_NUMBER || startedOver) return current + 1;
+    startedOver = true;
+    return 1;
+  };
+
   const filled = (element.fields as unknown[]).map((field) => {
     if (!isRecord(field) || typeof field.code === "string") return field;
-    do highest += 1;
+    do highest = nextNumber(highest);
     while (!isFree(`${prefix}${String(highest)}`.toLowerCase()));
     const code = `${prefix}${String(highest)}`;
     take(code.toLowerCase());

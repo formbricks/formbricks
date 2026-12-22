@@ -55,6 +55,15 @@ describe("numbering default field codes", () => {
   });
 });
 
+describe("numbering after the largest default field code", () => {
+  test("starts over at the first free number", () => {
+    const blocks = block(
+      form("el", [field("a", { code: "q1_9999" }), field("b", { code: "q1_1" }), field("c")], { code: "q1" })
+    );
+    expect(fieldCodes(fillMissingCodes(blocks, []))).toEqual(["q1_9999", "q1_1", "q1_2"]);
+  });
+});
+
 describe("form field path", () => {
   test("round-trips an element id and a field id", () => {
     expect(parseFormFieldPath(toFormFieldPath("el-1", "f_2"))).toEqual({ elementId: "el-1", fieldId: "f_2" });

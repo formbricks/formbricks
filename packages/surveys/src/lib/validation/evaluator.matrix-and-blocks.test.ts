@@ -544,6 +544,13 @@ describe("form fields validation", () => {
     expect(failedFields(element, { f1: answer })).toEqual([["f1", `__implicit_${inputType}__`]]);
   });
 
+  test("a number field refuses text, required or not, and stays valid when empty", () => {
+    const element = form([{ inputType: "number" }]);
+    expect(failedFields(element, { f1: "abc" })).toEqual([["f1", "__implicit_number__"]]);
+    expect(failedFields(element, { f1: "-12.5" })).toEqual([]);
+    expect(failedFields(element, {})).toEqual([]);
+  });
+
   test("under any, a right input type does not excuse failing every rule", () => {
     const element = form([
       { inputType: "email", validation: { logic: "or", rules: [minLength("long", 50)] } },
