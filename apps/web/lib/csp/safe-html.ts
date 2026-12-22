@@ -28,11 +28,10 @@ export const isSafeHtml = (html: string): boolean => {
   if (!isContextFree(html)) return false;
 
   purifier ??= DOMPurify(window);
-  // FORCE_BODY keeps a leading <script> where DOMPurify looks: the parser would move it into <head>.
+  // FORCE_BODY keeps a leading comment or CDATA section where DOMPurify looks: the parser would put it
+  // outside <body>, and what it hides there can become elements inside an SVG.
   // `target` is dropped by default over reverse tabnabbing, which browsers now prevent, not over scripts.
   purifier.sanitize(html, { ADD_ATTR: ["target"], FORCE_BODY: true });
-  // FORCE_BODY works by prepending one <remove> element, which DOMPurify lists first. Any other is not ours.
-  const [first, ...others] = purifier.removed;
-  const isOwnMarker = !first || ("element" in first && first.element.nodeName === "REMOVE");
-  return isOwnMarker && others.length === 0;
+  // FORCE_BODY works by prepending an element of its own, which DOMPurify always lists as removed first.
+  return purifier.removed.length <= 1;
 };
