@@ -34,6 +34,10 @@ export const EMBED_SURVEY_PREVIEW_ADDRESS_PLACEHOLDERS = {
   city: "City",
   country: "Country",
 } as const;
+export const EMBED_SURVEY_PREVIEW_FORM_LABELS = {
+  team: "Team name",
+  seats: "Number of seats",
+} as const;
 export const EMBED_SURVEY_PREVIEW_CONTACT_PLACEHOLDERS = {
   firstName: "First name",
   email: "Work email",
@@ -285,6 +289,27 @@ const createPreviewElementByType = (type: TSurveyElementTypeEnum): TSurveyElemen
           required: false,
           placeholder: createI18nString(EMBED_SURVEY_PREVIEW_CONTACT_PLACEHOLDERS.company, []),
         },
+      };
+    case TSurveyElementTypeEnum.FormFields:
+      return {
+        id: EMBED_SURVEY_PREVIEW_QUESTION_ID,
+        type,
+        headline: createI18nString(EMBED_SURVEY_PREVIEW_HEADLINE, []),
+        required: true,
+        fields: [
+          {
+            id: "team",
+            label: createI18nString(EMBED_SURVEY_PREVIEW_FORM_LABELS.team, []),
+            required: true,
+            inputType: "text",
+          },
+          {
+            id: "seats",
+            label: createI18nString(EMBED_SURVEY_PREVIEW_FORM_LABELS.seats, []),
+            required: false,
+            inputType: "number",
+          },
+        ],
       };
     case TSurveyElementTypeEnum.FileUpload:
       return {

@@ -8,6 +8,7 @@ import {
   UNSUPPORTED_FEEDBACK_SOURCE_ELEMENT_TYPES,
   ZHubFieldType,
 } from "@formbricks/types/feedback-source";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import {
   CSV_REQUIRED_UI_FIELDS,
   CSV_TARGET_FIELDS,
@@ -16,6 +17,7 @@ import {
   TFieldMapping,
   TSourceField,
   TUnifySurvey,
+  TUnifySurveyElement,
 } from "./types";
 
 export const getDismissedStorageKey = (workspaceId: string) => `${workspaceId}-dismissedFeedbackSuggestions`;
@@ -33,11 +35,19 @@ export const getSuggestedSurveys = (
   return surveys.filter((survey) => !connectedSurveyIdSet.has(survey.id) && survey.status !== "draft");
 };
 
-/** Survey element ids that can be mapped to a feedback source (drops unsupported question types). */
+const isFormField = (element: TUnifySurveyElement): boolean =>
+  element.type === TSurveyElementTypeEnum.FormFields;
+
+/**
+ * The questions ticked when a survey is picked: every mappable one (unsupported types are dropped) except
+ * form fields, which hold names and emails and are sent only when somebody ticks them.
+ */
 export const getSelectableQuestionIds = (survey: TUnifySurvey): string[] =>
   survey.elements
     .filter(
-      (element) => !(UNSUPPORTED_FEEDBACK_SOURCE_ELEMENT_TYPES as readonly string[]).includes(element.type)
+      (element) =>
+        !isFormField(element) &&
+        !(UNSUPPORTED_FEEDBACK_SOURCE_ELEMENT_TYPES as readonly string[]).includes(element.type)
     )
     .map((element) => element.id);
 
@@ -45,14 +55,15 @@ export const getSelectableQuestionIds = (survey: TUnifySurvey): string[] =>
  * The `elementScope` the server will derive from this selection, or null when there is nothing
  * selectable to decide it from. Mirrors `resolveSurveyMappings` in `lib/feedback-source/mappings.ts`:
  * `all` when every mappable question is ticked, so questions added later are tracked automatically;
- * otherwise `specific`. Unsupported question types cannot be ticked and do not count against `all`.
+ * otherwise `specific`. Unsupported question types cannot be ticked and form fields are never tracked, so
+ * neither counts against `all`; a survey with only form fields to map is always `specific`.
  */
 export const getSelectionElementScope = (
   survey: TUnifySurvey,
   selectedQuestionIds: string[]
 ): TFeedbackSourceElementScope | null => {
   const selectableQuestionIds = getSelectableQuestionIds(survey);
-  if (selectableQuestionIds.length === 0) return null;
+  if (selectableQuestionIds.length === 0) return survey.elements.some(isFormField) ? "specific" : null;
   return selectableQuestionIds.every((id) => selectedQuestionIds.includes(id)) ? "all" : "specific";
 };
 

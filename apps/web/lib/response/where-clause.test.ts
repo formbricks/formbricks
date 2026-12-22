@@ -117,6 +117,27 @@ describe("buildWhereClause: date windows", () => {
   });
 });
 
+describe("buildWhereClause: one form field", () => {
+  const formSurvey = {
+    ...survey,
+    blocks: [{ id: "b1", elements: [{ id: "form", type: "formFields", fields: [{ id: "company" }] }] }],
+  } as unknown as TSurvey;
+  const dataClauses = (data: NonNullable<TResponseFilterCriteria["data"]>) =>
+    JSON.stringify(buildWhereClause(formSurvey, { data }));
+
+  test("filters on the value inside the form's answer", () => {
+    const equals = dataClauses({ "form.company": { op: "equals", value: "Acme" } });
+    expect(equals).toContain('"path":["form","company"]');
+    expect(equals).toContain('"Acme"');
+    expect(dataClauses({ "form.company": { op: "submitted" } })).toContain('"path":["form","company"]');
+    expect(dataClauses({ "form.company": { op: "skipped" } })).toContain('"path":["form","company"]');
+  });
+
+  test("a key with a dot that names no form stays one key", () => {
+    expect(dataClauses({ "utm.source": { op: "equals", value: "x" } })).toContain('"path":["utm.source"]');
+  });
+});
+
 describe("buildWhereClause: outcome", () => {
   const conditions = (filter: TResponseFilterCriteria) =>
     buildWhereClause(survey, filter).AND.filter((clause) => "outcome" in clause);

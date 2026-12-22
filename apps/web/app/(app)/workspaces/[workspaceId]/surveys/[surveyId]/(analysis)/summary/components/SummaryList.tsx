@@ -19,6 +19,7 @@ import { ConsentSummary } from "@/app/(app)/workspaces/[workspaceId]/surveys/[su
 import { ContactInfoSummary } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/summary/components/ContactInfoSummary";
 import { DateElementSummary } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/summary/components/DateElementSummary";
 import { FileUploadSummary } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/summary/components/FileUploadSummary";
+import { FormFieldsSummary } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/summary/components/FormFieldsSummary";
 import { HiddenFieldsSummary } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/summary/components/HiddenFieldsSummary";
 import { MatrixElementSummary } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/summary/components/MatrixElementSummary";
 import { MultipleChoiceSummary } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/summary/components/MultipleChoiceSummary";
@@ -258,6 +259,16 @@ export const SummaryList = ({
         case TSurveyElementTypeEnum.ContactInfo: {
           return (
             <ContactInfoSummary
+              key={elementSummary.element.id}
+              elementSummary={elementSummary}
+              survey={survey}
+              locale={locale}
+            />
+          );
+        }
+        case TSurveyElementTypeEnum.FormFields: {
+          return (
+            <FormFieldsSummary
               key={elementSummary.element.id}
               elementSummary={elementSummary}
               survey={survey}

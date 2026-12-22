@@ -7,6 +7,7 @@ import type { TSurveyElement } from "@formbricks/types/surveys/elements";
 import { getTextContent } from "@formbricks/types/surveys/validation";
 import { cache } from "@/lib/cache";
 import { getLocalizedValue } from "@/lib/i18n/utils";
+import { findFormFieldByPath, getFormFieldLabel } from "@/lib/response/form-fields";
 import { getElementsFromBlocks } from "@/lib/survey/utils";
 import type { TAnswerKind, TAnswerOption, TAnswerQuestion } from "@/modules/ee/analysis/lib/answer-filter";
 import type { TDatasetQuestion } from "@/modules/ee/analysis/lib/question-filter";
@@ -104,19 +105,29 @@ export const collectAnswerQuestions = (
 };
 
 /**
- * Element types whose answer is stored as one record per option or row under a composed field id
- * (`<elementId>__<optionId>`, lib/feedback-source/transform.ts), so a question filter's `fieldId equals`
- * cannot match them.
+ * Element types whose answer is stored as one record per option, row or form field under an id of its own
+ * (lib/feedback-source/transform.ts), so a question filter's `fieldId equals` with the element id cannot
+ * match them. A form field is listed by itself instead.
  */
 const COMPOSED_FIELD_ID_TYPES: ReadonlySet<string> = new Set([
   TSurveyElementTypeEnum.MultipleChoiceMulti,
   TSurveyElementTypeEnum.Matrix,
   TSurveyElementTypeEnum.Ranking,
+  TSurveyElementTypeEnum.FormFields,
 ]);
 
+/** The default-language label records carry for a mapped element or form field, `null` when none can match. */
+const recordLabelOf = (elements: TSurveyElement[], elementId: string): string | null => {
+  const formField = findFormFieldByPath(elements, elementId);
+  if (formField) return getFormFieldLabel(formField.field);
+  const element = elements.find((candidate) => candidate.id === elementId);
+  if (!element || COMPOSED_FIELD_ID_TYPES.has(element.type)) return null;
+  return textOf(element.headline, "Untitled");
+};
+
 /**
- * The questions a question filter may name (ENG-7323): every mapped element whose records carry its own
- * id as their field id, one per id, labelled as the records label it (the mapping's custom label, else the
+ * The questions a question filter may name (ENG-7323): every mapped element or form field whose records
+ * carry its own id as their field id, one per id, labelled as the records label it (the mapping's custom label, else the
  * default-language headline), sorted by label. Pure, so it is tested without a database.
  */
 export const collectDatasetQuestions = (
@@ -130,14 +141,15 @@ export const collectDatasetQuestions = (
     if (byId.has(mapping.elementId)) continue;
     const survey = surveysById.get(mapping.surveyId);
     if (!survey || !Array.isArray(survey.blocks)) continue;
-    const element = getElementsFromBlocks(survey.blocks as TSurveyBlock[]).find(
-      (candidate) => candidate.id === mapping.elementId
+    const recordLabel = recordLabelOf(
+      getElementsFromBlocks(survey.blocks as TSurveyBlock[]),
+      mapping.elementId
     );
-    if (!element || COMPOSED_FIELD_ID_TYPES.has(element.type)) continue;
-    byId.set(element.id, {
-      id: element.id,
-      // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty custom label falls back to the headline
-      label: mapping.customFieldLabel || textOf(element.headline, "Untitled"),
+    if (recordLabel === null) continue;
+    byId.set(mapping.elementId, {
+      id: mapping.elementId,
+      // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty custom label falls back to the question's own
+      label: mapping.customFieldLabel || recordLabel,
     });
   }
 

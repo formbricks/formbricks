@@ -11,6 +11,7 @@ import {
 import { InvalidInputError } from "@formbricks/types/errors";
 import { TResponseFilterCriteria, TResponseStatusFilter } from "@formbricks/types/responses";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
+import { parseFormFieldPath } from "@formbricks/types/surveys/form-fields";
 import { localizedLabelIndex } from "@formbricks/types/surveys/localized-label";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
@@ -348,6 +349,15 @@ const rangeableIngestedDataKeys = (survey: TSurvey): ReadonlySet<string> =>
       .filter(({ field }) => field.dataType === "date")
       .map(({ link }) => link.storageKey)
   );
+
+/** Where a `data` key's value sits in the JSON: a form field path names one field inside the form's answer. */
+const dataPathOf = (key: string, elements: ReturnType<typeof getElementsFromBlocks>): string[] => {
+  const formField = parseFormFieldPath(key);
+  const isFormField = elements.some(
+    ({ id, type }) => id === formField?.elementId && type === TSurveyElementTypeEnum.FormFields
+  );
+  return formField && isFormField ? [formField.elementId, formField.fieldId] : [key];
+};
 
 /**
  * A half-open `[min, max)` window on the `data` column, or nothing at all.
@@ -806,12 +816,13 @@ export const buildWhereClause = (survey: TSurvey, filterCriteria?: TResponseFilt
     dataEntries.forEach(([key, val]) => {
       const elements = getElementsFromBlocks(survey.blocks);
       const element = elements.find((surveyElement) => surveyElement.id === key);
+      const path = dataPathOf(key, elements);
 
       switch (val.op) {
         case "submitted":
           data.push({
             data: {
-              path: [key],
+              path,
               not: Prisma.DbNull,
             },
           });
@@ -819,7 +830,7 @@ export const buildWhereClause = (survey: TSurvey, filterCriteria?: TResponseFilt
         case "filledOut":
           data.push({
             data: {
-              path: [key],
+              path,
               not: [],
             },
           });
@@ -829,19 +840,19 @@ export const buildWhereClause = (survey: TSurvey, filterCriteria?: TResponseFilt
             OR: [
               {
                 data: {
-                  path: [key],
+                  path,
                   equals: Prisma.DbNull,
                 },
               },
               {
                 data: {
-                  path: [key],
+                  path,
                   equals: "",
                 },
               },
               {
                 data: {
-                  path: [key],
+                  path,
                   equals: [],
                 },
               },
@@ -851,7 +862,7 @@ export const buildWhereClause = (survey: TSurvey, filterCriteria?: TResponseFilt
         case "equals":
           data.push({
             data: {
-              path: [key],
+              path,
               equals: val.value,
             },
           });
@@ -861,13 +872,13 @@ export const buildWhereClause = (survey: TSurvey, filterCriteria?: TResponseFilt
             OR: [
               {
                 data: {
-                  path: [key],
+                  path,
                   not: val.value,
                 },
               },
               {
                 data: {
-                  path: [key],
+                  path,
                   equals: Prisma.DbNull,
                 },
               },
@@ -877,7 +888,7 @@ export const buildWhereClause = (survey: TSurvey, filterCriteria?: TResponseFilt
         case "lessThan":
           data.push({
             data: {
-              path: [key],
+              path,
               lt: val.value,
             },
           });
@@ -885,7 +896,7 @@ export const buildWhereClause = (survey: TSurvey, filterCriteria?: TResponseFilt
         case "lessEqual":
           data.push({
             data: {
-              path: [key],
+              path,
               lte: val.value,
             },
           });
@@ -893,7 +904,7 @@ export const buildWhereClause = (survey: TSurvey, filterCriteria?: TResponseFilt
         case "greaterThan":
           data.push({
             data: {
-              path: [key],
+              path,
               gt: val.value,
             },
           });
@@ -901,7 +912,7 @@ export const buildWhereClause = (survey: TSurvey, filterCriteria?: TResponseFilt
         case "greaterEqual":
           data.push({
             data: {
-              path: [key],
+              path,
               gte: val.value,
             },
           });
@@ -981,8 +992,8 @@ export const buildWhereClause = (survey: TSurvey, filterCriteria?: TResponseFilt
               OR: texts.map((stored) =>
                 whereStored(stored, {
                   OR: [
-                    { data: { path: [key], array_contains: [stored.text] } },
-                    { data: { path: [key], equals: stored.text } },
+                    { data: { path, array_contains: [stored.text] } },
+                    { data: { path, equals: stored.text } },
                   ],
                 })
               ),
@@ -994,7 +1005,7 @@ export const buildWhereClause = (survey: TSurvey, filterCriteria?: TResponseFilt
         case "uploaded":
           data.push({
             data: {
-              path: [key],
+              path,
               not: "skipped",
             },
           });
@@ -1004,13 +1015,13 @@ export const buildWhereClause = (survey: TSurvey, filterCriteria?: TResponseFilt
             OR: [
               {
                 data: {
-                  path: [key],
+                  path,
                   equals: "skipped",
                 },
               },
               {
                 data: {
-                  path: [key],
+                  path,
                   equals: Prisma.DbNull,
                 },
               },
@@ -1020,7 +1031,7 @@ export const buildWhereClause = (survey: TSurvey, filterCriteria?: TResponseFilt
         case "clicked":
           data.push({
             data: {
-              path: [key],
+              path,
               equals: "clicked",
             },
           });
@@ -1028,7 +1039,7 @@ export const buildWhereClause = (survey: TSurvey, filterCriteria?: TResponseFilt
         case "accepted":
           data.push({
             data: {
-              path: [key],
+              path,
               equals: "accepted",
             },
           });
@@ -1036,7 +1047,7 @@ export const buildWhereClause = (survey: TSurvey, filterCriteria?: TResponseFilt
         case "booked":
           data.push({
             data: {
-              path: [key],
+              path,
               equals: "booked",
             },
           });
@@ -1048,7 +1059,7 @@ export const buildWhereClause = (survey: TSurvey, filterCriteria?: TResponseFilt
         case "contains":
           data.push({
             data: {
-              path: [key],
+              path,
               string_contains: val.value,
             },
           });
@@ -1057,7 +1068,7 @@ export const buildWhereClause = (survey: TSurvey, filterCriteria?: TResponseFilt
           data.push({
             NOT: {
               data: {
-                path: [key],
+                path,
                 string_contains: val.value,
               },
             },
@@ -1066,7 +1077,7 @@ export const buildWhereClause = (survey: TSurvey, filterCriteria?: TResponseFilt
         case "startsWith":
           data.push({
             data: {
-              path: [key],
+              path,
               string_starts_with: val.value,
             },
           });
@@ -1075,7 +1086,7 @@ export const buildWhereClause = (survey: TSurvey, filterCriteria?: TResponseFilt
           data.push({
             NOT: {
               data: {
-                path: [key],
+                path,
                 string_starts_with: val.value,
               },
             },
@@ -1084,7 +1095,7 @@ export const buildWhereClause = (survey: TSurvey, filterCriteria?: TResponseFilt
         case "endsWith":
           data.push({
             data: {
-              path: [key],
+              path,
               string_ends_with: val.value,
             },
           });
@@ -1093,7 +1104,7 @@ export const buildWhereClause = (survey: TSurvey, filterCriteria?: TResponseFilt
           data.push({
             NOT: {
               data: {
-                path: [key],
+                path,
                 string_ends_with: val.value,
               },
             },

@@ -50,7 +50,7 @@ const collectLinksFromRendered = (html: string, links: Set<string>): void => {
 // value, else the respondent's answer or hidden field, else the fallback (`nbsp` read as a space).
 // The id class is that function's exactly — a survey headline never resolves a workflow Variable path
 // (`payload.…`), so a token the renderer leaves as literal text must not be scanned here as resolved.
-const RECALL_TOKEN = /#recall:([A-Za-z0-9_-]+)\/fallback:([^#]*)#/;
+const RECALL_TOKEN = /#recall:([A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)?)\/fallback:([^#]*)#/;
 const RECALL_TOKENS = new RegExp(RECALL_TOKEN.source, "g");
 // Elements whose text the parser never turns into markup and the browser does not show as survey text
 // (raw text and RCDATA). A token here is not plain text either.

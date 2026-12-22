@@ -1017,3 +1017,111 @@ describe("handleIntegrations", () => {
     });
   });
 });
+
+describe("form fields (one property or column per field)", () => {
+  const formSurvey = {
+    ...mockSurvey,
+    blocks: [
+      {
+        id: "block1",
+        name: "Block 1",
+        elements: [
+          {
+            id: "form",
+            type: TSurveyElementTypeEnum.FormFields,
+            code: "q5",
+            headline: { default: "About you" },
+            required: false,
+            fields: [
+              {
+                id: "company",
+                code: "q5_1",
+                label: { default: "Company" },
+                required: true,
+                inputType: "text",
+              },
+              {
+                id: "seats",
+                code: "q5_2",
+                label: { default: "Seats" },
+                required: false,
+                inputType: "number",
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  } as unknown as TSurvey;
+  const input = {
+    ...mockPipelineInput,
+    response: { ...mockPipelineInput.response, data: { form: { company: "Acme" } } },
+  } as typeof mockPipelineInput;
+  const pickForm = <T extends { config: { data: object[] } }>(integration: T): T => ({
+    ...integration,
+    config: {
+      ...integration.config,
+      data: [
+        {
+          ...integration.config.data[0],
+          elementIds: ["form"],
+          includeHiddenFields: false,
+          includeMetadata: false,
+          includeCreatedAt: false,
+          includeVariables: false,
+        },
+      ],
+    },
+  });
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.mocked(getLocalizedValue).mockImplementation((value, _) => value?.default || "");
+    vi.mocked(parseRecallInfo).mockImplementation((text, _, __) => text || "");
+    vi.mocked(processResponseData).mockImplementation((data) => (typeof data === "string" ? data : ""));
+    vi.mocked(truncateText).mockImplementation((text, limit) => text.slice(0, limit));
+  });
+
+  test("Sheets, Airtable and Slack get every field under its field code", async () => {
+    await handleIntegrations(
+      [
+        pickForm(mockGoogleSheetsIntegration),
+        pickForm(mockAirtableIntegration),
+        pickForm(mockSlackIntegration),
+      ],
+      input,
+      formSurvey
+    );
+
+    for (const write of [googleSheetWriteData, airtableWriteData, writeDataToSlack]) {
+      expect(write).toHaveBeenCalledTimes(1);
+      const args = JSON.stringify(vi.mocked(write).mock.calls[0]);
+      expect(args).toContain('["Acme",""]');
+      expect(args).toContain('["q5_1","q5_2"]');
+    }
+  });
+
+  test("Notion writes the field a property is mapped to", async () => {
+    const integration = {
+      ...mockNotionIntegration,
+      config: {
+        ...mockNotionIntegration.config,
+        data: [
+          {
+            ...mockNotionIntegration.config.data[0],
+            mapping: [
+              {
+                element: { id: "form.company", name: "Company", type: TSurveyQuestionTypeEnum.OpenText },
+                column: { id: "c1", name: "Company", type: "rich_text" },
+              },
+            ],
+          },
+        ],
+      },
+    } as TIntegrationNotion;
+
+    await handleIntegrations([integration], input, formSurvey);
+
+    expect(JSON.stringify(vi.mocked(writeNotionData).mock.calls[0])).toContain('"content":"Acme"');
+  });
+});

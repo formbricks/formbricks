@@ -31,6 +31,7 @@ import {
   TSurveyPictureSelectionElement,
   TSurveyRankingElement,
 } from "@formbricks/types/surveys/elements";
+import { listFormFieldAnswers } from "@formbricks/types/surveys/form-fields";
 import {
   findByLocalizedLabel,
   getLabelInLanguage,
@@ -47,6 +48,7 @@ import { processResponseData } from "../responses";
 import { getTodaysDateTimeFormatted } from "../time";
 import { getFormattedDateTimeString } from "../utils/datetime";
 import { sanitizeString } from "../utils/strings";
+import { getFormFieldColumnName } from "./form-fields";
 
 /**
  * Extracts choice IDs from response values for multiple choice elements
@@ -325,7 +327,10 @@ export const getResponseVariableFilterValues = (
   return Object.fromEntries(Object.entries(values).map(([key, set]) => [key, Array.from(set)]));
 };
 
-/** The export's element column headers, one row per element — two for the types that add an Option ID. */
+/**
+ * The export's element column headers, one row per element — two for the types that add an Option ID. A form
+ * has one per field, named by its field code.
+ */
 const exportElementHeadlines = (survey: TSurvey): string[][] => {
   const modifiedSurvey = replaceHeadlineRecall(survey, "default");
 
@@ -337,6 +342,8 @@ const exportElementHeadlines = (survey: TSurvey): string[][] => {
       return element.rows.map((row) => {
         return `${idx + 1}. ${headline} - ${getTextContent(getLocalizedValue(row.label, "default"))}`;
       });
+    } else if (element.type === TSurveyElementTypeEnum.FormFields) {
+      return element.fields.map((_, index) => getFormFieldColumnName(element, index));
     } else if (
       element.type === TSurveyElementTypeEnum.MultipleChoiceMulti ||
       element.type === TSurveyElementTypeEnum.MultipleChoiceSingle ||
@@ -513,8 +520,7 @@ export const getResponsesJson = (
     });
 
     // survey response data
-    elementsHeadlines.forEach((elementHeadline) => {
-      const elementIndex = parseInt(elementHeadline[0]) - 1;
+    elementsHeadlines.forEach((elementHeadline, elementIndex) => {
       const element = elements[elementIndex];
       const answer = response.data[element.id];
 
@@ -532,6 +538,10 @@ export const getResponsesJson = (
             const rowKey = row ? rowKeys.get(row) : undefined;
             jsonData[idx][headline] = rowKey ? rowAnswers[rowKey] : "";
           }
+        });
+      } else if (element.type === TSurveyElementTypeEnum.FormFields) {
+        listFormFieldAnswers(element, answer).forEach(({ value }, index) => {
+          jsonData[idx][elementHeadline[index]] = value ?? "";
         });
       } else if (
         element.type === TSurveyElementTypeEnum.MultipleChoiceMulti ||

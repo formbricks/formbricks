@@ -4,7 +4,9 @@ import { THubFieldType, ZFeedbackSourceImportMode, ZHubFieldType } from "@formbr
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import type { TSurveyVisibility } from "@formbricks/types/surveys/types";
 
+/** A question a source can map, or one form field of a Form fields element. */
 export interface TUnifySurveyElement {
+  /** The element id; for a form field, its form field path. */
   id: string;
   type: TSurveyElementTypeEnum;
   headline: string;

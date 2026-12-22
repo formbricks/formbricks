@@ -8,6 +8,11 @@ import { TIntegrationNotion, TIntegrationNotionConfigData } from "@formbricks/ty
 import { TIntegrationSlack } from "@formbricks/types/integration/slack";
 import { TResponse, TResponseDataValue, TResponseMeta } from "@formbricks/types/responses";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
+import {
+  getAnswerByFormFieldPath,
+  listFormFieldAnswers,
+  parseFormFieldPath,
+} from "@formbricks/types/surveys/form-fields";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { getLegacyTextContent, getTextContent } from "@formbricks/types/surveys/validation";
 import { writeData as airtableWriteData } from "@/lib/airtable/service";
@@ -15,6 +20,7 @@ import { NOTION_RICH_TEXT_LIMIT } from "@/lib/constants";
 import { writeData } from "@/lib/googleSheet/service";
 import { getLocalizedValue } from "@/lib/i18n/utils";
 import { writeData as writeNotionData } from "@/lib/notion/service";
+import { getFormFieldColumnName } from "@/lib/response/form-fields";
 import { processResponseData } from "@/lib/responses";
 import { writeDataToSlack } from "@/lib/slack/service";
 import { getElementsFromBlocks } from "@/lib/survey/utils";
@@ -451,6 +457,16 @@ const extractResponses = async (
     }
 
     const responseValue = pipelineData.response.data[elementId];
+    // A form writes one column per field, named by its field code.
+    if (element.type === TSurveyElementTypeEnum.FormFields) {
+      listFormFieldAnswers(element, responseValue).forEach(({ value }, index) => {
+        const columnName = getFormFieldColumnName(element, index);
+        responses.push(value ?? "");
+        elements.push(columnName);
+        legacyElements.push(columnName);
+      });
+      continue;
+    }
     responses.push(processElementResponse(element, responseValue));
 
     const headline = getLocalizedValue(element.headline, "default");
@@ -525,7 +541,19 @@ const buildNotionPayloadProperties = (
   });
 
   mapping.forEach((map) => {
-    if (map.element.id === "metadata") {
+    const formFieldPath = parseFormFieldPath(map.element.id);
+    if (
+      formFieldPath &&
+      surveyElementsById.get(formFieldPath.elementId)?.type === TSurveyElementTypeEnum.FormFields
+    ) {
+      // One form field, mapped by its path; the element ids checked first keep `person.*` apart from it.
+      properties[map.column.name] = {
+        [map.column.type]: getNotionValue(
+          map.column.type,
+          getAnswerByFormFieldPath(data.response.data, map.element.id)
+        ),
+      };
+    } else if (map.element.id === "metadata") {
       properties[map.column.name] = {
         [map.column.type]: getNotionValue(map.column.type, convertMetaObjectToString(data.response.meta)),
       };

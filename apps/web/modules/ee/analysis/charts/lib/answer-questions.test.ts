@@ -196,6 +196,24 @@ describe("collectDatasetQuestions (ENG-7323)", () => {
     ]);
   });
 
+  test("lists a mapped form field by the label its records carry", () => {
+    const surveys = [
+      survey("s1", [
+        {
+          id: "form",
+          type: "formFields",
+          headline: { default: "About you" },
+          fields: [
+            { id: "company", label: { default: "Company" } },
+            { id: "seats", label: { default: "Seats" } },
+          ],
+        },
+      ]),
+    ];
+    const mappings = [mapping("s1", "form.company"), mapping("s1", "form.gone"), mapping("s1", "form")];
+    expect(collectDatasetQuestions(mappings, surveys)).toEqual([{ id: "form.company", label: "Company" }]);
+  });
+
   test("labels a question with its mapping's custom label", () => {
     const surveys = [survey("s1", [{ id: "q_text", type: "openText", headline: { default: "Anything?" } }])];
     expect(collectDatasetQuestions([mapping("s1", "q_text", "Comments")], surveys)).toEqual([

@@ -34,7 +34,7 @@ const resolveSurveyMappings = async (
     throw new ResourceNotFoundError("Survey", surveyId);
   }
 
-  const { supportedHubFieldTypes } = indexSurveyElements(survey.blocks);
+  const { supportedHubFieldTypes, pickedOnly } = indexSurveyElements(survey.blocks);
 
   const mappings = elementIds.flatMap((elementId) => {
     const hubFieldType = supportedHubFieldTypes.get(elementId);
@@ -52,9 +52,12 @@ const resolveSurveyMappings = async (
   });
 
   const selected = new Set(mappings.map((m) => m.elementId));
-  const coversEverySupportedElement = [...supportedHubFieldTypes.keys()].every((elementId) =>
-    selected.has(elementId)
-  );
+  const autoMapped = [...supportedHubFieldTypes.keys()].filter((elementId) => !pickedOnly.has(elementId));
+  // A survey with nothing but form fields to map covers nothing automatically: picking some of them must
+  // not start sending every question added later.
+  const coversEverySupportedElement =
+    (autoMapped.length > 0 || pickedOnly.size === 0) &&
+    autoMapped.every((elementId) => selected.has(elementId));
 
   return { mappings, coversEverySupportedElement };
 };

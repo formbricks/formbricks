@@ -16,6 +16,7 @@ import {
 } from "@formbricks/types/embedded-data-resolver";
 import { TResponse } from "@formbricks/types/responses";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
+import { getAnswerByFormFieldPath } from "@formbricks/types/surveys/form-fields";
 import { TUserLocale } from "@formbricks/types/user";
 import { DEFAULT_LOCALE } from "@/lib/constants";
 import { type TElementResponseMappingSurvey, getElementResponseMapping } from "@/lib/responses";
@@ -413,7 +414,7 @@ export const resolveResponseRecipient = (to: string, response: TResponse): Resol
     return { ok: true, email: parsedEmailTo.data };
   }
 
-  const toValueFromResponse = response.data[to];
+  const toValueFromResponse = response.data[to] ?? getAnswerByFormFieldPath(response.data, to);
   if (!toValueFromResponse) {
     return { ok: false, error: "Recipient value not found in response data" };
   }

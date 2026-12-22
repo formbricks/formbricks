@@ -19,10 +19,10 @@ export const dataParts = (display: TAnswerDisplay): TDataPart[] => {
   ];
 };
 
-/** What a question column asks, as one line of text: the question, then the option or matrix row it stands for. */
+/** What a question column asks, as one line of text: the question, then the option, matrix row or form field it stands for. */
 export const columnQuestionText = (column: TAnalysisColumn): string => {
   if (!column.question) return column.name;
-  const part = column.matrixRow ?? column.option;
+  const part = column.matrixRow ?? column.formField ?? column.option;
   return part ? `${column.question.headline} – ${part.label}` : column.question.headline;
 };
 
