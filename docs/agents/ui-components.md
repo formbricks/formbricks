@@ -19,7 +19,7 @@ A feature-local component composes these; it holds no hand-rolled `<button>`, `<
 `<textarea>`, `<table>`, `<dialog>`, modal, popover, tooltip or spinner. The pre-commit hook fails a new raw
 element of those six (`formbricks/shared-ui-control`); `<input type="hidden">` passes unless a spread after it
 can change the type. A file that has to hold one is added, with the reason,
-to `RAW_CONTROL_FILES` in `apps/web/oxlint.config.ts`. Icons come from
+to `RAW_CONTROL_FILES` in `apps/web/oxlint.ui.config.ts`. Icons come from
 `lucide-react`; third-party brand marks from `icons`. A view has one primary (default-variant) button; the
 destructive variant is for the confirm step of a delete, and the two AI variants are for actions that call a
 model.
