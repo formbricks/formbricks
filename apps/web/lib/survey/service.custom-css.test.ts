@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/__mocks__/database";
+import { mockedPrisma } from "@/lib/__mocks__/mocked-prisma";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { Prisma } from "@formbricks/database/prisma";
 import type { TActionClass } from "@formbricks/types/action-classes";
@@ -194,12 +195,12 @@ describe("updateSurveyInternal custom CSS", () => {
   test("reads the stored CSS from the row, so a clear is not mistaken for a no-op", async () => {
     // `getSurvey` no longer selects the column: only the dedicated read sees the stored CSS.
     const { customCss: _notSelected, ...rowWithoutCss } = storedRow;
-    vi.mocked(prisma.survey.findUnique).mockImplementation(((args: { select?: Record<string, unknown> }) => {
+    mockedPrisma(prisma).survey.findUnique.mockImplementation((args) => {
       const select = args.select ?? {};
       return Promise.resolve(
         Object.keys(select).length === 1 && select.customCss ? { customCss: storedCss } : rowWithoutCss
       );
-    }) as never);
+    });
     vi.mocked(getCustomCssPlanAllowed).mockResolvedValue(false);
 
     await updateSurvey({ ...updateSurveyInput, customCss: null });
@@ -256,7 +257,7 @@ describe("updateSurveyInternal custom CSS", () => {
   });
 
   test("an autosave that sends the stored CSS back, or clears it, spends nothing", async () => {
-    vi.mocked(prisma.survey.findUnique).mockResolvedValue({ ...storedRow, status: "draft" } as never);
+    mockedPrisma(prisma).survey.findUnique.mockResolvedValue({ ...storedRow, status: "draft" });
     const draft = { ...updateSurveyInput, status: "draft" };
     const options = { customCssPrincipal: "user_1" };
 
@@ -267,7 +268,7 @@ describe("updateSurveyInternal custom CSS", () => {
   });
 
   test("the unvalidated draft save refuses a malformed value instead of storing it", async () => {
-    vi.mocked(prisma.survey.findUnique).mockResolvedValue({ ...storedRow, status: "draft" } as never);
+    mockedPrisma(prisma).survey.findUnique.mockResolvedValue({ ...storedRow, status: "draft" });
 
     await expect(
       updateSurveyInternal(

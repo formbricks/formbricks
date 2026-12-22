@@ -29,7 +29,7 @@ import { declareReference } from "./reference-manifest";
  *
  * - the constraints the generator cannot express — `uniqueItems`, `minProperties`/`maxProperties`
  *   and the `if/then` value caps. Each one is pinned in the package's `EXPECTED_UNENFORCED`, and
- *   `write-schemas.test.ts` rejects a counterexample for every pin, so a constraint published on the
+ *   `write-schemas.contract.test.ts` rejects a counterexample for every pin, so a constraint published on the
  *   contract cannot go unenforced here.
  * - the messages a caller reads in `invalid_params[].reason`.
  * - strictness for parameter objects, which the generator emits stripping because OpenAPI has no way to
