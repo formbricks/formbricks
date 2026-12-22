@@ -130,8 +130,14 @@ describe("toProblemResponse", () => {
       id: "root",
       connector: "and",
       conditions: [
-        { id: "nested", connector: "xor", conditions: [] },
+        { id: "nested", connector: "xor", conditions: {} },
         { id: "leaf", left: { path: "response.q1" }, operator: "equals", right: { path: 42, fallback: 42 } },
+        {
+          id: "choice",
+          left: { path: "response.q1" },
+          operator: "equals",
+          right: { choiceIds: 42, "private-key": 1 },
+        },
       ],
     });
     if (parsed.success) throw new Error("expected the parse to fail");
@@ -143,7 +149,10 @@ describe("toProblemResponse", () => {
       "conditions.0.conditions",
       "conditions.1.right.path",
       "conditions.1.right.fallback",
+      "conditions.2.right.choiceIds",
+      "conditions.2.right",
     ]);
+    expect(invalid_params.at(-1)?.reason).not.toContain("private-key");
   });
 
   test("caps expanded choice errors in both the response and the warning", async () => {
