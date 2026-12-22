@@ -8,7 +8,7 @@ export interface TCspViolationReport {
   blocked: string;
   /** The DOM sink of a Trusted Types violation, such as `Element innerHTML`. */
   sink?: string;
-  /** The script that caused it: one of our bundles with its position, `document`, or another origin. */
+  /** The script that caused it: a bundle with its position, `document`, or another origin. */
   source: string;
   /** The page, with every part that can identify a record or carry a token replaced by `*`. */
   route: string;
@@ -16,7 +16,7 @@ export interface TCspViolationReport {
 
 const EXTENSION_SCHEME =
   /^(?:chrome|moz|safari-web|safari|ms-browser|webkit-masked-url)(?:-extension)?(?::|$)/;
-const OWN_BUNDLE_PATH = /\/(?:_next\/static|js)\/[\w./~-]+$/;
+const BUNDLE_PATH = /\/(?:_next\/static|js)\/[\w./~-]+$/;
 // A sample is the sink, `|`, then the start of the value, which is page content.
 const SINK = /^([A-Za-z]+ [A-Za-z]+)\|/;
 const KEYWORD = /^[a-z][a-z-]*$/;
@@ -70,7 +70,11 @@ const describeSource = (
 ): string => {
   const url = parseUrl(sourceFile);
   if (!url) return "unknown";
-  if (OWN_BUNDLE_PATH.test(url.pathname)) return `${url.pathname}:${lineNumber}:${columnNumber}`;
+  if (BUNDLE_PATH.test(url.pathname)) {
+    // The origin stays on a script from elsewhere: the asset CDN, or a site we did not expect.
+    const origin = url.origin === pageOrigin ? "" : url.origin;
+    return `${origin}${url.pathname}:${lineNumber}:${columnNumber}`;
+  }
   // An inline script's source is the page's own URL, which can carry a token.
   if (url.origin === pageOrigin) return "document";
   return url.origin === "null" ? url.protocol : url.origin;

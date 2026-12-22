@@ -41,6 +41,11 @@ describe("toCspViolationReport", () => {
     expect(JSON.stringify(report)).not.toContain("private");
   });
 
+  test("keeps the origin of a bundle served from elsewhere", () => {
+    const report = toCspViolationReport(violation({ sourceFile: "https://other.example/js/tag.js" }), PAGE);
+    expect(report.source).toBe("https://other.example/js/tag.js:2:30");
+  });
+
   test("never names the page's own URL as the source", () => {
     const report = toCspViolationReport(
       violation({ sourceFile: "https://app.example.com/auth/reset?token=t0ken" }),

@@ -14,7 +14,11 @@ interface TPolicyRules {
 /** Runs the script as the browser would, on a window holding only what it reads. */
 const boot = (
   config: Partial<Parameters<typeof getTrustedScriptPrefixes>[0]> = {},
-  { trustedTypes = true }: { trustedTypes?: boolean } = {}
+  {
+    trustedTypes = true,
+    state,
+    origin = ORIGIN,
+  }: { trustedTypes?: boolean; state?: TCspBrowserState; origin?: string } = {}
 ) => {
   const listeners: ((event: unknown) => void)[] = [];
   const createPolicy = vi.fn<(name: string, rules: TPolicyRules) => void>();
@@ -24,6 +28,8 @@ const boot = (
       addEventListener: (_: string, listener: (event: unknown) => void) => listeners.push(listener),
     },
     location: { origin: ORIGIN },
+    origin,
+    ...(state && { __formbricksCsp: state }),
     ...(trustedTypes && { trustedTypes: { createPolicy } }),
   };
   runInNewContext(buildCspBootstrapScript(getTrustedScriptPrefixes({ basePath: "", ...config })), {
@@ -72,6 +78,8 @@ describe("script URLs", () => {
     ["a chunk by path", "/_next/static/chunks/a.js?dpl=1"],
     ["a chunk by full URL", `${ORIGIN}/_next/static/chunks/a.js`],
     ["the SDK's own scripts", "/js/formbricks.umd.cjs"],
+    ["PostHog's bundle", "/ingest/static/array.js"],
+    ["PostHog's remote config", "/ingest/array/phc_x/config.js"],
     ["Stripe", "https://js.stripe.com/v3/"],
     ["reCAPTCHA's loader", "https://www.google.com/recaptcha/api.js?render=k"],
     ["reCAPTCHA's code", "https://www.gstatic.com/recaptcha/releases/x/recaptcha__en.js"],
@@ -103,10 +111,18 @@ describe("script URLs", () => {
     ).toBeNull();
   });
 
+  test("allows a sandboxed frame's own blob workers", () => {
+    const { rules } = boot({}, { origin: "null" });
+    expect(rules.createScriptURL("blob:null/1", "TrustedScriptURL", "Worker constructor")).toBe(
+      "blob:null/1"
+    );
+    expect(boot().rules.createScriptURL("blob:null/1", "TrustedScriptURL", "Worker constructor")).toBeNull();
+  });
+
   test("follows the base path, the asset CDN and the configured Formbricks instance", () => {
     const { rules } = boot({
       basePath: "/fb",
-      assetPrefixUrl: "https://cdn.example.com/build/",
+      assetPrefixUrl: "https://CDN.example.com:443/build/",
       formbricksAppUrl: "https://surveys.example.com",
     });
     const check = (url: string) => rules.createScriptURL(url, "TrustedScriptURL", SCRIPT_SINK);
@@ -136,6 +152,19 @@ describe("HTML", () => {
     state.isSafeHtml = (html) => html === "<p>x</p>";
     expect(rules.createHTML("<p>x</p>")).toBe("<p>x</p>");
     expect(rules.createHTML("<p>y</p>")).toBeNull();
+  });
+
+  test("uses the checker of a bundle that ran before the script", () => {
+    const { rules } = boot({}, { state: { queue: [], isSafeHtml: () => true } });
+    expect(rules.createHTML("<p>x</p>")).toBe("<p>x</p>");
+  });
+
+  test("refuses markup the checker fails on, instead of throwing at whoever set it", () => {
+    const { rules, state } = boot();
+    state.isSafeHtml = () => {
+      throw new Error("checker failed");
+    };
+    expect(rules.createHTML("<p>x</p>")).toBeNull();
   });
 
   test("has no way to turn a string into code", () => {

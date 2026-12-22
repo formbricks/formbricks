@@ -6,6 +6,7 @@ describe("isSafeHtml", () => {
   test.each([
     ["rich text", '<p class="x" dir="ltr">Hi <b>there</b> &amp; more</p>'],
     ["a link that opens a new tab", '<a href="https://example.com" target="_blank" rel="noopener">x</a>'],
+    ["a tag that only starts like a refused one", "<header>x</header>"],
     ["an inline SVG", '<svg viewBox="0 0 1 1"><path d="M0 0h1"></path></svg>'],
   ])("accepts %s", (_, html) => {
     expect(isSafeHtml(html)).toBe(true);
@@ -18,6 +19,14 @@ describe("isSafeHtml", () => {
     ["an event handler", '<img src="x" onerror="alert(1)">'],
     ["a javascript: link", '<a href="javascript:alert(1)">x</a>'],
     ["a frame with its own document", '<iframe srcdoc="<script>alert(1)</script>"></iframe>'],
+    [
+      "an element named like DOMPurify's own marker",
+      "<remove tabindex=1 autofocus onfocus=alert(1)>x</remove>",
+    ],
+    ["a handler on a table cell", '<tr><td onclick="alert(1)">x</td></tr>'],
+    ["a handler on a document element", '<html onclick="alert(1)">'],
+    ["text that turns into an element inside an SVG", "<textarea><img src=x onerror=alert(1)></textarea>"],
+    ["the same with a slash after the tag name", "<textarea/><img src=x onerror=alert(1)></textarea>"],
   ])("refuses %s", (_, html) => {
     expect(isSafeHtml(html)).toBe(false);
   });

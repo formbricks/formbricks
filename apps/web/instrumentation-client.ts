@@ -13,9 +13,10 @@ import { initClientSentryFromRuntimeConfig } from "@/lib/sentry/init-client-sent
 // this file never runs on the server.
 z.config({ jitless: true });
 
-// Before any app code renders markup: the Trusted Types default policy asks this about each string.
-const cspState = window[CSP_BROWSER_STATE_KEY];
-if (cspState) cspState.isSafeHtml = isSafeHtml;
+// Before any app code renders markup: the Trusted Types default policy asks this about each string. The
+// bootstrap script that creates that policy may still have to run, and then takes over this state.
+window[CSP_BROWSER_STATE_KEY] ??= { queue: [] };
+window[CSP_BROWSER_STATE_KEY].isSafeHtml = isSafeHtml;
 
 initClientSentryFromRuntimeConfig();
 

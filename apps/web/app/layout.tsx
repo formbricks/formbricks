@@ -24,7 +24,7 @@ const RootLayout = async ({ children }: { readonly children: React.ReactNode }) 
   return (
     <html lang={locale} translate="no">
       <body className="flex h-dvh flex-col bg-white transition-all ease-in-out">
-        {/* Before every other script: it hears their CSP violations and vets what they load. */}
+        {/* First in the body, to hear the CSP violations of the scripts after it and vet what they load. */}
         <CspBootstrapScript nonce={nonce} />
         {/* Ahead of the bundles so instrumentation-client.ts can start Sentry as early as possible. */}
         <SentryClientConfigScript nonce={nonce} />

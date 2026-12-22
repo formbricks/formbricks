@@ -31,9 +31,11 @@ describe("instrumentation-client", () => {
     expect(String(window.__formbricksCsp?.isSafeHtml)).toBe(String(isSafeHtml));
   });
 
-  test("starts on a page the bootstrap script did not run on", async () => {
+  test("leaves the markup check for a bootstrap script that runs after it", async () => {
     vi.stubGlobal("window", {});
 
-    await expect(import("./instrumentation-client")).resolves.toBeDefined();
+    await import("./instrumentation-client");
+
+    expect(window.__formbricksCsp?.isSafeHtml).toBeTypeOf("function");
   });
 });
