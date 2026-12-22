@@ -1,5 +1,14 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import {
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
 import {
@@ -16,8 +25,7 @@ import {
 
 /**
  * Runs the whole installer against this repository's docker-compose.yml and reads the storage settings back from the
- * rendered app service, so a Compose change that cuts the installer's way to the app fails here. Email has its own
- * suite in formbricks-smtp.test.ts.
+ * rendered app service, so a Compose change that cuts the installer's way to the app fails here.
  */
 
 const dockerDir = dirname(dockerComposeTemplatePath);
@@ -192,6 +200,20 @@ describe("docker/formbricks.sh update repairs installs made without the RustFS s
     },
     dockerComposeTestTimeout
   );
+
+  dockerComposeTest("writes through a symlinked .env", () => {
+    const host = createHost();
+    host.install([...domainAnswers("y"), ...noEmail, ...bundledStorage]);
+    dropStorageSettings(host.envPath);
+    const target = join(dirname(dirname(host.envPath)), "shared.env");
+    renameSync(host.envPath, target);
+    symlinkSync(target, host.envPath);
+
+    host.update();
+
+    expect(lstatSync(host.envPath).isSymbolicLink()).toBe(true);
+    expect(readFileSync(target, "utf8")).toContain('S3_ENDPOINT_URL="https://files.surveys.example.com"');
+  });
 
   // One setting of theirs is enough: the rest may live where Compose cannot show it, such as an IAM role.
   test.each(["S3_BUCKET_NAME=own-bucket", "export S3_REGION=eu-west-1"])(

@@ -150,6 +150,8 @@ upsert_dotenv_var() {
 
   touch "$env_file"
   chmod 600 "$env_file"
+  # Replace the file itself when .env is a symlink, not the link.
+  env_file=$(readlink -f "$env_file") || return 1
   tmp_file=$(mktemp)
 
   # Pass the serialized value verbatim. awk -v interprets backslash escapes in credentials.
@@ -188,6 +190,7 @@ remove_dotenv_var() {
   local tmp_file
 
   [ -f "$env_file" ] || return 0
+  env_file=$(readlink -f "$env_file") || return 1
   tmp_file=$(mktemp) || return 1
   awk -v key="$key" '$0 !~ "^[[:space:]]*(export[[:space:]]+)?" key "[[:space:]]*[=:]" { print }' \
     "$env_file" >"$tmp_file" && chmod 600 "$tmp_file" && mv "$tmp_file" "$env_file"
@@ -262,7 +265,7 @@ rendered_storage_settings() {
 # operator can set them again. Run in the installation's directory. The old .env comes back unless the app then has every
 # setting, so a failure leaves uploads as they were and the next update tries again. It never holds back an update.
 repair_rustfs_app_settings() {
-  local rendered_config present files_host entrypoints tmp_file="" backup_file="" scheme="http"
+  local rendered_config present files_host entrypoints env_file tmp_file="" backup_file="" scheme="http"
 
   grep -q 'FORMBRICKS_RUSTFS_SERVICE_USER' .env || return 0
   if ! rendered_config=$(sudo docker compose config --format json 2>/dev/null) ||
@@ -281,9 +284,11 @@ repair_rustfs_app_settings() {
   if [[ ",${entrypoints// /}," == *,websecure,* ]]; then
     scheme="https"
   fi
-  if [ -n "$files_host" ] && tmp_file=$(mktemp .env.tmp.XXXXXX) && cp .env "$tmp_file" &&
-    backup_file=$(mktemp .env.tmp.XXXXXX) && cp .env "$backup_file" &&
-    write_rustfs_app_settings "$scheme://$files_host" "$tmp_file" && mv "$tmp_file" .env &&
+  # A symlinked .env stays a link: the file it points to is replaced, from a copy beside it.
+  if [ -n "$files_host" ] && env_file=$(readlink -f .env) &&
+    tmp_file=$(mktemp "$env_file.tmp.XXXXXX") && cp .env "$tmp_file" &&
+    backup_file=$(mktemp "$env_file.tmp.XXXXXX") && cp .env "$backup_file" &&
+    write_rustfs_app_settings "$scheme://$files_host" "$tmp_file" && mv "$tmp_file" "$env_file" &&
     present=$(sudo docker compose config --format json 2>/dev/null | rendered_storage_settings) &&
     [ "$(printf '%s\n' "$present" | grep -c .)" -eq "${#storage_setting_keys[@]}" ]; then
     rm -f "$backup_file"
@@ -292,7 +297,7 @@ repair_rustfs_app_settings() {
   fi
   # The staged file is gone only once it replaced .env.
   if [ -n "$tmp_file" ] && [ ! -e "$tmp_file" ]; then
-    mv "$backup_file" .env || echo "⚠️ Could not restore .env. Its previous version is in $backup_file."
+    mv "$backup_file" "$env_file" || echo "⚠️ Could not restore .env. Its previous version is in $backup_file."
   else
     rm -f ${tmp_file:+"$tmp_file"} ${backup_file:+"$backup_file"}
   fi
