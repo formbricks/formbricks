@@ -142,7 +142,8 @@ post:
 
 
     **Survey.** Only link surveys have distributions: an app survey answers **422**, an archived survey
-    **409** `survey_archived`.
+    **409** `survey_archived`. A survey holds at most **250** distributions, its Survey link included;
+    one more answers **422** with `limit_exceeded` on `surveyId`.
 
 
     **Checks.** `access: invite_only` and `slug` are for a `link` distribution only (**422**). A slug

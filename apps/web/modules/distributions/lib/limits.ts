@@ -6,6 +6,13 @@ import { zDistributionShareCard, zPatchDistributionRequest } from "@formbricks/a
  * 400; these are the list's page sizes, which the hand-written query parsers read.
  */
 
+/**
+ * How many distributions a survey holds, the Survey link included: far above real use (a Link, QR code or
+ * post per channel or event), and one list page, so every read of a survey's distributions is bounded by it
+ * and a full list is one page.
+ */
+export const DISTRIBUTIONS_PER_SURVEY_MAX = 250;
+
 /** The list's page size over REST. */
 export const DISTRIBUTIONS_LIST_DEFAULT_LIMIT = 50;
 export const DISTRIBUTIONS_LIST_MAX_LIMIT = 250;

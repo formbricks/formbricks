@@ -132,7 +132,7 @@ const namesOf = (body: { data: unknown }) => (body.data as { name: string }[]).m
 const createLink = async (surveyId: string, body: Record<string, unknown> = {}) => {
   const created = await create(surveyId, { name: "Newsletter", type: "link", ...body });
   expect(created.status, JSON.stringify(created.body)).toBe(201);
-  return created.body.data as { id: string; status: string; link: string };
+  return created.body.data as { id: string; status: string; link: string; updatedAt: string };
 };
 
 const seedInvite = (surveyId: string, distributionId: string, workspaceId: string, n: number) =>
@@ -260,6 +260,28 @@ describe("create", () => {
     expect(archived.status).toBe(409);
     expect(archived.body.code).toBe("survey_archived");
     expect(await prisma.distribution.count({ where: { isSurveyLink: false } })).toBe(0);
+  });
+
+  test("a survey holds at most 250 distributions, the Survey link included: one more is a 422", async () => {
+    const surveyId = await seedSurvey(owner.workspaceId);
+    await prisma.distribution.createMany({
+      data: Array.from({ length: 248 }, (_, index) => ({
+        name: `QR code ${index}`,
+        type: "qr_code" as const,
+        surveyId,
+        workspaceId: owner.workspaceId,
+      })),
+    });
+
+    const last = await create(surveyId, { name: "Poster", type: "qr_code" });
+    expect(last.status, JSON.stringify(last.body)).toBe(201);
+
+    const over = await create(surveyId, { name: "One too many", type: "qr_code" });
+    expect(over.status).toBe(422);
+    expect(over.body).toMatchObject({
+      invalid_params: [expect.objectContaining({ name: "surveyId", code: "limit_exceeded" })],
+    });
+    expect(await prisma.distribution.count({ where: { surveyId } })).toBe(250);
   });
 
   test("only a Link can be invite-only or have a pretty URL", async () => {
@@ -465,7 +487,7 @@ describe("update", () => {
   test("with expectedUpdatedAt, a change made since the read is a 409 that writes nothing", async () => {
     const surveyId = await seedSurvey(owner.workspaceId);
     const link = await createLink(surveyId);
-    const readAt = (link as { updatedAt: string }).updatedAt;
+    const readAt = link.updatedAt;
 
     const first = await patch(surveyId, link.id, { name: "Spring mailing", expectedUpdatedAt: readAt });
     expect(first.status, JSON.stringify(first.body)).toBe(200);

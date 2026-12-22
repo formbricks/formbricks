@@ -2,6 +2,7 @@ import "server-only";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import type { TStatsRange } from "@/lib/stats-range";
+import { DISTRIBUTIONS_PER_SURVEY_MAX } from "./limits";
 import { SOCIAL_NETWORKS } from "./social-share";
 import {
   type TDistributionNetworkStats,
@@ -154,6 +155,7 @@ export const getDistributionResponseShares = async (survey: {
       where: { surveyId },
       select: { id: true, isSurveyLink: true },
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      take: DISTRIBUTIONS_PER_SURVEY_MAX,
     }),
     prisma.response.groupBy({ by: ["distributionId"], where: { surveyId }, _count: { _all: true } }),
   ]);

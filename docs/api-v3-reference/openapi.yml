@@ -3622,7 +3622,7 @@ paths:
       description: |
         Adds a distribution to a link survey, as a `draft`: its link shows the survey as not open yet until you publish it. The Survey link is made with the survey and can't be made here.
 
-        **Survey.** Only link surveys have distributions: an app survey answers **422**, an archived survey **409** `survey_archived`.
+        **Survey.** Only link surveys have distributions: an app survey answers **422**, an archived survey **409** `survey_archived`. A survey holds at most **250** distributions, its Survey link included; one more answers **422** with `limit_exceeded` on `surveyId`.
 
         **Checks.** `access: invite_only` and `slug` are for a `link` distribution only (**422**). A slug another survey or distribution uses answers **409** `distribution_slug_taken`; pretty URLs exist on self-hosted instances only (**403** `pretty_urls_not_available`). Turning reCAPTCHA on needs spam protection (**403** `spam_protection_not_enabled`). `shareCard` maps are keyed by the survey's language codes and must hold the default language (**422**). Needs write on the workspace and edit access to the survey.
       tags:

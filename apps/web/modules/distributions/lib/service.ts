@@ -5,6 +5,7 @@ import type { DistributionStatus, DistributionType, Prisma } from "@formbricks/d
 import { ZSurveyRecaptcha } from "@formbricks/types/surveys/types";
 import type { InvalidParam } from "@/app/api/v3/lib/response";
 import { DEFAULT_V3_SURVEY_LANGUAGE } from "@/app/api/v3/surveys/schemas";
+import { DISTRIBUTIONS_PER_SURVEY_MAX } from "./limits";
 import { type TDistributionLinkSettings, updateDistributionLinkSettings } from "./link-settings";
 import { writeDistributionShareCard } from "./share-card";
 import { type TDistributionAction, getDistributionMoveSources, planDistributionMove } from "./status";
@@ -180,9 +181,13 @@ const isSlugTakenBySurvey = async (
 export type TCreateDistributionResult =
   | { ok: true; distribution: TDistributionRecord }
   | TDistributionSettingsRefusal
-  | { ok: false; reason: "survey_not_link" | "survey_archived" };
+  | { ok: false; reason: "survey_not_link" | "survey_archived" | "limit_exceeded" };
 
-/** Make a draft distribution of a link survey. The Survey link is made with the survey, never here. */
+/**
+ * Make a draft distribution of a link survey. The Survey link is made with the survey, never here. A survey
+ * holds at most `DISTRIBUTIONS_PER_SURVEY_MAX`: counted under a lock on the survey row (one that doesn't
+ * block its responses' inserts), so two creates at once can't both take the last place.
+ */
 export const createDistribution = async ({
   survey,
   type,
@@ -203,6 +208,10 @@ export const createDistribution = async ({
 
   try {
     const distribution = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "Survey" WHERE "id" = ${survey.id} FOR NO KEY UPDATE`;
+      if ((await tx.distribution.count({ where: { surveyId: survey.id } })) >= DISTRIBUTIONS_PER_SURVEY_MAX) {
+        return null;
+      }
       const created = await tx.distribution.create({
         data: { name: plan.name ?? input.name, type, surveyId: survey.id, workspaceId: survey.workspaceId },
         select: { id: true },
@@ -215,6 +224,7 @@ export const createDistribution = async ({
       });
       return tx.distribution.findUniqueOrThrow({ where: { id: created.id }, select: distributionSelect });
     });
+    if (!distribution) return { ok: false, reason: "limit_exceeded" };
     return { ok: true, distribution };
   } catch (error) {
     if (isUniqueConstraintError(error)) return { ok: false, reason: "slug_taken" };

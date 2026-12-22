@@ -1,6 +1,7 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
 import type { TSurveyType } from "@formbricks/types/surveys/types";
+import { DISTRIBUTIONS_PER_SURVEY_MAX } from "./limits";
 
 type TShownDistribution = { id: string; name: string };
 
@@ -32,4 +33,5 @@ export const getSurveyDistributionOptions = (surveyId: string): Promise<TShownDi
     where: { surveyId },
     select: { id: true, name: true },
     orderBy: [{ isSurveyLink: "desc" }, { createdAt: "asc" }, { id: "asc" }],
+    take: DISTRIBUTIONS_PER_SURVEY_MAX,
   });

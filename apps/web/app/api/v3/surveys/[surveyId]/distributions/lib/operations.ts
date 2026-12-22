@@ -19,6 +19,7 @@ import {
 import type { TV3AuditLog, TV3Authentication } from "@/app/api/v3/lib/types";
 import { refuseUnlessV3SurveyVisible } from "@/app/api/v3/responses/lib/visibility";
 import { IS_FORMBRICKS_CLOUD } from "@/lib/constants";
+import { DISTRIBUTIONS_PER_SURVEY_MAX } from "@/modules/distributions/lib/limits";
 import { listDistributions } from "@/modules/distributions/lib/list";
 import {
   type TDistributionRecord,
@@ -282,6 +283,18 @@ export async function createV3SurveyDistribution({
             "The survey is archived, so it takes no new distributions.",
             ctx.instance,
             { code: "survey_archived" }
+          );
+        case "limit_exceeded":
+          return unprocessable(
+            [
+              {
+                name: "surveyId",
+                reason: `A survey holds at most ${DISTRIBUTIONS_PER_SURVEY_MAX} distributions, its Survey link included. Delete or archive one first.`,
+                code: "limit_exceeded",
+              },
+            ],
+            ctx,
+            "The survey has as many distributions as it can hold."
           );
         case "slug_taken":
           return slugTaken(ctx);

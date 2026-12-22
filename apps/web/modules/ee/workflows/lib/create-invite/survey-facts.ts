@@ -3,6 +3,7 @@ import { prisma } from "@formbricks/database";
 import type { TWorkflowInviteSurveyFacts } from "@formbricks/workflows";
 import { findNotWorkspaceVisibleSurveyIds } from "@/lib/survey/visibility/outbound";
 import { getOrganizationIdFromWorkspaceId } from "@/lib/utils/helper";
+import { DISTRIBUTIONS_PER_SURVEY_MAX } from "@/modules/distributions/lib/limits";
 import { getIsContactsEnabled } from "@/modules/ee/license-check/lib/utils";
 import { planSurveyInviteEmbeddedData } from "@/modules/survey-invites/lib/embedded-data";
 import { type TSurveyInviteSurvey, getSurveyInviteSurvey } from "@/modules/survey-invites/lib/service";
@@ -58,6 +59,7 @@ export const loadWorkflowCreateInviteChecks = async ({
     prisma.distribution.findMany({
       where: { surveyId: { in: surveyIds }, workspaceId, type: "link" },
       select: { id: true, surveyId: true, status: true },
+      take: surveyIds.length * DISTRIBUTIONS_PER_SURVEY_MAX,
     }),
     getOrganizationIdFromWorkspaceId(workspaceId).then(getIsContactsEnabled),
   ]);
