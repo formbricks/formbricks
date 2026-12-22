@@ -329,6 +329,32 @@ describe("provider HTTP contracts", () => {
     });
   });
 
+  test("streams report a provider quota wait before the SDK retries and clear it on retry", async () => {
+    vi.useFakeTimers();
+    try {
+      fetchMock
+        .mockResolvedValueOnce(
+          Response.json({ error: { message: "quota" } }, { status: 429, headers: { "Retry-After": "30" } })
+        )
+        .mockResolvedValueOnce(
+          new Response(`data: ${JSON.stringify(compatibleResponse(output, true))}\n\ndata: [DONE]\n\n`, {
+            headers: { "content-type": "text/event-stream" },
+          })
+        );
+      const onQuotaWait = vi.fn();
+      const result = await streamObject({ prompt: "Label", schema, onQuotaWait }, compatible);
+
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(onQuotaWait).toHaveBeenLastCalledWith(30);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(30_000);
+      await expect(result.completion).resolves.toEqual({ label: "Product" });
+      expect(onQuotaWait).toHaveBeenLastCalledWith(null);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   test("Gemini streaming keeps the original quota error available to callers", async () => {
     fetchMock.mockResolvedValue(
       Response.json({ error: { code: 429, message: "quota", status: "RESOURCE_EXHAUSTED" } }, { status: 429 })

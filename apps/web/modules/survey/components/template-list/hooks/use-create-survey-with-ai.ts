@@ -45,10 +45,21 @@ export const useCreateSurveyWithAI = ({
   // Started but too thin: the form says what to add, so a disabled Create is never unexplained.
   const promptNeedsMoreDetail = prompt.trim().length > 0 && !isPromptDetailed;
 
-  const stream = useCallback(
-    (body: TV3SurveyGenerateBody, handlers: TDraftStreamHandlers) => streamSurveyGeneration(body, handlers),
-    []
-  );
+  const [quotaWait, setQuotaWait] = useState<number | null>(null);
+  const stream = useCallback((body: TV3SurveyGenerateBody, { signal, onEvent }: TDraftStreamHandlers) => {
+    setQuotaWait(null);
+    return streamSurveyGeneration(body, {
+      signal,
+      onEvent: (event) => {
+        if (signal.aborted) return;
+        if (event.type === "quota_wait") {
+          setQuotaWait(event.seconds);
+        } else {
+          onEvent(event);
+        }
+      },
+    });
+  }, []);
 
   const create = useCallback(
     (payload: Parameters<typeof createV3Survey>[0]) => createV3Survey(payload, "ai"),
@@ -90,6 +101,13 @@ export const useCreateSurveyWithAI = ({
    * over the moment it arrives.
    */
   const { generatingMessages, statusIndex } = useMemo(() => {
+    if (quotaWait !== null) {
+      return {
+        generatingMessages: [t("workspace.surveys.ai_create.status_quota_wait", { seconds: quotaWait })],
+        statusIndex: 0,
+      };
+    }
+
     const messages = [
       t("workspace.surveys.ai_create.status_starting"),
       t("workspace.surveys.ai_create.status_planning"),
@@ -111,7 +129,7 @@ export const useCreateSurveyWithAI = ({
       generatingMessages: messages,
       statusIndex: messages.length > 2 ? messages.length - 1 : undefined,
     };
-  }, [draft.draft.name, draft.draft.questions.length, t]);
+  }, [draft.draft.name, draft.draft.questions.length, quotaWait, t]);
 
   return {
     prompt,

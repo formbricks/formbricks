@@ -4895,6 +4895,7 @@
         "shortcut_hint": "⌘/Ctrl + Enter om te genereren",
         "start_from_scratch": "Begin vanaf nul",
         "status_planning": "Enquête plannen…",
+        "status_quota_wait": "De AI-provider vraagt om {seconds, plural, one {# seconde} other {# seconden}} te wachten…",
         "status_starting": "Je prompt lezen…",
         "status_writing_questions": "Vraag {count} schrijven…",
         "status_writing_title": "Je enquête een naam geven…",

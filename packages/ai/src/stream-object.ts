@@ -1,5 +1,5 @@
-import { Output, streamText } from "ai";
-import { AIOutputTokenLimitError } from "./errors";
+import { Output, streamText, wrapLanguageModel } from "ai";
+import { AIOutputTokenLimitError, classifyAIProviderError } from "./errors";
 import { buildObjectRequestFields } from "./object-request";
 import { getAiModel } from "./provider";
 import type {
@@ -8,6 +8,37 @@ import type {
   TStreamObjectOptions,
   TStreamObjectResult,
 } from "./types";
+
+// The SDK handles retries inside streamText. Its onError only sees the terminal failure, so observe
+// individual attempts on the model, leaving the retry policy, timeout and cancellation to the SDK.
+function observeQuotaWait(model: AIResolvedLanguageModel, notify: (seconds: number | null) => void) {
+  if (model.specificationVersion !== "v3") return model;
+
+  let waiting = false;
+  return wrapLanguageModel({
+    model,
+    middleware: {
+      specificationVersion: "v3",
+      async wrapStream({ doStream }) {
+        if (waiting) {
+          waiting = false;
+          notify(null);
+        }
+        try {
+          return await doStream();
+        } catch (error) {
+          const info = classifyAIProviderError(error);
+          const seconds = info?.retryAfterSeconds;
+          if (info?.isQuotaExhausted && seconds !== undefined && Number.isFinite(seconds) && seconds > 0) {
+            waiting = true;
+            notify(seconds);
+          }
+          throw error;
+        }
+      },
+    },
+  });
+}
 
 /**
  * Streaming counterpart to `generateObject`, built the same way — `streamText` + `Output.object`
@@ -31,9 +62,11 @@ export const streamObject = async <T = unknown>(
     output: _output,
     strictSchema: _strictSchema,
     onError,
+    onQuotaWait,
     ...textOptions
   } = options;
-  const model = getAiModel(environment);
+  const resolved = getAiModel(environment) as AIResolvedLanguageModel;
+  const model = wrapModel ? wrapModel(resolved) : resolved;
   const objectRequestFields = await buildObjectRequestFields(options, environment);
 
   // The real provider failure (APICallError / RetryError) reaches user code only through `onError`.
@@ -45,7 +78,7 @@ export const streamObject = async <T = unknown>(
   const request = {
     ...textOptions,
     ...objectRequestFields,
-    model: wrapModel ? wrapModel(model as AIResolvedLanguageModel) : model,
+    model: onQuotaWait ? observeQuotaWait(model, onQuotaWait) : model,
     output: Output.object<T>({
       schema,
       name: schemaName,

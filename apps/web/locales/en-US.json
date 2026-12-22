@@ -4895,6 +4895,7 @@
         "shortcut_hint": "⌘/Ctrl + Enter to generate",
         "start_from_scratch": "Start from scratch",
         "status_planning": "Planning the survey…",
+        "status_quota_wait": "The AI provider requested a wait of {seconds, plural, one {# second} other {# seconds}}…",
         "status_starting": "Reading your prompt…",
         "status_writing_questions": "Writing question {count}…",
         "status_writing_title": "Naming your survey…",

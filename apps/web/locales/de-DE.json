@@ -4895,6 +4895,7 @@
         "shortcut_hint": "⌘/Strg + Enter zum Generieren",
         "start_from_scratch": "Von Grund auf neu erstellen",
         "status_planning": "Plane die Umfrage…",
+        "status_quota_wait": "Der KI-Anbieter hat um eine Wartezeit von {seconds, plural, one {# Sekunde} other {# Sekunden}} gebeten…",
         "status_starting": "Lese deinen Prompt…",
         "status_writing_questions": "Schreibe Frage {count}…",
         "status_writing_title": "Benenne deine Umfrage…",

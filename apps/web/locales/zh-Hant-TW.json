@@ -4895,6 +4895,7 @@
         "shortcut_hint": "⌘/Ctrl + Enter 生成",
         "start_from_scratch": "從零開始",
         "status_planning": "正在規劃問卷⋯",
+        "status_quota_wait": "AI 服務供應商要求等待 {seconds, plural, other {# 秒}}…",
         "status_starting": "正在讀取你的提示⋯",
         "status_writing_questions": "正在撰寫第 {count} 個問題⋯",
         "status_writing_title": "正在為你的問卷命名⋯",

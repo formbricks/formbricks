@@ -31,6 +31,8 @@ export type TSurveyGenerationStreamEvent =
    */
   | { type: "start"; requestId: string }
   | { type: "heartbeat" }
+  /** The provider's Retry-After, or null when the SDK resumes the request. */
+  | { type: "quota_wait"; seconds: number | null }
   | { type: "partial"; seq: number; draft: TSurveyGenerationDraftSnapshot }
   /** Mirrors the public endpoint's result shape, so the client reuses its existing create path. */
   | {

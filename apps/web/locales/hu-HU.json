@@ -4895,6 +4895,7 @@
         "shortcut_hint": "⌘/Ctrl + Enter az előállításhoz",
         "start_from_scratch": "Kezdés a semmiből",
         "status_planning": "Kérdőív tervezése…",
+        "status_quota_wait": "A mesterségesintelligencia-szolgáltató {seconds, plural, one {# másodperc} other {# másodperc}} várakozási időt kért…",
         "status_starting": "Utasítások olvasása…",
         "status_writing_questions": "{count}. kérdés írása…",
         "status_writing_title": "Kérdőív elnevezése…",
