@@ -87,9 +87,8 @@ describe("dashboard sources (ADR-0060)", () => {
     ] as never);
     // Only the granted team's selection survives: the ungranted one holds no `WorkspaceTeam`, and the
     // foreign team never counts. The grant read is asked for exactly the selected pairs.
-    vi.mocked(prisma.workspaceTeam.findMany).mockImplementation((async (args: {
-      where?: { OR?: unknown };
-    }) => (args.where?.OR ? [{ teamId: "team-granted", workspaceId: "ws-1" }] : [])) as never);
+    vi.mocked(prisma.workspaceTeam.findMany).mockImplementation(((args: { where?: { OR?: unknown } }) =>
+      Promise.resolve(args.where?.OR ? [{ teamId: "team-granted", workspaceId: "ws-1" }] : [])) as never);
   });
 
   test("an organization's expected graph holds its dashboards, pages and limited-team markers", async () => {

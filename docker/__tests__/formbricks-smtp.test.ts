@@ -74,10 +74,10 @@ const installWithEmail = (
   });
 
   const file = join(cwd, "formbricks", "docker-compose.yml");
-  const config = JSON.parse(
+  const config: RenderedDockerComposeConfig = JSON.parse(
     runDockerCompose(["-f", file, "config", "--format", "json"])
-  ) as RenderedDockerComposeConfig;
-  return { config, file };
+  );
+  return { config, envFile: join(cwd, "formbricks", ".env") };
 };
 
 test.each([
@@ -104,11 +104,26 @@ test.each([
   dockerComposeTestTimeout
 );
 
+test.each([
+  { blank: "SMTP_USER", user: "", password: "fixture", supplied: "SMTP_PASSWORD" },
+  { blank: "SMTP_PASSWORD", user: "fixture", password: "", supplied: "SMTP_USER" },
+])(
+  "omits a blank $blank with default authentication",
+  ({ blank, user, password, supplied }) => {
+    const { config } = installWithEmail(template, { user, password, authenticated: "" });
+    const env = getRenderedServiceEnvironment(config, "formbricks");
+    expect(env.SMTP_AUTHENTICATED).toBe("1");
+    expect(env).not.toHaveProperty(blank);
+    expect(env[supplied]).toBe("fixture");
+  },
+  dockerComposeTestTimeout
+);
+
 test(
   "preserves supplied SMTP credentials literally through Compose",
   () => {
     const password = 'fixture\\value$with&"quotes"|';
-    const { config, file } = installWithEmail(template, {
+    const { config, envFile } = installWithEmail(template, {
       user: "relay-user",
       password,
       authenticated: "1",
@@ -118,7 +133,7 @@ test(
     expect(env.SMTP_USER).toBe("relay-user");
     // Compose escapes dollar signs in its rendered model so it can be parsed again.
     expect(env.SMTP_PASSWORD.replaceAll("$$", "$")).toBe(password);
-    expect(statSync(file).mode & 0o077).toBe(0);
+    expect(statSync(envFile).mode & 0o077).toBe(0);
     expect(env.SMTP_AUTHENTICATED).toBe("1");
     expect(env.SMTP_SECURE_ENABLED).toBe("1");
   },

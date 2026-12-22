@@ -38,7 +38,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/dangerous-git-checkout
 
       - uses: ./.github/actions/setup-unit-tests
         with:
@@ -87,7 +86,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/dangerous-git-checkout
 
       - uses: ./.github/actions/setup-unit-tests
         with:
@@ -150,7 +148,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/dangerous-git-checkout
 
       # The merge loads apps/web/vite.config.mts but builds nothing, so no build cache is restored.
       - uses: ./.github/actions/setup-unit-tests

@@ -197,6 +197,7 @@ model User {
   surveys                   Survey[]             @relation("SurveyCreator")
   ownedSurveys              Survey[]             @relation("SurveyOwner")
   charts                    Chart[]              @relation("chartCreatedBy")
+  apiKeysCreated            ApiKey[]             @relation("apiKeyCreatedBy")
   dashboards                Dashboard[]          @relation("dashboardCreatedBy")
   creatives                 Creative[]           @relation("CreativeCreator")
   feedbackSources           FeedbackSource[]

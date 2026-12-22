@@ -50,15 +50,29 @@ const USER_ID = "cluser1111111111111111111";
 const KEY_ID = "clkey11111111111111111111";
 const WORKSPACE_ID = "clws111111111111111111111";
 const CREATED_AT = new Date("2026-10-01T10:00:00.000Z");
+const LAST_USED_AT = new Date("2026-10-02T08:30:00.000Z");
 const ORG_ACCESS = { accessControl: { read: false, write: false } };
 
 const storedKey = {
   id: KEY_ID,
   label: "CI",
   createdAt: CREATED_AT,
+  lastUsedAt: LAST_USED_AT,
+  creator: { name: "Ada", memberships: [{ userId: USER_ID }] },
   organizationAccess: ORG_ACCESS,
   apiKeyWorkspaces: [{ workspaceId: WORKSPACE_ID, permission: "write" }],
 };
+
+// Created by someone who has since left the organization, and never used.
+const formerMembersKey = {
+  ...storedKey,
+  id: "clkey22222222222222222222",
+  lastUsedAt: null,
+  creator: { name: "Grace", memberships: [] },
+};
+
+// Migrated from the legacy table, or its creator's account was deleted.
+const unknownCreatorKey = { ...storedKey, id: "clkey33333333333333333333", creator: null };
 
 const listRequest = (query = `organizationId=${ORG_ID}`) =>
   GET(new NextRequest(`http://localhost/api/internal/api-keys?${query}`), {});
@@ -83,7 +97,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.getSession.mockResolvedValue({ user: { id: USER_ID } });
   mocks.can.mockResolvedValue(true);
-  mocks.list.mockResolvedValue([storedKey]);
+  mocks.list.mockResolvedValue([storedKey, formerMembersKey, unknownCreatorKey]);
   mocks.assertCanGrant.mockResolvedValue(undefined);
   mocks.create.mockResolvedValue({ ...storedKey, actualKey: "fbk_secret" });
 });
@@ -94,15 +108,22 @@ describe("GET /api/internal/api-keys", () => {
 
     expect(response.status).toBe(200);
     expect(response.headers.get("Cache-Control")).toContain("no-store");
+    const shown = {
+      label: "CI",
+      createdAt: CREATED_AT.toISOString(),
+      organizationAccess: ORG_ACCESS,
+      apiKeyWorkspaces: [{ workspaceId: WORKSPACE_ID, permission: "write" }],
+    };
     expect(await response.json()).toEqual({
       data: [
         {
+          ...shown,
           id: KEY_ID,
-          label: "CI",
-          createdAt: CREATED_AT.toISOString(),
-          organizationAccess: ORG_ACCESS,
-          apiKeyWorkspaces: [{ workspaceId: WORKSPACE_ID, permission: "write" }],
+          lastUsedAt: LAST_USED_AT.toISOString(),
+          creator: { name: "Ada", isMember: true },
         },
+        { ...shown, id: formerMembersKey.id, lastUsedAt: null, creator: { name: "Grace", isMember: false } },
+        { ...shown, id: unknownCreatorKey.id, lastUsedAt: LAST_USED_AT.toISOString(), creator: null },
       ],
     });
     expect(mocks.can).toHaveBeenCalledWith({ type: "user", id: USER_ID }, "organization.manage_api_keys", {
@@ -144,6 +165,8 @@ describe("POST /api/internal/api-keys", () => {
       id: KEY_ID,
       label: "CI",
       createdAt: CREATED_AT.toISOString(),
+      lastUsedAt: LAST_USED_AT.toISOString(),
+      creator: { name: "Ada", isMember: true },
       organizationAccess: ORG_ACCESS,
       apiKeyWorkspaces: [{ workspaceId: WORKSPACE_ID, permission: "write" }],
       apiKey: "fbk_secret",

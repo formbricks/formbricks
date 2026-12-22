@@ -51,6 +51,6 @@ properties:
   planAllowed:
     type: boolean
     description: >-
-      Whether the organization's plan allows additions and edits (Scale on Formbricks Cloud; every
+      Whether the organization's plan allows additions and edits (Formbricks Pro on Cloud or any
       self-hosted plan). Removing CSS is always allowed.
 additionalProperties: false

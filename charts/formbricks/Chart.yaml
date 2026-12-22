@@ -30,10 +30,10 @@ dependencies:
     version: "v1.8.4"
     repository: "oci://docker.io/envoyproxy"
     condition: envoy.controller.enabled
-  - name: redis
+  - name: valkey
     alias: envoyRedis
-    version: 20.11.2
-    repository: "oci://registry-1.docker.io/bitnamicharts"
+    version: 1.1.1
+    repository: "oci://ghcr.io/valkey-io/valkey-helm"
     condition: envoyRedis.enabled
   - name: vllm-stack
     alias: llm
