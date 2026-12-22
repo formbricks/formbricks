@@ -1,9 +1,10 @@
 name: Benchmarks
 
 # Warn-only micro-benchmarks (ENG-3802): `pnpm --filter @formbricks/web bench` on the pull request's
-# merge commit and on the base commit it merges into, in one job, five samples each. It is not a required check: the job is
-# deliberately not in `PR Check Summary`'s needs (pr.yml), so a slower PR only earns a comment. The
-# job itself still goes red if a side fails to install, build or run its benchmarks.
+# merge commit and on the base commit it merges into, in one job, five samples each. It is not a
+# required check: the job is deliberately not in `PR Check Summary`'s needs (pr.yml), so a slower PR
+# only earns a comment. The job itself still goes red if a side fails to install, build or run its
+# benchmarks.
 #
 # This job runs pull-request code (forks included), so it holds a read-only token and no secrets. It
 # only uploads its numbers as an artifact; `Benchmark Comment` (benchmark-comment.yml) reads that
