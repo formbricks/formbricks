@@ -31,6 +31,14 @@ describe("lintBuildPackages", () => {
   });
 });
 
+// Without a limit the type checker (Go) lets its garbage pile up past the 16 GB of CI's runner, which then shuts
+// down mid-lint and reports no error (ENG-8389).
+test("`pnpm lint:code` limits the type checker's memory", () => {
+  const pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
+
+  expect(pkg.scripts["lint:code"]).toMatch(/(^| )GOMEMLIMIT=8GiB .*oxlint --type-aware/);
+});
+
 describe("missingLintBuilds", () => {
   let fixtureRoot: string | undefined;
 

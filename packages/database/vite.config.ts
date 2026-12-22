@@ -36,6 +36,7 @@ export default defineConfig(async (): Promise<ViteUserConfig> => {
     test: {
       coverage: {
         reporter: ["text", "json", "html", "lcov"],
+        exclude: ["**/__mocks__/**"],
       },
     },
     resolve: {
