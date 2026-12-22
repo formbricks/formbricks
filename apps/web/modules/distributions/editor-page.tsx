@@ -1,7 +1,6 @@
 import "server-only";
 import { notFound } from "next/navigation";
 import { toV3DistributionResource } from "@/app/api/v3/surveys/[surveyId]/distributions/lib/serializers";
-import { can } from "@/lib/authorization";
 import { IS_FORMBRICKS_CLOUD, IS_RECAPTCHA_CONFIGURED, IS_STORAGE_CONFIGURED } from "@/lib/constants";
 import { getPublicDomain } from "@/lib/getPublicUrl";
 import { getUser } from "@/lib/user/service";
@@ -18,6 +17,7 @@ import { getBasicSurveyMetadata } from "@/modules/survey/link/lib/metadata-utils
 import { getWorkspaceContextForLinkSurvey } from "@/modules/survey/link/lib/workspace";
 import { FeatureUpsellProvider } from "@/modules/upsell/components/feature-upsell-context";
 import { LinkEditor } from "./components/link-editor/link-editor";
+import { canEditDistributions } from "./lib/edit-access";
 import { getEditorLayout } from "./lib/editor-layout";
 import {
   type TDistributionRecord,
@@ -64,7 +64,7 @@ export const DistributionEditorPage = async ({ params }: Readonly<{ params: TPar
   const [distribution, canWrite, featureAccess, isSpamProtectionAllowed, workspaceContext, preview, user] =
     await Promise.all([
       toResource(distributionSurvey, record),
-      can({ type: "user", id: session.user.id }, "survey.write", { type: "survey", id: surveyId }),
+      canEditDistributions({ userId: session.user.id, surveyId, isReadOnly }),
       getFeatureAccessMap(organization.id),
       getIsSpamProtectionEnabled(organization.id),
       getWorkspaceContextForLinkSurvey(workspaceId, survey.brandKitId),
@@ -125,7 +125,7 @@ export const DistributionEditorPage = async ({ params }: Readonly<{ params: TPar
         isPrettyUrlAvailable={!IS_FORMBRICKS_CLOUD}
         isStorageConfigured={IS_STORAGE_CONFIGURED}
         isSpamProtectionAllowed={isSpamProtectionAllowed}
-        isReadOnly={isReadOnly || !canWrite}
+        isReadOnly={!canWrite}
       />
     </FeatureUpsellProvider>
   );

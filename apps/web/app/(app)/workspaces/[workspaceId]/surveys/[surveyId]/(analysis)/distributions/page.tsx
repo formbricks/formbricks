@@ -10,6 +10,7 @@ import { getSurvey } from "@/lib/survey/service";
 import { getUserVisibleSurveyWhere } from "@/lib/survey/visibility/actor-context";
 import { getTranslate } from "@/lingodotdev/server";
 import { DistributionsList } from "@/modules/distributions/components/distributions-list";
+import { canEditDistributions } from "@/modules/distributions/lib/edit-access";
 import { redactSurveySegmentForViewer } from "@/modules/ee/contacts/segments/lib/segments";
 import { getSurveyAuth } from "@/modules/survey/lib/survey-auth";
 import { RestrictedSurveyBanner } from "@/modules/survey/visibility/components/restricted-survey-banner";
@@ -46,10 +47,12 @@ const Page = async (props: Readonly<{ params: Promise<{ workspaceId: string; sur
     throw new ResourceNotFoundError(t("common.organization"), null);
   }
 
-  const [aiConfig, { surveyVisibilityGate, visibility, surveyAccess, ownerName }] = await Promise.all([
-    getOrganizationAIConfig(organization.id),
-    getSurveyVisibilityViewer(survey, session.user.id, organization.id),
-  ]);
+  const [aiConfig, { surveyVisibilityGate, visibility, surveyAccess, ownerName }, canEdit] =
+    await Promise.all([
+      getOrganizationAIConfig(organization.id),
+      getSurveyVisibilityViewer(survey, session.user.id, organization.id),
+      canEditDistributions({ userId: session.user.id, surveyId: survey.id, isReadOnly }),
+    ]);
 
   return (
     <PageContentWrapper>
@@ -72,7 +75,7 @@ const Page = async (props: Readonly<{ params: Promise<{ workspaceId: string; sur
         visibility,
         access: surveyAccess,
       }) && <RestrictedSurveyBanner ownerName={ownerName} />}
-      <DistributionsList workspaceId={workspace.id} surveyId={survey.id} isReadOnly={isReadOnly} />
+      <DistributionsList workspaceId={workspace.id} surveyId={survey.id} isReadOnly={!canEdit} />
     </PageContentWrapper>
   );
 };
