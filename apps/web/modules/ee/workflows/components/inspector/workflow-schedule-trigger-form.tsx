@@ -1,6 +1,7 @@
 "use client";
 
 import { useAtomValue } from "jotai";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   type TWorkflowSchedule,
@@ -40,6 +41,52 @@ interface WorkflowScheduleTriggerFormProps {
   isEditable: boolean;
   onChange: (next: TWorkflowScheduleTriggerNode) => void;
 }
+
+// Leave room for one extra character so pasting "09:00 PM" cannot silently save "09:00".
+const MAX_TIME_INPUT_LENGTH = 6;
+
+const ScheduleTimeInput = ({
+  id,
+  schedule,
+  disabled,
+  onChange,
+}: Readonly<{
+  id: string;
+  schedule: Extract<TWorkflowSchedule, { type: "days_of_week" }>;
+  disabled: boolean;
+  onChange: (next: TWorkflowSchedule) => void;
+}>) => {
+  const [draft, setDraft] = useState<string | null>(null);
+
+  const commit = () => {
+    if (draft === null) return;
+    setDraft(null);
+    const next = getScheduleWithTime(schedule, draft);
+    if (next && next.time !== schedule.time) onChange(next);
+  };
+
+  return (
+    <Input
+      id={id}
+      type="text"
+      autoComplete="off"
+      spellCheck={false}
+      maxLength={MAX_TIME_INPUT_LENGTH}
+      className="h-10 w-32 bg-white"
+      value={draft ?? schedule.time}
+      disabled={disabled}
+      aria-describedby={`${id}-hint`}
+      onChange={(event) => setDraft(event.target.value)}
+      onBlur={commit}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          commit();
+        }
+      }}
+    />
+  );
+};
 
 /** What each kind starts with when the author picks it, keeping the fields that carry over. */
 const DEFAULT_SCHEDULES: Record<TWorkflowSchedule["type"], TWorkflowSchedule> = {
@@ -198,20 +245,14 @@ export const WorkflowScheduleTriggerForm = ({
               <WorkflowFieldLabel htmlFor={`workflow-schedule-time-${node.id}`}>
                 {t("workspace.workflows.schedule_at")}
               </WorkflowFieldLabel>
-              <Input
+              <ScheduleTimeInput
                 id={`workflow-schedule-time-${node.id}`}
-                type="time"
-                step={60}
-                className="h-10 w-32 bg-white"
-                value={schedule.time}
+                schedule={schedule}
                 disabled={!isEditable}
-                onChange={(event) => {
-                  const next = getScheduleWithTime(schedule, event.target.value);
-                  if (next) setSchedule(next);
-                }}
+                onChange={setSchedule}
               />
             </div>
-            <p className="text-xs text-slate-500">
+            <p id={`workflow-schedule-time-${node.id}-hint`} className="text-xs text-slate-500">
               {schedule.days.length === WORKFLOW_SCHEDULE_DAYS.length
                 ? t("workspace.workflows.schedule_time_hint_daily")
                 : t("workspace.workflows.schedule_time_hint")}

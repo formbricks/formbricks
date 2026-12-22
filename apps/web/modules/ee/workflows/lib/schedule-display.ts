@@ -6,6 +6,7 @@ import {
   type TWorkflowTriggerNode,
   type TWorkflowTriggerRunPayload,
   WORKFLOW_SCHEDULE_DAYS,
+  ZWorkflowSchedule,
   padClockNumber,
 } from "@formbricks/workflows";
 import { formatDateForDisplay, formatDateTimeForDisplay, formatTimeAmount } from "@/lib/utils/datetime";
@@ -190,8 +191,11 @@ export const getRunScheduleNote = (
   });
 };
 
-/** A cleared field keeps the stored time: a schedule always has one. */
+/** Ignore invalid drafts so clearing or partially typing a time never changes the schedule. */
 export const getScheduleWithTime = (
   schedule: Extract<TWorkflowSchedule, { type: "days_of_week" }>,
   time: string
-) => (/^\d{2}:\d{2}$/.test(time) ? { ...schedule, time } : null);
+) => {
+  const next = { ...schedule, time };
+  return ZWorkflowSchedule.safeParse(next).success ? next : null;
+};
