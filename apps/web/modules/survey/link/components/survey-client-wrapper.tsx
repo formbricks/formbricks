@@ -222,7 +222,7 @@ export const SurveyClientWrapper = ({
   };
   const jsSurvey = useMemo(() => toJsWorkspaceStateSurvey(survey), [survey]);
   const isCardless = styling.cardArrangement?.linkSurveys === "cardless";
-  const hasLogo = !styling.isLogoHidden && !!(styling.logo?.url || workspace.logo?.url);
+  const hasLogo = !styling.isLogoHidden && (Boolean(styling.logo?.url) || Boolean(workspace.logo?.url));
   // The kit's logo placement (ENG-7668): "On the card" hands the logo to the survey card. Embedded surveys
   // show no logo, as before.
   const cardLogo = isEmbed

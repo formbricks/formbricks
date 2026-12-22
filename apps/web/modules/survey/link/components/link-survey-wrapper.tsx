@@ -72,7 +72,7 @@ export const LinkSurveyWrapper = ({
   const footerLinkBackdropColor = explicitFooterLinkColor ? undefined : footerLinkStyle.backdropColor;
   const isCardless = styling.cardArrangement?.linkSurveys === "cardless";
   const linkSurveyCardMaxWidth = getLinkSurveyCardMaxWidth(styling.linkSurveyCardWidth);
-  const hasLogo = !styling.isLogoHidden && !!(workspace.logo?.url || styling.logo?.url);
+  const hasLogo = !styling.isLogoHidden && (Boolean(workspace.logo?.url) || Boolean(styling.logo?.url));
   const showCardlessLogo = isCardless && hasLogo;
   // The kit's logo placement (ENG-7668). On the card, the survey card shows the logo instead.
   const logoLayout = getLinkSurveyLogoLayout(workspace.logoPlacement, { isCardless });

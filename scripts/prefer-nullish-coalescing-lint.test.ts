@@ -2,14 +2,7 @@ import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, test } from "vitest";
 import { type FixtureDiagnostic, lintFixtures } from "@formbricks/config-oxlint/testing";
 
-/*
- * `typescript/prefer-nullish-coalescing` (Sonar S6606) is "off" in apps/web while its backlog stands
- * (ENG-7415). ENG-7970 turns it on for `modules/` directories `account` through `ee`, and ENG-7976 for
- * `email` through `workspaces` except `survey`, and ENG-7977 for apps/web outside `modules/`.
- * `modules/survey` (ENG-8248) keeps the "off" until its sites are fixed. Tests stay off everywhere, as
- * in `sonarParityTyped()`.
- */
-
+// The shared type-aware rule applies to all apps/web source directories and skips tests.
 const webDir = fileURLToPath(new URL("../apps/web/", import.meta.url));
 
 // A `.ts` file apps/web's tsconfig includes, as the rule is type-aware. It type-checks, so a typecheck
@@ -35,15 +28,16 @@ const cases: Record<string, { file: string; severity: "error" | undefined }> = {
     severity: "error",
   },
   "modules/ui, a test": { file: "modules/ui/prefer-nullish-coalescing.test.ts", severity: undefined },
-  "modules/survey, not yet": { file: "modules/survey/prefer-nullish-coalescing.ts", severity: undefined },
+  "modules/survey": { file: "modules/survey/prefer-nullish-coalescing.ts", severity: "error" },
   "modules/survey, a nested lib/": {
     file: "modules/survey/lib/prefer-nullish-coalescing.ts",
-    severity: undefined,
+    severity: "error",
   },
   "modules/survey, an instrumentation file": {
     file: "modules/survey/instrumentation-prefer-nullish-coalescing.ts",
-    severity: undefined,
+    severity: "error",
   },
+  "modules/survey, a test": { file: "modules/survey/prefer-nullish-coalescing.test.ts", severity: undefined },
   "lib/, outside modules": { file: "lib/prefer-nullish-coalescing.ts", severity: "error" },
   "app/, nested": { file: "app/api/v3/prefer-nullish-coalescing.ts", severity: "error" },
   "app/, a test": { file: "app/api/v3/prefer-nullish-coalescing.test.ts", severity: undefined },

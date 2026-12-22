@@ -92,6 +92,7 @@ export const resolveSurveyLook = <K extends TKitLookStyling, S extends TSurveyLo
     },
     faviconUrl: isBrandingRemovable ? (kit.faviconUrl ?? null) : null,
     linkPreviewImage:
+      // eslint-disable-next-line typescript/prefer-nullish-coalescing -- Skip empty preview URLs at both survey and kit level.
       survey.metadata?.ogImage || (isBrandingRemovable ? (kit.linkPreviewImageUrl ?? null) : null) || null,
   };
 };

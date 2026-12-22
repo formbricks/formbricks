@@ -501,6 +501,7 @@ export const FollowUpModal = ({
                                       );
                                     }
 
+                                    // eslint-disable-next-line typescript/prefer-nullish-coalescing -- Skip empty redirect labels and URLs in the ending picker.
                                     return ending.label || ending.url || "Ending";
                                   };
 

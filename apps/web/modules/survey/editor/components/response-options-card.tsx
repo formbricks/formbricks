@@ -647,7 +647,8 @@ export const ResponseOptionsCard = ({
                   name="pin"
                   placeholder={t("workspace.surveys.edit.add_a_four_digit_pin")}
                   onBlur={handleProtectSurveyPinBlurEvent}
-                  defaultValue={localSurvey.pin ? localSurvey.pin : undefined}
+                  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- A cleared PIN leaves the input without a default.
+                  defaultValue={localSurvey.pin || undefined}
                   onKeyDown={handleSurveyPinInputKeyDown}
                   onChange={(e) => handleProtectSurveyPinChange(e.target.value)}
                   maxLength={4}

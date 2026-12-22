@@ -184,7 +184,7 @@ const BlockCardComponent = ({
   // Code problems come from the live survey, so a duplicate shows before the next save or publish.
   const codeIssues = getElementCodeIssues(localSurvey);
   const hasInvalidElement = block.elements.some(
-    (element) => invalidElements?.includes(element.id) || codeIssues.has(element.id)
+    (element) => Boolean(invalidElements?.includes(element.id)) || codeIssues.has(element.id)
   );
   // The block's own id is only ever flagged for an empty name (elements use theirs). Logic rules are
   // flagged on the Flow tab, where they live since ENG-6929.
