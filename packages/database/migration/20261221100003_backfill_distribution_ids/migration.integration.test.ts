@@ -139,6 +139,58 @@ describe.runIf(databaseUrl)("distribution ID backfill against PostgreSQL", () =>
     expect(await rows(`SELECT 1 FROM "Response" WHERE "distributionId" IS NOT NULL`)).toHaveLength(0);
   });
 
+  test("a run cut off at the same point on every deploy still finishes: each run takes up what is left", async () => {
+    // Docker stops a deploy at 300 s. Modelled as a budget of statements per run: the run is aborted after
+    // its fifth statement, every time. A run that starts over from the first row spends its whole budget
+    // on rows already done and never reaches the rest.
+    const cutOffRun = async () => {
+      const controller = new AbortController();
+      let statements = 0;
+      const counted = <T>(result: Promise<T>) =>
+        result.finally(() => {
+          statements += 1;
+          if (statements >= 5) controller.abort();
+        });
+      const budgeted = new Proxy(prisma, {
+        get: (target, property, receiver) => {
+          const value = Reflect.get(target, property, receiver) as unknown;
+          if ((property === "$queryRaw" || property === "$executeRaw") && typeof value === "function") {
+            return (...args: unknown[]) =>
+              counted((value as (...a: unknown[]) => Promise<unknown>).apply(target, args));
+          }
+          return value;
+        },
+      });
+      await backfillDistributionIds
+        .run({ prisma: budgeted, signal: controller.signal, databaseUrl: "" })
+        .catch((error: unknown) => {
+          if (!controller.signal.aborted) throw error;
+        });
+    };
+    const emptyLinkRows = async () =>
+      (
+        await rows<{ count: number }>(
+          `SELECT ((SELECT count(*) FROM "Response" t JOIN "Survey" s ON s."id" = t."surveyId"
+                   WHERE s."type" = 'link' AND t."distributionId" IS NULL)
+                + (SELECT count(*) FROM "Display" t JOIN "Survey" s ON s."id" = t."surveyId"
+                   WHERE s."type" = 'link' AND t."distributionId" IS NULL)
+                + (SELECT count(*) FROM "SurveyInvite" t JOIN "Survey" s ON s."id" = t."surveyId"
+                   WHERE s."type" = 'link' AND t."distributionId" IS NULL))::INT AS "count"`
+        )
+      )[0].count;
+
+    expect(await emptyLinkRows()).toBeGreaterThan(0);
+    for (let deploy = 0; deploy < 12 && (await emptyLinkRows()) > 0; deploy++) {
+      await cutOffRun();
+    }
+
+    expect(await emptyLinkRows()).toBe(0);
+    // Taken up again from scratch, for the test below.
+    await client.query(`UPDATE "Response" SET "distributionId" = NULL`);
+    await client.query(`UPDATE "Display" SET "distributionId" = NULL`);
+    await client.query(`UPDATE "SurveyInvite" SET "distributionId" = NULL`);
+  });
+
   test("points every row of a link survey at its Survey link, leaves app surveys empty, and reruns as a no-op", async () => {
     // A response already made through another Link keeps it.
     const otherLink = "cotherlink00000000000001";

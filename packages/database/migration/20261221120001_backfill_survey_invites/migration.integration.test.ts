@@ -144,6 +144,41 @@ describe.runIf(databaseUrl)("survey invite status and distribution against Postg
     expect(await invite("i_old_pod")).toMatchObject({ status: "opened", distributionId: surveyLink });
   });
 
+  test("a run cut off after one batch on every deploy still finishes: each run takes up what is left", async () => {
+    // Docker stops a deploy at 300 s, modelled as one statement per run: a run that starts over from the
+    // first invite redoes the same batch on every deploy and never reaches the rest.
+    const cutOffRun = async () => {
+      const controller = new AbortController();
+      const budgeted = new Proxy(prisma, {
+        get: (target, property, receiver) => {
+          const value = Reflect.get(target, property, receiver) as unknown;
+          if (property === "$queryRaw" && typeof value === "function") {
+            return (...args: unknown[]) =>
+              (value as (...a: unknown[]) => Promise<unknown>)
+                .apply(target, args)
+                .finally(() => controller.abort());
+          }
+          return value;
+        },
+      });
+      await backfillSurveyInvites
+        .run({ prisma: budgeted, signal: controller.signal, databaseUrl: "" })
+        .catch((error: unknown) => {
+          if (!controller.signal.aborted) throw error;
+        });
+    };
+    const stillCreated = async () =>
+      (await rows(`SELECT 1 FROM "SurveyInvite" WHERE "status" = 'created' AND "openedAt" IS NOT NULL`))
+        .length;
+
+    expect(await stillCreated()).toBeGreaterThan(0);
+    for (let deploy = 0; deploy < 4 && (await stillCreated()) > 0; deploy++) {
+      await cutOffRun();
+    }
+
+    expect(await stillCreated()).toBe(0);
+  });
+
   test("the backfill writes every invite's status from its timestamps and its Survey link, and reruns as a no-op", async () => {
     await runBackfill();
     await runBackfill();

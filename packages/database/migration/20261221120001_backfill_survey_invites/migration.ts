@@ -10,9 +10,10 @@ const PROGRESS_EVERY_BATCHES = 50;
  * pods made some after `20261221100003_backfill_distribution_ids` ran). The `survey_invite_status` trigger
  * keeps both right from here on, for every writer.
  *
- * Outside the runner's transaction, in batches of 5,000 invites by id that commit on their own, so a run
- * cut off by Docker's 300 s start-up limit carries on with what is left on the next deploy. Only rows still
- * wrong are written, so a rerun writes nothing. `updated_at` is left as it is.
+ * Outside the runner's transaction, in batches of 5,000 invites by id that commit on their own. Each batch
+ * takes only invites still wrong, so a run cut off by Docker's 300 s start-up limit takes up what is left
+ * on the next deploy instead of redoing the batches before it, and a rerun writes nothing. `updated_at` is
+ * left as it is.
  */
 export const backfillSurveyInvites: AutocommitDataMigrationScript = {
   type: "data",
@@ -26,7 +27,17 @@ export const backfillSurveyInvites: AutocommitDataMigrationScript = {
       signal.throwIfAborted();
       const [batch] = await prisma.$queryRaw<{ lastId: string | null; scanned: number; written: number }[]>`
         WITH page AS (
-          SELECT i."id", i."surveyId" FROM "SurveyInvite" i WHERE i."id" > ${afterId} ORDER BY i."id" LIMIT ${BATCH_SIZE}
+          SELECT i."id", d."id" AS "surveyLinkId"
+          FROM "SurveyInvite" i
+          LEFT JOIN "Distribution" d ON d."surveyId" = i."surveyId" AND d."isSurveyLink"
+          WHERE i."id" > ${afterId}
+            AND (
+              (i."status" = 'created'
+                AND COALESCE(i."openedAt", i."startedAt", i."completedAt", i."revokedAt") IS NOT NULL)
+              OR (i."distributionId" IS NULL AND d."id" IS NOT NULL)
+            )
+          ORDER BY i."id"
+          LIMIT ${BATCH_SIZE}
         ),
         written AS (
           UPDATE "SurveyInvite" i
@@ -37,15 +48,9 @@ export const backfillSurveyInvites: AutocommitDataMigrationScript = {
                 WHEN i."openedAt" IS NOT NULL THEN 'opened'
                 ELSE 'created'
               END::"SurveyInviteStatus",
-              "distributionId" = COALESCE(i."distributionId", d."id")
+              "distributionId" = COALESCE(i."distributionId", page."surveyLinkId")
           FROM page
-          LEFT JOIN "Distribution" d ON d."surveyId" = page."surveyId" AND d."isSurveyLink"
           WHERE i."id" = page."id"
-            AND (
-              (i."status" = 'created'
-                AND COALESCE(i."openedAt", i."startedAt", i."completedAt", i."revokedAt") IS NOT NULL)
-              OR (i."distributionId" IS NULL AND d."id" IS NOT NULL)
-            )
           RETURNING i."id"
         )
         SELECT (SELECT max("id") FROM page) AS "lastId",
