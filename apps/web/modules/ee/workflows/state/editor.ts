@@ -17,7 +17,6 @@ import {
   hasInvalidWorkflowEmailLinkTarget,
   insertsOnlyWorkflowInviteLinks,
   insertsOnlyWorkflowTriggerOwnVariables,
-  isResponseCompletedTrigger,
   isVariableEmailRecipient,
 } from "@formbricks/workflows";
 import {
@@ -40,6 +39,7 @@ import {
   pasteSteps,
 } from "@/modules/ee/workflows/lib/step-clipboard";
 import { type TMoveStepResult, moveStep } from "@/modules/ee/workflows/lib/step-move";
+import { checkTriggerSetup, triggerProblemFields } from "@/modules/ee/workflows/lib/trigger-validation";
 import {
   type TInvalidWorkflowDraft,
   checkWorkflowDraftDefinition,
@@ -423,9 +423,8 @@ export type TWorkflowValidationProblem = {
 export const workflowProblemFields = {
   name: "name",
   trigger: "trigger",
-  triggerSurveyId: "trigger.config.surveyId",
+  ...triggerProblemFields,
   triggerEndingCardIds: "trigger.config.endingCardIds",
-  triggerExpectedPayload: "trigger.expectedPayload",
   /** A weekday schedule with no day chosen (ADR 0085): a draft saves, enabling refuses. */
   triggerScheduleDays: "trigger.config.schedule.days",
   /** The step-level path `step_incomplete` groups a send_email node's blank fields under. */
@@ -565,29 +564,6 @@ export type TWorkflowValidation = {
 };
 
 /**
- * The trigger survey's own problem, if any. Unbound wins: a survey that cannot be resolved has no
- * visibility worth reporting. Restricted mirrors the server's `survey_not_workspace_visible`.
- */
-const getTriggerSurveyProblem = ({
-  hasTrigger,
-  hasBoundTriggerSurvey,
-  isTriggerSurveyRestricted,
-}: {
-  hasTrigger: boolean;
-  hasBoundTriggerSurvey: boolean;
-  isTriggerSurveyRestricted: boolean;
-}): TWorkflowValidationProblem | null => {
-  if (!hasTrigger) return null;
-  if (!hasBoundTriggerSurvey) {
-    return { code: "trigger_survey_unbound", field: workflowProblemFields.triggerSurveyId };
-  }
-  if (isTriggerSurveyRestricted) {
-    return { code: "trigger_survey_restricted", field: workflowProblemFields.triggerSurveyId };
-  }
-  return null;
-};
-
-/**
  * The single implementation of the editor's live readiness rules (name, trigger setup,
  * executable-subset schema): one safeParse produces both the typed problem list the canvas
  * status indicator counts and the boolean validity the header's Enable gate reads. `isReady`
@@ -616,24 +592,18 @@ export const deriveWorkflowValidation = ({
 
   // No definition means the editor isn't hydrated yet; there is nothing to validate (the status
   // indicator doesn't render before hydration either) and the workflow cannot be ready.
+  let awaitingTrigger = false;
   let isDefinitionExecutable = false;
   if (definition) {
     const hasTrigger = definition.trigger !== null;
-    // The survey binding is only meaningful once a trigger exists — for trigger-less drafts the
-    // builder page reports it unbound, but `trigger_missing` already says everything.
-    // Only a Response completed trigger is bound to a survey; a Webhook trigger has none to pick.
-    const triggerSurveyProblem = getTriggerSurveyProblem({
-      hasTrigger: isResponseCompletedTrigger(definition.trigger),
+    const setup = checkTriggerSetup({
+      trigger: definition.trigger,
+      hasExpectedPayload,
       hasBoundTriggerSurvey,
       isTriggerSurveyRestricted,
     });
-    if (triggerSurveyProblem) problems.push(triggerSurveyProblem);
-    if (definition.trigger?.triggerType === "webhook" && hasExpectedPayload === false) {
-      problems.push({
-        code: "trigger_expected_payload_missing",
-        field: workflowProblemFields.triggerExpectedPayload,
-      });
-    }
+    if (setup === "pending") awaitingTrigger = true;
+    else if (setup) problems.push(setup);
 
     // Secret headers are checked in the shape the server will store them in (see the helper).
     const parsed = ZWorkflowEnableDefinition.safeParse(withSecretIdsForCheck(definition));
@@ -656,14 +626,13 @@ export const deriveWorkflowValidation = ({
     return true;
   });
 
-  const awaitingPayload = definition?.trigger?.triggerType === "webhook" && hasExpectedPayload === undefined;
   return {
     problems: dedupedProblems,
     validity: {
       isNameValid,
       isDefinitionExecutable,
       hasBoundTriggerSurvey,
-      isReady: definition !== null && !awaitingPayload && dedupedProblems.length === 0,
+      isReady: definition !== null && !awaitingTrigger && dedupedProblems.length === 0,
     },
   };
 };
