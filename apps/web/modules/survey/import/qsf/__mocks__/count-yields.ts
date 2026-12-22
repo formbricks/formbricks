@@ -7,8 +7,10 @@ vi.mock("node:timers/promises", async (importOriginal) => {
   return {
     ...original,
     setImmediate: async (...args: Parameters<typeof original.setImmediate>) => {
+      // Two pauses scheduled before either completes give the loop back only once.
+      const scheduledAt = turns.completed;
       const value = await original.setImmediate(...args);
-      turns.completed += 1;
+      if (turns.completed === scheduledAt) turns.completed += 1;
       return value;
     },
   };
