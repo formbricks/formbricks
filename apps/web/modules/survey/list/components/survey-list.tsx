@@ -11,12 +11,12 @@ import type { TWorkspaceConfigChannel } from "@formbricks/types/workspace";
 import { CUSTOM_SURVEY_TEMPLATE_ID } from "@/app/lib/templates";
 import type { TAIUnavailableReason } from "@/lib/ai/service";
 import { removeStaleFilterStorage } from "@/lib/stale-filter-storage";
-import { openSurveyEditor } from "@/lib/survey/open-editor";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { SurveyDeleteBlockedDialog } from "@/modules/ee/creatives/components/survey-side/survey-delete-blocked-dialog";
 import { CreateWithAIDialog } from "@/modules/survey/components/template-list/components/create-with-ai-dialog";
 import { useCreateSurveyFromTemplate } from "@/modules/survey/components/template-list/hooks/use-create-survey-from-template";
 import { ImportSurveyDialog } from "@/modules/survey/import/components/import-survey-dialog";
+import { useOpenSurveyEditor } from "@/modules/survey/lib/open-survey-editor";
 import { useArchiveSurvey } from "@/modules/survey/list/hooks/use-archive-survey";
 import { useDeleteSurvey } from "@/modules/survey/list/hooks/use-delete-survey";
 import { useRenameSurvey } from "@/modules/survey/list/hooks/use-rename-survey";
@@ -95,7 +95,8 @@ const NewSurveyMenu = ({
   const router = useRouter();
   const [isAIDialogOpen, setIsAIDialogOpen] = useState(false);
   const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
-  const createSurveyMutation = useCreateSurveyFromTemplate();
+  const { createSurvey: createSurveyFromTemplate, isCreating } = useCreateSurveyFromTemplate();
+  const openSurveyEditor = useOpenSurveyEditor();
   const workspaceBasePath = `/workspaces/${workspace.id}`;
 
   const surveyType: TSurveyType = useMemo(() => {
@@ -113,7 +114,7 @@ const NewSurveyMenu = ({
 
   const handleStartFromScratch = async () => {
     try {
-      const survey = await createSurveyMutation.mutateAsync({
+      const survey = await createSurveyFromTemplate({
         workspaceId: workspace.id,
         templateId: CUSTOM_SURVEY_TEMPLATE_ID,
         source: "custom",
@@ -152,8 +153,7 @@ const NewSurveyMenu = ({
             {t("workspace.surveys.ai_create.choose_template")}
           </DropdownMenuItem>
           <DropdownMenuItem
-            // Still busy after the create: the editor takes a moment to load as a new page.
-            disabled={createSurveyMutation.isPending || createSurveyMutation.isSuccess}
+            disabled={isCreating}
             icon={<PlusCircleIcon className="size-4" />}
             onSelect={(event) => {
               event.preventDefault();

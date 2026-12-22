@@ -10,10 +10,10 @@ import { ZWorkspaceConfigChannel, ZWorkspaceConfigIndustry } from "@formbricks/t
 import { CUSTOM_SURVEY_TEMPLATE_ID, templates } from "@/app/lib/templates";
 import type { TAIUnavailableReason } from "@/lib/ai/service";
 import { IS_DEVELOPMENT_BUILD } from "@/lib/env-client";
-import { openSurveyEditor } from "@/lib/survey/open-editor";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { type TWorkspaceWithoutCustomCss } from "@/modules/custom-css/lib/types";
 import { ImportSurveyCard } from "@/modules/survey/import/components/import-survey-card";
+import { useOpenSurveyEditor } from "@/modules/survey/lib/open-survey-editor";
 import { CreateWithAITemplate } from "./components/create-with-ai-template";
 import { StartFromScratchTemplate } from "./components/start-from-scratch-template";
 import { Template } from "./components/template";
@@ -55,9 +55,8 @@ export const TemplateList = ({
   const { t } = useTranslation();
   const [activeTemplate, setActiveTemplate] = useState<TTemplate | null>(null);
   const [selectedFilter, setSelectedFilter] = useState<TTemplateFilter[]>([null, null, null]);
-  const createSurveyMutation = useCreateSurveyFromTemplate();
-  // Still busy after the create: the editor takes a moment to load as a new page.
-  const isCreatingSurvey = createSurveyMutation.isPending || createSurveyMutation.isSuccess;
+  const { createSurvey: createSurveyFromTemplate, isCreating } = useCreateSurveyFromTemplate();
+  const openSurveyEditor = useOpenSurveyEditor();
   const surveyType: TSurveyType = useMemo(() => {
     if (workspace.config.channel) {
       if (workspace.config.channel === "website") {
@@ -73,7 +72,7 @@ export const TemplateList = ({
 
   const createSurvey = async (selectedTemplate: TTemplate) => {
     try {
-      const survey = await createSurveyMutation.mutateAsync({
+      const survey = await createSurveyFromTemplate({
         workspaceId,
         templateId: selectedTemplate.id,
         source: selectedTemplate.id === CUSTOM_SURVEY_TEMPLATE_ID ? "custom" : "catalog",
@@ -134,7 +133,7 @@ export const TemplateList = ({
           onTemplateClick={onTemplateClick}
           workspace={workspace}
           createSurvey={createSurvey}
-          loading={isCreatingSurvey}
+          loading={isCreating}
           noPreview={noPreview}
         />
         {showAICreateCard && (
@@ -157,7 +156,7 @@ export const TemplateList = ({
                 onTemplateClick={onTemplateClick}
                 workspace={workspace}
                 createSurvey={createSurvey}
-                loading={isCreatingSurvey}
+                loading={isCreating}
                 selectedFilter={selectedFilter}
                 noPreview={noPreview}
               />

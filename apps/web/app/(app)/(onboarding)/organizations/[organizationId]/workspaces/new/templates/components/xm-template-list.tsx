@@ -6,9 +6,9 @@ import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { OnboardingOptionsContainer } from "@/app/(app)/(onboarding)/organizations/components/OnboardingOptionsContainer";
 import { type TXMTemplateId, XM_TEMPLATE_IDS } from "@/app/lib/xm-template-ids";
-import { openSurveyEditor } from "@/lib/survey/open-editor";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { useCreateSurveyFromTemplate } from "@/modules/survey/components/template-list/hooks/use-create-survey-from-template";
+import { useOpenSurveyEditor } from "@/modules/survey/lib/open-survey-editor";
 
 interface XMTemplateListProps {
   workspaceId: string;
@@ -19,11 +19,12 @@ interface XMTemplateListProps {
 export const XMTemplateList = ({ workspaceId, defaultLanguage }: Readonly<XMTemplateListProps>) => {
   const [activeTemplateId, setActiveTemplateId] = useState<string | null>(null);
   const { t } = useTranslation();
-  const createSurveyMutation = useCreateSurveyFromTemplate();
+  const { createSurvey: createSurveyFromTemplate, isCreating } = useCreateSurveyFromTemplate();
+  const openSurveyEditor = useOpenSurveyEditor();
 
   const createSurvey = async (templateId: string) => {
     try {
-      const survey = await createSurveyMutation.mutateAsync({
+      const survey = await createSurveyFromTemplate({
         workspaceId,
         templateId,
         source: "xm",
@@ -39,6 +40,7 @@ export const XMTemplateList = ({ workspaceId, defaultLanguage }: Readonly<XMTemp
   };
 
   const handleTemplateClick = (templateId: TXMTemplateId) => {
+    if (isCreating) return;
     setActiveTemplateId(templateId);
     void createSurvey(templateId);
   };

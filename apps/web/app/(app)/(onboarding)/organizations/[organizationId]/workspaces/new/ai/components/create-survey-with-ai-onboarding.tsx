@@ -3,8 +3,8 @@
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { TUserLocale } from "@formbricks/types/user";
-import { openSurveyEditor } from "@/lib/survey/open-editor";
 import { CreateWithAIForm } from "@/modules/survey/components/template-list/components/create-with-ai-form";
+import { useOpenSurveyEditor } from "@/modules/survey/lib/open-survey-editor";
 import { Header } from "@/modules/ui/components/header";
 
 interface CreateSurveyWithAIOnboardingProps {
@@ -18,6 +18,7 @@ export const CreateSurveyWithAIOnboarding = ({
 }: Readonly<CreateSurveyWithAIOnboardingProps>) => {
   const { t } = useTranslation();
   const promptInputRef = useRef<HTMLTextAreaElement>(null);
+  const openSurveyEditor = useOpenSurveyEditor();
 
   useEffect(() => {
     globalThis.requestAnimationFrame(() => {

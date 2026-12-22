@@ -15,6 +15,7 @@ import {
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import type { TExportRequest } from "@/lib/analysis-export/export-request";
+import { holdPage } from "@/lib/page-navigation";
 import { actionToast } from "@/modules/ui/components/action-toast";
 import { useBeforeUnloadPrompt } from "@/modules/ui/hooks/use-before-unload-prompt";
 import { ExportRequestError, formatBytes, requestExport, saveBlob } from "./export-client";
@@ -113,6 +114,9 @@ const ExportManager = ({ children }: Readonly<{ children: ReactNode }>) => {
 
   // A reload or a closed tab drops a running export, which can take minutes: ask first.
   useBeforeUnloadPrompt(() => isPending);
+
+  // The survey editor normally opens as a new page, which would do the same.
+  useEffect(() => (isPending ? holdPage() : undefined), [isPending]);
 
   const startExport = useCallback(
     (args: TStartExport) => {

@@ -3,7 +3,7 @@
 import { useTranslation } from "react-i18next";
 import { useWorkspaceContext } from "@/app/(app)/workspaces/[workspaceId]/context/workspace-context";
 import { DocumentationLinks } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/summary/components/shareEmbedModal/documentation-links";
-import { getSurveyEditorUrl } from "@/lib/survey/open-editor";
+import { SurveyEditorLink } from "@/modules/survey/components/survey-editor-link";
 import { Alert, AlertButton, AlertDescription, AlertTitle } from "@/modules/ui/components/alert";
 
 interface DynamicPopupTabProps {
@@ -20,9 +20,9 @@ export const DynamicPopupTab = ({ surveyId }: DynamicPopupTabProps) => {
         <AlertTitle>{t("workspace.surveys.share.dynamic_popup.alert_title")}</AlertTitle>
         <AlertDescription>{t("workspace.surveys.share.dynamic_popup.alert_description")}</AlertDescription>
         <AlertButton asChild>
-          <a href={getSurveyEditorUrl({ workspaceId: workspace.id, surveyId })}>
+          <SurveyEditorLink workspaceId={workspace.id} surveyId={surveyId}>
             {t("workspace.surveys.share.dynamic_popup.alert_button")}
-          </a>
+          </SurveyEditorLink>
         </AlertButton>
       </Alert>
 

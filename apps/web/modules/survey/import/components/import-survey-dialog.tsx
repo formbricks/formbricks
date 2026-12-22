@@ -3,8 +3,8 @@
 import { UploadIcon } from "lucide-react";
 import { type ReactNode, useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { openSurveyEditor } from "@/lib/survey/open-editor";
 import { ImportSurveyForm } from "@/modules/survey/import/components/import-survey-form";
+import { useOpenSurveyEditor } from "@/modules/survey/lib/open-survey-editor";
 import { ConfirmationModal } from "@/modules/ui/components/confirmation-modal";
 import {
   Dialog,
@@ -39,6 +39,7 @@ export const ImportSurveyDialog = ({
 }: Readonly<ImportSurveyDialogProps>) => {
   const { t } = useTranslation();
   const [internalOpen, setInternalOpen] = useState(false);
+  const openSurveyEditor = useOpenSurveyEditor();
   const [isNavigating, setIsNavigating] = useState(false);
   const [hasUnsavedWork, setHasUnsavedWork] = useState(false);
   const [isImporting, setIsImporting] = useState(false);

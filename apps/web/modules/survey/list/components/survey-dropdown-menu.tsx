@@ -21,7 +21,6 @@ import { logger } from "@formbricks/logger";
 import type { TSurveyStatus } from "@formbricks/types/surveys/types";
 import { useWorkspace } from "@/app/(app)/workspaces/[workspaceId]/context/workspace-context";
 import { cn } from "@/lib/cn";
-import { getSurveyEditorUrl, openSurveyEditor } from "@/lib/survey/open-editor";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { SurveyStatusChangeDialog } from "@/modules/ee/creatives/components/survey-side/survey-status-change-dialog";
 import {
@@ -31,8 +30,10 @@ import {
 import { getLinkedCreativesBlockers, joinCreativeNames } from "@/modules/ee/creatives/lib/survey-side";
 import { ArchiveSurveyRetentionWarning } from "@/modules/ee/data-retention/components/survey/archive-survey-retention-warning";
 import { EditPublicSurveyAlertDialog } from "@/modules/survey/components/edit-public-survey-alert-dialog";
+import { SurveyEditorLink } from "@/modules/survey/components/survey-editor-link";
 import { useExportSurvey } from "@/modules/survey/export/hooks/use-export-survey";
 import type { TSurveyExportFormat } from "@/modules/survey/export/lib/formats";
+import { useOpenSurveyEditor } from "@/modules/survey/lib/open-survey-editor";
 import {
   SURVEY_STATUS_ACTION_ICONS,
   getSurveyStatusActionLabel,
@@ -118,7 +119,7 @@ export const SurveyDropDownMenu = ({
   const [isCollaborateModalOpen, setIsCollaborateModalOpen] = useState(false);
   const queryClient = useQueryClient();
 
-  const editHref = getSurveyEditorUrl({ workspaceId: survey.workspaceId, surveyId: survey.id });
+  const openSurveyEditor = useOpenSurveyEditor();
 
   const surveyLink = useMemo(() => `${publicDomain}/s/${survey.id}`, [publicDomain, survey.id]);
   const isSingleUseEnabled = survey.singleUse?.enabled ?? false;
@@ -327,13 +328,14 @@ export const SurveyDropDownMenu = ({
             )}
             {!isArchived && canManageSurvey && (
               <DropdownMenuItem>
-                <a
+                <SurveyEditorLink
                   className="flex w-full items-center"
-                  href={editHref}
+                  workspaceId={survey.workspaceId}
+                  surveyId={survey.id}
                   onClick={shouldWarnBeforeEditing(survey) ? handleEditforActiveSurvey : undefined}>
                   <SquarePenIcon className="mr-2 size-4" />
                   {t("common.edit")}
-                </a>
+                </SurveyEditorLink>
               </DropdownMenuItem>
             )}
             {!isArchived && canManageSurvey && (

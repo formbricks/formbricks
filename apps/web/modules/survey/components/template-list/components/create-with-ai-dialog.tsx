@@ -4,9 +4,9 @@ import { type ReactNode, useCallback, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TUserLocale } from "@formbricks/types/user";
 import type { TAIUnavailableReason } from "@/lib/ai/service";
-import { openSurveyEditor } from "@/lib/survey/open-editor";
 import { CreateWithAIForm } from "@/modules/survey/components/template-list/components/create-with-ai-form";
 import { ImportSurveyDialog } from "@/modules/survey/import/components/import-survey-dialog";
+import { useOpenSurveyEditor } from "@/modules/survey/lib/open-survey-editor";
 import { AiIcon } from "@/modules/ui/components/ai";
 import { ConfirmationModal } from "@/modules/ui/components/confirmation-modal";
 import {
@@ -41,6 +41,7 @@ export const CreateWithAIDialog = ({
 }: Readonly<CreateWithAIDialogProps>) => {
   const { t } = useTranslation();
   const [internalOpen, setInternalOpen] = useState(false);
+  const openSurveyEditor = useOpenSurveyEditor();
   const [isNavigating, setIsNavigating] = useState(false);
   const [hasUnsavedWork, setHasUnsavedWork] = useState(false);
   const [isConfirmingDiscard, setIsConfirmingDiscard] = useState(false);

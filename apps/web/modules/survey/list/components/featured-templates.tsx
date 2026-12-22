@@ -25,12 +25,12 @@ import type { TTemplateRole } from "@formbricks/types/templates";
 import type { TUserLocale } from "@formbricks/types/user";
 import { templates } from "@/app/lib/templates";
 import type { TAIUnavailableReason } from "@/lib/ai/service";
-import { openSurveyEditor } from "@/lib/survey/open-editor";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { type TWorkspaceWithoutCustomCss } from "@/modules/custom-css/lib/types";
 import { CreateWithAIDialog } from "@/modules/survey/components/template-list/components/create-with-ai-dialog";
 import { useCreateSurveyFromTemplate } from "@/modules/survey/components/template-list/hooks/use-create-survey-from-template";
 import { getRoleMapping } from "@/modules/survey/components/template-list/lib/utils";
+import { useOpenSurveyEditor } from "@/modules/survey/lib/open-survey-editor";
 import { AiIcon } from "@/modules/ui/components/ai";
 import { Button } from "@/modules/ui/components/button";
 import {
@@ -100,7 +100,8 @@ export const FeaturedTemplates = ({
   ];
 
   const router = useRouter();
-  const createSurveyMutation = useCreateSurveyFromTemplate();
+  const { createSurvey: createSurveyFromTemplate } = useCreateSurveyFromTemplate();
+  const openSurveyEditor = useOpenSurveyEditor();
   const [loadingId, setLoadingId] = useState<string | null>(null);
   const [selectedRole, setSelectedRole] = useState<TTemplateRole | null>(null);
   const [isAIDialogOpen, setIsAIDialogOpen] = useState(false);
@@ -140,7 +141,7 @@ export const FeaturedTemplates = ({
     });
     setLoadingId(templateId);
     try {
-      const survey = await createSurveyMutation.mutateAsync({
+      const survey = await createSurveyFromTemplate({
         workspaceId: workspace.id,
         templateId,
         source: "catalog",

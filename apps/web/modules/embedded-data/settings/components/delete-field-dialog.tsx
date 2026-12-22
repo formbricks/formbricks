@@ -7,9 +7,9 @@ import type {
   TEmbeddedDataResource,
   TEmbeddedDataUsageResource,
 } from "@/app/api/internal/embedded-data/serializers";
-import { getSurveyEditorUrl } from "@/lib/survey/open-editor";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { useDeleteEmbeddedData } from "@/modules/embedded-data/hooks/use-embedded-data";
+import { SurveyEditorLink } from "@/modules/survey/components/survey-editor-link";
 import { Button } from "@/modules/ui/components/button";
 import { DeleteDialog } from "@/modules/ui/components/delete-dialog";
 import {
@@ -91,11 +91,12 @@ export const DeleteFieldDialog = ({
             <ul className="mt-3 flex flex-col gap-2">
               {blockingSurveys.surveys.map((survey) => (
                 <li key={survey.id} className="flex items-center justify-between gap-3">
-                  <a
-                    href={getSurveyEditorUrl({ workspaceId, surveyId: survey.id })}
+                  <SurveyEditorLink
+                    workspaceId={workspaceId}
+                    surveyId={survey.id}
                     className="truncate text-sm text-slate-800 underline underline-offset-2 hover:text-slate-900">
                     {survey.name}
-                  </a>
+                  </SurveyEditorLink>
                   <span className="shrink-0 text-xs text-slate-500">
                     {getSurveyStatusLabel(survey.status, t)}
                   </span>

@@ -9,9 +9,9 @@ import { OnboardingOptionsContainer } from "@/app/(app)/(onboarding)/organizatio
 import { CUSTOM_SURVEY_TEMPLATE_ID } from "@/app/lib/templates";
 import { getAIUnavailableMessage } from "@/lib/ai/availability";
 import type { TAIUnavailableReason } from "@/lib/ai/service";
-import { openSurveyEditor } from "@/lib/survey/open-editor";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { useCreateSurveyFromTemplate } from "@/modules/survey/components/template-list/hooks/use-create-survey-from-template";
+import { useOpenSurveyEditor } from "@/modules/survey/lib/open-survey-editor";
 import { AiGlyph } from "@/modules/ui/components/ai";
 
 type TOnboardingSurveyPath = "scratch" | "template" | "ai";
@@ -34,7 +34,8 @@ export const CreateFirstSurvey = ({
 }: Readonly<CreateFirstSurveyProps>) => {
   const { t } = useTranslation();
   const router = useRouter();
-  const createSurveyMutation = useCreateSurveyFromTemplate();
+  const { createSurvey: createSurveyFromTemplate, isCreating } = useCreateSurveyFromTemplate();
+  const openSurveyEditor = useOpenSurveyEditor();
 
   const trackPathSelected = (path: TOnboardingSurveyPath) => {
     posthog.capture("onboarding_survey_path_selected", {
@@ -48,7 +49,7 @@ export const CreateFirstSurvey = ({
     trackPathSelected("scratch");
 
     try {
-      const survey = await createSurveyMutation.mutateAsync({
+      const survey = await createSurveyFromTemplate({
         workspaceId,
         templateId: CUSTOM_SURVEY_TEMPLATE_ID,
         source: "custom",
@@ -90,8 +91,7 @@ export const CreateFirstSurvey = ({
       description: t("organizations.workspaces.new.survey.start_from_scratch_description"),
       icon: PencilLineIcon,
       onClick: () => void handleStartFromScratch(),
-      // Still busy after the create: the editor takes a moment to load as a new page.
-      isLoading: createSurveyMutation.isPending || createSurveyMutation.isSuccess,
+      isLoading: isCreating,
     },
   ];
 

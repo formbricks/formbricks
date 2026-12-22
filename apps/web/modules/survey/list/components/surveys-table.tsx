@@ -8,9 +8,10 @@ import { type ComponentProps, createContext, useContext, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import type { TSurveyStatus, TSurveyVisibility } from "@formbricks/types/surveys/types";
 import type { TUserLocale } from "@formbricks/types/user";
-import { openSurveyEditor } from "@/lib/survey/open-editor";
 import { timeSince } from "@/lib/time";
 import { formatDateForDisplay } from "@/lib/utils/datetime";
+import { SurveyEditorLink } from "@/modules/survey/components/survey-editor-link";
+import { useOpenSurveyEditor } from "@/modules/survey/lib/open-survey-editor";
 import { getSurveyBadgeStatus } from "@/modules/survey/lib/status-change";
 import { SurveyTypeIndicator } from "@/modules/survey/list/components/survey-type-indicator";
 import type { surveyKeys } from "@/modules/survey/list/lib/query";
@@ -126,16 +127,27 @@ const getSurveyColumns = ({
         />
       );
       // The name is the row's link, so the row opens with a keyboard and in a new tab too.
-      const NameLink = state?.opensEditor ? "a" : Link;
-      return state?.href ? (
-        <NameLink
-          href={state.href}
-          className="flex min-w-0 items-center gap-1 font-medium text-slate-900 hover:underline focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-hidden">
-          {nameCell}
-        </NameLink>
-      ) : (
-        <div className="flex min-w-0 items-center gap-1 font-medium text-slate-900">{nameCell}</div>
-      );
+      const linkClassName =
+        "flex min-w-0 items-center gap-1 font-medium text-slate-900 hover:underline focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-hidden";
+      switch (state?.destination?.type) {
+        case "editor":
+          return (
+            <SurveyEditorLink
+              workspaceId={row.original.workspaceId}
+              surveyId={row.original.id}
+              className={linkClassName}>
+              {nameCell}
+            </SurveyEditorLink>
+          );
+        case "summary":
+          return (
+            <Link href={state.destination.href} className={linkClassName}>
+              {nameCell}
+            </Link>
+          );
+        default:
+          return <div className="flex min-w-0 items-center gap-1 font-medium text-slate-900">{nameCell}</div>;
+      }
     },
   },
   {
@@ -223,6 +235,7 @@ export const SurveysTable = ({
 }: Readonly<TSurveysTableProps>) => {
   const { t } = useTranslation();
   const router = useRouter();
+  const openSurveyEditor = useOpenSurveyEditor();
 
   const rowStates = useMemo(
     () =>
@@ -291,13 +304,13 @@ export const SurveysTable = ({
         isLoading={isLoading}
         hasFilters={hasFilters}
         onClearFilters={onClearFilters}
-        isRowClickable={(row) => Boolean(rowStates.get(row.original.id)?.href)}
+        isRowClickable={(row) => Boolean(rowStates.get(row.original.id)?.destination)}
         onRowClick={(row) => {
-          const state = rowStates.get(row.original.id);
-          if (state?.opensEditor) {
+          const destination = rowStates.get(row.original.id)?.destination;
+          if (destination?.type === "editor") {
             openSurveyEditor({ workspaceId: row.original.workspaceId, surveyId: row.original.id });
-          } else if (state?.href) {
-            router.push(state.href);
+          } else if (destination) {
+            router.push(destination.href);
           }
         }}
         renderRowAddon={(row) =>
