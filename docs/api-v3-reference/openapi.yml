@@ -1844,7 +1844,12 @@ paths:
         '401':
           $ref: '#/components/responses/V3Unauthorized'
         '403':
-          description: 'Forbidden — no write access, missing external URL permission, missing Contacts entitlement for app-survey targeting, or workspace does not exist (404 not used; avoids existence leak). Survey custom CSS on an organization without the Scale plan (Formbricks Cloud) is refused with `code: custom_css_plan_required`. A `brandKitId` not available in the workspace is a 403. A create asking for `visibility: restricted` while survey visibility is not enabled for the organization (or the deployment''s readiness marker is unset) is refused with `code: visibility_not_enabled`; nothing is written, and the survey is never silently created as `workspace` instead.'
+          description: 'Forbidden — no write access, missing external URL permission, missing Contacts entitlement for app-survey targeting, or workspace does not exist (404 not used; avoids existence leak). Survey custom CSS on a Cloud plan without that feature is refused with `code: custom_css_plan_required`. A `brandKitId` not available in the workspace is a 403. A create asking for `visibility: restricted` while survey visibility is not enabled for the organization (or the deployment''s readiness marker is unset) is refused with `code: visibility_not_enabled`; nothing is written, and the survey is never silently created as `workspace` instead.'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
           content:
             application/problem+json:
               schema:
@@ -2652,7 +2657,12 @@ paths:
         '401':
           $ref: '#/components/responses/V3Unauthorized'
         '403':
-          description: 'Forbidden — no write access, missing external URL permission, missing Contacts entitlement for app-survey targeting, targeting (filters or a saved segment) in a workspace with no contact directory, or survey does not exist (404 not used; avoids existence leak). Adding or editing `customCss` on an organization without the Scale plan (Formbricks Cloud) is refused with `code: custom_css_plan_required`; clearing it, or a patch that leaves it unchanged, is not. A new `brandKitId` not available in the survey''s workspace is a 403.'
+          description: 'Forbidden — no write access, missing external URL permission, missing Contacts entitlement for app-survey targeting, targeting (filters or a saved segment) in a workspace with no contact directory, or survey does not exist (404 not used; avoids existence leak). Adding or editing `customCss` on a Cloud plan without that feature is refused with `code: custom_css_plan_required`; clearing it, or a patch that leaves it unchanged, is not. A new `brandKitId` not available in the survey''s workspace is a 403.'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
           content:
             application/problem+json:
               schema:
@@ -9365,7 +9375,7 @@ paths:
 
         **Languages.** Every text map must hold `defaultLanguage`, and any other locale key must be declared in `languages` (**422** `unsupported_locale` otherwise). A missing translation is fine: visitors see the default language.
 
-        **Custom CSS** (`styling.theme.customCss`). Adding it needs the Scale plan on Formbricks Cloud (**403** `custom_css_plan_required`), and CSS that cannot be processed answers **422** naming `styling.theme.customCss`. Processing counts against the custom CSS budget shared with surveys; beyond it the request is a **429** and nothing is written.
+        **Custom CSS** (`styling.theme.customCss`). Adding it needs Formbricks Pro on Cloud (**403** `custom_css_plan_required`), and CSS that cannot be processed answers **422** naming `styling.theme.customCss`. Processing counts against the custom CSS budget shared with surveys; beyond it the request is a **429** and nothing is written.
       tags:
         - V3 Creatives
       requestBody:
@@ -10464,7 +10474,7 @@ paths:
 
         Saves or clears the workspace's shared survey CSS. `customCss` replaces both fields; `null` clears all of it. The source is processed by the same processor every save path uses: constructs it removes come back as top-level `warnings`, and CSS it rejects is a **422** that leaves the saved CSS in effect. The replaced value becomes `previous`, the one recoverable revision — restore it by sending its source back. Unchanged source writes nothing.
 
-        Workspace CSS is the CSS of the workspace's default brand kit, which other workspaces may share, so writing it takes what managing a kit takes: **organization owners and managers** for signed-in users (session or OAuth), and **Access Control write** on the organization for API keys — a workspace grant, even `manage`, is refused with **403**. On Formbricks Cloud, adding or editing needs the Scale plan (**403** `custom_css_plan_required`); clearing never does. Successful changes refresh the cached configuration the SDKs receive (they pick it up on their next configuration fetch). Saves that add or edit CSS count against a custom CSS budget of 60 per minute per user or API key, shared with custom CSS validation and with survey writes that add or edit custom CSS; beyond it they return **429**. Re-saving the same CSS and clearing it are never counted.
+        Workspace CSS is the CSS of the workspace's default brand kit, which other workspaces may share, so writing it takes what managing a kit takes: **organization owners and managers** for signed-in users (session or OAuth), and **Access Control write** on the organization for API keys — a workspace grant, even `manage`, is refused with **403**. On Formbricks Cloud, adding or editing needs Formbricks Pro (**403** `custom_css_plan_required`); clearing never does. Successful changes refresh the cached configuration the SDKs receive (they pick it up on their next configuration fetch). Saves that add or edit CSS count against a custom CSS budget of 60 per minute per user or API key, shared with custom CSS validation and with survey writes that add or edit custom CSS; beyond it they return **429**. Re-saving the same CSS and clearing it are never counted.
       tags:
         - V3 Workspaces
       parameters:
@@ -10533,7 +10543,12 @@ paths:
         '401':
           $ref: '#/components/responses/V3Unauthorized'
         '403':
-          description: 'Forbidden — no access to the workspace (404 not used; avoids existence leak), a principal that may not write workspace CSS (`code: forbidden`), or an addition or edit on an organization without the Scale plan (`code: custom_css_plan_required`).'
+          description: 'Forbidden — no access to the workspace (404 not used; avoids existence leak), a principal that may not write workspace CSS (`code: forbidden`), or an addition or edit on a Cloud plan without custom CSS (`code: custom_css_plan_required`).'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
           content:
             application/problem+json:
               schema:
@@ -10751,7 +10766,7 @@ paths:
       summary: Create a brand kit
       description: |
         Creates a kit with Formbricks' default theme, unlocked and available in all workspaces. Every plan
-        has one kit; another needs the Scale plan on Formbricks Cloud or an Enterprise licence (**403**
+        has one kit; another needs Formbricks Pro on Cloud or a Formbricks license when self-hosting (**403**
         `brand_kits_plan_required`, the same answer the Brand kits page gives). An organization holds at
         most 100 kits (**422** `brand_kit_limit_reached`, with `count` and `limit` in `details`). Organization owners and
         managers, or an API key of the organization with Access Control write. Audited.
@@ -18850,7 +18865,7 @@ components:
           anyOf:
             - $ref: '#/components/schemas/CustomCssInput'
             - type: 'null'
-          description: Optional survey custom CSS source. Processed by the server; constructs it removes come back as top-level `warnings` on the 201. Adding CSS needs the Scale plan on Formbricks Cloud (403 `custom_css_plan_required`); CSS that cannot be processed is a 422 with `details.errors`. Processing counts against the custom CSS budget of 60 per minute per user or API key, shared with custom CSS validation; beyond it the create is a 429 and nothing is written.
+          description: Optional survey custom CSS source. Processed by the server; constructs it removes come back as top-level `warnings` on the 201. Adding CSS needs Formbricks Pro on Cloud (403 `custom_css_plan_required`); CSS that cannot be processed is a 422 with `details.errors`. Processing counts against the custom CSS budget of 60 per minute per user or API key, shared with custom CSS validation; beyond it the create is a 429 and nothing is written.
         brandKitId:
           type: string
           format: cuid2
@@ -19235,7 +19250,7 @@ components:
           anyOf:
             - $ref: '#/components/schemas/CustomCssInput'
             - type: 'null'
-          description: 'Survey custom CSS source. Omitted: unchanged. `null`: clears both fields. An object replaces both fields and needs both keys. Change is judged on normalized source, so echoing the value `GET` returned is a no-op that needs no plan. Adding or editing needs the Scale plan on Formbricks Cloud (403 `custom_css_plan_required`); clearing never does. A failed write keeps the saved CSS. Only an addition or edit is processed, so only it counts against the custom CSS budget of 60 per minute per user or API key, shared with custom CSS validation; beyond it the patch is a 429.'
+          description: 'Survey custom CSS source. Omitted: unchanged. `null`: clears both fields. An object replaces both fields and needs both keys. Change is judged on normalized source, so echoing the value `GET` returned is a no-op that needs no plan. Adding or editing needs Formbricks Pro on Cloud (403 `custom_css_plan_required`); clearing never does. A failed write keeps the saved CSS. Only an addition or edit is processed, so only it counts against the custom CSS budget of 60 per minute per user or API key, shared with custom CSS validation; beyond it the patch is a 429.'
         unlockedOptionTexts:
           type: array
           maxItems: 10000
@@ -23016,6 +23031,8 @@ components:
           type: string
           minLength: 1
           maxLength: 120
+          pattern: ^\s*[^\s\u0000][^\u0000]*$
+          description: The server trims leading and trailing whitespace. The 120-character limit includes this whitespace.
         description:
           type:
             - string
@@ -23747,6 +23764,7 @@ components:
         Partial workflow update. `name` and `description` are accepted in any state except `archived`; `definition` is only accepted while the workflow is `draft` or `disabled`. At least one of the three must be sent.
 
         The workflow `GET` returns can be sent straight back with only the fields to change edited. Its server-owned fields are accepted and verified, never written: `id`, `workspaceId`, `status`, `createdBy` and `createdAt` must keep the value `GET` returned, and `triggerType` and `surveyId` (derived from `definition.trigger`) must match the stored value or the one the submitted `definition` derives. Any other value is a **422** `read_only_field`. `creator`, `lastRun` and `runCount` change on their own, so whatever is sent is ignored. The returned `definition` sent back unchanged is not an edit, so an `enabled` workflow accepts it. A round-tripped `updatedAt` also acts as an optimistic-concurrency precondition, and a stale one is rejected with **409**.
+        If an existing name contains only whitespace, omit it or supply a new name.
         `status` is never changed here — use the lifecycle endpoints.
       minProperties: 1
       anyOf:
@@ -23761,6 +23779,8 @@ components:
           type: string
           minLength: 1
           maxLength: 120
+          pattern: ^\s*[^\s\u0000][^\u0000]*$
+          description: The server trims leading and trailing whitespace. The 120-character limit includes this whitespace.
         description:
           type:
             - string
@@ -23826,7 +23846,8 @@ components:
           type: string
           minLength: 1
           maxLength: 120
-          description: Optional name for the duplicate. If omitted, the server chooses a non-conflicting copy name.
+          pattern: ^\s*[^\s\u0000][^\u0000]*$
+          description: Optional name for the duplicate. Omit it to add a copy suffix to the original name. The server trims leading and trailing whitespace. The 120-character limit includes this whitespace.
       additionalProperties: false
     WorkflowTestResult:
       type: object
@@ -26247,7 +26268,7 @@ components:
           anyOf:
             - $ref: '#/components/schemas/CustomCssInput'
             - type: 'null'
-          description: The creative's own Custom CSS **source**, `null` (or absent) when it has none. It applies only with `customStyles` on, only to this creative, and is scoped to its element `.fb-creative-button` inside the creative's shadow root; a brand kit's Custom CSS never reaches a creative. The server processes it on every write that adds or edits it, silently removing `@import`, `@font-face` and external `url()`. Adding or editing it needs the Scale plan on Formbricks Cloud (403 `custom_css_plan_required`); CSS that cannot be processed is a 422 naming `styling.theme.customCss`. Removing it, or sending it back unchanged, needs no plan. Limited to 20 000 UTF-8 bytes.
+          description: The creative's own Custom CSS **source**, `null` (or absent) when it has none. It applies only with `customStyles` on, only to this creative, and is scoped to its element `.fb-creative-button` inside the creative's shadow root; a brand kit's Custom CSS never reaches a creative. The server processes it on every write that adds or edits it, silently removing `@import`, `@font-face` and external `url()`. Adding or editing it needs Formbricks Pro on Cloud (403 `custom_css_plan_required`); CSS that cannot be processed is a 422 naming `styling.theme.customCss`. Removing it, or sending it back unchanged, needs no plan. Limited to 20 000 UTF-8 bytes.
       additionalProperties: false
     FeedbackButtonStyling:
       type: object
@@ -26487,7 +26508,7 @@ components:
           anyOf:
             - $ref: '#/components/schemas/CustomCssInput'
             - type: 'null'
-          description: The creative's own Custom CSS **source**, `null` (or absent) when it has none. It applies only with `customStyles` on, only to this creative, and is scoped to its element `.fb-creative-banner` inside the creative's shadow root; a brand kit's Custom CSS never reaches a creative. The server processes it on every write that adds or edits it, silently removing `@import`, `@font-face` and external `url()`. Adding or editing it needs the Scale plan on Formbricks Cloud (403 `custom_css_plan_required`); CSS that cannot be processed is a 422 naming `styling.theme.customCss`. Removing it, or sending it back unchanged, needs no plan. Limited to 20 000 UTF-8 bytes.
+          description: The creative's own Custom CSS **source**, `null` (or absent) when it has none. It applies only with `customStyles` on, only to this creative, and is scoped to its element `.fb-creative-banner` inside the creative's shadow root; a brand kit's Custom CSS never reaches a creative. The server processes it on every write that adds or edits it, silently removing `@import`, `@font-face` and external `url()`. Adding or editing it needs Formbricks Pro on Cloud (403 `custom_css_plan_required`); CSS that cannot be processed is a 422 naming `styling.theme.customCss`. Removing it, or sending it back unchanged, needs no plan. Limited to 20 000 UTF-8 bytes.
       additionalProperties: false
     BannerStyling:
       type: object
@@ -27091,7 +27112,7 @@ components:
           description: 'Whether this caller may PATCH it: organization owners and managers for signed-in users, Access Control write on the workspace''s organization for API keys. A key''s `manage` grant on the workspace is not enough. Whether the plan allows the write is `planAllowed`.'
         planAllowed:
           type: boolean
-          description: Whether the organization's plan allows additions and edits (Scale on Formbricks Cloud; every self-hosted plan). Removing CSS is always allowed.
+          description: Whether the organization's plan allows additions and edits (Formbricks Pro on Cloud or any self-hosted plan). Removing CSS is always allowed.
       additionalProperties: false
     PatchWorkspaceCustomCssRequest:
       type: object
@@ -27102,7 +27123,7 @@ components:
           anyOf:
             - $ref: '#/components/schemas/CustomCssInput'
             - type: 'null'
-          description: Replaces both fields. `null` clears all workspace CSS. Adding or editing CSS needs the Scale plan on Formbricks Cloud; clearing either field or all CSS never does.
+          description: Replaces both fields. `null` clears all workspace CSS. Adding or editing CSS needs Formbricks Pro on Cloud; clearing either field or all CSS never does.
       additionalProperties: false
     OrganizationResource:
       type: object
@@ -27952,7 +27973,7 @@ components:
           anyOf:
             - $ref: '#/components/schemas/CustomCssInput'
             - type: 'null'
-          description: Source only. Adding or editing needs the Scale plan on Formbricks Cloud (**403** `custom_css_plan_required`); clearing never does. CSS that cannot be processed is a **422**. Constructs the processor removes come back as top-level `warnings`.
+          description: Source only. Adding or editing needs Formbricks Pro on Cloud (**403** `custom_css_plan_required`); clearing never does. CSS that cannot be processed is a **422**. Constructs the processor removes come back as top-level `warnings`.
         faviconUrl:
           type:
             - string
@@ -30594,7 +30615,7 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
     V3BrandKitsForbidden:
-      description: 'Forbidden — the caller may not manage this organization''s brand kits (`code: forbidden`): not an organization owner or manager, or an API key without Access Control read (reads) or write (writes). Creating a second kit on a plan without more kits answers `brand_kits_plan_required`; setting a new favicon or link preview image without a plan that can remove branding answers `brand_kit_images_plan_required`; adding or editing custom CSS without the Scale plan on Formbricks Cloud answers `custom_css_plan_required`.'
+      description: 'Forbidden — the caller may not manage this organization''s brand kits (`code: forbidden`): not an organization owner or manager, or an API key without Access Control read (reads) or write (writes). Creating a second kit on a plan without more kits answers `brand_kits_plan_required`; setting a new favicon or link preview image without a plan that can remove branding answers `brand_kit_images_plan_required`; adding or editing custom CSS on a Cloud plan without that feature answers `custom_css_plan_required`.'
       headers:
         X-Request-Id:
           required: true

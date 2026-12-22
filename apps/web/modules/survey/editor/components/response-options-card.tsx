@@ -431,28 +431,28 @@ export const ResponseOptionsCard = ({
             "workspace.surveys.edit.automatically_close_the_survey_after_a_certain_number_of_responses"
           )}
           childBorder={true}>
-          <label htmlFor="autoCompleteResponses" className="cursor-pointer bg-slate-50 p-4">
-            <p className="text-sm font-semibold text-slate-700">
-              <Trans
-                i18nKey="workspace.surveys.edit.automatically_mark_complete_after_n_responses"
-                components={{
-                  autoCompleteInput: (
-                    <Input
-                      type="number"
-                      min={finishedResponseCount ? (finishedResponseCount + 1).toString() : "1"}
-                      id="autoCompleteResponses"
-                      isInvalid={!!responseLimitIssue}
-                      {...getFieldErrorAria("autoCompleteResponses-error", responseLimitIssue?.message)}
-                      value={localSurvey.autoComplete?.toString()}
-                      onChange={handleInputResponse}
-                      onBlur={handleInputResponseBlur}
-                      className="mr-2 ml-2 inline w-20 bg-white text-center text-sm"
-                    />
-                  ),
-                }}
-              />
-            </p>
-          </label>
+          <Label
+            htmlFor="autoCompleteResponses"
+            className="cursor-pointer bg-slate-50 p-4 leading-5 font-semibold text-slate-700">
+            <Trans
+              i18nKey="workspace.surveys.edit.automatically_mark_complete_after_n_responses"
+              components={{
+                autoCompleteInput: (
+                  <Input
+                    type="number"
+                    min={finishedResponseCount ? (finishedResponseCount + 1).toString() : "1"}
+                    id="autoCompleteResponses"
+                    isInvalid={!!responseLimitIssue}
+                    {...getFieldErrorAria("autoCompleteResponses-error", responseLimitIssue?.message)}
+                    value={localSurvey.autoComplete?.toString()}
+                    onChange={handleInputResponse}
+                    onBlur={handleInputResponseBlur}
+                    className="mr-2 ml-2 inline w-20 bg-white text-center text-sm"
+                  />
+                ),
+              }}
+            />
+          </Label>
           {responseLimitIssue ? (
             <FieldError
               id="autoCompleteResponses-error"

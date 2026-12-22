@@ -51,6 +51,7 @@ vi.mock("@formbricks/database", () => ({
       delete: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
+      updateMany: vi.fn(),
     },
   },
 }));
@@ -118,6 +119,19 @@ const expectedClientSelect = {
   apiKeyWorkspaces: { select: { permission: true, workspaceId: true } },
 };
 
+// What the settings list reads on top (ENG-7393): when the key was last used, and its creator's name and
+// membership of this organization only. Never the creator's email or any other organization's membership.
+const expectedListSelect = (organizationId: string) => ({
+  ...expectedClientSelect,
+  lastUsedAt: true,
+  creator: {
+    select: {
+      name: true,
+      memberships: { where: { organizationId }, select: { userId: true }, take: 1 },
+    },
+  },
+});
+
 describe("API Key Management", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -136,18 +150,7 @@ describe("API Key Management", () => {
         where: {
           organizationId: "clj28r6va000409j3ep7h8xzk",
         },
-        select: {
-          apiKeyWorkspaces: {
-            select: {
-              permission: true,
-              workspaceId: true,
-            },
-          },
-          createdAt: true,
-          id: true,
-          label: true,
-          organizationAccess: true,
-        },
+        select: expectedListSelect("clj28r6va000409j3ep7h8xzk"),
         orderBy: [{ createdAt: "asc" }, { id: "asc" }],
       });
     });
@@ -196,7 +199,7 @@ describe("API Key Management", () => {
       // The lookup-hash row is the proof of possession: no bcrypt on the request path
       expect(verifySecret).not.toHaveBeenCalled();
       // Should NOT update because lastUsedAt is too recent (< 30s)
-      expect(prisma.apiKey.update).not.toHaveBeenCalled();
+      expect(prisma.apiKey.updateMany).not.toHaveBeenCalled();
     });
 
     test("returns api key with permissions for v2 format and DOES update lastUsedAt when null (first use)", async () => {
@@ -208,8 +211,8 @@ describe("API Key Management", () => {
         ...mockApiKey,
         lastUsedAt: null,
       });
-      vi.mocked(prisma.apiKey.update).mockReturnValueOnce(
-        mockUpdatePromise as unknown as ReturnType<typeof prisma.apiKey.update>
+      vi.mocked(prisma.apiKey.updateMany).mockReturnValueOnce(
+        mockUpdatePromise as unknown as ReturnType<typeof prisma.apiKey.updateMany>
       );
 
       const result = await getApiKeyWithPermissions("fbk_testSecret123");
@@ -225,8 +228,8 @@ describe("API Key Management", () => {
       // The lookup-hash row is the proof of possession: no bcrypt on the request path
       expect(verifySecret).not.toHaveBeenCalled();
       // SHOULD update because lastUsedAt is null (first use)
-      expect(prisma.apiKey.update).toHaveBeenCalledWith({
-        where: { id: "apikey123" },
+      expect(prisma.apiKey.updateMany).toHaveBeenCalledWith({
+        where: { id: "apikey123", OR: [{ lastUsedAt: null }, { lastUsedAt: { lte: expect.any(Date) } }] },
         data: { lastUsedAt: expect.any(Date) },
       });
     });
@@ -241,8 +244,8 @@ describe("API Key Management", () => {
         ...mockApiKey,
         lastUsedAt: oldDate,
       });
-      vi.mocked(prisma.apiKey.update).mockReturnValueOnce(
-        mockUpdatePromise as unknown as ReturnType<typeof prisma.apiKey.update>
+      vi.mocked(prisma.apiKey.updateMany).mockReturnValueOnce(
+        mockUpdatePromise as unknown as ReturnType<typeof prisma.apiKey.updateMany>
       );
 
       const result = await getApiKeyWithPermissions("fbk_testSecret123");
@@ -258,8 +261,8 @@ describe("API Key Management", () => {
       // The lookup-hash row is the proof of possession: no bcrypt on the request path
       expect(verifySecret).not.toHaveBeenCalled();
       // SHOULD update because lastUsedAt is old enough (> 30s)
-      expect(prisma.apiKey.update).toHaveBeenCalledWith({
-        where: { id: "apikey123" },
+      expect(prisma.apiKey.updateMany).toHaveBeenCalledWith({
+        where: { id: "apikey123", OR: [{ lastUsedAt: null }, { lastUsedAt: { lte: expect.any(Date) } }] },
         data: { lastUsedAt: expect.any(Date) },
       });
     });
@@ -282,7 +285,7 @@ describe("API Key Management", () => {
         include: expect.any(Object),
       });
       // Should NOT update because lastUsedAt is too recent (< 30s)
-      expect(prisma.apiKey.update).not.toHaveBeenCalled();
+      expect(prisma.apiKey.updateMany).not.toHaveBeenCalled();
     });
 
     test("returns api key and DOES update lastUsedAt for legacy format when older than 30s", async () => {
@@ -294,8 +297,8 @@ describe("API Key Management", () => {
         ...mockApiKey,
         lastUsedAt: oldDate,
       });
-      vi.mocked(prisma.apiKey.update).mockReturnValueOnce(
-        mockUpdatePromise as unknown as ReturnType<typeof prisma.apiKey.update>
+      vi.mocked(prisma.apiKey.updateMany).mockReturnValueOnce(
+        mockUpdatePromise as unknown as ReturnType<typeof prisma.apiKey.updateMany>
       );
 
       const result = await getApiKeyWithPermissions("legacy-api-key");
@@ -309,8 +312,8 @@ describe("API Key Management", () => {
         include: expect.any(Object),
       });
       // SHOULD update because lastUsedAt is old enough (> 30s)
-      expect(prisma.apiKey.update).toHaveBeenCalledWith({
-        where: { id: "apikey123" },
+      expect(prisma.apiKey.updateMany).toHaveBeenCalledWith({
+        where: { id: "apikey123", OR: [{ lastUsedAt: null }, { lastUsedAt: { lte: expect.any(Date) } }] },
         data: { lastUsedAt: expect.any(Date) },
       });
     });
@@ -324,7 +327,7 @@ describe("API Key Management", () => {
       expect(result).toBeNull();
       // ENG-3709 / security review #13: unauthenticated callers must not be able to burn bcrypt CPU
       expect(verifySecret).not.toHaveBeenCalled();
-      expect(prisma.apiKey.update).not.toHaveBeenCalled();
+      expect(prisma.apiKey.updateMany).not.toHaveBeenCalled();
     });
 
     test("returns null for a v2 key whose stored lookupHash does not match (or is missing)", async () => {
@@ -492,9 +495,9 @@ describe("API Key Management", () => {
           label: "Test API Key",
           hashedKey: "$2a$12$mockBcryptHashFortestSecret123", // bcrypt hash
           lookupHash: "sha256LookupHashValue", // SHA-256 lookup hash
-          createdBy: "user123",
+          creator: { connect: { id: "user123" } },
         }),
-        select: expectedClientSelect,
+        select: expectedListSelect("org123"),
       });
       expect(runPostCommitProjection).toHaveBeenCalledWith(
         "api_key_create_relationship_reconciliation",
@@ -587,24 +590,19 @@ describe("API Key Management", () => {
       const updatedApiKey = { ...mockApiKey, label: "Updated API Key" };
       vi.mocked(prisma.apiKey.update).mockResolvedValueOnce(updatedApiKey);
 
-      const result = await updateApiKey(mockApiKey.id, { label: "Updated API Key" });
+      const result = await updateApiKey(mockApiKey.id, "org123", { label: "Updated API Key" });
 
       expect(result).toEqual(updatedApiKey);
       expect(prisma.apiKey.update).toHaveBeenCalledWith({
         where: { id: mockApiKey.id },
         data: { label: "Updated API Key" },
-        select: expectedClientSelect,
+        select: expectedListSelect("org123"),
       });
       expect(reconcileApiKeyRelationships).not.toHaveBeenCalled();
       // Only the displayed fields come back: the stored hashes never leave the module.
       const { select } = vi.mocked(prisma.apiKey.update).mock.calls[0][0];
-      expect(select).toEqual({
-        id: true,
-        label: true,
-        createdAt: true,
-        organizationAccess: true,
-        apiKeyWorkspaces: { select: { permission: true, workspaceId: true } },
-      });
+      expect(select).not.toHaveProperty("hashedKey");
+      expect(select).not.toHaveProperty("lookupHash");
     });
 
     test("throws DatabaseError on prisma error", async () => {
@@ -615,7 +613,9 @@ describe("API Key Management", () => {
 
       vi.mocked(prisma.apiKey.update).mockRejectedValueOnce(errToThrow);
 
-      await expect(updateApiKey(mockApiKey.id, { label: "Updated API Key" })).rejects.toThrow(DatabaseError);
+      await expect(updateApiKey(mockApiKey.id, "org123", { label: "Updated API Key" })).rejects.toThrow(
+        DatabaseError
+      );
     });
 
     test("throws error if prisma throws an error", async () => {
@@ -623,7 +623,9 @@ describe("API Key Management", () => {
 
       vi.mocked(prisma.apiKey.update).mockRejectedValueOnce(errToThrow);
 
-      await expect(updateApiKey(mockApiKey.id, { label: "Updated API Key" })).rejects.toThrow(errToThrow);
+      await expect(updateApiKey(mockApiKey.id, "org123", { label: "Updated API Key" })).rejects.toThrow(
+        errToThrow
+      );
     });
   });
 });

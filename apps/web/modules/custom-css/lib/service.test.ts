@@ -55,10 +55,7 @@ vi.mock("@/modules/custom-css/processor", () => ({
   },
 }));
 
-vi.mock("./access", () => ({
-  CUSTOM_CSS_PLAN_REQUIRED_MESSAGE: "Adding or editing custom CSS requires the Scale plan.",
-  getCustomCssPlanAllowed: vi.fn(),
-}));
+vi.mock("./access");
 
 const stored = (light: string | null, dark: string | null, processorVersion = 7): TCustomCssStored => ({
   light: light === null ? null : { source: light, compiled: `@layer fb-survey{${light}}` },
@@ -316,6 +313,9 @@ describe("resolveCustomCssWriteOrThrow", () => {
     const planError = await resolveCustomCssWriteOrThrow(args).catch((error: unknown) => error);
     expect(planError).toBeInstanceOf(CustomCssPlanRequiredError);
     expect(planError).toBeInstanceOf(OperationNotAllowedError);
+    expect(planError).toMatchObject({
+      message: expect.stringContaining("Adding or editing custom CSS requires Formbricks Pro."),
+    });
 
     vi.mocked(processCustomCss).mockReturnValueOnce({ ok: false, errors: [syntaxError] });
     const cssError = await resolveCustomCssWriteOrThrow(args).catch((error: unknown) => error);

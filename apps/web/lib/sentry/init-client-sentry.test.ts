@@ -124,7 +124,7 @@ describe("initClientSentryFromRuntimeConfig", () => {
       new NodeClient({
         integrations: [],
         stackParser: defaultStackParser,
-        transport: () => ({ send: async () => ({}), flush: async () => true }),
+        transport: () => ({ send: () => Promise.resolve({}), flush: () => Promise.resolve(true) }),
         ...options,
       }).getDataCollectionOptions();
 

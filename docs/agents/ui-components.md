@@ -65,6 +65,8 @@ every rule, including the ones no check can see, such as one primary button per 
 
 Deliberate exceptions, each for its reason:
 
+- The Knowledge Graph dialog uses `FieldError` for Name and Import JSON so their errors match the section
+  and item errors.
 - The integration edit modals (Notion, Airtable, Google Sheets, Slack) keep a `destructive` Delete in the
   footer: it deletes at once, with no confirm step.
 - A warning title that explains a consequence stays a statement ("This survey can't be deleted").
