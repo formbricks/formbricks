@@ -27,7 +27,7 @@ dependencies:
     condition: postgresql.enabled
   - name: gateway-helm
     alias: envoy
-    version: "v1.8.4"
+    version: v1.11.0-rc.0
     repository: "oci://docker.io/envoyproxy"
     condition: envoy.controller.enabled
   - name: valkey
