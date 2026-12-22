@@ -306,11 +306,13 @@ export default defineConfig(
             rules: { "eslint/no-shadow": "error" },
           },
           {
-            // Outside modules/, only six survey tests remain (ENG-8249).
+            // Outside modules/, only the tests of six survey modules remain (ENG-8249).
             files: TEST_FILES,
             excludeFiles: [
               "modules/**",
-              "app/api/v3/surveys/{parse-v3-surveys-list-query,prepare,reference-validation,schemas,serializers,targeting}.test.ts",
+              "app/api/v3/surveys/{parse-v3-surveys-list-query,reference-validation,serializers.language-selectors,targeting.filter-references}.test.ts",
+              "app/api/v3/surveys/prepare{,.invalid-stored-survey,.patch}.test.ts",
+              "app/api/v3/surveys/schemas{,.app-surveys,.block-operations,.bounds,.patch}.test.ts",
             ],
             rules: { "vitest/no-conditional-expect": "error" },
           },

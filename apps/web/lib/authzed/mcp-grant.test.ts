@@ -1,42 +1,20 @@
+import {
+  GRANT_ID,
+  clientMocks,
+  relationship,
+  schemaMissingMcpGrant,
+  workspaces,
+  writtenUpdates,
+} from "./__mocks__/mcp-grant-setup";
 import { prisma } from "@/lib/__mocks__/database";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { logger } from "@formbricks/logger";
-import { type TAuthzedRelationship, type TAuthzedRelationshipUpdate, getAuthzedClient } from "./client";
+import { type TAuthzedRelationship, getAuthzedClient } from "./client";
 import { isAuthzedEnabled } from "./config";
 import { AUTHZED_MAX_PARALLEL_RELATIONSHIP_DELETES } from "./constants";
 import { AUTHZED_ERROR_CODES, AuthzedError } from "./errors";
-import {
-  type TProjectedMcpGrant,
-  deleteMcpGrantRelationshipsBeforeCommit,
-  expectedMcpGrantRelationships,
-  reconcileMcpGrantRelationships,
-  removeDeletedMcpGrantRelationships,
-} from "./mcp-grant";
-import { queueAuthzedOutboxEvents } from "./outbox-repository";
+import { expectedMcpGrantRelationships, reconcileMcpGrantRelationships } from "./mcp-grant";
 import { readAllRelationships } from "./relationship-reads";
-
-const clientMocks = { writeRelationships: vi.fn() };
-
-vi.mock("@formbricks/logger", () => ({
-  logger: { debug: vi.fn(), error: vi.fn(), warn: vi.fn() },
-}));
-
-vi.mock("./client", () => ({ getAuthzedClient: vi.fn() }));
-vi.mock("./config", () => ({ isAuthzedEnabled: vi.fn() }));
-vi.mock("./relationship-reads", () => ({ readAllRelationships: vi.fn() }));
-vi.mock("./outbox-repository", () => ({ queueAuthzedOutboxEvents: vi.fn() }));
-
-const GRANT_ID = "grant-a";
-
-const relationship = (
-  resourceType: "organization" | "workspace",
-  resourceId: string,
-  grantId = GRANT_ID
-): TAuthzedRelationship => ({
-  relation: "mcp_grant",
-  resource: { objectId: resourceId, objectType: resourceType },
-  subject: { objectId: grantId, objectType: "mcp_grant" },
-});
 
 const grantRow = (
   overrides: Partial<{
@@ -63,26 +41,6 @@ const observe = (observed: Record<string, ReadonlyArray<TAuthzedRelationship>>):
     })
   );
 };
-
-const writtenUpdates = (): TAuthzedRelationshipUpdate[] =>
-  clientMocks.writeRelationships.mock.calls.flatMap(([batch]) => batch as TAuthzedRelationshipUpdate[]);
-
-const schemaMissingMcpGrant = (): AuthzedError => {
-  const details = "relation/permission `mcp_grant` not found under definition `workspace`";
-  return new AuthzedError({
-    attempts: 1,
-    cause: Object.assign(new Error(`9 FAILED_PRECONDITION: ${details}`), { code: 9, details }),
-    code: AUTHZED_ERROR_CODES.FAILED_PRECONDITION,
-    operation: "write_relationships",
-    retryable: false,
-  });
-};
-
-const workspaces = (...workspaceIds: string[]): TProjectedMcpGrant => ({
-  id: GRANT_ID,
-  access: "workspaces",
-  workspaceIds,
-});
 
 describe("expectedMcpGrantRelationships", () => {
   test("projects the selection the grant's access names", () => {
@@ -362,161 +320,5 @@ describe("reconcileMcpGrantRelationships", () => {
       status: "failed",
     });
     expect(logger.warn).not.toHaveBeenCalledWith(expect.anything(), expect.stringContaining("predates"));
-  });
-});
-
-describe("deleteMcpGrantRelationshipsBeforeCommit", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.mocked(isAuthzedEnabled).mockReturnValue(true);
-    vi.mocked(getAuthzedClient).mockReturnValue(
-      clientMocks as unknown as ReturnType<typeof getAuthzedClient>
-    );
-    clientMocks.writeRelationships.mockResolvedValue(undefined);
-    vi.mocked(queueAuthzedOutboxEvents).mockResolvedValue(undefined);
-  });
-
-  test("queues the grant's repair before it deletes, so a process exit before the commit leaves one", async () => {
-    const steps: string[] = [];
-    vi.mocked(queueAuthzedOutboxEvents).mockImplementation((targetType, ids) => {
-      steps.push(`queued ${targetType} ${ids.join(",")}`);
-      return Promise.resolve();
-    });
-    clientMocks.writeRelationships.mockImplementation(() => {
-      steps.push("deleted");
-      return Promise.resolve();
-    });
-
-    await deleteMcpGrantRelationshipsBeforeCommit(workspaces("ws-1"), { access: "all" });
-
-    expect(steps).toEqual([`queued mcp_grant ${GRANT_ID}`, "deleted"]);
-  });
-
-  test("deletes nothing when the repair can't be queued", async () => {
-    const outage = new Error("database unavailable");
-    vi.mocked(queueAuthzedOutboxEvents).mockRejectedValue(outage);
-
-    await expect(deleteMcpGrantRelationshipsBeforeCommit(workspaces("ws-1"), { access: "all" })).rejects.toBe(
-      outage
-    );
-    expect(clientMocks.writeRelationships).not.toHaveBeenCalled();
-  });
-
-  test("deletes only what the narrowing drops, and never touches anything", async () => {
-    await deleteMcpGrantRelationshipsBeforeCommit(workspaces("ws-keep", "ws-drop"), {
-      access: "workspaces",
-      workspaceIds: ["ws-keep", "ws-add"],
-    });
-
-    expect(writtenUpdates()).toEqual([
-      { operation: "delete", relationship: relationship("workspace", "ws-drop") },
-    ]);
-  });
-
-  test("deletes the old selection when the mode changes", async () => {
-    await deleteMcpGrantRelationshipsBeforeCommit(
-      { id: GRANT_ID, access: "organizations", organizationIds: ["org-1"] },
-      { access: "workspaces", workspaceIds: ["ws-1"] }
-    );
-
-    expect(writtenUpdates()).toEqual([
-      { operation: "delete", relationship: relationship("organization", "org-1") },
-    ]);
-  });
-
-  test("writes nothing for a widening or a grant that was All access", async () => {
-    await deleteMcpGrantRelationshipsBeforeCommit(workspaces("ws-1"), {
-      access: "workspaces",
-      workspaceIds: ["ws-1", "ws-2"],
-    });
-    await deleteMcpGrantRelationshipsBeforeCommit(
-      { id: GRANT_ID, access: "all" },
-      {
-        access: "workspaces",
-        workspaceIds: ["ws-1"],
-      }
-    );
-
-    expect(clientMocks.writeRelationships).not.toHaveBeenCalled();
-    expect(queueAuthzedOutboxEvents).not.toHaveBeenCalled();
-  });
-
-  test("does nothing with AuthZed off", async () => {
-    vi.mocked(isAuthzedEnabled).mockReturnValue(false);
-
-    await deleteMcpGrantRelationshipsBeforeCommit(workspaces("ws-1"), { access: "all" });
-
-    expect(getAuthzedClient).not.toHaveBeenCalled();
-  });
-
-  test("throws a SpiceDB failure so the caller's transaction rolls back", async () => {
-    const outage = new AuthzedError({
-      attempts: 3,
-      code: AUTHZED_ERROR_CODES.UNAVAILABLE,
-      operation: "write_relationships",
-      retryable: true,
-    });
-    clientMocks.writeRelationships.mockRejectedValue(outage);
-
-    await expect(deleteMcpGrantRelationshipsBeforeCommit(workspaces("ws-1"), { access: "all" })).rejects.toBe(
-      outage
-    );
-  });
-
-  test("tolerates the previous release's schema, which never held these relationships", async () => {
-    clientMocks.writeRelationships.mockRejectedValue(schemaMissingMcpGrant());
-
-    await expect(
-      deleteMcpGrantRelationshipsBeforeCommit(workspaces("ws-1"), { access: "all" })
-    ).resolves.toBeUndefined();
-  });
-});
-
-describe("removeDeletedMcpGrantRelationships", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.mocked(isAuthzedEnabled).mockReturnValue(true);
-    vi.mocked(getAuthzedClient).mockReturnValue(
-      clientMocks as unknown as ReturnType<typeof getAuthzedClient>
-    );
-    clientMocks.writeRelationships.mockResolvedValue(undefined);
-  });
-
-  test("deletes every relationship the deleted grants' access implied, in one write", async () => {
-    await expect(
-      removeDeletedMcpGrantRelationships([
-        { id: GRANT_ID, access: "organizations", organizationIds: ["org-1", "org-2"] },
-        { id: "grant-b", access: "all" },
-        { id: "grant-c", access: "workspaces", workspaceIds: ["ws-1"] },
-      ])
-    ).resolves.toEqual({ passes: 1, status: "projected" });
-
-    expect(clientMocks.writeRelationships).toHaveBeenCalledTimes(1);
-    expect(writtenUpdates()).toEqual([
-      { operation: "delete", relationship: relationship("organization", "org-1") },
-      { operation: "delete", relationship: relationship("organization", "org-2") },
-      { operation: "delete", relationship: relationship("workspace", "ws-1", "grant-c") },
-    ]);
-  });
-
-  test("reports a SpiceDB failure instead of throwing: the deleted rows already ended the access", async () => {
-    clientMocks.writeRelationships.mockRejectedValue(
-      new AuthzedError({
-        attempts: 3,
-        code: AUTHZED_ERROR_CODES.UNAVAILABLE,
-        operation: "write_relationships",
-        retryable: true,
-      })
-    );
-
-    await expect(
-      removeDeletedMcpGrantRelationships([{ id: GRANT_ID, access: "workspaces", workspaceIds: ["ws-1"] }])
-    ).resolves.toMatchObject({ status: "failed", code: AUTHZED_ERROR_CODES.UNAVAILABLE });
-  });
-
-  test("writes nothing for grants that selected nothing", async () => {
-    await removeDeletedMcpGrantRelationships([{ id: GRANT_ID, access: "all" }]);
-
-    expect(clientMocks.writeRelationships).not.toHaveBeenCalled();
   });
 });
