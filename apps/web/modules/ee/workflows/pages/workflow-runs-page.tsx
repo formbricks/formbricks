@@ -112,7 +112,10 @@ export const WorkflowRunsPage = ({
           draft: builder.definition,
         });
   const run = runQuery.data;
-  const rows = useMemo(() => (run ? toRunDetailRows(run, graph.definition) : null), [run, graph.definition]);
+  const rows = useMemo(
+    () => (run ? toRunDetailRows(run, graph.definition, t) : null),
+    [run, graph.definition, t]
+  );
 
   const triggerKind = getTestInputKind(builder.definition);
   const canTest = !isReadOnly && builder.workflow?.status !== "archived" && triggerKind !== "none";

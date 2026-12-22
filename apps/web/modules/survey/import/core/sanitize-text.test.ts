@@ -1,7 +1,7 @@
 import DOMPurify from "isomorphic-dompurify";
 import { describe, expect, test } from "vitest";
-import { cpuMsSince } from "./__fixtures__/cpu-time";
-import { containsMarkup, sanitizeText } from "./sanitize-text";
+import { LINEAR_COST_GROWTH, costGrowth } from "@/lib/__fixtures__/work";
+import { containsMarkup, isTextWithinImportLimits, sanitizeText } from "./sanitize-text";
 
 /**
  * The nodes DOMPurify visits while `work` runs: zero when nothing was parsed. Counted through a hook on
@@ -127,18 +127,20 @@ describe("sanitizeText", () => {
       ["&LT;i>", 501],
       ["&lt;i>", 501],
     ])("refuses %s repeated %i times without parsing it", (tag, times) => {
-      const start = process.cpuUsage();
-
       const parsed = nodesParsed(() => {
         for (const format of ["plain", "rich"] as const) {
           expect(sanitizeText(tag.repeat(times), format)).toMatchObject({ text: "", tooLong: true });
         }
       });
 
-      // Structural: refused on the count, before any parse.
+      // Refused on the count, before any parse.
       expect(parsed).toBe(0);
-      // Coarse: a count over at most 50,000 characters, well under a millisecond each.
-      expect(cpuMsSince(start)).toBeLessThan(50);
+    });
+
+    test.each(["&", "&#0"])("looks for them in a long run of %j in linear time", (unit) => {
+      const run = (length: number) => unit.repeat(length / unit.length);
+
+      expect(costGrowth(run, isTextWithinImportLimits, 48_000)).toBeLessThan(LINEAR_COST_GROWTH);
     });
 
     test("keeps a text whose raw and encoded tags together stay within the cap", () => {
@@ -152,10 +154,7 @@ describe("sanitizeText", () => {
 describe("containsMarkup", () => {
   test("reads a text with more `<` than a text may hold tags as markup, without parsing it", () => {
     // What a decode `sanitizeText` did not count would hand the re-parse.
-    const start = process.cpuUsage();
-
     expect(nodesParsed(() => expect(containsMarkup("<i>".repeat(8_333))).toBe(true))).toBe(0);
-    expect(cpuMsSince(start)).toBeLessThan(50);
   });
 
   test("still parses a text within the cap", () => {

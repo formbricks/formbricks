@@ -1,3 +1,4 @@
+import { t } from "./__mocks__/definition-to-flow-fixtures";
 import { expect, test } from "vitest";
 import type { TWorkflowDefinition } from "@formbricks/workflows";
 import { toRunDetailRows } from "./run-detail-rows";
@@ -47,7 +48,8 @@ const getSwitchRow = (branch: string, matched: boolean, definition: TWorkflowDef
         },
       ],
     },
-    definition
+    definition,
+    t
   );
   return row;
 };

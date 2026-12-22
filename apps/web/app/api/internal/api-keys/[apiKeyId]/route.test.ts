@@ -74,6 +74,8 @@ beforeEach(() => {
     id: KEY_ID,
     label: "Renamed",
     createdAt: CREATED_AT,
+    lastUsedAt: null,
+    creator: { name: "Ada", memberships: [{ userId: USER_ID }] },
     organizationAccess: ORG_ACCESS,
     apiKeyWorkspaces: [],
   });
@@ -96,6 +98,8 @@ describe("PATCH /api/internal/api-keys/{apiKeyId}", () => {
       id: KEY_ID,
       label: "Renamed",
       createdAt: CREATED_AT.toISOString(),
+      lastUsedAt: null,
+      creator: { name: "Ada", isMember: true },
       organizationAccess: ORG_ACCESS,
       apiKeyWorkspaces: [],
     });
@@ -103,7 +107,8 @@ describe("PATCH /api/internal/api-keys/{apiKeyId}", () => {
       type: "apiKey",
       id: KEY_ID,
     });
-    expect(mocks.update).toHaveBeenCalledWith(KEY_ID, { label: "Renamed" });
+    // The organization comes from the authorization check, which scopes the creator's membership lookup.
+    expect(mocks.update).toHaveBeenCalledWith(KEY_ID, ORG_ID, { label: "Renamed" });
     expect(mocks.queueAuditEvent).toHaveBeenCalledWith(
       expect.objectContaining({
         action: "updated",

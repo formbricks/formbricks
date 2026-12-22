@@ -1,17 +1,26 @@
-import { monitorEventLoopDelay } from "node:perf_hooks";
 import { describe, expect, test, vi } from "vitest";
 import { loadQsfFixture } from "./__fixtures__/load-fixture";
 import { readQsf } from "./read-qsf";
 import { sanitizeQsfTexts } from "./sanitize-text";
 
-const yields = vi.hoisted(() => ({ count: 0 }));
+const yields = vi.hoisted(() => ({ count: 0, cpuAtLast: 0, longestCpu: 0 }));
+/** This process's CPU time so far. Read at every yield, for the most spent without one. */
+const markCpu = vi.hoisted(() => () => {
+  const { user, system } = process.cpuUsage();
+  yields.longestCpu = Math.max(yields.longestCpu, user + system - yields.cpuAtLast);
+  yields.cpuAtLast = user + system;
+  return yields.cpuAtLast;
+});
 vi.mock("node:timers/promises", async (importOriginal) => {
   const original = await importOriginal<typeof import("node:timers/promises")>();
   return {
     ...original,
-    setImmediate: (...args: Parameters<typeof original.setImmediate>) => {
+    // Counted once the event loop has run, not when asked for: a yield nobody awaits gives nothing back.
+    setImmediate: async (...args: Parameters<typeof original.setImmediate>) => {
+      const value = await original.setImmediate(...args);
       yields.count += 1;
-      return original.setImmediate(...args);
+      markCpu();
+      return value;
     },
   };
 });
@@ -79,24 +88,19 @@ describe("sanitizeQsfTexts", () => {
       for (const text of survey.texts.values()) {
         text.byLanguage.set(survey.defaultLanguage, "<span>x</span>".repeat(30));
       }
-      const histogram = monitorEventLoopDelay({ resolution: 1 });
 
-      // The histogram measures between ticks of its own timer, so it needs a tick before the work
-      // starts and one after it, or a block at either end goes unrecorded.
-      const tick = () => new Promise((resolve) => setTimeout(resolve, 20));
-      histogram.enable();
-      await tick();
+      const startedAt = markCpu();
       yields.count = 0;
+      yields.longestCpu = 0;
       await sanitizeQsfTexts(survey, new AbortController().signal);
-      await tick();
-      histogram.disable();
+      const spent = markCpu() - startedAt;
 
       // Structural: over half a second of work in ~10 ms slices gives the event loop back dozens of
       // times; a sanitizer that stops yielding gives it back none.
       expect(yields.count).toBeGreaterThanOrEqual(20);
-      // Coarse: each slice runs ~10 ms plus one small text; a loaded machine stretches it, so this only
-      // catches the whole run held at once.
-      expect(histogram.max / 1e6).toBeLessThan(1_000);
+      // Each slice runs ~10 ms plus one small text, a small part of the whole. A slower machine takes
+      // longer for the whole, not for a slice, so the share only shrinks there.
+      expect(yields.longestCpu / spent).toBeLessThan(0.2);
     }
   );
 });

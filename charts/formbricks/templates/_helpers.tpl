@@ -413,6 +413,51 @@ hub-worker) must use this helper so they cannot drift apart.
 {{- end }}
 
 {{/*
+Hub embeddings (TEI) image reference, shared by the embeddings Deployment and the background
+StatefulSet. An explicit hub.embeddings.image.digest wins. Otherwise the chart's default TEI image
+gets the digest it was tested with: upstream rebuilds tags in place, and with IfNotPresent a bare tag
+can leave nodes on different builds. A custom repository or tag never gets this digest, because it
+would not exist for that image. When bumping the default tag in defaults/03-hub.yaml, replace this
+entry with the new tag's image index digest and update tested_digest in tests/embeddings-image.sh.
+Only sha256 digests are accepted, which is what OCI registries issue in practice.
+Unlike the chart's other image digests, the default digest lives here, not in values.yaml, and the
+tag stays in the reference: a values default would also apply to a repository-only override (a
+pre-baked image) and make it unpullable.
+*/}}
+{{- define "formbricks.hubEmbeddingsImage" -}}
+{{- $image := .Values.hub.embeddings.image -}}
+{{- $repository := required "hub.embeddings.image.repository is required" $image.repository | toString -}}
+{{- if kindIs "float64" $image.tag -}}
+{{- fail "quote hub.embeddings.image.tag: it was parsed as a number, which loses its formatting" -}}
+{{- end -}}
+{{- $tag := required "hub.embeddings.image.tag is required" $image.tag | toString -}}
+{{- if and (contains "@" $tag) (not (regexMatch "^[^@]+@sha256:[a-f0-9]{64}$" $tag)) -}}
+{{- fail "a digest in hub.embeddings.image.tag must look like <tag>@sha256:<64 lowercase hex characters>" -}}
+{{- end -}}
+{{- $ref := printf "%s:%s" $repository $tag -}}
+{{- $digest := "" -}}
+{{- if not (kindIs "invalid" $image.digest) -}}
+{{- $digest = toString $image.digest -}}
+{{- end -}}
+{{- if $digest -}}
+{{- if not (regexMatch "^sha256:[a-f0-9]{64}$" $digest) -}}
+{{- fail "hub.embeddings.image.digest must look like sha256:<64 lowercase hex characters>" -}}
+{{- end -}}
+{{- if contains "@" $tag -}}
+{{- fail "set the digest in hub.embeddings.image.digest or hub.embeddings.image.tag, not both" -}}
+{{- end -}}
+{{- else -}}
+{{- $tested := dict "ghcr.io/huggingface/text-embeddings-inference:cpu-1.10" "sha256:65757d88b73e0a897d63716e4069116e90789b3dd7524dab420133f175e3718f" -}}
+{{- $digest = get $tested $ref -}}
+{{- end -}}
+{{- if $digest -}}
+{{- printf "%s@%s" $ref $digest -}}
+{{- else -}}
+{{- $ref -}}
+{{- end -}}
+{{- end }}
+
+{{/*
 Hub worker resource name.
 */}}
 {{- define "formbricks.hubWorkerName" -}}
@@ -1005,7 +1050,7 @@ Include this ONCE per render and reuse the value: the final branch is `randAlpha
 {{- end }}
 
 {{- define "formbricks.envoy.defaultRedisUrl" -}}
-{{- printf "%s-master:6379" .Values.envoyRedis.fullnameOverride -}}
+{{- printf "%s:6379" .Values.envoyRedis.fullnameOverride -}}
 {{- end }}
 
 {{/*

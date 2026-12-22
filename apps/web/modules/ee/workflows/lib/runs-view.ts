@@ -100,3 +100,12 @@ export const RUN_TIME_OPTIONS: Intl.DateTimeFormatOptions = {
 /** When a run started, as the run list and the run's title show it ("Nov 19, 2:42 PM"). */
 export const formatRunTime = (createdAt: string, locale: string): string =>
   formatDateTimeForDisplay(new Date(createdAt), locale, RUN_TIME_OPTIONS);
+
+/** Run detail names the organization's zone because the schedule can use a different one. */
+export const formatStartedAt = (iso: string, locale: string, timeZone: string): string =>
+  `${formatDateTimeForDisplay(new Date(iso), locale, {
+    ...RUN_TIME_OPTIONS,
+    hour: "2-digit",
+    second: "2-digit",
+    timeZone,
+  })} (${timeZone})`;

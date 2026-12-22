@@ -14,6 +14,8 @@ description: >
   unchanged is not an edit, so an `enabled` workflow accepts it. A round-tripped `updatedAt` also
   acts as an optimistic-concurrency precondition, and a stale one is rejected with **409**.
 
+  If an existing name contains only whitespace, omit it or supply a new name.
+
   `status` is never changed here — use the lifecycle endpoints.
 minProperties: 1
 # The echoed fields alone are not a patch: at least one writable field must be present.
@@ -26,6 +28,8 @@ properties:
     type: string
     minLength: 1
     maxLength: 120
+    pattern: '^\s*[^\s\u0000][^\u0000]*$'
+    description: The server trims leading and trailing whitespace. The 120-character limit includes this whitespace.
   description:
     type:
       - string

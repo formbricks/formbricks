@@ -52,7 +52,9 @@ describe("brand kit errors", () => {
   });
 
   test("the plan errors name what the plan lacks", () => {
-    expect(new BrandKitsPlanRequiredError().message).toContain("Scale plan");
+    expect(new BrandKitsPlanRequiredError().message).toContain(
+      "Formbricks Pro on Cloud or a Formbricks license when self-hosting"
+    );
     expect(new BrandKitImagesPlanRequiredError().message).toContain("remove branding");
   });
 

@@ -15,8 +15,8 @@ const setup = () => {
   const deps: OnlineDependencies = {
     targetImage: "app@sha256:target",
     assertLock: noop(),
-    read: async () => state,
-    save: async (patch) => {
+    read: () => Promise.resolve(state),
+    save: (patch) => {
       state = {
         targetImage: "app@sha256:target",
         phase: "preflight",
@@ -32,6 +32,7 @@ const setup = () => {
         ...state,
         ...patch,
       };
+      return Promise.resolve();
     },
     preflight: noop(),
     prepare: noop(),
@@ -57,9 +58,7 @@ test("preparation keeps rollback possible; finalization activates only after all
 test("an old consumer blocks before crossing the rollback boundary", async () => {
   const deps = setup();
   await runOnlineUpgrade("prepare", deps);
-  deps.verifyConsumers = vi.fn(async () => {
-    throw new OnlineUpgradeBlocked("old_consumer_present", true);
-  });
+  deps.verifyConsumers = vi.fn().mockRejectedValue(new OnlineUpgradeBlocked("old_consumer_present", true));
   await expect(runOnlineUpgrade("finalize", deps)).rejects.toThrow("old_consumer_present");
   expect((await deps.read())?.forwardOnlyAt).toBeNull();
   expect(deps.finalizeMigrations).not.toHaveBeenCalled();
@@ -80,9 +79,7 @@ test("an interrupted backfill is forward-only and retries without premature acti
 
 test("lock loss prevents the next mutation and target changes cannot reuse checkpoints", async () => {
   const deps = setup();
-  deps.assertLock = vi.fn(async () => {
-    throw new Error("lock_lost");
-  });
+  deps.assertLock = vi.fn().mockRejectedValue(new Error("lock_lost"));
   await expect(runOnlineUpgrade("prepare", deps)).rejects.toThrow("lock_lost");
   expect(deps.prepare).not.toHaveBeenCalled();
   deps.assertLock = vi.fn(async () => {});
@@ -94,9 +91,7 @@ test("lock loss prevents the next mutation and target changes cannot reuse check
 test("failed surge cleanup retains activation but does not report completion", async () => {
   const deps = setup();
   await runOnlineUpgrade("prepare", deps);
-  deps.cleanup = vi.fn(async () => {
-    throw new OnlineUpgradeBlocked("handoff_pending", true);
-  });
+  deps.cleanup = vi.fn().mockRejectedValue(new OnlineUpgradeBlocked("handoff_pending", true));
   await expect(runOnlineUpgrade("finalize", deps)).rejects.toThrow("handoff_pending");
   expect(summarizeOnlineState(await deps.read())).toMatchObject({
     status: "in_progress",

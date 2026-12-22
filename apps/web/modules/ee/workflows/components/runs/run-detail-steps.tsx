@@ -7,7 +7,7 @@ import { cn } from "@/lib/cn";
 import { useBoundTriggerSurvey } from "@/modules/ee/workflows/hooks/use-bound-trigger-survey";
 import { getSurveyChoiceLabels } from "@/modules/ee/workflows/lib/choice-conditions";
 import { getWorkflowTriggerTypeLabel } from "@/modules/ee/workflows/lib/display";
-import { describeWorkflowCondition } from "@/modules/ee/workflows/lib/if-else-summary";
+import { describeRunConditions } from "@/modules/ee/workflows/lib/run-condition-results";
 import type {
   TRunDetailBadge,
   TRunDetailConditionResult,
@@ -151,17 +151,7 @@ const ConditionResults = ({
   const survey = useBoundTriggerSurvey();
   const choiceLabels = useMemo(() => getSurveyChoiceLabels(survey), [survey]);
   if (conditions.length === 0 && !outcome) return null;
-  const parts = conditions.map(({ id, matched, condition }, index) => {
-    const text =
-      (condition ? describeWorkflowCondition(condition, t, undefined, choiceLabels) : null) ??
-      t("workspace.workflows.run_condition_unknown", { number: index + 1 });
-    return {
-      id,
-      text: matched
-        ? t("workspace.workflows.run_condition_matched", { condition: text })
-        : t("workspace.workflows.run_condition_not_matched", { condition: text }),
-    };
-  });
+  const parts = describeRunConditions(conditions, t, choiceLabels);
   return (
     <p className="text-xs text-slate-600">
       {parts.map((part, index) => (
@@ -271,7 +261,7 @@ const StepBody = ({ row }: { readonly row: TRunDetailStepRow }) => {
     case "http_request":
       return <HttpRequestBody row={row} />;
     case "create_invite":
-      return <CreateInviteBody row={row} isTestRun={row.badge === "would_create"} />;
+      return <CreateInviteBody row={row} />;
     default:
       return null;
   }
