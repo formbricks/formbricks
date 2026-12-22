@@ -36,6 +36,8 @@ export default defineConfig({
   test: {
     environment: "node",
     globals: true,
+    setupFiles: ["./src/__mocks__/environment.ts"],
+    unstubEnvs: true,
     // Let wire tests replace only authentication while exercising the real Vertex serializer.
     server: { deps: { inline: ["@ai-sdk/google-vertex"] } },
     coverage: {
