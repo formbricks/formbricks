@@ -702,7 +702,7 @@ set_compose_secret() {
   local scalar
   local sed_scalar
 
-  scalar=$(serialize_dotenv_value "$3")
+  scalar=$(serialize_dotenv_value "$3") || return 1
   sed_scalar=${scalar//\\/\\\\}
   sed_scalar=${sed_scalar//&/\\&}
   sed_scalar=${sed_scalar//|/\\|}
@@ -999,6 +999,25 @@ END {
   mv "$tmp_file" "$compose_file"
 }
 
+# Current templates lack SMTP placeholders. Empty credentials fail startup validation.
+write_smtp_settings() {
+  local LC_ALL=C key scalar settings=""
+  for key in mail_from mail_from_name smtp_host smtp_port smtp_user smtp_password smtp_authenticated smtp_secure_enabled; do
+    [[ -n ${!key} ]] || continue
+    scalar=$(serialize_dotenv_value "${!key}") || return 1
+    settings+="    ${key^^}: $scalar"$'\n'
+  done
+
+  if [[ -n $smtp_password ]]; then
+    chmod 600 docker-compose.yml || return 1
+  fi
+  sed -i '/^  environment: &app-environment$/r /dev/stdin' docker-compose.yml <<<"$settings" || return 1
+  if ! grep -q '^    MAIL_FROM:' docker-compose.yml; then
+    echo "❌ Could not configure email in docker-compose.yml." >&2
+    return 1
+  fi
+}
+
 install_formbricks() {
   local docker_apt_repository docker_apt_distro docker_apt_codename docker_apt_architecture
   local docker_apt_source_status os_description docker_installed=false
@@ -1245,11 +1264,6 @@ EOT
   read -p "📧 Do you want to set up the email service? You will need SMTP credentials for the same! [y/N]" email_service
   email_service=$(echo "$email_service" | tr '[:upper:]' '[:lower:]')
 
-  # Set default value for email service setup
-  if [[ -z $email_service ]]; then
-    email_service="n"
-  fi
-
   if [[ $email_service == "y" ]]; then
     echo "Please provide the following email service details: "
 
@@ -1266,9 +1280,9 @@ EOT
     read smtp_port
 
     echo -n "Enter your SMTP username: "
-    read smtp_user
+    read -r smtp_user
 
-    read -s -p "Enter your SMTP password: " smtp_password; echo "***"
+    read -rs -p "Enter your SMTP password: " smtp_password; echo "***"
 
     echo -n "Enable Authenticated SMTP? Enter 1 for yes and 0 for no(default is 1): "
     read smtp_authenticated
@@ -1278,13 +1292,6 @@ EOT
 
   else
     mail_from=""
-    mail_from_name=""
-    smtp_host=""
-    smtp_port=""
-    smtp_user=""
-    smtp_password=""
-    smtp_authenticated=1
-    smtp_secure_enabled=0
   fi
 
   # Prompt for file upload setup
@@ -1358,17 +1365,6 @@ EOT
 
   if ! write_install_secrets "docker-compose.yml" ".env" "$existing_postgres_password"; then
     exit 1
-  fi
-
-  if [[ -n $mail_from ]]; then
-    sed -i "s|# MAIL_FROM:|MAIL_FROM: \"$mail_from\"|" docker-compose.yml
-    sed -i "s|# MAIL_FROM_NAME:|MAIL_FROM_NAME: \"$mail_from_name\"|" docker-compose.yml
-    sed -i "s|# SMTP_HOST:|SMTP_HOST: \"$smtp_host\"|" docker-compose.yml
-    sed -i "s|# SMTP_PORT:|SMTP_PORT: \"$smtp_port\"|" docker-compose.yml
-    sed -i "s|# SMTP_SECURE_ENABLED:|SMTP_SECURE_ENABLED: $smtp_secure_enabled|" docker-compose.yml
-    sed -i "s|# SMTP_USER:|SMTP_USER: \"$smtp_user\"|" docker-compose.yml
-    sed -i "s|# SMTP_PASSWORD:|SMTP_PASSWORD: \"$smtp_password\"|" docker-compose.yml
-    sed -i "s|# SMTP_AUTHENTICATED:|SMTP_AUTHENTICATED: $smtp_authenticated|" docker-compose.yml
   fi
 
   if [[ $use_external_s3 == "y" ]]; then
@@ -1707,6 +1703,10 @@ EOF
   # Create rustfs-init script outside heredoc to avoid variable expansion issues
   if [[ $rustfs_storage == "y" ]]; then
     write_rustfs_init_script "rustfs-init.sh"
+  fi
+
+  if [[ -n $mail_from ]]; then
+    write_smtp_settings
   fi
 
   # Runs through the Docker command preflight chose: the docker group added above only applies to new logins.
