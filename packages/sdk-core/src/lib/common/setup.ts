@@ -362,6 +362,7 @@ export const tearDown = (): void => {
   // After the close: closing an open Pop-up ends its survey's show, which keeps it as closed.
   closeSurvey();
   forgetClosedShows();
+  getExtensions().onUserReset?.();
 };
 
 /** For iOS `cleanup`: drops a saved error state, and the user it holds, so the next setup starts fresh. */

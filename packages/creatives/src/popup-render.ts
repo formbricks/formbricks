@@ -85,6 +85,10 @@ const createElement = <K extends keyof HTMLElementTagNameMap>(
 /** What a failed image can leave empty: its content, then its Section. */
 const EMPTIED = `.${POPUP_ROOT_CLASS}-content,.${POPUP_ROOT_CLASS}-section`;
 
+/** Content or a Section with nothing to show: no children, or only empty content (a photo-only Section's). */
+const isEmptied = (element: Element): boolean =>
+  element.matches(EMPTIED) && Array.from(element.children).every(isEmptied);
+
 /**
  * An image. One that fails to load (a file deleted after publishing, a CDN error) is taken off, so no
  * broken-image box or alt text is left behind, and so is content it leaves empty, with its spacing, and a
@@ -96,7 +100,7 @@ const drawImage = (doc: Document, url: string, alt: string, className?: string):
   image.onerror = () => {
     let emptied = image.parentElement;
     image.remove();
-    while (emptied?.childElementCount === 0 && emptied.matches(EMPTIED)) {
+    while (emptied && isEmptied(emptied)) {
       const parent: HTMLElement | null = emptied.parentElement;
       emptied.remove();
       emptied = parent;
@@ -108,7 +112,10 @@ const drawImage = (doc: Document, url: string, alt: string, className?: string):
   return image;
 };
 
-/** One content item, or nothing for an empty text or an item this script doesn't know. */
+/**
+ * One content item, or nothing for an empty text. An item this script doesn't know throws: a drawing file
+ * older than the shell (ADR 0110) skips the whole Pop-up rather than show it with a piece missing.
+ */
 const drawItem = (doc: Document, item: TPopupItemView, onClick: () => void): Element | null => {
   switch (item.type) {
     case "image": {
@@ -137,8 +144,7 @@ const drawItem = (doc: Document, item: TPopupItemView, onClick: () => void): Ele
       return button;
     }
     default:
-      // `getPopupView` skips a Pop-up with an item it doesn't know; nothing is drawn as another item.
-      return null;
+      throw new TypeError(`Unknown Pop-up item "${(item as { type: string }).type}"`);
   }
 };
 
@@ -153,6 +159,11 @@ const drawSection = (
   index: number,
   onClick: () => void
 ): HTMLElement => {
+  // A background this script doesn't know skips the Pop-up too, as an unknown item does (`drawItem`).
+  const { type } = section.background as { type: string };
+  if (type !== "none" && type !== "color" && type !== "photo") {
+    throw new TypeError(`Unknown Pop-up Section background "${type}"`);
+  }
   const element = createElement(doc, "div", `${POPUP_ROOT_CLASS}-section`);
   element.dataset.index = `${index}`;
   element.dataset.position = section.contentPosition;

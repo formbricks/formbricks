@@ -203,6 +203,8 @@ describe("renderPopup: look", () => {
     const pageFont = draw(popupView({ style: { ...POPUP_STYLE, pageFont: true } })).css;
     expect(pageFont).toContain(".fb-creative-layer{all:initial;font-family:inherit;position:fixed;");
     expect(pageFont).toContain("font-family:inherit;font-size:15px");
+    // The survey slot keeps it too: its reset would otherwise hand the survey the browser's serif.
+    expect(pageFont).toContain("slot{all:initial!important;font-family:inherit!important;");
   });
 
   test("keeps Left and Right on the sides the author picked, whatever the text direction", () => {

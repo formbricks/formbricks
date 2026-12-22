@@ -381,10 +381,19 @@ export const closeClickedPopup = (id: string): void => {
   rememberDismissed(id);
 };
 
+/**
+ * Logout or a user switch: the Pop-up waiting out its delay was called off for the user who left
+ * (`closeSurvey`), so this page view's turns are forgotten and the next decision may start it for whoever
+ * comes next. A creative's press keeps them: what it called off stays off.
+ */
+export const forgetPopupTurns = (): void => {
+  cancelPending();
+  tried.clear();
+};
+
 /** Takes the Pop-up off and forgets this page view, for when the SDK takes its creatives off the page. */
 export const removePopups = (): void => {
   closePopup();
-  cancelPending();
-  tried.clear();
+  forgetPopupTurns();
   triedPage = null;
 };

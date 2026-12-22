@@ -148,6 +148,20 @@ describe("its delay", () => {
     expect(shownPopupIds(harness)).toEqual(["popup-button"]);
   });
 
+  test("logout calls it off; the next decision on the same page view starts it for whoever comes next", async () => {
+    const harness = await setUp([buttonPopup({ delaySeconds: 5 })]);
+    await visit(harness);
+    await harness.advance(2_000);
+
+    await harness.run("logout", undefined);
+    await harness.advance(5_000);
+    expect(shownPopupIds(harness)).toEqual([]);
+
+    await harness.run("redrawCreatives", {});
+    await harness.advance(5_500);
+    expect(shownPopupIds(harness)).toEqual(["popup-button"]);
+  });
+
   test("is called off when its Pop-up stops matching on the same page view (its end time passes)", async () => {
     const harness = await setUp([buttonPopup({ delaySeconds: 120, endAt: inMinutes(1) })]);
     await visit(harness);

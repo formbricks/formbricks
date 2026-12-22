@@ -56,7 +56,7 @@ ADR [0005](https://github.com/formbricks/formbricks/blob/main/docs/adr/0005-rend
 
 **Decision.**
 
-- A tiny DOM renderer, `@formbricks/creatives`, is bundled into js-core and the web shell. `packages/js-core/src/bundle-size.test.ts` holds the part every page loads to 7,200 B gzipped (at most 10,250 B for Pop-ups) and js-core to 21,750 B; `packages/web-shell/src/bundle-size.test.ts` holds `web.umd.cjs` to 36,900 B (at most 38,800 B) and the Pop-up's lazily loaded drawing file to its own 5,600 B.
+- A tiny DOM renderer, `@formbricks/creatives`, is bundled into js-core and the web shell. `packages/js-core/src/bundle-size.test.ts` holds the part every page loads to 7,200 B gzipped (at most 10,250 B for Pop-ups) and js-core to 21,750 B; `packages/web-shell/src/bundle-size.test.ts` holds `web.umd.cjs` to 37,000 B (at most 38,800 B) and the Pop-up's lazily loaded drawing file to its own 5,800 B.
 - `resolve` decides from the cached environment state and the page context what to show; `render` draws it. Neither touches the network.
 - Each creative sits in an open Shadow DOM whose `:host` starts from `all: initial`, with px units. Host-page CSS can't reach in; with **Page font** on, `font-family` inherits through it.
 - Styles arrive as server-resolved values per appearance (light, dark) and device (desktop, phone), so the renderer holds no theme logic. They go into a `<style>` element in the shadow root carrying the nonce from `setNonce()`, so strict CSPs work; insets use `style.setProperty`, which a CSP without `'unsafe-inline'` allows.
@@ -139,7 +139,7 @@ ADRs [0107](https://github.com/formbricks/formbricks/blob/main/docs/adr/0107-a-p
 
 **Survey side.** `lib/survey-side.ts` has a `shownByPopup` mode that keeps the survey's Display & Recontact card editable. A survey a Pop-up holds can be published without a trigger, can't be deleted (409), and can't become a link survey: `updateSurveyInternal` refuses that with 409 (`SurveyLinkedCreativesError`) while a non-archived Pop-up holds it, which covers the survey editor and `PUT /api/v1/management/surveys/{id}`.
 
-**Size budgets.** `packages/js-core/src/bundle-size.test.ts` holds the creatives renderer every page loads to 7,200 B gzipped, measured without the Pop-up's drawing modules (`popup-render`, `popup-images`), which load only on a page that shows a Pop-up (ADR 0110); the Pop-up project's ceiling on it stays 10,250 B. It holds js-core to 21,750 B and checks js-core carries no Pop-up drawing code (no `fb-creative-popup`). `packages/web-shell/src/bundle-size.test.ts` holds `web.umd.cjs` to 36,900 B (the project's ceiling is 38,800 B), checks the drawing code stays out of it, and holds the drawing file (`web-popup.js`) to its own 5,600 B, raised by what a change measures plus the usual margin.
+**Size budgets.** `packages/js-core/src/bundle-size.test.ts` holds the creatives renderer every page loads to 7,200 B gzipped, measured without the Pop-up's drawing modules (`popup-render`, `popup-images`), which load only on a page that shows a Pop-up (ADR 0110); the Pop-up project's ceiling on it stays 10,250 B. It holds js-core to 21,750 B and checks js-core carries no Pop-up drawing code (no `fb-creative-popup`). `packages/web-shell/src/bundle-size.test.ts` holds `web.umd.cjs` to 37,000 B (the project's ceiling is 38,800 B), checks the drawing code stays out of it, and holds the drawing file (`web-popup.js`) to its own 5,800 B, raised by what a change measures plus the usual margin.
 
 ## Other Decisions
 

@@ -182,6 +182,20 @@ describe("a Pop-up holding a survey", () => {
     expect(answer.mock.calls.map(([message]) => message)).toEqual([{ type: "popup.closed", id: "popup-1" }]);
   });
 
+  test("one with an item the drawing file doesn't know is skipped whole, answering popup.closed unshown", async () => {
+    // A drawing file older than this shell (ADR 0110): never a Pop-up with a piece missing.
+    const answer = vi.fn<(message: unknown) => void>();
+    const newer = view({
+      survey: null,
+      sections: [{ ...view().sections[0], items: [{ id: "v", type: "video" } as never] }],
+    });
+
+    await createPopupDisplay(answer, getAppUrl).show(newer, null);
+
+    expect(hostOf()).toBeNull();
+    expect(answer.mock.calls.map(([message]) => message)).toEqual([{ type: "popup.closed", id: "popup-1" }]);
+  });
+
   test("an appearance set while the renderer loads is the one the survey opens in", async () => {
     const renderer = createFakeRenderer();
     window.formbricksSurveys = renderer;

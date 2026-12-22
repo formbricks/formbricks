@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "vitest";
 import { POPUP_STYLE, popupView, section } from "./__fixtures__/popup";
 import { draw, mountSurvey, press, removeDrawn, withItems } from "./__fixtures__/popup-dom";
 import { POPUP_CLASS_NAMES, getAnchoredTop } from "./popup-render";
-import type { TPopupItemView } from "./types";
+import type { TPopupItemView, TPopupSectionView } from "./types";
 
 const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
@@ -219,6 +219,23 @@ describe("renderPopup", () => {
     expect(shadow.querySelector(".fb-creative-popup")?.lastElementChild?.localName).toBe("div");
   });
 
+  test("a photo-only Section whose photo fails goes, leaving no empty band", () => {
+    const { shadow } = draw(
+      popupView({
+        sections: [
+          section({ background: { type: "photo", url: "https://app.test/gone.jpg" }, items: [] }),
+          section({ items: [{ id: "1", type: "headline", text: "Hello" }] }),
+        ],
+      })
+    );
+
+    shadow.querySelector("img")?.dispatchEvent(new Event("error"));
+
+    const sections = shadow.querySelectorAll(".fb-creative-popup-section");
+    expect(sections).toHaveLength(1);
+    expect(sections[0].textContent).toBe("Hello");
+  });
+
   test("marks Sections without a background, so two in a row share the space between them", () => {
     const { shadow, css } = draw(
       popupView({
@@ -271,10 +288,26 @@ describe("renderPopup", () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
-  test("draws nothing for an item it doesn't know, nor for empty texts", () => {
+  test("refuses a Pop-up with an item or a Section background it doesn't know, and adds nothing to the page", () => {
+    // A drawing file older than the shell (ADR 0110): the shell catches the throw and skips the Pop-up.
+    const bodyBefore = document.body.childElementCount;
+
+    expect(() =>
+      draw(withItems({ id: "1", type: "video" } as unknown as TPopupItemView, { id: "2", type: "button", label: "Go" }))
+    ).toThrow('Unknown Pop-up item "video"');
+    expect(() =>
+      draw(
+        popupView({
+          sections: [section({ background: { type: "gradient" } as unknown as TPopupSectionView["background"] })],
+        })
+      )
+    ).toThrow('Unknown Pop-up Section background "gradient"');
+    expect(document.body.childElementCount).toBe(bodyBefore);
+  });
+
+  test("draws nothing for empty texts", () => {
     const { shadow } = draw(
       withItems(
-        { id: "1", type: "video" } as unknown as TPopupItemView,
         { id: "2", type: "headline", text: " " },
         { id: "3", type: "text", runs: [{ text: "" }] },
         { id: "4", type: "button", label: "Go" }

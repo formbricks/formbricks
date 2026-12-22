@@ -31,6 +31,8 @@ export interface TWebExtensions {
    * what is open), before the open shows are closed: the web build closes an open Pop-up.
    */
   onSurveysClosed?: () => void;
+  /** `logout` and a user switch, after the open shows closed: what was decided for the user who left. */
+  onUserReset?: () => void;
   /** For every tracked action, before the surveys it triggers (the old creative actions). */
   onActionTracked?: (actionName: string) => void;
   /**

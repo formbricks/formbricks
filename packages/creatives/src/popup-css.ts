@@ -269,7 +269,8 @@ export const popupCss = (
       fade +
       // The survey shows through the slot and inherits from it. The slot is reset in the first layer, so
       // no Pop-up CSS, `!important` included, passes a property down to the questions or shrinks their
-      // width. Custom properties (`--*`) are not reset and still inherit.
-      `@layer fb-creative-popup-slot{slot{all:initial!important;display:block!important;align-self:stretch!important;min-width:0!important}}`
+      // width. Custom properties (`--*`) are not reset and still inherit. The font is the one property let
+      // through: a survey on the page's font inherits it, and `initial` would be the browser's serif.
+      `@layer fb-creative-popup-slot{slot{all:initial!important;font-family:inherit!important;display:block!important;align-self:stretch!important;min-width:0!important}}`
   );
 };

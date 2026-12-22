@@ -149,13 +149,22 @@ const drawCreatives = (): void => {
       getShareRoll,
     });
     // Openers stack after the other creatives: neither list carries a creation time to merge them by.
-    const { openers, nextChangeAt: nextOpenerChangeAt } = resolvePopupOpeners({
-      openers: workspace.data.popupOpeners ?? [],
-      popups: workspace.data.popups ?? [],
-      surveys: workspace.data.surveys,
-      page,
-      getShareRoll,
-    });
+    let openers: ReturnType<typeof resolvePopupOpeners>["openers"] = [];
+    let nextOpenerChangeAt: number | null = null;
+    try {
+      ({ openers, nextChangeAt: nextOpenerChangeAt } = resolvePopupOpeners({
+        openers: workspace.data.popupOpeners ?? [],
+        popups: workspace.data.popups ?? [],
+        surveys: workspace.data.surveys,
+        page,
+        getShareRoll,
+      }));
+    } catch (error) {
+      // As with Pop-ups below: an opener that can't be decided on never takes the other creatives with it.
+      Logger.getInstance().error(
+        `Could not show Pop-up openers (${error instanceof Error ? error.name : "error"}).`
+      );
+    }
     showCreatives([...creatives, ...openers].filter(({ id }) => !isDismissed(id)));
     let nextPopupChangeAt: number | null = null;
     try {

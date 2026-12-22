@@ -5,6 +5,7 @@ import { makeActionClass, makeSurvey } from "@/tests/fixtures";
 import { isSurveyRequest } from "@/tests/harness";
 import {
   buttonPopup,
+  feedbackButton,
   heldSurvey,
   popup,
   sentEvents,
@@ -105,6 +106,18 @@ describe("drawing", () => {
     await visit(harness);
 
     expect(drawnIds(harness)).toEqual([]);
+  });
+  test("an opener that can't be decided on leaves the other creatives drawn", async () => {
+    // A broken Pop-up payload makes deciding on its opener throw.
+    const broken = strictPopup({ content: null } as unknown as Partial<TPopupPayload>);
+    const harness = await setUp([broken], {
+      popupOpeners: [opener()],
+      creatives: [feedbackButton({ type: "link", url: "https://example.com" } as never)],
+    });
+
+    await visit(harness);
+
+    expect(drawnIds(harness)).toEqual(["creative-1"]);
   });
 });
 
