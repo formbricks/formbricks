@@ -209,9 +209,9 @@ jobs:
             );
             const compared = names.length - unmatched;
             // Quiet unless there is something to see: a new comment only for a regression, a benchmark
-            // on one side only, a dropped result, or no comparison at all; an existing one is always
-            // brought up to date.
-            if (!existing && compared > 0 && flagged === 0 && unmatched === 0 && dropped === 0) {
+            // on one side only, or no comparison at all; an existing one is always brought up to date.
+            // A dropped result alone stays in the log, or one bad name would comment on every PR.
+            if (!existing && compared > 0 && flagged === 0 && unmatched === 0) {
               core.info("No benchmark moved past the threshold.");
               return;
             }
@@ -233,8 +233,10 @@ jobs:
               ...(rows.length > 0
                 ? ["| Benchmark | Merge base | This PR | Change |", "| --- | ---: | ---: | ---: |", ...rows, ""]
                 : []),
-              `Median of up to ${Math.max(base.length, head.length)} runs on each side, on a shared runner: treat a single flag as a`,
-              "prompt to look, not a measurement. This check never fails the PR.",
+              compared > 0
+                ? `Median of up to ${Math.max(base.length, head.length)} runs on each side, on a shared runner: treat a single flag as a prompt to look, not a measurement.`
+                : "The benchmark run's log says what it measured.",
+              "This check never fails the PR.",
             ].join("\n");
 
             if (existing) {
