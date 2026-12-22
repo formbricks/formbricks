@@ -11,11 +11,13 @@
  * vector injected CSS needs, are covered by `style-src`.
  *
  * No directive allows a whole scheme (`https:`) except on routes that show content survey authors
- * point at any host: survey images on the survey pages and in the app, and on the public survey pages
- * the frames (a Cal.com host the author sets) and requests (the survey's custom head scripts) too.
+ * point at any host: survey images on the survey pages and in the app, frames on the survey pages and in
+ * the survey editor (a Cal.com host the author sets), and on self-hosted survey pages requests (the
+ * survey's custom head scripts).
  */
 
 export const CSP_HEADER = "Content-Security-Policy";
+export const CSP_REPORT_ONLY_HEADER = "Content-Security-Policy-Report-Only";
 /** Request header carrying the nonce from `proxy.ts` to server components. */
 export const CSP_NONCE_HEADER = "x-nonce";
 
@@ -32,10 +34,13 @@ export type TFrameAncestors = "'self'" | "'none'" | "*";
  * - `app`: pages with no survey content (auth, setup, invites, settings).
  * - `workspace`: workspace pages, which render survey content (editor preview, summaries, responses)
  *   whose images can sit on any host.
- * - `survey`: the public survey pages, which also run the survey's custom head scripts and embed a
- *   Cal.com host the author chooses.
+ * - `editor`: the survey editor, a workspace page whose preview also embeds the Cal.com host the author
+ *   sets. A page keeps the policy it was loaded with, so an editor opened from another workspace page
+ *   keeps `workspace` until it is reloaded.
+ * - `survey`: the public survey pages, which also embed a Cal.com host the author chooses and, when
+ *   self-hosted, run the survey's custom head scripts.
  */
-export type TCspRouteProfile = "app" | "workspace" | "survey";
+export type TCspRouteProfile = "app" | "workspace" | "editor" | "survey";
 
 export interface TCspRoute {
   profile: TCspRouteProfile;
@@ -45,6 +50,7 @@ export interface TCspRoute {
 // Link surveys (/s), contact survey links (/c) and survey invite links (/i). Pretty URLs (/p) only redirect
 // to /s.
 const SURVEY_PATH = /^\/[sci](?:\/|$)/;
+const EDITOR_PATH = /^\/workspaces\/[^/]+\/surveys\/[^/]+\/edit\/?$/;
 const WORKSPACE_PATH = /^\/workspaces(?:\/|$)/;
 const SSO_RECOVERY_PATH = /^\/sso-recovery(?:\/|$)/;
 
@@ -58,6 +64,7 @@ export const getCspRoute = (pathname: string): TCspRoute => {
     return { profile: "survey", frameAncestors: "*" };
   }
   if (SSO_RECOVERY_PATH.test(pathname)) return { profile: "app", frameAncestors: "'none'" };
+  if (EDITOR_PATH.test(pathname)) return { profile: "editor", frameAncestors: "'self'" };
   if (WORKSPACE_PATH.test(pathname)) return { profile: "workspace", frameAncestors: "'self'" };
   return { profile: "app", frameAncestors: "'self'" };
 };
@@ -89,6 +96,8 @@ const IMAGE_HOSTS = [
 const VIDEO_FRAME_HOSTS = ["https://www.youtube.com", "https://player.vimeo.com", "https://www.loom.com"];
 const CAL_FRAME_HOSTS = ["https://cal.com", "https://app.cal.com"];
 const RECAPTCHA_FRAME_HOSTS = ["https://www.google.com", "https://recaptcha.google.com"];
+// reCAPTCHA reports each check from the page itself, not from its frame.
+const RECAPTCHA_CONNECT_HOSTS = ["https://www.google.com/recaptcha/"];
 const TURNSTILE_HOST = "https://challenges.cloudflare.com";
 const STRIPE_FRAME_HOSTS = ["https://js.stripe.com", "https://*.js.stripe.com", "https://hooks.stripe.com"];
 const STRIPE_CONNECT_HOSTS = ["https://api.stripe.com"];
@@ -104,7 +113,7 @@ const PLAIN_IMAGE_HOSTS = [
 ];
 const PLAIN_FRAME_HOSTS = ["https://chat.cdn-plain.com"];
 const PLAIN_STYLE_HOSTS = ["https://fonts.googleapis.com"];
-const PLAIN_FONT_HOSTS = ["https://fonts.gstatic.com"];
+const PLAIN_FONT_HOSTS = ["https://fonts.gstatic.com", "https://chat.cdn-plain.com"];
 
 const unique = (values: string[]): string[] => [...new Set(values.filter(Boolean))];
 
@@ -116,6 +125,8 @@ export interface TBuildCspInput {
   hosts: TCspHosts;
   /** `next dev`: React needs `eval` for its error overlay, and HMR injects styles without a nonce. */
   isDevelopment: boolean;
+  /** Self-hosted instances run custom head scripts on survey pages; Formbricks Cloud never does. */
+  runsCustomHeadScripts: boolean;
 }
 
 export const buildContentSecurityPolicy = ({
@@ -123,6 +134,7 @@ export const buildContentSecurityPolicy = ({
   route,
   hosts,
   isDevelopment,
+  runsCustomHeadScripts,
 }: TBuildCspInput): string => {
   const { appOrigins, storageOrigins, sentryOrigins, loopbackOrigins } = hosts;
   const isSurvey = route.profile === "survey";
@@ -154,12 +166,13 @@ export const buildContentSecurityPolicy = ({
     ...storageOrigins,
     ...sentryOrigins,
     ...loopbackOrigins,
+    ...RECAPTCHA_CONNECT_HOSTS,
     TURNSTILE_HOST,
     ...STRIPE_CONNECT_HOSTS,
     ...PLAIN_CONNECT_HOSTS,
   ];
   // The survey's custom head scripts (analytics tags) send to hosts the survey owner chooses.
-  if (isSurvey) connectSources.push("https:");
+  if (isSurvey && runsCustomHeadScripts) connectSources.push("https:");
 
   const frameSources = [
     "'self'",
@@ -172,7 +185,7 @@ export const buildContentSecurityPolicy = ({
     ...PLAIN_FRAME_HOSTS,
   ];
   // A Cal.com question embeds the booking host its author set, which can be a self-hosted Cal.
-  if (isSurvey) frameSources.push("https:");
+  if (isSurvey || route.profile === "editor") frameSources.push("https:");
 
   return [
     "default-src 'self'",
@@ -192,4 +205,21 @@ export const buildContentSecurityPolicy = ({
     "form-action 'self'",
     `frame-ancestors ${route.frameAncestors}`,
   ].join("; ");
+};
+
+/**
+ * The report-only policy sent beside the enforced one: it asks for Trusted Types, so the browser reports
+ * each plain string that reaches a script or HTML sink and that the default policy (`bootstrap-script.ts`)
+ * refuses, and blocks none of them.
+ *
+ * Undefined where it would only make noise: custom head scripts exist to turn text into code, and
+ * development's hot reload does the same.
+ */
+export const buildReportOnlyPolicy = ({
+  route,
+  isDevelopment,
+  runsCustomHeadScripts,
+}: Pick<TBuildCspInput, "route" | "isDevelopment" | "runsCustomHeadScripts">): string | undefined => {
+  if (isDevelopment || (route.profile === "survey" && runsCustomHeadScripts)) return undefined;
+  return "require-trusted-types-for 'script'";
 };

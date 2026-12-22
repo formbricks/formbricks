@@ -2,6 +2,7 @@ import {
   E2E_TESTING,
   FORMBRICKS_APP_URL,
   IS_DEVELOPMENT,
+  IS_FORMBRICKS_CLOUD,
   IS_FORMBRICKS_SURVEYS_CONFIGURED,
   IS_PRODUCTION,
   S3_BUCKET_NAME,
@@ -12,7 +13,12 @@ import {
   WEBAPP_URL,
 } from "@/lib/constants";
 import { env } from "@/lib/env";
-import { buildContentSecurityPolicy, createCspNonce, getCspRoute } from "./content-security-policy";
+import {
+  buildContentSecurityPolicy,
+  buildReportOnlyPolicy,
+  createCspNonce,
+  getCspRoute,
+} from "./content-security-policy";
 import { getCspHosts } from "./hosts";
 
 // Read once: these come from the environment the server started with.
@@ -40,19 +46,22 @@ export interface TRequestCsp {
   nonce: string;
   /** Undefined for routes whose policy is set elsewhere. */
   policy?: string;
+  /** Reported but never enforced; undefined where nothing is reported. */
+  reportOnlyPolicy?: string;
 }
 
 /** A fresh nonce and the policy for the route being requested. */
 export const getRequestCsp = (pathname: string): TRequestCsp => {
   const nonce = createCspNonce();
   if (STORAGE_PATH.test(pathname)) return { nonce };
+  const input = {
+    route: getCspRoute(pathname),
+    isDevelopment: IS_DEVELOPMENT,
+    runsCustomHeadScripts: !IS_FORMBRICKS_CLOUD,
+  };
   return {
     nonce,
-    policy: buildContentSecurityPolicy({
-      nonce,
-      route: getCspRoute(pathname),
-      hosts,
-      isDevelopment: IS_DEVELOPMENT,
-    }),
+    policy: buildContentSecurityPolicy({ ...input, nonce, hosts }),
+    reportOnlyPolicy: buildReportOnlyPolicy(input),
   };
 };

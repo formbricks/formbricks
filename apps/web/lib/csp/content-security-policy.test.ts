@@ -3,6 +3,7 @@ import {
   type TCspHosts,
   type TCspRouteProfile,
   buildContentSecurityPolicy,
+  buildReportOnlyPolicy,
   createCspNonce,
   getCspRoute,
 } from "./content-security-policy";
@@ -19,7 +20,11 @@ const parse = (policy: string): Map<string, string[]> =>
 
 const build = (
   profile: TCspRouteProfile,
-  { isDevelopment = false, hosts = NO_HOSTS }: { isDevelopment?: boolean; hosts?: TCspHosts } = {}
+  {
+    isDevelopment = false,
+    hosts = NO_HOSTS,
+    runsCustomHeadScripts = true,
+  }: { isDevelopment?: boolean; hosts?: TCspHosts; runsCustomHeadScripts?: boolean } = {}
 ) =>
   parse(
     buildContentSecurityPolicy({
@@ -27,10 +32,11 @@ const build = (
       route: { profile, frameAncestors: "'self'" },
       hosts,
       isDevelopment,
+      runsCustomHeadScripts,
     })
   );
 
-const PROFILES: TCspRouteProfile[] = ["app", "workspace", "survey"];
+const PROFILES: TCspRouteProfile[] = ["app", "workspace", "editor", "survey"];
 
 describe("createCspNonce", () => {
   test("is 128 random bits, base64-encoded, and new every time", () => {
@@ -69,6 +75,17 @@ describe("buildContentSecurityPolicy", () => {
     }
   });
 
+  test("lets the survey editor also frame any HTTPS host, for a Cal.com question's own host", () => {
+    const editor = build("editor");
+    expect(editor.get("frame-src")).toContain("https:");
+    expect(editor.get("img-src")).toContain("https:");
+    expect(editor.get("connect-src")).not.toContain("https:");
+  });
+
+  test("lets the Plain chat load the fonts it ships", () => {
+    expect(build("workspace").get("font-src")).toContain("https://chat.cdn-plain.com");
+  });
+
   test("lets public surveys reach the hosts their authors choose, but never for scripts or styles", () => {
     const survey = build("survey");
     for (const name of ["img-src", "connect-src", "frame-src"]) {
@@ -77,6 +94,16 @@ describe("buildContentSecurityPolicy", () => {
     for (const name of ["script-src", "style-src", "font-src", "media-src", "default-src"]) {
       expect(survey.get(name), name).not.toContain("https:");
     }
+  });
+
+  test("lets surveys send requests to any host only where custom head scripts run", () => {
+    const cloud = build("survey", { runsCustomHeadScripts: false });
+    expect(cloud.get("connect-src")).not.toContain("https:");
+    // Spam protection has to keep working without the wildcard.
+    expect(cloud.get("connect-src")).toContain("https://www.google.com/recaptcha/");
+    // Survey images and a Cal.com host the author sets do not depend on custom head scripts.
+    expect(cloud.get("img-src")).toContain("https:");
+    expect(cloud.get("frame-src")).toContain("https:");
   });
 
   test.each(PROFILES)("keeps the %s policy's fixed directives", (profile) => {
@@ -120,6 +147,25 @@ describe("buildContentSecurityPolicy", () => {
   });
 });
 
+describe("buildReportOnlyPolicy", () => {
+  const reportOnly = (profile: TCspRouteProfile, runsCustomHeadScripts: boolean, isDevelopment = false) =>
+    buildReportOnlyPolicy({
+      route: { profile, frameAncestors: "'self'" },
+      isDevelopment,
+      runsCustomHeadScripts,
+    });
+
+  test.each(PROFILES)("asks for Trusted Types on %s pages of Formbricks Cloud", (profile) => {
+    expect(reportOnly(profile, false)).toBe("require-trusted-types-for 'script'");
+  });
+
+  test("leaves out the survey pages that run custom head scripts, and development", () => {
+    expect(reportOnly("survey", true)).toBeUndefined();
+    expect(reportOnly("workspace", true)).toBeDefined();
+    expect(reportOnly("app", false, true)).toBeUndefined();
+  });
+});
+
 describe("getCspRoute", () => {
   test.each([
     ["/", "app", "'self'"],
@@ -129,6 +175,9 @@ describe("getCspRoute", () => {
     ["/setup/intro", "app", "'self'"],
     ["/sso-recovery/confirm", "app", "'none'"],
     ["/workspaces/ws1/surveys", "workspace", "'self'"],
+    ["/workspaces/ws1/surveys/s1/edit", "editor", "'self'"],
+    ["/workspaces/ws1/surveys/s1/summary", "workspace", "'self'"],
+    ["/workspaces/ws1/surveys/s1/edit/x", "workspace", "'self'"],
     ["/s/survey1", "survey", "*"],
     ["/c/token", "survey", "*"],
     ["/i/aB3dE5gH7jK9mN1pQ3sT5v", "survey", "*"],
