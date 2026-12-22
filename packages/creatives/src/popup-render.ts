@@ -90,6 +90,11 @@ const createElement = <K extends keyof HTMLElementTagNameMap>(
 /** What a failed image can leave empty: its content, then its Section. */
 const EMPTIED = `.${POPUP_ROOT_CLASS}-content,.${POPUP_ROOT_CLASS}-section`;
 
+/** Marks a Section whose photo is all it shows, so the photo sizes it (`popupCss`). */
+const markPhotoOnly = (section: HTMLElement): void => {
+  section.dataset.photoOnly = "";
+};
+
 /** Content or a Section with nothing to show: no children, or only empty content (a photo-only Section's). */
 const isEmptied = (element: Element): boolean =>
   element.matches(EMPTIED) && Array.from(element.children).every(isEmptied);
@@ -109,6 +114,10 @@ const drawImage = (doc: Document, url: string, alt: string, className?: string):
       const parent: HTMLElement | null = emptied.parentElement;
       emptied.remove();
       emptied = parent;
+    }
+    // Content gone from a Section that keeps its photo: the photo is all it shows now.
+    if (emptied?.matches(`.${POPUP_ROOT_CLASS}-section`) && emptied.firstElementChild?.localName === "img") {
+      markPhotoOnly(emptied);
     }
   };
   image.src = url;
@@ -153,9 +162,22 @@ const drawItem = (doc: Document, item: TPopupItemView, onClick: () => void): Ele
   }
 };
 
+/** A Section's photo, behind its content; with no content it is all the Section shows. */
+const drawSectionPhoto = (
+  doc: Document,
+  element: HTMLElement,
+  section: TPopupSectionView,
+  hasContent: boolean
+): void => {
+  if (section.background.type !== "photo" || !section.background.url) return;
+  element.prepend(drawImage(doc, section.background.url, ""));
+  if (!hasContent) markPhotoOnly(element);
+};
+
 /**
  * A Section: its photo (decorative, behind), then its content with the items in order. One without a
- * background is `data-plain`, so two of them in a row share the space between them. One whose content takes
+ * background is `data-plain`, so two of them in a row share the space between them, and one with only a photo
+ * `data-photo-only`. One whose content takes
  * its full width on desktop is `data-fill` (`popupContentFillsSection`). `data-index` keys its
  * colours (`popupCss`), so they stay on it when a Section before it is taken off (`drawImage`).
  */
@@ -175,9 +197,6 @@ const drawSection = (
   element.dataset.position = section.contentPosition;
   if (popupContentFillsSection(section)) element.dataset.fill = "";
   if (section.background.type === "none") element.dataset.plain = "";
-  if (section.background.type === "photo" && section.background.url) {
-    element.append(drawImage(doc, section.background.url, ""));
-  }
   const content = createElement(doc, "div", `${POPUP_ROOT_CLASS}-content`);
   for (const item of section.items) {
     const drawn = drawItem(doc, item, onClick);
@@ -192,6 +211,7 @@ const drawSection = (
   const surface = contentColors ?? (background.type === "color" ? toColors(background.color) : null);
   if (surface ? surface[0] === surface[1] : background.type === "photo") content.dataset.appearance = "light";
   element.append(content);
+  drawSectionPhoto(doc, element, section, content.childElementCount > 0);
   return element;
 };
 

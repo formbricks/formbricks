@@ -211,12 +211,35 @@ describe("renderPopup", () => {
     );
     const photoSection = shadow.querySelector(".fb-creative-popup-section");
 
+    expect(photoSection?.hasAttribute("data-photo-only")).toBe(false);
     shadow.querySelector(".fb-creative-popup-image")?.dispatchEvent(new Event("error"));
     expect(photoSection?.isConnected).toBe(true);
+    // Its photo is all it shows now, so the photo sizes it.
+    expect(photoSection?.hasAttribute("data-photo-only")).toBe(true);
     shadow.querySelector("img")?.dispatchEvent(new Event("error"));
     // Nothing left to show at all: the Section goes, never the box that scrolls.
     expect(photoSection?.isConnected).toBe(false);
     expect(shadow.querySelector(".fb-creative-popup")?.lastElementChild?.localName).toBe("div");
+  });
+
+  test("marks a Section that shows only its photo, so the photo sizes it", () => {
+    const { shadow } = draw(
+      popupView({
+        sections: [
+          section({ background: { type: "photo", url: "https://app.test/a.jpg" }, items: [] }),
+          section({
+            background: { type: "photo", url: "https://app.test/b.jpg" },
+            items: [{ id: "1", type: "headline", text: "Hello" }],
+          }),
+        ],
+      })
+    );
+
+    expect(
+      Array.from(shadow.querySelectorAll(".fb-creative-popup-section")).map((s) =>
+        s.hasAttribute("data-photo-only")
+      )
+    ).toEqual([true, false]);
   });
 
   test("a photo-only Section whose photo fails goes, leaving no empty band", () => {

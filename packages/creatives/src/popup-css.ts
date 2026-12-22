@@ -255,11 +255,12 @@ export const popupCss = (
       `${root}>div[data-more]::after{content:"";position:sticky;bottom:0;display:block;height:24px;margin-top:-24px;background:linear-gradient(#0000,color-mix(in srgb,var(--fb-more,currentColor) 25%,#0000));pointer-events:none}` +
       `${root}-dismiss{all:unset;position:absolute;top:${inset}px;right:${inset}px;z-index:1;display:grid;place-items:center;border-radius:50%;cursor:pointer;box-shadow:0 1px 3px #0003}` +
       // A Section's photo is only its background: it covers the Section edge to edge, cropped from its
-      // centre, and never sets its size, which is its content's. Without content to size it (a photo-only
-      // Section), it is as tall as the photo at the Section's width, at most square at the dialog's width.
+      // centre, and never sets its size, which is its content's. Without content to size it
+      // (`data-photo-only`), it is as tall as the photo at the Section's width, at most square at the
+      // dialog's width. An attribute, not `:has()`: a browser without it would drop the rule and the photo.
       `${root}-section{position:relative;display:grid;grid-template-columns:minmax(0,1fr)}` +
       `${root}-section>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}` +
-      `${root}-section>img:not(:has(+:not(:empty))){position:static;grid-area:1/1;height:auto;max-height:${width}px}` +
+      `${root}-section[data-photo-only]>img{position:static;grid-area:1/1;height:auto;max-height:${width}px}` +
       `${root}-content{grid-area:1/1;position:relative;align-self:center;box-sizing:border-box;display:flex;flex-direction:column;align-items:flex-start;gap:12px;min-width:0}` +
       `[data-position=middle]>${root}-content{align-items:center;text-align:center}` +
       // Two Sections without a background in a row share the space between them, as one would.

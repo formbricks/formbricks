@@ -89,7 +89,7 @@ describe("renderPopup: look", () => {
       ".fb-creative-popup-section>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}"
     );
     expect(css).toContain(
-      ".fb-creative-popup-section>img:not(:has(+:not(:empty))){position:static;grid-area:1/1;height:auto;max-height:480px}"
+      ".fb-creative-popup-section[data-photo-only]>img{position:static;grid-area:1/1;height:auto;max-height:480px}"
     );
   });
 
