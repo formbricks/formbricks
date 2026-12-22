@@ -7,6 +7,7 @@ import { getIsSamlSsoEnabled, getIsSsoEnabled } from "@/modules/ee/license-check
 import {
   blockedSignupDomainRedirectAfter,
   getSsoProviderFromContext,
+  spentInviteRedirectAfterHandler,
   ssoDatabaseHooks,
   ssoLicenseGateBefore,
   ssoRecoveryAfter,
@@ -14,6 +15,7 @@ import {
 import { startSsoRecovery } from "./sso-recovery";
 import {
   captureSsoIdentity,
+  markSsoInviteSpent,
   runWithSsoRequestContext,
   setSsoSignupRejectReason,
 } from "./sso-request-context";
@@ -305,5 +307,36 @@ describe("blockedSignupDomainRedirectAfter", () => {
       await blockedSignupDomainRedirectAfter(ctx as never);
     });
     expect(redirect).not.toHaveBeenCalled();
+  });
+});
+
+// ENG-8359: the callback URL is the invite's page, and the sign-up already spent the invite.
+describe("spentInviteRedirectAfterHandler", () => {
+  const redirectAfterSignUp = (location: string | null, inviteSpent: boolean) => {
+    const redirect = vi.fn((url: string) => new Error(`redirect:${url}`));
+    const ctx = { context: { responseHeaders: new Headers(location ? { location } : {}) }, redirect };
+    runWithSsoRequestContext(() => {
+      if (inviteSpent) markSsoInviteSpent();
+      try {
+        spentInviteRedirectAfterHandler(ctx as never);
+      } catch {
+        // The handler throws the redirect.
+      }
+    });
+    return redirect;
+  };
+
+  test("sends a member whose sign-up spent the invite to the app", () => {
+    expect(redirectAfterSignUp("http://localhost:3000/invite?token=tok", true)).toHaveBeenCalledWith(
+      "http://localhost:3000/"
+    );
+  });
+
+  test.each([
+    ["the invite was not spent", "http://localhost:3000/invite?token=tok", false],
+    ["the redirect is not the invite page", "http://localhost:3000/auth/login?error=x", true],
+    ["there is no redirect", null, true],
+  ] as const)("keeps the redirect when %s", (_label, location, inviteSpent) => {
+    expect(redirectAfterSignUp(location, inviteSpent)).not.toHaveBeenCalled();
   });
 });

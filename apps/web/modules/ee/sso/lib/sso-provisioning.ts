@@ -1,6 +1,6 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
-import type { IdentityProvider } from "@formbricks/database/prisma";
+import type { IdentityProvider, Invite, Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { SIGNUP_EMAIL_DOMAIN_BLOCKED_ERROR_CODE } from "@formbricks/types/errors";
 import type { TOrganizationRole } from "@formbricks/types/memberships";
@@ -19,7 +19,12 @@ import { createBrevoCustomer } from "@/modules/auth/lib/brevo";
 import { isSignupEmailDomainBlocked } from "@/modules/auth/lib/signup-email-domain";
 import type { TSsoProvisioningRejectReason } from "@/modules/auth/lib/sso-provisioning-reject-reasons";
 import { updateUser } from "@/modules/auth/lib/user";
-import { resolveInviteMatch } from "@/modules/auth/signup/lib/invite";
+import {
+  InviteNoLongerValidError,
+  applyInviteGrants,
+  resolveInviteMatch,
+  spendInvite,
+} from "@/modules/auth/signup/lib/invite";
 import { getAccessControlPermission, getIsMultiOrgEnabled } from "@/modules/ee/license-check/lib/utils";
 import {
   type TDefaultOrganizationAssignment,
@@ -27,6 +32,9 @@ import {
 } from "@/modules/ee/sso/lib/default-organization";
 import { getFirstOrganization } from "@/modules/ee/sso/lib/organization";
 import { createDefaultTeamMembership, getOrganizationByTeamId } from "@/modules/ee/sso/lib/team";
+
+/** The invite an SSO sign-up arrived with: what the write phase spends and grants. */
+export type TSsoInvite = Pick<Invite, "id" | "role" | "teamIds">;
 
 export type TSsoProvisioningDecision =
   // The reason is a closed set, not a free string: it leaves the server as the `?error=` code the
@@ -56,11 +64,12 @@ export type TSsoProvisioningDecision =
        */
       wasFreshInstance?: boolean;
       /**
-       * ENG-7097: the role of the invite whose token the callback URL carried, when that token is valid,
-       * matches the sign-up's email and belongs to `organizationId`. Absent otherwise: a role is never
-       * granted on an email match alone, since that email may be one the IdP does not vouch for.
+       * ENG-7097: the invite whose token the callback URL carried, when that token is valid, matches the
+       * sign-up's email and belongs to `organizationId`. Absent otherwise: nothing is granted on an email
+       * match alone, since that email may be one the IdP does not vouch for. The write phase spends it
+       * (ENG-8359).
        */
-      inviteRole?: TOrganizationRole;
+      invite?: TSsoInvite;
     };
 
 /**
@@ -99,11 +108,11 @@ const validateSsoInviteToken = async (
   }
 };
 
-/** The gate could not read the invite from the database, so it cannot tell which role the invite grants. */
+/** The gate could not read the invite from the database, so it cannot tell what the invite grants. */
 const INVITE_LOOKUP_FAILED = "invite_lookup_failed";
 
 /**
- * ENG-7097: the role of the invite named by the token on the callback URL, or undefined.
+ * ENG-7097: the invite named by the token on the callback URL, or undefined.
  *
  * The invite page keeps an existing member's role, so a membership provisioned here has to carry the
  * invite's role already. Only a token proves the sign-up came from that invite's link, which was
@@ -111,15 +120,15 @@ const INVITE_LOOKUP_FAILED = "invite_lookup_failed";
  * `DEFAULT_ORGANIZATION_ID` and `SKIP_INVITE_FOR_SSO` paths the IdP's email may be unverified.
  *
  * A missing, unreadable or mismatched token, and an invite that is gone, foreign or expired, all mean
- * "no invite role". A failed database read is different: the invite may be valid, and provisioning
+ * "no invite". A failed database read is different: the invite may be valid, and provisioning
  * with the default role would stick, because the invite page no longer raises an existing role. That
  * case returns `INVITE_LOOKUP_FAILED` so the gate rejects and the user can retry the sign-in.
  */
-const getSsoInviteRole = async (
+const getSsoInvite = async (
   email: string,
   callbackUrl: string,
   organizationId: string
-): Promise<TOrganizationRole | undefined | typeof INVITE_LOOKUP_FAILED> => {
+): Promise<TSsoInvite | undefined | typeof INVITE_LOOKUP_FAILED> => {
   let inviteId: string;
   try {
     const inviteToken = new URL(callbackUrl, WEBAPP_URL).searchParams.get("token");
@@ -135,10 +144,10 @@ const getSsoInviteRole = async (
   try {
     const invite = await prisma.invite.findUnique({
       where: { id: inviteId },
-      select: { role: true, organizationId: true, expiresAt: true },
+      select: { id: true, role: true, teamIds: true, organizationId: true, expiresAt: true },
     });
     if (invite?.organizationId !== organizationId || invite.expiresAt < new Date()) return undefined;
-    return invite.role;
+    return { id: invite.id, role: invite.role, teamIds: invite.teamIds };
   } catch (error) {
     logger.error(loggableError(error), "SSO provisioning: could not look up the sign-up's invite");
     return INVITE_LOOKUP_FAILED;
@@ -148,19 +157,19 @@ const getSsoInviteRole = async (
 type TProvisionDecision = Extract<TSsoProvisioningDecision, { action: "provision" }>;
 
 /**
- * Adds the invite's role to a provision decision, leaving the field absent (not `undefined`) without
- * one. Rejects instead when the invite could not be looked up (see `getSsoInviteRole`).
+ * Adds the invite to a provision decision, leaving the field absent (not `undefined`) without one.
+ * Rejects instead when the invite could not be looked up (see `getSsoInvite`).
  */
-const withInviteRole = async (
+const withInvite = async (
   decision: TProvisionDecision & { organizationId: string },
   email: string,
   callbackUrl: string
 ): Promise<TSsoProvisioningDecision> => {
-  const inviteRole = await getSsoInviteRole(email, callbackUrl, decision.organizationId);
-  if (inviteRole === INVITE_LOOKUP_FAILED) {
+  const invite = await getSsoInvite(email, callbackUrl, decision.organizationId);
+  if (invite === INVITE_LOOKUP_FAILED) {
     return { action: "reject", reason: "invite_token_validation_error" };
   }
-  return inviteRole ? { ...decision, inviteRole } : decision;
+  return invite ? { ...decision, invite } : decision;
 };
 
 /**
@@ -255,8 +264,8 @@ export const gateSsoProvisioning = async ({
   // there is no invite to check and no org to resolve here. Creation of a missing org, and the role,
   // are settled in the write phase (`ensureDefaultOrganization`).
   if (DEFAULT_ORGANIZATION_ID) {
-    // No invite is required here, but one the sign-up did arrive with still sets the role.
-    return withInviteRole(
+    // No invite is required here, but one the sign-up did arrive with still counts, and is spent.
+    return withInvite(
       {
         action: "provision",
         organizationId: DEFAULT_ORGANIZATION_ID,
@@ -313,7 +322,7 @@ export const gateSsoProvisioning = async ({
     return { action: "reject", reason: "insufficient_role_permissions" };
   }
 
-  return withInviteRole(
+  return withInvite(
     {
       action: "provision",
       organizationId: organization.id,
@@ -325,20 +334,19 @@ export const gateSsoProvisioning = async ({
   );
 };
 
-/** Runs `step`, retrying once. Logs an error and returns false if both attempts fail; never throws. */
-const withOneRetry = async (failureMessage: string, step: () => Promise<unknown>): Promise<boolean> => {
+/** Runs `step`, retrying once. Logs an error and returns undefined if both attempts fail; never throws. */
+const withOneRetry = async <T>(failureMessage: string, step: () => Promise<T>): Promise<T | undefined> => {
   const MAX_ATTEMPTS = 2;
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     try {
-      await step();
-      return true;
+      return await step();
     } catch (error) {
       if (attempt === MAX_ATTEMPTS) {
         logger.error(loggableError(error), `SSO provisioning: ${failureMessage}`);
       }
     }
   }
-  return false;
+  return undefined;
 };
 
 /**
@@ -358,81 +366,6 @@ const throwIfProjectionFailed = (operation: string, result: TAuthzedProjectionRe
   if (result.status === "failed") throw new SsoProjectionFailedError(operation, result.code);
 };
 
-/**
- * The membership WRITES for one resolved organization, retried once and never thrown out of.
- *
- * Extracted from `provisionSsoUserMemberships` to keep that function under the cognitive-complexity
- * budget (the same reason `validateSsoInviteToken` sits outside `gateSsoProvisioning`); its behavior
- * is covered by sso-provisioning.test.ts.
- *
- * The retries exist because the user + account are already committed by Better Auth: throwing here
- * would not roll them back and would break an otherwise successful sign-in. On the final attempt we
- * log an error for alerting instead — there is no automatic retry on later sign-ins, so a sustained
- * failure needs manual reconciliation.
- *
- * The database writes and the SpiceDB projection retry separately. A failed transaction rolled back,
- * so writing the same role again is safe. Once it has committed, only the projection is retried: a
- * second `createMembership` would update the stored role back to `role`, undoing a change an
- * administrator made in between (ENG-7097).
- */
-const assignSsoUserToOrganization = async ({
-  userId,
-  organizationId,
-  role,
-  assignToDefaultTeam,
-}: {
-  userId: string;
-  organizationId: string;
-  role: TOrganizationRole;
-  assignToDefaultTeam: boolean;
-}): Promise<void> => {
-  const committed = await withOneRetry("failed to assign new SSO user to its organization", () =>
-    prisma.$transaction(async (tx) => {
-      await createMembership(
-        organizationId,
-        userId,
-        { role, accepted: true },
-        { projection: "deferred", transaction: tx }
-      );
-      if (assignToDefaultTeam) {
-        await createDefaultTeamMembership(userId, { projection: "deferred", transaction: tx });
-      }
-      const dbUser = await tx.user.findUnique({
-        where: { id: userId },
-        select: { notificationSettings: true },
-      });
-      const current = (dbUser?.notificationSettings ?? {}) as TUserNotificationSettings;
-      await updateUser(
-        userId,
-        {
-          notificationSettings: {
-            ...current,
-            alert: { ...current.alert },
-            unsubscribedOrganizationIds: Array.from(
-              new Set([...(current.unsubscribedOrganizationIds ?? []), organizationId])
-            ),
-          },
-        },
-        tx
-      );
-    })
-  );
-  if (!committed) return;
-
-  await withOneRetry("failed to project new SSO user's organization membership", async () => {
-    throwIfProjectionFailed(
-      "sso_organization_membership_create",
-      await reconcileOrganizationMembership(organizationId, userId)
-    );
-    if (assignToDefaultTeam && DEFAULT_TEAM_ID) {
-      throwIfProjectionFailed(
-        "sso_default_team_membership_create",
-        await reconcileTeamWorkspaceRelationships({ teamMemberships: [{ teamId: DEFAULT_TEAM_ID, userId }] })
-      );
-    }
-  });
-};
-
 // Restricted roles rank below `member`: they see less of the organization, not more.
 const ORGANIZATION_ROLE_RANK: Record<TOrganizationRole, number> = {
   owner: 4,
@@ -443,7 +376,7 @@ const ORGANIZATION_ROLE_RANK: Record<TOrganizationRole, number> = {
 };
 
 /**
- * ENG-7097: the role a new SSO member gets, given the gate's token-validated invite role.
+ * ENG-7097: the role a new SSO member gets, given the role of the invite the sign-up spent.
  *
  * On the legacy path the assignment's `member` is a placeholder, so the invite's role replaces it, a
  * restricted one included. On the `DEFAULT_ORGANIZATION_ID` path the assignment's role is the
@@ -462,12 +395,154 @@ const resolveSsoMembershipRole = (
     : assignmentRole;
 };
 
+interface TSsoAssignmentArgs {
+  userId: string;
+  organizationId: string;
+  /** The role without an invite: `member`, or what the operator configured for the default organization. */
+  assignmentRole: TOrganizationRole;
+  assignToDefaultTeam: boolean;
+  useDefaultOrganization: boolean;
+  invite?: TSsoInvite;
+}
+
+interface TSsoAssignment {
+  inviteSpent: boolean;
+  /** The teams to project to SpiceDB after the commit. */
+  teamIds: string[];
+}
+
+/**
+ * Whether the invite is what admitted the sign-up. With `DEFAULT_ORGANIZATION_ID` or `SKIP_INVITE_FOR_SSO`
+ * the operator admits everyone at the IdP, so an invite that became unusable since the gate only costs the
+ * user what it would have added. Everywhere else it costs them the membership.
+ */
+const isInviteRequired = ({ useDefaultOrganization, assignToDefaultTeam }: TSsoAssignmentArgs): boolean =>
+  !useDefaultOrganization && !assignToDefaultTeam;
+
+/** Spends the sign-up's invite; undefined when there is none, or it is unusable and was not required. */
+const spendSsoInvite = async (tx: Prisma.TransactionClient, args: TSsoAssignmentArgs) => {
+  const { invite, organizationId } = args;
+  if (!invite) return undefined;
+  try {
+    const attributeValues = await spendInvite(tx, { id: invite.id, organizationId });
+    return { invite: { ...invite, organizationId }, attributeValues };
+  } catch (error) {
+    if (error instanceof InviteNoLongerValidError && !isInviteRequired(args)) return undefined;
+    throw error;
+  }
+};
+
+const writeSsoMembership = async (
+  tx: Prisma.TransactionClient,
+  args: TSsoAssignmentArgs
+): Promise<TSsoAssignment> => {
+  const { userId, organizationId, assignmentRole, assignToDefaultTeam, useDefaultOrganization } = args;
+  const defaultTeamIds = assignToDefaultTeam && DEFAULT_TEAM_ID ? [DEFAULT_TEAM_ID] : [];
+
+  if (args.invite) {
+    // Only an earlier attempt whose commit went through while its answer was lost can have written this.
+    // Its invite is gone, so writing again would drop the role and teams the invite granted.
+    const written = await tx.membership.findUnique({
+      where: { userId_organizationId: { userId, organizationId } },
+      select: { userId: true },
+    });
+    if (written) return { inviteSpent: true, teamIds: [...defaultTeamIds, ...args.invite.teamIds] };
+  }
+
+  const spent = await spendSsoInvite(tx, args);
+  const role = resolveSsoMembershipRole(assignmentRole, spent?.invite.role, useDefaultOrganization);
+  await createMembership(
+    organizationId,
+    userId,
+    { role, accepted: true },
+    { projection: "deferred", transaction: tx }
+  );
+  if (assignToDefaultTeam) {
+    await createDefaultTeamMembership(userId, { projection: "deferred", transaction: tx });
+  }
+  const inviteTeamIds = spent ? await applyInviteGrants(tx, { ...spent, userId, role }) : [];
+
+  const dbUser = await tx.user.findUnique({
+    where: { id: userId },
+    select: { notificationSettings: true },
+  });
+  const current = (dbUser?.notificationSettings ?? {}) as TUserNotificationSettings;
+  await updateUser(
+    userId,
+    {
+      notificationSettings: {
+        ...current,
+        alert: { ...current.alert },
+        unsubscribedOrganizationIds: Array.from(
+          new Set([...(current.unsubscribedOrganizationIds ?? []), organizationId])
+        ),
+      },
+    },
+    tx
+  );
+  return { inviteSpent: spent !== undefined, teamIds: [...defaultTeamIds, ...inviteTeamIds] };
+};
+
+/**
+ * The membership WRITES for one resolved organization, retried once and never thrown out of. Returns
+ * whether they spent the sign-up's invite.
+ *
+ * Extracted from `provisionSsoUserMemberships` to keep that function under the cognitive-complexity
+ * budget (the same reason `validateSsoInviteToken` sits outside `gateSsoProvisioning`); its behavior
+ * is covered by sso-provisioning.test.ts.
+ *
+ * The retries exist because the user + account are already committed by Better Auth: throwing here
+ * would not roll them back and would break an otherwise successful sign-in. On the final attempt we
+ * log an error for alerting instead — there is no automatic retry on later sign-ins, so a sustained
+ * failure needs manual reconciliation.
+ *
+ * ENG-8359: the invite is spent in the transaction that creates the membership, so the link that let
+ * someone in can never let them in again after they are removed.
+ *
+ * The database writes and the SpiceDB projection retry separately. A failed transaction rolled back,
+ * so writing the same role again is safe. Once it has committed, only the projection is retried: a
+ * second `createMembership` would update the stored role back to `role`, undoing a change an
+ * administrator made in between (ENG-7097).
+ */
+const assignSsoUserToOrganization = async (args: TSsoAssignmentArgs): Promise<boolean> => {
+  const { userId, organizationId } = args;
+  const assignment = await withOneRetry("failed to assign new SSO user to its organization", async () => {
+    try {
+      return await prisma.$transaction((tx) => writeSsoMembership(tx, args));
+    } catch (error) {
+      if (!(error instanceof InviteNoLongerValidError)) throw error;
+      // Revoked, expired or spent since the gate read it. Final, so not retried.
+      logger.warn({ userId, organizationId }, "SSO provisioning: the sign-up's invite is no longer valid");
+      return undefined;
+    }
+  });
+  if (!assignment) return false;
+
+  const { inviteSpent, teamIds } = assignment;
+  await withOneRetry("failed to project new SSO user's organization membership", async () => {
+    throwIfProjectionFailed(
+      "sso_organization_membership_create",
+      await reconcileOrganizationMembership(organizationId, userId)
+    );
+    if (teamIds.length > 0) {
+      throwIfProjectionFailed(
+        "sso_team_membership_create",
+        await reconcileTeamWorkspaceRelationships({
+          teamMemberships: Array.from(new Set(teamIds), (teamId) => ({ teamId, userId })),
+        })
+      );
+    }
+  });
+  return inviteSpent;
+};
+
 /**
  * Provisioning WRITES for a newly created SSO user — mirrors the legacy NextAuth SSO provisioning
  * writes. Called from
  * `databaseHooks.user.create.after` (post-commit), so it CANNOT share Better Auth's user/account
  * transaction (design doc §13). The membership writes and their retry live in
- * `assignSsoUserToOrganization` above; analytics/CRM sync runs regardless of them (parity).
+ * `assignSsoUserToOrganization` above; analytics/CRM sync runs regardless of them (parity). Returns
+ * whether the sign-up's invite was spent.
  */
 export const provisionSsoUserMemberships = async ({
   userId,
@@ -478,7 +553,7 @@ export const provisionSsoUserMemberships = async ({
   assignToDefaultTeam,
   signupSource,
   useDefaultOrganization = false,
-  inviteRole,
+  invite,
   attributionProperties = {},
 }: {
   userId: string;
@@ -491,10 +566,10 @@ export const provisionSsoUserMemberships = async ({
   /** See `TSsoProvisioningDecision`: find-or-create `organizationId` and derive the role from that. */
   useDefaultOrganization?: boolean;
   /** See `TSsoProvisioningDecision`: set only when the gate validated the sign-up's invite token. */
-  inviteRole?: TOrganizationRole;
+  invite?: TSsoInvite;
   /** Marketing attribution read from the request cookie in `user.create.before`. */
   attributionProperties?: Record<string, string>;
-}): Promise<void> => {
+}): Promise<{ inviteSpent: boolean }> => {
   // Resolved before the writes so a create is attempted at most once per sign-up. On the legacy path
   // (no `DEFAULT_ORGANIZATION_ID`) the gate already resolved the org and the role stays `member`, as
   // it has been since the migration; the default-organization path find-or-creates it instead.
@@ -506,12 +581,15 @@ export const provisionSsoUserMemberships = async ({
     assignment = { organizationId, role: "member" };
   }
 
+  let inviteSpent = false;
   if (assignment) {
-    await assignSsoUserToOrganization({
+    inviteSpent = await assignSsoUserToOrganization({
       userId,
       organizationId: assignment.organizationId,
-      role: resolveSsoMembershipRole(assignment.role, inviteRole, useDefaultOrganization),
+      assignmentRole: assignment.role,
       assignToDefaultTeam,
+      useDefaultOrganization,
+      invite,
     });
   }
 
@@ -528,4 +606,6 @@ export const provisionSsoUserMemberships = async ({
     signup_source: signupSource,
     invite_organization_id: assignment ? assignment.organizationId : null,
   });
+
+  return { inviteSpent };
 };

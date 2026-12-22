@@ -1,20 +1,26 @@
 import { beforeEach, vi } from "vitest";
 import { prisma } from "@formbricks/database";
+import type { TOrganizationRole } from "@formbricks/types/memberships";
 import { reconcileOrganizationMembership } from "@/lib/authzed/organization-membership";
 import { reconcileTeamWorkspaceRelationships } from "@/lib/authzed/team-workspace";
 import { getIsFreshInstance } from "@/lib/instance/service";
 import { verifyInviteToken } from "@/lib/jwt";
 import { createMembership } from "@/lib/membership/service";
+import { applyInviteGrants, spendInvite } from "@/modules/auth/signup/lib/invite";
 import { getAccessControlPermission, getIsMultiOrgEnabled } from "@/modules/ee/license-check/lib/utils";
 import { ensureDefaultOrganization } from "@/modules/ee/sso/lib/default-organization";
 import { getFirstOrganization } from "@/modules/ee/sso/lib/organization";
 import { getOrganizationByTeamId } from "@/modules/ee/sso/lib/team";
 import { provisionSsoUserMemberships } from "../sso-provisioning";
 
+const txMembershipFindUnique = vi.hoisted(() => vi.fn());
 vi.mock("@formbricks/database", () => ({
   prisma: {
     $transaction: vi.fn((cb: (tx: unknown) => Promise<unknown>) =>
-      cb({ user: { findUnique: vi.fn().mockResolvedValue({ notificationSettings: {} }) } })
+      cb({
+        user: { findUnique: vi.fn().mockResolvedValue({ notificationSettings: {} }) },
+        membership: { findUnique: txMembershipFindUnique },
+      })
     ),
     invite: { findUnique: vi.fn() },
   },
@@ -32,7 +38,12 @@ vi.mock("@/lib/membership/service", () => ({ createMembership: vi.fn() }));
 vi.mock("@/lib/posthog", () => ({ capturePostHogEvent: vi.fn(), identifyPostHogPerson: vi.fn() }));
 vi.mock("@/modules/auth/lib/brevo", () => ({ createBrevoCustomer: vi.fn() }));
 vi.mock("@/modules/auth/lib/user", () => ({ updateUser: vi.fn() }));
-vi.mock("@/modules/auth/signup/lib/invite", () => ({ resolveInviteMatch: vi.fn() }));
+vi.mock("@/modules/auth/signup/lib/invite", () => ({
+  InviteNoLongerValidError: class InviteNoLongerValidError extends Error {},
+  applyInviteGrants: vi.fn(),
+  resolveInviteMatch: vi.fn(),
+  spendInvite: vi.fn(),
+}));
 vi.mock("@/modules/ee/license-check/lib/utils", () => ({
   getAccessControlPermission: vi.fn(),
   getIsMultiOrgEnabled: vi.fn(),
@@ -101,6 +112,9 @@ beforeEach(() => {
   vi.mocked(reconcileOrganizationMembership).mockReset().mockResolvedValue(projected);
   vi.mocked(reconcileTeamWorkspaceRelationships).mockReset().mockResolvedValue(projected);
   vi.mocked(prisma.invite.findUnique).mockResolvedValue(null);
+  txMembershipFindUnique.mockReset().mockResolvedValue(null);
+  vi.mocked(spendInvite).mockReset().mockResolvedValue([]);
+  vi.mocked(applyInviteGrants).mockReset().mockResolvedValue([]);
   vi.mocked(verifyInviteToken).mockReturnValue({ inviteId: "inv-1", email: "a@b.com" });
 });
 
@@ -113,4 +127,6 @@ export const baseArgs = {
   signupSource: "direct",
 } as Parameters<typeof provisionSsoUserMemberships>[0];
 
-export { constantsOverrides };
+export const ssoInvite = (role: TOrganizationRole) => ({ id: "inv-1", role, teamIds: ["team-1"] });
+
+export { constantsOverrides, txMembershipFindUnique };

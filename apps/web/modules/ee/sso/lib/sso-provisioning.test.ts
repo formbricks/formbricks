@@ -262,7 +262,7 @@ describe("gateSsoProvisioning — provisions", () => {
 describe("provisionSsoUserMemberships", () => {
   test("logs (does not throw) when assignment fails on every attempt, and still syncs analytics", async () => {
     vi.mocked(createMembership).mockRejectedValue(new Error("db down"));
-    await expect(provisionSsoUserMemberships(baseArgs)).resolves.toBeUndefined();
+    await expect(provisionSsoUserMemberships(baseArgs)).resolves.toEqual({ inviteSpent: false });
     expect(createMembership).toHaveBeenCalledTimes(2); // initial + one retry
     expect(reconcileOrganizationMembership).not.toHaveBeenCalled();
     expect(logger.error).toHaveBeenCalledTimes(1);
@@ -294,7 +294,7 @@ describe("provisionSsoUserMemberships", () => {
   test("logs once when the projection fails on every attempt, without rewriting the membership", async () => {
     vi.mocked(createMembership).mockResolvedValue(undefined as never);
     vi.mocked(reconcileOrganizationMembership).mockResolvedValue(projectionFailed);
-    await expect(provisionSsoUserMemberships(baseArgs)).resolves.toBeUndefined();
+    await expect(provisionSsoUserMemberships(baseArgs)).resolves.toEqual({ inviteSpent: false });
     expect(createMembership).toHaveBeenCalledTimes(1);
     expect(reconcileOrganizationMembership).toHaveBeenCalledTimes(2);
     expect(logger.error).toHaveBeenCalledWith(

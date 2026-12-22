@@ -15,6 +15,64 @@ import {
 /** Thrown inside the acceptance transaction to roll it back: the invite was spent, or expired, since it was checked. */
 export class InviteNoLongerValidError extends Error {}
 
+type TInviteGrant = Pick<InviteWithCreator, "id" | "organizationId" | "teamIds">;
+type TInviteAttributeValues = Awaited<ReturnType<typeof readInviteAttributeValues>>;
+
+/**
+ * Spends an invite on the caller's transaction and returns the Member attribute values it carried. The row
+ * is locked and its values read first, because deleting the invite deletes them. Throws
+ * `InviteNoLongerValidError`, which rolls the caller back, when the invite was spent or expired since it
+ * was checked.
+ */
+export const spendInvite = async (
+  tx: Prisma.TransactionClient,
+  { id, organizationId }: Pick<TInviteGrant, "id" | "organizationId">
+): Promise<TInviteAttributeValues> => {
+  const attributeValues = await readInviteAttributeValues({ inviteId: id, organizationId }, tx);
+  const spent = await tx.invite.deleteMany({
+    where: { id, organizationId, expiresAt: { gt: new Date() } },
+  });
+  if (spent.count === 0) throw new InviteNoLongerValidError();
+  return attributeValues;
+};
+
+/**
+ * Writes what a spent invite grants besides the role, onto the membership the caller just created: its
+ * teams and its Member attribute values. `role` is the membership's, which decides the role in each team.
+ * Returns the teams written, for the caller to project after the commit.
+ */
+export const applyInviteGrants = async (
+  tx: Prisma.TransactionClient,
+  {
+    invite,
+    userId,
+    role,
+    attributeValues,
+  }: {
+    invite: TInviteGrant;
+    userId: string;
+    role: InviteWithCreator["role"];
+    attributeValues: TInviteAttributeValues;
+  }
+): Promise<string[]> => {
+  const { id, organizationId, teamIds } = invite;
+  const grantedTeamIds =
+    teamIds.length > 0
+      ? await createTeamMembership({ organizationId, role, teamIds }, userId, {
+          projection: "deferred",
+          transaction: tx,
+        })
+      : [];
+  await copyInviteAttributeValuesToMembership({
+    inviteId: id,
+    organizationId,
+    userId,
+    values: attributeValues,
+    transaction: tx,
+  });
+  return grantedTeamIds;
+};
+
 /**
  * A sign-up's invite acceptance, all or nothing: the same steps, in the same order, as the existing-account
  * acceptance (`POST /api/internal/invites/acceptances`). The invite row is locked and its Member attribute
@@ -31,36 +89,14 @@ export const acceptInviteInTransaction = (
   userId: string
 ): Promise<{ teamIds: string[] }> =>
   prisma.$transaction(async (tx) => {
-    const attributeValues = await readInviteAttributeValues(
-      { inviteId: invite.id, organizationId: invite.organizationId },
-      tx
-    );
-    const spent = await tx.invite.deleteMany({
-      where: { id: invite.id, organizationId: invite.organizationId, expiresAt: { gt: new Date() } },
-    });
-    if (spent.count === 0) throw new InviteNoLongerValidError();
-
+    const attributeValues = await spendInvite(tx, invite);
     await createMembership(
       invite.organizationId,
       userId,
       { accepted: true, role: invite.role },
       { projection: "deferred", transaction: tx }
     );
-    const teamIds =
-      invite.teamIds.length > 0
-        ? await createTeamMembership(
-            { organizationId: invite.organizationId, role: invite.role, teamIds: invite.teamIds },
-            userId,
-            { projection: "deferred", transaction: tx }
-          )
-        : [];
-    await copyInviteAttributeValuesToMembership({
-      inviteId: invite.id,
-      organizationId: invite.organizationId,
-      userId,
-      values: attributeValues,
-      transaction: tx,
-    });
+    const teamIds = await applyInviteGrants(tx, { invite, userId, role: invite.role, attributeValues });
     return { teamIds };
   });
 

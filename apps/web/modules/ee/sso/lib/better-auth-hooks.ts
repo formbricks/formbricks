@@ -27,6 +27,8 @@ import {
   getSsoAttributionProperties,
   getSsoProvisioningDecision,
   getSsoSignupRejectReason,
+  isSsoInviteSpent,
+  markSsoInviteSpent,
   setSsoAttributionProperties,
   setSsoProvisioningDecision,
   setSsoSignupRejectReason,
@@ -247,7 +249,7 @@ export const ssoDatabaseHooks: NonNullable<BetterAuthOptions["databaseHooks"]> =
 
         let provisioningFailed = false;
         try {
-          await provisionSsoUserMemberships({
+          const { inviteSpent } = await provisionSsoUserMemberships({
             userId: user.id,
             email: user.email,
             name: user.name,
@@ -256,9 +258,10 @@ export const ssoDatabaseHooks: NonNullable<BetterAuthOptions["databaseHooks"]> =
             assignToDefaultTeam: decision.assignToDefaultTeam,
             signupSource: decision.signupSource,
             useDefaultOrganization: decision.useDefaultOrganization,
-            inviteRole: decision.inviteRole,
+            invite: decision.invite,
             attributionProperties: getSsoAttributionProperties(),
           });
+          if (inviteSpent) markSsoInviteSpent();
         } catch (error) {
           provisioningFailed = true;
           throw error;
@@ -439,3 +442,20 @@ export const blockedSignupDomainRedirectAfterHandler = async (ctx: AuthHookConte
 };
 
 export const blockedSignupDomainRedirectAfter = createAuthMiddleware(blockedSignupDomainRedirectAfterHandler);
+
+/**
+ * Request hook (`hooks.after`) for an SSO sign-up that joined through its invite. The callback URL is that
+ * invite's page, and the sign-up has already spent the invite (ENG-8359), so the page would answer "Invite
+ * not found" to someone who just joined. Send them to the app. Only a redirect to the invite page is
+ * rewritten; an error redirect stays as it is.
+ */
+export const spentInviteRedirectAfterHandler = (ctx: AuthHookContext): void => {
+  if (!isSsoInviteSpent()) return;
+
+  const responseHeaders = (ctx.context as { responseHeaders?: { get(name: string): string | null } })
+    .responseHeaders;
+  const location = responseHeaders?.get("location");
+  if (!location || new URL(location, WEBAPP_URL).pathname !== "/invite") return;
+
+  throw ctx.redirect(new URL("/", WEBAPP_URL).toString());
+};
