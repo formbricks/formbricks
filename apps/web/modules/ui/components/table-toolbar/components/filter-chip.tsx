@@ -59,15 +59,14 @@ const LockedChipBody = ({
   forYou,
   className,
   accessibleName,
-  onPartHover,
+  onLockHover,
   children,
 }: Readonly<{
   hint: string;
   forYou: boolean;
   className: string;
   accessibleName: string;
-  /** What the chip's tooltip says while the pointer is on a part of it; `null` for the hint again. */
-  onPartHover: (text: string | null) => void;
+  onLockHover: (hovered: boolean) => void;
   children: React.ReactNode;
 }>) => {
   const { t } = useTranslation();
@@ -76,14 +75,8 @@ const LockedChipBody = ({
     <TooltipRenderer tooltipContent={hint} align="start" focusableTrigger triggerClass={className}>
       <span
         className="flex shrink-0"
-        onPointerEnter={() =>
-          onPartHover(
-            forYou
-              ? t("common.table_toolbar.attribute_based_filter_tooltip")
-              : t("common.table_toolbar.locked_filter_tooltip")
-          )
-        }
-        onPointerLeave={() => onPartHover(null)}>
+        onPointerEnter={() => onLockHover(true)}
+        onPointerLeave={() => onLockHover(false)}>
         <LockGlyph className="size-3.5 text-slate-500" aria-hidden="true" />
       </span>
       {/* Read as "<filter>, locked": the visible text alone would not say it cannot be changed. */}
@@ -136,25 +129,32 @@ export const FilterChip = forwardRef<HTMLButtonElement, TFilterChipProps>(
       "max-w-28 truncate rounded bg-slate-100 px-1.5 py-0.5 font-semibold text-slate-800 sm:max-w-56";
     // One tooltip per locked chip: the lock says what kind of lock it is, a clipped label or value shows its
     // full text, until the pointer leaves that part. Everywhere else, and on focus, it is the hint.
-    const [partTooltip, setPartTooltip] = useState<string | null>(null);
-    const clippedTextHandlers = (text: string) =>
+    const [hoveredPart, setHoveredPart] = useState<"lock" | "label" | "value" | null>(null);
+    const partTooltips = {
+      lock: isLockedForYou
+        ? t("common.table_toolbar.attribute_based_filter_tooltip")
+        : t("common.table_toolbar.locked_filter_tooltip"),
+      label,
+      value,
+    };
+    const clippedTextHandlers = (part: "label" | "value") =>
       lockedHint
         ? {
             onPointerEnter: (event: React.PointerEvent<HTMLElement>) =>
-              setPartTooltip(isElementCutOff(event.currentTarget) ? text : null),
-            onPointerLeave: () => setPartTooltip(null),
+              setHoveredPart(isElementCutOff(event.currentTarget) ? part : null),
+            onPointerLeave: () => setHoveredPart(null),
           }
         : {};
     const body = (
       <>
         {/* A label wider than the bar (nine fields joined by "or") gives way first, all of it before any of
             the value. */}
-        <span className="min-w-0 shrink-[9999] truncate" {...clippedTextHandlers(label)}>
+        <span className="min-w-0 shrink-[9999] truncate" {...clippedTextHandlers("label")}>
           {label}
         </span>
         {value &&
           (lockedHint ? (
-            <span className={valueClass} {...clippedTextHandlers(value)}>
+            <span className={valueClass} {...clippedTextHandlers("value")}>
               {value}
             </span>
           ) : (
@@ -166,7 +166,7 @@ export const FilterChip = forwardRef<HTMLButtonElement, TFilterChipProps>(
     );
     return (
       <span
-        onFocusCapture={() => setPartTooltip(null)}
+        onFocusCapture={() => setHoveredPart(null)}
         className={cn(
           "inline-flex max-w-full items-center rounded-md border border-slate-200 bg-white text-slate-700 transition-colors hover:border-slate-300",
           lockedHint && "border-slate-300 bg-slate-50",
@@ -176,11 +176,11 @@ export const FilterChip = forwardRef<HTMLButtonElement, TFilterChipProps>(
         )}>
         {lockedHint ? (
           <LockedChipBody
-            hint={partTooltip ?? lockedHint}
+            hint={(hoveredPart && partTooltips[hoveredPart]) ?? lockedHint}
             forYou={isLockedForYou}
             className={bodyClass}
             accessibleName={accessibleName}
-            onPartHover={setPartTooltip}>
+            onLockHover={(hovered) => setHoveredPart(hovered ? "lock" : null)}>
             {body}
           </LockedChipBody>
         ) : (

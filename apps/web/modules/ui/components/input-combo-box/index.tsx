@@ -117,8 +117,10 @@ export interface InputComboboxProps {
   readonly allowMultiSelect?: boolean;
   readonly showCheckIcon?: boolean;
   readonly comboboxClasses?: string;
-  /** Shown when no option is listed: words, or a node for a loading or failed list with a retry. */
-  readonly emptyDropdownText?: React.ReactNode;
+  /** Shown when no option is listed; `null` shows nothing, such as next to a `notice` that says why. */
+  readonly emptyDropdownText?: string | null;
+  /** Shown above the list whether or not it has options: a failed load, with a button to retry. */
+  readonly notice?: React.ReactNode;
   /**
    * Opens the list from this element (a `Button`) instead of the select-style box, for a list that
    * runs an action rather than holding a value.
@@ -228,12 +230,44 @@ function getOptionItemClassName(wrap = false): string {
  * A menu swallows Tab, so a button in the empty state (Retry) could not be reached from the search box:
  * Tab moves to it instead.
  */
-const focusEmptyStateButton = (event: React.KeyboardEvent<HTMLInputElement>) => {
+const focusNoticeButton = (event: React.KeyboardEvent<HTMLInputElement>) => {
   if (event.key !== "Tab") return;
   event.currentTarget
     .closest("[data-slot=command]")
-    ?.querySelector<HTMLElement>("[data-slot=command-empty] button")
+    ?.querySelector<HTMLElement>("[data-slot=combobox-notice] button")
     ?.focus();
+};
+
+const ComboboxNotice = ({
+  children,
+  onLeave,
+}: Readonly<{ children: React.ReactNode; onLeave: () => void }>) => {
+  if (!children) return null;
+  return (
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- keeps the keys pressed on a button in here from reaching the option list around it
+    <div
+      role="alert"
+      data-slot="combobox-notice"
+      className="border-b border-slate-100 px-3 py-2 text-xs font-medium text-slate-500"
+      onKeyDown={(event) => {
+        // The list would take Enter and Space for picking an option, not for a button in here.
+        if (event.key === "Enter" || event.key === " ") event.stopPropagation();
+        if (event.key === "Tab") onLeave();
+      }}>
+      {children}
+    </div>
+  );
+};
+
+/** What the list says when it has no option to show; `null` says nothing. */
+const ComboboxEmpty = ({ text }: Readonly<{ text?: string | null }>) => {
+  const { t } = useTranslation();
+  if (text === null) return null;
+  return (
+    <CommandEmpty className="mx-2 my-0 text-xs font-semibold text-slate-500">
+      {text ?? t("workspace.surveys.edit.no_option_found")}
+    </CommandEmpty>
+  );
 };
 
 function getDropdownWidthClassName(wide: boolean): string {
@@ -459,6 +493,7 @@ export const InputCombobox: React.FC<InputComboboxProps> = ({
   showCheckIcon = false,
   comboboxClasses,
   emptyDropdownText,
+  notice,
   onSearchChange,
   iconClassName = "h-5 w-5 text-slate-400",
   wideDropdown = false,
@@ -678,7 +713,7 @@ export const InputCombobox: React.FC<InputComboboxProps> = ({
                 // eslint-disable-next-line jsx-a11y/no-autofocus -- Radix DropdownMenu exposes no onOpenAutoFocus; the menu's search field takes focus when the user opens it
                 autoFocus
                 ref={searchRef}
-                onKeyDown={focusEmptyStateButton}
+                onKeyDown={focusNoticeButton}
                 onValueChange={(search) => {
                   resetListScroll();
                   onSearchChange?.(search);
@@ -690,19 +725,13 @@ export const InputCombobox: React.FC<InputComboboxProps> = ({
             <button autoFocus className="sr-only" aria-hidden type="button" />
           )}
 
+          <ComboboxNotice onLeave={() => searchRef.current?.focus()}>{notice}</ComboboxNotice>
+
           <CommandList
             ref={listRef}
             className="subtle-scrollbar max-h-none overflow-y-auto border-0 p-1"
             style={{ maxHeight: getOptionListMaxHeight(showSearch) }}>
-            <CommandEmpty
-              className="mx-2 my-0 text-xs font-semibold text-slate-500"
-              onKeyDown={(event) => {
-                // The list would take Enter and Space for picking an option, not for a button in here.
-                if (event.key === "Enter" || event.key === " ") event.stopPropagation();
-                if (event.key === "Tab") searchRef.current?.focus();
-              }}>
-              {emptyDropdownText ?? t("workspace.surveys.edit.no_option_found")}
-            </CommandEmpty>
+            <ComboboxEmpty text={emptyDropdownText} />
 
             {options && options.length > 0 && (
               <CommandGroup className="p-0">
@@ -729,11 +758,11 @@ export const InputCombobox: React.FC<InputComboboxProps> = ({
             {groupedOptions?.map((group, gi) => (
               <Fragment key={gi}>
                 {gi > 0 && <CommandSeparator className="my-1 bg-slate-200" />}
-                <CommandGroup className="p-0" tabIndex={0}>
-                  {/* A group without a label draws no heading: a lone entry above the others. */}
-                  {group.label !== "" && (
-                    <div className="px-2 pb-2 text-xs font-medium text-slate-500">{group.label}</div>
-                  )}
+                {/* A group without a label draws no heading: a lone entry above the others. */}
+                <CommandGroup
+                  heading={group.label || undefined}
+                  className="p-0 [&_[cmdk-group-heading]]:text-slate-500 **:[[cmdk-group-heading]]:pt-0 **:[[cmdk-group-heading]]:pb-2"
+                  tabIndex={0}>
                   {group.options.map((opt) =>
                     opt.children ? (
                       <CommandItem

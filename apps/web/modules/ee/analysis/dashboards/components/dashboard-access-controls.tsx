@@ -117,19 +117,10 @@ export const ViewAsButton = ({ dashboardId }: Readonly<{ dashboardId: string }>)
       }));
   }, [overview.data?.members, roleLabel, t]);
 
-  // A failed lookup says so, with a retry; "No members" is only for a lookup that found none.
-  const renderEmptyText = () => {
-    if (overview.isError) {
-      return (
-        <>
-          {t("common.error_loading_data")}{" "}
-          <Button variant="link" size="sm" className="h-auto p-0 text-xs" onClick={() => overview.refetch()}>
-            {t("common.retry")}
-          </Button>
-        </>
-      );
-    }
-    return overview.isPending ? t("common.loading") : t("workspace.analysis.dashboards.view_as_no_members");
+  // "No members" is only for a lookup that found none, not for one that failed.
+  const getEmptyText = (): string | null => {
+    if (overview.data) return t("workspace.analysis.dashboards.view_as_no_members");
+    return overview.isError ? null : t("common.loading");
   };
 
   return (
@@ -144,7 +135,22 @@ export const ViewAsButton = ({ dashboardId }: Readonly<{ dashboardId: string }>)
       groupedOptions={groupedOptions}
       onChangeValue={(userId) => goViewAs(String(userId))}
       onOpenChange={setOpen}
-      emptyDropdownText={renderEmptyText()}
+      emptyDropdownText={getEmptyText()}
+      // Above the list: a failed refresh leaves the members loaded before in place.
+      notice={
+        overview.isError && (
+          <>
+            {t("common.error_loading_data")}{" "}
+            <Button
+              variant="link"
+              size="sm"
+              className="h-auto p-0 text-xs"
+              onClick={() => overview.refetch()}>
+              {t("common.retry")}
+            </Button>
+          </>
+        )
+      }
       dropdownAlign="end"
       dropdownClassName="w-80"
     />
