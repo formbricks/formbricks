@@ -14,6 +14,19 @@ const TEST_DATABASE_SUFFIX = "_test";
  */
 export const HARNESS_REDIS_DB = "15";
 
+/**
+ * `TEST_REDIS_DB` used to pick the database `global-setup.ts` flushes; it is always `HARNESS_REDIS_DB` now.
+ * An override that names another one is refused rather than ignored: ignoring it would flush a database
+ * its owner thought was left alone.
+ */
+export const assertNoRedisDbOverride = (value: string | undefined): void => {
+  if (value && value !== HARNESS_REDIS_DB) {
+    throw new Error(
+      `TEST_REDIS_DB is no longer supported: the integration harness always uses Redis database ${HARNESS_REDIS_DB} and flushes it. Unset it.`
+    );
+  }
+};
+
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 /**

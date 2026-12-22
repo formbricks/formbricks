@@ -3,7 +3,7 @@ import { execSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { HARNESS_REDIS_DB, assertTestDatabaseName } from "./test-database";
+import { HARNESS_REDIS_DB, assertNoRedisDbOverride, assertTestDatabaseName } from "./test-database";
 
 /**
  * Vitest globalSetup for the Better Auth integration harness (ENG-1054).
@@ -44,13 +44,7 @@ const REDIS_CONTAINER = safeEnv(
   NAME_PATTERN,
   "TEST_REDIS_CONTAINER"
 );
-// The flush below always hits `HARNESS_REDIS_DB`. An old override that names another database is refused
-// rather than ignored: ignoring it would flush a database its owner thought was left alone.
-if (![undefined, "", HARNESS_REDIS_DB].includes(process.env.TEST_REDIS_DB)) {
-  throw new Error(
-    `TEST_REDIS_DB is no longer supported: the integration harness always uses Redis database ${HARNESS_REDIS_DB} and flushes it. Unset it.`
-  );
-}
+assertNoRedisDbOverride(process.env.TEST_REDIS_DB);
 
 const sh = (cmd: string): string => execSync(cmd, { stdio: "pipe" }).toString();
 

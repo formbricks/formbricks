@@ -1,5 +1,10 @@
 import { describe, expect, test } from "vitest";
-import { assertHarnessRedisUrl, assertTestDatabaseName, isTestDatabaseName } from "./test-database";
+import {
+  assertHarnessRedisUrl,
+  assertNoRedisDbOverride,
+  assertTestDatabaseName,
+  isTestDatabaseName,
+} from "./test-database";
 
 describe("assertTestDatabaseName", () => {
   test.each(["formbricks_ba_test", "formbricks_it_test", "x_test"])("accepts %s", (name) => {
@@ -55,5 +60,15 @@ describe("assertHarnessRedisUrl", () => {
     expect(() => assertHarnessRedisUrl("redis://user:hunter2@localhost:6379/0", "flush")).toThrow(
       expect.objectContaining({ message: expect.not.stringContaining("hunter2") })
     );
+  });
+});
+
+describe("assertNoRedisDbOverride", () => {
+  test.each([undefined, "", "15"])("accepts %j", (value) => {
+    expect(() => assertNoRedisDbOverride(value)).not.toThrow();
+  });
+
+  test.each(["0", "7", "015"])("refuses %j", (value) => {
+    expect(() => assertNoRedisDbOverride(value)).toThrow(/^TEST_REDIS_DB is no longer supported/);
   });
 });
