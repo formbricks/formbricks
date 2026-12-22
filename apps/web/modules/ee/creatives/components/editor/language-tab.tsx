@@ -151,6 +151,8 @@ export const LanguageTab = ({
   );
   const [removingCode, setRemovingCode] = useState<string | null>(null);
   const autoSelectId = useId();
+  // A Pop-up with a survey inside shows in the language the survey picks, so its own setting is hidden.
+  const holdsSurvey = form.content.type === "popup" && popupHasSurveyItem(form.content);
   const nameOf = (code: string) => getLanguageLabel(code, locale) ?? code;
   // Every change here keeps "Use browser language by default" in step with the languages.
   const updateForm = (update: (current: TCreativeEditorForm) => TCreativeEditorForm) =>
@@ -178,7 +180,7 @@ export const LanguageTab = ({
         title={t("workspace.creatives.editor.languages_title")}
         icon={LanguagesIcon}
         description={t("workspace.creatives.editor.languages_description")}>
-        {form.content.type === "popup" && popupHasSurveyItem(form.content) && (
+        {holdsSurvey && (
           <p className="text-xs text-slate-500">{t("workspace.creatives.popup.survey_languages_note")}</p>
         )}
         <SurveyLanguageWarning languages={languages} survey={survey} />
@@ -306,24 +308,26 @@ export const LanguageTab = ({
           </Button>
         </div>
 
-        <div className="flex items-center justify-between gap-4 border-t border-slate-100 pt-4">
-          <label htmlFor={autoSelectId} className="space-y-0.5">
-            <span className="block text-sm font-medium text-slate-900">
-              {t("workspace.surveys.edit.auto_select_browser_language")}
-            </span>
-            <span className="block text-xs text-slate-500">
-              {t("workspace.creatives.editor.auto_select_browser_language_description")}
-            </span>
-          </label>
-          <Switch
-            id={autoSelectId}
-            checked={!!languages.autoSelectLanguage}
-            disabled={!canAutoSelectLanguage(languages)}
-            onCheckedChange={(autoSelectLanguage) =>
-              setLanguages((current) => ({ ...current, autoSelectLanguage }))
-            }
-          />
-        </div>
+        {!holdsSurvey && (
+          <div className="flex items-center justify-between gap-4 border-t border-slate-100 pt-4">
+            <label htmlFor={autoSelectId} className="space-y-0.5">
+              <span className="block text-sm font-medium text-slate-900">
+                {t("workspace.surveys.edit.auto_select_browser_language")}
+              </span>
+              <span className="block text-xs text-slate-500">
+                {t("workspace.creatives.editor.auto_select_browser_language_description")}
+              </span>
+            </label>
+            <Switch
+              id={autoSelectId}
+              checked={!!languages.autoSelectLanguage}
+              disabled={!canAutoSelectLanguage(languages)}
+              onCheckedChange={(autoSelectLanguage) =>
+                setLanguages((current) => ({ ...current, autoSelectLanguage }))
+              }
+            />
+          </div>
+        )}
       </EditorPanel>
 
       {isEditing && editingCode && form.content.type === "popup" && (

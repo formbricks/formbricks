@@ -152,6 +152,23 @@ describe("fitSurveyStylingToSurface", () => {
     }
   });
 
+  test("a nudged button fill without a kit text colour gets a label that reads on it (AA)", () => {
+    // Johannes' review, point 1: lifted to show on a dark Pop-up, the fill turned mid-tone and white sat on
+    // it at about 4.1:1, so the button looked disabled.
+    for (const surface of ["#0d1426", "#004b73", "#1e293b", "#3f1d38"]) {
+      const fitted = fitSurveyStylingToSurface({}, { light: surface, dark: surface });
+
+      for (const appearance of ["light", "dark"] as const) {
+        const fill = fitted.buttonBgColor?.[appearance] ?? "";
+        expect(getContrastRatio(fill, surface)).toBeGreaterThanOrEqual(3);
+        expect(
+          getContrastRatio(fitted.buttonTextColor?.[appearance] ?? "", fill),
+          `label on ${fill} (${surface}, ${appearance})`
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
   test("a button fill that shows on the surface is left as the kit set it", () => {
     const kit = { buttonBgColor: { light: "#1e40af" } };
 

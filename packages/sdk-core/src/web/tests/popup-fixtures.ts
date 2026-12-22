@@ -117,6 +117,7 @@ export const setUp = async (
     creatives = [],
     popupOpeners,
     user,
+    preferredLanguages,
   }: {
     surveys?: TWorkspaceStateSurvey[];
     stored?: Partial<Record<string, string | null>>;
@@ -125,6 +126,8 @@ export const setUp = async (
     popupOpeners?: TPopupOpenerPayload[];
     /** An identified user, set up with their id. */
     user?: TUserStateJson;
+    /** The browser's languages, as the shell reports them in `start`. */
+    preferredLanguages?: string[];
   } = {}
 ): Promise<THarness> => {
   const harness = await createHarness({ build: "web" });
@@ -136,7 +139,7 @@ export const setUp = async (
     body: environmentBody({ ...list, data: { ...list.data, creatives, popups, popupOpeners } }),
   }));
   if (surveyReply) harness.route(isSurveyRequest(), () => surveyReply);
-  harness.start({ platform: "web-shell" });
+  harness.start({ platform: "web-shell", ...(preferredLanguages ? { preferredLanguages } : {}) });
   harness.receive({ type: "web.start", device: DESKTOP, page: PAGE, stored });
   await harness.run("setup", {
     workspaceId: WORKSPACE_ID,

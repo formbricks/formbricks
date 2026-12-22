@@ -563,6 +563,20 @@ describe("the survey's language switch", () => {
     expect(updates[0].closeLabel).toBe("Schließen");
   });
 
+  test("opens in the language its survey picks, whatever the Pop-up's own browser-language setting", async () => {
+    // The survey follows the browser; the Pop-up's own setting is off. The editor hides that setting
+    // for a Pop-up with a survey inside, so its texts and the survey must open in one language.
+    const harness = await setUp([twoLanguages()], {
+      surveys: [heldSurvey({ languages, autoSelectLanguage: true })],
+      preferredLanguages: ["de-DE"],
+    });
+    await visit(harness);
+
+    const [shown] = webMessages(harness, "popup.show");
+    expect(shown.view.language).toBe("de-DE");
+    expect(headlineOf(shown.view)).toBe("Bleiben Sie dran");
+  });
+
   test("leaves them when the Pop-up lacks that language, or nothing changed", async () => {
     const harness = await setUp([twoLanguages()], { surveys: [heldSurvey({ languages })] });
     await visit(harness);

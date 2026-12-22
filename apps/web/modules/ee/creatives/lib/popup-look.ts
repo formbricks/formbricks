@@ -5,7 +5,7 @@ import type {
   TPopupStyle,
   TPopupTextStyle,
 } from "@formbricks/creatives";
-import { ensureReadable, isLight, normalizeHex } from "@formbricks/types/colors";
+import { ensureReadable, getReadableTextColor, normalizeHex } from "@formbricks/types/colors";
 import { resolveDarkColors } from "@formbricks/types/dark-palette";
 import type { TStylingColor } from "@formbricks/types/styling";
 import { sanitizeThemeStyling } from "@formbricks/types/styling-values";
@@ -58,8 +58,6 @@ export const getPopupSurveySurface = (
 /** WCAG 1.4.11: a control's shape against what it sits on. */
 const NON_TEXT_CONTRAST_RATIO = 3;
 
-const readableOn = (fill: string): string => (isLight(fill) ? "#0f172a" : "#ffffff");
-
 /**
  * The survey button's fill and text, fitted to the surface like the texts are: a fill too close to the
  * surface to show as a button (under 3:1) is nudged, keeping its hue, until it shows, and its text then
@@ -84,8 +82,10 @@ const fitSurveyButtonToSurface = (
   return {
     buttonBgColor: { light, dark: darkFitted },
     buttonTextColor: {
-      light: text ? ensureReadable(text, light) : readableOn(light),
-      dark: darkText ? ensureReadable(darkText, darkFitted) : readableOn(darkFitted),
+      // Without a kit text colour, whichever label reads best on the nudged fill: a mid-tone fill lifted
+      // to show on a dark Pop-up can't take white at AA.
+      light: text ? ensureReadable(text, light) : getReadableTextColor(light),
+      dark: darkText ? ensureReadable(darkText, darkFitted) : getReadableTextColor(darkFitted),
     },
   };
 };

@@ -2971,7 +2971,7 @@ checksums:
     workspace/creatives/popup/summary_shape: 6376058e74561bcfdccfd82ffd564c7f
     workspace/creatives/popup/survey_help: 96dfdb94f338e00e512b7ef9dc923b39
     workspace/creatives/popup/survey_label: b659d270a53dada994d926e0cc6e9a54
-    workspace/creatives/popup/survey_languages_note: 4d829886620d5e8fb18ac10558a9309c
+    workspace/creatives/popup/survey_languages_note: 61c8e871f6088ded73e50e561f8bc041
     workspace/creatives/popup/takedown_archive_button: d83126f8ed55300c4e92a97b34d08030
     workspace/creatives/popup/takedown_archive_intro: af6801a6e53a96b5acdbc54cf3971a7e
     workspace/creatives/popup/takedown_archive_title: 0accea76169c6ee5bb4b89eefbed0bab
@@ -3043,6 +3043,7 @@ checksums:
     workspace/creatives/survey_side/delete_blocked_description: cf529710a56fc75f8931a20e1a08dc29
     workspace/creatives/survey_side/delete_blocked_list_title: 6d28950ad49ac14a61bbff3cadd1275f
     workspace/creatives/survey_side/delete_blocked_title: 765eba5959981e6e80dc8d86a31031a0
+    workspace/creatives/survey_side/display_shown_by_popup: 2162cc16db154607a8d622c0a022c473
     workspace/creatives/survey_side/go_to_creatives: a8b298c98a11d9898b0d679061947529
     workspace/creatives/survey_side/keep_paused: 99fc2bf5d7398ad70095ff5d658b46a2
     workspace/creatives/survey_side/keep_paused_failed: 5350b88b04b1646106ac35861eac9b9b
@@ -3053,6 +3054,7 @@ checksums:
     workspace/creatives/survey_side/pause_intro: 68354da10e508b3565a55dc9ee2f0dd4
     workspace/creatives/survey_side/pause_title: 5884e521723d7b4131c8a7f356e636c6
     workspace/creatives/survey_side/pin_locked: ce3e15e1c1050e8ba2022e362b5a41bd
+    workspace/creatives/survey_side/placement_shown_by_popup: a0b9639eef0c530bf7b3bf41aa366f2f
     workspace/creatives/survey_side/recontact_creatives_and_actions: 95c78bc510c872aac32078ae37633344
     workspace/creatives/survey_side/recontact_creatives_only: a770860f85e1b5b2c92c3de1a1b90513
     workspace/creatives/survey_side/recontact_shown_by_popup: 40a31b04ed03561c8b4d4856e8b6dd17

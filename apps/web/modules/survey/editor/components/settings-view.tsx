@@ -170,7 +170,13 @@ export const SettingsView = ({
         />
       ) : null}
 
-      {isAppSurvey && <SurveyPlacementCard localSurvey={localSurvey} setLocalSurvey={setLocalSurvey} />}
+      {isAppSurvey && (
+        <SurveyPlacementCard
+          localSurvey={localSurvey}
+          setLocalSurvey={setLocalSurvey}
+          isShownByPopup={getPopupsShowingSurvey(linkedCreatives).length > 0}
+        />
+      )}
     </div>
   );
 };

@@ -17,7 +17,7 @@ import { useSettingsCardIssues, useSettingsCardOpen } from "@/modules/survey/edi
 import { getTriggerSummary } from "@/modules/survey/editor/lib/settings-cards";
 import { ActionClassInfo } from "@/modules/ui/components/action-class-info";
 import { AdvancedOptionToggle } from "@/modules/ui/components/advanced-option-toggle";
-import { Alert, AlertTitle } from "@/modules/ui/components/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/modules/ui/components/alert";
 import { Button } from "@/modules/ui/components/button";
 import { EditorPanel } from "@/modules/ui/components/editor-panel";
 import { Input } from "@/modules/ui/components/input";
@@ -320,6 +320,13 @@ export const WhenToSendCard = ({
               {t("workspace.surveys.edit.add_a_delay_or_auto_close_the_survey")}
             </p>
           </div>
+          {getPopupsShowingSurvey(openedByCreatives).length > 0 && (
+            <Alert variant="info" alertRole="status" className="mb-4">
+              <AlertDescription>
+                {t("workspace.creatives.survey_side.display_shown_by_popup")}
+              </AlertDescription>
+            </Alert>
+          )}
           <AdvancedOptionToggle
             htmlId="delay"
             isChecked={delay}

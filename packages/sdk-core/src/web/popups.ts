@@ -138,11 +138,27 @@ export const closePopup = (): void => {
 };
 
 /**
+ * The Pop-up's view in its survey's `language` (one of its codes, or `"default"`), so its own texts and
+ * the survey show in one; `null` when it holds no survey or lacks that language.
+ */
+const inSurveyLanguage = (view: TPopupView, language: string): TPopupView | null => {
+  const config = Config.getInstance().peek();
+  if (!view.survey || !config) return null;
+  const code =
+    language === "default"
+      ? findSurvey(view.survey.surveyId)?.languages.find((entry) => entry.default)?.language.code
+      : language;
+  const payload = getActiveState(config).data.popups?.find((popup) => popup.id === view.id);
+  if (!code || !payload || matchLanguage(payload.languageMatch, code) === null) return null;
+  return getPopupView(payload, { explicit: code, browser: [] });
+};
+
+/**
  * The delay ended and the held survey (if any) is here: shows the Pop-up, unless the slot is taken.
  * `onShown` is set for one a creative's press opened, which holds the slot already.
  */
 const showPopup = (
-  view: TPopupView,
+  ownView: TPopupView,
   survey: TTargetingSurvey | undefined,
   heldSurvey: TWorkspaceStateSurvey | null,
   onShown?: () => void
@@ -150,7 +166,7 @@ const showPopup = (
   const logger = Logger.getInstance();
   // Skipped, not queued: a survey or another Pop-up is open (or a survey waits out its own delay).
   if (!onShown && getIsSurveyRunning()) {
-    logger.debug(`Pop-up "${view.id}" skipped: the survey slot is taken.`);
+    logger.debug(`Pop-up "${ownView.id}" skipped: the survey slot is taken.`);
     return;
   }
   const config = Config.getInstance().get();
@@ -159,6 +175,8 @@ const showPopup = (
     setIsSurveyRunning(false);
     return;
   }
+  // With a survey inside, the survey's language decides (the editor hides the Pop-up's own setting).
+  const view = languageCode ? (inSurveyLanguage(ownView, languageCode) ?? ownView) : ownView;
 
   setIsSurveyRunning(true);
   const shown: TOpenPopup = {
@@ -351,15 +369,8 @@ export const handlePopupClosed = (id: string): void => {
  */
 export const handlePopupLanguage = (id: string, language: string): void => {
   const shown = open;
-  const config = Config.getInstance().peek();
-  if (shown?.view.id !== id || !shown.view.survey || !config) return;
-  const code =
-    language === "default"
-      ? findSurvey(shown.view.survey.surveyId)?.languages.find((entry) => entry.default)?.language.code
-      : language;
-  const payload = getActiveState(config).data.popups?.find((popup) => popup.id === id);
-  if (!code || !payload || matchLanguage(payload.languageMatch, code) === null) return;
-  const view = getPopupView(payload, { explicit: code, browser: [] });
+  if (shown?.view.id !== id) return;
+  const view = inSurveyLanguage(shown.view, language);
   if (!view || view.language === shown.view.language) return;
   shown.view = view;
   sendWebMessage({ type: "popup.update", view });
