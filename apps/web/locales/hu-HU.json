@@ -3556,6 +3556,7 @@
       "locked_rule_more_hidden_surveys": "{count, plural, one {+{count} kérdőív, amelyet Ön nem tekinthet meg} other {+{count} kérdőív, amelyet Ön nem tekinthet meg}}",
       "most_active_users_in_the_last_30_days": "Legaktívabb felhasználók az elmúlt 30 napban",
       "no_attributes_yet": "Még nincsenek attribútumok!",
+      "no_contacts_in_segment": "A kiválasztott szegmensben nem található kapcsolattartó.",
       "no_filters_yet": "Még nincsenek szűrők!",
       "no_segments_yet": "Jelenleg nincsenek mentett szegmensei.",
       "number": "szám",
@@ -3621,6 +3622,8 @@
       "segment_from_another_contact_directory": "Ez a felmérés egy másik kapcsolattartói címtár szegmensét célozza. Új célzás megadásáig senkit sem ér el.",
       "segment_id": "Szegmensazonosító",
       "segment_saved_successfully": "A szegmens sikeresen elmentve",
+      "segment_survey_filters_not_visible": "Ez a szegmens olyan kérdőívek alapján végez szűrést, amelyekhez Ön nem rendelkezik hozzáféréssel, ezért itt nem használhatja.",
+      "segment_survey_workspace_mismatch": "A kiválasztott szegmens másik munkaterülethez tartozik, mint ez a kérdőív.",
       "segment_updated_successfully": "A szegmens sikeresen frissítve",
       "segment_used_in_other_surveys_make_changes_here": "Ez a szegmens más kérdőívekben is használva van. <segmentsLink>Itt</segmentsLink> végezze el a változtatásokat.",
       "segments_help_you_target_users_with_same_characteristics_easily": "A szegmensek segítik a hasonló jellemzőkkel rendelkező felhasználók könnyű megcélzását",
@@ -4762,6 +4765,7 @@
           "change_access_title": "Módosítja a válaszadásra jogosultak körét?",
           "change_access_to_anyone": "E hivatkozás birtokában bárki válaszolhat majd, nem csupán a meghívóval rendelkező személyek.",
           "change_access_to_invite_only": "Azok, akik jelenleg ezen a hivatkozáson keresztül válaszolnak, nem tudják majd befejezni a kitöltést. A kérdőív kizárólag meghívóhivatkozással lesz megnyitható.",
+          "changed_since_opened": "Ez a kiküldés a megnyitása óta módosult. A legfrissebb változat megtekintéséhez kérjük, töltse be újra.",
           "discard_changes": "Módosítások elvetése",
           "email_verification": "E-mail-cím ellenőrzése",
           "embed_code_copied": "A beágyazási kód másolása megtörtént",
@@ -6503,13 +6507,6 @@
       "restore": "Helyreállítás",
       "restoring_survey": "Kérdőív helyreállítása…",
       "search_by_survey_name": "Keresés kérdőívnév alapján",
-      "share": {
-        "personal_links": {
-          "no_contacts_in_segment": "Nem találhatók partnerek a kiválasztott szegmenshez",
-          "segment_survey_filters_not_visible": "A kiválasztott szegmens olyan felmérések alapján szűr, amelyekhez Önnek nincs hozzáférése, ezért nem használható személyes hivatkozásokhoz.",
-          "segment_survey_workspace_mismatch": "A kiválasztott szegmens egy ettől a kérdőívtől eltérő munkaterülethez tartozik."
-        }
-      },
       "status_action_close": "Kérdőív lezárása",
       "status_action_pause": "Kérdőív szüneteltetése",
       "status_action_reopen": "Kérdőív újbóli megnyitása",

@@ -3556,6 +3556,7 @@
       "locked_rule_more_hidden_surveys": "{count, plural, one {+{count} inquérito que não podes ver} many {+{count} inquéritos que não podes ver} other {+{count} inquéritos que não podes ver}}",
       "most_active_users_in_the_last_30_days": "Utilizadores mais ativos nos últimos 30 dias",
       "no_attributes_yet": "Ainda não há atributos!",
+      "no_contacts_in_segment": "Não foram encontrados contactos para o segmento selecionado",
       "no_filters_yet": "Ainda não há filtros!",
       "no_segments_yet": "Atualmente, não tens segmentos guardados.",
       "number": "número",
@@ -3621,6 +3622,8 @@
       "segment_from_another_contact_directory": "Este inquérito tem como alvo um segmento de outro diretório de contactos. Não chegará a ninguém até escolheres um novo público-alvo.",
       "segment_id": "ID do Segmento",
       "segment_saved_successfully": "Segmento guardado com sucesso",
+      "segment_survey_filters_not_visible": "Este segmento usa filtros de inquéritos aos quais não tens acesso, por isso não o podes usar aqui.",
+      "segment_survey_workspace_mismatch": "O segmento selecionado pertence a um espaço de trabalho diferente do deste inquérito.",
       "segment_updated_successfully": "Segmento atualizado com sucesso!",
       "segment_used_in_other_surveys_make_changes_here": "Este segmento é utilizado noutros inquéritos. Faz alterações <segmentsLink>aqui</segmentsLink>.",
       "segments_help_you_target_users_with_same_characteristics_easily": "Os segmentos ajudam-no a direcionar utilizadores com as mesmas características facilmente",
@@ -4762,6 +4765,7 @@
           "change_access_title": "Alterar quem pode responder?",
           "change_access_to_anyone": "Qualquer pessoa com esta ligação poderá responder, não apenas as pessoas com convite.",
           "change_access_to_invite_only": "As pessoas que estão agora a responder através desta ligação não poderão terminar. Só será possível abrir o inquérito através de ligações de convite.",
+          "changed_since_opened": "Esta distribuição foi alterada desde que a abriste. Recarrega para veres a versão mais recente.",
           "discard_changes": "Descartar alterações",
           "email_verification": "Verificação de e-mail",
           "embed_code_copied": "Código de incorporação copiado",
@@ -6503,13 +6507,6 @@
       "restore": "Restaurar",
       "restoring_survey": "A restaurar inquérito...",
       "search_by_survey_name": "Pesquisar por nome do inquérito",
-      "share": {
-        "personal_links": {
-          "no_contacts_in_segment": "Nenhum contacto encontrado para o segmento selecionado",
-          "segment_survey_filters_not_visible": "O segmento selecionado filtra por inquéritos aos quais não tens acesso, por isso não pode ser utilizado para ligações pessoais.",
-          "segment_survey_workspace_mismatch": "O segmento selecionado pertence a um espaço de trabalho diferente do deste inquérito."
-        }
-      },
       "status_action_close": "Encerrar inquérito",
       "status_action_pause": "Pausar inquérito",
       "status_action_reopen": "Reabrir inquérito",

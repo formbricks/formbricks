@@ -3556,6 +3556,7 @@
       "locked_rule_more_hidden_surveys": "{count, plural, one {+{count} Umfrage, die du nicht sehen kannst} other {+{count} Umfragen, die du nicht sehen kannst}}",
       "most_active_users_in_the_last_30_days": "Aktivste Nutzer in den letzten 30 Tagen",
       "no_attributes_yet": "Noch keine Attribute!",
+      "no_contacts_in_segment": "Keine Kontakte für das ausgewählte Segment gefunden",
       "no_filters_yet": "Es gibt noch keine Filter!",
       "no_segments_yet": "Du hast derzeit keine gespeicherten Segmente.",
       "number": "Anzahl",
@@ -3621,6 +3622,8 @@
       "segment_from_another_contact_directory": "Diese Umfrage zielt auf ein Segment aus einem anderen Kontaktverzeichnis ab. Sie erreicht niemanden, bis Du ein neues Targeting auswählst.",
       "segment_id": "Segment-ID",
       "segment_saved_successfully": "Segment erfolgreich gespeichert",
+      "segment_survey_filters_not_visible": "Dieses Segment filtert nach Umfragen, auf die du keinen Zugriff hast. Deshalb kannst du es hier nicht verwenden.",
+      "segment_survey_workspace_mismatch": "Das ausgewählte Segment gehört zu einem anderen Arbeitsbereich als diese Umfrage.",
       "segment_updated_successfully": "Segment erfolgreich aktualisiert",
       "segment_used_in_other_surveys_make_changes_here": "Dieses Segment wird in anderen Umfragen verwendet. Nimm Änderungen <segmentsLink>hier</segmentsLink> vor.",
       "segments_help_you_target_users_with_same_characteristics_easily": "Segmente helfen dir, Nutzer mit gleichen Merkmalen einfach anzusprechen",
@@ -4762,6 +4765,7 @@
           "change_access_title": "Ändern, wer antworten darf?",
           "change_access_to_anyone": "Alle mit diesem Link können dann antworten, nicht nur Personen mit einer Einladung.",
           "change_access_to_invite_only": "Personen, die gerade über diesen Link antworten, können die Umfrage nicht abschließen. Die Umfrage lässt sich dann nur noch über Einladungslinks öffnen.",
+          "changed_since_opened": "Diese Verteilung wurde geändert, seit du sie geöffnet hast. Lade sie neu, um den aktuellen Stand zu sehen.",
           "discard_changes": "Änderungen verwerfen",
           "email_verification": "E-Mail-Verifizierung",
           "embed_code_copied": "Einbettungscode kopiert",
@@ -6503,13 +6507,6 @@
       "restore": "Wiederherstellen",
       "restoring_survey": "Umfrage wird wiederhergestellt...",
       "search_by_survey_name": "Nach Umfragename suchen",
-      "share": {
-        "personal_links": {
-          "no_contacts_in_segment": "Keine Kontakte für das ausgewählte Segment gefunden",
-          "segment_survey_filters_not_visible": "Der ausgewählte Segment-Filter bezieht sich auf Umfragen, auf die Du keinen Zugriff hast, und kann deshalb nicht für persönliche Links verwendet werden.",
-          "segment_survey_workspace_mismatch": "Das ausgewählte Segment gehört zu einem anderen Workspace als diese Umfrage."
-        }
-      },
       "status_action_close": "Umfrage schließen",
       "status_action_pause": "Umfrage pausieren",
       "status_action_reopen": "Umfrage wieder öffnen",

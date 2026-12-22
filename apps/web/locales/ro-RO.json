@@ -3556,6 +3556,7 @@
       "locked_rule_more_hidden_surveys": "{count, plural, one {+{count} sondaj pe care nu îl poți vedea} few {+{count} sondaje pe care nu le poți vedea} other {+{count} de sondaje pe care nu le poți vedea}}",
       "most_active_users_in_the_last_30_days": "Cei mai activi utilizatori din ultimele 30 de zile",
       "no_attributes_yet": "Niciun atribut încă!",
+      "no_contacts_in_segment": "Nu s-au găsit contacte pentru segmentul selectat",
       "no_filters_yet": "Nu există filtre încă!",
       "no_segments_yet": "În prezent nu aveți segmente salvate.",
       "number": "număr",
@@ -3621,6 +3622,8 @@
       "segment_from_another_contact_directory": "Acest sondaj vizează un segment dintr-un alt director de contacte. Nu ajunge la nimeni până când alegi o nouă țintire.",
       "segment_id": "ID segment",
       "segment_saved_successfully": "Segment salvat cu succes",
+      "segment_survey_filters_not_visible": "Acest segment folosește filtre bazate pe sondaje la care nu ai acces, așa că nu îl poți folosi aici.",
+      "segment_survey_workspace_mismatch": "Segmentul selectat aparține unui alt spațiu de lucru decât cel al acestui sondaj.",
       "segment_updated_successfully": "Segment actualizat cu succes!",
       "segment_used_in_other_surveys_make_changes_here": "Acest segment este utilizat în alte sondaje. Fă modificările <segmentsLink>aici</segmentsLink>.",
       "segments_help_you_target_users_with_same_characteristics_easily": "Segmentele vă ajută să vizați utilizatorii cu aceleași caracteristici ușor",
@@ -4762,6 +4765,7 @@
           "change_access_title": "Schimbi cine poate răspunde?",
           "change_access_to_anyone": "Oricine are acest link va putea răspunde, nu doar persoanele cu invitație.",
           "change_access_to_invite_only": "Persoanele care răspund acum prin acest link nu vor putea finaliza chestionarul. Chestionarul va putea fi deschis doar prin linkurile de invitație.",
+          "changed_since_opened": "Această distribuire a fost modificată de când ai deschis-o. Reîncarcă pentru a vedea cea mai recentă versiune.",
           "discard_changes": "Renunță la modificări",
           "email_verification": "Verificarea adresei de e-mail",
           "embed_code_copied": "Codul de încorporare a fost copiat",
@@ -6503,13 +6507,6 @@
       "restore": "Restaurează",
       "restoring_survey": "Se restaurează sondajul...",
       "search_by_survey_name": "Căutare după nume chestionar",
-      "share": {
-        "personal_links": {
-          "no_contacts_in_segment": "Nu s-au găsit contacte pentru segmentul selectat",
-          "segment_survey_filters_not_visible": "Segmentul selectat filtrează după sondaje la care nu ai acces, așa că nu poate fi folosit pentru linkuri personale.",
-          "segment_survey_workspace_mismatch": "Segmentul selectat aparține unui workspace diferit față de acest chestionar."
-        }
-      },
       "status_action_close": "Închide sondajul",
       "status_action_pause": "Întrerupe sondajul",
       "status_action_reopen": "Redeschide sondajul",

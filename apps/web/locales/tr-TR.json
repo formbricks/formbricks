@@ -3556,6 +3556,7 @@
       "locked_rule_more_hidden_surveys": "{count, plural, one {Göremediğin +{count} anket} other {Göremediğin +{count} anket}}",
       "most_active_users_in_the_last_30_days": "Son 30 gündeki en aktif kullanıcılar",
       "no_attributes_yet": "Henüz özellik yok!",
+      "no_contacts_in_segment": "Seçilen segmentte kişi bulunamadı",
       "no_filters_yet": "Henüz filtre yok!",
       "no_segments_yet": "Şu anda kaydedilmiş segmentiniz bulunmuyor.",
       "number": "sayı",
@@ -3621,6 +3622,8 @@
       "segment_from_another_contact_directory": "Bu anket, başka bir kişi dizinindeki bir segmenti hedefliyor. Yeni bir hedefleme seçene kadar kimseye ulaşmaz.",
       "segment_id": "Segment ID",
       "segment_saved_successfully": "Segment başarıyla kaydedildi",
+      "segment_survey_filters_not_visible": "Bu segment, erişimin olmayan anketlere göre filtreleme yaptığı için burada kullanamazsın.",
+      "segment_survey_workspace_mismatch": "Seçilen segment, bu anketten farklı bir çalışma alanına ait.",
       "segment_updated_successfully": "Segment başarıyla güncellendi",
       "segment_used_in_other_surveys_make_changes_here": "Bu segment diğer anketlerde kullanılıyor. Değişiklikleri <segmentsLink>buradan</segmentsLink> yapın.",
       "segments_help_you_target_users_with_same_characteristics_easily": "Segmentler, aynı özelliklere sahip kullanıcıları kolayca hedeflemenize yardımcı olur",
@@ -4762,6 +4765,7 @@
           "change_access_title": "Kimlerin yanıt verebileceği değiştirilsin mi?",
           "change_access_to_anyone": "Yalnızca davet edilenler değil, bu bağlantıya sahip herkes yanıt verebilecek.",
           "change_access_to_invite_only": "Şu anda bu bağlantı üzerinden yanıt verenler anketi tamamlayamayacak. Anket yalnızca davet bağlantılarıyla açılabilecek.",
+          "changed_since_opened": "Bu dağıtım, sen açtıktan sonra değiştirildi. Son halini görmek için yeniden yükle.",
           "discard_changes": "Değişiklikleri iptal et",
           "email_verification": "E-posta doğrulaması",
           "embed_code_copied": "Yerleştirme kodu kopyalandı",
@@ -6503,13 +6507,6 @@
       "restore": "Geri yükle",
       "restoring_survey": "Anket geri yükleniyor...",
       "search_by_survey_name": "Anket adına göre ara",
-      "share": {
-        "personal_links": {
-          "no_contacts_in_segment": "Seçilen segment için kişi bulunamadı",
-          "segment_survey_filters_not_visible": "Seçtiğin segment, erişimin olmayan anketlerdeki filtreleri içeriyor. Bu yüzden kişisel bağlantılar için kullanılamaz.",
-          "segment_survey_workspace_mismatch": "Seçilen segment bu anketten farklı bir çalışma alanına ait."
-        }
-      },
       "status_action_close": "Anketi kapat",
       "status_action_pause": "Anketi duraklat",
       "status_action_reopen": "Anketi yeniden aç",

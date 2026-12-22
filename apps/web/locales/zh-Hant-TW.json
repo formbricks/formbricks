@@ -3556,6 +3556,7 @@
       "locked_rule_more_hidden_surveys": "{count, plural, other {+{count} 份你無法查看的問卷}}",
       "most_active_users_in_the_last_30_days": "最近 30 天內最活躍的使用者",
       "no_attributes_yet": "尚無屬性！",
+      "no_contacts_in_segment": "找不到所選分眾的聯絡人",
       "no_filters_yet": "尚無篩選器！",
       "no_segments_yet": "您目前沒有已儲存的區隔。",
       "number": "數量",
@@ -3621,6 +3622,8 @@
       "segment_from_another_contact_directory": "此問卷鎖定的是另一個聯絡人目錄中的區隔。在您選擇新的目標對象之前,不會觸及任何人。",
       "segment_id": "區隔 ID",
       "segment_saved_successfully": "區隔已成功儲存",
+      "segment_survey_filters_not_visible": "這個分眾的篩選條件包含你無權存取的問卷，因此無法在這裡使用。",
+      "segment_survey_workspace_mismatch": "所選分眾與這份問卷屬於不同的工作區。",
       "segment_updated_successfully": "區隔已成功更新！",
       "segment_used_in_other_surveys_make_changes_here": "此區隔已用於其他問卷。請<segmentsLink>在此</segmentsLink>進行變更。",
       "segments_help_you_target_users_with_same_characteristics_easily": "區隔可協助您輕鬆針對具有相同特徵的使用者",
@@ -4762,6 +4765,7 @@
           "change_access_title": "要變更可填答的對象嗎？",
           "change_access_to_anyone": "任何擁有此連結的人都能填答，不再僅限受邀者。",
           "change_access_to_invite_only": "目前透過此連結填答的人將無法完成填答。之後只能透過邀請連結開啟問卷。",
+          "changed_since_opened": "這項發送設定在你開啟後已被修改。請重新載入以查看最新內容。",
           "discard_changes": "捨棄變更",
           "email_verification": "電子郵件驗證",
           "embed_code_copied": "已複製嵌入程式碼",
@@ -6503,13 +6507,6 @@
       "restore": "還原",
       "restoring_survey": "正在還原問卷...",
       "search_by_survey_name": "依問卷名稱搜尋",
-      "share": {
-        "personal_links": {
-          "no_contacts_in_segment": "所選區段中找不到聯絡人",
-          "segment_survey_filters_not_visible": "所選的區隔篩選條件包含你無權存取的問卷，因此無法用於個人連結。",
-          "segment_survey_workspace_mismatch": "所選的區段屬於不同的工作區,與此問卷不同。"
-        }
-      },
       "status_action_close": "關閉問卷",
       "status_action_pause": "暫停問卷",
       "status_action_reopen": "重新開放問卷",

@@ -3556,6 +3556,7 @@
       "locked_rule_more_hidden_surveys": "{count, plural, one {+{count} enkät som du inte kan se} other {+{count} enkäter som du inte kan se}}",
       "most_active_users_in_the_last_30_days": "Mest aktiva användare de senaste 30 dagarna",
       "no_attributes_yet": "Inga attribut ännu!",
+      "no_contacts_in_segment": "Inga kontakter hittades för det valda segmentet",
       "no_filters_yet": "Det finns inga filter ännu!",
       "no_segments_yet": "Du har för närvarande inga sparade segment.",
       "number": "antal",
@@ -3621,6 +3622,8 @@
       "segment_from_another_contact_directory": "Den här enkäten riktar sig till ett segment från en annan kontaktkatalog. Den når ingen förrän du väljer en ny målgrupp.",
       "segment_id": "Segment-ID",
       "segment_saved_successfully": "Segment sparat",
+      "segment_survey_filters_not_visible": "Det här segmentet filtrerar på enkäter som du inte har åtkomst till, så du kan inte använda det här.",
+      "segment_survey_workspace_mismatch": "Det valda segmentet tillhör en annan arbetsyta än den här enkäten.",
       "segment_updated_successfully": "Segment uppdaterat!",
       "segment_used_in_other_surveys_make_changes_here": "Detta segment används i andra undersökningar. Gör ändringar <segmentsLink>här</segmentsLink>.",
       "segments_help_you_target_users_with_same_characteristics_easily": "Segment hjälper dig att enkelt rikta in dig på användare med samma egenskaper",
@@ -4762,6 +4765,7 @@
           "change_access_title": "Ändra vilka som får svara?",
           "change_access_to_anyone": "Alla med den här länken kommer att kunna svara, inte bara personer med en inbjudan.",
           "change_access_to_invite_only": "De som svarar via den här länken just nu kommer inte att kunna slutföra enkäten. Enkäten kommer bara att kunna öppnas via inbjudningslänkar.",
+          "changed_since_opened": "Det här utskicket har ändrats sedan du öppnade det. Ladda om för att se den senaste versionen.",
           "discard_changes": "Förkasta ändringar",
           "email_verification": "E-postverifiering",
           "embed_code_copied": "Inbäddningskoden har kopierats",
@@ -6503,13 +6507,6 @@
       "restore": "Återställ",
       "restoring_survey": "Återställer undersökning...",
       "search_by_survey_name": "Sök efter enkätnamn",
-      "share": {
-        "personal_links": {
-          "no_contacts_in_segment": "Inga kontakter hittades för det valda segmentet",
-          "segment_survey_filters_not_visible": "Det valda segmentet filtrerar på enkäter som du inte har åtkomst till, så det kan inte användas för personliga länkar.",
-          "segment_survey_workspace_mismatch": "Det valda segmentet tillhör en annan arbetsyta än den här undersökningen."
-        }
-      },
       "status_action_close": "Stäng enkäten",
       "status_action_pause": "Pausa enkäten",
       "status_action_reopen": "Öppna enkäten igen",

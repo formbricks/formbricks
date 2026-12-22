@@ -3424,6 +3424,7 @@ checksums:
     workspace/segments/locked_rule_more_hidden_surveys: 1ae26a3d7efd568226c484582865eaf0
     workspace/segments/most_active_users_in_the_last_30_days: 5f48c1a0ed06cf5e5b765db61ea706f9
     workspace/segments/no_attributes_yet: 57beecc917dcd598ccdd0ccfb364a960
+    workspace/segments/no_contacts_in_segment: 0b066fca66bfd40b72df6d4aabe16397
     workspace/segments/no_filters_yet: d885a68516840e15dd27f1c17d9a8975
     workspace/segments/no_segments_yet: 6307a4163a5bd553bb2aba074d24be9c
     workspace/segments/number: bce5f14f4f0f190d9e23897b28b1a2e8
@@ -3489,6 +3490,8 @@ checksums:
     workspace/segments/segment_from_another_contact_directory: 9729b962415f55daaa43d4c0a0d04b46
     workspace/segments/segment_id: 875b44f7289197810baf2e1c03de5c77
     workspace/segments/segment_saved_successfully: ce116c8dc576cac49753082eb2ecb413
+    workspace/segments/segment_survey_filters_not_visible: 50f0aa0a681b3f0927468ee6948d3f1a
+    workspace/segments/segment_survey_workspace_mismatch: 3556d5b65160d6380d9a4bd849e9fd1f
     workspace/segments/segment_updated_successfully: 2eca3ff5c645bdccd16c306d663114a1
     workspace/segments/segment_used_in_other_surveys_make_changes_here: 64a5cb0e02c4868af68db022717a4f95
     workspace/segments/segments_help_you_target_users_with_same_characteristics_easily: b18b75bda13fe408a467dd625611ea06
@@ -4582,6 +4585,7 @@ checksums:
     workspace/surveys/distributions/editor/change_access_title: 7005966e77ecf59939d46917f5605abf
     workspace/surveys/distributions/editor/change_access_to_anyone: a94d06839285513d74c76272dca56f91
     workspace/surveys/distributions/editor/change_access_to_invite_only: 40c83ab5007b6b942a86186ec24d2ae3
+    workspace/surveys/distributions/editor/changed_since_opened: ce45a425d9ce9a292a04e962c41e012e
     workspace/surveys/distributions/editor/discard_changes: 389863172fe772f45b47fc8ca7b09f17
     workspace/surveys/distributions/editor/email_verification: c2d9742b2dc35460ab0b077802a4f932
     workspace/surveys/distributions/editor/embed_code_copied: 9299afe6ffaa41900e4d3a2612160e5a
@@ -6257,9 +6261,6 @@ checksums:
     workspace/surveys/restore: 91b4fad20d5f2d8e17cb62999942d2b7
     workspace/surveys/restoring_survey: 3dba74f5d2580e3b292c41a3e505caf7
     workspace/surveys/search_by_survey_name: 44cf2e6f8ba43d233fb33939431eba99
-    workspace/surveys/share/personal_links/no_contacts_in_segment: 0b066fca66bfd40b72df6d4aabe16397
-    workspace/surveys/share/personal_links/segment_survey_filters_not_visible: 7cd1e005e93fd67e4e3daf8486d66101
-    workspace/surveys/share/personal_links/segment_survey_workspace_mismatch: 3556d5b65160d6380d9a4bd849e9fd1f
     workspace/surveys/status_action_close: 36e6aaa19051cb253aa155ad69a9edbc
     workspace/surveys/status_action_pause: ae8598f0e6ab87e6c2a467ee949ba5a3
     workspace/surveys/status_action_reopen: 62ed96cf7d1564f2edfa6f5c293ca5dd

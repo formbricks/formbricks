@@ -3556,6 +3556,7 @@
       "locked_rule_more_hidden_surveys": "{count, plural, one {+{count} questionnaire auquel tu n'as pas accès} many {+{count} questionnaires auxquels tu n'as pas accès} other {+{count} questionnaires auxquels tu n'as pas accès}}",
       "most_active_users_in_the_last_30_days": "Utilisateurs les plus actifs au cours des 30 derniers jours",
       "no_attributes_yet": "Aucun attribut pour le moment !",
+      "no_contacts_in_segment": "Aucun contact trouvé pour le segment sélectionné",
       "no_filters_yet": "Il n'y a pas encore de filtres !",
       "no_segments_yet": "Aucun segment n'est actuellement enregistré.",
       "number": "nombre",
@@ -3621,6 +3622,8 @@
       "segment_from_another_contact_directory": "Cette enquête cible un segment d'un autre répertoire de contacts. Elle n'atteint personne tant que tu n'as pas choisi un nouveau ciblage.",
       "segment_id": "ID de segment",
       "segment_saved_successfully": "Segment enregistré avec succès",
+      "segment_survey_filters_not_visible": "Ce segment utilise des filtres basés sur des questionnaires auxquels tu n’as pas accès. Tu ne peux donc pas l’utiliser ici.",
+      "segment_survey_workspace_mismatch": "Le segment sélectionné appartient à un autre espace de travail que ce questionnaire.",
       "segment_updated_successfully": "Segment mis à jour avec succès !",
       "segment_used_in_other_surveys_make_changes_here": "Ce segment est utilisé dans d'autres sondages. Fais les modifications <segmentsLink>ici</segmentsLink>.",
       "segments_help_you_target_users_with_same_characteristics_easily": "Les segments permettent de cibler facilement les utilisateurs ayant les mêmes caractéristiques.",
@@ -4762,6 +4765,7 @@
           "change_access_title": "Modifier qui peut répondre ?",
           "change_access_to_anyone": "Toute personne disposant de ce lien pourra répondre, et pas seulement les personnes invitées.",
           "change_access_to_invite_only": "Les personnes qui répondent actuellement via ce lien ne pourront pas terminer. Seuls les liens d’invitation permettront d’ouvrir le questionnaire.",
+          "changed_since_opened": "Cette diffusion a été modifiée depuis que tu l’as ouverte. Recharge la page pour voir la dernière version.",
           "discard_changes": "Abandonner les modifications",
           "email_verification": "Vérification de l’adresse e-mail",
           "embed_code_copied": "Code d’intégration copié",
@@ -6503,13 +6507,6 @@
       "restore": "Restaurer",
       "restoring_survey": "Restauration du sondage...",
       "search_by_survey_name": "Recherche par nom d'enquête",
-      "share": {
-        "personal_links": {
-          "no_contacts_in_segment": "Aucun contact trouvé pour le segment sélectionné",
-          "segment_survey_filters_not_visible": "Le segment sélectionné applique des filtres sur des enquêtes auxquelles tu n'as pas accès, il ne peut donc pas être utilisé pour les liens personnels.",
-          "segment_survey_workspace_mismatch": "Le segment sélectionné appartient à un espace de travail différent de celui de cette enquête."
-        }
-      },
       "status_action_close": "Clôturer l’enquête",
       "status_action_pause": "Mettre l’enquête en pause",
       "status_action_reopen": "Rouvrir l’enquête",

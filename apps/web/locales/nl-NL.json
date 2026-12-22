@@ -3556,6 +3556,7 @@
       "locked_rule_more_hidden_surveys": "{count, plural, one {+{count} enquête die je niet kunt bekijken} other {+{count} enquêtes die je niet kunt bekijken}}",
       "most_active_users_in_the_last_30_days": "Meest actieve gebruikers in de afgelopen 30 dagen",
       "no_attributes_yet": "Nog geen attributen!",
+      "no_contacts_in_segment": "Geen contacten gevonden voor het geselecteerde segment",
       "no_filters_yet": "Er zijn nog geen filters!",
       "no_segments_yet": "Je hebt momenteel geen opgeslagen segmenten.",
       "number": "aantal",
@@ -3621,6 +3622,8 @@
       "segment_from_another_contact_directory": "Deze enquête richt zich op een segment uit een andere contactmap. Zolang je geen nieuwe targeting kiest, bereikt de enquête niemand.",
       "segment_id": "Segment-ID",
       "segment_saved_successfully": "Segment succesvol opgeslagen",
+      "segment_survey_filters_not_visible": "Dit segment filtert op enquêtes waartoe je geen toegang hebt. Je kunt het daarom hier niet gebruiken.",
+      "segment_survey_workspace_mismatch": "Het geselecteerde segment hoort bij een andere werkruimte dan deze enquête.",
       "segment_updated_successfully": "Segment succesvol bijgewerkt!",
       "segment_used_in_other_surveys_make_changes_here": "Dit segment wordt gebruikt in andere enquêtes. Breng wijzigingen aan <segmentsLink>hier</segmentsLink>.",
       "segments_help_you_target_users_with_same_characteristics_easily": "Met segmenten kunt u eenvoudig gebruikers met dezelfde kenmerken targeten",
@@ -4762,6 +4765,7 @@
           "change_access_title": "Wijzigen wie mag antwoorden?",
           "change_access_to_anyone": "Iedereen met deze link kan antwoorden, niet alleen mensen met een uitnodiging.",
           "change_access_to_invite_only": "Mensen die nu via deze link antwoorden, kunnen de enquête niet afmaken. De enquête is dan alleen via uitnodigingslinks te openen.",
+          "changed_since_opened": "Deze distributie is gewijzigd sinds je die hebt geopend. Laad opnieuw om de nieuwste versie te zien.",
           "discard_changes": "Wijzigingen verwerpen",
           "email_verification": "E-mailverificatie",
           "embed_code_copied": "Insluitcode gekopieerd",
@@ -6503,13 +6507,6 @@
       "restore": "Herstellen",
       "restoring_survey": "Enquête wordt hersteld...",
       "search_by_survey_name": "Zoek op enquêtenaam",
-      "share": {
-        "personal_links": {
-          "no_contacts_in_segment": "Geen contacten gevonden voor het geselecteerde segment",
-          "segment_survey_filters_not_visible": "Het geselecteerde segment filtert op enquêtes waar je geen toegang toe hebt, dus het kan niet worden gebruikt voor persoonlijke links.",
-          "segment_survey_workspace_mismatch": "Het geselecteerde segment hoort bij een andere werkruimte dan deze enquête."
-        }
-      },
       "status_action_close": "Enquête sluiten",
       "status_action_pause": "Enquête pauzeren",
       "status_action_reopen": "Enquête heropenen",

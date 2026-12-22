@@ -3556,6 +3556,7 @@
       "locked_rule_more_hidden_surveys": "{count, plural, other {+閲覧できないアンケート{count}件}}",
       "most_active_users_in_the_last_30_days": "過去30日間で最もアクティブなユーザー",
       "no_attributes_yet": "属性がまだありません！",
+      "no_contacts_in_segment": "選択したセグメントに該当する連絡先が見つかりません",
       "no_filters_yet": "フィルターはまだありません！",
       "no_segments_yet": "保存されたセグメントはまだありません。",
       "number": "数値",
@@ -3621,6 +3622,8 @@
       "segment_from_another_contact_directory": "このアンケートは、別のコンタクトディレクトリのセグメントをターゲットにしています。新しいターゲティングを選択するまで、誰にも配信されません。",
       "segment_id": "セグメントID",
       "segment_saved_successfully": "セグメントを保存しました",
+      "segment_survey_filters_not_visible": "このセグメントは、アクセス権のないアンケートを条件に絞り込んでいるため、ここでは使えません。",
+      "segment_survey_workspace_mismatch": "選択したセグメントは、このアンケートとは別のワークスペースに属しています。",
       "segment_updated_successfully": "セグメントを更新しました！",
       "segment_used_in_other_surveys_make_changes_here": "このセグメントは他のアンケートで使用されています。変更は<segmentsLink>こちら</segmentsLink>から行ってください。",
       "segments_help_you_target_users_with_same_characteristics_easily": "セグメントを使うと、同じ特性を持つユーザーを簡単にターゲティングできます",
@@ -4762,6 +4765,7 @@
           "change_access_title": "回答できる人を変更しますか？",
           "change_access_to_anyone": "招待された人だけでなく、このリンクを知っている人なら誰でも回答できるようになります。",
           "change_access_to_invite_only": "現在このリンクから回答中の人は、回答を完了できなくなります。アンケートを開けるのは招待リンクからのみになります。",
+          "changed_since_opened": "この配信は、開いた後に変更されています。再読み込みして最新の内容を確認してください。",
           "discard_changes": "変更を破棄",
           "email_verification": "メール認証",
           "embed_code_copied": "埋め込みコードをコピーしました",
@@ -6503,13 +6507,6 @@
       "restore": "復元",
       "restoring_survey": "アンケートを復元中...",
       "search_by_survey_name": "アンケート名で検索",
-      "share": {
-        "personal_links": {
-          "no_contacts_in_segment": "選択されたセグメントに連絡先が見つかりませんでした",
-          "segment_survey_filters_not_visible": "選択したセグメントは、アクセス権のないアンケートでフィルタリングしているため、個人用リンクには使用できません。",
-          "segment_survey_workspace_mismatch": "選択されたセグメントは、このアンケートとは異なるワークスペースに属しています。"
-        }
-      },
       "status_action_close": "アンケートを終了",
       "status_action_pause": "アンケートを一時停止",
       "status_action_reopen": "アンケートの受付を再開",

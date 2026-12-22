@@ -3556,6 +3556,7 @@
       "locked_rule_more_hidden_surveys": "{count, plural, one {+{count} encuesta que no puedes ver} many {+{count} encuestas que no puedes ver} other {+{count} encuestas que no puedes ver}}",
       "most_active_users_in_the_last_30_days": "Usuarios más activos en los últimos 30 días",
       "no_attributes_yet": "¡Aún no hay atributos!",
+      "no_contacts_in_segment": "No se han encontrado contactos para el segmento seleccionado",
       "no_filters_yet": "¡Aún no hay filtros!",
       "no_segments_yet": "Actualmente no tienes segmentos guardados.",
       "number": "número",
@@ -3621,6 +3622,8 @@
       "segment_from_another_contact_directory": "Esta encuesta se dirige a un segmento de otro directorio de contactos. No llegará a nadie hasta que elijas una nueva segmentación.",
       "segment_id": "ID del segmento",
       "segment_saved_successfully": "Segmento guardado con éxito",
+      "segment_survey_filters_not_visible": "Este segmento aplica filtros basados en encuestas a las que no tienes acceso, por lo que no puedes usarlo aquí.",
+      "segment_survey_workspace_mismatch": "El segmento seleccionado pertenece a un espacio de trabajo distinto al de esta encuesta.",
       "segment_updated_successfully": "¡Segmento actualizado con éxito!",
       "segment_used_in_other_surveys_make_changes_here": "Este segmento se usa en otras encuestas. Realiza cambios <segmentsLink>aquí</segmentsLink>.",
       "segments_help_you_target_users_with_same_characteristics_easily": "Los segmentos te ayudan a dirigirte fácilmente a usuarios con las mismas características",
@@ -4762,6 +4765,7 @@
           "change_access_title": "¿Cambiar quién puede responder?",
           "change_access_to_anyone": "Cualquier persona con este enlace podrá responder, no solo quienes tengan una invitación.",
           "change_access_to_invite_only": "Las personas que estén respondiendo a través de este enlace no podrán terminar. Solo se podrá abrir la encuesta con un enlace de invitación.",
+          "changed_since_opened": "Esta distribución ha cambiado desde que la abriste. Vuelve a cargarla para ver la versión más reciente.",
           "discard_changes": "Descartar cambios",
           "email_verification": "Verificación del correo electrónico",
           "embed_code_copied": "Código de inserción copiado",
@@ -6503,13 +6507,6 @@
       "restore": "Restaurar",
       "restoring_survey": "Restaurando encuesta...",
       "search_by_survey_name": "Buscar por nombre de encuesta",
-      "share": {
-        "personal_links": {
-          "no_contacts_in_segment": "No se han encontrado contactos para el segmento seleccionado",
-          "segment_survey_filters_not_visible": "El segmento seleccionado filtra por encuestas a las que no tienes acceso, por lo que no se puede usar para enlaces personales.",
-          "segment_survey_workspace_mismatch": "El segmento seleccionado pertenece a un espacio de trabajo diferente al de esta encuesta."
-        }
-      },
       "status_action_close": "Cerrar encuesta",
       "status_action_pause": "Pausar encuesta",
       "status_action_reopen": "Reabrir encuesta",

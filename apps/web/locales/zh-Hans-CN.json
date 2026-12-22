@@ -3556,6 +3556,7 @@
       "locked_rule_more_hidden_surveys": "{count, plural, other {+{count} 份你无权查看的问卷}}",
       "most_active_users_in_the_last_30_days": "过去 30 天最活跃用户",
       "no_attributes_yet": "暂无属性！",
+      "no_contacts_in_segment": "未找到符合所选分群条件的联系人",
       "no_filters_yet": "还 没有 筛选器！",
       "no_segments_yet": "您 目前 尚无 保存 的 段。",
       "number": "数量",
@@ -3621,6 +3622,8 @@
       "segment_from_another_contact_directory": "此调查的目标是另一个联系人目录中的细分。在你选择新的目标设置之前，它不会触达任何人。",
       "segment_id": "细分 ID",
       "segment_saved_successfully": "片段 保存 成功",
+      "segment_survey_filters_not_visible": "此分群的筛选条件涉及你无权访问的问卷，因此无法在此使用。",
+      "segment_survey_workspace_mismatch": "所选分群与此问卷不属于同一个工作区。",
       "segment_updated_successfully": "片段 更新 成功",
       "segment_used_in_other_surveys_make_changes_here": "此细分在其他调查中使用。请在<segmentsLink>这里</segmentsLink>进行修改。",
       "segments_help_you_target_users_with_same_characteristics_easily": "细分 帮助 您 轻松 定位 具有 相同 特征 的 用户",
@@ -4762,6 +4765,7 @@
           "change_access_title": "更改可作答的人员范围？",
           "change_access_to_anyone": "任何持有此链接的人都将可以作答，不再仅限受邀者。",
           "change_access_to_invite_only": "目前正在通过此链接作答的人将无法完成问卷。更改后，只有邀请链接才能打开问卷。",
+          "changed_since_opened": "此分发自你打开后已发生更改。请重新加载以查看最新内容。",
           "discard_changes": "放弃更改",
           "email_verification": "电子邮箱验证",
           "embed_code_copied": "嵌入代码已复制",
@@ -6503,13 +6507,6 @@
       "restore": "恢复",
       "restoring_survey": "正在恢复问卷...",
       "search_by_survey_name": "按 调查 名称 搜索",
-      "share": {
-        "personal_links": {
-          "no_contacts_in_segment": "所选细分中未找到联系人",
-          "segment_survey_filters_not_visible": "所选细分筛选了你无权访问的调查问卷，因此无法用于个人链接。",
-          "segment_survey_workspace_mismatch": "所选细分属于与此调查不同的工作区。"
-        }
-      },
       "status_action_close": "关闭问卷",
       "status_action_pause": "暂停问卷",
       "status_action_reopen": "重新开放问卷",
