@@ -6,7 +6,7 @@ import {
 } from "./sso-sign-in-required";
 
 describe("getSsoSignInRequiredProviderNames", () => {
-  test("reads the provider names off an SSO-required refusal, as the client receives it", async () => {
+  test("reads the provider names off an SSO-required refusal, as the client receives it", () => {
     // The auth client spreads the response body into its error and adds the status.
     const error = {
       code: SSO_SIGN_IN_REQUIRED_CODE,

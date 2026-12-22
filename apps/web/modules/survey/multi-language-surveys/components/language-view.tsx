@@ -29,6 +29,7 @@ import {
   SelectValue,
 } from "@/modules/ui/components/select";
 import { Switch } from "@/modules/ui/components/switch";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { useSurveyLanguages } from "../hooks/use-survey-languages";
 import { computeTranslationProgress, getProgressColor, getProgressTextColor } from "../lib/utils";
 import { ManageTranslationsModal } from "./manage-translations-modal";
@@ -50,6 +51,21 @@ interface LanguageViewProps {
   readonly locale: TUserLocale;
   readonly setHasIncompleteTranslations: (has: boolean) => void;
 }
+
+const LanguageOptionsTrigger = ({ language }: { readonly language: string }) => {
+  const { t } = useTranslation();
+  const label = t("workspace.surveys.edit.language_options", { language });
+
+  return (
+    <TooltipRenderer tooltipContent={label}>
+      <DropdownMenuTrigger asChild>
+        <Button type="button" variant="ghost" size="icon-sm" aria-label={label} className="size-6 rounded-sm">
+          <EllipsisVerticalIcon className="size-4 text-slate-500" />
+        </Button>
+      </DropdownMenuTrigger>
+    </TooltipRenderer>
+  );
+};
 
 export const LanguageView = ({
   localSurvey,
@@ -95,6 +111,8 @@ export const LanguageView = ({
   const [translationModalOpen, setTranslationModalOpen] = useState(false);
   const [activeLanguageCode, setActiveLanguageCode] = useState<string>("");
 
+  const languageName = (code: string) => getLanguageLabel(code, locale) ?? code;
+
   const handleLanguageSwitchToggle = () => {
     setLocalSurvey({ ...localSurvey, showLanguageSwitch: !localSurvey.showLanguageSwitch });
   };
@@ -136,14 +154,14 @@ export const LanguageView = ({
           {/* Default language select — only show when no default is set yet */}
           {workspaceLanguages.length > 0 && !defaultLanguage && (
             <div className="space-y-2">
-              <Label>{t("workspace.surveys.edit.default_language")}</Label>
+              <Label htmlFor="survey-default-language">{t("workspace.surveys.edit.default_language")}</Label>
               <div className="w-56">
                 <Select
                   onValueChange={(code) => {
                     setConfirmationModalInfo({
                       open: true,
                       title: t("workspace.surveys.edit.set_default_language_question", {
-                        language: getLanguageLabel(code, locale),
+                        language: languageName(code),
                       }),
                       body: t(
                         "workspace.surveys.edit.once_set_the_default_language_for_this_survey_can_only_be_changed_by_disabling_the_multi_language_option_and_deleting_all_translations"
@@ -153,13 +171,13 @@ export const LanguageView = ({
                       onConfirm: () => handleDefaultLanguageChange(code),
                     });
                   }}>
-                  <SelectTrigger className="w-full text-sm">
+                  <SelectTrigger id="survey-default-language" className="w-full text-sm">
                     <SelectValue placeholder={t("common.select_language")} />
                   </SelectTrigger>
                   <SelectContent>
                     {workspaceLanguages.map((lang) => (
                       <SelectItem key={lang.id} value={lang.code}>
-                        {getLanguageLabel(lang.code, locale)} ({lang.code})
+                        {languageName(lang.code)} ({lang.code})
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -186,29 +204,31 @@ export const LanguageView = ({
                     <th className="px-4 py-2.5 text-left font-medium text-slate-600">
                       {t("workspace.surveys.edit.visible")}
                     </th>
-                    <th className="w-12 px-4 py-2.5" />
+                    <th className="w-12 px-4 py-2.5" aria-label={t("common.actions")} />
                   </tr>
                 </thead>
                 <tbody>
                   {/* Default language row */}
                   <tr className="border-t border-slate-200">
                     <td className="px-4 py-3 font-medium text-slate-800">
-                      {getLanguageLabel(defaultLanguage.code, locale)}
+                      {languageName(defaultLanguage.code)}
                     </td>
                     <td className="px-4 py-3 text-slate-600">{defaultLanguage.code}</td>
                     <td className="px-4 py-3">
                       <Badge type="gray" size="normal" text={t("common.default")} />
                     </td>
                     <td className="px-4 py-3">
-                      <Switch checked disabled />
+                      <Switch
+                        aria-label={t("workspace.surveys.edit.show_language", {
+                          language: languageName(defaultLanguage.code),
+                        })}
+                        checked
+                        disabled
+                      />
                     </td>
                     <td className="px-4 py-3">
                       <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <button type="button" className="rounded-sm p-1 hover:bg-slate-100">
-                            <EllipsisVerticalIcon className="size-4 text-slate-500" />
-                          </button>
-                        </DropdownMenuTrigger>
+                        <LanguageOptionsTrigger language={languageName(defaultLanguage.code)} />
                         <DropdownMenuContent align="end">
                           {renderDefaultChangeItem(
                             t("workspace.surveys.edit.change_default"),
@@ -239,9 +259,7 @@ export const LanguageView = ({
                             openTranslationModal(code);
                           }
                         }}>
-                        <td className="px-4 py-3 font-medium text-slate-800">
-                          {getLanguageLabel(code, locale)}
-                        </td>
+                        <td className="px-4 py-3 font-medium text-slate-800">{languageName(code)}</td>
                         <td className="px-4 py-3 text-slate-600">{code}</td>
                         <td className="px-4 py-3">
                           {inSurvey && progress && (
@@ -266,15 +284,17 @@ export const LanguageView = ({
                           )}
                         </td>
                         <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
-                          <Switch checked={enabled} onCheckedChange={() => handleToggleLanguage(code)} />
+                          <Switch
+                            aria-label={t("workspace.surveys.edit.show_language", {
+                              language: languageName(code),
+                            })}
+                            checked={enabled}
+                            onCheckedChange={() => handleToggleLanguage(code)}
+                          />
                         </td>
                         <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
                           <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <button type="button" className="rounded-sm p-1 hover:bg-slate-100">
-                                <EllipsisVerticalIcon className="size-4 text-slate-500" />
-                              </button>
-                            </DropdownMenuTrigger>
+                            <LanguageOptionsTrigger language={languageName(code)} />
                             <DropdownMenuContent align="end">
                               {renderDefaultChangeItem(t("workspace.surveys.edit.make_default"), () =>
                                 handleMakeDefault(code)
@@ -389,10 +409,8 @@ export const LanguageView = ({
         localSurvey={localSurvey}
         setLocalSurvey={setLocalSurvey}
         languageCode={activeLanguageCode}
-        languageName={getLanguageLabel(activeLanguageCode, locale) ?? activeLanguageCode}
-        defaultLanguageName={
-          defaultLanguage ? (getLanguageLabel(defaultLanguage.code, locale) ?? defaultLanguage.code) : ""
-        }
+        languageName={languageName(activeLanguageCode)}
+        defaultLanguageName={defaultLanguage ? languageName(defaultLanguage.code) : ""}
         defaultLanguageCode={defaultLanguage?.code ?? ""}
         persistedSurvey={persistedSurvey}
         workspaceId={workspaceId}

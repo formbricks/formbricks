@@ -1,7 +1,6 @@
 import { notFound } from "next/navigation";
 import { sanitizeThemeStyling } from "@formbricks/types/styling-values";
 import { assertCan } from "@/lib/authorization";
-import { withAuthorizationSurface } from "@/lib/authorization/context";
 import {
   IS_FORMBRICKS_CLOUD,
   IS_STORAGE_CONFIGURED,
@@ -15,6 +14,7 @@ import { getTranslate } from "@/lingodotdev/server";
 import { getFeatureAccessMap } from "@/modules/entitlements/lib/feature-access";
 import { getOrganizationAuth } from "@/modules/organization/lib/utils";
 import { redirectBillingRoleFromRestrictedOrgSettings } from "@/modules/settings/lib/redirect-billing-role";
+import { requireSettingsPageAccess } from "@/modules/settings/lib/require-settings-page-access";
 import { Alert, AlertDescription } from "@/modules/ui/components/alert";
 import { FeatureUpsellProvider } from "@/modules/upsell/components/feature-upsell-context";
 import { BrandKitsQueryClientProvider } from "../components/brand-kits-query-client-provider";
@@ -44,12 +44,12 @@ export const BrandKitEditorPage = async (
   const { organization, session } = await getOrganizationAuth(organizationId);
   const actor = { type: "user" as const, id: session.user.id };
   // Owners and managers first, so a member learns nothing about which kit ids exist.
-  await withAuthorizationSurface("page", () =>
+  await requireSettingsPageAccess(organization.id, () =>
     assertCan(actor, "organization.manage", { type: "organization", id: organization.id })
   );
   const kit = await getBrandKit(organization.id, brandKitId);
   if (!kit) return notFound();
-  await withAuthorizationSurface("page", () => assertCanManageBrandKit(actor, kit.id));
+  await requireSettingsPageAccess(organization.id, () => assertCanManageBrandKit(actor, kit.id));
 
   const uploadWorkspaceId = await getBrandKitPreviewWorkspaceId(organization.id, kit.id);
   const previewWorkspace = uploadWorkspaceId ? await getWorkspace(uploadWorkspaceId) : null;

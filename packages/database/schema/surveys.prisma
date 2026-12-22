@@ -91,6 +91,9 @@ model Survey {
   visibilityChangedAt        DateTime?
   visibilityChangedById      String?
 
+  // Maintained by the survey_question_number trigger. Never accepted or returned by Prisma.
+  highestQuestionNumber Int @default(0) @ignore
+
   status              SurveyStatus            @default(draft)
   /// [SurveyWelcomeCard]
   welcomeCard         Json                    @default("{\"enabled\": false}")
@@ -166,6 +169,7 @@ model Survey {
   /// [SurveyLinkMetadata]
   metadata                    Json                              @default("{}")
   feedbackSourceMappings      FeedbackSourceFormbricksMapping[]
+  feedbackSourceScopes        FeedbackSourceSurveyScope[]
   retentionExemptions         RetentionExemption[]
   retentionNotices            RetentionNotice[]
   retentionRestore            RetentionSurveyRestore?

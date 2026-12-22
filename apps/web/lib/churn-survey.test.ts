@@ -103,8 +103,9 @@ describe("consumeChurnSurveyMarker", () => {
 
   test("keeps a newer cancellation that is marked while the event is being sent", async () => {
     const storage = createStorage({ [CHURN_SURVEY_PENDING_KEY]: "user-1" });
-    const track = vi.fn(async () => {
+    const track = vi.fn(() => {
       storage.setItem(CHURN_SURVEY_PENDING_KEY, "user-2");
+      return Promise.resolve();
     });
 
     await consumeChurnSurveyMarker({ storage, userId: "user-1", track });

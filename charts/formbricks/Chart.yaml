@@ -5,7 +5,7 @@ type: application
 # Helm chart Version
 version: 0.0.0-dev
 # This is the version number of the application being deployed.
-appVersion: "6.2.7"
+appVersion: "6.3.1"
 icon: https://formbricks.com/favicon.ico
 keywords:
   - formbricks
@@ -30,10 +30,10 @@ dependencies:
     version: "v1.8.4"
     repository: "oci://docker.io/envoyproxy"
     condition: envoy.controller.enabled
-  - name: redis
+  - name: valkey
     alias: envoyRedis
-    version: 20.11.2
-    repository: "oci://registry-1.docker.io/bitnamicharts"
+    version: 1.1.1
+    repository: "oci://ghcr.io/valkey-io/valkey-helm"
     condition: envoyRedis.enabled
   - name: vllm-stack
     alias: llm

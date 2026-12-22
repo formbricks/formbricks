@@ -86,7 +86,6 @@ const categoryRulesOff = {
     "typescript/no-unnecessary-template-expression": "off",
     "typescript/no-unnecessary-boolean-literal-compare": "off",
     "typescript/no-unnecessary-type-parameters": "off", // 29
-    "jsx-a11y/control-has-associated-label": "off", // 25
   },
 };
 
@@ -97,7 +96,8 @@ const categoryRulesOff = {
  * new open schema beside it still fails. The list only shrinks.
  */
 export const LOOSE_SCHEMA_ALLOWLIST = {
-  "apps/web/app/api/v3/lib/bounded-parse.test.ts": "Test fixtures for the bounded parser; no write.",
+  "apps/web/app/api/v3/lib/bounded-parse.refusals-and-intersections.test.ts":
+    "Test fixtures for the bounded parser; no write.",
   "apps/web/modules/mcp/tools/output-schemas.ts":
     "MCP tool output schemas: describe what a tool returns, never parse input.",
   "apps/web/modules/mcp/tools/survey-output-schemas.ts":
@@ -188,6 +188,8 @@ export const base = compose(
     plugins: ["vitest"],
     jsPlugins: [jsPlugins.turbo, jsPlugins.formbricks],
     rules: {
+      // A control's visible text can sit inside layout wrappers (e.g. the email preview's table cells).
+      "jsx-a11y/control-has-associated-label": ["error", { depth: 4 }],
       // eslint-config-turbo: every env var a task reads must be declared in turbo.json.
       "turbo/no-undeclared-env-vars": "error",
       // oxlint ignores ESLint's inline config comments; configuration belongs in oxlint.config.ts.

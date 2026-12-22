@@ -95,7 +95,7 @@ export default defineConfig(({ command, mode }) => ({
       reporter: ["text", "json", "html", "lcov"],
       reportsDirectory: "./coverage",
       include: ["src/**/*.ts"],
-      exclude: ["src/tests/**", "**/*.test.*", "src/index.ts", "src/debug-panel/index.ts"],
+      exclude: ["src/tests/**", "**/__mocks__/**", "**/*.test.*", "src/index.ts", "src/debug-panel/index.ts"],
     },
   },
 }));

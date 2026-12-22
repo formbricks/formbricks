@@ -1,0 +1,45 @@
+---
+title: "Carry Forward"
+description: "Offer only the options a respondent picked in an earlier question, such as their favourite among the brands they know."
+icon: "arrow-right-to-bracket"
+---
+
+**Carry forward** fills a question with the options a respondent picked in an earlier one. Each respondent sees only their own picks. A **None** picked in the earlier question is not carried, so add your own option for it if the question needs one.
+
+Use it to narrow a list step by step. For example:
+
+* *Which of these brands do you know?* (multi select), then *Which of the brands you know is your favourite?* (single select) offers only the brands they know.
+* *Which features do you use?*, then *Rank the features you use* offers only those features to rank.
+
+Carry forward works on single select, multi select and ranking questions, from an earlier single select, multi select or ranking.
+
+## Turn it on
+
+1. Open the question that should offer the earlier picks.
+2. Below its options, next to **Add option** and **Add "Other"**, turn on **Carry forward**.
+3. In **From question**, pick the earlier question.
+
+![The Carry forward switch turned on below a question's options, with the From question list open on q2, Which of these brands do you know?](/images/surveys/general-features/carry-forward/turn-on.webp)
+
+The earlier question's options now come first in the list.
+
+![Netflix, Disney+ and Prime Video carried from q2, each tagged From q2, above the question's own option None of these](/images/surveys/general-features/carry-forward/carried-options.webp)
+
+## How carried options behave
+
+* Each carried option is tagged **From** and the earlier question's code, and is shown only if the respondent picked it there.
+* You change carried options in the earlier question. Added and renamed options follow it. Removed options follow it on a draft; on a published survey, a removed option stays in this question until you delete it there.
+* Add your own options, such as "None of these", below the carried ones. They are shown to everyone, unless you give them a [show if](/surveys/general-features/show-if) or hide them.
+* When the earlier question has "Other" and the respondent typed text there, that text takes the place of this question's own "Other", ready to pick. Picking it stores the text, so results read it as Other plus that text.
+
+## Turn it off
+
+Switch **Carry forward** off. The options stay, as the question's own, and are no longer tied to what was picked. An option you hid stays hidden, and any other show-if stays.
+
+## In results
+
+A carried option a respondent didn't pick was not shown to them, so results treat it like any option hidden by [show if](/surveys/general-features/show-if): it shows **Shown to N out of M**, and its percentage is over those N. See [Reading survey results](/surveys/analysis/reading-results#questions-a-respondent-was-not-shown).
+
+## Through the API
+
+A question that carries options forward names its source in `optionsCopiedFrom`. Its carried options carry the source's `id` and `code` and a `showIf` "picked in the source"; a code sent for a copy is replaced by the source option's. When the source has an `other` option and the question has its own, the text typed into the source's "Other" takes the place of the question's "Other" as an option ready to pick. See the [Management API](/api-v3-reference/introduction) and [MCP](/platform/mcp/overview).

@@ -61,10 +61,9 @@ export const runChoiceProvenanceJourney = async (page: Page, users: UsersFixture
   // ENG-8240: a reload while a save is still in flight leaves it in IndexedDB, and the offline queue
   // sends it again after the reload. Hold the first multi save until the reload so every run takes
   // that path, instead of only the runs where the reload happens to beat the response.
-  let releaseFirstMultiSave = (): void => undefined;
-  const firstMultiSaveReleased = new Promise<void>((resolve) => {
-    releaseFirstMultiSave = resolve;
-  });
+  const firstMultiSave = Promise.withResolvers<void>();
+  const firstReload = Promise.withResolvers<void>();
+  const redSubmitted = Promise.withResolvers<void>();
   let heldFirstMultiSave = false;
   await page.route(isResponseSave, async (route) => {
     const request = route.request();
@@ -74,9 +73,14 @@ export const runChoiceProvenanceJourney = async (page: Page, users: UsersFixture
         : null;
     if (!heldFirstMultiSave && body?.data?.multi) {
       heldFirstMultiSave = true;
-      await firstMultiSaveReleased;
+      firstMultiSave.resolve();
+      await firstReload.promise;
       // The reload has cancelled this request. Playwright ignores the browser's refusal to continue a
       // cancelled request, so any error that still reaches here is a real interception failure.
+    } else if (body?.data?.multi) {
+      // ENG-8330: let the replay finish only after the respondent has saved a newer answer.
+      // Its cleanup must leave that progress available to the legacy fixture.
+      await redSubmitted.promise;
     }
     await route.continue();
   });
@@ -101,12 +105,24 @@ export const runChoiceProvenanceJourney = async (page: Page, users: UsersFixture
   await next(1);
   await expect(page.getByRole("button", { name: "Add Blue to ranking", exact: true })).toBeVisible();
   // A reload exercises IndexedDB → renderer restoration before another interaction changes the answer.
-  releaseFirstMultiSave();
+  await firstMultiSave.promise;
   await page.reload();
+  firstReload.resolve();
   await page.getByRole("button", { name: "Back", exact: true }).click();
   await choose("checkbox", "Red");
   await next(1);
   await expect(page.getByRole("button", { name: "Add Blue to ranking", exact: true })).toBeVisible();
+
+  const redSaved = page.waitForResponse((response) => {
+    const request = response.request();
+    return (
+      request.method() === "PUT" &&
+      isResponseSave(new URL(response.url())) &&
+      ZClientResponseUpdateInput.parse(request.postDataJSON()).choiceIds?.multi?.includes("red") === true
+    );
+  });
+  redSubmitted.resolve();
+  expect((await redSaved).ok()).toBe(true);
 
   // Fixture from a legacy bundle: labels and position were saved, but no collected identity.
   // Resume that older format, then add an actual Other answer without promoting the inferred Blue.
@@ -123,7 +139,8 @@ export const runChoiceProvenanceJourney = async (page: Page, users: UsersFixture
         const request = store.get(surveyId);
         request.onsuccess = () => {
           const entry = request.result;
-          if (!entry) {
+          if (!entry?.choiceIds?.multi?.includes("red")) {
+            reject(new Error("Expected saved progress with Red after offline replay"));
             tx.abort();
             return;
           }

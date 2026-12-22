@@ -14,7 +14,7 @@ test("revocations keep delivering during a durable pause and stop after completi
     queueResumedAt: null as Date | null,
   };
   const deliver = vi.fn(async () => {});
-  const read = vi.fn(async () => checkpoint);
+  const read = vi.fn(() => Promise.resolve(checkpoint));
   const loop = createPauseDeliveryLoop({ read, deliver, onError: vi.fn() });
   await vi.advanceTimersByTimeAsync(2100);
   expect(deliver).toHaveBeenCalledTimes(3);
@@ -42,7 +42,7 @@ test("delivery errors retry without overlapping batches, and shutdown waits for 
         })
     );
   const loop = createPauseDeliveryLoop({
-    read: async () => ({ phase: "draining_jobs", queuePausedAt: new Date(), queueResumedAt: null }),
+    read: () => Promise.resolve({ phase: "draining_jobs", queuePausedAt: new Date(), queueResumedAt: null }),
     deliver,
     onError,
   });

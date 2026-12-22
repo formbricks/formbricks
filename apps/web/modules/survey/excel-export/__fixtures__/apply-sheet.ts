@@ -49,6 +49,9 @@ export const elementOf = (survey: TSurvey, id: string) => {
   if (!element) throw new Error(`No element ${id}`);
   return element as TSurveyElement & Record<string, unknown>;
 };
+export const questionByCode = (survey: TSurvey, code: string) =>
+  elementsOf(survey).find((element) => "code" in element && element.code === code);
+
 export const codes = (applied: TExcelExportApplied) => applied.issues.map((issue) => issue.code);
 
 /** A row added in the sheet: no key, a Question ID, a Type, and its English and German texts. */

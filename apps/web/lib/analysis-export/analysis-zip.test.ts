@@ -144,7 +144,7 @@ describe("createAnalysisZip", () => {
       ...buildSampleExport("both"),
       rows: async function* () {
         yield [];
-        throw new Error("database went away");
+        await Promise.reject(new Error("database went away"));
       },
     };
     await expect(collect(createAnalysisZip(broken, { display: "both" }))).rejects.toThrow(
