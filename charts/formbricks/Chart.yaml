@@ -37,6 +37,6 @@ dependencies:
     condition: envoyRedis.enabled
   - name: vllm-stack
     alias: llm
-    version: "0.1.11"
+    version: 0.1.14
     repository: "https://vllm-project.github.io/production-stack"
     condition: llm.enabled
