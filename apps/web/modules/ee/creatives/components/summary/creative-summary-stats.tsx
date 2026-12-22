@@ -12,7 +12,7 @@ import {
   ChartTooltipContent,
 } from "@/modules/ui/components/chart";
 import { OTHER_PAGE } from "../../lib/stats";
-import { formatClickRate, formatCount, toDailyChartRows } from "../../lib/summary";
+import { type TClickMeaning, formatClickRate, formatCount, toDailyChartRows } from "../../lib/summary";
 import type { TCreativeStats } from "../../lib/summary-api";
 import { getUiLocale } from "../../lib/ui-locale";
 
@@ -22,8 +22,15 @@ const SECTION = "rounded-xl border border-slate-200 bg-white shadow-xs";
 export const CreativeSummaryStats = ({
   stats,
   isUpdating,
-}: Readonly<{ stats: TCreativeStats; isUpdating: boolean }>) => {
+  clickMeaning = "press",
+}: Readonly<{ stats: TCreativeStats; isUpdating: boolean; clickMeaning?: TClickMeaning }>) => {
   const { t, i18n } = useTranslation();
+  const clicksTooltip: Record<TClickMeaning, string> = {
+    press: t("workspace.creatives.summary.clicks_tooltip"),
+    popupSurvey: t("workspace.creatives.summary.clicks_tooltip_popup_survey"),
+    popupButton: t("workspace.creatives.summary.clicks_tooltip_popup_button"),
+    popupNone: t("workspace.creatives.summary.clicks_tooltip_popup_none"),
+  };
   const locale = getUiLocale(i18n);
   const { totals, days, pages = [] } = stats;
   const hasCounts = totals.impressions > 0 || totals.clicks > 0;
@@ -45,7 +52,7 @@ export const CreativeSummaryStats = ({
         <StatCard
           label={t("common.clicks")}
           value={formatCount(totals.clicks, locale)}
-          tooltipText={t("workspace.creatives.summary.clicks_tooltip")}
+          tooltipText={clicksTooltip[clickMeaning]}
         />
         <StatCard
           label={t("workspace.creatives.summary.click_rate")}

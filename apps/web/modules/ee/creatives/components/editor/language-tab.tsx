@@ -2,10 +2,11 @@
 
 import { ArrowUpRightIcon, EllipsisVerticalIcon, LanguagesIcon, PlusIcon } from "lucide-react";
 import Link from "next/link";
-import { type Dispatch, type SetStateAction, useId, useState } from "react";
+import { type Dispatch, type SetStateAction, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getLanguageLabel } from "@formbricks/i18n-utils/utils";
 import { cn } from "@/lib/cn";
+import { Alert, AlertButton, AlertDescription } from "@/modules/ui/components/alert";
 import { Badge } from "@/modules/ui/components/badge";
 import { Button } from "@/modules/ui/components/button";
 import { ConfirmationModal } from "@/modules/ui/components/confirmation-modal";
@@ -16,6 +17,7 @@ import {
   DropdownMenuTrigger,
 } from "@/modules/ui/components/dropdown-menu";
 import { Editor } from "@/modules/ui/components/editor";
+import { EditorPanelAttentionDot } from "@/modules/ui/components/editor-panel";
 import { Input } from "@/modules/ui/components/input";
 import {
   Select,
@@ -25,7 +27,7 @@ import {
   SelectValue,
 } from "@/modules/ui/components/select";
 import { Switch } from "@/modules/ui/components/switch";
-import { bannerHtmlToRuns, bannerRunsToHtml } from "../../lib/banner-text";
+import { BANNER_EXCLUDED_TOOLBAR_ITEMS, bannerHtmlToRuns, bannerRunsToHtml } from "../../lib/banner-text";
 import type { TDestinationSurveyOption } from "../../lib/destination-options";
 import type { TCreativeEditorForm, TCreativeTranslation } from "../../lib/editor-form";
 import {
@@ -34,30 +36,24 @@ import {
   addCreativeLanguage,
   applyAutoSelectLanguageRule,
   canAutoSelectLanguage,
+  getSurveyLanguagesToAdd,
   getTranslatableFields,
   getTranslationProgress,
   makeDefaultLanguage,
   removeCreativeLanguage,
   setCreativeLanguageEnabled,
+  toDefaultTranslation,
   updateTranslation,
 } from "../../lib/languages-form";
+import { popupHasSurveyItem } from "../../lib/popup";
+import { getPopupOverLimitLanguages } from "../../lib/popup-editor";
 import { getUiLocale } from "../../lib/ui-locale";
-import { BANNER_EXCLUDED_TOOLBAR_ITEMS, MAX_TEXT_LENGTH } from "./content-tab";
+import { MAX_TEXT_LENGTH } from "./content-tab";
 import { EditorField, EditorPanel } from "./editor-primitives";
+import { PopupTranslationFields } from "./popup/popup-translation-fields";
 import { SurveyLanguageWarning } from "./survey-language-warning";
 
 type TSetForm = Dispatch<SetStateAction<TCreativeEditorForm>>;
-
-/** Each translatable text with the default language's value, as the translation fields show it. */
-const getDefaultTexts = (content: TCreativeEditorForm["content"]): TCreativeTranslation =>
-  content.type === "feedbackButton"
-    ? { ...EMPTY_TRANSLATION, label: content.label }
-    : {
-        ...EMPTY_TRANSLATION,
-        message: content.message,
-        buttonLabel: content.buttonLabel,
-        accessibleName: content.accessibleName,
-      };
 
 const TranslationFields = ({
   form,
@@ -68,7 +64,8 @@ const TranslationFields = ({
   const { t } = useTranslation();
   const ids = useId();
   const translation = form.languages.texts[code] ?? EMPTY_TRANSLATION;
-  const defaults = getDefaultTexts(form.content);
+  // Each translatable text with the default language's value, as the translation fields show it.
+  const defaults = toDefaultTranslation(form.content);
   const update = (patch: Partial<TCreativeTranslation>) =>
     setForm((current) => ({ ...current, languages: updateTranslation(current.languages, code, patch) }));
 
@@ -143,9 +140,38 @@ export const LanguageTab = ({
   const { t, i18n } = useTranslation();
   const locale = getUiLocale(i18n);
   const { languages } = form;
-  const [editingCode, setEditingCode] = useState<string | null>(languages.others[0]?.code ?? null);
+  // A language with a Text over its caps blocks Save: the tab opens on the first one.
+  const overLimitCodes =
+    form.content.type === "popup"
+      ? getPopupOverLimitLanguages(
+          form.content,
+          languages.others.map(({ code }) => code)
+        )
+      : [];
+  const [editingCode, setEditingCode] = useState<string | null>(
+    () => overLimitCodes[0] ?? languages.others[0]?.code ?? null
+  );
   const [removingCode, setRemovingCode] = useState<string | null>(null);
+  // "Edit translation" brings that language's card into view with the cursor in its first field: its card
+  // may already be open below, where choosing it changes nothing on screen. The menu holds the focus until
+  // it has closed, so the field takes it then (`onCloseAutoFocus`).
+  const translationRef = useRef<HTMLDivElement>(null);
+  const [focusRequest, setFocusRequest] = useState(0);
+  const isFocusPending = useRef(false);
+  useEffect(() => {
+    if (focusRequest > 0) translationRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [focusRequest]);
+  const focusTranslation = (event: Event) => {
+    if (!isFocusPending.current) return;
+    isFocusPending.current = false;
+    event.preventDefault();
+    translationRef.current
+      ?.querySelector<HTMLElement>("input, textarea, [contenteditable=true]")
+      ?.focus({ preventScroll: true });
+  };
   const autoSelectId = useId();
+  // A Pop-up with a survey inside shows in the language the survey picks, so its own setting is hidden.
+  const holdsSurvey = form.content.type === "popup" && popupHasSurveyItem(form.content);
   const nameOf = (code: string) => getLanguageLabel(code, locale) ?? code;
   // Every change here keeps "Use browser language by default" in step with the languages.
   const updateForm = (update: (current: TCreativeEditorForm) => TCreativeEditorForm) =>
@@ -159,6 +185,13 @@ export const LanguageTab = ({
 
   const usedCodes = new Set([languages.defaultLanguage, ...languages.others.map(({ code }) => code)]);
   const addableCodes = workspaceLanguageCodes.filter((code) => !usedCodes.has(code));
+  const surveyCodesToAdd = getSurveyLanguagesToAdd(survey?.languages, addableCodes);
+  const addSurveyLanguages = () => {
+    setLanguages((current) =>
+      surveyCodesToAdd.reduce((added, code) => addCreativeLanguage(added, code), current)
+    );
+    setEditingCode(surveyCodesToAdd[0] ?? null);
+  };
   const isEditing = editingCode !== null && languages.others.some(({ code }) => code === editingCode);
   const languagesHref = `/workspaces/${workspaceId}/settings/workspace/languages`;
 
@@ -173,6 +206,9 @@ export const LanguageTab = ({
         title={t("workspace.creatives.editor.languages_title")}
         icon={LanguagesIcon}
         description={t("workspace.creatives.editor.languages_description")}>
+        {holdsSurvey && (
+          <p className="text-xs text-slate-500">{t("workspace.creatives.popup.survey_languages_note")}</p>
+        )}
         <SurveyLanguageWarning languages={languages} survey={survey} />
         <div className="overflow-hidden rounded-lg border border-slate-200">
           <table className="w-full text-sm">
@@ -213,7 +249,10 @@ export const LanguageTab = ({
                     )}
                     onClick={() => setEditingCode(code)}>
                     <td className="px-3 py-2.5">
-                      <span className="block font-medium text-slate-800">{nameOf(code)}</span>
+                      <span className="flex items-center gap-1.5 font-medium text-slate-800">
+                        {nameOf(code)}
+                        {overLimitCodes.includes(code) && <EditorPanelAttentionDot kind="error" />}
+                      </span>
                       <span className="text-xs text-slate-500">{code}</span>
                     </td>
                     <td className="px-3 py-2.5 text-xs text-slate-600">
@@ -238,8 +277,13 @@ export const LanguageTab = ({
                             <EllipsisVerticalIcon className="size-4 text-slate-500" />
                           </button>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem onClick={() => setEditingCode(code)}>
+                        <DropdownMenuContent align="end" onCloseAutoFocus={focusTranslation}>
+                          <DropdownMenuItem
+                            onClick={() => {
+                              setEditingCode(code);
+                              isFocusPending.current = true;
+                              setFocusRequest((count) => count + 1);
+                            }}>
                             {t("workspace.creatives.editor.edit_translation")}
                           </DropdownMenuItem>
                           <DropdownMenuItem
@@ -263,6 +307,21 @@ export const LanguageTab = ({
             </tbody>
           </table>
         </div>
+
+        {survey && surveyCodesToAdd.length > 0 && (
+          <Alert variant="info" size="small" alertRole="status">
+            {/* Wraps, so a long survey name never cuts off the languages after it. */}
+            <AlertDescription className="wrap-anywhere whitespace-normal">
+              {t("workspace.creatives.editor.survey_languages_to_add", {
+                survey: survey.name,
+                languages: surveyCodesToAdd.map(nameOf).join(", "),
+              })}
+            </AlertDescription>
+            <AlertButton onClick={addSurveyLanguages}>
+              {t("workspace.creatives.editor.add_survey_languages", { count: surveyCodesToAdd.length })}
+            </AlertButton>
+          </Alert>
+        )}
 
         <div className="flex flex-wrap items-center gap-2">
           {addableCodes.length > 0 && (
@@ -295,34 +354,47 @@ export const LanguageTab = ({
           </Button>
         </div>
 
-        <div className="flex items-center justify-between gap-4 border-t border-slate-100 pt-4">
-          <label htmlFor={autoSelectId} className="space-y-0.5">
-            <span className="block text-sm font-medium text-slate-900">
-              {t("workspace.surveys.edit.auto_select_browser_language")}
-            </span>
-            <span className="block text-xs text-slate-500">
-              {t("workspace.creatives.editor.auto_select_browser_language_description")}
-            </span>
-          </label>
-          <Switch
-            id={autoSelectId}
-            checked={!!languages.autoSelectLanguage}
-            disabled={!canAutoSelectLanguage(languages)}
-            onCheckedChange={(autoSelectLanguage) =>
-              setLanguages((current) => ({ ...current, autoSelectLanguage }))
-            }
-          />
-        </div>
+        {!holdsSurvey && (
+          <div className="flex items-center justify-between gap-4 border-t border-slate-100 pt-4">
+            <label htmlFor={autoSelectId} className="space-y-0.5">
+              <span className="block text-sm font-medium text-slate-900">
+                {t("workspace.creatives.editor.use_visitor_language")}
+              </span>
+              <span className="block text-xs text-slate-500">
+                {t("workspace.creatives.editor.auto_select_browser_language_description")}
+              </span>
+            </label>
+            <Switch
+              id={autoSelectId}
+              checked={!!languages.autoSelectLanguage}
+              disabled={!canAutoSelectLanguage(languages)}
+              onCheckedChange={(autoSelectLanguage) =>
+                setLanguages((current) => ({ ...current, autoSelectLanguage }))
+              }
+            />
+          </div>
+        )}
       </EditorPanel>
 
-      {isEditing && editingCode && (
-        <TranslationFields
-          form={form}
-          setForm={setForm}
-          code={editingCode}
-          languageName={nameOf(editingCode)}
-        />
-      )}
+      <div ref={translationRef} className="scroll-mt-4 empty:hidden">
+        {isEditing && editingCode && form.content.type === "popup" && (
+          <PopupTranslationFields
+            content={form.content}
+            defaultLanguage={languages.defaultLanguage}
+            setForm={setForm}
+            code={editingCode}
+            languageName={nameOf(editingCode)}
+          />
+        )}
+        {isEditing && editingCode && form.content.type !== "popup" && (
+          <TranslationFields
+            form={form}
+            setForm={setForm}
+            code={editingCode}
+            languageName={nameOf(editingCode)}
+          />
+        )}
+      </div>
 
       <ConfirmationModal
         open={removingCode !== null}

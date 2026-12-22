@@ -1,4 +1,4 @@
-import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
+import { type OpenAICompatibleProviderSettings, createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { AIConfigurationError } from "../errors";
 import { modelFetch } from "../model-fetch";
 import { type OAuthClientCredentialsConfig, createOAuthFetch, createOAuthTokenSource } from "../oauth-token";
@@ -21,6 +21,36 @@ const DEFAULT_PROVIDER_NAME = "openai-compatible";
 /** The name the adapter is created under, which is also the key its provider options are read from. */
 export const getOpenAICompatibleProviderName = (environment: AIEnvironment): string =>
   normalizeValue(environment.AI_OPENAI_COMPATIBLE_PROVIDER_NAME) ?? DEFAULT_PROVIDER_NAME;
+
+/** GPT-5 and later, and the o-series, including fine-tunes of them (`ft:<base model>:...`). */
+const OPENAI_REASONING_MODEL = /^(?:ft:)?(?:gpt-(?:[5-9]|\d{2,})|o\d)/;
+
+/** OpenAI's own API, including its regional hosts such as `eu.api.openai.com`. */
+const isOpenAIHost = (baseURL: string): boolean => {
+  const { hostname } = new URL(baseURL);
+  return hostname === "api.openai.com" || hostname.endsWith(".api.openai.com");
+};
+
+/**
+ * OpenAI's newer models refuse `max_tokens`, and most of them any `temperature` but the default, with a
+ * 400. The adapter always sends the first and our callers set the second, so both are rewritten here.
+ * Decided by host as well as by name: other endpoints may serve any model name and only know `max_tokens`.
+ */
+const getRequestBodyTransform = (
+  baseURL: string,
+  model: string
+): Pick<OpenAICompatibleProviderSettings, "transformRequestBody"> => {
+  if (!isOpenAIHost(baseURL) || !OPENAI_REASONING_MODEL.test(model)) {
+    return {};
+  }
+
+  return {
+    transformRequestBody: ({ max_tokens, temperature: _temperature, ...body }: Record<string, unknown>) => ({
+      ...body,
+      max_completion_tokens: max_tokens,
+    }),
+  };
+};
 
 const isStringRecordJson = (value: string): boolean => {
   try {
@@ -261,6 +291,7 @@ export const openaiCompatibleProviderAdapter: AIProviderAdapter = {
     const headers = parseOptionalStringRecord(environment, "AI_OPENAI_COMPATIBLE_HEADERS_JSON");
     const queryParams = parseOptionalStringRecord(environment, "AI_OPENAI_COMPATIBLE_QUERY_PARAMS_JSON");
     const authMode = resolveAuthMode(environment);
+    const requestBodyTransform = getRequestBodyTransform(baseURL, model);
 
     if (authMode === "oauth2-client-credentials") {
       // No apiKey: the fetch wrapper is the only thing that sets Authorization. The token source
@@ -272,6 +303,7 @@ export const openaiCompatibleProviderAdapter: AIProviderAdapter = {
         baseURL,
         supportsStructuredOutputs,
         fetch: oauthFetch,
+        ...requestBodyTransform,
         ...(headers ? { headers } : {}),
         ...(queryParams ? { queryParams } : {}),
       })(model);
@@ -282,6 +314,7 @@ export const openaiCompatibleProviderAdapter: AIProviderAdapter = {
       name: providerName,
       baseURL,
       supportsStructuredOutputs,
+      ...requestBodyTransform,
       ...(apiKey ? { apiKey } : {}),
       ...(headers ? { headers } : {}),
       ...(queryParams ? { queryParams } : {}),

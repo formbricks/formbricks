@@ -81,7 +81,7 @@ export const ResponseOptionsCard = ({
   locale,
   linkedCreatives = NO_CREATIVES,
 }: Readonly<ResponseOptionsCardProps>) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { toCalendarDate, getMinimumSurveySchedulingCalendarDate } = useMemo(
     () => createSurveySchedulingDateUtils(surveySchedulingConfig),
     [surveySchedulingConfig]
@@ -629,7 +629,7 @@ export const ResponseOptionsCard = ({
               description={
                 isPinLocked
                   ? t("workspace.creatives.survey_side.pin_locked", {
-                      creatives: joinCreativeNames(linkedCreatives),
+                      creatives: joinCreativeNames(linkedCreatives, i18n.language),
                     })
                   : t("workspace.surveys.edit.protect_survey_with_pin_description")
               }

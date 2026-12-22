@@ -9,7 +9,7 @@ import * as Setup from "@/lib/common/setup";
 import { getIsSetup } from "@/lib/common/status";
 import * as Action from "@/lib/survey/action";
 import { EmbeddedDataStore, type TEmbeddedDataInput } from "@/lib/survey/embedded-data";
-import { updateOpenSurveyAppearance } from "@/lib/survey/widget";
+import { updateOpenSurveyAppearance } from "@/lib/survey/show";
 import * as Attribute from "@/lib/user/attribute";
 import { UpdateQueue } from "@/lib/user/update-queue";
 import * as User from "@/lib/user/user";

@@ -55,6 +55,7 @@ export {
   problemChartInUse,
   problemCustomCssInvalid,
   problemMemberAttributeKeyInUse,
+  problemPopupHasLinkedCreatives,
   problemProjectionPending,
   problemSurveyHasLinkedCreatives,
   problemVisibilityBlocked,

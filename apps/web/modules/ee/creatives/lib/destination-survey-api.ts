@@ -1,4 +1,5 @@
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
+import type { TJsWorkspaceStateSurvey } from "@formbricks/types/js";
 import type { TSurveyStatus, TSurveyType, TSurveyVisibility } from "@formbricks/types/surveys/types";
 import { getApiData } from "@/modules/api/lib/internal-api-client";
 import type { TBrandKitLook } from "@/modules/brand-kits/lib/kit-look";
@@ -19,22 +20,33 @@ export const DESTINATION_SURVEY_PAGE_SIZE = 50;
 
 export const destinationSurveyKeys = {
   all: ["creatives", "destinationSurveys"] as const,
-  search: (workspaceId: string, search: string) =>
-    [...destinationSurveyKeys.all, workspaceId, "search", search] as const,
+  search: (workspaceId: string, search: string, types: readonly TSurveyType[]) =>
+    [...destinationSurveyKeys.all, workspaceId, "search", search, types.join(",")] as const,
   languages: (surveyId: string) => [...destinationSurveyKeys.all, "languages", surveyId] as const,
   brandKit: (surveyId: string) => [...destinationSurveyKeys.all, "brandKit", surveyId] as const,
+  previewSurvey: (surveyId: string) => [...destinationSurveyKeys.all, "previewSurvey", surveyId] as const,
 };
 
+/** What the On click picker offers: either survey type. A Pop-up's Survey item takes Intercept surveys only. */
+export const DESTINATION_SURVEY_TYPES: readonly TSurveyType[] = ["app", "link"];
+
 /**
- * The picker's list request: either survey type, none that is single-use or PIN-protected (archived ones
- * are left out by default), running surveys first, then the most recently updated.
+ * The picker's list request: running surveys of `types`, none that is single-use or PIN-protected, the most
+ * relevant first. Drafts, scheduled, paused and completed surveys aren't offered: a creative opening one
+ * shows nothing (archived ones are left out by default). A survey a creative already opens stays in the
+ * picker through `withPinnedSurveyOptions`, whatever its status.
  */
-export const buildDestinationSurveySearchQuery = (workspaceId: string, search: string): URLSearchParams => {
+export const buildDestinationSurveySearchQuery = (
+  workspaceId: string,
+  search: string,
+  types: readonly TSurveyType[] = DESTINATION_SURVEY_TYPES
+): URLSearchParams => {
   const query = new URLSearchParams({
     workspaceId,
     limit: String(DESTINATION_SURVEY_PAGE_SIZE),
     includeTotalCount: "false",
-    "filter[type][in]": "app,link",
+    "filter[type][in]": types.join(","),
+    "filter[status][in]": "inProgress",
     "filter[singleUse][eq]": "false",
     "filter[pinProtected][eq]": "false",
     sortBy: "relevance",
@@ -62,14 +74,15 @@ export const toDestinationSurveyOption = ({
 export const destinationSurveySearchQuery = ({
   workspaceId,
   search,
-}: Readonly<{ workspaceId: string; search: string }>) =>
+  types = DESTINATION_SURVEY_TYPES,
+}: Readonly<{ workspaceId: string; search: string; types?: readonly TSurveyType[] }>) =>
   queryOptions({
-    queryKey: destinationSurveyKeys.search(workspaceId, search),
+    queryKey: destinationSurveyKeys.search(workspaceId, search, types),
     queryFn: async ({ signal }): Promise<TDestinationSurveyOption[]> => {
       const items = await readCreativesApiData<TV3SurveyListItem[]>(
         await requestCreativesApi({
           resource: "surveys",
-          query: buildDestinationSurveySearchQuery(workspaceId, search),
+          query: buildDestinationSurveySearchQuery(workspaceId, search, types),
           signal,
         })
       );
@@ -128,5 +141,20 @@ export const destinationSurveyBrandKitQuery = (surveyId: string) =>
       getApiData<TBrandKitLook>(`/api/internal/surveys/${encodeURIComponent(surveyId)}/brand-kit`, {
         signal,
       }),
+    staleTime: 30_000,
+  });
+
+/**
+ * The survey a Pop-up holds, in the shape the survey renderer takes, for the editor preview to mount in
+ * preview mode (`GET /api/internal/surveys/{id}/preview-survey`).
+ */
+export const popupPreviewSurveyQuery = (surveyId: string) =>
+  queryOptions({
+    queryKey: destinationSurveyKeys.previewSurvey(surveyId),
+    queryFn: ({ signal }) =>
+      getApiData<TJsWorkspaceStateSurvey>(
+        `/api/internal/surveys/${encodeURIComponent(surveyId)}/preview-survey`,
+        { signal }
+      ),
     staleTime: 30_000,
   });

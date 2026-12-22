@@ -49,6 +49,8 @@ export type TBrandKitWorkspaceRow = {
   surveyCount: number;
   /** How many of the workspace's workflows use this kit (ADR 0097: draft or live version, not archived). */
   workflowCount: number;
+  /** How many of the workspace's Pop-ups use this kit (ADR 0109, archived ones too). */
+  popupCount: number;
 };
 export type TBrandKitLogoPlacement = "topLeft" | "topCenter" | "topRight" | "card";
 
@@ -67,6 +69,8 @@ export type TBrandKitSummary = {
   surveyCount: number;
   /** Workflows whose draft or live version has a Send email step on the kit; archived ones don't count. */
   workflowCount: number;
+  /** Pop-ups that wear the kit (ADR 0109), archived ones too. */
+  popupCount: number;
 };
 
 /** A kit as the kit editor edits it. CSS is its editable source, never the compiled output. */
