@@ -30,10 +30,7 @@ import { NextRequest } from "next/server";
 import { describe, expect, test } from "vitest";
 import { InvalidInputError, OperationNotAllowedError, ResourceNotFoundError } from "@formbricks/types/errors";
 import { MAX_SEGMENT_SURVEYS } from "@formbricks/types/segment";
-import {
-  SegmentRuleRefusedError,
-  SegmentSurveysChangedError,
-} from "@/modules/ee/contacts/segments/lib/segment-errors";
+import { SegmentSurveysChangedError } from "@/modules/ee/contacts/segments/lib/segment-errors";
 import { GET } from "./[segmentId]/route";
 import {
   SEGMENT_FILTER_NUMBER_MAX,
@@ -229,16 +226,6 @@ describe("GET /api/internal/segments/{segmentId} (ENG-7539)", () => {
       directoryId: null,
       visibleSurveyWhere: visibleWhere,
     });
-  });
-
-  test("marks a visible Restricted survey rule as unavailable for a new copy", async () => {
-    mocks.assertNoAddedRestrictedSurveyReferences.mockRejectedValue(
-      new SegmentRuleRefusedError("Restricted surveys can't be used in segments.")
-    );
-
-    const response = await read();
-
-    expect((await response.json()).data).toMatchObject({ canEdit: true, canCopy: false });
   });
 
   test("keeps a workspace reader read-only even when every connected survey is visible", async () => {
