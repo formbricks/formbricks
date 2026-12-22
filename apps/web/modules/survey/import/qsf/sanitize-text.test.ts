@@ -15,10 +15,12 @@ vi.mock("node:timers/promises", async (importOriginal) => {
   const original = await importOriginal<typeof import("node:timers/promises")>();
   return {
     ...original,
-    setImmediate: (...args: Parameters<typeof original.setImmediate>) => {
+    // Counted once the event loop has run, not when asked for: a yield nobody awaits gives nothing back.
+    setImmediate: async (...args: Parameters<typeof original.setImmediate>) => {
+      const value = await original.setImmediate(...args);
       yields.count += 1;
       markCpu();
-      return original.setImmediate(...args);
+      return value;
     },
   };
 });
