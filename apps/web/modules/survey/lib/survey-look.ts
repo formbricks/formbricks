@@ -72,6 +72,12 @@ export const isSurveyStylingApplied = (
   surveyStyling: Pick<TSurveyLookStyling, "overwriteThemeStyling"> | null | undefined
 ): boolean => Boolean(kitStyling?.allowStyleOverwrite && surveyStyling?.overwriteThemeStyling);
 
+/** The link page and the survey card must agree on whether to reserve space for a logo. */
+export const hasVisibleSurveyLogo = (
+  styling: { isLogoHidden?: boolean | null; logo?: TLogo | null },
+  kitLogo: TLogo | null | undefined
+): boolean => !styling.isLogoHidden && (Boolean(styling.logo?.url) || Boolean(kitLogo?.url));
+
 export const resolveSurveyLook = <K extends TKitLookStyling, S extends TSurveyLookStyling>({
   kit,
   survey,
