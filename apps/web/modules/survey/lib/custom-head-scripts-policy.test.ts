@@ -5,6 +5,7 @@ const config = vi.hoisted(() => ({
   isCloud: false,
   optIn: false,
   appOrigins: ["https://app.example.com"],
+  extraOrigins: [] as string[],
   publicUrl: undefined as string | undefined,
 }));
 
@@ -17,6 +18,9 @@ vi.mock("@/lib/constants", () => ({
   },
   get AUTH_TRUSTED_ORIGINS() {
     return config.appOrigins;
+  },
+  get BETTER_AUTH_ENV_TRUSTED_ORIGINS() {
+    return config.extraOrigins;
   },
 }));
 
@@ -35,6 +39,7 @@ beforeEach(() => {
   config.isCloud = false;
   config.optIn = false;
   config.appOrigins = [`https://${APP_HOST}`];
+  config.extraOrigins = [];
   config.publicUrl = undefined;
 });
 
@@ -63,7 +68,7 @@ describe("custom head scripts policy", () => {
 
   test.each([
     ["the same URL", `https://${APP_HOST}`],
-    ["another port, which shares the session cookie", `https://${APP_HOST}:8443`],
+    ["another port", `https://${APP_HOST}:8443`],
   ])("PUBLIC_URL on the app's hostname is not a separate domain: %s", (_, publicUrl) => {
     config.publicUrl = publicUrl;
 
@@ -77,6 +82,32 @@ describe("custom head scripts policy", () => {
 
     expect(areCustomHeadScriptsEnabled()).toBe(false);
     expect(canRunCustomHeadScripts(APP_HOST)).toBe(false);
+  });
+
+  test.each([
+    `https://${SURVEY_HOST}`,
+    `https://${SURVEY_HOST}:8443`,
+    "https://*.example.com",
+    "*.example.com",
+    `HTTPS://SURVEYS.example.com/`,
+  ])("PUBLIC_URL covered by an extra trusted origin is not a separate domain: %s", (origin) => {
+    config.extraOrigins = ["https://partner.test", origin];
+    config.publicUrl = `https://${SURVEY_HOST}`;
+
+    expect(areCustomHeadScriptsEnabled()).toBe(false);
+    expect(canRunCustomHeadScripts(SURVEY_HOST)).toBe(false);
+  });
+
+  test.each([
+    "https://alt.example.com",
+    "https://*.partner.test",
+    "https://surveysXexample.com",
+    "https://example.com",
+  ])("an extra trusted origin on another hostname changes nothing: %s", (origin) => {
+    config.extraOrigins = [origin];
+    config.publicUrl = `https://${SURVEY_HOST}`;
+
+    expect(canRunCustomHeadScripts(SURVEY_HOST)).toBe(true);
   });
 
   test("they stay off when no app URL is configured to compare with", () => {

@@ -291,7 +291,7 @@ export const SurveyClientWrapper = ({
 
   return (
     <>
-      {/* Inject custom scripts for tracking/analytics (self-hosted only, never with the app's session) */}
+      {/* Inject custom scripts for tracking/analytics (see custom-head-scripts-policy.ts) */}
       {canRunHeadScripts && !isPreview && (
         <CustomScriptsInjector
           workspaceScripts={workspace.customHeadScripts}

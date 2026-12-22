@@ -32,13 +32,16 @@ only on a separate survey domain:
 
 | Setup | Scripts |
 | --- | --- |
-| `PUBLIC_URL` on a different hostname from `WEBAPP_URL` and `BETTER_AUTH_URL` | Run on survey pages of the `PUBLIC_URL` domain |
+| `PUBLIC_URL` on a hostname the app doesn't use | Run on survey pages of the `PUBLIC_URL` domain |
 | No `PUBLIC_URL`, or the same hostname as the app (another port doesn't count) | Off |
 | `DANGEROUSLY_ALLOW_CUSTOM_HEAD_SCRIPTS_ON_APP_DOMAIN=1` | Run on every domain that serves surveys |
 
 To turn them on, set up a [separate survey domain](/self-hosting/configuration/domain-configuration). Set
 `DANGEROUSLY_ALLOW_CUSTOM_HEAD_SCRIPTS_ON_APP_DOMAIN=1` only if you fully trust everyone who can
 edit head scripts.
+
+The app's hostnames are those in `WEBAPP_URL`, `BETTER_AUTH_URL`, `NEXTAUTH_URL` and
+`BETTER_AUTH_TRUSTED_ORIGINS`, wildcards included.
 
 Saved scripts are kept while scripts are off, and the settings show a notice.
 

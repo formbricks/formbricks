@@ -10,7 +10,7 @@ export interface TWorkspaceCustomCssAccess {
   canEdit: boolean;
   /** Cloud: the Scale `custom-css` entitlement. Self-hosted: always true. */
   planAllowed: boolean;
-  /** Self-hosted only: the workspace's Custom Head Scripts carry page styles. */
+  /** Only where head scripts run (`areCustomHeadScriptsEnabled`): the workspace's Custom Head Scripts carry page styles. */
   hasHeadScriptStyles: boolean;
 }
 
@@ -18,7 +18,7 @@ export interface TWorkspaceCustomCssAccess {
 export interface TSurveyCustomCssEditorConfig {
   /** Cloud: the Scale `custom-css` entitlement. Self-hosted: always true. */
   planAllowed: boolean;
-  /** Self-hosted only: the workspace's or survey's Custom Head Scripts carry page styles. */
+  /** Only where head scripts run (`areCustomHeadScriptsEnabled`): the workspace's or survey's Custom Head Scripts carry page styles. */
   hasHeadScriptStyles: boolean;
   /** Health of the survey's saved CSS. */
   surveyStatus: TCustomCssHealthStatus;

@@ -40,6 +40,7 @@ import { getUserEmail } from "@/modules/survey/editor/lib/user";
 import { getWorkspaceLanguages } from "@/modules/survey/editor/lib/workspace";
 import { getSurveyFollowUpsPermission } from "@/modules/survey/follow-ups/lib/utils";
 import { getActionClasses } from "@/modules/survey/lib/action-class";
+import { areCustomHeadScriptsEnabled } from "@/modules/survey/lib/custom-head-scripts-policy";
 import { getExternalUrlsPermission } from "@/modules/survey/lib/permission";
 import { getResponseCountsBySurveyId } from "@/modules/survey/lib/response";
 import { getSurvey } from "@/modules/survey/lib/survey";
@@ -292,7 +293,7 @@ export const SurveyEditorPage = async (props: {
 /**
  * What the survey's Custom CSS card needs (ENG-3553), mirroring the server's own rules: the inherited
  * workspace CSS as source (read-only) and as delivered compiled output (for the preview), the health
- * of both saved values, the plan gate, and — self-hosted only — whether either set of Custom Head
+ * of both saved values, the plan gate, and, where head scripts run, whether either set of Custom Head
  * Scripts already adds page styles. Survey edit permission is the editor's own: reaching it is it.
  */
 const getSurveyCustomCssEditorConfig = async (params: {
@@ -312,7 +313,7 @@ const getSurveyCustomCssEditorConfig = async (params: {
   return {
     planAllowed: params.planAllowed,
     hasHeadScriptStyles:
-      !IS_FORMBRICKS_CLOUD &&
+      areCustomHeadScriptsEnabled() &&
       (hasStylesInHeadScripts(params.workspaceHeadScripts) ||
         hasStylesInHeadScripts(params.survey.customHeadScripts)),
     surveyStatus: surveyHealth.status,

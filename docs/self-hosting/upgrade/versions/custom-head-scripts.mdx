@@ -5,8 +5,9 @@ icon: "code"
 ---
 
 **Applies to:** self-hosted instances that use [custom head scripts](/surveys/link-surveys/custom-head-scripts)
-and serve surveys from the same hostname as the app. Nothing changes if `PUBLIC_URL` is on a different hostname
-from `WEBAPP_URL` and `BETTER_AUTH_URL`, or if you don't use custom head scripts.
+and serve surveys from the same hostname as the app. Nothing changes if you don't use custom head scripts, or if
+`PUBLIC_URL` is on a hostname that `WEBAPP_URL`, `BETTER_AUTH_URL`, `NEXTAUTH_URL` and
+`BETTER_AUTH_TRUSTED_ORIGINS` don't cover.
 
 ## What changes
 
