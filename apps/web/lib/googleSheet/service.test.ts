@@ -12,6 +12,7 @@ import {
   GOOGLE_SHEET_INTEGRATION_INSUFFICIENT_SCOPES,
   GOOGLE_SHEET_INTEGRATION_INVALID_GRANT,
 } from "@/lib/googleSheet/constants";
+import { createOrUpdateIntegration } from "@/lib/integration/service";
 
 vi.mock("@/lib/integration/service", () => ({ createOrUpdateIntegration: vi.fn() }));
 
@@ -81,19 +82,31 @@ const sheetsMock = vi.hoisted(() => ({
 }));
 
 const spreadsheetsGetMock = vi.hoisted(() => vi.fn());
+const googleClientOptions = vi.hoisted(() => ({ oAuth2: vi.fn(), sheets: vi.fn() }));
+const refreshAccessTokenMock = vi.hoisted(() =>
+  vi.fn().mockResolvedValue({ credentials: { access_token: "refreshed-token", expiry_date: 0 } })
+);
 
 vi.mock("googleapis", () => ({
   google: {
     auth: {
       OAuth2: class {
+        constructor(options: unknown) {
+          googleClientOptions.oAuth2(options);
+        }
         setCredentials() {}
+        refreshAccessToken = refreshAccessTokenMock;
       },
     },
-    sheets: () => ({ spreadsheets: { values: sheetsMock, get: spreadsheetsGetMock } }),
+    sheets: (options: unknown) => {
+      googleClientOptions.sheets(options);
+      return { spreadsheets: { values: sheetsMock, get: spreadsheetsGetMock } };
+    },
   },
 }));
 
-const { alignRowToHeaders, getSpreadsheetNameById, writeData } = await import("@/lib/googleSheet/service");
+const { alignRowToHeaders, getSpreadsheetNameById, GOOGLE_REQUEST_TIMEOUT_MS, writeData } =
+  await import("@/lib/googleSheet/service");
 
 /**
  * The shape the integration has once ENG-2078's redaction has blanked `config.key`: schema-valid,
@@ -267,6 +280,38 @@ describe("writeData", () => {
     await expect(writeData(authorizedIntegration, "sheet1", ["answer"], ["question"])).rejects.toThrow(
       new UnknownError("Error while appending data: Requested entity was not found")
     );
+    expect(sheetsMock.append).not.toHaveBeenCalled();
+  });
+
+  // ENG-3765: googleapis sets no timeout, so a hung Google would hold the response pipeline worker.
+  test("bounds the token check, a token refresh and every Sheets call", async () => {
+    sheetsMock.update.mockImplementation(respondAsync(null));
+    sheetsMock.append.mockImplementation(respondAsync(null));
+
+    await writeData(authorizedIntegration, "sheet1", ["answer"], ["question"]);
+
+    expect(vi.mocked(fetch).mock.calls[0][1]?.signal).toBeInstanceOf(AbortSignal);
+    expect(googleClientOptions.oAuth2).toHaveBeenCalledWith(
+      expect.objectContaining({ transporterOptions: { timeout: GOOGLE_REQUEST_TIMEOUT_MS } })
+    );
+    expect(googleClientOptions.sheets).toHaveBeenCalledWith(
+      expect.objectContaining({ timeout: GOOGLE_REQUEST_TIMEOUT_MS })
+    );
+  });
+
+  // ENG-3765: a refresh saves the integration as this job loaded it, so a timed-out check must not start
+  // one: it could put back a mapping or a connection the owner changed meanwhile.
+  test("fails the write when the token check times out, without refreshing or saving the integration", async () => {
+    refreshAccessTokenMock.mockClear();
+    vi.mocked(createOrUpdateIntegration).mockClear();
+    vi.mocked(fetch).mockRejectedValue(new DOMException("The operation timed out.", "TimeoutError"));
+
+    await expect(writeData(authorizedIntegration, "sheet1", ["answer"], ["question"])).rejects.toThrow(
+      "The operation timed out."
+    );
+
+    expect(refreshAccessTokenMock).not.toHaveBeenCalled();
+    expect(createOrUpdateIntegration).not.toHaveBeenCalled();
     expect(sheetsMock.append).not.toHaveBeenCalled();
   });
 
@@ -587,13 +632,29 @@ describe("writeData", () => {
       ]);
     });
 
-    test("releases the lock when a write fails", async () => {
-      sheetsMock.update.mockImplementation(respondAsync(new Error("Requested entity was not found")));
+    test("releases the lock when Google refuses a write", async () => {
+      sheetsMock.update.mockImplementation(
+        respondAsync(Object.assign(new Error("Requested entity was not found"), { status: 404 }))
+      );
 
       await expect(writeData(authorizedIntegration, "sheet1", ["answer"], ["question"])).rejects.toThrow(
         UnknownError
       );
       expect(lockStore.has(lockKey)).toBe(false);
+    });
+
+    // ENG-3765: Google may still apply a header update that timed out here. Released at once, the lock would
+    // let the next writer add a column that this late update then overwrites.
+    test("keeps the lock until its lease ends when a header update gets no answer", async () => {
+      sheetsMock.update.mockImplementation(
+        respondAsync(new DOMException("The operation was aborted due to timeout", "TimeoutError"))
+      );
+
+      await expect(writeData(authorizedIntegration, "sheet1", ["answer"], ["question"])).rejects.toThrow(
+        UnknownError
+      );
+      expect(lockStore.has(lockKey)).toBe(true);
+      expect(sheetsMock.append).not.toHaveBeenCalled();
     });
 
     describe("while a write outlasts the renewal interval", () => {
