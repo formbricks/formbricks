@@ -1,6 +1,6 @@
 /**
- * What the inline bootstrap script (`bootstrap-script.ts`) shares with the app's bundles. It runs before
- * them, so it keeps the violations it hears until the reporter is there to take them.
+ * What the inline bootstrap script (`bootstrap-script.ts`) shares with the app's bundles. Either
+ * can run first, and creates the state; violations are kept until the reporter is there to take them.
  */
 export interface TCspBrowserState {
   /** Violations heard before `report` was set, oldest first. */

@@ -18,6 +18,8 @@ export interface TTrustedScriptConfig {
   basePath: string;
   /** Where the build's chunks are served from (ASSET_PREFIX_URL), when not this origin. */
   assetPrefixUrl?: string;
+  /** PostHog project whose remote config the app loads, when analytics are on. */
+  posthogKey?: string;
   /** The Formbricks instance whose SDK the app runs, when one is configured. */
   formbricksAppUrl?: string;
 }
@@ -33,13 +35,14 @@ const normalizeBaseUrl = (value: string): string =>
 export const getTrustedScriptPrefixes = ({
   basePath,
   assetPrefixUrl,
+  posthogKey,
   formbricksAppUrl,
 }: TTrustedScriptConfig): string[] => [
   `${basePath}/_next/static/`,
   `${basePath}/js/`,
   // PostHog behind our proxy: its bundles, and its remote config
   `${basePath}/ingest/static/`,
-  `${basePath}/ingest/array/`,
+  ...(posthogKey ? [`${basePath}/ingest/array/${posthogKey}/`] : []),
   ...(assetPrefixUrl ? [`${normalizeBaseUrl(assetPrefixUrl)}/_next/static/`] : []),
   ...(formbricksAppUrl ? [`${normalizeBaseUrl(formbricksAppUrl)}/js/`] : []),
   ...VENDOR_SCRIPT_PREFIXES,

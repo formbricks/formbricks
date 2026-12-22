@@ -1,6 +1,6 @@
 import { getCspRoute } from "./content-security-policy";
 
-/** What is sent about a violation. It never holds a full URL or any of the page's content. */
+/** What is sent about a violation. It never holds a page's URL or content, nor a URL's query. */
 export interface TCspViolationReport {
   directive: string;
   disposition: "enforce" | "report";

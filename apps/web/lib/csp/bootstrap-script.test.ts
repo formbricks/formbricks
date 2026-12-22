@@ -79,7 +79,6 @@ describe("script URLs", () => {
     ["a chunk by full URL", `${ORIGIN}/_next/static/chunks/a.js`],
     ["the SDK's own scripts", "/js/formbricks.umd.cjs"],
     ["PostHog's bundle", "/ingest/static/array.js"],
-    ["PostHog's remote config", "/ingest/array/phc_x/config.js"],
     ["Stripe", "https://js.stripe.com/v3/"],
     ["reCAPTCHA's loader", "https://www.google.com/recaptcha/api.js?render=k"],
     ["reCAPTCHA's code", "https://www.gstatic.com/recaptcha/releases/x/recaptcha__en.js"],
@@ -109,6 +108,18 @@ describe("script URLs", () => {
     expect(
       rules.createScriptURL("blob:https://evil.example/1", "TrustedScriptURL", "Worker constructor")
     ).toBeNull();
+  });
+
+  test("allows the remote config of our own PostHog project only", () => {
+    const own = "/ingest/array/phc_own/config.js";
+    const { rules } = boot({ posthogKey: "phc_own" });
+    expect(rules.createScriptURL(own, "TrustedScriptURL", SCRIPT_SINK)).toBe(own);
+    for (const [config, url] of [
+      [{ posthogKey: "phc_own" }, "/ingest/array/phc_other/config.js"],
+      [{}, own],
+    ] as const) {
+      expect(boot(config).rules.createScriptURL(url, "TrustedScriptURL", SCRIPT_SINK)).toBeNull();
+    }
   });
 
   test("allows a sandboxed frame's own blob workers", () => {
