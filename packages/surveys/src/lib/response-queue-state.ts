@@ -186,7 +186,8 @@ export function prepareReplay(
 ): ReplayEntry[] {
   const liveIds = new Set(pendingIds);
   // Pages of several responses can be interleaved: the live one, older ones, other respondents'.
-  const unfinished = new Map<string, ReplayEntry>();
+  const unfinished = new Map<string, SurveyState>();
+  const lastPages = new Map<string, ReplayEntry>();
   let lastChain: string | undefined;
 
   return entries.map((entry) => {
@@ -198,16 +199,12 @@ export function prepareReplay(
     // Without any id, only pages queued back to back can be taken for one response.
     if (!snapshot.singleUseId && !snapshot.displayId && chain !== "live" && chain !== lastChain) {
       unfinished.delete(chain);
+      lastPages.delete(chain);
     }
-    lastChain = chain;
-    const previous = unfinished.get(chain);
+    if (chain !== "live") lastChain = chain;
 
-    let state: SurveyState;
-    if (chain === "live") {
-      state = live;
-    } else if (previous) {
-      state = previous.state;
-    } else {
+    let state = chain === "live" ? live : unfinished.get(chain);
+    if (!state) {
       state = new SurveyState(live.surveyId, {
         userId: snapshot.userId,
         contactId: snapshot.contactId,
@@ -218,10 +215,18 @@ export function prepareReplay(
       state.updateDisplayId(snapshot.displayId);
     }
 
-    if (previous?.state === state && !snapshot.responseId) previous.nextPageId = entry.id;
+    // Hands the response id on, so a retry still has it. A single-use link has one response for all its users.
+    const responseKey = snapshot.singleUseId ? `link:${snapshot.singleUseId}` : chain;
+    const previousPage = lastPages.get(responseKey);
+    if (previousPage && !snapshot.responseId) previousPage.nextPageId = entry.id;
     const page = { entry, state };
-    if (entry.responseUpdate.finished) unfinished.delete(chain);
-    else unfinished.set(chain, page);
+    if (entry.responseUpdate.finished) {
+      unfinished.delete(chain);
+      lastPages.delete(responseKey);
+    } else {
+      unfinished.set(chain, state);
+      lastPages.set(responseKey, page);
+    }
     return page;
   });
 }

@@ -495,3 +495,49 @@ test("pages without a display or response id don't join across another display's
   expect(create).toHaveBeenCalledTimes(3);
   expect(update).not.toHaveBeenCalled();
 });
+
+test("a retry after a failed sync still knows the response of a single-use link", async () => {
+  const surveyId = "single-use-retry";
+  await queueFirstPage(surveyId, "first", { singleUseId: "link", userId: "first" });
+  await queueFirstPage(surveyId, "second", { singleUseId: "link", userId: "second" });
+  const create = vi
+    .spyOn(ApiClient.prototype, "createResponse")
+    .mockResolvedValue(ok({ id: "link-response", quotaFull: false }));
+  const update = vi
+    .spyOn(ApiClient.prototype, "updateResponse")
+    .mockResolvedValueOnce(err({ code: "internal_server_error", message: "Unavailable", status: 503 }))
+    .mockResolvedValue(ok({ quotaFull: false }));
+  const live = new SurveyState(surveyId, { singleUseId: "other-link" });
+  const config = { appUrl: "http://localhost", workspaceId: "ws1", retryAttempts: 1, persistOffline: true };
+  const queue = new ResponseQueue({ ...config, surveyId }, live);
+
+  expect((await queue.syncPersistedResponses()).success).toBe(false);
+  expect(await queue.syncPersistedResponses()).toEqual({ success: true, syncedCount: 1 });
+
+  expect(create).toHaveBeenCalledOnce();
+  expect(update).toHaveBeenLastCalledWith(
+    expect.objectContaining({ responseId: "link-response", data: { page: "second" } })
+  );
+});
+
+test("a page of the open survey doesn't split an older attempt without any id", async () => {
+  const surveyId = "unidentified-around-live";
+  await queueFirstPage(surveyId, "one", {});
+  await queueFirstPage(surveyId, "live", { displayId: "display" });
+  await queueFirstPage(surveyId, "two", {});
+  let created = 0;
+  const create = vi
+    .spyOn(ApiClient.prototype, "createResponse")
+    .mockImplementation(async () => ok({ id: `response-${++created}`, quotaFull: false }));
+  const update = vi.spyOn(ApiClient.prototype, "updateResponse").mockResolvedValue(ok({ quotaFull: false }));
+  const live = new SurveyState(surveyId);
+  live.updateDisplayId("display");
+  const config = { appUrl: "http://localhost", workspaceId: "ws1", retryAttempts: 1, persistOffline: true };
+
+  await new ResponseQueue({ ...config, surveyId }, live).syncPersistedResponses();
+
+  expect(create).toHaveBeenCalledTimes(2);
+  expect(update).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ responseId: "response-1", data: { page: "two" } })
+  );
+});
