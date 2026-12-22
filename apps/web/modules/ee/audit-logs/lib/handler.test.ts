@@ -15,7 +15,7 @@ var serviceLogAuditEventMockHandle: ReturnType<typeof vi.fn>; // NOSONAR / test 
 var loggerErrorMockHandle: ReturnType<typeof vi.fn>; // NOSONAR / test code
 
 // The env var, the licence and Cloud are combined by getIsAuditLogsEnabled (tested in
-// license-check/lib/utils.test.ts). Here it is the only switch, so every entry point is held to it.
+// license-check/lib/utils.limits-and-feature-access.test.ts). Here it is the only switch, so every entry point is held to it.
 const { auditGate } = vi.hoisted(() => ({ auditGate: { enabled: true } }));
 
 // next/server's after() runs its callback once the response is sent; collect them so a test can flush.
