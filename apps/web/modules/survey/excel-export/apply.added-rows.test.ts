@@ -83,6 +83,21 @@ describe("applyExcelExport: added rows", () => {
     );
   });
 
+  test("reserves an explicit code before giving earlier unnamed rows their defaults", async () => {
+    const survey = structuredClone(SURVEY);
+    survey.blocks = survey.blocks.slice(0, 1);
+    elementOf(survey, "open").code = "q7";
+    elementOf(survey, "single").code = "q8";
+
+    const applied = await importSheet(
+      (rows) => [...rows, added("", "Free text", "Unnamed"), added("Q9", "Free text", "Named")],
+      { survey }
+    );
+
+    expect(questionByCode(applied.survey, "q9")?.headline.default).toBe("Named");
+    expect(questionByCode(applied.survey, "q10")?.headline.default).toBe("Unnamed");
+  });
+
   test("keeps existing export columns when a new question's answers would duplicate one", async () => {
     const survey = structuredClone(SURVEY);
     const multi = elementOf(survey, "multi");

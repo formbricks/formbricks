@@ -134,7 +134,7 @@ export const renumberAutoNamedBlocks = (blocks: TSurveyBlock[]): TSurveyBlock[] 
  * @param index - Optional index to insert the block at (appends if not provided)
  * @returns Result with updated survey or Error
  */
-export const addBlock = (
+export const addBlockWithoutFillingCodes = (
   t: TFunction,
   survey: TSurvey,
   block: Omit<Partial<TSurveyBlock>, "id">,
@@ -163,7 +163,13 @@ export const addBlock = (
   }
 
   updatedSurvey.blocks = renumberAutoNamedBlocks(blocks);
-  return ok(withFilledCodes(updatedSurvey));
+  return ok(updatedSurvey);
+};
+
+/** Editor additions get defaults immediately. A sheet fills them once all its question codes are known. */
+export const addBlock = (...args: Parameters<typeof addBlockWithoutFillingCodes>): Result<TSurvey> => {
+  const added = addBlockWithoutFillingCodes(...args);
+  return added.ok ? ok(withFilledCodes(added.data)) : added;
 };
 
 /**

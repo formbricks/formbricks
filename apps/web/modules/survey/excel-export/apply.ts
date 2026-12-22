@@ -4,7 +4,7 @@ import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import { type TSurveyElement, ZSurveyElement, ZSurveyElementId } from "@formbricks/types/surveys/elements";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { V3_SURVEY_MAX_BLOCKS } from "@/app/api/v3/surveys/schemas";
-import { addBlock, renumberAutoNamedBlocks } from "@/modules/survey/editor/lib/blocks";
+import { addBlockWithoutFillingCodes, renumberAutoNamedBlocks } from "@/modules/survey/editor/lib/blocks";
 import { SurveyImportInputError } from "@/modules/survey/import/core/errors";
 import { createSlicer } from "@/modules/survey/import/core/event-loop";
 import { questionCodeFromLabel } from "@/modules/survey/import/core/import-codes";
@@ -120,7 +120,7 @@ class ExcelExportApplication {
    * Where each stored text of the copy is written: the text object itself, not its index path. A question
    * or option the sheet adds moves the ones after it, so a path taken before would land on the addition;
    * the object moves with its question. Holds while every change to the copy keeps its text objects:
-   * additions copy shallowly (`addBlock`) and a refused addition is undone in place (`addField`).
+   * additions copy shallowly (`addBlockWithoutFillingCodes`) and a refused addition is undone in place (`addField`).
    */
   private readonly writeTargets: Map<string, TI18nString>;
   /** Each distinct plain text as it is shown; see `toPlainText`. */
@@ -342,7 +342,7 @@ class ExcelExportApplication {
     if (code && element.type !== TSurveyElementTypeEnum.CTA) element.code = code;
 
     const index = this.anchorBlockIndex === null ? 0 : this.anchorBlockIndex + 1;
-    const added = addBlock(this.context.t, this.survey, { elements: [element] }, index);
+    const added = addBlockWithoutFillingCodes(this.context.t, this.survey, { elements: [element] }, index);
     if (!added.ok) return this.skip(row.row, "invalid_question");
 
     this.survey = added.data;
