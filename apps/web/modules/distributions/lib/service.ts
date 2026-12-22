@@ -83,14 +83,14 @@ export const getDistributionSurvey = async (surveyId: string): Promise<TDistribu
 };
 
 /** One distribution of the survey, or null when it doesn't exist or is another survey's. */
-export const getDistribution = async (
+export const getDistribution = (
   surveyId: string,
   distributionId: string
 ): Promise<TDistributionRecord | null> =>
   prisma.distribution.findFirst({ where: { id: distributionId, surveyId }, select: distributionSelect });
 
 /** The survey's Survey link, or null for a survey that has none (an app survey). */
-export const getSurveyLinkDistribution = async (surveyId: string): Promise<TDistributionRecord | null> =>
+export const getSurveyLinkDistribution = (surveyId: string): Promise<TDistributionRecord | null> =>
   prisma.distribution.findFirst({ where: { surveyId, isSurveyLink: true }, select: distributionSelect });
 
 // ---------------------------------------------------------------------------------------------------------

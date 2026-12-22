@@ -76,7 +76,7 @@ export const findSurveyInviteByToken = async (
  * (reCAPTCHA and share card; its PIN and email verification don't apply to an invite, ADR 0094). An invite
  * the backfill hasn't reached yet has no `distributionId` and belongs to its survey's Survey link (ADR 0108).
  */
-export const getSurveyInviteLinkDistribution = async (
+export const getSurveyInviteLinkDistribution = (
   invite: Pick<TSurveyInviteForLink, "surveyId" | "distributionId">
 ): Promise<{ status: DistributionStatus; recaptcha: unknown; metadata: unknown } | null> =>
   prisma.distribution.findFirst({

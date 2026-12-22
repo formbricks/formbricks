@@ -98,8 +98,9 @@ const backfillTable = async (
         logger.info({ table, batches, written, surveyId: survey.surveyId }, "Distribution IDs: progress");
       }
     }
-    if (surveys.length < SURVEYS_PER_PAGE) return written;
-    afterSurveyId = surveys[surveys.length - 1].surveyId;
+    const lastSurvey = surveys.at(-1);
+    if (!lastSurvey || surveys.length < SURVEYS_PER_PAGE) return written;
+    afterSurveyId = lastSurvey.surveyId;
   }
 };
 

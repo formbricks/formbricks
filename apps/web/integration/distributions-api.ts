@@ -51,7 +51,7 @@ export const distributionsApi = (getKey: () => string) => {
     return survey.id;
   };
 
-  const surveyLinkOf = async (surveyId: string) =>
+  const surveyLinkOf = (surveyId: string) =>
     prisma.distribution.findFirstOrThrow({ where: { surveyId, isSurveyLink: true }, select: { id: true } });
 
   const createReadOnlyKey = async (target: TApiOwner): Promise<string> => {

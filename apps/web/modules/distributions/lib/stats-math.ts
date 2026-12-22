@@ -109,7 +109,7 @@ export const toResponseShares = (responsesById: ReadonlyMap<string, number>): Ma
 export type TDistributionNetworkStats = { network: TSocialNetwork | null; opens: number; responses: number };
 
 const isSocialNetwork = (source: string | null): source is TSocialNetwork =>
-  SOCIAL_NETWORKS.some((network) => network === source);
+  source !== null && (SOCIAL_NETWORKS as readonly string[]).includes(source);
 
 /**
  * A Social post's opens and responses per network, every network listed and the untagged ones last. Both
