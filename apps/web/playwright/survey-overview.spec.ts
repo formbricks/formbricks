@@ -210,7 +210,7 @@ test.describe("Survey overview", () => {
     await expect(page.getByText("Copy...", { exact: true })).toHaveCount(0);
     await expect(page.getByText("Preview", { exact: true })).toHaveCount(0);
     await expect(page.getByTestId("copy-link")).toHaveCount(0);
-    await page.getByRole("button", { name: "Delete", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Delete survey", exact: true }).click();
 
     await deleteStarted;

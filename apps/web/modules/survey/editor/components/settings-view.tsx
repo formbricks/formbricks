@@ -7,7 +7,7 @@ import { TSurvey } from "@formbricks/types/surveys/types";
 import { TUserLocale } from "@formbricks/types/user";
 import { TargetingCard } from "@/modules/ee/contacts/segments/components/targeting-card";
 import type { TSurveyLinkedCreative } from "@/modules/ee/creatives/lib/survey-side";
-import { getCreativeOpenedMode } from "@/modules/ee/creatives/lib/survey-side";
+import { getCreativeOpenedMode, getPopupsShowingSurvey } from "@/modules/ee/creatives/lib/survey-side";
 import { SurveyRetentionCard } from "@/modules/ee/data-retention/components/survey/survey-retention-card";
 import type { TSurveyDataRetentionContext } from "@/modules/ee/data-retention/types";
 import { QuotasCard } from "@/modules/ee/quotas/components/quotas-card";
@@ -92,6 +92,7 @@ export const SettingsView = ({
         localSurvey={localSurvey}
         setLocalSurvey={setLocalSurvey}
         appSetupCompleted={appSetupCompleted}
+        popupsShowingSurvey={getPopupsShowingSurvey(linkedCreatives)}
       />
 
       {localSurvey.type === "app" ? (
@@ -169,7 +170,13 @@ export const SettingsView = ({
         />
       ) : null}
 
-      {isAppSurvey && <SurveyPlacementCard localSurvey={localSurvey} setLocalSurvey={setLocalSurvey} />}
+      {isAppSurvey && (
+        <SurveyPlacementCard
+          localSurvey={localSurvey}
+          setLocalSurvey={setLocalSurvey}
+          isShownByPopup={getPopupsShowingSurvey(linkedCreatives).length > 0}
+        />
+      )}
     </div>
   );
 };

@@ -11,6 +11,7 @@ import { receiveWebMessage } from "@/web/commands";
 import { settleCreativeShow, watchCreativeShow } from "@/web/creatives";
 import { webExtensions } from "@/web/extensions";
 import { connectWebHost, sendWebMessage } from "@/web/host";
+import { watchPopupSurvey } from "@/web/popups";
 
 registerExtensions(webExtensions);
 
@@ -52,6 +53,8 @@ const watchIncoming = (json: string): void => {
   if (!json.includes('"survey.')) return;
   const message = parse(json);
   if (typeof message?.id !== "string") return;
+  // After SDK Core recorded it: a Pop-up's survey counts its Click, or closes the Pop-up as it finishes.
+  watchPopupSurvey(message.type, message.id);
   if (message.type === "survey.failed") settleCreativeShow(message.id, false);
   else if (message.type === "survey.displayCreated" || message.type === "survey.closed") {
     settleCreativeShow(message.id, true);
@@ -84,4 +87,10 @@ export type * from "@/web/messages";
 export { WEB_STORAGE_KEYS } from "@/web/messages";
 export type { TWebCommandName } from "@/web/commands";
 export type { TFormbricksEventName, TFormbricksEventPayloads } from "@/lib/common/events";
-export type { TDebugEvent, TDebugSurveyEvent, TDebugVisitEvent } from "@/types/debug";
+export type {
+  TDebugEvent,
+  TDebugPopupEvent,
+  TDebugPopupOutcome,
+  TDebugSurveyEvent,
+  TDebugVisitEvent,
+} from "@/types/debug";

@@ -28,6 +28,7 @@ import { log, setLogLevel } from "@/lib/logger";
 import { setClickActions } from "@/lib/no-code";
 import { getDevice, getIsDebug, getPageFacts, getPreferredLanguages } from "@/lib/page";
 import { addPageListeners } from "@/lib/page-listeners";
+import { createPopupDisplay } from "@/lib/popup";
 import { addLiveRegion, prefetchRenderer, setRendererNonce } from "@/lib/renderer";
 import { readSaved, removeSaved, writeSaved } from "@/lib/storage";
 import { type TSurveyAnswer, createSurveyDisplay } from "@/lib/survey-display";
@@ -82,6 +83,10 @@ export const createWebShell = (createSdkCore: (host: THost) => TSdkCore): TFormb
   let wirePageOnSetup: (() => void) | null = null;
   // Where to warm the renderer from once a survey can show; null with `prefetch: false` or before setup.
   let prefetchFrom: string | null = null;
+  /** The server SDK Core took for setup, once one passed its checks: where the Pop-up's drawing code loads. */
+  let appUrl: string | undefined;
+  /** Until SDK Core takes one, the latest setup's server, as a creative's press can open a Pop-up meanwhile. */
+  let pendingAppUrl: string | undefined;
 
   // Messages for SDK Core, delivered in order on a later turn, so `receive` never runs from inside `send`
   // (a host `on()` handler that calls a method, for one, runs inside `send`).
@@ -105,6 +110,7 @@ export const createWebShell = (createSdkCore: (host: THost) => TSdkCore): TFormb
   const surveyDisplay = createSurveyDisplay((answer: TSurveyAnswer) => {
     toCore(answer);
   });
+  const popupDisplay = createPopupDisplay(toCore, () => appUrl ?? pendingAppUrl);
 
   const handleMessage = (message: TToShell | TWebToShell): void => {
     switch (message.type) {
@@ -131,9 +137,11 @@ export const createWebShell = (createSdkCore: (host: THost) => TSdkCore): TFormb
         return;
       case "survey.update":
         surveyDisplay.update(message.id, message.appearance);
+        popupDisplay.update(message.id, message.appearance);
         return;
       case "survey.close":
         surveyDisplay.close(message.id);
+        popupDisplay.close(message.id);
         return;
       case "log":
         log(message.level, message.message);
@@ -164,6 +172,20 @@ export const createWebShell = (createSdkCore: (host: THost) => TSdkCore): TFormb
         return;
       case "creative.openTab":
         openCreativeTab(message.url);
+        return;
+      // A Pop-up waits out its delay: its images, and the renderer for its survey, load meanwhile.
+      case "popup.prepare":
+        popupDisplay.prepare(message.view);
+        if (prefetchFrom && message.view.survey) prefetchRenderer(prefetchFrom);
+        return;
+      case "popup.show":
+        void popupDisplay.show(message.view, message.survey);
+        return;
+      case "popup.close":
+        popupDisplay.close();
+        return;
+      case "popup.update":
+        popupDisplay.translate(message.view);
         return;
       default:
       // A message this shell doesn't know: ignored (ADR 0070).
@@ -218,6 +240,7 @@ export const createWebShell = (createSdkCore: (host: THost) => TSdkCore): TFormb
   setCreativeHandlers({
     onClick: (id) => toCore({ type: "creative.click", id }),
     onDismiss: (id) => toCore({ type: "creative.dismiss", id }),
+    onDraw: popupDisplay.redraw,
   });
 
   const run = (name: TCommandName | TWebCommandName, args: object = {}): Promise<TCommandResult> =>
@@ -255,10 +278,16 @@ export const createWebShell = (createSdkCore: (host: THost) => TSdkCore): TFormb
     // Read before setup runs: SDK Core says a survey can show while it sets up.
     prefetchFrom = config.prefetch === false ? null : (config.appUrl ?? config.apiHost ?? null);
     wirePageOnSetup = null;
+    const setupUrl = config.appUrl ?? config.apiHost;
+    if (!appUrl) pendingAppUrl = setupUrl;
     const result = await run("setup", config);
-    const appUrl = config.appUrl ?? config.apiHost;
+    // SDK Core takes the server once the config passes its checks, before its refresh (`network_error` when
+    // that fails and it retries every 60 s), and refuses any other server after that. A refused setup
+    // (`missing_field`, `invalid_input`) takes none, so it can't move the drawing file.
+    if ("ok" in result || result.error.code === "network_error") appUrl = setupUrl;
     // Also after a failed setup, as the old JS Core did: the panel shows what happened on the page.
-    if (isDebug && appUrl) loadDebugPanel(appUrl);
+    const debugUrl = appUrl ?? pendingAppUrl;
+    if (isDebug && debugUrl) loadDebugPanel(debugUrl);
     if (!("ok" in result)) {
       // A failed refresh of saved state leaves SDK Core retrying every 60 s; when that works, the page
       // gets what an ok answer would have given it.

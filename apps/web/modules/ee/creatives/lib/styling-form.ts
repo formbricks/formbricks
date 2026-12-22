@@ -2,6 +2,7 @@ import type {
   BannerPlacementZodType,
   BannerStylingZodType,
   BannerThemeZodType,
+  CreativeColorZodType,
   FeedbackButtonPlacementZodType,
   FeedbackButtonStylingZodType,
   FeedbackButtonThemeZodType,
@@ -10,6 +11,7 @@ import type { TStylingAppearance } from "@/lib/styling/dark-mode";
 import { normalizeCustomCssInput } from "@/modules/custom-css/components/lib/draft";
 import type { TCreativeColorKey } from "./creative";
 import type { TCreativeResource } from "./editor-form";
+import { type TPopupStyling, getPopupClosesOnClickOutside } from "./popup";
 import type { TCreativeStyleSource } from "./style";
 
 /**
@@ -25,6 +27,12 @@ export type TCreativeStylingForm =
     }
   | { type: "banner"; position: BannerStylingZodType["position"]; theme: BannerThemeZodType };
 
+/**
+ * A Pop-up's `styling` group, its kit included, tagged with its type. The editor sends it back as loaded
+ * until the Styling tab edits it.
+ */
+export type TPopupStylingForm = { type: "popup" } & TPopupStyling;
+
 /** Which values the Styling tab edits and the preview draws: desktop, or phone below 768 px. */
 export type TCreativeDevice = "desktop" | "phone";
 
@@ -33,10 +41,12 @@ export type TCreativeTheme = TCreativeStylingForm["theme"];
 /** The per-device size fields; `null` on phone uses the desktop value, on desktop the workspace one. */
 export type TCreativeSizeKey = "fontSize" | "paddingX" | "paddingY";
 
-export const toStylingForm = (resource: TCreativeResource): TCreativeStylingForm =>
-  resource.type === "feedbackButton"
+export const toStylingForm = (resource: TCreativeResource): TCreativeStylingForm | TPopupStylingForm => {
+  if (resource.type === "popup") return { type: "popup", ...resource.styling };
+  return resource.type === "feedbackButton"
     ? { type: "feedbackButton", position: resource.styling.position, theme: resource.styling.theme }
     : { type: "banner", position: resource.styling.position, theme: resource.styling.theme };
+};
 
 /** What `getCreativeStyle` computes the look from. */
 export const toStyleSource = (styling: TCreativeStylingForm): TCreativeStyleSource =>
@@ -49,8 +59,12 @@ export const toStyleSource = (styling: TCreativeStylingForm): TCreativeStyleSour
  * no CSS at all, the same rule the server applies; an unset Font override goes out as `null`.
  */
 export const toStylingBody = (
-  styling: TCreativeStylingForm
-): FeedbackButtonStylingZodType | BannerStylingZodType => {
+  styling: TCreativeStylingForm | TPopupStylingForm
+): FeedbackButtonStylingZodType | BannerStylingZodType | TPopupStyling => {
+  if (styling.type === "popup") {
+    const { type: _type, ...popupStyling } = styling;
+    return popupStyling;
+  }
   const normalize = <TTheme extends TCreativeTheme>(theme: TTheme): TTheme => ({
     ...theme,
     pageFont: theme.pageFont ?? null,
@@ -78,9 +92,14 @@ export const withTheme = <TStyling extends TCreativeStylingForm>(
   patch: TSharedThemePatch
 ): TStyling => ({ ...styling, theme: { ...styling.theme, ...patch } });
 
+/** The colour fields every creative theme has, a Pop-up's included. */
+type TColorTheme = Readonly<Record<TCreativeColorKey, CreativeColorZodType | null>>;
+
+export type TColorPatch = Partial<Record<TCreativeColorKey, CreativeColorZodType | null>>;
+
 /** The colour the author set for one appearance; `null` follows the workspace (light) or is derived (dark). */
 export const getOwnColor = (
-  theme: TCreativeTheme,
+  theme: TColorTheme,
   key: TCreativeColorKey,
   appearance: TStylingAppearance
 ): string | null => theme[key]?.[appearance] ?? null;
@@ -93,14 +112,14 @@ export const getOwnColor = (
  * same way); with nothing to take, a light that shows no border, it can't be set and this returns `null`.
  */
 export const withColorValue = (
-  theme: TCreativeTheme,
+  theme: TColorTheme,
   key: TCreativeColorKey,
   appearance: TStylingAppearance,
   value: string | null,
   shownLight: string | null
-): TSharedThemePatch | null => {
+): TColorPatch | null => {
   const current = theme[key];
-  const patch: TSharedThemePatch = {};
+  const patch: TColorPatch = {};
   if (appearance === "light") {
     patch[key] = value === null ? null : { light: value, dark: current?.dark ?? null };
     return patch;
@@ -152,3 +171,35 @@ export const toBannerPlacement = (
   layout: BannerPlacementZodType["layout"] = "inPage"
 ): BannerPlacementZodType =>
   edge === "bottom" ? { placement: "bottom", layout: "overlay" } : { placement: "top", layout };
+
+/** A Pop-up's custom styles, as its Styling tab edits them. */
+export type TPopupTheme = TPopupStyling["theme"];
+
+export const withPopupTheme = (
+  styling: TPopupStylingForm,
+  patch: Partial<TPopupTheme>
+): TPopupStylingForm => ({
+  ...styling,
+  theme: { ...styling.theme, ...patch },
+});
+
+/** The styling with "Add custom styles" on, so the cards that edit its values show. */
+export const withCustomStylesOn = <TStyling extends TCreativeStylingForm | TPopupStylingForm>(
+  styling: TStyling
+): TStyling => ({ ...styling, theme: { ...styling.theme, customStyles: true } });
+
+/** Sets one device's padding; `null` goes back to the desktop value (phone) or the kit's (desktop). */
+export const withPopupPadding = (
+  theme: TPopupTheme,
+  device: TCreativeDevice,
+  value: number | null
+): Partial<TPopupTheme> => ({
+  padding:
+    device === "phone"
+      ? { desktop: theme.padding.desktop, phone: value }
+      : { desktop: value, phone: theme.padding.phone },
+});
+
+/** Whether "Close on a click outside" is offered: only when it could close the Pop-up, with a backdrop. */
+export const offersCloseOnClickOutside = ({ overlay }: Pick<TPopupStyling, "overlay">): boolean =>
+  getPopupClosesOnClickOutside({ overlay, closeOnClickOutside: true });

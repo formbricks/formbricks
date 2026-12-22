@@ -173,11 +173,11 @@ const collectConditionPaths = (group: TWorkflowConditionGroup, paths: Set<string
  * compares: the field and the step's name, "Created · Order invite", as the chip in a field shows it,
  * never the step's id. With a step in between, a bare "created" wouldn't say which step it reads.
  */
-const withStepVariables = (
+export const withStepVariables = (
   definition: TWorkflowDefinition,
   t: TFunction,
-  labels: TVariableLabels | undefined,
-  refs: TVariableRefs | undefined
+  labels?: TVariableLabels,
+  refs?: TVariableRefs
 ): { labels: TVariableLabels; refs: TVariableRefs } => {
   const paths = new Set<string>();
   for (const node of definition.nodes) {

@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
 import { Button } from "@/modules/ui/components/button";
 import { NumberStepper } from "@/modules/ui/components/number-stepper";
+import { RadioGroup, RadioGroupItem } from "@/modules/ui/components/radio-group";
 import {
   Select,
   SelectContent,
@@ -17,7 +18,11 @@ import {
 import { Switch } from "@/modules/ui/components/switch";
 import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import type { TCreativeDistributionForm, TCreativeEditorForm } from "../../lib/editor-form";
+import type { TPopupRecontactRule } from "../../lib/popup-editor";
+import { POPUP_MAX_DELAY_SECONDS } from "../../lib/popup-limits";
 import { EditorField, EditorPanel, Segmented } from "./editor-primitives";
+import { PopupOpeners } from "./popup/popup-openers";
+import { PopupRecontactCard } from "./popup/popup-recontact-card";
 import { ScheduleCard } from "./schedule-card";
 import { ShowConditionsCard } from "./show-conditions-card";
 
@@ -170,7 +175,70 @@ const ShareOfVisitors = ({
   );
 };
 
-/** Show on, then Show when with Share of visitors inside it (ENG-4002), then Schedule. */
+type TShowOn = TCreativeDistributionForm["showOn"];
+
+/**
+ * A Pop-up's Show on: the Banner's two choices and "Only when a creative opens it", one per line as the
+ * third doesn't fit a segment, then "Show after N seconds" while it opens on its own.
+ */
+const PopupShowOn = ({
+  distribution,
+  update,
+}: Readonly<{
+  distribution: TCreativeDistributionForm;
+  update: (patch: Partial<TCreativeDistributionForm>) => void;
+}>) => {
+  const { t } = useTranslation();
+  const ids = useId();
+  const choices: { value: TShowOn; label: string }[] = [
+    { value: "pageView", label: t("workspace.creatives.editor.every_page_view") },
+    { value: "action", label: t("workspace.creatives.editor.when_action_fires") },
+    { value: "creative", label: t("workspace.creatives.popup.show_on_creative") },
+  ];
+  return (
+    <>
+      <RadioGroup
+        value={distribution.showOn}
+        onValueChange={(showOn) => update({ showOn: showOn as TShowOn })}
+        aria-label={t("workspace.creatives.editor.show_on")}
+        className="gap-2">
+        {choices.map(({ value, label }) => (
+          <div key={value} className="flex items-center gap-2">
+            <RadioGroupItem value={value} id={`${ids}-${value}`} />
+            <label htmlFor={`${ids}-${value}`} className="text-sm text-slate-800">
+              {label}
+            </label>
+          </div>
+        ))}
+      </RadioGroup>
+      {distribution.showOn === "creative" && (
+        <p className="text-xs text-slate-500">{t("workspace.creatives.popup.show_when_not_applying")}</p>
+      )}
+      {distribution.showOn !== "creative" && (
+        <EditorField label={t("workspace.creatives.popup.show_after")} htmlFor={`${ids}-delay`}>
+          <NumberStepper
+            id={`${ids}-delay`}
+            className="w-40"
+            value={distribution.delaySeconds}
+            onChange={(delaySeconds) => update({ delaySeconds })}
+            min={0}
+            max={POPUP_MAX_DELAY_SECONDS}
+            unit={t("workspace.creatives.popup.seconds_unit")}
+            aria-describedby={`${ids}-delay-hint`}
+          />
+          <p id={`${ids}-delay-hint`} className="text-xs text-slate-500">
+            {t("workspace.creatives.popup.show_after_hint")}
+          </p>
+        </EditorField>
+      )}
+    </>
+  );
+};
+
+/**
+ * Show on, then Show when with Share of visitors inside it (ENG-4002), then Schedule. A Pop-up also gets
+ * a third Show on choice with its delay, and its read-only Recontact options before Schedule.
+ */
 export const SettingsTab = ({
   distribution,
   onDistributionChange,
@@ -180,6 +248,7 @@ export const SettingsTab = ({
   userActionsHref,
   showActionError,
   showConditionErrors,
+  popup = null,
 }: Readonly<{
   distribution: TCreativeDistributionForm;
   onDistributionChange: (distribution: TCreativeDistributionForm) => void;
@@ -189,24 +258,40 @@ export const SettingsTab = ({
   userActionsHref: string;
   showActionError: boolean;
   showConditionErrors: boolean;
+  /**
+   * A Pop-up's: what decides how often it shows, where its survey's Recontact options are, and which
+   * creatives open it (by its id).
+   */
+  popup?: {
+    workspaceId: string;
+    popupId: string;
+    recontactRule: TPopupRecontactRule;
+    heldSurveyId: string | null;
+    surveyHref: string | null;
+  } | null;
 }>) => {
   const { t } = useTranslation();
   const update = (patch: Partial<TCreativeDistributionForm>) =>
     onDistributionChange({ ...distribution, ...patch });
+  const opensOnlyFromCreative = popup !== null && distribution.showOn === "creative";
 
   return (
     <>
       <EditorPanel title={t("workspace.creatives.editor.show_on")} icon={EyeIcon}>
-        <Segmented
-          fill
-          ariaLabel={t("workspace.creatives.editor.show_on")}
-          value={distribution.showOn}
-          onChange={(showOn) => update({ showOn })}
-          options={[
-            { value: "pageView", label: t("workspace.creatives.editor.every_page_view") },
-            { value: "action", label: t("workspace.creatives.editor.when_action_fires") },
-          ]}
-        />
+        {popup ? (
+          <PopupShowOn distribution={distribution} update={update} />
+        ) : (
+          <Segmented
+            fill
+            ariaLabel={t("workspace.creatives.editor.show_on")}
+            value={distribution.showOn}
+            onChange={(showOn) => update({ showOn })}
+            options={[
+              { value: "pageView", label: t("workspace.creatives.editor.every_page_view") },
+              { value: "action", label: t("workspace.creatives.editor.when_action_fires") },
+            ]}
+          />
+        )}
         {distribution.showOn === "action" && (
           <ActionPicker
             actionClassIds={distribution.actionClassIds}
@@ -216,18 +301,36 @@ export const SettingsTab = ({
             userActionsHref={userActionsHref}
           />
         )}
+        {popup && (
+          <PopupOpeners
+            workspaceId={popup.workspaceId}
+            popupId={popup.popupId}
+            opensOnlyFromCreative={distribution.showOn === "creative"}
+          />
+        )}
       </EditorPanel>
 
-      <ShowConditionsCard
-        value={distribution.conditions}
-        onChange={(conditions) => update({ conditions })}
-        showErrors={showConditionErrors}
-        displayPercentage={distribution.displayPercentage}>
-        <ShareOfVisitors
-          displayPercentage={distribution.displayPercentage}
-          onChange={(displayPercentage) => update({ displayPercentage })}
+      {/* A press always opens a Pop-up that only creatives open: its own Show when and share don't apply. */}
+      {!opensOnlyFromCreative && (
+        <ShowConditionsCard
+          value={distribution.conditions}
+          onChange={(conditions) => update({ conditions })}
+          showErrors={showConditionErrors}
+          displayPercentage={distribution.displayPercentage}>
+          <ShareOfVisitors
+            displayPercentage={distribution.displayPercentage}
+            onChange={(displayPercentage) => update({ displayPercentage })}
+          />
+        </ShowConditionsCard>
+      )}
+
+      {popup && (
+        <PopupRecontactCard
+          rule={opensOnlyFromCreative ? "creative" : popup.recontactRule}
+          surveyId={popup.heldSurveyId}
+          surveyHref={popup.surveyHref}
         />
-      </ShowConditionsCard>
+      )}
 
       <ScheduleCard schedule={schedule} onChange={onScheduleChange} />
     </>
