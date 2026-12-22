@@ -10,6 +10,7 @@ export default defineConfig({
     exclude: [...configDefaults.exclude, FIXTURE_DIR_EXCLUDE],
     coverage: {
       reporter: ["text", "json", "html", "lcov"],
+      exclude: ["**/__mocks__/**"],
     },
   },
 });
