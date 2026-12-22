@@ -23,6 +23,8 @@ const constantsOverrides = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/constants", () => ({
   ENCRYPTION_KEY: "0".repeat(64), // read at load by lib/crypto, which the setup-token check uses
+  AUTH_SECRET: "test-auth-secret",
+  AUTH_URL: "http://localhost:3000",
   get SIGNUP_ENABLED() {
     return constantsOverrides.SIGNUP_ENABLED;
   },
@@ -108,8 +110,10 @@ describe("enforceCredentialSignupBackstop", () => {
     });
 
     // ENG-2247: admitted, and marked — the marker is what stops a second concurrent sign-up from
-    // using the same exception, since only one row can carry it past the unique index.
+    // using the same exception, since only one row can carry it past the unique index. Reached only where
+    // no setup token is required (development, E2E); elsewhere the sign-up route decides and records it.
     test("still allows the first administrator during fresh-instance setup, and marks the row", async () => {
+      constantsOverrides.SIGNUP_ENABLED = true;
       vi.mocked(getIsFreshInstance).mockResolvedValue(true);
 
       expect(await enforceCredentialSignupBackstop("admin@example.com")).toEqual({
@@ -117,18 +121,21 @@ describe("enforceCredentialSignupBackstop", () => {
       });
     });
 
-    // ENG-7313: this hook has no form and therefore no way to present SETUP_TOKEN. The sign-up route
+    // ENG-7313: this hook has no form and therefore no way to present the setup token. The sign-up route
     // checks the token before it reaches here; any other in-process caller is refused like a closed
     // instance rather than allowed through on freshness alone.
-    test("refuses the fresh-instance exception when SETUP_TOKEN is configured", async () => {
-      vi.mocked(getIsFreshInstance).mockResolvedValue(true);
-      constantsOverrides.SETUP_TOKEN = "0123456789abcdef-setup-token";
+    test.each([undefined, "0123456789abcdef-setup-token"])(
+      "refuses the fresh-instance exception on a self-hosted instance (SETUP_TOKEN: %s)",
+      async (setupToken) => {
+        vi.mocked(getIsFreshInstance).mockResolvedValue(true);
+        constantsOverrides.SETUP_TOKEN = setupToken;
 
-      await expect(enforceCredentialSignupBackstop("admin@example.com")).rejects.toMatchObject({
-        status: "FORBIDDEN",
-        body: { code: SIGNUP_DISABLED_ERROR_CODE },
-      });
-    });
+        await expect(enforceCredentialSignupBackstop("admin@example.com")).rejects.toMatchObject({
+          status: "FORBIDDEN",
+          body: { code: SIGNUP_DISABLED_ERROR_CODE },
+        });
+      }
+    );
 
     // ENG-2247: admitted on a DIFFERENT ground, so it must NOT be marked. This is the Cloud case, where
     // every sign-up takes this branch — marking here would make the second account ever created fail on

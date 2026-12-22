@@ -34,6 +34,16 @@ Accessing Your Application:
    ```
    Then visit: **http://localhost:3000**
 {{- end }}
+{{- if .Release.IsInstall }}
+
+Creating the First Administrator:
+
+   A new instance asks for a setup token at /setup/intro. Once the pods are running, read it with:
+   ```sh
+   kubectl logs deployment/{{ include "formbricks.name" . }} -n {{ .Release.Namespace }} | grep setup_token
+   ```
+   If you set SETUP_TOKEN in deployment.env, use that value: it is never printed.
+{{- end }}
 {{- $trustedProxyHops := index (.Values.deployment.env | default dict) "TRUSTED_PROXY_HOP_COUNT" }}
 {{- /* The app reads the value as a number, so "0" and "00" both disable forwarding headers. Unset means 1; a
      valueFrom reference is unknown here, so it is warned about. */}}

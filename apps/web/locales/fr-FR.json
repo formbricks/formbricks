@@ -1161,8 +1161,11 @@
     "signup": {
       "create_administrator": "Créer un compte administrateur",
       "setup_token": "Jeton de configuration",
+      "setup_token_description": "Formbricks a écrit un jeton de configuration dans ses journaux au démarrage. Ce jeton prouve que tu gères cette instance.",
+      "setup_token_description_configured": "Saisis la valeur de SETUP_TOKEN définie dans la configuration de cette instance.",
+      "setup_token_docs_link": "Où le trouver sur Kubernetes et dans d’autres environnements",
+      "setup_token_expired": "Saisis à nouveau le jeton de configuration. Il est valable pendant 10 minutes après sa saisie.",
       "setup_token_invalid": "Le jeton de configuration est incorrect.",
-      "setup_token_needs_email_sign_up": "Cette instance nécessite un jeton de configuration, que seule l'inscription par e-mail peut transmettre, et l'inscription par e-mail est désactivée. Supprime la variable EMAIL_AUTH_DISABLED jusqu'à ce que l'administrateur existe, puis redéfinis-la pour désactiver de nouveau l'inscription par e-mail.",
       "this_user_has_all_the_power": "Cet utilisateur a tout le pouvoir."
     }
   },

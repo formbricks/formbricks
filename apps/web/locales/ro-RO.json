@@ -1161,8 +1161,11 @@
     "signup": {
       "create_administrator": "Creează un administrator",
       "setup_token": "Token de configurare",
+      "setup_token_description": "La pornire, Formbricks a scris un token de configurare în jurnalele sale. Acesta dovedește că tu administrezi această instanță.",
+      "setup_token_description_configured": "Introdu valoarea SETUP_TOKEN din configurația acestei instanțe.",
+      "setup_token_docs_link": "Găsește-l în Kubernetes și în alte medii de instalare",
+      "setup_token_expired": "Introdu din nou tokenul de configurare. Este valabil timp de 10 minute după ce îl introduci.",
       "setup_token_invalid": "Tokenul de configurare este incorect.",
-      "setup_token_needs_email_sign_up": "Această instanță necesită un token de configurare, pe care îl poate transmite doar înregistrarea prin e-mail, iar înregistrarea prin e-mail este dezactivată. Elimină setarea EMAIL_AUTH_DISABLED până când există administratorul, apoi setează-o din nou pentru a dezactiva la loc înregistrarea prin e-mail.",
       "this_user_has_all_the_power": "Acest utilizator are toată puterea."
     }
   },

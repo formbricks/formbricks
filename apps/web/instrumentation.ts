@@ -68,6 +68,12 @@ export const register = async () => {
       } catch (error) {
         logger.error({ err: error }, "BullMQ instrumentation import failed during Next.js instrumentation");
       }
+
+      // Not awaited: the database may still be migrating, and that must not hold up the boot.
+      const { announceSetupTokenOnBoot, warnOnE2eTestingInProduction } =
+        await import("./lib/instance/setup-token-announcement");
+      warnOnE2eTestingInProduction();
+      void announceSetupTokenOnBoot();
     }
   }
   // Sentry init loads after OTEL to avoid TracerProvider conflicts

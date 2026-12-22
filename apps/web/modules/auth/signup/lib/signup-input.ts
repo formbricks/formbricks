@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { SETUP_TOKEN_MAX_LENGTH } from "@formbricks/types/instance";
 import { ZUserEmail, ZUserName, ZUserPassword } from "@formbricks/types/user";
 
 /** A user's display name at sign-up. `ZUserName` has no upper bound of its own. */
@@ -14,7 +13,6 @@ export const ZSignupInput = z.object({
   name: ZUserName.max(SIGNUP_NAME_MAX),
   email: ZUserEmail,
   password: ZUserPassword,
-  setupToken: z.string().max(SETUP_TOKEN_MAX_LENGTH).optional(),
 });
 
 export type TSignupInput = z.infer<typeof ZSignupInput>;

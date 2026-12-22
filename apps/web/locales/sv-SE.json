@@ -1161,8 +1161,11 @@
     "signup": {
       "create_administrator": "Skapa administratör",
       "setup_token": "Installationstoken",
+      "setup_token_description": "Formbricks skrev en konfigurationstoken i sina loggar vid starten. Den bekräftar att det är du som kör den här instansen.",
+      "setup_token_description_configured": "Ange värdet för SETUP_TOKEN från den här instansens konfiguration.",
+      "setup_token_docs_link": "Hitta den i Kubernetes och andra miljöer",
+      "setup_token_expired": "Ange din konfigurationstoken igen. Den är giltig i 10 minuter efter att du har angett den.",
       "setup_token_invalid": "Installationstoken är felaktig.",
-      "setup_token_needs_email_sign_up": "Den här instansen kräver en installationstoken, som bara kan skickas med vid registrering via e-post, och e-postregistreringen är avstängd. Ta bort inställningen EMAIL_AUTH_DISABLED tills administratören har skapats och ställ sedan in den igen för att stänga av e-postregistreringen på nytt.",
       "this_user_has_all_the_power": "Denna användare har all makt."
     }
   },

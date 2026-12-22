@@ -28,6 +28,7 @@ import { capturePostHogEvent } from "@/lib/posthog";
 import { getUserByEmail } from "@/lib/user/service";
 import { auth } from "@/modules/auth/lib/auth";
 import { isPasswordCompromisedError } from "@/modules/auth/lib/better-auth-hibp";
+import { SETUP_PROOF_COOKIE_NAME, exchangeSetupTokenForProof } from "@/modules/auth/lib/setup-authorization";
 import {
   SIGNUP_INTENT_COOKIE_NAME,
   SIGNUP_INTENT_COOKIE_OPTIONS,
@@ -204,15 +205,19 @@ describe("POST /api/internal/signups — signup verification email callbackURL",
       );
     });
 
-    test("still allows the first administrator during fresh-instance setup", async () => {
+    // ENG-7531: no SETUP_TOKEN set, so the generated token is required.
+    test("refuses the first administrator of a fresh instance without a setup token", async () => {
       vi.mocked(getIsFreshInstance).mockResolvedValue(true);
 
-      expect((await signUp()).status).toBe(200);
-      expect(auth.api.signUpEmail).toHaveBeenCalled();
+      const response = await signUp();
+
+      expect(response.status).toBe(422);
+      expect(await reasonOf(response)).toBe(SETUP_TOKEN_INVALID_ERROR_CODE);
+      expect(auth.api.signUpEmail).not.toHaveBeenCalled();
     });
 
-    // ENG-7313: with SETUP_TOKEN configured, the fresh-instance exception requires the token the setup
-    // form carries. The route is the only caller that can present it.
+    // ENG-7313: the fresh-instance exception requires the setup token, in the body or as the proof cookie
+    // the setup page exchanged it for. The route is the only caller that can present either.
     describe("with SETUP_TOKEN configured", () => {
       const token = "0123456789abcdef-setup-token";
       beforeEach(() => {
@@ -255,6 +260,23 @@ describe("POST /api/internal/signups — signup verification email callbackURL",
         expect(response.status).toBe(200);
         expect(auth.api.signUpEmail).toHaveBeenCalled();
         expect(markInstanceSetupCompleted).toHaveBeenCalledTimes(1);
+      });
+
+      test("admits the setup proof cookie in place of the token", async () => {
+        requestCookies[SETUP_PROOF_COOKIE_NAME] = (await exchangeSetupTokenForProof(token)) ?? "";
+
+        const response = await signUp();
+
+        expect(response.status).toBe(200);
+        expect(auth.api.signUpEmail).toHaveBeenCalled();
+        expect(markInstanceSetupCompleted).toHaveBeenCalledTimes(1);
+      });
+
+      test("refuses a forged setup proof cookie", async () => {
+        requestCookies[SETUP_PROOF_COOKIE_NAME] = "99999999999.forged";
+
+        expect((await signUp()).status).toBe(422);
+        expect(auth.api.signUpEmail).not.toHaveBeenCalled();
       });
 
       test("does not make a closed instance fresh again", async () => {

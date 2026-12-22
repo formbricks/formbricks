@@ -4,7 +4,7 @@ import { logger } from "@formbricks/logger";
 import { SIGNUP_DISABLED_ERROR_CODE } from "@formbricks/types/errors";
 import { SIGNUP_ENABLED } from "@/lib/constants";
 import { getIsFreshInstance } from "@/lib/instance/service";
-import { isSetupTokenSatisfied } from "@/lib/instance/setup-token";
+import { type TSetupCredentials, isSetupAuthorized } from "@/modules/auth/lib/setup-authorization";
 import { isSignupDomainAllowed } from "@/modules/auth/lib/signup-request-context";
 import { getIsMultiOrgEnabled } from "@/modules/ee/license-check/lib/utils";
 import type { AuthHookContext } from "@/modules/ee/sso/lib/better-auth-hooks";
@@ -26,8 +26,8 @@ import type { AuthHookContext } from "@/modules/ee/sso/lib/better-auth-hooks";
  *
  * Two legitimate ways to be allowed: public sign-up is genuinely open (Cloud / dev / E2E *and* the
  * license permits multiple organizations), or the instance is still fresh, which is the initial
- * administrator completing setup with no invite to show. With `SETUP_TOKEN` configured (ENG-7313) the
- * second way additionally requires the token the setup form carries.
+ * administrator completing setup with no invite to show. On a self-hosted instance the second way
+ * additionally requires the setup token (ENG-7313, ENG-7531).
  *
  * Query cost is deliberate. `SIGNUP_ENABLED` is a derived constant
  * (`IS_FORMBRICKS_CLOUD || IS_DEVELOPMENT || E2E_TESTING`), so testing it is free — do that first and
@@ -44,13 +44,13 @@ export type TUninvitedSignupAdmission = "open" | "fresh-instance" | "setup-token
  * write the marker for every Cloud sign-up and collide on the second account ever created.
  */
 export const resolveUninvitedSignupAdmission = async (
-  setupToken?: string
+  setupCredentials?: TSetupCredentials
 ): Promise<TUninvitedSignupAdmission> => {
   if (SIGNUP_ENABLED && (await getIsMultiOrgEnabled())) return "open";
   if (!(await getIsFreshInstance())) return "denied";
-  // ENG-7313: with `SETUP_TOKEN` configured the initial administrator must present it. Only the setup
-  // form carries one; every other caller (the Better Auth hooks) passes none and is refused.
-  return isSetupTokenSatisfied(setupToken) ? "fresh-instance" : "setup-token-invalid";
+  // The initial administrator must present the setup token or the proof given for it. Only the sign-up
+  // route can carry them; every other caller (the Better Auth hooks) passes none and is refused.
+  return (await isSetupAuthorized(setupCredentials)) ? "fresh-instance" : "setup-token-invalid";
 };
 
 /** Whether the admission lets the sign-up proceed. The refusal reasons are all "no" to a bare caller. */

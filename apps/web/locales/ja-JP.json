@@ -1161,8 +1161,11 @@
     "signup": {
       "create_administrator": "管理者を作成",
       "setup_token": "セットアップトークン",
+      "setup_token_description": "Formbricksは起動時にセットアップトークンをログに出力しました。このトークンは、あなたがこのインスタンスを運用していることを確認するためのものです。",
+      "setup_token_description_configured": "このインスタンスの設定にあるSETUP_TOKENの値を入力してください。",
+      "setup_token_docs_link": "Kubernetesやその他の環境での確認方法",
+      "setup_token_expired": "セットアップトークンをもう一度入力してください。入力してから10分間有効です。",
       "setup_token_invalid": "セットアップトークンが正しくありません。",
-      "setup_token_needs_email_sign_up": "このインスタンスにはセットアップトークンが必要ですが、セットアップトークンを受け渡せるのはメールでのサインアップだけで、そのメールでのサインアップは現在オフになっています。管理者が作成されるまでは EMAIL_AUTH_DISABLED の設定を解除し、作成後にあらためて設定すると、メールでのサインアップを再びオフにできます。",
       "this_user_has_all_the_power": "このユーザーはすべての権限を持っています。"
     }
   },

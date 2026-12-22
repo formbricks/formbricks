@@ -34,7 +34,13 @@ export const readInstanceSetupState = async (): Promise<TInstanceSetupState> => 
  * Write the singleton marker: `INSERT … ON CONFLICT DO NOTHING`, so concurrent first writes (two pages of
  * one render, two sign-ups, a sign-up and a page) all succeed. Prisma's `upsert` with an empty `update`
  * does not run as a native upsert and raises a unique-constraint error on that race.
+ *
+ * The generated setup token (ENG-7531) goes in the same transaction: it has no use once setup is done, and
+ * a secret should not outlive its purpose.
  */
 export const writeInstanceSetupMarker = async (): Promise<void> => {
-  await prisma.instanceSetup.createMany({ data: [{ id: INSTANCE_SETUP_ID }], skipDuplicates: true });
+  await prisma.$transaction([
+    prisma.instanceSetup.createMany({ data: [{ id: INSTANCE_SETUP_ID }], skipDuplicates: true }),
+    prisma.instanceSetupToken.deleteMany({ where: { id: INSTANCE_SETUP_ID } }),
+  ]);
 };

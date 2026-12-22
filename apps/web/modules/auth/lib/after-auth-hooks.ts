@@ -1,8 +1,8 @@
 import "server-only";
 import {
   type AuthHookContext,
-  blockedSignupDomainRedirectAfterHandler,
   ssoRecoveryAfterHandler,
+  ssoSignupRejectRedirectAfterHandler,
 } from "@/modules/ee/sso/lib/better-auth-hooks";
 import { auditFailedAuthAfter } from "./better-auth-observability";
 import { settleSignInBudgetAfterHandler } from "./better-auth-sign-in-budget";
@@ -15,7 +15,7 @@ import { requireOAuthConsentOnRefreshAfterHandler } from "./oauth-refresh-check"
 
 /**
  * Composed Better Auth `hooks.after` chain. Ordering rationale: `auditFailedAuthAfter` runs before
- * `blockedSignupDomainRedirectAfterHandler` because the latter throws `ctx.redirect(...)` on a
+ * `ssoSignupRejectRedirectAfterHandler` because the latter throws `ctx.redirect(...)` on a
  * blocked-domain SSO rejection, which short-circuits anything composed after it. Today
  * `auditFailedAuthAfter` only records `/sign-in/email` failures, so a `/callback` SSO rejection no-ops
  * it regardless of order — keeping it first is deliberate future-proofing: if the failed-auth audit is
@@ -48,7 +48,7 @@ export const runAfterAuthHooks = async (ctx: AuthHookContext): Promise<Response 
   // with respect to the SSO redirect below.
   await requireOAuthConsentOnRefreshAfterHandler(ctx);
   await revokeTokensBeyondConsentAfterHandler(ctx);
-  await blockedSignupDomainRedirectAfterHandler(ctx);
+  await ssoSignupRejectRedirectAfterHandler(ctx);
   // ENG-2099: a correct password on an unverified account answers like every other failed sign-in. Only
   // touches `/sign-in/email`, so it is path-disjoint from the SSO redirect above; last because the response
   // it returns replaces the request's.

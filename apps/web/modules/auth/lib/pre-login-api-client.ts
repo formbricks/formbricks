@@ -14,8 +14,6 @@ export type TSignupRequest = {
   password: string;
   userLocale?: TUserLocale;
   inviteToken?: string;
-  /** The optional `SETUP_TOKEN` (ENG-7313); only sent when the setup page asks for it. */
-  setupToken?: string;
   turnstileToken?: string;
   subscribeToSecurityUpdates?: boolean;
   subscribeToProductUpdates?: boolean;
@@ -32,6 +30,13 @@ export const createSignup = (body: TSignupRequest) =>
     body,
     timeoutMs: null,
   });
+
+/**
+ * Exchange the setup token of an instance without an administrator for the cookie that lets this browser
+ * create one, by email or SSO.
+ */
+export const verifySetupToken = (token: string) =>
+  sendApiRequest<void>("/api/internal/setup-token-verifications", { method: "POST", body: { token } });
 
 /**
  * Ask for a password reset link. Answers the same for every address; the link (or an SSO sign-in hint) is

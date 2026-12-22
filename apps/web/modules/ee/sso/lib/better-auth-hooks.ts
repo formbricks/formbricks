@@ -14,6 +14,8 @@ import { findMatchingLocale } from "@/lib/utils/locale";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { getAttributionPropertiesFromCookies } from "@/modules/auth/lib/attribution";
 import { enforceCredentialSignupBackstop } from "@/modules/auth/lib/credential-signup-backstop";
+import { readSetupProofCookie } from "@/modules/auth/lib/setup-authorization";
+import type { TSsoProvisioningRejectReason } from "@/modules/auth/lib/sso-provisioning-reject-reasons";
 import { getIsSamlSsoEnabled, getIsSsoEnabled } from "@/modules/ee/license-check/lib/utils";
 import { LINKED_SSO_LOOKUP_SELECT } from "./account-linking";
 import { canonicalAccountIssuer } from "./constants";
@@ -165,11 +167,15 @@ export const ssoDatabaseHooks: NonNullable<BetterAuthOptions["databaseHooks"]> =
         } catch {
           // Non-OAuth context / state unavailable → treat as no callback URL.
         }
-        const decision = await gateSsoProvisioning({ email: user.email, callbackUrl });
+        const decision = await gateSsoProvisioning({
+          email: user.email,
+          callbackUrl,
+          // ENG-7531: what lets this browser claim an instance that has no administrator yet.
+          setupProof: await readSetupProofCookie(),
+        });
         if (decision.action === "reject") {
           // Stash the reason (request scope) so the after-hook can turn Better Auth's generic
-          // create-failure redirect into a tailored one — e.g. the personal-email block redirects to
-          // /auth/signup with a toast.
+          // create-failure redirect into a tailored one (`REJECT_REDIRECT_PATHS`).
           setSsoSignupRejectReason(decision.reason);
           // THROW, do not `return false` (ENG-2537). Returning false is the documented way to reject,
           // but Better Auth then has `createUser` resolve to `null` (`db/with-hooks.mjs`), and
@@ -413,19 +419,31 @@ export const ssoRecoveryAfterHandler = async (ctx: AuthHookContext): Promise<voi
 export const ssoRecoveryAfter = createAuthMiddleware(ssoRecoveryAfterHandler);
 
 /**
- * Request hook (`hooks.after`) that redirects an SSO signup domain rejection back to the
- * sign-up page. When `user.create.before` rejects the domain (throws, aborting the insert), Better
- * Auth finishes the OAuth callback with an error redirect carrying that reason code.
- * We detect our own reject reason — stashed in the same request scope — and rewrite that redirect to
- * `/auth/signup?error=<code>`; the sign-up form reads the param and toasts the localized message.
+ * Where a rejected SSO sign-up lands instead of the login page, for the reasons another page can do
+ * something about: the sign-up form explains the Cloud domain block, and the setup page asks for the setup
+ * token of an instance without an administrator (ENG-7531).
+ */
+const REJECT_REDIRECT_PATHS = new Map<string, string>([
+  [SIGNUP_EMAIL_DOMAIN_BLOCKED_ERROR_CODE, "/auth/signup"],
+  ["setup_token_required" satisfies TSsoProvisioningRejectReason, "/setup/signup"],
+]);
+
+/**
+ * Request hook (`hooks.after`) that sends a rejected SSO sign-up to the page in `REJECT_REDIRECT_PATHS`.
+ * When `user.create.before` rejects (throws, aborting the insert), Better Auth finishes the OAuth callback
+ * with an error redirect carrying the reason code. We detect our own reject reason — stashed in the same
+ * request scope — and rewrite that redirect to `<path>?error=<code>`; the page reads the param and shows
+ * the localized message.
  *
  * Keyed on the stashed reason rather than Better Auth's error string (which is minified/version-
- * fragile), so it fires only for the domain block. Mutually exclusive with the account-not-linked
+ * fragile), so it fires only for those reasons. Mutually exclusive with the account-not-linked
  * recovery above — that path matches an existing user and never reaches `user.create`. Composed last
  * in auth.ts's `hooks.after`, so the failed-auth audit still records the attempt before we redirect.
  */
-export const blockedSignupDomainRedirectAfterHandler = async (ctx: AuthHookContext): Promise<void> => {
-  if (getSsoSignupRejectReason() !== SIGNUP_EMAIL_DOMAIN_BLOCKED_ERROR_CODE) return;
+export const ssoSignupRejectRedirectAfterHandler = async (ctx: AuthHookContext): Promise<void> => {
+  const reason = getSsoSignupRejectReason();
+  const path = reason && REJECT_REDIRECT_PATHS.get(reason);
+  if (!path) return;
 
   // The gate rejected the sign-up, so whatever redirect Better Auth set here is an error redirect —
   // replace it wholesale. If nothing set a location, there's nothing to rewrite.
@@ -433,9 +451,7 @@ export const blockedSignupDomainRedirectAfterHandler = async (ctx: AuthHookConte
     .responseHeaders;
   if (!responseHeaders?.get("location")) return;
 
-  throw ctx.redirect(
-    new URL(`/auth/signup?error=${SIGNUP_EMAIL_DOMAIN_BLOCKED_ERROR_CODE}`, WEBAPP_URL).toString()
-  );
+  throw ctx.redirect(new URL(`${path}?error=${reason}`, WEBAPP_URL).toString());
 };
 
-export const blockedSignupDomainRedirectAfter = createAuthMiddleware(blockedSignupDomainRedirectAfterHandler);
+export const ssoSignupRejectRedirectAfter = createAuthMiddleware(ssoSignupRejectRedirectAfterHandler);

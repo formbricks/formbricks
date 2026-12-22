@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 import {
-  blockedSignupDomainRedirectAfterHandler,
   ssoRecoveryAfterHandler,
+  ssoSignupRejectRedirectAfterHandler,
 } from "@/modules/ee/sso/lib/better-auth-hooks";
 import { runAfterAuthHooks } from "./after-auth-hooks";
 import { auditFailedAuthAfter } from "./better-auth-observability";
@@ -15,7 +15,7 @@ import { requireOAuthConsentOnRefreshAfterHandler } from "./oauth-refresh-check"
 
 vi.mock("@/modules/ee/sso/lib/better-auth-hooks", () => ({
   ssoRecoveryAfterHandler: vi.fn(),
-  blockedSignupDomainRedirectAfterHandler: vi.fn(),
+  ssoSignupRejectRedirectAfterHandler: vi.fn(),
 }));
 vi.mock("./better-auth-observability", () => ({ auditFailedAuthAfter: vi.fn() }));
 vi.mock("./better-auth-sign-in-budget", () => ({ settleSignInBudgetAfterHandler: vi.fn() }));
@@ -48,7 +48,7 @@ describe("runAfterAuthHooks", () => {
     vi.mocked(verificationAutoSignInAfterHandler).mockImplementation(record("verification-auto-sign-in"));
     vi.mocked(requireOAuthConsentOnRefreshAfterHandler).mockImplementation(record("oauth-refresh-consent"));
     vi.mocked(revokeTokensBeyondConsentAfterHandler).mockImplementation(record("oauth-consent-narrowed"));
-    vi.mocked(blockedSignupDomainRedirectAfterHandler).mockImplementation(() => {
+    vi.mocked(ssoSignupRejectRedirectAfterHandler).mockImplementation(() => {
       calls.push("redirect");
       return Promise.reject(new Error("ctx.redirect")); // mirrors the real handler's ctx.redirect throw
     });
@@ -86,7 +86,7 @@ describe("runAfterAuthHooks", () => {
     const { calls, record } = recordHooks();
     vi.mocked(auditFailedAuthAfter).mockImplementation(record("audit"));
     vi.mocked(settleSignInBudgetAfterHandler).mockImplementation(record("sign-in-budget"));
-    vi.mocked(blockedSignupDomainRedirectAfterHandler).mockImplementation(record("redirect"));
+    vi.mocked(ssoSignupRejectRedirectAfterHandler).mockImplementation(record("redirect"));
     const rewritten = new Response(null, { status: 401 });
     vi.mocked(maskUnverifiedSignInAfterHandler).mockImplementation(() => {
       calls.push("mask-unverified");

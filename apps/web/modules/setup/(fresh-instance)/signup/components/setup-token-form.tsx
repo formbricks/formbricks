@@ -1,0 +1,132 @@
+"use client";
+
+import { zodResolver } from "@hookform/resolvers/zod";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useTransition } from "react";
+import { FormProvider, type SubmitHandler, useForm } from "react-hook-form";
+import toast from "react-hot-toast";
+import { useTranslation } from "react-i18next";
+import { z } from "zod";
+import { SETUP_TOKEN_INVALID_ERROR_CODE } from "@formbricks/types/errors";
+import { SETUP_TOKEN_MAX_LENGTH } from "@formbricks/types/instance";
+import { getV3ApiErrorMessage, getV3ApiErrorReason } from "@/modules/api/lib/v3-client";
+import { verifySetupToken } from "@/modules/auth/lib/pre-login-api-client";
+import { Alert, AlertDescription } from "@/modules/ui/components/alert";
+import { Button } from "@/modules/ui/components/button";
+import { CodeBlock } from "@/modules/ui/components/code-block";
+import {
+  FormControl,
+  FormDescription,
+  FormError,
+  FormField,
+  FormItem,
+  FormLabel,
+} from "@/modules/ui/components/form";
+import { PasswordInput } from "@/modules/ui/components/password-input";
+
+const LOG_COMMAND = "docker compose logs formbricks | grep setup_token";
+const DOCS_URL = "https://formbricks.com/docs/self-hosting/setup/setup-token";
+
+// Trimmed: a value copied from a terminal often brings a space or a line break along.
+const ZSetupTokenForm = z.object({ token: z.string().trim().min(1).max(SETUP_TOKEN_MAX_LENGTH) });
+type TSetupTokenForm = z.infer<typeof ZSetupTokenForm>;
+
+interface SetupTokenFormProps {
+  /** The operator set `SETUP_TOKEN`, so there is nothing to look up in the logs. */
+  isOperatorSet: boolean;
+  /** An SSO sign-up came back after the setup proof had run out. */
+  isExpired: boolean;
+}
+
+/**
+ * The first step of creating the administrator (ENG-7531): exchange the setup token for the proof cookie.
+ * The page then renders the sign-up options instead of this form.
+ */
+export const SetupTokenForm = ({ isOperatorSet, isExpired }: Readonly<SetupTokenFormProps>) => {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const [isRefreshing, startRefresh] = useTransition();
+  const form = useForm<TSetupTokenForm>({
+    defaultValues: { token: "" },
+    resolver: zodResolver(ZSetupTokenForm),
+  });
+
+  const handleSubmit: SubmitHandler<TSetupTokenForm> = async ({ token }) => {
+    try {
+      await verifySetupToken(token);
+    } catch (error) {
+      const message = getV3ApiErrorMessage(error, t("common.something_went_wrong_please_try_again"));
+      if (getV3ApiErrorReason(error, message) === SETUP_TOKEN_INVALID_ERROR_CODE) {
+        form.setError("token", { type: "manual", message: t("setup.signup.setup_token_invalid") });
+      } else {
+        toast.error(message);
+      }
+      return;
+    }
+    startRefresh(() => router.refresh());
+  };
+
+  return (
+    <FormProvider {...form}>
+      <form onSubmit={form.handleSubmit(handleSubmit)} className="w-full max-w-md space-y-4 text-left">
+        {isExpired && (
+          <Alert variant="error" alertRole="alert">
+            <AlertDescription>{t("setup.signup.setup_token_expired")}</AlertDescription>
+          </Alert>
+        )}
+        <FormField
+          control={form.control}
+          name="token"
+          render={({ field }) => (
+            <FormItem className="w-full">
+              <FormLabel>{t("setup.signup.setup_token")}</FormLabel>
+              <FormDescription>
+                {isOperatorSet
+                  ? t("setup.signup.setup_token_description_configured")
+                  : t("setup.signup.setup_token_description")}
+              </FormDescription>
+              {!isOperatorSet && (
+                <CodeBlock language="bash" noMargin>
+                  {LOG_COMMAND}
+                </CodeBlock>
+              )}
+              <FormControl>
+                <PasswordInput
+                  data-testid="setup-token"
+                  name="token"
+                  value={field.value}
+                  onBlur={field.onBlur}
+                  onChange={(e) => field.onChange(e.target.value)}
+                  autoComplete="off"
+                  spellCheck={false}
+                  required
+                />
+              </FormControl>
+              <FormError role="alert" />
+            </FormItem>
+          )}
+        />
+        <Button
+          data-testid="setup-token-submit"
+          type="submit"
+          className="h-11 w-full justify-center sm:h-10"
+          disabled={!form.watch("token").trim()}
+          loading={form.formState.isSubmitting || isRefreshing}>
+          {t("common.continue")}
+        </Button>
+        {!isOperatorSet && (
+          <p className="text-center text-xs">
+            <Link
+              href={DOCS_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-slate-500 underline hover:text-slate-700">
+              {t("setup.signup.setup_token_docs_link")}
+            </Link>
+          </p>
+        )}
+      </form>
+    </FormProvider>
+  );
+};

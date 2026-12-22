@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SETUP_TOKEN_MAX_LENGTH } from "@formbricks/types/instance";
 import { ZUserLocale } from "@formbricks/types/user";
 import { EMAILED_TOKEN_MAX } from "@/app/api/internal/lib/limits";
 import { IS_TURNSTILE_CONFIGURED } from "@/lib/constants";
@@ -15,10 +16,14 @@ export const TURNSTILE_TOKEN_MAX = 4096;
  * all through validation. It was still stopped by the operation's own guard, but as an error-level
  * "Server configuration error" instead of a validation error.
  *
- * Extends the form's own fields (name, email, password and the optional `SETUP_TOKEN` of ENG-7313, only
- * read when the sign-up is the fresh-instance exception), so the form and the endpoint cannot disagree.
+ * Extends the form's own fields (name, email and password), so the form and the endpoint cannot disagree.
+ *
+ * `setupToken` is for automated installs: it creates the first administrator in one request. The setup page
+ * exchanges the token for a cookie first (`/api/internal/setup-token-verifications`), so the form never
+ * sends it. Only read when the sign-up is the fresh-instance exception (ENG-7313).
  */
 export const ZSignupBody = ZSignupInput.extend({
+  setupToken: z.string().max(SETUP_TOKEN_MAX_LENGTH).optional(),
   inviteToken: z.string().max(EMAILED_TOKEN_MAX).optional(),
   userLocale: ZUserLocale.optional(),
   turnstileToken: z.string().max(TURNSTILE_TOKEN_MAX).optional(),

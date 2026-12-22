@@ -107,7 +107,11 @@ describe("ssoDatabaseHooks.user.create.before", () => {
     // image is present-as-undefined so Better Auth's transformInput drops it (no User.image column).
     expect(result).toHaveProperty("data.image", undefined);
     expect(stashed).toEqual(provisionDecision);
-    expect(gateSsoProvisioning).toHaveBeenCalledWith({ email: "john.doe@example.com", callbackUrl: "/" });
+    expect(gateSsoProvisioning).toHaveBeenCalledWith({
+      email: "john.doe@example.com",
+      callbackUrl: "/",
+      setupProof: "setup-proof",
+    });
   });
 
   test("normalizes a clean provider-supplied name (unchanged, no fallback) when present", async () => {

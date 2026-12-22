@@ -42,6 +42,9 @@ vi.mock("@/modules/auth/lib/credential-signup-backstop", () => ({
   enforceCredentialSignupBackstop: vi.fn(),
 }));
 
+vi.mock("@/modules/auth/lib/setup-authorization", () => ({
+  readSetupProofCookie: vi.fn(() => Promise.resolve("setup-proof")),
+}));
 vi.mock("@/lib/constants", () => ({ WEBAPP_URL: "http://localhost:3000" }));
 vi.mock("@/lib/instance/service", () => ({
   markInstanceSetupCompleted: vi.fn(() => Promise.resolve(undefined)),

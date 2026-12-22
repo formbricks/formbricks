@@ -1161,8 +1161,11 @@
     "signup": {
       "create_administrator": "Administrator erstellen",
       "setup_token": "Einrichtungs-Token",
+      "setup_token_description": "Formbricks hat beim Start ein Einrichtungstoken in die Logs geschrieben. Es bestätigt, dass du diese Instanz betreibst.",
+      "setup_token_description_configured": "Gib den Wert von SETUP_TOKEN aus der Konfiguration dieser Instanz ein.",
+      "setup_token_docs_link": "So findest du es in Kubernetes und anderen Umgebungen",
+      "setup_token_expired": "Gib das Einrichtungstoken erneut ein. Es ist nach der Eingabe 10 Minuten lang gültig.",
       "setup_token_invalid": "Das Einrichtungs-Token ist nicht korrekt.",
-      "setup_token_needs_email_sign_up": "Diese Instanz benötigt ein Setup-Token, das nur bei der Registrierung per E-Mail übermittelt werden kann – und die Registrierung per E-Mail ist deaktiviert. Entferne EMAIL_AUTH_DISABLED, bis das Administratorkonto existiert, und setze die Variable danach erneut, um die Registrierung per E-Mail wieder zu deaktivieren.",
       "this_user_has_all_the_power": "Dieser Nutzer hat alle Rechte."
     }
   },

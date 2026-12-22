@@ -21,7 +21,7 @@ interface SsoRequestStore {
    *  post-commit where re-reading the cookie is unreliable. */
   attributionProperties?: Record<string, string>;
   /** Set by `user.create.before` when an SSO sign-up is rejected (e.g. personal email domain on
-   *  Cloud); read by the after-hook to redirect back to /auth/signup with a tailored error. */
+   *  Cloud); read by the after-hook to redirect to the page that can explain it. */
   signupRejectReason?: string;
 }
 
