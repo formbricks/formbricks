@@ -44,6 +44,13 @@ const REDIS_CONTAINER = safeEnv(
   NAME_PATTERN,
   "TEST_REDIS_CONTAINER"
 );
+// The flush below always hits `HARNESS_REDIS_DB`. An old override that names another database is refused
+// rather than ignored: ignoring it would flush a database its owner thought was left alone.
+if (![undefined, "", HARNESS_REDIS_DB].includes(process.env.TEST_REDIS_DB)) {
+  throw new Error(
+    `TEST_REDIS_DB is no longer supported: the integration harness always uses Redis database ${HARNESS_REDIS_DB} and flushes it. Unset it.`
+  );
+}
 
 const sh = (cmd: string): string => execSync(cmd, { stdio: "pipe" }).toString();
 
