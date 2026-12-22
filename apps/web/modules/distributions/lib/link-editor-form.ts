@@ -3,6 +3,7 @@ import type {
   PatchDistributionRequestZodType,
 } from "@formbricks/api-v3-schemas";
 import type { TDistribution } from "./api-client";
+import { isValidDistributionPin } from "./limits";
 
 /**
  * The Link editor's form and what a save sends (`PATCH /distributions/{id}`). The editor keeps the form;
@@ -35,7 +36,6 @@ export type TLinkEditorBaseline = {
 export type TLinkFormIssue = "name_missing" | "pin_invalid";
 
 const DEFAULT_RECAPTCHA = { enabled: false, threshold: 0.1 };
-const PIN_PATTERN = /^\d{4}$/;
 
 export const toLinkEditorForm = (distribution: TDistribution): TLinkEditorForm => ({
   name: distribution.name,
@@ -129,7 +129,7 @@ export const getLinkFormIssues = (form: TLinkEditorForm, distribution: TDistribu
   if (form.name.trim() === "") issues.push("name_missing");
   const pinApplies = form.pinEnabled && form.access === "anyone";
   const keepsStoredPin = form.pin === "" && distribution.hasPin;
-  if (pinApplies && !keepsStoredPin && !PIN_PATTERN.test(form.pin)) issues.push("pin_invalid");
+  if (pinApplies && !keepsStoredPin && !isValidDistributionPin(form.pin)) issues.push("pin_invalid");
   return issues;
 };
 

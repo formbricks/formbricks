@@ -15,7 +15,11 @@ export const useEditedDistribution = (initial: TDistribution): TDistribution =>
   useDistribution({ surveyId: initial.surveyId, distributionId: initial.id, initialData: initial }).data ??
   initial;
 
-/** The editor's writes: a settings save and Publish. Each stores the distribution the API answers with. */
+/**
+ * The editor's writes: a settings save and Publish. Each stores the distribution the API answers with. A
+ * save names the `updatedAt` the editor last read, so one made over someone else's change since is refused
+ * with 409 `conflict` instead of overwriting it.
+ */
 export const useLinkEditorWrites = (distribution: TDistribution) => {
   const queryClient = useQueryClient();
   const { surveyId, id: distributionId } = distribution;
@@ -26,8 +30,16 @@ export const useLinkEditorWrites = (distribution: TDistribution) => {
 
   return {
     save: useMutation({
-      mutationFn: (patch: PatchDistributionRequestZodType) =>
-        updateDistribution({ surveyId, distributionId, patch }),
+      mutationFn: (patch: PatchDistributionRequestZodType) => {
+        const current =
+          queryClient.getQueryData<TDistribution>(distributionKeys.detail(surveyId, distributionId)) ??
+          distribution;
+        return updateDistribution({
+          surveyId,
+          distributionId,
+          patch: { ...patch, expectedUpdatedAt: current.updatedAt },
+        });
+      },
       onSuccess,
     }),
     publish: useMutation({

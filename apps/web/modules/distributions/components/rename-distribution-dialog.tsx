@@ -5,7 +5,6 @@ import { useMemo } from "react";
 import { FormProvider, type SubmitHandler, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
-import { zPatchDistributionRequest } from "@formbricks/api-v3-schemas";
 import { Button } from "@/modules/ui/components/button";
 import {
   Dialog,
@@ -18,9 +17,7 @@ import {
 } from "@/modules/ui/components/dialog";
 import { FormControl, FormError, FormField, FormItem, FormLabel } from "@/modules/ui/components/form";
 import { Input } from "@/modules/ui/components/input";
-
-// The contract's cap, so the dialog says what the API would refuse.
-const NAME_MAX_LENGTH = zPatchDistributionRequest.shape.name.unwrap().maxLength ?? 100;
+import { DISTRIBUTION_NAME_MAX } from "../lib/limits";
 
 interface RenameDistributionDialogProps {
   initialName: string;
@@ -42,7 +39,7 @@ export const RenameDistributionDialog = ({
           .string()
           .trim()
           .min(1, t("workspace.surveys.distributions.name_required"))
-          .max(NAME_MAX_LENGTH, t("workspace.surveys.distributions.name_too_long")),
+          .max(DISTRIBUTION_NAME_MAX, t("workspace.surveys.distributions.name_too_long")),
       }),
     [t]
   );

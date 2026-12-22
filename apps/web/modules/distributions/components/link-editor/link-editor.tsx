@@ -6,7 +6,8 @@ import { useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import type { PatchDistributionRequestZodType } from "@formbricks/api-v3-schemas";
-import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
+import { V3ApiError, getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
+import { actionToast } from "@/modules/ui/components/action-toast";
 import { Alert, AlertDescription } from "@/modules/ui/components/alert";
 import { AlertDialog } from "@/modules/ui/components/alert-dialog";
 import { Button } from "@/modules/ui/components/button";
@@ -19,6 +20,7 @@ import { useDraftAutosave } from "../../hooks/use-draft-autosave";
 import { useEditedDistribution, useLinkEditorWrites } from "../../hooks/use-link-editor";
 import type { TDistribution } from "../../lib/api-client";
 import type { TEditorLayout } from "../../lib/editor-layout";
+import { DISTRIBUTION_NAME_MAX } from "../../lib/limits";
 import {
   type TLinkChecks,
   type TLinkEditorForm,
@@ -36,9 +38,6 @@ import { PrettyUrlPanel } from "./pretty-url-panel";
 import { ProtectionPanel } from "./protection-panel";
 import { ShareCardPanel } from "./share-card-panel";
 import { WhoMayAnswerPanel } from "./who-may-answer-panel";
-
-// The API's limit on a distribution's name.
-const NAME_MAX = 100;
 
 export interface LinkEditorProps {
   workspaceId: string;
@@ -112,10 +111,26 @@ export const LinkEditor = ({
     ? t("workspace.surveys.distributions.name_required")
     : t("workspace.surveys.distributions.editor.pin_invalid");
 
+  // Someone else saved it since this editor loaded it: the save would overwrite what they did, so the
+  // server refused it. Reloading shows theirs; the edits here are lost.
+  const toastChangedSinceOpened = () =>
+    actionToast.error(t("workspace.surveys.distributions.editor.changed_since_opened"), {
+      id: "distribution-changed-since-opened",
+      duration: Infinity,
+      action: { label: t("common.reload_page"), onClick: () => globalThis.location.reload() },
+    });
+
   const savePatch = async (sent: PatchDistributionRequestZodType) => {
-    const saved = await writes.save.mutateAsync(sent);
-    if (sent.pin) setSavedPin(sent.pin);
-    return saved;
+    try {
+      const saved = await writes.save.mutateAsync(sent);
+      if (sent.pin) setSavedPin(sent.pin);
+      return saved;
+    } catch (error) {
+      if (error instanceof V3ApiError && error.status === 409 && error.code === "conflict") {
+        toastChangedSinceOpened();
+      }
+      throw error;
+    }
   };
   const autosave = useDraftAutosave({
     enabled: isDraft && canSave,
@@ -160,7 +175,10 @@ export const LinkEditor = ({
     }
     savePatch(patch)
       .then(() => toast.success(t("workspace.surveys.distributions.editor.toast_saved")))
-      .catch((error: unknown) => toast.error(getV3ApiErrorMessage(error, fallbackError)));
+      .catch((error: unknown) => {
+        if (error instanceof V3ApiError && error.code === "conflict") return;
+        toast.error(getV3ApiErrorMessage(error, fallbackError));
+      });
   };
 
   // A draft stores itself on the way out; a live Link's edits are dropped only once the author says so.
@@ -196,7 +214,7 @@ export const LinkEditor = ({
           onChange: (event) => update({ name: event.target.value }),
           "aria-label": t("workspace.surveys.distributions.editor.name_label"),
           "aria-invalid": (showIssues && issues.includes("name_missing")) || undefined,
-          maxLength: NAME_MAX,
+          maxLength: DISTRIBUTION_NAME_MAX,
           disabled: !canSave,
         }}
         afterName={<StatusBadge status={distribution.status} />}>

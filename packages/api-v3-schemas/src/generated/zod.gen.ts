@@ -560,6 +560,7 @@ export const zPatchDistributionRequest = z.strictObject({
     .max(100)
     .regex(/^[a-z0-9-]+$/)
     .nullish(),
+  expectedUpdatedAt: z.iso.datetime({ offset: true }).optional(),
 });
 
 export type PatchDistributionRequestZodType = z.infer<typeof zPatchDistributionRequest>;

@@ -36,4 +36,5 @@ export const V3_DISTRIBUTION_BODY_FIELDS: Readonly<Record<string, TV3ReferenceRo
   "shareCard.description{}": shareCardText,
   "shareCard.ogImage": none("an http(s) URL or a /storage/ path, checked by ZStorageUrl"),
   slug: none("the pretty URL, unique on the instance"),
+  expectedUpdatedAt: none("a precondition compared with the stored distribution's updatedAt"),
 };

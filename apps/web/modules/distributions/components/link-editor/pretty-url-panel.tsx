@@ -5,9 +5,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { EditorPanel } from "@/modules/ui/components/editor-panel";
 import { Input } from "@/modules/ui/components/input";
-
-// The API's limit on a slug.
-const SLUG_MAX = 100;
+import { DISTRIBUTION_SLUG_MAX } from "../../lib/limits";
 
 /** A readable address for this Link, `/p/{slug}`. Self-hosted only: the page doesn't show it on Cloud. */
 export const PrettyUrlPanel = ({
@@ -33,7 +31,7 @@ export const PrettyUrlPanel = ({
         <Input
           aria-label={t("workspace.surveys.distributions.editor.pretty_url")}
           value={slug}
-          maxLength={SLUG_MAX}
+          maxLength={DISTRIBUTION_SLUG_MAX}
           placeholder={t("workspace.surveys.distributions.editor.pretty_url_placeholder")}
           // The characters a slug may hold, as the API checks them.
           onChange={(event) => onChange(event.target.value.toLowerCase().replaceAll(/[^a-z0-9-]/g, ""))}

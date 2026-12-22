@@ -30,4 +30,12 @@ properties:
     minLength: 1
     maxLength: 100
     pattern: ^[a-z0-9-]+$
+  expectedUpdatedAt:
+    type: string
+    format: date-time
+    description: >-
+      Optimistic-concurrency precondition: the distribution's `updatedAt` from your last read. The change
+      is applied only if the distribution hasn't changed since; otherwise nothing is written and the
+      request answers **409** `conflict`. Omit it to apply the change to the distribution as it is stored
+      when the request runs.
 additionalProperties: false

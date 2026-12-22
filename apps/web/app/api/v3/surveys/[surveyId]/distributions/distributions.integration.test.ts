@@ -461,6 +461,30 @@ describe("update", () => {
     const link = await createLink(surveyId);
     expect((await patch(surveyId, link.id, { name: "   " })).status).toBe(422);
   });
+
+  test("with expectedUpdatedAt, a change made since the read is a 409 that writes nothing", async () => {
+    const surveyId = await seedSurvey(owner.workspaceId);
+    const link = await createLink(surveyId);
+    const readAt = (link as { updatedAt: string }).updatedAt;
+
+    const first = await patch(surveyId, link.id, { name: "Spring mailing", expectedUpdatedAt: readAt });
+    expect(first.status, JSON.stringify(first.body)).toBe(200);
+    const currentUpdatedAt = (first.body.data as { updatedAt: string }).updatedAt;
+    expect(currentUpdatedAt).not.toBe(readAt);
+
+    // A second editor still holding the first read.
+    const stale = await patch(surveyId, link.id, { pin: "4821", expectedUpdatedAt: readAt });
+
+    expect(stale.status).toBe(409);
+    expect(stale.body).toMatchObject({
+      code: "conflict",
+      details: { expectedUpdatedAt: readAt, currentUpdatedAt },
+    });
+    expect((await read(surveyId, link.id)).body.data).toMatchObject({
+      name: "Spring mailing",
+      hasPin: false,
+    });
+  });
 });
 
 describe("delete", () => {

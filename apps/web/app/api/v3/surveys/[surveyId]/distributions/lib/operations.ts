@@ -329,11 +329,27 @@ export async function updateV3SurveyDistribution({
     const unavailable = await refuseUnavailableSettings(input, access.organizationId, ctx);
     if (unavailable) return unavailable;
 
-    const result = await updateDistribution({ survey: access.survey, distributionId, input });
+    const result = await updateDistribution({
+      survey: access.survey,
+      distributionId,
+      input,
+      ...(body.expectedUpdatedAt === undefined
+        ? {}
+        : { expectedUpdatedAt: new Date(body.expectedUpdatedAt) }),
+    });
     if (!result.ok) {
       switch (result.reason) {
         case "not_found":
           return problemForbidden(ctx.requestId, undefined, ctx.instance);
+        case "stale": {
+          const currentUpdatedAt = result.currentUpdatedAt.toISOString();
+          return problemConflict(
+            ctx.requestId,
+            `The distribution changed since it was last read; updatedAt is now ${currentUpdatedAt}. Re-read the distribution and retry.`,
+            ctx.instance,
+            { details: { expectedUpdatedAt: body.expectedUpdatedAt, currentUpdatedAt } }
+          );
+        }
         case "slug_taken":
           return slugTaken(ctx);
         case "invalid":
@@ -347,7 +363,9 @@ export async function updateV3SurveyDistribution({
       ctx.auditLog.organizationId = access.organizationId;
       ctx.auditLog.newObject = {
         surveyId: access.survey.id,
-        changedFields: Object.keys(body).filter((key) => body[key as keyof typeof body] !== undefined),
+        changedFields: Object.keys(body).filter(
+          (key) => key !== "expectedUpdatedAt" && body[key as keyof typeof body] !== undefined
+        ),
       };
     }
 

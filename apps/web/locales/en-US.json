@@ -4757,6 +4757,7 @@
           "change_access_title": "Change who may answer?",
           "change_access_to_anyone": "Anyone with this link will be able to answer, not only people with an invite.",
           "change_access_to_invite_only": "People answering through this link now won't be able to finish. Only invite links will open the survey.",
+          "changed_since_opened": "This distribution changed since you opened it. Reload to see the latest.",
           "discard_changes": "Discard changes",
           "email_verification": "Email verification",
           "embed_code_copied": "Embed code copied",

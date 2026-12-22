@@ -15,13 +15,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/modules/ui/components/select";
+import { DISTRIBUTION_SHARE_CARD_DESCRIPTION_MAX, DISTRIBUTION_SHARE_CARD_TITLE_MAX } from "../../lib/limits";
 import type { TLinkEditorForm } from "../../lib/link-editor-form";
 
 type TShareCard = TLinkEditorForm["shareCard"];
-
-// The API's limits (`DistributionShareCard`).
-const TITLE_MAX = 200;
-const DESCRIPTION_MAX = 500;
 
 interface ShareCardPanelProps {
   value: TShareCard;
@@ -97,7 +94,7 @@ export const ShareCardPanel = ({
         <Input
           id="shareCardTitle"
           className="bg-white"
-          maxLength={TITLE_MAX}
+          maxLength={DISTRIBUTION_SHARE_CARD_TITLE_MAX}
           value={value.title[language] ?? ""}
           placeholder={fallback.title}
           onChange={(event) => setText("title", event.target.value)}
@@ -108,7 +105,7 @@ export const ShareCardPanel = ({
         <Input
           id="shareCardDescription"
           className="bg-white"
-          maxLength={DESCRIPTION_MAX}
+          maxLength={DISTRIBUTION_SHARE_CARD_DESCRIPTION_MAX}
           value={value.description[language] ?? ""}
           placeholder={fallback.description}
           onChange={(event) => setText("description", event.target.value)}

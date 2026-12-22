@@ -164,8 +164,12 @@ const planSettings = (
  * clash with a distribution, or with a link survey, also fails on the distributions' unique index; this
  * catches an app survey's slug, which no distribution mirrors.
  */
-const isSlugTakenBySurvey = async (slug: string, ownSurveyId: string | null): Promise<boolean> =>
-  (await prisma.survey.count({
+const isSlugTakenBySurvey = async (
+  slug: string,
+  ownSurveyId: string | null,
+  db: Pick<Prisma.TransactionClient, "survey"> = prisma
+): Promise<boolean> =>
+  (await db.survey.count({
     where: { slug, ...(ownSurveyId ? { NOT: { id: ownSurveyId } } : {}) },
   })) > 0;
 
@@ -221,36 +225,51 @@ export const createDistribution = async ({
 export type TUpdateDistributionResult =
   | { ok: true; before: TDistributionRecord; distribution: TDistributionRecord }
   | TDistributionSettingsRefusal
-  | { ok: false; reason: "not_found" };
+  | { ok: false; reason: "not_found" }
+  | { ok: false; reason: "stale"; currentUpdatedAt: Date };
 
 /**
  * Rename a distribution or change its settings. The Survey link's settings are also written back to its
  * survey (`updateDistributionLinkSettings`), in the same transaction.
+ *
+ * The stored distribution is read under a row lock in that transaction, so a new share card is merged
+ * into the card as it is when written, and two saves at once apply one after the other. With
+ * `expectedUpdatedAt`, a distribution changed since that read is refused (`stale`) and nothing is written.
  */
 export const updateDistribution = async ({
   survey,
   distributionId,
   input,
+  expectedUpdatedAt,
 }: {
   survey: TDistributionSurvey;
   distributionId: string;
   input: TDistributionSettingsInput;
+  expectedUpdatedAt?: Date;
 }): Promise<TUpdateDistributionResult> => {
-  const before = await getDistribution(survey.id, distributionId);
-  if (!before) return { ok: false, reason: "not_found" };
-
-  const plan = planSettings(input, { type: before.type, survey, storedMetadata: before.metadata });
-  if (!plan.ok) return plan;
-  if (
-    plan.settings.slug &&
-    plan.settings.slug !== before.slug &&
-    (await isSlugTakenBySurvey(plan.settings.slug, before.isSurveyLink ? survey.id : null))
-  ) {
-    return { ok: false, reason: "slug_taken" };
-  }
-
   try {
-    const distribution = await prisma.$transaction(async (tx) => {
+    return await prisma.$transaction(async (tx): Promise<TUpdateDistributionResult> => {
+      await tx.$queryRaw`
+        SELECT "id" FROM "Distribution" WHERE "id" = ${distributionId} AND "surveyId" = ${survey.id} FOR UPDATE`;
+      const before = await tx.distribution.findFirst({
+        where: { id: distributionId, surveyId: survey.id },
+        select: distributionSelect,
+      });
+      if (!before) return { ok: false, reason: "not_found" };
+      if (expectedUpdatedAt && before.updatedAt.getTime() !== expectedUpdatedAt.getTime()) {
+        return { ok: false, reason: "stale", currentUpdatedAt: before.updatedAt };
+      }
+
+      const plan = planSettings(input, { type: before.type, survey, storedMetadata: before.metadata });
+      if (!plan.ok) return plan;
+      if (
+        plan.settings.slug &&
+        plan.settings.slug !== before.slug &&
+        (await isSlugTakenBySurvey(plan.settings.slug, before.isSurveyLink ? survey.id : null, tx))
+      ) {
+        return { ok: false, reason: "slug_taken" };
+      }
+
       if (plan.name !== undefined) {
         await tx.distribution.update({
           where: { id: before.id },
@@ -264,9 +283,12 @@ export const updateDistribution = async ({
         workspaceId: survey.workspaceId,
         settings: plan.settings,
       });
-      return tx.distribution.findUniqueOrThrow({ where: { id: before.id }, select: distributionSelect });
+      const distribution = await tx.distribution.findUniqueOrThrow({
+        where: { id: before.id },
+        select: distributionSelect,
+      });
+      return { ok: true, before, distribution };
     });
-    return { ok: true, before, distribution };
   } catch (error) {
     if (isUniqueConstraintError(error)) return { ok: false, reason: "slug_taken" };
     throw error;
