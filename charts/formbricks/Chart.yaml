@@ -22,7 +22,7 @@ dependencies:
     repository: "file://../spicedb-operator"
     condition: authzed.operator.install
   - name: postgresql
-    version: "16.4.16"
+    version: 18.12.34
     repository: "oci://registry-1.docker.io/bitnamicharts"
     condition: postgresql.enabled
   - name: gateway-helm
