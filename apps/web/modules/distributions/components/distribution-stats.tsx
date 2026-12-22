@@ -183,14 +183,17 @@ const DistributionStatsContent = ({
                   tickFormatter={(value: number) => formatStatsRate(value, locale)}
                 />
                 <ChartTooltip content={<CompletionRateTooltip locale={locale} />} />
-                {/* A day without opens has no rate: the line breaks there instead of dropping to 0. */}
+                {/* A day without opens has no rate: the line breaks there instead of dropping to 0. Dots show
+                    a day that stands alone between such gaps. */}
                 <Line
                   dataKey="completionRate"
                   type="monotone"
                   stroke="var(--color-completionRate)"
                   strokeWidth={2}
-                  dot={false}
+                  dot={{ r: 3, fill: "var(--color-completionRate)" }}
                   connectNulls={false}
+                  // Recharts draws the dots only once the line's animation ends, which a lone point never does.
+                  isAnimationActive={false}
                 />
               </LineChart>
             </ChartContainer>
