@@ -54,11 +54,19 @@ If you run your own Qwen/vLLM service, do not enable the `qwen` profile. Set `AI
 
 ### Enable Hub enrichment
 
-To enable Hub enrichment, set `SENTIMENT_*`, `EMOTIONS_*`, `TRANSLATION_*` or `EMBEDDING_*` in the `.env`
-next to `docker-compose.yml`. Compose passes these settings to both `hub` and `hub-worker`. For each feature
-you want, set its provider, model and credentials together (for example, `SENTIMENT_PROVIDER`,
-`SENTIMENT_MODEL` and `SENTIMENT_PROVIDER_API_KEY`). Translation also needs a target language, which you
-can set with `TRANSLATION_DEFAULT_LANGUAGE`. Run `docker compose up -d` to apply changes.
+Set enrichment variables in the `.env` next to `docker-compose.yml`. Compose passes the settings listed
+under `x-hub-runtime-environment` to both `hub` and `hub-worker`.
+
+For each feature, use the prefix `SENTIMENT_`, `EMOTIONS_`, `TRANSLATION_` or `EMBEDDING_` with
+`PROVIDER`, `MODEL`, `PROVIDER_API_KEY`, `GOOGLE_CLOUD_PROJECT` and `GOOGLE_CLOUD_LOCATION` as appropriate
+for your provider. For example, set `SENTIMENT_PROVIDER`, `SENTIMENT_MODEL` and `SENTIMENT_PROVIDER_API_KEY`
+together for an API key provider.
+
+- Translation needs a target language. Set `TRANSLATION_DEFAULT_LANGUAGE` for the default.
+- Embeddings also accept `EMBEDDING_BASE_URL`, `EMBEDDING_MAX_CONCURRENT`, `EMBEDDING_MAX_ATTEMPTS`
+  and `EMBEDDING_NORMALIZE`.
+
+Run `docker compose up -d` to apply changes.
 
 <Warning>
   Leave unused providers unset. A provider without its required credentials can prevent both Hub services
