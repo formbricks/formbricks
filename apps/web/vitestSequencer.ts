@@ -16,7 +16,7 @@ export class ByEnvironmentSequencer extends BaseSequencer {
     // config names a sequencer, and sets no seed of its own.
     const { seed } = this.ctx.config.sequence;
     const place = ({ moduleId }: TestSpecification) =>
-      createHash("sha1").update(`${seed}:${moduleId}`).digest("hex");
+      createHash("sha256").update(`${seed}:${moduleId}`).digest("hex");
     const sorted =
       seed === undefined
         ? await super.sort(files)
