@@ -6,7 +6,7 @@ icon: "user"
 
 ## Overview
 
-In self-hosted Formbricks, user management and authentication can be customized using environment variables. By default, self-hosted instances have user signup disabled, and only organization owners or admins can invite new users. The behavior of the authentication and invitation flow can be further controlled using the following environment variables:
+In self-hosted Formbricks, user management and authentication can be customized using environment variables. By default, self-hosted instances have user signup disabled, and only organization owners, managers and team admins can invite new users. The behavior of the authentication and invitation flow can be further controlled using the following environment variables:
 
 - `AUTH_SKIP_INVITE_FOR_SSO`
 - `AUTH_SSO_DEFAULT_TEAM_ID`
@@ -26,7 +26,7 @@ In self-hosted Formbricks, user management and authentication can be customized 
 - **Default:** 0 (invite required)
 - **Description:**
   - When set to `1`, users who sign up via SSO (Single Sign-On) providers (such as Google, Azure AD, SAML, or OIDC) can create an account without requiring an invitation.
-  - When set to `0` (default), all users—including those signing up via SSO—must be invited by an organization owner or admin before they can create an account.
+  - When set to `0` (default), all users—including those signing up via SSO—must be invited by an organization owner, manager or team admin before they can create an account.
 - **Use case:**
   - Set this to `1` if you want to allow anyone with access to your SSO provider to join your Formbricks instance without a manual invite.
   - Keep it at `0` for stricter access control, where only invited users can join, regardless of SSO.
@@ -34,13 +34,14 @@ In self-hosted Formbricks, user management and authentication can be customized 
 ### `AUTH_SSO_DEFAULT_TEAM_ID`
 
 - **Type:** String (Team ID, a valid cuid)
-- **Default:** None (must be set if you want to use default team assignment)
+- **Default:** None (needed when `AUTH_SKIP_INVITE_FOR_SSO=1`)
 - **Description:**
-  - When a new user is invited or signs up (if allowed), they will automatically be added to the team with the ID specified in this variable.
+  - When `AUTH_SKIP_INVITE_FOR_SSO=1` is set, a new user who signs up via SSO joins the organization that owns this team and is added to the team.
+  - `AUTH_SKIP_INVITE_FOR_SSO=1` needs this variable, unless `AUTH_SSO_DEFAULT_ORGANIZATION_ID` is set. Without either, new SSO users can't join an instance that has one organization.
+  - It has no effect on users who sign up with an invitation while `AUTH_SKIP_INVITE_FOR_SSO` is `0`.
   - This is useful for onboarding users into a default team, ensuring they have access to relevant Workspaces and resources immediately after joining.
 - **Use case:**
-  - Set this to the ID of your default team to streamline onboarding for new users.
-  - If not set, users will not be automatically assigned to any team upon signup or invite acceptance.
+  - Set this to the ID of your default team to streamline onboarding for new SSO users.
 
 ## Password Sign-In for SSO Accounts
 
@@ -76,7 +77,7 @@ sign-in for every account, set `EMAIL_AUTH_DISABLED=1`.
 AUTH_SKIP_INVITE_FOR_SSO=1
 
 # Automatically assign new users to this team
-AUTH_SSO_DEFAULT_TEAM_ID=team-123
+AUTH_SSO_DEFAULT_TEAM_ID=your-team-id-here
 ```
 
 Refer to the [Environment Variables documentation](./configuration/environment-variables) for a full list and details.

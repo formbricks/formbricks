@@ -77,7 +77,7 @@ curl -fsSL https://raw.githubusercontent.com/formbricks/formbricks/stable/docker
 </Info>
 
 <Info>
-  The v5 one-click Traefik setup also exposes Hub-backed FeedbackRecords through Formbricks at
+  The one-click Traefik setup also exposes Hub-backed FeedbackRecords through Formbricks at
   `/api/v3/feedbackRecords` and `/v1/feedback-records`. Traefik calls the internal Formbricks gateway auth
   endpoint first, then forwards allowed requests to Hub with the generated `HUB_API_KEY`. Browser callers should
   request short-lived gateway tokens from `/api/v3/gateway/token` with `{ "service": "feedbackRecords" }`.

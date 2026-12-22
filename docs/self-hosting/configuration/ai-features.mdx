@@ -194,7 +194,7 @@ deployment platform.
 
 ## Verifying the setup
 
-Restart your containers after changing any of these variables, then open **Settings → Organization → General**.
+Recreate your containers (`docker compose up -d`) or roll out the pods after changing any of these variables, then open **Settings → Organization → General**.
 While the instance is not configured, the AI toggle stays disabled and the page says so — the setting cannot be
 turned on from the UI until the environment variables are in place.
 

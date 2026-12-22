@@ -56,7 +56,7 @@ ADR [0005](https://github.com/formbricks/formbricks/blob/main/docs/adr/0005-rend
 
 **Decision.**
 
-- A tiny DOM renderer, `@formbricks/creatives`, is bundled into js-core. `packages/js-core/src/bundle-size.test.ts` holds it to 6,250 B gzipped and js-core to 21,000 B.
+- A tiny DOM renderer, `@formbricks/creatives`, is bundled into js-core. `packages/js-core/src/bundle-size.test.ts` holds it to 6,250 B gzipped and js-core to 21,750 B.
 - `resolve` decides from the cached environment state and the page context what to show; `render` draws it. Neither touches the network.
 - Each creative sits in an open Shadow DOM whose `:host` starts from `all: initial`, with px units. Host-page CSS can't reach in; with **Page font** on, `font-family` inherits through it.
 - Styles arrive as server-resolved values per appearance (light, dark) and device (desktop, phone), so the renderer holds no theme logic. They go into a `<style>` element in the shadow root carrying the nonce from `setNonce()`, so strict CSPs work; insets use `style.setProperty`, which a CSP without `'unsafe-inline'` allows.

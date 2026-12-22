@@ -31,18 +31,19 @@ Charts live under **Analyze → Analysis**. Each chart is a query plus a visuali
 
 | Type | When to use |
 | --- | --- |
-| **Area Chart** | Trend over time with magnitude emphasis (cumulative volume, NPS trend with shaded area). Default. |
-| **Bar Chart** | Compare a measure across categories (responses per source, NPS by segment). |
-| **Line Chart** | Trend over time without area fill (CSAT week-over-week, response rate). |
-| **Pie Chart** | Share-of-total across a small set of categories (channel mix, sentiment split). |
-| **Big Number** | Headline KPI for a dashboard (total responses, avg NPS, % positive). |
+| **Area / line** | Trend over time (cumulative volume, NPS over time, CSAT week-over-week). Under **Display as**, choose **Filled area** or **Line**. Default. |
+| **Bar** | Compare a measure across categories (responses per source, NPS by segment). |
+| **Pie** | Share-of-total across a small set of categories (channel mix, sentiment split). |
+| **Big number** | Headline KPI for a dashboard (total responses, avg NPS, % positive). |
 | **Matrix** | A grid of two groupings × one measure. Built for matrix (Likert) questions: statements as rows, scale points as columns, each cell the share of that statement's answers. Works for any two groupings too (country × source). |
 
-You can build a chart in two ways:
+Click **New chart** and choose how to start: from a prompt (**Describe it**), from an empty builder
+(**Blank chart**), or from a ready-made NPS or CSAT chart under **Start from a metric**. Every chart stays editable
+in the builder.
 
 ### Manual builder
 
-Pick a Feedback Dataset, choose dimensions and measures (count of records, average NPS, ...), apply filters, and select a chart type. Live preview updates as you tweak.
+Choose **Blank chart**. The builder reads the Feedback Dataset linked to your workspace. Pick measures (number of records, NPS score, ...), group and filter the data, and select a chart type. The live preview updates as you tweak.
 
 ### Filter by embedded data
 
@@ -75,6 +76,9 @@ settings that fit the chart type are shown.
 - **Bar layout**: a bar chart with several series per category, such as a second grouping or several measures,
   shows them **Stacked** or **Side by side**. The setting appears only when every measure is a count; averages and
   scores such as NPS can't be added up, so their series always stand side by side.
+- **Display as**: an area chart shows a **Filled area** or a **Line**; a pie chart shows a **Pie chart** or
+  **Breakdown bars**.
+- **Bar direction**: a bar chart shows **Vertical bars** or **Horizontal bars**.
 - **Show empty values**: on a grouped bar, area, pie or matrix chart, records with no value for a grouping are
   hidden. Turn this on to show them as their own **(no value)** group.
 
@@ -106,7 +110,7 @@ To build any other matrix, turn on **Group data** and pick two fields — the fi
 
 ### AI builder
 
-Describe what you want in natural language ("Average NPS by month over the last 90 days") and Formbricks generates the Cube query for you. You can edit the result in the manual builder afterwards.
+Choose **Describe it** and say what you want in natural language ("Average NPS by month over the last 90 days") and Formbricks generates the Cube query for you. You can edit the result in the manual builder afterwards.
 
 The AI builder requires **Smart functionality (AI)** to be enabled at the organization level and a configured AI provider. See [AI Features](/platform/features/ai-features).
 
@@ -116,8 +120,7 @@ Dashboards live under **Analyze → Analysis**, alongside charts. Each dashboard
 
 From a dashboard you can:
 
-- **Create** a new chart inline and have it added automatically.
-- **Add existing** charts.
+- **Add** a **Chart**: pick existing charts, or create a new one that is added automatically.
 - **Add** an **Image**, a **Text** block with a headline and a description, or a **Separator** to structure a page.
 - **Reorder and resize** widgets.
 - **Duplicate** a chart for a quick variation; the copy lands on the same dashboard.
@@ -180,11 +183,11 @@ not offered here: they belong in each chart, in the chart builder.
 - **Fields whose values are looked up**, such as the source name, the field label, or an embedded-data field, list
   the values that occur in the dashboard's charts for **is** and **is not**, narrowed by the date range and the other
   filters. Search the list to find more; it shows up to 100 values at a time. For **contains** you type the text.
-  **Value (Option)**, **Source ID** and **Ending** store ids, so their lists show each option's label, the survey's
+  **Value (option)**, **Source ID** and **Ending** store ids, so their lists show each option's label, the survey's
   name or the ending's headline instead, and you can search by that text.
 - **Fields with a fixed set of options**, such as sentiment, value band or a yes/no field, list all of their options,
   greying out the ones the dashboard's charts don't have. A field with none at all is shown disabled; sentiment then
-  reads "No sentiment yet: turn on AI enrichment".
+  reads "No sentiment on this dashboard's charts".
 - **Free-text fields**, such as the response text or the user ID, and number fields take a value you type, and date
   fields a day you pick. Free-text fields never list values, so the text of individual responses isn't shown to
   everyone who opens the dashboard.
@@ -195,7 +198,7 @@ keeps records with any of them or with no value; **is not** keeps records that h
 others. For **Language** this option reads **Default**: a response without a language code was answered in its
 survey's default language. Every field can also be **is set** (has a value) or **is not set** (has none).
 
-**Is not** and **contains none of** also keep records that have no value for that field: "Value (Number) is not 10"
+**Is not** and **contains none of** also keep records that have no value for that field: "Value (number) is not 10"
 keeps text answers, which have no number.
 
 Use the date range to pick the period every chart shows. It replaces the period each chart was saved with, so
@@ -234,7 +237,7 @@ only offers values that at least one chart on the dashboard can show.
 If a chart's Feedback Dataset doesn't have the field a filter uses, the chart can't be narrowed by it. The chart then
 says "This chart can't be filtered by" and names the filter, instead of showing data the filter would have left out.
 
-The same goes for **Sentiment**, **Sentiment Score** and **Emotions** on a chart that only shows answers without text,
+The same goes for **Sentiment**, **Sentiment score** and **Emotions** on a chart that only shows answers without text,
 such as an NPS, CSAT or rating chart: AI enrichment only reads text answers, so these answers never carry them. Such a
 chart says "This chart can't be filtered by Sentiment" rather than showing no data. Filters that also keep records
 without a value, such as **is not**, **contains none of** or **is not set**, still apply to it.

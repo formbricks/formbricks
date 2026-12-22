@@ -21,7 +21,11 @@ erDiagram
     Workspace ||--o{ WorkspaceTeam : "has"
 
     Workspace ||--o{ Survey : "contains"
-    Workspace ||--o{ Contact : "tracks"
+    Organization ||--o{ ContactDirectory : "owns"
+    ContactDirectory |o--o{ Workspace : "linked to"
+    ContactDirectory ||--o{ Contact : "holds"
+    ContactDirectory ||--o{ ContactAttributeKey : "defines"
+    ContactDirectory ||--o{ Segment : "holds"
     Workspace ||--o{ ActionClass : "defines"
     Workspace ||--o{ ApiKeyWorkspace : "has"
     Workspace ||--o{ Integration : "configures"
@@ -63,13 +67,13 @@ erDiagram
 
    - Top-level entity for multi-tenancy
    - Contains multiple Workspaces and team members
-   - Manages billing and whitelabel settings
+   - Manages billing, brand kits and contact directories
 
 2. **Workspace**
 
    - Main grouping mechanism for surveys and related configuration
    - Belongs to a single organization
-   - Controls branding and display settings
+   - Has a default brand kit and links to at most one contact directory
 
 3. **WorkspaceTeam**
    - Maps teams to Workspaces
@@ -106,6 +110,7 @@ erDiagram
 2. **Contact**
 
    - Represents survey respondents
+   - Belongs to a contact directory, which several Workspaces can share
    - Stores attributes for targeting
    - Tracks survey displays and responses
 
@@ -126,9 +131,10 @@ The database schema ensures proper data isolation through:
 
 2. **Workspace-level isolation**
 
-   - Independent surveys, contacts, action classes, and integrations
+   - Independent surveys, action classes, and integrations
+   - Contacts, attribute keys and segments are shared only by Workspaces linked to the same contact directory
    - Isolated API key Workspace assignments
-   - Workspace-specific configuration and styling defaults
+   - Workspace-specific configuration and default brand kit
 
 3. **Team-based access isolation**
 
@@ -184,6 +190,79 @@ Formbricks stores all data in PostgreSQL tables. Here's a comprehensive list of 
 | WorkspaceTeam         | Manages team access permissions to Workspaces                          |
 | User                  | Stores user account information and preferences                        |
 | Webhook               | Manages webhook endpoints for event notifications                      |
+| AttachmentExport      | ZIP files of a survey's response attachments, built in the background  |
+| AuthzedProjectionOutbox | Queue of authorization changes waiting to be written to SpiceDB        |
+| AuthzedProjectionScopeState | Records which authorization scopes are backfilled and ready in SpiceDB |
+| BrandKit              | Organization-level look that surveys and respondent emails use         |
+| BrandKitRetainedFile  | Files of a deleted workspace that a brand kit still shows              |
+| BrandKitWorkspace     | Workspaces a brand kit is available in                                 |
+| Chart                 | Saved charts on a Feedback Dataset                                     |
+| ContactDirectory      | Organization-level home for contacts, their attribute keys and segments |
+| Creative              | Feedback buttons and banners                                           |
+| CreativeDailyPageStat | Impressions and clicks of a creative per day and page                  |
+| CreativeDailyStat     | Impressions and clicks of a creative per day and device type           |
+| CreativeLanguage      | Languages a creative's texts are written in                            |
+| CreativeTrigger       | Links creatives to the actions that show them                          |
+| Dashboard             | Dashboards of a workspace                                              |
+| DashboardPage         | Pages (tabs) of a dashboard                                            |
+| DashboardPageTeam     | Teams a dashboard page is limited to                                   |
+| DashboardWidget       | Charts and layout blocks placed on a dashboard page                    |
+| DeletionCleanup       | Hub records and storage files still to be removed after a delete       |
+| EmbeddedData          | Defines Embedded Data fields                                           |
+| EmbeddedFieldLabel    | Display names for imported Embedded Data keys in charts                |
+| FeedbackDirectory     | Feedback Datasets of an organization                                   |
+| FeedbackDirectoryViewerCondition | Conditions that limit which records of a dataset Dashboard Viewers see |
+| FeedbackDirectoryWorkspace | Assigns Feedback Datasets to workspaces                                |
+| FeedbackSource        | Feedback sources that create Feedback Records                          |
+| FeedbackSourceFieldMapping | Field mappings of feedback sources other than Formbricks surveys, such as CSV |
+| FeedbackSourceFormbricksMapping | Survey elements a Formbricks feedback source turns into Feedback Records |
+| FeedbackSourceSurveyScope | Question selection of a feedback source for one survey                 |
+| InstanceSetup         | Records that the first administrator of the instance was created       |
+| InviteAttributeValue  | Member attribute values an invite carries until it is accepted         |
+| jwks                  | Signing keys for OAuth tokens                                          |
+| KnowledgeGraph        | Knowledge Graphs of an organization                                    |
+| KnowledgeGraphRevision | Immutable versions of a Knowledge Graph                                |
+| McpGrant              | What a user allows an MCP client to do                                 |
+| McpGrantOrganization  | Organizations an MCP grant is limited to                               |
+| McpGrantWorkspace     | Workspaces an MCP grant is limited to                                  |
+| MemberAttributeKey    | Member attributes an organization defines, such as country             |
+| MemberAttributeValue  | Values of member attributes per membership                             |
+| oauthAccessToken      | OAuth access tokens, stored hashed                                     |
+| oauthClient           | OAuth clients, such as MCP clients                                     |
+| oauthClientAssertion  | Replay protection for OAuth client assertions                          |
+| oauthClientResource   | Links OAuth clients to the resources they may request tokens for       |
+| oauthConsent          | Consents users gave to OAuth clients                                   |
+| oauthRefreshToken     | OAuth refresh tokens, stored hashed                                    |
+| oauthResource         | Resources that OAuth tokens are issued for                             |
+| OnlineUpgradeState    | Checkpoints of the online upgrade                                      |
+| OrganizationBilling   | Billing and Stripe data of an organization                             |
+| OrganizationSetupCheckout | Stripe Checkout sessions whose plan upgrade is finalized               |
+| OutboundEmailAudit    | Metadata of sent emails, without content or addresses                  |
+| OutboundEmailAuditErasureIntent | Account erasure requests held while an email is being sent             |
+| PasswordResetToken    | Active password reset tokens, stored hashed                            |
+| ResponseQuotaLink     | Links responses to the quotas they counted towards                     |
+| RetentionExemption    | Surveys held back from a retention policy                              |
+| RetentionNotice       | Notices sent before a retention policy acts                            |
+| RetentionPolicy       | Data retention policies of an organization                             |
+| RetentionRun          | Runs of a retention policy                                             |
+| RetentionRunItem      | What a retention run did, one row per target                           |
+| RetentionSurveyRestore | When a survey was last restored from the archive                       |
+| Session               | Active sign-in sessions                                                |
+| SurveyEmbeddedData    | Links surveys to Embedded Data fields                                  |
+| SurveyInvite          | Invites to a link survey, each answered once                           |
+| SurveyQuota           | Quotas of a survey                                                     |
+| TaxonomyContextDelivery | Delivery state of the context sent for topic labeling                  |
+| TaxonomyContextDeliveryCursor | Position of the repair scan for these deliveries                       |
+| TeamDashboard         | Dashboards a team's Dashboard Viewers are limited to                   |
+| TwoFactor             | Two-factor secrets and backup codes, encrypted                         |
+| VerificationToken     | One-time verification tokens                                           |
+| Workflow              | Workflows of a workspace                                               |
+| WorkflowRun           | Runs of a workflow                                                     |
+| WorkflowRunLog        | Log entries of a workflow run                                          |
+| WorkflowSample        | Last webhook payload and test responses of a workflow                  |
+| WorkflowSchedule      | Next run time of enabled workflows with a Schedule trigger             |
+| WorkflowSecret        | Encrypted values of secret headers in HTTP request steps               |
+| WorkflowVersion       | Published versions of a workflow                                       |
 
 ## Schema Reference
 

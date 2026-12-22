@@ -123,17 +123,18 @@ deployment:
     PASSWORD_RESET_DISABLED: "1"
 ```
 
-On Docker, turn them on once SMTP works:
+On Docker, turn them on once SMTP works. Change the values in the `environment` block of `docker-compose.yml`: they
+override the same variables in `.env`.
 
-```bash
+```yaml
 # Set to 0 to enable email verification (requires working SMTP)
-EMAIL_VERIFICATION_DISABLED=0
+EMAIL_VERIFICATION_DISABLED: 0
 
 # Set to 0 to enable password reset functionality (requires working SMTP)
-PASSWORD_RESET_DISABLED=0
+PASSWORD_RESET_DISABLED: 0
 
 # Optional: configure the password reset link lifetime in minutes (5-120, default 30)
-PASSWORD_RESET_TOKEN_LIFETIME_MINUTES=30
+PASSWORD_RESET_TOKEN_LIFETIME_MINUTES: 30
 ```
 
 ## Configuration for One-Click Setup

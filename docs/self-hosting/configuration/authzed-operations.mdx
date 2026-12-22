@@ -717,6 +717,7 @@ signals are:
 | `formbricks_authzed_projection_outbox_oldest_pending_age_seconds`         | Age of the oldest pending event                                  |
 | `formbricks_authzed_projection_outbox_last_drain_timestamp_seconds`       | Unix time at which the last outbox delivery run completed        |
 | `formbricks_authzed_projection_outbox_status_last_read_timestamp_seconds` | Unix time at which the outbox status was last read               |
+| `formbricks_authzed_survey_list_predicate_mismatches_total` | Survey list rows the database allowed but SpiceDB denied; should stay at zero |
 | `formbricks_authzed_reconciliation_audit_total`                           | Scheduled audit outcomes                                         |
 | `formbricks_authzed_reconciliation_drift_total`                           | Attributable drift and failures observed by scheduled audits     |
 | `formbricks_authzed_reconciliation_repair_total`                          | Repaired and failed attributable relationship repair results     |
