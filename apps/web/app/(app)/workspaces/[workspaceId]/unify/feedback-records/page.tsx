@@ -1,5 +1,2 @@
-import { workspaceFeatureMetadata } from "@/modules/entitlements/lib/feature-metadata";
-
-export const generateMetadata = workspaceFeatureMetadata("feedback-directories");
-
+export { generateMetadata } from "../metadata";
 export { default } from "@/modules/ee/unify-feedback/page";

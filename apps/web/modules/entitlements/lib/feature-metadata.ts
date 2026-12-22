@@ -23,7 +23,7 @@ export const workspaceFeatureMetadata =
   async ({ params }: Readonly<{ params: Promise<{ workspaceId: string }> }>): Promise<Metadata> => {
     const { workspaceId } = await params;
 
-    // Dashboard viewers may open dashboards even though getWorkspaceAuth redirects them.
+    // Dashboard Viewers may open dashboards even though getWorkspaceAuth redirects them.
     const organizationId =
       feature === "dashboards"
         ? (await getDashboardsPageAuth(workspaceId)).organizationId

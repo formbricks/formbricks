@@ -24,7 +24,9 @@ describe("Team access metadata", () => {
     ["hidden", "common.page_not_found"],
     ["on", "common.team_access"],
   ] as const)("uses the matching title when access is %s", async (access, title) => {
-    vi.mocked(getFeatureAccess).mockResolvedValue(access);
+    vi.mocked(getFeatureAccess).mockImplementation((_organizationId, feature) =>
+      Promise.resolve(feature === "rbac" ? access : "on")
+    );
 
     const metadata = await generateMetadata({ params: Promise.resolve({ workspaceId: "ws_1" }) });
 
