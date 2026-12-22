@@ -23,8 +23,8 @@ import type { TVariableLabels } from "./variable-name";
  * request reads) lives here.
  *
  * The definition supplies what the run does not record: step labels, condition texts, case names
- * and the branch a step not taken sits on. It is the workflow's current one, so a run of an older version
- * may name a condition that is gone; that condition keeps its result without a text.
+ * and the branch a step not taken sits on. When only the current draft is available, a condition
+ * may be gone. It keeps its result without a text.
  */
 
 /**
