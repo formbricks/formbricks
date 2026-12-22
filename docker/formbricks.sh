@@ -296,7 +296,7 @@ repair_rustfs_app_settings() {
   else
     rm -f ${tmp_file:+"$tmp_file"} ${backup_file:+"$backup_file"}
   fi
-  echo "⚠️ The app is missing settings for the bundled file storage, so file uploads are off. Set the S3_* settings yourself:"
+  echo "⚠️ The app is missing settings for the bundled file storage, so file uploads may not work. Set the S3_* settings yourself:"
   echo "   https://formbricks.com/docs/self-hosting/configuration/file-uploads"
 }
 
