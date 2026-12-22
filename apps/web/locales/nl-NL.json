@@ -7729,6 +7729,7 @@
       "validation_problem_step_needs_setup": "Rond het instellen van deze stap af.",
       "validation_problem_step_not_executable": "Dit staptype kan nog niet worden uitgevoerd. Verwijder het voordat je de workflow activeert.",
       "validation_problem_trigger_ending_not_found": "Een geselecteerd einde bestaat niet meer in de gekoppelde enquête.",
+      "validation_problem_trigger_expected_payload_missing": "Voeg vóór het inschakelen de verwachte payload van de webhooktrigger toe: schrijf of plak deze, of gebruik een ontvangen aanroep.",
       "validation_problem_trigger_missing": "Voeg een trigger toe om de workflow te starten.",
       "validation_problem_trigger_not_connected": "Verbind een stap na de trigger.",
       "validation_problem_trigger_schedule_no_days": "Kies ten minste één dag van de week.",

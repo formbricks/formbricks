@@ -7729,6 +7729,7 @@
       "validation_problem_step_needs_setup": "Conclui a configuração deste passo.",
       "validation_problem_step_not_executable": "Este tipo de passo ainda não pode ser executado. Remove-o antes de ativar o fluxo de trabalho.",
       "validation_problem_trigger_ending_not_found": "Um final selecionado já não existe no inquérito associado.",
+      "validation_problem_trigger_expected_payload_missing": "Adiciona o payload esperado do acionador Webhook antes de o ativares: escreve-o ou cola-o, ou usa uma chamada recebida.",
       "validation_problem_trigger_missing": "Adiciona um acionador para iniciar o fluxo de trabalho.",
       "validation_problem_trigger_not_connected": "Liga um passo após o acionador.",
       "validation_problem_trigger_schedule_no_days": "Seleciona pelo menos um dia da semana.",

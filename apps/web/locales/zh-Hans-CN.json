@@ -7729,6 +7729,7 @@
       "validation_problem_step_needs_setup": "请先完成此步骤的设置。",
       "validation_problem_step_not_executable": "此步骤类型暂时无法运行。请在启用工作流之前移除它。",
       "validation_problem_trigger_ending_not_found": "所选结束页在关联的问卷中已不存在。",
+      "validation_problem_trigger_expected_payload_missing": "启用前，请先添加 Webhook 触发器的预期载荷：可以手动编写或粘贴，也可以使用已收到的调用。",
       "validation_problem_trigger_missing": "添加触发器以启动工作流。",
       "validation_problem_trigger_not_connected": "在触发器后连接一个步骤。",
       "validation_problem_trigger_schedule_no_days": "请至少选择一周中的一天。",

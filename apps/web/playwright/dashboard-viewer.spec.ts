@@ -194,7 +194,10 @@ test.describe("Dashboard Viewer access", () => {
     const chips = filterChips(page);
     await expect(chips.getByText("Source name", { exact: true })).toBeVisible();
     await expect(chips.getByText("Web", { exact: true })).toBeVisible();
-    await expect(chips.getByTitle("Set by your data access, from your Region attribute")).toBeVisible();
+    await page.getByRole("combobox").filter({ hasText: "Choose date range" }).press("Tab");
+    await expect(
+      page.getByRole("tooltip", { name: "Set by your data access, from your Region attribute" })
+    ).toBeVisible();
 
     // The owner sees every page, and as the viewer sees what the viewer sees.
     await page.context().clearCookies();

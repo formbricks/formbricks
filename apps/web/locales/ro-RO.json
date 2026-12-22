@@ -7729,6 +7729,7 @@
       "validation_problem_step_needs_setup": "Termină configurarea acestui pas.",
       "validation_problem_step_not_executable": "Acest tip de pas nu poate fi executat încă. Elimină-l înainte de a activa fluxul de lucru.",
       "validation_problem_trigger_ending_not_found": "Un final selectat nu mai există în sondajul conectat.",
+      "validation_problem_trigger_expected_payload_missing": "Adaugă conținutul așteptat al cererii pentru declanșatorul Webhook înainte de activare: scrie-l, lipește-l sau folosește un apel primit.",
       "validation_problem_trigger_missing": "Adaugă un declanșator pentru a porni fluxul de lucru.",
       "validation_problem_trigger_not_connected": "Conectează un pas după declanșator.",
       "validation_problem_trigger_schedule_no_days": "Alege cel puțin o zi a săptămânii.",

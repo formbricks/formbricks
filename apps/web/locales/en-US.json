@@ -7729,6 +7729,7 @@
       "validation_problem_step_needs_setup": "Finish setting up this step.",
       "validation_problem_step_not_executable": "This step type cannot run yet. Remove it before enabling the workflow.",
       "validation_problem_trigger_ending_not_found": "A selected ending no longer exists on the connected survey.",
+      "validation_problem_trigger_expected_payload_missing": "Add the Webhook trigger's expected payload before enabling: write or paste it, or use a received call.",
       "validation_problem_trigger_missing": "Add a trigger to start the workflow.",
       "validation_problem_trigger_not_connected": "Connect a step after the trigger.",
       "validation_problem_trigger_schedule_no_days": "Choose at least one day of the week.",
