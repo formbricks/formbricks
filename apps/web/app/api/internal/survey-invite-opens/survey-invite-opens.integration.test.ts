@@ -101,6 +101,32 @@ describe("the first open is the call that fetches the survey", () => {
     );
   });
 
+  test("the survey carries the invite's Link settings: its reCAPTCHA and share card, not the Survey link's", async () => {
+    const fixture = await seedInviteSurvey();
+    const link = await seedDistribution(fixture);
+    await prisma.distribution.update({
+      where: { id: link },
+      data: {
+        recaptcha: { enabled: true, threshold: 0.5 },
+        metadata: { title: { default: "Newsletter card" } },
+      },
+    });
+    const invite = await seedInvite(fixture);
+    await prisma.surveyInvite.update({ where: { id: invite.id }, data: { distributionId: link } });
+
+    const opened = (await openInvite(invite.token)).body.data.survey as TOpenBody["data"]["survey"] & {
+      recaptcha: { enabled: boolean } | null;
+      metadata: { title?: Record<string, string> };
+    };
+    expect(opened.recaptcha).toEqual({ enabled: true, threshold: 0.5 });
+    expect(opened.metadata.title).toEqual({ default: "Newsletter card" });
+
+    // The page's own read, which decides the page's reCAPTCHA and its share card, sees the same.
+    const page = await getSurveyInviteLink(invite.token, "invite_page");
+    expect(page.survey?.recaptcha).toEqual({ enabled: true, threshold: 0.5 });
+    expect(page.survey?.metadata.title).toEqual({ default: "Newsletter card" });
+  });
+
   test("returns the survey without its PIN, and with a PIN-protected survey no PIN is asked", async () => {
     const fixture = await seedInviteSurvey({ pin: "1234" });
     const invite = await seedInvite(fixture);

@@ -72,17 +72,18 @@ export const findSurveyInviteByToken = async (
 };
 
 /**
- * The status of the Link an invite belongs to, for the gate. An invite the backfill hasn't reached yet has
- * no `distributionId` and belongs to its survey's Survey link (ADR 0108).
+ * The Link an invite belongs to: its status, for the gate, and the settings an invite's page takes from it
+ * (reCAPTCHA and share card; its PIN and email verification don't apply to an invite, ADR 0094). An invite
+ * the backfill hasn't reached yet has no `distributionId` and belongs to its survey's Survey link (ADR 0108).
  */
-export const getSurveyInviteLinkStatus = async (
+export const getSurveyInviteLinkDistribution = async (
   invite: Pick<TSurveyInviteForLink, "surveyId" | "distributionId">
-): Promise<{ status: DistributionStatus } | null> =>
+): Promise<{ status: DistributionStatus; recaptcha: unknown; metadata: unknown } | null> =>
   prisma.distribution.findFirst({
     where: invite.distributionId
       ? { id: invite.distributionId, surveyId: invite.surveyId }
       : { surveyId: invite.surveyId, isSurveyLink: true },
-    select: { status: true },
+    select: { status: true, recaptcha: true, metadata: true },
   });
 
 /**

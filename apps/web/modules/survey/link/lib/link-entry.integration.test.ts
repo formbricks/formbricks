@@ -4,7 +4,7 @@ import type { Prisma } from "@formbricks/database/prisma";
 import { resetDb } from "@/integration/reset-db";
 import { seedInviteSurvey } from "@/integration/survey-invite-fixture";
 import { generateSurveySingleUseLinkParams } from "@/lib/utils/single-use-surveys";
-import { getLinkEntry, getLinkPathForSlug } from "./link-entry";
+import { getLinkEntry, getLinkPathForSlug, getSurveyLinkPause } from "./link-entry";
 
 /**
  * The link entry decision (spec "Link routing", Testing Decisions seam 1, ADR 0110) against real Postgres:
@@ -165,6 +165,31 @@ describe("the order of checks", () => {
       decision: "link_invalid",
     });
     expect(await entry(otherInviteOnly.id, link)).toMatchObject({ decision: "link_invalid" });
+  });
+});
+
+describe("a personal link (/c/), which opens the Survey link", () => {
+  test("is paused while the Survey link is paused or archived, and not open yet while it is a draft", async () => {
+    const { surveyId } = await seedInviteSurvey();
+    const surveyLink = await surveyLinkOf(surveyId);
+
+    expect(await getSurveyLinkPause(surveyId)).toBeNull();
+
+    for (const [status, isScheduled] of [
+      ["paused", false],
+      ["archived", false],
+      ["draft", true],
+    ] as const) {
+      await prisma.distribution.update({ where: { id: surveyLink.id }, data: { status } });
+      expect(await getSurveyLinkPause(surveyId)).toEqual({ isScheduled });
+    }
+  });
+
+  test("another Link's status doesn't stop it", async () => {
+    const { surveyId } = await seedInviteSurvey();
+    await addLink(surveyId, { status: "paused" });
+
+    expect(await getSurveyLinkPause(surveyId)).toBeNull();
   });
 });
 

@@ -206,3 +206,17 @@ export const getLinkPathForSlug = async (slug: string): Promise<string | null> =
   if (!distribution || !isLinkSurveyServable(distribution.survey)) return null;
   return getSurveyLinkPath(getDistributionLinkId(distribution));
 };
+
+/**
+ * Whether the Survey link of a survey is closed, for the pages that open it without a link ID: a personal
+ * link (`/c/`). A draft Survey link is "not open yet" (scheduled), a paused or archived one is paused, as on
+ * `/s/`; `null` while it is active, or when the survey has none (an app survey).
+ */
+export const getSurveyLinkPause = async (surveyId: string): Promise<{ isScheduled: boolean } | null> => {
+  const surveyLink = await prisma.distribution.findFirst({
+    where: { surveyId, isSurveyLink: true },
+    select: { status: true },
+  });
+  if (!surveyLink || surveyLink.status === "active") return null;
+  return { isScheduled: surveyLink.status === "draft" };
+};

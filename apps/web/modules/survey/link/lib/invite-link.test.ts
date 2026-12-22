@@ -3,7 +3,7 @@ import { DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
 import {
   type TSurveyInviteForLink,
   findSurveyInviteByToken,
-  getSurveyInviteLinkStatus,
+  getSurveyInviteLinkDistribution,
   repairSurveyInviteCompletedAt,
 } from "@/modules/survey-invites/lib/link";
 import { type TLinkSurvey, getSurveyWithMetadata } from "@/modules/survey/link/lib/data";
@@ -11,7 +11,7 @@ import { getSurveyInviteLink, getSurveyInvitePageLink } from "./invite-link";
 
 vi.mock("@/modules/survey-invites/lib/link", () => ({
   findSurveyInviteByToken: vi.fn(),
-  getSurveyInviteLinkStatus: vi.fn(),
+  getSurveyInviteLinkDistribution: vi.fn(),
   repairSurveyInviteCompletedAt: vi.fn(),
 }));
 vi.mock("@/modules/survey/link/lib/data", () => ({ getSurveyWithMetadata: vi.fn() }));
@@ -49,7 +49,11 @@ const survey = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(getSurveyInviteLinkStatus).mockResolvedValue({ status: "active" });
+  vi.mocked(getSurveyInviteLinkDistribution).mockResolvedValue({
+    status: "active",
+    recaptcha: null,
+    metadata: {},
+  });
 });
 
 describe("getSurveyInviteLink", () => {
@@ -59,7 +63,7 @@ describe("getSurveyInviteLink", () => {
 
     expect(await getSurveyInviteLink(TOKEN, "invite_open")).toEqual({
       invite: invite(),
-      survey,
+      survey: { ...survey, recaptcha: null, metadata: {} },
       access: { decision: "allow" },
     });
   });
@@ -67,17 +71,25 @@ describe("getSurveyInviteLink", () => {
   test("shows the paused screen for an invite whose Link is paused, and scheduled for a draft one", async () => {
     vi.mocked(findSurveyInviteByToken).mockResolvedValue(invite({ distributionId: "link1" }));
     vi.mocked(getSurveyWithMetadata).mockResolvedValue(survey);
-    vi.mocked(getSurveyInviteLinkStatus).mockResolvedValueOnce({ status: "paused" });
+    vi.mocked(getSurveyInviteLinkDistribution).mockResolvedValueOnce({
+      status: "paused",
+      recaptcha: null,
+      metadata: {},
+    });
 
     expect((await getSurveyInviteLink(TOKEN, "invite_page")).access).toEqual({
       decision: "link_inactive",
       isScheduled: false,
     });
-    expect(getSurveyInviteLinkStatus).toHaveBeenCalledWith(
+    expect(getSurveyInviteLinkDistribution).toHaveBeenCalledWith(
       expect.objectContaining({ surveyId: survey.id, distributionId: "link1" })
     );
 
-    vi.mocked(getSurveyInviteLinkStatus).mockResolvedValueOnce({ status: "draft" });
+    vi.mocked(getSurveyInviteLinkDistribution).mockResolvedValueOnce({
+      status: "draft",
+      recaptcha: null,
+      metadata: {},
+    });
     expect((await getSurveyInviteLink(TOKEN, "invite_page")).access).toEqual({
       decision: "link_inactive",
       isScheduled: true,
@@ -93,7 +105,7 @@ describe("getSurveyInviteLink", () => {
       access: { decision: "invalid" },
     });
     expect(getSurveyWithMetadata).not.toHaveBeenCalled();
-    expect(getSurveyInviteLinkStatus).not.toHaveBeenCalled();
+    expect(getSurveyInviteLinkDistribution).not.toHaveBeenCalled();
   });
 
   test("answers an invite whose survey is gone as unavailable", async () => {
