@@ -44,6 +44,16 @@ describe("getPopupImageDrawnWidth", () => {
     expect(getPopupImageDrawnWidth(form({ contentPosition: "left" }), "image-1")).toBe(240);
   });
 
+  test("beside the survey, left content takes the inner width, but not on a photo", () => {
+    const items = [
+      image("full"),
+      { id: "survey-1", type: "survey", surveyId: "s1" },
+    ] as TPopupSection["items"];
+    expect(getPopupImageDrawnWidth(form({ contentPosition: "left", items }), "image-1")).toBe(352);
+    const onPhoto = form({ contentPosition: "left", items, background: { type: "photo", url: "/p.png" } });
+    expect(getPopupImageDrawnWidth(onPhoto, "image-1")).toBe(240);
+  });
+
   test("a content background's padding, the custom padding and a large corner radius narrow it", () => {
     const behindCard = form({ contentBackground: { light: "#ffffff" } });
     expect(getPopupImageDrawnWidth(behindCard, "image-1")).toBe(304);

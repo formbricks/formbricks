@@ -24,15 +24,12 @@ export const PopupLayoutSummary = ({ summary }: Readonly<{ summary: TPopupLayout
   );
 };
 
-/** A Pop-up's folded Shape & size card: its corners and the device's padding, or "From the brand kit". */
+/** A Pop-up's folded Shape & size card: its corners and the device's padding. */
 export const PopupShapeSummary = ({
   summary,
   device,
 }: Readonly<{ summary: TPopupShapeSummary; device: TCreativeDevice }>) => {
   const { t } = useTranslation();
-  if (summary.kind === "lookAndFeel") {
-    return <SummaryText>{t("workspace.creatives.popup.brand_kit_value")}</SummaryText>;
-  }
   return (
     <>
       <ModeIcon device={device} />

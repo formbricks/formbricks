@@ -9,6 +9,7 @@ import {
   toBannerPlacement,
   toStylingBody,
   withColorValue,
+  withCustomStylesOn,
   withDevicePlacement,
   withPopupPadding,
   withPopupTheme,
@@ -134,4 +135,12 @@ describe("a Pop-up's styling", () => {
       theme: { ...DEFAULT_POPUP_STYLING.theme, customStyles: true },
     });
   });
+});
+
+test("turning custom styles on keeps every value set while they were off", () => {
+  const styling = { type: "popup" as const, brandKitId: "kit-1", ...DEFAULT_POPUP_STYLING };
+  const off = withPopupTheme(styling, { borderRadius: 12, customStyles: false });
+
+  expect(withCustomStylesOn(off)).toEqual(withPopupTheme(off, { customStyles: true }));
+  expect(withCustomStylesOn(off).theme.borderRadius).toBe(12);
 });

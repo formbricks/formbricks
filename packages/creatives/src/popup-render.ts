@@ -1,4 +1,4 @@
-import { POPUP_ROOT_CLASS, popupCss, toColors } from "./popup-css";
+import { POPUP_ROOT_CLASS, popupContentFillsSection, popupCss, toColors } from "./popup-css";
 import { holdFocus, markOverflow } from "./popup-focus";
 import { drawButton, drawIcon, drawMessage } from "./render";
 import type { TPopupItemView, TPopupSectionView, TPopupView } from "./types";
@@ -9,7 +9,12 @@ import type { TPopupItemView, TPopupSectionView, TPopupView } from "./types";
  * editor preview import it (ADR 0108).
  */
 
-export { POPUP_CLASS_NAMES, POPUP_ROOT_CLASS, getPopupImageWidth } from "./popup-css";
+export {
+  POPUP_CLASS_NAMES,
+  POPUP_ROOT_CLASS,
+  getPopupImageWidth,
+  popupContentFillsSection,
+} from "./popup-css";
 
 /**
  * The name of the slot the Survey item draws. The shell mounts the survey into a child of the host
@@ -150,7 +155,8 @@ const drawItem = (doc: Document, item: TPopupItemView, onClick: () => void): Ele
 
 /**
  * A Section: its photo (decorative, behind), then its content with the items in order. One without a
- * background is `data-plain`, so two of them in a row share the space between them. `data-index` keys its
+ * background is `data-plain`, so two of them in a row share the space between them. One whose content takes
+ * its full width on desktop is `data-fill` (`popupContentFillsSection`). `data-index` keys its
  * colours (`popupCss`), so they stay on it when a Section before it is taken off (`drawImage`).
  */
 const drawSection = (
@@ -167,6 +173,7 @@ const drawSection = (
   const element = createElement(doc, "div", `${POPUP_ROOT_CLASS}-section`);
   element.dataset.index = `${index}`;
   element.dataset.position = section.contentPosition;
+  if (popupContentFillsSection(section)) element.dataset.fill = "";
   if (section.background.type === "none") element.dataset.plain = "";
   if (section.background.type === "photo" && section.background.url) {
     element.append(drawImage(doc, section.background.url, ""));

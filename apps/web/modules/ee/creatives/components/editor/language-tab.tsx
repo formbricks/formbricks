@@ -187,7 +187,9 @@ export const LanguageTab = ({
   const addableCodes = workspaceLanguageCodes.filter((code) => !usedCodes.has(code));
   const surveyCodesToAdd = getSurveyLanguagesToAdd(survey?.languages, addableCodes);
   const addSurveyLanguages = () => {
-    setLanguages((current) => surveyCodesToAdd.reduce(addCreativeLanguage, current));
+    setLanguages((current) =>
+      surveyCodesToAdd.reduce((added, code) => addCreativeLanguage(added, code), current)
+    );
     setEditingCode(surveyCodesToAdd[0] ?? null);
   };
   const isEditing = editingCode !== null && languages.others.some(({ code }) => code === editingCode);
@@ -308,7 +310,8 @@ export const LanguageTab = ({
 
         {survey && surveyCodesToAdd.length > 0 && (
           <Alert variant="info" size="small" alertRole="status">
-            <AlertDescription>
+            {/* Wraps, so a long survey name never cuts off the languages after it. */}
+            <AlertDescription className="wrap-anywhere whitespace-normal">
               {t("workspace.creatives.editor.survey_languages_to_add", {
                 survey: survey.name,
                 languages: surveyCodesToAdd.map(nameOf).join(", "),

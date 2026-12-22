@@ -1,3 +1,4 @@
+import { getScrollbarCss } from "@formbricks/types/scrollbar";
 import { CREATIVE_PHONE_MEDIA, SURVEY_FONT, colorsCss, deviceSizeCss, withSharedCss } from "./render";
 import type { TCreativeColors, TPopupColor, TPopupSectionView, TPopupView } from "./types";
 
@@ -39,8 +40,25 @@ export const getDismissInset = (radius: number): number => Math.max(12, Math.cei
 /** The dialog's drop shadow. */
 const DIALOG_SHADOW = "0 25px 50px -12px #0004";
 
-/** The share of a Section's width that content set to sit left or right takes on desktop. */
+/** The share of a Section's width that content set to sit left or right takes on desktop, unless it fills it. */
 const SIDE_CONTENT_SHARE = 0.6;
+
+/**
+ * Whether a Section's content takes its full width on desktop (`data-fill`): in the middle, and with the
+ * survey in it whatever its side, so the questions fill the Pop-up. Not on a photo, which content set to sit
+ * left or right leaves in view.
+ */
+export const popupContentFillsSection = ({
+  background,
+  contentPosition,
+  items,
+}: Readonly<{
+  background: Readonly<{ type: string }>;
+  contentPosition: TPopupSectionView["contentPosition"];
+  items: readonly Readonly<{ type: string }>[];
+}>): boolean =>
+  contentPosition === "middle" ||
+  (background.type !== "photo" && items.some(({ type }) => type === "survey"));
 
 /** The share of its content's width an Image takes at each of its widths (`data-width`). */
 const IMAGE_WIDTH_SHARE = { small: 0.25, medium: 0.5, full: 1 } as const;
@@ -48,28 +66,28 @@ const IMAGE_WIDTH_SHARE = { small: 0.25, medium: 0.5, full: 1 } as const;
 /**
  * The width an Image is drawn at on desktop, in px, as this stylesheet lays it out: its share of its
  * content, which is the dialog less the content's margins (the padding, or the corner inset when that is
- * larger), or 60 % of the dialog when set left or right, and less its padding behind a content background.
+ * larger), or 60 % of the dialog when it doesn't fill its Section (`popupContentFillsSection`), and less its
+ * padding behind a content background.
  * The editor compares it with the file's own width to warn about a stretched image.
  */
 export const getPopupImageWidth = ({
   width,
   padding,
   borderRadius,
-  contentPosition,
+  contentFills,
   contentBackground,
   imageWidth,
 }: Readonly<{
   width: number;
   padding: number;
   borderRadius: number;
-  contentPosition: TPopupSectionView["contentPosition"];
+  contentFills: boolean;
   contentBackground: boolean;
   imageWidth: keyof typeof IMAGE_WIDTH_SHARE;
 }>): number => {
-  const content =
-    contentPosition === "middle"
-      ? width - 2 * Math.max(padding, getDismissInset(borderRadius))
-      : width * SIDE_CONTENT_SHARE;
+  const content = contentFills
+    ? width - 2 * Math.max(padding, getDismissInset(borderRadius))
+    : width * SIDE_CONTENT_SHARE;
   return (content - (contentBackground ? 2 * padding : 0)) * IMAGE_WIDTH_SHARE[imageWidth];
 };
 
@@ -146,13 +164,13 @@ const deviceCss = (view: TPopupView, isPhone: boolean, onSite: boolean): string 
   const dismissClearance = inset + dismiss + 8;
   const root = `.${POPUP_ROOT_CLASS}`;
   const content = `${root}-content`;
-  const side = `${root}-section:not([data-position=middle])>${content}`;
+  const side = `${root}-section:not([data-fill])>${content}`;
   // The X sits over the top right of the first Section: content that reaches there starts below it. On
-  // phones content set to sit left reaches there too; both selectors weigh the same on both devices.
+  // phones content set to sit left reaches there too; the selectors weigh the same on both devices.
   const first = `${root}-section:first-child`;
   const last = `${root}-section:last-child`;
-  const firstNotLeft = `${first}:not([data-position=left])>${content}`;
-  const firstReachesDismiss = isPhone ? `${first}>${content},${firstNotLeft}` : firstNotLeft;
+  const firstFillsOrNotLeft = `${first}:not([data-position=left]:not([data-fill]))>${content}`;
+  const firstReachesDismiss = isPhone ? `${first}>${content},${firstFillsOrNotLeft}` : firstFillsOrNotLeft;
   // Content keeps out of the rounded corners as the X does, so a large radius never cuts off its text:
   // the first Section's top, the last one's bottom, and every Section's sides, so their edges line up.
   const corner =
@@ -230,21 +248,26 @@ export const popupCss = (
       frameCss(root, frame.light) +
       frameCss(`${root}[data-appearance=dark]`, frame.dark) +
       `${root}>div{min-height:0;overflow:hidden auto;overscroll-behavior:contain}${root}>div:focus-visible{outline-offset:-2px}` +
+      // The survey's own scrollbar, in the Pop-up kit's brand colour.
+      (style.scrollbarColor ? getScrollbarCss(`${root}>div`, style.scrollbarColor) : "") +
       // While there is more below (`data-more`), a soft shade at the box's bottom edge says so, in the
       // colour of the Section there (`--fb-more`, set by `markOverflow`), so it shows on a dark one too.
       `${root}>div[data-more]::after{content:"";position:sticky;bottom:0;display:block;height:24px;margin-top:-24px;background:linear-gradient(#0000,color-mix(in srgb,var(--fb-more,currentColor) 25%,#0000));pointer-events:none}` +
       `${root}-dismiss{all:unset;position:absolute;top:${inset}px;right:${inset}px;z-index:1;display:grid;place-items:center;border-radius:50%;cursor:pointer;box-shadow:0 1px 3px #0003}` +
-      // A Section stacks its photo and its content in one grid cell: it is as tall as the photo at the
-      // Section's width (at most square at the dialog's width), or as its content when that is taller,
-      // and the photo then covers it, cropped from its centre.
+      // A Section's photo is only its background: it covers the Section edge to edge, cropped from its
+      // centre, and never sets its size, which is its content's. Without content to size it (a photo-only
+      // Section), it is as tall as the photo at the Section's width, at most square at the dialog's width.
       `${root}-section{position:relative;display:grid;grid-template-columns:minmax(0,1fr)}` +
-      `${root}-section>img{grid-area:1/1;width:100%;height:auto;min-height:100%;max-height:${width}px;align-self:stretch;object-fit:cover}` +
+      `${root}-section>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}` +
+      `${root}-section>img:not(:has(+:not(:empty))){position:static;grid-area:1/1;height:auto;max-height:${width}px}` +
       `${root}-content{grid-area:1/1;position:relative;align-self:center;box-sizing:border-box;display:flex;flex-direction:column;align-items:flex-start;gap:12px;min-width:0}` +
       `[data-position=middle]>${root}-content{align-items:center;text-align:center}` +
       // Two Sections without a background in a row share the space between them, as one would.
       `[data-plain]+[data-plain]>${root}-content{margin-top:0}` +
       // Left and right are the sides the author picked, whatever the text direction.
       `[data-position=left]>${root}-content{justify-self:left}[data-position=right]>${root}-content{justify-self:right}` +
+      // The survey's Section takes the full width whatever its side (`popupContentFillsSection`).
+      `[data-fill]>${root}-content{justify-self:stretch}` +
       `${root}-image{max-width:100%;height:auto}` +
       Object.entries(IMAGE_WIDTH_SHARE)
         .map(([name, share]) => `[data-width=${name}]{width:${share * 100}%}`)

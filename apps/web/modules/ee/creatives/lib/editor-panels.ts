@@ -15,7 +15,7 @@ export type TEditorPanelId =
   | "showWhen"
   | "schedule";
 
-/** The panels "Add custom styles" locks: they close when it turns off. */
+/** The panels shown only while "Add custom styles" is on: they close when it turns off. */
 export const CUSTOM_STYLE_PANELS: readonly TEditorPanelId[] = ["colors", "shapeAndSize", "customCss"];
 
 /**

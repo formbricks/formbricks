@@ -371,6 +371,7 @@ export const getPopupStyle = (
     ),
     button: getSurveyButtonStyle(kit, dark),
     pageFont: typeof custom?.pageFont === "boolean" ? custom.pageFont : kit.pageFont === true,
+    scrollbarColor: lightOf(kit.brandColor) ?? lightOf(STYLE_DEFAULTS.brandColor),
     customCss: custom ? customCss : null,
   };
 };

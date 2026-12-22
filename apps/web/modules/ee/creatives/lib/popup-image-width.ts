@@ -1,4 +1,4 @@
-import { getPopupImageWidth } from "@formbricks/creatives";
+import { getPopupImageWidth, popupContentFillsSection } from "@formbricks/creatives";
 import type { TCreativeEditorForm } from "./editor-form";
 import { POPUP_PADDING } from "./style";
 
@@ -24,7 +24,7 @@ export const getPopupImageDrawnWidth = (
       width,
       padding: custom?.padding.desktop ?? POPUP_PADDING.desktop,
       borderRadius: frameRadius ?? custom?.borderRadius ?? 0,
-      contentPosition: section.contentPosition,
+      contentFills: popupContentFillsSection(section),
       contentBackground: section.contentBackground !== null,
       imageWidth: item.width,
     });

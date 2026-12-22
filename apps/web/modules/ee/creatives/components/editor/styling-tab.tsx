@@ -65,7 +65,8 @@ const isFontChoice = (value: string): value is TFontChoice => value in FONT_CHOI
  * Only colours and Custom CSS differ by appearance, so Light / Dark sits in those two cards (one state,
  * also the preview's); Shape & size and Position are shared by both appearances and have Desktop and
  * Phone values instead, where the device switch also turns the preview. Each card folds to a row that
- * summarises its values (`panel-summaries.ts`).
+ * summarises its values (`panel-summaries.ts`). With custom styles off only Position shows, as the survey
+ * editor hides its own cards; the values are kept.
  */
 export const StylingTab = ({
   styling,
@@ -129,161 +130,165 @@ export const StylingTab = ({
         }
       />
 
-      <EditorPanel
-        title={t("workspace.creatives.editor.colors")}
-        icon={PaletteIcon}
-        fold={{
-          id: "colors",
-          summary: (
-            <ColorsSummary
-              summary={getColorsSummary(styling, style, appearance)}
+      {isOn && (
+        <>
+          <EditorPanel
+            title={t("workspace.creatives.editor.colors")}
+            icon={PaletteIcon}
+            fold={{
+              id: "colors",
+              summary: (
+                <ColorsSummary
+                  summary={getColorsSummary(styling, style, appearance)}
+                  appearance={appearance}
+                  contrastRatio={contrastWarning?.ratio ?? null}
+                />
+              ),
+              attention: contrastWarning ? "warning" : undefined,
+            }}>
+            {appearanceNote}
+            <ColorFields
+              theme={theme}
+              shown={element}
               appearance={appearance}
-              contrastRatio={contrastWarning?.ratio ?? null}
+              inheritedLabel={{ value: workspaceValue, reset: useWorkspaceValue }}
+              onChange={setTheme}
             />
-          ),
-          attention: contrastWarning ? "warning" : undefined,
-        }}>
-        {appearanceNote}
-        <ColorFields
-          theme={theme}
-          shown={element}
-          appearance={appearance}
-          isOn={isOn}
-          inheritedLabel={{ value: workspaceValue, reset: useWorkspaceValue }}
-          onChange={setTheme}
-        />
-        {contrastWarning && <ContrastWarning warning={contrastWarning} />}
-      </EditorPanel>
+            {contrastWarning && <ContrastWarning warning={contrastWarning} />}
+          </EditorPanel>
 
-      <EditorPanel
-        title={t("workspace.creatives.editor.shape_and_size")}
-        icon={ScalingIcon}
-        fold={{
-          id: "shapeAndSize",
-          summary: <ShapeSummary summary={getShapeSummary(styling, style, device)} device={device} />,
-        }}>
-        <fieldset disabled={!isOn} className="min-w-0 space-y-4 disabled:opacity-60">
-          <div className="space-y-3">
-            <EditorField label={t("workspace.look.font")} htmlFor={`${ids}-font`}>
-              <Select
-                value={isOn ? toFontChoice(theme.pageFont) : "workspace"}
-                onValueChange={(value) => {
-                  if (isFontChoice(value)) setTheme({ pageFont: FONT_CHOICE_VALUES[value] });
-                }}
-                disabled={!isOn}>
-                <SelectTrigger id={`${ids}-font`}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="workspace">
-                    {t("workspace.creatives.editor.workspace_setting", {
-                      value: workspaceStyle.pageFont
-                        ? t("workspace.look.font_page")
-                        : t("workspace.look.font_survey"),
-                    })}
-                  </SelectItem>
-                  <SelectItem value="page">{t("workspace.look.font_page")}</SelectItem>
-                  <SelectItem value="survey">{t("workspace.look.font_survey")}</SelectItem>
-                </SelectContent>
-              </Select>
-            </EditorField>
-            <EditorField label={t("workspace.creatives.editor.font_weight")} htmlFor={`${ids}-weight`}>
-              <Select
-                value={isOn && theme.fontWeight !== null ? String(theme.fontWeight) : "workspace"}
-                onValueChange={(value) =>
-                  setTheme({ fontWeight: FONT_WEIGHTS.find((weight) => String(weight) === value) ?? null })
-                }
-                disabled={!isOn}>
-                <SelectTrigger id={`${ids}-weight`}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="workspace">
-                    {t("workspace.creatives.editor.workspace_setting", {
-                      value: weightLabels[workspaceWeight] ?? String(workspaceWeight),
-                    })}
-                  </SelectItem>
-                  {FONT_WEIGHTS.map((weight) => (
-                    <SelectItem key={weight} value={String(weight)}>
-                      {weightLabels[weight]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </EditorField>
-            {styling.type === "feedbackButton" && (
-              <div className="max-w-60">
-                <OverridableField
-                  label={t("workspace.creatives.editor.corner_radius")}
-                  htmlFor={`${ids}-radius`}
-                  hint={workspaceValue}
-                  resetLabel={useWorkspaceValue}
-                  onReset={
-                    isOn && styling.theme.borderRadius !== null
-                      ? () => onChange({ ...styling, theme: { ...styling.theme, borderRadius: null } })
-                      : undefined
-                  }>
-                  <NumberStepper
-                    id={`${ids}-radius`}
-                    value={element.borderRadius}
-                    onChange={(borderRadius) =>
-                      onChange({ ...styling, theme: { ...styling.theme, borderRadius } })
-                    }
-                    min={0}
-                    max={100}
-                    unit="px"
-                    disabled={!isOn}
-                  />
-                </OverridableField>
+          <EditorPanel
+            title={t("workspace.creatives.editor.shape_and_size")}
+            icon={ScalingIcon}
+            fold={{
+              id: "shapeAndSize",
+              summary: <ShapeSummary summary={getShapeSummary(styling, style, device)} device={device} />,
+            }}>
+            <fieldset className="min-w-0 space-y-4">
+              <div className="space-y-3">
+                <EditorField label={t("workspace.look.font")} htmlFor={`${ids}-font`}>
+                  <Select
+                    value={toFontChoice(theme.pageFont)}
+                    onValueChange={(value) => {
+                      if (isFontChoice(value)) setTheme({ pageFont: FONT_CHOICE_VALUES[value] });
+                    }}>
+                    <SelectTrigger id={`${ids}-font`}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="workspace">
+                        {t("workspace.creatives.editor.workspace_setting", {
+                          value: workspaceStyle.pageFont
+                            ? t("workspace.look.font_page")
+                            : t("workspace.look.font_survey"),
+                        })}
+                      </SelectItem>
+                      <SelectItem value="page">{t("workspace.look.font_page")}</SelectItem>
+                      <SelectItem value="survey">{t("workspace.look.font_survey")}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </EditorField>
+                <EditorField label={t("workspace.creatives.editor.font_weight")} htmlFor={`${ids}-weight`}>
+                  <Select
+                    value={theme.fontWeight !== null ? String(theme.fontWeight) : "workspace"}
+                    onValueChange={(value) =>
+                      setTheme({
+                        fontWeight: FONT_WEIGHTS.find((weight) => String(weight) === value) ?? null,
+                      })
+                    }>
+                    <SelectTrigger id={`${ids}-weight`}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="workspace">
+                        {t("workspace.creatives.editor.workspace_setting", {
+                          value: weightLabels[workspaceWeight] ?? String(workspaceWeight),
+                        })}
+                      </SelectItem>
+                      {FONT_WEIGHTS.map((weight) => (
+                        <SelectItem key={weight} value={String(weight)}>
+                          {weightLabels[weight]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </EditorField>
+                {styling.type === "feedbackButton" && (
+                  <div className="max-w-60">
+                    <OverridableField
+                      label={t("workspace.creatives.editor.corner_radius")}
+                      htmlFor={`${ids}-radius`}
+                      hint={workspaceValue}
+                      resetLabel={useWorkspaceValue}
+                      onReset={
+                        styling.theme.borderRadius !== null
+                          ? () => onChange({ ...styling, theme: { ...styling.theme, borderRadius: null } })
+                          : undefined
+                      }>
+                      <NumberStepper
+                        id={`${ids}-radius`}
+                        value={element.borderRadius}
+                        onChange={(borderRadius) =>
+                          onChange({ ...styling, theme: { ...styling.theme, borderRadius } })
+                        }
+                        min={0}
+                        max={100}
+                        unit="px"
+                      />
+                    </OverridableField>
+                  </div>
+                )}
               </div>
-            )}
-          </div>
 
-          <div className="space-y-3 border-t border-slate-100 pt-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-sm font-medium text-slate-700">{t("common.size")}</span>
-              <DeviceSwitch device={device} onChange={onDeviceChange} />
-            </div>
-            <div className="max-w-60 space-y-3">
-              {sizeFields.map(({ key, label }) => (
-                <OverridableField
-                  key={key}
-                  label={label}
-                  htmlFor={`${ids}-${key}`}
-                  hint={isPhone ? t("workspace.creatives.editor.same_as_desktop") : workspaceValue}
-                  resetLabel={isPhone ? t("workspace.creatives.editor.use_desktop_value") : useWorkspaceValue}
-                  onReset={
-                    isOn && theme[key][device] !== null
-                      ? () => setTheme(withSizeValue(theme, key, device, null))
-                      : undefined
-                  }>
-                  <NumberStepper
-                    id={`${ids}-${key}`}
-                    value={element[device][key]}
-                    onChange={(value) => setTheme(withSizeValue(theme, key, device, value))}
-                    {...SIZE_BOUNDS[key]}
-                    unit="px"
-                    disabled={!isOn}
-                  />
-                </OverridableField>
-              ))}
-            </div>
-            <p className="text-xs text-slate-500">{t("workspace.creatives.editor.phone_values_note")}</p>
-          </div>
-        </fieldset>
-      </EditorPanel>
+              <div className="space-y-3 border-t border-slate-100 pt-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-sm font-medium text-slate-700">{t("common.size")}</span>
+                  <DeviceSwitch device={device} onChange={onDeviceChange} />
+                </div>
+                <div className="max-w-60 space-y-3">
+                  {sizeFields.map(({ key, label }) => (
+                    <OverridableField
+                      key={key}
+                      label={label}
+                      htmlFor={`${ids}-${key}`}
+                      hint={isPhone ? t("workspace.creatives.editor.same_as_desktop") : workspaceValue}
+                      resetLabel={
+                        isPhone ? t("workspace.creatives.editor.use_desktop_value") : useWorkspaceValue
+                      }
+                      onReset={
+                        theme[key][device] !== null
+                          ? () => setTheme(withSizeValue(theme, key, device, null))
+                          : undefined
+                      }>
+                      <NumberStepper
+                        id={`${ids}-${key}`}
+                        value={element[device][key]}
+                        onChange={(value) => setTheme(withSizeValue(theme, key, device, value))}
+                        {...SIZE_BOUNDS[key]}
+                        unit="px"
+                      />
+                    </OverridableField>
+                  ))}
+                </div>
+                <p className="text-xs text-slate-500">{t("workspace.creatives.editor.phone_values_note")}</p>
+              </div>
+            </fieldset>
+          </EditorPanel>
+        </>
+      )}
 
       <PositionPanel styling={styling} onChange={onChange} device={device} onDeviceChange={onDeviceChange} />
 
-      <CustomCssPanel
-        className={CREATIVE_ROOT_CLASS[styling.type]}
-        source={theme.customCss}
-        onChange={(source) => setTheme({ customCss: source })}
-        validation={customCss.validation}
-        config={customCss.config}
-        disabled={!isOn}
-        appearanceNote={appearanceNote}
-      />
+      {isOn && (
+        <CustomCssPanel
+          className={CREATIVE_ROOT_CLASS[styling.type]}
+          source={theme.customCss}
+          onChange={(source) => setTheme({ customCss: source })}
+          validation={customCss.validation}
+          config={customCss.config}
+          appearanceNote={appearanceNote}
+        />
+      )}
     </StylingAppearanceProvider>
   );
 };

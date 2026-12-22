@@ -183,6 +183,11 @@ export const withPopupTheme = (
   theme: { ...styling.theme, ...patch },
 });
 
+/** The styling with "Add custom styles" on, so the cards that edit its values show. */
+export const withCustomStylesOn = <TStyling extends TCreativeStylingForm | TPopupStylingForm>(
+  styling: TStyling
+): TStyling => ({ ...styling, theme: { ...styling.theme, customStyles: true } });
+
 /** Sets one device's padding; `null` goes back to the desktop value (phone) or the kit's (desktop). */
 export const withPopupPadding = (
   theme: TPopupTheme,

@@ -109,6 +109,9 @@ export const PopupSectionSettings = ({
               onPatch({ background: url ? { type: "photo", url } : { type: "none" } });
             }}
           />
+          <p className="mt-2 text-xs text-slate-500">
+            {t("workspace.creatives.popup.image_file_hint", { size: POPUP_MAX_IMAGE_SIZE_MB })}
+          </p>
         </ContentListSetting>
       )}
       <ContentListSetting

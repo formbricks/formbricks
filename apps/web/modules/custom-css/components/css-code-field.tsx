@@ -332,8 +332,8 @@ export const CssCodeField = ({
             aria-hidden
             className="invisible absolute top-0 left-0 px-3 font-mono text-xs leading-5 break-all whitespace-pre-wrap [tab-size:2]">
             {lines.map((line, index) => (
-              // A space keeps an empty line one row tall.
-              <div key={index}>{line || " "}</div>
+              // A space keeps an empty line one row tall. A line's position is its only identity.
+              <div key={index}>{line || " "}</div> // NOSONAR
             ))}
           </div>
         )}

@@ -124,8 +124,9 @@ const WEB_SHELL_MAX_GZIP_BYTES = 37_300;
  * Raised to 5,800 by the review fixes (5,663 B gz, same margin, to the next 100): an item or Section
  * background this file doesn't know skips the Pop-up instead of drawing it with a piece missing, and a
  * photo-only Section whose photo fails goes (~120 B together).
+ * Raised to 6,000 by the scrollbar the Pop-up shares with the survey (`getScrollbarCss`, ~90 B).
  */
-const POPUP_DRAWING_MAX_GZIP_BYTES = 5_800;
+const POPUP_DRAWING_MAX_GZIP_BYTES = 6_000;
 
 /** A class only the Pop-up's stylesheet writes: the shell itself must not carry it. */
 const POPUP_DRAWING_MARKER = "fb-creative-popup-fade";

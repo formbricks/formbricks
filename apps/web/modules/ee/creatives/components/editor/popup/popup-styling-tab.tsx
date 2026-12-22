@@ -54,6 +54,7 @@ const PopupColorsPanel = ({
   styling,
   sections,
   style,
+  kitStyle,
   appearance,
   appearanceNote,
   onThemeChange,
@@ -61,15 +62,16 @@ const PopupColorsPanel = ({
   styling: TPopupStylingForm;
   sections: readonly TSurfaceSection[];
   style: TPopupStyle;
+  /** The same Pop-up without custom styles: the kit's own colours. */
+  kitStyle: TPopupStyle;
   appearance: TStylingAppearance;
   appearanceNote: ReactNode;
   onThemeChange: (patch: Parameters<typeof withPopupTheme>[1]) => void;
 }>) => {
   const { t } = useTranslation();
-  const isOn = styling.theme.customStyles;
   const kitValue = t("workspace.creatives.popup.brand_kit_value");
   const contrastWarning = useSettledContrastWarning(
-    isOn ? getPopupContrastWarning(style, sections, appearance) : null,
+    getPopupContrastWarning(style, sections, appearance),
     appearance
   );
   return (
@@ -93,7 +95,7 @@ const PopupColorsPanel = ({
         theme={styling.theme}
         shown={{ light: style.frame.light, dark: style.frame.dark }}
         appearance={appearance}
-        isOn={isOn}
+        inherited={kitStyle.frame.light}
         inheritedLabel={{ value: kitValue, reset: t("workspace.creatives.popup.use_brand_kit_value") }}
         onChange={onThemeChange}
       />
@@ -105,7 +107,7 @@ const PopupColorsPanel = ({
 /**
  * A Pop-up's Styling tab (spec 9): its own brand kit, its width and backdrop (Layout), and "Add custom
  * styles" over Colors, Shape & size and Custom CSS, as for a Banner. With custom styles off the Pop-up
- * follows its kit; the values set here are kept but not applied. The kit also draws the survey inside;
+ * follows its kit and those cards are hidden; the values set there are kept but not applied. The kit also draws the survey inside;
  * nothing here reaches the questions.
  */
 export const PopupStylingTab = ({
@@ -213,87 +215,85 @@ export const PopupStylingTab = ({
         description={t("workspace.creatives.popup.custom_styles_description")}
       />
 
-      <PopupColorsPanel
-        styling={styling}
-        sections={sections}
-        style={style}
-        appearance={appearance}
-        appearanceNote={appearanceNote}
-        onThemeChange={setTheme}
-      />
+      {isOn && (
+        <>
+          <PopupColorsPanel
+            styling={styling}
+            sections={sections}
+            style={style}
+            kitStyle={kitStyle}
+            appearance={appearance}
+            appearanceNote={appearanceNote}
+            onThemeChange={setTheme}
+          />
 
-      <EditorPanel
-        title={t("workspace.creatives.editor.shape_and_size")}
-        icon={ScalingIcon}
-        fold={{
-          id: "shapeAndSize",
-          summary: (
-            <PopupShapeSummary summary={getPopupShapeSummary(styling, style, device)} device={device} />
-          ),
-        }}>
-        <fieldset disabled={!isOn} className="min-w-0 space-y-4 disabled:opacity-60">
-          <div className="max-w-60">
-            <OverridableField
-              label={t("workspace.creatives.editor.corner_radius")}
-              htmlFor={`${ids}-radius`}
-              hint={kitValue}
-              resetLabel={useKitValue}
-              onReset={
-                isOn && theme.borderRadius !== null ? () => setTheme({ borderRadius: null }) : undefined
-              }>
-              <NumberStepper
-                id={`${ids}-radius`}
-                value={isOn ? style.frame.borderRadius : kitStyle.frame.borderRadius}
-                onChange={(borderRadius) => setTheme({ borderRadius })}
-                {...RADIUS_BOUNDS}
-                unit="px"
-                disabled={!isOn}
-              />
-            </OverridableField>
-          </div>
-          <div className="space-y-3 border-t border-slate-100 pt-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-sm font-medium text-slate-700">{t("common.size")}</span>
-              <DeviceSwitch device={device} onChange={onDeviceChange} />
-            </div>
-            <div className="max-w-60">
-              <OverridableField
-                label={t("workspace.creatives.popup.padding")}
-                htmlFor={`${ids}-padding`}
-                hint={isPhone ? t("workspace.creatives.editor.same_as_desktop") : kitValue}
-                resetLabel={isPhone ? t("workspace.creatives.editor.use_desktop_value") : useKitValue}
-                onReset={
-                  isOn && theme.padding[device] !== null
-                    ? () => setTheme(withPopupPadding(theme, device, null))
-                    : undefined
-                }>
-                <NumberStepper
-                  id={`${ids}-padding`}
-                  value={(isOn ? style : kitStyle).frame.padding[device]}
-                  onChange={(value) => setTheme(withPopupPadding(theme, device, value))}
-                  {...PADDING_BOUNDS}
-                  unit="px"
-                  disabled={!isOn}
-                />
-              </OverridableField>
-            </div>
-            <p className="text-xs text-slate-500">{t("workspace.creatives.editor.phone_values_note")}</p>
-          </div>
-        </fieldset>
-      </EditorPanel>
+          <EditorPanel
+            title={t("workspace.creatives.editor.shape_and_size")}
+            icon={ScalingIcon}
+            fold={{
+              id: "shapeAndSize",
+              summary: <PopupShapeSummary summary={getPopupShapeSummary(style, device)} device={device} />,
+            }}>
+            <fieldset className="min-w-0 space-y-4">
+              <div className="max-w-60">
+                <OverridableField
+                  label={t("workspace.creatives.editor.corner_radius")}
+                  htmlFor={`${ids}-radius`}
+                  hint={kitValue}
+                  resetLabel={useKitValue}
+                  onReset={theme.borderRadius !== null ? () => setTheme({ borderRadius: null }) : undefined}>
+                  <NumberStepper
+                    id={`${ids}-radius`}
+                    value={style.frame.borderRadius}
+                    onChange={(borderRadius) => setTheme({ borderRadius })}
+                    {...RADIUS_BOUNDS}
+                    unit="px"
+                  />
+                </OverridableField>
+              </div>
+              <div className="space-y-3 border-t border-slate-100 pt-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-sm font-medium text-slate-700">{t("common.size")}</span>
+                  <DeviceSwitch device={device} onChange={onDeviceChange} />
+                </div>
+                <div className="max-w-60">
+                  <OverridableField
+                    label={t("workspace.creatives.popup.padding")}
+                    htmlFor={`${ids}-padding`}
+                    hint={isPhone ? t("workspace.creatives.editor.same_as_desktop") : kitValue}
+                    resetLabel={isPhone ? t("workspace.creatives.editor.use_desktop_value") : useKitValue}
+                    onReset={
+                      theme.padding[device] !== null
+                        ? () => setTheme(withPopupPadding(theme, device, null))
+                        : undefined
+                    }>
+                    <NumberStepper
+                      id={`${ids}-padding`}
+                      value={style.frame.padding[device]}
+                      onChange={(value) => setTheme(withPopupPadding(theme, device, value))}
+                      {...PADDING_BOUNDS}
+                      unit="px"
+                    />
+                  </OverridableField>
+                </div>
+                <p className="text-xs text-slate-500">{t("workspace.creatives.editor.phone_values_note")}</p>
+              </div>
+            </fieldset>
+          </EditorPanel>
 
-      <CustomCssPanel
-        className={POPUP_ROOT_CLASS}
-        source={theme.customCss}
-        onChange={(source) => setTheme({ customCss: source })}
-        validation={customCss.validation}
-        config={customCss.config}
-        disabled={!isOn}
-        appearanceNote={appearanceNote}
-        hint={t("workspace.creatives.popup.custom_css_classes", {
-          classes: POPUP_CLASS_NAMES.map((className) => `.${className}`).join(", "),
-        })}
-      />
+          <CustomCssPanel
+            className={POPUP_ROOT_CLASS}
+            source={theme.customCss}
+            onChange={(source) => setTheme({ customCss: source })}
+            validation={customCss.validation}
+            config={customCss.config}
+            appearanceNote={appearanceNote}
+            hint={t("workspace.creatives.popup.custom_css_classes", {
+              classes: POPUP_CLASS_NAMES.map((className) => `.${className}`).join(", "),
+            })}
+          />
+        </>
+      )}
     </StylingAppearanceProvider>
   );
 };

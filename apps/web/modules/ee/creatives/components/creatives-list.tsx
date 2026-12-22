@@ -12,10 +12,12 @@ import { timeSince } from "@/lib/time";
 import { formatDateForDisplay } from "@/lib/utils/datetime";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { Button } from "@/modules/ui/components/button";
+import { TruncationTooltip } from "@/modules/ui/components/info-tooltip";
 import { ListTable, TableToolbar } from "@/modules/ui/components/table-toolbar";
 import { useTableColumnState } from "@/modules/ui/components/table-toolbar/hooks/use-table-column-state";
 import { useTableUrlState } from "@/modules/ui/components/table-toolbar/hooks/use-table-url-state";
 import { buildColumnSettings } from "@/modules/ui/components/table-toolbar/lib/column-settings";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { useActiveCreatives, useCreativesList } from "../hooks/use-creatives-list";
 import { getLinkTargetLabel } from "../lib/link-target";
 import type { TCreativeListItem } from "../lib/list-api";
@@ -33,7 +35,7 @@ import { getCreativeOpens } from "../lib/list-opens";
 import { findCreativeOverlaps } from "../lib/overlap";
 import { getCreativeEditPath, getCreativeSummaryPath } from "../lib/paths";
 import { getUiLocale } from "../lib/ui-locale";
-import { CREATIVE_TYPE_ICONS, CreativeTypeIcon } from "./creative-icons";
+import { CREATIVE_TYPE_ICONS, CreativeTypeIcon, LabelledIcon } from "./creative-icons";
 import { CreativeListActions } from "./creative-list-actions";
 import { CreativeRowWarnings } from "./creative-row-warnings";
 import { CreativeStatusPill } from "./creative-status-pill";
@@ -44,35 +46,33 @@ const CREATIVE_COLUMN_IDS = ["name", "status", "opens", "createdAt", "updatedAt"
 const NO_CREATIVES: TCreativeListItem[] = [];
 
 /**
- * The survey a Pop-up holds, said first that it runs inside the Pop-up ("In Pop-up: <survey>"), so the
- * cell still reads right when the narrow column cuts its end off; the full text is in the title.
+ * What the creative opens, or for a Pop-up with a Survey item the survey inside it, as an icon and a name.
+ * Tooltips say what the icon stands for, and the name in full when it is cut off, or a link's full URL.
  */
-const HeldSurveyOpens = ({ surveyName }: Readonly<{ surveyName: string | null }>) => {
-  const { t } = useTranslation();
-  const text = t("workspace.creatives.opens_held_survey", { name: surveyName ?? t("common.survey") });
-  return (
-    <span className="flex min-w-0 items-center gap-1.5" title={text}>
-      <MessageCircleIcon className="size-4 shrink-0" />
-      <span className="truncate">{text}</span>
-    </span>
-  );
-};
-
-/** What the creative opens, or for a Pop-up with a Survey item, the survey that runs inside it. */
 const OpensCell = ({ creative }: Readonly<{ creative: TCreativeListItem }>) => {
   const { t } = useTranslation();
   const opens = getCreativeOpens(creative);
   if (opens.kind === "none") return <span className="text-slate-400">—</span>;
-  if (opens.kind === "heldSurvey") return <HeldSurveyOpens surveyName={opens.surveyName} />;
-  const Icon = { link: LinkIcon, survey: MessageCircleIcon, popup: CREATIVE_TYPE_ICONS.popup }[opens.kind];
-  let text: string;
-  if (opens.kind === "link") text = `${t("common.link")} · ${getLinkTargetLabel(opens.url)}`;
-  else if (opens.kind === "survey") text = opens.surveyName;
-  else text = opens.popupName;
+  if (opens.kind === "link") {
+    return (
+      <span className="flex min-w-0 items-center gap-1.5">
+        <LabelledIcon icon={LinkIcon} label={t("common.link")} />
+        <TooltipRenderer tooltipContent={opens.url} triggerClass="min-w-0 truncate">
+          {getLinkTargetLabel(opens.url)}
+        </TooltipRenderer>
+      </span>
+    );
+  }
+  const isPopup = opens.kind === "popup";
   return (
-    <span className="flex min-w-0 items-center gap-1.5" title={opens.kind === "link" ? opens.url : undefined}>
-      <Icon className="size-4 shrink-0" />
-      <span className="truncate">{text}</span>
+    <span className="flex min-w-0 items-center gap-1.5">
+      <LabelledIcon
+        icon={isPopup ? CREATIVE_TYPE_ICONS.popup : MessageCircleIcon}
+        label={isPopup ? t("workspace.creatives.type_popup") : t("common.survey")}
+      />
+      <TruncationTooltip className="min-w-0 truncate">
+        {isPopup ? opens.popupName : (opens.surveyName ?? t("common.survey"))}
+      </TruncationTooltip>
     </span>
   );
 };

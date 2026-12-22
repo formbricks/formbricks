@@ -59,15 +59,10 @@ export const ColorsSummary = ({
   appearance: TStylingAppearance;
   /** The settled contrast warning's ratio, as the card's own warning shows it. */
   contrastRatio: number | null;
-  /** What colours left to the look follow: the Appearance settings by default, a Pop-up's brand kit. */
+  /** What colours left to the look follow: the workspace setting by default, a Pop-up's brand kit. */
   lookAndFeelLabel?: string;
 }>) => {
   const { t } = useTranslation();
-  if (summary.kind === "lookAndFeel") {
-    return (
-      <SummaryText>{lookAndFeelLabel ?? t("workspace.creatives.editor.summary_appearance")}</SummaryText>
-    );
-  }
   const getText = () => {
     if (contrastRatio !== null) {
       return t("workspace.creatives.editor.summary_contrast", { ratio: contrastRatio.toFixed(1) });
@@ -102,9 +97,6 @@ export const ShapeSummary = ({
   device,
 }: Readonly<{ summary: TShapeSummary; device: TCreativeDevice }>) => {
   const { t } = useTranslation();
-  if (summary.kind === "lookAndFeel") {
-    return <SummaryText>{t("workspace.creatives.editor.summary_appearance")}</SummaryText>;
-  }
   const values = {
     font: summary.pageFont ? t("workspace.look.font_page") : t("workspace.look.font_survey"),
     fontSize: summary.fontSize,
@@ -166,7 +158,6 @@ export const PositionSummary = ({
 
 export const CustomCssSummary = ({ summary }: Readonly<{ summary: TCustomCssSummary }>) => {
   const { t } = useTranslation();
-  if (summary.kind === "off") return <SummaryText>{t("common.off")}</SummaryText>;
   if (summary.kind === "empty")
     return <SummaryText>{t("workspace.creatives.editor.summary_css_empty")}</SummaryText>;
   return (

@@ -29,19 +29,20 @@ import {
 
 const COLOR_KEYS: readonly TCreativeColorKey[] = ["backgroundColor", "textColor", "borderColor"];
 
-export type TColorsSummary =
-  | { kind: "lookAndFeel" }
-  | { kind: "colors"; background: string; text: string; border: string | null; ownCount: number };
+export type TColorsSummary = Readonly<{
+  background: string;
+  text: string;
+  border: string | null;
+  ownCount: number;
+}>;
 
 export const getColorsSummary = (
   styling: TCreativeStylingForm,
   style: TCreativeStyle,
   appearance: TStylingAppearance
 ): TColorsSummary => {
-  if (!styling.theme.customStyles) return { kind: "lookAndFeel" };
   const { backgroundColor, textColor, borderColor } = style.element[appearance];
   return {
-    kind: "colors",
     background: backgroundColor,
     text: textColor,
     border: borderColor,
@@ -49,35 +50,27 @@ export const getColorsSummary = (
   };
 };
 
-export type TShapeSummary =
-  | { kind: "lookAndFeel" }
-  | { kind: "shape"; pageFont: boolean; fontSize: number; borderRadius: number | null };
+export type TShapeSummary = Readonly<{ pageFont: boolean; fontSize: number; borderRadius: number | null }>;
 
 export const getShapeSummary = (
   styling: TCreativeStylingForm,
   style: TCreativeStyle,
   device: TCreativeDevice
-): TShapeSummary =>
-  styling.theme.customStyles
-    ? {
-        kind: "shape",
-        pageFont: style.pageFont,
-        fontSize: style.element[device].fontSize,
-        // A banner's bar has no corner radius to set.
-        borderRadius: styling.type === "feedbackButton" ? style.element.borderRadius : null,
-      }
-    : { kind: "lookAndFeel" };
+): TShapeSummary => ({
+  pageFont: style.pageFont,
+  fontSize: style.element[device].fontSize,
+  // A banner's bar has no corner radius to set.
+  borderRadius: styling.type === "feedbackButton" ? style.element.borderRadius : null,
+});
 
-/** A Pop-up's Colors card: the frame's colours, which its brand kit gives while custom styles are off. */
+/** A Pop-up's Colors card: the frame's colours. */
 export const getPopupColorsSummary = (
   styling: TPopupStylingForm,
   style: TPopupStyle,
   appearance: TStylingAppearance
 ): TColorsSummary => {
-  if (!styling.theme.customStyles) return { kind: "lookAndFeel" };
   const { backgroundColor, textColor, borderColor } = style.frame[appearance];
   return {
-    kind: "colors",
     background: backgroundColor,
     text: textColor,
     border: borderColor,
@@ -85,19 +78,13 @@ export const getPopupColorsSummary = (
   };
 };
 
-export type TPopupShapeSummary =
-  | { kind: "lookAndFeel" }
-  | { kind: "shape"; borderRadius: number; padding: number };
+export type TPopupShapeSummary = Readonly<{ borderRadius: number; padding: number }>;
 
 /** A Pop-up's Shape & size card: its corners and the device's padding, as the preview draws them. */
-export const getPopupShapeSummary = (
-  styling: TPopupStylingForm,
-  style: TPopupStyle,
-  device: TCreativeDevice
-): TPopupShapeSummary =>
-  styling.theme.customStyles
-    ? { kind: "shape", borderRadius: style.frame.borderRadius, padding: style.frame.padding[device] }
-    : { kind: "lookAndFeel" };
+export const getPopupShapeSummary = (style: TPopupStyle, device: TCreativeDevice): TPopupShapeSummary => ({
+  borderRadius: style.frame.borderRadius,
+  padding: style.frame.padding[device],
+});
 
 /** A Pop-up's Layout card: its width and backdrop, which apply with custom styles on or off. */
 export type TPopupLayoutSummary = Readonly<{
@@ -124,7 +111,7 @@ export type TPositionSummary =
       ownPhonePosition: boolean;
     };
 
-/** Position applies whether or not custom styles are on, so it never reads "Appearance". */
+/** Position applies whether or not custom styles are on. */
 export const getPositionSummary = (
   styling: TCreativeStylingForm,
   device: TCreativeDevice
@@ -139,18 +126,11 @@ export const getPositionSummary = (
   return { kind: "banner", edge: placement, layout, ownPhonePosition };
 };
 
-export type TCustomCssSummary =
-  | { kind: "off" }
-  | { kind: "empty" }
-  | { kind: "lines"; light: number; dark: number };
+export type TCustomCssSummary = { kind: "empty" } | { kind: "lines"; light: number; dark: number };
 
 const countLines = (css: string): number => css.split("\n").filter((line) => line.trim() !== "").length;
 
-export const getCustomCssSummary = (
-  source: TCustomCssInput | null | undefined,
-  customStyles: boolean
-): TCustomCssSummary => {
-  if (!customStyles) return { kind: "off" };
+export const getCustomCssSummary = (source: TCustomCssInput | null | undefined): TCustomCssSummary => {
   const draft = toCustomCssDraft(source);
   const light = countLines(draft.light);
   const dark = countLines(draft.dark);

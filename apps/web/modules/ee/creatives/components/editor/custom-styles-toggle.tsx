@@ -7,8 +7,7 @@ import { CUSTOM_STYLE_PANELS } from "../../lib/editor-panels";
 import { useEditorPanels } from "./editor-primitives";
 
 /**
- * "Add custom styles", at the top of every creative's Styling tab. Off locks the custom style cards, so
- * they close; on, Colors opens as the place to start. The values are kept either way.
+ * "Add custom styles", at the top of every creative's Styling tab. Off hides the custom style cards; on, Colors opens as the place to start. The values are kept either way.
  */
 export const CustomStylesToggle = ({
   checked,

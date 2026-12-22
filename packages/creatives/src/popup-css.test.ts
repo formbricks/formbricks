@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, test } from "vitest";
+import { getScrollbarCss } from "@formbricks/types/scrollbar";
 import { POPUP_STYLE, popupView, section } from "./__fixtures__/popup";
 import { draw, removeDrawn } from "./__fixtures__/popup-dom";
-import { getPopupImageWidth } from "./popup-css";
+import { getPopupImageWidth, popupContentFillsSection } from "./popup-css";
 
 /**
  * The Pop-up's stylesheet as generated rules. jsdom lays nothing out, so the layout these rules make (the
@@ -81,6 +82,52 @@ describe("renderPopup: look", () => {
     );
   });
 
+  test("a Section photo covers its Section without sizing it, unless there is no content to size it", () => {
+    const { css } = draw();
+
+    expect(css).toContain(
+      ".fb-creative-popup-section>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}"
+    );
+    expect(css).toContain(
+      ".fb-creative-popup-section>img:not(:has(+:not(:empty))){position:static;grid-area:1/1;height:auto;max-height:480px}"
+    );
+  });
+
+  test("scrolls with the survey's scrollbar in the kit's brand colour", () => {
+    const view = popupView();
+    const { css } = draw({ ...view, style: { ...view.style, scrollbarColor: "#1e40af" } });
+
+    expect(css).toContain(getScrollbarCss(".fb-creative-popup>div", "#1e40af"));
+    // A payload from an older server has no colour for it.
+    expect(draw(view).css).not.toContain("scrollbar");
+  });
+
+  test("the survey's Section takes the full width whatever its side, and starts below the X", () => {
+    const items = [{ id: "survey", type: "survey" }] as const;
+    const { shadow, css } = draw(
+      popupView({
+        sections: [
+          section({ contentPosition: "left", items: [...items] }),
+          section({ contentPosition: "left", items: [HEADLINE] }),
+        ],
+      })
+    );
+
+    expect(
+      Array.from(shadow.querySelectorAll<HTMLElement>(".fb-creative-popup-section")).map(
+        (s) => s.dataset.fill !== undefined
+      )
+    ).toEqual([true, false]);
+    expect(css).toContain(
+      ".fb-creative-popup-section:not([data-fill])>.fb-creative-popup-content{width:60%}"
+    );
+    // After the sides' own rules, which weigh the same.
+    expect(css).toContain("{justify-self:right}[data-fill]>.fb-creative-popup-content{justify-self:stretch}");
+    expect(css).toMatch(
+      /\.fb-creative-popup-section:first-child:not\(\[data-position=left\]:not\(\[data-fill\]\)\)>\.fb-creative-popup-content\{margin-top:\d+px\}/
+    );
+  });
+
   test("places content left, in the middle or right, and below 768 px gives left or right content the full width", () => {
     const { shadow, css } = draw();
 
@@ -94,7 +141,7 @@ describe("renderPopup: look", () => {
       "[data-position=middle]>.fb-creative-popup-content{align-items:center;text-align:center}"
     );
     expect(css).toMatch(
-      /@media \(max-width: 767\.98px\)\{[^@]*\.fb-creative-popup-section:not\(\[data-position=middle\]\)>\.fb-creative-popup-content\{justify-self:stretch;width:auto\}/
+      /@media \(max-width: 767\.98px\)\{[^@]*\.fb-creative-popup-section:not\(\[data-fill\]\)>\.fb-creative-popup-content\{justify-self:stretch;width:auto\}/
     );
   });
 
@@ -181,7 +228,9 @@ describe("renderPopup: look", () => {
     const round = at(100);
     expect(round).toContain("top:30px;right:30px");
     // 30 px inset + 32 px X + 8 px.
-    expect(round).toContain(":not([data-position=left])>.fb-creative-popup-content{margin-top:70px}");
+    expect(round).toContain(
+      ":not([data-position=left]:not([data-fill]))>.fb-creative-popup-content{margin-top:70px}"
+    );
     // Content keeps out of the corners as the X does, Left content too, every Section's sides aligned.
     expect(round).toContain(".fb-creative-popup-content{margin-left:30px;margin-right:30px}");
     expect(round).toContain(
@@ -306,23 +355,57 @@ describe("renderPopup: look", () => {
   });
 });
 
+describe("popupContentFillsSection", () => {
+  const survey = [{ type: "headline" }, { type: "survey" }];
+
+  test.each([
+    { name: "content in the middle", background: "photo", contentPosition: "middle", items: [], fills: true },
+    { name: "the survey set left", background: "none", contentPosition: "left", items: survey, fills: true },
+    {
+      name: "the survey set right",
+      background: "color",
+      contentPosition: "right",
+      items: survey,
+      fills: true,
+    },
+    {
+      name: "the survey on a photo",
+      background: "photo",
+      contentPosition: "left",
+      items: survey,
+      fills: false,
+    },
+    {
+      name: "other content set left",
+      background: "color",
+      contentPosition: "left",
+      items: [{ type: "text" }],
+      fills: false,
+    },
+  ] as const)("$name: $fills", ({ background, contentPosition, items, fills }) => {
+    expect(popupContentFillsSection({ background: { type: background }, contentPosition, items })).toBe(
+      fills
+    );
+  });
+});
+
 describe("getPopupImageWidth", () => {
   const at = (overrides: Partial<Parameters<typeof getPopupImageWidth>[0]>) =>
     getPopupImageWidth({
       width: 400,
       padding: 24,
       borderRadius: 8,
-      contentPosition: "middle",
+      contentFills: true,
       contentBackground: false,
       imageWidth: "full",
       ...overrides,
     });
 
-  test("follows the stylesheet: the content less its margins, or 60 % of the dialog set left or right", () => {
+  test("follows the stylesheet: the content less its margins, or 60 % of the dialog when it doesn't fill it", () => {
     expect(at({})).toBe(352);
     expect(at({ imageWidth: "small" })).toBe(88);
-    expect(at({ contentPosition: "right" })).toBe(240);
-    expect(at({ contentPosition: "left", contentBackground: true })).toBe(192);
+    expect(at({ contentFills: false })).toBe(240);
+    expect(at({ contentFills: false, contentBackground: true })).toBe(192);
     // A corner inset larger than the padding sets the margins of middle content.
     expect(at({ padding: 10, borderRadius: 100 })).toBe(340);
   });

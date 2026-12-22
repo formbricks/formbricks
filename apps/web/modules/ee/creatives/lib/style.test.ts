@@ -363,6 +363,14 @@ describe("getPopupStyle", () => {
     elementDescriptionFontSize: 15,
   };
 
+  test("the scrollbar takes the kit's brand colour, as the survey's does", () => {
+    const scrollbarColor = (brandColor: TWorkspaceStyling["brandColor"]) =>
+      getPopupStyle(popup(), { ...KIT, brandColor }).scrollbarColor;
+
+    expect(scrollbarColor({ light: "#AA0000" })).toBe("#aa0000");
+    expect(scrollbarColor(null)).toBe("#1e40af");
+  });
+
   test("without custom styles the frame is the kit's survey card and the Button its survey button", () => {
     const style = getPopupStyle(popup(), KIT);
 

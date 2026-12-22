@@ -151,7 +151,7 @@ const ImageSettings = ({ item, onChange, onPatch, hasError, context }: TItemProp
               onPatch({ url });
             }}
           />
-          <p className="text-xs text-slate-500">
+          <p className="mt-2 text-xs text-slate-500">
             {t("workspace.creatives.popup.image_file_hint", { size: POPUP_MAX_IMAGE_SIZE_MB })}
           </p>
         </ContentListSetting>

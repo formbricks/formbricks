@@ -28,8 +28,8 @@ A Pop-up holds **one Survey or one Button, never both**. The rest is up to you: 
 
 On the **Content** tab, every Section is a row with its content items under it. Open a row to change it. A Section has:
 
-- **Background:** **None**, a **Color** (with its own color for dark mode, if you like), or a **Photo** that fills the Section behind the content.
-- **Content sits:** **Left**, **Middle** or **Right**. Text is centered in the middle and left-aligned otherwise. On phones, left and right content takes the full width.
+- **Background:** **None**, a **Color** (with its own color for dark mode, if you like), or a **Photo** that fills the Section behind the content. The photo is cropped to fit and doesn't change the size of the Pop-up: the content sets the height. Only a Section with nothing but a photo is as tall as the photo.
+- **Content sits:** **Left**, **Middle** or **Right**. Text is centered in the middle and left-aligned otherwise. Left and right content takes 60% of the width, so a photo stays in view beside it. A Section with the survey always takes the full width, unless it has a photo. On phones, left and right content takes the full width.
 - **Card behind content:** a color behind the items only, such as a white card on a photo. It's offered while the Section has a photo. While a Section has a photo and no card behind its content, the editor reminds you to check that the text is readable.
 
 Add a Section with **Add section**, and content with **Add content** in a Section. Reorder rows by dragging their handle, within a Section or into another one, or with **Move up** and **Move down** in a row's menu, which also has **Duplicate** and **Delete**. **Open all** and **Close all** open or close every row at once.
@@ -44,7 +44,7 @@ Add a Section with **Add section**, and content with **Add content** in a Sectio
 | **Survey** | An Intercept survey that runs inside the Pop-up. See [A survey inside](#a-survey-inside). |
 | **Button** | A button that opens a link or a survey. See [A button](#a-button). |
 
-While no Headline is filled in, a **Name for screen readers** field appears: screen readers announce the Pop-up by that name. A filled Headline names it first. Once you fill the name, the field stays, and adding a Headline later doesn't clear it. Publishing needs one or the other.
+While no Headline is filled in, a **Name for screen readers** field appears: screen readers announce the Pop-up by that name. A filled Headline names it first. Once you fill the name, the field stays, and adding a Headline later doesn't clear it. Activating needs one or the other.
 
 ### A survey inside
 
@@ -141,7 +141,7 @@ A survey shown inside a Pop-up counts a display for the survey, which counts tow
 
 ## Images
 
-Images and Section photos can be png, jpeg, webp or gif files of up to 5 MB. A larger file, or one whose content doesn't match its extension, is refused when you save, through the API and MCP too. They are stored on your Formbricks instance and loaded from it, so a site with a strict Content Security Policy must allow images from its Formbricks domain in `img-src`. The Pop-up waits up to 3 seconds for its images before it shows. An image that can't be loaded (a file deleted after publishing) is left out, and a Section photo leaves the Pop-up's background.
+Images and Section photos can be png, jpeg, webp or gif files of up to 5 MB. A larger file, or one whose content doesn't match its extension, is refused when you save, through the API and MCP too. They are stored on your Formbricks instance and loaded from it, so a site with a strict Content Security Policy must allow images from its Formbricks domain in `img-src`. The Pop-up waits up to 3 seconds for its images before it shows. An image that can't be loaded (a file deleted after activation) is left out, and a Section photo leaves the Pop-up's background.
 
 ## Limits
 

@@ -273,6 +273,11 @@ export interface TPopupStyle {
    * sit on (WCAG AA), where the kit's would not read; `null` (or absent) keeps `headline` and `text`.
    */
   sectionText?: (TPopupSectionText | null)[];
+  /**
+   * The scrollbar's colour, `#rrggbb`: the kit's brand colour, the same in dark, as in the survey; absent
+   * for the browser's own scrollbar.
+   */
+  scrollbarColor?: string;
   /** The kit logo's background colour, `#rrggbb`, behind each "Brand kit logo" Image; absent for none. */
   logoBackground?: string;
 }

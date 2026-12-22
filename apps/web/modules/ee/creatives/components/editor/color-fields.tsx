@@ -31,14 +31,14 @@ export const AppearanceNote = ({ appearance }: Readonly<{ appearance: TStylingAp
 
 /**
  * The Colors card's fields, Background, Text and Border, for the appearance being edited: each overrides
- * the colour the look gives (`shown`) while custom styles are on, and a reset hands it back. A dark colour
+ * the colour the look gives (`shown`), and a reset hands it back. A dark colour
  * needs a light one: a colour left to the look takes the light colour on screen.
  */
 export const ColorFields = ({
   theme,
   shown,
   appearance,
-  isOn,
+  inherited,
   inheritedLabel,
   onChange,
 }: Readonly<{
@@ -46,7 +46,11 @@ export const ColorFields = ({
   /** The colours on screen per appearance: what a field left to the look shows. */
   shown: Readonly<Record<TStylingAppearance, TCreativeColors>>;
   appearance: TStylingAppearance;
-  isOn: boolean;
+  /**
+   * The light colours of the look without custom styles. A field left to it that shows another one was
+   * fitted to the custom colours (white text on a dark background), so it says "Automatic" instead.
+   */
+  inherited?: TCreativeColors;
   /** What a light field left to the look says it follows: the workspace or the brand kit. */
   inheritedLabel: { value: string; reset: string };
   onChange: (patch: TColorPatch) => void;
@@ -54,7 +58,10 @@ export const ColorFields = ({
   const { t } = useTranslation();
   const ids = useId();
   const isDark = appearance === "dark";
-  const colorHint = isDark ? t("workspace.creatives.editor.automatic_value") : inheritedLabel.value;
+  const getColorHint = (key: TCreativeColorKey) =>
+    isDark || (inherited && inherited[key] !== shown.light[key])
+      ? t("workspace.creatives.editor.automatic_value")
+      : inheritedLabel.value;
   const colorResetLabel = isDark ? t("workspace.look.appearance_use_automatic") : inheritedLabel.reset;
   const colorFields: { key: TCreativeColorKey; label: string }[] = [
     { key: "backgroundColor", label: t("workspace.creatives.editor.background_color") },
@@ -78,7 +85,7 @@ export const ColorFields = ({
           </AlertDescription>
         </Alert>
       )}
-      <fieldset disabled={!isOn} className="min-w-0 space-y-3 disabled:opacity-60">
+      <fieldset className="min-w-0 space-y-3">
         {colorFields.map(({ key, label }) => {
           const own = getOwnColor(theme, key, appearance);
           const shownColor = shown[appearance][key];
@@ -88,19 +95,19 @@ export const ColorFields = ({
               key={key}
               label={label}
               htmlFor={`${ids}-${key}`}
-              hint={canSet ? colorHint : t("workspace.creatives.editor.set_in_light_first")}
+              hint={canSet ? getColorHint(key) : t("workspace.creatives.editor.set_in_light_first")}
               resetLabel={colorResetLabel}
-              onReset={isOn && own !== null ? () => setColor(key, null) : undefined}>
+              onReset={own !== null ? () => setColor(key, null) : undefined}>
               <ColorPicker
                 id={`${ids}-${key}`}
-                color={isOn ? (own ?? "") : ""}
+                color={own ?? ""}
                 placeholderColor={shownColor ?? undefined}
                 placeholder={shownColor === null ? t("workspace.creatives.editor.no_border") : undefined}
                 onChange={(value) => {
                   // The picker reports partial input too; only a full `#rrggbb` is a colour the API takes.
                   if (HEX_COLOR.test(value)) setColor(key, value.toLowerCase());
                 }}
-                disabled={!isOn || !canSet}
+                disabled={!canSet}
               />
             </OverridableField>
           );

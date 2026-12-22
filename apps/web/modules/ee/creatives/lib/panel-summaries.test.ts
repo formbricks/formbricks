@@ -45,19 +45,13 @@ const button = (
   theme: { ...DEFAULT_CREATIVE_STYLING.feedbackButton.theme, customStyles: true, ...theme },
 });
 
-const banner = (customStyles = true): TCreativeStylingForm => ({
+const banner = (): TCreativeStylingForm => ({
   type: "banner",
   position: { desktop: { placement: "bottom", layout: "overlay" }, phone: null },
-  theme: { ...DEFAULT_CREATIVE_STYLING.banner.theme, customStyles },
+  theme: { ...DEFAULT_CREATIVE_STYLING.banner.theme, customStyles: true },
 });
 
 describe("Colors", () => {
-  test("with custom styles off it follows the Look & Feel", () => {
-    expect(getColorsSummary(button({ customStyles: false }), style, "light")).toEqual({
-      kind: "lookAndFeel",
-    });
-  });
-
   test("shows the colours on screen and counts only the edited appearance's own values", () => {
     const styling = button({
       backgroundColor: { light: "#0f172a", dark: null },
@@ -65,7 +59,6 @@ describe("Colors", () => {
     });
 
     expect(getColorsSummary(styling, style, "light")).toEqual({
-      kind: "colors",
       background: "#0f172a",
       text: "#ffffff",
       border: null,
@@ -78,16 +71,14 @@ describe("Colors", () => {
 describe("Shape & size", () => {
   test("a feedback button reads its font, the edited device's size and its corners", () => {
     expect(getShapeSummary(button(), style, "phone")).toEqual({
-      kind: "shape",
       pageFont: true,
       fontSize: 13,
       borderRadius: 12,
     });
   });
 
-  test("a banner has no corner radius, and custom styles off follow the Look & Feel", () => {
+  test("a banner has no corner radius", () => {
     expect(getShapeSummary(banner(), style, "desktop")).toMatchObject({ fontSize: 15, borderRadius: null });
-    expect(getShapeSummary(banner(false), style, "desktop")).toEqual({ kind: "lookAndFeel" });
   });
 });
 
@@ -113,7 +104,7 @@ describe("Position", () => {
   });
 
   test("a banner reads its edge and layout, even with custom styles off", () => {
-    expect(getPositionSummary(banner(false), "desktop")).toEqual({
+    expect(getPositionSummary(banner(), "desktop")).toEqual({
       kind: "banner",
       edge: "bottom",
       layout: "overlay",
@@ -123,15 +114,14 @@ describe("Position", () => {
 });
 
 describe("Custom CSS", () => {
-  test("off without custom styles, empty when both fields are blank", () => {
-    expect(getCustomCssSummary({ light: ".a { color: red; }", dark: "" }, false)).toEqual({ kind: "off" });
-    expect(getCustomCssSummary(null, true)).toEqual({ kind: "empty" });
-    expect(getCustomCssSummary({ light: "  \n", dark: "" }, true)).toEqual({ kind: "empty" });
+  test("empty when both fields are blank", () => {
+    expect(getCustomCssSummary(null)).toEqual({ kind: "empty" });
+    expect(getCustomCssSummary({ light: "  \n", dark: "" })).toEqual({ kind: "empty" });
   });
 
   test("counts lines that hold something, per appearance", () => {
     const source = { light: ".a {\n  color: red;\n\n}\n", dark: ".a { color: white; }" };
-    expect(getCustomCssSummary(source, true)).toEqual({ kind: "lines", light: 3, dark: 1 });
+    expect(getCustomCssSummary(source)).toEqual({ kind: "lines", light: 3, dark: 1 });
   });
 });
 
@@ -262,17 +252,12 @@ describe("a Pop-up's Styling summaries", () => {
     });
   });
 
-  test("Colors and Shape & size follow the brand kit until custom styles are on", () => {
-    const off = popup();
-    expect(getPopupColorsSummary(off, styleOf(off), "light")).toEqual({ kind: "lookAndFeel" });
-    expect(getPopupShapeSummary(off, styleOf(off), "desktop")).toEqual({ kind: "lookAndFeel" });
-
+  test("Colors and Shape & size say what the preview draws", () => {
     const on = popup({}, true);
-    expect(getPopupShapeSummary(on, styleOf(on), "phone")).toEqual({
-      kind: "shape",
+    expect(getPopupShapeSummary(styleOf(on), "phone")).toEqual({
       borderRadius: 12,
       padding: 8,
     });
-    expect(getPopupColorsSummary(on, styleOf(on), "light")).toMatchObject({ kind: "colors", ownCount: 0 });
+    expect(getPopupColorsSummary(on, styleOf(on), "light")).toMatchObject({ ownCount: 0 });
   });
 });

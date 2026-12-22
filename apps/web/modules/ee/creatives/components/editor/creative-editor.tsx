@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeftIcon, ZapIcon } from "lucide-react";
+import { ArrowLeftIcon } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useRef, useState } from "react";
 import toast from "react-hot-toast";
@@ -24,6 +24,7 @@ import {
   toCreativeEditorForm,
 } from "../../lib/editor-form";
 import {
+  CUSTOM_STYLE_PANELS,
   PUBLISH_ISSUE_PANELS,
   type TEditorPanelId,
   getInitialOpenPanels,
@@ -43,7 +44,7 @@ import {
 } from "../../lib/publish-check";
 import { keepSaveFromGoingLive, toSurveyStates } from "../../lib/save-status";
 import { CREATIVE_CSS_SCOPE } from "../../lib/style";
-import type { TCreativeDevice } from "../../lib/styling-form";
+import { type TCreativeDevice, withCustomStylesOn } from "../../lib/styling-form";
 import { canChangeCreativeStatus } from "../../lib/summary";
 import { CreativeTypeIcon } from "../creative-icons";
 import { CreativeStatusPill } from "../creative-status-pill";
@@ -195,6 +196,10 @@ export const CreativeEditor = ({
       if (tab || refused.name === "name") goTo(tab);
       const panel = getInvalidParamPanel(refused.name);
       if (panel) setPanelsOpen([panel], true);
+      // The server checks custom styles that are off too, and their cards are hidden: show the one to fix.
+      if (panel && CUSTOM_STYLE_PANELS.includes(panel)) {
+        setForm((current) => ({ ...current, styling: withCustomStylesOn(current.styling) }));
+      }
     }
     toast.error(
       refused?.reason ?? getV3ApiErrorMessage(error, t("common.something_went_wrong_please_try_again"))
@@ -258,7 +263,7 @@ export const CreativeEditor = ({
   const isSaving = updateCreative.isPending;
   // One write at a time: a save decides on the status the menu may be changing.
   const isBusy = isSaving || statusChange.isPending;
-  // Like the summary: a published creative gets a status button; a Draft goes live with Publish.
+  // Like the summary: a published creative gets a status button; a Draft goes live with Activate.
   const canChangeStatus = canChangeCreativeStatus(creative, isReadOnly);
   const displayState = { status: creative.displayStatus, reason: creative.displayStatusReason };
 
@@ -311,7 +316,6 @@ export const CreativeEditor = ({
                 onClick={() => void submit("publish")}
                 disabled={!canSave || isBusy}
                 loading={pendingIntent === "publish"}>
-                <ZapIcon />
                 {t("workspace.creatives.editor.publish")}
               </Button>
             </>
