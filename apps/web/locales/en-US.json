@@ -50,7 +50,7 @@
       "already_a_member_description": "You already belong to this organization, so the invitation changed nothing.",
       "create_account": "Create an account",
       "email_does_not_match": "Email address does not match",
-      "email_does_not_match_description": "This invite was sent to a different email address than the one you are logged in with.",
+      "email_does_not_match_description": "This invitation was sent to a different email address than the one you are logged in with.",
       "go_to_app": "Go to app",
       "invite_expired": "Invite expired",
       "invite_expired_description": "Invites are valid for 7 days. Please request a new invite.",

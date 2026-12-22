@@ -37,6 +37,7 @@ import {
 } from "@/lib/jwt";
 import { getOrganization } from "@/lib/organization/service";
 import { TElementResponseMappingSurvey, getElementResponseMapping } from "@/lib/responses";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { getTranslate } from "@/lingodotdev/server";
 import { VERIFICATION_LINK_TTL_SECONDS, buildVerificationLinks } from "@/modules/auth/lib/verification-links";
 import { sendSsoRecoveryEmail } from "@/modules/email/lib/account-security-emails";
@@ -468,6 +469,23 @@ export const sendMemberRetentionNoticeEmail = async ({
   });
 };
 
+/**
+ * The organization's name for the invite emails, or "" when it has nothing displayable or could not be read:
+ * the email then leaves it out, since an optional name must not hold back the invite.
+ */
+const getDisplayedOrganizationName = async (organizationId: string): Promise<string> => {
+  try {
+    const organization = await getOrganization(organizationId);
+    return toEmailDisplayText(organization?.name ?? "", "");
+  } catch (error) {
+    logger.error(
+      { err: loggableError(error), organizationId },
+      "Could not read the organization's name for an invite email"
+    );
+    return "";
+  }
+};
+
 export const sendInviteMemberEmail = async (
   inviteId: string,
   email: string,
@@ -479,13 +497,15 @@ export const sendInviteMemberEmail = async (
   const token = createInviteToken(inviteId, email, {
     expiresIn: "7d",
   });
-  const [t, organization] = await Promise.all([getTranslate(), getOrganization(organizationId)]);
+  const [t, organizationName] = await Promise.all([
+    getTranslate(),
+    getDisplayedOrganizationName(organizationId),
+  ]);
 
   const verifyLink = `${WEBAPP_URL}/invite?token=${encodeURIComponent(token)}`;
 
   // Every name is text someone else chose, shown in a Formbricks-branded email.
   const displayedInviterName = toEmailDisplayText(inviterName, t("common.anonymous"));
-  const organizationName = toEmailDisplayText(organization?.name ?? "", "");
   const html = await renderInviteEmail({
     inviteeName: toEmailDisplayText(inviteeName, ""),
     inviterName: displayedInviterName,
@@ -518,10 +538,12 @@ export const sendInviteAcceptedEmail = async (
   /** The organization the invite was for, named in the email. */
   organizationId: string
 ): Promise<void> => {
-  const [t, organization] = await Promise.all([getTranslate(inviterLocale), getOrganization(organizationId)]);
+  const [t, organizationName] = await Promise.all([
+    getTranslate(inviterLocale),
+    getDisplayedOrganizationName(organizationId),
+  ]);
   // Every name is text someone else chose, shown in a Formbricks-branded email.
   const displayedInviteeName = toEmailDisplayText(inviteeName, t("common.anonymous"));
-  const organizationName = toEmailDisplayText(organization?.name ?? "", "");
   const html = await renderInviteAcceptedEmail({
     inviteeName: displayedInviteeName,
     inviterName: toEmailDisplayText(inviterName, ""),

@@ -50,7 +50,7 @@
       "already_a_member_description": "Você já faz parte desta organização, então o convite não mudou nada.",
       "create_account": "Crie uma conta",
       "email_does_not_match": "O endereço de e-mail não corresponde",
-      "email_does_not_match_description": "Este convite foi enviado para um endereço de e-mail diferente do que você está usando para acessar sua conta.",
+      "email_does_not_match_description": "Este convite foi enviado para um endereço de e-mail diferente daquele que você está usando para acessar sua conta.",
       "go_to_app": "Ir para o app",
       "invite_expired": "Convite expirado",
       "invite_expired_description": "Convites são válidos por 7 dias. Por favor, peça um novo convite.",

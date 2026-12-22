@@ -38,7 +38,7 @@ checksums:
     auth/invite/already_a_member_description: 183f9b074e23951aa00a34d54c8862a7
     auth/invite/create_account: bc53a57281d2701563f94f3169518028
     auth/invite/email_does_not_match: b5ae0deb96101d9bc84b0041a1083cd6
-    auth/invite/email_does_not_match_description: cf0a42cf7f5c36be91a7dcec68a1c967
+    auth/invite/email_does_not_match_description: a97d1be0788c04bb8704a0d1d04d8a29
     auth/invite/go_to_app: 896d0441384dcd2bfb3b23d61ff1944d
     auth/invite/invite_expired: ca6efc9a9990ca8b0fd6402e1860c3ea
     auth/invite/invite_expired_description: 70d58711c143a297c43f925fa8d1ed19

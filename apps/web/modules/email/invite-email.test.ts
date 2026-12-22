@@ -118,4 +118,12 @@ describe("organization name in the invite emails", () => {
     expect(sender.render).toHaveBeenCalledWith(expect.objectContaining({ organizationName: "" }));
     expect(mocks.sendEmail).toHaveBeenCalledWith(expect.objectContaining({ subject: sender.subjectKey }));
   });
+
+  test.each(senders)("the $name email still goes out when the name cannot be read", async (sender) => {
+    mocks.getOrganization.mockRejectedValue(new Error("db down"));
+    await sender.send();
+
+    expect(sender.render).toHaveBeenCalledWith(expect.objectContaining({ organizationName: "" }));
+    expect(mocks.sendEmail).toHaveBeenCalledWith(expect.objectContaining({ subject: sender.subjectKey }));
+  });
 });

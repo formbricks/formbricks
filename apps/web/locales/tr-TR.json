@@ -50,7 +50,7 @@
       "already_a_member_description": "Zaten bu kuruluşun bir parçasısın, bu yüzden davet herhangi bir şeyi değiştirmedi.",
       "create_account": "Hesap oluştur",
       "email_does_not_match": "E-posta adresi eşleşmiyor",
-      "email_does_not_match_description": "Bu davet, giriş yaparken kullandığından farklı bir e-posta adresine gönderildi.",
+      "email_does_not_match_description": "Bu davet, oturum açtığın e-posta adresinden farklı bir adrese gönderilmiş.",
       "go_to_app": "Uygulamaya git",
       "invite_expired": "Davetin süresi doldu",
       "invite_expired_description": "Davetler 7 gün geçerlidir. Lütfen yeni bir davet isteyin.",

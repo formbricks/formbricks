@@ -142,7 +142,7 @@ export function EmailTemplate({
  *
  * The legal line (the sender's postal address, Imprint, Privacy Policy) is required in every email, against
  * spam complaints and for the imprint duty: no style and no branding switch may drop it. It is one small,
- * slightly transparent row, so it stays readable without competing with the customer's own footer.
+ * slightly transparent row, so it does not compete with the customer's own footer.
  */
 function EmailTemplateFooter({
   t,

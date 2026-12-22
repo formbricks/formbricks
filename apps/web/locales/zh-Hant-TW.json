@@ -50,7 +50,7 @@
       "already_a_member_description": "你已經是這個組織的成員，所以這次邀請沒有任何變更。",
       "create_account": "建立帳戶",
       "email_does_not_match": "電子郵件地址不符",
-      "email_does_not_match_description": "這封邀請寄送的電子郵件地址與你目前登入的地址不同。",
+      "email_does_not_match_description": "這份邀請的收件電子郵件地址與你目前登入的電子郵件地址不同。",
       "go_to_app": "前往應用程式",
       "invite_expired": "邀請已過期",
       "invite_expired_description": "邀請有效期為 7 天。請請求新的邀請。",

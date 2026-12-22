@@ -50,7 +50,7 @@
       "already_a_member_description": "すでにこの組織に所属しているため、招待による変更はありませんでした。",
       "create_account": "アカウントを作成",
       "email_does_not_match": "メールアドレスが一致しません",
-      "email_does_not_match_description": "この招待は、現在ログイン中のメールアドレスとは別のアドレスに送信されています。",
+      "email_does_not_match_description": "この招待は、現在ログイン中のメールアドレスとは別のメールアドレスに送信されています。",
       "go_to_app": "アプリへ移動",
       "invite_expired": "招待の有効期限が切れています",
       "invite_expired_description": "招待は7日間有効です。新しい招待状をリクエストしてください。",

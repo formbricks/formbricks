@@ -50,7 +50,7 @@
       "already_a_member_description": "你已经属于该组织,所以这次邀请没有任何变化。",
       "create_account": "创建一个帐户",
       "email_does_not_match": "邮箱地址不匹配",
-      "email_does_not_match_description": "此邀请发送到的邮箱地址与你当前登录使用的邮箱地址不同。",
+      "email_does_not_match_description": "这份邀请发送到的邮箱地址与你当前登录的邮箱地址不同。",
       "go_to_app": "进入 应用",
       "invite_expired": "邀请已过期",
       "invite_expired_description": "邀请 有效期为 7 天。 请 请求 新 的邀请。",
