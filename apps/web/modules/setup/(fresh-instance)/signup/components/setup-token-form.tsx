@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { FormProvider, type SubmitHandler, useForm } from "react-hook-form";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
@@ -35,18 +35,27 @@ type TSetupTokenForm = z.infer<typeof ZSetupTokenForm>;
 interface SetupTokenFormProps {
   /** The operator set `SETUP_TOKEN`, so there is nothing to look up in the logs. */
   isOperatorSet: boolean;
-  /** An SSO sign-up came back after the setup proof had run out. */
-  isExpired: boolean;
+  /** The address the proof cookie is meant for. */
+  webAppUrl: string;
+  /** An SSO sign-up came back without a valid setup proof. */
+  isReturningFromSso: boolean;
 }
 
 /**
  * The first step of creating the administrator (ENG-7531): exchange the setup token for the proof cookie.
  * The page then renders the sign-up options instead of this form.
  */
-export const SetupTokenForm = ({ isOperatorSet, isExpired }: Readonly<SetupTokenFormProps>) => {
+export const SetupTokenForm = ({
+  isOperatorSet,
+  webAppUrl,
+  isReturningFromSso,
+}: Readonly<SetupTokenFormProps>) => {
   const { t } = useTranslation();
   const router = useRouter();
   const [isRefreshing, startRefresh] = useTransition();
+  // The token was right, yet the page still asks for it: the browser dropped the cookie, as it does with a
+  // `Secure` one when the instance is opened over plain HTTP.
+  const [isCookieMissing, setIsCookieMissing] = useState(false);
   const form = useForm<TSetupTokenForm>({
     defaultValues: { token: "" },
     resolver: zodResolver(ZSetupTokenForm),
@@ -64,15 +73,23 @@ export const SetupTokenForm = ({ isOperatorSet, isExpired }: Readonly<SetupToken
       }
       return;
     }
-    startRefresh(() => router.refresh());
+    // In one transition, so the state only shows if this form is still here after the refresh.
+    startRefresh(() => {
+      setIsCookieMissing(true);
+      router.refresh();
+    });
   };
 
   return (
     <FormProvider {...form}>
       <form onSubmit={form.handleSubmit(handleSubmit)} className="w-full max-w-md space-y-4 text-left">
-        {isExpired && (
+        {(isCookieMissing || isReturningFromSso) && (
           <Alert variant="error" alertRole="alert">
-            <AlertDescription>{t("setup.signup.setup_token_expired")}</AlertDescription>
+            <AlertDescription>
+              {isCookieMissing
+                ? t("setup.signup.setup_token_not_kept", { url: webAppUrl })
+                : t("setup.signup.setup_token_required")}
+            </AlertDescription>
           </Alert>
         )}
         <FormField

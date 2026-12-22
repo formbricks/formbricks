@@ -1,7 +1,11 @@
 import "server-only";
 import { createAuthMiddleware } from "better-auth/api";
 import { requireDeletionConfirmationBeforeHandler } from "@/modules/account/lib/better-auth-account-deletion";
-import { type AuthHookContext, ssoLicenseGateBeforeHandler } from "@/modules/ee/sso/lib/better-auth-hooks";
+import {
+  type AuthHookContext,
+  ssoLicenseGateBeforeHandler,
+  ssoSetupProofBeforeHandler,
+} from "@/modules/ee/sso/lib/better-auth-hooks";
 import { runAfterAuthHooks } from "./after-auth-hooks";
 import { hibpBreachCheckBeforeHandler } from "./better-auth-hibp";
 import { passwordByteLimitBeforeHandler } from "./better-auth-password-bytes";
@@ -37,6 +41,8 @@ export const runBeforeAuthHooks = async (ctx: AuthHookContext) => {
   // record bounds, so a locked account costs no further work. See better-auth-sign-in-budget.ts.
   await signInBudgetBeforeHandler(ctx);
   await ssoLicenseGateBeforeHandler(ctx);
+  // ENG-7531: bind an SSO sign-in to the setup proof of the browser starting it. See setup-authorization.ts.
+  await ssoSetupProofBeforeHandler(ctx);
   await requireDeletionConfirmationBeforeHandler(ctx);
   // ENG-2105: reject password-reset requests at the native Better Auth layer when the operator
   // has disabled password resets (PASSWORD_RESET_DISABLED=1). See better-auth-password-reset-gate.ts.

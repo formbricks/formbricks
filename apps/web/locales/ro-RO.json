@@ -1164,8 +1164,9 @@
       "setup_token_description": "La pornire, Formbricks a scris un token de configurare în jurnalele sale. Acesta dovedește că tu administrezi această instanță.",
       "setup_token_description_configured": "Introdu valoarea SETUP_TOKEN din configurația acestei instanțe.",
       "setup_token_docs_link": "Găsește-l în Kubernetes și în alte medii de instalare",
-      "setup_token_expired": "Introdu din nou tokenul de configurare. Este valabil timp de 10 minute după ce îl introduci.",
       "setup_token_invalid": "Tokenul de configurare este incorect.",
+      "setup_token_not_kept": "Tokenul de configurare este corect, dar browserul tău nu a păstrat cookie-ul asociat. Permite cookie-urile și deschide Formbricks la {{url}}.",
+      "setup_token_required": "Introdu tokenul de configurare pentru a crea contul de administrator. Apoi ai 10 minute la dispoziție pentru a finaliza configurarea.",
       "this_user_has_all_the_power": "Acest utilizator are toată puterea."
     }
   },

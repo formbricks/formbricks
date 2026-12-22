@@ -1164,8 +1164,9 @@
       "setup_token_description": "O Formbricks registrou um token de configuração nos logs ao iniciar. Ele comprova que você é responsável por esta instância.",
       "setup_token_description_configured": "Digite o valor de SETUP_TOKEN definido na configuração desta instância.",
       "setup_token_docs_link": "Saiba onde encontrá-lo no Kubernetes e em outros ambientes",
-      "setup_token_expired": "Digite o token de configuração novamente. Ele é válido por 10 minutos após ser inserido.",
       "setup_token_invalid": "O token de configuração está incorreto.",
+      "setup_token_not_kept": "O token de configuração está correto, mas seu navegador não salvou o cookie correspondente. Permita cookies e abra o Formbricks em {{url}}.",
+      "setup_token_required": "Insira o token de configuração para criar a conta de administrador. Depois disso, você terá 10 minutos para concluir.",
       "this_user_has_all_the_power": "Esse usuário tem todo o poder."
     }
   },

@@ -37,7 +37,7 @@ setup_token=<64 characters>
 
   </Tab>
   <Tab title="Kubernetes">
-    Replace the release name and the namespace with yours:
+    Replace the namespace with yours, and the Deployment name if you set `nameOverride`:
 
     ```bash
     kubectl logs deployment/formbricks -n formbricks | grep setup_token

@@ -1,9 +1,12 @@
+import { addOAuthServerContext, getOAuthState } from "better-auth/api";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { getSetupToken, isSetupTokenRequired } from "@/lib/instance/setup-token";
 import {
   SETUP_PROOF_COOKIE_OPTIONS,
   SETUP_PROOF_TTL_SECONDS,
+  bindSetupProofToSsoSignIn,
   exchangeSetupTokenForProof,
+  getBoundSetupProof,
   isSetupAuthorized,
 } from "./setup-authorization";
 
@@ -16,6 +19,10 @@ vi.mock("@/lib/constants", () => ({
   },
 }));
 vi.mock("@/lib/instance/setup-token", () => ({ getSetupToken: vi.fn(), isSetupTokenRequired: vi.fn() }));
+
+// The shared setup fakes every hash with one value, which would make any two proofs match.
+vi.unmock("crypto");
+vi.mock("better-auth/api", () => ({ addOAuthServerContext: vi.fn(), getOAuthState: vi.fn() }));
 
 const TOKEN = "ab".repeat(32);
 
@@ -123,5 +130,36 @@ describe("exchangeSetupTokenForProof", () => {
       sameSite: "lax",
       maxAge: 600,
     });
+  });
+});
+
+describe("the proof of an SSO sign-in", () => {
+  const startSignIn = async (proof: string | null) => {
+    vi.mocked(addOAuthServerContext).mockReset();
+    await bindSetupProofToSsoSignIn(proof);
+    const serverContext = vi.mocked(addOAuthServerContext).mock.calls[0]?.[0];
+    vi.mocked(getOAuthState).mockResolvedValue({ serverContext } as never);
+    return serverContext;
+  };
+
+  test("counts in the browser that started the sign-in, and only its hash is stored", async () => {
+    const proof = await proofFor(TOKEN);
+    expect(JSON.stringify(await startSignIn(proof))).not.toContain(proof);
+    await expect(getBoundSetupProof(proof)).resolves.toBe(proof);
+  });
+
+  test("does not count for a sign-in someone else started", async () => {
+    const proof = await proofFor(TOKEN);
+    await startSignIn(null);
+    await expect(getBoundSetupProof(proof)).resolves.toBeUndefined();
+    await startSignIn("another proof");
+    await expect(getBoundSetupProof(proof)).resolves.toBeUndefined();
+    vi.mocked(getOAuthState).mockResolvedValue(null);
+    await expect(getBoundSetupProof(proof)).resolves.toBeUndefined();
+  });
+
+  test("a sign-in started with a proof does not count without it", async () => {
+    await startSignIn(await proofFor(TOKEN));
+    await expect(getBoundSetupProof(null)).resolves.toBeUndefined();
   });
 });

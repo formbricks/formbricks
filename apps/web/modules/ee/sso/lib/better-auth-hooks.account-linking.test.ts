@@ -276,7 +276,7 @@ describe("ssoSignupRejectRedirectAfter", () => {
       await expect(ssoSignupRejectRedirectAfter(ctx as never)).rejects.toBeDefined(); // throws ctx.redirect
     });
     expect(redirect).toHaveBeenCalledWith(
-      expect.stringContaining(`/auth/signup?error=${SIGNUP_EMAIL_DOMAIN_BLOCKED_ERROR_CODE}`)
+      `http://localhost:3000/custom-path/auth/signup?error=${SIGNUP_EMAIL_DOMAIN_BLOCKED_ERROR_CODE}`
     );
   });
 
@@ -289,7 +289,7 @@ describe("ssoSignupRejectRedirectAfter", () => {
       await expect(ssoSignupRejectRedirectAfter(ctx as never)).rejects.toBeDefined();
     });
     expect(redirect).toHaveBeenCalledWith(
-      expect.stringContaining("/setup/signup?error=setup_token_required")
+      "http://localhost:3000/custom-path/setup/signup?error=setup_token_required"
     );
   });
 

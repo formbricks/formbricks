@@ -1164,8 +1164,9 @@
       "setup_token_description": "Formbricks başlatıldığında günlüklerine bir kurulum belirteci yazdı. Bu belirteç, bu örneği senin çalıştırdığını doğrular.",
       "setup_token_description_configured": "Bu örneğin yapılandırmasındaki SETUP_TOKEN değerini gir.",
       "setup_token_docs_link": "Kubernetes ve diğer kurulumlarda belirteci bul",
-      "setup_token_expired": "Kurulum belirtecini tekrar gir. Girdikten sonra 10 dakika boyunca geçerlidir.",
       "setup_token_invalid": "Kurulum belirteci hatalı.",
+      "setup_token_not_kept": "Kurulum belirteci doğru, ancak tarayıcın buna ait çerezi kaydetmedi. Çerezlere izin ver ve {{url}} adresinden Formbricks’i aç.",
+      "setup_token_required": "Yönetici hesabını oluşturmak için kurulum belirtecini gir. Ardından işlemi tamamlamak için 10 dakikan olacak.",
       "this_user_has_all_the_power": "Bu kullanıcı tüm yetkilere sahiptir."
     }
   },

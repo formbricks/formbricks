@@ -10,6 +10,7 @@ import {
   isSetupTokenRequired,
 } from "@/lib/instance/setup-token";
 import { loggableError } from "@/lib/utils/loggable-error";
+import { trimTrailingSlashes } from "@/lib/utils/strings";
 
 /** With the backoff below, about an hour: far longer than a first install's migrations take. */
 export const ANNOUNCEMENT_MAX_ATTEMPTS = 125;
@@ -40,7 +41,7 @@ export const announceSetupToken = async (): Promise<void> => {
 
   const intro = [
     "Formbricks has no administrator yet. Create the first one at:",
-    `${WEBAPP_URL}/setup/intro`,
+    `${trimTrailingSlashes(WEBAPP_URL)}/setup/intro`,
   ];
   if (isSetupTokenOperatorSet()) {
     printToConsole([...intro, "The page asks for the SETUP_TOKEN set in this instance's configuration."]);

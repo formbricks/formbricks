@@ -243,8 +243,8 @@ export const gateSsoProvisioning = async ({
   /** The setup proof cookie of the browser completing the callback; only read on a fresh instance. */
   setupProof?: string;
 }): Promise<TSsoProvisioningDecision> => {
-  // ENG-7313: read once. A fresh instance needs the setup proof, and the first SSO user of a fresh instance writes the setup marker at creation on every provision path, not only the
-  // bootstrap-administrator one.
+  // ENG-7313: read once. A fresh instance needs the setup proof, and its first SSO user writes the setup
+  // marker at creation on every provision path, not only the bootstrap-administrator one.
   const wasFreshInstance = await getIsFreshInstance();
   const rejection = await getSsoPreflightRejection(email, callbackUrl, wasFreshInstance, setupProof);
   if (rejection) return rejection;

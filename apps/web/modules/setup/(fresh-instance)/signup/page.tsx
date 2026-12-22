@@ -68,7 +68,8 @@ export const SignupPage = async ({
       ) : (
         <SetupTokenForm
           isOperatorSet={isSetupTokenOperatorSet()}
-          isExpired={(await searchParams).error === SETUP_TOKEN_REQUIRED}
+          webAppUrl={WEBAPP_URL}
+          isReturningFromSso={(await searchParams).error === SETUP_TOKEN_REQUIRED}
         />
       )}
     </div>

@@ -15,5 +15,5 @@ A new self-hosted instance generates a setup token, prints it to its standard ou
 - The token is written with `process.stdout.write`, on every start until setup is done. Nothing else may print a secret this way.
 - Whoever can read the container's logs before setup is done can claim the instance. The token is deleted in the transaction that records setup as complete, so old logs are worth nothing.
 - The token is random (256 bits) and stored encrypted, so replicas and restarts agree on one value. If it can't be read, setup stays closed.
-- The browser exchanges the token for a signed cookie that lasts 10 minutes. The token is never in a URL and never reaches an identity provider.
+- The browser exchanges the token for a signed cookie that lasts 10 minutes. The token is never in a URL and never reaches an identity provider. An SSO sign-in counts only in the browser that started it with that cookie.
 - Cloud, development and E2E runs (`SIGNUP_ENABLED`) don't generate a token.

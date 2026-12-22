@@ -1,8 +1,10 @@
 import "server-only";
+import { addOAuthServerContext, getOAuthState } from "better-auth/api";
 import { cookies } from "next/headers";
 import { createHmac } from "node:crypto";
 import { AUTH_SECRET } from "@/lib/constants";
-import { constantTimeEqual } from "@/lib/crypto";
+import { constantTimeEqual, hashSha256 } from "@/lib/crypto";
+import { SETUP_PROOF_COOKIE_BASE_NAME } from "@/lib/instance/setup-proof-cookie";
 import { getSetupToken, isSetupTokenRequired } from "@/lib/instance/setup-token";
 import { USE_SECURE_COOKIES } from "@/modules/auth/lib/auth-cookies";
 
@@ -25,7 +27,7 @@ const PROOF_DOMAIN = "formbricks.setup_proof.v1";
 export const SETUP_PROOF_TTL_SECONDS = 10 * 60;
 
 /** `__Host-` on HTTPS, so a sibling subdomain cannot plant one (as for the SSO recovery proof). */
-export const SETUP_PROOF_COOKIE_NAME = `${USE_SECURE_COOKIES ? "__Host-" : ""}formbricks.setup_proof`;
+export const SETUP_PROOF_COOKIE_NAME = `${USE_SECURE_COOKIES ? "__Host-" : ""}${SETUP_PROOF_COOKIE_BASE_NAME}`;
 
 export const SETUP_PROOF_COOKIE_OPTIONS = {
   httpOnly: true,
@@ -91,3 +93,24 @@ export const exchangeSetupTokenForProof = async (setupToken: string): Promise<st
 /** The setup proof the current request's browser holds, if any. */
 export const readSetupProofCookie = async (): Promise<string | undefined> =>
   (await cookies()).get(SETUP_PROOF_COOKIE_NAME)?.value;
+
+/** Where the OAuth state keeps the hash of the proof its flow started with. */
+const OAUTH_CONTEXT_KEY = "setupProofHash";
+
+/**
+ * Tie the SSO sign-in that is starting to this browser's setup proof. Without it, someone else's unfinished
+ * sign-in, opened in the owner's browser, would claim the instance with the owner's proof: the state cookie
+ * that should prevent that is only `__Secure-`, so a sibling subdomain can plant one.
+ *
+ * Only a hash goes into the state, which is stored on the server for longer than the proof is valid.
+ */
+export const bindSetupProofToSsoSignIn = async (proof: string | null): Promise<void> => {
+  if (proof) await addOAuthServerContext({ [OAUTH_CONTEXT_KEY]: hashSha256(proof) });
+};
+
+/** On an SSO callback: the browser's setup proof, but only if the sign-in being completed started with it. */
+export const getBoundSetupProof = async (proof: string | null): Promise<string | undefined> => {
+  if (!proof) return undefined;
+  const boundHash = (await getOAuthState())?.serverContext?.[OAUTH_CONTEXT_KEY];
+  return typeof boundHash === "string" && constantTimeEqual(boundHash, hashSha256(proof)) ? proof : undefined;
+};

@@ -293,7 +293,7 @@ deployment:
 <span id="protect-first-administrator-setup-optional" />
 
 Open `/setup/intro` on your instance. The setup page asks for the setup token, which every replica printed to its
-logs (replace the release name and the namespace with yours):
+logs (replace the namespace with yours, and the Deployment name if you set `nameOverride`):
 
 ```sh
 kubectl logs deployment/formbricks -n formbricks | grep setup_token

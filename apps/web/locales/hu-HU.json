@@ -1164,8 +1164,9 @@
       "setup_token_description": "A Formbricks az indításakor egy beállítási tokent írt a naplóiba. Ez igazolja, hogy Ön üzemelteti ezt a példányt.",
       "setup_token_description_configured": "Kérjük, adja meg az e példány konfigurációjában szereplő SETUP_TOKEN értékét.",
       "setup_token_docs_link": "A token megkeresése Kubernetes-környezetben és egyéb telepítési környezetekben",
-      "setup_token_expired": "Kérjük, adja meg ismét a beállítási tokent. A token a megadásától számított 10 percig érvényes.",
       "setup_token_invalid": "A beállítási token helytelen.",
+      "setup_token_not_kept": "A beállítási token helyes, azonban az Ön böngészője nem őrizte meg a hozzá tartozó sütit. Kérjük, engedélyezze a sütik használatát, majd nyissa meg a Formbricks alkalmazást a következő címen: {{url}}.",
+      "setup_token_required": "Kérjük, adja meg a beállítási tokent a rendszergazdai fiók létrehozásához. Ezt követően 10 perc áll rendelkezésére a folyamat befejezéséhez.",
       "this_user_has_all_the_power": "Ez a felhasználó rendelkezik az összes jogosultsággal."
     }
   },

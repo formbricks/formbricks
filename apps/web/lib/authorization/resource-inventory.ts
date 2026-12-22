@@ -73,6 +73,8 @@ export const PRISMA_AUTHORIZATION_RESOURCE_INVENTORY = {
   FeedbackSourceSurveyScope: "parent_derived_or_data_integrity",
   // The instance-setup marker (ENG-7313): one system row, written by the first sign-up, read by nobody.
   InstanceSetup: "authentication_or_application",
+  // The generated setup token (ENG-7531): one encrypted system row, deleted once the instance is set up.
+  InstanceSetupToken: "authentication_or_application",
   Integration: "workspace_inherited_resource",
   Invite: "authentication_or_application",
   // Member attribute values an invite carries (ENG-7468); written behind the organization's

@@ -12,9 +12,14 @@ import { markInstanceSetupCompleted } from "@/lib/instance/service";
 import { identifyPostHogPerson } from "@/lib/posthog";
 import { findMatchingLocale } from "@/lib/utils/locale";
 import { loggableError } from "@/lib/utils/loggable-error";
+import { trimTrailingSlashes } from "@/lib/utils/strings";
 import { getAttributionPropertiesFromCookies } from "@/modules/auth/lib/attribution";
 import { enforceCredentialSignupBackstop } from "@/modules/auth/lib/credential-signup-backstop";
-import { readSetupProofCookie } from "@/modules/auth/lib/setup-authorization";
+import {
+  SETUP_PROOF_COOKIE_NAME,
+  bindSetupProofToSsoSignIn,
+  getBoundSetupProof,
+} from "@/modules/auth/lib/setup-authorization";
 import type { TSsoProvisioningRejectReason } from "@/modules/auth/lib/sso-provisioning-reject-reasons";
 import { getIsSamlSsoEnabled, getIsSsoEnabled } from "@/modules/ee/license-check/lib/utils";
 import { LINKED_SSO_LOOKUP_SELECT } from "./account-linking";
@@ -171,7 +176,7 @@ export const ssoDatabaseHooks: NonNullable<BetterAuthOptions["databaseHooks"]> =
           email: user.email,
           callbackUrl,
           // ENG-7531: what lets this browser claim an instance that has no administrator yet.
-          setupProof: await readSetupProofCookie(),
+          setupProof: await getBoundSetupProof(context?.getCookie(SETUP_PROOF_COOKIE_NAME) ?? null),
         });
         if (decision.action === "reject") {
           // Stash the reason (request scope) so the after-hook can turn Better Auth's generic
@@ -344,6 +349,12 @@ export const ssoLicenseGateBeforeHandler = async (ctx: AuthHookContext): Promise
 
 export const ssoLicenseGateBefore = createAuthMiddleware(ssoLicenseGateBeforeHandler);
 
+/** Request hook (`hooks.before`): an SSO sign-in started from the setup page carries its setup proof along. */
+export const ssoSetupProofBeforeHandler = async (ctx: AuthHookContext): Promise<void> => {
+  if (ctx.path !== "/sign-in/social") return;
+  await bindSetupProofToSsoSignIn(ctx.getCookie(SETUP_PROOF_COOKIE_NAME));
+};
+
 /**
  * Request hook (`hooks.after`) that turns Better Auth's "account not linked" collision into
  * Formbricks' verify-before-link SSO recovery (design doc §13). With `accountLinking.enabled:false`,
@@ -451,7 +462,8 @@ export const ssoSignupRejectRedirectAfterHandler = async (ctx: AuthHookContext):
     .responseHeaders;
   if (!responseHeaders?.get("location")) return;
 
-  throw ctx.redirect(new URL(`${path}?error=${reason}`, WEBAPP_URL).toString());
+  // Appended, not resolved with `new URL`, which would drop the path of an instance under a custom subpath.
+  throw ctx.redirect(`${trimTrailingSlashes(WEBAPP_URL)}${path}?error=${reason}`);
 };
 
 export const ssoSignupRejectRedirectAfter = createAuthMiddleware(ssoSignupRejectRedirectAfterHandler);

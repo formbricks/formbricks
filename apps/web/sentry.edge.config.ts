@@ -5,6 +5,7 @@
 import * as Sentry from "@sentry/nextjs";
 import { logger } from "@formbricks/logger";
 import { SENTRY_DSN, SENTRY_ENVIRONMENT, SENTRY_RELEASE } from "@/lib/constants";
+import { scrubSetupProof } from "@/lib/sentry/scrub-setup-proof";
 import { scrubWebhookTokens } from "@/lib/sentry/scrub-webhook-tokens";
 
 if (SENTRY_DSN) {
@@ -26,7 +27,7 @@ if (SENTRY_DSN) {
     sendClientReports: false,
 
     // A Webhook Secret URL's token is a credential (ADR 0057); Proxy sees the request path too.
-    beforeSend: (event) => scrubWebhookTokens(event),
+    beforeSend: (event) => scrubSetupProof(scrubWebhookTokens(event)),
     beforeSendTransaction: (event) => scrubWebhookTokens(event),
   });
 } else {

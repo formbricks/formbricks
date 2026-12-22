@@ -31,7 +31,7 @@ describe("getSignupErrorPlacement", () => {
 
   test("a setup proof that ran out while the form was open asks for the token again", () => {
     expect(getSignupErrorPlacement(SETUP_TOKEN_INVALID_ERROR_CODE, t)).toEqual({
-      toast: "t:setup.signup.setup_token_expired",
+      toast: "t:setup.signup.setup_token_required",
     });
   });
 
