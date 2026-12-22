@@ -10,7 +10,9 @@ export const waitForSurveyCreateResponse = async (page: Page): Promise<string> =
 
     return SURVEY_CREATE_API_PATHS.has(url.pathname) && response.request().method() === "POST";
   });
-  expect(response.status()).toBe(201);
+  if (response.status() !== 201) {
+    throw new Error(`Creating the survey answered ${response.status()}: ${await response.text()}`);
+  }
 
   // The id comes from the header: opening the editor loads a new page, which can drop the body before it
   // is read.

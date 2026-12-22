@@ -5,9 +5,10 @@ import {
   createEmbedSurveyPreviewEmailSurvey,
 } from "@/modules/email/fixtures/embed-survey-preview-email-fixture";
 import { test } from "./lib/fixtures";
+import { logInThroughForm } from "./utils/auth-forms";
 import { clickUntilVisible } from "./utils/click-until";
 import { collectCspViolations, expectNoCspViolations } from "./utils/sdk-host-page";
-import { seedPublishedSurvey } from "./utils/seed";
+import { seedPublishedSurvey, seedResponse } from "./utils/seed";
 
 /**
  * CSP gate for the app's own pages.
@@ -178,7 +179,74 @@ test.describe("App CSP", () => {
     });
   });
 
-  test("the editor opens as a new page, so its preview can embed the Cal.com host a survey sets", async ({
+  test("logging in loads the app as a new page, so survey images load from any host", async ({
+    page,
+    users,
+  }) => {
+    const name = `app-csp-login-${Date.now()}`;
+    const user = await users.create({ email: `${name}@example.com`, name });
+    const imageHost = "https://images.customer.example";
+    const pixel = Buffer.from("R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==", "base64");
+    await page.route(`${imageHost}/**`, (route) => route.fulfill({ contentType: "image/gif", body: pixel }));
+    const loadsImage = () =>
+      page.evaluate(
+        (src) =>
+          new Promise<boolean>((resolve) => {
+            const image = new Image();
+            image.onload = () => resolve(true);
+            image.onerror = () => resolve(false);
+            image.src = src;
+          }),
+        `${imageHost}/logo.gif?${Date.now()}`
+      );
+
+    await page.goto("/auth/login");
+    expect(await loadsImage(), "the login page itself allows no such host").toBe(false);
+
+    // The fixture's password is the user's name.
+    await logInThroughForm(page, { email: `${name}@example.com`, password: name });
+    await page.waitForURL(new RegExp(`/workspaces/${user.workspaceId}/`));
+    expect(await loadsImage()).toBe(true);
+
+    await page.goto(`/organizations/${user.organizationId}/settings/general`);
+    expect(await loadsImage()).toBe(true);
+  });
+
+  test("a running response export outlives opening the editor", async ({ page, users }) => {
+    const user = await users.create();
+    if (!user.workspaceId) throw new Error("Workspace not seeded for test user");
+    const seed = { workspaceId: user.workspaceId, userId: user.id };
+    const draftName = `CSP Export Draft ${Date.now()}`;
+    const [survey, draft] = await Promise.all([
+      seedPublishedSurvey({ ...seed, name: "CSP Export" }),
+      seedPublishedSurvey({ ...seed, name: draftName, status: "draft" }),
+    ]);
+    await seedResponse({ surveyId: survey.id, data: {} });
+    let finishExport = () => {};
+    const editorIsOpen = new Promise<void>((resolve) => (finishExport = resolve));
+    await page.route(
+      (url) => url.pathname === `/api/surveys/${survey.id}/export` && !url.search,
+      async (route) => {
+        await editorIsOpen;
+        await route.continue();
+      }
+    );
+    await user.login();
+
+    await page.goto(`/workspaces/${user.workspaceId}/surveys/${survey.id}/responses`);
+    await clickUntilVisible(page.getByTestId("fb__custom-filter-export"), page.getByTestId("export-modal"));
+    const download = page.waitForEvent("download");
+    await page.getByTestId("export-submit").click();
+    await expect(page.getByTestId("export-modal")).toBeHidden();
+    await page.getByRole("complementary").getByRole("link", { name: "Surveys", exact: true }).click();
+    await page.getByTestId("survey-list-table").getByRole("link", { name: draftName }).click();
+    await page.waitForURL(`**/surveys/${draft.id}/edit`);
+
+    finishExport();
+    expect(await (await download).failure()).toBeNull();
+  });
+
+  test("the editor opens as a new page, whose policy allows the Cal.com host a survey sets", async ({
     page,
     users,
   }) => {
@@ -219,6 +287,7 @@ test.describe("App CSP", () => {
         open(),
       ]);
       expect(directivesOf(response).get("frame-src")).toContain("https:");
+      await page.waitForURL(editorPath);
     };
 
     await test.step("from a draft's name in the survey list", async () => {
