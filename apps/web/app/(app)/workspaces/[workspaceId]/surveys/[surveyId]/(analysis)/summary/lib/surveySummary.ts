@@ -302,10 +302,12 @@ const createDropOffAccumulator = (
 
       const dropOffPercentageArr = new Array(elements.length).fill(0) as number[];
 
-      // Without a welcome card, displays with no first-question interaction are additional drop-offs.
-      if (!survey.welcomeCard.enabled && displayCount > impressionsArr[0]) {
-        dropOffArr[0] += displayCount - impressionsArr[0];
-        impressionsArr[0] = displayCount;
+      // Without a welcome card, include displays that left before interacting with the first question.
+      if (!survey.welcomeCard.enabled && elements.length > 0) {
+        const firstQuestionDisplays = displayCount - notShownArr[0];
+        const additionalImpressions = Math.max(0, firstQuestionDisplays - impressionsArr[0]);
+        dropOffArr[0] += additionalImpressions;
+        impressionsArr[0] += additionalImpressions;
       }
 
       for (let i = 0; i < elements.length; i++) {
