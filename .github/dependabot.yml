@@ -64,10 +64,11 @@ updates:
       interval: monthly
     # This folder is a standalone npm project, but Dependabot looks for pnpm files in parent folders too. It would
     # add the root catalog to this job and fail on each of those packages. Not an `allow` for
-    # "@cubejs-backend/*": that also stops security updates for the other packages in package-lock.json.
+    # "@cubejs-backend/*": that also stops security updates for the other packages in package-lock.json. `**/`
+    # matches the parent folders; GitHub rejects a path with `..`.
     exclude-paths:
-      - "../../pnpm-lock.yaml"
-      - "../../pnpm-workspace.yaml"
+      - "**/pnpm-lock.yaml"
+      - "**/pnpm-workspace.yaml"
     groups:
       cube:
         patterns:

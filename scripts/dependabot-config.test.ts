@@ -55,13 +55,19 @@ test("every Helm registry has a username and a password", () => {
 });
 
 test("the Cube npm job leaves out the root pnpm workspace", () => {
-  const directory = "/docker/cube-image";
   const cube = config.updates.find(
-    (entry) => entry["package-ecosystem"] === "npm" && entry.directory === directory
+    (entry) => entry["package-ecosystem"] === "npm" && entry.directory === "/docker/cube-image"
   );
-  const excluded = (cube?.["exclude-paths"] ?? [])
-    .map((file) => path.join(directory, file))
-    .filter((file) => existsSync(path.join(root, file)));
+  const rootPnpmFiles = ["pnpm-lock.yaml", "pnpm-workspace.yaml"];
 
-  expect(excluded).toEqual(expect.arrayContaining(["/pnpm-lock.yaml", "/pnpm-workspace.yaml"]));
+  expect(rootPnpmFiles.filter((file) => existsSync(path.join(root, file)))).toEqual(rootPnpmFiles);
+  // Dependabot sees them as `../../pnpm-lock.yaml`, which `**/` matches.
+  expect(cube?.["exclude-paths"]).toEqual(rootPnpmFiles.map((file) => `**/${file}`));
+});
+
+// GitHub rejects the whole file over one such path.
+test("no excluded path goes up a folder", () => {
+  const excluded = config.updates.flatMap((entry) => entry["exclude-paths"] ?? []);
+
+  expect(excluded.filter((pattern) => pattern.includes(".."))).toEqual([]);
 });
