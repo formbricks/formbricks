@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { type EvaluatedModules, TestRunner, vi } from "vitest";
 
 type Properties = Record<string, PropertyDescriptor>;
@@ -11,7 +12,14 @@ interface CleanState {
 // On `globalThis` and not in this module: Vitest evaluates the runner again for every file, so a module
 // variable would hold the state the previous file left. A symbol, so that `resetGlobals` leaves it alone.
 const CLEAN_STATE = Symbol.for("formbricks.vitestRunner.cleanState");
-const worker = globalThis as typeof globalThis & { [CLEAN_STATE]?: CleanState };
+const worker = globalThis as typeof globalThis & {
+  AsyncLocalStorage?: typeof AsyncLocalStorage;
+  [CLEAN_STATE]?: CleanState;
+};
+
+// Next.js reads this global once, when it loads, and works with a stand-in that throws if it is missing. Its
+// server sets it first; here that would depend on which file the worker happens to run first.
+worker.AsyncLocalStorage ??= AsyncLocalStorage;
 
 /** What the worker held before its first test file, the DOM included. */
 const cleanState = (worker[CLEAN_STATE] ??= {
@@ -39,7 +47,6 @@ const isSameProperty = (a: PropertyDescriptor | undefined, b: PropertyDescriptor
  * its global breaks the next file that uses it. Names in `__double_underscores` are treated the same.
  */
 const PACKAGE_GLOBALS = new Set([
-  "AsyncLocalStorage",
   "CSS",
   "DEBUG",
   "DEBUG_COLORS",
