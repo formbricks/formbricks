@@ -14,6 +14,31 @@ const TEST_DATABASE_SUFFIX = "_test";
  */
 export const HARNESS_REDIS_DB = "15";
 
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+/**
+ * Refuse a Redis URL the harness may not flush: anything but database `HARNESS_REDIS_DB` on this machine.
+ * The database is read from the parsed path, as node-redis reads it, because `/0#/15` and `/0?x=/15` end
+ * in `/15` and select database 0. A remote host is refused whatever its database, since nothing says
+ * the harness owns it. The message leaves the URL out: it can carry a password.
+ */
+export const assertHarnessRedisUrl = (value: string | undefined, action: string): string => {
+  const url = value && URL.canParse(value) ? new URL(value) : null;
+  if (
+    !value ||
+    !url ||
+    !["redis:", "rediss:"].includes(url.protocol) ||
+    !LOOPBACK_HOSTS.has(url.hostname) ||
+    url.pathname !== `/${HARNESS_REDIS_DB}`
+  ) {
+    throw new Error(
+      `Refusing to ${action}: REDIS_URL is not database ${HARNESS_REDIS_DB} on this machine. ` +
+        `Point TEST_REDIS_URL at redis://localhost:<port>/${HARNESS_REDIS_DB}.`
+    );
+  }
+  return value;
+};
+
 export const isTestDatabaseName = (name: unknown): name is string =>
   typeof name === "string" &&
   name.length > TEST_DATABASE_SUFFIX.length &&

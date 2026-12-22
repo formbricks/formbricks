@@ -6,7 +6,7 @@ import { flushAfter } from "@/integration/after";
 import { prisma } from "@/integration/db-boolean";
 import { resetAuthzedFreshnessMemo } from "@/lib/authzed/outbox-freshness";
 import { resetSurveyVisibilityReadinessMemo } from "@/lib/authzed/scope-readiness";
-import { HARNESS_REDIS_DB } from "./test-database";
+import { assertHarnessRedisUrl } from "./test-database";
 
 /**
  * Counts the SQL statements a call sends to PostgreSQL, so a test can fail a hot path that starts
@@ -130,20 +130,13 @@ export const expectFlatQueryCount = (
   );
 };
 
-const HARNESS_REDIS_DB_SUFFIX = `/${HARNESS_REDIS_DB}`;
-
 /**
  * Forget every cache a hot path keeps between calls, so a measure starts cold: the harness Valkey
  * database (the dashboard decision cache and the other shared caches) and the two process memos the
  * authorization checks keep. Refuses to flush any Redis database but the harness's own.
  */
 export const resetToCold = async (): Promise<void> => {
-  const url = process.env.REDIS_URL ?? "";
-  if (!url.endsWith(HARNESS_REDIS_DB_SUFFIX)) {
-    throw new Error(
-      `resetToCold flushes Redis, and only the harness database: REDIS_URL must end in ${HARNESS_REDIS_DB_SUFFIX}`
-    );
-  }
+  const url = assertHarnessRedisUrl(process.env.REDIS_URL, "flush the harness Redis database");
   const client = createClient({ url });
   await client.connect();
   try {
