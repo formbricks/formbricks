@@ -234,9 +234,11 @@ export const MemberSettingsDialog = ({
 
           <div className="space-y-2">
             <Label htmlFor={`${fieldId}-role`}>{t("common.role")}</Label>
-            <Muted className="block text-xs text-slate-500">
-              {t("workspace.settings.members.role_help")}
-            </Muted>
+            {role === "dashboard_viewer" && (
+              <Muted className="block text-xs text-slate-500">
+                {t("workspace.settings.members.role_help")}
+              </Muted>
+            )}
             <Select
               value={role}
               onValueChange={(value) => setRole(value as TOrganizationRole)}
