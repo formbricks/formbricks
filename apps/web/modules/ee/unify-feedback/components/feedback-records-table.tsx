@@ -28,7 +28,8 @@ import { useTableColumnState } from "@/modules/ui/components/table-toolbar/hooks
 import { useTableUrlState } from "@/modules/ui/components/table-toolbar/hooks/use-table-url-state";
 import { buildColumnSettings } from "@/modules/ui/components/table-toolbar/lib/column-settings";
 import { feedbackRecordKeys, useFeedbackRecords } from "../hooks/use-feedback-records";
-import { deleteFeedbackRecord, lookupFeedbackRecordContacts } from "../lib/api-client";
+import { lookupFeedbackRecordContacts } from "../lib/api-client";
+import { deleteFeedbackRecordsInBatches } from "../lib/bulk-delete";
 import {
   DEFAULT_RECORD_SORT,
   RECORD_SORT_VALUES,
@@ -189,49 +190,46 @@ export const FeedbackRecordsTable = ({
   };
 
   const selectedIds = Object.keys(rowSelection).filter((id) => rowSelection[id]);
+  // The dataset each loaded record came from, so a bulk delete only calls the Hub for those datasets. A
+  // selected row no longer loaded (the list refetched) has none, and its batch falls back to every dataset.
+  const datasetIdByRecordId = useMemo(
+    () => new Map(records.map((record) => [record.id, record.tenant_id])),
+    [records]
+  );
 
   const handleBulkDelete = async () => {
     if (selectedIds.length === 0 || !canDeleteRecords) return;
     setIsDeleting(true);
-    const CHUNK_SIZE = 5;
-    const failedIds: string[] = [];
     try {
-      for (let i = 0; i < selectedIds.length; i += CHUNK_SIZE) {
-        const chunk = selectedIds.slice(i, i + CHUNK_SIZE);
-        const results = await Promise.all(
-          chunk.map(async (recordId) => ({
-            recordId,
-            deleted: await deleteFeedbackRecord(recordId, workspaceId).then(
-              () => true,
-              () => false
-            ),
-          }))
-        );
-        results.forEach(({ recordId, deleted }) => {
-          if (!deleted) failedIds.push(recordId);
-        });
-      }
+      const {
+        deletedIds,
+        failedIds,
+        error: deleteError,
+      } = await deleteFeedbackRecordsInBatches(workspaceId, selectedIds, (id) => datasetIdByRecordId.get(id));
 
-      const succeeded = selectedIds.filter((id) => !failedIds.includes(id));
-      if (succeeded.length > 0) {
+      if (deletedIds.length > 0) {
         setRowSelection((prev) => {
           const next = { ...prev };
-          succeeded.forEach((id) => delete next[id]);
+          deletedIds.forEach((id) => delete next[id]);
           return next;
         });
-        await queryClient.invalidateQueries({ queryKey: feedbackRecordKeys.all });
       }
+      // Refetch even when nothing was confirmed: a request that timed out or lost its connection may
+      // still have deleted records on the Hub, and the list should not keep showing them.
+      await queryClient.invalidateQueries({ queryKey: feedbackRecordKeys.all });
 
       if (failedIds.length === 0) {
         toast.success(
-          t("workspace.unify.feedback_records_deleted_successfully", { count: succeeded.length })
+          t("workspace.unify.feedback_records_deleted_successfully", { count: deletedIds.length })
         );
-      } else if (succeeded.length === 0) {
-        toast.error(t("workspace.unify.failed_to_delete_feedback_records"));
+      } else if (deletedIds.length === 0) {
+        toast.error(
+          getV3ApiErrorMessage(deleteError, t("workspace.unify.failed_to_delete_feedback_records"))
+        );
       } else {
         toast.error(
           t("workspace.unify.feedback_records_partially_deleted", {
-            succeeded: succeeded.length,
+            succeeded: deletedIds.length,
             total: selectedIds.length,
           })
         );

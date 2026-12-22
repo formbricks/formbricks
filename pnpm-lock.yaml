@@ -446,8 +446,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/email
       '@formbricks/hub':
-        specifier: 0.14.0
-        version: 0.14.0(zod@4.6.6)
+        specifier: 0.16.0
+        version: 0.16.0(zod@4.6.6)
       '@formbricks/i18n-utils':
         specifier: workspace:*
         version: link:../../packages/i18n-utils
@@ -2979,8 +2979,8 @@ packages:
   '@formatjs/intl-localematcher@0.6.2':
     resolution: {integrity: sha512-XOMO2Hupl0wdd172Y06h6kLpBz6Dv+J4okPLl4LPtzbr8f66WbIoy4ev98EBuZ6ZK4h5ydTN6XneT4QVpD7cdA==}
 
-  '@formbricks/hub@0.14.0':
-    resolution: {integrity: sha512-X1UwB1LDxqzaZWMZzeHaZImdoDCHf9nOvls62wfGpd39jW6LY8JLLOtsFOTeS+PZ8BduM6KdLQwTlJre3sie/Q==}
+  '@formbricks/hub@0.16.0':
+    resolution: {integrity: sha512-1r6zRrULND1whSLycqtB/fLXxxMUqp0lE9o8qfL7/7xI/Gur0TfcUuE3LOPkZPI6zIn9NlWRTcVgpEIMVr2Gxw==}
     engines: {node: '>=22'}
     peerDependencies:
       zod: ^4.0.0
@@ -13210,7 +13210,7 @@ snapshots:
     dependencies:
       tslib: 2.8.1
 
-  '@formbricks/hub@0.14.0(zod@4.6.6)':
+  '@formbricks/hub@0.16.0(zod@4.6.6)':
     optionalDependencies:
       zod: 4.6.6
 
