@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
 
@@ -145,48 +145,4 @@ export const removeTempDirs = (): void => {
   for (const tempDir of tempDirs.splice(0)) {
     rmSync(tempDir, { recursive: true, force: true });
   }
-};
-
-export const writeDockerComposeTemplate = (): string => {
-  const tempDir = createTempDir();
-  const composePath = join(tempDir, "docker-compose.yml");
-
-  writeFileSync(composePath, readFileSync(dockerComposeTemplatePath, "utf8"));
-
-  return composePath;
-};
-
-export const writeDockerComposeFixture = (envContents: string): { composePath: string; envPath: string } => {
-  const composePath = writeDockerComposeTemplate();
-  const envPath = join(dirname(composePath), ".env");
-
-  writeFileSync(envPath, withRequiredComposeEnv(envContents));
-
-  return { composePath, envPath };
-};
-
-export const renderDockerCompose = (
-  envContents: string,
-  processEnvironment: NodeJS.ProcessEnv = {}
-): RenderedDockerComposeConfig => {
-  const { composePath, envPath } = writeDockerComposeFixture(envContents);
-
-  return JSON.parse(
-    runDockerCompose(
-      [
-        "--env-file",
-        envPath,
-        "--profile",
-        "authzed-ops",
-        "-f",
-        composePath,
-        "--project-directory",
-        dirname(composePath),
-        "config",
-        "--format",
-        "json",
-      ],
-      processEnvironment
-    )
-  ) as RenderedDockerComposeConfig;
 };

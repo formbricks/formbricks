@@ -1,12 +1,6 @@
-import { afterEach, describe, expect } from "vitest";
-import {
-  dockerComposeTest,
-  getRenderedServiceEnvironment,
-  removeTempDirs,
-  renderDockerCompose,
-} from "./formbricks-script-helpers";
-
-afterEach(removeTempDirs);
+import { renderDockerCompose } from "./__mocks__/formbricks-script-setup";
+import { describe, expect } from "vitest";
+import { dockerComposeTest, getRenderedServiceEnvironment } from "./formbricks-script-helpers";
 
 describe("Production Compose Hub enrichment", () => {
   const enrichment = {

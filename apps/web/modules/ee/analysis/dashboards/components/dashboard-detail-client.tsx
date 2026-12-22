@@ -109,7 +109,7 @@ function DashboardDetailContent(props: Readonly<DashboardDetailClientProps>) {
         ) : (
           <ListLoadError
             error={error}
-            onRetry={refetch}
+            onRetry={isForbidden ? undefined : refetch}
             title={t("workspace.analysis.dashboards.failed_to_load_dashboard")}
           />
         )}

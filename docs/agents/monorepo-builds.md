@@ -13,7 +13,8 @@ scripts (plus `build` where there is a compile step). Lint is not per package: o
 repo in one run from the root (the `//#lint:code` Turbo task), checking each file against the nearest
 `oxlint.config.ts`, so a new workspace needs that file rather than a script. The task depends on the
 builds whose published types the type-aware rules read (at least every build `@formbricks/web#typecheck`
-depends on, which `scripts/lint-builds.test.ts` checks), and is not cached. The pre-commit hook builds
+depends on, which `scripts/lint-builds.test.ts` checks), and is not cached. The script sets `GOMEMLIMIT`,
+because without it the type checker can use up the 16 GB of CI's runner. The pre-commit hook builds
 nothing first: in a fresh clone it can fail on types it could not resolve, and then names the missing
 builds. Deliberate exceptions:
 `config-*` packages hold only config files (no scripts beyond `clean`); `api-v3-schemas`, `creatives`,

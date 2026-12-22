@@ -1112,9 +1112,10 @@ redis:
       maxUnavailable: 0
 
 ##########################################################
-# Service Monitor to collect Prometheus metrices
+# Formbricks ServiceMonitor for Prometheus
 ##########################################################
 serviceMonitor:
+  # Requires deployment.env.PROMETHEUS_ENABLED: "1" and the Prometheus Operator API.
   enabled: true
 
   # Additional labels
@@ -1145,7 +1146,7 @@ cube:
   # repository and tag back at an upstream "cubejs/cube" release is supported.
   image:
     repository: "ghcr.io/formbricks/cube"
-    tag: "1.8.42-1"
+    tag: "1.8.45-1"
     digest: ""
     pullPolicy: IfNotPresent
 
@@ -1645,6 +1646,8 @@ hub:
   # for each preview or enqueue run so upgrades never execute it implicitly.
   embeddingBackfill:
     enabled: false
+    # Mounts from hub.extraVolumes for this backfill run. Use a new runId when changing Pod settings.
+    extraVolumeMounts: []
     runId: ""
     taxonomy: false
     tenantId: ""
@@ -1662,6 +1665,8 @@ hub:
   # Upgrade migration job runs goose + river before Helm upgrades Hub resources.
   # Fresh installs run the same migrations through the Hub deployment init container.
   migration:
+    # Mounts from hub.extraVolumes for the Hub migration init container and pre-upgrade Job.
+    extraVolumeMounts: []
     ttlSecondsAfterFinished: 300
     backoffLimit: 3
     # Covers all attempts together. Index migrations on large feedback_records tables can run for many
@@ -1673,6 +1678,8 @@ hub:
       # Consecutive missing Job reads before falling back to persisted Prisma/DataMigration markers.
       missingJobMaxAttempts: 12
       intervalSeconds: 5
+      # Mounts from hub.extraVolumes for the init container that checks Formbricks migration markers.
+      extraVolumeMounts: []
 
   resources:
     limits:
