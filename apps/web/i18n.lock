@@ -4147,7 +4147,9 @@ checksums:
     workspace/settings/feedback_directories/dashboard_viewer_access_description: e1e1c0582e47f6f3fdcba10c96ba6bff
     workspace/settings/feedback_directories/dashboard_viewer_access_embedded_data: 8e5bed779eec367b8b9617182079d0d1
     workspace/settings/feedback_directories/dashboard_viewer_access_embedded_key: b0033fa6d07b0d098f11a929841dd93b
+    workspace/settings/feedback_directories/dashboard_viewer_access_embedded_key_case: a08abf8fbf1fd645dc23b8e7e5d9ca92
     workspace/settings/feedback_directories/dashboard_viewer_access_embedded_key_required: 15e0b36ddae4f50133383bccaebe0229
+    workspace/settings/feedback_directories/dashboard_viewer_access_embedded_key_unknown: 890993d961e76714a9450510db867232
     workspace/settings/feedback_directories/dashboard_viewer_access_equals: 264ec282f7f5b67da622cc37f2b57b8a
     workspace/settings/feedback_directories/dashboard_viewer_access_join_all: 05c25ba8cbadcd4299de12f1ec0090dc
     workspace/settings/feedback_directories/dashboard_viewer_access_join_any: e9663b9613549270fdbcaeffb67fe169
