@@ -23,7 +23,7 @@ export const getOpenAICompatibleProviderName = (environment: AIEnvironment): str
   normalizeValue(environment.AI_OPENAI_COMPATIBLE_PROVIDER_NAME) ?? DEFAULT_PROVIDER_NAME;
 
 /** GPT-5 and later, and the o-series, including fine-tunes of them (`ft:<base model>:...`). */
-const OPENAI_REASONING_MODEL = /^(?:ft:)?(?:gpt-(?:[5-9]|\d{2,})|o\d)(?![\da-z])/;
+const OPENAI_REASONING_MODEL = /^(?:ft:)?(?:gpt-(?:[5-9]|\d{2,})|o\d)/;
 
 /** OpenAI's own API, including its regional hosts such as `eu.api.openai.com`. */
 const isOpenAIHost = (baseURL: string): boolean => {

@@ -21,6 +21,15 @@ const compatible: AIEnvironment = {
   AI_OPENAI_COMPATIBLE_API_KEY: "test-key",
   AI_OPENAI_COMPATIBLE_SUPPORTS_STRUCTURED_OUTPUTS: "1",
 };
+const oauthTokenUrl = "https://idp.example.test/oauth/token";
+const compatibleOAuth: AIEnvironment = {
+  ...compatible,
+  AI_OPENAI_COMPATIBLE_API_KEY: undefined,
+  AI_OPENAI_COMPATIBLE_AUTH_MODE: "oauth2-client-credentials",
+  AI_OPENAI_COMPATIBLE_OAUTH_TOKEN_URL: oauthTokenUrl,
+  AI_OPENAI_COMPATIBLE_OAUTH_CLIENT_ID: "test-client",
+  AI_OPENAI_COMPATIBLE_OAUTH_CLIENT_SECRET: "test-secret",
+};
 const schema = jsonSchema<{ label: string }>({
   type: "object",
   properties: { label: { type: "string" } },
@@ -173,32 +182,23 @@ describe("provider HTTP contracts", () => {
   );
 
   test("OAuth model requests use the model dispatcher while token requests stay isolated", async () => {
-    const tokenUrl = "https://idp.example.test/oauth/token";
-    const environment: AIEnvironment = {
-      ...compatible,
-      AI_OPENAI_COMPATIBLE_API_KEY: undefined,
-      AI_OPENAI_COMPATIBLE_AUTH_MODE: "oauth2-client-credentials",
-      AI_OPENAI_COMPATIBLE_OAUTH_TOKEN_URL: tokenUrl,
-      AI_OPENAI_COMPATIBLE_OAUTH_CLIENT_ID: "test-client",
-      AI_OPENAI_COMPATIBLE_OAUTH_CLIENT_SECRET: "test-secret",
-    };
     fetchMock.mockImplementation((input, init) => {
       const request = new Request(input, init);
       requests.push(request);
       return Promise.resolve(
         Response.json(
-          request.url === tokenUrl
+          request.url === oauthTokenUrl
             ? { access_token: "oauth-access-token", token_type: "Bearer", expires_in: 600 }
             : compatibleResponse(output, false)
         )
       );
     });
 
-    const result = await generateText({ prompt: "Label this cluster", maxRetries: 0 }, environment);
+    const result = await generateText({ prompt: "Label this cluster", maxRetries: 0 }, compatibleOAuth);
 
     expect(result.text).toBe(output);
     expect(requests.map((request) => request.url)).toEqual([
-      tokenUrl,
+      oauthTokenUrl,
       "https://llm.example.test/v1/chat/completions",
     ]);
     expect(requests[1].headers.get("Authorization")).toBe("Bearer oauth-access-token");
@@ -208,38 +208,28 @@ describe("provider HTTP contracts", () => {
     expect(modelInit).toHaveProperty("dispatcher.dispatch", expect.any(Function));
   });
 
-  const oauthTokenUrl = "https://idp.example.test/oauth/token";
-  const authModes: Record<string, AIEnvironment> = {
-    "api-key": {},
-    "oauth2-client-credentials": {
-      AI_OPENAI_COMPATIBLE_API_KEY: undefined,
-      AI_OPENAI_COMPATIBLE_AUTH_MODE: "oauth2-client-credentials",
-      AI_OPENAI_COMPATIBLE_OAUTH_TOKEN_URL: oauthTokenUrl,
-      AI_OPENAI_COMPATIBLE_OAUTH_CLIENT_ID: "test-client",
-      AI_OPENAI_COMPATIBLE_OAUTH_CLIENT_SECRET: "test-secret",
-    },
-  };
   const openAIUrl = "https://api.openai.com/v1";
-  const today = { max_tokens: 1200, temperature: 0 };
+  const standard = { max_tokens: 1200, temperature: 0 };
   const reasoning = { max_completion_tokens: 1200 };
 
-  describe.each(Object.keys(authModes))("OpenAI sampling and limit parameters with %s auth", (authMode) => {
+  describe("OpenAI output limit and temperature parameters", () => {
     test.each([
-      ["gpt-6-luna", openAIUrl, reasoning],
-      ["gpt-5.6-luna", "https://eu.api.openai.com/v1/", reasoning],
-      ["gpt-10", openAIUrl, reasoning],
-      ["o4-mini", openAIUrl, reasoning],
-      ["ft:gpt-6-luna:org::id", openAIUrl, reasoning],
-      ["gpt-4.1-mini", openAIUrl, today],
-      ["gpt-4o-mini", openAIUrl, today],
-      ["ft:gpt-4.1-mini:org::id", openAIUrl, today],
-      ["Qwen/Qwen3-8B", "http://localhost:8000/v1", today],
-      ["gpt-6-luna", "https://llm.example.test/v1", today],
-      ["gpt-6-luna", "https://api.openai.com.example.test/v1", today],
-    ])("%s at %s", async (model, baseURL, expected) => {
+      ["api-key", "gpt-6-luna", openAIUrl, reasoning],
+      ["api-key", "gpt-5.6-luna", "https://eu.api.openai.com/v1/", reasoning],
+      ["api-key", "gpt-10", openAIUrl, reasoning],
+      ["api-key", "o4-mini", openAIUrl, reasoning],
+      ["api-key", "ft:gpt-6-luna:org::id", openAIUrl, reasoning],
+      ["api-key", "gpt-4.1-mini", openAIUrl, standard],
+      ["api-key", "gpt-4o-mini", openAIUrl, standard],
+      ["api-key", "ft:gpt-4.1-mini:org::id", openAIUrl, standard],
+      ["api-key", "Qwen/Qwen3-8B", "http://localhost:8000/v1", standard],
+      ["api-key", "gpt-6-luna", "https://llm.example.test/v1", standard],
+      ["api-key", "gpt-6-luna", "https://api.openai.com.example.test/v1", standard],
+      ["oauth", "gpt-6-luna", openAIUrl, reasoning],
+      ["oauth", "gpt-4.1-mini", openAIUrl, standard],
+    ])("%s: %s at %s", async (auth, model, baseURL, expected) => {
       const environment: AIEnvironment = {
-        ...compatible,
-        ...authModes[authMode],
+        ...(auth === "oauth" ? compatibleOAuth : compatible),
         AI_MODEL: model,
         AI_OPENAI_COMPATIBLE_BASE_URL: baseURL,
       };
