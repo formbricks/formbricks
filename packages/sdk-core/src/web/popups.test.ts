@@ -130,6 +130,42 @@ describe("opening on its own", () => {
 
     expect(shownPopupIds(harness)).toEqual([]);
   });
+  test("in debug mode it says why each Pop-up did or didn't open", async () => {
+    const harness = await setUp(
+      [
+        buttonPopup({ id: "opener-only", showOn: "creative" }),
+        popup({ id: "outside-segment" }),
+        buttonPopup({ id: "newest" }),
+        buttonPopup({ id: "older" }),
+      ],
+      { surveys: [heldSurvey({ segment: { id: "segment-1", hasFilters: true } })], debug: true }
+    );
+
+    await visit(harness);
+    await harness.run("redrawCreatives", {});
+    harness.receive({ type: "popup.shown", id: "newest" });
+
+    const popupEvents = harness
+      .events("formbricks_debug")
+      .filter((event) => (event as { type: string }).type === "popup")
+      .map((event) => {
+        const { popupId, outcome, exclusion } = event as {
+          popupId: string;
+          outcome: string;
+          exclusion?: string;
+        };
+        return exclusion ? [popupId, outcome, exclusion] : [popupId, outcome];
+      });
+    // Once per decision: the redraw tells the same again, which the panel drops.
+    expect(popupEvents).toEqual([
+      ["opener-only", "creative"],
+      ["outside-segment", "excluded", "segment"],
+      ["older", "anotherPopup"],
+      ["opener-only", "creative"],
+      ["outside-segment", "excluded", "segment"],
+      ["newest", "shown"],
+    ]);
+  });
 });
 
 describe("its delay", () => {

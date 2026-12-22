@@ -28,6 +28,7 @@ export {
   getPopupView,
   resolvePopupOpeners,
   resolvePopups,
+  type TPopupSkipReason,
   type TResolvePopupOpenersInput,
   type TResolvePopupOpenersResult,
   type TResolvePopupsInput,

@@ -1,13 +1,13 @@
 "use client";
 
 import {
-  AppWindowIcon,
   type LucideIcon,
   MegaphoneIcon,
   MessageCircleIcon,
   MessageSquareIcon,
   PanelTopIcon,
   SparklesIcon,
+  SquareSquareIcon,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { CreativeTypeZodType } from "@formbricks/api-v3-schemas";
@@ -24,7 +24,8 @@ const ICON_TYPES: Record<CreativeTypeZodType, TCreativeType> = {
 export const CREATIVE_TYPE_ICONS: Record<TCreativeType, LucideIcon> = {
   feedback_button: MessageSquareIcon,
   banner: PanelTopIcon,
-  popup: AppWindowIcon,
+  // A dialog centred on the page, unlike the Banner's bar along its edge.
+  popup: SquareSquareIcon,
 };
 
 export const CREATIVE_CONTENT_ICONS: Record<TCreativeIcon, LucideIcon> = {

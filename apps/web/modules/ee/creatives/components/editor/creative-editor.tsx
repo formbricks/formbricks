@@ -376,7 +376,6 @@ export const CreativeEditor = ({
                   device={device}
                   onDeviceChange={setDevice}
                   appearance={appearance}
-                  onAppearanceChange={setAppearance}
                   customCss={{ config: customCss, validation: cssValidation }}
                 />
               )}
@@ -389,7 +388,6 @@ export const CreativeEditor = ({
                   device={device}
                   onDeviceChange={setDevice}
                   appearance={appearance}
-                  onAppearanceChange={setAppearance}
                   customCss={{ config: customCss, validation: cssValidation }}
                 />
               )}

@@ -199,10 +199,13 @@ export const PopupContent = ({
     });
   };
 
-  const showsAccessibleName = showsPopupAccessibleName(content, language);
   const accessibleNameError = issues.includes("popup_name_missing")
     ? t("workspace.creatives.popup.issue_name_missing")
     : null;
+  // Asked for once there is content to name, or when publishing finds the name missing: not on an empty Pop-up.
+  const showsAccessibleName =
+    showsPopupAccessibleName(content, language) &&
+    (content.sections.some((section) => section.items.length > 0) || accessibleNameError !== null);
   const accessibleName = readPopupText(content.accessibleName, language);
   const accessibleNameLimitId = `${ids}-accessible-name-limit`;
   const heldSurveyId = getPopupHeldSurveyId(content);

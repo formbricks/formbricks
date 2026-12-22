@@ -133,7 +133,13 @@ export const HowToSendCard = ({
       attention={isSdkMissing ? "warning" : undefined}
       description={t("workspace.surveys.edit.choose_where_to_run_the_survey")}>
       <div className="space-y-3">
-        {localSurvey.status === "inProgress" && (
+        {/* A Pop-up holding the survey is why Link survey is locked: said here, not only in the lock's tooltip. */}
+        {isLinkLocked && (
+          <Alert variant="info" className="mb-3" alertRole="status">
+            <AlertDescription>{lockedReason}</AlertDescription>
+          </Alert>
+        )}
+        {localSurvey.status === "inProgress" && !isLinkLocked && (
           <Alert variant="warning" className="mb-3" alertRole="status">
             <AlertTitle>{t("workspace.surveys.edit.change_survey_type")}</AlertTitle>
             <AlertDescription>

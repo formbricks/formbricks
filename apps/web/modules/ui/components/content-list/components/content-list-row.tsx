@@ -4,6 +4,7 @@ import * as Collapsible from "@radix-ui/react-collapsible";
 import {
   ArrowDownIcon,
   ArrowUpIcon,
+  ChevronDownIcon,
   ChevronUpIcon,
   CopyIcon,
   EllipsisIcon,
@@ -145,7 +146,7 @@ interface ContentListRowProps {
 
 /**
  * A Section or item row: grip, icon tile, name with a one-line summary, error dot, row menu. Open, the
- * header stays, gets a collapse button, and the settings sit below it, one per line.
+ * header stays and the settings sit below it, one per line. A chevron at the end shows which way it folds.
  */
 export const ContentListRow = ({
   rowId,
@@ -216,14 +217,14 @@ export const ContentListRow = ({
           entries={menuEntries}
           focusRowMenu={focusRowMenu}
         />
-        {isOpen && (
-          // A second hit target for the pointer; keyboard and screen reader users close the row with the
-          // name, which is the row's one toggle.
+        {canOpen && (
+          // A second hit target for the pointer, which also shows a closed row opens; keyboard and screen
+          // reader users toggle the row with the name, which is the row's one toggle.
           <Collapsible.Trigger
             tabIndex={-1}
             aria-hidden="true"
             className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100">
-            <ChevronUpIcon className="size-4" />
+            {isOpen ? <ChevronUpIcon className="size-4" /> : <ChevronDownIcon className="size-4" />}
           </Collapsible.Trigger>
         )}
       </div>

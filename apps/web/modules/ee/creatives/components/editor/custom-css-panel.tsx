@@ -32,9 +32,8 @@ export interface TCreativeCustomCssConfig {
 /**
  * The creative's own Custom CSS (ENG-3865): a base field and a dark one, checked live and
  * compiled for the creative's root element, with the survey CSS plan gate. It doesn't offer the survey
- * CSS hints, which name the survey card's parts. The Light / Dark at the top of its body
- * (`appearanceSwitch`, shared with the Colors card and the preview) picks the field, so dark rules are
- * written against the dark creative.
+ * CSS hints, which name the survey card's parts. The preview's Light / Dark picks the field, so dark rules
+ * are written against the dark creative; `appearanceNote` says so while Dark is edited.
  */
 export const CustomCssPanel = ({
   className,
@@ -43,7 +42,7 @@ export const CustomCssPanel = ({
   validation,
   config,
   disabled,
-  appearanceSwitch,
+  appearanceNote,
   hint,
 }: Readonly<{
   /** The root class the creative's CSS targets. */
@@ -52,9 +51,9 @@ export const CustomCssPanel = ({
   onChange: (source: TCustomCssInput) => void;
   validation: TCustomCssValidationState;
   config: TCreativeCustomCssConfig;
-  /** Custom styles off: the field dims and locks; `appearanceSwitch` stays usable. */
+  /** Custom styles off: the field dims and locks. */
   disabled: boolean;
-  appearanceSwitch: ReactNode;
+  appearanceNote: ReactNode;
   /** A line under the intro, e.g. the classes a Pop-up's CSS can target. */
   hint?: string;
 }>) => {
@@ -104,7 +103,7 @@ export const CustomCssPanel = ({
         attention: getAttention(),
       }}>
       {hint && <p className="text-xs text-slate-500">{hint}</p>}
-      {appearanceSwitch}
+      {appearanceNote}
       {/* Outside the dimmed fieldset, so it reads as the way to unlock the card rather than part of it. */}
       {disabled && (
         <p className="flex items-start gap-1.5 rounded-md bg-slate-50 px-3 py-2 text-xs text-slate-600">
@@ -129,6 +128,7 @@ export const CustomCssPanel = ({
               value={draft[appearance]}
               onChange={canType ? (next) => onChange({ ...draft, [appearance]: next }) : undefined}
               offersSuggestions={false}
+              wrapLines
               keyboardHint={{ id: keyboardHintId, text: t("workspace.custom_css.keyboard_hint") }}
               marks={getCodeLineMarks(appearance, validation.errors, validation.warnings)}
               invalid={hasFieldError || byteSize > byteLimit}

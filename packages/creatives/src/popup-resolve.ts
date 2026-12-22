@@ -52,7 +52,16 @@ export interface TResolvePopupsInput {
   page: TCreativePage;
   /** This visitor's share-of-visitors roll for a Pop-up, in [0, 100) (see `createShareRolls`). */
   getShareRoll: (popupId: string) => number;
+  /** Told why each Pop-up left out is, for the debug panel. */
+  onSkip?: (popupId: string, reason: TPopupSkipReason) => void;
 }
+
+/**
+ * Why `resolvePopups` leaves a Pop-up out: it opens only from a creative's press, it is outside its
+ * schedule, its survey can't be opened (or skips the site's language), the page doesn't match its Show on
+ * and Show when, this script can't draw it, or the visitor fell outside its share of visitors.
+ */
+export type TPopupSkipReason = "creative" | "schedule" | "survey" | "page" | "unknown" | "share";
 
 export interface TResolvePopupsResult {
   /** The Pop-ups that may open on their own on this page, in payload order (newest first). */
@@ -166,13 +175,17 @@ export const resolvePopups = ({
   surveys,
   page,
   getShareRoll,
+  onSkip,
 }: TResolvePopupsInput): TResolvePopupsResult => {
   const surveyIds = new Set(surveys.map(({ id }) => id));
   const shown: TPopupView[] = [];
   let nextChangeAt: number | null = null;
 
   for (const popup of popups) {
-    if (popup.showOn === "creative") continue;
+    if (popup.showOn === "creative") {
+      onSkip?.(popup.id, "creative");
+      continue;
+    }
     const startAt = toTime(popup.startAt);
     const endAt = toTime(popup.endAt);
     // `nextChangeAt` is itself still ahead, so this keeps the earliest boundary of every Pop-up.
@@ -181,19 +194,20 @@ export const resolvePopups = ({
     );
     nextChangeAt = ahead.length > 0 ? Math.min(...ahead) : null;
 
-    if (
-      !isWithinSchedule(startAt, endAt, page.now) ||
-      !canOpenPopupSurvey(popup, surveyIds, page.language) ||
-      !matchesPage(popup, page)
-    ) {
+    const view = getPopupView(popup, page.language);
+    let skip: TPopupSkipReason | null = null;
+    if (!isWithinSchedule(startAt, endAt, page.now)) skip = "schedule";
+    else if (!canOpenPopupSurvey(popup, surveyIds, page.language)) skip = "survey";
+    else if (!matchesPage(popup, page)) skip = "page";
+    else if (!view) skip = "unknown";
+    // Last, so a visitor is only ever rolled for a Pop-up that would otherwise show.
+    else if (popup.displayPercentage !== null && getShareRoll(popup.id) >= popup.displayPercentage) {
+      skip = "share";
+    }
+    if (skip || !view) {
+      onSkip?.(popup.id, skip ?? "unknown");
       continue;
     }
-
-    const view = getPopupView(popup, page.language);
-    if (!view) continue;
-
-    // Last, so a visitor is only ever rolled for a Pop-up that would otherwise show.
-    if (popup.displayPercentage !== null && getShareRoll(popup.id) >= popup.displayPercentage) continue;
 
     shown.push(view);
   }

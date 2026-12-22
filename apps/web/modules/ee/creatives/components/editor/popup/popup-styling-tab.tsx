@@ -34,7 +34,7 @@ import {
   withPopupPadding,
   withPopupTheme,
 } from "../../../lib/styling-form";
-import { AppearanceSwitch, ColorFields } from "../color-fields";
+import { AppearanceNote, ColorFields } from "../color-fields";
 import { ContrastWarning, useSettledContrastWarning } from "../contrast-warning";
 import { CustomCssPanel, type TCreativeCustomCssConfig } from "../custom-css-panel";
 import { CustomStylesToggle } from "../custom-styles-toggle";
@@ -55,14 +55,14 @@ const PopupColorsPanel = ({
   sections,
   style,
   appearance,
-  appearanceSwitch,
+  appearanceNote,
   onThemeChange,
 }: Readonly<{
   styling: TPopupStylingForm;
   sections: readonly TSurfaceSection[];
   style: TPopupStyle;
   appearance: TStylingAppearance;
-  appearanceSwitch: ReactNode;
+  appearanceNote: ReactNode;
   onThemeChange: (patch: Parameters<typeof withPopupTheme>[1]) => void;
 }>) => {
   const { t } = useTranslation();
@@ -88,7 +88,7 @@ const PopupColorsPanel = ({
         ),
         attention: contrastWarning ? "warning" : undefined,
       }}>
-      {appearanceSwitch}
+      {appearanceNote}
       <ColorFields
         theme={styling.theme}
         shown={{ light: style.frame.light, dark: style.frame.dark }}
@@ -118,7 +118,6 @@ export const PopupStylingTab = ({
   device,
   onDeviceChange,
   appearance,
-  onAppearanceChange,
   customCss,
 }: Readonly<{
   styling: TPopupStylingForm;
@@ -134,7 +133,6 @@ export const PopupStylingTab = ({
   device: TCreativeDevice;
   onDeviceChange: (device: TCreativeDevice) => void;
   appearance: TStylingAppearance;
-  onAppearanceChange: (appearance: TStylingAppearance) => void;
   customCss: { config: TCreativeCustomCssConfig; validation: TCustomCssValidationState };
 }>) => {
   const { t } = useTranslation();
@@ -145,7 +143,7 @@ export const PopupStylingTab = ({
   const setTheme = (patch: Parameters<typeof withPopupTheme>[1]) => onChange(withPopupTheme(styling, patch));
   const kitValue = t("workspace.creatives.popup.brand_kit_value");
   const useKitValue = t("workspace.creatives.popup.use_brand_kit_value");
-  const appearanceSwitch = <AppearanceSwitch appearance={appearance} onChange={onAppearanceChange} />;
+  const appearanceNote = <AppearanceNote appearance={appearance} />;
 
   return (
     <StylingAppearanceProvider appearance={appearance}>
@@ -220,7 +218,7 @@ export const PopupStylingTab = ({
         sections={sections}
         style={style}
         appearance={appearance}
-        appearanceSwitch={appearanceSwitch}
+        appearanceNote={appearanceNote}
         onThemeChange={setTheme}
       />
 
@@ -291,7 +289,7 @@ export const PopupStylingTab = ({
         validation={customCss.validation}
         config={customCss.config}
         disabled={!isOn}
-        appearanceSwitch={appearanceSwitch}
+        appearanceNote={appearanceNote}
         hint={t("workspace.creatives.popup.custom_css_classes", {
           classes: POPUP_CLASS_NAMES.map((className) => `.${className}`).join(", "),
         })}

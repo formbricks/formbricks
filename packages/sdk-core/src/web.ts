@@ -87,4 +87,10 @@ export type * from "@/web/messages";
 export { WEB_STORAGE_KEYS } from "@/web/messages";
 export type { TWebCommandName } from "@/web/commands";
 export type { TFormbricksEventName, TFormbricksEventPayloads } from "@/lib/common/events";
-export type { TDebugEvent, TDebugSurveyEvent, TDebugVisitEvent } from "@/types/debug";
+export type {
+  TDebugEvent,
+  TDebugPopupEvent,
+  TDebugPopupOutcome,
+  TDebugSurveyEvent,
+  TDebugVisitEvent,
+} from "@/types/debug";

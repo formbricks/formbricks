@@ -118,6 +118,7 @@ export const setUp = async (
     popupOpeners,
     user,
     preferredLanguages,
+    debug = false,
   }: {
     surveys?: TWorkspaceStateSurvey[];
     stored?: Partial<Record<string, string | null>>;
@@ -128,6 +129,8 @@ export const setUp = async (
     user?: TUserStateJson;
     /** The browser's languages, as the shell reports them in `start`. */
     preferredLanguages?: string[];
+    /** Debug mode, as `?formbricksDebug=true` turns it on. */
+    debug?: boolean;
   } = {}
 ): Promise<THarness> => {
   const harness = await createHarness({ build: "web" });
@@ -139,7 +142,11 @@ export const setUp = async (
     body: environmentBody({ ...list, data: { ...list.data, creatives, popups, popupOpeners } }),
   }));
   if (surveyReply) harness.route(isSurveyRequest(), () => surveyReply);
-  harness.start({ platform: "web-shell", ...(preferredLanguages ? { preferredLanguages } : {}) });
+  harness.start({
+    platform: "web-shell",
+    ...(preferredLanguages ? { preferredLanguages } : {}),
+    ...(debug ? { debug } : {}),
+  });
   harness.receive({ type: "web.start", device: DESKTOP, page: PAGE, stored });
   await harness.run("setup", {
     workspaceId: WORKSPACE_ID,

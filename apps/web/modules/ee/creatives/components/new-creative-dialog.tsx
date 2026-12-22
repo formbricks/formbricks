@@ -85,7 +85,10 @@ export const NewCreativeDialog = ({
       buildNewCreativeRequest({
         workspaceId,
         type,
-        name: t("workspace.creatives.untitled_creative"),
+        name:
+          type === "popup"
+            ? t("workspace.creatives.untitled_popup")
+            : t("workspace.creatives.untitled_creative"),
         label: t("workspace.creatives.editor.default_label"),
         defaultLanguage,
       }),

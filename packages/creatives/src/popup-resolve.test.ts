@@ -237,4 +237,37 @@ describe("resolvePopups", () => {
 
     expect(shownIds({ popups: [unknown, popupPayload({ id: "older" })] })).toEqual(["older"]);
   });
+
+  test("says why it left each one out, for the debug panel", () => {
+    const unknown = withHeaderItem({ id: "video", type: "video" } as unknown as TPopupItemPayload);
+    unknown.id = "unknown";
+    const onSkip = vi.fn();
+    resolvePopups(
+      input({
+        popups: [
+          popupPayload({ id: "opener-only", showOn: "creative" }),
+          popupPayload({ id: "later", startAt: "2026-12-21T00:00:00.000Z" }),
+          popupPayload({
+            id: "no-survey",
+            survey: { surveyId: "gone", look: { styling: {}, customCss: null } },
+          }),
+          popupPayload({ id: "on-action", showOn: "action", triggers: ["Checkout"] }),
+          unknown,
+          popupPayload({ id: "unlucky", displayPercentage: 50 }),
+          popupPayload({ id: "shown" }),
+        ],
+        getShareRoll: () => 60,
+        onSkip,
+      })
+    );
+
+    expect(onSkip.mock.calls).toEqual([
+      ["opener-only", "creative"],
+      ["later", "schedule"],
+      ["no-survey", "survey"],
+      ["on-action", "page"],
+      ["unknown", "unknown"],
+      ["unlucky", "share"],
+    ]);
+  });
 });

@@ -7,6 +7,7 @@ import { TSurvey } from "@formbricks/types/surveys/types";
 import { cn } from "@/lib/cn";
 import type { TCreativeOpenedMode } from "@/modules/ee/creatives/lib/survey-side";
 import { useSettingsCardIssues, useSettingsCardOpen } from "@/modules/survey/editor/hooks/use-settings-card";
+import { formatRecontactOptions } from "@/modules/survey/editor/lib/recontact-summary-text";
 import { getRecontactSummary } from "@/modules/survey/editor/lib/settings-cards";
 import { Alert, AlertDescription } from "@/modules/ui/components/alert";
 import { EditorPanel } from "@/modules/ui/components/editor-panel";
@@ -167,17 +168,7 @@ export const RecontactOptionsCard = ({
   const getSummary = () => {
     const summary = getRecontactSummary(localSurvey, creativeOpenedMode === "creativesOnly");
     if (summary.kind === "creativesOnly") return t("workspace.surveys.edit.card_summary.opened_by_creatives");
-    const display = {
-      displayOnce: t("workspace.surveys.edit.card_summary.shown_once"),
-      displaySome: t("workspace.surveys.edit.card_summary.shown_up_to", { count: summary.displayLimit ?? 1 }),
-      displayMultiple: t("workspace.surveys.edit.card_summary.until_they_respond"),
-      respondMultiple: t("workspace.surveys.edit.card_summary.while_conditions_match"),
-    }[summary.displayOption];
-    let cooldown = t("workspace.surveys.edit.card_summary.workspace_cooldown");
-    if (summary.cooldown.kind === "none") cooldown = t("workspace.surveys.edit.card_summary.no_cooldown");
-    if (summary.cooldown.kind === "days")
-      cooldown = t("workspace.surveys.edit.card_summary.cooldown_days", { count: summary.cooldown.days });
-    return `${display} · ${cooldown}`;
+    return formatRecontactOptions(summary, t);
   };
 
   return (

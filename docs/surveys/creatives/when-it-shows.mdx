@@ -80,7 +80,15 @@ Formbricks sends each visitor's browser everything it needs to draw your creativ
 
 <Tip>
   Testing a change? Add `?formbricksDebug=true` to your page's URL. In debug mode the SDK fetches the latest
-  state on every page load instead of waiting for its hourly refresh.
+  state on every page load instead of waiting for its hourly refresh, and a debug panel lists each Pop-up with
+  why it did or didn't open: its schedule, Show on, Show when, share of visitors, language, or its survey's
+  Recontact options, cooldown or segment.
+</Tip>
+
+<Tip>
+  To test as a new anonymous visitor again, open the page in a new private window, or clear the site's local
+  and session storage in your browser's developer tools and reload. That forgets what this browser was
+  shown and closed, so "Show only once" and the cooldown start over. An identified user keeps their history.
 </Tip>
 
 ## Several creatives on one page
@@ -95,7 +103,7 @@ Check, in order:
 
 1. **Status.** Hover the status in the **Creatives** list. **Scheduled**, **Paused** and **Closed** say why, for example "Paused with its survey, which isn't active".
 2. **The snippet.** The page needs the Formbricks [JavaScript SDK](/surveys/website-app-surveys/quickstart) for this workspace. Mobile apps don't show creatives.
-3. **Timing.** Returning visitors can take up to an hour to see a new or changed creative. Use `?formbricksDebug=true` to load the latest state.
+3. **Timing.** Returning visitors can take up to an hour to see a new or changed creative. Use `?formbricksDebug=true` to load the latest state and see, for a Pop-up, why it didn't open.
 4. **Show on.** If it shows on actions, the action has to fire on the current page.
 5. **Show when and Share of visitors.** Check the conditions against the page, and remember that a visitor outside the share keeps not seeing it.
 6. **Language.** If it opens a multi-language app survey, visitors whose site language the survey lacks don't see it. The editor warns about this on the **Language** tab.

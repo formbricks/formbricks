@@ -9,6 +9,7 @@ import {
 import { type TTimerId } from "@/bridge/timers";
 import type { TSurveyProps } from "@/bridge/types";
 import { Config } from "@/lib/common/config";
+import { emitDebugPopupEvent } from "@/lib/common/debug";
 import { Logger } from "@/lib/common/logger";
 import { getIsSetup } from "@/lib/common/status";
 import { TimeoutStack } from "@/lib/common/timeout-stack";
@@ -23,6 +24,7 @@ import {
 } from "@/lib/survey/widget";
 import { getActiveState } from "@/lib/workspace/active-state";
 import type { TTargetingSurvey, TWorkspaceStateSurvey } from "@/types/config";
+import type { TDebugPopupEvent } from "@/types/debug";
 import { countClick, countImpressions } from "@/web/creative-events";
 import { isDismissed, rememberDismissed } from "@/web/dismissed-creatives";
 import { sendWebMessage } from "@/web/host";
@@ -87,6 +89,13 @@ const cancelPending = (): void => {
   pending = null;
 };
 
+/** Debug mode only: what became of a Pop-up, for the debug panel. */
+const debugPopup = (
+  popupId: string,
+  outcome: TDebugPopupEvent["outcome"],
+  exclusion?: TDebugPopupEvent["exclusion"]
+): void => emitDebugPopupEvent({ popupId, outcome, exclusion });
+
 const findSurvey = (surveyId: string): TTargetingSurvey | undefined => {
   const config = Config.getInstance().peek();
   return config ? getActiveState(config).data.surveys.find(({ id }) => id === surveyId) : undefined;
@@ -98,12 +107,17 @@ const findSurvey = (surveyId: string): TTargetingSurvey | undefined => {
  * display. The survey's triggers, Show when, share of visitors and delay never apply.
  */
 const isEligible = (view: TPopupView): boolean => {
-  if (!view.survey) return !isDismissed(view.id);
+  if (!view.survey) {
+    const isClosed = isDismissed(view.id);
+    if (isClosed) debugPopup(view.id, "dismissed");
+    return !isClosed;
+  }
   const config = Config.getInstance().peek();
   const survey = findSurvey(view.survey.surveyId);
-  return (
-    !!config && !!survey && getSurveyExclusionReason(survey, getActiveState(config), config.user) === null
-  );
+  const exclusion = config && survey && getSurveyExclusionReason(survey, getActiveState(config), config.user);
+  // Debug mode: its survey's Display options, cooldown or segment keep it away.
+  if (exclusion) debugPopup(view.id, "excluded", exclusion);
+  return !!config && !!survey && !exclusion;
 };
 
 /**
@@ -167,6 +181,7 @@ const showPopup = (
   // Skipped, not queued: a survey or another Pop-up is open (or a survey waits out its own delay).
   if (!onShown && getIsSurveyRunning()) {
     logger.debug(`Pop-up "${ownView.id}" skipped: the survey slot is taken.`);
+    debugPopup(ownView.id, "slotTaken");
     return;
   }
   const config = Config.getInstance().get();
@@ -254,6 +269,7 @@ const schedulePopup = (view: TPopupView, payload: TPopupPayload, page: string | 
     },
     onFetchFailed: (error) => {
       Logger.getInstance().error(`Pop-up "${view.id}": survey fetch failed (${String(error)}).`);
+      debugPopup(view.id, "fetchFailed");
       if (pending?.timerId === timerId) pending = null;
     },
   });
@@ -321,7 +337,13 @@ export const reconcilePopups = ({
   }
   if (pending && !isPendingAlive()) pending = null;
 
-  const { popups: views, nextChangeAt } = resolvePopups({ popups, surveys, page, getShareRoll });
+  const { popups: views, nextChangeAt } = resolvePopups({
+    popups,
+    surveys,
+    page,
+    getShareRoll,
+    onSkip: debugPopup,
+  });
   // Opened only from a state setup has checked: unlike a banner, a Pop-up never shows from the cache.
   if (!getIsSetup()) return nextChangeAt;
   const candidates = views.filter(isEligible);
@@ -336,6 +358,7 @@ export const reconcilePopups = ({
   const newest = fresh.at(0);
   const payload = newest && popups.find(({ id }) => id === newest.id);
   if (!open && !pending && newest && payload) schedulePopup(newest, payload, countedPage);
+  for (const { id } of fresh.slice(1)) debugPopup(id, "anotherPopup");
   return nextChangeAt;
 };
 
@@ -350,6 +373,7 @@ export const getShownPopupId = (): string | null => (open?.isShown ? open.view.i
 /** `popup.shown`: the shell drew it. Its Impression counts now, and on every later page view it stays. */
 export const handlePopupShown = (id: string): void => {
   if (open?.view.id !== id) return;
+  debugPopup(id, "shown");
   open.isShown = true;
   countImpressions([id]);
   open.onShown?.();

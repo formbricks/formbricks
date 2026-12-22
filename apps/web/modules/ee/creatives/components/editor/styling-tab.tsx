@@ -25,7 +25,7 @@ import {
   withSizeValue,
   withTheme,
 } from "../../lib/styling-form";
-import { AppearanceSwitch, ColorFields } from "./color-fields";
+import { AppearanceNote, ColorFields } from "./color-fields";
 import { ContrastWarning, useSettledContrastWarning } from "./contrast-warning";
 import { CustomCssPanel, type TCreativeCustomCssConfig } from "./custom-css-panel";
 import { CustomStylesToggle } from "./custom-styles-toggle";
@@ -75,7 +75,6 @@ export const StylingTab = ({
   device,
   onDeviceChange,
   appearance,
-  onAppearanceChange,
   customCss,
 }: Readonly<{
   styling: TCreativeStylingForm;
@@ -87,7 +86,6 @@ export const StylingTab = ({
   device: TCreativeDevice;
   onDeviceChange: (device: TCreativeDevice) => void;
   appearance: TStylingAppearance;
-  onAppearanceChange: (appearance: TStylingAppearance) => void;
   customCss: { config: TCreativeCustomCssConfig; validation: TCustomCssValidationState };
 }>) => {
   const { t } = useTranslation();
@@ -117,7 +115,7 @@ export const StylingTab = ({
     { key: "paddingY", label: t("workspace.creatives.editor.padding_y") },
   ];
 
-  const appearanceSwitch = <AppearanceSwitch appearance={appearance} onChange={onAppearanceChange} />;
+  const appearanceNote = <AppearanceNote appearance={appearance} />;
 
   return (
     <StylingAppearanceProvider appearance={appearance}>
@@ -145,7 +143,7 @@ export const StylingTab = ({
           ),
           attention: contrastWarning ? "warning" : undefined,
         }}>
-        {appearanceSwitch}
+        {appearanceNote}
         <ColorFields
           theme={theme}
           shown={element}
@@ -284,7 +282,7 @@ export const StylingTab = ({
         validation={customCss.validation}
         config={customCss.config}
         disabled={!isOn}
-        appearanceSwitch={appearanceSwitch}
+        appearanceNote={appearanceNote}
       />
     </StylingAppearanceProvider>
   );

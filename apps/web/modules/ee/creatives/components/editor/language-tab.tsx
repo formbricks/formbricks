@@ -355,7 +355,7 @@ export const LanguageTab = ({
           <div className="flex items-center justify-between gap-4 border-t border-slate-100 pt-4">
             <label htmlFor={autoSelectId} className="space-y-0.5">
               <span className="block text-sm font-medium text-slate-900">
-                {t("workspace.surveys.edit.auto_select_browser_language")}
+                {t("workspace.creatives.editor.use_visitor_language")}
               </span>
               <span className="block text-xs text-slate-500">
                 {t("workspace.creatives.editor.auto_select_browser_language_description")}

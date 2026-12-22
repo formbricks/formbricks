@@ -151,6 +151,9 @@ const ImageSettings = ({ item, onChange, onPatch, hasError, context }: TItemProp
               onPatch({ url });
             }}
           />
+          <p className="text-xs text-slate-500">
+            {t("workspace.creatives.popup.image_file_hint", { size: POPUP_MAX_IMAGE_SIZE_MB })}
+          </p>
         </ContentListSetting>
       )}
       <ContentListSetting
@@ -211,7 +214,7 @@ const HeadlineSettings = ({ item, onChange, hasError, context }: TItemProps<"hea
     <ContentListSetting htmlFor={id} error={error}>
       <div className="space-y-1.5">
         <Label htmlFor={id} className={cn("text-sm font-medium text-slate-800", error && "text-red-700")}>
-          {t("workspace.creatives.popup.headline_text")}
+          {t("workspace.creatives.popup.item_headline")}
         </Label>
         <Input
           id={id}

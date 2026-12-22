@@ -1,6 +1,6 @@
 "use client";
 
-import { MoonIcon, SunIcon } from "lucide-react";
+import { MoonIcon } from "lucide-react";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import type { TCreativeColors } from "@formbricks/creatives";
@@ -10,34 +10,22 @@ import { ColorPicker } from "@/modules/ui/components/color-picker";
 import { OverridableField } from "@/modules/ui/components/overridable-field";
 import type { TCreativeColorKey } from "../../lib/creative";
 import { type TColorPatch, getOwnColor, withColorValue } from "../../lib/styling-form";
-import { Segmented } from "./editor-primitives";
 
 /** A colour the creative fields take: six hex digits, as the v3 schemas do. */
 export const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 
 /**
- * Light / Dark, at the top of each card that differs by appearance (Colors, Custom CSS): in the body, as
- * a folding card's header is only its toggle. Every copy drives the one appearance the preview's sun /
- * moon switch drives too.
+ * At the top of each card that differs by appearance (Colors, Custom CSS), while Dark is edited: the
+ * preview's sun / moon switch is the one control for it, as in the survey editor.
  */
-export const AppearanceSwitch = ({
-  appearance,
-  onChange,
-}: Readonly<{ appearance: TStylingAppearance; onChange: (appearance: TStylingAppearance) => void }>) => {
+export const AppearanceNote = ({ appearance }: Readonly<{ appearance: TStylingAppearance }>) => {
   const { t } = useTranslation();
+  if (appearance !== "dark") return null;
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <span className="text-sm font-medium text-slate-700">{t("common.appearance")}</span>
-      <Segmented
-        ariaLabel={t("common.appearance")}
-        value={appearance}
-        onChange={onChange}
-        options={[
-          { value: "light", label: t("workspace.look.appearance_light"), icon: SunIcon },
-          { value: "dark", label: t("workspace.look.appearance_dark"), icon: MoonIcon },
-        ]}
-      />
-    </div>
+    <p className="flex items-center gap-1.5 text-xs text-slate-500">
+      <MoonIcon className="size-3.5 shrink-0" aria-hidden="true" />
+      {t("workspace.creatives.editor.editing_dark_appearance")}
+    </p>
   );
 };
 

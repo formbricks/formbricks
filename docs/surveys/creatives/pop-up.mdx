@@ -30,7 +30,7 @@ On the **Content** tab, every Section is a row with its content items under it. 
 
 - **Background:** **None**, a **Color** (with its own color for dark mode, if you like), or a **Photo** that fills the Section behind the content.
 - **Content sits:** **Left**, **Middle** or **Right**. Text is centered in the middle and left-aligned otherwise. On phones, left and right content takes the full width.
-- **Content background:** a color behind the items only, such as a white card on a photo. While a Section has a photo and no content background, the editor reminds you to check that the text is readable.
+- **Card behind content:** a color behind the items only, such as a white card on a photo. It's offered while the Section has a photo. While a Section has a photo and no card behind its content, the editor reminds you to check that the text is readable.
 
 Add a Section with **Add section**, and content with **Add content** in a Section. Reorder rows by dragging their handle, within a Section or into another one, or with **Move up** and **Move down** in a row's menu, which also has **Duplicate** and **Delete**. **Open all** and **Close all** open or close every row at once.
 
@@ -90,7 +90,7 @@ Custom CSS can use these classes:
 | --- | --- |
 | `.fb-creative-popup` | The Pop-up |
 | `.fb-creative-popup-section` | A Section |
-| `.fb-creative-popup-content` | The content background of a Section |
+| `.fb-creative-popup-content` | The card behind a Section's content |
 | `.fb-creative-popup-image` | An Image |
 | `.fb-creative-popup-headline` | A Headline |
 | `.fb-creative-popup-text` | A Text |
@@ -161,7 +161,7 @@ Images and Section photos can be png, jpeg, webp or gif files of up to 5 MB. A l
 ## Accessibility
 
 - A Pop-up is a dialog, announced by its first Headline or by its **Name for screen readers**.
-- When it opens, focus moves into it. A survey a Pop-up's Button opens in the website survey card takes the focus. With an overlay, focus stays inside until it closes, and the page behind can't be clicked. With **No overlay**, the page stays usable.
+- When it opens, focus moves into it. A survey a Pop-up's Button opens in the website survey card takes the focus. With an overlay, focus stays inside until it closes, and the page behind can't be clicked, banners and feedback buttons included. With **No overlay**, the page stays usable, and pressing a banner or feedback button closes the Pop-up and opens what it opens.
 - The X closes it, and so does the Esc key while focus is in the Pop-up. When it closes, focus goes back to where it was.
 - It fades in briefly, and not at all for visitors who ask their system for reduced motion. The page behind still scrolls.
 
@@ -172,7 +172,7 @@ Images and Section photos can be png, jpeg, webp or gif files of up to 5 MB. A l
 - **One look at a time.** A Pop-up and a website survey never show together, so the brand kit of a survey inside never meets another survey's look on the page.
 - **Text sizes are fixed in pixels.** A visitor's browser zoom enlarges the Pop-up with the page, but the browser's default font size setting doesn't change its text.
 - **GIFs keep moving.** An animated GIF loops as the file says, also for visitors who ask their system for reduced motion, and there is no control to pause it. Use one that stops within 5 seconds, or a still image.
-- **Transparent images in dark mode.** An Image has no dark-mode version: a transparent logo with dark lettering sits on the dark background in dark mode. Give it a content background, or use an image with its own background.
+- **Transparent images in dark mode.** An Image has no dark-mode version: a transparent logo with dark lettering sits on the dark background in dark mode. Put it on a card behind the content, or use an image with its own background.
 
 ## Your website script
 

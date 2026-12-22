@@ -14,6 +14,7 @@ export const getPopupSettings = (
     workspaceId,
     popupId,
     recontactRule: getPopupRecontactRule(content),
+    heldSurveyId,
     surveyHref: heldSurveyId
       ? `/workspaces/${workspaceId}/surveys/${encodeURIComponent(heldSurveyId)}/edit`
       : null,

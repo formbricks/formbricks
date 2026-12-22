@@ -5,6 +5,7 @@ import {
   type KeyboardEvent,
   type Ref,
   type UIEvent,
+  useCallback,
   useId,
   useImperativeHandle,
   useLayoutEffect,
@@ -29,6 +30,9 @@ const LINE_HEIGHT_PX = 20;
 const PADDING_TOP_PX = 8;
 const PADDING_LEFT_PX = 12;
 const SUGGESTION_LIST_WIDTH_PX = 288;
+
+const haveSameTops = (a: number[], b: number[]): boolean =>
+  a.length === b.length && a.every((top, index) => top === b[index]);
 
 export interface TCssCodeFieldHandle {
   /** Replaces the whole text as if typed, so the browser's undo can bring the old text back. */
@@ -55,6 +59,11 @@ interface CssCodeFieldProps {
    * written for the survey card, such as a creative's own CSS (ENG-4005).
    */
   offersSuggestions?: boolean;
+  /**
+   * Wrap long lines instead of scrolling sideways, for a narrow column. Only without suggestions, whose
+   * list is placed by column.
+   */
+  wrapLines?: boolean;
 }
 
 interface TOpenSuggestions extends TCssSuggestionContext {
@@ -84,6 +93,7 @@ export const CssCodeField = ({
   keyboardHint,
   handleRef,
   offersSuggestions = true,
+  wrapLines = false,
 }: Readonly<CssCodeFieldProps>) => {
   const listboxId = useId();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -99,6 +109,28 @@ export const CssCodeField = ({
   const isEditable = onChange !== undefined;
   const markEntries = [...(marks ?? new Map<number, TCodeLineMark>())];
   const lineCount = countLines(value);
+  const wraps = wrapLines && !offersSuggestions;
+  // Wrapped, a line can take several rows: a hidden copy of the text, one block per line and as wide as
+  // the textarea's text, gives each line's top and the total height, so the gutter and marks follow.
+  const mirrorRef = useRef<HTMLDivElement>(null);
+  const [wrappedTops, setWrappedTops] = useState<number[] | null>(null);
+  const measureWrappedLines = useCallback(() => {
+    const textarea = textareaRef.current;
+    const mirror = mirrorRef.current;
+    if (!wraps || !textarea || !mirror) return;
+    mirror.style.width = `${textarea.clientWidth}px`;
+    const tops = Array.from(mirror.children, (block) => (block as HTMLElement).offsetTop);
+    setWrappedTops((current) => (current && haveSameTops(current, tops) ? current : tops));
+  }, [wraps]);
+  // After every render, since an edit can change how the lines wrap; unchanged tops keep the state as is.
+  useLayoutEffect(measureWrappedLines);
+  useLayoutEffect(() => {
+    const textarea = textareaRef.current;
+    if (!wraps || !textarea) return;
+    const observer = new ResizeObserver(measureWrappedLines);
+    observer.observe(textarea);
+    return () => observer.disconnect();
+  }, [wraps, measureWrappedLines]);
 
   useLayoutEffect(() => {
     const selection = pendingSelection.current;
@@ -225,7 +257,14 @@ export const CssCodeField = ({
     setSuggestions(null);
   };
 
-  const lineTop = (line: number) => PADDING_TOP_PX + (line - 1) * LINE_HEIGHT_PX;
+  const lineTop = (line: number) => PADDING_TOP_PX + (wrappedTops?.[line - 1] ?? (line - 1) * LINE_HEIGHT_PX);
+  // The rows a line takes: one unless it wraps.
+  const lineHeight = (line: number) => {
+    const next = wrappedTops?.[line];
+    const own = wrappedTops?.[line - 1];
+    return next !== undefined && own !== undefined ? next - own : LINE_HEIGHT_PX;
+  };
+  const lines = value.split("\n");
   const activeOptionId = suggestions ? `${listboxId}-${suggestions.active}` : undefined;
 
   return (
@@ -242,9 +281,20 @@ export const CssCodeField = ({
         style={{ width: `${String(lineCount).length + 2.5}ch` }}>
         {/* Out of the flow, so the gutter takes the field's height instead of setting it. */}
         <div ref={gutterRef} className="absolute inset-x-0 top-0">
-          <pre className="m-0 py-2 pr-2 text-right font-mono text-slate-400">
-            {Array.from({ length: lineCount }, (_, index) => index + 1).join("\n")}
-          </pre>
+          {wraps ? (
+            Array.from({ length: lineCount }, (_, index) => (
+              <span
+                key={index}
+                className="absolute inset-x-0 h-5 pr-2 text-right text-slate-400"
+                style={{ top: lineTop(index + 1) }}>
+                {index + 1}
+              </span>
+            ))
+          ) : (
+            <pre className="m-0 py-2 pr-2 text-right font-mono text-slate-400">
+              {Array.from({ length: lineCount }, (_, index) => index + 1).join("\n")}
+            </pre>
+          )}
           {markEntries.map(([line, mark]) => (
             <span
               key={line}
@@ -267,8 +317,8 @@ export const CssCodeField = ({
             {markEntries.map(([line, mark]) => (
               <div
                 key={line}
-                className={cn("absolute inset-x-0 h-5", mark === "error" ? "bg-red-50" : "bg-amber-50")}
-                style={{ top: lineTop(line) }}
+                className={cn("absolute inset-x-0", mark === "error" ? "bg-red-50" : "bg-amber-50")}
+                style={{ top: lineTop(line), height: lineHeight(line) }}
               />
             ))}
           </div>
@@ -276,6 +326,17 @@ export const CssCodeField = ({
         <span ref={charRef} aria-hidden className="invisible absolute">
           0000000000
         </span>
+        {wraps && (
+          <div
+            ref={mirrorRef}
+            aria-hidden
+            className="invisible absolute top-0 left-0 px-3 font-mono text-xs leading-5 break-all whitespace-pre-wrap [tab-size:2]">
+            {lines.map((line, index) => (
+              // A space keeps an empty line one row tall.
+              <div key={index}>{line || " "}</div>
+            ))}
+          </div>
+        )}
         <textarea
           ref={textareaRef}
           id={id}
@@ -287,7 +348,7 @@ export const CssCodeField = ({
           onClick={() => setSuggestions(null)}
           readOnly={!isEditable}
           rows={rows}
-          wrap="off"
+          wrap={wraps ? "soft" : "off"}
           spellCheck={false}
           autoCapitalize="off"
           autoComplete="off"
@@ -301,7 +362,8 @@ export const CssCodeField = ({
           aria-activedescendant={activeOptionId}
           // Sizes are restated: the forms plugin's textarea defaults would put the text off the gutter's lines.
           className={cn(
-            "relative block w-full rounded-r-md border-0 bg-transparent px-3 py-2 font-mono text-xs leading-5 whitespace-pre [tab-size:2] text-slate-800 shadow-none outline-none placeholder:text-slate-400 focus:ring-0 focus:outline-none",
+            "relative block w-full rounded-r-md border-0 bg-transparent px-3 py-2 font-mono text-xs leading-5 [tab-size:2] text-slate-800 shadow-none outline-none placeholder:text-slate-400 focus:ring-0 focus:outline-none",
+            wraps ? "break-all whitespace-pre-wrap" : "whitespace-pre",
             resizable ? "min-h-24 resize-y" : "resize-none",
             !isEditable && "cursor-default text-slate-600"
           )}

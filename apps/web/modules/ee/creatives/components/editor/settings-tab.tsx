@@ -266,6 +266,7 @@ export const SettingsTab = ({
     workspaceId: string;
     popupId: string;
     recontactRule: TPopupRecontactRule;
+    heldSurveyId: string | null;
     surveyHref: string | null;
   } | null;
 }>) => {
@@ -326,6 +327,7 @@ export const SettingsTab = ({
       {popup && (
         <PopupRecontactCard
           rule={opensOnlyFromCreative ? "creative" : popup.recontactRule}
+          surveyId={popup.heldSurveyId}
           surveyHref={popup.surveyHref}
         />
       )}

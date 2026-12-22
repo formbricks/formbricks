@@ -128,35 +128,40 @@ export const PopupSectionSettings = ({
           />
         </div>
       </ContentListSetting>
-      <ContentListSetting
-        label={t("workspace.creatives.popup.content_background")}
-        labelId={`${id}-content-background-toggle-label`}
-        help={t("workspace.creatives.popup.content_background_help")}>
-        <div className="w-64">
-          <TabToggle
-            id={`${id}-content-background`}
-            value={section.contentBackground ? "color" : "none"}
-            onChange={(choice) =>
-              onChange({ ...section, contentBackground: choice === "color" ? NEW_COLOR : null })
-            }
-            options={[
-              { value: "none", label: t("workspace.creatives.popup.none") },
-              { value: "color", label: t("workspace.creatives.popup.color") },
-            ]}
-          />
-        </div>
-      </ContentListSetting>
-      {section.contentBackground && (
-        <ContentListSetting>
-          <PopupColorField
-            color={section.contentBackground}
-            onChange={(contentBackground) => onChange({ ...section, contentBackground })}
-          />
-        </ContentListSetting>
+      {/* A card behind the content only matters on a photo; one set before stays here, so it can be removed. */}
+      {(background.type === "photo" || section.contentBackground) && (
+        <>
+          <ContentListSetting
+            label={t("workspace.creatives.popup.content_background")}
+            labelId={`${id}-content-background-toggle-label`}
+            help={t("workspace.creatives.popup.content_background_help")}>
+            <div className="w-64">
+              <TabToggle
+                id={`${id}-content-background`}
+                value={section.contentBackground ? "color" : "none"}
+                onChange={(choice) =>
+                  onChange({ ...section, contentBackground: choice === "color" ? NEW_COLOR : null })
+                }
+                options={[
+                  { value: "none", label: t("workspace.creatives.popup.none") },
+                  { value: "color", label: t("workspace.creatives.popup.color") },
+                ]}
+              />
+            </div>
+          </ContentListSetting>
+          {section.contentBackground && (
+            <ContentListSetting>
+              <PopupColorField
+                color={section.contentBackground}
+                onChange={(contentBackground) => onChange({ ...section, contentBackground })}
+              />
+            </ContentListSetting>
+          )}
+        </>
       )}
       {background.type === "photo" && !section.contentBackground && (
         <ContentListSetting>
-          <Alert variant="warning" size="small" alertRole="status">
+          <Alert variant="warning" alertRole="status">
             <AlertDescription>{t("workspace.creatives.popup.photo_text_hint")}</AlertDescription>
           </Alert>
         </ContentListSetting>

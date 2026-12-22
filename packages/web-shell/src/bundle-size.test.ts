@@ -95,8 +95,13 @@ import { buildPopupDrawingFile, buildWebShellFile } from "@/tests/build";
  * project's 38,800: a Click saved after its Pop-up closed still counts, a delay's end checks again, the
  * waiting view follows a language change, the survey unmounts with its Pop-up, and the drawing file's
  * server follows the setup SDK Core takes (~130 B together).
+ *
+ * Raised to 37,300 by the Pop-up UX review (37,213 B gz, same margin, to the next 100), still within the
+ * project's 38,800: in debug mode only, SDK Core tells the debug panel why each Pop-up did or didn't open
+ * (its rules, its survey's Display options, cooldown or segment, a newer Pop-up, a taken slot), ~245 B.
+ * The panel itself, and its texts, load only with `?formbricksDebug=true`.
  */
-const WEB_SHELL_MAX_GZIP_BYTES = 37_000;
+const WEB_SHELL_MAX_GZIP_BYTES = 37_300;
 
 /**
  * `/js/sdk/web-popup.js`, the Pop-up's drawing code (ADR 0110): 4,444 B gz when it moved out of the shell,
