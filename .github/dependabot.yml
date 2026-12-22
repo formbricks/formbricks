@@ -4,11 +4,14 @@
 # Linear by dependabot-to-linear.yml.
 version: 2
 # Dependabot's proxy answers 403 for a host off its egress allowlist, and declaring a registry here allows its
-# host. A public one needs no credentials. The other chart repositories (Docker Hub) are allowed by default.
+# host. The other chart repositories (Docker Hub) are allowed by default. This one is public, but GitHub rejects
+# the whole file over a helm-registry without a username and password, so it gets placeholders.
 registries:
   vllm-production-stack:
     type: helm-registry
     url: https://vllm-project.github.io/production-stack
+    username: anonymous
+    password: anonymous
 
 updates:
   - package-ecosystem: github-actions

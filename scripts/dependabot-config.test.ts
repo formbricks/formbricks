@@ -19,7 +19,7 @@ interface UpdateEntry {
 }
 
 const config = readYaml(".github/dependabot.yml") as {
-  registries?: Record<string, { type: string; url: string }>;
+  registries?: Record<string, { type: string; url: string; username?: string; password?: string }>;
   updates: UpdateEntry[];
 };
 
@@ -37,6 +37,21 @@ test("the Helm job may reach every https:// chart repository", () => {
 
   expect(repositories).not.toEqual([]);
   expect(allowed).toEqual(expect.arrayContaining(repositories));
+});
+
+// GitHub rejects the whole file over one helm-registry without them, which stops every Dependabot job.
+test("every Helm registry has a username and a password", () => {
+  const helmRegistries = Object.values(config.registries ?? {}).filter(
+    ({ type }) => type === "helm-registry"
+  );
+
+  expect(helmRegistries).not.toEqual([]);
+  for (const registry of helmRegistries) {
+    expect(registry).toMatchObject({
+      username: expect.stringMatching(/./),
+      password: expect.stringMatching(/./),
+    });
+  }
 });
 
 test("the Cube npm job leaves out the root pnpm workspace", () => {
