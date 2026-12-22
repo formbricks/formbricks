@@ -5,13 +5,13 @@ import type { Prisma } from "@formbricks/database/prisma";
 import type { TLinkedEmbeddedField } from "@formbricks/types/embedded-data-resolver";
 import { hashSha256 } from "@/lib/crypto";
 import type { TSurveyInviteContactRef } from "./contacts";
+import { expiryProblem } from "./row-checks";
 import {
   type TCreateSurveyInviteRow,
   type TCreateSurveyInvitesInput,
   type TSurveyInviteRecord,
   type TSurveyInviteSurvey,
   createSurveyInvites,
-  expiryProblem,
   getSurveyInvite,
   getSurveyInviteByExternalReference,
   getSurveyInviteSurvey,
