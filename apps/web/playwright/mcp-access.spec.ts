@@ -177,9 +177,21 @@ test.describe("MCP access", () => {
         .toBe(`Renamed ${run}`);
     });
 
-    await test.step("Revoke, and the next call with the same token is refused", async () => {
-      page.once("dialog", (confirm) => confirm.accept());
-      await row.getByRole("button", { name: "Revoke" }).click();
+    await test.step("Cancelling keeps access, and confirming Revoke ends it on the next call", async () => {
+      const revoke = row.getByRole("button", { name: "Revoke" });
+      const dialog = page.getByRole("dialog");
+      await revoke.click();
+      await expect(dialog).toContainText("Revoke this MCP client’s access to your Formbricks account?");
+      await dialog.getByRole("button", { name: "Cancel" }).click();
+      await expect(dialog).toBeHidden();
+      expectToolSucceeded(
+        await callMcpTool(request, tokens.access_token, "get_survey", { surveyId: pickedSurvey.id })
+      );
+
+      await revoke.click();
+      await dialog.getByRole("button", { name: "Revoke" }).click();
+      await expect(page.getByText("MCP client access revoked.")).toBeVisible();
+      await expect(dialog).toBeHidden();
       await expect(row).toHaveCount(0);
 
       const refused = await callMcpTool(request, tokens.access_token, "get_survey", {

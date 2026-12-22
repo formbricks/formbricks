@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { validateSurveyCodes } from "@formbricks/types/surveys/codes";
+import { callsOf } from "@/lib/__fixtures__/work";
 import deDE from "@/locales/de-DE.json";
-import { cpuMsSince } from "../core/__fixtures__/cpu-time";
 import { disambiguateLabels } from "../core/choice-labels";
 import type { TSurveyImportDraftElement } from "../core/draft";
 import { checkImportDraft } from "../core/final-gate";
@@ -325,11 +325,15 @@ describe("assembleQsfDraft", () => {
         enabled: true,
       },
     ];
-    const startedAt = process.cpuUsage();
 
-    expect(disambiguateLabels(items, ["en-US"], languages)).toBe(true);
+    const lookups = callsOf(Set.prototype, "has", () => {
+      expect(disambiguateLabels(items, ["en-US"], languages)).toBe(true);
+    });
 
-    expect(cpuMsSince(startedAt)).toBeLessThan(100);
+    // One lookup per label, and under two per label to find the numbers. Starting every search over at
+    // `(2)` took over ten thousand.
+    expect(lookups.length).toBeGreaterThanOrEqual(items.length);
+    expect(lookups.length).toBeLessThanOrEqual(3 * items.length);
     const labels = items.map((item) => item.label["en-US"]);
     expect(new Set(labels).size).toBe(200);
   });
@@ -548,11 +552,15 @@ describe("buildHiddenFields", () => {
     // Each is over 64 characters, so each is renamed from the same 56-character stem; the eleventh
     // needs `_field_10`, which used to make every candidate too long to accept.
     const names = Array.from({ length: 11 }, (_, index) => `${"a".repeat(56)}_${"x".repeat(10)}${index}`);
-    const startedAt = process.cpuUsage();
+    let built: ReturnType<typeof buildHiddenFields> | undefined;
+    const cuts = callsOf(String.prototype, "slice", () => {
+      built = buildHiddenFields(names);
+    });
+    const { fieldIds = [], issues = [] } = built ?? {};
 
-    const { fieldIds, issues } = buildHiddenFields(names);
-
-    expect(cpuMsSince(startedAt)).toBeLessThan(100);
+    // Each candidate cuts the stem once, and a name tries at most one more than the ids already taken.
+    expect(cuts.length).toBeGreaterThan(names.length);
+    expect(cuts.length).toBeLessThanOrEqual(names.length ** 2);
     expect(fieldIds.slice(0, 3)).toEqual([
       "a".repeat(56),
       `${"a".repeat(56)}_field`,
@@ -564,13 +572,18 @@ describe("buildHiddenFields", () => {
     expect(issues).toHaveLength(11);
   });
 
-  test("gives two hundred colliding names distinct, valid ids, quickly", () => {
+  test("gives two hundred colliding names distinct, valid ids, checking each candidate once", () => {
     const names = Array.from({ length: 200 }, (_, index) => `${"Б".repeat(3)}${"b".repeat(70)}${index}`);
-    const startedAt = process.cpuUsage();
+    let built: ReturnType<typeof buildHiddenFields> | undefined;
+    const folded = callsOf(String.prototype, "toLowerCase", () => {
+      built = buildHiddenFields(names);
+    });
+    const { fieldIds = [], idByName = new Map<string, string>() } = built ?? {};
 
-    const { fieldIds, idByName } = buildHiddenFields(names);
-
-    expect(cpuMsSince(startedAt)).toBeLessThan(200);
+    // About 200² / 2 candidates, each folded a few times. Compared with every id taken instead of looked up,
+    // each would be folded up to 200 times.
+    expect(folded.length).toBeGreaterThan(names.length);
+    expect(folded.length).toBeLessThan(10 * names.length ** 2);
     expect(new Set(fieldIds.map((id) => id.toLowerCase())).size).toBe(200);
     expect(fieldIds.every(isSafeFieldId)).toBe(true);
     expect(names.every((name) => idByName.has(name))).toBe(true);
