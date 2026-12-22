@@ -4,6 +4,22 @@ import { describe, expect, test } from "vitest";
 import { sanitizeSurveyHtml, stripInlineStyles } from "./utils";
 
 describe("sanitizeSurveyHtml", () => {
+  test("keeps bare text, links and line breaks in one paragraph for headlines and descriptions", () => {
+    const html = 'Hello <a href="https://formbricks.com">link</a><br>world';
+
+    expect(sanitizeSurveyHtml(html)).toBe(
+      '<p>Hello <a href="https://formbricks.com" target="_blank" rel="noopener noreferrer">link</a><br>world</p>'
+    );
+  });
+
+  test("wraps inline runs separately around existing blocks without adding empty paragraphs", () => {
+    const html = "Before <strong>one</strong><h2>Heading</h2>\n<ul><li>Item</li></ul>After<br>two";
+
+    expect(sanitizeSurveyHtml(html)).toBe(
+      "<p>Before <strong>one</strong></p><h2>Heading</h2>\n<ul><li>Item</li></ul><p>After<br>two</p>"
+    );
+  });
+
   test("opens a link pasted as plain text in a new tab", () => {
     const sanitized = sanitizeSurveyHtml('<p>Read the <a href="https://example.com">policy</a></p>');
 

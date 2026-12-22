@@ -312,6 +312,12 @@
   color: inherit;
 }
 
+/* Links from older editors and the API can lack the editor's link class. */
+#fbjs [data-fb-part="headline"] a[href],
+#fbjs [data-fb-part="description"] a[href] {
+  text-decoration: underline;
+}
+
 /*
  * Keep bold (<strong>/<b>) inside rich text actually bold. The headline /
  * description weight rules above target every descendant (`* `), which would
