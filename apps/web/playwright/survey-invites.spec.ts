@@ -116,9 +116,14 @@ test.describe("Survey invites @slow", () => {
     });
 
     const invite = await test.step("make an invite through the API", async () => {
+      // Every invite belongs to a Link; this one to the Survey link, which the survey has from the start.
+      const surveyLink = await prisma.distribution.findFirstOrThrow({
+        where: { surveyId: survey.id, isSurveyLink: true },
+        select: { id: true },
+      });
       const response = await request.post(`/api/v3/surveys/${survey.id}/invites`, {
         headers: { "content-type": "application/json", "x-api-key": apiKey },
-        data: { invites: [{ externalReference: "order-1001" }] },
+        data: { distributionId: surveyLink.id, invites: [{ externalReference: "order-1001" }] },
       });
       expect(response.status()).toBe(201);
       const body = (await response.json()) as { data: { id: string; link: string }[] };
