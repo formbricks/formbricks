@@ -225,12 +225,8 @@ export default defineConfig(
             rules: { "eslint/no-shadow": "error" },
           },
           {
-            // Outside modules/, only the survey schema tests remain (ENG-8395).
             files: TEST_FILES,
-            excludeFiles: [
-              "modules/**",
-              "app/api/v3/surveys/schemas{,.app-surveys,.block-operations,.bounds,.patch}.test.ts",
-            ],
+            excludeFiles: ["modules/**"],
             rules: { "vitest/no-conditional-expect": "error" },
           },
           {

@@ -1,5 +1,5 @@
 import { validCreateBody } from "./__mocks__/schemas-fixtures";
-import { describe, expect, test } from "vitest";
+import { assert, describe, expect, test } from "vitest";
 import { z } from "zod";
 import { validateElementLabels } from "@formbricks/types/surveys/elements-validation";
 import { V3_INVALID_PARAM_REASON_MAX_CHARS } from "@/app/api/v3/lib/invalid-params";
@@ -139,15 +139,13 @@ describe("ZV3PatchSurveyBody", () => {
       targeting: { filters: [] },
     });
 
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(formatV3ZodInvalidParams(result.error, "body")).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({ name: "distribution", code: "unsupported_field" }),
-          expect.objectContaining({ name: "targeting", code: "unsupported_field" }),
-        ])
-      );
-    }
+    assert.isFalse(result.success);
+    expect(formatV3ZodInvalidParams(result.error, "body")).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: "distribution", code: "unsupported_field" }),
+        expect.objectContaining({ name: "targeting", code: "unsupported_field" }),
+      ])
+    );
   });
 
   test("accepts distribution and targeting when patching an app survey", () => {
@@ -202,12 +200,10 @@ describe("ZV3PatchSurveyBody", () => {
         targeting: { segmentId: SEGMENT_ID },
       });
 
-      expect(result.success).toBe(false);
-      if (!result.success) {
-        expect(formatV3ZodInvalidParams(result.error, "body")).toEqual([
-          expect.objectContaining({ name: "targeting.segmentId", code: "unsupported_field" }),
-        ]);
-      }
+      assert.isFalse(result.success);
+      expect(formatV3ZodInvalidParams(result.error, "body")).toEqual([
+        expect.objectContaining({ name: "targeting.segmentId", code: "unsupported_field" }),
+      ]);
     });
   });
 });
@@ -262,14 +258,12 @@ describe("formatV3ZodInvalidParams", () => {
   test("leaves a reason without the delimiter untouched", () => {
     const result = ZV3CreateSurveyBody.safeParse({ ...validCreateBody, defaultLanguage: "not a locale" });
 
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(formatV3ZodInvalidParams(result.error, "body")).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({ reason: "Language 'not a locale' is not a valid locale code" }),
-        ])
-      );
-    }
+    assert.isFalse(result.success);
+    expect(formatV3ZodInvalidParams(result.error, "body")).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ reason: "Language 'not a locale' is not a valid locale code" }),
+      ])
+    );
   });
 
   test("normalizes the comma-joined ending-card shape too", () => {
