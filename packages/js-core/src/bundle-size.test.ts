@@ -59,8 +59,10 @@ const JS_CORE_MAX_GZIP_BYTES = 21_750;
  * loads from `web-popup.js` only on a page that shows a Pop-up, and the web shell's size test holds that
  * file to its own budget. So this measures the renderer without those two modules, and the project's
  * 10 250 still caps it.
+ * Raised to 7 300 by the Pop-up UX review (~7.26 KB with main merged, same margin, to the next 100):
+ * `resolvePopups` names why it leaves each Pop-up out, for the debug panel (~130 B).
  */
-const CREATIVES_MAX_GZIP_BYTES = 7_200;
+const CREATIVES_MAX_GZIP_BYTES = 7_300;
 
 /** The Pop-up's drawing code, which loads on its own (ADR 0110): left out of the renderer's budget. */
 const POPUP_DRAWING_MODULES = /[/\\]popup-(?:render|images)(?:\.ts)?$/;
