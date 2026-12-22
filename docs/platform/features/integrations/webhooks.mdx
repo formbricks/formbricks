@@ -46,6 +46,25 @@ You can create webhooks either through the **Formbricks App UI** or programmatic
 
 Use our documented methods on the **Creation**, **List**, and **Deletion** endpoints of the Webhook API mentioned in our [API v2 playground](https://formbricks.com/docs/api-v2-reference/management-api--webhooks/get-webhooks).
 
+## Manage an existing webhook
+
+Go to **Settings → Workspace → Integrations**, click **Manage webhooks** and click the webhook in the list. The
+**Overview** tab shows its details. Editing and deleting need Read & write access to the workspace.
+
+- **Edit:** On the **Settings** tab, change the name, URL, triggers or surveys and click **Save**. Formbricks tests
+  the endpoint first and doesn't save the change if the test fails.
+- **Copy the signing secret:** The **Settings** tab also shows the **Signing secret**, hidden until you reveal or copy it.
+- **Delete:** On the **Settings** tab, click **Delete** and confirm. Formbricks stops sending to this URL.
+
+For a webhook that another tool created, such as Zapier or Make, you can change the name but not the URL, triggers
+or surveys. Change those in the other tool.
+
+## Discord webhooks
+
+Formbricks refuses Discord webhook URLs (`https://discord.com/api/webhooks/...`) with the message **Discord webhooks
+are currently not supported.** To post to Discord, connect the survey to an automation tool such as
+[n8n](/platform/features/integrations/n8n) or [Make](/platform/features/integrations/make) and post the message from there.
+
 ## Testing Webhooks Locally
 
 If you want to test a webhook consumer running on your machine before deploying it, you can expose your local

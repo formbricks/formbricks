@@ -107,6 +107,20 @@ Set the base URL only: Formbricks sends traces to `/v1/traces` and metrics to `/
 `OTEL_EXPORTER_OTLP_ENDPOINT` unset turns the export off. See the
 [environment variables reference](/self-hosting/configuration/environment-variables) for the other `OTEL_*` settings.
 
+### Export logs over OTLP
+
+Formbricks can also send its application logs to your OpenTelemetry collector. This is off by default and needs the
+same endpoint as traces and metrics:
+
+```env
+OTEL_EXPORTER_OTLP_ENDPOINT=<your-collector-endpoint>
+OTEL_LOGS_ENABLED=1
+```
+
+Logs still go to stdout as well. `LOG_LEVEL` applies to both, so in production only `warn` and above are exported
+unless you lower it. With the export on, `level` in the stdout logs is a number, such as `40`, instead of a name,
+such as `warn`. Adjust any parser that reads it.
+
 #### Default Next.js Instrumentation
 
 The Next.js OpenTelemetry integration automatically tracks:
@@ -153,6 +167,31 @@ PROMETHEUS_EXPORTER_PORT=9464  # Optional, defaults to 9464
 The `PROMETHEUS_ENABLED` environment variable must be set to `1` to enable metrics collection. The `PROMETHEUS_EXPORTER_PORT` variable is optional and defaults to 9464 if not specified.
 
 The exporter listens on all network interfaces (0.0.0.0) and exposes metrics at the `/metrics` endpoint.
+
+### Scrape with the Prometheus Operator (Helm)
+
+The Helm chart includes a `ServiceMonitor` for the app. `serviceMonitor.enabled` is `true` by default, and the chart
+creates the resource when your cluster has the `monitoring.coreos.com/v1` API. The app doesn't serve metrics until
+you turn the exporter on, so set both:
+
+```yaml
+deployment:
+  env:
+    PROMETHEUS_ENABLED: "1"
+
+serviceMonitor:
+  enabled: true
+  additionalLabels:
+    release: kube-prometheus-stack # the label your Prometheus selects on
+  endpoints:
+    - port: metrics
+      path: /metrics
+      interval: 15s
+```
+
+The `metrics` port is `9464`. If you change `PROMETHEUS_EXPORTER_PORT`, change
+`deployment.ports.metrics.containerPort` to match. The default interval is 5 seconds. Without the Prometheus
+Operator, set `serviceMonitor.enabled: false` or leave it: the chart skips the resource.
 
 ### Available Metrics
 

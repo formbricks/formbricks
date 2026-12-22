@@ -45,6 +45,42 @@ icon: "book"
 
 Congratulations! You have successfully linked a Notion database with Formbricks. Now whenever a response to the linked survey is completed, it will be automatically added to the linked Notion database.
 
+## Map questions to Notion properties
+
+Each row under **Map Formbricks fields to Notion property** connects one Formbricks field to one Notion property.
+Use the plus button to add a row and the trash button to remove one. A question only fits certain property types:
+
+| Question type | Notion property type |
+| --- | --- |
+| Free text | Title, Text, Number, Email, Phone, URL |
+| Single-Select | Select, Status |
+| Multi-Select | Multi-select |
+| Net Promoter Score (NPS), Rating | Number |
+| Date | Date |
+| Statement (call to action), Consent, Schedule a meeting | Checkbox |
+| Picture selection, File upload, Signature | URL |
+| Address, Contact info, Matrix, Ranking | Text |
+
+You can also map values that aren't answers:
+
+| Formbricks field | Notion property type |
+| --- | --- |
+| **Created at** | Date |
+| **Metadata**, passed-in fields, person attributes | The same types as Free text |
+
+If the types don't match, the row shows an error that names the types you can use, and you can't save until you fix
+it. A few limits apply:
+
+- Customer satisfaction (CSAT) and Customer effort (CES) questions can't be mapped.
+- Notion fills in rollup, created by, created time, last edited by and last edited time itself, so you can't map to them.
+- Text properties hold up to about 2,000 characters. Longer answers are cut off.
+- A Number property stays empty when the text isn't a number.
+- A URL property holds one link. It stays empty when the respondent picked several pictures or uploaded several files.
+- Commas are removed from options in Select and Multi-select properties.
+
+To edit or remove one linked database, or to give Formbricks access to more databases, see
+[Manage Airtable, Google Sheets, Notion and Slack](/platform/features/integrations/overview#manage-airtable-google-sheets-notion-and-slack).
+
 ## Setup in self-hosted Formbricks
 
 Ask your operator to complete the [Notion OAuth setup](/self-hosting/configuration/integrations/notion).

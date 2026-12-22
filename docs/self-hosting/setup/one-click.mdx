@@ -227,6 +227,22 @@ To restart Formbricks, simply run the following command:
 
 The script will automatically restart all the Formbricks related containers and brings the entire stack up with the previous configuration.
 
+## Refresh the Cube model
+
+Cube reads its data model from files in `formbricks/cube/`, and they have to match your Formbricks release. The
+update command refreshes them for you. If it reports that the Cube model was left as it was, fix the cause it
+names, then run this from the directory that contains your `formbricks/` folder:
+
+```
+./formbricks.sh refresh-cube
+```
+
+The script downloads the model that matches your Formbricks image, keeps the previous files in
+`formbricks/cube/previous/` and recreates the Cube container. The image has to be on `latest` or a release tag such
+as `6.3.0`. With a digest or another tag, the script leaves the files alone, so
+[install them by hand](/self-hosting/upgrade/configuration#download-the-cube-model-files). If Cube runs outside this
+installation, there is nothing to refresh.
+
 ## Cleanup RustFS init (optional)
 
 During the one-click setup, a temporary `rustfs-init` service configures RustFS (bucket, policy, service

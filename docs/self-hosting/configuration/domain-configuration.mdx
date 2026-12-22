@@ -67,6 +67,40 @@ BETTER_AUTH_URL=https://admin.formbricks.example.com
 PUBLIC_URL=https://surveys.example.com
 ```
 
+### On Kubernetes
+
+With the Helm chart, set both URLs under `formbricks` and route both hosts to the app:
+
+```yaml
+formbricks:
+  webappUrl: https://admin.formbricks.example.com
+  publicUrl: https://surveys.example.com
+
+ingress:
+  enabled: true
+  ingressClassName: nginx
+  hosts:
+    - host: admin.formbricks.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+          serviceName: formbricks
+    - host: surveys.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+          serviceName: formbricks
+```
+
+The chart writes `publicUrl` to the app Secret it generates, as `PUBLIC_URL`. If you set `secret.enabled: false`,
+`publicUrl` has no effect: add `PUBLIC_URL` to your own Secret or to `deployment.env`.
+
+Running pods don't pick up a changed Secret by themselves. After `helm upgrade`, restart the app:
+
+```sh
+kubectl rollout restart deployment/formbricks -n formbricks
+```
+
 ### How It Works
 
 When PUBLIC_URL is configured:

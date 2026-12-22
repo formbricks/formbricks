@@ -28,6 +28,21 @@ Only records with open text receive AI enrichment. Records that only carry a rat
   record's `language` re-runs only the translation.
 </Note>
 
+## Enrichment status
+
+While enrichment has work left, a banner above the table in **Analyze → Feedback data → Feedback Records** shows how far
+it is. It has one bar each for **Translation**, **Sentiment** and **Emotions**, with the number of finished records out
+of all records that qualify. An enrichment that is turned off has no bar.
+
+| What you see | What it means | What to do |
+| --- | --- | --- |
+| **Enriching feedback…** with a spinner | Records are being enriched. The numbers update every few seconds. | Nothing. |
+| **Enriching feedback…** with a **Refresh** button | The number of pending records hasn't changed for about two minutes, so the page stopped checking. | Click **Refresh** to check again. Records that existed before an enrichment was turned on can stay pending. |
+| **Some feedback could not be enriched** | Nothing is pending, but some records failed for good, for example because the AI model refused the text. | The records stay in the dataset without that enrichment. |
+| No banner | Everything is enriched, or the status can't be loaded right now. | Nothing. |
+
+Failed records are counted in red next to the enrichment they failed, also while others are still pending.
+
 ## Sentiment enrichment
 
 Sentiment classifies each text answer on a polarity scale and assigns a signed score.
@@ -48,7 +63,7 @@ Sentiment classifies each text answer on a polarity scale and assigns a signed s
 Where you see it:
 
 - **Record detail drawer**, under the **AI enrichment** section, e.g. `Positive (0.82)`.
-- **Topics & Subtopics**, as a colored sentiment badge on each record card.
+- **Topics & Subtopics** and the [Comment explorer](/unify-feedback/comment-explorer), as a colored sentiment badge on each record card.
 - **Charts**, where you can group by **Sentiment** or chart the average **Sentiment score**. Records that haven't been enriched yet fall into a **Not enriched** bucket.
 
 ## Emotion enrichment
@@ -91,7 +106,7 @@ This means an analyst working in English can read, cluster, and chart feedback t
 <Note>
   The target language is set at the service level for your organization. On
   Formbricks Cloud it is managed for you; self-hosted instances configure it in
-  the Hub service. See [Formbricks Hub](/unify-feedback/formbricks-hub).
+  the Hub service. See [Hub enrichment](/self-hosting/configuration/environment-variables#hub-enrichment).
 </Note>
 
 ### Consolidating the same option across languages
