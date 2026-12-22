@@ -289,4 +289,10 @@ describe("a number compared with a scored question", () => {
     const condition = { leftOperand: element("hours"), operator: "equals", rightOperand: element(id) };
     expect(operandIssues(condition, lastBlock)).toEqual([]);
   });
+
+  test.each(["csat", "ces", "concept"])("a number form field accepts %s on the right", (id) => {
+    const seats = element("account", { fieldId: "account_seats" });
+    const condition = { leftOperand: seats, operator: "equals", rightOperand: element(id) };
+    expect(operandIssues(condition, lastBlock)).toEqual([]);
+  });
 });

@@ -602,9 +602,16 @@ const dropNotOfferedAnswers = (
   return withoutLabels;
 };
 
-/** The browser only takes digits in a number field; a prefilled link or an API caller can send any text. */
-const isWrongNumber = (field: TSurveyOpenTextElement, answer: string): boolean =>
-  field.inputType === "number" && answer.trim() !== "" && !Number.isFinite(Number(answer));
+/**
+ * The browser only takes digits in a number field; a prefilled link or an API caller can send any text. The
+ * smallest and largest number rules read it with `parseFloat`, so text the two read differently (`0x10` is
+ * 16 or 0) is refused as well.
+ */
+const isWrongNumber = (field: TSurveyOpenTextElement, answer: string): boolean => {
+  if (field.inputType !== "number" || answer.trim() === "") return false;
+  const number = Number(answer);
+  return !Number.isFinite(number) || number !== Number.parseFloat(answer);
+};
 
 /**
  * With "any is true", the input type is checked first and on its own: a passing length rule must not let

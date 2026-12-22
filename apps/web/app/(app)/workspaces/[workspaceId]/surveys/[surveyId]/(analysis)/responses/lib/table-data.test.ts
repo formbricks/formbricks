@@ -106,40 +106,27 @@ describe("mapResponsesToTableData", () => {
 });
 
 describe("mapResponsesToTableData: form fields", () => {
-  test("keeps the form's answer apart from the row labels of a matrix", () => {
+  const form = {
+    id: "form",
+    type: TSurveyElementTypeEnum.FormFields,
+    headline: { default: "About you" },
+    fields: [{ id: "company", label: { default: "Company" } }],
+  };
+  const matrix = { id: "matrix", type: TSurveyElementTypeEnum.Matrix };
+
+  test.each([
+    ["before", [form, matrix]],
+    ["after", [matrix, form]],
+  ])("keeps a form %s a matrix apart from a row label equal to its id", (_, elements) => {
     const survey = {
       id: "survey1",
       embeddedFields: [],
-      blocks: [
-        {
-          id: "b1",
-          elements: [
-            {
-              id: "form",
-              type: TSurveyElementTypeEnum.FormFields,
-              headline: { default: "About you" },
-              fields: [
-                { id: "company", label: { default: "Company" } },
-                { id: "seats", label: { default: "Seats" } },
-              ],
-            },
-            { id: "matrix", type: TSurveyElementTypeEnum.Matrix },
-          ],
-        },
-      ],
+      blocks: [{ id: "b1", elements }],
     } as unknown as TSurvey;
-    const [row] = mapResponsesToTableData(
-      [
-        {
-          ...response("r1"),
-          data: { form: { company: "Acme" }, matrix: { "form.company": "Good" } },
-          variables: {},
-        },
-      ],
-      survey,
-      "en-US"
-    );
-    expect(row.responseData.form).toEqual({ company: "Acme" });
-    expect(row.responseData["form.company"]).toBe("Good");
+    const data = { form: { company: "Acme" }, matrix: { form: "Good" } };
+    const [row] = mapResponsesToTableData([{ ...response("r1"), data, variables: {} }], survey, "en-US");
+
+    expect(row.formAnswers.form).toEqual({ company: "Acme" });
+    expect(row.responseData.form).toBe("Good");
   });
 });

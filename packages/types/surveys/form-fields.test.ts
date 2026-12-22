@@ -47,6 +47,13 @@ describe("form field id", () => {
   });
 });
 
+describe("form element id", () => {
+  test("cannot be `person`, whose paths name contact attributes", () => {
+    expect(ZSurveyElement.safeParse(form("person", [field("email")])).success).toBe(false);
+    expect(ZSurveyElement.safeParse(text("person")).success).toBe(true);
+  });
+});
+
 describe("numbering default field codes", () => {
   test("does not count on from a long number the author typed", () => {
     const code = "a".repeat(30);

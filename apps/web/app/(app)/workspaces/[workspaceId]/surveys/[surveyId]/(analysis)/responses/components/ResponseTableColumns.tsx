@@ -167,7 +167,7 @@ const getElementColumnsData = (
             getFormFieldColumnName(element, index)
           ),
           cell: ({ row }) => {
-            const responseValue = getFormFieldAnswer(row.original.responseData[element.id], field.id);
+            const responseValue = getFormFieldAnswer(row.original.formAnswers[element.id], field.id);
             if (responseValue === undefined) return EMPTY_CELL;
             return (
               <p className={cn("text-slate-900", isExpanded ? "whitespace-pre-line" : "truncate")}>

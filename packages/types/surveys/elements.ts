@@ -524,6 +524,15 @@ export const ZSurveyFormFieldsElement = ZSurveyQuestionElementBase.extend({
       error: `Form fields Element can have at most ${String(MAX_FORM_FIELDS)} fields`,
     }),
 }).superRefine((data, ctx) => {
+  // Integrations map a contact attribute as `person.<key>`, which would read the same as this form's fields.
+  if (data.id === "person") {
+    ctx.addIssue({
+      code: "custom",
+      message: `A Form fields question cannot have the id "person"`,
+      path: ["id"],
+    });
+  }
+
   const seen = new Set<string>();
   data.fields.forEach((field, index) => {
     if (seen.has(field.id)) {
