@@ -348,14 +348,15 @@ export class ResponseQueue {
 
       const replay = prepareReplay(entriesToSync, this.surveyState, this.pendingDbIds.values());
       for (const page of replay) {
-        const outcome = await this.syncPersistedEntry(page, processedDbIds);
+        const { outcome, accepted } = await this.syncPersistedEntry(page, processedDbIds);
+        finishedLiveResponse ||=
+          accepted && page.state === this.surveyState && page.entry.responseUpdate.finished;
         if (outcome === "stop") {
           removeProcessedQueueItemsByDbId(this.queue, this.pendingDbIds, processedDbIds);
           return { success: false, syncedCount };
         }
         if (outcome === "synced") {
           syncedCount++;
-          finishedLiveResponse ||= page.state === this.surveyState && page.entry.responseUpdate.finished;
           onProgress?.(syncedCount, entriesToSync.length);
         }
       }
@@ -382,16 +383,17 @@ export class ResponseQueue {
    * server rejected it for good (a permanent 4xx such as 400 "already finished" or 409 stale, which
    * can never be accepted), "stop" when syncing must end here — a server or network error, whose
    * entry stays for the next attempt, or an entry IndexedDB would not let go of.
+   * `accepted` says whether the server took it, which a failed removal leaves true.
    */
   private async syncPersistedEntry(
     { entry, state, nextPageId }: ReplayEntry,
     processedDbIds: Set<number>
-  ): Promise<"synced" | "skipped" | "stop"> {
+  ): Promise<{ outcome: "synced" | "skipped" | "stop"; accepted: boolean }> {
     const result = await sendPersistedEntry(this, entry, state);
 
     const isTerminal = !result.ok && Boolean(result.error) && isTerminalClientError(result.error);
-    if (!result.ok && (entry.id === undefined || !isTerminal)) return "stop";
-    if (entry.id === undefined) return "synced";
+    if (!result.ok && (entry.id === undefined || !isTerminal)) return { outcome: "stop", accepted: false };
+    if (entry.id === undefined) return { outcome: "synced", accepted: true };
 
     // A different tab may have finished this response. The survey can already have
     // progress for a newer response, so only discard the one the server rejected.
@@ -417,8 +419,8 @@ export class ResponseQueue {
       }
     );
     processedDbIds.add(entry.id);
-    if (!removed) return "stop";
-    return result.ok ? "synced" : "skipped";
+    if (!removed) return { outcome: "stop", accepted: result.ok };
+    return { outcome: result.ok ? "synced" : "skipped", accepted: result.ok };
   }
 
   private async sendResponseWithRetry(responseUpdate: TResponseUpdate): Promise<{

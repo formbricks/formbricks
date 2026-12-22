@@ -295,3 +295,60 @@ test.each([
   expect(await queue.syncPersistedResponses()).toEqual({ success: true, syncedCount: 1 });
   expect(onResponseSendingFinished).toHaveBeenCalledTimes(testCase.calls);
 });
+
+test("a single-use link reopened for another user sends queued pages as the user who answered them", async () => {
+  const surveyId = "single-use-other-user";
+  for (const page of [1, 2]) {
+    await addPendingResponse({
+      surveyId,
+      responseUpdate: { data: { page }, finished: page === 2 },
+      surveyStateSnapshot: serializeSurveyState(
+        new SurveyState(surveyId, { singleUseId: "link", userId: "first" })
+      ),
+      createdAt: page,
+    });
+  }
+  const create = vi
+    .spyOn(ApiClient.prototype, "createResponse")
+    .mockResolvedValue(ok({ id: "first-response", quotaFull: false }));
+  const update = vi.spyOn(ApiClient.prototype, "updateResponse").mockResolvedValue(ok({ quotaFull: false }));
+  const onResponseSendingFinished = vi.fn();
+  const live = new SurveyState(surveyId, { singleUseId: "link", userId: "second" });
+  const config = { appUrl: "http://localhost", workspaceId: "ws1", retryAttempts: 1, persistOffline: true };
+
+  await new ResponseQueue({ ...config, surveyId, onResponseSendingFinished }, live).syncPersistedResponses();
+
+  expect(create).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ userId: "first", data: { page: 1 } })
+  );
+  expect(update).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ responseId: "first-response", data: { page: 2 } })
+  );
+  expect(live.responseId).toBeNull();
+  expect(onResponseSendingFinished).not.toHaveBeenCalled();
+});
+
+test("a finished response the server accepted is reported even if its queued copy can't be removed", async () => {
+  const surveyId = "finished-not-removed";
+  await addPendingResponse({
+    surveyId,
+    responseUpdate: { data: { page: 1 }, finished: true },
+    surveyStateSnapshot: serializeSurveyState(new SurveyState(surveyId, { singleUseId: "link" })),
+    createdAt: 1,
+  });
+  vi.spyOn(ApiClient.prototype, "createResponse").mockResolvedValue(ok({ id: "response", quotaFull: false }));
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  vi.spyOn(IDBObjectStore.prototype, "delete").mockImplementationOnce(() => {
+    throw new Error("Delete failed");
+  });
+  const onResponseSendingFinished = vi.fn();
+  const config = { appUrl: "http://localhost", workspaceId: "ws1", retryAttempts: 1, persistOffline: true };
+
+  const result = await new ResponseQueue(
+    { ...config, surveyId, onResponseSendingFinished },
+    new SurveyState(surveyId, { singleUseId: "link" })
+  ).syncPersistedResponses();
+
+  expect(result.success).toBe(false);
+  expect(onResponseSendingFinished).toHaveBeenCalledOnce();
+});

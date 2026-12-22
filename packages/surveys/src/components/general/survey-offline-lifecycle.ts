@@ -139,13 +139,6 @@ export function useSurveyOfflineLifecycle(inputs: TUseSurveyOfflineLifecycleInpu
         return;
       }
 
-      // Another link of this survey was used in this browser: start empty instead of showing, and
-      // writing to, that respondent's answers. Their queued answers are still sent (`prepareReplay`).
-      if (surveyState && !isSameRespondent(progress.surveyStateSnapshot, surveyState)) {
-        setProgressRestored(true);
-        return;
-      }
-
       // Check pending responses first — this determines whether the survey is truly complete.
       const pendingCount = responseQueue ? await responseQueue.loadPersistedQueue() : 0;
 
@@ -160,6 +153,13 @@ export function useSurveyOfflineLifecycle(inputs: TUseSurveyOfflineLifecycleInpu
 
       if (pendingCount > 0) {
         setPendingSyncCount(pendingCount);
+      }
+
+      // Another link of this survey was used in this browser: start empty instead of showing, and
+      // writing to, that respondent's answers. Their queued answers are still sent (`prepareReplay`).
+      if (surveyState && !isSameRespondent(progress.surveyStateSnapshot, surveyState)) {
+        setProgressRestored(true);
+        return;
       }
 
       /*

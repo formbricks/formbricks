@@ -131,8 +131,9 @@ export function removePendingDbId(pendingDbIds: Map<TResponseUpdate, number>, db
 
 function belongsToLiveResponse(snapshot: SerializedSurveyState, live: SurveyState): boolean {
   if (snapshot.responseId && live.responseId) return snapshot.responseId === live.responseId;
-  // A single-use ID has one response, whichever display its pages were answered in.
-  if (live.singleUseId) return snapshot.singleUseId === live.singleUseId;
+  // A single-use link has one response, whichever display its pages were answered in. Opened for another
+  // user, it stays separate: the live state would send these answers as that user's.
+  if (live.singleUseId) return isSameRespondent(snapshot, live);
   if (snapshot.displayId) return snapshot.displayId === live.displayId;
   // A restored form can have queued answers from before either id was assigned.
   return live.restoredFromProgress && isSameRespondent(snapshot, live);
@@ -146,7 +147,7 @@ export interface ReplayEntry {
 
 /** The response an older entry without a response id belongs to. */
 const getIsolatedChainKey = ({ singleUseId, displayId, contactId, userId }: SerializedSurveyState): string =>
-  JSON.stringify(singleUseId ? [singleUseId] : [displayId, contactId, userId]);
+  JSON.stringify([singleUseId ?? null, singleUseId ? null : displayId, contactId, userId]);
 
 /** IndexedDB holds answers for the whole survey, while the live queue belongs to one display. */
 export function prepareReplay(

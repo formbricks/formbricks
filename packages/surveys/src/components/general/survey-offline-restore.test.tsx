@@ -215,3 +215,27 @@ test("the same single-use link restores its own progress", async () => {
     expect(updateResponse).toHaveBeenCalledWith(expect.objectContaining({ responseId: "first-response" }))
   );
 });
+
+test("leaving offline still warns about another respondent's queued answers", async () => {
+  vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  await saveUnfinishedProgress({ singleUseId: "first" });
+  await addPendingResponse({
+    surveyId: survey.id,
+    responseUpdate: { finished: false, data: { reason: "Queued offline" }, ttc: {}, variables: {} },
+    surveyStateSnapshot: serializeSurveyState(new SurveyState(survey.id, { singleUseId: "first" })),
+    createdAt: Date.now(),
+  });
+  renderSurvey(survey, {
+    offlineSupport: true,
+    isPreviewMode: false,
+    appUrl: "http://localhost:3000",
+    workspaceId: "ws1234567890123456789012",
+    singleUseId: "second",
+  });
+
+  await waitFor(() => {
+    const leave = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(leave);
+    expect(leave.defaultPrevented).toBe(true);
+  });
+});
