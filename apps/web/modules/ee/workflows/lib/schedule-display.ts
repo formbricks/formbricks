@@ -189,3 +189,9 @@ export const getRunScheduleNote = (
     time,
   });
 };
+
+/** A cleared field keeps the stored time: a schedule always has one. */
+export const getScheduleWithTime = (
+  schedule: Extract<TWorkflowSchedule, { type: "days_of_week" }>,
+  time: string
+) => (/^\d{2}:\d{2}$/.test(time) ? { ...schedule, time } : null);

@@ -19,6 +19,7 @@ import { useWorkflowNodeFieldFocus } from "@/modules/ee/workflows/hooks/use-work
 import {
   formatNextRun,
   getScheduleMinuteMarks,
+  getScheduleWithTime,
   getWeekdayOptions,
 } from "@/modules/ee/workflows/lib/schedule-display";
 import { workflowAtom } from "@/modules/ee/workflows/state/editor";
@@ -205,9 +206,8 @@ export const WorkflowScheduleTriggerForm = ({
                 value={schedule.time}
                 disabled={!isEditable}
                 onChange={(event) => {
-                  // A cleared field keeps the stored time: a schedule always has one.
-                  if (/^\d{2}:\d{2}$/.test(event.target.value))
-                    setSchedule({ ...schedule, time: event.target.value });
+                  const next = getScheduleWithTime(schedule, event.target.value);
+                  if (next) setSchedule(next);
                 }}
               />
             </div>
