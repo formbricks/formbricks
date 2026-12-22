@@ -29,6 +29,12 @@ jobs:
         with:
           version: v3.15.4
 
+      - name: Install YQ
+        uses: dcarbone/install-yq-action@4075b4dca348d74bd83f2bf82d30f25d7c54539b # v1.3.1
+
+      - name: Verify vendored Helm dependencies
+        run: bash charts/formbricks/tests/dependencies.sh
+
       - name: Validate default operator against Kubernetes API
         run: bash charts/formbricks/tests/authzed-api-server.sh
 

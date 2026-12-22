@@ -166,6 +166,10 @@ assert_case() {
 }
 
 render_case default
+if grep -Eq 'secretName: "?formbricks-app-secrets"?$' "${temp_dir}/default.yaml"; then
+  echo "PostgreSQL must read individual password keys without mounting the entire app Secret." >&2
+  exit 1
+fi
 assert_case default formbricks-postgresql 5432 formbricks formbricks POSTGRES_USER_PASSWORD
 
 render_case overrides \
