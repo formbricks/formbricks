@@ -170,7 +170,7 @@ operation owns both — so the MCP surface follows the v3 API rather than growin
   <Step title="Test it">
     Next to the tool, in `tools/<resource>.test.ts`: drive the handler with the opposite scope and assert the
     403 detail, and assert the roster of registered names (see `responses.test.ts` and
-    `feedback-records.test.ts`). Add the tool to `tools/tool-permissions.test.ts`, which pins the scopes
+    `feedback-records.create-and-count.test.ts`). Add the tool to `tools/tool-permissions.test.ts`, which pins the scopes
     every tool's permissions map to. Run `pnpm test`; restart the dev server to see the tool in `tools/list`.
   </Step>
   <Step title="Document it">
@@ -311,10 +311,6 @@ The reference is grouped by tool family below.
 [Read the reference](/development/technical-handbook/mcp-survey-editing).
 
 ### restore_survey
-
-[Read the reference](/development/technical-handbook/mcp-survey-editing).
-
-### delete_survey (deprecated)
 
 [Read the reference](/development/technical-handbook/mcp-survey-editing).
 

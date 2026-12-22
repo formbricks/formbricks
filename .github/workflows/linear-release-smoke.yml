@@ -46,7 +46,7 @@ jobs:
     if: github.ref == 'refs/heads/main'
     steps:
       - name: Harden the runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
 
@@ -56,7 +56,7 @@ jobs:
           fetch-depth: 0
 
       - name: Dry-run the release sync
-        uses: linear/linear-release-action@7c338db3f9f3930c39ad7931e80ff25d4271ba92 # v0.18.4
+        uses: linear/linear-release-action@eaf8d4045a5a3c93622c61803982954f17206b2f # v0.18.6
         with:
           access_key: ${{ secrets.LINEAR_ACCESS_KEY }}
           version: ${{ inputs.version }}
@@ -64,7 +64,7 @@ jobs:
           log_level: verbose
 
       - name: Dry-run the release completion
-        uses: linear/linear-release-action@7c338db3f9f3930c39ad7931e80ff25d4271ba92 # v0.18.4
+        uses: linear/linear-release-action@eaf8d4045a5a3c93622c61803982954f17206b2f # v0.18.6
         with:
           access_key: ${{ secrets.LINEAR_ACCESS_KEY }}
           command: complete
@@ -78,7 +78,7 @@ jobs:
       # nothing to do instead, the cut's "Start the next train" step will fail on a release
       # that does not exist.
       - name: Dry-run the code-freeze stage move
-        uses: linear/linear-release-action@7c338db3f9f3930c39ad7931e80ff25d4271ba92 # v0.18.4
+        uses: linear/linear-release-action@eaf8d4045a5a3c93622c61803982954f17206b2f # v0.18.6
         with:
           access_key: ${{ secrets.LINEAR_ACCESS_KEY }}
           command: update
@@ -88,7 +88,7 @@ jobs:
           log_level: verbose
 
       - name: Dry-run the empty-range next-train sync
-        uses: linear/linear-release-action@7c338db3f9f3930c39ad7931e80ff25d4271ba92 # v0.18.4
+        uses: linear/linear-release-action@eaf8d4045a5a3c93622c61803982954f17206b2f # v0.18.6
         with:
           access_key: ${{ secrets.LINEAR_ACCESS_KEY }}
           version: ${{ inputs.version }}

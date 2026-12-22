@@ -67,8 +67,8 @@ const DASHBOARD_VIEWER_READS: ReadonlySet<string> = new Set([
  * Private on purpose (ENG-2119): reachable only through `registerMcpTool`, so a tool module can't gate
  * by hand and diverge from the shared behaviour. That doesn't make an unguarded registration impossible —
  * `server.registerTool(...)` is always one call away — so tests catch it: `tool-permissions.test.ts`
- * pins every registered tool's permissions, and `feedback-records.test.ts` drives all ten tools with the
- * opposite scope.
+ * pins every registered tool's permissions, and
+ * `feedback-records.update-and-delete.test.ts` drives all ten tools with the opposite scope.
  */
 async function guardScopes(
   toolName: string,

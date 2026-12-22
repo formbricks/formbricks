@@ -11,7 +11,9 @@ import { PUT } from "./[surveyId]/route";
  * them keeps getting 200 and the values are stored as sent. `withV1ApiWrapper` is reduced to its handler,
  * as in `survey-put-codes.test.ts`.
  */
-vi.mock("@/lib/authzed/scope-readiness", () => ({ isSurveyVisibilityReady: vi.fn(async () => false) }));
+vi.mock("@/lib/authzed/scope-readiness", () => ({
+  isSurveyVisibilityReady: vi.fn(() => Promise.resolve(false)),
+}));
 vi.mock("@/app/lib/api/with-api-logging", () => ({
   withV1ApiWrapper: ({ handler }: { handler: unknown }) => handler,
 }));
@@ -48,7 +50,7 @@ beforeEach(() => {
   vi.mocked(getExternalUrlsPermission).mockResolvedValue(true);
   vi.mocked(getSurvey).mockResolvedValue(surveyFlowFixture);
   vi.mocked(updateSurvey).mockReset();
-  vi.mocked(updateSurvey).mockImplementation(async (survey) => survey);
+  vi.mocked(updateSurvey).mockImplementation((survey) => Promise.resolve(survey));
   vi.mocked(getOrganizationByWorkspaceId).mockResolvedValue({ id: "org_1" } as never);
 });
 

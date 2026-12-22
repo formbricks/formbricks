@@ -1,18 +1,18 @@
 name: Pull Request Labeler
 
+# PR Update runs on opened, reopened and synchronize. Run from the default branch
+# so fork PRs can be labeled without checking out PR code or reading artifacts.
 on:
-  pull_request_target:
-    types: [opened, reopened, synchronize]
+  workflow_run:
+    workflows: ["PR Update"]
+    types: [requested]
 
 permissions:
   contents: read
 
-concurrency:
-  group: pr-path-labeler-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
-
 jobs:
   labeler:
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.path == '.github/workflows/pr.yml'
     permissions:
       contents: read
       pull-requests: write # add the PR's path labels
@@ -20,12 +20,42 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Harden the runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
 
+      # workflow_run.pull_requests can be empty for forks. Resolve open PRs
+      # through GitHub and ignore runs superseded by a newer commit.
+      - name: Find pull requests for this head
+        id: prs
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          result-encoding: string
+          script: |
+            const run = context.payload.workflow_run;
+            if (!run.head_repository || !run.head_branch) return "";
+            const { data: pulls, headers } = await github.rest.pulls.list({
+              ...context.repo,
+              state: "open",
+              head: `${run.head_repository.owner.login}:${run.head_branch}`,
+              per_page: 100,
+            });
+            if (headers.link?.includes('rel="next"')) {
+              throw new Error("More than 100 open pull requests share this head branch.");
+            }
+            return pulls
+              .filter(({ head }) =>
+                head.repo?.id === run.head_repository.id &&
+                head.ref === run.head_branch &&
+                head.sha === run.head_sha
+              )
+              .map(({ number }) => number)
+              .join("\n");
+
       - name: Label pull request from changed paths
+        if: steps.prs.outputs.result != ''
         uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13 # v7.0.0
         with:
+          pr-number: ${{ steps.prs.outputs.result }}
           configuration-path: .github/labeler.yml
           repo-token: ${{ secrets.GITHUB_TOKEN }}

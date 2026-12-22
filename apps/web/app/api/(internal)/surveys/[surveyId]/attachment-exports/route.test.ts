@@ -305,9 +305,9 @@ describe("POST /api/surveys/{surveyId}/attachment-exports", () => {
   });
 
   test("returns a concurrent export that took the last quota unit after the initial lookup", async () => {
-    mocks.chargeBudget.mockImplementationOnce(async () => {
+    mocks.chargeBudget.mockImplementationOnce(() => {
       mocks.getActive.mockResolvedValue(row);
-      return { ok: true, data: { allowed: false, retryAfter: 120 } };
+      return Promise.resolve({ ok: true, data: { allowed: false, retryAfter: 120 } });
     });
 
     const response = await post();

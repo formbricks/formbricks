@@ -40,6 +40,7 @@ export default defineConfig({
     server: { deps: { inline: ["@ai-sdk/google-vertex"] } },
     coverage: {
       reporter: ["text", "json", "html", "lcov"],
+      exclude: ["**/__mocks__/**"],
     },
   },
 });

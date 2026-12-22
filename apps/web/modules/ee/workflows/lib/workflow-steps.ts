@@ -1,10 +1,14 @@
 import { createId } from "@paralleldrive/cuid2";
 import {
+  type TWorkflowCreateInviteActionNode,
   type TWorkflowDefinition,
   type TWorkflowNode,
   type TWorkflowSwitchNode,
   WORKFLOW_ACTIONS,
+  findWorkflowFixedEmailWithInviteLink,
+  getBlankSendEmailContentFields,
   getSwitchBranches,
+  insertsOnlyWorkflowTriggerOwnVariables,
 } from "@formbricks/workflows";
 import {
   type TWorkflowCanvasDirection,
@@ -24,6 +28,39 @@ export type TAddableWorkflowStepType =
 
 type TStepNode = TWorkflowDefinition["nodes"][number];
 type TPosition = { x: number; y: number };
+
+/** The canvas warning and the problems dialog's focus target follow the same required fields. */
+export const getFirstBlankStepField = (node: TStepNode) => {
+  if (node.type !== "action") return null;
+
+  switch (node.actionType) {
+    case "send_email":
+      return getBlankSendEmailContentFields(node.config)[0] ?? null;
+    case "http_request":
+      return node.config.url.trim() ? null : "url";
+    case "create_invite":
+      return node.config.surveyId ? null : "surveyId";
+  }
+};
+
+export const getCreateInviteProblemCode = (
+  configPath: string[],
+  node: TWorkflowCreateInviteActionNode,
+  definition: TWorkflowDefinition
+) => {
+  const [configField, index] = configPath;
+  if (configField === "surveyId") return "create_invite_survey_missing";
+
+  const parameter = configField === "linkParameters" ? node.config.linkParameters[Number(index)] : undefined;
+  if (
+    parameter &&
+    !insertsOnlyWorkflowTriggerOwnVariables(parameter.value) &&
+    findWorkflowFixedEmailWithInviteLink(definition.nodes, node.id)
+  ) {
+    return "create_invite_fixed_email_link_parameter";
+  }
+  return "step_needs_setup";
+};
 
 /**
  * A new If/else compares one Variable. A condition needs a valid path to save, so the editor passes

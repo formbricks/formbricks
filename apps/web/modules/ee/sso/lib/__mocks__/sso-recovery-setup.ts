@@ -138,7 +138,7 @@ export const commitTracking: { transactionCommitted: boolean; consumedAfterCommi
 export const txUserUpdate = vi.fn();
 export const txUserUpdateMany = vi.fn();
 // Both legacy writes go through `user.updateMany`, so the stub answers on the FILTER rather than on
-// call order: keyed positionally, reordering the two writes would silently swap what each test below
+// call order: keyed positionally, reordering the two writes would silently swap what each test
 // is asserting, and a case meant to prove one factor was untouched would be reading the other's count.
 export const legacyCleared = { twoFactor: 0, password: 0 };
 export const txTwoFactorDeleteMany = vi.fn();

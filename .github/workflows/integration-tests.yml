@@ -12,7 +12,6 @@ name: Integration Tests
 # coverage artifact whatever the shard count.
 
 # Called by PR Update and the main Sonar workflow so native coverage belongs to the same run.
-# A separate concurrency group also cancels superseded manual runs without cancelling the caller.
 on:
   workflow_call:
     inputs:
@@ -33,8 +32,11 @@ on:
 permissions:
   contents: read
 
+# A separate concurrency group also cancels superseded manual runs without cancelling the caller.
+# A push to `main` gets a group of its own (`github` is the caller's here): the next push must not cancel
+# it, or its SonarQube scan is skipped. `cancel-in-progress: false` would still drop a pending run.
 concurrency:
-  group: native-integration-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: native-integration-${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.run_id) || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -72,26 +74,22 @@ jobs:
           - 6379:6379
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          persist-credentials: false # no later step needs git auth (dangerous-git-checkout re-auths)
+          persist-credentials: false # no later step needs git auth
       - name: Restore test services after runner hardening
         uses: ./.github/actions/restore-test-services
         with:
           postgres: ${{ job.services.postgres.id }}
           cache: ${{ job.services.valkey.id }}
 
-      - uses: ./.github/actions/dangerous-git-checkout
-
-      # Branches that predate the Better Auth cutover (#8384) don't contain the integration harness,
-      # yet this workflow — now on main — still triggers for their PRs (the definition is resolved from
-      # the base branch) and dangerous-git-checkout checks out the PR *head*. Detect whether the harness
-      # is actually present on the checked-out ref so the steps below can skip instead of hard-failing on
-      # a missing file. hashFiles/`-f` run post-checkout, so this correctly reflects the head's contents.
+      # Skip the suite, instead of failing on a missing file, when the checked-out commit has no
+      # integration harness. This workflow and the harness come from the same commit, so that takes a
+      # branch that has one without the other.
       - name: Detect Better Auth integration harness
         id: harness
         run: |
@@ -99,7 +97,7 @@ jobs:
             echo "present=true" >> "$GITHUB_OUTPUT"
           else
             echo "present=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Better Auth integration harness absent on this ref (branch predates #8384) — skipping the integration suite."
+            echo "::notice::Better Auth integration harness absent on this ref — skipping the integration suite."
           fi
         shell: bash
 
@@ -165,6 +163,7 @@ jobs:
           migration/20261104140000_backfill_matrix_condition_ids/migration.integration.test.ts
           migration/20261201120002_backfill_contact_directories/migration.integration.test.ts
           migration/20261201130002_backfill_survey_brand_kits/migration.integration.test.ts
+          migration/20261201130002_backfill_survey_brand_kits/migration.constraints-and-defaults.integration.test.ts
           migration/20261209120003_delete_survey_invite_with_its_response/migration.integration.test.ts
           migration/20261210100001_backfill_brand_kit_email_logo/migration.integration.test.ts
           migration/20261210100200_backfill_send_email_step_brand_kit/migration.integration.test.ts
@@ -193,14 +192,12 @@ jobs:
         # @formbricks/database is already built by the "Build workspace package
         # dependencies" step above, so run the migration runner directly instead
         # of db:migrate:dev (which would rebuild + re-generate the package).
-        # db:migrate:ci was added in #8627; PR branches cut before it lack the
-        # script (this workflow runs from the base ref against the PR-head code),
-        # so fall back to db:migrate:dev, which every older branch already has.
+        # Falls back to db:migrate:dev on a commit without db:migrate:ci (added in #8627).
         run: |
           if node -e "process.exit(require('./packages/database/package.json').scripts['db:migrate:ci'] ? 0 : 1)"; then
             pnpm --filter=@formbricks/database db:migrate:ci
           else
-            echo "::warning::db:migrate:ci absent on this ref (predates #8627); falling back to db:migrate:dev"
+            echo "::warning::db:migrate:ci absent on this ref; falling back to db:migrate:dev"
             pnpm --filter=@formbricks/database db:migrate:dev
           fi
         shell: bash
@@ -267,7 +264,7 @@ jobs:
       coverage-available: ${{ inputs.coverage && needs.shards.outputs.harness-present == 'true' }}
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
 

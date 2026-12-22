@@ -67,6 +67,7 @@ export const WorkflowValidationProblemsDialog = ({
     step_needs_setup: t("workspace.workflows.validation_problem_step_needs_setup"),
     email_body_not_fixed: t("workspace.workflows.validation_problem_email_body_not_fixed"),
     email_link_target_invalid: t("workspace.workflows.validation_problem_email_link_target_invalid"),
+    create_invite_survey_missing: t("workspace.workflows.validation_problem_create_invite_survey_missing"),
     create_invite_fixed_email_link_parameter: t(
       "workspace.workflows.validation_problem_create_invite_fixed_email_link_parameter"
     ),

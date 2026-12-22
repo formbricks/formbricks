@@ -1,3 +1,4 @@
+import { mockedPrisma } from "@/lib/__mocks__/mocked-prisma";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { type TAuthzedClient, type TAuthzedRelationship, getAuthzedClient } from "./client";
@@ -136,8 +137,7 @@ describe("reconcileSurveyRelationships", () => {
     vi.clearAllMocks();
     vi.mocked(isAuthzedEnabled).mockReturnValue(true);
     vi.mocked(getAuthzedClient).mockReturnValue(client as unknown as ReturnType<typeof getAuthzedClient>);
-    vi.mocked(prisma.$transaction).mockImplementation((async (run: (value: typeof tx) => unknown) =>
-      run(tx)) as never);
+    mockedPrisma(prisma).$transaction.mockImplementation(async (run) => run(tx));
     client.deleteRelationships.mockResolvedValue(undefined);
     client.writeRelationships.mockResolvedValue(undefined);
     tx.$executeRaw.mockResolvedValue(1);
@@ -200,7 +200,9 @@ describe("reconcileSurveyRelationships", () => {
 
   test("does not acknowledge a row that moved during the pass, and fails once it keeps moving", async () => {
     let version = 0;
-    tx.survey.findUnique.mockImplementation(async () => row({ ownerId: `owner-${(version++).toString()}` }));
+    tx.survey.findUnique.mockImplementation(() =>
+      Promise.resolve(row({ ownerId: `owner-${(version++).toString()}` }))
+    );
 
     await expect(reconcileSurveyRelationships([SURVEY_ID])).resolves.toMatchObject({
       code: "authzed_projection_unstable",

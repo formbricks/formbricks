@@ -180,7 +180,7 @@ describe("getV3SurveyCreateInputInvalidParamsForDocument (ENG-7508)", () => {
   });
 
   // Routes reject a malformed CTA URL earlier in `validateV3SurveyDocument` (see create.test.ts and
-  // operations.test.ts); this pins that the write schema itself refuses it too, with the element
+  // operations.validate.test.ts); this pins that the write schema itself refuses it too, with the element
   // location prefix `surveyRefinement` adds.
   test("reports a malformed CTA buttonUrl the write schema refuses", () => {
     const document = parse([{ name: "Block", elements: [cta("tel:call-us")] }]);

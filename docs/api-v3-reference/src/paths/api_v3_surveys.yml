@@ -500,14 +500,19 @@ post:
       description: >-
         Forbidden — no write access, missing external URL permission, missing
         Contacts entitlement for app-survey targeting, or workspace does not
-        exist (404 not used; avoids existence leak). Survey custom CSS on an
-        organization without the Scale plan (Formbricks Cloud) is refused with
+        exist (404 not used; avoids existence leak). Survey custom CSS on a
+        Cloud plan without that feature is refused with
         `code: custom_css_plan_required`. A `brandKitId` not available in the workspace is a 403.
         A create asking for
         `visibility: restricted` while survey visibility is not enabled for the
         organization (or the deployment's readiness marker is unset) is refused
         with `code: visibility_not_enabled`; nothing is written, and the survey
         is never silently created as `workspace` instead.
+      headers:
+        X-Request-Id:
+          $ref: ../components/headers/V3RequestId.yml
+        Cache-Control:
+          $ref: ../components/headers/V3PrivateNoStore.yml
       content:
         application/problem+json:
           schema:

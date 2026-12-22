@@ -95,7 +95,7 @@ const matches = (value: unknown, condition: unknown): boolean => {
 /** Prisma's `findMany` over `stored`: `where` (equality, `null`, `{ not }`, `{ in }`), `orderBy`, `take`. */
 const storeCreatives = (stored: TStoredCreative[]) =>
   mocks.findCreatives.mockImplementation(
-    async ({
+    ({
       where,
       orderBy,
       take,
@@ -113,7 +113,7 @@ const storeCreatives = (stored: TStoredCreative[]) =>
         const direction = orderBy.updatedAt === "desc" ? -1 : 1;
         rows.sort((a, b) => direction * (a.updatedAt.getTime() - b.updatedAt.getTime()));
       }
-      return rows.slice(0, take).map(({ id }) => ({ id }));
+      return Promise.resolve(rows.slice(0, take).map(({ id }) => ({ id })));
     }
   );
 

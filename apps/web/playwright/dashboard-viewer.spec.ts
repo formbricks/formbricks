@@ -15,7 +15,7 @@ import { createHubRecords, deleteHubTenant, isHubAndCubeReachable } from "./util
 // dashboard. ADR-0025 decides the role in SpiceDB. Filtering, and locked filters, are in
 // dashboard-filters.spec.ts; inviting Dashboard viewers, one or from a CSV, is in organization.spec.ts.
 // What a viewer with no team grant is shown is decided server-side and covered by
-// modules/ee/analysis/lib/dashboard-viewer-access.integration.test.ts.
+// modules/ee/analysis/lib/dashboard-viewer-access*.integration.test.ts.
 
 test.describe("Dashboard viewer", () => {
   test("lands on its dashboards and reads one it was granted, with no way to edit it @smoke", async ({
