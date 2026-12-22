@@ -62,6 +62,10 @@ spec:
             - --connection-timeout-seconds
             - {{ .Values.migration.waitForDatabase.connectionTimeoutSeconds | quote }}
           {{- include "formbricks.migrationEnvironment" . | nindent 10 }}
+          {{- with .Values.migration.extraVolumeMounts }}
+          volumeMounts:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           {{- if .Values.migration.resources }}
           resources:
             {{- toYaml .Values.migration.resources | nindent 12 }}
@@ -75,10 +79,18 @@ spec:
             - node
             - packages/database/dist/scripts/apply-migrations.js
           {{- include "formbricks.migrationEnvironment" . | nindent 10 }}
+          {{- with .Values.migration.extraVolumeMounts }}
+          volumeMounts:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           {{- if .Values.migration.resources }}
           resources:
             {{- toYaml .Values.migration.resources | nindent 12 }}
           {{- end }}
+      {{- with .Values.migration.extraVolumes }}
+      volumes:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
 {{- end }}
 
 {{- end }}
