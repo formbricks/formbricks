@@ -353,7 +353,37 @@ test.describe("Distributions tab", () => {
           return (response?.meta as { source?: string } | null)?.source;
         })
         .toBe("linkedin");
+      // The open carries the network too (ENG-8353), so the post's opens split like its responses.
+      await expect
+        .poll(async () => {
+          const display = await prisma.display.findFirst({
+            where: { surveyId, distributionId: postId },
+            select: { source: true },
+          });
+          return display?.source;
+        })
+        .toBe("linkedin");
       await visitor.close();
+    });
+
+    await test.step("its page counts the open and the response, under LinkedIn", async () => {
+      await page.reload();
+      const numbers = page.getByRole("region", { name: "Numbers" });
+      await expect(numbers.getByText("Completion rate", { exact: true }).first()).toBeVisible();
+      // The completion rate card comes before the rate chart, whose axis also reads 100%.
+      await expect(numbers.getByText("100%", { exact: true }).first()).toBeVisible();
+      const linkedin = numbers.getByRole("row").filter({ hasText: "LinkedIn" });
+      await expect(linkedin.getByRole("cell")).toHaveText(["LinkedIn", "1", "1"]);
+      const untagged = numbers.getByRole("row").filter({ hasText: "No network" });
+      await expect(untagged.getByRole("cell")).toHaveText(["No network", "0", "0"]);
+    });
+
+    await test.step("the list gives the post all of the survey's responses", async () => {
+      await openTab(page, workspaceId, surveyId);
+      // Name, Type, Status, Opens, Responses, then "% of responses".
+      const share = (name: string) => tableRow(page, TABLE, name).getByRole("cell").nth(5);
+      await expect(share("Social post")).toHaveText("100%");
+      await expect(share("Survey link")).toHaveText("0%");
     });
   });
 

@@ -13,6 +13,9 @@ export const ZDisplay = z.object({
 
 export type TDisplay = z.infer<typeof ZDisplay>;
 
+/** The longest `source` a display keeps; a network name is far shorter. */
+export const DISPLAY_SOURCE_MAX_LENGTH = 100;
+
 export const ZDisplayCreateInput = z.object({
   workspaceId: z.cuid2(),
   surveyId: z.cuid2(),
@@ -35,6 +38,11 @@ export const ZDisplayCreateInput = z.object({
    * and one that isn't an Active distribution of this survey is refused: it decides whether the link is open.
    */
   distributionId: ZId.optional(),
+  /**
+   * The `source` link parameter of the link that showed the survey: a Social post's network. Kept only with
+   * a distribution. Like the creative, one that is too long or not a string is dropped, never a 400.
+   */
+  source: z.string().trim().min(1).max(DISPLAY_SOURCE_MAX_LENGTH).optional().catch(undefined),
 });
 
 export type TDisplayCreateInput = z.infer<typeof ZDisplayCreateInput>;

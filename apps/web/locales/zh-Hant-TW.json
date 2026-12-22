@@ -397,6 +397,7 @@
     "data_refreshed_successfully": "資料已成功重新整理",
     "date": "日期",
     "days": "天",
+    "days_in_utc": "天數以 UTC 計算",
     "decrease": "減少",
     "default": "預設",
     "delete": "刪除",
@@ -2954,7 +2955,6 @@
         "click_rate_hint": "點擊次數除以曝光次數",
         "clicks_tooltip": "開啟其連結目標的點按次數。關閉橫幅不算點擊。",
         "daily_totals": "每日總計",
-        "days_in_utc": "日期以 UTC 計算",
         "freshness": "數據最多可能延遲一分鐘",
         "impressions_tooltip": "顯示過該素材的頁面瀏覽次數。在同一頁面再次顯示不會重複計算。",
         "no_data_description": "首次瀏覽顯示該內容的頁面後，數據會在一分鐘內出現。",
@@ -4866,8 +4866,22 @@
         "rename_description": "填答者不會看到這個名稱。",
         "rename_title": "重新命名發送項目",
         "resume": "恢復",
+        "share_of_responses": "回覆占比",
         "social_post": {
           "share_buttons_label": "分享到社群媒體"
+        },
+        "stats": {
+          "by_network": "依社群平台",
+          "completion_rate_tooltip": "完整回覆數除以開啟次數。",
+          "network": "社群平台",
+          "no_data_description": "透過這個發送管道連結產生的開啟次數和回覆會顯示在這裡。",
+          "no_data_title": "這段日期範圍內沒有統計資料",
+          "opens_and_responses": "開啟次數與回覆數",
+          "opens_tooltip": "透過這個發送管道連結開啟問卷的次數。",
+          "responses_tooltip": "透過這個發送管道連結收到的回覆，無論是否填寫完成。",
+          "title": "統計數據",
+          "untagged": "無社群平台",
+          "untagged_hint": "無社群平台：透過未標記社群平台的連結開啟或填答，或是在開始依社群平台統計開啟次數之前開啟。"
         },
         "title": "發送項目",
         "toast_archived": "已封存發送項目",

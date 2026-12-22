@@ -397,6 +397,7 @@
     "data_refreshed_successfully": "Dados atualizados com sucesso",
     "date": "Data",
     "days": "dias",
+    "days_in_utc": "Os dias são contados em UTC",
     "decrease": "Diminuir",
     "default": "Padrão",
     "delete": "Excluir",
@@ -2954,7 +2955,6 @@
         "click_rate_hint": "Cliques divididos por impressões",
         "clicks_tooltip": "Toques que abriram o que ele deve abrir. Fechar um banner não conta como clique.",
         "daily_totals": "Totais diários",
-        "days_in_utc": "Os dias são contados em UTC",
         "freshness": "As contagens podem atrasar até um minuto",
         "impressions_tooltip": "Visualizações de página em que ele apareceu. Exibi-lo de novo na mesma página não soma outra.",
         "no_data_description": "Os números aparecem em até um minuto após a primeira visualização da página que o exibe.",
@@ -4866,8 +4866,22 @@
         "rename_description": "Quem responde não vê esse nome.",
         "rename_title": "Renomear distribuição",
         "resume": "Retomar",
+        "share_of_responses": "% de respostas",
         "social_post": {
           "share_buttons_label": "Compartilhar nas redes sociais"
+        },
+        "stats": {
+          "by_network": "Por rede",
+          "completion_rate_tooltip": "Respostas concluídas divididas pelas aberturas.",
+          "network": "Rede",
+          "no_data_description": "As aberturas e respostas pelo link desta distribuição aparecem aqui.",
+          "no_data_title": "Nenhum registro neste período",
+          "opens_and_responses": "Aberturas e respostas",
+          "opens_tooltip": "Quantas vezes a pesquisa foi aberta pelo link desta distribuição.",
+          "responses_tooltip": "Respostas recebidas pelo link desta distribuição, concluídas ou não.",
+          "title": "Números",
+          "untagged": "Sem rede",
+          "untagged_hint": "Sem rede: pesquisa aberta ou respondida por um link sem a tag de uma rede, ou aberta antes de as aberturas serem contadas por rede."
         },
         "title": "Distribuições",
         "toast_archived": "Distribuição arquivada",

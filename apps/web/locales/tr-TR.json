@@ -397,6 +397,7 @@
     "data_refreshed_successfully": "Veriler başarıyla yenilendi",
     "date": "Tarih",
     "days": "gün",
+    "days_in_utc": "Günler UTC'ye göre sayılır",
     "decrease": "Azalt",
     "default": "Varsayılan",
     "delete": "Sil",
@@ -2954,7 +2955,6 @@
         "click_rate_hint": "Tıklamaların gösterimlere bölünmesiyle bulunur",
         "clicks_tooltip": "Açması gereken içeriği açan dokunuşlar. Bir banner'ı kapatmak tıklama sayılmaz.",
         "daily_totals": "Günlük toplamlar",
-        "days_in_utc": "Günler UTC'ye göre sayılır",
         "freshness": "Sayılar bir dakikaya kadar geriden gelebilir",
         "impressions_tooltip": "Gösterildiği sayfa görüntülemeleri. Aynı sayfada tekrar göstermek sayıyı artırmaz.",
         "no_data_description": "Rakamlar, ilk sayfa görüntülemesinden sonra bir dakika içinde görünür.",
@@ -4866,8 +4866,22 @@
         "rename_description": "Yanıtlayanlar bu adı görmez.",
         "rename_title": "Dağıtımı yeniden adlandır",
         "resume": "Devam ettir",
+        "share_of_responses": "Yanıtların yüzdesi",
         "social_post": {
           "share_buttons_label": "Sosyal medyada paylaş"
+        },
+        "stats": {
+          "by_network": "Ağa göre",
+          "completion_rate_tooltip": "Tamamlanan yanıt sayısının açılma sayısına bölümü.",
+          "network": "Ağ",
+          "no_data_description": "Bu dağıtımın bağlantısı üzerinden gerçekleşen açılmalar ve gelen yanıtlar burada görünür.",
+          "no_data_title": "Bu tarih aralığında kayıt yok",
+          "opens_and_responses": "Açılmalar ve yanıtlar",
+          "opens_tooltip": "Anketin bu dağıtımın bağlantısı üzerinden kaç kez açıldığı.",
+          "responses_tooltip": "Bu dağıtımın bağlantısı üzerinden gelen tamamlanmış veya tamamlanmamış yanıtlar.",
+          "title": "Sayılar",
+          "untagged": "Ağ yok",
+          "untagged_hint": "Ağ yok: Ağ etiketi olmayan bir bağlantı üzerinden açılmış veya yanıtlanmış ya da açılmalar ağ bazında sayılmaya başlamadan önce açılmış."
         },
         "title": "Dağıtımlar",
         "toast_archived": "Dağıtım arşivlendi",

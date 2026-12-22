@@ -397,6 +397,7 @@
     "data_refreshed_successfully": "Données actualisées avec succès",
     "date": "Date",
     "days": "jours",
+    "days_in_utc": "Les jours sont comptés en UTC",
     "decrease": "Diminuer",
     "default": "Par défaut",
     "delete": "Supprimer",
@@ -2954,7 +2955,6 @@
         "click_rate_hint": "Clics divisés par impressions",
         "clicks_tooltip": "Appuis qui ont ouvert ce qu'il est censé ouvrir. Fermer une bannière n'est pas un clic.",
         "daily_totals": "Totaux quotidiens",
-        "days_in_utc": "Les jours sont comptés en UTC",
         "freshness": "Les chiffres peuvent avoir jusqu'à une minute de retard",
         "impressions_tooltip": "Pages vues sur lesquelles il s'est affiché. Le réafficher sur la même page n'en ajoute pas.",
         "no_data_description": "Les chiffres apparaissent dans la minute qui suit la première vue de page qui les génère.",
@@ -4866,8 +4866,22 @@
         "rename_description": "Les personnes qui répondent ne voient pas ce nom.",
         "rename_title": "Renommer la diffusion",
         "resume": "Reprendre",
+        "share_of_responses": "% des réponses",
         "social_post": {
           "share_buttons_label": "Partager sur les réseaux sociaux"
+        },
+        "stats": {
+          "by_network": "Par réseau",
+          "completion_rate_tooltip": "Nombre de réponses complètes divisé par le nombre d’ouvertures.",
+          "network": "Réseau",
+          "no_data_description": "Les ouvertures et les réponses provenant du lien de cette diffusion s’affichent ici.",
+          "no_data_title": "Aucune activité comptabilisée sur cette période",
+          "opens_and_responses": "Ouvertures et réponses",
+          "opens_tooltip": "Nombre de fois où le questionnaire a été ouvert via le lien de cette diffusion.",
+          "responses_tooltip": "Réponses provenant du lien de cette diffusion, complètes ou non.",
+          "title": "Chiffres",
+          "untagged": "Aucun réseau",
+          "untagged_hint": "Aucun réseau : ouverture ou réponse via un lien sans balise de réseau, ou ouverture antérieure à la comptabilisation des ouvertures par réseau."
         },
         "title": "Diffusions",
         "toast_archived": "Diffusion archivée",

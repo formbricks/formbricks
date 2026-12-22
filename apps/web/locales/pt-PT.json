@@ -397,6 +397,7 @@
     "data_refreshed_successfully": "Dados atualizados com sucesso",
     "date": "Data",
     "days": "dias",
+    "days_in_utc": "Os dias são contabilizados em UTC",
     "decrease": "Diminuir",
     "default": "Predefinido",
     "delete": "Eliminar",
@@ -2954,7 +2955,6 @@
         "click_rate_hint": "Cliques a dividir pelas impressões",
         "clicks_tooltip": "Toques que abriram aquilo que o criativo abre. Fechar um banner não conta como clique.",
         "daily_totals": "Totais diários",
-        "days_in_utc": "Os dias são contados em UTC",
         "freshness": "As contagens podem ter até um minuto de atraso",
         "impressions_tooltip": "Visualizações de página em que foi apresentado. Voltar a apresentá-lo na mesma página não conta como mais uma.",
         "no_data_description": "Os números aparecem no espaço de um minuto após a primeira visualização de página que o mostra.",
@@ -4866,8 +4866,22 @@
         "rename_description": "Quem responde não vê este nome.",
         "rename_title": "Mudar o nome da distribuição",
         "resume": "Retomar",
+        "share_of_responses": "% de respostas",
         "social_post": {
           "share_buttons_label": "Partilhar nas redes sociais"
+        },
+        "stats": {
+          "by_network": "Por rede",
+          "completion_rate_tooltip": "Respostas concluídas a dividir pelas aberturas.",
+          "network": "Rede",
+          "no_data_description": "As aberturas e as respostas através da ligação desta distribuição aparecem aqui.",
+          "no_data_title": "Nada contabilizado neste intervalo de datas",
+          "opens_and_responses": "Aberturas e respostas",
+          "opens_tooltip": "Número de vezes que o inquérito foi aberto através da ligação desta distribuição.",
+          "responses_tooltip": "Respostas recebidas através da ligação desta distribuição, concluídas ou não.",
+          "title": "Números",
+          "untagged": "Sem rede",
+          "untagged_hint": "Sem rede: aberto ou respondido através de uma ligação sem etiqueta de rede, ou aberto antes de as aberturas serem contabilizadas por rede."
         },
         "title": "Distribuições",
         "toast_archived": "Distribuição arquivada",

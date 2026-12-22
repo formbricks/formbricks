@@ -13,7 +13,7 @@ import { doesContactExistInWorkspace } from "./contact";
 export const createDisplay = async (displayInput: TDisplayCreateInputV2): Promise<{ id: string }> => {
   validateInputs([displayInput, ZDisplayCreateInputV2]);
 
-  const { contactId, surveyId, workspaceId, creativeId, distributionId } = displayInput;
+  const { contactId, surveyId, workspaceId, creativeId, distributionId, source } = displayInput;
 
   try {
     // The three lookups are independent reads, so they run together: this runs once per survey shown.
@@ -65,6 +65,7 @@ export const createDisplay = async (displayInput: TDisplayCreateInputV2): Promis
         ...(openedBy && { creativeId: openedBy.id }),
         ...(distributionCheck.distribution && {
           distribution: { connect: { id: distributionCheck.distribution.id } },
+          ...(source && { source }),
         }),
       },
       select: { id: true, contactId: true, surveyId: true },

@@ -12,6 +12,7 @@ import {
   seedDistribution,
   setDistributionStatus,
   storedDisplayDistributionId,
+  storedDisplaySource,
   storedResponseDistributionId,
 } from "@/integration/distribution-fixture";
 import { resetDb } from "@/integration/reset-db";
@@ -151,6 +152,20 @@ describe("a display and a response through a distribution's link", () => {
     expect(await storedResponseDistributionId(answeredV1.body.data.id)).toBe(link);
   });
 
+  test("a display keeps the link's source, a Social post's network, on v1 and v2", async () => {
+    const fixture = await seedInviteSurvey();
+    const link = await seedDistribution(fixture);
+
+    const shown = await display(fixture, { distributionId: link, source: "linkedin" });
+    const shownV1 = await displayV1(fixture, { distributionId: link, source: "x" });
+    const tooLong = await display(fixture, { distributionId: link, source: "a".repeat(101) });
+
+    expect([shown.status, shownV1.status, tooLong.status]).toEqual([200, 200, 200]);
+    expect(await storedDisplaySource(shown.body.data.id)).toBe("linkedin");
+    expect(await storedDisplaySource(shownV1.body.data.id)).toBe("x");
+    expect(await storedDisplaySource(tooLong.body.data.id)).toBeNull();
+  });
+
   test("without a distribution ID, on a link survey, count under its Survey link", async () => {
     const fixture = await seedInviteSurvey();
     const surveyLink = await getSurveyLinkId(fixture.surveyId);
@@ -169,10 +184,11 @@ describe("a display and a response through a distribution's link", () => {
     const link = await seedDistribution(fixture);
     await prisma.survey.update({ where: { id: fixture.surveyId }, data: { type: "app" } });
 
-    const shown = await display(fixture, {});
+    const shown = await display(fixture, { source: "linkedin" });
     const answered = await create(fixture, {});
     expect(await storedDisplayDistributionId(shown.body.data.id)).toBeNull();
     expect(await storedResponseDistributionId(answered.body.data.id)).toBeNull();
+    expect(await storedDisplaySource(shown.body.data.id)).toBeNull();
 
     expect((await display(fixture, { distributionId: link })).status).toBe(403);
     expect((await create(fixture, { distributionId: link })).status).toBe(403);

@@ -125,6 +125,8 @@ carry no stability promise and no spec entry; this list is their inventory. CI f
 | `/api/internal/surveys/{surveyId}/content` | PUT | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/content/route.ts` |
 | `/api/internal/surveys/{surveyId}/copies` | POST | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/copies/route.ts` |
 | `/api/internal/surveys/{surveyId}/displays` | GET | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/displays/route.ts` |
+| `/api/internal/surveys/{surveyId}/distributions/{distributionId}/stats` | GET | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/distributions/[distributionId]/stats/route.ts` |
+| `/api/internal/surveys/{surveyId}/distributions/response-shares` | GET | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/distributions/response-shares/route.ts` |
 | `/api/internal/surveys/{surveyId}/draft` | PUT | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/draft/route.ts` |
 | `/api/internal/surveys/{surveyId}/email-embed` | GET | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/email-embed/route.ts` |
 | `/api/internal/surveys/{surveyId}/example-responses` | POST | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/example-responses/route.ts` |

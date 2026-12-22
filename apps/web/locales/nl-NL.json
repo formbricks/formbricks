@@ -397,6 +397,7 @@
     "data_refreshed_successfully": "Gegevens succesvol vernieuwd",
     "date": "Datum",
     "days": "dagen",
+    "days_in_utc": "Dagen worden geteld op basis van UTC",
     "decrease": "Verlagen",
     "default": "Standaard",
     "delete": "Verwijderen",
@@ -2954,7 +2955,6 @@
         "click_rate_hint": "Klikken gedeeld door vertoningen",
         "clicks_tooltip": "Klikken of tikken die openden wat de creative opent. Een banner sluiten telt niet als klik.",
         "daily_totals": "Dagtotalen",
-        "days_in_utc": "Dagen worden geteld in UTC",
         "freshness": "Aantallen kunnen tot een minuut achterlopen",
         "impressions_tooltip": "Paginaweergaven waarop de creative is getoond. Hem nogmaals tonen op dezelfde pagina telt niet mee.",
         "no_data_description": "Cijfers verschijnen binnen een minuut na de eerste paginaweergave waarin je creative wordt getoond.",
@@ -4866,8 +4866,22 @@
         "rename_description": "Respondenten zien deze naam niet.",
         "rename_title": "Distributie hernoemen",
         "resume": "Hervatten",
+        "share_of_responses": "% van de reacties",
         "social_post": {
           "share_buttons_label": "Delen op sociale media"
+        },
+        "stats": {
+          "by_network": "Per netwerk",
+          "completion_rate_tooltip": "Het aantal voltooide reacties gedeeld door het aantal keer dat de enquête is geopend.",
+          "network": "Netwerk",
+          "no_data_description": "Hier zie je hoe vaak de enquête via de link van deze verspreiding is geopend en beantwoord.",
+          "no_data_title": "Niets geteld in deze periode",
+          "opens_and_responses": "Geopende enquêtes en reacties",
+          "opens_tooltip": "Hoe vaak de enquête via de link van deze verspreiding is geopend.",
+          "responses_tooltip": "Reacties die via de link van deze verspreiding zijn binnengekomen, voltooid of niet.",
+          "title": "Cijfers",
+          "untagged": "Geen netwerk",
+          "untagged_hint": "Geen netwerk: geopend of beantwoord via een link zonder netwerktag, of geopend voordat het aantal geopende enquêtes per netwerk werd bijgehouden."
         },
         "title": "Distributies",
         "toast_archived": "Distributie gearchiveerd",

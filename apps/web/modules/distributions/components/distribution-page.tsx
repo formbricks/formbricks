@@ -14,6 +14,7 @@ import { StatusBadge } from "@/modules/ui/components/survey-status-indicator";
 import { useDistribution } from "../hooks/use-distributions";
 import { getDistributionEditPath } from "../lib/paths";
 import { DistributionLink } from "./distribution-link";
+import { DistributionStats } from "./distribution-stats";
 import { LinkInvites } from "./invites/link-invites";
 import { SocialShareButtons } from "./social-share-buttons";
 
@@ -90,7 +91,7 @@ export const DistributionPage = ({
         <SocialShareButtons link={distribution.link} text={surveyName} />
       )}
       <DistributionLink link={distribution.link} />
-      {/* ENG-8353: the date range, the stat cards and the charts go here. */}
+      <DistributionStats surveyId={surveyId} distributionId={distributionId} />
 
       {distribution.type === "link" && (
         <LinkInvites

@@ -397,6 +397,7 @@
     "data_refreshed_successfully": "Datos actualizados correctamente",
     "date": "Fecha",
     "days": "días",
+    "days_in_utc": "Los días se cuentan según la hora UTC",
     "decrease": "Disminuir",
     "default": "Predeterminado",
     "delete": "Eliminar",
@@ -2954,7 +2955,6 @@
         "click_rate_hint": "Clics divididos entre impresiones",
         "clicks_tooltip": "Pulsaciones que abrieron lo que debe abrir. Cerrar un banner no cuenta como clic.",
         "daily_totals": "Totales diarios",
-        "days_in_utc": "Los días se cuentan en UTC",
         "freshness": "Los recuentos pueden tener hasta un minuto de retraso",
         "impressions_tooltip": "Vistas de página en las que se mostró. Volver a mostrarlo en la misma página no suma otra.",
         "no_data_description": "Los números aparecen en el plazo de un minuto desde la primera visita a la página que lo muestra.",
@@ -4866,8 +4866,22 @@
         "rename_description": "Quienes respondan no verán este nombre.",
         "rename_title": "Cambiar el nombre de la distribución",
         "resume": "Reanudar",
+        "share_of_responses": "% de respuestas",
         "social_post": {
           "share_buttons_label": "Compartir en redes sociales"
+        },
+        "stats": {
+          "by_network": "Por red",
+          "completion_rate_tooltip": "Respuestas completadas divididas entre aperturas.",
+          "network": "Red",
+          "no_data_description": "Aquí aparecen las aperturas y las respuestas recibidas a través del enlace de esta distribución.",
+          "no_data_title": "No hay datos en este intervalo de fechas",
+          "opens_and_responses": "Aperturas y respuestas",
+          "opens_tooltip": "Número de veces que se ha abierto la encuesta a través del enlace de esta distribución.",
+          "responses_tooltip": "Respuestas recibidas a través del enlace de esta distribución, tanto completas como incompletas.",
+          "title": "Cifras",
+          "untagged": "Sin red",
+          "untagged_hint": "Sin red: aperturas o respuestas a través de un enlace sin etiqueta de red, o aperturas anteriores al inicio del recuento de aperturas por red."
         },
         "title": "Distribuciones",
         "toast_archived": "Distribución archivada",

@@ -1,5 +1,8 @@
 import type { CreativeStatsZodType } from "@formbricks/api-v3-schemas";
+import { type TStatsRange, listStatsDays } from "@/lib/stats-range";
 import type { TCreativeDayDeviceCount, TCreativePageCount } from "./stats-repository";
+
+export { MAX_STATS_RANGE_DAYS, type TStatsRange, resolveStatsRange, toUtcDay } from "@/lib/stats-range";
 
 /**
  * A creative's counts as the v3 `stats` operation returns them (`CreativeStats` in the spec): every UTC
@@ -12,47 +15,10 @@ export type TCreativeStats = CreativeStatsZodType;
 export const OTHER_PAGE = "(other)";
 export type TCreativeStatsGroupBy = "page" | "device";
 
-/** The range a request gets without `from` and `to`: the 30 UTC days up to today. */
-export const DEFAULT_STATS_RANGE_DAYS = 30;
-/** The longest range one request may ask for: a year, leap day included. */
-export const MAX_STATS_RANGE_DAYS = 366;
 /** Pages listed by name; the rest are summed into `(other)`. */
 export const MAX_STATS_PAGES = 100;
 
 const DEVICE_TYPES = ["phone", "tablet", "desktop"] as const;
-const DAY_MS = 86_400_000;
-
-export const toUtcDay = (at: Date): string => at.toISOString().slice(0, 10);
-
-const addDays = (day: string, days: number): string => toUtcDay(new Date(Date.parse(day) + days * DAY_MS));
-
-const daysBetween = (from: string, to: string): number => (Date.parse(to) - Date.parse(from)) / DAY_MS;
-
-export interface TStatsRange {
-  from: string;
-  to: string;
-}
-
-export type TStatsRangeResult =
-  | { ok: true; range: TStatsRange }
-  | { ok: false; invalidParam: { name: string; reason: string } };
-
-/** `to` defaults to today (UTC) and `from` to 29 days before `to`; both are inclusive. */
-export const resolveStatsRange = (query: { from?: string; to?: string }, now: Date): TStatsRangeResult => {
-  const to = query.to ?? toUtcDay(now);
-  const from = query.from ?? addDays(to, 1 - DEFAULT_STATS_RANGE_DAYS);
-
-  if (from > to) {
-    return { ok: false, invalidParam: { name: "from", reason: "`from` must not be after `to`" } };
-  }
-  if (daysBetween(from, to) + 1 > MAX_STATS_RANGE_DAYS) {
-    return {
-      ok: false,
-      invalidParam: { name: "from", reason: `The range can span at most ${MAX_STATS_RANGE_DAYS} days` },
-    };
-  }
-  return { ok: true, range: { from, to } };
-};
 
 const withClickRate = (impressions: number, clicks: number) => ({
   impressions,
@@ -99,7 +65,7 @@ export const buildCreativeStats = ({
 
   const days: TCreativeStats["days"] = [];
   const totals = { impressions: 0, clicks: 0 };
-  for (let date = range.from; date <= range.to; date = addDays(date, 1)) {
+  for (const date of listStatsDays(range)) {
     const { impressions, clicks } = byDay.get(date) ?? { impressions: 0, clicks: 0 };
     totals.impressions += impressions;
     totals.clicks += clicks;

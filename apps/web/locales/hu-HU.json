@@ -397,6 +397,7 @@
     "data_refreshed_successfully": "Az adatok sikeresen frissítve",
     "date": "Dátum",
     "days": "nap",
+    "days_in_utc": "A napok számítása UTC szerint történik",
     "decrease": "Csökkentés",
     "default": "Alapértelmezett",
     "delete": "Törlés",
@@ -2954,7 +2955,6 @@
         "click_rate_hint": "A kattintások és a megjelenések hányadosa",
         "clicks_tooltip": "Azok a megnyomások, amelyek megnyitották a hozzárendelt tartalmat. A banner bezárása nem számít kattintásnak.",
         "daily_totals": "Napi összesítések",
-        "days_in_utc": "A napokat UTC szerint számítjuk",
         "freshness": "Az adatok legfeljebb egy percet késhetnek",
         "impressions_tooltip": "Azok az oldalmegtekintések, amelyeken megjelent. Az ugyanazon az oldalon történő ismételt megjelenítés nem növeli az értéket.",
         "no_data_description": "Az adatok az első, a kreatívot megjelenítő oldalmegtekintést követően egy percen belül megjelennek.",
@@ -4866,8 +4866,22 @@
         "rename_description": "Ez a név a válaszadók számára nem látható.",
         "rename_title": "Terjesztés átnevezése",
         "resume": "Folytatás",
+        "share_of_responses": "A válaszok aránya (%)",
         "social_post": {
           "share_buttons_label": "Megosztás a közösségi médiában"
+        },
+        "stats": {
+          "by_network": "Hálózat szerinti bontásban",
+          "completion_rate_tooltip": "A befejezett válaszadások számának és a megnyitások számának hányadosa.",
+          "network": "Hálózat",
+          "no_data_description": "Itt jelennek meg az ezen terjesztéshez tartozó hivatkozáson keresztül történt megnyitások és válaszadások.",
+          "no_data_title": "A megadott dátumtartományban nem történt rögzített esemény",
+          "opens_and_responses": "Megnyitások és válaszadások",
+          "opens_tooltip": "A kérdőív ezen terjesztéshez tartozó hivatkozáson keresztül történt megnyitásainak száma.",
+          "responses_tooltip": "Az ezen terjesztéshez tartozó hivatkozáson keresztül érkezett válaszok, függetlenül attól, hogy a válaszadás befejeződött-e.",
+          "title": "Statisztikai adatok",
+          "untagged": "Nincs hozzárendelt hálózat",
+          "untagged_hint": "Nincs hozzárendelt hálózat: a megnyitás vagy a válaszadás hálózati címke nélküli hivatkozáson keresztül történt, vagy a megnyitás a megnyitások hálózatonkénti számlálásának bevezetése előtt történt."
         },
         "title": "Terjesztések",
         "toast_archived": "A terjesztés archiválása megtörtént",
