@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import type { TAuthorizedMcpClientList } from "@/app/api/internal/mcp-grants/lib/serializers";
 import { revokeMcpGrant } from "../lib/api-client";
 import { authorizedMcpClientKeys } from "../lib/query";
 
@@ -13,8 +14,19 @@ import { authorizedMcpClientKeys } from "../lib/query";
  */
 export const useRevokeMcpGrant = () => {
   const queryClient = useQueryClient();
+  const queryKey = authorizedMcpClientKeys.list();
   return useMutation({
+    // A paused offline mutation would lock the confirmation dialog until the browser reconnects.
+    networkMode: "always",
     mutationFn: (clientId: string) => revokeMcpGrant(clientId),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: authorizedMcpClientKeys.list() }),
+    onSuccess: (_, clientId) => {
+      queryClient.setQueryData<TAuthorizedMcpClientList>(queryKey, (list) =>
+        list ? { ...list, clients: list.clients.filter((client) => client.clientId !== clientId) } : list
+      );
+    },
+    onSettled: () => {
+      // Close the dialog and report the result even if the list takes longer to refresh.
+      void queryClient.invalidateQueries({ queryKey });
+    },
   });
 };

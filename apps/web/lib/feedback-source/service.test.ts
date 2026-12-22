@@ -1,3 +1,11 @@
+import {
+  ENV_ID,
+  FEEDBACK_SOURCE_ID,
+  SURVEY_ID,
+  mockFeedbackSource,
+  mockFeedbackSourceWithMappings,
+  mockFeedbackSourceWithMappingsFromDb,
+} from "./__mocks__/service-setup";
 import { prisma } from "@/lib/__mocks__/database";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { Prisma } from "@formbricks/database/prisma";
@@ -10,22 +18,6 @@ import {
   getFeedbackSourcesWithMappings,
   updateFeedbackSource,
 } from "./service";
-import {
-  ENV_ID,
-  FEEDBACK_SOURCE_ID,
-  SURVEY_ID,
-  mockFeedbackSource,
-  mockFeedbackSourceWithMappings,
-  mockFeedbackSourceWithMappingsFromDb,
-} from "./service-test-fixtures";
-
-vi.mock("@/lib/utils/validate", () => ({
-  validateInputs: vi.fn(),
-}));
-
-vi.mock("@formbricks/logger", () => ({
-  logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
-}));
 
 describe("getFeedbackSourcesWithMappings", () => {
   beforeEach(() => {

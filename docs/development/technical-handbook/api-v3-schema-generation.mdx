@@ -104,7 +104,7 @@ returns a new instance — so anything keyed on schema identity must be attached
 2. Pin every new difference the fidelity test reports in `src/testing/unenforced.ts`, naming your module as the
    enforcer.
 3. Rebuild the route schemas on the generated ones. Add a counterexample for each pin, a contract diff of each
-   route schema, and parse the operation's examples through them (see `write-schemas.test.ts`).
+   route schema, and parse the operation's examples through them (see `write-schemas.contract.test.ts`).
 4. **Before generating request bodies, the resource needs a reference-roster test** like Responses'
    `reference-manifest.test.ts`. Generation means a spec edit alone can add an accepted field, top-level or inside a
    nested object such as `meta`; the roster classifies both, by set equality, so it fails until that field's tenancy is
