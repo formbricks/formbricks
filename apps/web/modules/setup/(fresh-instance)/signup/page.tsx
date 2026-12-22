@@ -18,6 +18,7 @@ import type { TSsoProvisioningRejectReason } from "@/modules/auth/lib/sso-provis
 import { SignupForm } from "@/modules/auth/signup/components/signup-form";
 import { getSamlConnectionExists } from "@/modules/ee/sso/lib/saml-connection";
 import { getSsoAvailability, toSsoFormProps } from "@/modules/ee/sso/lib/sso-availability";
+import { Alert, AlertDescription } from "@/modules/ui/components/alert";
 import { SetupTokenForm } from "./components/setup-token-form";
 
 export const metadata: Metadata = {
@@ -25,7 +26,10 @@ export const metadata: Metadata = {
   description: "Open-source Experience Management. Free & open source.",
 };
 
-/** What an SSO callback lands here with when the browser's setup proof was missing or had run out. */
+/**
+ * What a refused SSO callback lands here with: this browser had no valid setup proof, or it has one the
+ * sign-in was not started with.
+ */
 const SETUP_TOKEN_REQUIRED: TSsoProvisioningRejectReason = "setup_token_required";
 
 /** The email and SSO sign-up options, once this browser may create the administrator. */
@@ -57,6 +61,7 @@ export const SignupPage = async ({
   // ENG-7531: the token first, then email or SSO. The sign-up route and the SSO gate check the same proof;
   // this only decides which step to show.
   const isAuthorized = await isSetupAuthorized({ setupProof: await readSetupProofCookie() });
+  const isReturningFromSso = (await searchParams).error === SETUP_TOKEN_REQUIRED;
 
   return (
     <div className="flex w-full flex-col items-center">
@@ -64,12 +69,19 @@ export const SignupPage = async ({
       <p className="text-sm text-slate-800">{t("setup.signup.this_user_has_all_the_power")}</p>
       <hr className="my-6 w-full border-slate-200" />
       {isAuthorized ? (
-        <AdministratorSignup />
+        <>
+          {isReturningFromSso && (
+            <Alert variant="error" alertRole="alert" className="mb-6 w-full max-w-md text-left">
+              <AlertDescription>{t("setup.signup.sso_sign_in_not_started_here")}</AlertDescription>
+            </Alert>
+          )}
+          <AdministratorSignup />
+        </>
       ) : (
         <SetupTokenForm
           isOperatorSet={isSetupTokenOperatorSet()}
           webAppUrl={WEBAPP_URL}
-          isReturningFromSso={(await searchParams).error === SETUP_TOKEN_REQUIRED}
+          isReturningFromSso={isReturningFromSso}
         />
       )}
     </div>

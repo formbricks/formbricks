@@ -1167,6 +1167,7 @@
       "setup_token_invalid": "Tokenul de configurare este incorect.",
       "setup_token_not_kept": "Tokenul de configurare este corect, dar browserul tău nu a păstrat cookie-ul asociat. Permite cookie-urile și deschide Formbricks la {{url}}.",
       "setup_token_required": "Introdu tokenul de configurare pentru a crea contul de administrator. Apoi ai 10 minute la dispoziție pentru a finaliza configurarea.",
+      "sso_sign_in_not_started_here": "Această autentificare nu a fost inițiată de pe această pagină. Încearcă din nou.",
       "this_user_has_all_the_power": "Acest utilizator are toată puterea."
     }
   },

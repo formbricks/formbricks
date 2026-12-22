@@ -1167,6 +1167,7 @@
       "setup_token_invalid": "Installationstoken är felaktig.",
       "setup_token_not_kept": "Din konfigurationstoken är korrekt, men din webbläsare sparade inte tillhörande kaka. Tillåt kakor och öppna Formbricks på {{url}}.",
       "setup_token_required": "Ange din konfigurationstoken för att skapa administratörskontot. Du har sedan 10 minuter på dig att slutföra.",
+      "sso_sign_in_not_started_here": "Den här inloggningen startades inte från den här sidan. Försök igen.",
       "this_user_has_all_the_power": "Denna användare har all makt."
     }
   },

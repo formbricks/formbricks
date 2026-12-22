@@ -1167,6 +1167,7 @@
       "setup_token_invalid": "Das Einrichtungs-Token ist nicht korrekt.",
       "setup_token_not_kept": "Das Einrichtungstoken ist korrekt, aber dein Browser hat das zugehörige Cookie nicht gespeichert. Erlaube Cookies und öffne Formbricks unter {{url}}.",
       "setup_token_required": "Gib das Einrichtungstoken ein, um das Administratorkonto zu erstellen. Danach hast du 10 Minuten Zeit, um die Einrichtung abzuschließen.",
+      "sso_sign_in_not_started_here": "Diese Anmeldung wurde nicht auf dieser Seite gestartet. Versuch es noch einmal.",
       "this_user_has_all_the_power": "Dieser Nutzer hat alle Rechte."
     }
   },

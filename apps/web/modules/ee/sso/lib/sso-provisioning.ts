@@ -209,7 +209,7 @@ const getSsoPreflightRejection = async (
   if (wasFreshInstance && !(await isSetupAuthorized({ setupProof }))) {
     logger.warn(
       { reason: "setup_token_required" },
-      "Refused an SSO sign-up: the instance is not set up and the browser has not entered the setup token, or did so too long ago"
+      "Refused an SSO sign-up: the instance is not set up, and this sign-in was not started by a browser that entered the setup token in the last 10 minutes"
     );
     return { action: "reject", reason: "setup_token_required" };
   }

@@ -1089,6 +1089,7 @@ checksums:
     setup/signup/setup_token_invalid: 9582398c0fe6ea31a816bdade8b0b016
     setup/signup/setup_token_not_kept: 11c93023aaf407e904c48fd40f5a3ec8
     setup/signup/setup_token_required: 97baa42bab1aec083ced2a0afdf8ff74
+    setup/signup/sso_sign_in_not_started_here: 90153f9ea79383d4ef0d153e26ac8de4
     setup/signup/this_user_has_all_the_power: 1af3a7367d412d17f0f16c0e104b3520
     templates/address: 5a9a8bc26f90d84c90105690a2eb23a1
     templates/address_description: e45b92c5cfff59ae7381e8bfb43b173f

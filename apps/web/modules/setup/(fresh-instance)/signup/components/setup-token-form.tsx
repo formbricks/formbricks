@@ -62,6 +62,7 @@ export const SetupTokenForm = ({
   });
 
   const handleSubmit: SubmitHandler<TSetupTokenForm> = async ({ token }) => {
+    setIsCookieMissing(false);
     try {
       await verifySetupToken(token);
     } catch (error) {

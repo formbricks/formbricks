@@ -1167,6 +1167,7 @@
       "setup_token_invalid": "セットアップトークンが正しくありません。",
       "setup_token_not_kept": "セットアップトークンは正しいですが、ブラウザーにその Cookie が保存されていません。Cookie を許可して、{{url}} で Formbricks を開いてください。",
       "setup_token_required": "管理者を作成するには、セットアップトークンを入力してください。入力後、10 分以内に完了してください。",
+      "sso_sign_in_not_started_here": "このログインは、このページから開始されたものではありません。もう一度お試しください。",
       "this_user_has_all_the_power": "このユーザーはすべての権限を持っています。"
     }
   },

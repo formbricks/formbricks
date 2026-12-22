@@ -1167,6 +1167,7 @@
       "setup_token_invalid": "A beállítási token helytelen.",
       "setup_token_not_kept": "A beállítási token helyes, azonban az Ön böngészője nem őrizte meg a hozzá tartozó sütit. Kérjük, engedélyezze a sütik használatát, majd nyissa meg a Formbricks alkalmazást a következő címen: {{url}}.",
       "setup_token_required": "Kérjük, adja meg a beállítási tokent a rendszergazdai fiók létrehozásához. Ezt követően 10 perc áll rendelkezésére a folyamat befejezéséhez.",
+      "sso_sign_in_not_started_here": "Ezt a bejelentkezést nem erről az oldalról kezdeményezték. Kérjük, próbálja meg újra.",
       "this_user_has_all_the_power": "Ez a felhasználó rendelkezik az összes jogosultsággal."
     }
   },

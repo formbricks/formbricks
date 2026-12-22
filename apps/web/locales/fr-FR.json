@@ -1167,6 +1167,7 @@
       "setup_token_invalid": "Le jeton de configuration est incorrect.",
       "setup_token_not_kept": "Le jeton de configuration est correct, mais ton navigateur n’a pas conservé le cookie associé. Autorise les cookies et ouvre Formbricks à l’adresse {{url}}.",
       "setup_token_required": "Saisis le jeton de configuration pour créer le compte administrateur. Tu auras ensuite 10 minutes pour terminer.",
+      "sso_sign_in_not_started_here": "Cette connexion n’a pas été lancée depuis cette page. Réessaie.",
       "this_user_has_all_the_power": "Cet utilisateur a tout le pouvoir."
     }
   },

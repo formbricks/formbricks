@@ -1167,6 +1167,7 @@
       "setup_token_invalid": "O token de configuração está incorreto.",
       "setup_token_not_kept": "O token de configuração está correto, mas o teu navegador não guardou o cookie correspondente. Permite os cookies e abre o Formbricks em {{url}}.",
       "setup_token_required": "Introduz o token de configuração para criar a conta de administrador. Depois, tens 10 minutos para concluir.",
+      "sso_sign_in_not_started_here": "Este início de sessão não foi iniciado a partir desta página. Tenta novamente.",
       "this_user_has_all_the_power": "Este utilizador tem todo o poder."
     }
   },
