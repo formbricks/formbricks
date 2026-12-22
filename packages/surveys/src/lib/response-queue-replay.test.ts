@@ -420,3 +420,78 @@ test("a queued page of another link uses the response id saved with that link's 
   );
   expect(live.responseId).toBeNull();
 });
+
+const queueFirstPage = async (surveyId: string, page: string, options: Partial<SurveyState>) => {
+  const state = new SurveyState(surveyId, options);
+  if (options.displayId) state.updateDisplayId(options.displayId);
+  await addPendingResponse({
+    surveyId,
+    responseUpdate: { data: { page }, finished: false },
+    surveyStateSnapshot: serializeSurveyState(state),
+    createdAt: Date.now(),
+  });
+};
+
+test("queued pages of several users of one single-use link share the response the first one creates", async () => {
+  const surveyId = "single-use-several-users";
+  await queueFirstPage(surveyId, "first", { singleUseId: "link", userId: "first" });
+  await queueFirstPage(surveyId, "second", { singleUseId: "link", userId: "second" });
+  const create = vi
+    .spyOn(ApiClient.prototype, "createResponse")
+    .mockResolvedValue(ok({ id: "link-response", quotaFull: false }));
+  const update = vi.spyOn(ApiClient.prototype, "updateResponse").mockResolvedValue(ok({ quotaFull: false }));
+  const live = new SurveyState(surveyId, { singleUseId: "link", userId: "third" });
+  const config = { appUrl: "http://localhost", workspaceId: "ws1", retryAttempts: 1, persistOffline: true };
+
+  await new ResponseQueue({ ...config, surveyId }, live).syncPersistedResponses();
+
+  expect(create).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ userId: "first" }));
+  expect(update).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ responseId: "link-response", data: { page: "second" } })
+  );
+});
+
+test("a queued page uses the saved response id of its single-use link, whoever saved it", async () => {
+  const surveyId = "saved-by-other-user";
+  await queueFirstPage(surveyId, "second", { singleUseId: "link", userId: "second" });
+  await saveSurveyProgress({
+    surveyId,
+    blockId: "block",
+    responseData: {},
+    ttc: {},
+    currentVariables: {},
+    history: [],
+    selectedLanguage: "default",
+    surveyStateSnapshot: serializeSurveyState(
+      new SurveyState(surveyId, { singleUseId: "link", userId: "first", responseId: "link-response" })
+    ),
+    updatedAt: Date.now(),
+  });
+  const create = vi.spyOn(ApiClient.prototype, "createResponse");
+  const update = vi.spyOn(ApiClient.prototype, "updateResponse").mockResolvedValue(ok({ quotaFull: false }));
+  const live = new SurveyState(surveyId, { singleUseId: "other-link" });
+  const config = { appUrl: "http://localhost", workspaceId: "ws1", retryAttempts: 1, persistOffline: true };
+
+  await new ResponseQueue({ ...config, surveyId }, live).syncPersistedResponses();
+
+  expect(create).not.toHaveBeenCalled();
+  expect(update).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ responseId: "link-response" }));
+});
+
+test("pages without a display or response id don't join across another display's page", async () => {
+  const surveyId = "unidentified-displays";
+  await queueFirstPage(surveyId, "one", {});
+  await queueFirstPage(surveyId, "two", { displayId: "display" });
+  await queueFirstPage(surveyId, "three", {});
+  let created = 0;
+  const create = vi
+    .spyOn(ApiClient.prototype, "createResponse")
+    .mockImplementation(async () => ok({ id: `response-${++created}`, quotaFull: false }));
+  const update = vi.spyOn(ApiClient.prototype, "updateResponse").mockResolvedValue(ok({ quotaFull: false }));
+  const config = { appUrl: "http://localhost", workspaceId: "ws1", retryAttempts: 1, persistOffline: true };
+
+  await new ResponseQueue({ ...config, surveyId }, new SurveyState(surveyId)).syncPersistedResponses();
+
+  expect(create).toHaveBeenCalledTimes(3);
+  expect(update).not.toHaveBeenCalled();
+});

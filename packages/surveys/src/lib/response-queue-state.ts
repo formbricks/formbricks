@@ -150,7 +150,7 @@ const getIsolatedChainKey = ({ singleUseId, displayId, contactId, userId }: Seri
   JSON.stringify([singleUseId ?? null, singleUseId ? null : displayId, contactId, userId]);
 
 /** A single-use link has one response, whoever opens it: the server hands it to every display of the link. */
-export const isSameSingleUseLink = (a: TRespondent, b: TRespondent): boolean =>
+const isSameSingleUseLink = (a: TRespondent, b: TRespondent): boolean =>
   Boolean(a.singleUseId) && a.singleUseId === b.singleUseId;
 
 /**
@@ -163,11 +163,18 @@ const findKnownResponseId = (
   savedProgress?: SerializedSurveyState
 ): string | null => {
   if (isSameSingleUseLink(snapshot, live) && live.responseId) return live.responseId;
-  const isSavedResponse =
-    savedProgress &&
-    (snapshot.singleUseId ?? snapshot.displayId) &&
-    getIsolatedChainKey(savedProgress) === getIsolatedChainKey(snapshot);
+  if (!savedProgress) return null;
+  const isSavedResponse = snapshot.singleUseId
+    ? isSameSingleUseLink(savedProgress, snapshot)
+    : snapshot.displayId && getIsolatedChainKey(savedProgress) === getIsolatedChainKey(snapshot);
   return isSavedResponse ? savedProgress.responseId : null;
+};
+
+/** After the server accepted a page, the other states of its single-use link continue the same response. */
+export const shareLinkResponse = (accepted: SurveyState, others: SurveyState[]): void => {
+  for (const other of others) {
+    if (isSameSingleUseLink(accepted, other)) other.responseId = accepted.responseId;
+  }
 };
 
 /** IndexedDB holds answers for the whole survey, while the live queue belongs to one display. */
@@ -180,6 +187,7 @@ export function prepareReplay(
   const liveIds = new Set(pendingIds);
   // Pages of several responses can be interleaved: the live one, older ones, other respondents'.
   const unfinished = new Map<string, ReplayEntry>();
+  let lastChain: string | undefined;
 
   return entries.map((entry) => {
     const snapshot = entry.surveyStateSnapshot;
@@ -187,6 +195,11 @@ export function prepareReplay(
       (entry.id !== undefined && liveIds.has(entry.id)) || belongsToLiveResponse(snapshot, live)
         ? "live"
         : getIsolatedChainKey(snapshot);
+    // Without any id, only pages queued back to back can be taken for one response.
+    if (!snapshot.singleUseId && !snapshot.displayId && chain !== "live" && chain !== lastChain) {
+      unfinished.delete(chain);
+    }
+    lastChain = chain;
     const previous = unfinished.get(chain);
 
     let state: SurveyState;

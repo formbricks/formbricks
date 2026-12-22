@@ -26,7 +26,6 @@ import {
   type ReplayEntry,
   delay,
   getProcessedDbIdsPendingRemoval,
-  isSameSingleUseLink,
   pendingDbIdsByDisplay,
   prepareReplay,
   queueByDisplay,
@@ -34,6 +33,7 @@ import {
   removeProcessedQueueItemsByDbId,
   requestInProgressBySurvey,
   sendPersistedEntry,
+  shareLinkResponse,
   sharedFor,
   syncingBySurvey,
 } from "./response-queue-state";
@@ -355,8 +355,10 @@ export class ResponseQueue {
         this.pendingDbIds.values(),
         savedProgress?.surveyStateSnapshot
       );
+      const linkStates = [this.surveyState, ...replay.map(({ state }) => state)];
       for (const page of replay) {
         const { outcome, accepted } = await this.syncPersistedEntry(page, processedDbIds);
+        if (accepted) shareLinkResponse(page.state, linkStates);
         finishedLiveResponse ||=
           accepted && page.state === this.surveyState && page.entry.responseUpdate.finished;
         if (outcome === "stop") {
@@ -398,10 +400,6 @@ export class ResponseQueue {
     processedDbIds: Set<number>
   ): Promise<{ outcome: "synced" | "skipped" | "stop"; accepted: boolean }> {
     const result = await sendPersistedEntry(this, entry, state);
-    // The open survey then continues this response instead of creating a second one for its link.
-    if (result.ok && isSameSingleUseLink(state, this.surveyState)) {
-      this.surveyState.responseId ??= state.responseId;
-    }
 
     const isTerminal = !result.ok && Boolean(result.error) && isTerminalClientError(result.error);
     if (!result.ok && (entry.id === undefined || !isTerminal)) return { outcome: "stop", accepted: false };
