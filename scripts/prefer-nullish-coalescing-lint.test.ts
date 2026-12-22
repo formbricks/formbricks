@@ -2,11 +2,10 @@ import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, test } from "vitest";
 import { type FixtureDiagnostic, lintFixtures } from "@formbricks/config-oxlint/testing";
 
-// The shared type-aware rule applies to all apps/web source directories and skips tests.
+// The rule applies across apps/web source directories and skips tests.
 const webDir = fileURLToPath(new URL("../apps/web/", import.meta.url));
 
-// A `.ts` file apps/web's tsconfig includes, as the rule is type-aware. It type-checks, so a typecheck
-// running alongside this test cannot fail on it.
+// The fixture passes TypeScript so a concurrent typecheck can include it.
 const SOURCE = 'export const f = (value: string | undefined) => value || "fallback";\n';
 
 // The path each fixture sits at and the severity it reports at.
@@ -42,6 +41,8 @@ const cases: Record<string, { file: string; severity: "error" | undefined }> = {
   "app/, nested": { file: "app/api/v3/prefer-nullish-coalescing.ts", severity: "error" },
   "app/, a test": { file: "app/api/v3/prefer-nullish-coalescing.test.ts", severity: undefined },
   "scripts/": { file: "scripts/prefer-nullish-coalescing.ts", severity: "error" },
+  "ES module script": { file: "scripts/prefer-nullish-coalescing.mts", severity: "error" },
+  "CommonJS script": { file: "scripts/prefer-nullish-coalescing.cts", severity: "error" },
   "a root instrumentation file": { file: "instrumentation-prefer-nullish-coalescing.ts", severity: "error" },
 };
 

@@ -1,5 +1,5 @@
 import type { OxlintOverride } from "oxlint";
-import { TEST_FILES } from "@formbricks/config-oxlint/sonar-parity";
+import { SONAR_PARITY_TYPED_EXCLUDES, TEST_FILES } from "@formbricks/config-oxlint/sonar-parity";
 
 export const typescriptOverrides: OxlintOverride[] = [
   {
@@ -25,6 +25,12 @@ export const typescriptOverrides: OxlintOverride[] = [
       // rejection (ENG-7412).
       "typescript/no-misused-promises": ["error", { checksVoidReturn: { attributes: false } }],
     },
+  },
+  {
+    // sonarParityTyped covers .ts and .tsx. Keep the same check for explicit module extensions.
+    files: ["{app,lib,lingodotdev,scripts}/**/*.{mts,cts}"],
+    excludeFiles: SONAR_PARITY_TYPED_EXCLUDES,
+    rules: { "typescript/prefer-nullish-coalescing": "error" },
   },
   {
     // Internal API tests (ENG-7999). The 48 sites in surveys/ are still to do.
