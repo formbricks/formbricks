@@ -79,7 +79,7 @@ describe("gateSsoProvisioning — bypass branches", () => {
       expect(getIsFreshInstance).toHaveBeenCalledTimes(1);
       expect(logger.warn).toHaveBeenCalledWith(
         { reason: "setup_token_required" },
-        expect.stringContaining("has not entered the setup token")
+        expect.stringContaining("not started by a browser that entered the setup token")
       );
     }
   );
