@@ -11,6 +11,24 @@ describe("getEditorLayout", () => {
     });
   });
 
+  test("a QR code holds no invites and no share card, and previews the QR code", () => {
+    expect(getEditorLayout("qr_code")).toEqual({
+      whoMayAnswer: false,
+      shareCard: false,
+      prettyUrl: false,
+      preview: "qr_code",
+    });
+  });
+
+  test("a Social post holds no invites, sets its share card and previews it", () => {
+    expect(getEditorLayout("social_post")).toEqual({
+      whoMayAnswer: false,
+      shareCard: true,
+      prettyUrl: false,
+      preview: "link_preview",
+    });
+  });
+
   test("a Website embed holds no invites and no share card, and previews the embedded survey", () => {
     expect(getEditorLayout("website_embed")).toEqual({
       whoMayAnswer: false,

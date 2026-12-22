@@ -4680,9 +4680,12 @@ checksums:
     workspace/surveys/distributions/new_distribution: 554bcce1e328312abe06388cf03107f9
     workspace/surveys/distributions/opens: d98ae456c40ebe03f78cce7d091cccc4
     workspace/surveys/distributions/pause: 2d5bb31f91a5dedd5d24367ad5315a8e
+    workspace/surveys/distributions/qr_code/download: fdc4011f7e3d9b0475eca47f5bdf4bed
+    workspace/surveys/distributions/qr_code/download_failed: 65a15474983a4a66f93b60ac28687108
     workspace/surveys/distributions/rename_description: d59a99871b7b4bf0693d3c0354522e7f
     workspace/surveys/distributions/rename_title: dc1adbd2774cb46b204f2b4163403010
     workspace/surveys/distributions/resume: cf8b3eb1ef66177869213433095d9136
+    workspace/surveys/distributions/social_post/share_buttons_label: 5f716005dfa3d076e631a26878725363
     workspace/surveys/distributions/title: 8002457aa89f27d84e96a9e1b71ff74c
     workspace/surveys/distributions/toast_archived: 478b05ef5bab6d90f16aaeafbfb029e0
     workspace/surveys/distributions/toast_deleted: 72adb93ad275c0f0e477362551ae900b

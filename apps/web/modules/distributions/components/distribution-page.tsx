@@ -15,11 +15,14 @@ import { useDistribution } from "../hooks/use-distributions";
 import { getDistributionEditPath } from "../lib/paths";
 import { DistributionLink } from "./distribution-link";
 import { LinkInvites } from "./invites/link-invites";
+import { SocialShareButtons } from "./social-share-buttons";
 
 interface DistributionPageProps {
   workspaceId: string;
   surveyId: string;
   distributionId: string;
+  /** What a Social post's share buttons post along with the link. */
+  surveyName: string;
   isReadOnly: boolean;
   isContactsEnabled: boolean;
   segments: TSegment[];
@@ -30,6 +33,7 @@ export const DistributionPage = ({
   workspaceId,
   surveyId,
   distributionId,
+  surveyName,
   isReadOnly,
   isContactsEnabled,
   segments,
@@ -82,8 +86,10 @@ export const DistributionPage = ({
         }
       />
 
+      {distribution.type === "social_post" && (
+        <SocialShareButtons link={distribution.link} text={surveyName} />
+      )}
       <DistributionLink link={distribution.link} />
-      {/* ENG-8351: a Social post's share buttons go here, under its link. */}
       {/* ENG-8353: the date range, the stat cards and the charts go here. */}
 
       {distribution.type === "link" && (

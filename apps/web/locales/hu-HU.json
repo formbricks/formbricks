@@ -4863,9 +4863,16 @@
         "new_distribution": "Új terjesztés",
         "opens": "Megnyitások",
         "pause": "Szüneteltetés",
+        "qr_code": {
+          "download": "QR-kód letöltése",
+          "download_failed": "A QR-kód letöltése nem sikerült. Kérjük, próbálja meg újra."
+        },
         "rename_description": "Ez a név a válaszadók számára nem látható.",
         "rename_title": "Terjesztés átnevezése",
         "resume": "Folytatás",
+        "social_post": {
+          "share_buttons_label": "Megosztás a közösségi médiában"
+        },
         "title": "Terjesztések",
         "toast_archived": "A terjesztés archiválása megtörtént",
         "toast_deleted": "A terjesztés törlése megtörtént",

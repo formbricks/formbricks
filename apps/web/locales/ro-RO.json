@@ -4863,9 +4863,16 @@
         "new_distribution": "Distribuire nouă",
         "opens": "Deschideri",
         "pause": "Pune pe pauză",
+        "qr_code": {
+          "download": "Descarcă codul QR",
+          "download_failed": "Codul QR nu a putut fi descărcat. Te rugăm să încerci din nou."
+        },
         "rename_description": "Respondenții nu văd acest nume.",
         "rename_title": "Redenumește distribuirea",
         "resume": "Reia",
+        "social_post": {
+          "share_buttons_label": "Distribuie pe rețelele sociale"
+        },
         "title": "Distribuiri",
         "toast_archived": "Distribuire arhivată",
         "toast_deleted": "Distribuire ștearsă",

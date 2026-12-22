@@ -30,6 +30,7 @@ import {
 import { getDistributionPath } from "../../lib/paths";
 import { EmailEmbedPreview } from "../embed-preview/email-embed-preview";
 import { WebsiteEmbedPreview } from "../embed-preview/website-embed-preview";
+import { QrCodeCard } from "../qr-code-card";
 import { AutosaveNote } from "./autosave-note";
 import { PrettyUrlPanel } from "./pretty-url-panel";
 import { ProtectionPanel } from "./protection-panel";
@@ -68,8 +69,8 @@ export interface LinkEditorProps {
 /**
  * The Link editor (spec "UI", mock screens 3, 4, 7, 8 and 7b). A Draft saves on its own and goes live with
  * Publish. Edits to a Link that is already out (active or paused) reach its address only on Save changes,
- * and leaving with unsaved edits asks first. The Survey link opens here too. Website and Email embeds use
- * the same editor with the cards their `layout` names, previewing the embed above its code (mock screens 11
+ * and leaving with unsaved edits asks first. The Survey link opens here too. QR codes, Social posts and
+ * Website and Email embeds use the same editor with the cards their `layout` names (mock screens 9, 10, 11
  * and 11b).
  */
 export const LinkEditor = ({
@@ -283,6 +284,11 @@ export const LinkEditor = ({
         </div>
 
         <aside className="hidden min-w-0 flex-1 bg-slate-100/70 lg:block">
+          {layout.preview === "qr_code" && (
+            <div className="flex h-full w-full items-start justify-center overflow-y-auto p-6">
+              <QrCodeCard link={distribution.link} name={form.name} />
+            </div>
+          )}
           {layout.preview === "link_preview" && (
             <LinkPreview
               shareCard={{

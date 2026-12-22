@@ -4863,9 +4863,16 @@
         "new_distribution": "Nieuwe verspreiding",
         "opens": "Aantal keer geopend",
         "pause": "Pauzeren",
+        "qr_code": {
+          "download": "QR-code downloaden",
+          "download_failed": "De QR-code kon niet worden gedownload. Probeer het opnieuw."
+        },
         "rename_description": "Respondenten zien deze naam niet.",
         "rename_title": "Distributie hernoemen",
         "resume": "Hervatten",
+        "social_post": {
+          "share_buttons_label": "Delen op sociale media"
+        },
         "title": "Distributies",
         "toast_archived": "Distributie gearchiveerd",
         "toast_deleted": "Distributie verwijderd",

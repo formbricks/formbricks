@@ -4863,9 +4863,16 @@
         "new_distribution": "新しい配信",
         "opens": "開封数",
         "pause": "一時停止",
+        "qr_code": {
+          "download": "QRコードをダウンロード",
+          "download_failed": "QRコードをダウンロードできませんでした。もう一度お試しください。"
+        },
         "rename_description": "この名前は回答者には表示されません。",
         "rename_title": "配信名を変更",
         "resume": "再開",
+        "social_post": {
+          "share_buttons_label": "SNSでシェア"
+        },
         "title": "配信",
         "toast_archived": "配信をアーカイブしました",
         "toast_deleted": "配信を削除しました",
