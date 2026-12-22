@@ -7717,6 +7717,7 @@
       "undo": "元に戻す",
       "validation_failed": "ワークフローの検証に失敗しました。",
       "validation_problem_create_invite_fixed_email_link_parameter": "この招待のリンクは、ペイロード内のアドレスに送信するメールに挿入されるため、リンクパラメーターにはペイロード変数と固定テキストのみ使用できます。",
+      "validation_problem_create_invite_survey_missing": "この招待から開くアンケートを選んでください。",
       "validation_problem_email_body_not_fixed": "ペイロード内のアドレスに送信するメールの本文は固定されています。挿入できるのは「アンケートの招待を作成」ステップのリンクのみです。本文から他の変数を削除してください。",
       "validation_problem_email_link_target_invalid": "メール本文内のリンクのリンク先が変数になっています。リンク先には、ウェブアドレス、またはこのメールより前に実行される「アンケートの招待を作成」ステップのリンクを指定できます。リンク先の前後には何も追加できません。",
       "validation_problem_fix_label": "修正: {problem}",

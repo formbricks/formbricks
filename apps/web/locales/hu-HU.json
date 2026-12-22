@@ -7717,6 +7717,7 @@
       "undo": "Visszavonás",
       "validation_failed": "A munkafolyamat ellenőrzése nem sikerült.",
       "validation_problem_create_invite_fixed_email_link_parameter": "A meghívó hivatkozása a hasznos adatban megadott címre küldött e-mailbe kerül, ezért a hivatkozás paraméterei kizárólag a hasznos adat változóit és rögzített szöveget tartalmazhatnak.",
+      "validation_problem_create_invite_survey_missing": "Kérjük, válassza ki azt a kérdőívet, amelyet ez a meghívó megnyit.",
       "validation_problem_email_body_not_fixed": "Az adattartalomban megadott címre küldött e-mail törzse kötött: kizárólag a „Kérdőívmeghívó létrehozása” lépés hivatkozása szúrható be. Kérjük, távolítsa el a többi változót a törzsből.",
       "validation_problem_email_link_target_invalid": "Az e-mail törzsében található egyik hivatkozás egy változóra mutat. A hivatkozás webcímre vagy az e-mail küldése előtt végrehajtott „Kérdőívmeghívó létrehozása” lépés hivatkozására mutathat; az utóbbi előtt és után sem szerepelhet semmi.",
       "validation_problem_fix_label": "Javítás: {problem}",

@@ -7717,6 +7717,7 @@
       "undo": "Ongedaan maken",
       "validation_failed": "Workflowvalidatie mislukt.",
       "validation_problem_create_invite_fixed_email_link_parameter": "De link van deze uitnodiging wordt opgenomen in een e-mail naar een adres uit de payload. Daarom kun je voor de linkparameters alleen variabelen uit de payload en vaste tekst gebruiken.",
+      "validation_problem_create_invite_survey_missing": "Kies welke enquête deze uitnodiging opent.",
       "validation_problem_email_body_not_fixed": "Een e-mail naar een adres uit de payload heeft een vaste berichttekst: je kunt alleen een link uit de stap 'Enquête-uitnodiging maken' invoegen. Verwijder de andere variabelen uit de berichttekst.",
       "validation_problem_email_link_target_invalid": "Een link in de berichttekst verwijst naar een variabele. Een link mag verwijzen naar een webadres of naar de link van een stap 'Enquête-uitnodiging maken' die vóór deze e-mail wordt uitgevoerd, zonder iets ervoor of erachter.",
       "validation_problem_fix_label": "Oplossen: {problem}",

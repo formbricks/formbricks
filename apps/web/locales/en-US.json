@@ -7717,6 +7717,7 @@
       "undo": "Undo",
       "validation_failed": "Workflow validation failed.",
       "validation_problem_create_invite_fixed_email_link_parameter": "This invite's link goes into an email to a payload address, so its link parameters take payload Variables and fixed text only.",
+      "validation_problem_create_invite_survey_missing": "Choose the survey this invite opens.",
       "validation_problem_email_body_not_fixed": "An email to a payload address has a fixed body: it can insert a Create survey invite link and nothing else. Remove the other Variables from the body.",
       "validation_problem_email_link_target_invalid": "A link in the email body leads to a Variable. A link can lead to a web address, or to the link of a Create survey invite step that runs before this email, with nothing before or after it.",
       "validation_problem_fix_label": "Fix: {problem}",
