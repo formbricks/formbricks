@@ -1,12 +1,10 @@
 import type { TFunction } from "i18next";
 import type { TI18nString } from "@formbricks/types/i18n";
-import { validateSurveyCodes } from "@formbricks/types/surveys/codes";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
-import { collectDeclaredFieldNames } from "@formbricks/types/surveys/declared-field-guard";
 import { type TSurveyElement, ZSurveyElement, ZSurveyElementId } from "@formbricks/types/surveys/elements";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { V3_SURVEY_MAX_BLOCKS } from "@/app/api/v3/surveys/schemas";
-import { addBlock, renumberAutoNamedBlocks, withFilledCodes } from "@/modules/survey/editor/lib/blocks";
+import { addBlock, renumberAutoNamedBlocks } from "@/modules/survey/editor/lib/blocks";
 import { SurveyImportInputError } from "@/modules/survey/import/core/errors";
 import { createSlicer } from "@/modules/survey/import/core/event-loop";
 import { questionCodeFromLabel } from "@/modules/survey/import/core/import-codes";
@@ -14,6 +12,7 @@ import type { TSurveyImportPipelineIssue } from "@/modules/survey/import/core/re
 import type { TSurveyImportSheetRowSkipCause } from "@/modules/survey/import/types";
 import { type TSurveyText, walkSurveyTexts } from "@/modules/survey/lib/survey-texts";
 import { getRecallLabels, toLines, toParagraphs, toPlainText } from "./cell-to-text";
+import { fillSheetCodes } from "./fill-codes";
 import { RECALL_LABELS_MAX } from "./label-matcher";
 import { CHOICE_TYPES, type TExcelExportField, type TExcelExportLabels, UNADDABLE_TYPES } from "./labels";
 import type { TExcelExportRead, TExcelExportRow } from "./read";
@@ -169,7 +168,7 @@ class ExcelExportApplication {
     // Codes for what the sheet added, as the editor gives a question or option it adds; a sheet that only
     // changes texts leaves the survey's codes as they are.
     return {
-      survey: this.changedElements.size > 0 ? withFilledCodes(this.survey) : this.survey,
+      survey: this.changedElements.size > 0 ? fillSheetCodes(this.survey, this.createdElements) : this.survey,
       issues: this.issues,
     };
   }
@@ -339,7 +338,8 @@ class ExcelExportApplication {
     if (CHOICE_TYPES.has(type)) Object.assign(element, { choices: [] });
     if (type === TSurveyElementTypeEnum.Matrix) Object.assign(element, { rows: [], columns: [] });
 
-    if (row.questionId) this.applyQuestionCode(element, row.questionId);
+    const code = questionCodeFromLabel(row.questionId);
+    if (code && element.type !== TSurveyElementTypeEnum.CTA) element.code = code;
 
     const index = this.anchorBlockIndex === null ? 0 : this.anchorBlockIndex + 1;
     const added = addBlock(this.context.t, this.survey, { elements: [element] }, index);
@@ -352,19 +352,6 @@ class ExcelExportApplication {
     this.createdElements.add(element.id);
     this.markChanged(element.id, row.row);
     this.issues.push({ code: "sheet_question_added", severity: "info", params: { row: row.row } });
-  }
-
-  /** Try the sheet label before addBlock fills defaults. Check it last so any clash is reported on it. */
-  private applyQuestionCode(element: TSurveyElement, label: string): void {
-    if (element.type === TSurveyElementTypeEnum.CTA) return;
-    const code = questionCodeFromLabel(label);
-    if (!code) return;
-
-    const issues = validateSurveyCodes({
-      blocks: [...this.survey.blocks, { elements: [{ ...element, code }] }],
-      embeddedDataNames: collectDeclaredFieldNames(this.survey),
-    });
-    if (!issues.some(({ path }) => path[1] === this.survey.blocks.length)) element.code = code;
   }
 
   /** A field of a question: an option, a matrix row or column, or a text the question had none of. */

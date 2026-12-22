@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { validateSurveyCodes } from "@formbricks/types/surveys/codes";
 import { V3_SURVEY_MAX_BLOCKS } from "@/app/api/v3/surveys/schemas";
 import {
   DE,
@@ -80,6 +81,33 @@ describe("applyExcelExport: added rows", () => {
         params: expect.objectContaining({ cause: "id_taken" }),
       })
     );
+  });
+
+  test("keeps existing export columns when a new question's answers would duplicate one", async () => {
+    const survey = structuredClone(SURVEY);
+    const multi = elementOf(survey, "multi");
+    multi.code = "fruit";
+    Object.assign((multi.choices as object[])[0], { code: "red_1" });
+    // Both would export fruit_red_1, even though their question codes differ.
+    const applied = await importSheet(
+      (rows) =>
+        insertAfter(
+          rows,
+          "single",
+          added("Fruit_Red", "multipleChoiceMulti", "Select fruit"),
+          added("Fruit_Red", "Choice 1", "Apple"),
+          added("Fruit_Red", "Choice 2", "Cherry")
+        ),
+      { survey }
+    );
+
+    expect(applied.survey.blocks[1].elements[0].id).not.toBe("Fruit_Red");
+    expect(applied.survey.blocks[1].elements[0]).toMatchObject({
+      code: expect.stringMatching(/^q\d+$/),
+      headline: { default: "Select fruit" },
+    });
+    expect(elementOf(applied.survey, "multi")).toMatchObject({ code: "fruit" });
+    expect(validateSurveyCodes(applied.survey)).toEqual([]);
   });
 
   test("reads a question type named in the export's language, or by its id", async () => {
@@ -172,12 +200,12 @@ describe("applyExcelExport: added rows", () => {
       insertAfter(
         rows,
         "single",
-        added("empty_choice", "Single-Select", "Pick?"),
+        added("OK_TEXT", "Single-Select", "Pick?"),
         added("ok_text", "Free text", "Fine?")
       )
     );
 
-    expect(questionByCode(applied.survey, "empty_choice")).toBeUndefined();
+    expect(elementsOf(applied.survey).map((element) => element.headline.default)).not.toContain("Pick?");
     expect(questionByCode(applied.survey, "ok_text")?.type).toBe("openText");
     expect(applied.survey.blocks).toHaveLength(SURVEY.blocks.length + 1);
     expect(applied.issues).toContainEqual(
