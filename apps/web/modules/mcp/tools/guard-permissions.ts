@@ -24,7 +24,7 @@ import {
   isMcpDashboardViewerOnly,
 } from "../auth";
 import { MCP_API_ROUTE } from "../constants";
-import { mcpOutsideGrantResult, responseToMcpToolResult } from "../errors";
+import { mcpOutsideGrantResult, responseToMcpToolResult, withApiKeyAccessHint } from "../errors";
 import { describeMcpPermissionRequirement, mcpGrantAllows } from "../grant";
 import {
   type TMcpPermissionRequirement,
@@ -311,6 +311,8 @@ type McpToolConfig<
    * the guard's to record because the tool's own runner never runs.
    */
   audit?: TMcpToolAudit;
+  /** Access the API key needs beyond the tool's scope, shown only on a generic v3 refusal. */
+  apiKeyAccess?: string;
 };
 
 /**
@@ -347,9 +349,8 @@ export function registerMcpTool<
 ): void {
   assertDeclaresPermissions(name, permissions);
 
-  // `audit` is the guard's, not the SDK's. Stripped only when present, so a plain config still reaches
-  // `registerTool` as the very object the caller built.
-  const { audit, ...toolConfig } = config;
+  // Keep guard-only fields out of the SDK's tool config.
+  const { audit, apiKeyAccess, ...toolConfig } = config;
 
   const guardedHandler = (async (input: unknown, ctx: TMcpToolContext) => {
     const authInfo = getMcpToolAuthInfo(ctx);
@@ -369,10 +370,16 @@ export function registerMcpTool<
     const { result, reach } = await runRecordingMcpReach(() =>
       (handler as (input: unknown, ctx: unknown) => Promise<CallToolResult>)(input, ctx)
     );
+    if (apiKeyAccess && result.isError) {
+      const authentication = getMcpAuthentication(authInfo);
+      if (authentication && "apiKeyId" in authentication) {
+        return withApiKeyAccessHint(result, apiKeyAccess);
+      }
+    }
     // ADR-0042: what the grant doesn't reach doesn't exist. The guard's "Not permitted" above is about
     // levels, not reach, and stays.
     return isOutsideMcpGrant(result, authInfo, reach) ? mcpOutsideGrantResult(requestId) : result;
   }) as ToolCallback<InputSchema>;
 
-  server.registerTool(name, audit ? toolConfig : config, guardedHandler);
+  server.registerTool(name, audit || apiKeyAccess ? toolConfig : config, guardedHandler);
 }
