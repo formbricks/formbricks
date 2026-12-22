@@ -329,13 +329,15 @@ describe("provider HTTP contracts", () => {
     });
   });
 
-  test("streams report a provider quota wait before the SDK retries and clear it on retry", async () => {
+  test.each<Record<string, string>>([
+    { "Retry-After": "30" },
+    { "retry-after-ms": "30000" },
+    { "Retry-After": "30", "retry-after-ms": "1000" },
+  ])("streams report a provider wait and clear it on retry (%j)", async (headers) => {
     vi.useFakeTimers();
     try {
       fetchMock
-        .mockResolvedValueOnce(
-          Response.json({ error: { message: "quota" } }, { status: 429, headers: { "Retry-After": "30" } })
-        )
+        .mockResolvedValueOnce(Response.json({ error: { message: "quota" } }, { status: 429, headers }))
         .mockResolvedValueOnce(
           new Response(`data: ${JSON.stringify(compatibleResponse(output, true))}\n\ndata: [DONE]\n\n`, {
             headers: { "content-type": "text/event-stream" },
@@ -358,14 +360,18 @@ describe("provider HTTP contracts", () => {
   test.each([
     { seconds: 30, maxRetries: 0, timeout: 45_000 },
     { seconds: 60, maxRetries: 1, timeout: 90_000 },
+    { seconds: 30, maxRetries: 1, timeout: 90_000, retryMs: "60000" },
     { seconds: 45, maxRetries: 1, timeout: 45_000 },
   ])(
-    "a terminal 429 does not announce a retry or call the provider early ($seconds s)",
-    async ({ seconds, maxRetries, timeout }) => {
+    "a terminal 429 does not announce a retry or call the provider early (%j)",
+    async ({ seconds, maxRetries, timeout, retryMs }) => {
       fetchMock.mockResolvedValue(
         Response.json(
           { error: { message: "quota" } },
-          { status: 429, headers: { "Retry-After": String(seconds) } }
+          {
+            status: 429,
+            headers: { "Retry-After": String(seconds), ...(retryMs && { "retry-after-ms": retryMs }) },
+          }
         )
       );
       const onQuotaWait = vi.fn();

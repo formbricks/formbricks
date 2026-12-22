@@ -13,22 +13,31 @@ import type {
 // Surface those as terminal quota errors instead of calling the provider before it permits a retry.
 const SDK_RETRY_AFTER_LIMIT_SECONDS = 60;
 
-function quotaDelay(error: unknown, deadline: number): number | undefined {
-  if (!APICallError.isInstance(error) || !error.isRetryable || error.statusCode !== 429) return undefined;
-  const seconds = classifyAIProviderError(error)?.retryAfterSeconds;
-  if (seconds === undefined || !Number.isFinite(seconds) || seconds <= 0) return undefined;
+function quotaRetry(error: unknown, deadline: number) {
+  if (!APICallError.isInstance(error) || error.statusCode !== 429) return undefined;
 
-  if (seconds >= SDK_RETRY_AFTER_LIMIT_SECONDS || Date.now() + seconds * 1000 >= deadline) {
-    throw new APICallError({
+  // The SDK prefers retry-after-ms. Give both the UI and the SDK the longer wait if they disagree.
+  const milliseconds = Number(error.responseHeaders?.["retry-after-ms"]);
+  const seconds = Math.max(
+    classifyAIProviderError(error)?.retryAfterSeconds ?? 0,
+    Number.isFinite(milliseconds) ? Math.ceil(milliseconds / 1000) : 0
+  );
+  if (!Number.isFinite(seconds) || seconds <= 0) return undefined;
+
+  return {
+    seconds,
+    error: new APICallError({
       message: "Provider quota exceeded",
       url: error.url,
       requestBodyValues: undefined,
       statusCode: error.statusCode,
-      responseHeaders: error.responseHeaders,
-      isRetryable: false,
-    });
-  }
-  return seconds;
+      responseHeaders: { "retry-after": String(seconds) },
+      isRetryable:
+        error.isRetryable &&
+        seconds < SDK_RETRY_AFTER_LIMIT_SECONDS &&
+        Date.now() + seconds * 1000 < deadline,
+    }),
+  };
 }
 
 // The SDK handles retries inside streamText. Its onError only sees the terminal failure, so observe
@@ -57,12 +66,12 @@ function observeQuotaWait(
         try {
           return await doStream();
         } catch (error) {
-          const seconds = attempts <= maxRetries ? quotaDelay(error, deadline) : undefined;
-          if (seconds !== undefined) {
+          const quota = quotaRetry(error, deadline);
+          if (quota?.error.isRetryable && attempts <= maxRetries) {
             waiting = true;
-            notify(seconds);
+            notify(quota.seconds);
           }
-          throw error;
+          throw quota?.error ?? error;
         }
       },
     },
