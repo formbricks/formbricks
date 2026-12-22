@@ -1,8 +1,8 @@
 name: Benchmarks
 
 # Warn-only micro-benchmarks (ENG-3802): `pnpm --filter @formbricks/web bench` on the pull request's
-# merge base and on its head, in one job, five samples each. It is not a required check: the job is
-# deliberately not in `PR Check Summary`'s needs (pr.yml), so a slower head only earns a comment. The
+# merge commit and on the base commit it merges into, in one job, five samples each. It is not a required check: the job is
+# deliberately not in `PR Check Summary`'s needs (pr.yml), so a slower PR only earns a comment. The
 # job itself still goes red if a side fails to install, build or run its benchmarks.
 #
 # This job runs pull-request code (forks included), so it holds a read-only token and no secrets. It
@@ -31,8 +31,6 @@ jobs:
     permissions:
       contents: read
     env:
-      BASE_REF: ${{ github.event.pull_request.base.ref }}
-      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
       SAMPLES: 5
     steps:
       - name: Harden the runner (Audit all outbound calls)
@@ -40,45 +38,38 @@ jobs:
         with:
           egress-policy: audit
 
-      # Full history: the merge base is computed from the base branch, not the merge commit.
-      - name: Check out the PR head
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # No `ref`, like the rest of CI: the PR's merge with its base branch. Its first parent is the base
+      # it was merged with, so the two sides differ by exactly this PR, and a branch cut before the
+      # benchmarks existed still has them here.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
+          fetch-depth: 2
           persist-credentials: false
-
-      - name: Find the merge base
-        id: base
-        run: echo "sha=$(git merge-base "origin/$BASE_REF" "$HEAD_SHA")" >> "$GITHUB_OUTPUT"
 
       - uses: ./.github/actions/setup-unit-tests
         with:
           cache-scope: web
 
-      # The merge base gets its own worktree and install, so the two sides can alternate: an odd sample
-      # runs the head first, an even one the base, and neither side always runs on a warmer runner. Its
-      # builds replay from the head's Turbo cache (restored above) wherever a package did not change. A
-      # merge base without the bench config (this workflow's first PR, or a branch cut before it)
-      # records nothing, which the comment reads as "no baseline".
-      - name: Prepare the merge base
-        env:
-          BASE_SHA: ${{ steps.base.outputs.sha }}
+      # The base gets its own worktree and install, so the two sides can alternate: an odd sample runs the
+      # PR first, an even one the base, and neither side always runs on a warmer runner. Its builds replay
+      # from the PR's Turbo cache (restored above) wherever a package did not change. A base without the
+      # bench config (this workflow's first PR) records nothing, which the comment reads as "no baseline".
+      - name: Prepare the base
         run: |
-          git worktree add --quiet --detach "$RUNNER_TEMP/base" "$BASE_SHA"
+          git worktree add --quiet --detach "$RUNNER_TEMP/base" HEAD^1
           if [ ! -f "$RUNNER_TEMP/base/apps/web/vitest.bench.config.mts" ]; then
-            echo "The merge base has no benchmarks."
+            echo "The base has no benchmarks."
             exit 0
           fi
           cd "$RUNNER_TEMP/base"
           pnpm install --frozen-lockfile --config.platform=linux --config.architecture=x64
-          # The CI .env, as setup-unit-tests writes it for the head: Prisma's generate reads it.
+          # The CI .env, as setup-unit-tests writes it for the PR: Prisma's generate reads it.
           pnpm dev:setup
           sed -i "s|REDIS_URL=.*|REDIS_URL=|" .env
           pnpm turbo run build --filter='@formbricks/web^...' --cache-dir="$GITHUB_WORKSPACE/.turbo/cache"
 
       # The same build as test.yml's web job, so it replays from the restored `web` cache.
-      - name: Build the PR head
+      - name: Build the PR
         run: pnpm turbo run build --filter='@formbricks/web^...'
 
       # One sample is one `vitest bench` run per side. `--outputJson` is Vitest 4's: Vitest 5 removes

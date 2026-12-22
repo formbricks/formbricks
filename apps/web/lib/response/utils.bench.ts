@@ -8,8 +8,8 @@ import { extractSurveyDetails, getResponsesJson } from "./utils";
 /**
  * The Standard export's row builder over one export batch (1,000 responses), ENG-3802.
  *
- * Warn-only: `.github/workflows/benchmarks.yml` runs this file five times on the PR's merge base and on
- * its head, and comments on the PR when the head's median is more than 25% slower. It is not a required
+ * Warn-only: `.github/workflows/benchmarks.yml` runs this file five times on the PR's base and on
+ * the PR merged into it, and comments when the PR's median is more than 25% slower. It is not a required
  * check.
  */
 

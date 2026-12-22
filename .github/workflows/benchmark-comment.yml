@@ -222,22 +222,22 @@ jobs:
             // Only a benchmark with a result on both sides was compared, so only those are vouched for.
             const verdict =
               compared === 0
-                ? "Not comparable: no benchmark has a result on both the merge base and this PR."
+                ? "Not comparable: no benchmark has a result on both the base and this PR."
                 : flagged > 0
-                  ? `⚠️ ${flagged} of ${compared} compared benchmark(s) more than ${THRESHOLD * 100}% slower than the merge base.`
-                  : `None of the ${compared} compared benchmark(s) is more than ${THRESHOLD * 100}% slower than the merge base.`;
+                  ? `⚠️ ${flagged} of ${compared} compared benchmark(s) more than ${THRESHOLD * 100}% slower than the base.`
+                  : `None of the ${compared} compared benchmark(s) is more than ${THRESHOLD * 100}% slower than the base.`;
             const summary = dropped > 0 ? `${verdict} ${dropped} unusable result(s) left out.` : verdict;
             const body = [
               MARKER,
               "### Benchmarks (warn only)",
               "",
               // A push can land while this job runs, so the comment names the commit it measured.
-              `Measured at \`${process.env.HEAD_SHA.slice(0, 10)}\`.`,
+              `Measured at \`${process.env.HEAD_SHA.slice(0, 10)}\`, merged with its base branch.`,
               "",
               summary,
               "",
               ...(rows.length > 0
-                ? ["| Benchmark | Merge base | This PR | Change |", "| --- | ---: | ---: | ---: |", ...rows, ""]
+                ? ["| Benchmark | Base | This PR | Change |", "| --- | ---: | ---: | ---: |", ...rows, ""]
                 : []),
               compared > 0
                 ? `Median of up to ${Math.max(base.length, head.length)} runs on each side, on a shared runner: treat a single flag as a prompt to look, not a measurement.`
