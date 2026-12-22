@@ -204,3 +204,16 @@ export const getLanguagesMissingFromSurvey = (
     effect: survey.type === "app" && survey.languages.length > 1 ? "hidden" : "defaultLanguage",
   };
 };
+
+/**
+ * The survey's shown languages (its default included) that the creative can still add (`addableCodes`, the
+ * workspace's it lacks), in the survey's order: the Language tab offers them in one step.
+ */
+export const getSurveyLanguagesToAdd = (
+  surveyLanguages: readonly TMatchableSurveyLanguage[] | undefined,
+  addableCodes: readonly string[]
+): string[] =>
+  (surveyLanguages ?? [])
+    .filter((entry) => entry.default || entry.enabled)
+    .map((entry) => entry.language.code)
+    .filter((code) => addableCodes.includes(code));

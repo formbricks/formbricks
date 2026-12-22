@@ -2,10 +2,11 @@
 
 import { ArrowUpRightIcon, EllipsisVerticalIcon, LanguagesIcon, PlusIcon } from "lucide-react";
 import Link from "next/link";
-import { type Dispatch, type SetStateAction, useId, useState } from "react";
+import { type Dispatch, type SetStateAction, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getLanguageLabel } from "@formbricks/i18n-utils/utils";
 import { cn } from "@/lib/cn";
+import { Alert, AlertButton, AlertDescription } from "@/modules/ui/components/alert";
 import { Badge } from "@/modules/ui/components/badge";
 import { Button } from "@/modules/ui/components/button";
 import { ConfirmationModal } from "@/modules/ui/components/confirmation-modal";
@@ -35,6 +36,7 @@ import {
   addCreativeLanguage,
   applyAutoSelectLanguageRule,
   canAutoSelectLanguage,
+  getSurveyLanguagesToAdd,
   getTranslatableFields,
   getTranslationProgress,
   makeDefaultLanguage,
@@ -150,6 +152,23 @@ export const LanguageTab = ({
     () => overLimitCodes[0] ?? languages.others[0]?.code ?? null
   );
   const [removingCode, setRemovingCode] = useState<string | null>(null);
+  // "Edit translation" brings that language's card into view with the cursor in its first field: its card
+  // may already be open below, where choosing it changes nothing on screen. The menu holds the focus until
+  // it has closed, so the field takes it then (`onCloseAutoFocus`).
+  const translationRef = useRef<HTMLDivElement>(null);
+  const [focusRequest, setFocusRequest] = useState(0);
+  const isFocusPending = useRef(false);
+  useEffect(() => {
+    if (focusRequest > 0) translationRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [focusRequest]);
+  const focusTranslation = (event: Event) => {
+    if (!isFocusPending.current) return;
+    isFocusPending.current = false;
+    event.preventDefault();
+    translationRef.current
+      ?.querySelector<HTMLElement>("input, textarea, [contenteditable=true]")
+      ?.focus({ preventScroll: true });
+  };
   const autoSelectId = useId();
   // A Pop-up with a survey inside shows in the language the survey picks, so its own setting is hidden.
   const holdsSurvey = form.content.type === "popup" && popupHasSurveyItem(form.content);
@@ -166,6 +185,11 @@ export const LanguageTab = ({
 
   const usedCodes = new Set([languages.defaultLanguage, ...languages.others.map(({ code }) => code)]);
   const addableCodes = workspaceLanguageCodes.filter((code) => !usedCodes.has(code));
+  const surveyCodesToAdd = getSurveyLanguagesToAdd(survey?.languages, addableCodes);
+  const addSurveyLanguages = () => {
+    setLanguages((current) => surveyCodesToAdd.reduce(addCreativeLanguage, current));
+    setEditingCode(surveyCodesToAdd[0] ?? null);
+  };
   const isEditing = editingCode !== null && languages.others.some(({ code }) => code === editingCode);
   const languagesHref = `/workspaces/${workspaceId}/settings/workspace/languages`;
 
@@ -251,8 +275,13 @@ export const LanguageTab = ({
                             <EllipsisVerticalIcon className="size-4 text-slate-500" />
                           </button>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem onClick={() => setEditingCode(code)}>
+                        <DropdownMenuContent align="end" onCloseAutoFocus={focusTranslation}>
+                          <DropdownMenuItem
+                            onClick={() => {
+                              setEditingCode(code);
+                              isFocusPending.current = true;
+                              setFocusRequest((count) => count + 1);
+                            }}>
                             {t("workspace.creatives.editor.edit_translation")}
                           </DropdownMenuItem>
                           <DropdownMenuItem
@@ -276,6 +305,20 @@ export const LanguageTab = ({
             </tbody>
           </table>
         </div>
+
+        {survey && surveyCodesToAdd.length > 0 && (
+          <Alert variant="info" size="small" alertRole="status">
+            <AlertDescription>
+              {t("workspace.creatives.editor.survey_languages_to_add", {
+                survey: survey.name,
+                languages: surveyCodesToAdd.map(nameOf).join(", "),
+              })}
+            </AlertDescription>
+            <AlertButton onClick={addSurveyLanguages}>
+              {t("workspace.creatives.editor.add_survey_languages", { count: surveyCodesToAdd.length })}
+            </AlertButton>
+          </Alert>
+        )}
 
         <div className="flex flex-wrap items-center gap-2">
           {addableCodes.length > 0 && (
@@ -330,23 +373,25 @@ export const LanguageTab = ({
         )}
       </EditorPanel>
 
-      {isEditing && editingCode && form.content.type === "popup" && (
-        <PopupTranslationFields
-          content={form.content}
-          defaultLanguage={languages.defaultLanguage}
-          setForm={setForm}
-          code={editingCode}
-          languageName={nameOf(editingCode)}
-        />
-      )}
-      {isEditing && editingCode && form.content.type !== "popup" && (
-        <TranslationFields
-          form={form}
-          setForm={setForm}
-          code={editingCode}
-          languageName={nameOf(editingCode)}
-        />
-      )}
+      <div ref={translationRef} className="scroll-mt-4 empty:hidden">
+        {isEditing && editingCode && form.content.type === "popup" && (
+          <PopupTranslationFields
+            content={form.content}
+            defaultLanguage={languages.defaultLanguage}
+            setForm={setForm}
+            code={editingCode}
+            languageName={nameOf(editingCode)}
+          />
+        )}
+        {isEditing && editingCode && form.content.type !== "popup" && (
+          <TranslationFields
+            form={form}
+            setForm={setForm}
+            code={editingCode}
+            languageName={nameOf(editingCode)}
+          />
+        )}
+      </div>
 
       <ConfirmationModal
         open={removingCode !== null}

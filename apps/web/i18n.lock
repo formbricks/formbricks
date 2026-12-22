@@ -2700,6 +2700,7 @@ checksums:
     workspace/creatives/editor/add_button: db468a6675ebe712edd8ae7310d52798
     workspace/creatives/editor/add_button_description: 40b7266affcf49c4d0c36a2fe1e69fc1
     workspace/creatives/editor/add_language: bf0407850be7b8a56901533bceb4bc64
+    workspace/creatives/editor/add_survey_languages: 3a715d2236cbd8e2e2fbf16728b1f1c9
     workspace/creatives/editor/app_survey_opens_as_popup: d8fc582626a8f9324490a1bb63056a5d
     workspace/creatives/editor/appearance_dark_description: 41d0eb7b54308d6a709df4cf7d487891
     workspace/creatives/editor/archived_read_only: b7b5e364103cb76ee103d69dbb9fc8a7
@@ -2836,6 +2837,7 @@ checksums:
     workspace/creatives/editor/summary_share: c88cbc6856cfa432cd338303919a68b2
     workspace/creatives/editor/survey_language_missing_default: de94c2f8bd867fc1299fc54ca6a37d06
     workspace/creatives/editor/survey_language_missing_hidden: 50067ae0c44f153b4916102bc2a0466d
+    workspace/creatives/editor/survey_languages_to_add: 3b1e9a2fe031e1ed5ce71f68020963b1
     workspace/creatives/editor/survey_not_allowed: 650438ea1558d63970e7e21432dddd74
     workspace/creatives/editor/survey_not_allowed_note: 294beb645d6e597ccde1091d6f7816ad
     workspace/creatives/editor/survey_not_running: 1933a6f1be81391dd3e8078374120c71
@@ -2953,6 +2955,7 @@ checksums:
     workspace/creatives/popup/show_after_hint: 97a02b0a6ef01d8574d02a4f8843aa22
     workspace/creatives/popup/show_on_creative: 56aeda8f51031964f64bc8b9b2d41604
     workspace/creatives/popup/show_when_not_applying: 4b9ab441aa4be745a1645f23712948b8
+    workspace/creatives/popup/start_from_default_text: e969b67c9a77355a3d21ea0c7c077011
     workspace/creatives/popup/summary_a_survey: f5a3af3da378552f6776b366899851fc
     workspace/creatives/popup/summary_background_color: 509308eca3d54b39b85083af12a8998e
     workspace/creatives/popup/summary_background_none: c86e71af11a0b475d388b2b907c47d60

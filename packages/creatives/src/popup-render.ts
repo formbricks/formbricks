@@ -290,20 +290,30 @@ export const renderPopup = (view: TPopupView, options: TRenderPopupOptions): TPo
   const release = preview ? null : holdFocus(doc, dialog, isInside, isModal, onClose);
 
   // Sizes change after the Pop-up opens (its survey's cards, late images, the viewport): the box that
-  // scrolls is marked again, and on a site the dialog keeps its top where it first showed, moving up only
-  // as far as it must to stay in view, rather than re-centring on every survey card. The margin is set
-  // through the CSSOM, which a strict CSP allows.
+  // scrolls is marked again. On a site, once the visitor first presses or types in it, the dialog keeps
+  // its top where it was then, moving up only as far as it must to stay in view, rather than re-centring
+  // under them on every survey card. Until then it re-centres, so a photo or survey that loads late
+  // doesn't leave it low. The margin is set through the CSSOM, which a strict CSP allows.
   const body = dialog.lastElementChild as HTMLElement;
   let top = -1;
+  let isInUse = false;
   const fit = (): void => {
     markOverflow(body);
-    if (preview) return;
+    if (preview || !isInUse) return;
     const space = Number.parseFloat(doc.defaultView?.getComputedStyle(layer).paddingTop ?? "0");
     if (top < 0) top = dialog.offsetTop;
     top = getAnchoredTop(top, space, layer.clientHeight - space - dialog.offsetHeight);
     layer.dataset.anchored = "";
     dialog.style.marginTop = `${(top - space).toString()}px`;
   };
+  const startUse = (): void => {
+    if (isInUse) return;
+    isInUse = true;
+    fit();
+  };
+  // Not focus: the Pop-up takes it as it opens.
+  dialog.addEventListener("pointerdown", startUse, { capture: true });
+  dialog.addEventListener("keydown", startUse, { capture: true });
   const Observer = doc.defaultView?.ResizeObserver;
   const observer = Observer ? new Observer(fit) : null;
   const watch = (): void => {

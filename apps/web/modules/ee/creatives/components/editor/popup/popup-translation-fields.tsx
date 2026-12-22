@@ -1,7 +1,8 @@
 "use client";
 
-import { type Dispatch, type SetStateAction, useId } from "react";
+import { type Dispatch, type SetStateAction, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Button } from "@/modules/ui/components/button";
 import { Editor } from "@/modules/ui/components/editor";
 import { Input } from "@/modules/ui/components/input";
 import { BANNER_EXCLUDED_TOOLBAR_ITEMS, bannerHtmlToRuns, bannerRunsToHtml } from "../../../lib/banner-text";
@@ -11,6 +12,7 @@ import { POPUP_MAX_PLAIN_TEXT_LENGTH, POPUP_MAX_TEXT_LENGTH } from "../../../lib
 import {
   type TPopupTranslatableText,
   getPopupTranslatableTexts,
+  getRunsToStartFrom,
   withPopupTranslation,
 } from "../../../lib/popup-texts";
 import { EditorField, EditorPanel } from "../editor-primitives";
@@ -38,6 +40,8 @@ export const PopupTranslationFields = ({
 }>) => {
   const { t } = useTranslation();
   const ids = useId();
+  // The editor reads its text once, on mount: a text started from the default's mounts it again.
+  const [restarts, setRestarts] = useState<Record<string, number>>({});
   const texts = getPopupTranslatableTexts(content, defaultLanguage);
   const labels: Record<TPopupTranslatableText["kind"], string> = {
     accessibleName: t("workspace.creatives.popup.accessible_name"),
@@ -56,6 +60,7 @@ export const PopupTranslationFields = ({
   const renderField = (text: TPopupTranslatableText) => {
     const id = `${ids}-${text.key}`;
     if (text.kind === "text") {
+      const startRuns = getRunsToStartFrom(text, code, defaultLanguage);
       return (
         <div key={text.key} className="space-y-1.5">
           <p id={id} className="text-sm font-medium text-slate-700">
@@ -63,7 +68,7 @@ export const PopupTranslationFields = ({
           </p>
           {/* The editor reads `getText` once, on mount: keyed by language, it starts over per language. */}
           <Editor
-            key={`${code}-${text.key}`}
+            key={`${code}-${text.key}-${(restarts[text.key] ?? 0).toString()}`}
             id={id}
             disableLists
             excludedToolbarItems={BANNER_EXCLUDED_TOOLBAR_ITEMS}
@@ -76,6 +81,18 @@ export const PopupTranslationFields = ({
             getText={() => bannerRunsToHtml(readPopupRichText(text.map, code))}
             setText={(html) => update(text, bannerHtmlToRuns(html))}
           />
+          {startRuns && (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                update(text, startRuns);
+                setRestarts((current) => ({ ...current, [text.key]: (current[text.key] ?? 0) + 1 }));
+              }}>
+              {t("workspace.creatives.popup.start_from_default_text")}
+            </Button>
+          )}
         </div>
       );
     }

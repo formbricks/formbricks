@@ -1,6 +1,11 @@
 import { describe, expect, test } from "vitest";
 import type { TPopupContent } from "./popup";
-import { getPopupTranslatableTexts, getPopupTranslationProgress, withPopupTranslation } from "./popup-texts";
+import {
+  getPopupTranslatableTexts,
+  getPopupTranslationProgress,
+  getRunsToStartFrom,
+  withPopupTranslation,
+} from "./popup-texts";
 
 /** What the Language tab lists of a Pop-up, and how a translation is written into its content. */
 
@@ -74,7 +79,8 @@ describe("getPopupTranslatableTexts", () => {
 
 describe("getPopupTranslationProgress", () => {
   test("counts the texts a language has its own wording for", () => {
-    expect(getPopupTranslationProgress(content(), "de-DE", "en-US")).toEqual({ translated: 1, total: 5 });
+    // The decorative Image's empty Text alternative has nothing to translate, so it isn't counted.
+    expect(getPopupTranslationProgress(content(), "de-DE", "en-US")).toEqual({ translated: 1, total: 4 });
   });
 });
 
@@ -91,7 +97,7 @@ describe("withPopupTranslation", () => {
       text: { "en-US": [{ text: "Get news" }], "de-DE": [{ text: "Neuigkeiten", bold: true }] },
     });
     expect(next.sections[1].items[0]).toMatchObject({ label: { "en-US": "Sign up", "de-DE": "Anmelden" } });
-    expect(getPopupTranslationProgress(next, "de-DE", "en-US")).toEqual({ translated: 4, total: 5 });
+    expect(getPopupTranslationProgress(next, "de-DE", "en-US")).toEqual({ translated: 4, total: 4 });
   });
 
   test("writes the screen-reader name", () => {
@@ -102,5 +108,33 @@ describe("withPopupTranslation", () => {
       "en-US": "Offer",
       "de-DE": "Angebot",
     });
+  });
+});
+
+describe("getRunsToStartFrom", () => {
+  const linked = [{ text: "Read our " }, { text: "terms", href: "https://acme.test/terms" }];
+  const textItem = (map: Record<string, { text: string; href?: string }[]>) =>
+    getPopupTranslatableTexts(
+      {
+        accessibleName: null,
+        sections: [{ ...content().sections[0], items: [{ id: "t", type: "text", text: map }] }],
+      },
+      "en-US"
+    ).find((text) => text.kind === "text");
+
+  test("offers the default's runs, links included, while the language has no wording", () => {
+    const text = textItem({ "en-US": linked });
+    if (!text) throw new Error("expected the Text");
+
+    expect(getRunsToStartFrom(text, "de-DE", "en-US")).toEqual(linked);
+  });
+
+  test("offers nothing once translated, or when the default has no link", () => {
+    const translated = textItem({ "en-US": linked, "de-DE": [{ text: "Lies die AGB" }] });
+    const plain = textItem({ "en-US": [{ text: "Get news" }] });
+    if (!translated || !plain) throw new Error("expected the Texts");
+
+    expect(getRunsToStartFrom(translated, "de-DE", "en-US")).toBeNull();
+    expect(getRunsToStartFrom(plain, "de-DE", "en-US")).toBeNull();
   });
 });

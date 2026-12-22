@@ -66,13 +66,32 @@ export const isPopupTextTranslated = (text: TPopupTranslatableText, code: string
     ? !isBlankRuns(readPopupRichText(text.map, code))
     : !isBlank(readPopupText(text.map, code));
 
-/** How many of the Pop-up's texts `code` has; the rest show visitors the default language's. */
+/**
+ * The default language's runs a Text's translation can start from, so its links carry over and only the
+ * words need rewriting: while `code` has no wording yet and the default has a link. `null` otherwise.
+ */
+export const getRunsToStartFrom = (
+  text: TPopupTranslatableText,
+  code: string,
+  defaultLanguage: string
+): TTextRun[] | null => {
+  if (text.kind !== "text" || isPopupTextTranslated(text, code)) return null;
+  const runs = readPopupRichText(text.map, defaultLanguage);
+  return runs.some((run) => run.href) ? runs : null;
+};
+
+/**
+ * How many of the Pop-up's texts `code` has; the rest show visitors the default language's. A text empty in
+ * the default language (a decorative Image's Text alternative) has nothing to translate and isn't counted.
+ */
 export const getPopupTranslationProgress = (
   content: TPopupContent,
   code: string,
   defaultLanguage: string
 ): { translated: number; total: number } => {
-  const texts = getPopupTranslatableTexts(content, defaultLanguage);
+  const texts = getPopupTranslatableTexts(content, defaultLanguage).filter((text) =>
+    isPopupTextTranslated(text, defaultLanguage)
+  );
   return {
     translated: texts.filter((text) => isPopupTextTranslated(text, code)).length,
     total: texts.length,

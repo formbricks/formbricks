@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { POPUP_STYLE, popupView, section } from "./__fixtures__/popup";
 import { draw, mountSurvey, press, removeDrawn, withItems } from "./__fixtures__/popup-dom";
 import { POPUP_CLASS_NAMES, getAnchoredTop } from "./popup-render";
@@ -293,12 +293,20 @@ describe("renderPopup", () => {
     const bodyBefore = document.body.childElementCount;
 
     expect(() =>
-      draw(withItems({ id: "1", type: "video" } as unknown as TPopupItemView, { id: "2", type: "button", label: "Go" }))
+      draw(
+        withItems({ id: "1", type: "video" } as unknown as TPopupItemView, {
+          id: "2",
+          type: "button",
+          label: "Go",
+        })
+      )
     ).toThrow('Unknown Pop-up item "video"');
     expect(() =>
       draw(
         popupView({
-          sections: [section({ background: { type: "gradient" } as unknown as TPopupSectionView["background"] })],
+          sections: [
+            section({ background: { type: "gradient" } as unknown as TPopupSectionView["background"] }),
+          ],
         })
       )
     ).toThrow('Unknown Pop-up Section background "gradient"');
@@ -532,6 +540,46 @@ describe("renderPopup", () => {
       expect(host.isConnected).toBe(false);
       expect(onClose).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe("keeping its place", () => {
+  /** jsdom has no ResizeObserver: this one hands back its callback, so a test can say "a size changed". */
+  const watchSizes = () => {
+    const callbacks: (() => void)[] = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: () => void) {
+          callbacks.push(callback);
+        }
+        observe() {}
+        disconnect() {}
+      }
+    );
+    return () => {
+      for (const callback of callbacks) callback();
+    };
+  };
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  test("stays centred while its photo and survey load, and keeps its top once the visitor uses it", () => {
+    const sizesChanged = watchSizes();
+    const { shadow, dialog } = draw();
+    const layer = shadow.querySelector<HTMLElement>(".fb-creative-layer");
+
+    // A late photo or the survey's first card: nobody is using the Pop-up yet, so it re-centres.
+    sizesChanged();
+    expect(layer?.dataset.anchored).toBeUndefined();
+    expect(dialog.style.marginTop).toBe("");
+
+    // From the first press or key on, a new survey card keeps the dialog's top where it is.
+    dialog.dispatchEvent(new Event("pointerdown", { bubbles: true, composed: true }));
+    sizesChanged();
+    expect(layer?.dataset.anchored).toBe("");
   });
 });
 
