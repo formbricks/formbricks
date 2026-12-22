@@ -22,12 +22,12 @@ render_embeddings() {
     --show-only templates/hub-embeddings-background-statefulset.yaml
 }
 
-# Both TEI workloads must render the same image.
+# Both TEI workloads must render an image, and the same one.
 expect_image() {
   local want="$1" got
   shift
-  got="$(render_embeddings "$@" | sed -n 's/^ *image: //p' | sort -u)"
-  if [[ "${got}" != "\"${want}\"" ]]; then
+  got="$(render_embeddings "$@" | sed -n 's/^ *image: //p')"
+  if [[ "${got}" != "\"${want}\""$'\n'"\"${want}\"" ]]; then
     printf 'embeddings image: want "%s" on both workloads, got %s (args: %s)\n' "${want}" "${got}" "$*" >&2
     exit 1
   fi
@@ -65,9 +65,17 @@ expect_image "registry.example/tei:baked@${custom_digest}" \
   --set-string hub.embeddings.image.digest="${custom_digest}"
 expect_image "${default_repository}:cpu-1.10@${custom_digest}" \
   --set-string hub.embeddings.image.digest="${custom_digest}"
+# A digest may also sit in the tag, as long as it is well formed.
+expect_image "registry.example/tei:baked@${custom_digest}" \
+  --set-string hub.embeddings.image.repository=registry.example/tei \
+  --set-string hub.embeddings.image.tag="baked@${custom_digest}"
 
 for bad in latest 123 0 false 'sha256:ABC' "${custom_digest}0"; do
   expect_render_failure 'hub.embeddings.image.digest must look like' --set hub.embeddings.image.digest="${bad}"
+done
+for bad in cpu-1.10@sha256:BAD cpu-1.10@latest "@${custom_digest}" "cpu-1.10@${custom_digest}0"; do
+  expect_render_failure 'a digest in hub.embeddings.image.tag must look like' \
+    --set-string hub.embeddings.image.tag="${bad}"
 done
 expect_render_failure 'not both' \
   --set-string hub.embeddings.image.tag="cpu-1.10@${custom_digest}" \

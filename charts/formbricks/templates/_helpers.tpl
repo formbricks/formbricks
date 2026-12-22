@@ -431,6 +431,9 @@ pre-baked image) and make it unpullable.
 {{- fail "quote hub.embeddings.image.tag: it was parsed as a number, which loses its formatting" -}}
 {{- end -}}
 {{- $tag := required "hub.embeddings.image.tag is required" $image.tag | toString -}}
+{{- if and (contains "@" $tag) (not (regexMatch "^[^@]+@sha256:[a-f0-9]{64}$" $tag)) -}}
+{{- fail "a digest in hub.embeddings.image.tag must look like <tag>@sha256:<64 lowercase hex characters>" -}}
+{{- end -}}
 {{- $ref := printf "%s:%s" $repository $tag -}}
 {{- $digest := "" -}}
 {{- if not (kindIs "invalid" $image.digest) -}}
