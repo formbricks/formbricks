@@ -4,8 +4,13 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/ci-network.sh"
 
 readonly CONTAINER_NAME="formbricks-authzed-ci"
-readonly SPICEDB_IMAGE="${SPICEDB_IMAGE_REF:-authzed/spicedb:v1.56.2}"
+readonly SPICEDB_IMAGE="${SPICEDB_IMAGE_REF:-authzed/spicedb:v1.58.0}"
 readonly ZED_IMAGE="${ZED_IMAGE_REF:-authzed/zed:v1.1.1}"
+
+if [[ "${1:-}" == "--print-spicedb-image" ]]; then
+  printf '%s\n' "${SPICEDB_IMAGE}"
+  exit 0
+fi
 
 # SpiceDB runs on its memory datastore, which has no garbage collection: "memory usage will grow
 # monotonically with mutations" (internal/datastore/memdb/README.md, authzed/spicedb). The integration
