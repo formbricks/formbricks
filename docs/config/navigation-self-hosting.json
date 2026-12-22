@@ -5,6 +5,10 @@
       "pages": ["self-hosting/overview", "self-hosting/deployment-components"]
     },
     {
+      "group": "Licensing",
+      "pages": ["self-hosting/advanced/license", "self-hosting/advanced/license-activation"]
+    },
+    {
       "group": "Install",
       "pages": ["self-hosting/setup/kubernetes", "self-hosting/setup/one-click", "self-hosting/setup/docker"]
     },
@@ -13,6 +17,7 @@
       "pages": [
         "self-hosting/advanced/upgrade",
         "self-hosting/upgrade/paths",
+        "self-hosting/advanced/release-maintenance-policy",
         {
           "group": "Runbooks",
           "pages": [
@@ -114,6 +119,7 @@
         "self-hosting/configuration/ai-timeouts",
         "self-hosting/configuration/rate-limiting",
         "self-hosting/configuration/envoy",
+        "self-hosting/advanced/enterprise-features/audit-logging",
         {
           "group": "Auth & SSO",
           "icon": "lock",
@@ -157,15 +163,6 @@
         "self-hosting/operate/backup-restore",
         "self-hosting/advanced/migrating-surveys",
         "self-hosting/advanced/migrating-survey-responses"
-      ]
-    },
-    {
-      "group": "Licensing and support",
-      "pages": [
-        "self-hosting/advanced/license",
-        "self-hosting/advanced/license-activation",
-        "self-hosting/advanced/enterprise-features/audit-logging",
-        "self-hosting/advanced/release-maintenance-policy"
       ]
     }
   ],
