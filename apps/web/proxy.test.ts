@@ -35,6 +35,7 @@ vi.mock("@/lib/constants", () => ({
   E2E_TESTING: false,
   FORMBRICKS_APP_URL: "https://app.formbricks.com",
   IS_DEVELOPMENT: false,
+  IS_FORMBRICKS_CLOUD: false,
   IS_FORMBRICKS_SURVEYS_CONFIGURED: false,
   IS_PRODUCTION: true,
   S3_BUCKET_NAME: undefined,
@@ -476,6 +477,20 @@ describe("proxy", () => {
         expect(sources, name).not.toContain("*");
       }
       expect(directives.get("object-src")).toEqual(["'none'"]);
+    });
+
+    test("sends the Trusted Types policy beside the enforced one, for the browser only", async () => {
+      const response = await proxy(new NextRequest("http://localhost:3000/auth/login"));
+      expect(response.headers.get("content-security-policy-report-only")).toBe(
+        "require-trusted-types-for 'script'"
+      );
+      // Next would take the nonce from a request header of this name.
+      const forged = await proxy(
+        new NextRequest("http://localhost:3000/auth/login", {
+          headers: { "content-security-policy-report-only": "script-src 'nonce-chosen'" },
+        })
+      );
+      expect(forged.headers.get("x-middleware-override-headers")).not.toContain("report-only");
     });
 
     test("overwrites a nonce or policy the caller sends", async () => {

@@ -1,0 +1,149 @@
+import { runInNewContext } from "node:vm";
+import { describe, expect, test, vi } from "vitest";
+import { MAX_QUEUED_VIOLATIONS, buildCspBootstrapScript, getTrustedScriptPrefixes } from "./bootstrap-script";
+import type { TCspBrowserState } from "./browser-state";
+
+const ORIGIN = "https://app.example.com";
+
+interface TPolicyRules {
+  createHTML: (value: string) => string | null;
+  createScriptURL: (value: string, type: string, sink: string) => string | null;
+  createScript?: unknown;
+}
+
+/** Runs the script as the browser would, on a window holding only what it reads. */
+const boot = (
+  config: Partial<Parameters<typeof getTrustedScriptPrefixes>[0]> = {},
+  { trustedTypes = true }: { trustedTypes?: boolean } = {}
+) => {
+  const listeners: ((event: unknown) => void)[] = [];
+  const createPolicy = vi.fn<(name: string, rules: TPolicyRules) => void>();
+  const window: Record<string, unknown> = {
+    document: {
+      baseURI: `${ORIGIN}/workspaces/w1/surveys`,
+      addEventListener: (_: string, listener: (event: unknown) => void) => listeners.push(listener),
+    },
+    location: { origin: ORIGIN },
+    ...(trustedTypes && { trustedTypes: { createPolicy } }),
+  };
+  runInNewContext(buildCspBootstrapScript(getTrustedScriptPrefixes({ basePath: "", ...config })), {
+    window,
+    URL,
+  });
+  return {
+    state: window.__formbricksCsp as TCspBrowserState,
+    violate: (event: unknown) => listeners.forEach((listener) => listener(event)),
+    createPolicy,
+    rules: createPolicy.mock.calls[0]?.[1],
+  };
+};
+
+const SCRIPT_SINK = "HTMLScriptElement src";
+
+describe("violations", () => {
+  test("are queued until a reporter takes over, and then go straight to it", () => {
+    const { state, violate } = boot();
+    violate("first");
+    expect(state.queue).toEqual(["first"]);
+
+    const report = vi.fn();
+    state.report = report;
+    violate("second");
+    expect(report).toHaveBeenCalledExactlyOnceWith("second");
+    expect(state.queue).toEqual(["first"]);
+  });
+
+  test("stop queueing at the cap", () => {
+    const { state, violate } = boot();
+    for (let i = 0; i <= MAX_QUEUED_VIOLATIONS; i++) violate(i);
+    expect(state.queue).toHaveLength(MAX_QUEUED_VIOLATIONS);
+  });
+
+  test("are heard in a browser without Trusted Types", () => {
+    const { state, violate, createPolicy } = boot({}, { trustedTypes: false });
+    violate("first");
+    expect(state.queue).toEqual(["first"]);
+    expect(createPolicy).not.toHaveBeenCalled();
+  });
+});
+
+describe("script URLs", () => {
+  test.each([
+    ["a chunk by path", "/_next/static/chunks/a.js?dpl=1"],
+    ["a chunk by full URL", `${ORIGIN}/_next/static/chunks/a.js`],
+    ["the SDK's own scripts", "/js/formbricks.umd.cjs"],
+    ["Stripe", "https://js.stripe.com/v3/"],
+    ["reCAPTCHA's loader", "https://www.google.com/recaptcha/api.js?render=k"],
+    ["reCAPTCHA's code", "https://www.gstatic.com/recaptcha/releases/x/recaptcha__en.js"],
+  ])("allows %s", (_, url) => {
+    expect(boot().rules.createScriptURL(url, "TrustedScriptURL", SCRIPT_SINK)).toBe(url);
+  });
+
+  test.each([
+    ["an uploaded file", "/storage/w1/public/evil.js"],
+    ["an uploaded file named like a chunk", "/storage/w1/public/_next/static/evil.js"],
+    ["a path that climbs out of the build", "/_next/static/../../storage/w1/public/evil.js"],
+    ["an encoded path that climbs out", "/_next/static/..%2f..%2fstorage/w1/public/evil.js"],
+    ["another host", "https://evil.example/_next/static/a.js"],
+    ["a host that only starts like a vendor's", "https://js.stripe.com.evil.example/v3/"],
+    ["another path on a vendor's host", "https://www.google.com/complete/search?jsonp=alert"],
+    ["a data URL", "data:text/javascript,alert(1)"],
+    ["a blob run as a script", `blob:${ORIGIN}/1`],
+    ["something that is no URL", "https://"],
+  ])("refuses %s", (_, url) => {
+    expect(boot().rules.createScriptURL(url, "TrustedScriptURL", SCRIPT_SINK)).toBeNull();
+  });
+
+  test("allows the page's own blob URLs for workers only", () => {
+    const { rules } = boot();
+    const allowed = `blob:${ORIGIN}/1`;
+    expect(rules.createScriptURL(allowed, "TrustedScriptURL", "Worker constructor")).toBe(allowed);
+    expect(
+      rules.createScriptURL("blob:https://evil.example/1", "TrustedScriptURL", "Worker constructor")
+    ).toBeNull();
+  });
+
+  test("follows the base path, the asset CDN and the configured Formbricks instance", () => {
+    const { rules } = boot({
+      basePath: "/fb",
+      assetPrefixUrl: "https://cdn.example.com/build/",
+      formbricksAppUrl: "https://surveys.example.com",
+    });
+    const check = (url: string) => rules.createScriptURL(url, "TrustedScriptURL", SCRIPT_SINK);
+    for (const url of [
+      "/fb/_next/static/a.js",
+      "https://cdn.example.com/build/_next/static/a.js",
+      "https://surveys.example.com/js/formbricks.umd.cjs",
+    ]) {
+      expect(check(url), url).toBe(url);
+    }
+    expect(check("/_next/static/a.js")).toBeNull();
+    expect(check("https://cdn.example.com/other/a.js")).toBeNull();
+  });
+});
+
+describe("HTML", () => {
+  test("passes text and React's empty script through without the checker", () => {
+    const { rules } = boot();
+    for (const html of ["", " ", "a > b && c", "<script></script>"]) {
+      expect(rules.createHTML(html)).toBe(html);
+    }
+  });
+
+  test("returns checked markup unchanged, and refuses the rest", () => {
+    const { rules, state } = boot();
+    expect(rules.createHTML("<p>x</p>")).toBeNull();
+    state.isSafeHtml = (html) => html === "<p>x</p>";
+    expect(rules.createHTML("<p>x</p>")).toBe("<p>x</p>");
+    expect(rules.createHTML("<p>y</p>")).toBeNull();
+  });
+
+  test("has no way to turn a string into code", () => {
+    expect(boot().rules.createScript).toBeUndefined();
+  });
+});
+
+// The browser ends an inline script at the first `</script`, wherever in the code it stands.
+test("holds nothing that closes its own tag, whatever URLs are configured", () => {
+  expect(buildCspBootstrapScript(["https://x/</script><script>alert(1)//"])).not.toMatch(/<\/script/i);
+});

@@ -1,0 +1,35 @@
+// @vitest-environment jsdom
+import { describe, expect, test, vi } from "vitest";
+import { isSafeHtml } from "./safe-html";
+
+describe("isSafeHtml", () => {
+  test.each([
+    ["rich text", '<p class="x" dir="ltr">Hi <b>there</b> &amp; more</p>'],
+    ["a link that opens a new tab", '<a href="https://example.com" target="_blank" rel="noopener">x</a>'],
+    ["an inline SVG", '<svg viewBox="0 0 1 1"><path d="M0 0h1"></path></svg>'],
+  ])("accepts %s", (_, html) => {
+    expect(isSafeHtml(html)).toBe(true);
+  });
+
+  test.each([
+    // The parser moves a leading script into <head>, out of the part DOMPurify walks by default.
+    ["a leading script", "<script>alert(1)</script><p>x</p>"],
+    ["a nested script", "<div><script>alert(1)</script></div>"],
+    ["an event handler", '<img src="x" onerror="alert(1)">'],
+    ["a javascript: link", '<a href="javascript:alert(1)">x</a>'],
+    ["a frame with its own document", '<iframe srcdoc="<script>alert(1)</script>"></iframe>'],
+  ])("refuses %s", (_, html) => {
+    expect(isSafeHtml(html)).toBe(false);
+  });
+
+  test("refuses a style element without parsing it, which would itself break the page's policy", () => {
+    const parse = vi.spyOn(DOMParser.prototype, "parseFromString");
+    expect(isSafeHtml("<p>x</p><STYLE>p{color:red}</STYLE>")).toBe(false);
+    expect(parse).not.toHaveBeenCalled();
+  });
+
+  test("judges each string on its own", () => {
+    expect(isSafeHtml('<img src="x" onerror="alert(1)">')).toBe(false);
+    expect(isSafeHtml("<p>x</p>")).toBe(true);
+  });
+});

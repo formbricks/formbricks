@@ -1,4 +1,5 @@
 import { ZId } from "@formbricks/types/common";
+import { createTrustPolicy } from "@/lib/csp/trusted-types";
 import {
   EXCEL_EXPORT_EARLIER_META_ROWS,
   EXCEL_EXPORT_KEY_HEADER,
@@ -55,8 +56,11 @@ const readXmlText = (archive: TZipArchive, path: string): string | null => {
   return bytes ? new TextDecoder().decode(bytes) : null;
 };
 
+// Vouches for a workbook's XML, which is only parsed and read, never put on the page.
+const workbookXmlPolicy = createTrustPolicy("formbricks-workbook-xml");
+
 const parseXmlText = (text: string): Document | null => {
-  const document = new DOMParser().parseFromString(text, "application/xml");
+  const document = new DOMParser().parseFromString(workbookXmlPolicy.html(text), "application/xml");
   return document.getElementsByTagName("parsererror").length > 0 ? null : document;
 };
 
