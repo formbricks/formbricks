@@ -174,14 +174,16 @@ describe("Airtable request deadlines", () => {
   test("fails the write when Airtable rejects the record", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async (url: string) =>
-        url.includes("/meta/bases/")
-          ? new Response(
-              JSON.stringify({
-                tables: [{ id: "table1", name: "Responses", fields: [{ id: "f1", name: "Question" }] }],
-              })
-            )
-          : new Response(JSON.stringify({ error: { type: "INVALID_VALUE_FOR_COLUMN" } }), { status: 422 })
+      vi.fn((url: string) =>
+        Promise.resolve(
+          url.includes("/meta/bases/")
+            ? new Response(
+                JSON.stringify({
+                  tables: [{ id: "table1", name: "Responses", fields: [{ id: "f1", name: "Question" }] }],
+                })
+              )
+            : new Response(JSON.stringify({ error: { type: "INVALID_VALUE_FOR_COLUMN" } }), { status: 422 })
+        )
       )
     );
 
