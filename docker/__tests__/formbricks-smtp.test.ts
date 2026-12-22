@@ -201,3 +201,27 @@ test.each([
   },
   dockerComposeTestTimeout
 );
+
+test(
+  "disabling authentication removes a multiline password and preserves other quoted values",
+  () => {
+    const cwd = createTempDir();
+    const { envFile } = installWithEmail(template, { cwd });
+    appendFileSync(
+      envFile,
+      "SMTP_PASSWORD='old\\'s\nfixture'\n" +
+        "NOTES='first\nSMTP_HOST=literal\nlast'\n" +
+        "SMTP_REJECT_UNAUTHORIZED_TLS=0\n"
+    );
+
+    const { config } = installWithEmail(template, { cwd, authenticated: "0" });
+    for (const service of ["formbricks", "formbricks-migrate"]) {
+      const env = getRenderedServiceEnvironment(config, service);
+      expect(env).not.toHaveProperty("SMTP_PASSWORD");
+      expect(env.NOTES).toBe("first\nSMTP_HOST=literal\nlast");
+      expect(env.SMTP_HOST).toBe("relay.example.test");
+      expect(env.SMTP_REJECT_UNAUTHORIZED_TLS).toBe("0");
+    }
+  },
+  dockerComposeTestTimeout
+);

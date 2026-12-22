@@ -1000,30 +1000,40 @@ END {
   mv "$tmp_file" "$compose_file"
 }
 
-# Removes every assignment of a key, in any spelling Compose accepts.
-remove_dotenv_var() {
-  local key="$1"
-  local env_file="${2:-.env}"
-  local tmp_file
+# Replace all earlier assignments in one pass. A quoted value may span lines, including lines that look
+# like other assignments. Blank answers stay unset because startup validation rejects empty credentials.
+write_smtp_setting() {
+  local key="$1" scalar="" tmp_file
+  if [[ -n "$2" ]]; then
+    scalar=$(serialize_dotenv_value "$2") || return 1
+  fi
 
-  tmp_file=$(mktemp "${env_file}.tmp.XXXXXX") || return 1
-  if ! awk -v key="$key" '
-    $0 ~ "^[[:space:]]*(export[[:space:]]+)?" key "[[:space:]]*[=:]" { next }
-    { print }
-  ' "$env_file" >"$tmp_file" || ! mv "$tmp_file" "$env_file"; then
+  tmp_file=$(mktemp .env.tmp.XXXXXX) || return 1
+  if ! INSERT_VALUE="$scalar" awk -v key="$key" '
+    {
+      value = $0
+      if (quote == "") {
+        remove = $0 ~ "^[[:space:]]*(export[[:space:]]+)?" key "[[:space:]]*[=:]"
+        if (match(value, /^[[:space:]]*(export[[:space:]]+)?[[:alnum:]_.-]+[[:space:]]*[=:][[:space:]]*["\047]/)) {
+          quote = substr(value, RLENGTH, 1)
+          value = substr(value, RLENGTH + 1)
+        }
+      }
+      if (!remove) print
+      if (quote != "") {
+        # Ignore escaped quotes and escaped backslashes when looking for the closing delimiter.
+        gsub(/\\./, "", value)
+        if (index(value, quote)) quote = ""
+      }
+    }
+    END {
+      if (quote != "") exit 1
+      if (ENVIRON["INSERT_VALUE"] != "") print key "=" ENVIRON["INSERT_VALUE"]
+    }
+  ' .env >"$tmp_file" || ! mv "$tmp_file" .env; then
     rm -f "$tmp_file"
     return 1
   fi
-}
-
-# Replaces whatever an earlier attempt left in .env, so a retry cannot send an old password to a new relay. Leave
-# blank answers unset: startup validation rejects empty SMTP credentials.
-write_smtp_setting() {
-  local scalar
-  scalar=$(serialize_dotenv_value "$2") || return 1
-  remove_dotenv_var "$1" || return 1
-  [[ -n "$2" ]] || return 0
-  upsert_dotenv_var "$1" "$scalar"
 }
 
 install_formbricks() {
