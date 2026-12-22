@@ -151,5 +151,8 @@ jobs:
           SHADOW_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/formbricks_migration_shadow?schema=public
         run: pnpm --filter @formbricks/database check:migration-drift
 
+      # Lint usually takes under 4 minutes after 3–5 minutes of setup. Fail the step while
+      # there is still time to save its streamed task logs before the job times out (ENG-7560).
       - name: Lint
+        timeout-minutes: 8
         run: pnpm lint
