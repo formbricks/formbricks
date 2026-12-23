@@ -8,7 +8,12 @@ import { createMembership } from "@/lib/membership/service";
 import { capturePostHogEvent, identifyPostHogPerson } from "@/lib/posthog";
 import { createBrevoCustomer } from "@/modules/auth/lib/brevo";
 import { updateUser } from "@/modules/auth/lib/user";
-import { InviteNoLongerValidError, applyInviteGrants, spendInvite } from "@/modules/auth/signup/lib/invite";
+import {
+  InviteNoLongerValidError,
+  applyInviteGrants,
+  isInviteUnspent,
+  spendInvite,
+} from "@/modules/auth/signup/lib/invite";
 import { ensureDefaultOrganization } from "@/modules/ee/sso/lib/default-organization";
 import { createDefaultTeamMembership } from "@/modules/ee/sso/lib/team";
 import { provisionSsoUserMemberships } from "./sso-provisioning";
@@ -165,6 +170,20 @@ describe("provisionSsoUserMemberships", () => {
         expect(reconcileTeamWorkspaceRelationships).toHaveBeenCalledWith({
           teamMemberships: [{ teamId: "team-123", userId: "u1" }],
         });
+      });
+
+      // A membership from another acceptance is no sign that this attempt committed: its invite is.
+      test("writes again when the invite is still open, whoever else created the membership", async () => {
+        vi.mocked(isInviteUnspent).mockResolvedValue(true);
+
+        expect(await provisionSsoUserMemberships(inviteArgs)).toEqual({ inviteSpent: true });
+
+        expect(isInviteUnspent).toHaveBeenCalledWith(expect.anything(), {
+          id: "inv-1",
+          organizationId: "org-1",
+        });
+        expect(spendInvite).toHaveBeenCalledTimes(2);
+        expect(applyInviteGrants).toHaveBeenCalledTimes(2);
       });
 
       test("writes again when the attempt turns out to have rolled back", async () => {

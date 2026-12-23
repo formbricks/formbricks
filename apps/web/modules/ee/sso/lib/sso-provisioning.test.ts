@@ -1,5 +1,6 @@
 import { baseArgs, constantsOverrides } from "./__mocks__/sso-provisioning-setup";
 import { describe, expect, test, vi } from "vitest";
+import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import { reconcileOrganizationMembership } from "@/lib/authzed/organization-membership";
 import { reconcileTeamWorkspaceRelationships } from "@/lib/authzed/team-workspace";
@@ -248,6 +249,10 @@ describe("gateSsoProvisioning — provisions", () => {
 
   test("a valid invite provisions into the first org with invite source", async () => {
     vi.mocked(resolveInviteMatch).mockResolvedValue("valid");
+    vi.mocked(prisma.invite.findUnique).mockResolvedValue({
+      organizationId: "org-1",
+      expiresAt: new Date(Date.now() + 60_000),
+    } as never);
     const result = await gateSsoProvisioning({ email: "a@b.com", callbackUrl: "https://app.test/?token=t" });
     expect(getFirstOrganization).toHaveBeenCalled();
     expect(result).toEqual({
@@ -255,6 +260,7 @@ describe("gateSsoProvisioning — provisions", () => {
       organizationId: "org-1",
       assignToDefaultTeam: false,
       signupSource: "invite",
+      inviteId: "inv-1",
     });
   });
 });

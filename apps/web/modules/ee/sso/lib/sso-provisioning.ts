@@ -23,6 +23,7 @@ import {
   InviteNoLongerValidError,
   type TSpentInvite,
   applyInviteGrants,
+  isInviteUnspent,
   resolveInviteMatch,
   spendInvite,
 } from "@/modules/auth/signup/lib/invite";
@@ -108,6 +109,21 @@ const validateSsoInviteToken = async (
 
 /** The gate could not read the invite from the database, so it cannot tell what the invite grants. */
 const INVITE_LOOKUP_FAILED = "invite_lookup_failed";
+/** The sign-up's own invite was deleted or has expired. */
+const INVITE_GONE = "invite_gone";
+
+/**
+ * Whether the invite is what admits the sign-up. With `DEFAULT_ORGANIZATION_ID` or `SKIP_INVITE_FOR_SSO`
+ * the operator admits everyone at the IdP, so an invite that became unusable only costs the user what it
+ * would have added. Everywhere else, losing it costs them the membership.
+ */
+const isInviteRequired = ({
+  useDefaultOrganization,
+  assignToDefaultTeam,
+}: {
+  useDefaultOrganization?: boolean;
+  assignToDefaultTeam: boolean;
+}): boolean => !useDefaultOrganization && !assignToDefaultTeam;
 
 /**
  * ENG-7097: the id of the invite named by the token on the callback URL, if any.
@@ -117,8 +133,9 @@ const INVITE_LOOKUP_FAILED = "invite_lookup_failed";
  * mailed to the invited address; an email match alone does not, because on the
  * `DEFAULT_ORGANIZATION_ID` and `SKIP_INVITE_FOR_SSO` paths the IdP's email may be unverified.
  *
- * A missing, unreadable or mismatched token, and an invite that is gone, foreign or expired, all mean
- * "no invite". A failed database read is different: the invite may be valid, and provisioning
+ * A missing, unreadable or mismatched token, and another organization's invite, all mean "no invite". One
+ * that is gone or expired returns `INVITE_GONE`: where the invite is what admits the sign-up, it was
+ * revoked since the gate validated it. A failed database read is different again: the invite may be valid, and provisioning
  * with the default role would stick, because the invite page no longer raises an existing role. That
  * case returns `INVITE_LOOKUP_FAILED` so the gate rejects and the user can retry the sign-in.
  */
@@ -126,7 +143,7 @@ const getSsoInviteId = async (
   email: string,
   callbackUrl: string,
   organizationId: string
-): Promise<{ inviteId?: string } | typeof INVITE_LOOKUP_FAILED> => {
+): Promise<{ inviteId?: string } | typeof INVITE_GONE | typeof INVITE_LOOKUP_FAILED> => {
   let inviteId: string;
   try {
     const inviteToken = new URL(callbackUrl, WEBAPP_URL).searchParams.get("token");
@@ -144,7 +161,8 @@ const getSsoInviteId = async (
       where: { id: inviteId },
       select: { organizationId: true, expiresAt: true },
     });
-    if (invite?.organizationId !== organizationId || invite.expiresAt < new Date()) return {};
+    if (!invite || invite.expiresAt < new Date()) return INVITE_GONE;
+    if (invite.organizationId !== organizationId) return {};
     return { inviteId };
   } catch (error) {
     logger.error(loggableError(error), "SSO provisioning: could not look up the sign-up's invite");
@@ -156,7 +174,8 @@ type TProvisionDecision = Extract<TSsoProvisioningDecision, { action: "provision
 
 /**
  * Adds the invite to a provision decision, leaving the field absent (not `undefined`) without one.
- * Rejects instead when the invite could not be looked up (see `getSsoInviteId`).
+ * Rejects instead when the invite could not be looked up, or is gone and was required (see
+ * `getSsoInviteId`).
  */
 const withInvite = async (
   decision: TProvisionDecision & { organizationId: string },
@@ -166,6 +185,9 @@ const withInvite = async (
   const invite = await getSsoInviteId(email, callbackUrl, decision.organizationId);
   if (invite === INVITE_LOOKUP_FAILED) {
     return { action: "reject", reason: "invite_token_validation_error" };
+  }
+  if (invite === INVITE_GONE) {
+    return isInviteRequired(decision) ? { action: "reject", reason: "invalid_invite_token" } : decision;
   }
   return { ...decision, ...invite };
 };
@@ -409,15 +431,6 @@ interface TSsoAssignment {
   teamIds: string[];
 }
 
-/**
- * Whether the invite is what admitted the sign-up. With `DEFAULT_ORGANIZATION_ID` or `SKIP_INVITE_FOR_SSO`
- * the operator admits everyone at the IdP, so an invite that became unusable since the gate only costs the
- * user what it would have added. Everywhere else, losing the invite the gate returned costs them the
- * membership.
- */
-const isInviteRequired = ({ useDefaultOrganization, assignToDefaultTeam }: TSsoAssignmentArgs): boolean =>
-  !useDefaultOrganization && !assignToDefaultTeam;
-
 /** Spends the sign-up's invite; undefined when there is none, or it is unusable and was not required. */
 const spendSsoInvite = async (
   tx: Prisma.TransactionClient,
@@ -433,15 +446,22 @@ const spendSsoInvite = async (
   }
 };
 
-const hasMembership = async (
+/**
+ * Whether an attempt that did all its writes also committed, when its answer was lost. A spent invite
+ * settles it: the row survives a rollback. It is asked first because it waits for a commit in progress.
+ */
+const isAssignmentCommitted = async (
   tx: Prisma.TransactionClient,
-  userId: string,
-  organizationId: string
-): Promise<boolean> =>
-  (await tx.membership.findUnique({
+  { userId, organizationId, inviteId }: TSsoAssignmentArgs,
+  { inviteSpent }: TSsoAssignment
+): Promise<boolean> => {
+  if (inviteSpent && inviteId && (await isInviteUnspent(tx, { id: inviteId, organizationId }))) return false;
+  const membership = await tx.membership.findUnique({
     where: { userId_organizationId: { userId, organizationId } },
     select: { userId: true },
-  })) !== null;
+  });
+  return membership !== null;
+};
 
 const writeSsoMembership = async (
   tx: Prisma.TransactionClient,
@@ -508,13 +528,13 @@ const writeSsoMembership = async (
 const assignSsoUserToOrganization = async (args: TSsoAssignmentArgs): Promise<boolean> => {
   const { userId, organizationId } = args;
   // Set once an attempt has done all its writes, which leaves only its commit to fail. If the commit went
-  // through and just its answer was lost, the membership is there: that attempt's outcome stands, and
-  // writing again would replace the role it settled.
+  // through and just its answer was lost, that attempt's outcome stands: writing again would replace the
+  // role it settled.
   let written: TSsoAssignment | undefined;
   const assignment = await withOneRetry("failed to assign new SSO user to its organization", async () => {
     try {
       return await prisma.$transaction(async (tx) => {
-        if (written && (await hasMembership(tx, userId, organizationId))) return written;
+        if (written && (await isAssignmentCommitted(tx, args, written))) return written;
         written = await writeSsoMembership(tx, args);
         return written;
       });

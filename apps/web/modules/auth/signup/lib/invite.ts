@@ -83,6 +83,22 @@ export const applyInviteGrants = async (
 };
 
 /**
+ * Whether the invite still exists, for a caller that cannot tell if its own transaction spent it. Waits for
+ * the row lock, so a commit still in progress is settled before this answers.
+ */
+export const isInviteUnspent = async (
+  tx: Prisma.TransactionClient,
+  { id, organizationId }: TInviteRef
+): Promise<boolean> => {
+  const rows = await tx.$queryRaw<{ id: string }[]>`
+    SELECT "id" FROM "Invite"
+    WHERE "id" = ${id} AND "organizationId" = ${organizationId}
+    FOR UPDATE
+  `;
+  return rows.length > 0;
+};
+
+/**
  * A sign-up's invite acceptance, all or nothing. The invite row is locked and what it grants read first, so
  * a concurrent write to the invite or its Member attribute values either commits before the read or waits
  * and then finds the invite spent. The invite is then spent (spending it deletes its values),

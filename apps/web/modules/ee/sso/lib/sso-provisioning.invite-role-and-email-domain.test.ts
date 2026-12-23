@@ -44,14 +44,33 @@ describe("gateSsoProvisioning — invite", () => {
     expect(decision).not.toHaveProperty("inviteId");
   });
 
-  test("ignores an expired invite", async () => {
+  // Validated a moment earlier in the same gate, so it was revoked or ran out in between.
+  const goneInvites = [
+    ["revoked", null],
+    ["expired", { organizationId: "org-1", expiresAt: new Date(Date.now() - 60_000) }],
+  ] as const;
+
+  test.each(goneInvites)("rejects the sign-up when its required invite was just %s", async (_, invite) => {
     vi.mocked(resolveInviteMatch).mockResolvedValue("valid");
-    vi.mocked(prisma.invite.findUnique).mockResolvedValue({
-      organizationId: "org-1",
-      expiresAt: new Date(Date.now() - 60_000),
-    } as never);
-    const decision = await gateSsoProvisioning({ email: "a@b.com", callbackUrl: inviteCallback });
-    expect(decision).not.toHaveProperty("inviteId");
+    vi.mocked(prisma.invite.findUnique).mockResolvedValue(invite as never);
+    expect(await gateSsoProvisioning({ email: "a@b.com", callbackUrl: inviteCallback })).toEqual({
+      action: "reject",
+      reason: "invalid_invite_token",
+    });
+  });
+
+  test.each(goneInvites)("provisions without a %s invite when none is required", async (_, invite) => {
+    vi.mocked(prisma.invite.findUnique).mockResolvedValue(invite as never);
+
+    constantsOverrides.SKIP_INVITE_FOR_SSO = true;
+    const skipInvite = await gateSsoProvisioning({ email: "a@b.com", callbackUrl: inviteCallback });
+    constantsOverrides.DEFAULT_ORGANIZATION_ID = "default-org";
+    const defaultOrganization = await gateSsoProvisioning({ email: "a@b.com", callbackUrl: inviteCallback });
+
+    for (const decision of [skipInvite, defaultOrganization]) {
+      expect(decision).toMatchObject({ action: "provision" });
+      expect(decision).not.toHaveProperty("inviteId");
+    }
   });
 
   test("ignores a token issued for another email", async () => {

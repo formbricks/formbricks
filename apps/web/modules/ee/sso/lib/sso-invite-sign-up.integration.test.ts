@@ -278,23 +278,29 @@ describe("provisioning writes for an invite", () => {
   /** Edits the invite in a transaction that commits only once `action` waits for the invite's row lock. */
   const holdInviteLock = async <T>(inviteId: string, action: () => Promise<T>, data: object): Promise<T> => {
     let running: Promise<T> | undefined;
-    await prisma.$transaction(
-      async (tx) => {
-        await tx.invite.update({ where: { id: inviteId }, data });
-        running = action();
-        await vi.waitFor(
-          async () => {
-            const [{ waiting }] = await prisma.$queryRaw<{ waiting: number }[]>`
-              SELECT count(*)::int AS "waiting" FROM pg_stat_activity
-              WHERE datname = current_database() AND wait_event_type = 'Lock'
-            `;
-            expect(waiting).toBeGreaterThan(0);
-          },
-          { timeout: 8000, interval: 50 }
-        );
-      },
-      { timeout: 10000 }
-    );
+    try {
+      await prisma.$transaction(
+        async (tx) => {
+          await tx.invite.update({ where: { id: inviteId }, data });
+          running = action();
+          await vi.waitFor(
+            async () => {
+              const [{ waiting }] = await prisma.$queryRaw<{ waiting: number }[]>`
+                SELECT count(*)::int AS "waiting" FROM pg_stat_activity
+                WHERE datname = current_database() AND wait_event_type = 'Lock'
+              `;
+              expect(waiting).toBeGreaterThan(0);
+            },
+            { timeout: 8000, interval: 50 }
+          );
+        },
+        { timeout: 10000 }
+      );
+    } catch (error) {
+      // The rollback released the lock, so the action can finish before the next test starts.
+      await running?.catch(() => undefined);
+      throw error;
+    }
     return running as Promise<T>;
   };
 
@@ -322,6 +328,24 @@ describe("provisioning writes for an invite", () => {
       teams: [],
       attributes: ["Berlin"],
     });
+  });
+
+  test("tells a spent invite from one whose transaction rolled back", async () => {
+    const { organization, invite } = await seedInvite("owner");
+    const { isInviteUnspent, spendInvite } = await import("@/modules/auth/signup/lib/invite");
+    const ref = { id: invite.id, organizationId: organization.id };
+    const isUnspent = () => prisma.$transaction((tx) => isInviteUnspent(tx, ref));
+
+    await expect(
+      prisma.$transaction(async (tx) => {
+        await spendInvite(tx, ref);
+        throw new Error("rolled back");
+      })
+    ).rejects.toThrow("rolled back");
+    expect(await isUnspent()).toBe(true);
+
+    await prisma.$transaction((tx) => spendInvite(tx, ref));
+    expect(await isUnspent()).toBe(false);
   });
 
   test("falls back to the configured role when the operator admits everyone", async () => {
