@@ -154,7 +154,7 @@ export const usePopupPreviewMount = ({
         // The preview must not pull focus from the editor field being typed in.
         autoFocus: false,
         onClose: () => undefined,
-        onFileUpload: async () => "",
+        onFileUpload: () => Promise.resolve(""),
         onPageChange: () => {
           // The host the container sits in now: a redraw moves it into the newest one.
           const currentHost = container.parentElement;

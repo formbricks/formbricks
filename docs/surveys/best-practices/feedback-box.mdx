@@ -24,9 +24,9 @@ A survey that opens whenever someone clicks a Feedback button on your website or
 
 ## 1. Start from the template
 
-Open **Surveys**, click **New Survey** and choose **Choose a template**. Search for **Feedback Box**.
+Open **Surveys**, click **New survey** and choose **Choose a template**. Search for **Feedback box**.
 
-![The Feedback Box template in the template picker](/images/surveys/best-practices/feedback-box/template.webp)
+![The Feedback box template in the template picker](/images/surveys/best-practices/feedback-box/template.webp)
 
 Click the card to create the survey. The template opens with a "What is on your mind, boss?" choice — bug report or feature request — and branches into a follow-up question for each answer.
 
@@ -55,7 +55,7 @@ Open **Creatives**, under **Ask**, click **New creative**, choose **Feedback but
 
 If the survey is listed but can't be picked, it is **Restricted**: on self-hosted instances with [survey visibility](/surveys/general-features/visibility) turned on, new surveys start that way. Open **Collaborate** from the survey's row menu or editor and make it visible to the workspace; only its author and organization owners or managers can change this.
 
-![A feedback button in the editor, opening the Feedback Box survey](/images/surveys/creatives/feedback-button/content.webp)
+![A feedback button in the editor, opening an app survey](/images/surveys/creatives/feedback-button/content.webp)
 
 ### 4. Place it
 
@@ -69,7 +69,7 @@ By default the button shows on every page that runs the snippet. To keep it off 
 
 ### 6. Publish both
 
-Publish the survey: it needs no trigger of its own, because the button opens it. Its **Survey Trigger** card lists the button under **Opened by**, and its **Display & Recontact** settings are disabled, since a click opens it unless it is already on screen.
+Publish the survey: it needs no trigger of its own, because the button opens it. Its **Survey trigger** card lists the button under **Opened by**, and its **Display & recontact** settings are disabled, since a click opens it unless it is already on screen.
 
 Then click **Publish** on the feedback button. Returning visitors may take up to an hour to see it; new visitors see it within a few minutes.
 
@@ -81,20 +81,20 @@ Without Creatives, the button is part of your own site, and the survey opens on 
 
 ### 3. Trigger it on your Feedback button
 
-Add a button to your site, for example `<button id="feedback-button">Feedback</button>`. In the survey, open the **Settings** tab and find **Survey Trigger**. Click **Add action**, then **Capture new action**.
+Add a button to your site, for example `<button id="feedback-button">Feedback</button>`. In the survey, open the **Settings** tab and find **Survey trigger**. Click **Add action**, then **Capture new action**.
 
 ![The Add action dialog, on its Capture new action tab](/images/surveys/best-practices/feedback-box/action.webp)
 
 Name the action, leave the type on **Click**, and identify your button in one of two ways:
 
-- **Inner Text** — matches the visible text of the element that was clicked. Switch it on and enter `Feedback` if that is what your button says.
-- **CSS Selector** — matches a class or id, such as `#feedback-button`. Use this when the label is translated, or when several elements share the text.
+- **Inner text** — matches the visible text of the element that was clicked. Switch it on and enter `Feedback` if that is what your button says.
+- **CSS selector** — matches a class or id, such as `#feedback-button`. Use this when the label is translated, or when several elements share the text.
 
 Switch on both and the click has to match both to count.
 
 Once created, the action appears under the trigger:
 
-![The Survey Trigger section with the Feedback action attached](/images/surveys/best-practices/feedback-box/trigger.webp)
+![The Survey trigger section with the Feedback action attached](/images/surveys/best-practices/feedback-box/trigger.webp)
 
 <Tip>
   Reusing a button that already exists? **Select saved action** lists every action in the workspace, so
@@ -105,13 +105,13 @@ Once created, the action appears under the trigger:
 
 By default a survey is shown to each person once. That is wrong for a feedback box — someone who reports a bug on Monday should still be able to request a feature on Tuesday.
 
-Still on **Settings**, open **Display & Recontact** and choose **Keep showing while conditions match**.
+Still on **Settings**, open **Display & recontact** and choose **Keep showing while conditions match**.
 
 ![Recontact options, set to keep showing while conditions match](/images/surveys/best-practices/feedback-box/recontact.webp)
 
-Then, in the same section, choose **Ignore Cooldown Period**.
+Then, in the same section, choose **Ignore cooldown period**.
 
-This second setting is not optional if you want the box to open on every click. Recontact Options and the [Cooldown Period](/surveys/website-app-surveys/cooldown-period) are two separate gates and a survey has to pass both: Recontact Options are evaluated first, then the workspace-wide cooldown. So a box set to "keep showing" but left on **Use Cooldown Period** still goes quiet for a week after any other survey has appeared — which looks exactly like the feature being broken.
+This second setting is not optional if you want the box to open on every click. Recontact Options and the [Cooldown Period](/surveys/website-app-surveys/cooldown-period) are two separate gates and a survey has to pass both: Recontact Options are evaluated first, then the workspace-wide cooldown. So a box set to "keep showing" but left on **Use cooldown period** still goes quiet for a week after any other survey has appeared — which looks exactly like the feature being broken.
 
 <Note>
   Ignoring the cooldown is the right call here and not in general. It is defensible because the user

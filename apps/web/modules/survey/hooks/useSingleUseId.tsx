@@ -35,6 +35,6 @@ export const useSingleUseId = (survey: TSurvey | TSurveyList, isReadOnly: boolea
   return {
     singleUseId: isReadOnly ? undefined : singleUseLinkParams?.suId,
     singleUseToken: isReadOnly ? undefined : singleUseLinkParams?.suToken,
-    refreshSingleUseId: isReadOnly ? async () => undefined : refreshSingleUseId,
+    refreshSingleUseId: isReadOnly ? () => Promise.resolve(undefined) : refreshSingleUseId,
   };
 };

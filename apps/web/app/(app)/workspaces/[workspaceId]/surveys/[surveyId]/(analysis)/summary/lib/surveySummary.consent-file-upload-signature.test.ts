@@ -1,12 +1,12 @@
 import { type TSummaryResponse, asSummaryOf } from "./__mocks__/surveySummary-setup";
 import { describe, expect, test } from "vitest";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
-import { TSurvey, TSurveyElementSummarySignature, TSurveySummary } from "@formbricks/types/surveys/types";
+import { TSurvey, TSurveySummary } from "@formbricks/types/surveys/types";
 import { getElementsFromBlocks } from "@/lib/survey/utils";
 import { getElementSummary } from "./surveySummary";
 
 describe("Consent question type tests", () => {
-  test("getQuestionSummary correctly processes Consent with valid responses", async () => {
+  test("getQuestionSummary correctly processes Consent with valid responses", () => {
     const question = {
       id: "consent-q1",
       type: TSurveyElementTypeEnum.Consent,
@@ -66,7 +66,7 @@ describe("Consent question type tests", () => {
       { elementId: "consent-q1", impressions: 3, dropOffCount: 0, dropOffPercentage: 0 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.Consent);
@@ -81,7 +81,7 @@ describe("Consent question type tests", () => {
     expect(entry.dismissed.percentage).toBe(33.33);
   });
 
-  test("getQuestionSummary handles Consent with no responses", async () => {
+  test("getQuestionSummary handles Consent with no responses", () => {
     const question = {
       id: "consent-q1",
       type: TSurveyElementTypeEnum.Consent,
@@ -121,7 +121,7 @@ describe("Consent question type tests", () => {
       { elementId: "consent-q1", impressions: 1, dropOffCount: 1, dropOffPercentage: 100 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.Consent);
@@ -132,7 +132,7 @@ describe("Consent question type tests", () => {
     expect(entry.dismissed.percentage).toBe(0);
   });
 
-  test("getQuestionSummary handles Consent with invalid values", async () => {
+  test("getQuestionSummary handles Consent with invalid values", () => {
     const question = {
       id: "consent-q1",
       type: TSurveyElementTypeEnum.Consent,
@@ -172,7 +172,7 @@ describe("Consent question type tests", () => {
       { elementId: "consent-q1", impressions: 1, dropOffCount: 0, dropOffPercentage: 0 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.Consent);
@@ -183,7 +183,7 @@ describe("Consent question type tests", () => {
 });
 
 describe("Date question type tests", () => {
-  test("getQuestionSummary correctly processes Date question with valid responses", async () => {
+  test("getQuestionSummary correctly processes Date question with valid responses", () => {
     const question = {
       id: "date-q1",
       type: TSurveyElementTypeEnum.Date,
@@ -232,7 +232,7 @@ describe("Date question type tests", () => {
       { elementId: "date-q1", impressions: 2, dropOffCount: 0, dropOffPercentage: 0 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.Date);
@@ -247,7 +247,7 @@ describe("Date question type tests", () => {
     expect(entry.samples[1].contact).toEqual({ id: "contact-1", userId: "user-1" });
   });
 
-  test("getQuestionSummary handles Date question with no responses", async () => {
+  test("getQuestionSummary handles Date question with no responses", () => {
     const question = {
       id: "date-q1",
       type: TSurveyElementTypeEnum.Date,
@@ -286,7 +286,7 @@ describe("Date question type tests", () => {
       { elementId: "date-q1", impressions: 1, dropOffCount: 1, dropOffPercentage: 100 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.Date);
@@ -294,7 +294,7 @@ describe("Date question type tests", () => {
     expect(entry.samples).toHaveLength(0);
   });
 
-  test("getQuestionSummary applies VALUES_LIMIT correctly for Date question", async () => {
+  test("getQuestionSummary applies VALUES_LIMIT correctly for Date question", () => {
     const question = {
       id: "date-q1",
       type: TSurveyElementTypeEnum.Date,
@@ -332,7 +332,7 @@ describe("Date question type tests", () => {
       { elementId: "date-q1", impressions: 100, dropOffCount: 0, dropOffPercentage: 0 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.Date);
@@ -342,7 +342,7 @@ describe("Date question type tests", () => {
 });
 
 describe("FileUpload question type tests", () => {
-  test("getQuestionSummary correctly processes FileUpload question with valid responses", async () => {
+  test("getQuestionSummary correctly processes FileUpload question with valid responses", () => {
     const question = {
       id: "file-q1",
       type: TSurveyElementTypeEnum.FileUpload,
@@ -395,7 +395,7 @@ describe("FileUpload question type tests", () => {
       { elementId: "file-q1", impressions: 2, dropOffCount: 0, dropOffPercentage: 0 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.FileUpload);
@@ -407,7 +407,7 @@ describe("FileUpload question type tests", () => {
     expect(entry.files[1].value).toEqual(["https://example.com/file3.docx"]);
   });
 
-  test("getQuestionSummary handles FileUpload question with no responses", async () => {
+  test("getQuestionSummary handles FileUpload question with no responses", () => {
     const question = {
       id: "file-q1",
       type: TSurveyElementTypeEnum.FileUpload,
@@ -446,7 +446,7 @@ describe("FileUpload question type tests", () => {
       { elementId: "file-q1", impressions: 1, dropOffCount: 1, dropOffPercentage: 100 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.FileUpload);
@@ -456,7 +456,7 @@ describe("FileUpload question type tests", () => {
 });
 
 describe("Signature question type tests", () => {
-  test("getElementSummary counts signed and skipped answers and lists the signed ones", async () => {
+  test("getElementSummary counts signed and skipped answers and lists the signed ones", () => {
     const element = {
       id: "sig-q1",
       type: TSurveyElementTypeEnum.Signature,
@@ -485,12 +485,7 @@ describe("Signature question type tests", () => {
       { ...base, id: "r3", data: {}, ttc: {} },
     ];
 
-    const summary = (await getElementSummary(
-      survey,
-      getElementsFromBlocks(survey.blocks),
-      responses,
-      []
-    )) as TSurveyElementSummarySignature[];
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, []);
 
     expect(summary).toHaveLength(1);
     expect(summary[0]).toMatchObject({
@@ -499,6 +494,8 @@ describe("Signature question type tests", () => {
       skippedCount: 1,
       responseCount: 2,
     });
-    expect(summary[0].signatures).toEqual([expect.objectContaining({ id: "r1", value: url })]);
+    expect(asSummaryOf(summary[0], TSurveyElementTypeEnum.Signature).signatures).toEqual([
+      expect.objectContaining({ id: "r1", value: url }),
+    ]);
   });
 });

@@ -18,10 +18,12 @@ import {
 } from "@/modules/ee/contacts/lib/contact-attributes";
 import {
   ContactDirectoryMissingError,
+  lockWorkspaceDirectory,
   requireWorkspaceContactDirectory,
 } from "@/modules/ee/contacts/lib/contact-directory";
 import { formatAttributeMessage } from "./attribute-messages";
 import { updateAttributes } from "./attributes";
+import { upsertAttributesInBatches } from "./directory-contact-bulk-sql";
 
 describe("updateAttributes", () => {
   beforeEach(resetAttributesMocks);
@@ -251,6 +253,8 @@ describe("formatAttributeMessage", () => {
 describe("updateAttributes with the stored attributes the caller loaded", () => {
   const stored = (key: string, value: string, typed: { valueNumber?: number; valueDate?: Date } = {}) =>
     ({
+      id: `stored-${key}`,
+      updatedAt: new Date("2026-01-01T00:00:00.000Z"),
       attributeKeyId: typedKeys.find((attributeKey) => attributeKey.key === key)?.id ?? `stale-${key}`,
       key,
       dataType: typed.valueNumber !== undefined ? "number" : typed.valueDate ? "date" : "string",
@@ -284,7 +288,13 @@ describe("updateAttributes with the stored attributes the caller loaded", () => 
     vi.mocked(hasEmailAttribute).mockResolvedValue(false);
     vi.mocked(hasUserIdAttribute).mockResolvedValue(false);
     vi.mocked(prisma.contact.findFirst, { partial: true }).mockResolvedValue({ id: contactId });
-    vi.mocked(prisma.$transaction).mockResolvedValue(undefined);
+    vi.mocked(lockWorkspaceDirectory).mockResolvedValue({ id: directoryId, matchingKey: "email" });
+    vi.mocked(prisma.$queryRaw)
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ id: contactId }])
+      .mockResolvedValueOnce(typedKeys)
+      .mockResolvedValueOnce(typedKeys);
+    runTransactionCallbacks();
   });
 
   test("does not read the contact's attributes again", async () => {
@@ -303,7 +313,7 @@ describe("updateAttributes with the stored attributes the caller loaded", () => 
       storedAttributes
     );
 
-    expect(prisma.contactAttribute.upsert).not.toHaveBeenCalled();
+    expect(upsertAttributesInBatches).not.toHaveBeenCalled();
     expect(prisma.$transaction).not.toHaveBeenCalled();
     expect(result).toEqual({
       success: true,
@@ -324,13 +334,13 @@ describe("updateAttributes with the stored attributes the caller loaded", () => 
       storedAttributes
     );
 
-    expect(vi.mocked(prisma.contactAttribute.upsert).mock.calls.map(([args]) => args.update)).toEqual([
-      { value: "13", valueNumber: 13, valueDate: null },
-      {
+    expect(upsertAttributesInBatches).toHaveBeenCalledExactlyOnceWith(prisma, [
+      expect.objectContaining({ value: "13", valueNumber: 13, valueDate: null }),
+      expect.objectContaining({
         value: "2026-02-01T00:00:00.000Z",
         valueNumber: null,
         valueDate: new Date("2026-02-01T00:00:00.000Z"),
-      },
+      }),
     ]);
   });
 
@@ -341,8 +351,8 @@ describe("updateAttributes with the stored attributes the caller loaded", () => 
       stored("seats", "12"),
     ]);
 
-    expect(vi.mocked(prisma.contactAttribute.upsert).mock.calls.map(([args]) => args.update)).toEqual([
-      { value: "12", valueNumber: 12, valueDate: null },
+    expect(upsertAttributesInBatches).toHaveBeenCalledExactlyOnceWith(prisma, [
+      expect.objectContaining({ value: "12", valueNumber: 12, valueDate: null }),
     ]);
   });
 
@@ -353,8 +363,8 @@ describe("updateAttributes with the stored attributes the caller loaded", () => 
       { ...stored("name", "Jane"), attributeKeyId: "key-of-the-old-directory" },
     ]);
 
-    expect(vi.mocked(prisma.contactAttribute.upsert).mock.calls.map(([args]) => args.where)).toEqual([
-      { contactId_attributeKeyId: { contactId, attributeKeyId: "key-1" } },
+    expect(upsertAttributesInBatches).toHaveBeenCalledExactlyOnceWith(prisma, [
+      expect.objectContaining({ contactId, attributeKeyId: "key-1" }),
     ]);
   });
 

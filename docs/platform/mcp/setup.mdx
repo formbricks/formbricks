@@ -140,7 +140,7 @@ oauth_resource = "https://app.formbricks.com/api/mcp"
 
 ## Manage and revoke access
 
-Every client you authorize appears under **Settings → Account → Authorized Apps**
+Every client you authorize appears under **Settings → Account → MCP**
 (`/account/settings/authorized-apps`), showing the client name, its organization & workspace access
 (**All access**, **2 organizations**, **3 workspaces**, or **No workspaces** when everything it was
 limited to is gone), its access level per category (such as **Surveys · Write** or **Responses · Read**;
@@ -163,7 +163,7 @@ use **Read-only**, **Select all** or **Deselect all**. Levels above what the cli
 connected it can't be chosen; to give more, reconnect it so it asks again. **Save changes** applies from
 the client's next tool call, with the token it already holds, so there is no need to reconnect. Save stays
 disabled while every permission is at No access, or while a selection has nothing picked: to end a client's
-access, use Revoke. If a change that takes access away can't be applied right away, Save (and Allow on the
+access, use Revoke. If a change that takes access away can't be applied right away, Save (and **Allow access** on the
 consent screen) fails with an error and nothing changes; try again.
 
 Click **Revoke** to cut off a client's access: revoking deletes its grant, so its next call is
@@ -185,9 +185,7 @@ Tokens are short-lived by design: an access token lasts **15 minutes** and the c
 silently in the background for up to **30 days** (the refresh window). After that — or after you
 revoke — the client re-runs the sign-in and consent flow. A client whose grant is missing (for example
 one approved on an older server during an upgrade) is refused the same way and asks you to approve it
-again. Approving the write scopes
-(`surveys:write`, `workflows:write`, `feedbackRecords:write`, `responses:write`, `dashboards:write`) is
-re-confirmed periodically for safety.
+again.
 
 ## Troubleshooting
 
@@ -232,8 +230,7 @@ re-confirmed periodically for safety.
   <Accordion title="Stuck in a consent loop / keeps asking you to sign in">
     Usually a cookie or stale-session issue. Make sure you're signed in to Formbricks in the same
     browser the client opens, and that third-party-cookie blocking or a private window isn't
-    discarding the session. If it persists, revoke the app under **Settings → Account → Authorized
-    Apps**, clear the client's stored credentials for the server, and reconnect. Self-hosters: an
+    discarding the session. If it persists, revoke the client under **Settings → Account → MCP**, clear the client's stored credentials for the server, and reconnect. Self-hosters: an
     incorrect base URL (see below) also causes repeated redirects.
   </Accordion>
   <Accordion title="A tool call fails even though you're connected">
@@ -245,7 +242,7 @@ re-confirmed periodically for safety.
   </Accordion>
   <Accordion title="A tool call is refused with “Not permitted”">
     The client's grant doesn't give the permission at the level the tool needs; the error names both,
-    such as `Surveys: Write`. Raise it with **Edit** under **Authorized Apps**. When the error also says
+    such as `Surveys: Write`. Raise it with **Edit** under **Settings → Account → MCP**. When the error also says
     the client's OAuth token lacks a scope, the client didn't ask for that access when it connected:
     reconnect the client and approve the matching scope.
   </Accordion>

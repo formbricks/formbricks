@@ -1,3 +1,4 @@
+import { errorName } from "@formbricks/types/error-handlers";
 import { getAppearance } from "@/lib/common/appearance";
 import { Config } from "@/lib/common/config";
 import { CONTAINER_ID, LIVE_REGION_ID } from "@/lib/common/constants";
@@ -203,7 +204,7 @@ export const renderWidget = async (
   try {
     formbricksSurveys = await loadFormbricksSurveysExternally();
   } catch (error) {
-    logger.error(`Failed to load surveys library: ${String(error)}`);
+    logger.error(`Failed to load surveys library: ${errorName(error)}`);
     release();
     return false;
   }
@@ -568,7 +569,7 @@ export const loadFormbricksSurveysExternally = (): Promise<TFormbricksSurveys> =
     const failLoad = (error: unknown): void => {
       surveysLoadPromise = null;
       retryQuery = `&retry=${Date.now()}`;
-      console.error("Failed to load Formbricks Surveys library:", error);
+      console.error("Failed to load Formbricks Surveys library:", errorName(error));
       reject(new Error(`Failed to load Formbricks Surveys library`));
     };
     script.src = getSurveysScriptUrl(config.get().appUrl) + retryQuery;

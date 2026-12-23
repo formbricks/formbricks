@@ -66,7 +66,7 @@ export const lockUnchangedRetentionPolicy = async (
     FOR SHARE
   `;
   const unchanged =
-    row?.enabled === true &&
+    row?.enabled &&
     row.enabledAt?.getTime() === snapshot.enabledAt.getTime() &&
     row.warnDays === snapshot.warnDays &&
     row.periodDays === snapshot.periodDays &&

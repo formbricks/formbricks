@@ -8,7 +8,6 @@ import { TResponseWithQuotas } from "@formbricks/types/responses";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { TTag } from "@formbricks/types/tags";
 import { TUser, TUserLocale } from "@formbricks/types/user";
-import { timeSince } from "@/lib/time";
 import { replaceHeadlineRecall } from "@/lib/utils/recall";
 import { SingleResponseCard } from "@/modules/analysis/components/SingleResponseCard";
 import { Button } from "@/modules/ui/components/button";
@@ -19,6 +18,7 @@ import {
   TooltipRenderer,
   TooltipTrigger,
 } from "@/modules/ui/components/tooltip";
+import { useTimeSince } from "@/modules/ui/hooks/use-time-since";
 
 interface ResponseSurveyCardProps {
   response: TResponseWithQuotas;
@@ -44,6 +44,7 @@ export const ResponseSurveyCard = ({
   isReadOnly,
 }: Readonly<ResponseSurveyCardProps>) => {
   const { t } = useTranslation();
+  const timeSince = useTimeSince();
   const workspaceBasePath = `/workspaces/${workspaceId}`;
 
   const surveyWithReplacedRecall = useMemo(() => replaceHeadlineRecall(survey, "default"), [survey]);

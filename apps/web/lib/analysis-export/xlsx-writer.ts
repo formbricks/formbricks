@@ -200,7 +200,7 @@ export const createXlsxWorkbook = ({ limits = XLSX_LIMITS }: { limits?: TLimits 
       .join("");
     const headerRow = `<row r="1">${headerCells}</row>`;
     return (
-      `${XML_HEADER}` +
+      XML_HEADER +
       `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">` +
       `<dimension ref="${range}"/>` +
       `<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A2" sqref="A2"/></sheetView></sheetViews>` +

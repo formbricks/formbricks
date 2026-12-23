@@ -110,6 +110,7 @@ const PROCESS_ENV_EXEMPT_FILES = [
   "instrumentation.ts",
   "instrumentation-*.ts",
   "sentry.*.config.ts",
+  "vitestRunner.ts",
   "scripts/**",
   "integration/**",
   "*.config.{ts,mts,mjs}",
@@ -170,8 +171,7 @@ export default defineConfig(
           // there with `useWatch`, and start a table child with the `"use no memo"` directive.
           "react/incompatible-library": "off",
 
-          // On in every other workspace, and in apps/web outside `modules/` through an override below
-          // (ENG-7872). `modules/` keeps it off until ENG-7871 fixes its sites.
+          // Only modules outside survey and ui still have a backlog. See typescriptOverrides.
           "typescript/consistent-return": "off",
 
           // The main guard against stale closures. Upstream ships it at "warn"; it is at zero here, so

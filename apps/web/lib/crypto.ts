@@ -9,6 +9,7 @@ import {
 } from "node:crypto";
 import { logger } from "@formbricks/logger";
 import { ENCRYPTION_KEY } from "@/lib/constants";
+import { loggableError } from "@/lib/utils/loggable-error";
 
 const ALGORITHM_V1 = "aes256";
 const ALGORITHM_V2 = "aes-256-gcm";
@@ -114,7 +115,10 @@ export function symmetricDecrypt(payload: string, key: string): string {
   try {
     return symmetricDecryptV2(payload, key);
   } catch (err) {
-    logger.warn({ err }, "AES-GCM decryption failed; refusing to fall back to insecure CBC");
+    logger.warn(
+      { err: loggableError(err) },
+      "AES-GCM decryption failed; refusing to fall back to insecure CBC"
+    );
 
     throw err;
   }
@@ -136,7 +140,7 @@ export const verifySecret = async (secret: string, hashedSecret: string): Promis
     return isValid;
   } catch (error) {
     // Log warning for debugging purposes, but don't throw to maintain security
-    logger.warn({ error }, "Secret verification failed due to invalid hash format");
+    logger.warn({ error: loggableError(error) }, "Secret verification failed due to invalid hash format");
     // Return false for invalid hashes or other bcrypt errors
     return false;
   }

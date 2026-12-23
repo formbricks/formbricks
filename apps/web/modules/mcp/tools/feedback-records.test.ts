@@ -142,7 +142,7 @@ describe("tool arguments are validated by the SDK (ENG-2256)", () => {
     async (era) => {
       // Mocked to a wrong-but-plausible answer on purpose: before ENG-2256 this is the number the agent
       // got back and reported as the count for one user.
-      vi.mocked(countV3FeedbackRecords).mockResolvedValue(successResponse({ count: 9999 }) as never);
+      vi.mocked(countV3FeedbackRecords).mockResolvedValue(successResponse({ count: 9999 }));
 
       const outcome = await callTool("count_feedback_records", { workspaceId, userId: "user_1" }, era);
 
@@ -155,7 +155,7 @@ describe("tool arguments are validated by the SDK (ENG-2256)", () => {
   );
 
   test("accepts the correct spelling and reaches the operation", async () => {
-    vi.mocked(countV3FeedbackRecords).mockResolvedValue(successResponse({ count: 3 }) as never);
+    vi.mocked(countV3FeedbackRecords).mockResolvedValue(successResponse({ count: 3 }));
 
     const outcome = await callTool("count_feedback_records", { workspaceId, user_id: "user_1" });
 
@@ -194,9 +194,7 @@ describe("tool arguments are validated by the SDK (ENG-2256)", () => {
   });
 
   test("still accepts a valid batch record", async () => {
-    vi.mocked(createV3FeedbackRecords).mockResolvedValue(
-      successResponse({ data: [], meta: { failed: 0 } }) as never
-    );
+    vi.mocked(createV3FeedbackRecords).mockResolvedValue(successResponse({ data: [], meta: { failed: 0 } }));
 
     const outcome = await callTool("create_feedback_records", {
       workspaceId,

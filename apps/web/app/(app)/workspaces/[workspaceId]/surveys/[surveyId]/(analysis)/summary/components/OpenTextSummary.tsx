@@ -4,12 +4,12 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { TSurvey, TSurveyElementSummaryOpenText } from "@formbricks/types/surveys/types";
 import { TUserLocale } from "@formbricks/types/user";
-import { timeSince } from "@/lib/time";
 import { renderHyperlinkedContent } from "@/modules/analysis/utils";
 import { Button } from "@/modules/ui/components/button";
 import { EmptyState } from "@/modules/ui/components/empty-state";
 import { IdBadge } from "@/modules/ui/components/id-badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/modules/ui/components/table";
+import { useTimeSince } from "@/modules/ui/hooks/use-time-since";
 import { ElementSummaryHeader } from "./ElementSummaryHeader";
 import { ResponseSampleModal } from "./ResponseSampleModal";
 import { SummaryResponseContact } from "./SummaryResponseContact";
@@ -28,6 +28,7 @@ export const OpenTextSummary = ({
   isReadOnly,
 }: Readonly<OpenTextSummaryProps>) => {
   const { t } = useTranslation();
+  const timeSince = useTimeSince();
   const [visibleResponses, setVisibleResponses] = useState(10);
   const [selectedResponseId, setSelectedResponseId] = useState<string | null>(null);
 

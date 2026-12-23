@@ -17,7 +17,7 @@ This document shows how you can use Formbricks to manage survey definitions and 
 ### What you handle:
 
 1. **Custom Survey Wrapper / UI:** Build your own front-end package that fetches the survey (via API or local cache), renders it, and captures user responses.  
-2. **Analysis & Reporting:** Process incoming webhook data or fetched responses in your own analytics, data warehouse, or visualization tools. You can still make use of Formbricks to view Survey stats and data, but any type of custom dashboards is currently not supported.
+2. **Analysis & Reporting:** Process incoming webhook data or fetched responses in your own analytics, data warehouse, or visualization tools. You can still use Formbricks to view survey stats and data, or build [dashboards and charts](/unify-feedback/dashboards-charts) there.
 
 ## Why choose this approach?
 
@@ -94,13 +94,10 @@ Headers: x-api-key: \<your-api-key\>
 
 **Option B (Client Workspace API)**:  You can fetch all the survey schema and surveys from the Client side using the Client Workspace API. However, this only works for Website & App surveys since they are the only ones that are made public on the Client API for our SDK to pull into an app. Make sure that:
 
-1. Survey type: Website & App  
-2. Recontact Options: Overwrite Global Waiting Time & Always show  
-3. Targeting: None
+1. Survey type: **Website & app survey**  
+2. Status: active
 
-These are **necessary requirements** for the survey to show up in the endpoint.
-
-More about the Endpoint [here](https://formbricks.com/docs/api-reference/client-api--environment/get-environment-state).
+These are **necessary requirements** for the survey to show up in the endpoint. It returns the 30 newest active app surveys of the workspace (set with [`SDK_SURVEY_LIMIT`](/self-hosting/configuration/environment-variables) on self-hosted instances). It does not check triggers, Recontact Options or targeting for a visitor: your own code decides when to show a survey.
 
 ```javascript
 GET /api/v1/client/{workspaceId}/environment

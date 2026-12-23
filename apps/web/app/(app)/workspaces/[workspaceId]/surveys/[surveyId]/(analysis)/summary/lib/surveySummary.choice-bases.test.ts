@@ -34,13 +34,13 @@ describe("option bases (ENG-6937)", () => {
     };
   };
 
-  const summaryOf = async <TType extends TSummaryEntry["type"]>(
+  const summaryOf = <TType extends TSummaryEntry["type"]>(
     responses: TSummaryResponse[],
     elementId: string,
     type: TType
   ) => {
     const dropOff = getSurveySummaryDropOff(survey, elements, responses, responses.length);
-    const summary = await getElementSummary(survey, elements, responses, dropOff);
+    const summary = getElementSummary(survey, elements, responses, dropOff);
     return asSummaryOf(
       summary.find((entry) => "element" in entry && entry.element.id === elementId),
       type
@@ -60,8 +60,8 @@ describe("option bases (ENG-6937)", () => {
   // From before 6.2: no record, so every option counts as shown, as today.
   const legacy = response({ fav: "Netflix", bundle: "Netflix + Apple TV+" }, null);
 
-  test("an option's percentage is over the respondents shown it, with 'shown to N' next to it", async () => {
-    const fav = await summaryOf(
+  test("an option's percentage is over the respondents shown it, with 'shown to N' next to it", () => {
+    const fav = summaryOf(
       [netflixOnly, appleUser, disneyFan, legacy],
       "fav",
       TSurveyElementTypeEnum.MultipleChoiceSingle
@@ -74,8 +74,8 @@ describe("option bases (ENG-6937)", () => {
     expect(choice("Netflix")).toEqual({ value: "Netflix", count: 2, percentage: 50 });
   });
 
-  test("a Hidden option stays in results, marked Hidden, with the answers given before it was hidden", async () => {
-    const bundle = await summaryOf(
+  test("a Hidden option stays in results, marked Hidden, with the answers given before it was hidden", () => {
+    const bundle = summaryOf(
       [netflixOnly, appleUser, legacy],
       "bundle",
       TSurveyElementTypeEnum.MultipleChoiceSingle
@@ -91,7 +91,7 @@ describe("option bases (ENG-6937)", () => {
     });
   });
 
-  test("picture choices, ranking options and matrix rows report their base too", async () => {
+  test("picture choices, ranking options and matrix rows report their base too", () => {
     const responses: TSummaryResponse[] = [
       response(
         { ad_pick: ["poster_a"], brand_rank: ["Netflix", "Disney+"], brand_grid: { Netflix: "Good" } },
@@ -110,20 +110,20 @@ describe("option bases (ENG-6937)", () => {
       ),
     ];
 
-    const picture = await summaryOf(responses, "ad_pick", TSurveyElementTypeEnum.PictureSelection);
+    const picture = summaryOf(responses, "ad_pick", TSurveyElementTypeEnum.PictureSelection);
     expect(picture.choices.find((entry) => entry.id === "poster_b")).toMatchObject({
       count: 1,
       shownCount: 1,
       percentage: 100,
     });
 
-    const ranking = await summaryOf(responses, "brand_rank", TSurveyElementTypeEnum.Ranking);
+    const ranking = summaryOf(responses, "brand_rank", TSurveyElementTypeEnum.Ranking);
     expect(ranking.choices.find((entry) => entry.value === "Prime Video")).toMatchObject({
       count: 1,
       shownCount: 1,
     });
 
-    const matrix = await summaryOf(responses, "brand_grid", TSurveyElementTypeEnum.Matrix);
+    const matrix = summaryOf(responses, "brand_grid", TSurveyElementTypeEnum.Matrix);
     expect(matrix.data.find((row) => row.rowLabel === "Disney+")).toMatchObject({
       totalResponsesForRow: 1,
       shownCount: 1,
@@ -131,23 +131,23 @@ describe("option bases (ENG-6937)", () => {
     expect(matrix.data.find((row) => row.rowLabel === "Netflix")).not.toHaveProperty("shownCount");
   });
 
-  test("a stored pick of an option the respondent wasn't shown is left out, as the export blanks it (P51)", async () => {
+  test("a stored pick of an option the respondent wasn't shown is left out, as the export blanks it (P51)", () => {
     // The record says Apple TV+ was not shown, yet the stored answer still names it.
     const stalePick = response({ fav: "Apple TV+" }, { options: { fav: ["apple"] } });
-    const fav = await summaryOf([stalePick, appleUser], "fav", TSurveyElementTypeEnum.MultipleChoiceSingle);
+    const fav = summaryOf([stalePick, appleUser], "fav", TSurveyElementTypeEnum.MultipleChoiceSingle);
     const apple = fav.choices.find((entry) => entry.value === "Apple TV+");
 
     expect(apple?.count).toBe(1);
     expect(apple?.percentage).toBeLessThanOrEqual(100);
 
-    const picture = await summaryOf(
+    const picture = summaryOf(
       [response({ ad_pick: ["poster_b"] }, { options: { ad_pick: ["poster_b"] } })],
       "ad_pick",
       TSurveyElementTypeEnum.PictureSelection
     );
     expect(picture.choices.find((entry) => entry.id === "poster_b")?.count).toBe(0);
 
-    const matrix = await summaryOf(
+    const matrix = summaryOf(
       [response({ brand_grid: { "Disney+": "Good" } }, { rows: { brand_grid: ["row_disney"] } })],
       "brand_grid",
       TSurveyElementTypeEnum.Matrix
@@ -159,7 +159,7 @@ describe("option bases (ENG-6937)", () => {
   // record without that id used to read `Object.prototype.constructor` and throw for every viewer.
   test.each(["constructor", "toString"])(
     "an element with id `%s` still summarises when the record does not list it",
-    async (legacyId) => {
+    (legacyId) => {
       const legacySurvey = {
         ...survey,
         blocks: survey.blocks.map((block) => ({
@@ -170,7 +170,7 @@ describe("option bases (ENG-6937)", () => {
       const legacyElements = getElementsFromBlocks(legacySurvey.blocks);
       const responses = [response({ [legacyId]: "Netflix" }, { options: { bundle: ["netflix_apple"] } })];
       const dropOff = getSurveySummaryDropOff(legacySurvey, legacyElements, responses, responses.length);
-      const summary = await getElementSummary(legacySurvey, legacyElements, responses, dropOff);
+      const summary = getElementSummary(legacySurvey, legacyElements, responses, dropOff);
       const fav = asSummaryOf(
         summary.find((entry) => "element" in entry && entry.element.id === legacyId),
         TSurveyElementTypeEnum.MultipleChoiceSingle
@@ -218,10 +218,10 @@ describe("earlier texts and unmapped values (ADR 0069)", () => {
       finished: true,
     }));
 
-  const summarize = async (survey: TSurvey, responses: TSummaryResponse[]) =>
-    (await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, []))[0];
+  const summarize = (survey: TSurvey, responses: TSummaryResponse[]) =>
+    getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, [])[0];
 
-  test("counts an answer given before a rename, or in another language, on its option; the rest are unmapped", async () => {
+  test("counts an answer given before a rename, or in another language, on its option; the rest are unmapped", () => {
     const survey = surveyWith({
       id: "fruit",
       type: TSurveyElementTypeEnum.MultipleChoiceSingle,
@@ -231,10 +231,7 @@ describe("earlier texts and unmapped values (ADR 0069)", () => {
     });
 
     const entry = asSummaryOf(
-      await summarize(
-        survey,
-        answers("fruit", ["Pear", null], ["Pomme", "de"], ["Banana", null], ["Kiwi", null])
-      ),
+      summarize(survey, answers("fruit", ["Pear", null], ["Pomme", "de"], ["Banana", null], ["Kiwi", null])),
       TSurveyElementTypeEnum.MultipleChoiceSingle
     );
 
@@ -246,7 +243,7 @@ describe("earlier texts and unmapped values (ADR 0069)", () => {
     expect(entry.unmappedCount).toBe(1);
   });
 
-  test("an unmatched answer on a question with an Other option is an Other answer, not an unmapped one", async () => {
+  test("an unmatched answer on a question with an Other option is an Other answer, not an unmapped one", () => {
     const survey = surveyWith({
       id: "fruit",
       type: TSurveyElementTypeEnum.MultipleChoiceMulti,
@@ -256,7 +253,7 @@ describe("earlier texts and unmapped values (ADR 0069)", () => {
     });
 
     const entry = asSummaryOf(
-      await summarize(survey, answers("fruit", [["Pear", "Kiwi"], null])),
+      summarize(survey, answers("fruit", [["Pear", "Kiwi"], null])),
       TSurveyElementTypeEnum.MultipleChoiceMulti
     );
 
@@ -268,7 +265,7 @@ describe("earlier texts and unmapped values (ADR 0069)", () => {
     expect(entry.unmappedCount).toBeUndefined();
   });
 
-  test("ranks an option by its earlier text and counts an unmatched entry as unmapped", async () => {
+  test("ranks an option by its earlier text and counts an unmatched entry as unmapped", () => {
     const survey = surveyWith({
       id: "rank",
       type: TSurveyElementTypeEnum.Ranking,
@@ -278,7 +275,7 @@ describe("earlier texts and unmapped values (ADR 0069)", () => {
     });
 
     const entry = asSummaryOf(
-      await summarize(survey, answers("rank", [["Pear", "Kiwi", "Banane"], "fr"])),
+      summarize(survey, answers("rank", [["Pear", "Kiwi", "Banane"], "fr"])),
       TSurveyElementTypeEnum.Ranking
     );
 
@@ -289,7 +286,7 @@ describe("earlier texts and unmapped values (ADR 0069)", () => {
     expect(entry.unmappedCount).toBe(1);
   });
 
-  test("reads matrix rows and columns by their earlier texts and counts each unmatched cell", async () => {
+  test("reads matrix rows and columns by their earlier texts and counts each unmatched cell", () => {
     const survey = surveyWith({
       id: "grid",
       type: TSurveyElementTypeEnum.Matrix,
@@ -306,7 +303,7 @@ describe("earlier texts and unmapped values (ADR 0069)", () => {
     });
 
     const entry = asSummaryOf(
-      await summarize(survey, answers("grid", [{ Cost: "OK", Speed: "Meh", Extra: "Good" }, null])),
+      summarize(survey, answers("grid", [{ Cost: "OK", Speed: "Meh", Extra: "Good" }, null])),
       TSurveyElementTypeEnum.Matrix
     );
 
@@ -323,7 +320,7 @@ describe("earlier texts and unmapped values (ADR 0069)", () => {
     expect(entry.unmappedCount).toBe(2);
   });
 
-  test("counts a matrix cell once, for the row its key names in the response language", async () => {
+  test("counts a matrix cell once, for the row its key names in the response language", () => {
     const survey = surveyWith({
       id: "grid",
       type: TSurveyElementTypeEnum.Matrix,
@@ -337,7 +334,7 @@ describe("earlier texts and unmapped values (ADR 0069)", () => {
     });
 
     const entry = asSummaryOf(
-      await summarize(survey, answers("grid", [{ B: "Good" }, null])),
+      summarize(survey, answers("grid", [{ B: "Good" }, null])),
       TSurveyElementTypeEnum.Matrix
     );
 

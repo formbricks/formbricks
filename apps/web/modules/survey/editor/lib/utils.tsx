@@ -1244,6 +1244,7 @@ const getSetValueSourceTypes = (fieldType: "number" | "text" | "date"): TSurveyE
         TSurveyElementTypeEnum.Date,
       ];
   }
+  throw new Error("Unhandled field type", { cause: fieldType satisfies never });
 };
 
 /**

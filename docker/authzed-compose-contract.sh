@@ -12,7 +12,6 @@ readonly POSTGRES_PASSWORD="${POSTGRES_PASSWORD:-authzed-compose-contract-postgr
 readonly AUTHZED_TOKEN="${AUTHZED_TOKEN:-0000000000000000000000000000000000000000000000000000000000000001}"
 readonly AUTHZED_DATABASE_PASSWORD="${AUTHZED_DATABASE_PASSWORD:-0000000000000000000000000000000000000000000000000000000000000002}"
 readonly EXTERNAL_DATABASE_URI="postgresql://scoped:contract-password@external-db:5432/spicedb?sslmode=verify-full&sslrootcert=/certs/ca.pem"
-readonly SPICEDB_IMAGE_REF="authzed/spicedb:v1.56.2"
 readonly SPICEDB_GRPC_PORT="50051"
 readonly AUTHZED_GRPCUI_PORT="50052"
 readonly GRPCUI_IMAGE_REF="fullstorydev/grpcui:v1.5.2"
@@ -23,7 +22,8 @@ export AUTHZED_GRPCUI_PORT
 export AUTHZED_TOKEN
 export GRPCUI_IMAGE_REF
 export SPICEDB_GRPC_PORT
-export SPICEDB_IMAGE_REF
+# An empty value selects the Compose and CI defaults even when a local .env pins an image.
+export SPICEDB_IMAGE_REF=""
 export ZED_IMAGE_REF
 export POSTGRES_PASSWORD
 unset SPICEDB_DATASTORE_CONN_URI
@@ -42,9 +42,27 @@ env -u AUTHZED_DATABASE_PASSWORD -u SPICEDB_DATASTORE_CONN_URI \
   docker compose --file "${PROD_COMPOSE_FILE}" config --format json >"${temp_dir}/missing-bundled.json"
 docker compose --file "${DEV_COMPOSE_FILE}" --profile authzed-ui --profile authzed-tools config --format json >"${temp_dir}/development.json"
 
+check_spicedb_images() {
+  jq --exit-status --arg image "$1" '
+    .services | .spicedb.image == $image and .["spicedb-migrate"].image == $image
+  ' "$2" >/dev/null || {
+    printf 'Expected SpiceDB server and migration images in %s to match %s. Got:\n' "$2" "$1" >&2
+    jq -r '.services | .spicedb.image, .["spicedb-migrate"].image' "$2" >&2
+    exit 1
+  }
+}
+
+ci_image="$(bash "${REPO_ROOT}/scripts/start-authzed-ci.sh" --print-spicedb-image)"
+check_spicedb_images "${ci_image}" "${temp_dir}/production.json"
+check_spicedb_images "${ci_image}" "${temp_dir}/development.json"
+
+override_image="registry.example.org/spicedb:override"
+for file in "${PROD_COMPOSE_FILE}" "${DEV_COMPOSE_FILE}"; do
+  SPICEDB_IMAGE_REF="${override_image}" docker compose --file "${file}" config --format json >"${temp_dir}/override.json"
+  check_spicedb_images "${override_image}" "${temp_dir}/override.json"
+done
+
 jq --exit-status --arg token "${AUTHZED_TOKEN}" --arg password "${AUTHZED_DATABASE_PASSWORD}" '
-  .services.spicedb.image == "authzed/spicedb:v1.56.2" and
-  .services["spicedb-migrate"].image == .services.spicedb.image and
   (.services | has("authzed-db-bootstrap")) and
   .services["authzed-db-bootstrap"].environment.POSTGRES_ADMIN_URL != null and
   .services["authzed-db-bootstrap"].environment.SPICEDB_EXTERNAL_POSTGRES == "" and
@@ -136,8 +154,6 @@ if grep --fixed-strings --line-regexp "authzed-ops" "${temp_dir}/production-serv
 fi
 
 jq --exit-status --arg token "${AUTHZED_TOKEN}" '
-  .services.spicedb.image == "authzed/spicedb:v1.56.2" and
-  .services["spicedb-migrate"].image == .services.spicedb.image and
   .services.spicedb.mem_limit == "536870912" and
   (.services.spicedb | has("cpus") | not) and
   .services.spicedb.ports == [{"mode":"ingress","host_ip":"127.0.0.1","target":50051,"published":"50051","protocol":"tcp"}] and

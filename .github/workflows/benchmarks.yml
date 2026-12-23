@@ -1,0 +1,132 @@
+name: Benchmarks
+
+# Warn-only micro-benchmarks (ENG-3802): `pnpm --filter @formbricks/web bench` on the pull request's
+# merge commit and on the base commit it merges into, in one job, five samples each. It is not a
+# required check: the job is deliberately not in `PR Check Summary`'s needs (pr.yml), so a slower PR
+# only earns a comment. The job itself still goes red if a side fails to install, build or run its
+# benchmarks.
+#
+# This job runs pull-request code (forks included), so it holds a read-only token and no secrets. It
+# only uploads its numbers as an artifact; `Benchmark Comment` (benchmark-comment.yml) reads that
+# artifact as untrusted input from a default-branch workflow and writes the PR comment.
+on:
+  pull_request:
+    paths:
+      - "apps/web/**"
+      - "packages/**"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/benchmarks.yml"
+      - ".github/actions/setup-unit-tests/**"
+
+permissions: {}
+
+concurrency:
+  group: benchmarks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  bench:
+    name: Benchmarks (warn only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      SAMPLES: 5
+    steps:
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
+      # No `ref`, like the rest of CI: the PR's merge with its base branch. Its first parent is the base
+      # it was merged with, so the two sides differ by exactly this PR, and a branch cut before the
+      # benchmarks existed still has them here.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-unit-tests
+        with:
+          cache-scope: web
+
+      # The base gets its own worktree and install, so the two sides can alternate: an odd sample runs the
+      # PR first, an even one the base, and neither side always runs on a warmer runner. Its builds replay
+      # from the PR's Turbo cache (restored above) wherever a package did not change. A base without the
+      # bench config (this workflow's first PR) records nothing, which the comment reads as "no baseline".
+      - name: Prepare the base
+        run: |
+          git worktree add --quiet --detach "$RUNNER_TEMP/base" HEAD^1
+          if [ ! -f "$RUNNER_TEMP/base/apps/web/vitest.bench.config.mts" ]; then
+            echo "The base has no benchmarks."
+            exit 0
+          fi
+          cd "$RUNNER_TEMP/base"
+          pnpm install --frozen-lockfile --config.platform=linux --config.architecture=x64
+          # The CI .env, as setup-unit-tests writes it for the PR: Prisma's generate reads it.
+          pnpm dev:setup
+          sed -i "s|REDIS_URL=.*|REDIS_URL=|" .env
+          pnpm turbo run build --filter='@formbricks/web^...' --cache-dir="$GITHUB_WORKSPACE/.turbo/cache"
+
+      # The same build as test.yml's web job, so it replays from the restored `web` cache.
+      - name: Build the PR
+        run: pnpm turbo run build --filter='@formbricks/web^...'
+
+      # One sample is one `vitest bench` run per side. `--outputJson` is Vitest 4's: Vitest 5 removes
+      # it, so the upgrade has to move this to the replacement reporter.
+      - name: Benchmark both sides, alternating
+        run: |
+          mkdir -p "$RUNNER_TEMP/bench"
+          sample() {
+            if [ "$1" = base ]; then
+              [ -f "$RUNNER_TEMP/base/apps/web/vitest.bench.config.mts" ] || return 0
+              dir="$RUNNER_TEMP/base"
+            else
+              dir="$GITHUB_WORKSPACE"
+            fi
+            (cd "$dir" && pnpm --filter @formbricks/web run bench --outputJson "$RUNNER_TEMP/bench/$1-$2.json")
+          }
+          for i in $(seq 1 "$SAMPLES"); do
+            if [ $((i % 2)) -eq 1 ]; then
+              sample head "$i"; sample base "$i"
+            else
+              sample base "$i"; sample head "$i"
+            fi
+          done
+
+      # One file, keyed "<file> :: <group> :: <bench>", the mean of each sample in milliseconds.
+      - name: Collect the results
+        run: |
+          node --input-type=module <<'EOF'
+            import { existsSync, readFileSync, writeFileSync } from "node:fs";
+            const dir = `${process.env.RUNNER_TEMP}/bench`;
+            const samples = (side) => {
+              const out = [];
+              for (let i = 1; i <= Number(process.env.SAMPLES); i++) {
+                const file = `${dir}/${side}-${i}.json`;
+                if (!existsSync(file)) continue;
+                const means = {};
+                for (const f of JSON.parse(readFileSync(file, "utf8")).files) {
+                  const path = f.filepath.replace(/^.*?\/apps\/web\//, "");
+                  for (const g of f.groups) {
+                    const group = g.fullName.split(" > ").slice(1).join(" > ");
+                    for (const b of g.benchmarks) means[`${path} :: ${group} :: ${b.name}`] = b.mean;
+                  }
+                }
+                out.push(means);
+              }
+              return out;
+            };
+            writeFileSync(`${dir}/benchmark-results.json`,
+              JSON.stringify({ schema: 1, base: samples("base"), head: samples("head") }));
+          EOF
+          cat "$RUNNER_TEMP/bench/benchmark-results.json"
+
+      - name: Upload the results
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: benchmark-results
+          path: ${{ runner.temp }}/bench/benchmark-results.json
+          if-no-files-found: error
+          retention-days: 5

@@ -122,7 +122,7 @@ export const AnonymousLinksTab = ({
     }
   };
 
-  const handleSingleUseToggle = async (newValue: boolean) => {
+  const handleSingleUseToggle = (newValue: boolean) => {
     if (newValue) {
       // Turning single-use on - turn multi-use off
       setDisableLinkModal({

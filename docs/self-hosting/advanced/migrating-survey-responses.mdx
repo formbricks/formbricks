@@ -185,7 +185,7 @@ fi
 # 3. Translate the resource into a create document and post it.
 body=$(jq -c --arg ws "$TARGET_WORKSPACE_ID" --slurpfile acmap <(printf '%s' "$trigger_map") '
   $acmap[0] as $ac
-  | del(.id, .workspaceId, .createdAt, .updatedAt, .archivedAt, .visibility, .owner, .access, .targeting)
+  | del(.id, .workspaceId, .createdAt, .updatedAt, .archivedAt, .visibility, .owner, .access, .brandKitId, .targeting)
   | .workspaceId = $ws
   | .metadata = (.metadata // {})
   | .type = (if .type == "link" then "link" else "app" end)
@@ -375,6 +375,8 @@ the API rejects the request without it:
   read-only fields: the survey's identity and timestamps, and who can see it and why, which the server
   works out for each reader. The document endpoint rejects unknown keys rather than ignoring them, so
   leaving them in returns `400` with `invalid_params`.
+- `del(.brandKitId)` — names a brand kit on the source instance. The target refuses a kit its workspace
+  can't use, so the survey is created without one and takes the target workspace's default brand kit.
 - `del(.targeting)` — an app survey's segment filters reference contact-attribute keys, segments and
   other surveys that don't exist under the same IDs on the target; see [App surveys](#app-surveys).
 - `.languages |= map({code, default, enabled})` — `GET` returns an extra `alias` per language that
@@ -455,7 +457,7 @@ for file in "$IN_DIR"/surveys/*.json; do
       jq -R 'split("\t") | {(.[0]): .[1]}' "$IN_DIR/action-class-map.tsv" | jq -s 'add // {}'
     ) '
     ($acmap[0] // {}) as $ac
-    | del(.id, .workspaceId, .createdAt, .updatedAt, .archivedAt, .visibility, .owner, .access, .targeting)
+    | del(.id, .workspaceId, .createdAt, .updatedAt, .archivedAt, .visibility, .owner, .access, .brandKitId, .targeting)
     | .workspaceId = $ws
     | .metadata = (.metadata // {})
     # POST accepts only link and app; legacy website/web surveys are app surveys.
@@ -796,7 +798,7 @@ their own management endpoints (`/api/v2/management/contacts`,
 
 | Response                                                                          | Cause                                                                       | Fix                                                                        |
 | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `400` `invalid_params` naming a field you did not touch                            | A read-only or unknown field left in the survey document — the endpoint rejects unknown keys rather than ignoring them | Check the `jq` filter is applied. The document accepts only `workspaceId`, `name`, `type`, `status`, `metadata`, `defaultLanguage`, `languages`, `showLanguageSwitch`, `autoSelectLanguage`, `welcomeCard`, `blocks`, `endings`, `hiddenFields`, `variables`, `distribution`, `targeting`, `customCss` |
+| `400` `invalid_params` naming a field you did not touch                            | A read-only or unknown field left in the survey document — the endpoint rejects unknown keys rather than ignoring them | Check the `jq` filter is applied. The document accepts only `workspaceId`, `name`, `type`, `status`, `metadata`, `defaultLanguage`, `languages`, `showLanguageSwitch`, `autoSelectLanguage`, `welcomeCard`, `blocks`, `endings`, `hiddenFields`, `embeddedFields`, `variables`, `startLogic`, `distribution`, `targeting`, `customCss`, `brandKitId` |
 | `400` `unsupported_locale`                                                         | A translation uses a locale that is not declared in `languages`             | Add the locale to `languages`, or drop the translation                     |
 | `400` `invalid_reference`                                                          | Logic jumps to a block or ending ID that is not in the same request         | Import the whole survey document at once, never block by block             |
 | `400` on a response, `field: "response"`                                           | The response does not validate against the target survey — usually a file upload, or element IDs that were not carried over | See [File-upload answers](#file-upload-answers-are-rejected); confirm the survey was imported with its original element IDs |

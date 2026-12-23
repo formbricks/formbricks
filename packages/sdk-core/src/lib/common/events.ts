@@ -29,6 +29,8 @@ export interface TFormbricksEventPayloads {
   formbricks_setup_successful: { workspaceId: string };
   /** Setup ended with the SDK not set up. A saved state the 60 s check recovers then sends `setup_successful`. */
   formbricks_setup_failed: { reason: TSetupFailedReason };
+  /** One web Identify batch needs the app to reconcile its attributes. */
+  formbricks_user_update_failed: { reason: "conflict" | "forbidden" | "unconfirmed" };
   formbricks_action_tracked: { action: string };
   formbricks_survey_shown: { surveyId: string };
   /**
@@ -49,6 +51,7 @@ type THostEventName = Exclude<TFormbricksEventName, "formbricks_debug">;
 export const FORMBRICKS_EVENTS = {
   setupSuccessful: "formbricks_setup_successful",
   setupFailed: "formbricks_setup_failed",
+  userUpdateFailed: "formbricks_user_update_failed",
   actionTracked: "formbricks_action_tracked",
   surveyShown: "formbricks_survey_shown",
   responseSubmitted: "formbricks_response_submitted",
