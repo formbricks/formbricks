@@ -131,7 +131,7 @@ Once the first account exists, the instance never accepts a new first administra
 later deleted. Deleting users in the database leaves the authorization data in SpiceDB behind and doesn't reopen
 setup. To start over, start from empty data:
 
-- **Docker:** run `docker compose down -v` with the same `-f` files you start with, then `docker compose up -d`. This
+- **Docker:** run `docker compose down -v`, then `docker compose up -d`, both with the same `-f` files you start with. This
   deletes every bundled volume and all its data, including the AI model cache. Empty any external database, such as
   SpiceDB or `HUB_DATABASE_URL`, and external file storage yourself.
 - **Kubernetes:** redeploy against an empty Formbricks database and an empty SpiceDB datastore. Bundled PostgreSQL

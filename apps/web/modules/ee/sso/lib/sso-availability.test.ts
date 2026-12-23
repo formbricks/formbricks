@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { getIsSamlSsoEnabled, getIsSsoEnabled } from "@/modules/ee/license-check/lib/utils";
-import { getSsoAvailability, hasSsoProvider, toSsoFormProps } from "./sso-availability";
+import { getSsoAvailability, hasUsableSsoProvider, toSsoFormProps } from "./sso-availability";
 
 const mocks = vi.hoisted(() => ({
   configured: { google: true, github: true, azuread: true, openid: true, saml: true },
@@ -77,23 +77,29 @@ describe("getSsoAvailability", () => {
   });
 });
 
-describe("hasSsoProvider", () => {
+describe("hasUsableSsoProvider", () => {
   test("is true with a single configured provider", async () => {
     mocks.configured = { google: false, github: false, azuread: false, openid: true, saml: false };
 
-    expect(hasSsoProvider(await getSsoAvailability())).toBe(true);
+    expect(hasUsableSsoProvider(await getSsoAvailability(), false)).toBe(true);
+  });
+
+  test.each([true, false])("follows the SAML connection when only SAML is offered: %s", async (exists) => {
+    mocks.configured = { google: false, github: false, azuread: false, openid: false, saml: true };
+
+    expect(hasUsableSsoProvider(await getSsoAvailability(), exists)).toBe(exists);
   });
 
   test("is false when SSO is licensed but no provider is configured", async () => {
     mocks.configured = { google: false, github: false, azuread: false, openid: false, saml: false };
 
-    expect(hasSsoProvider(await getSsoAvailability())).toBe(false);
+    expect(hasUsableSsoProvider(await getSsoAvailability(), false)).toBe(false);
   });
 
   test("is false when providers are configured but SSO is not licensed", async () => {
     vi.mocked(getIsSsoEnabled).mockResolvedValue(false);
 
-    expect(hasSsoProvider(await getSsoAvailability())).toBe(false);
+    expect(hasUsableSsoProvider(await getSsoAvailability(), false)).toBe(false);
   });
 });
 
