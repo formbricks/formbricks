@@ -17,8 +17,9 @@ const ENCODED_PARAMETER_VALUE =
 
 /**
  * Replaces the credentials our links carry in every URL inside `value` with `[redacted]`: the token
- * segment of the routes above, and all query and fragment values. Parameter names and the
- * text around the URL stay (a closing `'` goes with the value, where it is a legal character), so an error still says which page and which parameters it is about.
+ * segment of the routes above, and all query and fragment values. Parameter names and the text around the
+ * URL stay, so an error still says which page and which parameters it is about. A quote that closes the
+ * URL goes with the value, because `'` is a legal character there.
  */
 export const redactUrlCredentials = (value: string): string =>
   value
