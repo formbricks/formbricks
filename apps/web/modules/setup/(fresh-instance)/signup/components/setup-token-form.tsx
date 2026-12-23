@@ -29,8 +29,9 @@ const LOG_COMMAND = "docker compose logs formbricks | grep setup_token";
 const DOCS_URL = "https://formbricks.com/docs/self-hosting/setup/setup-token";
 
 // Trimmed: a value copied from a terminal often brings a space or a line break along.
-const ZSetupTokenForm = z.object({ token: z.string().trim().min(1).max(SETUP_TOKEN_MAX_LENGTH) });
-type TSetupTokenForm = z.infer<typeof ZSetupTokenForm>;
+const getSetupTokenFormSchema = (invalidMessage: string) =>
+  z.object({ token: z.string().trim().min(1, invalidMessage).max(SETUP_TOKEN_MAX_LENGTH, invalidMessage) });
+type TSetupTokenForm = z.infer<ReturnType<typeof getSetupTokenFormSchema>>;
 
 interface SetupTokenFormProps {
   /** The operator set `SETUP_TOKEN`, so there is nothing to look up in the logs. */
@@ -58,7 +59,7 @@ export const SetupTokenForm = ({
   const [isCookieMissing, setIsCookieMissing] = useState(false);
   const form = useForm<TSetupTokenForm>({
     defaultValues: { token: "" },
-    resolver: zodResolver(ZSetupTokenForm),
+    resolver: zodResolver(getSetupTokenFormSchema(t("setup.signup.setup_token_invalid"))),
   });
 
   const handleSubmit: SubmitHandler<TSetupTokenForm> = async ({ token }) => {
@@ -77,6 +78,8 @@ export const SetupTokenForm = ({
     // In one transition, so the state only shows if this form is still here after the refresh.
     startRefresh(() => {
       setIsCookieMissing(true);
+      // Drop the `error` of an earlier SSO sign-in, or the sign-up options would open under a stale alert.
+      if (isReturningFromSso) router.replace("/setup/signup");
       router.refresh();
     });
   };

@@ -36,6 +36,14 @@ describe("scrubSetupProof", () => {
     expect(JSON.stringify(scrubSetupProof(event))).not.toContain(PROOF);
   });
 
+  test("drops the request body, which holds the token when someone enters it", () => {
+    const event = {
+      request: { url: "https://app.example.com/api", data: '{"token":"abc"}' },
+    } as unknown as ErrorEvent;
+
+    expect(scrubSetupProof(event)).toEqual({ request: { url: "https://app.example.com/api" } });
+  });
+
   test("leaves an event without a request as it is", () => {
     const event = { message: "failed" } as unknown as ErrorEvent;
 

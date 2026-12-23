@@ -102,14 +102,40 @@ describe("announceSetupToken", () => {
     expect(deleteGeneratedSetupToken).toHaveBeenCalledTimes(1);
   });
 
-  test("does nothing, not even a query, where no token is required", async () => {
-    vi.mocked(isSetupTokenRequired).mockReturnValue(false);
+  test.each([
+    { production: false, e2e: false },
+    { production: true, e2e: true },
+  ])(
+    "does nothing, not even a query, where no token is required (production $production, E2E $e2e)",
+    async ({ production, e2e }) => {
+      overrides.IS_PRODUCTION = production;
+      overrides.E2E_TESTING = e2e;
+      vi.mocked(isSetupTokenRequired).mockReturnValue(false);
 
-    await announceSetupToken();
+      await announceSetupToken();
 
-    expect(printed).toBe("");
-    expect(readInstanceSetupState).not.toHaveBeenCalled();
-  });
+      expect(printed).toBe("");
+      expect(readInstanceSetupState).not.toHaveBeenCalled();
+    }
+  );
+
+  test.each([
+    { state: "fresh", warnings: 1 },
+    { state: "marked", warnings: 0 },
+    { state: "in-use", warnings: 0 },
+  ] as const)(
+    "warns that anyone can set up a production instance that asks for no token: $state, $warnings",
+    async ({ state, warnings }) => {
+      vi.mocked(isSetupTokenRequired).mockReturnValue(false);
+      vi.mocked(readInstanceSetupState).mockResolvedValue(state);
+
+      await announceSetupToken();
+
+      expect(logger.warn).toHaveBeenCalledTimes(warnings);
+      expect(printed).toBe("");
+      expect(ensureGeneratedSetupToken).not.toHaveBeenCalled();
+    }
+  );
 });
 
 describe("announceSetupTokenOnBoot", () => {

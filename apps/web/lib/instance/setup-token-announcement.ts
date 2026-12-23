@@ -27,12 +27,28 @@ const printToConsole = (lines: string[]): void => {
 };
 
 /**
+ * The Cloud switch opens sign-up too, so a new self-hosted instance that sets it by mistake asks nobody for
+ * a token. `E2E_TESTING` has its own warning ({@link warnOnE2eTestingInProduction}).
+ */
+const warnWhenAnyoneCanSetUp = async (): Promise<void> => {
+  if (!IS_PRODUCTION || E2E_TESTING) return;
+  if ((await readInstanceSetupState()) !== "fresh") return;
+  logger.warn(
+    "This instance has no administrator and asks for no setup token, so anyone who can reach it can create " +
+      "one. IS_FORMBRICKS_CLOUD turns the token off: unset it on a self-hosted instance, or set SETUP_TOKEN."
+  );
+};
+
+/**
  * While the instance has no administrator, print how to create one. Runs on every boot, so a restart
  * brings a lost token back. The token and the URL stay on separate lines: a link that carried the token
  * would end up in browser history and proxy logs.
  */
 export const announceSetupToken = async (): Promise<void> => {
-  if (!isSetupTokenRequired()) return;
+  if (!isSetupTokenRequired()) {
+    await warnWhenAnyoneCanSetUp();
+    return;
+  }
 
   if ((await readInstanceSetupState()) !== "fresh") {
     await deleteGeneratedSetupToken();
