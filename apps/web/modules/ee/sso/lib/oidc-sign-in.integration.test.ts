@@ -49,10 +49,7 @@ vi.hoisted(() => {
 });
 
 // Creating a user reads the request's locale and attribution cookie, and this suite has no Next request.
-vi.mock("next/headers", () => ({
-  cookies: () => Promise.resolve({ get: () => undefined, getAll: () => [] }),
-  headers: () => Promise.resolve(new Headers()),
-}));
+vi.mock("next/headers", async () => (await import("@/integration/next-headers")).nextHeadersMock);
 vi.mock("next/server", async (importOriginal) =>
   (await import("@/integration/after")).withAfterMock(await importOriginal<typeof import("next/server")>())
 );

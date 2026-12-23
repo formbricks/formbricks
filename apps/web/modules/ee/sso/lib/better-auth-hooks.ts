@@ -452,8 +452,8 @@ const REJECT_REDIRECT_PATHS = new Map<string, string>([
  *
  * Keyed on the stashed reason rather than Better Auth's error string (which is minified/version-
  * fragile), so it fires only for those reasons. Mutually exclusive with the account-not-linked
- * recovery above — that path matches an existing user and never reaches `user.create`. Composed last
- * in auth.ts's `hooks.after`, so the failed-auth audit still records the attempt before we redirect.
+ * recovery above — that path matches an existing user and never reaches `user.create`. Composed
+ * after the failed-auth audit (`after-auth-hooks.ts`), so the audit still records the attempt before we redirect.
  */
 // oxlint-disable-next-line typescript/require-await -- Better Auth middleware returns a promise, and the redirect below is thrown
 export const ssoSignupRejectRedirectAfterHandler = async (ctx: AuthHookContext): Promise<void> => {

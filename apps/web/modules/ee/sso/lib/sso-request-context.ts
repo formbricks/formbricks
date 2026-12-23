@@ -70,8 +70,8 @@ export const getSsoAttributionProperties = (): Record<string, string> =>
 /**
  * Stash the reason an SSO sign-up was rejected in `user.create.before`, so the after-hook can turn
  * Better Auth's generic create-failure redirect into a tailored one (blocked domain →
- * /auth/signup with a toast). Best-effort: a missing request context still blocks the sign-up (the
- * gate already returned `false`); only the tailored redirect degrades to Better Auth's default.
+ * /auth/signup, missing setup token → /setup/signup). Best-effort: a missing request context still blocks the sign-up (the
+ * gate already threw); only the tailored redirect degrades to Better Auth's default.
  */
 export const setSsoSignupRejectReason = (reason: string): void => {
   const store = ssoRequestContext.getStore();
