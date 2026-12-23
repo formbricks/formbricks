@@ -37,6 +37,7 @@ const readDocument = (upload: TDocumentUpload): TDocumentModel => {
     case "docx":
       return readWordDocument(upload.archive);
   }
+  throw new Error("Unhandled document type", { cause: upload satisfies never });
 };
 
 /** Read a document into the model and hold it to the AI ceiling, before any AI call. */

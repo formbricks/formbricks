@@ -1,3 +1,4 @@
+import { errorName } from "@formbricks/types/error-handlers";
 import { getStartInfo } from "@/bridge/host";
 import { type TTimerId, cancelTimer, startTimer } from "@/bridge/timers";
 import { Config } from "@/lib/common/config";
@@ -204,7 +205,7 @@ export class UpdateQueue {
     try {
       outcome = await sendQueuedUpdates(payload, Config.getInstance(), logger, isCurrent);
     } catch (error: unknown) {
-      logger.error(`Failed to process updates: ${error instanceof Error ? error.message : "Unknown error"}`);
+      logger.error(`Failed to process updates: ${errorName(error)}`);
       outcome = { code: "network_error", status: 500, message: "The user update could not be confirmed." };
     }
 

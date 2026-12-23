@@ -134,7 +134,7 @@ export const AiDraftPreview = ({
 
   useEffect(() => {
     const element = scrollRef.current;
-    if (!element || !isVirtualized) return;
+    if (!element || !isVirtualized) return undefined;
     // The scroll position too: a list that grows past the threshold can already be scrolled, and no
     // scroll event has been read in this mode yet.
     const update = () => {
