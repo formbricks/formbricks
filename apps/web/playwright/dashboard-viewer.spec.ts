@@ -205,7 +205,7 @@ test.describe("Dashboard Viewer access", () => {
     await page.goto(dashboardUrl(setup.workspaceId, setup.dashboardId));
     await expect(page.getByRole("button", { name: "Managers only" })).toBeVisible();
     await page.getByRole("button", { name: "View as" }).click();
-    await page.getByPlaceholder("Search members").fill(viewerName);
+    await page.getByTestId("dropdown-menu-content").getByPlaceholder("Search").fill(viewerName);
     await page.getByRole("option", { name: new RegExp(viewerName) }).click();
 
     await expect(page.getByText(`Viewing as ${viewerName}`, { exact: false })).toBeVisible();
