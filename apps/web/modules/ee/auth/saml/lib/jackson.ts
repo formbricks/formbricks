@@ -9,6 +9,7 @@ import {
   SAML_TENANT,
   WEBAPP_URL,
 } from "@/lib/constants";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { toLogText } from "@/lib/utils/strings";
 import { preloadConnection } from "@/modules/ee/auth/saml/lib/preload-connection";
 import type { SamlIdpVerification } from "@/modules/ee/auth/saml/lib/saml-parse-worker";
@@ -38,12 +39,12 @@ const JACKSON_LOG_TEXT_LIMIT = 500;
  */
 const SENDER_FAULT_PREFIX = "SAMLResponse error:";
 
-/** jackson's log lines through Formbricks' logger instead of the console. The error object's message only. */
+/** jackson's log lines through Formbricks' logger instead of the console. */
 const jacksonLogger = (level: "info" | "warn" | "error") => (message: string, error?: unknown) =>
   logger[level === "error" && message.startsWith(SENDER_FAULT_PREFIX) ? "warn" : level](
     {
       source: "saml-jackson",
-      error: error instanceof Error ? toLogText(error.message, JACKSON_LOG_TEXT_LIMIT) : undefined,
+      error: error === undefined ? undefined : loggableError(error),
     },
     toLogText(message, JACKSON_LOG_TEXT_LIMIT) ?? ""
   );
@@ -89,7 +90,7 @@ const loadIdpVerification = async (connectionController: IConnectionAPIControlle
     g.samlIdpVerificationRetryAt = undefined;
   } catch (error) {
     logger.error(
-      { error: error instanceof Error ? toLogText(error.message, JACKSON_LOG_TEXT_LIMIT) : undefined },
+      loggableError(error),
       "Could not read the SAML connection's certificates; the parse worker will not time signature checks"
     );
     if (g.samlIdpVerification == null) {

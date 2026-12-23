@@ -93,7 +93,7 @@ describe("SAML Jackson Initialization", () => {
     // A response that fails validation is the sender's fault: a warning, like the route's own line for it.
     jacksonLogger.error!(`SAMLResponse error: ${"x".repeat(1000)}\n`, new Error("inner\u202etext"));
     expect(warn).toHaveBeenCalledWith(
-      { source: "saml-jackson", error: "inner?text" },
+      { source: "saml-jackson", error: { errName: "Error", errStack: expect.any(String) } },
       expect.stringMatching(/^SAMLResponse error: x{480}/)
     );
     expect((warn.mock.calls[0][1] as string).length).toBeLessThanOrEqual(503);
@@ -147,7 +147,7 @@ describe("SAML Jackson Initialization", () => {
     expect(result?.oauthController).toBeDefined();
     expect(result?.idpVerification).toBeNull();
     expect(error).toHaveBeenCalledWith(
-      { error: "connection refused" },
+      { errName: "Error", errStack: expect.any(String) },
       "Could not read the SAML connection's certificates; the parse worker will not time signature checks"
     );
   });

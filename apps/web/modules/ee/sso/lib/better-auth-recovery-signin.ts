@@ -7,6 +7,7 @@ import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import { EMAIL_AUTH_ENABLED, WEBAPP_URL } from "@/lib/constants";
 import { verifyToken } from "@/lib/jwt";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { getValidatedCallbackUrl } from "@/lib/utils/url";
 import { readSsoRecoveryIntent } from "@/modules/ee/sso/lib/recovery-intent";
 import {
@@ -146,7 +147,7 @@ export const ssoRecoverySignInPlugin = {
             destination = getValidatedCallbackUrl(callbackUrl, WEBAPP_URL) ?? WEBAPP_URL;
           }
         } catch (err) {
-          logger.error(err, "SSO recovery sign-in failed");
+          logger.error(loggableError(err), "SSO recovery sign-in failed");
         }
 
         // Redirect OUTSIDE the try: ctx.redirect throws, which the catch would otherwise swallow.

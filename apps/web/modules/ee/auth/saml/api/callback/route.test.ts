@@ -159,7 +159,7 @@ describe("SAML callback route", () => {
   });
 
   test.each([403, 400, 401, 404])(
-    "answers a response jackson refuses with %i with that status, logging its fixed texts and the identifiers",
+    "answers a response jackson refuses with %i with that status, logging the reason and identifiers",
     async (statusCode) => {
       const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
       samlResponseMock.mockRejectedValueOnce(
@@ -177,7 +177,8 @@ describe("SAML callback route", () => {
         {
           stage: "jackson",
           status: statusCode,
-          message: "Something wrong happened.",
+          errName: "Error",
+          errStack: expect.any(String),
           reason: "Issuer not found.",
           length: b64(ISSUER).length,
           relayState: hashString("s"),
@@ -188,7 +189,7 @@ describe("SAML callback route", () => {
     }
   );
 
-  test("logs jackson's message when a refusal carries no separate reason", async () => {
+  test("omits jackson's error message when a refusal carries no separate reason", async () => {
     const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
     samlResponseMock.mockRejectedValueOnce(
       Object.assign(new Error("Redirect URL is not allowed."), { statusCode: 403 })
@@ -197,8 +198,9 @@ describe("SAML callback route", () => {
     const response = await POST(callback({ SAMLResponse: b64(ISSUER), RelayState: "s" }));
 
     expect(response.status).toBe(403);
+    expect(JSON.stringify(warn.mock.calls)).not.toContain("Redirect URL is not allowed.");
     expect(warn).toHaveBeenCalledWith(
-      expect.objectContaining({ status: 403, message: "Redirect URL is not allowed.", reason: undefined }),
+      expect.objectContaining({ status: 403, errName: "Error", reason: undefined }),
       "jackson refused a SAML response"
     );
   });
@@ -209,12 +211,15 @@ describe("SAML callback route", () => {
       ...PARSED,
       claims: { issuer: "https://idp.example.com\n\u202eforged", id: "x".repeat(500) },
     });
-    samlResponseMock.mockRejectedValueOnce(Object.assign(new Error("e".repeat(1000)), { statusCode: 403 }));
+    samlResponseMock.mockRejectedValueOnce(
+      Object.assign(new Error("refused"), { statusCode: 403, internalError: "e".repeat(1000) })
+    );
 
     await POST(callback({ SAMLResponse: b64(ISSUER), RelayState: "s" }));
 
-    const [fields] = warn.mock.calls[0] as [{ message: string; claimed: Record<string, string> }];
-    expect(fields.message.length).toBeLessThanOrEqual(203);
+    const [fields] = warn.mock.calls[0] as [{ reason: string; claimed: Record<string, string> }];
+    expect(fields).not.toHaveProperty("message");
+    expect(fields.reason.length).toBeLessThanOrEqual(203);
     expect(fields.claimed.responseId.length).toBeLessThanOrEqual(131);
     expect(fields.claimed.issuer).toBe("https://idp.example.com??forged");
   });
