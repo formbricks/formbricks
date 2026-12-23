@@ -260,12 +260,8 @@ export const reportApiError = ({
   const originalErrorPayload = serializeErrorSafely(originalError ?? error);
 
   try {
-    // Only logApiErrorEdge supplies originalError separately, with the mapped V2 response in error.
-    // On every other path the caught value can be anything, including a string or a plain object.
-    const hasMappedResponse = originalError !== undefined && !(error instanceof Error);
-    const logErrorPayload =
-      error === undefined || hasMappedResponse ? serializeErrorSafely(error) : loggableError(error);
-    emitApiErrorLog(context, logErrorPayload);
+    // A mapped API response can still include the caught message in its validation details.
+    emitApiErrorLog(context, error === undefined ? undefined : loggableError(error));
   } catch (reportingError) {
     logReporterFailure(context, reportingError);
   }
