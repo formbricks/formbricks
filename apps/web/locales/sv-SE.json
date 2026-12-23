@@ -6979,7 +6979,7 @@
         "visible_to_workspace_description": "Alla i den här arbetsytan kan se enkäten och dess svar.",
         "who_can_access": "Vem har åtkomst",
         "who_has_access": "Vem har åtkomst?",
-        "why_read_only": "Varför bara läsbehörighet?",
+        "why_read_only": "Varför skrivskyddad?",
         "workspace_alert_description": "Alla som har läs- eller skrivbehörighet till arbetsytan har samma behörighetsnivå för den här enkäten.",
         "workspace_alert_title": "Enkäten är synlig för arbetsytan.",
         "workspace_description": "Alla i den här arbetsytan kan se enkäten och dess svar. Den kan skicka data till feedbackkällor, integrationer, webhooks och arbetsflöden, och öppnas via annonsmaterial.",

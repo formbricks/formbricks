@@ -6979,7 +6979,7 @@
         "visible_to_workspace_description": "Toate persoanele din acest spațiu de lucru pot vedea acest sondaj și răspunsurile sale.",
         "who_can_access": "Cine are acces",
         "who_has_access": "Cine are acces",
-        "why_read_only": "De ce acces doar pentru citire",
+        "why_read_only": "De ce este doar pentru citire",
         "workspace_alert_description": "Toate persoanele care au acces de citire sau de scriere la spațiul de lucru au același nivel de acces la acest sondaj.",
         "workspace_alert_title": "Sondajul este vizibil în spațiul de lucru.",
         "workspace_description": "Toate persoanele din acest spațiu de lucru pot vedea acest sondaj și răspunsurile sale. Acesta poate furniza date către surse de feedback, integrări, webhookuri și fluxuri de lucru și poate fi deschis de creatorii de conținut.",

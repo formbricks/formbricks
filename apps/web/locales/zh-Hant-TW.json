@@ -6979,7 +6979,7 @@
         "visible_to_workspace_description": "此工作區中的所有人都可以看到這份問卷及其回覆。",
         "who_can_access": "誰可以存取",
         "who_has_access": "誰有存取權限",
-        "why_read_only": "為什麼只有讀取權限",
+        "why_read_only": "為什麼只能檢視",
         "workspace_alert_description": "擁有工作區讀取或寫入權限的所有人，對這份問卷也擁有相同等級的存取權限。",
         "workspace_alert_title": "這份問卷對工作區成員開放顯示。",
         "workspace_description": "此工作區中的所有人都可以看到這份問卷及其回覆。問卷可將資料傳送至意見回饋來源、整合服務、Webhook 和工作流程，也可透過創意素材開啟。",

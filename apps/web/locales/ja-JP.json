@@ -6979,7 +6979,7 @@
         "visible_to_workspace_description": "このワークスペースの全員が、このアンケートと回答を閲覧できます。",
         "who_can_access": "アクセス可能なユーザー",
         "who_has_access": "アクセスできるユーザー",
-        "why_read_only": "閲覧のみになる理由",
+        "why_read_only": "読み取り専用になっている理由",
         "workspace_alert_description": "ワークスペースの閲覧権限または編集権限を持つ全員に、このアンケートでも同じ権限が付与されます。",
         "workspace_alert_title": "このアンケートはワークスペースに公開されています。",
         "workspace_description": "このワークスペースの全員が、このアンケートと回答を閲覧できます。フィードバックソース、連携、Webhook、ワークフローへのデータ提供や、クリエイティブからの表示が可能です。",

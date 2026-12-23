@@ -6979,7 +6979,7 @@
         "visible_to_workspace_description": "Everyone in this workspace can see this survey and its responses.",
         "who_can_access": "Who can access",
         "who_has_access": "Who has access",
-        "why_read_only": "Why Read only",
+        "why_read_only": "Why read only",
         "workspace_alert_description": "Everyone who has read or write access to the workspace has the same access level to this survey.",
         "workspace_alert_title": "The survey is visible to the workspace.",
         "workspace_description": "Everyone in this workspace can see this survey and its responses. It can feed feedback sources, integrations, webhooks and workflows, and be opened by creatives.",

@@ -6979,7 +6979,7 @@
         "visible_to_workspace_description": "Todas las personas de este espacio de trabajo pueden ver esta encuesta y sus respuestas.",
         "who_can_access": "Quién puede acceder",
         "who_has_access": "Quién tiene acceso",
-        "why_read_only": "Por qué el acceso es de solo lectura",
+        "why_read_only": "Por qué es de solo lectura",
         "workspace_alert_description": "Todas las personas con acceso de lectura o escritura al espacio de trabajo tienen el mismo nivel de acceso a esta encuesta.",
         "workspace_alert_title": "La encuesta es visible para el espacio de trabajo.",
         "workspace_description": "Todas las personas de este espacio de trabajo pueden ver esta encuesta y sus respuestas. Puede proporcionar datos a fuentes de comentarios, integraciones, webhooks y flujos de trabajo, y abrirse desde creatividades.",

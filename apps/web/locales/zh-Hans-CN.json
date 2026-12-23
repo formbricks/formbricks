@@ -6979,7 +6979,7 @@
         "visible_to_workspace_description": "此工作区中的所有人都可以看到此问卷及其答卷。",
         "who_can_access": "谁可以访问",
         "who_has_access": "谁有访问权限",
-        "why_read_only": "为什么是只读权限",
+        "why_read_only": "为什么是只读模式",
         "workspace_alert_description": "对工作区拥有读取或写入权限的所有人，对此问卷也拥有相同级别的权限。",
         "workspace_alert_title": "此问卷对工作区内的人员可见。",
         "workspace_description": "此工作区中的所有人都可以看到此问卷及其答卷。问卷可以向反馈来源、集成、Webhook 和工作流提供数据，也可以通过创意素材打开。",

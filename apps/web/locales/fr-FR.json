@@ -6979,7 +6979,7 @@
         "visible_to_workspace_description": "Toutes les personnes de cet espace de travail peuvent voir ce questionnaire et ses réponses.",
         "who_can_access": "Qui peut accéder",
         "who_has_access": "Qui a accès",
-        "why_read_only": "Pourquoi un accès en lecture seule",
+        "why_read_only": "Pourquoi en lecture seule ?",
         "workspace_alert_description": "Toutes les personnes disposant d’un accès en lecture ou en écriture à l’espace de travail ont le même niveau d’accès à ce questionnaire.",
         "workspace_alert_title": "Le questionnaire est visible dans l’espace de travail.",
         "workspace_description": "Toutes les personnes de cet espace de travail peuvent voir ce questionnaire et ses réponses. Il peut alimenter les sources de feedback, les intégrations, les webhooks et les workflows, et être ouvert depuis des créations.",

@@ -6979,7 +6979,7 @@
         "visible_to_workspace_description": "Todas as pessoas deste espaço de trabalho podem ver este inquérito e as respetivas respostas.",
         "who_can_access": "Quem pode aceder",
         "who_has_access": "Quem tem acesso",
-        "why_read_only": "Porquê apenas leitura",
+        "why_read_only": "Porquê só de leitura",
         "workspace_alert_description": "Todas as pessoas com acesso de leitura ou escrita ao espaço de trabalho têm o mesmo nível de acesso a este inquérito.",
         "workspace_alert_title": "O inquérito está visível para o espaço de trabalho.",
         "workspace_description": "Todas as pessoas deste espaço de trabalho podem ver este inquérito e as respetivas respostas. Pode alimentar fontes de feedback, integrações, webhooks e fluxos de trabalho, e ser aberto por criativos.",

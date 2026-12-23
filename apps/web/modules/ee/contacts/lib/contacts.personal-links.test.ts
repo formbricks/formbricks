@@ -11,6 +11,7 @@ import { prisma } from "@formbricks/database";
 import { ValidationError } from "@formbricks/types/errors";
 import { getSurvey } from "@/lib/survey/service";
 import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context";
+import { collaboratorSurveyWhere } from "@/lib/survey/visibility/predicate";
 import { buildContactSurveyLink } from "@/modules/ee/contacts/lib/contact-survey-link";
 import {
   SEGMENT_SURVEY_FILTERS_NOT_VISIBLE_ERROR_CODE,
@@ -237,11 +238,12 @@ describe("Contacts Lib", () => {
         });
       };
 
-      /** The clause a member's hidden surveys are found by: restricted and owned by someone else. */
+      /** The clause a member's hidden surveys are found by: restricted, owned by someone else, not shared. */
       const memberHiddenSurveyWhere = {
         AND: [
           expect.objectContaining({ OR: expect.arrayContaining([{ visibility: "restricted" }]) }),
           { OR: [{ ownerId: null }, { ownerId: { not: mockMemberUserId } }] },
+          { NOT: collaboratorSurveyWhere(mockMemberUserId) },
         ],
       };
 

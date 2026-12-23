@@ -6702,7 +6702,7 @@ checksums:
     workspace/surveys/visibility/visible_to_workspace_description: 5e00c0546943133965468bf38d20f12c
     workspace/surveys/visibility/who_can_access: 13005c3b65de741965bb34ed92ffdaee
     workspace/surveys/visibility/who_has_access: de6d8f624be42160368a312952024dc5
-    workspace/surveys/visibility/why_read_only: c989c8e113dbbf9a0c34aea79cbb5134
+    workspace/surveys/visibility/why_read_only: 603a134a1cfe31e33b45e9c9393391d0
     workspace/surveys/visibility/workspace_alert_description: 8f27feeeb29d1159def57e8128c96833
     workspace/surveys/visibility/workspace_alert_title: 5ce7abeec818a2e92348efaa9f2e6852
     workspace/surveys/visibility/workspace_description: 6dc56384ff4c158bcb8f02eb7bc0d15f

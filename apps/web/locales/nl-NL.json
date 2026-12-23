@@ -6979,7 +6979,7 @@
         "visible_to_workspace_description": "Iedereen in deze werkruimte kan deze enquête en de reacties erop zien.",
         "who_can_access": "Wie heeft toegang",
         "who_has_access": "Wie heeft toegang",
-        "why_read_only": "Waarom alleen lezen?",
+        "why_read_only": "Waarom alleen-lezen",
         "workspace_alert_description": "Iedereen met lees- of schrijftoegang tot de werkruimte heeft hetzelfde toegangsniveau voor deze enquête.",
         "workspace_alert_title": "De enquête is zichtbaar voor de werkruimte.",
         "workspace_description": "Iedereen in deze werkruimte kan deze enquête en de reacties erop zien. De enquête kan gegevens doorgeven aan feedbackbronnen, integraties, webhooks en workflows en kan via advertentiemateriaal worden geopend.",

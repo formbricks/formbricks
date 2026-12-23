@@ -6979,7 +6979,7 @@
         "visible_to_workspace_description": "Alle in diesem Workspace können diese Umfrage und ihre Antworten sehen.",
         "who_can_access": "Wer hat Zugriff",
         "who_has_access": "Wer Zugriff hat",
-        "why_read_only": "Warum nur Lesezugriff?",
+        "why_read_only": "Warum schreibgeschützt?",
         "workspace_alert_description": "Alle mit Lese- oder Schreibzugriff auf den Workspace haben dieselben Zugriffsrechte für diese Umfrage.",
         "workspace_alert_title": "Die Umfrage ist für den Workspace sichtbar.",
         "workspace_description": "Alle in diesem Workspace können diese Umfrage und ihre Antworten sehen. Sie kann Daten an Feedbackquellen, Integrationen, Webhooks und Workflows liefern und über Creatives geöffnet werden.",
