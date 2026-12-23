@@ -1,5 +1,5 @@
-import { Output, streamText } from "ai";
-import { AIOutputTokenLimitError } from "./errors";
+import { APICallError, Output, streamText, wrapLanguageModel } from "ai";
+import { AIOutputTokenLimitError, classifyAIProviderError } from "./errors";
 import { buildObjectRequestFields } from "./object-request";
 import { getAiModel } from "./provider";
 import type {
@@ -8,6 +8,75 @@ import type {
   TStreamObjectOptions,
   TStreamObjectResult,
 } from "./types";
+
+// The SDK substitutes a short exponential backoff for Retry-After values of a minute or more.
+// Surface those as terminal quota errors instead of calling the provider before it permits a retry.
+const SDK_RETRY_AFTER_LIMIT_SECONDS = 60;
+
+function quotaRetry(error: unknown, deadline: number) {
+  if (!APICallError.isInstance(error) || error.statusCode !== 429) return undefined;
+
+  // The SDK prefers retry-after-ms. Give both the UI and the SDK the longer wait if they disagree.
+  const milliseconds = Number(error.responseHeaders?.["retry-after-ms"]);
+  const seconds = Math.max(
+    classifyAIProviderError(error)?.retryAfterSeconds ?? 0,
+    Number.isFinite(milliseconds) ? Math.ceil(milliseconds / 1000) : 0
+  );
+  if (!Number.isFinite(seconds) || seconds <= 0) return undefined;
+
+  return {
+    seconds,
+    error: new APICallError({
+      message: "Provider quota exceeded",
+      url: error.url,
+      requestBodyValues: undefined,
+      statusCode: error.statusCode,
+      responseHeaders: { "retry-after": String(seconds) },
+      isRetryable:
+        error.isRetryable &&
+        seconds < SDK_RETRY_AFTER_LIMIT_SECONDS &&
+        Date.now() + seconds * 1000 < deadline,
+    }),
+  };
+}
+
+// The SDK handles retries inside streamText. Its onError only sees the terminal failure, so observe
+// individual attempts on the model, leaving backoff, timeout and cancellation to the SDK.
+function observeQuotaWait(
+  model: AIResolvedLanguageModel,
+  notify: (seconds: number | null) => void,
+  { maxRetries = 2, timeout }: Pick<TStreamObjectOptions, "maxRetries" | "timeout">
+) {
+  if (model.specificationVersion !== "v3") return model;
+
+  const timeoutMs = typeof timeout === "number" ? timeout : timeout?.totalMs;
+  const deadline = timeoutMs === undefined ? Infinity : Date.now() + timeoutMs;
+  let attempts = 0;
+  let waiting = false;
+  return wrapLanguageModel({
+    model,
+    middleware: {
+      specificationVersion: "v3",
+      async wrapStream({ doStream }) {
+        if (waiting) {
+          waiting = false;
+          notify(null);
+        }
+        attempts += 1;
+        try {
+          return await doStream();
+        } catch (error) {
+          const quota = quotaRetry(error, deadline);
+          if (quota?.error.isRetryable && attempts <= maxRetries) {
+            waiting = true;
+            notify(quota.seconds);
+          }
+          throw quota?.error ?? error;
+        }
+      },
+    },
+  });
+}
 
 /**
  * Streaming counterpart to `generateObject`, built the same way — `streamText` + `Output.object`
@@ -31,9 +100,11 @@ export const streamObject = async <T = unknown>(
     output: _output,
     strictSchema: _strictSchema,
     onError,
+    onQuotaWait,
     ...textOptions
   } = options;
-  const model = getAiModel(environment);
+  const resolved = getAiModel(environment) as AIResolvedLanguageModel;
+  const model = wrapModel ? wrapModel(resolved) : resolved;
   const objectRequestFields = await buildObjectRequestFields(options, environment);
 
   // The real provider failure (APICallError / RetryError) reaches user code only through `onError`.
@@ -45,7 +116,7 @@ export const streamObject = async <T = unknown>(
   const request = {
     ...textOptions,
     ...objectRequestFields,
-    model: wrapModel ? wrapModel(model as AIResolvedLanguageModel) : model,
+    model: onQuotaWait ? observeQuotaWait(model, onQuotaWait, textOptions) : model,
     output: Output.object<T>({
       schema,
       name: schemaName,

@@ -233,7 +233,7 @@ model SurveyQuota {
   quotaLinks              ResponseQuotaLink[]
   countPartialSubmissions Boolean             @default(false)
   /// The quota's screened-in links whose response counts (`countPartialSubmissions`, or a finished response),
-  /// kept so fullness needn't count the links. Not read or written by the app yet (ENG-3784).
+  /// maintained on screening and setting changes. Enforcement still counts live links (ENG-3784).
   screenedInCount         Int                 @default(0)
 
   @@unique([surveyId, name])

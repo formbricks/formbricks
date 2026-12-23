@@ -63,6 +63,7 @@ vi.mock("@/modules/deletion-cleanup/lib/drain", () => ({ drainDeletionCleanups: 
 vi.mock("@/modules/ee/quotas/lib/evaluation-service", () => ({
   evaluateResponseQuotas: mockEvaluateQuotas,
   loadQuotaEvaluationContext: mockLoadQuotaContext,
+  lockQuotaResponseCompletion: vi.fn(),
 }));
 vi.mock("@/modules/storage/lib/replaced-signature-files", () => ({
   enqueueReplacedSignatureFileCleanup: mockEnqueueReplacedSignatures,

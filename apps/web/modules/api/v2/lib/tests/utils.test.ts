@@ -249,11 +249,11 @@ describe("utils", () => {
       const originalWithContext = logger.withContext;
       logger.withContext = withContextMock;
 
-      const mockRequest = new Request("http://localhost/api/test?apikey=123&token=abc&safeParam=value");
-      mockRequest.headers.set("x-request-id", "123");
-      mockRequest.headers.set("x-start-time", Date.now().toString());
+      const request = new Request("http://localhost/api/test?apikey=123&token=abc&safeParam=value");
+      request.headers.set("x-request-id", "123");
+      request.headers.set("x-start-time", Date.now().toString());
 
-      logApiRequest(mockRequest, 200);
+      logApiRequest(request, 200);
 
       expect(withContextMock).toHaveBeenCalled();
       expect(infoMock).toHaveBeenCalledWith("API Request Details");
@@ -270,11 +270,11 @@ describe("utils", () => {
       const originalWithContext = logger.withContext;
       logger.withContext = withContextMock;
 
-      const mockRequest = new Request("http://localhost/api/test?apikey=123&token=abc");
-      mockRequest.headers.delete("x-request-id");
-      mockRequest.headers.set("x-start-time", (Date.now() - 100).toString());
+      const request = new Request("http://localhost/api/test?apikey=123&token=abc");
+      request.headers.delete("x-request-id");
+      request.headers.set("x-start-time", (Date.now() - 100).toString());
 
-      logApiRequest(mockRequest, 200);
+      logApiRequest(request, 200);
 
       expect(withContextMock).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -301,15 +301,15 @@ describe("utils", () => {
       const originalWithContext = logger.withContext;
       logger.withContext = withContextMock;
 
-      const mockRequest = new Request("http://localhost/api/v2/management/surveys", { method: "POST" });
-      mockRequest.headers.set("x-request-id", "123");
+      const request = new Request("http://localhost/api/v2/management/surveys", { method: "POST" });
+      request.headers.set("x-request-id", "123");
 
       const error: ApiErrorResponseV2 = {
         type: "internal_server_error",
         details: [{ field: "server", issue: "error occurred" }],
       };
 
-      logApiError(mockRequest, error);
+      logApiError(request, error);
 
       expect(withContextMock).toHaveBeenCalledWith({
         apiVersion: "v2",
@@ -334,15 +334,15 @@ describe("utils", () => {
       const originalWithContext = logger.withContext;
       logger.withContext = withContextMock;
 
-      const mockRequest = new Request("http://localhost/api/v2/test");
-      mockRequest.headers.delete("x-request-id");
+      const request = new Request("http://localhost/api/v2/test");
+      request.headers.delete("x-request-id");
 
       const error: ApiErrorResponseV2 = {
         type: "internal_server_error",
         details: [{ field: "server", issue: "error occurred" }],
       };
 
-      logApiError(mockRequest, error);
+      logApiError(request, error);
 
       expect(withContextMock).toHaveBeenCalledWith({
         apiVersion: "v2",
@@ -367,15 +367,15 @@ describe("utils", () => {
       const originalWithContext = logger.withContext;
       logger.withContext = withContextMock;
 
-      const mockRequest = new Request("http://localhost/api/v2/management/surveys", { method: "DELETE" });
-      mockRequest.headers.set("x-request-id", "123");
+      const request = new Request("http://localhost/api/v2/management/surveys", { method: "DELETE" });
+      request.headers.set("x-request-id", "123");
 
       const error: ApiErrorResponseV2 = {
         type: "internal_server_error",
         details: [{ field: "server", issue: "error occurred" }],
       };
 
-      logApiError(mockRequest, error);
+      logApiError(request, error);
 
       expect(withContextMock).toHaveBeenCalledWith({
         apiVersion: "v2",
@@ -430,15 +430,15 @@ describe("utils", () => {
       const originalWithContext = logger.withContext;
       logger.withContext = withContextMock;
 
-      const mockRequest = new Request("http://localhost/api/v2/management/surveys");
-      mockRequest.headers.set("x-request-id", "456");
+      const request = new Request("http://localhost/api/v2/management/surveys");
+      request.headers.set("x-request-id", "456");
 
       const error: ApiErrorResponseV2 = {
         type: "not_found",
         details: [{ field: "survey", issue: "not found" }],
       };
 
-      logApiError(mockRequest, error);
+      logApiError(request, error);
 
       expect(Sentry.captureException).not.toHaveBeenCalled();
       expect(Sentry.withScope).not.toHaveBeenCalled();

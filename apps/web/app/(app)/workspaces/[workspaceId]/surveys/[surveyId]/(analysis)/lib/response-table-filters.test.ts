@@ -1,4 +1,10 @@
-import { criteriaFor, element, model, survey, t } from "./__mocks__/response-table-filters-fixtures";
+import {
+  criteriaFor,
+  element as makeElement,
+  model,
+  survey,
+  t,
+} from "./__mocks__/response-table-filters-fixtures";
 import { describe, expect, test } from "vitest";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import {
@@ -316,7 +322,7 @@ describe("form fields", () => {
         id: "block1",
         name: "Block 1",
         elements: [
-          element({
+          makeElement({
             id: "form",
             type: TSurveyElementTypeEnum.FormFields,
             fields: [

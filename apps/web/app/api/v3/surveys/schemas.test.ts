@@ -1,5 +1,5 @@
 import { validCreateBody } from "./__mocks__/schemas-fixtures";
-import { describe, expect, test } from "vitest";
+import { assert, describe, expect, test } from "vitest";
 import { ZV3CreateSurveyBody, ZV3CreateSurveyImportDraftBody, formatV3ZodInvalidParams } from "./schemas";
 
 describe("ZV3CreateSurveyImportDraftBody", () => {
@@ -130,18 +130,16 @@ describe("ZV3CreateSurveyBody", () => {
       defaultLanguage: "not a locale",
     });
 
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(formatV3ZodInvalidParams(result.error, "body")).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({
-            name: "defaultLanguage",
-            reason: "Language 'not a locale' is not a valid locale code",
-            code: "invalid_locale",
-          }),
-        ])
-      );
-    }
+    assert.isFalse(result.success);
+    expect(formatV3ZodInvalidParams(result.error, "body")).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: "defaultLanguage",
+          reason: "Language 'not a locale' is not a valid locale code",
+          code: "invalid_locale",
+        }),
+      ])
+    );
   });
 
   test("rejects duplicate locale keys after normalization", () => {
@@ -160,18 +158,16 @@ describe("ZV3CreateSurveyBody", () => {
       ],
     });
 
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(formatV3ZodInvalidParams(result.error, "body")).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({
-            name: "blocks.0.elements.0.headline.en_us",
-            reason: "Language key 'en_us' duplicates 'en-US' after locale normalization",
-            code: "duplicate_locale",
-          }),
-        ])
-      );
-    }
+    assert.isFalse(result.success);
+    expect(formatV3ZodInvalidParams(result.error, "body")).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: "blocks.0.elements.0.headline.en_us",
+          reason: "Language key 'en_us' duplicates 'en-US' after locale normalization",
+          code: "duplicate_locale",
+        }),
+      ])
+    );
   });
 
   test("accepts the language settings on create", () => {

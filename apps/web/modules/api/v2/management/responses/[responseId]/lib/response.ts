@@ -19,6 +19,7 @@ import { drainAfterCommit } from "@/modules/deletion-cleanup/lib/drain-after-com
 import {
   evaluateResponseQuotas,
   loadQuotaEvaluationContext,
+  lockQuotaResponseCompletion,
 } from "@/modules/ee/license-check/lib/quotas-api";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
 import { enqueueReplacedSignatureFileCleanup } from "@/modules/storage/lib/replaced-signature-files";
@@ -344,6 +345,12 @@ export const updateResponseWithQuotaEvaluation = async (
   const quotaContext = await loadQuotaEvaluationContext(anchor.surveyId);
 
   const txResponse = await prisma.$transaction<Result<Response, ApiErrorResponseV2>>(async (tx) => {
+    const wasFinished = await lockQuotaResponseCompletion(
+      tx,
+      anchor.surveyId,
+      responseId,
+      responseInput.finished
+    );
     const responseResult = await updateResponse(responseId, anchor, responseInput, tx);
 
     if (!responseResult.ok) {
@@ -359,6 +366,7 @@ export const updateResponseWithQuotaEvaluation = async (
       variables: response.variables,
       // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty language is the default language too
       language: response.language || "default",
+      wasFinished,
       responseFinished: response.finished,
       // The row just written, so `reserved` quota operands resolve (ENG-1840).
       response,

@@ -139,7 +139,7 @@ describe("survey list authorization amplification (member, not owner), against a
    * code that members exercise. This variant sets up a member whose workspace access arrives through
    * team membership — the path real non-admin users take — and confirms the O(1) claim still holds.
    */
-  const scenario = { organizationId: "", userId: "", workspaceId: "" };
+  const memberScenario = { organizationId: "", userId: "", workspaceId: "" };
 
   beforeAll(async () => {
     // The owner tests above leave 3,000 surveys and an outbox event for every survey they wrote and
@@ -165,9 +165,9 @@ describe("survey list authorization amplification (member, not owner), against a
       data: { teamId: team.id, workspaceId: workspace.id, permission: "read" },
     });
 
-    scenario.organizationId = organization.id;
-    scenario.userId = user.id;
-    scenario.workspaceId = workspace.id;
+    memberScenario.organizationId = organization.id;
+    memberScenario.userId = user.id;
+    memberScenario.workspaceId = workspace.id;
     await synchronizeAuthzedIntegrationFixture();
   }, 120_000);
 
@@ -175,20 +175,20 @@ describe("survey list authorization amplification (member, not owner), against a
     await prisma.survey.createMany({
       data: Array.from({ length: 100 }, (_unused, index) => ({
         name: `member-survey-${index}`,
-        workspaceId: scenario.workspaceId,
+        workspaceId: memberScenario.workspaceId,
         status: "inProgress" as const,
         type: "link" as const,
       })),
     });
 
     const result = await withAuthorizationSurface("page", async () => {
-      const canRead = await can({ type: "user", id: scenario.userId }, "workspace.read", {
+      const canRead = await can({ type: "user", id: memberScenario.userId }, "workspace.read", {
         type: "workspace",
-        id: scenario.workspaceId,
+        id: memberScenario.workspaceId,
       });
       expect(canRead).toBe(true);
 
-      const page = await getSurveyListPage(scenario.workspaceId, {
+      const page = await getSurveyListPage(memberScenario.workspaceId, {
         limit: 100,
         cursor: null,
         sortBy: "updatedAt",

@@ -3,16 +3,16 @@ import { admitHttpRequestDelivery, admitWorkflowRun } from "./run-admission";
 import { WORKFLOW_RUN_WAITED_TOO_LONG_ERROR } from "./run-errors";
 
 const { db, tx } = vi.hoisted(() => {
-  const tx = {
+  const transaction = {
     $executeRaw: vi.fn(),
     workflowRun: { findFirst: vi.fn(), count: vi.fn(), updateMany: vi.fn() },
     workflowRunLog: { count: vi.fn(), updateMany: vi.fn() },
   };
   return {
-    tx,
+    tx: transaction,
     db: {
       workspace: { findUnique: vi.fn() },
-      $transaction: vi.fn(async (fn: (client: typeof tx) => Promise<unknown>) => fn(tx)),
+      $transaction: vi.fn(async (fn: (client: typeof transaction) => Promise<unknown>) => fn(transaction)),
     },
   };
 });
