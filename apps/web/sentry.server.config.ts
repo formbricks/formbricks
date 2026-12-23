@@ -54,7 +54,7 @@ if (SENTRY_DSN) {
     },
 
     beforeSendTransaction(event) {
-      return scrubWebhookTokens(event);
+      return scrubSetupProof(scrubWebhookTokens(event));
     },
   });
 } else {

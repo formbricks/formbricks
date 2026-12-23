@@ -1,5 +1,5 @@
 import type { ErrorEvent, EventHint } from "@sentry/nextjs";
-import { beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 
 const { init } = vi.hoisted(() => ({ init: vi.fn() }));
 
@@ -13,28 +13,34 @@ vi.mock("@/lib/constants", () => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.resetModules();
 });
 
-test.each([
+type TSend = (event: ErrorEvent, hint: EventHint) => ErrorEvent | null;
+
+describe.each([
   ["server", () => import("@/sentry.server.config")],
   ["edge", () => import("@/sentry.edge.config")],
-])("the %s config sends no setup proof or token", async (_runtime, loadConfig) => {
-  await loadConfig();
-  const { beforeSend } = init.mock.calls[0][0] as {
-    beforeSend: (event: ErrorEvent, hint: EventHint) => ErrorEvent | null;
-  };
+])("the %s config", (_runtime, loadConfig) => {
+  test.each(["beforeSend", "beforeSendTransaction"] as const)(
+    "%s sends no setup proof or token",
+    async (hook) => {
+      await loadConfig();
+      const options = init.mock.calls[0][0] as Record<typeof hook, TSend>;
 
-  const sent = beforeSend(
-    {
-      message: "failed",
-      request: {
-        headers: { cookie: "formbricks.setup_proof=proof-value" },
-        data: '{"token":"token-value"}',
-      },
-    } as unknown as ErrorEvent,
-    {}
+      const sent = options[hook](
+        {
+          message: "failed",
+          request: {
+            headers: { cookie: "formbricks.setup_proof=proof-value" },
+            data: '{"token":"token-value"}',
+          },
+        } as unknown as ErrorEvent,
+        {}
+      );
+
+      expect(sent?.message).toBe("failed");
+      expect(JSON.stringify(sent)).not.toMatch(/proof-value|token-value/);
+    }
   );
-
-  expect(sent?.message).toBe("failed");
-  expect(JSON.stringify(sent)).not.toMatch(/proof-value|token-value/);
 });

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { BootstrapAdminMarker } from "@formbricks/database/prisma";
+import { logger } from "@formbricks/logger";
 import { SETUP_TOKEN_INVALID_ERROR_CODE } from "@formbricks/types/errors";
 import { POST as verifySetupToken } from "@/app/api/internal/setup-token-verifications/route";
 import { POST as postSignup } from "@/app/api/internal/signups/route";
@@ -111,13 +112,21 @@ describe("the generated token (real Postgres)", () => {
   });
 
   test("prints the token once a late migration has created the table", async () => {
+    const warn = vi.spyOn(logger, "warn");
     await prisma.$executeRaw`ALTER TABLE "InstanceSetupToken" RENAME TO "InstanceSetupToken_late"`;
     let announced: Promise<void>;
     try {
       announced = announceSetupTokenOnBoot();
-      await new Promise((resolve) => setTimeout(resolve, 300));
+      // Logged when the first attempt has failed, so only a retry can print the token below.
+      await vi.waitFor(() =>
+        expect(warn).toHaveBeenCalledWith(
+          expect.anything(),
+          expect.stringContaining("retrying in the background")
+        )
+      );
       expect(printedToken()).toBeUndefined();
     } finally {
+      warn.mockRestore();
       await prisma.$executeRaw`ALTER TABLE "InstanceSetupToken_late" RENAME TO "InstanceSetupToken"`;
     }
     await announced;

@@ -28,7 +28,7 @@ if (SENTRY_DSN) {
 
     // A Webhook Secret URL's token is a credential (ADR 0057); Proxy sees the request path too.
     beforeSend: (event) => scrubSetupProof(scrubWebhookTokens(event)),
-    beforeSendTransaction: (event) => scrubWebhookTokens(event),
+    beforeSendTransaction: (event) => scrubSetupProof(scrubWebhookTokens(event)),
   });
 } else {
   logger.warn("Sentry DSN not found, Sentry will be disabled on the edge");

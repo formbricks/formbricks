@@ -100,12 +100,14 @@ deployment:
 A token that starts or ends with whitespace, or contains a line break, fails startup. `--from-literal` stores it
 without a trailing newline.
 
-A script can create the administrator without the setup page by sending the token as `setupToken` with the sign-up:
+A script can create the administrator without the setup page by sending the token as `setupToken` with the sign-up.
+Export `ADMIN_EMAIL`, `ADMIN_PASSWORD` and `SETUP_TOKEN` first; [jq](https://jqlang.org) reads them from the
+environment and escapes them:
 
 ```bash
-curl -fsS -X POST "$WEBAPP_URL/api/internal/signups" \
-  -H "Content-Type: application/json" -H "Origin: $WEBAPP_URL" \
-  -d "{\"name\":\"Admin\",\"email\":\"$ADMIN_EMAIL\",\"password\":\"$ADMIN_PASSWORD\",\"setupToken\":\"$SETUP_TOKEN\"}"
+jq -n '{name: "Admin", email: env.ADMIN_EMAIL, password: env.ADMIN_PASSWORD, setupToken: env.SETUP_TOKEN}' |
+  curl -fsS -X POST "$WEBAPP_URL/api/internal/signups" \
+    -H "Content-Type: application/json" -H "Origin: $WEBAPP_URL" -d @-
 ```
 
 This is the endpoint the setup page uses. It is not part of the public API, so check it when you upgrade.
