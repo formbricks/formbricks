@@ -23,9 +23,9 @@ Formbricks uses a two-tier permission system:
 - Team-level roles provide granular control for specific teams
 - Workspace permissions further refine what users can do within individual workspaces
 
-Teams live under **Settings → Organization → Teams**, below the member list.
+Teams live under **Settings → Organization → Members**, below the member list.
 
-![The Teams card, listing each team and its size](/images/platform/features/user-management/teams-and-roles/teams.webp)
+![The Teams card, listing each team, its size and your membership](/images/platform/features/user-management/teams-and-roles/teams.webp)
 
 A team can have access to workspaces without having any members yet.
 
@@ -36,53 +36,51 @@ settings**, which limit the team to selected dashboards. See
 ## Team-level roles
 
 ### Team Admins
-- Have additional permissions to manage their team's membership and workspaces
-- Can add or remove team members
-- Can create and manage workspaces within their team
-- Can assign workspace-level permissions to team members
+- Have additional permissions to manage their team's membership
+- Can rename the team, add or remove team members and set their team role
+- Can [invite new people](/platform/features/user-management/invite-members) as members into the team
+- Cannot create or delete teams, create workspaces, or change which workspaces the team can access: that takes an organization Owner or Manager
 - These permissions are granted at the team-level and don't apply to teams where they're not a Team Admin
 
 ### Team Contributors
 - Can view and act on surveys and responses within their assigned workspaces
 - Cannot manage team membership or create new workspaces
-- Permissions depend on their workspace-level access (Read, Read & Write, or Manage)
+- Permissions depend on their workspace-level access (Read, Read & write, or Manage)
 
 ## Workspace-level permissions
 
-A team is granted access to a workspace one workspace at a time, under **Settings → Workspace → Team Access**. The permission there decides what the team's members can do in that workspace.
+A team is granted access to a workspace one workspace at a time, under **Settings → Workspace → Team access**. The permission there decides what the team's members can do in that workspace.
 
-![Team Access, showing each team's permission on this workspace](/images/platform/features/user-management/teams-and-roles/workspace-access.webp)
+![Team access, showing each team's permission on this workspace](/images/platform/features/user-management/teams-and-roles/workspace-access.webp)
 
 Within each workspace, team members can have one of three permission levels:
 
 ### Read
 - Read access to all resources (except settings) in the workspace
-- Can view surveys, responses, and analytics
+- Can view surveys, responses, and analytics, and download responses
 - Can view [creatives](/surveys/creatives/overview) and their numbers (self-hosted, with a license that includes Creatives, and the existing ones after the license stops including them)
 - Cannot create, edit, or delete surveys or creatives
 - Cannot modify workspace settings
 
-### Read & Write
+### Read & write
 - Read & write access to all resources (except settings) in the workspace
 - Can create, edit, and delete surveys
 - Can create, edit, publish, pause, archive, and delete creatives; if the license stops including Creatives, only pause, close, and delete
-- Can manage responses and tags
-- Can download survey data
-- Cannot modify workspace settings or manage integrations
+- Can manage responses, tags and actions
+- Can manage integrations
+- Cannot modify workspace settings
 
 ### Manage
 - Read & write access to all resources including settings in the workspace
 - Full workspace control including settings
-- Can manage API keys and integrations
 - Can configure workspace-level settings like recontact options and the default brand kit
-- Can manage workspace tags and actions
 
 ## Permission examples
 
 ### Scenario 1: Marketing Team Member
 - **Organization role**: Member
 - **Team role**: Team Contributor
-- **Workspace permission**: Read & Write
+- **Workspace permission**: Read & write
 - **Can do**: Create and edit surveys, view responses, download data
 - **Cannot do**: Change workspace settings, manage team membership
 
@@ -90,12 +88,12 @@ Within each workspace, team members can have one of three permission levels:
 - **Organization role**: Member
 - **Team role**: Team Admin
 - **Workspace permission**: Manage
-- **Can do**: Everything within their team including managing members and workspace settings
-- **Cannot do**: Access other teams, change organization settings
+- **Can do**: Manage the team's members, invite people into the team, and change the settings of the team's workspaces
+- **Cannot do**: Create workspaces, access other teams, change organization settings
 
 ### Scenario 3: Department Manager
 - **Organization role**: Manager
 - **Team role**: N/A (org role overrides)
 - **Workspace permission**: N/A (org role provides access)
-- **Can do**: Access all teams and workspaces, manage organization membership
-- **Cannot do**: Change organization-level settings like billing
+- **Can do**: Access all teams and workspaces, manage organization membership, billing and API keys
+- **Cannot do**: Rename or delete the organization

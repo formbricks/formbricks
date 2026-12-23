@@ -27,25 +27,24 @@ Quotas live in the survey editor, on the **Settings** tab:
 
 When you set up quotas for your survey, Formbricks automatically tracks responses against your defined limits. Once a quota is reached, the system can:
 
-- Prevent new responses from that segment
-- Skip respondents to the end of the survey
-- Redirect respondents to a custom end screen
+- End the survey for respondents who match the quota, on the ending card you choose
+- Let them continue the survey as usual
 
 ## Setting up Quotas
 In the first step, you need to define the criteria for the quota:
 
 <Steps>
   <Step title="Name the quota">
-    Create a Quota and label it e.g. "Mobile Phone Users in Europe"
+    Click **Add quota** and label it, e.g. "Mobile Phone Users in Europe"
   </Step>
   <Step title="Set quota limit">
-    Set numerical limits for each passed-in field value combination e.g. 500
+    Under **Limits**, enter how many responses this quota takes, e.g. 500
   </Step>
   <Step title="Define inclusion criteria">
-    Choose a distinct set of answers to survey questions, variable values or passed-in fields. Responses who match this set will be included in the quota. 
+    Under **Inclusion criteria**, choose a distinct set of answers to survey questions, variable values or passed-in fields. Responses that match this set are included in the quota.
   </Step>
   <Step title="Configure actions">
-    Choose what happens when this Quota is met (e.g. skip to specific end screen)
+    Under **When quota has been reached**, choose what happens next (e.g. end the survey on a specific ending card)
   </Step>
 </Steps>
 
@@ -53,11 +52,11 @@ In the first step, you need to define the criteria for the quota:
 Configure what happens when a quota reaches its limit:
 
 <Tabs>
-  <Tab title="Skip to End">
-    Jump respondents directly to the survey completion page
+  <Tab title="End survey for matching participants">
+    Respondents who match a full quota go straight to the ending you select. Pick an ending card, or a redirect ending to send them to another URL.
   </Tab>
-  <Tab title="Custom Redirect (soon)">
-    Redirect respondents to a custom thank you page or alternative survey
+  <Tab title="Continue survey normally">
+    Respondents who match a full quota finish the survey like everyone else.
   </Tab>
 </Tabs>
 
@@ -113,17 +112,23 @@ Quota Limit: 50 responses
 ### Partial vs. complete responses
 
 <Info>
-  By default, Quota Management includes partial responses in quota counts. You can change this behavior by configuring the quota to only count complete responses.
+  By default, a quota counts only completed responses. Turn on **Count partial submissions** in the quota to include partial responses too.
 </Info>
 
-This means if a respondent starts but doesn't complete the survey, they may still count toward your quota if they've answered the qualifying questions.
+With it on, a respondent who starts but doesn't complete the survey still counts toward your quota if they've answered the qualifying questions.
+
+## Quotas on a survey with responses
+
+You can add a quota to a survey that already has responses, but it only counts new ones. **Existing responses are not taken into account**, so set the limit to the number of responses you still need. Formbricks reminds you before you add the quota.
+
+The same goes for changes: if you edit the inclusion criteria, responses already in the quota stay in it, and the new criteria apply to future responses only.
 
 ## Quota monitoring
 
 <Card title="Live Quota Status" icon="chart-line">
-  Monitor your quotas in real-time through the dashboard in the survey summary:
+  Click **Quotas completed** at the top of the survey summary to see each quota:
 
   - **Current Count**: See how many responses each quota has collected
   - **Progress Bars**: Visual representation of quota completion
-  - **Status Indicators**: Active, completed, or paused quota status
+  - **Limit**: The number of responses the quota takes
 </Card>

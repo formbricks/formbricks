@@ -1,0 +1,72 @@
+---
+title: "Create a Survey with AI"
+description: "Describe what you want to learn and get a draft survey you can review and edit."
+icon: "wand-magic-sparkles"
+---
+
+Describe your survey in a sentence or two, and AI writes a first draft: questions, answer options and an ending. Use it when you know what you want to learn but don't want to start from an empty page.
+
+If you already have a questionnaire in a file, [import it](/surveys/import-export/overview#import-a-document) instead.
+
+## Before you start
+
+- AI features come with [Pro](/platform/cloud-billing) on Formbricks Cloud and the Pro [license](/self-hosting/advanced/license) on a self-hosted instance.
+- An owner or manager has turned on **Smart functionality (AI)** in **Settings → Organization → General**. See [AI Features](/platform/features/ai-features).
+- A self-hosted instance also needs an AI provider. See [AI configuration](/self-hosting/configuration/ai-features).
+- You can create surveys in the workspace: you are an owner or manager, or your team has **Read & write** or **Manage** access.
+
+If something is missing, **Create with AI** still opens and tells you what.
+
+## Create the draft
+
+<Steps>
+  <Step title="Open Create with AI">
+    In the survey list, click **New survey → Create with AI**. In a workspace without surveys, click the **Create with AI** tile.
+
+    ![The start screen of a workspace without surveys, with the Start from scratch and Create with AI tiles](/images/surveys/create-with-ai/start-tile.webp)
+  </Step>
+  <Step title="Describe the survey">
+    Say what you want to find out and who you ask, for example "Find out why new users stop during onboarding and what would help them finish setup". The buttons under **Try an example** fill in a sample prompt.
+  </Step>
+  <Step title="Choose the language">
+    **Match my prompt** writes the survey in the language of your prompt, if the Formbricks app is available in that language. Pick a language under **Survey language** to get the survey in that one, whatever language you write in.
+  </Step>
+  <Step title="Click Create survey">
+    The questions appear as they are written. **Stop** cancels.
+  </Step>
+  <Step title="Review the draft">
+    Click **Regenerate** for another version, or the pencil next to your prompt to change it. **Save and continue** creates the draft survey and opens it in the [survey editor](/surveys/survey-editor).
+  </Step>
+</Steps>
+
+Nothing is saved before you click **Save and continue**. If you close the dialog earlier, the draft is gone.
+
+## What you get
+
+The draft is a link survey in one language, with a name, an ending and, if it fits, a welcome card. The AI uses these question types:
+
+- Free text, single select, multi select, ranking, matrix and date
+- NPS, rating, CSAT and CES
+
+It doesn't add logic, variables, passed-in fields or other question types. Add those in the editor.
+
+## Limits
+
+| | Limit |
+| --- | --- |
+| Prompt | At least 24 characters and 4 words, at most 1,200 characters |
+| Draft size | Up to 8 blocks with up to 4 questions each. Most drafts have 3 to 6 questions |
+| Options per question | 2 to 8. The same goes for matrix rows and columns |
+| Drafts | 10 per minute for each user |
+
+In Chinese and Japanese, a shorter prompt is enough.
+
+If you see that the prompt asks for more than the AI can generate in one go, shorten it or split it into several surveys.
+
+## Check before you activate
+
+- **Questions:** does each one help you reach your goal? Delete the rest.
+- **Answer options:** are any missing, overlapping or wrong for your product? Add “Other” or “None of the above” where respondents may not fit.
+- **Wording:** are your product names and terms right, and is the tone yours?
+- **Required questions:** can respondents skip what they can't answer?
+- **Survey type:** to show the survey on your website or in your app, change it in the **Settings** tab.

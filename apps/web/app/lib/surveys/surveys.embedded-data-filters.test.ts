@@ -357,13 +357,17 @@ describe("surveys", () => {
       expect(result.reserved?.source).toEqual({ op: "equals", value: "newsletter" });
     });
 
-    test("should filter by quota with screened in status", () => {
+    test.each([
+      ["screened in", "Screened in", "screenedIn"],
+      ["screened out", "Screened out (overquota)", "screenedOut"],
+      ["not in quota", "Not in quota", "screenedOutNotInQuota"],
+    ])("should filter by quota with %s status", (_status, filterComboBoxValue, op) => {
       const selectedFilter: SelectedFilterValue = {
         responseStatuses: [],
         filter: [
           {
             elementType: { type: "Quotas", label: "Quota 1", id: "quota1" },
-            filterType: { filterValue: undefined, filterComboBoxValue: "Screened in" },
+            filterType: { filterValue: undefined, filterComboBoxValue },
           },
         ],
       } as SelectedFilterValue;
@@ -374,47 +378,7 @@ describe("surveys", () => {
         {} as Parameters<typeof getFormattedFilters>[2]
       );
 
-      expect(result.quotas?.quota1).toEqual({ op: "screenedIn" });
-    });
-
-    test("should filter by quota with screened out status", () => {
-      const selectedFilter: SelectedFilterValue = {
-        responseStatuses: [],
-        filter: [
-          {
-            elementType: { type: "Quotas", label: "Quota 1", id: "quota1" },
-            filterType: { filterValue: undefined, filterComboBoxValue: "Screened out (overquota)" },
-          },
-        ],
-      } as SelectedFilterValue;
-
-      const result = getFormattedFilters(
-        survey,
-        selectedFilter,
-        {} as Parameters<typeof getFormattedFilters>[2]
-      );
-
-      expect(result.quotas?.quota1).toEqual({ op: "screenedOut" });
-    });
-
-    test("should filter by quota with not in quota status", () => {
-      const selectedFilter: SelectedFilterValue = {
-        responseStatuses: [],
-        filter: [
-          {
-            elementType: { type: "Quotas", label: "Quota 1", id: "quota1" },
-            filterType: { filterValue: undefined, filterComboBoxValue: "Not in quota" },
-          },
-        ],
-      } as SelectedFilterValue;
-
-      const result = getFormattedFilters(
-        survey,
-        selectedFilter,
-        {} as Parameters<typeof getFormattedFilters>[2]
-      );
-
-      expect(result.quotas?.quota1).toEqual({ op: "screenedOutNotInQuota" });
+      expect(result.quotas?.quota1).toEqual({ op });
     });
 
     test("should filter by multiple quotas with different statuses", () => {

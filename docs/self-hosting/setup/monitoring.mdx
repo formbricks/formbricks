@@ -53,7 +53,9 @@ The default log level in production environments is `warn`, while in development
 LOG_LEVEL=debug
 ```
 
-### AccessDocker Container Logs
+<span id="accessdocker-container-logs" />
+
+### Access Docker Container Logs
 
 ```bash
 # One-Click setup
@@ -96,11 +98,28 @@ Formbricks leverages Next.js's built-in OpenTelemetry instrumentation for tracin
 To enable Next.js OpenTelemetry, set the following environment variables:
 
 ```env
-OTEL_ENABLED=true
-OTEL_ENDPOINT=<your-collector-endpoint> # e.g., http://localhost:4318/v1/traces for OTLP HTTP
-OTEL_SERVICE_NAME=formbricks
+OTEL_EXPORTER_OTLP_ENDPOINT=<your-collector-endpoint> # Base URL for OTLP HTTP, e.g., http://localhost:4318
+OTEL_SERVICE_NAME=formbricks # Optional, defaults to formbricks
 NEXT_OTEL_VERBOSE=1 # Optional: enables detailed tracing
 ```
+
+Set the base URL only: Formbricks sends traces to `/v1/traces` and metrics to `/v1/metrics` under it. Leaving
+`OTEL_EXPORTER_OTLP_ENDPOINT` unset turns the export off. See the
+[environment variables reference](/self-hosting/configuration/environment-variables) for the other `OTEL_*` settings.
+
+### Export logs over OTLP
+
+Formbricks can also send its application logs to your OpenTelemetry collector. This is off by default and needs the
+same endpoint as traces and metrics:
+
+```env
+OTEL_EXPORTER_OTLP_ENDPOINT=<your-collector-endpoint>
+OTEL_LOGS_ENABLED=1
+```
+
+Logs still go to stdout as well. `LOG_LEVEL` applies to both, so in production only `warn` and above are exported
+unless you lower it. With the export on, `level` in the stdout logs is a number, such as `40`, instead of a name,
+such as `warn`. Adjust any parser that reads it.
 
 #### Default Next.js Instrumentation
 
@@ -168,6 +187,18 @@ If you change `deployment.env.PROMETHEUS_EXPORTER_PORT`, set `deployment.ports.m
 Helm cannot read the flag from `envFrom` or `valueFrom`. If you rely on the chart's monitor, set the flag
 directly as shown above before upgrading.
 
+If your Prometheus selects monitors by label, add that label. You can also change how often it scrapes:
+
+```yaml
+serviceMonitor:
+  additionalLabels:
+    release: kube-prometheus-stack # the label your Prometheus selects on
+  endpoints:
+    - port: metrics
+      path: /metrics
+      interval: 15s
+```
+
 ### Available Metrics
 
 The metrics exported by the Prometheus integration include:
@@ -221,7 +252,14 @@ Available endpoints:
 
 ```
 GET /health
+GET /health/ready
+GET /api/v2/health
 ```
+
+- `/health` answers `200` while the app process is running. It checks no dependency.
+- `/health/ready` answers `200` once the pod can take traffic, and `503` while it starts or shuts down, or when
+  the database or its migrations aren't ready.
+- `/api/v2/health` reports whether PostgreSQL (`main_database`) and Redis (`cache_database`) are reachable.
 
 Use these endpoints for monitoring system health in container orchestration and monitoring tools.
 

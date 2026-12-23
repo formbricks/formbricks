@@ -69,13 +69,20 @@ const translations: Record<TranslationKey, TranslationValue> = {
   "emails.imprint": "Imprint",
   "emails.invite_accepted_email_heading": "Hey {inviterName}",
   "emails.invite_accepted_email_subject": "You've got a new organization member!",
+  "emails.invite_accepted_email_subject_with_organization": "{inviteeName} joined {organizationName}",
   "emails.invite_accepted_email_text":
     "Just letting you know that {inviteeName} accepted your invitation. Have fun collaborating!",
+  "emails.invite_accepted_email_text_with_organization":
+    "{inviteeName} accepted your invitation and joined {organizationName}.",
   "emails.invite_email_button_label": "Join organization",
   "emails.invite_email_heading": "Hey {inviteeName}",
   "emails.invite_email_text":
     "Your colleague {inviterName} invited you to join them at Formbricks. To accept the invitation, please click the link below:",
+  "emails.invite_email_text_with_organization":
+    "{inviterName} invited you to join {organizationName} on Formbricks. To accept the invitation, click the button below:",
   "emails.invite_member_email_subject": "You're invited to collaborate on Formbricks!",
+  "emails.invite_member_email_subject_with_organization":
+    "{inviterName} invited you to join {organizationName} on Formbricks",
   "emails.new_email_verification_text": "To verify your new email address, please click the button below:",
   "emails.number_variable": "Number variable",
   "emails.password_changed_email_heading": "Password changed",

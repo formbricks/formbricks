@@ -416,7 +416,7 @@ export async function assertSignupAdmissible(
 
   const { isBootstrapAdmin } = await assertSignupPolicyAllows(inviteToken, inviteMatch, input.setupToken);
 
-  if (await isSignupEmailDomainBlocked(input.email, async () => inviteMatch === "valid")) {
+  if (await isSignupEmailDomainBlocked(input.email, () => Promise.resolve(inviteMatch === "valid"))) {
     throw new InvalidInputError(SIGNUP_EMAIL_DOMAIN_BLOCKED_ERROR_CODE);
   }
 

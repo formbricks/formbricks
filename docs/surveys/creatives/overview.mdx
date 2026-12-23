@@ -125,11 +125,11 @@ A creative is **paused automatically**, without anything being changed on it, wh
 - it has nothing to open, for example after an archived survey it opened was deleted;
 - it shows **When an action fires** but has no action.
 
-Change an activated creative's status from the status menu at the top of its summary page or editor: **Active**, **Paused** or **Closed**. An activated creative can't go back to **Draft**. Saving changes never takes a paused or closed creative live by itself: it stays **Paused** until you resume it.
+Change an activated creative's status with the button at the top of its summary page or editor: **Pause creative**, **Resume creative** or **Reopen creative**, depending on its status. **Close creative** is behind the arrow next to it. If it was paused automatically, the button reads **Keep paused**; if its start time is still ahead, resuming or reopening reads **Schedule creative**. An activated creative can't go back to **Draft**. Saving changes never takes a paused or closed creative live at once. One you paused or closed keeps its status until you resume or reopen it. If its schedule had ended and you move the end date, it becomes **Paused**, or **Scheduled** if you also set a start time in the future; a scheduled creative goes live at that time, unless one of the reasons above pauses it. Pausing a creative whose schedule has ended doesn't change its **Closed** status.
 
 ## Manage creatives
 
-The **Creatives** list shows each creative's name, status, what it opens, when it was created and updated, and who created it. Search by name, filter by **Status** and **Type**, and sort by update date, creation date or name. Archived creatives only appear when you filter for **Archived**.
+The **Creatives** list shows each creative's name, status, what it opens, when it was created and updated, and who created it. Search by name, and filter by **Status** and **Type**. The settings icon next to the search sorts by update date, creation date or name, and picks the columns. Archived creatives only appear when you turn on **Show archived** there.
 
 ![The Creatives list with feedback buttons and banners in different statuses](/images/surveys/creatives/overview/creatives-list.webp)
 
@@ -165,11 +165,11 @@ A survey that isn't running can be picked: the creative stays paused until the s
 
 Once a creative opens a survey, the survey shows it:
 
-- **App surveys can go live without an action.** The **Survey Trigger** card lists the creatives that open the survey under **Opened by**, and the survey can be published with no trigger of its own: it then shows only when someone clicks a creative.
+- **App surveys can go live without an action.** The **Survey trigger** card lists the creatives that open the survey under **Opened by**, and the survey can be published with no trigger of its own: it then shows only when someone clicks a creative.
 
-  ![The Survey Trigger card of an app survey, opened by a feedback button](/images/surveys/creatives/overview/opened-by.webp)
+  ![The Survey trigger card of an app survey, opened by a feedback button](/images/surveys/creatives/overview/opened-by.webp)
 
-- **Recontact options apply to popups only.** On a survey that only creatives open, the **Display & Recontact** settings are disabled, because a click always opens the survey. On a survey that also has its own actions, they still apply to its automatic popups.
+- **Recontact options apply to popups only.** On a survey that only creatives open, the **Display & recontact** settings are disabled, because a click always opens the survey. On a survey that also has its own actions, they still apply to its automatic popups.
 - **Pausing, closing or resuming the survey** names the creatives that open it. While the survey isn't running, they show as **Paused** and disappear from your site; when you resume it, they come back by themselves. The resume dialog lets you **Keep these creatives paused** instead.
 
   ![The Pause this survey dialog naming the creatives that open it](/images/surveys/creatives/overview/pause-survey.webp)
@@ -187,7 +187,7 @@ If a live app survey has no actions of its own and you archive, delete or point 
 Creatives follow the workspace access of your [team](/platform/features/user-management/teams-and-roles):
 
 - **Read** access lets a member see the list, the summaries and the editor, read-only.
-- **Read & Write** and **Manage** access let a member create, edit, activate, pause, archive, duplicate and delete creatives.
+- **Read & write** and **Manage** access let a member create, edit, activate, pause, archive, duplicate and delete creatives.
 
 Organization owners and managers have full access. Members with the **Billing** role can't open Creatives.
 

@@ -47,7 +47,7 @@ All imports follow a strict ordering:
 2. Server-only imports
 3. Third-party modules
 4. Internal `@formbricks/*` modules
-5. Local aliases (`~/*)
+5. Local aliases (`~/*`, then `@/*`)
 6. Relative imports
 
 ### TypeScript Config
@@ -84,52 +84,21 @@ function createUser(name: string): Promise<User> {
 ```
 
 ### Error Handling
-Standardized error handling using the ErrorHandler class:
-
-```typescript
-export class ErrorHandler {
-  private static instance: ErrorHandler | null;
-  private handleError: (error: unknown) => void;
-  public customized = false;
-  public static initialized = false;
-
-  private constructor(errorHandler?: (error: unknown) => void) {
-    if (errorHandler) {
-      this.handleError = errorHandler;
-      this.customized = true;
-    } else {
-      this.handleError = (error) => {
-        Logger.getInstance().error(JSON.stringify(error));
-      };
-    }
-  }
-
-  // ... additional methods
-}
-```
+See [Error Handling](/development/standards/practices/error-handling).
 
 ## Enforcement Tools
 
 ### Pre-commit Hooks
-Using Husky and lint-staged for automated checks:
+Using Husky and lint-staged for automated checks (`.lintstagedrc.mjs`):
 
-```json
-{
-  "lint-staged": {
-    "(apps|packages)/**/*.{js,ts,jsx,tsx}": [
-      "prettier --write"
-    ],
-    "*.json": [
-      "prettier --write"
-    ],
-    "packages/database/schema/**/*.prisma": [
-      "prisma format"
-    ]
-  }
-}
-```
+| Staged files | What runs |
+| --- | --- |
+| JavaScript and TypeScript in `apps/` and `packages/` | `prettier --write`, then `scripts/lint-staged-oxlint.mjs` |
+| `*.json` | `prettier --write` |
+| TypeScript in `apps/web`, `packages/surveys` and `packages/email`, and locale files | `pnpm scan-translations` |
+| Prisma schema files | `prisma format` |
 
-The hook also lints the staged files with oxlint (`scripts/lint-staged-oxlint.mjs`): any lint error fails the commit, and so does a finding inside the staged lines of a rule that existing code still breaks (`STAGED_LINES_RULE_IDS` in `packages/config-oxlint/sonar-parity.mjs`; the whole-repo lint leaves those rules out). `pnpm lint` and the "Run Linters" CI job lint the whole repo.
+The oxlint script lints the staged files: any lint error fails the commit, and so does a finding inside the staged lines of a rule that existing code still breaks (`STAGED_LINES_RULE_IDS` in `packages/config-oxlint/sonar-parity.mjs`; the whole-repo lint leaves those rules out). `pnpm lint` and the "Run Linters" CI job lint the whole repo.
 
 ### oxlint Configuration
 [oxlint](https://oxc.rs/docs/guide/usage/linter) lints the whole repo in one run from the root: `pnpm lint:code` (about 15 seconds; add `--quiet` for errors only, or use `pnpm lint:fix` to apply autofixes). Every package and app that lints has its own `oxlint.config.ts`, which composes one of the tiers exported by `@formbricks/config-oxlint`; oxlint checks each file against the nearest config.

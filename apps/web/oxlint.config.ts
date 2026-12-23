@@ -110,6 +110,7 @@ const PROCESS_ENV_EXEMPT_FILES = [
   "instrumentation.ts",
   "instrumentation-*.ts",
   "sentry.*.config.ts",
+  "vitestRunner.ts",
   "scripts/**",
   "integration/**",
   "*.config.{ts,mts,mjs}",

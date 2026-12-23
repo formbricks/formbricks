@@ -18,11 +18,11 @@ icon: input-text
 ### Special Files
 
 - Configuration files should follow framework conventions
-  - ✅ `next.config.mjs`, `tailwind.config.js`
+  - ✅ `next.config.mjs`, `vite.config.mts`
 - Test files should mirror source files with `.test` or `.spec` suffix
   - ✅ `user-service.test.ts` for `user-service.ts`
-- Database migration files should include timestamp and description
-  - ✅ `20241017124431_add_documents_and_insights.sql`
+- Database migration directories should include timestamp and description
+  - ✅ `20260330120000_add_password_reset_tokens`
 
 ## Code Symbols
 
@@ -71,8 +71,8 @@ icon: input-text
 
 ### Components
 
-- Use PascalCase for React components and their files
-  - ✅ `SurveyCard.tsx`, `UserProfile.tsx`
+- Use PascalCase for React components and kebab-case for their files
+  - ✅ `SurveyCard` in `survey-card.tsx`
 - Component-specific types should be prefixed with component name
   - ✅ `SurveyCardProps`, `UserProfileData`
 

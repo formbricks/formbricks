@@ -44,7 +44,7 @@ import { enforceVerifiedEmailGate } from "@/modules/survey/link/lib/verify-email
 import { getContactByUserId } from "./lib/contact";
 import { createResponseWithQuotaEvaluation } from "./lib/response";
 
-export const OPTIONS = async (): Promise<Response> => {
+export const OPTIONS = (): Response => {
   return responses.successResponse(
     {},
     true,

@@ -1,0 +1,129 @@
+---
+title: "Data retention"
+description: "Delete old responses, archive and delete unused surveys, and deactivate inactive members automatically, with a notice before anything happens."
+icon: "hourglass"
+---
+
+Data retention policies clean up your organization every night. Use them when a privacy rule or an internal policy says how long you may keep data. There are three policies, and all of them are off until you switch them on:
+
+| Policy | What it does | Can it be undone? |
+| --- | --- | --- |
+| **Responses** | Deletes each response once it is older than the period | No. There is no archive |
+| **Surveys** | Archives unused surveys, then deletes them with all their responses 30 days later | Yes, until the survey is deleted: restore it from the archive |
+| **Members** | Deactivates members who haven't been active for the period. Deletes nothing | Yes: [reactivate the member](/platform/features/user-management/organizations-and-roles#reactivate-a-deactivated-member) |
+
+<Note>
+  Data retention is part of the Experience Suite, on [Formbricks Cloud](/platform/cloud-billing) and with a
+  self-hosted [license](/self-hosting/advanced/license). Without it, the page doesn't
+  exist in your settings.
+</Note>
+
+Open **Settings → Organization → Data retention**. Owners and managers change policies and exemptions and see the history. Members can read the policies, and the exemptions of surveys they can open.
+
+## Set up a policy
+
+<Frame>
+  <img
+    src="/images/platform/features/data-retention/policies.webp"
+    alt="The Policies tab with the default rules for responses, surveys and members, all switched off"
+  />
+</Frame>
+
+<Steps>
+  <Step title="Open the policy">
+    In the **Policies** tab, choose **Edit** next to **Responses**, **Surveys** or **Members**.
+  </Step>
+  <Step title="Choose the period">
+    Pick a **Period**, or **Custom** for any period from 30 days to 10 years. The default is 3 years for responses and surveys, and 1 year for members.
+  </Step>
+  <Step title="Choose the notice">
+    Pick how long before the action people are told, from 14 to 90 days. The default is 60 days. The notice must be shorter than the period.
+  </Step>
+  <Step title="Switch it on">
+    Turn on **Policy is active** and choose **Save**. The switch in the table turns a policy on or off without opening it.
+  </Step>
+</Steps>
+
+Nothing is deleted, archived or deactivated on the first night, even if it is long overdue. The notice always runs in full first. It starts over when you switch a policy on, shorten its period or notice, or change the survey conditions.
+
+<Warning>
+  Deleted responses and surveys can't be brought back from Formbricks. [Export what you need](/surveys/analysis/export-responses)
+  before the notice ends, or [add an exemption](#exempt-a-survey).
+</Warning>
+
+## What each policy does
+
+### Responses
+
+The period counts from the day each response was collected. When it ends, Formbricks deletes the response, the record that the survey was shown to that person, the files uploaded with it, and the [Feedback Records](/unify-feedback/feedback-records) made from it. The survey and the contact stay.
+
+The first time a survey has responses coming due, one email goes out, and the survey's summary shows how many are due and from when. After that, responses are deleted as they reach the period, without another email, until the survey has none left that are due.
+
+### Surveys
+
+<Frame>
+  <img
+    src="/images/platform/features/data-retention/surveys-policy.webp"
+    alt="The Surveys policy dialog with three conditions, the period, the notice and the Policy is active switch"
+  />
+</Frame>
+
+A survey is archived when every condition you tick has been true for the whole period:
+
+- **No responses for the period** counts from the last response that is still stored, or from the creation of a survey with none. A **Responses** policy with a shorter period deletes responses first, so the survey can come due sooner.
+- **No changes for the period** counts from the last change to the survey.
+- **Created longer ago than the period** counts from the creation. If it is the only condition, surveys still in use are archived too.
+
+Archiving stops a running survey. 30 days later, the survey is deleted for good with its responses, their files and their Feedback Records. A survey that is scheduled to start later is left alone.
+
+To keep an archived survey, turn on **Show archived** in the survey list and choose **Restore** in the survey's menu before the 30 days are over. A survey that was running comes back paused. A survey the policy archived gets a full new period: its conditions start over, or, when **Created longer ago than the period** is the only one, it gets an exemption for one period.
+
+### Members
+
+The period counts from the member's last sign-in or their reactivation. Staying signed in counts too. Use through MCP or the API doesn't count. For someone who never signed in, it counts from when the policy was switched on or last tightened, or from when their account was created, whichever is later.
+
+A deactivated member is signed out, can't sign in, and loses the MCP clients and apps they connected. Their surveys and other work stay, and the organization's API keys keep working.
+
+These people are never deactivated:
+
+- the last active owner of the organization
+- anyone who also belongs to another organization, or has an open invite to one
+
+## Who gets the notice
+
+- **Responses and surveys**: the survey's owner. If they can't receive it, its creator, and otherwise an organization owner or manager. Each person gets one email a night that lists all their surveys. If nobody can be told, the survey is skipped.
+- **Members**: the member themselves. Signing in before the date keeps the account active.
+
+Signing in cancels a member's notice. A new response or a change cancels a survey's notice if you ticked the condition that counts it. If **Created longer ago than the period** is the only condition, nothing cancels the notice, so [add an exemption](#exempt-a-survey) to keep the survey. When the survey or member comes due again, a new notice runs in full.
+
+## Exempt a survey
+
+An exemption keeps one survey out of a policy until a date you choose, for example during a legal hold. There are no exemptions for members.
+
+1. Open the **Exemptions** tab and choose **Add exemption**.
+2. Pick the **Survey** and the **Policy**:
+   - **Surveys**: the survey is kept, but its old responses are still deleted.
+   - **Responses**: the responses are kept, and so is the survey.
+3. Pick the last day in **Until**, at most 10 years away, and give a **Reason** of up to 500 characters.
+4. Choose **Exempt survey**.
+
+**Revoke** ends an exemption early. After an exemption ends or is revoked, a new notice runs before the policy acts. An archived survey is also held by an exemption: it is deleted 30 days after the exemption ends.
+
+You can also exempt a survey from its editor: the **Data retention** card in the **Settings** tab shows what the policies will do to the survey, with **Exempt this survey** for owners and managers.
+
+## Check what happened
+
+The **History** tab lists each nightly run with how many notices it sent and how much it archived, deleted or deactivated. Turn off **Hide runs with no changes** to see every run. **Download CSV** exports the full history, including which surveys and members were affected and why any were skipped. Members are listed by user ID.
+
+## When it runs
+
+Policies run every night at 01:00, in the time zone set with `SURVEY_SCHEDULING_TIME_ZONE` (default `Europe/Berlin`). Archived surveys are deleted at 01:30. A very large backlog is spread over several nights.
+
+When you self-host, data retention needs:
+
+- **The [job runner](/self-hosting/configuration/job-runner)**. Without it, nothing runs.
+- **[Email](/self-hosting/configuration/smtp)**. Without it, notices are recorded but not sent, and the policies still act when the notice period ends.
+
+The page warns owners and managers when either is missing, when no run has happened for more than two days, or when deleted data is still waiting to be cleaned up.
+
+If your license lapses, the policies stop. When it comes back after more than three days, the notice starts over before anything is deleted. Surveys that are already archived are still deleted after their 30 days.
