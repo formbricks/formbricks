@@ -4895,6 +4895,7 @@
         "shortcut_hint": "⌘/Ctrl + Intro para generar",
         "start_from_scratch": "Empezar desde cero",
         "status_planning": "Planificando la encuesta…",
+        "status_quota_wait": "El proveedor de IA ha solicitado una espera de {seconds, plural, one {# segundo} many {# segundos} other {# segundos}}…",
         "status_starting": "Leyendo tu prompt…",
         "status_writing_questions": "Escribiendo la pregunta {count}…",
         "status_writing_title": "Nombrando tu encuesta…",

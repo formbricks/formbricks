@@ -4895,6 +4895,7 @@
         "shortcut_hint": "⌘/Ctrl + Enterで生成",
         "start_from_scratch": "ゼロから作成",
         "status_planning": "アンケートを計画中…",
+        "status_quota_wait": "AIプロバイダーから{seconds, plural, other {#秒}}待つように求められました…",
         "status_starting": "プロンプトを読み取り中…",
         "status_writing_questions": "質問{count}を作成中…",
         "status_writing_title": "アンケート名を設定中…",
