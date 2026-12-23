@@ -1190,6 +1190,7 @@
     },
     "signup": {
       "create_administrator": "Administrator erstellen",
+      "no_sign_up_method": "Die Registrierung per E-Mail ist deaktiviert und Single Sign-on ist noch nicht verfügbar. Daher kann kein Administratorkonto erstellt werden. Entferne die Umgebungsvariable EMAIL_AUTH_DISABLED und starte Formbricks neu. Sobald das Administratorkonto erstellt ist, kannst du die Variable wieder setzen.",
       "setup_token": "Einrichtungs-Token",
       "setup_token_description": "Formbricks hat beim Start ein Einrichtungstoken in die Logs geschrieben. Es bestätigt, dass du diese Instanz betreibst.",
       "setup_token_description_configured": "Gib den Wert von SETUP_TOKEN aus der Konfiguration dieser Instanz ein.",

@@ -1190,6 +1190,7 @@
     },
     "signup": {
       "create_administrator": "管理者を作成",
+      "no_sign_up_method": "メールアドレスでの新規登録が無効になっており、シングルサインオンもまだ利用できないため、管理者を作成できません。EMAIL_AUTH_DISABLED の設定を解除して、Formbricks を再起動してください。管理者を作成したら、再び設定できます。",
       "setup_token": "セットアップトークン",
       "setup_token_description": "Formbricksは起動時にセットアップトークンをログに出力しました。このトークンは、あなたがこのインスタンスを運用していることを確認するためのものです。",
       "setup_token_description_configured": "このインスタンスの設定にあるSETUP_TOKENの値を入力してください。",

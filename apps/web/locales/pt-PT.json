@@ -1190,6 +1190,7 @@
     },
     "signup": {
       "create_administrator": "Criar administrador",
+      "no_sign_up_method": "O registo por e-mail está desativado e o início de sessão único ainda não está disponível, pelo que não é possível criar a conta de administrador. Remove a definição de EMAIL_AUTH_DISABLED e reinicia o Formbricks. Depois de criares a conta de administrador, podes voltar a definir esta variável.",
       "setup_token": "Token de configuração",
       "setup_token_description": "O Formbricks registou um token de configuração nos registos ao iniciar. Este token comprova que és tu que geres esta instância.",
       "setup_token_description_configured": "Introduz o valor de SETUP_TOKEN da configuração desta instância.",

@@ -1190,6 +1190,7 @@
     },
     "signup": {
       "create_administrator": "创建管理员",
+      "no_sign_up_method": "邮箱注册已关闭，且单点登录尚不可用，因此无法创建管理员账号。请取消设置 EMAIL_AUTH_DISABLED 并重启 Formbricks。创建管理员账号后，你可以重新设置该变量。",
       "setup_token": "设置令牌",
       "setup_token_description": "Formbricks 启动时已将设置令牌输出到日志中。此令牌可证明你是该实例的运行者。",
       "setup_token_description_configured": "请输入此实例配置中的 SETUP_TOKEN 值。",

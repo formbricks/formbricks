@@ -1190,6 +1190,7 @@
     },
     "signup": {
       "create_administrator": "Creează un administrator",
+      "no_sign_up_method": "Înregistrarea prin e-mail este dezactivată, iar autentificarea unică nu este încă disponibilă, așa că nu se poate crea contul de administrator. Elimină setarea EMAIL_AUTH_DISABLED și repornește Formbricks. După crearea contului de administrator, o poți activa din nou.",
       "setup_token": "Token de configurare",
       "setup_token_description": "La pornire, Formbricks a scris un token de configurare în jurnalele sale. Acesta dovedește că tu administrezi această instanță.",
       "setup_token_description_configured": "Introdu valoarea SETUP_TOKEN din configurația acestei instanțe.",

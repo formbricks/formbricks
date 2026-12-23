@@ -119,6 +119,9 @@ This is the endpoint the setup page uses. It is not part of the public API, so c
   `SETUP_TOKEN` is set, use that value.
 - **The token is refused.** Use the newest one in the logs. Changing `ENCRYPTION_KEY` before setup is done replaces
   the token at the next start.
+- **Too many attempts.** An address gets 30 attempts per hour. Without a trusted proxy in front, all visitors count as
+  one address, so someone else can use them up. Limit who can reach the instance until setup is done, and see
+  [how to configure the proxy](/self-hosting/setup/docker#client-ip-addresses).
 - **The setup page is gone.** The instance already has an administrator. If it wasn't you, treat the instance as
   compromised.
 

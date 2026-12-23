@@ -37,6 +37,10 @@ export const getSsoAvailability = async (): Promise<TSsoAvailability> => {
   };
 };
 
+/** Whether a login or signup page shows at least one SSO button. */
+export const hasSsoProvider = ({ providers }: TSsoAvailability): boolean =>
+  Object.values(providers).some(Boolean);
+
 /** The SSO props the login and signup forms take, in the shape they take them. */
 export const toSsoFormProps = ({ isSsoEnabled, providers }: TSsoAvailability) => ({
   isSsoEnabled,

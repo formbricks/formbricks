@@ -17,7 +17,7 @@ import { isSetupAuthorized, readSetupProofCookie } from "@/modules/auth/lib/setu
 import type { TSsoProvisioningRejectReason } from "@/modules/auth/lib/sso-provisioning-reject-reasons";
 import { SignupForm } from "@/modules/auth/signup/components/signup-form";
 import { getSamlConnectionExists } from "@/modules/ee/sso/lib/saml-connection";
-import { getSsoAvailability, toSsoFormProps } from "@/modules/ee/sso/lib/sso-availability";
+import { getSsoAvailability, hasSsoProvider, toSsoFormProps } from "@/modules/ee/sso/lib/sso-availability";
 import { Alert, AlertDescription } from "@/modules/ui/components/alert";
 import { SetupTokenForm } from "./components/setup-token-form";
 
@@ -35,6 +35,17 @@ const SETUP_TOKEN_REQUIRED: TSsoProvisioningRejectReason = "setup_token_required
 /** The email and SSO sign-up options, once this browser may create the administrator. */
 const AdministratorSignup = async () => {
   const [locale, ssoAvailability] = await Promise.all([findMatchingLocale(), getSsoAvailability()]);
+
+  // The licence behind SSO can only be checked once an organization exists, so with email sign-up off a new
+  // instance usually has no way in. Say what to change instead of showing an empty form.
+  if (!EMAIL_AUTH_ENABLED && !hasSsoProvider(ssoAvailability)) {
+    const t = await getTranslate();
+    return (
+      <Alert variant="error" alertRole="alert" className="w-full max-w-md text-left">
+        <AlertDescription>{t("setup.signup.no_sign_up_method")}</AlertDescription>
+      </Alert>
+    );
+  }
 
   return (
     <SignupForm

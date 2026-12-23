@@ -1110,6 +1110,7 @@ checksums:
     setup/organization/create/no_membership_found_description: ba067dacf419041c8bcdb51ee6b0125b
     setup/organization/create/title: b021d3fcb90cccd0c516ed144fb16d58
     setup/signup/create_administrator: 2516ab8ff0aff130647a9241b6d11cae
+    setup/signup/no_sign_up_method: 89fdb965407eb9bd36bf94746001ce78
     setup/signup/setup_token: 4caba14b8765e528884c1d9de67427de
     setup/signup/setup_token_description: bb6e38597f25c55f43715ab0a16eb163
     setup/signup/setup_token_description_configured: b9fe0dee9cfa31940d2c6b02376171a0

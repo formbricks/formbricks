@@ -1190,6 +1190,7 @@
     },
     "signup": {
       "create_administrator": "建立管理員",
+      "no_sign_up_method": "電子郵件註冊功能已停用，且單一登入功能尚未開放，因此無法建立管理員帳號。請取消設定 EMAIL_AUTH_DISABLED，然後重新啟動 Formbricks。建立管理員帳號後，就可以再次設定此變數。",
       "setup_token": "設定權杖",
       "setup_token_description": "Formbricks 啟動時已將設定權杖輸出至日誌中。這個權杖可證明你是這個執行個體的管理者。",
       "setup_token_description_configured": "輸入這個執行個體設定中的 SETUP_TOKEN 值。",

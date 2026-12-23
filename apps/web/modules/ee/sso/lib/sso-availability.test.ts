@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { getIsSamlSsoEnabled, getIsSsoEnabled } from "@/modules/ee/license-check/lib/utils";
-import { getSsoAvailability, toSsoFormProps } from "./sso-availability";
+import { getSsoAvailability, hasSsoProvider, toSsoFormProps } from "./sso-availability";
 
 const mocks = vi.hoisted(() => ({
   configured: { google: true, github: true, azuread: true, openid: true, saml: true },
@@ -74,6 +74,26 @@ describe("getSsoAvailability", () => {
 
     expect(providers.azuread).toBe(false);
     expect(providers.google).toBe(true);
+  });
+});
+
+describe("hasSsoProvider", () => {
+  test("is true with a single configured provider", async () => {
+    mocks.configured = { google: false, github: false, azuread: false, openid: true, saml: false };
+
+    expect(hasSsoProvider(await getSsoAvailability())).toBe(true);
+  });
+
+  test("is false when SSO is licensed but no provider is configured", async () => {
+    mocks.configured = { google: false, github: false, azuread: false, openid: false, saml: false };
+
+    expect(hasSsoProvider(await getSsoAvailability())).toBe(false);
+  });
+
+  test("is false when providers are configured but SSO is not licensed", async () => {
+    vi.mocked(getIsSsoEnabled).mockResolvedValue(false);
+
+    expect(hasSsoProvider(await getSsoAvailability())).toBe(false);
   });
 });
 

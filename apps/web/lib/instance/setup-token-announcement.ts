@@ -35,7 +35,7 @@ const warnWhenAnyoneCanSetUp = async (): Promise<void> => {
   if ((await readInstanceSetupState()) !== "fresh") return;
   logger.warn(
     "This instance has no administrator and asks for no setup token, so anyone who can reach it can create " +
-      "one. IS_FORMBRICKS_CLOUD turns the token off: unset it on a self-hosted instance, or set SETUP_TOKEN."
+      "one. IS_FORMBRICKS_CLOUD turns the token off: unset it on a self-hosted instance."
   );
 };
 

@@ -1190,6 +1190,7 @@
     },
     "signup": {
       "create_administrator": "Beheerder aanmaken",
+      "no_sign_up_method": "Registratie via e-mail is uitgeschakeld en single sign-on is nog niet beschikbaar. Daardoor kun je geen beheerdersaccount aanmaken. Verwijder de instelling EMAIL_AUTH_DISABLED en start Formbricks opnieuw op. Zodra het beheerdersaccount is aangemaakt, kun je de instelling weer instellen.",
       "setup_token": "Installatietoken",
       "setup_token_description": "Formbricks heeft bij het opstarten een installatietoken naar de logs geschreven. Daarmee toon je aan dat jij deze instantie beheert.",
       "setup_token_description_configured": "Voer de waarde van SETUP_TOKEN uit de configuratie van deze instantie in.",
