@@ -7,9 +7,8 @@ type TWorkflowsLogger = WorkflowApiContext["logger"];
 const ERROR_KEYS = ["error", "err"] as const;
 
 /**
- * The logger `@formbricks/workflows` writes through. The package cannot import the app's
- * `loggableError`, so its log calls pass the caught error as `error` or `err`, and this adapter turns
- * it into name and frames: an error's message can quote a definition, a payload or a Prisma value.
+ * Scrub errors from the workflow problem mapper. Handler logs already contain the fields from
+ * `loggableError` and pass through unchanged.
  */
 export const toWorkflowsLogger = (log: TWorkflowsLogger): TWorkflowsLogger => {
   const scrub = (fields: object): object => {

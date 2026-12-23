@@ -1,5 +1,6 @@
 import IORedis, { type RedisOptions } from "ioredis";
 import { logger } from "@formbricks/logger";
+import { loggableError } from "@formbricks/logger/loggable-error";
 import { getRedisTlsOptions } from "@formbricks/redis-config";
 
 export interface JobsConnectionConfig {
@@ -30,7 +31,7 @@ const getCommonConnectionOptions = (
 
 const addConnectionErrorLogging = (connection: IORedis, label: string): IORedis => {
   connection.on("error", (error) => {
-    logger.error({ err: error, label }, "BullMQ Redis connection error");
+    logger.error({ ...loggableError(error), label }, "BullMQ Redis connection error");
   });
 
   return connection;
@@ -59,7 +60,7 @@ const addIdleHeartbeat = (connection: IORedis, label: string, intervalMs: number
     // drops between the status check and the write. The "error" listener reports the drop itself, and the
     // next tick pings again once the connection is ready.
     connection.ping().catch((error: unknown) => {
-      logger.warn({ err: error, label }, "BullMQ Redis heartbeat failed");
+      logger.warn({ ...loggableError(error), label }, "BullMQ Redis heartbeat failed");
     });
   }, intervalMs);
   heartbeat.unref();
