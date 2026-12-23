@@ -221,7 +221,15 @@ describe("holding the page", () => {
     const request = start();
     expect(isPageHeld()).toBe(isHeld);
 
-    answer.resolve(Response.json({ data: {} }));
+    // The headers are in, the body is not: a page load now would still lose the answer.
+    const body = Promise.withResolvers<unknown>();
+    const response = Response.json({ data: {} });
+    const readBody = vi.spyOn(response, "json").mockReturnValue(body.promise);
+    answer.resolve(response);
+    await vi.waitFor(() => expect(readBody).toHaveBeenCalled());
+    expect(isPageHeld()).toBe(isHeld);
+
+    body.resolve({ data: {} });
     await request;
     expect(isPageHeld()).toBe(false);
   });
