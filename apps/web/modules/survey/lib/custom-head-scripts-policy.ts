@@ -10,31 +10,40 @@ import {
 /** Any scheme, wildcards included; slashes optional after http(s) because `new URL()` accepts `https:example.com` too. */
 const SCHEME = /^(?:https?:\/*|[^/]*:\/\/)/i;
 
-/** Whether a host pattern, in which `*` and `?` are wildcards, matches the host. */
-const matchesPattern = (pattern: string, host: string): boolean => {
+/** What a port and its colon can consist of in a trusted-origin entry, wildcards included. */
+const PORT_CHARACTERS = "0123456789:*?";
+
+/** Whether a hostname pattern, in which `*` and `?` are wildcards, matches the hostname. */
+const matchesHostname = (pattern: string, hostname: string): boolean => {
   const source = pattern
     .replace(/[.+^${}()|[\]\\]/g, String.raw`\$&`)
     .replace(/\*+/g, ".*")
     .replaceAll("?", ".");
-  return new RegExp(`^${source}$`, "i").test(host);
+  return new RegExp(`^${source}$`, "i").test(hostname);
 };
 
 /**
- * Whether a trusted-origin entry covers the survey hostname, on any port. An entry is read both as a URL,
- * which normalizes it as the app's origin check does, and as written: `BETTER_AUTH_TRUSTED_ORIGINS` also
- * takes wildcards (`https://*.example.com`, `:844*`) and entries without a scheme. A wildcard can span the
- * hostname and the port (`surveys*43`), so the entry is also compared with the host including its port.
+ * The hostname pattern of a trusted-origin entry as written, without its port. Better Auth's wildcards can
+ * also match a port (`surveys*43`), so whatever could be one after a wildcard becomes part of that wildcard.
+ * Its `\` escapes are dropped: at worst the pattern covers more, which keeps scripts off.
  */
-const coversSurveyHost = (trustedOrigin: string, survey: Pick<URL, "host" | "hostname">): boolean => {
-  const address = trustedOrigin.replace(SCHEME, "");
-  const [authority = ""] = address.split("/", 1);
-  const written = authority.replace(/:[\d*?]*$/, "");
-  const parsed = URL.canParse(`http://${address}`) ? new URL(`http://${address}`).hostname : written;
-  return (
-    matchesPattern(written, survey.hostname) ||
-    matchesPattern(parsed, survey.hostname) ||
-    matchesPattern(authority, survey.host)
-  );
+const writtenHostnamePattern = (trustedOrigin: string): string => {
+  const [authority = ""] = trustedOrigin.replaceAll("\\", "").replace(SCHEME, "").split("/", 1);
+  const tailStart = authority.split("").findLastIndex((char) => !PORT_CHARACTERS.includes(char)) + 1;
+  const [hostnameTail = ""] = authority.slice(tailStart).split(":", 1);
+  const [literalTail = ""] = hostnameTail.split(/[*?]/, 1);
+  return authority.slice(0, tailStart) + literalTail + (literalTail === hostnameTail ? "" : "*");
+};
+
+/**
+ * Whether a trusted-origin entry covers the hostname, on any port. An entry is read both as a URL, which
+ * normalizes it as the app's origin check does, and as written: `BETTER_AUTH_TRUSTED_ORIGINS` also takes
+ * wildcards (`https://*.example.com`) and entries without a scheme.
+ */
+const coversHostname = (trustedOrigin: string, hostname: string): boolean => {
+  if (matchesHostname(writtenHostnamePattern(trustedOrigin), hostname)) return true;
+  const url = `http://${trustedOrigin.replace(SCHEME, "")}`;
+  return URL.canParse(url) && matchesHostname(new URL(url).hostname, hostname);
 };
 
 /**
@@ -42,11 +51,11 @@ const coversSurveyHost = (trustedOrigin: string, survey: Pick<URL, "host" | "hos
  * configured, nothing shows that surveys are separate.
  */
 const hasOwnSurveyHostname = (publicHost: string): boolean => {
-  const survey = new URL(`http://${publicHost}`);
+  const surveyHostname = new URL(`http://${publicHost}`).hostname;
   return (
     AUTH_TRUSTED_ORIGINS.length > 0 &&
     ![...AUTH_TRUSTED_ORIGINS, ...BETTER_AUTH_ENV_TRUSTED_ORIGINS].some((origin) =>
-      coversSurveyHost(origin, survey)
+      coversHostname(origin, surveyHostname)
     )
   );
 };

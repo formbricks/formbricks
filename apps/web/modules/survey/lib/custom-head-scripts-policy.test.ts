@@ -102,20 +102,31 @@ describe("custom head scripts policy", () => {
     expect(canRunCustomHeadScripts(SURVEY_HOST)).toBe(false);
   });
 
-  test.each([
-    `https://${SURVEY_HOST}:844*`,
-    `https://${SURVEY_HOST}:84?3`,
-    `https://${SURVEY_HOST}:*`,
-    `${SURVEY_HOST}:844*`,
-    "https://surveys*43",
-    "surveys*:8443",
-  ])("a wildcard in a trusted origin's port still covers PUBLIC_URL: %s", (origin) => {
-    config.extraOrigins = [origin];
-    config.publicUrl = `https://${SURVEY_HOST}:8443`;
+  test.each(
+    [
+      `https://${SURVEY_HOST}:844*`,
+      `https://${SURVEY_HOST}:84?3`,
+      `https://${SURVEY_HOST}:*`,
+      `https://${SURVEY_HOST}?8443`,
+      `${SURVEY_HOST}:844*`,
+      "https://surveys*43",
+      "surveys*:8443",
+      String.raw`https://surveys\.example.com:*`,
+    ].flatMap((origin) => [
+      [origin, SURVEY_HOST],
+      [origin, `${SURVEY_HOST}:8443`],
+      [origin, `${SURVEY_HOST}:8444`],
+    ])
+  )(
+    "a trusted origin with a wildcard or escape covers the survey hostname on any port: %s, %s",
+    (origin, host) => {
+      config.extraOrigins = [origin];
+      config.publicUrl = `https://${host}`;
 
-    expect(areCustomHeadScriptsEnabled()).toBe(false);
-    expect(canRunCustomHeadScripts(`${SURVEY_HOST}:8443`)).toBe(false);
-  });
+      expect(areCustomHeadScriptsEnabled()).toBe(false);
+      expect(canRunCustomHeadScripts(host)).toBe(false);
+    }
+  );
 
   test.each([
     "https://alt.example.com",
@@ -123,6 +134,8 @@ describe("custom head scripts policy", () => {
     "https://surveysXexample.com",
     "https://example.com",
     "https://alt.example.com:844*",
+    "https://alt*43",
+    String.raw`https://alt\.example.com:*`,
   ])("an extra trusted origin on another hostname changes nothing: %s", (origin) => {
     config.extraOrigins = [origin];
     config.publicUrl = `https://${SURVEY_HOST}`;
