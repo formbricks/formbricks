@@ -5,6 +5,7 @@ import * as Sentry from "@sentry/nextjs";
 import { logger } from "@formbricks/logger";
 import { SENTRY_DSN, SENTRY_ENVIRONMENT, SENTRY_RELEASE } from "@/lib/constants";
 import { isScannerMultipartNoise } from "@/lib/sentry/scanner-noise";
+import { scrubSentryEvent } from "@/lib/sentry/scrub-sentry-event";
 
 if (SENTRY_DSN) {
   logger.info("Sentry DSN found, enabling Sentry on the server");
@@ -44,7 +45,12 @@ if (SENTRY_DSN) {
         return null;
       }
 
-      return event;
+      // Requests carry session cookies, API keys and link tokens; none of them leaves in an event.
+      return scrubSentryEvent(event);
+    },
+
+    beforeSendTransaction(event) {
+      return scrubSentryEvent(event);
     },
   });
 } else {
