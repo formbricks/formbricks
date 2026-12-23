@@ -28,15 +28,10 @@ const getEmail = async (token: string) => {
 };
 
 const getSanitizedAirtableOAuthError = (error: unknown) => {
-  if (!(error instanceof Error)) {
-    return { message: "Unknown Airtable OAuth callback error" };
-  }
-
-  const status = (error as { status?: unknown }).status;
+  const status = error instanceof Error && "status" in error ? error.status : undefined;
 
   return {
-    message: error.message,
-    name: error.name,
+    ...loggableError(error),
     ...(typeof status === "number" ? { status } : {}),
   };
 };

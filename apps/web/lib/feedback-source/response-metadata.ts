@@ -408,7 +408,7 @@ export const buildEmbeddedDataMetadata = (
   }
   if (unreadable > 0) {
     logger.warn(
-      { err: firstError, ...logContext, unreadable, published: values.size },
+      { err: loggableError(firstError), ...logContext, unreadable, published: values.size },
       "Embedded Data fields dropped from FeedbackRecord metadata: field could not be read"
     );
   }

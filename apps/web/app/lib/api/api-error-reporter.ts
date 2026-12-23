@@ -1,6 +1,7 @@
 import * as Sentry from "@sentry/nextjs";
 import { logger } from "@formbricks/logger";
 import { IS_PRODUCTION, SENTRY_DSN } from "@/lib/constants";
+import { loggableError } from "@/lib/utils/loggable-error";
 
 type TRequestLike = Pick<Request, "method" | "url" | "headers">;
 
@@ -226,7 +227,7 @@ const logReporterFailure = (context: TApiErrorContext, reportingError: unknown):
         method: context.method,
         path: context.path,
         status: context.status,
-        reportingError: serializeErrorSafely(reportingError),
+        reportingError: loggableError(reportingError),
       },
       "Failed to report API error"
     );
@@ -255,11 +256,15 @@ export const reportApiError = ({
   });
   const capturedError =
     error instanceof Error ? error : getSyntheticError(context.apiVersion, context.correlationId);
-  const logErrorPayload = error === undefined ? undefined : serializeErrorSafely(error);
   const errorPayload = serializeErrorSafely(error ?? capturedError);
   const originalErrorPayload = serializeErrorSafely(originalError ?? error);
 
   try {
+    // Only logApiErrorEdge supplies originalError separately, with the mapped V2 response in error.
+    // On every other path the caught value can be anything, including a string or a plain object.
+    const hasMappedResponse = originalError !== undefined && !(error instanceof Error);
+    const logErrorPayload =
+      error === undefined || hasMappedResponse ? serializeErrorSafely(error) : loggableError(error);
     emitApiErrorLog(context, logErrorPayload);
   } catch (reportingError) {
     logReporterFailure(context, reportingError);

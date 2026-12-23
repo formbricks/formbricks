@@ -151,6 +151,14 @@ describe("Crypto Utils", () => {
       vi.clearAllMocks();
     });
 
+    const expectSanitizedWarning = () => {
+      expect(logger.warn).toHaveBeenCalledTimes(1);
+      expect(logger.warn).toHaveBeenCalledWith(
+        { err: { errName: "Error", errStack: expect.any(String) } },
+        "AES-GCM decryption failed; refusing to fall back to insecure CBC"
+      );
+    };
+
     test("logs warning and throws when GCM decryption fails with invalid auth tag", () => {
       // Create a valid GCM payload but corrupt the auth tag
       const iv = crypto.randomBytes(16);
@@ -173,11 +181,7 @@ describe("Crypto Utils", () => {
         "Unsupported state or unable to authenticate data"
       );
 
-      expect(logger.warn).toHaveBeenCalledTimes(1);
-      expect(logger.warn).toHaveBeenCalledWith(
-        { err: { errName: "Error", errStack: expect.any(String) } },
-        "AES-GCM decryption failed; refusing to fall back to insecure CBC"
-      );
+      expectSanitizedWarning();
     });
 
     test("logs warning and throws when GCM decryption fails with corrupted encrypted data", () => {
@@ -202,11 +206,7 @@ describe("Crypto Utils", () => {
         "Unsupported state or unable to authenticate data"
       );
 
-      expect(logger.warn).toHaveBeenCalledTimes(1);
-      expect(logger.warn).toHaveBeenCalledWith(
-        { err: { errName: "Error", errStack: expect.any(String) } },
-        "AES-GCM decryption failed; refusing to fall back to insecure CBC"
-      );
+      expectSanitizedWarning();
     });
 
     test("logs warning and throws when GCM decryption fails with wrong key", () => {
@@ -227,11 +227,7 @@ describe("Crypto Utils", () => {
         "Unsupported state or unable to authenticate data"
       );
 
-      expect(logger.warn).toHaveBeenCalledTimes(1);
-      expect(logger.warn).toHaveBeenCalledWith(
-        { err: { errName: "Error", errStack: expect.any(String) } },
-        "AES-GCM decryption failed; refusing to fall back to insecure CBC"
-      );
+      expectSanitizedWarning();
     });
   });
 });
