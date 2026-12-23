@@ -170,6 +170,12 @@ describe("getEmbeddedFieldErrorMessage", () => {
     return JSON.parse(getEmbeddedFieldErrorMessage({ code, field }, label, t)) as Record<string, string>;
   };
 
+  test("rejects an unknown ID error when naming an embedded field", () => {
+    expect(() => message("unsupported" as TValidateIdErrorCode, "Name")).toThrow(
+      "Unhandled ID validation error"
+    );
+  });
+
   test("names the control the author is looking at, not the entity", () => {
     // The whole point: the shared `getValidateIdErrorMessage` phrases these as "{Variable,Hidden
     // field} ID …", which is what told an author naming a passed-in field that their ID could not
