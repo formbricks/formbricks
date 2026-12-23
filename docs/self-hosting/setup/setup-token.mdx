@@ -56,9 +56,14 @@ setup_token=<64 characters>
   </Tab>
 </Tabs>
 
-Enter the value after `setup_token=`, then create the administrator by email or single sign-on. You have 10 minutes
-to finish; after that, enter the token again. It has no expiry of its own, and Formbricks deletes it once the
-administrator exists.
+Enter the value after `setup_token=`, then create the administrator. You have 10 minutes to finish; after that, enter
+the token again. It has no expiry of its own, and Formbricks deletes it once the administrator exists.
+
+<Note>
+  Keep email sign-in on for setup (don't set `EMAIL_AUTH_DISABLED=1` yet). Single sign-on needs an active Enterprise
+  license, and Formbricks can only check the license once the instance has an organization, so a new instance usually
+  offers email sign-up alone.
+</Note>
 
 <Warning>
   Until setup is done, everyone who can read the container's logs can create the administrator. If you ship logs to
