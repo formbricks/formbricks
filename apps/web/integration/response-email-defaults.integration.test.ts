@@ -1,5 +1,6 @@
 import { beforeEach, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
+import { ResourceNotFoundError } from "@formbricks/types/errors";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import {
   getNotificationSettingsView,
@@ -56,7 +57,7 @@ const expectResponseAlertsAfterOptIn = async (
   const imported = await runInSurveyWriteTransaction((tx) => create("Imported", tx));
   const settings = async () => (await getNotificationSettingsView(userId))?.settings;
   expect(await settings()).toMatchObject({
-    unsubscribedOrganizationIds: [organizationId],
+    unsubscribedOrganizationIds: expect.arrayContaining([organizationId]),
     alert: { [first.id]: false, [imported.id]: false },
   });
 
@@ -79,7 +80,13 @@ test("a v2 user gets response alerts for new surveys only after opting in", asyn
 });
 
 test("a setup owner gets response alerts for new surveys only after opting in", async () => {
-  const { id } = await prisma.user.create({ data: { name: "Owner", email: "owner@example.com" } });
+  const { id } = await prisma.user.create({
+    data: {
+      name: "Owner",
+      email: "owner@example.com",
+      notificationSettings: { alert: { previousSurvey: true }, unsubscribedOrganizationIds: ["previous"] },
+    },
+  });
   const response = await createOrganizationOperation({
     authentication: { user: { id }, expires: "2099-01-01" },
     requestId: "setup",
@@ -87,8 +94,32 @@ test("a setup owner gets response alerts for new surveys only after opting in", 
   });
   expect(response.status).toBe(201);
   const workspace = await prisma.workspace.findFirstOrThrow({
-    where: { organization: { memberships: { some: { userId: id } } } },
+    where: { organization: { memberships: { some: { userId: id, role: "owner", accepted: true } } } },
     select: { id: true, organizationId: true },
   });
+  const owner = await prisma.user.findUniqueOrThrow({
+    where: { id },
+    select: { notificationSettings: true },
+  });
+  expect(owner.notificationSettings).toEqual({
+    alert: { previousSurvey: true },
+    unsubscribedOrganizationIds: ["previous", workspace.organizationId],
+  });
   await expectResponseAlertsAfterOptIn(id, workspace.organizationId, workspace.id);
+});
+
+test("a failed owner settings write leaves the first organization available for setup", async () => {
+  // An owner deactivated before the settings write no longer qualifies for the lock.
+  const { id } = await prisma.user.create({
+    data: { name: "Owner", email: "inactive@example.com", isActive: false },
+  });
+  await expect(
+    createOrganizationOperation({
+      authentication: { user: { id }, expires: "2099-01-01" },
+      requestId: "setup",
+      body: { name: "Feedback", flow: "setup" },
+    })
+  ).rejects.toThrow(ResourceNotFoundError);
+  expect(await prisma.organization.count()).toBe(0);
+  expect(await prisma.membership.count({ where: { userId: id } })).toBe(0);
 });

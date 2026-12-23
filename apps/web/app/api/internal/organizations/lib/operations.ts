@@ -15,13 +15,11 @@ import {
 } from "@/app/api/v3/lib/response";
 import { isInstanceAIConfigured } from "@/lib/ai/service";
 import { IS_FORMBRICKS_CLOUD } from "@/lib/constants";
-import { createMembership } from "@/lib/membership/service";
 import {
   createOrganization,
   createOrganizationIfNoneExists,
   deleteOrganization,
   getOrganization,
-  unsubscribeFromNewSurveyAlerts,
   updateOrganization,
 } from "@/lib/organization/service";
 import { capturePostHogEvent, getEmailDomain, groupIdentifyPostHog } from "@/lib/posthog";
@@ -197,11 +195,9 @@ export async function createOrganizationOperation({
   // The single-organization instance's only organization is claimed atomically: a concurrent claim that
   // passed the policy check too finds it taken and gets the same refusal as any later one.
   const organization = claimsInstance
-    ? await createOrganizationIfNoneExists({ name: body.name })
-    : await createOrganization({ name: body.name });
+    ? await createOrganizationIfNoneExists({ name: body.name }, user.id)
+    : await createOrganization({ name: body.name }, user.id);
   if (!organization) return problemForbidden(requestId, FIRST_ORGANIZATION_ONLY_DETAIL, instance);
-  await createMembership(organization.id, user.id, { role: "owner", accepted: true });
-  await unsubscribeFromNewSurveyAlerts(user.id, organization.id);
 
   // Stripe setup must run AFTER membership is created so the owner email is available.
   if (IS_FORMBRICKS_CLOUD) {

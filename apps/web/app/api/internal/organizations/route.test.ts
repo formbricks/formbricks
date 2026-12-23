@@ -11,14 +11,12 @@ import { ORGANIZATION_NAME_MAX } from "./schemas";
 const mocks = vi.hoisted(() => ({
   getSession: vi.fn(),
   getUser: vi.fn(),
-  unsubscribeFromNewSurveyAlerts: vi.fn(),
   applyRateLimit: vi.fn(),
   getHasNoOrganizations: vi.fn(),
   getIsEligibleFirstOrganizationOwner: vi.fn(),
   getIsMultiOrgEnabled: vi.fn(),
   createOrganization: vi.fn(),
   createOrganizationIfNoneExists: vi.fn(),
-  createMembership: vi.fn(),
   createWorkspace: vi.fn(),
   capturePostHogEvent: vi.fn(),
   queueAuditEvent: vi.fn(),
@@ -40,11 +38,9 @@ vi.mock("@/lib/organization/service", () => ({
   createOrganization: mocks.createOrganization,
   createOrganizationIfNoneExists: mocks.createOrganizationIfNoneExists,
   getOrganization: vi.fn(),
-  unsubscribeFromNewSurveyAlerts: mocks.unsubscribeFromNewSurveyAlerts,
   updateOrganization: vi.fn(),
   deleteOrganization: vi.fn(),
 }));
-vi.mock("@/lib/membership/service", () => ({ createMembership: mocks.createMembership }));
 vi.mock("@/modules/workspaces/settings/lib/workspace", () => ({ createWorkspace: mocks.createWorkspace }));
 vi.mock("@/modules/ee/billing/lib/organization-billing", () => ({
   ensureCloudStripeSetupForOrganization: vi.fn(),
@@ -107,8 +103,7 @@ describe("POST /api/internal/organizations", () => {
     expect(response.headers.get("Location")).toBe(`/api/internal/organizations/${ORG_ID}`);
     expect((await response.json()).data).toEqual({ id: ORG_ID, name: "Acme" });
     // The default instance is single-organization and empty: the claim is atomic.
-    expect(mocks.createOrganizationIfNoneExists).toHaveBeenCalledWith({ name: "Acme" });
-    expect(mocks.createMembership).toHaveBeenCalledWith(ORG_ID, USER_ID, { role: "owner", accepted: true });
+    expect(mocks.createOrganizationIfNoneExists).toHaveBeenCalledWith({ name: "Acme" }, USER_ID);
     expect(mocks.createWorkspace).toHaveBeenCalledWith(
       ORG_ID,
       { name: DEFAULT_WORKSPACE_NAME },
@@ -138,7 +133,6 @@ describe("POST /api/internal/organizations", () => {
     expect(mocks.applyRateLimit).toHaveBeenCalledWith(rateLimitConfigs.actions.createOrganization, USER_ID);
     expect(response.status).toBe(429);
     expect(mocks.createOrganization).not.toHaveBeenCalled();
-    expect(mocks.createMembership).not.toHaveBeenCalled();
     expect(mocks.createWorkspace).not.toHaveBeenCalled();
   });
 
@@ -154,10 +148,9 @@ describe("POST /api/internal/organizations", () => {
     expect((await create()).status).toBe(201);
   });
 
-  test("starts setup with auto-subscribe off and reports a first organization", async () => {
+  test("reports the first organization during setup", async () => {
     await create();
 
-    expect(mocks.unsubscribeFromNewSurveyAlerts).toHaveBeenCalledWith(USER_ID, ORG_ID);
     expect(mocks.capturePostHogEvent).toHaveBeenCalledWith(
       USER_ID,
       "organization_created",
@@ -177,7 +170,6 @@ describe("POST /api/internal/organizations", () => {
       expect(mocks.getIsEligibleFirstOrganizationOwner).toHaveBeenCalledWith(USER_ID);
       expect(mocks.createOrganization).not.toHaveBeenCalled();
       expect(mocks.createOrganizationIfNoneExists).not.toHaveBeenCalled();
-      expect(mocks.createMembership).not.toHaveBeenCalled();
     });
 
     test("allows the eligible first owner, claiming the instance atomically", async () => {
@@ -195,7 +187,6 @@ describe("POST /api/internal/organizations", () => {
 
       expect(response.status).toBe(403);
       expect((await response.json()).detail).toBe("This action can only be performed on a fresh instance.");
-      expect(mocks.createMembership).not.toHaveBeenCalled();
     });
 
     test("does not consult eligibility on a multi-organization instance, nor lock the claim", async () => {
@@ -226,14 +217,13 @@ describe("POST /api/internal/organizations", () => {
       mocks.getIsMultiOrgEnabled.mockResolvedValue(true);
     });
 
-    test("creates the organization and unsubscribes its creator from the new organization's alerts", async () => {
+    test("creates the additional organization with the caller as owner", async () => {
       const response = await additional();
 
       expect(response.status).toBe(201);
       expect((await response.json()).data).toEqual({ id: ORG_ID, name: "Acme" });
       expect(mocks.applyRateLimit).toHaveBeenCalledWith(rateLimitConfigs.actions.createOrganization, USER_ID);
-      expect(mocks.createMembership).toHaveBeenCalledWith(ORG_ID, USER_ID, { role: "owner", accepted: true });
-      expect(mocks.unsubscribeFromNewSurveyAlerts).toHaveBeenCalledWith(USER_ID, ORG_ID);
+      expect(mocks.createOrganization).toHaveBeenCalledWith({ name: "Acme" }, USER_ID);
       expect(mocks.capturePostHogEvent).toHaveBeenCalledWith(
         USER_ID,
         "organization_created",
@@ -259,7 +249,6 @@ describe("POST /api/internal/organizations", () => {
       expect(response.status).toBe(403);
       expect((await response.json()).detail).toBe(MULTI_ORG_DISABLED_DETAIL);
       expect(mocks.createOrganization).not.toHaveBeenCalled();
-      expect(mocks.unsubscribeFromNewSurveyAlerts).not.toHaveBeenCalled();
     });
 
     test("is rate limited before the licence is asked", async () => {
@@ -289,7 +278,7 @@ describe("POST /api/internal/organizations", () => {
   test(`accepts a name of exactly ${ORGANIZATION_NAME_MAX} characters`, async () => {
     const name = "x".repeat(ORGANIZATION_NAME_MAX);
     expect((await create({ name })).status).toBe(201);
-    expect(mocks.createOrganizationIfNoneExists).toHaveBeenCalledWith({ name });
+    expect(mocks.createOrganizationIfNoneExists).toHaveBeenCalledWith({ name }, USER_ID);
   });
 
   test("answers 401 without a session, and refuses a cross-site request", async () => {

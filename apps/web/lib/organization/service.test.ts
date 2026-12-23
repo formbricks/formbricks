@@ -15,7 +15,6 @@ import {
   getOrganizationsByUserId,
   select as organizationSelect,
   subscribeOrganizationMembersToSurveyResponses,
-  unsubscribeFromNewSurveyAlerts,
   updateOrganization,
 } from "./service";
 
@@ -334,20 +333,6 @@ describe("Organization Service", () => {
         ResourceNotFoundError
       );
     });
-  });
-
-  test("turning off auto-subscribe for a new organization preserves prior alerts and opt-outs", async () => {
-    vi.mocked(prisma.$queryRaw).mockResolvedValueOnce([
-      { notificationSettings: { alert: { survey: true }, unsubscribedOrganizationIds: ["previous"] } },
-    ]);
-
-    await unsubscribeFromNewSurveyAlerts("creator", "new");
-
-    expect(updateUser).toHaveBeenCalledWith(
-      "creator",
-      { notificationSettings: { alert: { survey: true }, unsubscribedOrganizationIds: ["previous", "new"] } },
-      prisma
-    );
   });
 
   describe("subscribeOrganizationMembersToSurveyResponses", () => {
