@@ -1,0 +1,88 @@
+---
+title: "Display & Placement"
+description: "Decide when an app survey appears after its trigger, when it closes by itself, and where on the page it shows."
+icon: "window-maximize"
+---
+
+Once a [trigger](/surveys/website-app-surveys/actions) fires and the survey is [allowed to show](/surveys/website-app-surveys/survey-display-logic), these settings decide how it appears: after a delay, for how long, in which corner, and with or without an overlay over your page.
+
+They are available on every plan, for website and app surveys only. You find them in the survey editor's **Settings** tab.
+
+## Timing
+
+Open the **Survey trigger** card and scroll to **Survey display settings**. All three options are off by default.
+
+![Survey display settings with a delay of 5 seconds, auto close after 10 seconds and Keep ending card open turned on](/images/surveys/website-app-surveys/display-and-placement/display-settings.webp)
+
+### Add delay before showing survey
+
+Waits a number of seconds between the trigger and the survey. It starts at 5 seconds when you turn it on. Use it when the survey would otherwise interrupt what the user just did.
+
+[Show conditions](/surveys/website-app-surveys/show-conditions) are checked again after the delay. If the user has moved on to a page that doesn't match, the survey doesn't show.
+
+### Auto close on inactivity
+
+Closes the survey when the user doesn't react to it. It starts at 10 seconds when you turn it on.
+
+- The countdown runs on the survey's first screen only: the welcome card, or the first card with questions if there is none. A shrinking bar at the bottom of the survey shows it.
+- Any interaction stops it for good: moving the pointer over the survey, tapping, clicking or pressing a key.
+
+Set it generously. A short countdown can close the survey on people who are still reading, screen reader users above all. See [Accessibility](/platform/accessibility#auto-close-countdown).
+
+### Keep ending card open
+
+By default, an app survey closes 3 seconds after its ending card appears. Turn this on to leave the ending card on screen until the respondent closes it. A survey whose first ending is a redirect doesn't close by itself. Use it when the ending has a link, a button or more than a line of text.
+
+A survey without an ending card closes right after the last answer.
+
+<Note>
+  When a [creative](/surveys/creatives/overview) opens the survey on a click, it shows right away and doesn't auto close, whatever you set here. **Keep ending card open** still applies.
+</Note>
+
+**Show survey to % of users**, in the same list, is covered in [Survey % of Users](/surveys/website-app-surveys/show-survey-to-percent-of-users).
+
+## Placement
+
+<Steps>
+  <Step title="Open the Survey placement card">
+    It is in the **Settings** tab. The card reads **Workspace default** until you change something.
+  </Step>
+
+  <Step title="Choose a position">
+    **Bottom right**, **Top right**, **Top left**, **Bottom left** or **Centered modal**.
+  </Step>
+
+  <Step title="Choose an overlay">
+    **No overlay**, **Light overlay**, **Dark overlay** or **Custom**. The preview on the right follows your choice.
+
+    ![The Survey placement card set to Bottom left with a light overlay, next to the preview of the survey](/images/surveys/website-app-surveys/display-and-placement/survey-placement.webp)
+  </Step>
+
+  <Step title="Save the survey">
+    An active survey shows with the new placement once your changes are saved.
+  </Step>
+</Steps>
+
+On narrow screens, such as phones, the survey always sits at the bottom of the screen at full width. In right-to-left languages, left and right are swapped.
+
+### Overlay
+
+|                          | No overlay                      | With an overlay                     |
+| ------------------------ | ------------------------------- | ----------------------------------- |
+| The page behind          | stays visible and usable        | is covered and can't be used        |
+| Clicking outside         | uses the page, the survey stays | closes the survey, if you allow it  |
+| The close button and Esc | close the survey. Esc works once the user has clicked or tabbed into it | close the survey |
+
+**Custom** lets you set your own **Overlay color** and an **Overlay opacity** from 10% to 100%.
+
+With an overlay, **Allow users to exit by clicking outside the survey** appears. Choose **Do not allow** to prevent closing it by accident. The close button and the Esc key keep working, so nobody is locked in.
+
+### Workspace default
+
+A survey starts from its workspace's placement: **Bottom right** with no overlay, unless an older workspace was set up differently. That default can't be edited in the app anymore, so set the placement per survey. After your first change, the survey keeps its own position, overlay and click setting.
+
+## Mobile apps
+
+**Auto close on inactivity**, **Keep ending card open** and the custom overlay color are part of the survey itself, which the mobile SDKs load from your Formbricks server.
+
+The delay and the position are not part of it: they are up to the SDK in your app. Test them there before you rely on them.

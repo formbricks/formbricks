@@ -24,6 +24,7 @@ Every record has the following fields. Required fields must be mapped by every s
 | `field_group_id` | string | No | Groups related fields (matrix, ranking, grid questions). |
 | `field_group_label` | string | No | Human-readable group label. |
 | `value_text` | string | No | Text responses. |
+| `value_id` | string | No | Stable ID of the selected option in the source system, for choice answers. |
 | `value_number` | float64 | No | Numeric responses (ratings, NPS, CSAT). |
 | `value_boolean` | boolean | No | Yes/no responses. |
 | `value_date` | timestamp | No | Date responses. |
@@ -64,15 +65,19 @@ Four things can leave a declared field out of `embedded_data`, so do not assume 
 
 ## Viewing and managing records
 
-Inside a workspace, navigate to **Analyze → Feedback Data → Feedback Records**. You'll see the latest records across every dataset the workspace has access to, sorted by `collected_at`.
+Inside a workspace, navigate to **Analyze → Feedback data → Feedback Records**. You'll see the records of the dataset your workspace has access to, newest `collected_at` first.
 
 From the table you can:
 
-- **Filter** by dataset, source, field type, or date range.
-- **Open** a record drawer to see the full field set and metadata.
-- **Delete** a record.
-- **Add** a record manually via the "+ Add" button.
+- **Filter** by source type, source name, field type, collection or import date, value, sentiment, emotion, language, or user, and **sort** by when records were collected or imported.
+- **Open** a record drawer to see the full field set and metadata. The fields are read-only.
+- **Delete** one or more records. Only organization **Owners** and **Managers** can delete, because a dataset can be shared with other workspaces.
+- **Import feedback** into a CSV source, if the workspace has one.
 
 ## Idempotent imports
 
-Sources that re-ingest data (CSV uploads, API ingestions) use `submission_id` as the dedup key. Re-importing the same `submission_id` updates the existing record instead of creating a duplicate.
+A dataset holds one record per combination of `submission_id` and `field_id`, so importing the same data twice never creates duplicates. What happens to the existing record depends on the source:
+
+- **Formbricks surveys**: a re-import updates answers that changed and adds missing records.
+- **CSV uploads**: a row that matches an existing record is skipped. The existing record stays as it is.
+- **API ingestion**: creating a record that already exists returns `409`. Update the existing record instead.
