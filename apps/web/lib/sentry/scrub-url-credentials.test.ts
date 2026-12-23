@@ -31,10 +31,13 @@ describe("scrubUrlCredentials", () => {
     expect(scrubUrlCredentials(event).request?.query_string).toBe("token=[redacted]&lang=[redacted]");
   });
 
-  test("keeps only the request headers that help debugging, in any case, and no cookies", () => {
+  test("keeps only the request headers that help debugging, in any case, and no cookies or body", () => {
     const event = {
       request: {
+        url: "https://app.example.com/api/v3/surveys",
+        method: "POST",
         cookies: { session: "secret" },
+        data: '{"password":"secret"}',
         headers: {
           "User-Agent": "curl",
           "X-Request-Id": "r-1",
@@ -45,6 +48,8 @@ describe("scrubUrlCredentials", () => {
     } as unknown as ErrorEvent;
 
     expect(scrubUrlCredentials(event).request).toEqual({
+      url: "https://app.example.com/api/v3/surveys",
+      method: "POST",
       headers: { "User-Agent": "curl", "X-Request-Id": "r-1" },
     });
   });

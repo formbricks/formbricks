@@ -6,8 +6,8 @@ import { redactWebhookTokens } from "@/lib/utils/redact-webhook-token";
 const MAX_SCRUB_DEPTH = 32;
 
 /**
- * The request headers an event keeps. `sendDefaultPii: false` does not hold any back, so the SDK reports
- * session cookies, bearer tokens and API keys. A list of what to keep, not of what to drop, so a new
+ * The request headers an event keeps. `sendDefaultPii: false` holds back only client IP headers, so the SDK
+ * reports session cookies, bearer tokens and API keys. A list of what to keep, not of what to drop, so a new
  * credential header is out until someone adds it. `next-router-state-tree` is out as well: it repeats the
  * page's route parameters, split into segments the URL patterns do not match.
  */
@@ -48,26 +48,30 @@ const scrubValue = (value: unknown, depth: number): unknown => {
 /** Replaces URL credentials in every string of `value`. */
 export const scrubStrings = <TValue extends object>(value: TValue): TValue => scrubValue(value, 0) as TValue;
 
-const scrubRequest = (request: NonNullable<Event["request"]>): Event["request"] => {
-  const { query_string: queryString, headers, cookies: _cookies, ...rest } = request;
-  return {
-    ...rest,
-    ...(headers && {
-      headers: Object.fromEntries(
-        Object.entries(headers).filter(([name]) => REPORTED_HEADERS.has(name.toLowerCase()))
-      ),
-    }),
-    // Without its leading `?` the first parameter would not read as one.
-    ...(typeof queryString === "string" && { query_string: redact(`?${queryString}`).slice(1) }),
-  };
-};
+/** Built from the fields to keep, so cookies, the body and whatever the SDK adds next stay out. */
+const scrubRequest = ({
+  url,
+  method,
+  query_string: queryString,
+  headers,
+}: NonNullable<Event["request"]>) => ({
+  ...(url && { url }),
+  ...(method && { method }),
+  // Without its leading `?` the first parameter would not read as one.
+  ...(typeof queryString === "string" && { query_string: redact(`?${queryString}`).slice(1) }),
+  ...(headers && {
+    headers: Object.fromEntries(
+      Object.entries(headers).filter(([name]) => REPORTED_HEADERS.has(name.toLowerCase()))
+    ),
+  }),
+});
 
 /**
  * Removes credentials from a Sentry event. In every string: Webhook Secret URL tokens (ADR 0057), the
  * tokens of contact survey, invite, password reset and email change links, and every query value. Every
  * string is checked rather than a list of known fields, because the SDK and Next.js add the page or
  * request URL to more places than one would list: request, referrer, breadcrumbs, stack frames, contexts.
- * From the request: its cookies and every header not in `REPORTED_HEADERS`.
+ * From the request: its cookies, its body and every header not in `REPORTED_HEADERS`.
  */
 export const scrubUrlCredentials = <TEvent extends Event>(event: TEvent): TEvent => {
   // The SDK's own bookkeeping: it is dropped before sending, and holds live scope objects.
