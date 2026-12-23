@@ -83,10 +83,9 @@ export const applyInviteGrants = async (
 };
 
 /**
- * A sign-up's invite acceptance, all or nothing: the same steps, in the same order, as the existing-account
- * acceptance (`POST /api/internal/invites/acceptances`). The invite row is locked and its Member attribute
- * values read first, so a concurrent bulk write to the invite either commits before the read or waits and
- * then fails on the spent invite's foreign key. The invite is then spent (spending it deletes its values),
+ * A sign-up's invite acceptance, all or nothing. The invite row is locked and what it grants read first, so
+ * a concurrent write to the invite or its Member attribute values either commits before the read or waits
+ * and then finds the invite spent. The invite is then spent (spending it deletes its values),
  * conditioned on still existing and not having expired, and the membership, team memberships and copied
  * values are written on the same transaction, so a bulk write to the new membership can only follow the
  * copy, never be overtaken by it (ENG-7468).
