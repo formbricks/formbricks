@@ -329,7 +329,10 @@ describe("Logger", () => {
     await import("./logger");
 
     expect(stream.on).toHaveBeenCalledWith("error", expect.any(Function));
-    expect(stderrSpy).toHaveBeenCalledWith(expect.stringContaining("transport failed"));
+    expect(stderrSpy).toHaveBeenCalledWith(
+      expect.stringContaining('[logger] Pino transport error: {"errName":"Error"')
+    );
+    expect(stderrSpy).not.toHaveBeenCalledWith(expect.stringContaining("transport failed"));
     expect(mockLogger.error).not.toHaveBeenCalled();
 
     stderrSpy.mockRestore();
@@ -381,10 +384,9 @@ describe("Logger", () => {
     processOffSpy.mockImplementation(() => process);
     process.env.NEXT_RUNTIME = "nodejs";
 
-    const mockLogger = createMockLogger();
-    vi.mocked(Pino).mockReturnValue(mockLogger as unknown as ReturnType<typeof Pino>);
     await import("./logger");
-    expect(mockLogger.error).toHaveBeenCalledWith(
+    const mockLogger = vi.mocked(Pino).mock.results.find((result) => result.type === "return")?.value;
+    expect(mockLogger?.error).toHaveBeenCalledWith(
       { errName: "Error", errStack: expect.not.stringContaining("registration failed") as string },
       "Error attaching process event handlers"
     );

@@ -145,8 +145,7 @@ const loggerConfig: LoggerOptions = {
 const pinoLogger: Logger = Pino(loggerConfig);
 
 const reportTransportError = (error: unknown): void => {
-  const message = error instanceof Error ? (error.stack ?? error.message) : String(error);
-  getNodeProcess().stderr.write(`[logger] Pino transport error: ${message}\n`);
+  getNodeProcess().stderr.write(`[logger] Pino transport error: ${JSON.stringify(loggableError(error))}\n`);
 };
 
 const attachTransportErrorHandler = (logger: Logger): void => {
