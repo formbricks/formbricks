@@ -7,7 +7,7 @@ import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { Button } from "@/modules/ui/components/button";
 import { EmailPreviewFrame } from "@/modules/ui/components/email-preview-frame";
 import { useEmailEmbed, useSendEmailEmbedPreview } from "../../hooks/use-email-embed";
-import { EmbedCode, EmbedNotLiveNote } from "./embed-code";
+import { EmbedCard, EmbedCode } from "./embed-code";
 
 interface EmailEmbedPreviewProps {
   surveyId: string;
@@ -46,8 +46,7 @@ export const EmailEmbedPreview = ({
   };
 
   return (
-    <div className="space-y-4">
-      {!isLive && <EmbedNotLiveNote />}
+    <EmbedCard isLive={isLive}>
       <div className="flex justify-end">
         <Button variant="secondary" size="sm" loading={sendPreview.isPending} onClick={() => void send()}>
           <SendIcon aria-hidden="true" />
@@ -63,6 +62,6 @@ export const EmailEmbedPreview = ({
         onRetry={() => void emailEmbed.refetch()}
       />
       {emailEmbed.data && <EmbedCode code={emailEmbed.data.code} className="h-96 overflow-y-auto" />}
-    </div>
+    </EmbedCard>
   );
 };

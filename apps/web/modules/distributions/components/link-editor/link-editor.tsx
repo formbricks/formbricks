@@ -321,7 +321,7 @@ export const LinkEditor = ({
             />
           )}
           {(layout.preview === "website_embed" || layout.preview === "email_embed") && (
-            <div className="h-full overflow-y-auto p-6">
+            <div className="h-full overflow-y-auto p-4">
               {layout.preview === "website_embed" ? (
                 <WebsiteEmbedPreview link={distribution.link} isLive={distribution.status === "active"} />
               ) : (

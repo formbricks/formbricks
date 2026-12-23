@@ -1,6 +1,7 @@
 "use client";
 
 import { CopyIcon } from "lucide-react";
+import type { ReactNode } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { copyToClipboard } from "@/lib/utils/clipboard";
@@ -19,11 +20,11 @@ export const EmbedCode = ({ code, className }: Readonly<{ code: string; classNam
   };
 
   return (
-    <div className="space-y-3">
-      <CodeBlock language="html" customCodeClass={className} showCopyToClipboard={false} noMargin>
+    <div className="space-y-4">
+      <CodeBlock language="html" customCodeClass={className} noMargin>
         {code}
       </CodeBlock>
-      <Button variant="secondary" size="sm" onClick={() => void copy()} disabled={code === ""}>
+      <Button onClick={() => void copy()} disabled={code === ""}>
         {t("common.copy_code")}
         <CopyIcon />
       </Button>
@@ -31,12 +32,22 @@ export const EmbedCode = ({ code, className }: Readonly<{ code: string; classNam
   );
 };
 
-/** Says why the embed's link answers with the paused screen while it isn't live (draft, paused, archived). */
-export const EmbedNotLiveNote = () => {
+/**
+ * The white card holding an embed's preview and its code (mock screens 11 and 11b). While the embed isn't live
+ * (draft, paused, archived), a note above it says why its link answers with the paused screen.
+ */
+export const EmbedCard = ({ isLive, children }: Readonly<{ isLive: boolean; children: ReactNode }>) => {
   const { t } = useTranslation();
   return (
-    <Alert variant="info" alertRole="status">
-      <AlertDescription>{t("workspace.surveys.distributions.editor.embed_not_live")}</AlertDescription>
-    </Alert>
+    <div className="space-y-4">
+      {!isLive && (
+        <Alert variant="info" alertRole="status">
+          <AlertDescription>{t("workspace.surveys.distributions.editor.embed_not_live")}</AlertDescription>
+        </Alert>
+      )}
+      <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+        {children}
+      </section>
+    </div>
   );
 };
