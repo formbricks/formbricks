@@ -150,36 +150,39 @@ export const createMcpCimdPlugin = (
           matcher: (ctx) =>
             ctx.path === "/oauth2/authorize" &&
             !(ctx.request && new URL(ctx.request.url).pathname.endsWith("/oauth2/consent")),
-          // createAuthMiddleware types the handler as returning a Promise, so it stays async with no await (S7503).
-          handler: createAuthMiddleware(async (ctx) /* NOSONAR */ => {
-            const context: Record<string, unknown> = {};
-            for (const [source, params] of [
-              ["query", ctx.query],
-              ["body", ctx.body],
-            ] as const) {
-              const checked = checkSharedClientAuthorization(params);
-              if (!checked) continue;
-              if (checked.kind === "refuse") {
-                // Origin and path only: both came from an unauthenticated request.
-                logger.warn(
-                  {
-                    clientId: describeUrlForLog(checked.clientId),
-                    redirectUri: describeUrlForLog(checked.redirectUri),
-                  },
-                  "Refused an MCP client_id document's redirect that is not on its origin or reviewed list"
-                );
-                // To this server's error page, never to the refused redirect.
-                throw ctx.redirect(
-                  `${ctx.context.baseURL}/error?${new URLSearchParams({
-                    error: "invalid_redirect",
-                    error_description: "redirect_uri is not allowed for this client_id",
-                  })}`
-                );
+          // The check is synchronous, but createAuthMiddleware takes a Promise-returning handler: `.then`
+          // gives it one, and turns the thrown redirect into a rejection exactly as an async function would.
+          handler: createAuthMiddleware((ctx) =>
+            Promise.resolve().then(() => {
+              const context: Record<string, unknown> = {};
+              for (const [source, params] of [
+                ["query", ctx.query],
+                ["body", ctx.body],
+              ] as const) {
+                const checked = checkSharedClientAuthorization(params);
+                if (!checked) continue;
+                if (checked.kind === "refuse") {
+                  // Origin and path only: both came from an unauthenticated request.
+                  logger.warn(
+                    {
+                      clientId: describeUrlForLog(checked.clientId),
+                      redirectUri: describeUrlForLog(checked.redirectUri),
+                    },
+                    "Refused an MCP client_id document's redirect that is not on its origin or reviewed list"
+                  );
+                  // To this server's error page, never to the refused redirect.
+                  throw ctx.redirect(
+                    `${ctx.context.baseURL}/error?${new URLSearchParams({
+                      error: "invalid_redirect",
+                      error_description: "redirect_uri is not allowed for this client_id",
+                    })}`
+                  );
+                }
+                context[source] = checked.params;
               }
-              context[source] = checked.params;
-            }
-            return Object.keys(context).length > 0 ? { context } : undefined;
-          }),
+              return Object.keys(context).length > 0 ? { context } : undefined;
+            })
+          ),
         },
       ],
     },
