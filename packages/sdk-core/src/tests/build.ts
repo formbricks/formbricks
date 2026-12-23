@@ -20,8 +20,8 @@ const isDeclarationsPlugin = (plugin: PluginOption): boolean =>
 /**
  * Builds one SDK Core file in memory with the package's own `vite.config.ts`, so the boundary checks
  * never depend on a stale `dist/`. The JavaScript is what `pnpm build` writes; the type declarations are
- * left out. The web build's declaration plugin type-checks the whole package, about 30 times the cost of
- * the bundle itself, and with coverage on in CI that alone outran the callers' hook timeout.
+ * left out. The web build's declaration plugin type-checks the whole package, which with coverage on costs
+ * about 30 times the bundle itself and could outrun the boundary checks' hook timeout on a busy CI runner.
  */
 export const buildInMemory = async (target: "mobile" | "web" | "conformance"): Promise<TBuiltFile> => {
   const loaded = await loadConfigFromFile(
@@ -31,9 +31,15 @@ export const buildInMemory = async (target: "mobile" | "web" | "conformance"): P
     "silent"
   );
   if (!loaded) throw new Error("Could not load vite.config.ts");
+  const plugins = loaded.config.plugins ?? [];
+  const kept = plugins.filter((plugin) => !isDeclarationsPlugin(plugin));
+  // A renamed or nested plugin would slip through the filter and quietly bring the slow build back.
+  if (target === "web" && kept.length === plugins.length) {
+    throw new Error(`Found no "${DECLARATIONS_PLUGIN}" plugin to leave out of the web build`);
+  }
   const result = await build({
     ...loaded.config,
-    plugins: loaded.config.plugins?.filter((plugin) => !isDeclarationsPlugin(plugin)),
+    plugins: kept,
     configFile: false,
     root: PACKAGE_ROOT,
     mode: target,
