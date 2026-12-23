@@ -7,7 +7,7 @@ import { reconcileOrganizationMembership } from "@/lib/authzed/organization-memb
 import { reconcileTeamWorkspaceRelationships } from "@/lib/authzed/team-workspace";
 import { getIsFreshInstance } from "@/lib/instance/service";
 import { verifyInviteToken } from "@/lib/jwt";
-import { createMembership, getMembershipByUserIdOrganizationId } from "@/lib/membership/service";
+import { createMembership } from "@/lib/membership/service";
 import { capturePostHogEvent, identifyPostHogPerson } from "@/lib/posthog";
 import { createBrevoCustomer } from "@/modules/auth/lib/brevo";
 import { updateUser } from "@/modules/auth/lib/user";
@@ -45,10 +45,7 @@ vi.mock("@/lib/authzed/team-workspace", () => ({
 }));
 vi.mock("@/lib/instance/service", () => ({ getIsFreshInstance: vi.fn() }));
 vi.mock("@/lib/jwt", () => ({ verifyInviteToken: vi.fn() }));
-vi.mock("@/lib/membership/service", () => ({
-  createMembership: vi.fn(),
-  getMembershipByUserIdOrganizationId: vi.fn(),
-}));
+vi.mock("@/lib/membership/service", () => ({ createMembership: vi.fn() }));
 vi.mock("@/lib/posthog", () => ({ capturePostHogEvent: vi.fn(), identifyPostHogPerson: vi.fn() }));
 vi.mock("@/modules/auth/lib/brevo", () => ({ createBrevoCustomer: vi.fn() }));
 vi.mock("@/modules/auth/lib/user", () => ({ updateUser: vi.fn() }));
@@ -136,7 +133,11 @@ beforeEach(() => {
   vi.mocked(getOrganizationByTeamId).mockResolvedValue(mockOrg);
   vi.mocked(ensureDefaultOrganization).mockResolvedValue({ organizationId: "default-org", role: "manager" });
   // clearAllMocks keeps implementations, so reset the one tests override with rejections.
-  vi.mocked(createMembership).mockReset();
+  vi.mocked(createMembership)
+    .mockReset()
+    .mockImplementation((organizationId, userId, data) =>
+      Promise.resolve({ organizationId, userId, accepted: true, role: "member", ...data })
+    );
   vi.mocked(reconcileOrganizationMembership).mockReset().mockResolvedValue(projected);
   vi.mocked(reconcileTeamWorkspaceRelationships).mockReset().mockResolvedValue(projected);
   vi.mocked(prisma.invite.findUnique).mockResolvedValue(null);
@@ -690,7 +691,7 @@ describe("provisionSsoUserMemberships", () => {
     });
 
     test("keeps the role of a membership another acceptance created, in its teams too", async () => {
-      vi.mocked(getMembershipByUserIdOrganizationId).mockResolvedValueOnce({
+      vi.mocked(createMembership).mockResolvedValueOnce({
         userId: "u1",
         organizationId: "org-1",
         accepted: true,
@@ -699,7 +700,12 @@ describe("provisionSsoUserMemberships", () => {
 
       expect(await provisionSsoUserMemberships(inviteArgs)).toEqual({ inviteSpent: true });
 
-      expect(createMembership).not.toHaveBeenCalled();
+      expect(createMembership).toHaveBeenCalledWith(
+        "org-1",
+        "u1",
+        { role: "member", accepted: true },
+        expect.objectContaining({ keepExisting: true })
+      );
       expect(applyInviteGrants).toHaveBeenCalledWith(
         expect.anything(),
         expect.objectContaining({ userId: "u1", role: "owner" })
@@ -924,9 +930,7 @@ describe("provisionSsoUserMemberships", () => {
   });
 
   test("retries once and succeeds without logging an error", async () => {
-    vi.mocked(createMembership)
-      .mockRejectedValueOnce(new Error("transient"))
-      .mockResolvedValue(undefined as never);
+    vi.mocked(createMembership).mockRejectedValueOnce(new Error("transient"));
     await provisionSsoUserMemberships(baseArgs);
     expect(createMembership).toHaveBeenCalledTimes(2);
     expect(reconcileOrganizationMembership).toHaveBeenCalledWith("org-1", "u1");
@@ -936,7 +940,6 @@ describe("provisionSsoUserMemberships", () => {
   // ENG-7097: once the membership is committed, a retry must not write the role again, or it would
   // undo a role change an administrator made between the attempts.
   test("retries only the projection when it fails after the membership committed", async () => {
-    vi.mocked(createMembership).mockResolvedValue(undefined as never);
     vi.mocked(reconcileOrganizationMembership).mockResolvedValueOnce(projectionFailed);
     await provisionSsoUserMemberships(baseArgs);
     expect(createMembership).toHaveBeenCalledTimes(1);
@@ -945,7 +948,6 @@ describe("provisionSsoUserMemberships", () => {
   });
 
   test("logs once when the projection fails on every attempt, without rewriting the membership", async () => {
-    vi.mocked(createMembership).mockResolvedValue(undefined as never);
     vi.mocked(reconcileOrganizationMembership).mockResolvedValue(projectionFailed);
     await expect(provisionSsoUserMemberships(baseArgs)).resolves.toEqual({ inviteSpent: false });
     expect(createMembership).toHaveBeenCalledTimes(1);
@@ -957,7 +959,6 @@ describe("provisionSsoUserMemberships", () => {
   });
 
   test("retries when the default-team projection reports a failure", async () => {
-    vi.mocked(createMembership).mockResolvedValue(undefined as never);
     vi.mocked(reconcileTeamWorkspaceRelationships).mockResolvedValueOnce(projectionFailed);
     await provisionSsoUserMemberships({ ...baseArgs, assignToDefaultTeam: true });
     expect(createMembership).toHaveBeenCalledTimes(1);

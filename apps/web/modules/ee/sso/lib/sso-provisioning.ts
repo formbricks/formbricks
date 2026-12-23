@@ -12,7 +12,7 @@ import { DEFAULT_ORGANIZATION_ID, DEFAULT_TEAM_ID, SKIP_INVITE_FOR_SSO, WEBAPP_U
 import { getIsFreshInstance } from "@/lib/instance/service";
 import { isSetupTokenConfigured } from "@/lib/instance/setup-token";
 import { verifyInviteToken } from "@/lib/jwt";
-import { createMembership, getMembershipByUserIdOrganizationId } from "@/lib/membership/service";
+import { createMembership } from "@/lib/membership/service";
 import { capturePostHogEvent, identifyPostHogPerson } from "@/lib/posthog";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { createBrevoCustomer } from "@/modules/auth/lib/brevo";
@@ -487,23 +487,21 @@ const writeSsoMembership = async (
   const { userId, organizationId, assignmentRole, assignToDefaultTeam, useDefaultOrganization } = args;
   const defaultTeamIds = assignToDefaultTeam && DEFAULT_TEAM_ID ? [DEFAULT_TEAM_ID] : [];
 
-  // A demotion and a removal lock the user too, so neither can slip in between the role read below and the
+  // A demotion and a removal lock the user too, so neither can slip in between the role kept below and the
   // team grants made from it. Taken before the invite, which a removal expires after locking the user.
   await lockUser(tx, userId);
   const invite = await spendSsoInvite(tx, args);
-  // Another acceptance can have let this user in since the gate, and the role it granted stands. Read after
-  // the invite's row lock, which waits for an acceptance of the same invite still in progress.
-  const existing = await getMembershipByUserIdOrganizationId(userId, organizationId, tx);
-  const role =
-    existing?.role ?? resolveSsoMembershipRole(assignmentRole, invite?.role, useDefaultOrganization);
-  if (!existing) {
-    await createMembership(
-      organizationId,
-      userId,
-      { role, accepted: true },
-      { projection: "deferred", transaction: tx }
-    );
-  }
+  // Another acceptance can have let this user in since the gate, and the role it granted stands. One that
+  // commits during the insert fails it on the unique key, and the retry then finds that membership.
+  const { role } = await createMembership(
+    organizationId,
+    userId,
+    {
+      role: resolveSsoMembershipRole(assignmentRole, invite?.role, useDefaultOrganization),
+      accepted: true,
+    },
+    { projection: "deferred", transaction: tx, keepExisting: true }
+  );
   if (assignToDefaultTeam) {
     await createDefaultTeamMembership(userId, { projection: "deferred", transaction: tx });
   }

@@ -502,6 +502,26 @@ describe("provisioning writes for an invite", () => {
     });
   });
 
+  test("keeps the role of an acceptance that commits while the membership is written", async () => {
+    const seed = await seedInvite("member");
+    await prisma.invite.delete({ where: { id: seed.invite.id } });
+    instance.defaultTeamId = seed.team.id;
+    const user = await prisma.user.create({ data: { email: EMAIL, name: "Invitee", emailVerified: true } });
+
+    await startWhileLocked(
+      (tx) =>
+        tx.membership.create({
+          data: { userId: user.id, organizationId: seed.organization.id, role: "manager", accepted: true },
+        }),
+      () => provision(seed, { userId: user.id, assignToDefaultTeam: true })
+    );
+
+    expect(await readAccess(user.id, seed.organization.id)).toMatchObject({
+      role: "manager",
+      teams: [{ teamId: seed.team.id, role: "admin" }],
+    });
+  });
+
   test("falls back to the configured role when the operator admits everyone", async () => {
     const seed = await seedInvite("owner");
     await prisma.invite.update({ where: { id: seed.invite.id }, data: { expiresAt: new Date(0) } });
