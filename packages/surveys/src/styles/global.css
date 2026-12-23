@@ -47,27 +47,7 @@
   }
 }
 
-/* Chrome, Edge, and Safari */
-#fbjs *::-webkit-scrollbar {
-  width: 6px;
-  background: transparent;
-}
-
-#fbjs *::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-#fbjs *::-webkit-scrollbar-thumb {
-  background-color: var(--fb-brand-color);
-  border: none;
-  border-radius: 10px;
-}
-
-/* Firefox */
-#fbjs * {
-  scrollbar-width: thin;
-  scrollbar-color: var(--fb-brand-color) transparent;
-}
+/* The scrollbar's rules are shared with Pop-ups: see getScrollbarCss, added in lib/styles.ts. */
 
 /* this is for styling the HtmlBody component */
 #fbjs .htmlbody {

@@ -68,7 +68,7 @@ export const BlockSettings = ({
             if ("buttonLabel" in updatedAttributes) {
               const languageSymbols = extractLanguageCodes(localSurvey.languages ?? []);
               const buttonLabel = updatedAttributes.buttonLabel as TI18nString;
-              const existingLabel = block.buttonLabel || {};
+              const existingLabel = block.buttonLabel ?? {};
               const updatedButtonLabel = addMultiLanguageLabels(
                 {
                   ...existingLabel,
@@ -84,7 +84,7 @@ export const BlockSettings = ({
           isStorageConfigured={isStorageConfigured}
           onBlur={(e) => {
             const languageSymbols = extractLanguageCodes(localSurvey.languages ?? []);
-            const existingLabel = block.buttonLabel || {};
+            const existingLabel = block.buttonLabel ?? {};
             const translatedNextButtonLabel = addMultiLanguageLabels(
               {
                 ...existingLabel,
@@ -124,7 +124,7 @@ export const BlockSettings = ({
             isStorageConfigured={isStorageConfigured}
             onBlur={(e) => {
               const languageSymbols = extractLanguageCodes(localSurvey.languages ?? []);
-              const existingLabel = block.backButtonLabel || {};
+              const existingLabel = block.backButtonLabel ?? {};
               const translatedBackButtonLabel = addMultiLanguageLabels(
                 {
                   ...existingLabel,

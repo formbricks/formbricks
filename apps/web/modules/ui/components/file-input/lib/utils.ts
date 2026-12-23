@@ -3,13 +3,7 @@
 import { toast } from "react-hot-toast";
 import { TAllowedFileExtension } from "@formbricks/types/storage";
 import { convertHeicToJpeg } from "./api-client";
-
-const isFileSizeExceed = (fileSizeInMB: number, maxSizeInMB?: number) => {
-  if (maxSizeInMB && fileSizeInMB > maxSizeInMB) {
-    return true;
-  }
-  return false;
-};
+import { isOverFileSizeLimit } from "./file-size";
 
 type TFileCheck = { file: File } | { rejected: "size" | "unsupported" };
 
@@ -20,13 +14,12 @@ const checkFile = async (
   maxSizeInMB?: number
 ): Promise<TFileCheck> => {
   const extension = file.name.split(".").pop()?.toLowerCase();
-  const fileSizeInMB = file.size / 1000000;
 
   if (!allowedFileExtensions.includes(extension as TAllowedFileExtension)) {
     return { rejected: "unsupported" };
   }
 
-  if (isFileSizeExceed(fileSizeInMB, maxSizeInMB)) {
+  if (isOverFileSizeLimit(file.size, maxSizeInMB)) {
     return { rejected: "size" };
   }
 
@@ -41,7 +34,7 @@ const checkFile = async (
     return { rejected: "unsupported" };
   }
 
-  if (isFileSizeExceed(convertedFile.size / 1000000, maxSizeInMB)) {
+  if (isOverFileSizeLimit(convertedFile.size, maxSizeInMB)) {
     return { rejected: "size" };
   }
 

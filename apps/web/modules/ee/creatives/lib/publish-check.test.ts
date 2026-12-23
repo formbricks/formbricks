@@ -20,6 +20,7 @@ const everyPageView: TCreativeDistributionForm = {
   actionClassIds: [],
   conditions: null,
   displayPercentage: null,
+  delaySeconds: 0,
 };
 
 const readyButton: TCreativeEditorForm = {
@@ -103,6 +104,17 @@ describe("getPublishIssues", () => {
       "button_label_missing",
       "survey_missing",
     ]);
+  });
+
+  test("a Pop-up Destination needs its Pop-up picked", () => {
+    const opening = (popupId: string | null): TCreativeEditorForm => ({
+      ...readyButton,
+      destination: { type: "popup", popupId },
+    });
+
+    expect(getPublishIssues(opening(null))).toEqual(["popup_missing"]);
+    expect(getPublishIssues(opening("clpopup00000000000000001"))).toEqual([]);
+    expect(PUBLISH_ISSUE_TABS.popup_missing).toBe("content");
   });
 
   test("a link Destination must be a full http(s) link", () => {
@@ -223,5 +235,109 @@ describe("getInvalidParamTab", () => {
     expect(getInvalidParamTab("schedule.endAt")).toBe("settings");
     expect(getInvalidParamTab("name")).toBeNull();
     expect(getInvalidParamTab("status")).toBeNull();
+  });
+
+  test("a text refused in a language other than the default is the Language tab's", () => {
+    expect(getInvalidParamTab("content.sections[0].items[1].text.de-DE", "en-US")).toBe("language");
+    expect(getInvalidParamTab("content.sections[0].items[1].text.de-DE[3].link", "en-US")).toBe("language");
+    // A run's own `text` after the language is not the field the language follows.
+    expect(getInvalidParamTab("content.sections[0].items[1].text.de-DE.0.text", "en-US")).toBe("language");
+    expect(getInvalidParamTab("content.accessibleName.de-DE", "en-US")).toBe("language");
+    expect(getInvalidParamTab("content.sections[0].items[1].text.en-US", "en-US")).toBe("content");
+    expect(getInvalidParamTab("content.label.en-US", "en-US")).toBe("content");
+    expect(getInvalidParamTab("content.sections[0].id", "en-US")).toBe("content");
+  });
+});
+
+describe("Pop-up", () => {
+  const popupForm = (
+    items: unknown[],
+    destination: TCreativeEditorForm["destination"] = { type: "survey", surveyId: null }
+  ): TCreativeEditorForm => ({
+    ...readyButton,
+    name: "Offer",
+    content: {
+      type: "popup",
+      accessibleName: null,
+      sections: [
+        {
+          id: "s1",
+          background: { type: "none" },
+          contentPosition: "middle",
+          contentBackground: null,
+          items,
+        },
+      ],
+    } as TCreativeEditorForm["content"],
+    destination,
+  });
+  const headline = { id: "h1", type: "headline", text: { "en-US": "Join our beta" } };
+
+  test("publishing needs content and a name for screen readers", () => {
+    expect(getPublishIssues(popupForm([]))).toEqual(["popup_content_missing", "popup_name_missing"]);
+    expect(getPublishIssues(popupForm([headline]))).toEqual([]);
+  });
+
+  test("publishing needs the Survey item's survey, the Button's label and Destination, an upload's file", () => {
+    expect(getPublishIssues(popupForm([headline, { id: "sv", type: "survey", surveyId: null }]))).toEqual([
+      "popup_survey_missing",
+    ]);
+    expect(
+      getPublishIssues(popupForm([headline, { id: "b", type: "button", label: { "en-US": "" } }]))
+    ).toEqual(["popup_button_label_missing", "survey_missing"]);
+    expect(
+      getPublishIssues(
+        popupForm([headline, { id: "b", type: "button", label: { "en-US": "Go" } }], {
+          type: "link",
+          url: "",
+        })
+      )
+    ).toEqual(["link_invalid"]);
+    expect(
+      getPublishIssues(
+        popupForm([
+          headline,
+          { id: "i", type: "image", source: "upload", url: null, width: "full", alt: null },
+        ])
+      )
+    ).toEqual(["popup_image_missing"]);
+  });
+
+  test("a Pop-up without a Button has no Destination to check, and a draft saves with gaps", () => {
+    expect(getPublishIssues(popupForm([headline], { type: "link", url: "" }))).toEqual([]);
+    expect(getSaveIssues(popupForm([]), { published: false })).toEqual([]);
+    expect(getSaveIssues(popupForm([]), { published: true })).toEqual([
+      "popup_content_missing",
+      "popup_name_missing",
+    ]);
+  });
+
+  test("its content issues are fixed on the Content tab, a translation's on the Language tab", () => {
+    expect(PUBLISH_ISSUE_TABS.popup_name_missing).toBe("content");
+    expect(PUBLISH_ISSUE_TABS.popup_image_missing).toBe("content");
+    expect(PUBLISH_ISSUE_TABS.popup_text_too_long).toBe("content");
+    expect(PUBLISH_ISSUE_TABS.popup_translation_too_long).toBe("language");
+  });
+
+  test("a Text over its caps blocks a draft's save too, as the server refuses it in any status", () => {
+    const longText = { id: "t", type: "text", text: { "en-US": [{ text: "x".repeat(2001) }] } };
+    expect(getSaveIssues(popupForm([longText]), { published: false })).toEqual(["popup_text_too_long"]);
+    const translated = {
+      ...popupForm([headline, { ...longText, text: { "en-US": [], "de-DE": longText.text["en-US"] } }]),
+      languages: {
+        defaultLanguage: "en-US",
+        others: [{ code: "de-DE", enabled: true }],
+        texts: {},
+        autoSelectLanguage: null,
+      },
+    } as TCreativeEditorForm;
+    expect(getSaveIssues(translated, { published: false })).toEqual(["popup_translation_too_long"]);
+  });
+
+  test("publishing marks a held survey that can no longer be held", () => {
+    const held = popupForm([headline, { id: "sv", type: "survey", surveyId: "clsurvey0000000000000009" }]);
+    expect(getPublishIssues(held, { notAllowedSurveyIds: ["clsurvey0000000000000009"] })).toEqual([
+      "popup_survey_not_allowed",
+    ]);
   });
 });

@@ -33,10 +33,10 @@ export const isUsedInLeftOperand = (
 ): boolean => leftOperand.type === type && leftOperand.value === id;
 
 export const isUsedInRightOperand = (
-  rightOperand: TRightOperand,
+  rightOperand: TRightOperand | undefined,
   type: "element" | "hiddenField" | "variable" | "reserved",
   id: string
-): boolean => rightOperand.type === type && rightOperand.value === id;
+): boolean => rightOperand?.type === type && rightOperand.value === id;
 
 /**
  * The first element whose show-if, or whose block's show-if, matches `isUsedInGroup`, or -1
@@ -217,7 +217,7 @@ const findFieldUse = (
     }
 
     return (
-      (condition.rightOperand && isUsedInRightOperand(condition.rightOperand, type, id)) ||
+      isUsedInRightOperand(condition.rightOperand, type, id) ||
       isUsedInLeftOperand(condition.leftOperand, type, id)
     );
   };

@@ -114,7 +114,10 @@ import { isSurveyIdTitleHeldByOtherSegment } from "@/modules/ee/contacts/segment
 import { deletePrivateSegmentIfUnused } from "@/modules/ee/contacts/segments/lib/segments";
 import {
   assertNoLinkedCreatives,
+  assertNoPopupsShowingSurvey,
   getDestinationSettingTurnedOn,
+  isStoredAsAppSurvey,
+  isTurningIntoLinkSurvey,
 } from "@/modules/ee/creatives/lib/linked-creatives";
 import { isAppSurveyBlockedFromPublishing } from "@/modules/ee/creatives/lib/survey-publish";
 import { getIsContactsEnabled, getIsQuotasEnabled } from "@/modules/ee/license-check/lib/utils";
@@ -1599,6 +1602,13 @@ export const updateSurveyInternal = async (
     if (creativeBlockedChange) {
       await assertNoLinkedCreatives(prisma, linkedCreativesSurvey, creativeBlockedChange);
     }
+    // A Pop-up shows Intercept surveys only, so turning one it shows into a Link survey is refused (409)
+    // the same way: here as a fast refusal on the type read above, and decided in the transaction on the
+    // type stored under the lock a creative write takes to link a survey.
+    if (isTurningIntoLinkSurvey(currentSurvey, updatedSurvey)) {
+      await assertNoPopupsShowingSurvey(prisma, linkedCreativesSurvey);
+    }
+    const writesLinkSurvey = updatedSurvey.type === "link";
 
     // ENG-1939/ENG-2115: validation may only be skipped for a draft-to-draft write, so BOTH sides of
     // the transition are gated. The lenient draft schema (ZSurveyDraft) does not validate elements at
@@ -1654,6 +1664,12 @@ export const updateSurveyInternal = async (
         // First, before anything here locks the survey row (`TSurveySegmentWrite`).
         await runSegmentWriteIn("beforeSurveyRow", segmentWrite, tx);
 
+        // The advisory lock a creative write takes before it key-share locks the survey row, taken here
+        // in the same order (before the row lock below), so the two can't deadlock.
+        if (creativeBlockedChange || writesLinkSurvey) {
+          await lockSurveyVisibility(tx, surveyId);
+        }
+
         if (languages) {
           await assertDefaultLanguageChangeHasNoResponses(
             tx,
@@ -1663,8 +1679,12 @@ export const updateSurveyInternal = async (
         }
 
         if (creativeBlockedChange) {
-          await lockSurveyVisibility(tx, surveyId);
           await assertNoLinkedCreatives(tx, linkedCreativesSurvey, creativeBlockedChange);
+        }
+        // The type as stored now, not as read before the transaction: a save that turned the survey into an
+        // Intercept survey, and a Pop-up that linked it, may have committed since.
+        if (writesLinkSurvey && (await isStoredAsAppSurvey(tx, linkedCreativesSurvey))) {
+          await assertNoPopupsShowingSurvey(tx, linkedCreativesSurvey);
         }
 
         // ADR-0068: the new kit must still be available in the workspace when the write lands; this also

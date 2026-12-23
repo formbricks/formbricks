@@ -13,19 +13,26 @@ import {
   getSurveyPlacement,
   withSurveyPlacement,
 } from "@/modules/survey/editor/lib/survey-placement";
+import { Alert, AlertDescription } from "@/modules/ui/components/alert";
 import { EditorPanel } from "@/modules/ui/components/editor-panel";
 import { TOverlaySettingsValue } from "@/modules/ui/components/overlay-settings/lib/utils";
 
 interface SurveyPlacementCardProps {
   readonly localSurvey: TSurvey;
   readonly setLocalSurvey: (survey: TSurvey) => void;
+  /** A Pop-up holds the survey: it draws it in its own layout, so this placement doesn't apply there. */
+  readonly isShownByPopup?: boolean;
 }
 
 /**
  * Where this app survey shows. It starts from the workspace's placement (Bottom right for a new workspace)
  * and every change is the survey's own: there is no workspace-wide placement to edit any more.
  */
-export const SurveyPlacementCard = ({ localSurvey, setLocalSurvey }: SurveyPlacementCardProps) => {
+export const SurveyPlacementCard = ({
+  localSurvey,
+  setLocalSurvey,
+  isShownByPopup = false,
+}: SurveyPlacementCardProps) => {
   const { workspace } = useWorkspace();
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -66,6 +73,11 @@ export const SurveyPlacementCard = ({ localSurvey, setLocalSurvey }: SurveyPlace
       onOpenChange={setOpen}
       summary={getSummary()}
       description={t("workspace.surveys.edit.change_the_placement_of_this_survey")}>
+      {isShownByPopup && (
+        <Alert variant="info" alertRole="status">
+          <AlertDescription>{t("workspace.creatives.survey_side.placement_shown_by_popup")}</AlertDescription>
+        </Alert>
+      )}
       <div className="flex w-full items-center rounded-lg border bg-slate-50 p-4">
         <div className="w-full items-center">
           <Placement

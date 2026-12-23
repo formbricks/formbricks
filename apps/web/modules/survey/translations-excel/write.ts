@@ -80,7 +80,7 @@ const getTextRows = (survey: TSurvey, t: TFunction, columns: TTranslationsColumn
       [
         locatorOf(text),
         ...columns.map(
-          ({ textKey }) => (textKey === "default" ? text.value?.default : text.value?.[textKey]) || ""
+          ({ textKey }) => (textKey === "default" ? text.value?.default : text.value?.[textKey]) ?? ""
         ),
       ],
     ];

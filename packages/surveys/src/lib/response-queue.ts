@@ -10,6 +10,7 @@ import {
   clearSurveyProgress,
   countPendingResponsesStrict,
   getPendingResponsesStrict,
+  getSurveyProgress,
   removePendingResponseStrict,
 } from "./offline-storage";
 import { getResponseCreatePayload, serializeSurveyState } from "./response-payload";
@@ -32,6 +33,7 @@ import {
   removeProcessedQueueItemsByDbId,
   requestInProgressBySurvey,
   sendPersistedEntry,
+  shareLinkResponse,
   sharedFor,
   syncingBySurvey,
 } from "./response-queue-state";
@@ -146,6 +148,21 @@ export class ResponseQueue {
     }
   }
 
+  /** The page queued after `dbId` on this display. It can go offline before its turn, so it needs the response id. */
+  private getNextQueuedPage(dbId: number): NextReplayPage | undefined {
+    const { responseId } = this.surveyState;
+    const id = this.queue
+      .map((responseUpdate) => this.pendingDbIds.get(responseUpdate))
+      .find((queuedId) => queuedId !== undefined && queuedId > dbId);
+    return id !== undefined && responseId ? { id, responseId } : undefined;
+  }
+
+  /** The page to hand a synced entry's response id to: from the replay, or queued while it was running. */
+  private getNextPage(dbId: number, state: SurveyState, nextPageId?: number): NextReplayPage | undefined {
+    if (nextPageId !== undefined && state.responseId) return { id: nextPageId, responseId: state.responseId };
+    return state === this.surveyState ? this.getNextQueuedPage(dbId) : undefined;
+  }
+
   private async retryProcessedDbIdCleanup() {
     for (const [dbId, nextPage] of Array.from(getProcessedDbIdsPendingRemoval(this.config.surveyId))) {
       const removed = await this.removePendingResponseFromIndexedDB(
@@ -220,7 +237,9 @@ export class ResponseQueue {
       // Remove from IndexedDB on successful send
       const dbId = this.pendingDbIds.get(responseUpdate);
       if (dbId !== undefined) {
-        await this.removePendingResponseFromIndexedDB(dbId, "Failed to remove sent response from IndexedDB");
+        await this.removePendingResponseFromIndexedDB(dbId, "Failed to remove sent response from IndexedDB", {
+          nextPage: this.getNextQueuedPage(dbId),
+        });
       }
 
       this.handleSuccessfulResponse(responseUpdate, result.quotaFullResponse);
@@ -336,6 +355,7 @@ export class ResponseQueue {
 
     this.isSyncing = true;
     let syncedCount = 0;
+    let finishedLiveResponse = false;
 
     try {
       if (!(await this.retryProcessedDbIdCleanup())) return { success: false, syncedCount };
@@ -345,9 +365,19 @@ export class ResponseQueue {
       });
       const processedDbIds = new Set<number>();
 
-      const replay = prepareReplay(entriesToSync, this.surveyState, this.pendingDbIds.values());
+      const savedProgress = await getSurveyProgress(this.config.surveyId);
+      const replay = prepareReplay(
+        entriesToSync,
+        this.surveyState,
+        this.pendingDbIds.values(),
+        savedProgress?.surveyStateSnapshot
+      );
+      const linkStates = [this.surveyState, ...replay.map(({ state }) => state)];
       for (const page of replay) {
-        const outcome = await this.syncPersistedEntry(page, processedDbIds);
+        const { outcome, accepted } = await this.syncPersistedEntry(page, processedDbIds);
+        if (accepted) shareLinkResponse(page.state, linkStates);
+        finishedLiveResponse ||=
+          accepted && page.state === this.surveyState && page.entry.responseUpdate.finished;
         if (outcome === "stop") {
           removeProcessedQueueItemsByDbId(this.queue, this.pendingDbIds, processedDbIds);
           return { success: false, syncedCount };
@@ -364,6 +394,8 @@ export class ResponseQueue {
       return { success: false, syncedCount };
     } finally {
       this.isSyncing = false;
+      // Not for an older response or another respondent's: the one on screen can still be unsent.
+      if (finishedLiveResponse) this.config.onResponseSendingFinished?.();
     }
 
     // processQueue checks isSyncing immediately. Resume answers added during replay only after unlocking.
@@ -378,16 +410,17 @@ export class ResponseQueue {
    * server rejected it for good (a permanent 4xx such as 400 "already finished" or 409 stale, which
    * can never be accepted), "stop" when syncing must end here — a server or network error, whose
    * entry stays for the next attempt, or an entry IndexedDB would not let go of.
+   * `accepted` says whether the server took it, which a failed removal leaves true.
    */
   private async syncPersistedEntry(
     { entry, state, nextPageId }: ReplayEntry,
     processedDbIds: Set<number>
-  ): Promise<"synced" | "skipped" | "stop"> {
+  ): Promise<{ outcome: "synced" | "skipped" | "stop"; accepted: boolean }> {
     const result = await sendPersistedEntry(this, entry, state);
 
     const isTerminal = !result.ok && Boolean(result.error) && isTerminalClientError(result.error);
-    if (!result.ok && (entry.id === undefined || !isTerminal)) return "stop";
-    if (entry.id === undefined) return "synced";
+    if (!result.ok && (entry.id === undefined || !isTerminal)) return { outcome: "stop", accepted: false };
+    if (entry.id === undefined) return { outcome: "synced", accepted: true };
 
     // A different tab may have finished this response. The survey can already have
     // progress for a newer response, so only discard the one the server rejected.
@@ -406,15 +439,12 @@ export class ResponseQueue {
         : "Failed to remove stale response from IndexedDB",
       {
         removeTrackedDbIdOnSuccess: false,
-        nextPage:
-          result.ok && nextPageId !== undefined && state.responseId
-            ? { id: nextPageId, responseId: state.responseId }
-            : undefined,
+        nextPage: result.ok ? this.getNextPage(entry.id, state, nextPageId) : undefined,
       }
     );
     processedDbIds.add(entry.id);
-    if (!removed) return "stop";
-    return result.ok ? "synced" : "skipped";
+    if (!removed) return { outcome: "stop", accepted: result.ok };
+    return { outcome: result.ok ? "synced" : "skipped", accepted: result.ok };
   }
 
   private async sendResponseWithRetry(responseUpdate: TResponseUpdate): Promise<{

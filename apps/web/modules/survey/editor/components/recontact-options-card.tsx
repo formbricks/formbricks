@@ -7,6 +7,7 @@ import { TSurvey } from "@formbricks/types/surveys/types";
 import { cn } from "@/lib/cn";
 import type { TCreativeOpenedMode } from "@/modules/ee/creatives/lib/survey-side";
 import { useSettingsCardIssues, useSettingsCardOpen } from "@/modules/survey/editor/hooks/use-settings-card";
+import { formatRecontactOptions } from "@/modules/survey/editor/lib/recontact-summary-text";
 import { getRecontactSummary } from "@/modules/survey/editor/lib/settings-cards";
 import { Alert, AlertDescription } from "@/modules/ui/components/alert";
 import { EditorPanel } from "@/modules/ui/components/editor-panel";
@@ -32,7 +33,8 @@ interface RecontactOptionsCardProps {
   setLocalSurvey: (survey: TSurvey) => void;
   /**
    * How creatives open the survey, if any. A click ignores these settings (ENG-3579): they are
-   * switched off when only creatives open it, and noted as popup-only when it has actions too.
+   * switched off when only creatives open it, and noted as popup-only when it has actions too. A Pop-up
+   * that shows the survey follows them, so they stay on whatever else opens it.
    */
   creativeOpenedMode?: TCreativeOpenedMode | null;
 }
@@ -47,6 +49,7 @@ export const RecontactOptionsCard = ({
   const creativeNote: Record<TCreativeOpenedMode, string> = {
     creativesOnly: t("workspace.creatives.survey_side.recontact_creatives_only"),
     creativesAndActions: t("workspace.creatives.survey_side.recontact_creatives_and_actions"),
+    shownByPopup: t("workspace.creatives.survey_side.recontact_shown_by_popup"),
   };
 
   const waitingTimeOptions: WaitingTimeOption[] = useMemo(
@@ -165,17 +168,7 @@ export const RecontactOptionsCard = ({
   const getSummary = () => {
     const summary = getRecontactSummary(localSurvey, creativeOpenedMode === "creativesOnly");
     if (summary.kind === "creativesOnly") return t("workspace.surveys.edit.card_summary.opened_by_creatives");
-    const display = {
-      displayOnce: t("workspace.surveys.edit.card_summary.shown_once"),
-      displaySome: t("workspace.surveys.edit.card_summary.shown_up_to", { count: summary.displayLimit ?? 1 }),
-      displayMultiple: t("workspace.surveys.edit.card_summary.until_they_respond"),
-      respondMultiple: t("workspace.surveys.edit.card_summary.while_conditions_match"),
-    }[summary.displayOption];
-    let cooldown = t("workspace.surveys.edit.card_summary.workspace_cooldown");
-    if (summary.cooldown.kind === "none") cooldown = t("workspace.surveys.edit.card_summary.no_cooldown");
-    if (summary.cooldown.kind === "days")
-      cooldown = t("workspace.surveys.edit.card_summary.cooldown_days", { count: summary.cooldown.days });
-    return `${display} · ${cooldown}`;
+    return formatRecontactOptions(summary, t);
   };
 
   return (
@@ -189,7 +182,8 @@ export const RecontactOptionsCard = ({
       attention={hasIssue ? "error" : undefined}
       description={t("workspace.surveys.edit.visibility_and_recontact_description")}>
       {creativeOpenedMode && (
-        <Alert variant="info" size="small" alertRole="status">
+        // The default size wraps: the small one cuts the sentence off at one line.
+        <Alert variant="info" alertRole="status">
           <AlertDescription>{creativeNote[creativeOpenedMode]}</AlertDescription>
         </Alert>
       )}
