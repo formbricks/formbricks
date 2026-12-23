@@ -1,6 +1,9 @@
 import { CSP_BROWSER_STATE_KEY } from "./browser-state";
 
-/** Violations kept until the reporter starts. A page without Sentry never reads them, so it stays small. */
+/**
+ * Violations kept per disposition until the reporter starts, so what is only reported cannot crowd out what was
+ * blocked. A page without Sentry never reads them, so it stays small.
+ */
 export const MAX_QUEUED_VIOLATIONS = 20;
 
 // Vendor scripts our own code loads. One ending in `/` allows what is below it: hosts that only serve the
@@ -69,8 +72,11 @@ const BOOTSTRAP_SOURCE = String.raw`function (w, trusted) {
   var state = (w[key] = w[key] || { queue: [] });
 
   w.document.addEventListener("securitypolicyviolation", function (event) {
-    if (state.report) state.report(event);
-    else if (state.queue.length < ${MAX_QUEUED_VIOLATIONS}) state.queue.push(event);
+    if (state.report) return state.report(event);
+    var alike = state.queue.filter(function (queued) {
+      return queued.disposition === event.disposition;
+    });
+    if (alike.length < ${MAX_QUEUED_VIOLATIONS}) state.queue.push(event);
   });
 
   if (!w.trustedTypes || !w.trustedTypes.createPolicy) return;

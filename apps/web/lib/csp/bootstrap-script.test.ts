@@ -59,10 +59,16 @@ describe("violations", () => {
     expect(state.queue).toEqual(["first"]);
   });
 
-  test("stop queueing at the cap", () => {
+  test("stop queueing at the cap of their disposition, so reported ones cannot crowd out a blocked one", () => {
     const { state, violate } = boot();
-    for (let i = 0; i <= MAX_QUEUED_VIOLATIONS; i++) violate(i);
+    for (let i = 0; i <= MAX_QUEUED_VIOLATIONS; i++) violate({ disposition: "report" });
     expect(state.queue).toHaveLength(MAX_QUEUED_VIOLATIONS);
+
+    for (let i = 0; i <= MAX_QUEUED_VIOLATIONS; i++) violate({ disposition: "enforce" });
+    expect(state.queue.filter(({ disposition }) => disposition === "enforce")).toHaveLength(
+      MAX_QUEUED_VIOLATIONS
+    );
+    expect(state.queue).toHaveLength(2 * MAX_QUEUED_VIOLATIONS);
   });
 
   test("are heard in a browser without Trusted Types", () => {
