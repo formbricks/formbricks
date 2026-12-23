@@ -7,6 +7,7 @@ import { TSurveyFollowUp } from "@formbricks/types/surveys/follow-up";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { TUserLocale } from "@formbricks/types/user";
 import { normalizeEmailForComparison } from "@/lib/utils/email";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { getSurveyEmailStyle } from "@/modules/brand-kits/lib/survey-email-style";
 import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
@@ -293,7 +294,7 @@ export const sendFollowUpsForResponse = async ({
   } catch (error) {
     logger.error(
       {
-        error,
+        err: loggableError(error),
         meta: { responseId },
       },
       "Unexpected error while sending follow-ups"

@@ -3,6 +3,7 @@ import { getSessionFromCtx } from "better-auth/api";
 import { setSessionCookie } from "better-auth/cookies";
 import { logger } from "@formbricks/logger";
 import { WEBAPP_URL } from "@/lib/constants";
+import { loggableError } from "@/lib/utils/loggable-error";
 import type { AuthHookContext } from "@/modules/ee/sso/lib/better-auth-hooks";
 import { auditVerificationSessionWithheld } from "./better-auth-observability";
 import { getJustVerifiedUserId } from "./email-verification-request-context";
@@ -162,7 +163,10 @@ export const verificationAutoSignInAfterHandler = async (ctx: AuthHookContext): 
     }
   } catch (error) {
     // userId only — never the cookie value or the verification token.
-    logger.error({ error, userId: verifiedUserId }, "Post-verification auto-sign-in failed");
+    logger.error(
+      { err: loggableError(error), userId: verifiedUserId },
+      "Post-verification auto-sign-in failed"
+    );
     sessionWithheld = true;
   }
 

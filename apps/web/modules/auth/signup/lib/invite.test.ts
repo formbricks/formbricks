@@ -258,7 +258,10 @@ describe("Invite Management", () => {
       const result = await getIsValidInviteToken(mockInviteId);
 
       expect(result).toBe(false);
-      expect(logger.error).toHaveBeenCalledWith(error, "Error getting invite");
+      expect(logger.error).toHaveBeenCalledWith(
+        { err: { errName: "Error", errStack: expect.any(String) } },
+        "Error getting invite"
+      );
     });
 
     test("returns false for invite with null expiresAt", async () => {

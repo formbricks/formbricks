@@ -96,7 +96,10 @@ describe("getLatestStableFbRelease", () => {
     const result = await getLatestStableFbRelease();
 
     expect(result).toBeNull();
-    expect(logger.warn).toHaveBeenCalledWith(expect.any(Error), expect.any(String));
+    expect(logger.warn).toHaveBeenCalledWith(
+      { err: { errName: "Error", errStack: expect.any(String) } },
+      "Failed to fetch latest stable Formbricks release from GitHub"
+    );
   });
 
   test("returns null when the response has no tag_name", async () => {

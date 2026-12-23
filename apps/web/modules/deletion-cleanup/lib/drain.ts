@@ -2,6 +2,7 @@ import "server-only";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { deleteHubTenantData } from "@/modules/hub/service";
 import { isHubNotConfigured } from "@/modules/hub/utils";
 import { deleteResponseFileUrls } from "@/modules/storage/lib/delete-response-files";
@@ -121,7 +122,10 @@ const reconcileOutcomeRows = async (
     return await reconcileResponseOutcomes(outcomeRows, hubBudget);
   } catch (error) {
     for (const row of outcomeRows) {
-      logger.error({ err: error, cleanupId: row.id, kind: row.kind }, "Deletion cleanup threw");
+      logger.error(
+        { err: loggableError(error), cleanupId: row.id, kind: row.kind },
+        "Deletion cleanup threw"
+      );
     }
     return new Map(outcomeRows.map((row) => [row.id, { status: "failed", error: "error" } as const]));
   }
@@ -261,7 +265,7 @@ const processOutcomeOrCleanup = async (
       ? (reconciled ?? { status: "again", delayMs: 0 })
       : await processCleanup(row, hubBudget);
   } catch (error) {
-    logger.error({ err: error, cleanupId: row.id, kind: row.kind }, "Deletion cleanup threw");
+    logger.error({ err: loggableError(error), cleanupId: row.id, kind: row.kind }, "Deletion cleanup threw");
     return { status: "failed", error: "error" };
   }
 };

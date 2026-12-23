@@ -6,6 +6,7 @@ import { getWorkspaceAuthorizationActionForMethod } from "@/lib/authorization/pe
 import { applyAnonymizePolicy } from "@/lib/response/anonymize";
 import { keepCountryCode } from "@/lib/response/country";
 import { API_KEY_SURVEY_ACTOR, canApiKeyReachSurveyResource } from "@/lib/survey/visibility/api-key";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { getWorkspaceLegacyStoragePrefixes } from "@/lib/workspace/service";
 import { formatValidationErrorsForV2Api, validateResponseData } from "@/modules/api/lib/validation";
 import { authenticatedApiClient } from "@/modules/api/v2/auth/authenticated-api-client";
@@ -218,7 +219,7 @@ export const POST = async (request: Request) =>
             response: createdResponseForPipeline.data,
           }).catch((error: unknown) => {
             logger.error(
-              { ...pipelineLogContext, err: error, event: "responseCreated" },
+              { ...pipelineLogContext, err: loggableError(error), event: "responseCreated" },
               "Response pipeline enqueue failed"
             );
           });
@@ -231,7 +232,7 @@ export const POST = async (request: Request) =>
               response: createdResponseForPipeline.data,
             }).catch((error: unknown) => {
               logger.error(
-                { ...pipelineLogContext, err: error, event: "responseFinished" },
+                { ...pipelineLogContext, err: loggableError(error), event: "responseFinished" },
                 "Response pipeline enqueue failed"
               );
             });
@@ -239,7 +240,7 @@ export const POST = async (request: Request) =>
         })
         .catch((error: unknown) => {
           logger.error(
-            { ...pipelineLogContext, err: error },
+            { ...pipelineLogContext, err: loggableError(error) },
             "Response pipeline skipped: could not load the created response"
           );
         });

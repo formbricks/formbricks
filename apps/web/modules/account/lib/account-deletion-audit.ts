@@ -1,5 +1,6 @@
 import "server-only";
 import { logger } from "@formbricks/logger";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { queueAuditEventBackground } from "@/modules/ee/audit-logs/lib/handler";
 import { UNKNOWN_DATA } from "@/modules/ee/audit-logs/types/audit-log";
 
@@ -29,6 +30,9 @@ export const queueAccountDeletionAuditEvent = async ({
       ...(eventId ? { eventId } : {}),
     });
   } catch (error) {
-    logger.error({ error, targetUserId, userId }, "Failed to queue account deletion audit event");
+    logger.error(
+      { err: loggableError(error), targetUserId, userId },
+      "Failed to queue account deletion audit event"
+    );
   }
 };

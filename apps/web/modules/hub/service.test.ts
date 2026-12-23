@@ -191,7 +191,7 @@ describe("hub service", () => {
       expect(result.error).toBeNull();
     });
 
-    test("returns error on throw", async () => {
+    test("returns the Hub problem but keeps its detail out of the warning", async () => {
       useClient();
       vi.mocked(hub.getFeedbackRecord).mockRejectedValue(apiError(404, { detail: "not found" }));
 
@@ -199,6 +199,16 @@ describe("hub service", () => {
 
       expect(result.data).toBeNull();
       expect(result.error).toMatchObject({ status: 404, problemDetail: "not found" });
+      expect(logger.warn).toHaveBeenCalledWith(
+        {
+          err: { errName: "HubApiError", errStack: expect.any(String) },
+          id: "rec-1",
+          status: 404,
+          hint: undefined,
+        },
+        "Hub: retrieveFeedbackRecord failed"
+      );
+      expect(JSON.stringify(vi.mocked(logger.warn).mock.calls)).not.toContain("not found");
     });
   });
 

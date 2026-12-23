@@ -196,6 +196,9 @@ describe("restoreSurvey", () => {
     vi.mocked(prisma.$transaction).mockRejectedValue(prismaError);
 
     await expect(restoreSurvey(surveyId)).rejects.toThrow(DatabaseError);
-    expect(logger.error).toHaveBeenCalledWith({ error: prismaError, surveyId }, "Error restoring survey");
+    expect(logger.error).toHaveBeenCalledWith(
+      { err: { errName: prismaError.name, errStack: expect.any(String) }, surveyId },
+      "Error restoring survey"
+    );
   });
 });
