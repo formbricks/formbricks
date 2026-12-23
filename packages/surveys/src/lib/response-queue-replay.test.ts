@@ -700,6 +700,51 @@ test("an ID created by an unattributable page stays unproven when its finishing 
   expect(onFinishedResponseAcknowledged).not.toHaveBeenCalled();
 });
 
+test("an ID created by an unattributable page stays unproven when its finishing page is retried after a reload", async () => {
+  const surveyId = "ambiguous-restored-reload";
+  const otherRun = new SurveyState(surveyId);
+  for (const page of [1, 2]) {
+    await addPendingResponse({
+      surveyId,
+      responseUpdate: { data: { page }, finished: page === 2 },
+      surveyStateSnapshot: serializeSurveyState(otherRun),
+      createdAt: page,
+    });
+  }
+  const restored = new SurveyState(surveyId);
+  restored.restoredFromProgress = true;
+  const onFinishedResponseAcknowledged = vi.fn();
+  const config = {
+    appUrl: "http://localhost",
+    workspaceId: "ws1",
+    retryAttempts: 1,
+    persistOffline: true,
+    surveyId,
+    onFinishedResponseAcknowledged,
+  };
+  vi.spyOn(ApiClient.prototype, "createResponse").mockResolvedValue(
+    ok({ id: "other-run-response", quotaFull: false })
+  );
+  vi.spyOn(ApiClient.prototype, "updateResponse")
+    .mockResolvedValueOnce(err({ code: "internal_server_error", message: "Unavailable", status: 503 }))
+    .mockResolvedValue(ok({ quotaFull: false }));
+  expect(await new ResponseQueue(config, restored).syncPersistedResponses()).toEqual({
+    success: false,
+    syncedCount: 1,
+  });
+  _syncLocks.clear();
+
+  // After a reload the state knows the ID but not where it came from: only the finishing page's own
+  // record can say the ID is unproven.
+  const reloaded = new SurveyState(surveyId, { responseId: "other-run-response" });
+  expect(await new ResponseQueue(config, reloaded).syncPersistedResponses()).toEqual({
+    success: true,
+    syncedCount: 1,
+  });
+
+  expect(onFinishedResponseAcknowledged).not.toHaveBeenCalled();
+});
+
 test("the live run's own finishing save never releases an ID an unattributable page created", async () => {
   const surveyId = "ambiguous-restored-live-finish";
   await addPendingResponse({
