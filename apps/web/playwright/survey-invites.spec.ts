@@ -295,10 +295,11 @@ test.describe("Survey invites @slow", () => {
     const [inviteId, inviteLink] = links[0];
 
     await test.step("Revoke marks the invite Revoked", async () => {
+      // The table shows only the last 8 characters of each link.
       const row = page
         .getByTestId(INVITES_TABLE)
         .getByRole("row")
-        .filter({ hasText: inviteLink.slice(inviteLink.lastIndexOf("/")) });
+        .filter({ hasText: `…${inviteLink.slice(-8)}` });
       await row.getByRole("button", { name: "Open options" }).click();
       await page.getByRole("menuitem", { name: "Revoke" }).click();
       const dialog = page.getByRole("dialog");
