@@ -206,7 +206,7 @@ export const POST = async (request: Request) =>
         .then((createdResponseForPipeline) => {
           if (!createdResponseForPipeline.ok) {
             logger.error(
-              { ...pipelineLogContext, error: createdResponseForPipeline.error },
+              { ...pipelineLogContext, error: { type: createdResponseForPipeline.error.type } },
               "Response pipeline skipped: could not load the created response"
             );
             return;

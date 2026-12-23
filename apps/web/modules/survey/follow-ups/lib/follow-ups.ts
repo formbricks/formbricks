@@ -268,10 +268,10 @@ export const sendFollowUpsForResponse = async ({
 
     const followUpResults = await Promise.all(followUpPromises);
 
-    // Log all errors
+    // The returned error can contain a mail provider message, including the recipient.
     const errors = followUpResults
       .filter((result): result is FollowUpResult & { status: "error" } => result.status === "error")
-      .map((result) => `FollowUp ${result.followUpId} failed: ${result.error}`);
+      .map((result) => `FollowUp ${result.followUpId} failed`);
 
     if (errors.length > 0) {
       logger.error(

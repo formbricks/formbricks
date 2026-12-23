@@ -618,6 +618,15 @@ describe("when the limiter cannot reach Redis", () => {
     const result = await check(closedConfig, "test-user");
 
     expect(result.ok).toBe(false);
+    expect(logger.error).toHaveBeenCalledWith(
+      {
+        err: { errName: "Error", errStack: expect.any(String) },
+        identifier: "test-user",
+        namespace: "test",
+        failClosed: true,
+      },
+      "Rate limit check failed"
+    );
     expect(Sentry.captureException).toHaveBeenCalledWith(redisError, expect.anything());
     expect(mockRecordRateLimiterUnavailable).toHaveBeenCalledWith({ failMode: "closed", reason: "error" });
   });

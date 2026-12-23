@@ -75,7 +75,7 @@ export const DeleteAccountModal = ({
         return;
       }
 
-      logger.error({ error }, "Account deletion failed");
+      logger.error({ err: loggableError(error) }, "Account deletion failed");
       toast.error(error.message ?? t("common.something_went_wrong_please_try_again"));
       return;
     }
