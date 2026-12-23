@@ -3,6 +3,7 @@
   "include": [
     "next-env.d.ts",
     "vitestSetup.ts",
+    "vitestGlobalSetup.ts",
     "vitestPool.ts",
     "vitestRunner.ts",
     "vitestSequencer.ts",

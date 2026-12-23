@@ -32,9 +32,23 @@ import { SEEDED_ENDING_HEADLINE, type TLegacyQuestions, seedPublishedSurvey } fr
  * single-use link above, and a pretty URL and a personal link (`/c/<token>`), minted through the management
  * API the way they always were. Which link a request opens is decided in `link-entry.integration.test.ts`.
  *
- * Not covered: the verify-email gate, which needs the emailed link (the mail catcher arrives with ENG-7524);
- * quotas and spam protection, licensed features with their own gates.
+ * The gate screens are also translated chrome, in the language the link asked for: the last test opens the
+ * PIN and verify-email screens with `?lang=de` and reads them in German, loaded from the link-survey locale
+ * subset rather than the whole web-app locale (ENG-8008).
+ *
+ * Not covered: getting past the verify-email gate, which needs the emailed link (the mail catcher arrives
+ * with ENG-7524); quotas and spam protection, licensed features with their own gates.
  */
+
+/**
+ * Strings from `locales/de-DE.json`, ASCII-only so they read the same in a bundled chunk whether or not
+ * the bundler escapes non-ASCII characters. The first two are link-survey keys (`s.enter_pin`,
+ * `s.verify_email_before_submission`); the last is a dashboard key (`auth.login.login_to_your_account`)
+ * that only the whole web-app locale carries, never the link-survey subset.
+ */
+const GERMAN_ENTER_PIN = "Gib unten die PIN ein";
+const GERMAN_VERIFY_EMAIL_HEADING = "Verifiziere deine E-Mail, um zu antworten";
+const GERMAN_DASHBOARD_ONLY = "Melde dich bei deinem Konto an";
 
 test.describe("Link survey gates", () => {
   test("a PIN-protected survey refuses a wrong PIN and opens, and takes a response, with the right one", async ({
@@ -296,6 +310,74 @@ test.describe("Link survey gates", () => {
       await answer(page, question, "A personal answer");
       await expectEndingCard(page, SEEDED_ENDING_HEADLINE);
       await expect.poll(() => prisma.response.count({ where: { surveyId, contactId: contact.id } })).toBe(1);
+    });
+  });
+
+  test("the PIN and verify-email screens follow ?lang= from the link-survey locale subset", async ({
+    page,
+    users,
+  }) => {
+    const { user, workspaceId } = await createSurveyOwner(users);
+    // A `?lang=` only reaches the gate when the survey has that language (`getGateLocale`).
+    const [english, german] = await Promise.all(
+      ["en", "de"].map((code) =>
+        prisma.language.create({ data: { code, workspaceId }, select: { id: true } })
+      )
+    );
+    const seedGermanSurvey = async (gate: { pin: string } | { isVerifyEmailEnabled: true }) => {
+      const question = {
+        ...openTextQuestion("What should we build next?"),
+        headline: { default: "What should we build next?", de: "Was sollen wir als Nächstes bauen?" },
+      };
+      const { id } = await seedPublishedSurvey({
+        workspaceId,
+        userId: user.id,
+        elements: [question] as unknown as TLegacyQuestions,
+        data: {
+          ...gate,
+          languages: {
+            create: [
+              { languageId: english.id, default: true, enabled: true },
+              { languageId: german.id, default: false, enabled: true },
+            ],
+          },
+        },
+      });
+      return id;
+    };
+    const pinSurveyId = await seedGermanSurvey({ pin: "1234" });
+    const verifyEmailSurveyId = await seedGermanSurvey({ isVerifyEmailEnabled: true });
+
+    await test.step("the PIN screen asks in German, from the subset and not the whole locale", async () => {
+      // The browser asks for en-US, so the root layout loads English and the gate switches to German at
+      // runtime. Every script the page fetches is kept, to tell which German catalogue that switch loaded:
+      // the subset holds the gate's strings and none of the dashboard's.
+      const scripts: Promise<string>[] = [];
+      page.on("response", (response) => {
+        if (response.request().resourceType() === "script" && response.ok()) {
+          scripts.push(response.text().catch(() => ""));
+        }
+      });
+
+      await page.goto(`/s/${pinSurveyId}?lang=de`);
+      await expect(page.getByText(GERMAN_ENTER_PIN)).toBeVisible({ timeout: CARD_TIMEOUT });
+      await expect(page.getByRole("textbox", { name: "Ziffer 1 von 4" })).toBeVisible();
+      await expect(page.getByText("This survey is protected. Enter the PIN below.")).toHaveCount(0);
+
+      const bodies = await Promise.all(scripts);
+      // Proves the bodies were read: the German gate strings arrived in a fetched chunk.
+      expect(bodies.some((body) => body.includes(GERMAN_ENTER_PIN))).toBe(true);
+      expect(
+        bodies.some((body) => body.includes(GERMAN_DASHBOARD_ONLY)),
+        "The language switch fetched the whole de-DE web-app locale instead of its link-survey subset"
+      ).toBe(false);
+    });
+
+    await test.step("the verify-email screen asks in German", async () => {
+      await page.goto(`/s/${verifyEmailSurveyId}?lang=de`);
+      await expect(page.getByText(GERMAN_VERIFY_EMAIL_HEADING)).toBeVisible({ timeout: CARD_TIMEOUT });
+      await expect(page.getByRole("button", { name: "Verifizieren" })).toBeVisible();
+      await expect(page.getByText("Verify your email to respond")).toHaveCount(0);
     });
   });
 });

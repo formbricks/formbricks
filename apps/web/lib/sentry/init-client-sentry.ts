@@ -4,22 +4,44 @@ import {
   SENTRY_CLIENT_RUNTIME_CONFIG_KEY,
   type TSentryClientRuntimeConfig,
 } from "@/lib/sentry/client-runtime-config";
+import { REPLAY_BLOCKED_LINKS, createReplayUrlGuard, isReplayableUrl } from "@/lib/sentry/replay-url-guard";
+import { scrubSentryEvent, scrubStrings } from "@/lib/sentry/scrub-sentry-event";
 
 let hasInitialized = false;
+let hasRequestedReplay = false;
 
 // Upper bound on how long a busy page can hold Replay back before it loads anyway.
 const REPLAY_IDLE_TIMEOUT_MS = 5000;
 
 const loadReplay = async () => {
+  if (hasRequestedReplay || !isReplayableUrl(window.location.href)) return;
+  hasRequestedReplay = true;
+
   const { replayIntegration } = await import("@/lib/sentry/replay-integration");
-  Sentry.addIntegration(replayIntegration({ maskAllText: true, blockAllMedia: true }));
+  // The page may have changed while the chunk loaded.
+  if (!isReplayableUrl(window.location.href)) {
+    hasRequestedReplay = false;
+    return;
+  }
+
+  const replay = replayIntegration({
+    maskAllText: true,
+    blockAllMedia: true,
+    block: REPLAY_BLOCKED_LINKS,
+    // Navigation, request and click entries carry URLs of their own.
+    beforeAddRecordingEvent: scrubStrings,
+  });
+  // Stopped in a task of its own: the guard runs inside the flush that Replay still has to finish.
+  const stopReplay = () => setTimeout(() => void replay.stop({ flush: false }), 0);
+  Sentry.addEventProcessor(createReplayUrlGuard(stopReplay));
+  Sentry.addIntegration(replay);
 };
 
 /**
  * Adds Session Replay once the page has loaded and gone idle rather than at init, keeping it out of
  * first-load JS. The replay sample rates stay on `Sentry.init`: the integration reads them from the
  * client options when it is added. Errors thrown before it loads are still captured, only without a
- * replay.
+ * replay. A page whose URL can hold a credential is never recorded (see `isReplayableUrl`).
  */
 const scheduleReplay = () => {
   const load = () => {
@@ -78,6 +100,13 @@ const initSentry = (config: TSentryClientRuntimeConfig) => {
     // in development and sample at a lower rate in production
     replaysSessionSampleRate: 0.1,
 
+    beforeBreadcrumb(breadcrumb) {
+      // A page Replay skipped can lead to one it may record without a reload, as sign-in does. A recording
+      // the guard stopped stays off until the next page load.
+      if (breadcrumb.category === "navigation" && !hasRequestedReplay) scheduleReplay();
+      return breadcrumb;
+    },
+
     beforeSend(event, hint) {
       const error = hint.originalException as Error;
 
@@ -90,7 +119,8 @@ const initSentry = (config: TSentryClientRuntimeConfig) => {
         return null;
       }
 
-      return event;
+      // Our links carry credentials in the path or the query; none of them leaves in an event.
+      return scrubSentryEvent(event);
     },
   });
 
