@@ -1,8 +1,8 @@
 import type { Event } from "@sentry/nextjs";
-import { redactUrlCredentials } from "@/lib/utils/redact-url-credentials";
+import { REDACTED_URL_CREDENTIAL, redactUrlCredentials } from "@/lib/utils/redact-url-credentials";
 import { redactWebhookTokens } from "@/lib/utils/redact-webhook-token";
 
-/** Containers deeper than this are left as they are; Sentry events are shallow in practice. */
+/** Containers deeper than this are redacted whole; Sentry events are shallow in practice. */
 const MAX_SCRUB_DEPTH = 32;
 
 /**
@@ -35,7 +35,8 @@ const redact = (value: string): string => redactUrlCredentials(redactWebhookToke
 
 const scrubValue = (value: unknown, depth: number): unknown => {
   if (typeof value === "string") return redact(value);
-  if (depth >= MAX_SCRUB_DEPTH || value === null || typeof value !== "object") return value;
+  if (value === null || typeof value !== "object") return value;
+  if (depth >= MAX_SCRUB_DEPTH) return REDACTED_URL_CREDENTIAL;
   if (Array.isArray(value)) return value.map((item) => scrubValue(item, depth + 1));
 
   const scrubbed: Record<string, unknown> = {};
@@ -73,7 +74,7 @@ const scrubRequest = ({
  * request URL to more places than one would list: request, referrer, breadcrumbs, stack frames, contexts.
  * From the request: its cookies, its body and every header not in `REPORTED_HEADERS`.
  */
-export const scrubUrlCredentials = <TEvent extends Event>(event: TEvent): TEvent => {
+export const scrubSentryEvent = <TEvent extends Event>(event: TEvent): TEvent => {
   // The SDK's own bookkeeping: it is dropped before sending, and holds live scope objects.
   const { sdkProcessingMetadata, ...sent } = event;
   const request = sent.request && scrubRequest(sent.request);

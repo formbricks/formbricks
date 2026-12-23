@@ -5,7 +5,7 @@
 import * as Sentry from "@sentry/nextjs";
 import { logger } from "@formbricks/logger";
 import { SENTRY_DSN, SENTRY_ENVIRONMENT, SENTRY_RELEASE } from "@/lib/constants";
-import { scrubUrlCredentials } from "@/lib/sentry/scrub-url-credentials";
+import { scrubSentryEvent } from "@/lib/sentry/scrub-sentry-event";
 
 if (SENTRY_DSN) {
   logger.info("Sentry DSN found, enabling Sentry on the edge");
@@ -25,9 +25,9 @@ if (SENTRY_DSN) {
     sendDefaultPii: false,
     sendClientReports: false,
 
-    // Our links carry credentials in the path or the query, and Proxy sees the request URL too.
-    beforeSend: (event) => scrubUrlCredentials(event),
-    beforeSendTransaction: (event) => scrubUrlCredentials(event),
+    // Requests carry session cookies, API keys and link tokens; none of them leaves in an event.
+    beforeSend: (event) => scrubSentryEvent(event),
+    beforeSendTransaction: (event) => scrubSentryEvent(event),
   });
 } else {
   logger.warn("Sentry DSN not found, Sentry will be disabled on the edge");

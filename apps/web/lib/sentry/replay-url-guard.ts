@@ -1,6 +1,6 @@
 import type { Event, addEventProcessor } from "@sentry/nextjs";
-import { scrubUrlCredentials } from "@/lib/sentry/scrub-url-credentials";
-import { redactUrlCredentials } from "@/lib/utils/redact-url-credentials";
+import { scrubSentryEvent } from "@/lib/sentry/scrub-sentry-event";
+import { CREDENTIAL_PATH_SEGMENTS, redactUrlCredentials } from "@/lib/utils/redact-url-credentials";
 
 type EventProcessor = Parameters<typeof addEventProcessor>[0];
 
@@ -14,17 +14,15 @@ const SIGNED_IN_APP_PATH = /^(?:\/[^/]+)*?\/(?:workspaces|organizations)\//;
  */
 export const REPLAY_BLOCKED_LINKS = [
   'a[href*="="]',
-  'a[href*="/c/" i]',
-  'a[href*="/i/" i]',
-  'a[href*="/reset-password/" i]',
+  ...CREDENTIAL_PATH_SEGMENTS.map((segment) => `a[href*="/${segment}/" i]`),
 ];
 
 /**
- * Whether Session Replay may record the page at `href`. Replay writes the raw page URL into the
- * recording and offers no hook to change it, so a page whose URL can hold a credential is not
- * recorded at all: one with a token in the path, or any public page with a query or fragment (invite,
- * reset, email change, `?verify=`). The signed-in app keeps searches, filters and tabs there, never a
- * credential, so those pages are recorded with their query.
+ * Whether Session Replay may record the page at `href`. Replay writes the raw page URL into the recording
+ * and offers no hook to change it, so a page whose URL can hold a credential is not recorded at all: one
+ * with a token in the path, or one with a query or fragment (invite, reset, email change, `?verify=`).
+ * Workspace and organization pages keep searches, filters and tabs there, never a credential, so those are
+ * recorded with their query.
  */
 export const isReplayableUrl = (href: string): boolean => {
   let url: URL;
@@ -49,7 +47,7 @@ export const createReplayUrlGuard = (onBlocked: () => void): EventProcessor => {
     if (event.type !== "replay_event") return event;
     if (isBlocked) return null;
     if ([globalThis.location.href, ...(event.urls ?? [])].every(isReplayableUrl)) {
-      return scrubUrlCredentials(event);
+      return scrubSentryEvent(event);
     }
     isBlocked = true;
     onBlocked();

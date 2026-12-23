@@ -5,7 +5,7 @@ import * as Sentry from "@sentry/nextjs";
 import { logger } from "@formbricks/logger";
 import { SENTRY_DSN, SENTRY_ENVIRONMENT, SENTRY_RELEASE } from "@/lib/constants";
 import { isScannerMultipartNoise } from "@/lib/sentry/scanner-noise";
-import { scrubUrlCredentials } from "@/lib/sentry/scrub-url-credentials";
+import { scrubSentryEvent } from "@/lib/sentry/scrub-sentry-event";
 import { isUntracedFetch } from "@/lib/utils/outbound-tracing";
 
 if (SENTRY_DSN) {
@@ -47,12 +47,12 @@ if (SENTRY_DSN) {
         return null;
       }
 
-      // Our links carry credentials in the path or the query; they never leave in an event.
-      return scrubUrlCredentials(event);
+      // Requests carry session cookies, API keys and link tokens; none of them leaves in an event.
+      return scrubSentryEvent(event);
     },
 
     beforeSendTransaction(event) {
-      return scrubUrlCredentials(event);
+      return scrubSentryEvent(event);
     },
   });
 } else {

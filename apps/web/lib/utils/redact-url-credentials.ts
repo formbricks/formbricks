@@ -1,12 +1,20 @@
-const REDACTED = "[redacted]";
+export const REDACTED_URL_CREDENTIAL = "[redacted]";
 
 /**
- * Routes whose last path segment is the credential: contact survey links (`/c/<jwt>`), survey invites
- * (`/i/<token>`) and Better Auth's reset callback (`/api/auth/reset-password/<token>`). Matched anywhere,
- * so a base path, a full URL and the SDK's `app:///c/<jwt>` stack frames all count. Our tokens have 22
- * characters or more; the minimum keeps file paths and route patterns such as `/c/[jwt]` readable.
+ * Path segments followed by a credential: contact survey links (`/c/<jwt>`), survey invites (`/i/<token>`)
+ * and Better Auth's reset callback (`/api/auth/reset-password/<token>`).
  */
-const PATH_TOKEN = /((?:\/|%2F)(?:c|i|reset-password)(?:\/|%2F))[^/?#&\s"'<>[\]]{16,}/gi;
+export const CREDENTIAL_PATH_SEGMENTS = ["c", "i", "reset-password"];
+
+/**
+ * Matched anywhere, so a base path, a full URL and the SDK's `app:///c/<jwt>` stack frames all count. Our
+ * tokens have 22 characters or more; the minimum keeps file paths and route patterns such as `/c/[jwt]`
+ * readable.
+ */
+const PATH_TOKEN = new RegExp(
+  String.raw`((?:/|%2F)(?:${CREDENTIAL_PATH_SEGMENTS.join("|")})(?:/|%2F))[^/?#&\s"'<>[\]]{16,}`,
+  "gi"
+);
 
 /** `name=value` after `?`, `&` or `#`. Every value goes: a list of secret names would miss the next one. */
 const PARAMETER_VALUE = /([?&#][^=?&#\s"'<>]+=)[^&#\s"<>]+/g;
@@ -23,6 +31,6 @@ const ENCODED_PARAMETER_VALUE =
  */
 export const redactUrlCredentials = (value: string): string =>
   value
-    .replace(PATH_TOKEN, `$1${REDACTED}`)
-    .replace(PARAMETER_VALUE, `$1${REDACTED}`)
-    .replace(ENCODED_PARAMETER_VALUE, `$1${REDACTED}`);
+    .replace(PATH_TOKEN, `$1${REDACTED_URL_CREDENTIAL}`)
+    .replace(PARAMETER_VALUE, `$1${REDACTED_URL_CREDENTIAL}`)
+    .replace(ENCODED_PARAMETER_VALUE, `$1${REDACTED_URL_CREDENTIAL}`);
