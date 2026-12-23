@@ -6200,6 +6200,7 @@
             "read_only_field": "Isto não pode ser alterado por uma importação",
             "unsupported_field": "Este campo não faz parte de um inquérito"
           },
+          "file_name_too_long": "Encurta o nome do ficheiro para {max} carateres ou menos e tenta novamente.",
           "file_too_large": "Este ficheiro tem mais de 15 MB.",
           "file_type_unsupported": "Não é possível importar este tipo de ficheiro. Escolhe um ficheiro Formbricks (.json), uma exportação do Qualtrics (.qsf) ou um inquérito em Word (.docx), Excel (.xlsx), CSV (.csv) ou Markdown (.md).",
           "formbricks_file_invalid": "Este ficheiro Formbricks tem problemas. Corrige-os e importa-o novamente:",

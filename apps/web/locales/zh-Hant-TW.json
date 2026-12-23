@@ -6200,6 +6200,7 @@
             "read_only_field": "這個項目無法透過匯入來變更",
             "unsupported_field": "這個欄位不屬於問卷的一部分"
           },
+          "file_name_too_long": "請將檔案名稱縮短至 {max} 個字元以內，然後再試一次。",
           "file_too_large": "此檔案超過 15 MB。",
           "file_type_unsupported": "無法匯入此類型的檔案。請選擇 Formbricks 檔案 (.json)、Qualtrics 匯出檔 (.qsf)，或 Word (.docx)、Excel (.xlsx)、CSV (.csv)、Markdown (.md) 問卷。",
           "formbricks_file_invalid": "這個 Formbricks 檔案有問題。請修正後再重新匯入:",

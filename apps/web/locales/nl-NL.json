@@ -6200,6 +6200,7 @@
             "read_only_field": "Dit kan niet worden gewijzigd door een import",
             "unsupported_field": "Dit veld maakt geen deel uit van een enquête"
           },
+          "file_name_too_long": "Kort de bestandsnaam in tot maximaal {max} tekens en probeer het opnieuw.",
           "file_too_large": "Dit bestand is groter dan 15 MB.",
           "file_type_unsupported": "Dit type bestand kan niet worden geïmporteerd. Kies een Formbricks-bestand (.json), een Qualtrics-export (.qsf) of een vragenlijst in Word (.docx), Excel (.xlsx), CSV (.csv) of Markdown (.md).",
           "formbricks_file_invalid": "Dit Formbricks-bestand bevat problemen. Los ze op en importeer het opnieuw:",

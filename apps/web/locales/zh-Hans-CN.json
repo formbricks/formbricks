@@ -6200,6 +6200,7 @@
             "read_only_field": "此项无法通过导入进行更改",
             "unsupported_field": "此字段不属于问卷"
           },
+          "file_name_too_long": "请将文件名缩短至不超过 {max} 个字符，然后重试。",
           "file_too_large": "此文件超过 15 MB。",
           "file_type_unsupported": "无法导入此类文件。请选择 Formbricks 文件 (.json)、Qualtrics 导出文件 (.qsf)，或 Word (.docx)、Excel (.xlsx)、CSV (.csv)、Markdown (.md) 格式的问卷。",
           "formbricks_file_invalid": "这个 Formbricks 文件存在问题。请修复后重新导入:",

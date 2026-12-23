@@ -6200,6 +6200,7 @@
             "read_only_field": "Una importación no puede modificar esto",
             "unsupported_field": "Este campo no forma parte de una encuesta"
           },
+          "file_name_too_long": "Acorta el nombre del archivo a {max} caracteres o menos y vuelve a intentarlo.",
           "file_too_large": "Este archivo supera los 15 MB.",
           "file_type_unsupported": "Este tipo de archivo no se puede importar. Elige un archivo de Formbricks (.json), una exportación de Qualtrics (.qsf) o un cuestionario de Word (.docx), Excel (.xlsx), CSV (.csv) o Markdown (.md).",
           "formbricks_file_invalid": "Este archivo de Formbricks tiene problemas. Corrígelos e impórtalo de nuevo:",

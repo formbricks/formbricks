@@ -34,6 +34,18 @@ describe("mergeAiDraftSnapshot", () => {
     expect(state.questions[0].choiceCount).toBe(3);
   });
 
+  test("counts a matrix's rows as options as they arrive", () => {
+    const matrix = { type: "matrix", choices: null, columns: ["Yes", "No"] };
+    const first = mergeAiDraftSnapshot(EMPTY_AI_DRAFT, snapshot([matrix]));
+    const next = mergeAiDraftSnapshot(
+      first,
+      snapshot([{ ...matrix, rows: ["Service", "Food", "Atmosphere"] }])
+    );
+
+    expect(first.questions[0].choiceCount).toBeUndefined();
+    expect(next.questions[0].choiceCount).toBe(3);
+  });
+
   test("never shrinks when a snapshot arrives with fewer questions", () => {
     const two = mergeAiDraftSnapshot(
       EMPTY_AI_DRAFT,

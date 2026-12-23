@@ -6200,6 +6200,7 @@
             "read_only_field": "インポートでは変更できません",
             "unsupported_field": "このフィールドはアンケートに含まれていません"
           },
+          "file_name_too_long": "ファイル名を{max}文字以下に短くして、もう一度お試しください。",
           "file_too_large": "このファイルは15 MBを超えています。",
           "file_type_unsupported": "この種類のファイルはインポートできません。Formbricksファイル(.json)、Qualtricsのエクスポート(.qsf)、またはWord(.docx)、Excel(.xlsx)、CSV(.csv)、Markdown(.md)のアンケートを選択してください。",
           "formbricks_file_invalid": "このFormbricksファイルに問題があります。修正してからもう一度インポートしてください:",
