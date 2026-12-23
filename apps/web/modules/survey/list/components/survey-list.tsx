@@ -14,7 +14,10 @@ import { removeStaleFilterStorage } from "@/lib/stale-filter-storage";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { SurveyDeleteBlockedDialog } from "@/modules/ee/creatives/components/survey-side/survey-delete-blocked-dialog";
 import { CreateWithAIDialog } from "@/modules/survey/components/template-list/components/create-with-ai-dialog";
-import { useCreateSurveyFromTemplate } from "@/modules/survey/components/template-list/hooks/use-create-survey-from-template";
+import {
+  useCreateSurveyFromTemplate,
+  useIsCreatingSurveyFromTemplate,
+} from "@/modules/survey/components/template-list/hooks/use-create-survey-from-template";
 import { ImportSurveyDialog } from "@/modules/survey/import/components/import-survey-dialog";
 import { useOpenSurveyEditor } from "@/modules/survey/lib/open-survey-editor";
 import { useArchiveSurvey } from "@/modules/survey/list/hooks/use-archive-survey";
@@ -96,6 +99,7 @@ const NewSurveyMenu = ({
   const [isAIDialogOpen, setIsAIDialogOpen] = useState(false);
   const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
   const { createSurvey: createSurveyFromTemplate, isCreating } = useCreateSurveyFromTemplate();
+  const isCreatingFromTemplate = useIsCreatingSurveyFromTemplate();
   const openSurveyEditor = useOpenSurveyEditor();
   const workspaceBasePath = `/workspaces/${workspace.id}`;
 
@@ -138,11 +142,15 @@ const NewSurveyMenu = ({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-60">
-          <DropdownMenuItem icon={<AiIcon />} onSelect={() => setIsAIDialogOpen(true)}>
+          <DropdownMenuItem
+            disabled={isCreatingFromTemplate}
+            icon={<AiIcon />}
+            onSelect={() => setIsAIDialogOpen(true)}>
             {t("workspace.surveys.ai_create.create_with_ai")}
           </DropdownMenuItem>
           <DropdownMenuItem
             data-testid="import-survey-menu-item"
+            disabled={isCreatingFromTemplate}
             icon={<UploadIcon className="size-4" />}
             onSelect={() => setIsImportDialogOpen(true)}>
             {t("workspace.surveys.import.menu_item")}

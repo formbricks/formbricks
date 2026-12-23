@@ -19,6 +19,9 @@ const RAW_CONTROL_FILES: string[] = [
   // The Upload translations button opens a hidden file picker: no shared component is a button that opens
   // a file dialog (`FileInput` uploads to storage, `FileDropZone` is a drop target only).
   "modules/survey/multi-language-surveys/components/translations-workbook-actions.tsx",
+  // The template cards stack an icon above a title and a wrapping description. Button's inline-flex row,
+  // fixed height and small icons would undo that.
+  "modules/survey/list/components/featured-templates.tsx",
 ];
 
 const SHARED_UI_COMPONENTS = {

@@ -3,6 +3,7 @@
 import { UploadIcon } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useIsCreatingSurveyFromTemplate } from "@/modules/survey/components/template-list/hooks/use-create-survey-from-template";
 import { ImportSurveyForm } from "@/modules/survey/import/components/import-survey-form";
 import { useOpenSurveyEditor } from "@/modules/survey/lib/open-survey-editor";
 import { ConfirmationModal } from "@/modules/ui/components/confirmation-modal";
@@ -38,6 +39,7 @@ export const ImportSurveyDialog = ({
   onOpenChange,
 }: Readonly<ImportSurveyDialogProps>) => {
   const { t } = useTranslation();
+  const isCreatingFromTemplate = useIsCreatingSurveyFromTemplate();
   const [internalOpen, setInternalOpen] = useState(false);
   const openSurveyEditor = useOpenSurveyEditor();
   const [isNavigating, setIsNavigating] = useState(false);
@@ -98,7 +100,11 @@ export const ImportSurveyDialog = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={setDialogOpen}>
-      {trigger ? <DialogTrigger asChild>{trigger}</DialogTrigger> : null}
+      {trigger ? (
+        <DialogTrigger asChild disabled={isCreatingFromTemplate} className="disabled:opacity-60">
+          {trigger}
+        </DialogTrigger>
+      ) : null}
       <DialogContent
         ref={dialogRef}
         width="default"

@@ -28,7 +28,10 @@ import type { TAIUnavailableReason } from "@/lib/ai/service";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { type TWorkspaceWithoutCustomCss } from "@/modules/custom-css/lib/types";
 import { CreateWithAIDialog } from "@/modules/survey/components/template-list/components/create-with-ai-dialog";
-import { useCreateSurveyFromTemplate } from "@/modules/survey/components/template-list/hooks/use-create-survey-from-template";
+import {
+  useCreateSurveyFromTemplate,
+  useIsCreatingSurveyFromTemplate,
+} from "@/modules/survey/components/template-list/hooks/use-create-survey-from-template";
 import { getRoleMapping } from "@/modules/survey/components/template-list/lib/utils";
 import { useOpenSurveyEditor } from "@/modules/survey/lib/open-survey-editor";
 import { AiIcon } from "@/modules/ui/components/ai";
@@ -101,6 +104,7 @@ export const FeaturedTemplates = ({
 
   const router = useRouter();
   const { createSurvey: createSurveyFromTemplate } = useCreateSurveyFromTemplate();
+  const isCreatingFromTemplate = useIsCreatingSurveyFromTemplate();
   const openSurveyEditor = useOpenSurveyEditor();
   const [loadingId, setLoadingId] = useState<string | null>(null);
   const [selectedRole, setSelectedRole] = useState<TTemplateRole | null>(null);
@@ -224,7 +228,11 @@ export const FeaturedTemplates = ({
 
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
         {!selectedRole && (
-          <button type="button" onClick={() => setIsAIDialogOpen(true)} className={cardClass}>
+          <button
+            type="button"
+            disabled={isCreatingFromTemplate}
+            onClick={() => setIsAIDialogOpen(true)}
+            className={cardClass}>
             <AiIcon size="lg" />
             <div>
               <p className="text-sm font-medium text-slate-800">
