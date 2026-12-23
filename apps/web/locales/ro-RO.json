@@ -6201,6 +6201,7 @@
             "read_only_field": "Acest element nu poate fi modificat printr-un import",
             "unsupported_field": "Acest câmp nu face parte dintr-un sondaj"
           },
+          "file_name_too_long": "Scurtează numele fișierului la cel mult {max} caractere, apoi încearcă din nou.",
           "file_too_large": "Acest fișier depășește 15 MB.",
           "file_type_unsupported": "Acest tip de fișier nu poate fi importat. Alege un fișier Formbricks (.json), un export Qualtrics (.qsf) sau un chestionar Word (.docx), Excel (.xlsx), CSV (.csv) ori Markdown (.md).",
           "formbricks_file_invalid": "Acest fișier Formbricks are probleme. Remediază-le și importă-l din nou:",

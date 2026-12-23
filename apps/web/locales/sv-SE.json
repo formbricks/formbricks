@@ -6201,6 +6201,7 @@
             "read_only_field": "Det här kan inte ändras via en import",
             "unsupported_field": "Det här fältet är inte en del av en enkät"
           },
+          "file_name_too_long": "Korta ner filnamnet till högst {max} tecken och försök igen.",
           "file_too_large": "Den här filen är större än 15 MB.",
           "file_type_unsupported": "Den här filtypen kan inte importeras. Välj en Formbricks-fil (.json), en Qualtrics-export (.qsf) eller ett frågeformulär i Word (.docx), Excel (.xlsx), CSV (.csv) eller Markdown (.md).",
           "formbricks_file_invalid": "Den här Formbricks-filen har problem. Åtgärda dem och importera filen igen:",

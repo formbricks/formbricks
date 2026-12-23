@@ -6201,6 +6201,7 @@
             "read_only_field": "Ezt importálással nem lehet módosítani",
             "unsupported_field": "Ez a mező nem része a felmérésnek"
           },
+          "file_name_too_long": "Kérjük, szíveskedjék a fájl nevét legfeljebb {max} karakter hosszúságúra rövidíteni, majd ismételten megkísérelni a műveletet.",
           "file_too_large": "Ez a fájl meghaladja a 15 MB-os méretet.",
           "file_type_unsupported": "Ez a fájltípus nem importálható. Kérjük, válasszon egy Formbricks-fájlt (.json), egy Qualtrics-exportot (.qsf), illetve egy Word (.docx), Excel (.xlsx), CSV (.csv) vagy Markdown (.md) formátumú kérdőívet.",
           "formbricks_file_invalid": "Ezzel a Formbricks-fájllal problémák vannak. Kérjük, javítsa ezeket, majd importálja újra a fájlt:",

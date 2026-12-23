@@ -6201,6 +6201,7 @@
             "read_only_field": "This can’t be changed by an import",
             "unsupported_field": "This field isn’t part of a survey"
           },
+          "file_name_too_long": "Shorten the file name to {max} characters or fewer, then try again.",
           "file_too_large": "This file is larger than 15 MB.",
           "file_type_unsupported": "This kind of file cannot be imported. Choose a Formbricks file (.json), a Qualtrics export (.qsf), or a Word (.docx), Excel (.xlsx), CSV (.csv) or Markdown (.md) questionnaire.",
           "formbricks_file_invalid": "This Formbricks file has problems. Fix them and import it again:",

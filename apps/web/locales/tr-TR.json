@@ -6201,6 +6201,7 @@
             "read_only_field": "Bu, içe aktarma ile değiştirilemez",
             "unsupported_field": "Bu alan bir anketin parçası değil"
           },
+          "file_name_too_long": "Dosya adını en fazla {max} karakter olacak şekilde kısaltıp tekrar dene.",
           "file_too_large": "Bu dosya 15 MB'tan büyük.",
           "file_type_unsupported": "Bu dosya türü içe aktarılamaz. Bir Formbricks dosyası (.json), bir Qualtrics dışa aktarımı (.qsf) ya da Word (.docx), Excel (.xlsx), CSV (.csv) veya Markdown (.md) formatında bir anket formu seç.",
           "formbricks_file_invalid": "Bu Formbricks dosyasında sorunlar var. Bunları düzelt ve tekrar içe aktar:",
