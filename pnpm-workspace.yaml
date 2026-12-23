@@ -188,9 +188,9 @@ overrides:
   # which works (modules/ee/auth/saml/api/sp-initiated-sign-in.test.ts). With `nodeLinker: hoisted` either version
   # can land at the root, so any workspace that imports @xmldom/xmldom must declare it (apps/web does).
   "@boxyhq/saml20>@xmldom/xmldom": 0.9.12
-  # 1.20.0 also fixes HTTP adapter DoS, redirect-control bypass and prototype-pollution gadgets.
-  # ENG-8452 / GHSA-6746-99mh-37fc: <1.21.0 calls a prototype-polluted `unsubscribe` in fetch signal cleanup. Not
-  # reachable here: jackson's axios calls pass no signal and use the HTTP adapter.
+  # 1.20.0 fixed HTTP adapter DoS, redirect-control bypass and prototype-pollution gadgets.
+  # ENG-8452 / GHSA-6746-99mh-37fc: <1.21.0 calls a prototype-polluted `unsubscribe` in fetch signal cleanup (1.21.1
+  # is the latest 1.21 patch). Not reachable here: jackson's axios calls pass no signal and use the HTTP adapter.
   # load-bearing: @boxyhq/saml-jackson pins 1.13.5.
   axios: 1.21.1
   # GHSA-rj75-hqrm-r3gf: flat selector parsing has quadratic runtime.
