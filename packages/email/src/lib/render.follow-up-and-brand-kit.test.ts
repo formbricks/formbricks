@@ -179,7 +179,7 @@ describe("respondent email in a brand kit's email style (ENG-7910)", () => {
     expect(html).not.toContain("org-logo.png");
   });
 
-  test("puts the kit's footer text first, then the Formbricks line, then the legal lines, in Canvas text", async () => {
+  test("puts the kit's footer text first, then the Formbricks line, then the legal line, in Canvas text", async () => {
     const html = await followUp();
     const footerAt = html.indexOf("Main Street 1");
     const sentViaAt = html.indexOf(t("emails.email_template_text_1"));
@@ -221,8 +221,32 @@ describe("respondent email in a brand kit's email style (ENG-7910)", () => {
     const html = await followUp({ showFormbricksBranding: false });
 
     expect(html).not.toContain(t("emails.email_template_text_1"));
-    expect(html).toContain(legal.imprintAddress);
   });
+
+  // The sender's postal address is required in every email, whatever the kit or the branding switch says.
+  test.each([
+    [
+      "follow-up",
+      (emailStyle: typeof style) =>
+        renderFollowUpEmail({ ...exampleData.followUpEmail, emailStyle, ...legal, t }),
+    ],
+    [
+      "link survey",
+      (emailStyle: typeof style) =>
+        renderLinkSurveyEmail({ ...exampleData.linkSurveyEmail, logoUrl: "", emailStyle, ...legal, t }),
+    ],
+  ])(
+    "keeps the sender's address, imprint and privacy link in one row of a fully branded %s email",
+    async (_name, renderEmail) => {
+      const html = await renderEmail({ ...style, footerHtml: null, showFormbricksBranding: false });
+
+      const legalRow = [...html.matchAll(/<p\b[^>]*>.*?<\/p>/gs)]
+        .map(([row]) => row)
+        .find((row) => row.includes(legal.imprintAddress));
+      expect(legalRow).toContain(legal.imprintUrl);
+      expect(legalRow).toContain(legal.privacyUrl);
+    }
+  );
 
   test("writes the response data, variables and hidden fields in Card text, not slate", async () => {
     const html = await followUp();

@@ -35,8 +35,6 @@ export interface ResponseFinishedEmailProps extends TEmailTemplateLegalProps {
   /** Only its id is read: the unsubscribe link names the organization. */
   readonly organization: Pick<TOrganization, "id">;
   readonly elements: ProcessedResponseElement[]; // Pre-processed data, not a function
-  readonly logoUrl?: string;
-  readonly hideLogo?: boolean;
   readonly t?: TFunction;
 }
 
@@ -60,13 +58,11 @@ export function ResponseFinishedEmail({
   workspaceId,
   organization,
   elements,
-  logoUrl,
-  hideLogo,
   t = mockT,
   ...legalProps
 }: ResponseFinishedEmailProps): React.JSX.Element {
   return (
-    <EmailTemplate logoUrl={logoUrl} hideLogo={hideLogo} t={t} {...legalProps}>
+    <EmailTemplate t={t} {...legalProps}>
       <Container>
         <Row>
           <Column>

@@ -65,8 +65,8 @@ vi.mock("@/lib/jwt", () => ({
   createTokenForLinkSurvey: () => "token",
 }));
 vi.mock("@/lib/responses", () => ({ getElementResponseMapping: () => [] }));
-vi.mock("@/modules/brand-kits/lib/team-email-logo", () => ({
-  getTeamEmailLogo: () => Promise.resolve({ logoUrl: undefined, hideLogo: false }),
+vi.mock("@/lib/organization/service", () => ({
+  getOrganization: () => Promise.resolve({ id: "organization", name: "Northwind https://spam.example" }),
 }));
 vi.mock("@/modules/email/lib/survey-response-email", () => ({
   buildSurveyResponseEmailHtml: () => Promise.resolve("<p>Body</p>"),
@@ -178,7 +178,6 @@ const senders: [string, () => Promise<unknown>][] = [
       sendMemberRetentionNoticeEmail({
         email,
         locale,
-        organizationId: "organization",
         organizationName: "Acme",
         deactivateDate: "Dec 7, 2026",
       }),
@@ -220,15 +219,7 @@ const senders: [string, () => Promise<unknown>][] = [
   ],
   [
     "response_notification",
-    () =>
-      sendResponseFinishedEmail(
-        { email, locale },
-        "workspace",
-        { id: "org", logo: { logoUrl: undefined, hideLogo: false } },
-        survey,
-        response,
-        1
-      ),
+    () => sendResponseFinishedEmail({ email, locale }, "workspace", "org", survey, response, 1),
   ],
   [
     "survey_preview",
@@ -348,7 +339,11 @@ describe("email source attribution", () => {
       "organization"
     );
     expect(renderInviteAcceptedEmail).toHaveBeenCalledWith(
-      expect.objectContaining({ inviterName: "Inviter", inviteeName: "Win at" })
+      expect.objectContaining({
+        inviterName: "Inviter",
+        inviteeName: "Win at",
+        organizationName: "Northwind",
+      })
     );
   });
 

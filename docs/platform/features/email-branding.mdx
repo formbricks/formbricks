@@ -53,21 +53,17 @@ Enterprise [license](/self-hosting/advanced/license) when self-hosting. Without 
 prompt instead of the switches. If your organization loses the plan, the line comes back; your choice is kept for
 when you have the plan again.
 
-On a self-hosted instance, respondent emails also print the imprint address and the Imprint and Privacy links
-where `IMPRINT_ADDRESS`, `IMPRINT_URL` and `PRIVACY_URL` are set. See
+Every email also ends with one small line that names its sender: the postal address and the Imprint and Privacy
+links. No brand kit and no switch removes it. On a self-hosted instance, set `IMPRINT_ADDRESS`, `IMPRINT_URL` and
+`PRIVACY_URL` to fill that line; a part you leave unset is left out. See
 [environment variables](/self-hosting/configuration/environment-variables).
 
 ## Team emails
 
 Team emails go to your organization's members about their work: member invites, invite accepted, response
 notifications, export notices, retention notices and the survey preview email from a survey's **Share → Email**
-tab. They keep the Formbricks look, the "The Formbricks Team" sign-off and "This email was sent via Formbricks",
-whatever the switch above says.
-
-Only their logo comes from a kit, the [Organization default kit](/platform/features/styling-theme#organization-default-kit):
-
-- its email logo, when it has one,
-- no logo, when its email logo is removed,
-- the Formbricks logo otherwise, for example when there is no Organization default kit.
+tab. They always have the Formbricks look: the Formbricks logo, the "The Formbricks Team" sign-off and "This email
+was sent via Formbricks", whatever your brand kits or the switch above say. Invites and invite accepted emails name
+your organization in their text, but leave out any part of the name that reads as a link, such as `acme.com`. The survey card inside the survey preview email shows the survey's own styling.
 
 Sign-in and account emails, such as password resets, always look like Formbricks.
