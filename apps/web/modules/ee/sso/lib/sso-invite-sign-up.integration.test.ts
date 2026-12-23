@@ -409,6 +409,24 @@ describe("provisioning writes for an invite", () => {
       expect((await readAccess(userId, seed.organization.id)).role).toBe("owner");
     });
 
+    test("keeps the role of another acceptance when the invite was not required", async () => {
+      const seed = await seedInvite("owner");
+      instance.skipInvite = true;
+      loseFirstAnswer(async (writes) => {
+        await rollBack(writes);
+        const user = await prisma.user.findUniqueOrThrow({ where: { email: EMAIL } });
+        await prisma.membership.create({
+          data: { userId: user.id, organizationId: seed.organization.id, role: "owner", accepted: true },
+        });
+        await prisma.invite.delete({ where: { id: seed.invite.id } });
+      });
+
+      const { userId, outcome } = await provision(seed);
+
+      expect(outcome).toEqual({ inviteSpent: false });
+      expect((await readAccess(userId, seed.organization.id)).role).toBe("owner");
+    });
+
     test("does not take another acceptance's membership for its own", async () => {
       const seed = await seedInvite("owner");
       loseFirstAnswer(async (writes) => {

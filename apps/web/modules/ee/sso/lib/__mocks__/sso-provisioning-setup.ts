@@ -35,7 +35,10 @@ vi.mock("@/lib/authzed/team-workspace", () => ({
 }));
 vi.mock("@/lib/instance/service", () => ({ getIsFreshInstance: vi.fn() }));
 vi.mock("@/lib/jwt", () => ({ verifyInviteToken: vi.fn() }));
-vi.mock("@/lib/membership/service", () => ({ createMembership: vi.fn() }));
+vi.mock("@/lib/membership/service", () => ({
+  createMembership: vi.fn(),
+  getMembershipByUserIdOrganizationId: vi.fn(),
+}));
 vi.mock("@/lib/posthog", () => ({ capturePostHogEvent: vi.fn(), identifyPostHogPerson: vi.fn() }));
 vi.mock("@/modules/auth/lib/brevo", () => ({ createBrevoCustomer: vi.fn() }));
 vi.mock("@/modules/auth/lib/user", () => ({ updateUser: vi.fn() }));
