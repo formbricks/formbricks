@@ -74,12 +74,13 @@ describe("Invite Management", () => {
 
   describe("acceptInviteInTransaction", () => {
     const VALUES = [{ attributeKeyId: "key-1", value: "Berlin", normalizedValue: "berlin" }];
-    const tx = { invite: { deleteMany: vi.fn() } };
+    const tx = { invite: { deleteMany: vi.fn(), findUnique: vi.fn() } };
 
     beforeEach(() => {
       vi.mocked(prisma.$transaction).mockImplementation((async (callback: (client: unknown) => unknown) =>
         callback(tx)) as never);
       vi.mocked(readInviteAttributeValues).mockResolvedValue(VALUES);
+      tx.invite.findUnique.mockResolvedValue({ role: "member", teamIds: ["team-1"] });
       tx.invite.deleteMany.mockResolvedValue({ count: 1 });
       vi.mocked(createTeamMembership).mockResolvedValue(["team-1"]);
     });
@@ -117,15 +118,38 @@ describe("Invite Management", () => {
       });
 
       const order = (fn: { mock: { invocationCallOrder: number[] } }) => fn.mock.invocationCallOrder[0];
-      expect(order(vi.mocked(readInviteAttributeValues))).toBeLessThan(order(tx.invite.deleteMany));
+      // The attribute read takes the row lock, so the role and teams are read after it.
+      expect(order(vi.mocked(readInviteAttributeValues))).toBeLessThan(order(tx.invite.findUnique));
+      expect(order(tx.invite.findUnique)).toBeLessThan(order(tx.invite.deleteMany));
       expect(order(tx.invite.deleteMany)).toBeLessThan(order(vi.mocked(createMembership)));
       expect(order(vi.mocked(createMembership))).toBeLessThan(
         order(vi.mocked(copyInviteAttributeValuesToMembership))
       );
     });
 
+    test("grants what the invite says once it is locked, not what the caller read before", async () => {
+      tx.invite.findUnique.mockResolvedValue({ role: "billing", teamIds: ["team-2"] });
+
+      const readBefore = { ...mockInvite, role: "owner" as const };
+      await acceptInviteInTransaction(readBefore, "user-1");
+
+      expect(createMembership).toHaveBeenCalledWith(
+        mockOrganizationId,
+        "user-1",
+        { accepted: true, role: "billing" },
+        expect.anything()
+      );
+      expect(createTeamMembership).toHaveBeenCalledWith(
+        { organizationId: mockOrganizationId, role: "billing", teamIds: ["team-2"] },
+        "user-1",
+        expect.anything()
+      );
+    });
+
     test("writes no team memberships for an invite without teams", async () => {
-      const result = await acceptInviteInTransaction({ ...mockInvite, teamIds: [] }, "user-1");
+      tx.invite.findUnique.mockResolvedValue({ role: "member", teamIds: [] });
+
+      const result = await acceptInviteInTransaction(mockInvite, "user-1");
 
       expect(result).toEqual({ teamIds: [] });
       expect(createTeamMembership).not.toHaveBeenCalled();
