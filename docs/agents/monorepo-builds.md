@@ -77,7 +77,7 @@ project overrides, watch mode and emitting output are rejected explicitly becaus
 complete, one-shot typecheck contract.
 
 The web production build runs this same complete check including generated page, layout and route-export contracts before invoking Next.js
-(`apps/web/scripts/build-typecheck.mjs`). The one exception is `CI_SKIP_BUILD_TYPECHECK=1`, which the E2E and
+(`apps/web/scripts/skip-build-typecheck.mjs`). The one exception is `CI_SKIP_BUILD_TYPECHECK=1`, which the E2E and
 API v3 contract-test jobs set: the pull-request gate they belong to runs the check once, as the required
 Typecheck job, and each repeat cost a build four to five minutes. Set it nowhere else; image builds never do. The generated
 files are explicit roots in the `next` scope so the general `.next` exclusion cannot hide them. Next's duplicate

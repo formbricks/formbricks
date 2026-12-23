@@ -387,7 +387,7 @@ test("a push to main keeps its integration tests when the next one lands, and ot
   }
 });
 
-// apps/web/scripts/build-typecheck.mjs skips the build's typecheck when CI_SKIP_BUILD_TYPECHECK=1. That
+// apps/web/scripts/skip-build-typecheck.mjs skips the build's typecheck when CI_SKIP_BUILD_TYPECHECK=1. That
 // is sound only where the same run typechecks in a required job of its own, which is pr.yml.
 test("only the PR gate's app builds skip the build's typecheck, and the gate requires the Typecheck job", () => {
   const tracked = spawnSync(
