@@ -75,6 +75,7 @@ export const MediaBackground: React.FC<MediaBackgroundProps> = ({
       // Cleanup
       return () => video.removeEventListener("canplaythrough", onCanPlayThrough);
     }
+    return undefined;
   }, [background?.bg, background?.bgType, setBackgroundLoaded]);
 
   useEffect(() => {

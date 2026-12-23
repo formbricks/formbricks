@@ -1,7 +1,10 @@
+import { ingested } from "./__mocks__/embedded-fields-fixtures";
 import { describe, expect, test } from "vitest";
+import type { TEmbeddedDataType } from "@formbricks/types/embedded-data";
 import { surveyFlowFixture } from "@formbricks/types/surveys/test-fixtures/survey-flow-fixture";
 import { getFormulaReferences, parseFormula } from "./expression-formula";
 import {
+  buildSampleResponse,
   formatSampleInput,
   formatSampleResult,
   getSampleExplanation,
@@ -16,6 +19,12 @@ const sample = (text: string, dataType: "number" | "string" | "date" = "number")
   if (!parsed.ok) throw new Error(parsed.error.code);
   return getSampleResult(parsed.expression, dataType, surveyFlowFixture, NOW);
 };
+
+test("rejects an unknown field type instead of inventing a sample answer", () => {
+  const field = ingested("score", { dataType: "decimal" as TEmbeddedDataType });
+  const survey = { ...surveyFlowFixture, embeddedFields: [field] };
+  expect(() => buildSampleResponse(survey, NOW)).toThrow("Unhandled embedded data type");
+});
 
 describe("getSampleResult: the formula box's result for a made-up response", () => {
   test("arithmetic over sample answers (two 5-point ratings at 4)", () => {

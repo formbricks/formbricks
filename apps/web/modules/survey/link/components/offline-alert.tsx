@@ -24,7 +24,7 @@ export function OfflineAlert({ isOnline, isSyncing, pendingSyncCount }: OfflineA
   }
 
   useEffect(() => {
-    if (!showSyncDone) return;
+    if (!showSyncDone) return undefined;
     const timer = setTimeout(() => {
       setShowSyncDone(false);
       setWasSyncing(false);

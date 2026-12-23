@@ -171,6 +171,7 @@ export const getElementPreset = (type: TSurveyElementTypeEnum, t: TFunction): Re
         company: { show: true, required: true, placeholder: { default: "Company" } },
       };
   }
+  throw new Error("Unhandled element type", { cause: type satisfies never });
 };
 
 export const universalElementPresets = {
