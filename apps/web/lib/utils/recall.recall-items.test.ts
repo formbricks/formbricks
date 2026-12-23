@@ -1,15 +1,20 @@
 import { embeddedField } from "./__mocks__/recall-setup";
 import { describe, expect, test } from "vitest";
-import { mergeReservedValues } from "@formbricks/types/embedded-data-resolver";
+import { RESERVED_FIELD_CATALOG, mergeReservedValues } from "@formbricks/types/embedded-data-resolver";
 import { TResponseData } from "@formbricks/types/responses";
 import { TSurvey } from "@formbricks/types/surveys/types";
+import { getReservedFieldLabel } from "@/modules/embedded-data/lib/field-display";
+import { createIcuTranslate } from "@/modules/survey/excel-export/__fixtures__/translate";
 import {
   getFallbackValues,
   getRecallItemLabel,
   getRecallItems,
+  headlineToRecall,
   parseRecallInfo,
   recallToHeadline,
 } from "./recall";
+
+const t = createIcuTranslate("en-US");
 
 describe("recall utility functions", () => {
   describe("getRecallItems", () => {
@@ -20,8 +25,8 @@ describe("recall utility functions", () => {
         variables: [],
       } as unknown as TSurvey;
 
-      expect(getRecallItemLabel("unknown", survey, "en")).toBeUndefined();
-      expect(getRecallItems("Hi #recall:unknown/fallback:x#", survey, "en")).toEqual([]);
+      expect(getRecallItemLabel("unknown", survey, "en", t)).toBeUndefined();
+      expect(getRecallItems("Hi #recall:unknown/fallback:x#", survey, "en", t)).toEqual([]);
     });
 
     test("extracts recall items from text", () => {
@@ -40,7 +45,7 @@ describe("recall utility functions", () => {
         variables: [],
       } as unknown as TSurvey;
 
-      const result = getRecallItems(text, survey, "en");
+      const result = getRecallItems(text, survey, "en", t);
 
       expect(result).toHaveLength(2);
       expect(result[0].id).toBe("id1");
@@ -58,7 +63,7 @@ describe("recall utility functions", () => {
         embeddedFields: [embeddedField("hidden1", "hidden1", "ingested")],
       } as unknown as TSurvey;
 
-      const result = getRecallItems(text, survey, "en");
+      const result = getRecallItems(text, survey, "en", t);
 
       expect(result).toHaveLength(1);
       expect(result[0].id).toBe("hidden1");
@@ -72,7 +77,7 @@ describe("recall utility functions", () => {
         embeddedFields: [embeddedField("var1", "Variable One", "computed")],
       } as unknown as TSurvey;
 
-      const result = getRecallItems(text, survey, "en");
+      const result = getRecallItems(text, survey, "en", t);
 
       expect(result).toHaveLength(1);
       expect(result[0].id).toBe("var1");
@@ -84,7 +89,7 @@ describe("recall utility functions", () => {
       const text = "Text with no recall items";
       const survey: TSurvey = {} as TSurvey;
 
-      const result = getRecallItems(text, survey, "en");
+      const result = getRecallItems(text, survey, "en", t);
       expect(result).toEqual([]);
     });
 
@@ -100,12 +105,12 @@ describe("recall utility functions", () => {
 
       const broken = "Hi #recall:q1/fallback:there welcome";
       expect(recallToHeadline({ en: broken }, survey, false, "en").en).toBe(broken);
-      expect(getRecallItems(broken, survey, "en")).toEqual([]);
+      expect(getRecallItems(broken, survey, "en", t)).toEqual([]);
 
       // Control: the intact token still resolves, and still renders as @Name.
       const intact = "Hi #recall:q1/fallback:there# welcome";
       expect(recallToHeadline({ en: intact }, survey, false, "en").en).toBe("Hi @Name welcome");
-      expect(getRecallItems(intact, survey, "en")).toHaveLength(1);
+      expect(getRecallItems(intact, survey, "en", t)).toHaveLength(1);
     });
 
     // ENG-7858: the label of a recalled headline that holds an incomplete token is built by
@@ -118,7 +123,7 @@ describe("recall utility functions", () => {
       } as unknown as TSurvey;
       const text = "Hi #recall:q1/fallback:there# welcome";
 
-      expect(getRecallItems(text, survey, "en")).toEqual([
+      expect(getRecallItems(text, survey, "en", t)).toEqual([
         { id: "q1", label: "Name #recall:", type: "element" },
       ]);
       // The rendered text carries `@` and the same label, so the editor keeps the item.
@@ -146,7 +151,7 @@ describe("recall utility functions", () => {
       } as unknown as TSurvey;
       const text = "Hi #recall:q1/fallback:there#";
 
-      const [item] = getRecallItems(text, survey, "en");
+      const [item] = getRecallItems(text, survey, "en", t);
       expect(item.label).toBe("#recall:a___/fallback:z#");
       // The editor prints `@` and exactly this label, so its chip lines up with the rendered text.
       expect(recallToHeadline({ en: text }, survey, false, "en").en).toBe(`Hi @${item.label}`);
@@ -167,7 +172,7 @@ describe("recall utility functions", () => {
         variables: [],
       } as unknown as TSurvey;
 
-      const result = getRecallItems("Hi #recall:q1 from #recall:q2/fallback:x#", survey, "en");
+      const result = getRecallItems("Hi #recall:q1 from #recall:q2/fallback:x#", survey, "en", t);
       expect(result).toHaveLength(1);
       expect(result[0].id).toBe("q2");
     });
@@ -198,7 +203,8 @@ describe("recall utility functions", () => {
       const result = getRecallItems(
         "Text with #recall:var1/fallback:a# and #recall:hidden1/fallback:b#",
         survey,
-        "en"
+        "en",
+        t
       );
 
       expect(result).toEqual([
@@ -218,7 +224,7 @@ describe("recall utility functions", () => {
         embeddedFields: [embeddedField("hidden1", "hidden1", "ingested")],
       } as unknown as TSurvey;
 
-      expect(getRecallItems("Text with #recall:hidden2/fallback:b#", survey, "en")).toEqual([]);
+      expect(getRecallItems("Text with #recall:hidden2/fallback:b#", survey, "en", t)).toEqual([]);
     });
 
     test("a storage key that also matches an element id still resolves as a hidden field", () => {
@@ -227,7 +233,7 @@ describe("recall utility functions", () => {
         embeddedFields: [embeddedField("shared", "shared", "ingested")],
       } as unknown as TSurvey;
 
-      const result = getRecallItems("Text with #recall:shared/fallback:x#", survey, "en");
+      const result = getRecallItems("Text with #recall:shared/fallback:x#", survey, "en", t);
 
       expect(result).toEqual([{ id: "shared", label: "shared", type: "hiddenField" }]);
     });
@@ -238,13 +244,30 @@ describe("recall utility functions", () => {
         embeddedFields: [embeddedField("shared", "Variable One", "computed")],
       } as unknown as TSurvey;
 
-      const result = getRecallItems("Text with #recall:shared/fallback:x#", survey, "en");
+      const result = getRecallItems("Text with #recall:shared/fallback:x#", survey, "en", t);
 
       expect(result).toEqual([{ id: "shared", label: "Question headline", type: "element" }]);
     });
   });
 
   describe("reserved fields in recall (ENG-1840)", () => {
+    test("saved Survey info chips match the picker in the editor locale and round-trip unchanged", () => {
+      const survey = { blocks: [], embeddedFields: [] } as unknown as TSurvey;
+      const translate = createIcuTranslate("de-DE");
+
+      for (const { name } of RESERVED_FIELD_CATALOG) {
+        const token = `#recall:${name}/fallback:example#`;
+        const label = getReservedFieldLabel(name, translate);
+        const items = getRecallItems(token, survey, "default", translate);
+        const headline = recallToHeadline({ default: token }, survey, false, "default", translate).default;
+
+        expect(items).toEqual([{ id: name, label, type: "reserved" }]);
+        expect(getRecallItemLabel(name, survey, "default", translate)).toBe(label);
+        expect(headline).toBe(`@${label}`);
+        expect(headlineToRecall(headline, items, getFallbackValues(token))).toBe(token);
+      }
+    });
+
     test("a reserved token is labelled and typed, not left as a raw tag", () => {
       // `getRecallItems` drops any id it cannot label, and the editor then renders the untouched
       // `#recall:country/fallback:x#` as literal text. This is the test that catches that.
@@ -254,7 +277,7 @@ describe("recall utility functions", () => {
         variables: [],
       } as unknown as TSurvey;
 
-      const result = getRecallItems("You are in #recall:country/fallback:your-country#", survey, "en");
+      const result = getRecallItems("You are in #recall:country/fallback:your-country#", survey, "en", t);
 
       expect(result).toEqual([{ id: "country", label: "Country", type: "reserved" }]);
       expect(result[0].label).not.toContain("#recall:");
@@ -268,7 +291,7 @@ describe("recall utility functions", () => {
         embeddedFields: [embeddedField("country", "country", "ingested")],
       } as unknown as TSurvey;
 
-      const result = getRecallItems("You are in #recall:country/fallback:x#", survey, "en");
+      const result = getRecallItems("You are in #recall:country/fallback:x#", survey, "en", t);
 
       expect(result).toEqual([{ id: "country", label: "country", type: "hiddenField" }]);
     });
@@ -280,7 +303,7 @@ describe("recall utility functions", () => {
         variables: [],
       } as unknown as TSurvey;
 
-      expect(getRecallItems("#recall:notACatalogEntry/fallback:x#", survey, "en")).toEqual([]);
+      expect(getRecallItems("#recall:notACatalogEntry/fallback:x#", survey, "en", t)).toEqual([]);
     });
   });
 

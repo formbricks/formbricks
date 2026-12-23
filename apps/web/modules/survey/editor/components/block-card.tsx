@@ -239,7 +239,7 @@ const BlockCardComponent = ({
     element: TSurveyElement,
     languageCode: string
   ): (string | React.ReactElement)[] | string | undefined => {
-    const headlineData = recallToHeadline(element.headline, localSurvey, true, languageCode);
+    const headlineData = recallToHeadline(element.headline, localSurvey, true, languageCode, t);
     const headlineText = headlineData[languageCode];
     if (headlineText) {
       return formatTextWithSlashes(getTextContent(headlineText ?? ""));

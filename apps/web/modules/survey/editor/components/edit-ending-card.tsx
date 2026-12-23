@@ -217,6 +217,13 @@ export const EditEndingCard = ({
     });
   };
 
+  const headline =
+    endingCard.type === "endScreen" && endingCard.headline
+      ? recallToHeadline(endingCard.headline, localSurvey, true, selectedLanguageCode, t)[
+          selectedLanguageCode
+        ]
+      : undefined;
+
   return (
     <div
       className={cn(open ? "shadow-lg" : "shadow-md", "group z-20 flex flex-row rounded-lg bg-white")}
@@ -257,17 +264,8 @@ export const EditEndingCard = ({
               <div>
                 <p className="text-sm font-semibold">
                   {endingCard.type === "endScreen" &&
-                    (endingCard.headline &&
-                    recallToHeadline(endingCard.headline, localSurvey, true, selectedLanguageCode)[
-                      selectedLanguageCode
-                    ]
-                      ? formatTextWithSlashes(
-                          getTextContent(
-                            recallToHeadline(endingCard.headline, localSurvey, true, selectedLanguageCode)[
-                              selectedLanguageCode
-                            ]
-                          )
-                        )
+                    (headline
+                      ? formatTextWithSlashes(getTextContent(headline))
                       : t("workspace.surveys.edit.ending_card"))}
                   {endingCard.type === "redirectToUrl" &&
                     // eslint-disable-next-line typescript/prefer-nullish-coalescing -- An empty redirect label still needs a title.

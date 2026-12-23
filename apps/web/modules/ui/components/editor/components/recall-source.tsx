@@ -1,5 +1,6 @@
 "use client";
 
+import type { TFunction } from "i18next";
 import type { ReactNode } from "react";
 import type { TSurvey, TSurveyRecallItem } from "@formbricks/types/surveys/types";
 import { getRecallItemLabel, getRecallItems } from "@/lib/utils/recall";
@@ -52,10 +53,11 @@ export const createSurveyRecallSource = (
   localSurvey: TSurvey,
   elementId: string,
   selectedLanguageCode: string,
+  t: TFunction,
   extraGroups?: readonly TRecallExtraGroup[]
 ): TEditorRecallSource => ({
-  getRecallItems: (text) => getRecallItems(text, localSurvey, selectedLanguageCode),
-  getRecallItemLabel: (id) => getRecallItemLabel(id, localSurvey, selectedLanguageCode),
+  getRecallItems: (text) => getRecallItems(text, localSurvey, selectedLanguageCode, t),
+  getRecallItemLabel: (id) => getRecallItemLabel(id, localSurvey, selectedLanguageCode, t),
   renderPicker: ({ recallItems, addRecallItem, setShowRecallItemSelect }) => (
     <RecallItemSelect
       localSurvey={localSurvey}

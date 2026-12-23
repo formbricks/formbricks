@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { extractCompleteRecallIds, getRecallItemLabel } from "@/lib/utils/recall";
 import type { TTranslationsIssue, TTranslationsPreviewChange } from "./types";
@@ -8,12 +9,12 @@ import type { TTranslationsIssue, TTranslationsPreviewChange } from "./types";
  * Names a recalled item as the editor does (`@Label`), resolving each id once: a large upload can drop the
  * same recall in thousands of cells, and each lookup walks the survey.
  */
-export const createRecallNamer = (survey: TSurvey): ((id: string) => string) => {
+export const createRecallNamer = (survey: TSurvey, t: TFunction): ((id: string) => string) => {
   const names = new Map<string, string>();
   return (id) => {
     let name = names.get(id);
     if (name === undefined) {
-      name = getRecallItemLabel(id, survey, "default") ?? id;
+      name = getRecallItemLabel(id, survey, "default", t) ?? id;
       names.set(id, name);
     }
     return name;

@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import {
   RESERVED_FIELD_CATALOG,
   type TLinkedEmbeddedField,
@@ -12,6 +13,7 @@ import { getTextContent } from "@formbricks/types/surveys/validation";
 import { getLocalizedValue } from "@/lib/i18n/utils";
 import { structuredClone } from "@/lib/pollyfills/structuredClone";
 import { escapeHtml } from "@/lib/utils/escape-html";
+import { getReservedFieldLabel } from "@/modules/embedded-data/lib/field-display";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
 import { type TSurveyDateFormatMap, formatStoredDateForDisplay } from "./date-display";
 
@@ -141,7 +143,8 @@ const resolveRecallItemLabel = (
   recallItemId: string,
   elements: TSurveyElement[],
   languageCode: string,
-  embeddedFields: TLinkedEmbeddedField[]
+  embeddedFields: TLinkedEmbeddedField[],
+  t: TFunction | undefined
 ): string | undefined => {
   // Precedence is load-bearing and unchanged: ingested first, then elements, then computed — so a
   // storage key that also matches an element id keeps resolving the way it does today.
@@ -161,20 +164,24 @@ const resolveRecallItemLabel = (
   // Reserved is checked LAST, which is the grandfather rule in label form: a survey that declares its
   // own `country` has already returned above, so the token keeps showing the declared field's name.
   const reservedEntry = RESERVED_FIELD_CATALOG.find((entry) => entry.name === recallItemId);
-  if (reservedEntry) return formatFieldNameToTitleCase(reservedEntry.name);
-  return undefined;
+  if (!reservedEntry) return undefined;
+  // Editor chips use the picker's UI locale. Plain headlines without a translator (e.g. exports)
+  // keep their existing labels.
+  return t ? getReservedFieldLabel(reservedEntry.name, t) : formatFieldNameToTitleCase(reservedEntry.name);
 };
 
 export const getRecallItemLabel = <T extends TSurvey>(
   recallItemId: string,
   survey: T,
-  languageCode: string
+  languageCode: string,
+  t: TFunction
 ): string | undefined =>
   resolveRecallItemLabel(
     recallItemId,
     getElementsFromBlocks(survey.blocks),
     languageCode,
-    getSurveyEmbeddedFields(survey)
+    getSurveyEmbeddedFields(survey),
+    t
   );
 
 // Converts recall information in a headline to a corresponding recall question headline, with or without a slash.
@@ -182,7 +189,8 @@ export const recallToHeadline = <T extends TSurvey>(
   headline: TI18nString,
   survey: T,
   withSlash: boolean,
-  languageCode: string
+  languageCode: string,
+  t?: TFunction
 ): TI18nString => {
   const newHeadline = structuredClone(headline);
   const localizedHeadline = newHeadline[languageCode];
@@ -201,7 +209,7 @@ export const recallToHeadline = <T extends TSurvey>(
       // A recall inside the recalled headline reads `___`.
       label = replaceRecallInfoWithUnderline(
         // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty label falls back to the recall id
-        resolveRecallItemLabel(recallItemId, elements, languageCode, embeddedFields) || recallItemId
+        resolveRecallItemLabel(recallItemId, elements, languageCode, embeddedFields, t) || recallItemId
       );
       labels.set(recallItemId, label);
     }
@@ -244,7 +252,12 @@ export const replaceHeadlineRecall = <T extends TSurvey>(survey: T, language: st
 };
 
 // Retrieves an array of survey questions referenced in a text containing recall information.
-export const getRecallItems = (text: string, survey: TSurvey, languageCode: string): TSurveyRecallItem[] => {
+export const getRecallItems = (
+  text: string,
+  survey: TSurvey,
+  languageCode: string,
+  t: TFunction
+): TSurveyRecallItem[] => {
   if (!text.includes("#recall:")) return [];
 
   // Complete tokens only, so this agrees with `recallToHeadline`/`getFallbackValues` about what a
@@ -259,7 +272,7 @@ export const getRecallItems = (text: string, survey: TSurvey, languageCode: stri
     const isSurveyQuestion = elements.some((question) => question.id === recallItemId);
     const isVariable = findEmbeddedField(embeddedFields, recallItemId, "computed");
 
-    const recallItemLabel = resolveRecallItemLabel(recallItemId, elements, languageCode, embeddedFields);
+    const recallItemLabel = resolveRecallItemLabel(recallItemId, elements, languageCode, embeddedFields, t);
 
     const getRecallItemType = () => {
       if (isHiddenField) return "hiddenField";

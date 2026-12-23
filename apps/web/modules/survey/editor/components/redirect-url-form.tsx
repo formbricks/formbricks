@@ -3,7 +3,7 @@
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { TSurvey, TSurveyRedirectUrlCard } from "@formbricks/types/surveys/types";
-import { headlineToRecall, recallToHeadline } from "@/lib/utils/recall";
+import { headlineToRecall } from "@/lib/utils/recall";
 import { RecallWrapper } from "@/modules/survey/components/element-form-input/components/recall-wrapper";
 import { Input } from "@/modules/ui/components/input";
 import { Label } from "@/modules/ui/components/label";
@@ -15,7 +15,6 @@ interface RedirectUrlFormProps {
 }
 
 export const RedirectUrlForm = ({ localSurvey, endingCard, updateSurvey }: RedirectUrlFormProps) => {
-  const selectedLanguageCode = "default";
   const { t } = useTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -56,16 +55,7 @@ export const RedirectUrlForm = ({ localSurvey, endingCard, updateSurvey }: Redir
                   name="redirectUrl"
                   className="relative text-black caret-black"
                   placeholder="https://formbricks.com"
-                  value={
-                    recallToHeadline(
-                      {
-                        [selectedLanguageCode]: value,
-                      },
-                      localSurvey,
-                      false,
-                      "default"
-                    )[selectedLanguageCode]
-                  }
+                  value={value}
                   onChange={(e) => onChange(e.target.value)}
                 />
                 {children}
