@@ -76,18 +76,22 @@ export default defineConfig(({ mode }) => {
     build: builds[target],
     plugins: {
       web: [
-        dts({
-          rollupTypes: false,
-          include: ["src/**/*.ts"],
-          exclude: [
-            "src/**/*.test.ts",
-            "src/tests/**",
-            "src/**/tests/**",
-            "src/**/__mocks__/**",
-            "src/publish/**",
-          ],
-          beforeWriteFile: rewriteNodeNextDtsSpecifiers,
-        }) as VitestPluginOption,
+        {
+          ...dts({
+            rollupTypes: false,
+            include: ["src/**/*.ts"],
+            exclude: [
+              "src/**/*.test.ts",
+              "src/tests/**",
+              "src/**/tests/**",
+              "src/**/__mocks__/**",
+              "src/publish/**",
+            ],
+            beforeWriteFile: rewriteNodeNextDtsSpecifiers,
+          }),
+          // Skip the TypeScript program for in-memory builds that only need the JavaScript bundle.
+          apply: (config, { command }) => command === "build" && config.build?.write !== false,
+        } as VitestPluginOption,
       ],
       // Only the mobile file is published; the conformance build must never overwrite it.
       mobile: [
