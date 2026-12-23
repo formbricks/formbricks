@@ -10,7 +10,13 @@
 // Constructed from the same options as the app's client (packages/database/src/client.ts), so what a
 // read returns here is what a read returns in production — the global `omit`, the transaction budgets
 // and the pool's session settings included.
+//
+// The one addition is query events, which `query-count.ts` subscribes to so a test can count the SQL a
+// call issues (ENG-3802). They are emitted only to listeners; the app's own client has none.
 import { PrismaClient } from "../../../packages/database/generated/prisma-test/client";
 import { createAppPrismaClientOptions } from "../../../packages/database/src/client-options";
 
-export const prisma = new PrismaClient(createAppPrismaClientOptions());
+export const prisma = new PrismaClient({
+  ...createAppPrismaClientOptions(),
+  log: [{ emit: "event", level: "query" }],
+});

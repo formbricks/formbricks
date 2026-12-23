@@ -1228,12 +1228,12 @@ const createElementSummariesAccumulator = (
   };
 };
 
-export const getElementSummary = async (
+export const getElementSummary = (
   survey: TSurvey,
   elements: TSurveyElement[],
   allResponses: TSurveySummaryResponse[],
   dropOff: TSurveySummary["dropOff"]
-): Promise<TSurveySummary["summary"]> => {
+): TSurveySummary["summary"] => {
   const summaries = createElementSummariesAccumulator(survey, elements);
   allResponses.forEach((response) => summaries.add(response));
   return summaries.finish(dropOff);

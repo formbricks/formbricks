@@ -195,40 +195,31 @@ describe("License Utils", () => {
   });
 
   describe("getIsAuditLogsEnabled", () => {
-    test("returns false when audit logs are globally disabled", async () => {
-      vi.mocked(constants).AUDIT_LOG_ENABLED = false;
-      vi.mocked(getLicenseFeatures).mockResolvedValue({ ...defaultFeatures, auditLogs: true });
+    test.each([
+      [
+        "returns false when audit logs are globally disabled",
+        false,
+        { ...defaultFeatures, auditLogs: true },
+        false,
+      ],
+      [
+        "returns true when audit logs are globally enabled and licensed",
+        true,
+        { ...defaultFeatures, auditLogs: true },
+        true,
+      ],
+      [
+        "returns false when auditLogs feature is not enabled",
+        true,
+        { ...defaultFeatures, auditLogs: false },
+        false,
+      ],
+      ["returns false when there is no active licence, as after the grace period", true, null, false],
+    ])("%s", async (_name, enabled, features, expected) => {
+      vi.mocked(constants).AUDIT_LOG_ENABLED = enabled;
+      vi.mocked(getLicenseFeatures).mockResolvedValue(features);
 
-      const result = await getIsAuditLogsEnabled();
-
-      expect(result).toBe(false);
-    });
-
-    test("returns true when audit logs are globally enabled and licensed", async () => {
-      vi.mocked(constants).AUDIT_LOG_ENABLED = true;
-      vi.mocked(getLicenseFeatures).mockResolvedValue({ ...defaultFeatures, auditLogs: true });
-
-      const result = await getIsAuditLogsEnabled();
-
-      expect(result).toBe(true);
-    });
-
-    test("returns false when auditLogs feature is not enabled", async () => {
-      vi.mocked(constants).AUDIT_LOG_ENABLED = true;
-      vi.mocked(getLicenseFeatures).mockResolvedValue({ ...defaultFeatures, auditLogs: false });
-
-      const result = await getIsAuditLogsEnabled();
-
-      expect(result).toBe(false);
-    });
-
-    test("returns false when there is no active licence, as after the grace period", async () => {
-      vi.mocked(constants).AUDIT_LOG_ENABLED = true;
-      vi.mocked(getLicenseFeatures).mockResolvedValue(null);
-
-      const result = await getIsAuditLogsEnabled();
-
-      expect(result).toBe(false);
+      expect(await getIsAuditLogsEnabled()).toBe(expected);
     });
 
     test("returns true on Cloud from the env var alone, without consulting the licence", async () => {

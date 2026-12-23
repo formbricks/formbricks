@@ -13,6 +13,7 @@ import {
   useState,
 } from "react";
 import { cn } from "@/lib/cn";
+import { Textarea } from "@/modules/ui/components/textarea";
 import {
   type TCodeEdit,
   type TCodeLineMark,
@@ -337,7 +338,7 @@ export const CssCodeField = ({
             ))}
           </div>
         )}
-        <textarea
+        <Textarea
           ref={textareaRef}
           id={id}
           value={value}
@@ -362,10 +363,10 @@ export const CssCodeField = ({
           aria-activedescendant={activeOptionId}
           // Sizes are restated: the forms plugin's textarea defaults would put the text off the gutter's lines.
           className={cn(
-            "relative block w-full rounded-r-md border-0 bg-transparent px-3 py-2 font-mono text-xs leading-5 [tab-size:2] text-slate-800 shadow-none outline-none placeholder:text-slate-400 focus:ring-0 focus:outline-none",
+            "relative block rounded-l-none border-0 font-mono text-xs leading-5 [tab-size:2] shadow-none outline-none focus:ring-0 focus:ring-offset-0 dark:text-slate-800",
             wraps ? "break-all whitespace-pre-wrap" : "whitespace-pre",
-            resizable ? "min-h-24 resize-y" : "resize-none",
-            !isEditable && "cursor-default text-slate-600"
+            resizable ? "min-h-24 resize-y" : "min-h-0",
+            !isEditable && "cursor-default text-slate-600 dark:text-slate-600"
           )}
         />
         {isEditable && keyboardHint && (

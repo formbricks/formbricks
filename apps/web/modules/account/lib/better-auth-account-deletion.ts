@@ -225,6 +225,7 @@ export const accountDeletionConfig = {
  * client never trips this; it's defense in depth against a direct API call. Better Auth still verifies
  * whichever factor is supplied.
  */
+// oxlint-disable-next-line typescript/require-await -- a before-hook guard: callers await it, and it blocks by rejecting
 export const requireDeletionConfirmationBeforeHandler = async (ctx: AuthHookContext): Promise<void> => {
   if (ctx.path !== "/delete-user") return;
 

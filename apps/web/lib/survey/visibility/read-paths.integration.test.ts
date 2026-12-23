@@ -117,7 +117,7 @@ describe.each([false, true])("read paths enforce stored visibility with graph re
   beforeAll(() => setMarker(ready));
 
   test("v1 and v2 management: an API key lists, counts and reaches workspace-visible surveys only", async () => {
-    const where = await getApiKeyVisibleSurveyWhere();
+    const where = getApiKeyVisibleSurveyWhere();
 
     expect(idsOf(await getV1Surveys([ids.workspace], 100, 0, where))).toEqual([ids.visibleSurvey]);
     expect(surveyIdsOf(await getResponsesByWorkspaceIds([ids.workspace], 100, 0, where))).toEqual([

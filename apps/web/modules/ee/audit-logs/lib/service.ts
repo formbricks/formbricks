@@ -8,7 +8,7 @@ const validateEvent = (event: TAuditLogEvent): void => {
   }
 };
 
-export const logAuditEvent = async (event: TAuditLogEvent): Promise<void> => {
+export const logAuditEvent = (event: TAuditLogEvent): void => {
   try {
     validateEvent(event);
     // Scalar aliases remain directly searchable across log transports without flattening nested fields.
