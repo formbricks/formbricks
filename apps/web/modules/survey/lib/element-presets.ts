@@ -179,8 +179,7 @@ export const universalElementPresets = {
 
 /** A new element of `type`'s preset, with the workspace's name filled into its placeholders. */
 export const getElementDefaults = (
-  type: string,
+  type: TSurveyElementTypeEnum,
   workspace: Pick<TWorkspace, "name"> | undefined,
   t: TFunction
-) =>
-  replaceElementPresetPlaceholders(getElementPreset(type as TSurveyElementTypeEnum, t) as never, workspace);
+) => replaceElementPresetPlaceholders(getElementPreset(type, t) as never, workspace);

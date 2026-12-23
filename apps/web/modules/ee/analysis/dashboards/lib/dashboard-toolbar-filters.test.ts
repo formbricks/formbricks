@@ -305,10 +305,12 @@ describe("buildToolbarProperties", () => {
     }
   });
 
-  test("leaves out a record's question type and question id, which only a chart groups by", () => {
-    expect(byId("FeedbackRecords.fieldType")).toBeUndefined();
-    expect(byId("FeedbackRecords.fieldId")).toBeUndefined();
-  });
+  test.each(["FeedbackRecords.fieldType", "FeedbackRecords.fieldId"])(
+    "offers an is set filter for %s in the dashboard toolbar",
+    (field) => {
+      expect(byId(field)?.ruleOperators).toContain("isSet");
+    }
+  );
 
   test("a boolean is picked from yes and no (or no value), and is only is", () => {
     expect(byId(BOOLEAN)?.options?.map(({ value }) => value)).toEqual([NO_VALUE_PICK, "true", "false"]);

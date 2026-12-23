@@ -2,6 +2,7 @@ import { logger } from "@formbricks/logger";
 import { ZUploadPrivateFileRequest } from "@formbricks/types/storage";
 import { type TSurvey } from "@formbricks/types/surveys/types";
 import { validateSingleUseResponseInput } from "@/app/api/client/[workspaceId]/responses/lib/single-use";
+import { rateLimitErrorResponse } from "@/app/lib/api/handle-api-error";
 import { parseAndValidateJsonBody } from "@/app/lib/api/parse-and-validate-json-body";
 import { responses } from "@/app/lib/api/response";
 import { THandlerParams, withV1ApiWrapper } from "@/app/lib/api/with-api-logging";
@@ -222,7 +223,8 @@ export const POST = withV1ApiWrapper({
       await applyRateLimit(rateLimitConfigs.storage.uploadPerWorkspace, workspaceId);
     } catch (error) {
       return {
-        response: responses.tooManyRequestsResponse(
+        response: rateLimitErrorResponse(
+          error,
           error instanceof Error ? error.message : "Rate limit exceeded",
           true
         ),

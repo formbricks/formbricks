@@ -107,9 +107,13 @@ export const uploadElementKinds = {
   },
 } as const satisfies { [T in TUploadElementType]: TUploadElementKind<TUploadElementOfType<T>> };
 
+/** Whether `type` is an upload element type: one `uploadElementKinds` has a kind for. */
+const isUploadElementType = (type: string): type is TUploadElementType =>
+  Object.hasOwn(uploadElementKinds, type);
+
 /** The kind of an upload element type, or `undefined` for any other element type. */
 export const getUploadElementKind = (type: string): TUploadElementKind | undefined =>
-  Object.hasOwn(uploadElementKinds, type) ? uploadElementKinds[type as TUploadElementType] : undefined;
+  isUploadElementType(type) ? uploadElementKinds[type] : undefined;
 
 /** The extensions an upload element accepts: its type's fixed set, else its own config's. */
 export const getUploadElementAllowedExtensions = (
@@ -152,7 +156,9 @@ export const mapUploadElementTypes = <T>(
   build: (type: TUploadElementType) => T
 ): Record<TUploadElementType, T> =>
   Object.fromEntries(
-    (Object.keys(uploadElementKinds) as TUploadElementType[]).map((type) => [type, build(type)])
+    Object.keys(uploadElementKinds)
+      .filter(isUploadElementType)
+      .map((type) => [type, build(type)])
   ) as Record<TUploadElementType, T>;
 
 /**
@@ -184,12 +190,14 @@ export const getSurveyUploadElementConfigs = ({
   blocks?: TSurveyBlock[] | null;
   questions?: readonly TUploadElementCandidate[] | null;
 }): TSurveyUploadElement[] => {
-  const isUploadElement = (element: { type: string }) => getUploadElementKind(element.type) !== undefined;
+  // The element's type names an upload kind, and the survey schema gives that type its upload shape.
+  const isUploadElement = (element: TUploadElementCandidate): element is TSurveyUploadElement =>
+    isUploadElementType(element.type);
 
   return [
     ...(blocks ?? []).flatMap((block) => block.elements ?? []).filter(isUploadElement),
     // The element and legacy question enums spell both types the same (`"fileUpload"`, `"signature"`),
     // so the element enum covers the legacy shape too.
     ...(questions ?? []).filter(isUploadElement),
-  ] as TSurveyUploadElement[];
+  ];
 };

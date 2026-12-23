@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { resolveBodyIds } from "@/app/api/v1/management/lib/workspace-resolver";
 import { can } from "@/lib/authorization";
@@ -54,7 +55,7 @@ const ctaBlock = (buttonUrl: string) => ({
   elements: [
     {
       id: "cta_link",
-      type: "cta",
+      type: TSurveyElementTypeEnum.CTA,
       headline: { default: "Find out more" },
       required: false,
       buttonExternal: true,
