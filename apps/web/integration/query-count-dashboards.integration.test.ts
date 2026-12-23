@@ -15,13 +15,14 @@ import {
   freezeMonotonicClock,
 } from "@/integration/query-count";
 import { getIssuedAuthorizationCheckCount, withAuthorizationSurface } from "@/lib/authorization/context";
+import * as resourceList from "@/lib/authorization/resource-list";
 
 freezeMonotonicClock();
 
 /**
  * Dashboards (ENG-3802), in three parts: the dashboard read must not grow with its charts; one widget's
- * chart data keeps a fixed, commented budget; and a Dashboard Viewer's per-widget page check is pinned at
- * today's two SpiceDB checks and four queries per page until ENG-8340 folds them into one.
+ * chart data keeps a fixed, commented budget; and a Dashboard Viewer checks all pages of
+ * a chart in one batch, keeping both authorization checks and queries flat.
  */
 
 vi.mock("@cubejs-client/core", async (importOriginal) =>
@@ -214,16 +215,18 @@ describe("Dashboard Viewer authorization checks per widget read", () => {
   const checksFor = async (dashboardId: string, chartId: string) => {
     const measured = await countQueriesCold(() =>
       withAuthorizationSurface("api_v3", async () => {
+        using pageChecks = vi.spyOn(resourceList, "filterReadableDashboardPageIds");
         const result = await readChartData(viewer, dashboardId, chartId);
         const checks = getIssuedAuthorizationCheckCount();
         if (checks === null) throw new Error("the read ran outside an authorization surface");
-        return { status: result.status, rows: result.body.data.rows, checks };
+        const pageBatches = pageChecks.mock.calls.map(([, ids]) => ids.length);
+        return { status: result.status, rows: result.body.data.rows, checks, pageBatches };
       })
     );
     return { ...measured.result, statements: measured.count };
   };
 
-  test("costs two SpiceDB checks and four queries per page the chart sits on (ENG-8340)", async () => {
+  test("checks one or four pages in one SpiceDB batch with the same query count", async () => {
     const onePage = await seedChartOnPages("One page", 1);
     const fourPages = await seedChartOnPages("Four pages", 4);
     await synchronizeAuthzedIntegrationFixture();
@@ -235,14 +238,11 @@ describe("Dashboard Viewer authorization checks per widget read", () => {
     expect(four.status).toBe(200);
     expect(one.rows).toHaveLength(1);
     expect(four.rows).toHaveLength(1);
+    expect(one.pageBatches).toEqual([1]);
+    expect(four.pageBatches).toEqual([4]);
     expect(one.checks).toBeGreaterThan(0);
+    expect(four.checks).toBe(one.checks);
     expect(one.statements).toBeGreaterThan(0);
-    // TODO(ENG-8340): `getReadablePageIdsCached` decides one page per call. Each call reads the page and
-    // its dashboard, the caller (User) and the workspace's organization (four queries), and asks SpiceDB
-    // twice: `workspace.read` on the workspace, then the page.
-    // So a chart on four pages costs three times as many again: 6 checks and 12 queries more than a chart
-    // on one page. Once the uncached pages are decided in one call, both differences are 0: assert that.
-    expect(four.checks - one.checks).toBe(6);
-    expect(four.statements - one.statements).toBe(12);
+    expect(four.statements).toBe(one.statements);
   });
 });

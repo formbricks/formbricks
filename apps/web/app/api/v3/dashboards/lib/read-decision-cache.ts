@@ -37,27 +37,24 @@ export const getDashboardReadPrincipal = ({
  */
 export const DASHBOARD_READ_DECISION_TTL_MS = 30_000;
 
-/**
- * `decide`, answered for 30 seconds from the cache for the same principal, dashboard version and
- * `decision` (the dashboard itself, or one of its datasets). Only an allowed decision is kept: a refusal
- * is asked again every time, so a caller just granted access does not wait. A saved dashboard moves its
- * `updatedAt`, which starts over. Without a principal, under an MCP grant that selects organizations or
- * workspaces, or with the cache down, it decides every time.
- */
-export const withCachedDashboardDecision = async <T extends object>(
-  {
-    dashboard,
-    principal,
-    decision,
-  }: { dashboard: { id: string; updatedAt: Date }; principal: string | null; decision: string },
-  decide: () => Promise<Response | T>
-): Promise<Response | T> => {
+type TDashboardDecisionScope = {
+  dashboard: { id: string; updatedAt: Date };
+  principal: string | null;
+};
+
+/** A null key also skips the write when the cache is unavailable or the decision cannot be shared. */
+const readDashboardDecision = async <T extends object>(
+  { dashboard, principal }: TDashboardDecisionScope,
+  decision: string
+) => {
   // An MCP grant limited to selected organizations or workspaces (ADR-0042) decides less than its user
   // may: an allow the user's REST read, or a client with All access, kept here must never reach it, and a
   // narrowed client's decision must not be kept for the others either. Decided every time.
-  if (!principal || getMcpGrantForActor({ type: "user", id: principal.split(":as:")[0] })) return decide();
+  if (!principal || getMcpGrantForActor({ type: "user", id: principal.split(":as:")[0] })) {
+    return { key: null, data: null };
+  }
 
-  // The principal is a user or API key id, and the decision names a dataset by id: nothing secret, and
+  // The principal is a user or API key id, and the decision names a dataset or page by id: nothing secret, and
   // short, so the key holds them as they are.
   const key = createCacheKey.custom(
     "analytics",
@@ -66,11 +63,52 @@ export const withCachedDashboardDecision = async <T extends object>(
   );
 
   const cached = await cache.get<T>(key);
-  if (cached.ok && cached.data) return cached.data;
+  return cached.ok ? { key, data: cached.data } : { key: null, data: null };
+};
+
+/**
+ * `decide`, answered for 30 seconds from the cache for the same principal, dashboard version and
+ * `decision` (the dashboard itself, or one of its datasets). Only an allowed decision is kept: a refusal
+ * is asked again every time, so a caller just granted access does not wait. A saved dashboard moves its
+ * `updatedAt`, which starts over. Without a principal, under an MCP grant that selects organizations or
+ * workspaces, or with the cache down, it decides every time.
+ */
+export const withCachedDashboardDecision = async <T extends object>(
+  scope: TDashboardDecisionScope & { decision: string },
+  decide: () => Promise<Response | T>
+): Promise<Response | T> => {
+  const { key, data } = await readDashboardDecision<T>(scope, scope.decision);
+  if (data) return data;
 
   const decided = await decide();
-  if (!(decided instanceof Response) && cached.ok) {
+  if (key && !(decided instanceof Response)) {
     await cache.set(key, decided, DASHBOARD_READ_DECISION_TTL_MS);
   }
   return decided;
+};
+
+/** Decide the misses together, but keep each allow under its own page key. */
+export const withCachedPageDecisions = async (
+  scope: TDashboardDecisionScope,
+  pageIds: readonly string[],
+  decide: (ids: string[]) => Promise<Set<string>>
+): Promise<Set<string>> => {
+  const pages = await Promise.all(
+    pageIds.map(async (id) => {
+      const { key, data } = await readDashboardDecision<{ allowed: true }>(scope, `page:${id}`);
+      return { id, key, allowed: data?.allowed === true };
+    })
+  );
+  const misses = pages.filter(({ allowed }) => !allowed);
+  if (misses.length === 0) return new Set(pageIds);
+
+  const readable = await decide(misses.map(({ id }) => id));
+  await Promise.all(
+    misses.map(async ({ id, key }) => {
+      if (key && readable.has(id)) {
+        await cache.set(key, { allowed: true }, DASHBOARD_READ_DECISION_TTL_MS);
+      }
+    })
+  );
+  return new Set(pages.filter(({ id, allowed }) => allowed || readable.has(id)).map(({ id }) => id));
 };
