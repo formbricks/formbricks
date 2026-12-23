@@ -275,6 +275,16 @@ describe("recall utility functions", () => {
       }
     });
 
+    test("literal text after Source does not swap it with the following Source UTM chip", () => {
+      const survey = { blocks: [], embeddedFields: [] } as unknown as TSurvey;
+      const saved = "#recall:source/fallback:x# UTM and #recall:utmSource/fallback:y#";
+      const french = createReservedFieldLabeler(createIcuTranslate("fr-FR"));
+      const items = getRecallItems(saved, survey, "default", french);
+      const text = recallToHeadline({ default: saved }, survey, false, "default", french).default;
+
+      expect(headlineToRecall(`${text}!`, items, getFallbackValues(saved))).toBe(`${saved}!`);
+    });
+
     test("deleting Source leaves the French Source UTM chip and fallback intact", () => {
       const survey = { blocks: [], embeddedFields: [] } as unknown as TSurvey;
       const saved = "?s=#recall:source/fallback:x#&u=#recall:utmSource/fallback:y#";
