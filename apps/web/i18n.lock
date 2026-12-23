@@ -443,7 +443,6 @@ checksums:
     common/free_with_lite: c54959e9b147111f8feaf29b8e00ad85
     common/full_name: f45991923345e8322c9ff8cd6b7e2b16
     common/general: b891e8f15579fc5d97bcaf3637f5ae59
-    common/generate: 0345bf322c191e70d01fd6607ec5c2f8
     common/get_a_pro_license: 35fbdde6d0008f2b7c122111b0ecda25
     common/go_back: 050ad9e6589a60da7605d8cca4cf155f
     common/go_to_dashboard: c4b348a14f73861a0d68dead81d0ebbe
@@ -2610,7 +2609,6 @@ checksums:
     workspace/contacts/attributes_msg_new_attribute_created: 5cba6158c4305c05104814ec1479267c
     workspace/contacts/attributes_msg_userid_already_exists: 6021c720b307279dc812ac046f0e182a
     workspace/contacts/contact_deleted_successfully: c5b64a42a50e055f9e27ec49e20e03fa
-    workspace/contacts/contact_survey_workspace_mismatch: 62bb1b3a8a590d4050f04719dbf53fc3
     workspace/contacts/create_attribute: 87320615901f95b4f35ee83c290a3a6c
     workspace/contacts/create_new_attribute: c17d407dacd0b90f360f9f5e899d662f
     workspace/contacts/create_new_attribute_description: cc19d76bb6940537bbe3461191f25d26
@@ -2633,13 +2631,13 @@ checksums:
     workspace/contacts/edit_attribute_values_description: 21593dfaf4cad965ffc17685bc005509
     workspace/contacts/edit_attributes: 44e4e7a661cc1b59200bb07c710072a7
     workspace/contacts/edit_attributes_success: 39f93b1a6f1605bc5951f4da5847bb22
-    workspace/contacts/generate_personal_link: 1f7cac7d3cc577f355d00393eb5d4432
-    workspace/contacts/generate_personal_link_description: ba3708a8cbd7b975b448908501db4f68
     workspace/contacts/go_to_contact_directories: 5ecb79de3374b2dcf478170bb7349c7d
     workspace/contacts/invalid_csv_column_names: dcb8534e7d4c00b9ea7bdaf389f72328
     workspace/contacts/invalid_csv_reserved_column_names: 6fef9d55e3dd298fea069404c9aaa474
     workspace/contacts/invalid_date_format: 5bad9730ac5a5bacd0792098f712b1c4
     workspace/contacts/invalid_number_format: bd0422507385f671c3046730a6febc64
+    workspace/contacts/invite_to_survey: d641e2d975629808cf12c0f323646a82
+    workspace/contacts/invite_to_survey_description: 8986c6ebc81be8b0777088b202884564
     workspace/contacts/no_activity_yet: f88897ac05afd6bf8af0d4834ad24ffc
     workspace/contacts/no_contact_directory_admin_description: 532e529bcb0097a827285540de8b7854
     workspace/contacts/no_contact_directory_member_description: f197b8d14ef5f9532cfb93c32586d581
@@ -2648,10 +2646,6 @@ checksums:
     workspace/contacts/no_published_surveys: f604ddd0867aafd9822bed035d8fefd6
     workspace/contacts/not_provided: a09e4d61bbeb04b927406a50116445e2
     workspace/contacts/number_value_required: d82a198a378eb120f3329e4d3fd4d3f7
-    workspace/contacts/personal_link_generated: efb7a0420bd459847eb57bca41a4ab0d
-    workspace/contacts/personal_link_generated_but_clipboard_failed: 4eb1e208e729bd5ac00c33f72fc38d53
-    workspace/contacts/personal_survey_link: 53c44d4d7d7907374f5bbc09331a7508
-    workspace/contacts/please_select_a_survey: 465aa7048773079c8ffdde8b333b78eb
     workspace/contacts/search_attribute_keys: af44ef2eb5208c4c4ce423dc7707de13
     workspace/contacts/search_contact: 020205a93846ab3e12c203ac4fa97c12
     workspace/contacts/select_a_survey: 1f49086dfb874307aae1136e88c3d514
@@ -2696,7 +2690,7 @@ checksums:
     workspace/contacts/upsell_description: 016d5c643b9db5ab2799e6e96aa0c6f5
     workspace/contacts/upsell_step_1: 9d7a0dfd0c95a062cf8e8a91d11107fe
     workspace/contacts/upsell_step_2: 029dd00df0f709ea8865664eb56ca6ba
-    workspace/contacts/upsell_step_3: 21484a41e2bced0fc72a2e3078b21346
+    workspace/contacts/upsell_step_3: 672183e5ce395d647f088bf8bd10f93b
     workspace/contacts/upsell_title: 16dc11b871e75476ae7e16d026009328
     workspace/creatives/archive_anyway: f23cd2cb1b43dc57db0372fcd25b83e4
     workspace/creatives/archive_restore_note: 77199b341133485f27a1a8832345c0c0
