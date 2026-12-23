@@ -192,7 +192,7 @@ describe("legacy Embedded Data shape on the wire (ENG-1838)", () => {
 
   test("transformPrismaSurvey derives variables and hiddenFields from those rows", async () => {
     const actual = await vi.importActual<typeof import("@/lib/survey/utils")>("@/lib/survey/utils");
-    const survey = actual.transformPrismaSurvey<TSurvey>({
+    const survey = actual.transformPrismaSurvey({
       id: surveyId1,
       embeddedDataLinks: [
         {

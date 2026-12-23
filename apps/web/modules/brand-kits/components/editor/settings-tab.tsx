@@ -45,7 +45,7 @@ export const SettingsTab = ({
   const [openPanels, setOpenPanels] = useState({ workspaces: true, overrides: true });
   const rowsQuery = useBrandKitWorkspaces({ organizationId, brandKitId: kit.id });
   // useWatch, not watch(): the React Compiler caches a watch() call on a form passed in as a prop.
-  const isLocked = useWatch({ control: form.control, name: "allowStyleOverwrite" }) === false;
+  const isLocked = !(useWatch({ control: form.control, name: "allowStyleOverwrite" }) ?? true);
 
   return (
     <>
@@ -102,7 +102,7 @@ export const SettingsTab = ({
           render={({ field }) => (
             <AdvancedOptionToggle
               htmlId="brand-kit-allow-style-overwrite"
-              isChecked={field.value !== false}
+              isChecked={field.value ?? true}
               onToggle={field.onChange}
               title={t("workspace.look.allow_survey_level_styling")}
               description={t("workspace.look.allow_survey_level_styling_description")}

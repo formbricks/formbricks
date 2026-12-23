@@ -50,7 +50,7 @@ export const isFinishedProgress = (
   progress: TSurveyProgress
 ): boolean =>
   isFinishedBlockId(localSurvey, progress.blockId) ||
-  progress.surveyStateSnapshot?.responseAcc?.finished === true;
+  (progress.surveyStateSnapshot?.responseAcc?.finished ?? false);
 
 /** Whether the saved blockId still exists in the current survey. */
 export const progressBlockExists = (localSurvey: TJsWorkspaceStateSurvey, blockId: string): boolean =>

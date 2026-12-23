@@ -81,11 +81,6 @@ const categoryRulesOff = {
     "typescript/no-unsafe-type-assertion": "off", // 7,059
     "vitest/require-mock-type-parameters": "off", // 6,910
     "typescript/no-unsafe-enum-assignment": "off", // 86
-    // Removing a template or a `=== true` trusts the static type at runtime boundaries, so each
-    // site needs a look rather than the autofix (27, 22).
-    "typescript/no-unnecessary-template-expression": "off",
-    "typescript/no-unnecessary-boolean-literal-compare": "off",
-    "typescript/no-unnecessary-type-parameters": "off", // 29
   },
 };
 

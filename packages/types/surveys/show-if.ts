@@ -52,6 +52,7 @@ export const getOptionListKeys = (type: string): readonly TOptionListKey[] => {
  * One option list of an element, or `[]` when its type has no such list (or the element is missing).
  * `TItem` is what the caller reads off each item; the list itself is not validated here.
  */
+// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- `TItem` is what the caller reads off each item (see above).
 export const getOptionList = <TItem extends { id: string } = TOptionLike>(
   element: { type: string } | null | undefined,
   listKey: TOptionListKey
