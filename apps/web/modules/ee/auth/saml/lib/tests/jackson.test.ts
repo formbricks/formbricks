@@ -91,19 +91,32 @@ describe("SAML Jackson Initialization", () => {
     const error = vi.spyOn(logger, "error").mockImplementation(() => undefined);
 
     // A response that fails validation is the sender's fault: a warning, like the route's own line for it.
-    jacksonLogger.error!(`SAMLResponse error: ${"x".repeat(1000)}\n`, new Error("inner\u202etext"));
-    expect(warn).toHaveBeenCalledWith(
-      { source: "saml-jackson", error: "inner?text" },
-      expect.stringMatching(/^SAMLResponse error: x{480}/)
-    );
-    expect((warn.mock.calls[0][1] as string).length).toBeLessThanOrEqual(503);
+    jacksonLogger.error!("SAMLResponse error: private assertion text");
+    expect(warn).toHaveBeenCalledWith({ source: "saml-jackson", error: undefined }, "SAMLResponse error:");
+    expect(JSON.stringify(warn.mock.calls)).not.toContain("private assertion text");
 
-    // Anything else jackson reports as an error stays one.
-    jacksonLogger.error!("Error connecting to the database");
+    // Other failures stay at error level, whether jackson embeds the exception or passes it separately.
+    jacksonLogger.error!("Authorize error: Connection appears to be misconfigured");
     expect(error).toHaveBeenCalledWith(
       { source: "saml-jackson", error: undefined },
+      "Authorize error: Connection appears to be misconfigured"
+    );
+    jacksonLogger.error!("error connecting to engine: sql, type: postgres db: private assertion text");
+    expect(error).toHaveBeenCalledWith(
+      { source: "saml-jackson", error: undefined },
+      "error connecting to engine: sql, type: postgres db:"
+    );
+    jacksonLogger.error!("Authorize error: private assertion text");
+    jacksonLogger.error!("Error connecting to the database", new Error("private assertion text"));
+    expect(error).toHaveBeenCalledWith({ source: "saml-jackson", error: undefined }, "Authorize error:");
+    expect(error).toHaveBeenCalledWith(
+      { source: "saml-jackson", error: { errName: "Error", errStack: expect.any(String) } },
       "Error connecting to the database"
     );
+    expect(JSON.stringify(error.mock.calls)).not.toContain("private assertion text");
+
+    jacksonLogger.warn!(`warning\n ${"x".repeat(1000)}`);
+    expect(warn).toHaveBeenCalledWith(expect.anything(), `warning? ${"x".repeat(491)}...`);
 
     expect(global.oauthController).toBe(mockOAuthController);
     expect(global.connectionController).toBe(mockConnectionController);
@@ -147,7 +160,7 @@ describe("SAML Jackson Initialization", () => {
     expect(result?.oauthController).toBeDefined();
     expect(result?.idpVerification).toBeNull();
     expect(error).toHaveBeenCalledWith(
-      { error: "connection refused" },
+      { errName: "Error", errStack: expect.any(String) },
       "Could not read the SAML connection's certificates; the parse worker will not time signature checks"
     );
   });

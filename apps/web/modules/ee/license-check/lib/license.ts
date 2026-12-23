@@ -3,6 +3,7 @@ import { cache as reactCache } from "react";
 import { logger } from "@formbricks/logger";
 import { cache } from "@/lib/cache";
 import { env } from "@/lib/env";
+import { loggableError } from "@/lib/utils/loggable-error";
 import {
   TEnterpriseLicenseDetails,
   TEnterpriseLicenseFeatures,
@@ -117,7 +118,7 @@ const getPreviousResult = async (): Promise<TPreviousResult> => {
         };
       }
     } catch (error) {
-      logger.error({ error }, "Failed to get previous result from cache");
+      logger.error(loggableError(error), "Failed to get previous result from cache");
     }
 
     return {
@@ -149,7 +150,7 @@ const setPreviousResult = async (previousResult: TPreviousResult) => {
       logger.warn({ error: result.error }, "Failed to cache previous result");
     }
   } catch (error) {
-    logger.error({ error }, "Failed to set previous result in cache");
+    logger.error(loggableError(error), "Failed to set previous result in cache");
   }
 };
 
@@ -413,7 +414,7 @@ export const getLicenseFeatures = async (): Promise<TEnterpriseLicenseFeatures |
     const licenseState = await getEnterpriseLicense();
     return licenseState.active ? licenseState.features : null;
   } catch (e) {
-    logger.error(e, "Error getting license features");
+    logger.error(loggableError(e), "Error getting license features");
     return null;
   }
 };

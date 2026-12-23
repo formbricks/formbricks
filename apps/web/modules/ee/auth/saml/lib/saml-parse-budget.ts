@@ -1,6 +1,7 @@
 import "server-only";
 import { MessageChannel, type MessagePort, Worker, receiveMessageOnPort } from "node:worker_threads";
 import { logger } from "@formbricks/logger";
+import { loggableError } from "@/lib/utils/loggable-error";
 import type { SamlDecryption, SamlIdpVerification } from "@/modules/ee/auth/saml/lib/saml-parse-worker";
 import type { SamlDecryptedRefusal } from "@/modules/ee/auth/saml/lib/saml-response-bounds";
 
@@ -318,10 +319,7 @@ const createWorker = (): WorkerHandle | null => {
     port1.unref();
     return { worker, port: port1 };
   } catch (error) {
-    logger.error(
-      { error: error instanceof Error ? error.message : String(error) },
-      "SAML parse worker could not start"
-    );
+    logger.error(loggableError(error), "SAML parse worker could not start");
     return null;
   }
 };
@@ -354,7 +352,7 @@ const whenReady = (handle: WorkerHandle): Promise<WorkerHandle> => {
         return;
       }
       logger.error(
-        { error: error instanceof Error ? error.message : `exit ${error}` },
+        error instanceof Error ? loggableError(error) : { error: `exit ${error}` },
         "SAML parse worker stopped"
       );
       reject(error instanceof Error ? error : new Error(`SAML parse worker exited with ${error}`));

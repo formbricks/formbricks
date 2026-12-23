@@ -5,6 +5,7 @@ import { TooManyRequestsError } from "@formbricks/types/errors";
 import { responses } from "@/app/lib/api/response";
 import { WEBAPP_URL } from "@/lib/constants";
 import { hashString } from "@/lib/hash-string";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { toLogText, trimTrailingSlashes } from "@/lib/utils/strings";
 import { applyIPRateLimit } from "@/modules/core/rate-limit/helpers";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
@@ -23,7 +24,7 @@ import {
 import { samlResponseWithoutAssertion } from "@/modules/ee/auth/saml/lib/saml-response-without-assertion";
 
 /**
- * Longest jackson message, reason or error that reaches the log. They are fixed strings on this path today, but
+ * Longest jackson refusal reason that reaches the log. These are fixed strings on this path today, but
  * nothing in jackson guarantees it (its OIDC path builds 4xx errors from provider text, and its validation errors
  * carry parser text), and this endpoint is anonymous, so the cap keeps any of them from writing attacker-sized
  * lines.
@@ -293,7 +294,7 @@ const readDecryptionKey = async (
   } catch (error) {
     logger.error(
       {
-        error: toLogText(error instanceof Error ? error.message : String(error), LOGGED_TEXT_LIMIT),
+        ...loggableError(error),
         ...failureContext(SAMLResponse, RelayState),
       },
       "SAML decryption key could not be read; refused a SAML response"
@@ -316,12 +317,12 @@ const refuseJacksonError = (
   if (status === null) throw error;
   // A response jackson refused is the sender's problem, not ours: answer it as such instead of a bare 500 that
   // reaches Sentry for every anonymous probe. With traces off this line is the only record of why it failed.
-  const { message, internalError } = error as Error & { internalError?: unknown };
+  const { internalError } = error as Error & { internalError?: unknown };
   logger.warn(
     {
       stage: "jackson",
       status,
-      message: toLogText(message, LOGGED_TEXT_LIMIT),
+      ...loggableError(error),
       reason: toLogText(internalError, LOGGED_TEXT_LIMIT),
       ...context,
     },
@@ -447,10 +448,10 @@ export const POST = async (req: Request) => {
 
   // A response that fails validation (signature, audience, expiry, decryption) does not throw: jackson returns a
   // redirect back to the sign-in flow with its raw error text in the URL. That text is parser and library detail,
-  // so it is logged here and the redirect is not followed.
+  // so keep it out of the log and do not follow the redirect.
   if (result.error) {
     logger.warn(
-      { stage: "validation", error: toLogText(result.error, LOGGED_TEXT_LIMIT), ...context },
+      { stage: "validation", error: loggableError(result.error), ...context },
       "SAML response failed validation"
     );
     return refuse(req, "saml_response_rejected", jacksonRefusalResponse(400));

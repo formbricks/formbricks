@@ -4,6 +4,7 @@ import fs from "fs/promises";
 import path from "path";
 import { logger } from "@formbricks/logger";
 import { SAML_PRODUCT, SAML_TENANT, SAML_XML_DIR, WEBAPP_URL } from "@/lib/constants";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { getSsoCallbackUrl } from "@/modules/auth/lib/oauth-urls";
 
 const getPreloadedConnectionFile = async () => {
@@ -77,6 +78,6 @@ export const preloadConnection = async (connectionController: IConnectionAPICont
       });
     }
   } catch (error) {
-    logger.error(error, "Error preloading connection");
+    logger.error(loggableError(error), "Error preloading connection");
   }
 };

@@ -183,7 +183,11 @@ describe("metering", () => {
       await recordWorkflowRunCreatedMeterEvent({ stripeCustomerId: "cus_1", workflowRunId: "wr_5" });
 
       expect(mocks.loggerWarn).toHaveBeenCalledWith(
-        { error: expect.any(Error), stripeCustomerId: "cus_1", workflowRunId: "wr_5" },
+        {
+          err: expect.objectContaining({ errName: "Error" }),
+          stripeCustomerId: "cus_1",
+          workflowRunId: "wr_5",
+        },
         "Failed to record Stripe meter event for workflow_run_created"
       );
     });
