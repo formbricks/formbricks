@@ -83,8 +83,8 @@ These remain review checks until their enforcement handles the repository's exis
 - A file stays under 40 KB, tests included. A change that pushes a file over the limit splits it along its
   responsibilities in the same PR. Aim for under 20 KB in a new file, but going over that target is not a
   finding. Generated files, locale files and lockfiles are exempt, and touching a file that is already over
-  the limit does not oblige you to split it. Smaller test files are not free: each one loads its imports
-  again. In a large file, search first and read only the section you need.
+  the limit does not oblige you to split it. Smaller test files are not free: each one loads
+  our own modules again. In a large file, search first and read only the section you need.
 - Context providers should guard against missing provider usage and use cleanup patterns that snapshot refs inside `useEffect` to avoid React hooks warnings.
 - A control's enabled state comes from the permission the route checks, passed down from the server,
   not recomputed on the client. A control that looks editable and then fails on save is a finding.
