@@ -50,6 +50,7 @@ export const kit: TBrandKit = {
   defaultForWorkspaces: [{ id: workspaceId, name: "Germany" }],
   surveyCount: 3,
   workflowCount: 0,
+  popupCount: 0,
   availableWorkspaceIds: [workspaceId],
   customCss: { light: ".a{}", dark: null },
   linkPreviewImageUrl: null,

@@ -265,11 +265,11 @@ describe("AI chart generation for one dataset (ENG-6893, ENG-6894)", () => {
     });
 
     expect(withTopics.safeParse(output([topicFilter], ["FeedbackRecords.subtopic"])).success).toBe(true);
-    for (const dataset of [
+    for (const candidateDataset of [
       { embeddedFields: [] },
       { embeddedFields: [], topics: { status: "inactive" as const } },
     ]) {
-      const schema = buildAIQueryResponseSchema(dataset);
+      const schema = buildAIQueryResponseSchema(candidateDataset);
       expect(schema.safeParse(output([topicFilter])).success).toBe(false);
       expect(schema.safeParse(output(null, ["FeedbackRecords.topic"])).success).toBe(false);
     }

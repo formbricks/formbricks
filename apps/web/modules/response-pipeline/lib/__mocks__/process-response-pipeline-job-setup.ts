@@ -3,7 +3,6 @@ import { vi } from "vitest";
 import { type TResponsePipelineJobData } from "@formbricks/jobs";
 
 const online = vi.hoisted(() => ({ enabled: true, deliver: vi.fn(async () => {}) }));
-const emailLogo = vi.hoisted(() => ({ get: vi.fn() }));
 const smtpPool = vi.hoisted(() => {
   const transport = { pool: "smtp-pool" };
   const close = vi.fn();
@@ -24,7 +23,6 @@ const smtp = vi.hoisted(() => ({ configured: true }));
 // The outcome each sink reported to its duration metric, by sink.
 const sinkOutcomes = vi.hoisted(() => new Map<string, string>());
 vi.mock("../posthog-response-count", () => ({ countSurveyResponseForPostHog: posthog.count }));
-vi.mock("@/modules/brand-kits/lib/team-email-logo", () => ({ getTeamEmailLogo: emailLogo.get }));
 vi.mock("@/lib/upgrade/compatibility", () => ({
   isNewReleaseWorkEnabled: () => Promise.resolve(online.enabled),
 }));
@@ -258,8 +256,6 @@ export const organization = {
   id: "org_123",
 };
 
-export const teamEmailLogo = { logoUrl: "https://cdn.example.com/kit-logo.png", hideLogo: false };
-
 export const survey = {
   visibility: "workspace",
   visibilityVersion: 0,
@@ -292,7 +288,6 @@ export const resetProcessResponsePipelineJobMocks = () => {
   posthog.key = undefined;
   mockFilterAuthorizedUserIds.mockImplementation((ids: string[]) => Promise.resolve(new Set(ids)));
   mockPrismaOrganizationFindFirst.mockResolvedValue(organization);
-  emailLogo.get.mockResolvedValue(teamEmailLogo);
   mockPrismaSurveyFindUnique.mockResolvedValue(survey);
   mockGetIntegrations.mockResolvedValue([]);
   mockPrismaWebhookFindMany.mockResolvedValue([]);
@@ -315,7 +310,6 @@ export const resetProcessResponsePipelineJobMocks = () => {
 };
 
 export {
-  emailLogo,
   mockCaptureSurveyResponsePostHogEvent,
   mockEnqueueResponseCompletedWorkflowRuns,
   mockEnqueueWebhookDeliveryJob,

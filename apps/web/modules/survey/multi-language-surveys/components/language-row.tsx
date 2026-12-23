@@ -32,7 +32,7 @@ export function LanguageRow({ language, isEditing, onLanguageChange, onDelete, l
           onLanguageChange({ ...language, alias: e.target.value });
         }}
         placeholder="e.g. en_us"
-        value={language.alias || ""}
+        value={language.alias ?? ""}
       />
       {language.id !== "new" && isEditing ? (
         <Button className="w-fit" onClick={onDelete} size="sm" variant="secondary">

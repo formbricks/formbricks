@@ -137,19 +137,18 @@ describe("serializeV3SurveyResource", () => {
   });
 
   test("exposes the normalized locale code for unknown language errors", () => {
+    let thrown: unknown;
     try {
       serializeV3SurveyResource(baseSurvey, TEST_VISIBILITY, { lang: ["ES_es"] });
     } catch (error) {
-      if (!(error instanceof V3SurveyLanguageError)) {
-        throw error;
-      }
-
-      expect(error.message).toBe("Language 'es-ES' is not configured for this survey");
-      expect(error.normalizedCode).toBe("es-ES");
-      return;
+      thrown = error;
     }
 
-    throw new Error("Expected V3SurveyLanguageError");
+    expect(thrown).toBeInstanceOf(V3SurveyLanguageError);
+    expect(thrown).toMatchObject({
+      message: "Language 'es-ES' is not configured for this survey",
+      normalizedCode: "es-ES",
+    });
   });
 
   test("rejects legacy question-based survey shapes instead of returning an incomplete block resource", () => {

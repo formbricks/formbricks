@@ -295,6 +295,7 @@ class QsfAssembler {
 
   /** Left-out options as a report line names them: their default-language text, a few, each short. */
   private optionNames(keys: TQsfTextKey[]): string {
+    // eslint-disable-next-line typescript/prefer-nullish-coalescing -- Show a placeholder for empty option text too.
     return joinOptionNames(keys.map((key) => this.params.texts.plainDefault.get(key) || "…"));
   }
 

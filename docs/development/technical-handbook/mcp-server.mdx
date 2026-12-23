@@ -233,6 +233,9 @@ Organization followed in the same ticket (write: 20261209140000 and 202612091400
   MCP-only; REST keeps the full resource.
 - **Errors that say what to do next.** Relay the v3 problem document unchanged: `invalid_params` names the
   field, a `409` carries `currentUpdatedAt`. Reject unknown keys instead of dropping them.
+  For API keys, two tools replace only the generic `403 forbidden` detail after the scope check passes.
+  `delete_feedback_record` names Manage on the workspace and `list_contact_directories` names
+  Contact directories: Read on the organization. Specific refusals and OAuth errors keep their detail.
 - **Honest annotations.** `destructiveHint: true` whenever the previous value is unrecoverable from the
   result, including whole-subtree replaces. An irreversible delete confirms first: wrap the handler in
   `runConfirmedDelete` (`modules/mcp/tools/delete-confirmation.ts`), which asks the user through

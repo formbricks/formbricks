@@ -78,15 +78,15 @@ vi.mock("@formbricks/logger", () => ({
  * here, and what the instruments do with it is `metrics.test.ts`'s subject.
  */
 const { mockStartRead, mockReadDone, observations } = vi.hoisted(() => {
-  const observations: Record<string, unknown>[] = [];
-  const mockReadDone = vi.fn((response: Response) => response);
+  const readObservations: Record<string, unknown>[] = [];
+  const readDone = vi.fn((response: Response) => response);
   return {
-    observations,
-    mockReadDone,
+    observations: readObservations,
+    mockReadDone: readDone,
     mockStartRead: vi.fn((params: { operation: string }) => {
       const observation: Record<string, unknown> = { operation: params.operation };
-      observations.push(observation);
-      return { observation, done: mockReadDone };
+      readObservations.push(observation);
+      return { observation, done: readDone };
     }),
   };
 });

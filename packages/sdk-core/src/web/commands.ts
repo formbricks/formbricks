@@ -5,11 +5,17 @@ import { hasOwn } from "@/lib/common/has-own";
 import { Logger } from "@/lib/common/logger";
 import { type Result, err, okVoid } from "@/types/error";
 import { sendCreativeEvents } from "@/web/creative-events";
-import { handleCreativeClick, handleCreativeDismiss, reconcileCreatives } from "@/web/creatives";
+import {
+  handleCreativeClick,
+  handleCreativeDismiss,
+  handlePopupClick,
+  reconcileCreatives,
+} from "@/web/creatives";
 import type { TPageFacts, TVisitEvent, TWebCommandArgs, TWebDevice } from "@/web/messages";
 import { runNoCodeAction } from "@/web/no-code";
 import { getPageFacts, setDevice, setPageFacts, setStoredValues } from "@/web/page";
 import { checkPageUrl } from "@/web/page-url";
+import { handlePopupClosed, handlePopupLanguage, handlePopupShown } from "@/web/popups";
 import { receiveVisitEvent } from "@/web/visit";
 
 /**
@@ -118,6 +124,20 @@ const webEvents: Record<string, (message: Record<string, unknown>) => void> = {
   },
   "creative.dismiss": (message) => {
     if (typeof message.id === "string") handleCreativeDismiss(message.id);
+  },
+  "popup.shown": (message) => {
+    if (typeof message.id === "string") handlePopupShown(message.id);
+  },
+  "popup.click": (message) => {
+    if (typeof message.id === "string") handlePopupClick(message.id);
+  },
+  "popup.closed": (message) => {
+    if (typeof message.id === "string") handlePopupClosed(message.id);
+  },
+  "popup.language": (message) => {
+    if (typeof message.id === "string" && typeof message.language === "string") {
+      handlePopupLanguage(message.id, message.language);
+    }
   },
 };
 

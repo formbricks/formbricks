@@ -115,12 +115,12 @@ describe("a response's contact userId without Contacts and Contact attributes", 
     contactAttributes: "read",
   });
 
-  const callerContext = (authInfo: unknown) =>
-    ({ http: { authInfo }, mcpReq: { method: "tools/call" } }) as never;
+  const callerContext = (callerAuth: unknown) =>
+    ({ http: { authInfo: callerAuth }, mcpReq: { method: "tools/call" } }) as never;
 
-  const getAs = async (authInfo: unknown) => {
+  const getAs = async (callerAuth: unknown) => {
     vi.mocked(getV3Response).mockResolvedValue(successResponse(resource, { requestId: "req_tool" }));
-    const result = await call("get_response", { responseId: RESPONSE_ID }, callerContext(authInfo));
+    const result = await call("get_response", { responseId: RESPONSE_ID }, callerContext(callerAuth));
     return (result.structuredContent as { data: unknown }).data;
   };
 

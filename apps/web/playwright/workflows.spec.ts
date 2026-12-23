@@ -1,5 +1,6 @@
 import { expect } from "@playwright/test";
 import { test } from "./lib/fixtures";
+import { clickUntilVisible } from "./utils/click-until";
 import { hasWorkflowsLicense } from "./utils/license";
 import { SAME_ORIGIN_HEADERS } from "./utils/same-origin";
 import { seedPublishedSurvey } from "./utils/seed";
@@ -115,9 +116,23 @@ test.describe("Workflows", () => {
       return data.id;
     });
 
-    await test.step("a Test run with a pasted expected payload takes the Then branch", async () => {
+    await test.step("Undo restores a deleted If/else and both branches before the run", async () => {
       await page.goto(`/workspaces/${workspaceId}/workflows/${workflowId}`);
 
+      const branch = page.locator("[data-step-card]").filter({ hasText: IF_ELSE_LABEL });
+      const deleteStep = page.getByRole("menuitem", { name: "Delete" });
+      await clickUntilVisible(branch.getByRole("button", { name: "Step actions" }), deleteStep);
+      await deleteStep.click();
+      const dialog = page.getByRole("dialog");
+      await expect(dialog).toContainText("2 steps on its Then and Else branches");
+      await expect(dialog).not.toContainText("This action cannot be undone.");
+      await dialog.getByRole("button", { name: "Delete If / Else" }).click();
+      await expect(branch).toHaveCount(0);
+      await page.getByRole("button", { name: "Undo", exact: true }).click();
+      await expect(branch).toBeVisible();
+    });
+
+    await test.step("a Test run with a pasted expected payload takes the Then branch", async () => {
       // The trigger card on the canvas opens the Webhook trigger panel; its expected payload is what a
       // Test run sends (ADR 0052), and enabling needs one.
       await page.getByText("Starts when its Webhook Secret URL is called").click();

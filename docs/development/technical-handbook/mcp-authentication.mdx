@@ -53,7 +53,7 @@ Fetching a URL a caller chose is an SSRF and DoS surface, so four things bound i
   less often than the cache headers ask for this (draft-03 §6.2). Once a document is due and its origin
   is down, the client is refused, refresh included; stale copies are not served. That departs on purpose
   from draft-03 §6.1, which says a transient failure SHOULD NOT end established trust: a document taken
-  down or rewritten would otherwise keep its old redirect URIs (ADR-0107). The allowlist is
+  down or rewritten would otherwise keep its old redirect URIs (ADR-0111). The allowlist is
   checked on every fetch, also for a client already stored, so removing an entry from
   `MCP_CIMD_ALLOWED_CLIENT_IDS` (which takes a restart, and the restart empties the cache) refuses that
   client's authorize, token and refresh calls from then on. Access tokens already issued are JWTs

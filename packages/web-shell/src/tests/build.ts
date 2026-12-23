@@ -39,6 +39,18 @@ export const buildDebugPanelFile = (): Promise<Rollup.OutputChunk> =>
   });
 
 /**
+ * `/js/sdk/web-popup.js`, the Pop-up's drawing code, built in memory as `pnpm build`'s first pass does. That
+ * pass's publish plugin (`src/publish`) publishes `index-popup.js` as `web-popup.js`.
+ */
+export const buildPopupDrawingFile = (): Promise<Rollup.OutputChunk> =>
+  buildOneChunk({
+    configFile: resolve(PACKAGE_ROOT, "vite.config.ts"),
+    root: PACKAGE_ROOT,
+    mode: "popup-drawing",
+    build: { write: false },
+  });
+
+/**
  * `/js/formbricks.umd.cjs`, the old JS Core, built in memory from its sources the way its own config does
  * (UMD, global `formbricks`). Its config file also writes types and copies files, so it is not used here.
  */

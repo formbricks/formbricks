@@ -99,6 +99,9 @@ export const BrandKitDeleteDialog = ({
             {usage.workflowCount > 0 && (
               <li>{t("workspace.settings.brand_kits.workflow_count", { count: usage.workflowCount })}</li>
             )}
+            {usage.popupCount > 0 && (
+              <li>{t("workspace.settings.brand_kits.popup_count", { count: usage.popupCount })}</li>
+            )}
             {usage.workspaceNames.length > 0 && (
               <li>
                 {t("workspace.settings.brand_kits.default_of_workspaces")} {usage.workspaceNames.join(", ")}
