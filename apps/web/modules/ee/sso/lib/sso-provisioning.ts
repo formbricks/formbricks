@@ -23,7 +23,6 @@ import {
   InviteNoLongerValidError,
   type TSpentInvite,
   applyInviteGrants,
-  isInviteUnspent,
   resolveInviteMatch,
   spendInvite,
 } from "@/modules/auth/signup/lib/invite";
@@ -447,21 +446,27 @@ const spendSsoInvite = async (
   }
 };
 
+const getTransactionId = async (tx: Prisma.TransactionClient): Promise<string> => {
+  const [transaction] = await tx.$queryRaw<{ id: string }[]>`SELECT pg_current_xact_id()::text AS "id"`;
+  return transaction.id;
+};
+
 /**
- * Whether an attempt that did all its writes also committed, when its answer was lost. A spent invite
- * settles it: the row survives a rollback. It is asked first because it waits for a commit in progress.
+ * Whether an attempt that did all its writes also committed, when its answer was lost. PostgreSQL is asked
+ * about that very transaction: neither the membership nor the spent invite proves it, since another
+ * acceptance can create the one and spend the other. The attempt updated the user, so taking that row's
+ * lock first waits for a commit still in progress.
  */
-const isAssignmentCommitted = async (
+const isTransactionCommitted = async (
   tx: Prisma.TransactionClient,
-  { userId, organizationId, inviteId }: TSsoAssignmentArgs,
-  { inviteSpent }: TSsoAssignment
+  userId: string,
+  transactionId: string
 ): Promise<boolean> => {
-  if (inviteSpent && inviteId && (await isInviteUnspent(tx, { id: inviteId, organizationId }))) return false;
-  const membership = await tx.membership.findUnique({
-    where: { userId_organizationId: { userId, organizationId } },
-    select: { userId: true },
-  });
-  return membership !== null;
+  await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR NO KEY UPDATE`;
+  const [transaction] = await tx.$queryRaw<{ status: string | null }[]>`
+    SELECT pg_xact_status(${transactionId}::text::xid8) AS "status"
+  `;
+  return transaction.status === "committed";
 };
 
 const writeSsoMembership = async (
@@ -522,7 +527,7 @@ const writeSsoMembership = async (
  * someone in can never let them in again after they are removed.
  *
  * The database writes and the SpiceDB projection retry separately. The writes are repeated only when the
- * failed transaction did not commit after all (`isAssignmentCommitted`). Once they have committed, only
+ * failed transaction did not commit after all (`isTransactionCommitted`). Once they have committed, only
  * the projection is retried: a second `createMembership` would update the stored role back to `role`,
  * undoing a change an administrator made in between (ENG-7097).
  */
@@ -531,13 +536,16 @@ const assignSsoUserToOrganization = async (args: TSsoAssignmentArgs): Promise<bo
   // Set once an attempt has done all its writes, which leaves only its commit to fail. If the commit went
   // through and just its answer was lost, that attempt's outcome stands: writing again would replace the
   // role it settled.
-  let written: TSsoAssignment | undefined;
-  const assignment = await withOneRetry("failed to assign new SSO user to its organization", async () => {
+  let written: { transactionId: string; assignment: TSsoAssignment } | undefined;
+  const settled = await withOneRetry("failed to assign new SSO user to its organization", async () => {
     try {
       return await prisma.$transaction(async (tx) => {
-        if (written && (await isAssignmentCommitted(tx, args, written))) return written;
-        written = await writeSsoMembership(tx, args);
-        return written;
+        if (written && (await isTransactionCommitted(tx, userId, written.transactionId))) {
+          return written.assignment;
+        }
+        const assignment = await writeSsoMembership(tx, args);
+        written = { transactionId: await getTransactionId(tx), assignment };
+        return assignment;
       });
     } catch (error) {
       if (!(error instanceof InviteNoLongerValidError)) throw error;
@@ -546,9 +554,9 @@ const assignSsoUserToOrganization = async (args: TSsoAssignmentArgs): Promise<bo
       return undefined;
     }
   });
-  if (!assignment) return false;
+  if (!settled) return false;
 
-  const { inviteSpent, teamIds } = assignment;
+  const { inviteSpent, teamIds } = settled;
   await withOneRetry("failed to project new SSO user's organization membership", async () => {
     throwIfProjectionFailed(
       "sso_organization_membership_create",

@@ -1,4 +1,4 @@
-import { baseArgs, spentInvite, txMembershipFindUnique } from "./__mocks__/sso-provisioning-setup";
+import { baseArgs, spentInvite, transactionStatus } from "./__mocks__/sso-provisioning-setup";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
@@ -8,12 +8,7 @@ import { createMembership } from "@/lib/membership/service";
 import { capturePostHogEvent, identifyPostHogPerson } from "@/lib/posthog";
 import { createBrevoCustomer } from "@/modules/auth/lib/brevo";
 import { updateUser } from "@/modules/auth/lib/user";
-import {
-  InviteNoLongerValidError,
-  applyInviteGrants,
-  isInviteUnspent,
-  spendInvite,
-} from "@/modules/auth/signup/lib/invite";
+import { InviteNoLongerValidError, applyInviteGrants, spendInvite } from "@/modules/auth/signup/lib/invite";
 import { ensureDefaultOrganization } from "@/modules/ee/sso/lib/default-organization";
 import { createDefaultTeamMembership } from "@/modules/ee/sso/lib/team";
 import { provisionSsoUserMemberships } from "./sso-provisioning";
@@ -135,7 +130,7 @@ describe("provisionSsoUserMemberships", () => {
       expect(spendInvite).toHaveBeenCalledTimes(2);
     });
 
-    describe("when an attempt committed but its answer was lost", () => {
+    describe("when the answer to an attempt's commit was lost", () => {
       beforeEach(() => {
         const run = vi.mocked(prisma.$transaction).getMockImplementation() as unknown as (
           callback: unknown
@@ -144,7 +139,6 @@ describe("provisionSsoUserMemberships", () => {
           await run(callback);
           throw new Error("connection lost");
         });
-        txMembershipFindUnique.mockResolvedValue({ userId: "u1" });
         vi.mocked(applyInviteGrants).mockResolvedValue(["team-1"]);
       });
 
@@ -172,22 +166,8 @@ describe("provisionSsoUserMemberships", () => {
         });
       });
 
-      // A membership from another acceptance is no sign that this attempt committed: its invite is.
-      test("writes again when the invite is still open, whoever else created the membership", async () => {
-        vi.mocked(isInviteUnspent).mockResolvedValue(true);
-
-        expect(await provisionSsoUserMemberships(inviteArgs)).toEqual({ inviteSpent: true });
-
-        expect(isInviteUnspent).toHaveBeenCalledWith(expect.anything(), {
-          id: "inv-1",
-          organizationId: "org-1",
-        });
-        expect(spendInvite).toHaveBeenCalledTimes(2);
-        expect(applyInviteGrants).toHaveBeenCalledTimes(2);
-      });
-
       test("writes again when the attempt turns out to have rolled back", async () => {
-        txMembershipFindUnique.mockResolvedValue(null);
+        transactionStatus.status = "aborted";
 
         expect(await provisionSsoUserMemberships(inviteArgs)).toEqual({ inviteSpent: true });
 

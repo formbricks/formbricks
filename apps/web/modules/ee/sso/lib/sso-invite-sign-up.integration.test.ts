@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import type { Prisma } from "@formbricks/database/prisma";
 import type { TOrganizationRole } from "@formbricks/types/memberships";
@@ -276,6 +276,18 @@ describe("provisioning writes for an invite", () => {
     return { userId: user.id, outcome };
   };
 
+  const waitForBlockedQuery = () =>
+    vi.waitFor(
+      async () => {
+        const [{ waiting }] = await prisma.$queryRaw<{ waiting: number }[]>`
+          SELECT count(*)::int AS "waiting" FROM pg_stat_activity
+          WHERE datname = current_database() AND wait_event_type = 'Lock'
+        `;
+        expect(waiting).toBeGreaterThan(0);
+      },
+      { timeout: 8000, interval: 50 }
+    );
+
   /** Runs `write` in a transaction that commits only once `action` waits for the invite's row lock. */
   const holdInviteLock = async <T>(
     write: (tx: Prisma.TransactionClient) => Promise<unknown>,
@@ -287,16 +299,7 @@ describe("provisioning writes for an invite", () => {
         async (tx) => {
           await write(tx);
           running = action();
-          await vi.waitFor(
-            async () => {
-              const [{ waiting }] = await prisma.$queryRaw<{ waiting: number }[]>`
-                SELECT count(*)::int AS "waiting" FROM pg_stat_activity
-                WHERE datname = current_database() AND wait_event_type = 'Lock'
-              `;
-              expect(waiting).toBeGreaterThan(0);
-            },
-            { timeout: 8000, interval: 50 }
-          );
+          await waitForBlockedQuery();
         },
         { timeout: 10000 }
       );
@@ -334,23 +337,94 @@ describe("provisioning writes for an invite", () => {
     });
   });
 
-  test("tells a spent invite from one whose transaction rolled back", async () => {
-    const { organization, invite } = await seedInvite("owner");
-    const { isInviteUnspent, spendInvite } = await import("@/modules/auth/signup/lib/invite");
-    const ref = { id: invite.id, organizationId: organization.id };
-    const isUnspent = () => prisma.$transaction((tx) => isInviteUnspent(tx, ref));
+  describe("when the answer to the first commit is lost", () => {
+    type TWrites = (tx: Prisma.TransactionClient) => Promise<unknown>;
+    const transaction = prisma.$transaction.bind(prisma) as (
+      writes: TWrites,
+      options?: { timeout: number }
+    ) => Promise<unknown>;
 
-    await expect(
-      prisma.$transaction(async (tx) => {
-        await spendInvite(tx, ref);
-        throw new Error("rolled back");
-      })
-    ).rejects.toThrow("rolled back");
-    expect(await isUnspent()).toBe(true);
+    /** Lets `run` settle the first provisioning transaction, then reports a lost connection. */
+    const loseFirstAnswer = (run: (writes: TWrites) => Promise<unknown>) => {
+      vi.spyOn(prisma, "$transaction").mockImplementationOnce(async (writes: unknown) => {
+        await run(writes as TWrites);
+        throw new Error("connection lost");
+      });
+    };
+    const rollBack = (writes: TWrites) =>
+      expect(
+        transaction(async (tx) => {
+          await writes(tx);
+          throw new Error("rolled back");
+        })
+      ).rejects.toThrow("rolled back");
 
-    // Asked while the commit is still in progress, it waits for it.
-    expect(await holdInviteLock((tx) => spendInvite(tx, ref), isUnspent)).toBe(false);
-    expect(await isUnspent()).toBe(false);
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    test("keeps what it wrote when it had committed", async () => {
+      const seed = await seedInvite("owner");
+      loseFirstAnswer((writes) => transaction(writes));
+
+      const { userId, outcome } = await provision(seed);
+
+      expect(outcome).toEqual({ inviteSpent: true });
+      expect((await readAccess(userId, seed.organization.id)).role).toBe("owner");
+    });
+
+    test("waits for a commit still in progress", async () => {
+      const seed = await seedInvite("owner");
+      let committing: Promise<unknown> | undefined;
+      loseFirstAnswer(
+        (writes) =>
+          new Promise<void>((written, failed) => {
+            committing = transaction(
+              async (tx) => {
+                await writes(tx);
+                written();
+                await waitForBlockedQuery();
+              },
+              { timeout: 10000 }
+            );
+            committing.catch(failed);
+          })
+      );
+
+      const { userId, outcome } = await provision(seed);
+      await committing;
+
+      expect(outcome).toEqual({ inviteSpent: true });
+      expect((await readAccess(userId, seed.organization.id)).role).toBe("owner");
+    });
+
+    test("writes again when it had rolled back", async () => {
+      const seed = await seedInvite("owner");
+      loseFirstAnswer(rollBack);
+
+      const { userId, outcome } = await provision(seed);
+
+      expect(outcome).toEqual({ inviteSpent: true });
+      expect(await prisma.invite.count()).toBe(0);
+      expect((await readAccess(userId, seed.organization.id)).role).toBe("owner");
+    });
+
+    test("does not take another acceptance's membership for its own", async () => {
+      const seed = await seedInvite("owner");
+      loseFirstAnswer(async (writes) => {
+        await rollBack(writes);
+        const user = await prisma.user.findUniqueOrThrow({ where: { email: EMAIL } });
+        await prisma.membership.create({
+          data: { userId: user.id, organizationId: seed.organization.id, role: "member", accepted: true },
+        });
+        await prisma.invite.delete({ where: { id: seed.invite.id } });
+      });
+
+      const { userId, outcome } = await provision(seed);
+
+      expect(outcome).toEqual({ inviteSpent: false });
+      expect((await readAccess(userId, seed.organization.id)).role).toBe("member");
+    });
   });
 
   test("falls back to the configured role when the operator admits everyone", async () => {
