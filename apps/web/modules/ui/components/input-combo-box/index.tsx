@@ -330,7 +330,7 @@ function SelectedChips({ options }: Readonly<{ options: TComboboxOption[] }>) {
   useLayoutEffect(() => {
     const box = boxRef.current;
     const measure = measureRef.current;
-    if (!box || !measure || typeof ResizeObserver === "undefined") return;
+    if (!box || !measure || typeof ResizeObserver === "undefined") return undefined;
     // A ResizeObserver reports once as soon as it observes, so this also runs on mount.
     const observer = new ResizeObserver(() => {
       const widths = Array.from(measure.children).map((chip) => (chip as HTMLElement).offsetWidth);

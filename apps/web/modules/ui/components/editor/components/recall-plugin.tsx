@@ -290,6 +290,7 @@ export const RecallPlugin = ({
       document.addEventListener("mousedown", handleClickOutside);
       return () => document.removeEventListener("mousedown", handleClickOutside);
     }
+    return undefined;
   }, [setShowRecallItemSelect, showRecallItemSelect]);
 
   // Clean up when dropdown closes (during render)

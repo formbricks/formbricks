@@ -291,13 +291,10 @@ export const Editor = (props: TextEditorProps) => {
                 allowLinkButtons={props.allowLinkButtons}
               />
               <MarkdownShortcutPlugin
-                transformers={
-                  props.disableLists
-                    ? TRANSFORMERS.filter((value, index) => {
-                        if (index !== 3 && index !== 4) return value;
-                      }).filter((t) => (props.isExternalUrlsAllowed ? true : t !== LINK))
-                    : TRANSFORMERS.filter((t) => (props.isExternalUrlsAllowed ? true : t !== LINK))
-                }
+                transformers={TRANSFORMERS.filter((transformer, index) => {
+                  if (props.disableLists && (index === 3 || index === 4)) return false;
+                  return props.isExternalUrlsAllowed === true || transformer !== LINK;
+                })}
               />
             </div>
             {characterLimit !== undefined && (

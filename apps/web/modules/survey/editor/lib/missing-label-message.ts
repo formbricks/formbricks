@@ -108,6 +108,7 @@ const renderSentence = (
         ? t("workspace.surveys.edit.missing_label.on_ending_card_for_languages", withLanguages)
         : t("workspace.surveys.edit.missing_label.on_ending_card", values);
   }
+  throw new Error("Unhandled missing label sentence", { cause: sentence satisfies never });
 };
 
 /** Which sentence the path calls for, and what fills it besides the languages. */
