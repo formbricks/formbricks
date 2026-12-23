@@ -1,6 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 import {
   blockedSignupDomainRedirectAfterHandler,
+  spentInviteRedirectAfterHandler,
   ssoRecoveryAfterHandler,
 } from "@/modules/ee/sso/lib/better-auth-hooks";
 import { runAfterAuthHooks } from "./after-auth-hooks";
@@ -16,6 +17,7 @@ import { requireOAuthConsentOnRefreshAfterHandler } from "./oauth-refresh-check"
 vi.mock("@/modules/ee/sso/lib/better-auth-hooks", () => ({
   ssoRecoveryAfterHandler: vi.fn(),
   blockedSignupDomainRedirectAfterHandler: vi.fn(),
+  spentInviteRedirectAfterHandler: vi.fn(),
 }));
 vi.mock("./better-auth-observability", () => ({ auditFailedAuthAfter: vi.fn() }));
 vi.mock("./better-auth-sign-in-budget", () => ({ settleSignInBudgetAfterHandler: vi.fn() }));
@@ -100,6 +102,9 @@ describe("runAfterAuthHooks", () => {
     vi.mocked(blockedSignupDomainRedirectAfterHandler).mockImplementation(async () => {
       calls.push("redirect");
     });
+    vi.mocked(spentInviteRedirectAfterHandler).mockImplementation(() => {
+      calls.push("spent-invite-redirect");
+    });
     const rewritten = new Response(null, { status: 401 });
     vi.mocked(maskUnverifiedSignInAfterHandler).mockImplementation(() => {
       calls.push("mask-unverified");
@@ -107,6 +112,12 @@ describe("runAfterAuthHooks", () => {
     });
 
     await expect(runAfterAuthHooks({} as never)).resolves.toBe(rewritten);
-    expect(calls).toEqual(["audit", "sign-in-budget", "redirect", "mask-unverified"]);
+    expect(calls).toEqual([
+      "audit",
+      "sign-in-budget",
+      "redirect",
+      "spent-invite-redirect",
+      "mask-unverified",
+    ]);
   });
 });
