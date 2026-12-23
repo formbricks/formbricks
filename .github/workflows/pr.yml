@@ -163,6 +163,7 @@ jobs:
     # the superseded commit is only cosmetic, since the new commit carries its own.
     if: always()
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     # The job only turns the results above into its own conclusion, which Actions records itself.
     permissions:
       contents: read
