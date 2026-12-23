@@ -5,6 +5,7 @@ import { logger } from "@formbricks/logger";
 import {
   type TScheduleTriggerConfig,
   type TWorkflowExecutableDefinition,
+  type TWorkflowRunStatus,
   type TWorkflowScheduleSkip,
   type TWorkflowTriggerRunPayload,
   WORKFLOW_SCHEDULE_BLOCKING_RUN_STATUSES,
@@ -120,7 +121,7 @@ const fireSchedule = (
       where: { id: schedule.id },
       select: { lastRun: { select: { status: true, triggerPayload: true } } },
     });
-    const lastRun: { status: string; triggerPayload: TWorkflowTriggerRunPayload } | null =
+    const lastRun: { status: TWorkflowRunStatus; triggerPayload: TWorkflowTriggerRunPayload } | null =
       current?.lastRun ?? null;
     const isBlocked = lastRun !== null && UNFINISHED_RUN_STATUSES.has(lastRun.status);
 

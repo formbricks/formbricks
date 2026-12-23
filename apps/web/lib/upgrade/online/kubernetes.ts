@@ -62,7 +62,7 @@ type Pod = {
     containerStatuses?: { name: string; imageID: string; ready: boolean }[];
   };
 };
-export type Workload = {
+type Workload = {
   metadata: Metadata & { generation: number };
   spec: {
     replicas?: number;
@@ -76,6 +76,13 @@ export type Workload = {
     readyReplicas?: number;
     updatedReplicas?: number;
     replicas?: number;
+  };
+};
+// Handoff only reads replicas and sets pod labels. Helm renders the rest before Kubernetes assigns live metadata.
+export type DeploymentTemplate = {
+  spec: {
+    replicas?: number;
+    template: Pick<Workload["spec"]["template"], "metadata">;
   };
 };
 type Service = { metadata: Metadata; spec: { selector: Record<string, string> } };
@@ -399,7 +406,7 @@ export class KubernetesUpgrade {
     }
     throw new OnlineUpgradeBlocked("handoff_pending", true);
   }
-  async handoff(template: Workload) {
+  async handoff(template: DeploymentTemplate) {
     const generation = this.config.targetImage.split("@sha256:")[1].slice(0, 32);
     const name = `${this.config.deployment}-online-surge`;
     const before = await this.pods();
