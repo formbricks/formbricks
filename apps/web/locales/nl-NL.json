@@ -2603,6 +2603,7 @@
       "permission_read": "Lezen",
       "permission_write": "Schrijven",
       "permissions": "Machtigingen",
+      "remove_permission_for": "Toestemming voor {workspaceName} intrekken",
       "secret": "Geheim",
       "unable_to_copy_api_key": "Kan API-sleutel niet kopiëren",
       "unable_to_delete_api_key": "Kan API-sleutel niet verwijderen",

@@ -31,6 +31,7 @@ import { Input } from "@/modules/ui/components/input";
 import { InputCombobox, TComboboxOption } from "@/modules/ui/components/input-combo-box";
 import { Label } from "@/modules/ui/components/label";
 import { Switch } from "@/modules/ui/components/switch";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 
 interface AddApiKeyModalProps {
   open: boolean;
@@ -230,6 +231,9 @@ export const AddApiKeyModal = ({
                 {Object.keys(selectedPermissions).map((key) => {
                   const permissionIndex = parseInt(key.split("-")[1]);
                   const permission = selectedPermissions[key];
+                  const removePermissionLabel = t("workspace.api_keys.remove_permission_for", {
+                    workspaceName: permission.workspaceName,
+                  });
                   return (
                     <div key={key} className="flex items-center gap-2">
                       <div className="min-w-0 flex-1">
@@ -261,10 +265,16 @@ export const AddApiKeyModal = ({
                         />
                       </div>
 
-                      {/* Delete button */}
-                      <button type="button" className="p-2" onClick={() => removePermission(permissionIndex)}>
-                        <Trash2Icon className={"size-5 text-slate-500 hover:text-red-500"} />
-                      </button>
+                      <TooltipRenderer tooltipContent={removePermissionLabel} align="end">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label={removePermissionLabel}
+                          onClick={() => removePermission(permissionIndex)}>
+                          <Trash2Icon />
+                        </Button>
+                      </TooltipRenderer>
                     </div>
                   );
                 })}

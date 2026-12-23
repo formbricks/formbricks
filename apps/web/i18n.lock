@@ -2507,6 +2507,7 @@ checksums:
     workspace/api_keys/permission_read: 2494ca23d10e5b6381eb271aceeb5270
     workspace/api_keys/permission_write: 0c8cd5e85bbf4a4ef271c6df37736df3
     workspace/api_keys/permissions: 2160be68b1d6b6577e64634e9feba2ed
+    workspace/api_keys/remove_permission_for: 132f667942d690b593acfd8c810d2d3f
     workspace/api_keys/secret: f041e5eb96121c8b4f2b8af7e0f83a9b
     workspace/api_keys/unable_to_copy_api_key: 148506832e31d033fa3569ce292d2120
     workspace/api_keys/unable_to_delete_api_key: 25070c48b06dd59cbccfe4708ae3b9df
