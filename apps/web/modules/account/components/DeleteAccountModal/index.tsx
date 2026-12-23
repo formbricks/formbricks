@@ -102,7 +102,7 @@ export const DeleteAccountModal = ({
       await requestAccountDeletionEmail();
     } catch (error) {
       const errorMessage = getV3ApiErrorMessage(error, t("common.something_went_wrong_please_try_again"));
-      logger.error({ errorMessage }, "Account deletion email request failed");
+      logger.error({ err: loggableError(error) }, "Account deletion email request failed");
       toast.error(errorMessage);
       return;
     }

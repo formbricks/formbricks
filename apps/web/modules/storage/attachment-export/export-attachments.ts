@@ -213,7 +213,7 @@ export const createAttachmentArchive = (): AttachmentArchive => {
   };
 
   archive.on("warning", (warning: ArchiverError) => {
-    logger.warn({ warning }, "Attachment export: archiver warning");
+    logger.warn({ warning: loggableError(warning) }, "Attachment export: archiver warning");
   });
 
   // A cancelled consumer closes the archive without draining what was appended to it, so the storage
