@@ -1,5 +1,3 @@
-import { holdPageWhile } from "@/lib/page-navigation";
-
 export type TV3InvalidParam = {
   name: string;
   reason: string;
@@ -174,25 +172,3 @@ const parseRetryAfterSeconds = (value: string | null): number | undefined => {
   if (value === null || !/^\d+$/.test(value.trim())) return undefined;
   return Number(value.trim());
 };
-
-/**
- * Sends a v3 write and holds the page until its answer is read, body included: a page load before that
- * would lose the result of a change the server already made.
- */
-export const sendV3Write = <T = void>(
-  url: string,
-  method: "POST" | "PATCH" | "DELETE",
-  body?: unknown
-): Promise<T> =>
-  holdPageWhile(async () => {
-    const response = await fetch(url, {
-      method,
-      cache: "no-store",
-      ...(body !== undefined && {
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      }),
-    });
-    if (!response.ok) throw await parseV3ApiError(response);
-    return (response.status === 204 ? undefined : await response.json()) as T;
-  });

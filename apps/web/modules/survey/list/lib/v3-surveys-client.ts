@@ -6,7 +6,8 @@ import type {
   TV3SurveyCreatedFrom,
   TV3SurveyValidationRequestBody,
 } from "@/app/api/v3/surveys/schemas";
-import { parseV3ApiError, sendV3Write } from "@/modules/api/lib/v3-client";
+import { sendApiRequest } from "@/modules/api/lib/internal-api-client";
+import { parseV3ApiError } from "@/modules/api/lib/v3-client";
 import { normalizeSurveyFilters } from "@/modules/survey/list/lib/utils";
 import { TSurveyListItem, TSurveyOverviewFilters } from "@/modules/survey/list/types/survey-overview";
 import type {
@@ -194,12 +195,11 @@ export async function updateSurveyStatus(
   surveyId: string,
   status: TSurveyStatus
 ): Promise<{ id: string; status: TSurveyStatus }> {
-  const responseBody = await sendV3Write<TV3UpdateSurveyStatusResponse>(
-    `/api/v3/surveys/${surveyId}`,
-    "PATCH",
-    { status }
-  );
-  return responseBody.data;
+  return sendApiRequest<TV3UpdateSurveyStatusResponse["data"]>(`/api/v3/surveys/${surveyId}`, {
+    method: "PATCH",
+    body: { status },
+    timeoutMs: null,
+  });
 }
 
 export async function getSurveyVisibility(surveyId: string): Promise<TSurveyVisibilityState> {
@@ -220,12 +220,11 @@ export async function updateSurveyVisibility(
   surveyId: string,
   visibility: TSurveyVisibility
 ): Promise<TSurveyVisibilityChangeResult> {
-  const responseBody = await sendV3Write<{ data: TSurveyVisibilityChangeResult }>(
-    `/api/v3/surveys/${surveyId}/visibility`,
-    "POST",
-    { visibility }
-  );
-  return responseBody.data;
+  return sendApiRequest<TSurveyVisibilityChangeResult>(`/api/v3/surveys/${surveyId}/visibility`, {
+    method: "POST",
+    body: { visibility },
+    timeoutMs: null,
+  });
 }
 
 type TV3RenameSurveyResponse = {
@@ -236,14 +235,15 @@ type TV3RenameSurveyResponse = {
 };
 
 export async function renameSurvey(surveyId: string, name: string): Promise<{ id: string; name: string }> {
-  const responseBody = await sendV3Write<TV3RenameSurveyResponse>(`/api/v3/surveys/${surveyId}`, "PATCH", {
-    name,
+  return sendApiRequest<TV3RenameSurveyResponse["data"]>(`/api/v3/surveys/${surveyId}`, {
+    method: "PATCH",
+    body: { name },
+    timeoutMs: null,
   });
-  return responseBody.data;
 }
 
 export async function deleteSurvey(surveyId: string): Promise<void> {
-  await sendV3Write(`/api/v3/surveys/${surveyId}`, "DELETE");
+  await sendApiRequest<void>(`/api/v3/surveys/${surveyId}`, { method: "DELETE", timeoutMs: null });
 }
 
 type TV3ArchiveSurveyResponse = {
@@ -257,28 +257,29 @@ type TV3ArchiveSurveyResponse = {
 export async function archiveSurvey(
   surveyId: string
 ): Promise<{ id: string; status: TSurveyStatus; archivedAt: string | null }> {
-  const responseBody = await sendV3Write<TV3ArchiveSurveyResponse>(
-    `/api/v3/surveys/${surveyId}/archive`,
-    "POST"
-  );
-  return responseBody.data;
+  return sendApiRequest<TV3ArchiveSurveyResponse["data"]>(`/api/v3/surveys/${surveyId}/archive`, {
+    method: "POST",
+    timeoutMs: null,
+  });
 }
 
 export async function restoreSurvey(
   surveyId: string
 ): Promise<{ id: string; status: TSurveyStatus; archivedAt: string | null }> {
-  const responseBody = await sendV3Write<TV3ArchiveSurveyResponse>(
-    `/api/v3/surveys/${surveyId}/restore`,
-    "POST"
-  );
-  return responseBody.data;
+  return sendApiRequest<TV3ArchiveSurveyResponse["data"]>(`/api/v3/surveys/${surveyId}/restore`, {
+    method: "POST",
+    timeoutMs: null,
+  });
 }
 
 export async function generateSurveyCreatePayload(
   body: TV3SurveyGenerateBody
 ): Promise<TV3GenerateSurveyResponse["data"]> {
-  const responseBody = await sendV3Write<TV3GenerateSurveyResponse>("/api/v3/surveys/generate", "POST", body);
-  return responseBody.data;
+  return sendApiRequest<TV3GenerateSurveyResponse["data"]>("/api/v3/surveys/generate", {
+    method: "POST",
+    body,
+    timeoutMs: null,
+  });
 }
 
 export async function validateSurveyCreatePayload(
@@ -313,6 +314,9 @@ export async function createV3Survey(
   const url = createdFrom
     ? `/api/v3/surveys?createdFrom=${encodeURIComponent(createdFrom)}`
     : "/api/v3/surveys";
-  const responseBody = await sendV3Write<TV3CreateSurveyResponse>(url, "POST", payload);
-  return responseBody.data;
+  return sendApiRequest<TV3CreateSurveyResponse["data"]>(url, {
+    method: "POST",
+    body: payload,
+    timeoutMs: null,
+  });
 }
