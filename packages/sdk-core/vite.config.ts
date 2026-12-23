@@ -90,7 +90,7 @@ export default defineConfig(({ mode }) => {
             beforeWriteFile: rewriteNodeNextDtsSpecifiers,
           }),
           // Declarations need a full TypeScript program, so an in-memory build (the tests') skips them.
-          apply: (config) => config.build?.write !== false,
+          apply: (config, { command }) => command === "build" && config.build?.write !== false,
         } as VitestPluginOption,
       ],
       // Only the mobile file is published; the conformance build must never overwrite it.
