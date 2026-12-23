@@ -108,7 +108,7 @@ export interface TCollectIssuesContext extends TSurveyRuleContext {
   publishedLock?: TPublishedLockContext;
   /**
    * What the server stores as of the editor's latest successful save, which `publishedLock.storedSurvey`
-   * only catches up with once the refresh that save starts has landed (ENG-7503). Its CTA URLs may stay.
+   * only catches up with once the refresh that save starts has landed (ENG-7503).
    */
   persistedSurvey?: TSurvey;
 }
@@ -139,8 +139,9 @@ export const collectEditorIssues = (context: TCollectIssuesContext, t: TFunction
     ...getSchemaIssues(context.survey, t, context.locale, isStoredCtaUrl),
     ...getSurveyRuleIssues(context, t)
   );
-  if (context.publishedLock) {
-    issues.push(...getPublishedLockIssues(context.survey, context.publishedLock, t, context.locale));
+  if (context.publishedLock && storedSurvey) {
+    const lock = { ...context.publishedLock, storedSurvey };
+    issues.push(...getPublishedLockIssues(context.survey, lock, t, context.locale));
   }
 
   // The same problem can come up twice (two schema issues on one field).

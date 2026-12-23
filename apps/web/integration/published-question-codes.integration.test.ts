@@ -94,6 +94,13 @@ test("published question codes survive a deletion across v3, editor, v1 and MCP 
     { code: "immutable_question_code", name: "blocks.0.elements.1.code" },
   ]);
 
+  const rejected = await callMcpTool({ apiKey }, "patch_survey", {
+    surveyId,
+    data: { blocks: blocks(question("third", "q5")) },
+  });
+  expect(rejected.result?.isError).toBe(true);
+  expect(toolText(rejected)).toContain("immutable_question_code");
+
   const added = await callMcpTool({ apiKey }, "patch_survey", {
     surveyId,
     data: { blocks: blocks(question("third")) },
