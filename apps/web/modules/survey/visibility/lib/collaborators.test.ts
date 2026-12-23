@@ -159,7 +159,7 @@ describe("buildVisibilityChange", () => {
   const list = [team("A", "write")];
   const sent = [{ type: "team", id: "t-A", permission: "write" }];
   const restricted = { visibility: "restricted", pending: null, collaborators: [] } as const;
-  const base = { collaborators: [], version: 4, isActivation: false } as const;
+  const base = { collaborators: [], isListEdited: true, version: 4, isActivation: false } as const;
 
   test("another list repeats the stored visibility", () => {
     expect(
@@ -207,6 +207,25 @@ describe("buildVisibilityChange", () => {
         collaborators: list,
       })
     ).toEqual({ visibility: "workspace", expectedVersion: 4, collaborators: sent });
+  });
+
+  test("suggested teams are stored by activating as Restricted, not as visible to the workspace", () => {
+    const suggested = {
+      ...base,
+      state: restricted,
+      collaborators: list,
+      isListEdited: false,
+      isActivation: true,
+    };
+    expect(buildVisibilityChange({ ...suggested, picked: "workspace" })).toEqual({
+      visibility: "workspace",
+      expectedVersion: 4,
+    });
+    expect(buildVisibilityChange({ ...suggested, picked: null })).toEqual({
+      visibility: "restricted",
+      expectedVersion: 4,
+      collaborators: sent,
+    });
   });
 
   test("restricting sends the list with it", () => {

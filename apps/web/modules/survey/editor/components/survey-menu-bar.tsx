@@ -137,7 +137,6 @@ interface SurveyMenuBarProps {
   persistedSurvey: TSurvey;
   /** Why this user can see the survey; `null` while the gate is off. */
   surveyAccess: TSurveyAccess | null;
-  /** The author's display name; `null` when the survey has no owner or the gate is off. */
   /**
    * Where the check of the survey's Custom CSS draft stands (ENG-3553). Saving and publishing are
    * blocked while it is `invalid`; the autosave sends the draft only once it is `valid` (or there is

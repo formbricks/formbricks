@@ -227,10 +227,13 @@ export async function batchDeleteV3Responses({
     // ENG-3282: responses of a survey this caller cannot manage (one hidden from them, or one they only
     // read as a collaborator) are scope-filtered out like foreign ids — simply not counted in `deleted` —
     // rather than refused (contract §7).
-    const visibleSurveyWhere = buildManageableSurveyWhere(
+    const manageableSurveyWhere = buildManageableSurveyWhere(
       await resolveV3ResponsesActorContext(authentication, access.organizationId)
     );
-    const { deleted, deletedIds } = await deleteScopedResponses(ids, { visibleSurveyWhere, workspaceId });
+    const { deleted, deletedIds } = await deleteScopedResponses(ids, {
+      visibleSurveyWhere: manageableSurveyWhere,
+      workspaceId,
+    });
 
     if (auditLog) {
       auditLog.organizationId = access.organizationId;

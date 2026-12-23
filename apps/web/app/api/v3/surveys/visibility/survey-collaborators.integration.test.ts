@@ -14,6 +14,7 @@ import {
   setProjectionScopeReady,
 } from "@/lib/authzed/scope-readiness";
 import { expectedSurveyRelationships, surveyProjectionSelect } from "@/lib/authzed/survey-relationships";
+import { updateUser } from "@/modules/api/v2/organizations/[organizationId]/users/lib/users";
 import { getAccessControlPermission } from "@/modules/ee/license-check/lib/utils";
 import { copySurveyToOtherWorkspace } from "@/modules/survey/list/lib/survey";
 import { MAX_SURVEY_COLLABORATORS } from "@/modules/survey/visibility/lib/constants";
@@ -663,6 +664,63 @@ describe("what the dialog reads", () => {
 
     await save(surveyId, [team(ids.readTeam), person(ids.writer)], "workspace");
     expect((await read(surveyId)).impact.memberCount).toBe(0);
+  });
+});
+
+describe("changing someone's teams or role through API v2", () => {
+  const permissionOf = async (surveyId: string, userId: string) =>
+    (await stored(surveyId)).userCollaborators.find((entry) => entry.userId === userId)?.permission;
+
+  // ADR-0112: only losing the last way into the workspace removes the entry, whichever write path runs.
+  test.each([
+    ["swapped to another team", { teams: ["Writers"] }],
+    ["swapped, with the member role repeated", { role: "member" as const, teams: ["Writers"] }],
+    ["promoted to Manager and taken off all teams", { role: "manager" as const, teams: [] }],
+  ])("%s keeps their entry", async (_label, change) => {
+    const userId = await makeUser(ids.organization, "moved", "member", [ids.readTeam]);
+    await drainAuthzedOutbox();
+    const surveyId = await createSurvey();
+    await save(surveyId, [person(userId, "write")]);
+
+    const result = await updateUser({ email: "moved@collaborators.test", ...change }, ids.organization);
+
+    expect(result.ok).toBe(true);
+    expect(await permissionOf(surveyId, userId)).toBe("write");
+    await prisma.user.delete({ where: { id: userId } });
+  });
+
+  test("a Manager made a member of a team keeps their entry", async () => {
+    const userId = await makeUser(ids.organization, "moved", "manager");
+    await drainAuthzedOutbox();
+    const surveyId = await createSurvey();
+    await save(surveyId, [team(ids.readTeam), person(ids.writer)]);
+    await prisma.surveyUserCollaborator.create({
+      data: { permission: "read", surveyId, userId, workspaceId: ids.workspace },
+    });
+
+    await updateUser(
+      { email: "moved@collaborators.test", role: "member", teams: ["Writers"] },
+      ids.organization
+    );
+
+    expect(await permissionOf(surveyId, userId)).toBe("read");
+    await prisma.user.delete({ where: { id: userId } });
+  });
+
+  test("taken off their last team they are off the survey, in SpiceDB too", async () => {
+    const userId = await makeUser(ids.organization, "moved", "member", [ids.readTeam]);
+    await drainAuthzedOutbox();
+    const surveyId = await createSurvey();
+    await save(surveyId, [person(userId, "write")]);
+    await drainAuthzedOutbox();
+    expect((await graphEdges(surveyId)).some((edge) => edge.endsWith(`:${userId}`))).toBe(true);
+
+    await updateUser({ email: "moved@collaborators.test", teams: [] }, ids.organization);
+    await drainAuthzedOutbox();
+
+    expect(await permissionOf(surveyId, userId)).toBeUndefined();
+    expect((await graphEdges(surveyId)).some((edge) => edge.endsWith(`:${userId}`))).toBe(false);
+    await prisma.user.delete({ where: { id: userId } });
   });
 });
 

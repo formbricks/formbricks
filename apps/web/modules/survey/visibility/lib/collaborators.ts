@@ -117,6 +117,7 @@ export const buildVisibilityChange = ({
   state,
   picked,
   collaborators,
+  isListEdited,
   version,
   isActivation,
 }: Readonly<{
@@ -124,14 +125,17 @@ export const buildVisibilityChange = ({
   /** The visibility the user chose, or `null` if they left it alone. */
   picked: TSurveyVisibility | null;
   collaborators: readonly TSurveyCollaborator[];
+  /** Whether the user changed the list, rather than being shown suggestions. */
+  isListEdited: boolean;
   version: number;
   isActivation: boolean;
 }>): TSurveyVisibilityChange => {
   const current = getDisplayedVisibility(state);
   const selected = picked ?? current;
-  // The list was edited on screen: it is one save with the visibility, also when that is no longer Restricted.
+  // An edited list is one save with the visibility, also when that is no longer Restricted. Suggested teams
+  // are stored only by keeping the survey Restricted: nobody confirmed them by making it visible instead.
   const sendsList =
-    (selected === "restricted" || current === "restricted") &&
+    (selected === "restricted" || (current === "restricted" && isListEdited)) &&
     haveCollaboratorsChanged(state.collaborators, collaborators);
   // Another list alone repeats the stored value, so a change in flight isn't called off. Activating is an
   // answer to who can see the survey: the shown Restricted is stored, or a workspace grant still in flight

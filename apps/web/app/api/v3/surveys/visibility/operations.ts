@@ -403,6 +403,8 @@ const parseVisibilityBody = (
   });
 };
 
+const getRejectionCode = (plan: TStoredChange["plan"]) => (plan.kind === "reject" ? plan.code : undefined);
+
 /** The problem for a change that was refused under the lock: nothing was stored. */
 const toRefusalResponse = (
   change: TRefusedChange | TStoredChange,
@@ -475,7 +477,8 @@ export async function changeV3SurveyVisibility(
     const change = await storeVisibilityChange(surveyId, parsed, blockersBeforeLock, userId);
     if ("refusal" in change || change.plan.kind === "reject") {
       const refusal = toRefusalResponse(change, params);
-      log.warn({ statusCode: refusal.status }, "Survey visibility change refused");
+      const code = "refusal" in change ? change.refusal : getRejectionCode(change.plan);
+      log.warn({ code, statusCode: refusal.status }, "Survey visibility change refused");
       return refusal;
     }
     const { collaborators, plan, row: stored, unlinkedCreatives } = change;

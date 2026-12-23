@@ -76,7 +76,6 @@ const CollaboratorRow = ({
         aria-label={t("workspace.surveys.visibility.access_level_of", { name })}
         // What they get, not what was chosen: the (i) beside it says why.
         value={isCapped ? "read" : collaborator.permission}
-        collaborator={collaborator}
         onChange={onChangePermission}
       />
       <TooltipRenderer tooltipContent={t("workspace.surveys.visibility.remove_access")}>

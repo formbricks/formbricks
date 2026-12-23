@@ -42,6 +42,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/modules/ui/components/dialog";
+import { FieldError } from "@/modules/ui/components/field-error";
 import { Skeleton } from "@/modules/ui/components/skeleton";
 import { AccessList } from "./components/access-list";
 import { CollaboratorPicker } from "./components/collaborator-picker";
@@ -206,7 +207,14 @@ export const CollaborateModal = ({
   const save = async () => {
     if (!state) return;
     const version = draft?.version ?? state.version;
-    const change = buildVisibilityChange({ state, picked, collaborators, version, isActivation });
+    const change = buildVisibilityChange({
+      state,
+      picked,
+      collaborators,
+      isListEdited: draft !== null,
+      version,
+      isActivation,
+    });
     if (!(await storeChange(change))) return;
     onVisibilityChanged?.();
     closeAll();
@@ -253,12 +261,12 @@ export const CollaborateModal = ({
               </p>
             )}
             {loadErrorReaction !== null && loadErrorReaction !== "hide_controls" && (
-              <p className="text-xs text-red-600">
-                {getV3ApiErrorMessage(
+              <FieldError
+                message={getV3ApiErrorMessage(
                   visibilityQuery.error,
                   t("common.something_went_wrong_please_try_again")
                 )}
-              </p>
+              />
             )}
             {!state && !visibilityQuery.isError && (
               <Skeleton className="h-36 w-full rounded-md bg-slate-200" />

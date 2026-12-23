@@ -15587,7 +15587,7 @@ components:
       properties:
         via:
           type: string
-          description: 'Why this caller can see the survey. Known values today: `workspace` (the survey is workspace-visible and the caller has workspace read — always the value for API keys), `owner` (restricted, the caller owns it), `collaborator` (restricted, shared with the caller by name or through a team, whatever their organisation role), `organizationRole` (restricted, the caller reaches it only as an organisation owner or manager — the case that shows the admin banner). **Open set, deliberately not an enum**, so clients treat an unknown string as "some other access path" and never branch exhaustively. Explanatory metadata, not authorization truth — the server re-authorises every call.'
+          description: 'Why this caller can see the survey. Known values today: `workspace` (the survey is workspace-visible and the caller has workspace read — always the value for API keys), `owner` (restricted, the caller owns it), `collaborator` (restricted, shared with the caller by name or through a team), `organizationRole` (restricted, the caller reaches it as an organisation owner or manager, also when it is shared with them — the case that shows the admin banner). **Open set, deliberately not an enum**, so clients treat an unknown string as "some other access path" and never branch exhaustively. Explanatory metadata, not authorization truth — the server re-authorises every call.'
           examples:
             - workspace
             - owner

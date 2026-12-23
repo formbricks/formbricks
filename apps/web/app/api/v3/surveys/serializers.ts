@@ -21,6 +21,7 @@ import {
   resolveV3SurveyLanguageCode,
 } from "./language";
 import { V3_SURVEY_TRANSLATABLE_METADATA_KEYS } from "./translation-fields";
+import type { TSurveyCollaboratorPermission } from "./visibility/collaborators";
 
 export type TV3SurveyCreator = Pick<NonNullable<TSurveyListRecord["creator"]>, "name">;
 
@@ -77,11 +78,12 @@ export function serializeV3SurveyVisibilityFields(
 }
 
 /** A list row with this caller's level on it, set when the survey is shared with them. */
-export type TV3SurveyListRecord = TSurveyListRecord & Readonly<{ collaboratorPermission?: "read" | "write" }>;
+export type TV3SurveyListRecord = TSurveyListRecord &
+  Readonly<{ collaboratorPermission?: TSurveyCollaboratorPermission }>;
 
 export type TV3SurveyListItem = TV3SurveyListItemBase &
   TV3SurveyVisibilityFields & {
-    collaboratorPermission: "read" | "write" | null;
+    collaboratorPermission: TSurveyCollaboratorPermission | null;
     creator: TV3SurveyCreator | null;
     collaborators: TSurveyListRecord["collaborators"] | null;
   };

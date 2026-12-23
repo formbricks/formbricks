@@ -17,6 +17,7 @@ import type {
   TSurveyCollaboratorPermission,
 } from "@/modules/survey/visibility/types";
 import { Button } from "@/modules/ui/components/button";
+import { FieldError } from "@/modules/ui/components/field-error";
 import { InfoTooltipContent } from "@/modules/ui/components/info-tooltip";
 import { InputCombobox } from "@/modules/ui/components/input-combo-box";
 import { Tooltip, TooltipProvider, TooltipTrigger } from "@/modules/ui/components/tooltip";
@@ -130,9 +131,9 @@ export const CollaboratorPicker = ({
         </TooltipProvider>
       </div>
       {error && (
-        <p className="text-xs text-red-600">
-          {getV3ApiErrorMessage(error, t("common.something_went_wrong_please_try_again"))}
-        </p>
+        <FieldError
+          message={getV3ApiErrorMessage(error, t("common.something_went_wrong_please_try_again"))}
+        />
       )}
     </div>
   );
