@@ -159,7 +159,7 @@ describe("deleteMembership", () => {
       vi.mocked(prisma.teamUser.findMany).mockResolvedValue([]);
       vi.mocked(prisma.membership.findUnique).mockResolvedValue({
         role: removedRole,
-        user: { isActive: true },
+        user: { isActive: true, email: "member@example.com" },
       } as never);
       vi.mocked(prisma.membership.findMany).mockResolvedValue(
         remainingRoles.map((role) => ({ role })) as never
