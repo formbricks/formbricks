@@ -4,7 +4,6 @@ import {
   ORG_ID,
   WORKSPACE_ID,
   checkedActions,
-  createLink,
   mocks,
   props,
   send,
@@ -43,7 +42,6 @@ describe("the contact write gate, shared by every route", () => {
   test.each([
     ["DELETE", () => remove()],
     ["PUT attributes", () => saveAttributes({ attributes: { email: "ada@example.com" } })],
-    ["POST personal-links", () => createLink()],
   ])("%s authorizes the request's workspace, then the budget, then the licence", async (_label, call) => {
     await call();
     expect(checkedActions()[0]).toEqual(["workspace.write", { type: "workspace", id: WORKSPACE_ID }]);

@@ -42,7 +42,11 @@ export const listLinkInvites = ({
   return getApiPage<TSurveyInvite>(`${invitesPath(surveyId)}?${params.toString()}`, { signal });
 };
 
-export type TCreateInviteRow = { externalReference?: string; expiresAt?: string };
+export type TCreateInviteRow = {
+  externalReference?: string;
+  expiresAt?: string;
+  contact?: { id: string };
+};
 
 export const createLinkInvites = ({
   surveyId,

@@ -25,7 +25,6 @@ carry no stability promise and no spec entry; this list is their inventory. CI f
 | `/api/internal/contacts/{contactId}` | DELETE | session | dashboard | `/api/internal` | `app/api/internal/contacts/[contactId]/route.ts` |
 | `/api/internal/contacts/{contactId}/activity` | GET | session | dashboard | `/api/internal` | `app/api/internal/contacts/[contactId]/activity/route.ts` |
 | `/api/internal/contacts/{contactId}/attributes` | PUT | session | dashboard | `/api/internal` | `app/api/internal/contacts/[contactId]/attributes/route.ts` |
-| `/api/internal/contacts/{contactId}/personal-links` | POST | session | dashboard | `/api/internal` | `app/api/internal/contacts/[contactId]/personal-links/route.ts` |
 | `/api/internal/contacts/imports` | POST | session | dashboard | `/api/internal` | `app/api/internal/contacts/imports/route.ts` |
 | `/api/internal/dashboards/{dashboardId}/access` | GET | session | dashboard | `/api/internal` | `app/api/internal/dashboards/[dashboardId]/access/route.ts` |
 | `/api/internal/dashboards/{dashboardId}/image-uploads` | POST | session | dashboard | `/api/internal` | `app/api/internal/dashboards/[dashboardId]/image-uploads/route.ts` |

@@ -1,7 +1,6 @@
 import type { TFunction } from "i18next";
 import { describe, expect, test, vi } from "vitest";
 import {
-  CONTACT_SURVEY_WORKSPACE_MISMATCH_ERROR_CODE,
   NO_CONTACTS_IN_SEGMENT_ERROR_CODE,
   SEGMENT_SURVEY_FILTERS_NOT_VISIBLE_ERROR_CODE,
   SEGMENT_SURVEY_WORKSPACE_MISMATCH_ERROR_CODE,
@@ -15,7 +14,6 @@ describe("getTranslatedPersonalLinkError", () => {
 
   test.each([
     [SEGMENT_SURVEY_WORKSPACE_MISMATCH_ERROR_CODE, "workspace.segments.segment_survey_workspace_mismatch"],
-    [CONTACT_SURVEY_WORKSPACE_MISMATCH_ERROR_CODE, "workspace.contacts.contact_survey_workspace_mismatch"],
     [NO_CONTACTS_IN_SEGMENT_ERROR_CODE, "workspace.segments.no_contacts_in_segment"],
     [SEGMENT_SURVEY_FILTERS_NOT_VISIBLE_ERROR_CODE, "workspace.segments.segment_survey_filters_not_visible"],
   ])("maps error code %s to its localized key", (errorCode, expectedKey) => {

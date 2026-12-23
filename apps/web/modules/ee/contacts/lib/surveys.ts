@@ -8,6 +8,8 @@ import { andVisibleSurveys } from "@/lib/survey/visibility/predicate";
 export interface PublishedLinkSurvey {
   id: string;
   name: string;
+  /** The distribution its invites are made on: every link survey's own Survey link (ADR 0112). */
+  surveyLinkId: string;
 }
 
 export const getPublishedLinkSurveys = reactCache(
@@ -28,10 +30,13 @@ export const getPublishedLinkSurveys = reactCache(
         select: {
           id: true,
           name: true,
+          distributions: { where: { isSurveyLink: true }, select: { id: true }, take: 1 },
         },
       });
 
-      return surveys;
+      return surveys.flatMap(({ id, name, distributions: [surveyLink] }) =>
+        surveyLink ? [{ id, name, surveyLinkId: surveyLink.id }] : []
+      );
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
         throw new DatabaseError(error.message);
