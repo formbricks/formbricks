@@ -41,18 +41,15 @@ vi.mock("@formbricks/database", () => ({
 vi.mock("react", () => ({ cache: <T>(fn: T) => fn }));
 vi.mock("./contact-directory", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./contact-directory")>();
-  const requireWorkspaceContactDirectory = vi.fn();
+  const requireDirectory = vi.fn();
   return {
     ...actual,
-    requireWorkspaceContactDirectory,
+    requireWorkspaceContactDirectory: requireDirectory,
     // The writes run under the workspace's lock in a transaction; here, on the mocked client, with the
     // directory `requireWorkspaceContactDirectory` answers (or its error).
     withWorkspaceDirectory: vi.fn(
       async (workspaceId: string, write: (tx: unknown, directory: unknown) => Promise<unknown>) =>
-        write(
-          (await import("@formbricks/database")).prisma,
-          await requireWorkspaceContactDirectory(workspaceId)
-        )
+        write((await import("@formbricks/database")).prisma, await requireDirectory(workspaceId))
     ),
   };
 });

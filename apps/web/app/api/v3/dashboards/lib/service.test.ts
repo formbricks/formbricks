@@ -396,7 +396,7 @@ describe("duplicateDashboardRow", () => {
       writtenPages().map(({ name, order, widgets }) => ({
         name,
         order,
-        widgets: widgets.map(({ chartId, order }) => [chartId, order]),
+        widgets: widgets.map(({ chartId, order: widgetOrder }) => [chartId, widgetOrder]),
       }))
     ).toEqual([
       {

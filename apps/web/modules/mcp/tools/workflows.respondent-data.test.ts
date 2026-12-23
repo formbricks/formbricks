@@ -255,8 +255,8 @@ describe("workflow lastRun without Responses: Read", () => {
 
   test("a mutation's workflow keeps lastRun.error only for a caller with Responses: Read", async () => {
     const { tools } = createToolServer();
-    const caller = (authInfo: unknown) =>
-      tools.get("enable_workflow")!.handler({ workflowId: WORKFLOW_ID }, { http: { authInfo } });
+    const caller = (callerAuth: unknown) =>
+      tools.get("enable_workflow")!.handler({ workflowId: WORKFLOW_ID }, { http: { authInfo: callerAuth } });
     // A fresh Response per call: a body can only be read once.
     vi.mocked(workflowsHandlers.enable).mockImplementation(async () =>
       successResponse(workflow, { requestId: "req_tool" })

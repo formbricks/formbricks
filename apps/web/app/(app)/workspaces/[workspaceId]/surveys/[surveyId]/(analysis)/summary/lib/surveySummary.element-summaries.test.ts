@@ -253,7 +253,7 @@ describe("getQuestionSummary", () => {
         ],
       };
 
-      const survey = {
+      const rankingSurvey = {
         id: "survey-1",
         blocks: [
           {
@@ -267,7 +267,7 @@ describe("getQuestionSummary", () => {
         welcomeCard: { enabled: false },
       } as unknown as TSurvey;
 
-      const responses: TSummaryResponse[] = [
+      const rankingResponses: TSummaryResponse[] = [
         {
           id: "response-1",
           data: { "ranking-q1": ["Item 1", "Item 2", "Item 3"] },
@@ -295,9 +295,9 @@ describe("getQuestionSummary", () => {
       ] as unknown as TSurveySummary["dropOff"];
 
       const summary = await getElementSummary(
-        survey,
-        getElementsFromBlocks(survey.blocks),
-        responses,
+        rankingSurvey,
+        getElementsFromBlocks(rankingSurvey.blocks),
+        rankingResponses,
         dropOff
       );
 
@@ -341,7 +341,7 @@ describe("getQuestionSummary", () => {
         ],
       };
 
-      const survey = {
+      const rankingSurvey = {
         id: "survey-1",
         blocks: [{ id: "block1", name: "Block 1", elements: [question] }],
         questions: [],
@@ -360,7 +360,7 @@ describe("getQuestionSummary", () => {
         finished: true,
       });
 
-      const responses: TSummaryResponse[] = [
+      const rankingResponses: TSummaryResponse[] = [
         buildResponse("response-1", ["Integrations", "Item 1", "Item 2"]),
         buildResponse("response-2", ["Item 2", "Item 1", "Self-hosting"]),
         buildResponse("response-3", ["Item 1", "Item 2"]),
@@ -371,9 +371,9 @@ describe("getQuestionSummary", () => {
       ] as unknown as TSurveySummary["dropOff"];
 
       const summary = await getElementSummary(
-        survey,
-        getElementsFromBlocks(survey.blocks),
-        responses,
+        rankingSurvey,
+        getElementsFromBlocks(rankingSurvey.blocks),
+        rankingResponses,
         dropOff
       );
 
@@ -404,7 +404,7 @@ describe("getQuestionSummary", () => {
         expected: { value: "Something else", count: 0, avgRanking: 0, others: [] },
       },
     ])("getQuestionSummary $name", async ({ otherLabel, answer, expected }) => {
-      const survey = {
+      const rankingSurvey = {
         id: "survey-1",
         blocks: [
           {
@@ -429,7 +429,7 @@ describe("getQuestionSummary", () => {
         welcomeCard: { enabled: false },
       } as unknown as TSurvey;
 
-      const responses: TSummaryResponse[] = [
+      const rankingResponses: TSummaryResponse[] = [
         {
           id: "response-1",
           data: { "ranking-q1": answer },
@@ -442,9 +442,14 @@ describe("getQuestionSummary", () => {
         },
       ];
 
-      const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, [
-        { elementId: "ranking-q1", impressions: 1, dropOffCount: 0, dropOffPercentage: 0 },
-      ] as unknown as TSurveySummary["dropOff"]);
+      const summary = await getElementSummary(
+        rankingSurvey,
+        getElementsFromBlocks(rankingSurvey.blocks),
+        rankingResponses,
+        [
+          { elementId: "ranking-q1", impressions: 1, dropOffCount: 0, dropOffPercentage: 0 },
+        ] as unknown as TSurveySummary["dropOff"]
+      );
 
       const other = (summary[0] as TSurveyElementSummaryRanking).choices.at(-1);
       expect(other).toEqual(expected);
@@ -462,7 +467,7 @@ describe("getQuestionSummary", () => {
         ],
       };
 
-      const survey = {
+      const rankingSurvey = {
         id: "survey-1",
         blocks: [{ id: "block1", name: "Block 1", elements: [question] }],
         questions: [],
@@ -470,7 +475,7 @@ describe("getQuestionSummary", () => {
         welcomeCard: { enabled: false },
       } as unknown as TSurvey;
 
-      const responses: TSummaryResponse[] = [
+      const rankingResponses: TSummaryResponse[] = [
         {
           id: "response-1",
           data: { "ranking-q1": ["Renamed item", "Item 1"] },
@@ -483,9 +488,14 @@ describe("getQuestionSummary", () => {
         },
       ];
 
-      const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, [
-        { elementId: "ranking-q1", impressions: 1, dropOffCount: 0, dropOffPercentage: 0 },
-      ] as unknown as TSurveySummary["dropOff"]);
+      const summary = await getElementSummary(
+        rankingSurvey,
+        getElementsFromBlocks(rankingSurvey.blocks),
+        rankingResponses,
+        [
+          { elementId: "ranking-q1", impressions: 1, dropOffCount: 0, dropOffPercentage: 0 },
+        ] as unknown as TSurveySummary["dropOff"]
+      );
 
       const choices = (summary[0] as TSurveyElementSummaryRanking).choices;
       expect(choices.map((c) => c.value)).toEqual(["Item 1", "Item 2"]);

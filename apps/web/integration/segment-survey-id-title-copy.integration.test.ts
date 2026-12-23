@@ -32,18 +32,18 @@ const ATTACKER_FILTERS: TBaseFilters = [
  * check covers the whole organization), so it is written as a segment from before that check would be,
  * after asserting the refusal.
  */
-const plantInSource = async (s: TSeed, title: string) => {
-  const attackerSurvey = await s.survey(s.a.workspaceId, "Attacker", "app");
+const plantInSource = async (seed: TSeed, title: string) => {
+  const attackerSurvey = await seed.survey(seed.a.workspaceId, "Attacker", "app");
   await expect(
     createSegment(
       {
-        workspaceId: s.a.workspaceId,
+        workspaceId: seed.a.workspaceId,
         title,
         isPrivate: false,
         surveyId: attackerSurvey,
         filters: ATTACKER_FILTERS,
       },
-      { expectedDirectoryId: s.a.directoryId }
+      { expectedDirectoryId: seed.a.directoryId }
     )
   ).rejects.toThrow(new InvalidInputError("A segment cannot be titled with the id of a survey"));
   const planted = await prisma.segment.create({
@@ -51,8 +51,8 @@ const plantInSource = async (s: TSeed, title: string) => {
       title,
       isPrivate: false,
       filters: ATTACKER_FILTERS as never,
-      workspaceId: s.a.workspaceId,
-      directoryId: s.a.directoryId,
+      workspaceId: seed.a.workspaceId,
+      directoryId: seed.a.directoryId,
       surveys: { connect: { id: attackerSurvey } },
     },
     select: { id: true },

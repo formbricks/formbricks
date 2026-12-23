@@ -17,7 +17,7 @@ describe("surveys", () => {
 
   describe("generateQuestionAndFilterOptions", () => {
     test("should include multiple quota options when multiple quotas are provided", () => {
-      const survey = {
+      const quotaSurvey = {
         id: "survey1",
         name: "Test Survey",
         blocks: [],
@@ -28,7 +28,7 @@ describe("surveys", () => {
 
       const quotas = [{ id: "quota1" }, { id: "quota2" }];
 
-      const result = genOptions(survey, { quotas: quotas as TSurveyQuota[] });
+      const result = genOptions(quotaSurvey, { quotas: quotas as TSurveyQuota[] });
 
       const quota1 = result.elementFilterOptions.find((o) => o.id === "quota1");
       const quota2 = result.elementFilterOptions.find((o) => o.id === "quota2");

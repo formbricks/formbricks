@@ -234,7 +234,7 @@ describe("findSurveyOutboundBlockers", () => {
 });
 
 describe("deleting a Pop-up that creatives open", () => {
-  const createPopup = async () =>
+  const createLinkedPopup = async () =>
     (
       await prisma.creative.create({
         data: { name: "Beta pop-up", type: "popup", workspaceId, content: {}, styling: {} },
@@ -251,7 +251,7 @@ describe("deleting a Pop-up that creatives open", () => {
       .popupId;
 
   test("is refused while a non-archived opener links it, naming that one only", async () => {
-    const popupId = await createPopup();
+    const popupId = await createLinkedPopup();
     const banner = await createOpener("Sign-up banner", popupId);
     await createOpener("Old banner", popupId, new Date());
 
@@ -266,7 +266,7 @@ describe("deleting a Pop-up that creatives open", () => {
   });
 
   test("goes through when only archived openers link it, unlinking them first", async () => {
-    const popupId = await createPopup();
+    const popupId = await createLinkedPopup();
     const old = await createOpener("Old banner", popupId, new Date());
 
     expect(await deleteCreative(popupId, workspaceId, "popup")).toEqual([{ id: old, name: "Old banner" }]);
@@ -275,7 +275,7 @@ describe("deleting a Pop-up that creatives open", () => {
   });
 
   test("the foreign key refuses deleting a Pop-up an opener still links, but not deleting its workspace", async () => {
-    const popupId = await createPopup();
+    const popupId = await createLinkedPopup();
     const banner = await createOpener("Sign-up banner", popupId);
 
     await expect(prisma.creative.delete({ where: { id: popupId } })).rejects.toThrow(/foreign key/i);
