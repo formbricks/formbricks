@@ -11,6 +11,7 @@ import {
   ZIntegrationAirtableTablesWithFields,
   ZIntegrationAirtableTokenSchema,
 } from "@formbricks/types/integration/airtable";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { AIRTABLE_CLIENT_ID, AIRTABLE_MESSAGE_LIMIT } from "../constants";
 import { matchLabelsToColumns } from "../integration/match-columns";
 import { createOrUpdateIntegration, getIntegrationByType } from "../integration/service";
@@ -142,7 +143,7 @@ export const getAirtableToken = async (workspaceId: string) => {
     logger.error(
       {
         workspaceId,
-        error,
+        error: loggableError(error),
       },
       "Failed to get Airtable token"
     );
