@@ -2,7 +2,7 @@ import {
   type TDeclaredFieldSource,
   collectDeclaredFieldNames,
 } from "@formbricks/types/surveys/declared-field-guard";
-import { fillMissingCodes } from "@formbricks/types/surveys/fill-missing-codes";
+import { type TQuestionCodeHistory, fillMissingCodes } from "@formbricks/types/surveys/fill-missing-codes";
 import { withMatrixConditionIdsInBlocks } from "@formbricks/types/surveys/matrix-conditions";
 
 /**
@@ -16,5 +16,7 @@ import { withMatrixConditionIdsInBlocks } from "@formbricks/types/surveys/matrix
  */
 export const fillSurveyBlockCodes = <TBlock>(
   blocks: readonly TBlock[],
-  declared: TDeclaredFieldSource
-): TBlock[] => withMatrixConditionIdsInBlocks(fillMissingCodes(blocks, collectDeclaredFieldNames(declared)));
+  declared: TDeclaredFieldSource,
+  stored?: TQuestionCodeHistory
+): TBlock[] =>
+  withMatrixConditionIdsInBlocks(fillMissingCodes(blocks, collectDeclaredFieldNames(declared), stored));

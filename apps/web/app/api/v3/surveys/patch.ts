@@ -166,7 +166,8 @@ export async function executeV3SurveyPatch(params: {
         currentSurvey,
         carryOverCodes(currentSurvey.blocks, stripIsDraftFromBlocks(document.blocks))
       ),
-      declared
+      declared,
+      currentSurvey
     ),
     endings: document.endings,
     // ENG-6932: the merged document always carries the rules (omitted keeps the stored ones); none is

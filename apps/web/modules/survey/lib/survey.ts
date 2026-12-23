@@ -29,6 +29,7 @@ export const selectSurvey = {
   welcomeCard: true,
   questions: true,
   blocks: true,
+  highestQuestionNumber: true,
   endings: true,
   displayOption: true,
   recontactDays: true,
