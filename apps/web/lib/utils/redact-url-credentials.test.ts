@@ -23,6 +23,11 @@ describe("redactUrlCredentials", () => {
     [`/cb#access_token=${TOKEN}&state=x`, "/cb#access_token=[redacted]&state=[redacted]"],
     [`/x?next=%2Fc%2F${JWT}`, "/x?next=[redacted]"],
     [`failed: %2Finvite%3Ftoken%3D${JWT}%26a%3Db`, "failed: %2Finvite%3Ftoken%3D[redacted]%26a%3D[redacted]"],
+    [
+      `%2Fauth%2Flogin%3FcallbackUrl%3D%252Finvite%253Ftoken%253D${JWT}`,
+      "%2Fauth%2Flogin%3FcallbackUrl%3D[redacted]",
+    ],
+    ["%2Fx%3Ffilter%5Bemail%5D%3Da%40b.c%26p%3D1", "%2Fx%3Ffilter%5Bemail%5D%3D[redacted]%26p%3D[redacted]"],
     ["/x?email=o'brien@example.com", "/x?email=[redacted]"],
     [`failed: %2Fc%2F${JWT}`, "failed: %2Fc%2F[redacted]"],
     [`GET "/s/abc?verify=${JWT}" failed twice`, 'GET "/s/abc?verify=[redacted]" failed twice'],

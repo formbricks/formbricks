@@ -10,6 +10,7 @@ const SIGNED_IN_APP_PATH = /^(?:\/[^/]+)*?\/(?:workspaces|organizations)\//;
 /**
  * Links Replay leaves out of a recording, because it stores a link's target as it is: `maskAttributes`
  * does not apply to `href`. A respondent's answer can hold any URL, and responses render it as a link.
+ * The app's own links with a query are left out too: they replay as an empty box, without clicks.
  */
 export const REPLAY_BLOCKED_LINKS = [
   'a[href*="="]',

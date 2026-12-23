@@ -118,7 +118,9 @@ describe("credentials in page URLs and the browser SDK", () => {
 
   test("Replay records an app page without the targets of links that can hold a credential", async () => {
     document.body.innerHTML = [
-      ...CREDENTIAL_PAGES.map((page) => `<a href="https://app.example.com${page}">link</a>`),
+      ...[...CREDENTIAL_PAGES, `/api/auth/reset-password/${TOKEN}`].map(
+        (page) => `<a href="https://app.example.com${page}">link</a>`
+      ),
       '<a href="https://app.example.com/docs">docs</a>',
     ].join("");
     const Sentry = await startOn(APP_PAGE);

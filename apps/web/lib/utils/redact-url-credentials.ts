@@ -12,12 +12,13 @@ const PATH_TOKEN = /((?:\/|%2F)(?:c|i|reset-password)(?:\/|%2F))[^/?#&\s"'<>[\]]
 const PARAMETER_VALUE = /([?&#][^=?&#\s"'<>]+=)[^&#\s"<>]+/g;
 
 /** The same in a URL that was encoded as a whole, such as `%2Finvite%3Ftoken%3D<jwt>`. */
-const ENCODED_PARAMETER_VALUE = /((?:%3F|%26|%23)[^%=?&#\s"'<>]+%3D)[^%&#\s"<>]+/gi;
+const ENCODED_PARAMETER_VALUE =
+  /((?:%3F|%26|%23)(?:(?!%3F|%26|%23|%3D)[^=?&#\s"'<>])+%3D)(?:(?!%26|%23)[^&#\s"<>])+/gi;
 
 /**
  * Replaces the credentials our links carry in every URL inside `value` with `[redacted]`: the token
- * segment of the routes above, and all query and fragment values. Parameter names and the rest of the
- * text stay, so an error still says which page and which parameters it is about.
+ * segment of the routes above, and all query and fragment values. Parameter names and the
+ * text around the URL stay (a closing `'` goes with the value, where it is a legal character), so an error still says which page and which parameters it is about.
  */
 export const redactUrlCredentials = (value: string): string =>
   value
