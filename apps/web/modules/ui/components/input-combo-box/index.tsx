@@ -45,6 +45,8 @@ import { filterComboboxOption } from "./lib/search";
  * is what keeps a long menu inside the viewport.
  */
 const POPOVER_MAX_HEIGHT = "min(20rem, var(--radix-dropdown-menu-content-available-height, 20rem))";
+/** How long the pointer may cross other options on its way into an open submenu: the same as Radix. */
+const SUBMENU_GRACE_MS = 300;
 /** The popover's own `p-1`, top and bottom. */
 const POPOVER_PADDING = "0.5rem";
 
@@ -432,6 +434,9 @@ export const InputCombobox: React.FC<InputComboboxProps> = ({
   const [isClearing, setIsClearing] = useState(false);
   const [open, setOpen] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
+  const isReturningFocusToSearch = useRef(false);
+  const [openSubmenu, setOpenSubmenu] = useState<TComboboxOption["value"] | null>(null);
+  const submenuCloseTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const listRef = useRef<HTMLDivElement>(null);
 
   const resetListScroll = () => {
@@ -454,6 +459,13 @@ export const InputCombobox: React.FC<InputComboboxProps> = ({
     validOptions,
     withInput
   );
+
+  const keepSubmenuOpen = () => clearTimeout(submenuCloseTimer.current);
+  // The other options are cmdk items, which Radix does not know: hovering one closes no submenu by itself.
+  const closeSubmenuSoon = () => {
+    keepSubmenuOpen();
+    submenuCloseTimer.current = setTimeout(() => setOpenSubmenu(null), SUBMENU_GRACE_MS);
+  };
 
   const handleOpenChange = (next: boolean) => {
     setOpen(next);
@@ -749,12 +761,18 @@ export const InputCombobox: React.FC<InputComboboxProps> = ({
                           value={String(opt.value)}
                           keywords={getOptionKeywords(opt)}
                           className="flex w-full items-center justify-center p-0">
-                          <DropdownMenuSub key={opt.value}>
+                          <DropdownMenuSub
+                            key={opt.value}
+                            open={openSubmenu === opt.value}
+                            onOpenChange={(next) => setOpenSubmenu(next ? opt.value : null)}>
                             <DropdownMenuSubTrigger
                               className="w-full"
+                              onPointerEnter={keepSubmenuOpen}
                               onFocus={(e) => {
                                 if (e.relatedTarget === searchRef.current) {
+                                  isReturningFocusToSearch.current = true;
                                   searchRef.current?.focus();
+                                  isReturningFocusToSearch.current = false;
                                 }
                               }}>
                               {/* The option's badge too: a matrix says it is one (jobenjada review #27). */}
@@ -768,7 +786,15 @@ export const InputCombobox: React.FC<InputComboboxProps> = ({
                               </div>
                             </DropdownMenuSubTrigger>
                             {/* Wide enough for "Editor (grid · …)" on one line; the chosen one is checked. */}
-                            <DropdownMenuSubContent alignOffset={4} className="w-max max-w-80 min-w-48 p-1">
+                            <DropdownMenuSubContent
+                              alignOffset={4}
+                              className="w-max max-w-80 min-w-48 p-1"
+                              onPointerEnter={keepSubmenuOpen}
+                              // Hovering the row hands focus straight back to the search. Radix reads that
+                              // as focus leaving the submenu and would close it under the pointer.
+                              onFocusOutside={(event) => {
+                                if (isReturningFocusToSearch.current) event.preventDefault();
+                              }}>
                               {opt.children.map((child) =>
                                 renderSubmenuChild(child, handleSelect, isSelected)
                               )}
@@ -782,6 +808,7 @@ export const InputCombobox: React.FC<InputComboboxProps> = ({
                           keywords={getOptionKeywords(opt)}
                           disabled={opt.disabled}
                           onSelect={() => handleSelect(opt)}
+                          onPointerEnter={closeSubmenuSoon}
                           className={getOptionItemClassName(wideDropdown)}>
                           <ComboboxOptionLabel
                             option={opt}

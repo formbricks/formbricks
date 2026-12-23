@@ -14,6 +14,7 @@ import {
 import { waitForEmailLink } from "./utils/mailbox";
 import { SAME_ORIGIN_HEADERS } from "./utils/same-origin";
 import { type TLegacyQuestions, seedPublishedSurvey } from "./utils/seed";
+import { openSeededSurveyInEditor } from "./utils/seeded-editor";
 import { createSurveyFromScratch } from "./utils/survey-creation";
 import { addElement, fillRichTextEditor } from "./utils/survey-editor";
 import { publishSurvey } from "./utils/survey-publish";
@@ -94,6 +95,87 @@ test.describe("Form fields question", () => {
       await expect(page.getByText("Acme").first()).toBeVisible();
       await expect(page.getByText("ada@example.com").first()).toBeVisible();
     });
+  });
+
+  test("a logic condition's field menu stays open while the pointer moves to a field", async ({
+    page,
+    users,
+  }) => {
+    const { user, workspaceId } = await createSurveyOwner(users);
+    await user.login();
+    const { id: surveyId } = await seedPublishedSurvey({
+      workspaceId,
+      userId: user.id,
+      name: "Organization sign-up",
+      status: "draft",
+      elements: [
+        {
+          id: "account",
+          type: "formFields",
+          headline: { default: FORM_HEADLINE },
+          required: false,
+          fields: [
+            { id: "org", label: { default: "Organization name" }, required: false, inputType: "text" },
+            { id: "site", label: { default: "Website" }, required: false, inputType: "url" },
+          ],
+        },
+      ] as unknown as TLegacyQuestions,
+    });
+    const survey = await prisma.survey.findUniqueOrThrow({ where: { id: surveyId } });
+    const [block, ...otherBlocks] = survey.blocks as object[];
+    const [ending] = survey.endings as { id: string }[];
+    const condition = {
+      id: createId(),
+      leftOperand: { type: "element", value: "account" },
+      operator: "isSubmitted",
+    };
+    const logic = [
+      {
+        id: createId(),
+        conditions: { id: createId(), connector: "and", conditions: [condition] },
+        actions: [{ id: createId(), objective: "jumpToBlock", target: ending.id }],
+      },
+    ];
+    await prisma.survey.update({
+      where: { id: surveyId },
+      data: { blocks: [{ ...block, logic }, ...otherBlocks] },
+    });
+
+    await openSeededSurveyInEditor(page, { workspaceId, surveyId });
+    await page.getByRole("button", { name: "Flow", exact: true }).click();
+    await page.getByRole("button", { name: "Expand", exact: true }).click();
+    await page
+      .getByText(/is submitted/i)
+      .first()
+      .click();
+    const picker = page.locator("#condition-0-0-conditionValue");
+    await picker.click();
+
+    const row = page.getByTestId("dropdown-menu-content").locator('[aria-haspopup="menu"]').first();
+    const website = page.getByRole("menuitem", { name: /^Website/ });
+    await row.hover({ position: { x: 20, y: 10 } });
+    await expect(website).toBeVisible();
+
+    // Along the row, then across into the submenu, in small steps like a hand does it.
+    const moveToWebsite = async () => {
+      const rowBox = await row.boundingBox();
+      const fieldBox = await website.boundingBox();
+      if (!rowBox || !fieldBox) throw new Error("The field menu is not on screen");
+      await page.mouse.move(rowBox.x + rowBox.width - 8, rowBox.y + rowBox.height / 2, { steps: 15 });
+      await page.mouse.move(fieldBox.x + 40, fieldBox.y + fieldBox.height / 2, { steps: 10 });
+    };
+    await moveToWebsite();
+    await expect(row).toHaveAttribute("data-state", "open");
+
+    // Moving on to another option closes it again, and coming back opens it.
+    await page.getByRole("option", { name: "Source", exact: true }).hover();
+    await expect(website).toBeHidden();
+    await row.hover({ position: { x: 20, y: 10 } });
+    await expect(website).toBeVisible();
+    await moveToWebsite();
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect(picker).toContainText("Website");
   });
 
   test("a follow-up and a workflow each email the address given in one field", async ({ page, users }) => {
@@ -209,7 +291,9 @@ test.describe("Form fields question", () => {
       await page.goto(`/s/${surveyId}`);
       const card = page.locator("#questionCard-0");
       await card.getByLabel("Billing email").fill(recipient, { timeout: CARD_TIMEOUT });
-      await card.getByLabel("Number of seats").fill("250");
+      // A number field takes no letters: an "e" would stay visible while the field counts as empty.
+      await card.getByLabel("Number of seats").pressSequentially("2e50");
+      await expect(card.getByLabel("Number of seats")).toHaveValue("250");
       await advanceButton(page).click();
       await expect
         .poll(() => storedAnswer(surveyId, "account"), { timeout: DB_TIMEOUT })
