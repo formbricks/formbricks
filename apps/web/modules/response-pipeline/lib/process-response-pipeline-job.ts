@@ -135,7 +135,7 @@ const getPipelineLogContext = (
 const toError = (error: unknown, fallbackMessage: string): Error =>
   error instanceof Error ? error : new Error(fallbackMessage);
 
-const toUserLocale = (locale: string): TUserLocale => {
+const toUserLocale = (locale: unknown): TUserLocale => {
   const parsedLocale = ZUserLocale.safeParse(locale);
   return parsedLocale.success ? parsedLocale.data : DEFAULT_NOTIFICATION_LOCALE;
 };

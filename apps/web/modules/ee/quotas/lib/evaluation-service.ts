@@ -3,6 +3,7 @@ import { Prisma, Response } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { TEmbeddedValueResponse } from "@formbricks/types/embedded-data-resolver";
 import { TSurveyQuota } from "@formbricks/types/quota";
+import type { TResponseData, TResponseVariables } from "@formbricks/types/responses";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { toJsWorkspaceStateSurvey } from "@/lib/survey/client-utils";
 import { getSurvey } from "@/lib/survey/service";
@@ -38,11 +39,11 @@ export interface QuotaEvaluationInput {
    */
   surveyId: string;
   responseId: string;
-  data: Response["data"];
+  data: TResponseData;
   responseFinished: boolean;
   /** Before an edit that can change completion, read under the response lock. */
   wasFinished?: boolean;
-  variables?: Response["variables"];
+  variables?: TResponseVariables;
   language?: string;
   tx: Prisma.TransactionClient;
   /**

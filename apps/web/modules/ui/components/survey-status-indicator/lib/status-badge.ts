@@ -66,6 +66,7 @@ const getStatusLabel = (status: TStatusBadgeStatus, t: TFunction): string => {
     case "lowQuality":
       return t("workspace.surveys.responses.low_quality");
   }
+  throw new Error("Unhandled status badge status", { cause: status satisfies never });
 };
 
 export const getStatusBadge = (status: TStatusBadgeStatus, t: TFunction): TStatusBadge => ({

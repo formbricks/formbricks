@@ -130,7 +130,7 @@ export const AiDraftPreview = ({
   useLayoutEffect(() => {
     const element = scrollRef.current;
     const list = listRef.current;
-    if (!isVirtualized || !element || !list) return;
+    if (!isVirtualized || !element || !list) return undefined;
     // A root font change can resize the rows without resizing the viewport. Observe the list,
     // which stays mounted as its equal-height, single-line rows scroll in and out of the window.
     const update = () => {

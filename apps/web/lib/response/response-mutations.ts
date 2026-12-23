@@ -4,6 +4,7 @@ import { hasPrismaErrorCode } from "@formbricks/database/errors";
 import { Prisma } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
 import { logger } from "@formbricks/logger";
+import type { TCalBookingsByQuestionId } from "@formbricks/types/cal-booking";
 import { ZId } from "@formbricks/types/common";
 import { type TIngestFlag, mergeIngestFlags } from "@formbricks/types/embedded-data-ingest";
 import { DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
@@ -11,6 +12,7 @@ import { mergeResponseChoiceIds } from "@formbricks/types/response-provenance";
 import {
   TClientResponseUpdateInput,
   TResponse,
+  type TResponseTtc,
   ZClientResponseUpdateInput,
 } from "@formbricks/types/responses";
 import { TTag } from "@formbricks/types/tags";
@@ -52,6 +54,12 @@ export const lockResponseForUpdate = async (
   return locked ?? null;
 };
 
+type TStoredResponseForUpdate = Pick<TResponse, "surveyId" | "data" | "variables" | "meta"> & {
+  ttc: TResponseTtc;
+  ingestFlags: TIngestFlag[] | null;
+  calBookings: TCalBookingsByQuestionId | null;
+};
+
 /**
  * `ingestFlags` is the Embedded Data ingest contract's verdict on `responseInput.data` (ENG-1845),
  * computed server-side by the caller and passed separately so it can never arrive from the client.
@@ -74,7 +82,7 @@ export const updateResponse = async (
   try {
     const prismaClient = tx ?? prisma;
     // use direct prisma call to avoid cache issues
-    const currentResponse = await prismaClient.response.findUnique({
+    const currentResponse: TStoredResponseForUpdate | null = await prismaClient.response.findUnique({
       where: {
         id: responseId,
       },
