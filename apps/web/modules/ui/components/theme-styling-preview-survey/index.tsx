@@ -246,7 +246,7 @@ export const ThemeStylingPreviewSurvey = ({
           appearance={appearance}
           isBrandingEnabled={workspace.inAppSurveyBranding}
           isRedirectDisabled={true}
-          onFileUpload={async (file) => file.name}
+          onFileUpload={(file) => Promise.resolve(file.name)}
           styling={styling}
           pageFont={styling.pageFont === true}
           isCardBorderVisible={!highlightBorderColor}
@@ -296,7 +296,7 @@ export const ThemeStylingPreviewSurvey = ({
               survey={toJsWorkspaceStateSurvey({ ...survey, type: "link" })}
               isBrandingEnabled={workspace.linkSurveyBranding}
               isRedirectDisabled={true}
-              onFileUpload={async (file) => file.name}
+              onFileUpload={(file) => Promise.resolve(file.name)}
               responseCount={42}
               styling={styling}
               showCardlessPreviewLogoSlot={!workspace.styling?.isLogoHidden}

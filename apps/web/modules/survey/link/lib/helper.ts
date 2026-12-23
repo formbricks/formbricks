@@ -6,12 +6,12 @@ interface emailVerificationDetails {
   email?: string;
 }
 
-export const getEmailVerificationDetails = async (
+export const getEmailVerificationDetails = (
   surveyId: string,
   token: string,
   /** The Link the page is on: a verified email holds only on the Link it was verified on. */
   link?: { id: string; isSurveyLink: boolean }
-): Promise<emailVerificationDetails> => {
+): emailVerificationDetails => {
   if (!token) {
     return { status: "not-verified" };
   } else {

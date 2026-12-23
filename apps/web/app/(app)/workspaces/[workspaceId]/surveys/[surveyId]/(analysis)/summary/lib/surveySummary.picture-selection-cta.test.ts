@@ -6,7 +6,7 @@ import { getElementsFromBlocks } from "@/lib/survey/utils";
 import { getElementSummary } from "./surveySummary";
 
 describe("PictureSelection question type tests", () => {
-  test("getQuestionSummary correctly processes PictureSelection with valid responses", async () => {
+  test("getQuestionSummary correctly processes PictureSelection with valid responses", () => {
     const question = {
       id: "picture-q1",
       type: TSurveyElementTypeEnum.PictureSelection,
@@ -60,7 +60,7 @@ describe("PictureSelection question type tests", () => {
       { elementId: "picture-q1", impressions: 2, dropOffCount: 0, dropOffPercentage: 0 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.PictureSelection);
@@ -87,7 +87,7 @@ describe("PictureSelection question type tests", () => {
     expect(img3?.percentage).toBe(50);
   });
 
-  test("getQuestionSummary handles PictureSelection with no valid responses", async () => {
+  test("getQuestionSummary handles PictureSelection with no valid responses", () => {
     const question = {
       id: "picture-q1",
       type: TSurveyElementTypeEnum.PictureSelection,
@@ -140,7 +140,7 @@ describe("PictureSelection question type tests", () => {
       { elementId: "picture-q1", impressions: 2, dropOffCount: 2, dropOffPercentage: 100 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.PictureSelection);
@@ -156,7 +156,7 @@ describe("PictureSelection question type tests", () => {
     );
   });
 
-  test("getQuestionSummary handles PictureSelection with invalid choice ids", async () => {
+  test("getQuestionSummary handles PictureSelection with invalid choice ids", () => {
     const question = {
       id: "picture-q1",
       type: TSurveyElementTypeEnum.PictureSelection,
@@ -199,7 +199,7 @@ describe("PictureSelection question type tests", () => {
       { elementId: "picture-q1", impressions: 1, dropOffCount: 0, dropOffPercentage: 0 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.PictureSelection);
@@ -228,7 +228,7 @@ describe("PictureSelection question type tests", () => {
 });
 
 describe("CTA question type tests", () => {
-  test("getQuestionSummary correctly processes CTA with valid responses", async () => {
+  test("getQuestionSummary correctly processes CTA with valid responses", () => {
     const question = {
       id: "cta-q1",
       type: TSurveyElementTypeEnum.CTA,
@@ -295,7 +295,7 @@ describe("CTA question type tests", () => {
       },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.CTA);
@@ -309,7 +309,7 @@ describe("CTA question type tests", () => {
     expect(entry.ctr.percentage).toBe(40); // (2/5)*100 = 40%
   });
 
-  test("getQuestionSummary handles CTA with no responses", async () => {
+  test("getQuestionSummary handles CTA with no responses", () => {
     const question = {
       id: "cta-q1",
       type: TSurveyElementTypeEnum.CTA,
@@ -356,7 +356,7 @@ describe("CTA question type tests", () => {
       },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.CTA);
@@ -369,7 +369,7 @@ describe("CTA question type tests", () => {
     expect(entry.ctr.percentage).toBe(0);
   });
 
-  test("getQuestionSummary skips CTA summary when buttonExternal is false", async () => {
+  test("getQuestionSummary skips CTA summary when buttonExternal is false", () => {
     const question = {
       id: "cta-q1",
       type: TSurveyElementTypeEnum.CTA,
@@ -415,7 +415,7 @@ describe("CTA question type tests", () => {
       },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary: unknown = await getElementSummary(
+    const summary: unknown = getElementSummary(
       survey,
       getElementsFromBlocks(survey.blocks),
       responses,

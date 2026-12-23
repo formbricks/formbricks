@@ -1,6 +1,12 @@
 export const RedditIcon: React.FC<React.SVGProps<SVGSVGElement>> = () => {
   return (
-    <svg width="17" height="16" viewBox="0 0 17 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <svg
+      aria-hidden="true"
+      width="17"
+      height="16"
+      viewBox="0 0 17 16"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg">
       <g clipPath="url(#clip0_3422_4746)">
         <path
           d="M6.03565 7.71686C5.51252 7.71686 5.06252 8.23686 5.03127 8.91436C5.00002 9.59186 5.45815 9.86749 5.9819 9.86749C6.50565 9.86749 6.89627 9.62124 6.92752 8.94374C6.95877 8.26624 6.55877 7.71686 6.03565 7.71686Z"

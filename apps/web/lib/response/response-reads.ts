@@ -97,23 +97,21 @@ export const getResponsesByContactId = reactCache(
 
       const responses: TResponseWithQuotas[] = [];
 
-      await Promise.all(
-        responsePrisma.map(async (response) => {
-          const responseContact: TResponseContact = {
-            id: response.contact?.id as string,
-            userId: response.contact?.attributes.find((attribute) => attribute.attributeKey.key === "userId")
-              ?.value,
-          };
+      for (const response of responsePrisma) {
+        const responseContact: TResponseContact = {
+          id: response.contact?.id as string,
+          userId: response.contact?.attributes.find((attribute) => attribute.attributeKey.key === "userId")
+            ?.value,
+        };
 
-          responses.push({
-            ...response,
-            contact: responseContact,
+        responses.push({
+          ...response,
+          contact: responseContact,
 
-            tags: response.tags.map((tagPrisma: { tag: TTag }) => tagPrisma.tag),
-            quotas: response.quotaLinks.map((quotaLinkPrisma) => quotaLinkPrisma.quota),
-          });
-        })
-      );
+          tags: response.tags.map((tagPrisma: { tag: TTag }) => tagPrisma.tag),
+          quotas: response.quotaLinks.map((quotaLinkPrisma) => quotaLinkPrisma.quota),
+        });
+      }
 
       return responses;
     } catch (error) {
@@ -417,15 +415,11 @@ export const getResponsesByWorkspaceId = reactCache(
         skip: offset,
       });
 
-      const transformedResponses: TResponse[] = await Promise.all(
-        responses.map(async (responsePrisma) => {
-          return {
-            ...responsePrisma,
-            contact: getResponseContact(responsePrisma),
-            tags: responsePrisma.tags.map((tagPrisma: { tag: TTag }) => tagPrisma.tag),
-          };
-        })
-      );
+      const transformedResponses: TResponse[] = responses.map((responsePrisma) => ({
+        ...responsePrisma,
+        contact: getResponseContact(responsePrisma),
+        tags: responsePrisma.tags.map((tagPrisma: { tag: TTag }) => tagPrisma.tag),
+      }));
 
       return transformedResponses;
     } catch (error) {

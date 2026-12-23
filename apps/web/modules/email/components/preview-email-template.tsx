@@ -289,14 +289,14 @@ const getContactPreviewFields = (
     defaultLanguageCode
   );
 
-export async function PreviewEmailTemplate({
+export function PreviewEmailTemplate({
   survey,
   surveyUrl,
   mode,
   styling,
   locale,
   t,
-}: PreviewEmailTemplateProps): Promise<React.JSX.Element> {
+}: PreviewEmailTemplateProps): React.JSX.Element {
   const previewSurveyUrl = getPreviewSurveyUrl(surveyUrl, mode);
   const defaultLanguageCode = "default";
 
