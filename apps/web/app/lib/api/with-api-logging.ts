@@ -13,6 +13,7 @@ import {
   isManagementApiRoute,
 } from "@/app/middleware/endpoint-validator";
 import { withAuthorizationSurface } from "@/lib/authorization/context";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { getApiKeyFromHeaders } from "@/modules/api/lib/api-key-auth";
 import { getSession } from "@/modules/auth/lib/session";
 import type { TEnvoyRateLimitAuthType } from "@/modules/core/rate-limit/envoy-rate-limit-coverage";
@@ -233,7 +234,9 @@ const processResponse = (res: Response, req: NextRequest, auditLog?: TApiAuditLo
 
   // queueAuditEvent decides whether audit logging is enabled
   if (auditLog) {
-    queueAuditEvent(auditLog).catch((queueError) => logger.error(queueError, "Failed to queue audit event"));
+    queueAuditEvent(auditLog).catch((queueError) =>
+      logger.error(loggableError(queueError), "Failed to queue audit event")
+    );
   }
 };
 
@@ -309,7 +312,7 @@ export const withV1ApiWrapper = <TResult extends { response: Response; error?: u
     try {
       ({ routeType, isRateLimited, authenticationMethod } = getRouteType(req));
     } catch (error) {
-      logger.error({ error }, "Error getting route type");
+      logger.error({ error: loggableError(error) }, "Error getting route type");
       return responses.internalServerErrorResponse("An unexpected error occurred.");
     }
 

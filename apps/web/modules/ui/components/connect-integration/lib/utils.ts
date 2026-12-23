@@ -3,6 +3,9 @@ import { TIntegrationType } from "@formbricks/types/integration";
 
 export const getIntegrationDetails = (integrationType: TIntegrationType, t: TFunction) => {
   switch (integrationType) {
+    // n8n connects on its own site and has no in-app authorization screen.
+    case "n8n":
+      return undefined;
     case "googleSheets":
       return {
         text: t("workspace.integrations.google_sheets.google_sheets_integration_description"),
@@ -34,4 +37,5 @@ export const getIntegrationDetails = (integrationType: TIntegrationType, t: TFun
         notConfiguredText: t("workspace.integrations.slack.slack_integration_is_not_configured"),
       };
   }
+  throw new Error("Unhandled integration type", { cause: integrationType satisfies never });
 };

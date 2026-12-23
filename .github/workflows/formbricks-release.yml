@@ -188,6 +188,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       # A versioned sync targets the release carrying this exact version, or creates it when
       # none exists - which is what makes patch releases work, since 5.3.4 never had a

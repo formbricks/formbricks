@@ -451,6 +451,14 @@ describe("importHistoricalResponses", () => {
     // The healthy response is still imported; the throwing one is contained and logged.
     expect(result.successes).toBe(1);
     expect(reconcileFeedbackRecords).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(logger.error)).toHaveBeenCalledTimes(1);
+    expect(logger.error).toHaveBeenCalledTimes(1);
+    expect(logger.error).toHaveBeenCalledWith(
+      {
+        surveyId: mockSurvey.id,
+        responseId: "r1",
+        error: { errName: "TypeError", errStack: expect.any(String) },
+      },
+      "Historical import: failed to transform response, skipping"
+    );
   });
 });

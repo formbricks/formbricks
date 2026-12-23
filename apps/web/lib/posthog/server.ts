@@ -2,6 +2,7 @@ import "server-only";
 import { type BeforeSendFn, PostHog } from "posthog-node";
 import { logger } from "@formbricks/logger";
 import { IS_PRODUCTION, POSTHOG_KEY } from "@/lib/constants";
+import { loggableError } from "@/lib/utils/loggable-error";
 
 const POSTHOG_HOST = "https://eu.i.posthog.com";
 
@@ -72,10 +73,10 @@ if (!IS_PRODUCTION) {
 if (process.env.NEXT_RUNTIME === "nodejs" && !globalForPostHog.posthogHandlersRegistered) {
   const shutdownPostHog = () => {
     posthogServerClient?.shutdown().catch((err) => {
-      logger.error(err, "Error shutting down PostHog server client");
+      logger.error(loggableError(err), "Error shutting down PostHog server client");
     });
     posthogTracingClient?.shutdown().catch((err) => {
-      logger.error(err, "Error shutting down PostHog tracing client");
+      logger.error(loggableError(err), "Error shutting down PostHog tracing client");
     });
   };
 

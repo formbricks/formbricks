@@ -7,6 +7,7 @@ import { env } from "@/lib/env";
 import { hashString } from "@/lib/hash-string";
 import { getInstanceInfo } from "@/lib/instance";
 import { type TProxiedRequestInit, proxyDispatcher } from "@/lib/proxy-dispatcher";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { getDevelopmentKey } from "@/modules/ee/license-check/lib/development-key";
 import { getEnterpriseLicense } from "@/modules/ee/license-check/lib/license";
 import packageJson from "@/package.json";
@@ -82,9 +83,8 @@ const executeTelemetrySend = async (cache: CacheService, lastSent: number, now: 
   } catch (e) {
     // Error, not warning: for a licensed instance this report is what the license server bills and
     // audits against, and a failure repeats silently every day until someone reads the logs.
-    const errorMessage = e instanceof Error ? e.message : String(e);
     logger.error(
-      { error: e, message: errorMessage, lastSent, now, hashedLicenseKey },
+      { error: loggableError(e), lastSent, now, hashedLicenseKey },
       "Failed to send usage update to the license server - applying 1h cooldown"
     );
 
@@ -187,9 +187,8 @@ export const sendTelemetryEvents = async () => {
   } catch (error) {
     // Catch-all for any unexpected errors in the wrapper logic (cache failures, lock issues, etc.)
     // Log as warning since telemetry is non-essential functionality
-    const errorMessage = error instanceof Error ? error.message : String(error);
     logger.warn(
-      { error, message: errorMessage, timestamp: Date.now(), hashedLicenseKey },
+      { error: loggableError(error), timestamp: Date.now(), hashedLicenseKey },
       "Unexpected error in sendTelemetryEvents wrapper - telemetry check skipped"
     );
   }
@@ -224,7 +223,7 @@ const getWorkflowNodeTypesInUse = async (): Promise<{ triggerTypes: string[]; ac
         : [];
     return { triggerTypes: toStrings(row?.triggerTypes), actionTypes: toStrings(row?.actionTypes) };
   } catch (error) {
-    logger.warn({ error }, "Failed to read workflow node types for the usage update");
+    logger.warn({ error: loggableError(error) }, "Failed to read workflow node types for the usage update");
     return { triggerTypes: [], actionTypes: [] };
   }
 };

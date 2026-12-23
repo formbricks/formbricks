@@ -6,9 +6,9 @@ import { useTranslation } from "react-i18next";
 import { TSurveyElementSummaryHiddenFields } from "@formbricks/types/surveys/types";
 import { TUserLocale } from "@formbricks/types/user";
 import { useWorkspace } from "@/app/(app)/workspaces/[workspaceId]/context/workspace-context";
-import { timeSince } from "@/lib/time";
 import { Button } from "@/modules/ui/components/button";
 import { EmptyState } from "@/modules/ui/components/empty-state";
+import { useTimeSince } from "@/modules/ui/hooks/use-time-since";
 import { SummaryResponseContact } from "./SummaryResponseContact";
 
 interface HiddenFieldsSummaryProps {
@@ -19,6 +19,7 @@ interface HiddenFieldsSummaryProps {
 export const HiddenFieldsSummary = ({ elementSummary, locale }: HiddenFieldsSummaryProps) => {
   const [visibleResponses, setVisibleResponses] = useState(10);
   const { t } = useTranslation();
+  const timeSince = useTimeSince();
   const { workspace } = useWorkspace();
   const handleLoadMore = () => {
     // Increase the number of visible responses by 10, not exceeding the total number of responses
