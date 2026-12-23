@@ -93,13 +93,13 @@ describe("hasUsableSsoProvider", () => {
   test("is false when SSO is licensed but no provider is configured", async () => {
     mocks.configured = { google: false, github: false, azuread: false, openid: false, saml: false };
 
-    expect(hasUsableSsoProvider(await getSsoAvailability(), false)).toBe(false);
+    expect(hasUsableSsoProvider(await getSsoAvailability(), true)).toBe(false);
   });
 
   test("is false when providers are configured but SSO is not licensed", async () => {
     vi.mocked(getIsSsoEnabled).mockResolvedValue(false);
 
-    expect(hasUsableSsoProvider(await getSsoAvailability(), false)).toBe(false);
+    expect(hasUsableSsoProvider(await getSsoAvailability(), true)).toBe(false);
   });
 });
 
