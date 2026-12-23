@@ -6,6 +6,7 @@ import { logger } from "@formbricks/logger";
 import { ZString } from "@formbricks/types/common";
 import { DatabaseError, UnknownError } from "@formbricks/types/errors";
 import { TMembership, ZMembership } from "@formbricks/types/memberships";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { reconcileOrganizationMembership } from "../authzed/organization-membership";
 import { validateInputs } from "../utils/validate";
 
@@ -42,7 +43,7 @@ const getMembershipByUserIdOrganizationIdUncached = async (
     return membership;
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      logger.error(error, "Error getting membership by user id and organization id");
+      logger.error(loggableError(error), "Error getting membership by user id and organization id");
       throw new DatabaseError(error.message);
     }
 

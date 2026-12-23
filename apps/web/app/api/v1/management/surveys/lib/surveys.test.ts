@@ -156,7 +156,10 @@ describe("getSurveys (Management API)", () => {
     vi.mocked(prisma.survey.findMany).mockRejectedValue(prismaError);
 
     await expect(getSurveys([workspaceId1], 250, 0)).rejects.toThrow(DatabaseError);
-    expect(logger.error).toHaveBeenCalledWith(prismaError, "Error getting surveys");
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ errName: "PrismaClientKnownRequestError" }),
+      "Error getting surveys"
+    );
   });
 
   test("should handle generic errors", async () => {

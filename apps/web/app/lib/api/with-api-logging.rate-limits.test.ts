@@ -96,7 +96,10 @@ describe("withV1ApiWrapper", () => {
 
     expect(res.status).toBe(500);
     await new Promise(setImmediate);
-    expect(logger.error).toHaveBeenCalledWith(queueError, "Failed to queue audit event");
+    expect(logger.error).toHaveBeenCalledWith(
+      { errName: "Error", errStack: expect.any(String) },
+      "Failed to queue audit event"
+    );
   });
 
   const mockClientRequest = async () => {

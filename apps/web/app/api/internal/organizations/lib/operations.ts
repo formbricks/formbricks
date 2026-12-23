@@ -26,6 +26,7 @@ import {
 } from "@/lib/organization/service";
 import { capturePostHogEvent, getEmailDomain, groupIdentifyPostHog } from "@/lib/posthog";
 import { getUser, updateUser } from "@/lib/user/service";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { DEFAULT_WORKSPACE_NAME } from "@/lib/workspace/constants";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { listDashboardViewerOrganizations } from "@/modules/ee/analysis/lib/dashboard-viewer-access";
@@ -206,7 +207,7 @@ export async function createOrganizationOperation({
   if (IS_FORMBRICKS_CLOUD) {
     ensureCloudStripeSetupForOrganization(organization.id).catch((error) => {
       logger.error(
-        { error, organizationId: organization.id },
+        { error: loggableError(error), organizationId: organization.id },
         "Stripe setup failed after organization creation"
       );
     });

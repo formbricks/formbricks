@@ -173,12 +173,11 @@ describe("Crypto Utils", () => {
         "Unsupported state or unable to authenticate data"
       );
 
-      // Verify logger.warn was called with the correct format (object first, message second)
       expect(logger.warn).toHaveBeenCalledTimes(1);
-      const [firstArg, secondArg] = vi.mocked(logger.warn).mock.calls[0] as [Record<string, unknown>, string];
-      expect(firstArg).toHaveProperty("err");
-      expect((firstArg as Record<string, Record<string, unknown>>).err).toHaveProperty("message");
-      expect(secondArg).toBe("AES-GCM decryption failed; refusing to fall back to insecure CBC");
+      expect(logger.warn).toHaveBeenCalledWith(
+        { err: { errName: "Error", errStack: expect.any(String) } },
+        "AES-GCM decryption failed; refusing to fall back to insecure CBC"
+      );
     });
 
     test("logs warning and throws when GCM decryption fails with corrupted encrypted data", () => {
@@ -203,12 +202,11 @@ describe("Crypto Utils", () => {
         "Unsupported state or unable to authenticate data"
       );
 
-      // Verify logger.warn was called
       expect(logger.warn).toHaveBeenCalledTimes(1);
-      const [firstArg, secondArg] = vi.mocked(logger.warn).mock.calls[0] as [Record<string, unknown>, string];
-      expect(firstArg).toHaveProperty("err");
-      expect((firstArg as Record<string, Record<string, unknown>>).err).toHaveProperty("message");
-      expect(secondArg).toBe("AES-GCM decryption failed; refusing to fall back to insecure CBC");
+      expect(logger.warn).toHaveBeenCalledWith(
+        { err: { errName: "Error", errStack: expect.any(String) } },
+        "AES-GCM decryption failed; refusing to fall back to insecure CBC"
+      );
     });
 
     test("logs warning and throws when GCM decryption fails with wrong key", () => {
@@ -229,12 +227,11 @@ describe("Crypto Utils", () => {
         "Unsupported state or unable to authenticate data"
       );
 
-      // Verify logger.warn was called
       expect(logger.warn).toHaveBeenCalledTimes(1);
-      const [firstArg, secondArg] = vi.mocked(logger.warn).mock.calls[0] as [Record<string, unknown>, string];
-      expect(firstArg).toHaveProperty("err");
-      expect((firstArg as Record<string, Record<string, unknown>>).err).toHaveProperty("message");
-      expect(secondArg).toBe("AES-GCM decryption failed; refusing to fall back to insecure CBC");
+      expect(logger.warn).toHaveBeenCalledWith(
+        { err: { errName: "Error", errStack: expect.any(String) } },
+        "AES-GCM decryption failed; refusing to fall back to insecure CBC"
+      );
     });
   });
 });

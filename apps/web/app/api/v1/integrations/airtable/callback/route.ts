@@ -12,6 +12,7 @@ import {
 } from "@/lib/oauth/integration-state";
 import { capturePostHogEvent } from "@/lib/posthog";
 import { getOrganizationIdFromWorkspaceId } from "@/lib/utils/helper";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { canUserWriteWorkspaceIntegrations } from "@/lib/workspace/auth";
 
 const getEmail = async (token: string) => {
@@ -70,7 +71,10 @@ const captureAirtableConnectedEvent = async (userId: string, workspaceId: string
       { organizationId, workspaceId }
     );
   } catch (err) {
-    logger.error({ error: err }, "Failed to capture PostHog integration_connected event for airtable");
+    logger.error(
+      { error: loggableError(err) },
+      "Failed to capture PostHog integration_connected event for airtable"
+    );
   }
 };
 

@@ -43,7 +43,10 @@ describe("convertToCsv", () => {
     await expect(convertToCsv(fields, data)).rejects.toThrow(
       expect.objectContaining({ message: "Failed to convert to CSV", cause: parseError })
     );
-    expect(logger.error).toHaveBeenCalledWith(expect.any(Error), "Failed to convert to CSV");
+    expect(logger.error).toHaveBeenCalledWith(
+      { errName: "Error", errStack: expect.any(String) },
+      "Failed to convert to CSV"
+    );
 
     parseSpy.mockRestore();
   });

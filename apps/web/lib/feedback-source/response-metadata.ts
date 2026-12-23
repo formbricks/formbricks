@@ -10,6 +10,7 @@ import {
 } from "@formbricks/types/embedded-data-resolver";
 import type { TResponse } from "@formbricks/types/responses";
 import type { TSurvey } from "@formbricks/types/surveys/types";
+import { loggableError } from "@/lib/utils/loggable-error";
 
 /**
  * Response- and survey-level context published on every FeedbackRecord's `metadata` (ENG-1554).
@@ -330,7 +331,10 @@ export const buildEmbeddedDataMetadata = (
   try {
     fields = [...getIngestedEmbeddedFields(survey), ...getComputedEmbeddedFields(survey)];
   } catch (error) {
-    logger.warn({ err: error, ...logContext }, "Failed to read a survey's Embedded Data fields");
+    logger.warn(
+      { err: loggableError(error), ...logContext },
+      "Failed to read a survey's Embedded Data fields"
+    );
     return {};
   }
 
