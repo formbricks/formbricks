@@ -162,6 +162,7 @@ const fieldPhrase = (ctx: TLogicContext, operand: TDynamicLogicFieldValue): stri
     case "reserved":
       return formatFieldNameToTitleCase(operand.value);
   }
+  throw new Error("Unhandled logic operand", { cause: operand satisfies never });
 };
 
 /**
@@ -283,6 +284,7 @@ const calculationPhrase = (ctx: TLogicContext, action: TActionCalculate): string
     case "divide":
       return ctx.t("workspace.surveys.export.logic.calculate_divide", operands);
   }
+  throw new Error("Unhandled calculation operator", { cause: action satisfies never });
 };
 
 const actionPhrase = (ctx: TLogicContext, action: TSurveyBlockLogicAction): string => {
@@ -312,6 +314,7 @@ const actionPhrase = (ctx: TLogicContext, action: TSurveyBlockLogicAction): stri
       });
     }
   }
+  throw new Error("Unhandled logic action", { cause: action satisfies never });
 };
 
 /** Reads a survey's logic in plain words; build it once per export, then call it for each block. */

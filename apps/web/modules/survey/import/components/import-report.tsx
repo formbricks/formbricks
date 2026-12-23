@@ -91,7 +91,10 @@ export const ImportReport = ({ report, className }: Readonly<ImportReportProps>)
       {isOpen && issues.length > 0 ? (
         <ul
           id="import-report-lines"
-          className="max-h-40 divide-y divide-slate-100 overflow-y-auto border-t border-slate-100">
+          aria-label={t("workspace.surveys.import.report.title")}
+          // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- WebKit skips the scrollable list otherwise.
+          tabIndex={0} // NOSONAR
+          className="max-h-40 divide-y divide-slate-100 overflow-y-auto border-t border-slate-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden focus-visible:ring-inset">
           {issues.slice(0, visibleCount).map((issue, index) => (
             <li
               // Lines carry no id, and two can read the same, so their position is part of the key.

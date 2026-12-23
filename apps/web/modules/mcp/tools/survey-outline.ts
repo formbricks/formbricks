@@ -4,6 +4,7 @@
  * needs ids, types, codes and how much logic hangs where, not every label in every language.
  */
 import { getTextContent } from "@formbricks/types/surveys/validation";
+import { isUnknownArray } from "@/lib/utils/object";
 import { mapJsonResponseBody } from "./json-response";
 
 type TRecord = Record<string, unknown>;
@@ -33,7 +34,7 @@ const countConditions = (group: unknown): number => {
   while (open.length > 0) {
     const item = open.pop();
     if (!isRecord(item)) continue;
-    if (Array.isArray(item.conditions)) open.push(...item.conditions);
+    if (isUnknownArray(item.conditions)) open.push(...item.conditions);
     else count += 1;
   }
   return count;

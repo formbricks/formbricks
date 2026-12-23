@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import type { TEmbeddedDataType } from "@formbricks/types/embedded-data";
 import {
   SURVEY_FLOW_FIXTURE_IDS as ids,
   surveyFlowFixture,
@@ -57,6 +58,11 @@ describe("preview test values", () => {
         fields
       )
     ).toEqual({ panel_id: "4711.5", signup_date: "2026-08-06", is_member: "false", seg: " heavy " });
+  });
+
+  test("rejects a filled field of an unknown type instead of dropping it from the preview", () => {
+    const fields = [{ key: "score", dataType: "decimal" as TEmbeddedDataType }];
+    expect(() => toRecord({ score: "1.5" }, fields)).toThrow("Unhandled embedded data type");
   });
 
   test("leaves out a value the field's type cannot read, e.g. one kept from before its type changed", () => {

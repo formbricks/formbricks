@@ -326,5 +326,7 @@ export async function testWebhookDeliveryOperation({
   const tested = await runRefusable(context, () => testEndpoint(body.url, resolved.secret));
   if (tested instanceof Response) return tested;
 
-  return successResponse<TWebhookTestDeliveryResource>({ secret: resolved.secret ?? null }, { requestId });
+  return successResponse({ secret: resolved.secret ?? null } satisfies TWebhookTestDeliveryResource, {
+    requestId,
+  });
 }

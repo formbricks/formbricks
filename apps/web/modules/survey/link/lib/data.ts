@@ -149,7 +149,7 @@ export const getSurveyWithMetadata = reactCache(async (surveyId: string): Promis
     // other surveys, and segment filters carry targeting rules built from contact attributes — none of
     // which the survey renderer reads. Follow-ups and the segment's surveys are not even loaded
     // (ENG-3774); `TSurvey` requires the keys, so they are filled empty here and the filters blanked below.
-    const transformedSurvey = transformPrismaSurvey<TSurvey>({
+    const transformedSurvey = transformPrismaSurvey({
       ...survey,
       segment: survey.segment ? { ...survey.segment, surveys: [] } : null,
     });
