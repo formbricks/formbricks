@@ -402,7 +402,7 @@ const trailingProperties = (
     group: t("common.other_filters"),
   };
   const distributionOptions = distributions.map(({ id, name }) => ({ value: id, label: name }));
-  // Only a link survey has distributions (ADR 0107).
+  // Only a link survey has distributions.
   const distribution: TFilterProperty[] =
     survey.type === "link"
       ? [

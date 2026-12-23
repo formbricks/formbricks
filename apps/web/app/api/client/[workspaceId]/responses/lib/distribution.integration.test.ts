@@ -26,7 +26,7 @@ import { getIsContactsEnabled } from "@/modules/ee/license-check/lib/utils";
 import { createLinkSurveyPinToken } from "@/modules/survey/link/lib/pin-token";
 
 /**
- * The display and response writes record their distribution (spec "Attribution", ADR 0109; Testing
+ * The display and response writes record their distribution (spec "Attribution", ADR 0113; Testing
  * Decisions seam 2), against real Postgres: the distribution is stored, a distribution that isn't an Active
  * one of the survey is refused on create and on every update, an invite's response takes the invite's,
  * and a write without one counts under the Survey link. Only the pipeline is stubbed.

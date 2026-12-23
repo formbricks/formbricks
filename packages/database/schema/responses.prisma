@@ -68,7 +68,7 @@ model Response {
   /// Its unique index is built concurrently in a migration of its own.
   inviteId          String?             @unique
   invite            SurveyInvite?       @relation(fields: [inviteId], references: [id], onDelete: Cascade)
-  /// The distribution whose link the response came through (ADR 0109). Set by the server after it checks
+  /// The distribution whose link the response came through (ADR 0113). Set by the server after it checks
   /// the distribution; null on app surveys, and on a link survey's responses from before the backfill,
   /// which count under its Survey link. `NoAction` blocks deleting a distribution that has responses,
   /// but, checked at the end of the statement, lets a survey or workspace delete remove both. Omitted

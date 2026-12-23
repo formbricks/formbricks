@@ -263,7 +263,7 @@ type TSurveyInviteCheck = Awaited<ReturnType<typeof checkSurveyInviteCreate>>;
 type TAllowedSurveyInviteCheck = Exclude<TSurveyInviteCheck, { response: Response }>;
 
 /**
- * The distribution the response goes through (ADR 0109): an invite's own, else the one the browser names.
+ * The distribution the response goes through (ADR 0113): an invite's own, else the one the browser names.
  * `checkSurveyValidity` refuses it when it isn't open.
  */
 const checkResponseDistribution = (

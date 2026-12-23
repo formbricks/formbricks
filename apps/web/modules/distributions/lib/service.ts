@@ -114,8 +114,8 @@ export type TDistributionSettingsRefusal =
 
 /**
  * Check the settings against the distribution's type and survey, and turn them into the stored columns.
- * Only a Link holds invites, so only a Link can be invite-only (ADR 0108); a pretty URL belongs to one Link
- * (ADR 0110). The share card's old value is needed because a new card keeps the stored keys it doesn't own.
+ * Only a Link holds invites, so only a Link can be invite-only (ADR 0112); a pretty URL belongs to one Link
+ * (ADR 0114). The share card's old value is needed because a new card keeps the stored keys it doesn't own.
  */
 const planSettings = (
   input: TDistributionSettingsInput,

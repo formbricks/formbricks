@@ -7,7 +7,7 @@ import { generateSurveySingleUseLinkParams } from "@/lib/utils/single-use-survey
 import { getLinkEntry, getLinkPathForSlug, getSurveyLinkPause } from "./link-entry";
 
 /**
- * The link entry decision (spec "Link routing", Testing Decisions seam 1, ADR 0110) against real Postgres:
+ * The link entry decision (spec "Link routing", Testing Decisions seam 1, ADR 0114) against real Postgres:
  * what `/s/{id}` shows for a survey ID and for a distribution ID, in the spec's gate order. Survey links
  * come from the `distribution_survey_link` trigger, as they do for every writer.
  */

@@ -1,5 +1,5 @@
 ---
-status: partly superseded by ADR-0107 (status column)
+status: partly superseded by ADR-0111 (status column)
 ---
 
 # An invite's status is read from its timestamps

@@ -40,7 +40,7 @@ export const getLinkSurveyOpenForResponses = async ({
   surface: TSingleUseLinkSurface;
 }): Promise<{ survey: TLinkSurvey; distribution: TLinkEntryDistribution } | null> => {
   // The page's own decision for the link the screen is on, so these routes gate exactly as it did. Without
-  // a distribution the survey ID names its Survey link (ADR 0110).
+  // a distribution the survey ID names its Survey link (ADR 0114).
   const entry = await getLinkEntry({ linkId: distributionId ?? surveyId, suId, suToken, surface });
   if (entry.decision !== "allow" || entry.survey.id !== surveyId) return null;
 

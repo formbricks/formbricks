@@ -91,7 +91,7 @@ export const ContactSurveyPage = async (props: ContactSurveyPageProps) => {
   }
   const { singleUseId } = singleUse;
 
-  // A personal link answers through the Survey link (ADR 0109), whose writes are refused while it isn't
+  // A personal link answers through the Survey link (ADR 0113), whose writes are refused while it isn't
   // active. A paused, scheduled or closed survey wins: the renderer shows its own screen.
   const surveyLinkPause = survey.status === "inProgress" ? await getSurveyLinkPause(survey.id) : null;
   if (surveyLinkPause) {

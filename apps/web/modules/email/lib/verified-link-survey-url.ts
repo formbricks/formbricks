@@ -2,7 +2,7 @@ import { getSurveyLinkUrl } from "@/modules/survey/lib/survey-link";
 
 interface VerifiedLinkSurveyUrlParams {
   publicDomain: string;
-  /** The ID in the address of the Link the email was asked on: a distribution's or a survey's (ADR 0110). */
+  /** The ID in the address of the Link the email was asked on: a distribution's or a survey's (ADR 0114). */
   linkId: string;
   /** Verification token minted for the respondent's email address. */
   token: string;

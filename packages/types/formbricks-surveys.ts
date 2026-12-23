@@ -218,7 +218,7 @@ export interface SurveyContainerProps extends Omit<SurveyBaseProps, "onFileUploa
    */
   inviteToken?: string;
   /**
-   * The distribution whose link the survey runs on (ADR 0109), sent with the display, every response save
+   * The distribution whose link the survey runs on (ADR 0113), sent with the display, every response save
    * and file upload. The server refuses them once it isn't open. Only the link and invite pages set it.
    */
   distributionId?: string;

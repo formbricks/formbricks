@@ -65,7 +65,7 @@ export type TLinkEntry =
 
 /**
  * The distribution a link ID names: a distribution ID first, then a survey ID, which names its Survey link
- * (ADR 0110). One query: survey IDs (cuid) and distribution IDs (cuid2) never collide in practice, and when
+ * (ADR 0114). One query: survey IDs (cuid) and distribution IDs (cuid2) never collide in practice, and when
  * both match the distribution ID wins.
  */
 const findLinkDistribution = async (linkId: string): Promise<TLinkEntryDistribution | null> => {

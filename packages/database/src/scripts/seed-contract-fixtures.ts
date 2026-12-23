@@ -1392,7 +1392,7 @@ async function main(): Promise<void> {
   await seedInvites();
   await seedDistributions();
   // The read survey's Survey link, which its `distribution_survey_link` trigger made: every invite belongs
-  // to a Link (ADR 0108), and the seeded ones got this one from the `survey_invite_status` trigger.
+  // to a Link (ADR 0112), and the seeded ones got this one from the `survey_invite_status` trigger.
   const readSurveyLink = await prisma.distribution.findFirstOrThrow({
     where: { surveyId: CONTRACT_IDS.SURVEY_READ, isSurveyLink: true },
     select: { id: true },

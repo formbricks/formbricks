@@ -35,7 +35,7 @@ const survey: TSurveyInviteSurvey = {
   surveyLinkId: "surveyLink0000000000001",
 };
 
-/** The status the `survey_invite_status` trigger stores for these timestamps (ADR 0107). */
+/** The status the `survey_invite_status` trigger stores for these timestamps (ADR 0111). */
 const storedStatus = (invite: Partial<TSurveyInviteRecord>): TSurveyInviteRecord["status"] => {
   if (invite.completedAt) return "completed";
   if (invite.revokedAt) return "revoked";

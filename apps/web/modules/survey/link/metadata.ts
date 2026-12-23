@@ -99,7 +99,7 @@ export const getMetadataForLinkSurvey = async ({
   suId,
   suToken,
 }: {
-  /** The ID in `/s/{linkId}`: a distribution's or a survey's (ADR 0110). */
+  /** The ID in `/s/{linkId}`: a distribution's or a survey's (ADR 0114). */
   linkId: string;
   languageCode?: string;
   acceptedLanguages?: string[];

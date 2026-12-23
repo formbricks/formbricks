@@ -324,7 +324,7 @@ const sendResponsePipelineEvents = async (
 };
 
 /**
- * The distribution the response goes through (ADR 0109), refused when it isn't open. Its PIN, email
+ * The distribution the response goes through (ADR 0113), refused when it isn't open. Its PIN, email
  * verification and reCAPTCHA are the ones that apply. Only the checked distribution is stored, never the
  * browser's claim.
  */

@@ -9,7 +9,7 @@ import { getSurveyDistributionOptions } from "@/modules/distributions/lib/respon
 /**
  * The Responses page's distribution (ENG-8347) against real Postgres: the filter, and the name each
  * response shows. A response with no distribution on a link survey counts under its Survey link
- * (ADR 0109), so the filter has to match a NULL column, which only a real database settles.
+ * (ADR 0113), so the filter has to match a NULL column, which only a real database settles.
  */
 
 /** Responses by what they stand for, so assertions read as names rather than cuids. */

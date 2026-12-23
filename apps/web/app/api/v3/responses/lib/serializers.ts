@@ -72,7 +72,7 @@ const toContact = (contact: TV3ResponseRow["contact"]): TV3ResponseContact | nul
   contact ? { id: contact.id, userId: contact.attributes[0]?.value ?? null } : null;
 
 /**
- * The distribution a response with none stored came through: a link survey's Survey link (ADR 0109),
+ * The distribution a response with none stored came through: a link survey's Survey link (ADR 0113),
  * which covers responses from before distributions and clients that sent none. `null` for an app survey.
  */
 const surveyLinkIdOf = (survey: Pick<TV3ResponseSurveyRow, "type" | "distributions">): string | null =>

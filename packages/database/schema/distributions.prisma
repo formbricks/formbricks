@@ -1,4 +1,4 @@
-/// The kinds of distribution (`GLOSSARY.md`, "Distribution"). Only a `link` holds survey invites (ADR 0108).
+/// The kinds of distribution (`GLOSSARY.md`, "Distribution"). Only a `link` holds survey invites (ADR 0112).
 enum DistributionType {
   link
   qr_code
@@ -16,13 +16,13 @@ enum DistributionStatus {
   archived
 }
 
-/// Who may answer through a distribution's own link. Invite links answer either way (ADR 0108).
+/// Who may answer through a distribution's own link. Invite links answer either way (ADR 0112).
 enum DistributionAccess {
   anyone
   invite_only
 }
 
-/// One way a link survey is shared, with its own link (`/s/{id}`, ADR 0110), settings and numbers.
+/// One way a link survey is shared, with its own link (`/s/{id}`, ADR 0114), settings and numbers.
 ///
 /// Every link survey has exactly one Survey link (`isSurveyLink`), which keeps the address `/s/{surveyId}`
 /// and can't be archived or deleted. The `distribution_survey_link` trigger on "Survey" creates it when a

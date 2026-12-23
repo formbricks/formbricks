@@ -604,7 +604,7 @@ const buildCreatedAtCondition = (
 
 /**
  * Responses that came through one of `ids`. A response with no distribution on a link survey counts under
- * its Survey link (ADR 0109): responses made before distributions, or by a client that sent none.
+ * its Survey link (ADR 0113): responses made before distributions, or by a client that sent none.
  */
 const surveyLinkIsAnyOf = (ids: string[]): Prisma.SurveyWhereInput => ({
   type: "link",

@@ -331,7 +331,7 @@ export const putResponseHandler = async ({
   }
   const { surveyInvite, heldKeys } = inviteCheck;
 
-  // Every save is checked against the distribution the response was created through (ADR 0109), so pausing
+  // Every save is checked against the distribution the response was created through (ADR 0113), so pausing
   // it stops people halfway. The browser may only repeat that distribution, never move the response.
   const distributionCheck = await checkStoredResponseDistribution({
     survey,

@@ -1,4 +1,4 @@
--- ENG-8344 (ADR 0109): the distribution each response, display and survey invite came through. Metadata
+-- ENG-8344 (ADR 0113): the distribution each response, display and survey invite came through. Metadata
 -- only: nullable columns with no default, and foreign keys added NOT VALID, so nothing scans these large
 -- tables while this file holds their locks. A NOT VALID key is still checked on every insert and update,
 -- including the backfill's, so every value written is valid. The previous release never writes the columns,
@@ -10,7 +10,7 @@
 --
 -- Response: NO ACTION, so a distribution with responses can't be deleted, while a survey or workspace delete,
 -- which cascades to both, still succeeds (checked at the end of the statement, unlike RESTRICT).
--- Display: SET NULL. SurveyInvite: CASCADE (ADR 0108). SurveyInvite's column stays nullable this release.
+-- Display: SET NULL. SurveyInvite: CASCADE (ADR 0112). SurveyInvite's column stays nullable this release.
 --
 -- Guarded, so the file reruns on a database built with `db:push`.
 BEGIN;

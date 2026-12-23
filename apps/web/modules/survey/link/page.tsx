@@ -70,7 +70,7 @@ export const LinkSurveyPage = async (props: LinkSurveyPageProps) => {
    * generateMetadata and this page component are automatically deduplicated.
    */
 
-  // Stage 1: the link entry decision (ADR 0110): the distribution the ID names, its survey with the
+  // Stage 1: the link entry decision (ADR 0114): the distribution the ID names, its survey with the
   // distribution's link settings, and what the link may show. Only a survey this page may serve comes back,
   // so no screen below can confirm a non-public one exists (ENG-4032).
   const entry = await getLinkPageEntry(

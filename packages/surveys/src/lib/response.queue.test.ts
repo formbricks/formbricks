@@ -371,7 +371,7 @@ describe("ResponseQueue", () => {
     );
   });
 
-  test("the distribution rides on the create and on every update (ADR 0109)", async () => {
+  test("the distribution rides on the create and on every update (ADR 0113)", async () => {
     surveyState.distributionId = "link0000000000000000001";
     apiMock.createResponse.mockResolvedValue({ ok: true, data: { id: "newid" } });
     await queue.sendResponse(responseUpdate);

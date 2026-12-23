@@ -15,7 +15,7 @@ export default async function PrettyUrlPage(props: PrettyUrlPageProps) {
     return notFound();
   }
 
-  // The address of the Link that owns the slug (ADR 0110). A survey /s/<id> would 404 (draft, archived,
+  // The address of the Link that owns the slug (ADR 0114). A survey /s/<id> would 404 (draft, archived,
   // non-link) 404s here too, so the slug doesn't give away its id (ENG-4032).
   const linkPath = await getLinkPathForSlug(slug);
   if (!linkPath) {

@@ -102,7 +102,7 @@ const ZResponseFilterCriteriaFields = z.object({
   /**
    * The distribution a response came through, by distribution ID (ENG-8347). Its own field, not an
    * `others` entry: `others` maps a key straight onto a Response column. A response with no distribution
-   * on a link survey counts under its Survey link (ADR 0109).
+   * on a link survey counts under its Survey link (ADR 0113).
    */
   distribution: z
     .union([

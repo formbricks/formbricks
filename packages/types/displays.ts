@@ -34,7 +34,7 @@ export const ZDisplayCreateInput = z.object({
   // cost a display, whichever SDK sent it.
   creativeId: ZId.optional().catch(undefined),
   /**
-   * The distribution whose link showed the survey (ADR 0109). Unlike the creative, a malformed one is a 400,
+   * The distribution whose link showed the survey (ADR 0113). Unlike the creative, a malformed one is a 400,
    * and one that isn't an Active distribution of this survey is refused: it decides whether the link is open.
    */
   distributionId: ZId.optional(),

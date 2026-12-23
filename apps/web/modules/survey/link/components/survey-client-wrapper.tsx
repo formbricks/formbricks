@@ -69,7 +69,7 @@ export interface SurveyClientWrapperProps {
   /** The creative that opened this survey, already checked server-side from `?creativeId=` (ENG-4001). */
   readonly creativeId?: string;
   /**
-   * The distribution whose link opened this survey (ADR 0109), sent with the display and every save. The
+   * The distribution whose link opened this survey (ADR 0113), sent with the display and every save. The
    * server checks it on each and refuses them once it isn't open.
    */
   readonly distributionId?: string;

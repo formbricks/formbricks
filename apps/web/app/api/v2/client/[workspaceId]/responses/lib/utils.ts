@@ -120,7 +120,7 @@ const checkLinkSurveyGates = (
  * Whether the survey takes this create. `viaSurveyInvite`: the gate already let the call's invite token
  * through, and with a valid token the PIN, email verification and single-use link don't apply (ADR 0094);
  * the survey's status and spam protection still do. `distributionCheck`: the distribution the create goes
- * through (ADR 0109), refused when it isn't open; its PIN, email verification and reCAPTCHA apply.
+ * through (ADR 0113), refused when it isn't open; its PIN, email verification and reCAPTCHA apply.
  */
 export const checkSurveyValidity = async (
   survey: TSurvey,

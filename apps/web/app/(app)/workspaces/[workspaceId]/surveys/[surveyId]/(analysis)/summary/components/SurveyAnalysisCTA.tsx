@@ -59,7 +59,7 @@ export const SurveyAnalysisCTA = ({
   const { workspace } = useWorkspaceContext();
   const { survey } = useSurvey();
   const { refreshAnalysisData } = useResponseFilter();
-  // The Survey link keeps the survey's ID (ADR 0110). While it takes only invites (a survey that had
+  // The Survey link keeps the survey's ID (ADR 0114). While it takes only invites (a survey that had
   // single-use links on), its bare address opens nothing, so it is neither previewed nor copied here.
   const surveyLinkUrl = getSurveyLinkUrl(publicDomain, survey.id);
   const surveyLinkUnavailableReason = survey.singleUse?.enabled

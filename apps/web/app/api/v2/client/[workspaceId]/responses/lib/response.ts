@@ -138,7 +138,7 @@ export const createResponse = async (
       data: {
         ...prismaData,
         ...(surveyInvite && { invite: { connect: { id: surveyInvite.inviteId } } }),
-        // Set by the route to the distribution it checked (ADR 0109).
+        // Set by the route to the distribution it checked (ADR 0113).
         ...(responseInput.distributionId && {
           distribution: { connect: { id: responseInput.distributionId } },
         }),

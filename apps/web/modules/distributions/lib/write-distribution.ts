@@ -25,7 +25,7 @@ export type TWriteDistributionCheck =
   | { refused: true };
 
 /**
- * The distribution a write goes through (ADR 0109), checked: it must be one of this survey's and Active.
+ * The distribution a write goes through (ADR 0113), checked: it must be one of this survey's and Active.
  * On a link survey a write that names none (older survey bundles and embeds, personal links) counts
  * under the Survey link, which is checked the same way. Distributions
  * exist only on link surveys, so on an app survey none is stored and one that is named is refused.
@@ -60,7 +60,7 @@ export const checkWriteDistribution = async ({
 /**
  * The check for a save to a stored response: the distribution it was created through decides, and the
  * browser may only repeat it. A response stored without one (before the backfill reached it) is its
- * Survey link's. An invite's response ignores what the browser sends (ADR 0109).
+ * Survey link's. An invite's response ignores what the browser sends (ADR 0113).
  */
 export const checkStoredResponseDistribution = async ({
   survey,
@@ -98,7 +98,7 @@ export const inviteOnlyRefusedResponse = (surveyId: string): Response =>
 
 /**
  * The survey as the write's distribution sets its gates: the PIN, email verification and reCAPTCHA are
- * each Link's own (ADR 0108). With no distribution (an app survey), the survey's own.
+ * each Link's own (ADR 0112). With no distribution (an app survey), the survey's own.
  */
 export const withDistributionGates = <
   TGatedSurvey extends Pick<TSurvey, "pin" | "isVerifyEmailEnabled" | "recaptcha">,

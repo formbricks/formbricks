@@ -42,7 +42,7 @@ export class SurveyState {
   pinAuthToken: string | null;
   /** The survey invite whose link the survey runs on (ADR 0094); sent with every save. */
   inviteToken: string | null;
-  /** The distribution whose link the survey runs on (ADR 0109); sent with every save. */
+  /** The distribution whose link the survey runs on (ADR 0113); sent with every save. */
   distributionId: string | null;
 
   constructor(surveyId: string, options: TSurveyStateOptions = {}) {

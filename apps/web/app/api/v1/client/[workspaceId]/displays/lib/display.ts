@@ -37,7 +37,7 @@ export const createDisplay = async (displayInput: TDisplayCreateInput): Promise<
       throw new InvalidInputError("Survey is not accepting submissions");
     }
 
-    // The opens of each distribution (ADR 0109): refused like a closed survey when it isn't open.
+    // The opens of each distribution (ADR 0113): refused like a closed survey when it isn't open.
     const distributionCheck = await checkWriteDistribution({
       survey: { id: surveyId, type: survey.type },
       distributionId,

@@ -140,7 +140,7 @@ describe("ApiClient", () => {
       expect(sentJsonBody(init)).toMatchObject({ finished: false, markLowQuality: true });
     });
 
-    test("sends the distribution with the update (ADR 0109)", async () => {
+    test("sends the distribution with the update (ADR 0113)", async () => {
       vi.mocked(globalThis.fetch).mockResolvedValueOnce({
         ok: true,
         json: async () => ({ ok: true, data: {} }),

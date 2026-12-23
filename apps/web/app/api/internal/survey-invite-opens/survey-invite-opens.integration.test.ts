@@ -87,7 +87,7 @@ describe("the first open is the call that fetches the survey", () => {
     expect(opened?.body.data.embeddedData).toEqual({ agent: "Lee" });
   });
 
-  test("returns the invite's Link, which the page sends with its display (ADR 0109)", async () => {
+  test("returns the invite's Link, which the page sends with its display (ADR 0113)", async () => {
     const fixture = await seedInviteSurvey();
     const link = await seedDistribution(fixture);
     const onLink = await seedInvite(fixture);

@@ -1,7 +1,6 @@
 import {
   baseContext,
   baseData,
-  emailLogo,
   finalAttemptContext,
   mockEnqueueResponseCompletedWorkflowRuns,
   mockEnqueueWebhookDeliveryJob,
@@ -21,7 +20,6 @@ import {
   resetProcessResponsePipelineJobMocks,
   smtpPool,
   survey,
-  teamEmailLogo,
   webhookRow,
 } from "./__mocks__/process-response-pipeline-job-setup";
 import { beforeEach, describe, expect, test, vi } from "vitest";
@@ -31,8 +29,8 @@ import { processResponsePipelineJob } from "./process-response-pipeline-job";
 describe("processResponsePipelineJob", () => {
   beforeEach(resetProcessResponsePipelineJobMocks);
 
-  // ENG-7964: N alert recipients share the organization and email logo the job resolved once.
-  test("resolves the organization and email logo once for every alert email", async () => {
+  // ENG-7964: N alert recipients share the organization the job resolved once.
+  test("resolves the organization once for every alert email", async () => {
     mockPrismaUserFindMany.mockResolvedValue([
       { id: "a", email: "a@example.com", locale: "en-US" },
       { id: "b", email: "b@example.com", locale: "en-US" },
@@ -42,10 +40,9 @@ describe("processResponsePipelineJob", () => {
     await processResponsePipelineJob({ ...baseData, event: "responseFinished" }, baseContext);
 
     expect(mockPrismaOrganizationFindFirst).toHaveBeenCalledOnce();
-    expect(emailLogo.get).toHaveBeenCalledExactlyOnceWith("org_123");
     expect(mockSendResponseFinishedEmail).toHaveBeenCalledTimes(3);
     for (const call of mockSendResponseFinishedEmail.mock.calls) {
-      expect(call.slice(1, 3)).toEqual(["workspace_123", { id: "org_123", logo: teamEmailLogo }]);
+      expect(call.slice(1, 3)).toEqual(["workspace_123", "org_123"]);
     }
   });
 
@@ -80,34 +77,16 @@ describe("processResponsePipelineJob", () => {
     expect(smtpPool.close).toHaveBeenCalledOnce();
   });
 
-  test("does not load the email logo when nobody subscribes to alerts", async () => {
+  test("opens no SMTP transport when nobody subscribes to alerts", async () => {
     await processResponsePipelineJob({ ...baseData, event: "responseFinished" }, baseContext);
 
-    expect(emailLogo.get).not.toHaveBeenCalled();
     expect(smtpPool.withPooledSmtpTransport).not.toHaveBeenCalled();
     expect(mockSendResponseFinishedEmail).not.toHaveBeenCalled();
   });
 
-  test("skips the alert emails without failing the job when the email logo cannot be loaded", async () => {
-    mockPrismaUserFindMany.mockResolvedValue([{ id: "a", email: "a@example.com", locale: "en-US" }]);
-    emailLogo.get.mockRejectedValue(new Error("db down"));
-
-    await expect(
-      processResponsePipelineJob({ ...baseData, event: "responseFinished" }, baseContext)
-    ).resolves.toBeUndefined();
-
-    expect(mockSendResponseFinishedEmail).not.toHaveBeenCalled();
-    expect(mockLoggerError).toHaveBeenCalledWith(
-      expect.objectContaining({ notificationRecipientCount: 1 }),
-      "Response pipeline notification emails skipped because the email logo could not be loaded"
-    );
-    // The rest of the responseFinished side effects still run after the skipped alerts.
-    expect(mockEnqueueResponseCompletedWorkflowRuns).toHaveBeenCalledOnce();
-  });
-
   // ENG-3765: the sinks run side by side, so the retry waits until the others have finished; otherwise the
   // retried attempt could write to an integration while the failed one still is.
-  test("rethrows a sink's pool exhaustion only after the other sinks have settled", async () => {
+  test("rethrows a sink's failure only after the other sinks have settled", async () => {
     let releaseIntegrations: (() => void) | undefined;
     mockGetIntegrations.mockResolvedValue([{ id: "integration_123", type: "airtable" }]);
     mockHandleIntegrations.mockReturnValue(
@@ -116,9 +95,7 @@ describe("processResponsePipelineJob", () => {
       })
     );
     mockPrismaUserFindMany.mockResolvedValue([{ id: "a", email: "a@example.com", locale: "en-US" }]);
-    emailLogo.get.mockRejectedValue(
-      new Error("Timed out fetching a new connection from the connection pool")
-    );
+    smtpPool.withPooledSmtpTransport.mockRejectedValueOnce(new Error("no SMTP transport"));
 
     let rejected = false;
     const job = processResponsePipelineJob({ ...baseData, event: "responseFinished" }, baseContext).catch(
@@ -128,18 +105,17 @@ describe("processResponsePipelineJob", () => {
       }
     );
 
-    await vi.waitFor(() => expect(emailLogo.get).toHaveBeenCalled());
+    await vi.waitFor(() => expect(smtpPool.withPooledSmtpTransport).toHaveBeenCalled());
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(rejected).toBe(false);
 
     releaseIntegrations?.();
     const error = await job;
     expect(rejected).toBe(true);
-    expect(error).toMatchObject({ message: "Timed out fetching a new connection from the connection pool" });
+    expect(error).toMatchObject({ message: "no SMTP transport" });
   });
 
-  // ENG-3765: only the alert step's own lookup retries the job, before any alert goes out. A follow-up
-  // failure, pool exhaustion included, is logged, so the alerts sent beside it are never sent again.
+  // ENG-3765: a follow-up failure, pool exhaustion included, is logged, so the alerts sent beside it are never sent again.
   test("does not retry the job when follow-ups hit database pool exhaustion", async () => {
     mockPrismaSurveyFindUnique.mockResolvedValue({ ...survey, followUps: [{ id: "followup_123" }] });
     mockPrismaUserFindMany.mockResolvedValue([{ id: "a", email: "a@example.com", locale: "en-US" }]);
@@ -151,19 +127,6 @@ describe("processResponsePipelineJob", () => {
       processResponsePipelineJob({ ...baseData, event: "responseFinished" }, baseContext)
     ).resolves.toBeUndefined();
     expect(mockSendResponseFinishedEmail).toHaveBeenCalledTimes(1);
-  });
-
-  test("retries the job when the email logo lookup hits database pool exhaustion", async () => {
-    mockPrismaUserFindMany.mockResolvedValue([{ id: "a", email: "a@example.com", locale: "en-US" }]);
-    emailLogo.get.mockRejectedValue(
-      new Error("Timed out fetching a new connection from the connection pool")
-    );
-
-    await expect(
-      processResponsePipelineJob({ ...baseData, event: "responseFinished" }, baseContext)
-    ).rejects.toThrow("Timed out fetching a new connection from the connection pool");
-
-    expect(mockSendResponseFinishedEmail).not.toHaveBeenCalled();
   });
 
   test("excludes unauthorized billing subscribers even from workspace-visible response alerts", async () => {

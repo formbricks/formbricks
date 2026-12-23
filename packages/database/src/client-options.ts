@@ -25,7 +25,7 @@ import { DEFAULT_POOL_ACQUIRE_TIMEOUT_MS, MAX_TIMER_MS, createPrismaPgAdapter } 
  * column of a response, so without this they would grow a field on the day the column exists.
  *
  * `Response.distributionId` and `Display.distributionId` (the distribution a response or display came
- * through, ADR 0109) stay out of v1 and v2 payloads for the same reason; v3 and the UI select them. So does
+ * through, ADR 0113) stay out of v1 and v2 payloads for the same reason; v3 and the UI select them. So does
  * `Display.source` (a Social post's network), which only the distribution numbers read.
  */
 export const PRISMA_GLOBAL_OMIT = {

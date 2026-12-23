@@ -84,7 +84,7 @@ export type TResponseInput = z.infer<typeof ZResponseInput> & TWithCalBookings;
 export const ZResponseMarkLowQuality = z.literal(true);
 
 /**
- * The distribution whose link the survey runs on (ADR 0109), sent by the survey with every create and
+ * The distribution whose link the survey runs on (ADR 0113), sent by the survey with every create and
  * update. The server only takes it after checking it is an Active distribution of the survey, and refuses
  * the write otherwise; an invite's response takes the invite's instead. Client routes only, like the flag
  * above.
@@ -225,7 +225,7 @@ export const ZResponseWithQuotas = ZResponse.extend({
   inviteId: z.string().nullish(),
   /**
    * The distribution the response came through (ENG-8347), by its current name; `null` for an app survey.
-   * A link survey's response with no distribution shows its Survey link (ADR 0109). Read for the app's own
+   * A link survey's response with no distribution shows its Survey link (ADR 0113). Read for the app's own
    * results only, like `notShown`.
    */
   distribution: z.object({ id: z.string(), name: z.string() }).nullish(),

@@ -74,7 +74,7 @@ describe("what a link shows: the order of checks", () => {
     });
   });
 
-  test("5. a draft, paused or archived Link shows the paused screen, scheduled while a draft (ADR 0108)", () => {
+  test("5. a draft, paused or archived Link shows the paused screen, scheduled while a draft (ADR 0112)", () => {
     expect(open(invite(), survey(), { status: "paused" })).toEqual({
       decision: "link_inactive",
       isScheduled: false,

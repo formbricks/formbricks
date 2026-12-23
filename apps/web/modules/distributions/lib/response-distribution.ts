@@ -9,7 +9,7 @@ type TShownDistribution = { id: string; name: string };
 export const responseDistributionSelection = { distribution: { select: { id: true, name: true } } } as const;
 
 /**
- * Fills in the Survey link for a link survey's responses that carry no distribution (ADR 0109): those made
+ * Fills in the Survey link for a link survey's responses that carry no distribution (ADR 0113): those made
  * before distributions, or by a client that sent none. An app survey's responses keep `null`.
  */
 export const withSurveyLinkFallback = async <T extends { distribution: TShownDistribution | null }>(

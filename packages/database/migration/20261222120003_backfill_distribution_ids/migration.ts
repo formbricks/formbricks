@@ -105,7 +105,7 @@ const backfillTable = async (
 };
 
 /**
- * ENG-8344 (ADR 0109): every response, display and survey invite of a link survey made before
+ * ENG-8344 (ADR 0113): every response, display and survey invite of a link survey made before
  * distributions points at the survey's Survey link, so the Survey link's opens, responses and completion
  * rate include them. App survey rows stay empty. Reads already count an empty `distributionId` on a link
  * survey under its Survey link, so a run that hasn't finished is never wrong, only incomplete.

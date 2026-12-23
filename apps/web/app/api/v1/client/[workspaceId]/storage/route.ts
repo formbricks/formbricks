@@ -73,7 +73,7 @@ const getUploadSurveyRefusal = (
     url?: string | null;
     /** The gate let the call's invite token through: the PIN and single-use link don't apply (ADR 0094). */
     viaSurveyInvite: boolean;
-    /** The distribution the survey runs on (ADR 0109); its PIN applies. */
+    /** The distribution the survey runs on (ADR 0113); its PIN applies. */
     distributionCheck: TWriteDistributionCheck;
   }
 ): { response: Response } | null => {

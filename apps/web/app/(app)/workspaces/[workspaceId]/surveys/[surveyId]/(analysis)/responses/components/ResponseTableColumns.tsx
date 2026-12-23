@@ -570,7 +570,7 @@ export const generateResponseTableColumns = (
     singleUseIdColumn,
     responseIdColumn,
     dateColumn,
-    // Only a link survey's responses come through a distribution (ADR 0107).
+    // Only a link survey's responses come through a distribution.
     ...(survey.type === "link" ? [distributionColumn] : []),
     ...(showQuotasColumn ? [quotasColumn] : []),
     statusColumn,

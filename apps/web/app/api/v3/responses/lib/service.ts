@@ -362,7 +362,7 @@ export const v3ResponseSurveySelect = {
   name: true,
   workspaceId: true,
   updatedAt: true,
-  // A link survey's response stored without a distribution came through its Survey link (ADR 0109).
+  // A link survey's response stored without a distribution came through its Survey link (ADR 0113).
   type: true,
   distributions: { where: { isSurveyLink: true }, select: { id: true }, take: 1 },
   blocks: true,

@@ -11,7 +11,7 @@ import { backfillDistributionIds } from "./migration";
 vi.mock("@formbricks/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 
 /**
- * ENG-8344 (ADR 0109): the distributions upgrade on a database shaped like the previous release, from the
+ * ENG-8344 (ADR 0113): the distributions upgrade on a database shaped like the previous release, from the
  * Distribution table to the backfill that points the old responses, displays and invites of every link
  * survey at its Survey link. Opt-in against an isolated database, like the other migration integration
  * tests: each run works in a schema of its own and drops it.

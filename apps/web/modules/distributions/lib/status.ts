@@ -19,7 +19,7 @@ export type TDistributionMove =
  * Where an action takes a distribution. Repeating an action on a distribution already where it leads
  * changes nothing, so a retried call succeeds. Unarchive is the exception: its target, paused, is also
  * where a pause leads, so on a paused distribution it is refused rather than read as a repeat. The Survey
- * link is never archived (ADR 0110: every old link keeps a home).
+ * link is never archived (ADR 0114: every old link keeps a home).
  */
 export const planDistributionMove = (
   distribution: { status: DistributionStatus; isSurveyLink: boolean },

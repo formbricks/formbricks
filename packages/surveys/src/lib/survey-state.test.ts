@@ -75,7 +75,7 @@ describe("SurveyState", () => {
       expect(copiedState.responseAcc.variables).toBe(surveyState.responseAcc.variables);
     });
 
-    test("keeps the distribution, so an offline snapshot still sends it (ADR 0109)", () => {
+    test("keeps the distribution, so an offline snapshot still sends it (ADR 0113)", () => {
       const state = new SurveyState("survey1", { distributionId: "link0000000000000000001" });
       expect(state.copy().distributionId).toBe("link0000000000000000001");
     });

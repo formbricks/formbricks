@@ -156,7 +156,7 @@ export const createResponse = async (
     const responsePrisma = await prismaClient.response.create({
       data: {
         ...prismaData,
-        // Set by the route to the distribution it checked (ADR 0109).
+        // Set by the route to the distribution it checked (ADR 0113).
         ...(responseInput.distributionId && {
           distribution: { connect: { id: responseInput.distributionId } },
         }),
