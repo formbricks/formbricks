@@ -35,6 +35,8 @@ const contactStateSelect = {
   id: true,
   attributes: {
     select: {
+      id: true,
+      updatedAt: true,
       attributeKeyId: true,
       attributeKey: { select: { key: true, dataType: true } },
       value: true,
@@ -233,7 +235,9 @@ const toResponseLanguage = (language: string | undefined): string | undefined =>
 const toStoredAttributes = (
   attributes: NonNullable<Awaited<ReturnType<typeof getContactWithFullData>>>["attributes"]
 ): TStoredContactAttribute[] =>
-  attributes.map(({ attributeKeyId, attributeKey, value, valueNumber, valueDate }) => ({
+  attributes.map(({ id, updatedAt, attributeKeyId, attributeKey, value, valueNumber, valueDate }) => ({
+    id,
+    updatedAt,
     attributeKeyId,
     key: attributeKey.key,
     dataType: attributeKey.dataType,

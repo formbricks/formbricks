@@ -41,6 +41,7 @@ import {
 import {
   assertCanTargetWithSegment,
   checkAdvancedTargetingPermission,
+  getSegmentPermissions,
 } from "@/modules/ee/contacts/segments/lib/access";
 import {
   assertNoAddedPrivateSegmentReferences,
@@ -516,12 +517,11 @@ export async function getSegmentOperation({
     if (await isPrivateSegmentOfHiddenSurvey(segment, actor)) {
       throw new ResourceNotFoundError("segment", segmentId);
     }
-    return successResponse(
-      await serializeSegmentForViewer(segment, { userId, organizationId, workspaceId }),
-      {
-        requestId,
-      }
-    );
+    const [resource, permissions] = await Promise.all([
+      serializeSegmentForViewer(segment, { userId, organizationId, workspaceId }),
+      getSegmentPermissions(segment, workspaceId, actor),
+    ]);
+    return successResponse({ ...resource, ...permissions }, { requestId });
   } catch (error) {
     return refusalOrThrow(error, context);
   }

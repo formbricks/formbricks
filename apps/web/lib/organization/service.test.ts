@@ -349,24 +349,26 @@ describe("Organization Service", () => {
       const userId = "user-123";
       const organizationId = "org-123";
 
-      vi.mocked(prisma.user.findUnique, { partial: true }).mockResolvedValueOnce(mockUser);
+      vi.mocked(prisma.$queryRaw).mockResolvedValueOnce([mockUser]);
       vi.mocked(updateUser, { partial: true }).mockResolvedValueOnce({});
 
       await subscribeOrganizationMembersToSurveyResponses(surveyId, userId, organizationId);
 
-      expect(prisma.user.findUnique).toHaveBeenCalledWith({
-        where: { id: userId },
-      });
-      expect(updateUser).toHaveBeenCalledWith(userId, {
-        notificationSettings: {
-          alert: {
-            "existing-survey-id": true,
-            "survey-123": true,
-          },
+      expect(prisma.$queryRaw).toHaveBeenCalledWith(expect.anything(), userId);
+      expect(updateUser).toHaveBeenCalledWith(
+        userId,
+        {
+          notificationSettings: {
+            alert: {
+              "existing-survey-id": true,
+              "survey-123": true,
+            },
 
-          unsubscribedOrganizationIds: [],
+            unsubscribedOrganizationIds: [],
+          },
         },
-      });
+        prisma
+      );
     });
 
     test("should not subscribe user when unsubscribed from organization", async () => {
@@ -382,7 +384,7 @@ describe("Organization Service", () => {
       const userId = "user-123";
       const organizationId = "org-123";
 
-      vi.mocked(prisma.user.findUnique, { partial: true }).mockResolvedValueOnce(mockUser);
+      vi.mocked(prisma.$queryRaw).mockResolvedValueOnce([mockUser]);
 
       await subscribeOrganizationMembersToSurveyResponses(surveyId, userId, organizationId);
 
