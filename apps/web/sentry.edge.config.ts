@@ -5,6 +5,7 @@
 import * as Sentry from "@sentry/nextjs";
 import { logger } from "@formbricks/logger";
 import { SENTRY_DSN, SENTRY_ENVIRONMENT, SENTRY_RELEASE } from "@/lib/constants";
+import { scrubSentryEvent } from "@/lib/sentry/scrub-sentry-event";
 
 if (SENTRY_DSN) {
   logger.info("Sentry DSN found, enabling Sentry on the edge");
@@ -23,6 +24,10 @@ if (SENTRY_DSN) {
     // Disable telemetry and additional data collection
     sendDefaultPii: false,
     sendClientReports: false,
+
+    // Requests carry session cookies, API keys and link tokens; none of them leaves in an event.
+    beforeSend: (event) => scrubSentryEvent(event),
+    beforeSendTransaction: (event) => scrubSentryEvent(event),
   });
 } else {
   logger.warn("Sentry DSN not found, Sentry will be disabled on the edge");

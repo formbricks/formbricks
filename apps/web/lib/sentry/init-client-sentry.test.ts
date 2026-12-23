@@ -2,10 +2,14 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { SENTRY_CLIENT_RUNTIME_CONFIG_KEY } from "@/lib/sentry/client-runtime-config";
 
 const mockInit = vi.hoisted(() => vi.fn());
+const mockAddIntegration = vi.hoisted(() => vi.fn());
+const mockAddEventProcessor = vi.hoisted(() => vi.fn());
 const mockReplayIntegration = vi.hoisted(() => vi.fn(() => ({ name: "Replay" })));
 
 vi.mock("@sentry/nextjs", () => ({
   init: mockInit,
+  addIntegration: mockAddIntegration,
+  addEventProcessor: mockAddEventProcessor,
   replayIntegration: mockReplayIntegration,
 }));
 
@@ -20,7 +24,10 @@ describe("initClientSentryFromRuntimeConfig", () => {
   beforeEach(() => {
     vi.resetModules();
     vi.clearAllMocks();
-    vi.stubGlobal("window", {} as Window);
+    vi.stubGlobal("window", {
+      origin: "https://app.example.com",
+      location: { href: "https://app.example.com/auth/login" },
+    });
   });
 
   afterEach(() => {
@@ -91,7 +98,20 @@ describe("initClientSentryFromRuntimeConfig", () => {
         sendClientReports: false,
       })
     );
-    expect(mockReplayIntegration).toHaveBeenCalledWith({ maskAllText: true, blockAllMedia: true });
+    expect(mockReplayIntegration).toHaveBeenCalledWith(
+      expect.objectContaining({ maskAllText: true, blockAllMedia: true })
+    );
+    expect(mockAddIntegration).toHaveBeenCalledWith({ name: "Replay" });
+  });
+
+  test("does not add Replay on a page whose URL can hold a credential", async () => {
+    window.location.href = "https://app.example.com/invite?token=x";
+    window[SENTRY_CLIENT_RUNTIME_CONFIG_KEY] = CONFIG;
+
+    (await importInit())();
+
+    expect(mockInit).toHaveBeenCalledTimes(1);
+    expect(mockAddIntegration).not.toHaveBeenCalled();
   });
 
   test("drops NEXT_NOT_FOUND errors and keeps everything else", async () => {
@@ -104,8 +124,8 @@ describe("initClientSentryFromRuntimeConfig", () => {
 
     const notFound = Object.assign(new Error("not found"), { digest: "NEXT_NOT_FOUND" });
     expect(beforeSend(event, { originalException: notFound })).toBeNull();
-    expect(beforeSend(event, { originalException: new Error("boom") })).toBe(event);
-    expect(beforeSend(event, {})).toBe(event);
+    expect(beforeSend(event, { originalException: new Error("boom") })).toEqual(event);
+    expect(beforeSend(event, {})).toEqual(event);
   });
 
   test("drops stale server action errors, which the reload prompt already handles", async () => {
@@ -129,7 +149,7 @@ describe("initClientSentryFromRuntimeConfig", () => {
     // An application error that only borrows the name is still reported: dropping it would hide a
     // real error behind a reload prompt that has no business being up.
     const impostor = Object.assign(new Error("boom"), { name: "UnrecognizedActionError" });
-    expect(beforeSend(event, { originalException: impostor })).toBe(event);
+    expect(beforeSend(event, { originalException: impostor })).toEqual(event);
   });
 
   test("keeps reporting server actions that got an unexpected response", async () => {
@@ -147,7 +167,7 @@ describe("initClientSentryFromRuntimeConfig", () => {
     // Unlike a stale action, this is a real failure in front of the app (ENG-2899). The notice tells
     // the user, but Sentry is the only signal we get that it is happening, so it must not be filtered
     // out as framework noise.
-    expect(beforeSend(event, { originalException: unexpectedResponse })).toBe(event);
+    expect(beforeSend(event, { originalException: unexpectedResponse })).toEqual(event);
   });
 
   test("does nothing on the server where there is no window", async () => {
