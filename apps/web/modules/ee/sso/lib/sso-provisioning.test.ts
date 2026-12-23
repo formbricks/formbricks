@@ -7,7 +7,7 @@ import { reconcileOrganizationMembership } from "@/lib/authzed/organization-memb
 import { reconcileTeamWorkspaceRelationships } from "@/lib/authzed/team-workspace";
 import { getIsFreshInstance } from "@/lib/instance/service";
 import { verifyInviteToken } from "@/lib/jwt";
-import { createMembership } from "@/lib/membership/service";
+import { createMembership, getMembershipByUserIdOrganizationId } from "@/lib/membership/service";
 import { capturePostHogEvent, identifyPostHogPerson } from "@/lib/posthog";
 import { createBrevoCustomer } from "@/modules/auth/lib/brevo";
 import { updateUser } from "@/modules/auth/lib/user";
@@ -45,7 +45,10 @@ vi.mock("@/lib/authzed/team-workspace", () => ({
 }));
 vi.mock("@/lib/instance/service", () => ({ getIsFreshInstance: vi.fn() }));
 vi.mock("@/lib/jwt", () => ({ verifyInviteToken: vi.fn() }));
-vi.mock("@/lib/membership/service", () => ({ createMembership: vi.fn() }));
+vi.mock("@/lib/membership/service", () => ({
+  createMembership: vi.fn(),
+  getMembershipByUserIdOrganizationId: vi.fn(),
+}));
 vi.mock("@/lib/posthog", () => ({ capturePostHogEvent: vi.fn(), identifyPostHogPerson: vi.fn() }));
 vi.mock("@/modules/auth/lib/brevo", () => ({ createBrevoCustomer: vi.fn() }));
 vi.mock("@/modules/auth/lib/user", () => ({ updateUser: vi.fn() }));
@@ -684,6 +687,23 @@ describe("provisionSsoUserMemberships", () => {
       expect(reconcileTeamWorkspaceRelationships).toHaveBeenCalledWith({
         teamMemberships: [{ teamId: "team-1", userId: "u1" }],
       });
+    });
+
+    test("keeps the role of a membership another acceptance created, in its teams too", async () => {
+      vi.mocked(getMembershipByUserIdOrganizationId).mockResolvedValueOnce({
+        userId: "u1",
+        organizationId: "org-1",
+        accepted: true,
+        role: "owner",
+      });
+
+      expect(await provisionSsoUserMemberships(inviteArgs)).toEqual({ inviteSpent: true });
+
+      expect(createMembership).not.toHaveBeenCalled();
+      expect(applyInviteGrants).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ userId: "u1", role: "owner" })
+      );
     });
 
     test("spends nothing without an invite", async () => {

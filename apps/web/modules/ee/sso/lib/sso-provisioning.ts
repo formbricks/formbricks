@@ -12,7 +12,7 @@ import { DEFAULT_ORGANIZATION_ID, DEFAULT_TEAM_ID, SKIP_INVITE_FOR_SSO, WEBAPP_U
 import { getIsFreshInstance } from "@/lib/instance/service";
 import { isSetupTokenConfigured } from "@/lib/instance/setup-token";
 import { verifyInviteToken } from "@/lib/jwt";
-import { createMembership } from "@/lib/membership/service";
+import { createMembership, getMembershipByUserIdOrganizationId } from "@/lib/membership/service";
 import { capturePostHogEvent, identifyPostHogPerson } from "@/lib/posthog";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { createBrevoCustomer } from "@/modules/auth/lib/brevo";
@@ -481,13 +481,19 @@ const writeSsoMembership = async (
   const defaultTeamIds = assignToDefaultTeam && DEFAULT_TEAM_ID ? [DEFAULT_TEAM_ID] : [];
 
   const invite = await spendSsoInvite(tx, args);
-  const role = resolveSsoMembershipRole(assignmentRole, invite?.role, useDefaultOrganization);
-  await createMembership(
-    organizationId,
-    userId,
-    { role, accepted: true },
-    { projection: "deferred", transaction: tx }
-  );
+  // Another acceptance can have let this user in since the gate, and the role it granted stands. Read after
+  // the invite's row lock, which waits for an acceptance of the same invite still in progress.
+  const existing = await getMembershipByUserIdOrganizationId(userId, organizationId, tx);
+  const role =
+    existing?.role ?? resolveSsoMembershipRole(assignmentRole, invite?.role, useDefaultOrganization);
+  if (!existing) {
+    await createMembership(
+      organizationId,
+      userId,
+      { role, accepted: true },
+      { projection: "deferred", transaction: tx }
+    );
+  }
   if (assignToDefaultTeam) {
     await createDefaultTeamMembership(userId, { projection: "deferred", transaction: tx });
   }
@@ -532,14 +538,14 @@ const writeSsoMembership = async (
  *
  * The database writes and the SpiceDB projection retry separately. The writes are repeated only when the
  * failed transaction did not commit after all (`isTransactionCommitted`). Once they have committed, only
- * the projection is retried: a second `createMembership` would update the stored role back to `role`,
- * undoing a change an administrator made in between (ENG-7097).
+ * the projection is retried: writing again would find the invite spent, and could let back in someone an
+ * administrator removed in between.
  */
 const assignSsoUserToOrganization = async (args: TSsoAssignmentArgs): Promise<boolean> => {
   const { userId, organizationId } = args;
   // Set once an attempt has done all its writes, which leaves only its commit to fail. If the commit went
-  // through and just its answer was lost, that attempt's outcome stands: writing again would replace the
-  // role it settled.
+  // through and just its answer was lost, that attempt's outcome stands: writing again would find its own
+  // invite spent.
   let written: { transactionId: string; assignment: TSsoAssignment } | undefined;
   const settled = await withOneRetry("failed to assign new SSO user to its organization", async () => {
     try {

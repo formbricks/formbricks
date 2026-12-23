@@ -259,7 +259,7 @@ describe("SSO sign-up from an invite link", () => {
 describe("provisioning writes for an invite", () => {
   const provision = async (
     seed: Awaited<ReturnType<typeof seedInvite>>,
-    overrides: { userId?: string; useDefaultOrganization?: boolean } = {}
+    overrides: { userId?: string; useDefaultOrganization?: boolean; assignToDefaultTeam?: boolean } = {}
   ) => {
     const user = await prisma.user.create({ data: { email: EMAIL, name: "Invitee", emailVerified: true } });
     const { provisionSsoUserMemberships } = await import("@/modules/ee/sso/lib/sso-provisioning");
@@ -407,6 +407,30 @@ describe("provisioning writes for an invite", () => {
       expect(outcome).toEqual({ inviteSpent: true });
       expect(await prisma.invite.count()).toBe(0);
       expect((await readAccess(userId, seed.organization.id)).role).toBe("owner");
+    });
+
+    test("keeps the role of another acceptance when the invite was not required", async () => {
+      const seed = await seedInvite("owner");
+      const defaultTeam = await prisma.team.create({
+        data: { name: "Default", organizationId: seed.organization.id },
+      });
+      instance.skipInvite = true;
+      instance.defaultTeamId = defaultTeam.id;
+      loseFirstAnswer(async (writes) => {
+        await rollBack(writes);
+        const user = await prisma.user.findUniqueOrThrow({ where: { email: EMAIL } });
+        await prisma.membership.create({
+          data: { userId: user.id, organizationId: seed.organization.id, role: "owner", accepted: true },
+        });
+        await prisma.invite.delete({ where: { id: seed.invite.id } });
+      });
+
+      const { userId, outcome } = await provision(seed, { assignToDefaultTeam: true });
+
+      expect(outcome).toEqual({ inviteSpent: false });
+      const access = await readAccess(userId, seed.organization.id);
+      expect(access.role).toBe("owner");
+      expect(access.teams.map(({ teamId }) => teamId)).toEqual([defaultTeam.id]);
     });
 
     test("does not take another acceptance's membership for its own", async () => {
