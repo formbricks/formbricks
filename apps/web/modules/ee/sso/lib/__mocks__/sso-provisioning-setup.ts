@@ -35,10 +35,7 @@ vi.mock("@/lib/authzed/team-workspace", () => ({
 }));
 vi.mock("@/lib/instance/service", () => ({ getIsFreshInstance: vi.fn() }));
 vi.mock("@/lib/jwt", () => ({ verifyInviteToken: vi.fn() }));
-vi.mock("@/lib/membership/service", () => ({
-  createMembership: vi.fn(),
-  getMembershipByUserIdOrganizationId: vi.fn(),
-}));
+vi.mock("@/lib/membership/service", () => ({ createMembership: vi.fn() }));
 vi.mock("@/lib/posthog", () => ({ capturePostHogEvent: vi.fn(), identifyPostHogPerson: vi.fn() }));
 vi.mock("@/modules/auth/lib/brevo", () => ({ createBrevoCustomer: vi.fn() }));
 vi.mock("@/modules/auth/lib/user", () => ({ updateUser: vi.fn() }));
@@ -112,7 +109,11 @@ beforeEach(() => {
   vi.mocked(getOrganizationByTeamId).mockResolvedValue(mockOrg);
   vi.mocked(ensureDefaultOrganization).mockResolvedValue({ organizationId: "default-org", role: "manager" });
   // clearAllMocks keeps implementations, so reset the one tests override with rejections.
-  vi.mocked(createMembership).mockReset();
+  vi.mocked(createMembership)
+    .mockReset()
+    .mockImplementation((organizationId, userId, data) =>
+      Promise.resolve({ organizationId, userId, accepted: true, role: "member", ...data })
+    );
   vi.mocked(reconcileOrganizationMembership).mockReset().mockResolvedValue(projected);
   vi.mocked(reconcileTeamWorkspaceRelationships).mockReset().mockResolvedValue(projected);
   vi.mocked(prisma.invite.findUnique).mockResolvedValue(null);

@@ -4,7 +4,7 @@ import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import { reconcileOrganizationMembership } from "@/lib/authzed/organization-membership";
 import { reconcileTeamWorkspaceRelationships } from "@/lib/authzed/team-workspace";
-import { createMembership, getMembershipByUserIdOrganizationId } from "@/lib/membership/service";
+import { createMembership } from "@/lib/membership/service";
 import { capturePostHogEvent, identifyPostHogPerson } from "@/lib/posthog";
 import { createBrevoCustomer } from "@/modules/auth/lib/brevo";
 import { updateUser } from "@/modules/auth/lib/user";
@@ -90,7 +90,7 @@ describe("provisionSsoUserMemberships", () => {
     });
 
     test("keeps the role of a membership another acceptance created, in its teams too", async () => {
-      vi.mocked(getMembershipByUserIdOrganizationId).mockResolvedValueOnce({
+      vi.mocked(createMembership).mockResolvedValueOnce({
         userId: "u1",
         organizationId: "org-1",
         accepted: true,
@@ -99,7 +99,12 @@ describe("provisionSsoUserMemberships", () => {
 
       expect(await provisionSsoUserMemberships(inviteArgs)).toEqual({ inviteSpent: true });
 
-      expect(createMembership).not.toHaveBeenCalled();
+      expect(createMembership).toHaveBeenCalledWith(
+        "org-1",
+        "u1",
+        { role: "member", accepted: true },
+        expect.objectContaining({ keepExisting: true })
+      );
       expect(applyInviteGrants).toHaveBeenCalledWith(
         expect.anything(),
         expect.objectContaining({ userId: "u1", role: "owner" })
