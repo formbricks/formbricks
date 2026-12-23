@@ -218,11 +218,13 @@ export async function getV3SurveyVisibility(params: TVisibilityOperationParams):
 /**
  * `previous` is the row as read under the lock, before this change: what the audit records as old.
  * `blockers` are the ones the plan was made with; `unlinkedCreatives` the archived creatives a
- * restriction unlinked. `collaborators` is `null` when the request left the list as it is.
+ * restriction unlinked. `collaborators` is `null` when the request left the list as it is, and
+ * `hasCollaborators` says whether that list names anyone.
  */
 type TStoredChange = Readonly<{
   blockers: TSurveyVisibilityBlocker[];
   collaborators: ReturnType<typeof planCollaboratorsChange>;
+  hasCollaborators: boolean;
   plan: TVisibilityTransitionPlan;
   previous: TVisibilityRow;
   row: TVisibilityRow;
@@ -325,8 +327,17 @@ const storeVisibilityChange = (
     const plan = planVisibilityTransition({ blockerCount: blockers.length, requested, row: previous });
     const newVisibility = plan.kind === "change" || plan.kind === "cancel" ? plan.to : null;
     const list = plan.kind === "reject" ? null : planCollaboratorsChange(previous, requestedList);
+    const hasCollaborators = previous.teamCollaborators.length + previous.userCollaborators.length > 0;
     if (newVisibility === null && !list) {
-      return { blockers, collaborators: null, plan, previous, row: previous, unlinkedCreatives: [] };
+      return {
+        blockers,
+        collaborators: null,
+        hasCollaborators,
+        plan,
+        previous,
+        row: previous,
+        unlinkedCreatives: [],
+      };
     }
     if (list) {
       const refused = await findRefusedCollaborators(tx, previous, list.requested);
@@ -344,7 +355,7 @@ const storeVisibilityChange = (
     if (list) {
       await deleteLostSurveyCollaboratorsBeforeCommit(previous, { id: surveyId, workspaceId, ...list.next });
     }
-    return { blockers, collaborators: list, plan, previous, row, unlinkedCreatives };
+    return { blockers, collaborators: list, hasCollaborators, plan, previous, row, unlinkedCreatives };
   }, VISIBILITY_SAVE_TRANSACTION);
 
 /** A team or member that lost the workspace between the check and the insert: the database refused the row. */
@@ -449,6 +460,20 @@ const recordVisibilityChange = (
   auditLog.status = "success";
 };
 
+/**
+ * Whether a change that is still pending keeps someone waiting. A grant is only in effect once the graph holds
+ * this exact version; until then the survey stays restricted and the caller is told so. A restriction is
+ * enforced the moment it is stored, but the people it adds or gives Write have to wait for the graph. Repeating
+ * a request can't tell whom the first one added, so there any collaborator counts.
+ */
+const isGrantOutstanding = (
+  requested: TV3SurveyVisibilityBody["visibility"],
+  { collaborators, hasCollaborators, plan }: TStoredChange
+): boolean =>
+  requested === "workspace" ||
+  Boolean(collaborators?.diff.adds) ||
+  (plan.kind === "retry" && hasCollaborators);
+
 export async function changeV3SurveyVisibility(
   params: TVisibilityOperationParams & Readonly<{ auditLog?: TV3AuditLog; body: unknown }>
 ): Promise<Response> {
@@ -506,10 +531,7 @@ export async function changeV3SurveyVisibility(
 
     recordVisibilityChange(auditLog, change);
 
-    // A grant is only in effect once the graph holds this exact version; until then the survey stays
-    // restricted and the caller is told so. A restriction is enforced the moment it is stored, but the people
-    // it adds or gives Write have to wait for the graph.
-    if (pending !== null && (requested === "workspace" || collaborators?.diff.adds)) {
+    if (pending !== null && isGrantOutstanding(requested, change)) {
       log.warn(
         { projection: projection.status, version: stored.visibilityVersion },
         "Survey visibility grant stored but not yet projected"

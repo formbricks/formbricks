@@ -66,6 +66,8 @@ export const canReadSurveyInWorkspace = async (workspaceId: string, surveyId: st
   return can(actor, "survey.read", { type: "survey", id: surveyId });
 };
 
+export type TSurveyAuth = TWorkspaceAuth & { canManageWorkspace: boolean };
+
 /**
  * Authorization for pages addressed by both a workspace id and a survey id.
  *
@@ -81,10 +83,10 @@ export const canReadSurveyInWorkspace = async (workspaceId: string, surveyId: st
  *
  * `isReadOnly` and `canManage` answer for the survey, not the workspace: a collaborator can hold Read on
  * a survey of a workspace they can write or manage through another team (ENG-8433). The other flags are
- * the workspace's.
+ * the workspace's, and `canManageWorkspace` is what `canManage` says there.
  */
 export const getSurveyAuth = reactCache(
-  async (workspaceId: string, surveyId: string): Promise<TWorkspaceAuth> => {
+  async (workspaceId: string, surveyId: string): Promise<TSurveyAuth> => {
     const [workspaceAuth, surveyWorkspaceId] = await Promise.all([
       getWorkspaceAuth(workspaceId),
       getWorkspaceIdOfSurvey(surveyId),
@@ -106,6 +108,11 @@ export const getSurveyAuth = reactCache(
       !workspaceAuth.isReadOnly && can(actor, "survey.write", survey),
       workspaceAuth.canManage && can(actor, "survey.manage", survey),
     ]);
-    return { ...workspaceAuth, isReadOnly: !canWriteSurvey, canManage: canManageSurvey };
+    return {
+      ...workspaceAuth,
+      isReadOnly: !canWriteSurvey,
+      canManage: canManageSurvey,
+      canManageWorkspace: workspaceAuth.canManage,
+    };
   }
 );

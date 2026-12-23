@@ -540,7 +540,7 @@ export const SurveyDropDownMenu = ({
         />
       )}
 
-      {canManageSurvey && workspace?.id && workspace.organizationId && (
+      {canCopySurvey && workspace?.id && workspace.organizationId && (
         <CopySurveyModal
           open={isCopyModalOpen}
           setOpen={setIsCopyModalOpen}

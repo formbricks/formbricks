@@ -3396,7 +3396,7 @@ paths:
 
         **Collaborators.** `collaborators` replaces the whole list and is saved together with the visibility, or neither is. Send the `version` you read as `expectedVersion`: if anything changed since, the answer is **409** `survey_visibility_changed` and nothing is saved. Repeat the stored `visibility` to change only the list. Teams and people need access to the survey's workspace; find them with `GET /api/v3/surveys/{surveyId}/collaborator-candidates`. Removing someone, or lowering them to Read, has taken effect when the answer arrives, whether or not the rest is still pending; if it can't, the request fails and nothing changes. A new collaborator, or one raised to Write, may have to wait for the graph, like a grant. A copy of a survey starts without collaborators, and publishing adds none.
 
-        **Restrictions take effect at once.** A `workspace → restricted` request stores the flag, a new `version` and a pending marker in one transaction. From that instant the survey is restricted on every path — single reads, lists and counts, responses, exports — for everyone but the owner, its collaborators and the organisation's owners and managers, whether or not the graph has caught up (fail closed). The owner keeps only the access their workspace role gives them — read to view, write to edit; an owner who loses workspace access loses the survey too. The relationships are then projected; the answer is **200** either way, with `pending: null` when the graph acknowledged this `version` inside the request and `pending: "restricted"` when the outbox will finish it.
+        **Restrictions take effect at once.** A `workspace → restricted` request stores the flag, a new `version` and a pending marker in one transaction. From that instant the survey is restricted on every path — single reads, lists and counts, responses, exports — for everyone but the owner and the organisation's owners and managers, whether or not the graph has caught up (fail closed). Collaborators get in once it has. The owner keeps only the access their workspace role gives them — read to view, write to edit; an owner who loses workspace access loses the survey too. The relationships are then projected; the answer is **200** either way, with `pending: null` when the graph acknowledged this `version` inside the request and `pending: "restricted"` when the outbox will finish it.
 
         **Grants take effect when enforced.** A `restricted → workspace` request, or one that gives a collaborator more access, answers **200** only once the graph has acknowledged this exact `version`; until then the survey stays restricted. If the in-request projection fails, the answer is **503** `projection_pending`: the change is stored and queued, `GET …/visibility` shows it as `pending`, and retrying without `collaborators` is safe.
 
@@ -19459,6 +19459,9 @@ components:
           type: integer
           minimum: 0
           description: The `version` the caller read from `GET …/visibility`. Required with `collaborators`, optional without. When the survey has another version by now, nothing is saved and the answer is **409** `survey_visibility_changed`.
+      dependentRequired:
+        collaborators:
+          - expectedVersion
       additionalProperties: false
     SurveyVisibilityActor:
       type: object
@@ -30248,7 +30251,7 @@ components:
                   - name: collaborators.1.id
                     reason: This team or person has no access to the survey's workspace
     V3ProjectionPending:
-      description: 'Service Unavailable — only for a **grant** (`restricted → workspace`, a new collaborator, or one raised to Write): the change and a new `version` were stored, but the graph did not acknowledge the projection within the request. The survey stays restricted meanwhile, and closed to its collaborators (fail closed); the change is queued durably and lands within 60 seconds or the deployment fails closed. `GET …/visibility` shows `pending`. Retrying the `POST` without `collaborators` is safe: it re-attempts the projection and answers **200** only when the graph holds this exact version. A `POST` for `restricted` cancels the pending grant. A restriction that adds nobody never answers 503 — it is enforced the moment it is stored. Chosen over **202 Accepted** so the pending state stays an exception, not the normal path every client must poll.'
+      description: 'Service Unavailable — only for a **grant** (`restricted → workspace`, a new collaborator, or one raised to Write): the change and a new `version` were stored, but the graph did not acknowledge the projection within the request. The survey stays restricted meanwhile, and closed to its collaborators (fail closed); the change is queued durably and lands within 60 seconds or the deployment fails closed. `GET …/visibility` shows `pending`. Retrying the `POST` without `collaborators` is safe: it re-attempts the projection and answers **200** only when the graph holds this exact version. A `POST` for `restricted` cancels a pending `workspace` grant. It keeps collaborators: to undo a new one, send the earlier list with the current `version`. A restriction that adds nobody is enforced the moment it is stored and answers 200; only repeating it while its collaborators still wait can answer 503. Chosen over **202 Accepted** so the pending state stays an exception, not the normal path every client must poll.'
       headers:
         Retry-After:
           schema:

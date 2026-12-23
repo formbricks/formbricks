@@ -569,6 +569,11 @@ describe("adding access finishes in the background", () => {
     expect(await mayRead(ids.reader, surveyId)).toBe(false);
     expect((await read(surveyId)).pending).toBe("restricted");
 
+    // Retried without the list, while the graph still doesn't take it.
+    graph.failProjection = true;
+    const retry = await post(surveyId, { visibility: "restricted" });
+    expect([retry.status, (await retry.json()).code]).toEqual([503, "projection_pending"]);
+
     await drainAuthzedOutbox();
     expect(await mayRead(ids.reader, surveyId)).toBe(true);
   });
@@ -832,6 +837,21 @@ describe("the teams an activation starts with", () => {
     await prisma.teamUser.deleteMany({
       where: { teamId: { in: [ids.readTeam, ids.otherWorkspaceTeam] }, userId: ids.owner },
     });
+  });
+
+  test("are refused to someone who can't see the survey, from this workspace or another", async () => {
+    const draft = await createSurvey("restricted", { status: "draft" });
+
+    for (const userId of [ids.otherWorkspaceUser, ids.reader]) {
+      const response = await listSuggestedSurveyCollaborators({
+        authentication: session(userId),
+        instance,
+        requestId: "req",
+        surveyId: draft,
+      });
+      expect(response.status).toBe(403);
+      expect(await response.json()).not.toHaveProperty("data");
+    }
   });
 
   test("are none for a manager, a draft with collaborators, or a survey that is already active", async () => {

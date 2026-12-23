@@ -260,6 +260,9 @@ describe("survey visibility enforced (ENG-3282)", () => {
       Promise.resolve(levels.slice(0, levels.indexOf(row.survey) + 1).includes(action.replace("survey.", "")))
     );
 
-    await expect(getSurveyAuth(VICTIM_WORKSPACE_ID, SURVEY_ID)).resolves.toMatchObject(row.expected);
+    await expect(getSurveyAuth(VICTIM_WORKSPACE_ID, SURVEY_ID)).resolves.toMatchObject({
+      ...row.expected,
+      canManageWorkspace: row.workspace === "manage",
+    });
   });
 });

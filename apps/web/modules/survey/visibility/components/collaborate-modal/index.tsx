@@ -154,7 +154,11 @@ export const CollaborateModal = ({
       refused.map(({ name }) => name)
     );
     const message = t("workspace.surveys.visibility.collaborators_without_access", { names });
-    editCollaborators(refused.reduce(removeCollaborator, collaborators), message);
+    const kept = refused.reduce(
+      (list, collaborator) => removeCollaborator(list, collaborator),
+      collaborators
+    );
+    editCollaborators(kept, message);
     setIsRestrictDialogOpen(false);
     toast.error(message);
     return true;
@@ -273,7 +277,8 @@ export const CollaborateModal = ({
             )}
 
             {state && selected === "restricted" && (
-              <>
+              // The save has the list as it was sent: an edit made meanwhile would be lost when it closes.
+              <fieldset disabled={isSaving} className="space-y-4">
                 <CollaboratorPicker
                   id={`collaborator-picker-${surveyId}`}
                   surveyId={surveyId}
@@ -300,7 +305,7 @@ export const CollaborateModal = ({
                     )
                   }
                 />
-              </>
+              </fieldset>
             )}
             {state && selected === "workspace" && (
               <Alert variant="info" alertRole="status">

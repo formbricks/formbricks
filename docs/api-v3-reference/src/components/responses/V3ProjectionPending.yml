@@ -4,7 +4,8 @@ description:
   request. The survey stays restricted meanwhile, and closed to its collaborators (fail closed); the change is queued durably and lands within 60 seconds or the deployment fails
   closed. `GET …/visibility` shows `pending`. Retrying the `POST` without `collaborators` is safe: it re-attempts the
   projection and answers **200** only when the graph holds this exact version. A `POST` for `restricted` cancels
-  the pending grant. A restriction that adds nobody never answers 503 — it is enforced the moment it is stored. Chosen over
+  a pending `workspace` grant. It keeps collaborators: to undo a new one, send the earlier list with the current
+  `version`. A restriction that adds nobody is enforced the moment it is stored and answers 200; only repeating it while its collaborators still wait can answer 503. Chosen over
   **202 Accepted** so the pending state stays an exception, not the normal path every client must poll."
 headers:
   Retry-After:

@@ -144,6 +144,9 @@ describe("survey list graph confirmation", () => {
     await expect(filterReadableSurveyIds({ type: "user", id: "u1" }, ["old-survey"])).resolves.toEqual(
       new Set(["old-survey"])
     );
+    await expect(filterWritableSurveyIds({ type: "user", id: "u1" }, ["old-survey"])).resolves.toEqual(
+      new Set()
+    );
     expect(getAuthzedClient).not.toHaveBeenCalled();
   });
   test("uses visibility-aware permissions once projection is ready", async () => {

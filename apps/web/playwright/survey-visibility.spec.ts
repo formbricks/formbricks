@@ -328,6 +328,31 @@ test.describe("Restricted surveys", () => {
       await expect(outsiderPage.getByRole("heading", { name: "Page not found" })).toBeVisible();
     });
 
+    await test.step("lowered to Read, the teammate can still copy the survey but not edit it", async () => {
+      await page.goto(surveysUrl);
+      const collaborate = page.getByRole("menuitem", { name: "Collaborate" });
+      await clickUntilVisible(
+        surveyRow(page, surveyName).getByTestId("survey-dropdown-trigger"),
+        collaborate
+      );
+      await collaborate.click();
+      const dialog = page.getByRole("dialog", { name: "Collaborate" });
+      await dialog.getByRole("listitem").filter({ hasText: team.name }).getByRole("combobox").click();
+      await page.getByRole("option", { name: "Read", exact: true }).click();
+      await dialog.getByRole("button", { name: "Save", exact: true }).click();
+      await expect(dialog).toBeHidden();
+
+      await teammatePage.goto(surveysUrl);
+      const copyTo = teammatePage.getByTestId("copy-to-workspace");
+      await clickUntilVisible(
+        surveyRow(teammatePage, surveyName).getByTestId("survey-dropdown-trigger"),
+        copyTo
+      );
+      await expect(surveyActions(teammatePage).edit).toHaveCount(0);
+      await copyTo.click();
+      await expect(teammatePage.getByRole("dialog", { name: "Copy survey" })).toBeVisible();
+    });
+
     await test.step("removing the team takes the survey away from the teammate", async () => {
       await page.goto(surveysUrl);
       const row = surveyRow(page, surveyName);

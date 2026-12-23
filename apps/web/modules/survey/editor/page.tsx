@@ -83,7 +83,7 @@ export const SurveyEditorPage = async (props: {
     isReadOnly,
     currentUserMembership,
     workspacePermission,
-    canManage,
+    canManageWorkspace,
     workspace,
     organization,
     isOwner,
@@ -244,7 +244,7 @@ export const SurveyEditorPage = async (props: {
       finishedResponseCount={finishedResponseCount}
       membershipRole={currentUserMembership.role}
       workspacePermission={workspacePermission}
-      canManageWorkspace={canManage}
+      canManageWorkspace={canManageWorkspace}
       colors={SURVEY_BG_COLORS}
       segments={segments}
       isUserTargetingAllowed={isUserTargetingAllowed}

@@ -21,4 +21,7 @@ properties:
       The `version` the caller read from `GET …/visibility`. Required with `collaborators`, optional without.
       When the survey has another version by now, nothing is saved and the answer is **409**
       `survey_visibility_changed`.
+dependentRequired:
+  collaborators:
+    - expectedVersion
 additionalProperties: false
