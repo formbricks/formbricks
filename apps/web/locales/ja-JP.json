@@ -6754,7 +6754,7 @@
         "no_identified_impressions": "識別済みコンタクトからのインプレッションはありません",
         "no_responses_found": "回答が見つかりません",
         "not_shown_to_count": "{count}人には未表示",
-        "nps_promoters_tooltip": "回答者の{percentage}%が9または10の評価をしました（NPSプロモーター）。",
+        "nps_promoters_tooltip": "この質問に回答した人の{percentage}%が、9または10の評価をつけました。",
         "open_response_details": "自由回答の詳細",
         "other_values_found": "他の値が見つかりました",
         "overall": "全体",

@@ -6754,7 +6754,7 @@
         "no_identified_impressions": "Inga visningar från identifierade kontakter",
         "no_responses_found": "Inga svar hittades",
         "not_shown_to_count": "Visades inte för {count}",
-        "nps_promoters_tooltip": "{percentage}% av respondenterna gav ett betyg på 9 eller 10 (NPS-ambassadörer).",
+        "nps_promoters_tooltip": "{percentage} % av dem som svarade på frågan gav betyget 9 eller 10.",
         "open_response_details": "Detaljer för öppna svar",
         "other_values_found": "Andra värden hittades",
         "overall": "Övergripande",
