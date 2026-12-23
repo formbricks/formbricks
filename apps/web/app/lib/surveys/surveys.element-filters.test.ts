@@ -8,6 +8,7 @@ import {
   DateRange,
   SelectedFilterValue,
 } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/components/response-filter-context";
+import { OptionsType } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/components/response-filter-options";
 import { getFormattedFilters } from "./surveys";
 
 describe("surveys", () => {
@@ -109,11 +110,11 @@ describe("surveys", () => {
         responseStatuses: [],
         filter: [
           {
-            elementType: { type: "Tags", label: "Tag 1", id: "tag1" },
+            elementType: { type: OptionsType.TAGS, label: "Tag 1", id: "tag1" },
             filterType: { filterValue: undefined, filterComboBoxValue: "Applied" },
           },
           {
-            elementType: { type: "Tags", label: "Tag 2", id: "tag2" },
+            elementType: { type: OptionsType.TAGS, label: "Tag 2", id: "tag2" },
             filterType: { filterValue: undefined, filterComboBoxValue: "Not applied" },
           },
         ] as SelectedFilterValue["filter"],
@@ -135,7 +136,7 @@ describe("surveys", () => {
         filter: [
           {
             elementType: {
-              type: "Elements",
+              type: OptionsType.ELEMENTS,
               label: "Open Text",
               id: "openTextQ",
               elementType: TSurveyElementTypeEnum.OpenText,
@@ -143,7 +144,7 @@ describe("surveys", () => {
             filterType: { filterValue: undefined, filterComboBoxValue: "Filled out" },
           },
         ],
-      } as SelectedFilterValue;
+      };
 
       const result = getFormattedFilters(
         survey,
@@ -160,7 +161,7 @@ describe("surveys", () => {
         filter: [
           {
             elementType: {
-              type: "Elements",
+              type: OptionsType.ELEMENTS,
               label: "Address",
               id: "addressQ",
               elementType: TSurveyElementTypeEnum.Address,
@@ -168,7 +169,7 @@ describe("surveys", () => {
             filterType: { filterValue: undefined, filterComboBoxValue: "Skipped" },
           },
         ],
-      } as SelectedFilterValue;
+      };
 
       const result = getFormattedFilters(
         survey,
@@ -185,7 +186,7 @@ describe("surveys", () => {
         filter: [
           {
             elementType: {
-              type: "Elements",
+              type: OptionsType.ELEMENTS,
               label: "Contact Info",
               id: "contactQ",
               elementType: TSurveyElementTypeEnum.ContactInfo,
@@ -193,7 +194,7 @@ describe("surveys", () => {
             filterType: { filterValue: undefined, filterComboBoxValue: "Filled out" },
           },
         ],
-      } as SelectedFilterValue;
+      };
 
       const result = getFormattedFilters(
         survey,
@@ -210,7 +211,7 @@ describe("surveys", () => {
         filter: [
           {
             elementType: {
-              type: "Elements",
+              type: OptionsType.ELEMENTS,
               label: "Ranking",
               id: "rankingQ",
               elementType: TSurveyElementTypeEnum.Ranking,
@@ -218,7 +219,7 @@ describe("surveys", () => {
             filterType: { filterValue: undefined, filterComboBoxValue: "Filled out" },
           },
         ],
-      } as SelectedFilterValue;
+      };
 
       const result = getFormattedFilters(
         survey,
@@ -235,7 +236,7 @@ describe("surveys", () => {
         filter: [
           {
             elementType: {
-              type: "Elements",
+              type: OptionsType.ELEMENTS,
               label: "MC Single",
               id: "mcSingleQ",
               elementType: TSurveyElementTypeEnum.MultipleChoiceSingle,
@@ -243,7 +244,7 @@ describe("surveys", () => {
             filterType: { filterValue: "Includes either", filterComboBoxValue: ["Choice 1"] },
           },
         ],
-      } as SelectedFilterValue;
+      };
 
       const result = getFormattedFilters(
         survey,
@@ -260,7 +261,7 @@ describe("surveys", () => {
         filter: [
           {
             elementType: {
-              type: "Elements",
+              type: OptionsType.ELEMENTS,
               label: "MC Multi",
               id: "mcMultiQ",
               elementType: TSurveyElementTypeEnum.MultipleChoiceMulti,
@@ -268,7 +269,7 @@ describe("surveys", () => {
             filterType: { filterValue: "Includes all", filterComboBoxValue: ["Choice 1", "Choice 2"] },
           },
         ],
-      } as SelectedFilterValue;
+      };
 
       const result = getFormattedFilters(
         survey,
@@ -285,7 +286,7 @@ describe("surveys", () => {
         filter: [
           {
             elementType: {
-              type: "Elements",
+              type: OptionsType.ELEMENTS,
               label: "NPS",
               id: "npsQ",
               elementType: TSurveyElementTypeEnum.NPS,
@@ -293,7 +294,7 @@ describe("surveys", () => {
             filterType: { filterValue: "Is equal to", filterComboBoxValue: "7" },
           },
         ],
-      } as SelectedFilterValue;
+      };
 
       const result = getFormattedFilters(
         survey,
@@ -310,7 +311,7 @@ describe("surveys", () => {
         filter: [
           {
             elementType: {
-              type: "Elements",
+              type: OptionsType.ELEMENTS,
               label: "Rating",
               id: "ratingQ",
               elementType: TSurveyElementTypeEnum.Rating,
@@ -318,7 +319,7 @@ describe("surveys", () => {
             filterType: { filterValue: "Is less than", filterComboBoxValue: "4" },
           },
         ],
-      } as SelectedFilterValue;
+      };
 
       const result = getFormattedFilters(
         survey,
@@ -335,7 +336,7 @@ describe("surveys", () => {
         filter: [
           {
             elementType: {
-              type: "Elements",
+              type: OptionsType.ELEMENTS,
               label: "CTA",
               id: "ctaQ",
               elementType: TSurveyElementTypeEnum.CTA,
@@ -343,7 +344,7 @@ describe("surveys", () => {
             filterType: { filterValue: undefined, filterComboBoxValue: "Clicked" },
           },
         ],
-      } as SelectedFilterValue;
+      };
 
       const result = getFormattedFilters(
         survey,
@@ -360,7 +361,7 @@ describe("surveys", () => {
         filter: [
           {
             elementType: {
-              type: "Elements",
+              type: OptionsType.ELEMENTS,
               label: "Consent",
               id: "consentQ",
               elementType: TSurveyElementTypeEnum.Consent,
@@ -368,7 +369,7 @@ describe("surveys", () => {
             filterType: { filterValue: undefined, filterComboBoxValue: "Accepted" },
           },
         ],
-      } as SelectedFilterValue;
+      };
 
       const result = getFormattedFilters(
         survey,
@@ -385,7 +386,7 @@ describe("surveys", () => {
         filter: [
           {
             elementType: {
-              type: "Elements",
+              type: OptionsType.ELEMENTS,
               label: "Picture",
               id: "pictureQ",
               elementType: TSurveyElementTypeEnum.PictureSelection,
@@ -393,7 +394,7 @@ describe("surveys", () => {
             filterType: { filterValue: "Includes either", filterComboBoxValue: ["Picture 1"] },
           },
         ],
-      } as SelectedFilterValue;
+      };
 
       const result = getFormattedFilters(
         survey,
@@ -410,7 +411,7 @@ describe("surveys", () => {
         filter: [
           {
             elementType: {
-              type: "Elements",
+              type: OptionsType.ELEMENTS,
               label: "Matrix",
               id: "matrixQ",
               elementType: TSurveyElementTypeEnum.Matrix,
@@ -418,7 +419,7 @@ describe("surveys", () => {
             filterType: { filterValue: "Row 1", filterComboBoxValue: "Column 1" },
           },
         ],
-      } as SelectedFilterValue;
+      };
 
       const result = getFormattedFilters(
         survey,
@@ -432,7 +433,7 @@ describe("surveys", () => {
     test("rules on two rows of one matrix share its condition", () => {
       const row = (filterValue: string, filterComboBoxValue: string) => ({
         elementType: {
-          type: "Elements",
+          type: OptionsType.ELEMENTS,
           label: "Matrix",
           id: "matrixQ",
           elementType: TSurveyElementTypeEnum.Matrix,
@@ -444,7 +445,7 @@ describe("surveys", () => {
         {
           responseStatuses: [],
           filter: [row("Row 1", "Column 1"), row("Row 2", "Column 2")],
-        } as SelectedFilterValue,
+        },
         {} as DateRange
       );
 
@@ -459,11 +460,11 @@ describe("surveys", () => {
         responseStatuses: [],
         filter: [
           {
-            elementType: { type: "Hidden Fields", label: "plan", id: "plan" },
+            elementType: { type: OptionsType.HIDDEN_FIELDS, label: "plan", id: "plan" },
             filterType: { filterValue: "Equals", filterComboBoxValue: "pro" },
           },
         ],
-      } as SelectedFilterValue;
+      };
 
       const result = getFormattedFilters(
         survey,
@@ -479,11 +480,11 @@ describe("surveys", () => {
         responseStatuses: [],
         filter: [
           {
-            elementType: { type: "Attributes", label: "role", id: "role" },
+            elementType: { type: OptionsType.ATTRIBUTES, label: "role", id: "role" },
             filterType: { filterValue: "Not equals", filterComboBoxValue: "admin" },
           },
         ],
-      } as SelectedFilterValue;
+      };
 
       const result = getFormattedFilters(
         survey,
@@ -499,11 +500,11 @@ describe("surveys", () => {
         responseStatuses: [],
         filter: [
           {
-            elementType: { type: "Other Filters", label: "Language", id: "language" },
+            elementType: { type: OptionsType.OTHERS, label: "Language", id: "language" },
             filterType: { filterValue: "Equals", filterComboBoxValue: "en" },
           },
         ],
-      } as SelectedFilterValue;
+      };
 
       const result = getFormattedFilters(
         survey,
@@ -519,11 +520,11 @@ describe("surveys", () => {
         responseStatuses: [],
         filter: [
           {
-            elementType: { type: "Meta", label: "Source", id: "source" },
+            elementType: { type: OptionsType.META, label: "Source", id: "source" },
             filterType: { filterValue: "Not equals", filterComboBoxValue: "web" },
           },
         ],
-      } as SelectedFilterValue;
+      };
 
       const result = getFormattedFilters(
         survey,
@@ -540,15 +541,15 @@ describe("surveys", () => {
         responseStatuses: [],
         filter: [
           {
-            elementType: { type: "Meta", label: "Screen Width", id: "screenWidth" },
+            elementType: { type: OptionsType.META, label: "Screen Width", id: "screenWidth" },
             filterType: { filterValue: "Is greater than", filterComboBoxValue: "1000" },
           },
           {
-            elementType: { type: "Meta", label: "UTM Source", id: "utmSource" },
+            elementType: { type: OptionsType.META, label: "UTM Source", id: "utmSource" },
             filterType: { filterValue: "Is set", filterComboBoxValue: undefined },
           },
         ],
-      } as SelectedFilterValue;
+      };
 
       const result = getFormattedFilters(
         survey,
@@ -565,11 +566,11 @@ describe("surveys", () => {
         responseStatuses: [],
         filter: [
           {
-            elementType: { type: "Meta", label: "Nope", id: "notInCatalog" },
+            elementType: { type: OptionsType.META, label: "Nope", id: "notInCatalog" },
             filterType: { filterValue: "Equals", filterComboBoxValue: "x" },
           },
         ],
-      } as SelectedFilterValue;
+      };
 
       const result = getFormattedFilters(
         survey,
