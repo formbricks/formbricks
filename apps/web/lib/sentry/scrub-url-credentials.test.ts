@@ -25,6 +25,12 @@ describe("scrubUrlCredentials", () => {
     );
   });
 
+  test("removes every value from a query string sent without its question mark", () => {
+    const event = { request: { query_string: `token=${TOKEN}&lang=de` } } as unknown as ErrorEvent;
+
+    expect(scrubUrlCredentials(event).request?.query_string).toBe("token=[redacted]&lang=[redacted]");
+  });
+
   test("leaves an event without a Secret URL untouched", () => {
     const event = { transaction: "GET /api/v3/surveys", tags: { a: 1 } } as unknown as ErrorEvent;
 

@@ -192,6 +192,35 @@ describe("initClientSentryFromRuntimeConfig", () => {
     await vi.waitFor(() => expect(mockAddIntegration).toHaveBeenCalledWith({ name: "Replay" }));
   });
 
+  test("does not download Replay on a page whose URL can hold a credential", async () => {
+    const loadChunk = vi.fn(() => ({ replayIntegration: mockReplayIntegration }));
+    vi.doMock("@/lib/sentry/replay-integration", loadChunk);
+    window.location.href = "https://app.example.com/invite?token=x";
+    window[SENTRY_CLIENT_RUNTIME_CONFIG_KEY] = CONFIG;
+
+    (await importInit())();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(loadChunk).not.toHaveBeenCalled();
+    vi.doUnmock("@/lib/sentry/replay-integration");
+  });
+
+  test("does not add Replay when the page moved to a credential URL during the download", async () => {
+    const loadChunk = vi.fn(() => {
+      window.location.href = "https://app.example.com/invite?token=x";
+      return { replayIntegration: mockReplayIntegration };
+    });
+    vi.doMock("@/lib/sentry/replay-integration", loadChunk);
+    window[SENTRY_CLIENT_RUNTIME_CONFIG_KEY] = CONFIG;
+
+    (await importInit())();
+    await vi.waitFor(() => expect(loadChunk).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(mockAddIntegration).not.toHaveBeenCalled();
+    vi.doUnmock("@/lib/sentry/replay-integration");
+  });
+
   test("does not add Replay when Sentry is disabled", async () => {
     window.requestIdleCallback = vi.fn();
 

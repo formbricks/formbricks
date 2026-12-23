@@ -8,10 +8,22 @@ type EventProcessor = Parameters<typeof addEventProcessor>[0];
 const SIGNED_IN_APP_PATH = /^(?:\/[^/]+)*?\/(?:workspaces|organizations)\//;
 
 /**
- * Whether Session Replay may record the page at `href`. Replay writes the raw page URL and link targets
- * into the recording and offers no hook to change them, so a page whose URL can hold a credential is not
+ * Links Replay leaves out of a recording, because it stores a link's target as it is: `maskAttributes`
+ * does not apply to `href`. A respondent's answer can hold any URL, and responses render it as a link.
+ */
+export const REPLAY_BLOCKED_LINKS = [
+  'a[href*="="]',
+  'a[href*="/c/" i]',
+  'a[href*="/i/" i]',
+  'a[href*="/reset-password/" i]',
+];
+
+/**
+ * Whether Session Replay may record the page at `href`. Replay writes the raw page URL into the
+ * recording and offers no hook to change it, so a page whose URL can hold a credential is not
  * recorded at all: one with a token in the path, or any public page with a query or fragment (invite,
- * reset, email change, `?verify=`). The signed-in app keeps filters and tabs there, never a credential.
+ * reset, email change, `?verify=`). The signed-in app keeps searches, filters and tabs there, never a
+ * credential, so those pages are recorded with their query.
  */
 export const isReplayableUrl = (href: string): boolean => {
   let url: URL;

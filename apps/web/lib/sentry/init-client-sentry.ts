@@ -4,7 +4,7 @@ import {
   SENTRY_CLIENT_RUNTIME_CONFIG_KEY,
   type TSentryClientRuntimeConfig,
 } from "@/lib/sentry/client-runtime-config";
-import { createReplayUrlGuard, isReplayableUrl } from "@/lib/sentry/replay-url-guard";
+import { REPLAY_BLOCKED_LINKS, createReplayUrlGuard, isReplayableUrl } from "@/lib/sentry/replay-url-guard";
 import { scrubStrings, scrubUrlCredentials } from "@/lib/sentry/scrub-url-credentials";
 
 let hasInitialized = false;
@@ -27,6 +27,7 @@ const loadReplay = async () => {
   const replay = replayIntegration({
     maskAllText: true,
     blockAllMedia: true,
+    block: REPLAY_BLOCKED_LINKS,
     // Navigation, request and click entries carry URLs of their own.
     beforeAddRecordingEvent: scrubStrings,
   });
@@ -100,7 +101,8 @@ const initSentry = (config: TSentryClientRuntimeConfig) => {
     replaysSessionSampleRate: 0.1,
 
     beforeBreadcrumb(breadcrumb) {
-      // A page Replay skipped can lead to one it may record without a reload, as sign-in does.
+      // A page Replay skipped can lead to one it may record without a reload, as sign-in does. A recording
+      // the guard stopped stays off until the next page load.
       if (breadcrumb.category === "navigation" && !hasRequestedReplay) scheduleReplay();
       return breadcrumb;
     },

@@ -80,6 +80,7 @@ afterEach(async () => {
   Reflect.deleteProperty(window.history, "replaceState");
   Reflect.deleteProperty(process, "type");
   sessionStorage.clear();
+  document.body.innerHTML = "";
   vi.doUnmock("@sentry/nextjs");
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -113,6 +114,21 @@ describe("credentials in page URLs and the browser SDK", () => {
     expect(sent.join("\n")).toContain("replay_recording");
     expect(sent.join("\n")).toContain("navigation.push");
     expect(sent.join("\n")).not.toContain("private-term");
+  });
+
+  test("Replay records an app page without the targets of links that can hold a credential", async () => {
+    document.body.innerHTML = [
+      ...CREDENTIAL_PAGES.map((page) => `<a href="https://app.example.com${page}">link</a>`),
+      '<a href="https://app.example.com/docs">docs</a>',
+    ].join("");
+    const Sentry = await startOn(APP_PAGE);
+    await waitForReplay(Sentry);
+
+    await flushReplay(Sentry);
+
+    await vi.waitFor(() => expect(sentReplays().length).toBeGreaterThan(0));
+    expect(sent.join("\n")).toContain("https://app.example.com/docs");
+    expect(sent.join("\n")).not.toContain(TOKEN);
   });
 
   test("Replay sends nothing once a client-side navigation reaches a credential page", async () => {
