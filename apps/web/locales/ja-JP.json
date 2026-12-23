@@ -2606,6 +2606,7 @@
       "permission_read": "読み取り",
       "permission_write": "書き込み",
       "permissions": "権限",
+      "remove_permission_for": "{workspaceName}への権限を削除",
       "secret": "シークレット",
       "unable_to_copy_api_key": "APIキーをコピーできません",
       "unable_to_delete_api_key": "APIキーを削除できません",

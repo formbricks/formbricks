@@ -129,7 +129,10 @@ describe("SAML Preload Connection", () => {
 
     await preloadConnection(mockConnectionController as unknown as Parameters<typeof preloadConnection>[0]);
 
-    expect(loggerSpy).toHaveBeenCalledWith(expect.any(Error), "Error preloading connection");
+    expect(loggerSpy).toHaveBeenCalledWith(
+      { errName: "Error", errStack: expect.any(String) },
+      "Error preloading connection"
+    );
 
     expect(mockConnectionController.createSAMLConnection).not.toHaveBeenCalled();
   });
@@ -142,6 +145,9 @@ describe("SAML Preload Connection", () => {
 
     await preloadConnection(mockConnectionController as unknown as Parameters<typeof preloadConnection>[0]);
 
-    expect(loggerSpy).toHaveBeenCalledWith(expect.any(Error), "Error preloading connection");
+    expect(loggerSpy).toHaveBeenCalledWith(
+      { errName: "Error", errStack: expect.any(String) },
+      "Error preloading connection"
+    );
   });
 });

@@ -4,6 +4,7 @@ import { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { ZUserLocale } from "@formbricks/types/user";
 import { MCP_GRANT_REVOKE_TRANSACTION_TIMEOUT_MS } from "@/lib/authzed/mcp-grant-timeouts";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { finishRevokedMcpGrants, revokeAllUserOAuthGrants } from "@/modules/auth/lib/mcp-grant-revocation";
 import { revokeUserSessionsExcept } from "@/modules/auth/lib/session-revocation";
 import { queueAuditEventWithoutRequest } from "@/modules/ee/audit-logs/lib/handler";
@@ -163,7 +164,7 @@ export const revokeCredentials = async (userId: string): Promise<void> => {
     });
     await finishRevokedMcpGrants(grantAudits);
   } catch (error) {
-    logger.error({ err: error, userId }, "Revoking a deactivated member's credentials failed");
+    logger.error({ err: loggableError(error), userId }, "Revoking a deactivated member's credentials failed");
   }
 };
 
@@ -211,7 +212,7 @@ const notifyMember = async (
     });
   } catch (error) {
     logger.error(
-      { err: error, runId: context.runId, userId: member.userId },
+      { err: loggableError(error), runId: context.runId, userId: member.userId },
       "Member retention notice failed"
     );
     return;
@@ -248,7 +249,7 @@ const afterDeactivation = async (context: TRetentionSweepContext, userId: string
       newObject: { isActive: false, retentionRunId: context.runId },
     });
   } catch (error) {
-    logger.error({ err: error, userId }, "Data retention deactivation audit failed");
+    logger.error({ err: loggableError(error), userId }, "Data retention deactivation audit failed");
   }
 };
 

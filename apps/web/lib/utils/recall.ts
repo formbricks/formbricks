@@ -19,6 +19,9 @@ import { structuredClone } from "@/lib/pollyfills/structuredClone";
 import { escapeHtml } from "@/lib/utils/escape-html";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
 import { type TSurveyDateFormatMap, formatStoredDateForDisplay } from "./date-display";
+import { splitRecallLabels } from "./recall-labels";
+
+type TReservedFieldLabeler = (name: string) => string;
 
 export interface fallbacks {
   [id: string]: string;
@@ -156,7 +159,8 @@ const resolveRecallItemLabel = (
   recallItemId: string,
   elements: TSurveyElement[],
   languageCode: string,
-  embeddedFields: TLinkedEmbeddedField[]
+  embeddedFields: TLinkedEmbeddedField[],
+  labelField: TReservedFieldLabeler
 ): string | undefined => {
   // Precedence is load-bearing and unchanged: ingested first, then elements, then computed — so a
   // storage key that also matches an element id keeps resolving the way it does today.
@@ -179,20 +183,21 @@ const resolveRecallItemLabel = (
   // Reserved is checked LAST, which is the grandfather rule in label form: a survey that declares its
   // own `country` has already returned above, so the token keeps showing the declared field's name.
   const reservedEntry = RESERVED_FIELD_CATALOG.find((entry) => entry.name === recallItemId);
-  if (reservedEntry) return formatFieldNameToTitleCase(reservedEntry.name);
-  return undefined;
+  return reservedEntry ? labelField(reservedEntry.name) : undefined;
 };
 
 export const getRecallItemLabel = (
   recallItemId: string,
   survey: TSurvey,
-  languageCode: string
+  languageCode: string,
+  labelField: TReservedFieldLabeler
 ): string | undefined =>
   resolveRecallItemLabel(
     recallItemId,
     getElementsFromBlocks(survey.blocks),
     languageCode,
-    getSurveyEmbeddedFields(survey)
+    getSurveyEmbeddedFields(survey),
+    labelField
   );
 
 // Converts recall information in a headline to a corresponding recall question headline, with or without a slash.
@@ -200,7 +205,8 @@ export const recallToHeadline = (
   headline: TI18nString,
   survey: TSurvey,
   withSlash: boolean,
-  languageCode: string
+  languageCode: string,
+  labelField: TReservedFieldLabeler = formatFieldNameToTitleCase
 ): TI18nString => {
   const newHeadline = structuredClone(headline);
   const localizedHeadline = newHeadline[languageCode];
@@ -219,7 +225,8 @@ export const recallToHeadline = (
       // A recall inside the recalled headline reads `___`.
       label = replaceRecallInfoWithUnderline(
         // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty label falls back to the recall id
-        resolveRecallItemLabel(recallItemId, elements, languageCode, embeddedFields) || recallItemId
+        resolveRecallItemLabel(recallItemId, elements, languageCode, embeddedFields, labelField) ||
+          recallItemId
       );
       labels.set(recallItemId, label);
     }
@@ -262,7 +269,12 @@ export const replaceHeadlineRecall = <T extends TSurvey>(survey: T, language: st
 };
 
 // Retrieves an array of survey questions referenced in a text containing recall information.
-export const getRecallItems = (text: string, survey: TSurvey, languageCode: string): TSurveyRecallItem[] => {
+export const getRecallItems = (
+  text: string,
+  survey: TSurvey,
+  languageCode: string,
+  labelField: TReservedFieldLabeler
+): TSurveyRecallItem[] => {
   if (!text.includes("#recall:")) return [];
 
   // Complete tokens only, so this agrees with `recallToHeadline`/`getFallbackValues` about what a
@@ -279,7 +291,13 @@ export const getRecallItems = (text: string, survey: TSurvey, languageCode: stri
       findFormField(elements, recallItemId) !== undefined;
     const isVariable = findEmbeddedField(embeddedFields, recallItemId, "computed");
 
-    const recallItemLabel = resolveRecallItemLabel(recallItemId, elements, languageCode, embeddedFields);
+    const recallItemLabel = resolveRecallItemLabel(
+      recallItemId,
+      elements,
+      languageCode,
+      embeddedFields,
+      labelField
+    );
 
     const getRecallItemType = () => {
       if (isHiddenField) return "hiddenField";
@@ -331,12 +349,16 @@ export const headlineToRecall = (
 ): string => {
   if (!text) return "";
 
-  recallItems.forEach((recallItem) => {
-    const recallInfo = `#recall:${recallItem.id}/fallback:${fallbacks[recallItem.id]}#`;
-    // A replacer function: the fallback is author text, and `$` patterns in it must be stored as typed.
-    text = text?.replace(`@${recallItem.label}`, () => recallInfo);
-  });
-  return text;
+  return splitRecallLabels(
+    text,
+    recallItems.map(({ label }) => label)
+  )
+    .map(({ value, itemIndex }) => {
+      if (itemIndex === undefined) return value;
+      const { id } = recallItems[itemIndex];
+      return `#recall:${id}/fallback:${fallbacks[id]}#`;
+    })
+    .join("");
 };
 
 /** The trailing `\#` a slash-wrapped recall tag ends with. */

@@ -2606,6 +2606,7 @@
       "permission_read": "Read",
       "permission_write": "Write",
       "permissions": "Permissions",
+      "remove_permission_for": "Remove permission for {workspaceName}",
       "secret": "Secret",
       "unable_to_copy_api_key": "Unable to copy API key",
       "unable_to_delete_api_key": "Unable to delete API key",

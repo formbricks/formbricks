@@ -9,6 +9,7 @@ import { TSurvey } from "@formbricks/types/surveys/types";
 import { selectSurvey } from "@/lib/survey/service";
 import { transformPrismaSurvey } from "@/lib/survey/utils";
 import { andVisibleSurveys } from "@/lib/survey/visibility/predicate";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { validateInputs } from "@/lib/utils/validate";
 
 export const getSurveys = reactCache(
@@ -35,7 +36,7 @@ export const getSurveys = reactCache(
       return surveysPrisma.map((surveyPrisma) => transformPrismaSurvey(surveyPrisma));
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
-        logger.error(error, "Error getting surveys");
+        logger.error(loggableError(error), "Error getting surveys");
         throw new DatabaseError(error.message);
       }
       throw error;

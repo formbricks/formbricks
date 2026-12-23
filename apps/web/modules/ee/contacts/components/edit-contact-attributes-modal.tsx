@@ -8,6 +8,7 @@ import { useFieldArray, useForm } from "react-hook-form";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { TContactAttributeDataType, TContactAttributeKey } from "@formbricks/types/contact-attribute-key";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { updateContactAttributes } from "@/modules/ee/contacts/lib/api-client";
 import { Button } from "@/modules/ui/components/button";
@@ -212,7 +213,7 @@ export const EditContactAttributesModal = ({
       setOpen(false);
     } catch (error) {
       toast.error("common.something_went_wrong");
-      console.error(error);
+      console.error(loggableError(error));
     }
   };
 

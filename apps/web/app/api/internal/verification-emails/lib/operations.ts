@@ -8,6 +8,7 @@ import { skipV3AuditLog } from "@/app/api/v3/lib/audit";
 import { applyIPRateLimitOrRespond } from "@/app/api/v3/lib/operation-rate-limit";
 import { noContentResponse, problemUnprocessableContent } from "@/app/api/v3/lib/response";
 import { WEBAPP_URL } from "@/lib/constants";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { getValidatedCallbackUrl } from "@/lib/utils/url";
 import {
   SIGNUP_INTENT_COOKIE_NAME,
@@ -119,7 +120,10 @@ const pairSignupIntentCookie = async (userId?: string): Promise<void> => {
       SIGNUP_INTENT_COOKIE_OPTIONS
     );
   } catch (error) {
-    logger.error({ error, userId }, "Failed to pair the sign-up intent cookie on resend");
+    logger.error(
+      { error: loggableError(error), userId },
+      "Failed to pair the sign-up intent cookie on resend"
+    );
   }
 };
 

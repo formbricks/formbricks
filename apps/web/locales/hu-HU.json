@@ -2606,6 +2606,7 @@
       "permission_read": "Olvasás",
       "permission_write": "Írás",
       "permissions": "Jogosultságok",
+      "remove_permission_for": "A(z) {workspaceName} munkaterülethez tartozó jogosultság visszavonása",
       "secret": "Titok",
       "unable_to_copy_api_key": "Nem lehet másolni az API-kulcsot",
       "unable_to_delete_api_key": "Az API-kulcs törlése nem lehetséges",

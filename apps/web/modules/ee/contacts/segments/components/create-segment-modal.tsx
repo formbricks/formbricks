@@ -10,6 +10,7 @@ import { TContactAttributeKey } from "@formbricks/types/contact-attribute-key";
 import type { TBaseFilter, TSegment } from "@formbricks/types/segment";
 import { ZSegmentFilters } from "@formbricks/types/segment";
 import { structuredClone } from "@/lib/pollyfills/structuredClone";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { V3ApiError, getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { createSegment } from "@/modules/ee/contacts/segments/lib/api-client";
 import { Button } from "@/modules/ui/components/button";
@@ -110,7 +111,7 @@ export function CreateSegmentModal({
       router.refresh();
       setIsCreatingSegment(false);
     } catch (error_) {
-      logger.error(error_ instanceof Error ? error_ : new Error(String(error_)), "Error creating segment");
+      logger.error(loggableError(error_), "Error creating segment");
       // parse the segment filters to check if they are valid
       const parsedFilters = ZSegmentFilters.safeParse(segment.filters);
       if (parsedFilters.success) {

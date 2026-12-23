@@ -2606,6 +2606,7 @@
       "permission_read": "Läsa",
       "permission_write": "Skriva",
       "permissions": "Behörigheter",
+      "remove_permission_for": "Ta bort behörighet för {workspaceName}",
       "secret": "Hemlig",
       "unable_to_copy_api_key": "Kunde inte kopiera API-nyckel",
       "unable_to_delete_api_key": "Det gick inte att ta bort API-nyckeln",

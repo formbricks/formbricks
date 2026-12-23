@@ -10,6 +10,7 @@ import { getDraggedItems, getDroppedFiles, setDropEffect } from "@formbricks/sur
 import { TContactAttributeKey } from "@formbricks/types/contact-attribute-key";
 import { isSafeIdentifier } from "@formbricks/types/safe-identifier";
 import { cn } from "@/lib/cn";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { isStringMatch } from "@/lib/utils/strings";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { UploadContactsAttributes } from "@/modules/ee/contacts/components/upload-contacts-attribute";
@@ -150,7 +151,7 @@ export const UploadContactsCSVButton = ({
 
         setCSVResponse(parsedRecords.data);
       } catch (parseError) {
-        console.error("Error parsing CSV:", parseError);
+        console.error("Error parsing CSV:", loggableError(parseError));
       }
     };
 

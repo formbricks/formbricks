@@ -1,6 +1,7 @@
 import "server-only";
 import { Prisma, type RetentionSurveyCondition } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { queueAuditEventWithoutRequest } from "@/modules/ee/audit-logs/lib/handler";
 import { archiveSurvey } from "@/modules/survey/lib/surveys";
 import {
@@ -193,7 +194,7 @@ export const archiveDueSurvey = async (
       newObject: { workspaceId: archived.workspaceId, retentionRunId: context.runId },
     });
   } catch (error) {
-    logger.error({ err: error, surveyId }, "Data retention survey archive audit failed");
+    logger.error({ err: loggableError(error), surveyId }, "Data retention survey archive audit failed");
   }
   return true;
 };

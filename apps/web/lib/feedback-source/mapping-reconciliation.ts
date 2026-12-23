@@ -9,6 +9,7 @@ import {
   THubFieldType,
 } from "@formbricks/types/feedback-source";
 import { TSurveyBlock } from "@formbricks/types/surveys/blocks";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { validateInputs } from "../utils/validate";
 import { getFeedbackSourcesToReconcile } from "./service";
 import { type TSurveyElementIndex, indexSurveyElements } from "./survey-elements";
@@ -302,7 +303,7 @@ export const applyReconciliationToFeedbackSource = async (
     });
   } catch (error) {
     logger.error(
-      { feedbackSourceId, workspaceId, surveyId, toCreate, toDelete, toUpdate, error },
+      { feedbackSourceId, workspaceId, surveyId, toCreate, toDelete, toUpdate, error: loggableError(error) },
       "Failed to apply feedback-source reconciliation"
     );
     // Do not rethrow — reconciliation is best-effort and must not block the survey update.
@@ -347,7 +348,10 @@ export const reconcileFeedbackSourcesForSurvey = async (
       )
     );
   } catch (error) {
-    logger.error({ surveyId, error }, "Failed to reconcile feedback sources after survey update");
+    logger.error(
+      { surveyId, error: loggableError(error) },
+      "Failed to reconcile feedback sources after survey update"
+    );
   }
 };
 
@@ -415,7 +419,10 @@ export const scheduleFeedbackSourceReconciliation = async (
       } catch (error) {
         // Next swallows throws from an `after()` callback, so the read is guarded here rather than
         // left to disappear silently.
-        logger.error({ surveyId, error }, "Failed to reconcile feedback sources after the response");
+        logger.error(
+          { surveyId, error: loggableError(error) },
+          "Failed to reconcile feedback sources after the response"
+        );
       }
     });
   } catch {

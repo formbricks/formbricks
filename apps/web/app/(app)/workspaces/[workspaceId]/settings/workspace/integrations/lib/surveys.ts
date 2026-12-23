@@ -10,6 +10,7 @@ import { selectSurvey } from "@/lib/survey/service";
 import { transformPrismaSurvey } from "@/lib/survey/utils";
 import { getUserVisibleSurveyWhere } from "@/lib/survey/visibility/actor-context";
 import { andVisibleSurveys } from "@/lib/survey/visibility/predicate";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { validateInputs } from "@/lib/utils/validate";
 
 /**
@@ -42,7 +43,7 @@ export const getSurveys = reactCache(
       return surveysPrisma.map((surveyPrisma) => transformPrismaSurvey(surveyPrisma));
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
-        logger.error({ error }, "getSurveys: Could not fetch surveys");
+        logger.error({ error: loggableError(error) }, "getSurveys: Could not fetch surveys");
         throw new DatabaseError(error.message);
       }
       throw error;

@@ -90,7 +90,7 @@ export const getOrganizationByWorkspaceId = reactCache(
       return organization ? mapOrganization(organization) : null;
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
-        logger.error(error, "Error getting organization by workspace id");
+        logger.error(loggableError(error), "Error getting organization by workspace id");
         throw new DatabaseError(error.message);
       }
 

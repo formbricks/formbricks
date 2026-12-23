@@ -2606,6 +2606,7 @@
       "permission_read": "Leer",
       "permission_write": "Escribir",
       "permissions": "Permisos",
+      "remove_permission_for": "Revocar el permiso para {workspaceName}",
       "secret": "Secreto",
       "unable_to_copy_api_key": "No se puede copiar la clave API",
       "unable_to_delete_api_key": "No se ha podido eliminar la clave de API",

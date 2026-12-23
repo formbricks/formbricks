@@ -179,7 +179,7 @@
     "react-use": "17.6.1",
     "recharts": "2.15.3",
     "redis": "catalog:",
-    "sanitize-html": "2.18.1",
+    "sanitize-html": "2.18.2",
     "server-only": "0.0.1",
     "sharp": "0.35.5",
     "stripe": "20.4.1",

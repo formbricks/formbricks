@@ -23,6 +23,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { useTranslation } from "react-i18next";
 import { TSurvey, TSurveyRecallItem } from "@formbricks/types/surveys/types";
 import { cn } from "@/lib/cn";
 import { FallbackInput } from "@/modules/survey/components/element-form-input/components/fallback-input";
@@ -165,6 +166,7 @@ const SingleCellTablePlugin = () => {
 };
 
 export const Editor = (props: TextEditorProps) => {
+  const { t } = useTranslation();
   const editable = props.editable ?? true;
   const editorContainerRef = useRef<HTMLDivElement>(null);
   const fallbackPopover = useFallbackPopover();
@@ -190,10 +192,10 @@ export const Editor = (props: TextEditorProps) => {
   const recallSource = useMemo(() => {
     if (givenRecallSource) return givenRecallSource;
     if (localSurvey && elementId && selectedLanguageCode) {
-      return createSurveyRecallSource(localSurvey, elementId, selectedLanguageCode);
+      return createSurveyRecallSource(localSurvey, elementId, selectedLanguageCode, t);
     }
     return null;
-  }, [givenRecallSource, localSurvey, elementId, selectedLanguageCode]);
+  }, [givenRecallSource, localSurvey, elementId, selectedLanguageCode, t]);
 
   return (
     <>
