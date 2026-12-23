@@ -113,8 +113,9 @@ const ChartTooltipContent = React.forwardRef<
       }
 
       const [item] = payload;
+      const { dataKey, name } = item as { dataKey?: string; name?: string };
       // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty key falls back to the next one
-      const key = `${labelKey || (item as { dataKey?: string; name?: string }).dataKey || (item as { name?: string }).name || "value"}`;
+      const key = labelKey || dataKey || name || "value";
       const itemConfig = getPayloadConfigFromPayload(config, item, key);
       const value =
         // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty configured label falls back to the raw one
@@ -155,7 +156,7 @@ const ChartTooltipContent = React.forwardRef<
               payload?: { fill?: string };
             };
             // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty key falls back to the next one
-            const key = `${nameKey || itemObj.name || itemObj.dataKey || "value"}`;
+            const key = nameKey || itemObj.name || itemObj.dataKey || "value";
             const itemConfig = getPayloadConfigFromPayload(config, item, key);
             // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty color falls back to the next one
             const indicatorColor = color || itemObj.payload?.fill || (item as { color?: string }).color;
@@ -247,7 +248,7 @@ const ChartLegendContent = React.forwardRef<
       {payload.map((item) => {
         const itemObj = item as { dataKey?: string; value?: unknown; color?: string };
         // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty key falls back to the next one
-        const key = `${nameKey || itemObj.dataKey || "value"}`;
+        const key = nameKey || itemObj.dataKey || "value";
         const itemConfig = getPayloadConfigFromPayload(config, item, key);
 
         return (

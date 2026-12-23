@@ -596,6 +596,7 @@ class QsfAssembler {
       case "cta":
         return { ...base, type: "cta", required: false, buttonExternal: false };
     }
+    throw new Error("Unhandled planned question type", { cause: planned.type satisfies never });
   }
 
   /**

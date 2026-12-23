@@ -15,6 +15,17 @@ import {
   questionByCode,
 } from "./__fixtures__/apply-sheet";
 import { rowOf } from "./__fixtures__/edit-sheet";
+import type { TExcelExportField } from "./labels";
+import { setField } from "./set-field";
+
+test("an unknown field on an added row leaves the question unchanged", () => {
+  const question = structuredClone(elementOf(SURVEY, "open"));
+  const field = { kind: "section" } as unknown as TExcelExportField;
+  expect(() => setField(question, field, { default: "New text" }, false)).toThrow(
+    "Unhandled Excel export field"
+  );
+  expect(question).toEqual(elementOf(SURVEY, "open"));
+});
 
 describe("applyExcelExport: added rows", () => {
   /** The rows with `added` inserted right after the last row of question `afterId`. */

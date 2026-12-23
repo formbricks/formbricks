@@ -86,6 +86,7 @@ export const describeSurveyText = (
     case "ending":
       return t("workspace.surveys.export.excel.ending_field", { n: text.owner.endingIndex + 1, field });
   }
+  throw new Error("Unhandled survey text owner", { cause: text.owner satisfies never });
 };
 
 /**

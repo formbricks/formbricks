@@ -71,6 +71,7 @@ export const describeCodeIssue = (
           return t("workspace.surveys.edit.code_error_characters");
       }
   }
+  throw new Error("Unhandled code issue", { cause: issue.kind satisfies never });
 };
 
 /**

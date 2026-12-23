@@ -4,10 +4,10 @@ import type { ColumnSizingState, OnChangeFn, VisibilityState } from "@tanstack/r
 import { useCallback, useEffect, useState } from "react";
 import { reconcileColumnOrder, reconcileColumnVisibility } from "../lib/column-state";
 
-const readJson = <T>(key: string): T | null => {
+const readJson = (key: string): unknown => {
   try {
     const raw = globalThis.window.localStorage.getItem(key);
-    return raw === null ? null : (JSON.parse(raw) as T);
+    return raw === null ? null : JSON.parse(raw);
   } catch {
     return null;
   }
@@ -31,7 +31,7 @@ export const useColumnSizing = (storageKey: string) => {
 
   useEffect(() => {
     // eslint-disable-next-line react/set-state-in-effect -- localStorage exists only after hydration; the server renders default widths
-    setColumnSizing(readJson<ColumnSizingState>(storageKey) ?? {});
+    setColumnSizing((readJson(storageKey) as ColumnSizingState | null) ?? {});
     setIsLoaded(true);
   }, [storageKey]);
 
@@ -76,9 +76,9 @@ export const useTableColumnState = ({
   const columnKey = columnIds.join("|");
 
   useEffect(() => {
-    const savedOrder = readJson<string[]>(`${storagePrefix}-columnOrder`);
-    const savedVisibility = readJson<VisibilityState>(`${storagePrefix}-columnVisibility`);
-    const savedExpanded = readJson<boolean>(`${storagePrefix}-rowExpand`);
+    const savedOrder = readJson(`${storagePrefix}-columnOrder`) as string[] | null;
+    const savedVisibility = readJson(`${storagePrefix}-columnVisibility`) as VisibilityState | null;
+    const savedExpanded = readJson(`${storagePrefix}-rowExpand`) as boolean | null;
     setColumnOrder(reconcileColumnOrder(savedOrder, columnIds));
     setColumnVisibility(reconcileColumnVisibility(savedVisibility, columnIds, defaultVisibility));
     if (typeof savedExpanded === "boolean") setIsExpanded(savedExpanded);

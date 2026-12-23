@@ -1,6 +1,6 @@
 import { cache as reactCache } from "react";
 import { prisma } from "@formbricks/database";
-import type { ContactAttributeKeySelect, Prisma } from "@formbricks/database/prisma";
+import { type ContactAttributeKeySelect, Prisma } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
 import { TContactAttributeDataType, TContactAttributeKey } from "@formbricks/types/contact-attribute-key";
 import { InvalidInputError, OperationNotAllowedError, ResourceNotFoundError } from "@formbricks/types/errors";
@@ -199,7 +199,8 @@ type TLockedKey = { key: string; type: string; updatedAt: Date; directoryId: str
 /**
  * Runs `write` on a custom key of the workspace's contact directory, in one transaction with the check and
  * under the workspace's lock (`withWorkspaceDirectory`), so a directory removal can't land in between. The
- * key row is held `FOR UPDATE` before the checks, so a concurrent write to it waits.
+ * key row is locked before the checks. Metadata edits can run alongside foreign-key references.
+ * Deletes take the stronger lock before checking uses so new references wait.
  * `ResourceNotFoundError` for any other key; `OperationNotAllowedError` for a default key;
  * `ContactAttributeKeyStaleError` when `expectedUpdatedAt` no longer holds.
  */
@@ -213,11 +214,12 @@ const writeCustomKeyOfWorkspace = <T>(
   withWorkspaceDirectory(
     workspaceId,
     async (tx, directory) => {
+      const lock = verb === "delete" ? Prisma.sql`FOR UPDATE` : Prisma.sql`FOR NO KEY UPDATE`;
       const [existingKey] = await tx.$queryRaw<Omit<TLockedKey, "directoryId">[]>`
         SELECT "key", "type"::text AS "type", "updated_at" AS "updatedAt"
         FROM "ContactAttributeKey"
         WHERE "id" = ${id} AND "directoryId" = ${directory.id}
-        FOR UPDATE`;
+        ${lock}`;
       if (!existingKey) throw new ResourceNotFoundError("contactAttributeKey", id);
       if (existingKey.type === "default") {
         throw new OperationNotAllowedError(`Cannot ${verb} default contact attribute key`);

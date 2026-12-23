@@ -6,6 +6,7 @@ import {
   matchLanguage,
   resolvePopups,
 } from "@formbricks/creatives";
+import { errorName } from "@formbricks/types/error-handlers";
 import { type TTimerId } from "@/bridge/timers";
 import type { TSurveyProps } from "@/bridge/types";
 import { Config } from "@/lib/common/config";
@@ -213,9 +214,7 @@ const showPopup = (
     startShow(survey, heldSurvey, languageCode);
   } catch (error) {
     // Its props could not be built: the slot is freed rather than held by a Pop-up that never shows.
-    logger.error(
-      `Pop-up "${view.id}" could not be shown (${error instanceof Error ? error.name : "error"}).`
-    );
+    logger.error(`Pop-up "${view.id}" could not be shown (${errorName(error)}).`);
     if (open === shown) closePopup();
   } finally {
     opening = null;

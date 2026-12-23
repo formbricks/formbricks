@@ -63,15 +63,6 @@ const SENTIMENT_SCORE_FIELD = "FeedbackRecords.sentimentScore";
  */
 const ENRICHED_WITH_SENTIMENT: ReadonlySet<string> = new Set([SENTIMENT_SCORE_FIELD]);
 
-/**
- * Fields of one record's question rather than of the feedback: which question type and which question id
- * a record answers. A chart builder groups by them; a dashboard reader does not filter by them.
- */
-const RECORD_LEVEL_FIELDS: ReadonlySet<string> = new Set([
-  "FeedbackRecords.fieldType",
-  "FeedbackRecords.fieldId",
-]);
-
 /** The values of a field that has a fixed set of them, as the toolbar lists them; `undefined` for any other. */
 const getFixedValueOptions = (field: string, t: TFunction): TFilterOption[] | undefined => {
   const translated = (values: readonly string[]) =>
@@ -405,7 +396,6 @@ export const buildToolbarProperties = ({
     .flatMap((group) =>
       (group.options ?? []).flatMap<TFilterProperty>((option) => {
         const field = String(option.value);
-        if (RECORD_LEVEL_FIELDS.has(field)) return [];
         const definition = getDashboardFilterField(field);
         const numeric = numericFields.has(field);
         const ruleOperators = getToolbarRuleOperators(field, numeric);

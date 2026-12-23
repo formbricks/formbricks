@@ -47,4 +47,5 @@ export const getElementTypeLabel = (type: TSurveyElementTypeEnum, t: TFunction):
     case TSurveyElementTypeEnum.Signature:
       return t("templates.signature");
   }
+  throw new Error("Unhandled element type", { cause: type satisfies never });
 };

@@ -59,6 +59,7 @@ const fieldLocator = (field: TSurveyText["field"]): TLocatorSegment[] => {
     case "formField":
       return [locatorSegment("fields", field.fieldId), locatorSegment(field.property)];
   }
+  throw new Error("Unhandled survey text field", { cause: field satisfies never });
 };
 
 /** The visible locator of one walked text, in canonical form. */

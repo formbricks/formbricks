@@ -1,5 +1,6 @@
 import { baseArgs, constantsOverrides } from "./__mocks__/sso-provisioning-setup";
 import { describe, expect, test, vi } from "vitest";
+import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import { reconcileOrganizationMembership } from "@/lib/authzed/organization-membership";
 import { reconcileTeamWorkspaceRelationships } from "@/lib/authzed/team-workspace";
@@ -248,6 +249,10 @@ describe("gateSsoProvisioning — provisions", () => {
 
   test("a valid invite provisions into the first org with invite source", async () => {
     vi.mocked(resolveInviteMatch).mockResolvedValue("valid");
+    vi.mocked(prisma.invite.findUnique).mockResolvedValue({
+      organizationId: "org-1",
+      expiresAt: new Date(Date.now() + 60_000),
+    } as never);
     const result = await gateSsoProvisioning({ email: "a@b.com", callbackUrl: "https://app.test/?token=t" });
     expect(getFirstOrganization).toHaveBeenCalled();
     expect(result).toEqual({
@@ -255,6 +260,7 @@ describe("gateSsoProvisioning — provisions", () => {
       organizationId: "org-1",
       assignToDefaultTeam: false,
       signupSource: "invite",
+      inviteId: "inv-1",
     });
   });
 });
@@ -262,7 +268,7 @@ describe("gateSsoProvisioning — provisions", () => {
 describe("provisionSsoUserMemberships", () => {
   test("logs (does not throw) when assignment fails on every attempt, and still syncs analytics", async () => {
     vi.mocked(createMembership).mockRejectedValue(new Error("db down"));
-    await expect(provisionSsoUserMemberships(baseArgs)).resolves.toBeUndefined();
+    await expect(provisionSsoUserMemberships(baseArgs)).resolves.toEqual({ inviteSpent: false });
     expect(createMembership).toHaveBeenCalledTimes(2); // initial + one retry
     expect(reconcileOrganizationMembership).not.toHaveBeenCalled();
     expect(logger.error).toHaveBeenCalledTimes(1);
@@ -271,9 +277,7 @@ describe("provisionSsoUserMemberships", () => {
   });
 
   test("retries once and succeeds without logging an error", async () => {
-    vi.mocked(createMembership)
-      .mockRejectedValueOnce(new Error("transient"))
-      .mockResolvedValue(undefined as never);
+    vi.mocked(createMembership).mockRejectedValueOnce(new Error("transient"));
     await provisionSsoUserMemberships(baseArgs);
     expect(createMembership).toHaveBeenCalledTimes(2);
     expect(reconcileOrganizationMembership).toHaveBeenCalledWith("org-1", "u1");
@@ -283,7 +287,6 @@ describe("provisionSsoUserMemberships", () => {
   // ENG-7097: once the membership is committed, a retry must not write the role again, or it would
   // undo a role change an administrator made between the attempts.
   test("retries only the projection when it fails after the membership committed", async () => {
-    vi.mocked(createMembership).mockResolvedValue(undefined as never);
     vi.mocked(reconcileOrganizationMembership).mockResolvedValueOnce(projectionFailed);
     await provisionSsoUserMemberships(baseArgs);
     expect(createMembership).toHaveBeenCalledTimes(1);
@@ -292,9 +295,8 @@ describe("provisionSsoUserMemberships", () => {
   });
 
   test("logs once when the projection fails on every attempt, without rewriting the membership", async () => {
-    vi.mocked(createMembership).mockResolvedValue(undefined as never);
     vi.mocked(reconcileOrganizationMembership).mockResolvedValue(projectionFailed);
-    await expect(provisionSsoUserMemberships(baseArgs)).resolves.toBeUndefined();
+    await expect(provisionSsoUserMemberships(baseArgs)).resolves.toEqual({ inviteSpent: false });
     expect(createMembership).toHaveBeenCalledTimes(1);
     expect(reconcileOrganizationMembership).toHaveBeenCalledTimes(2);
     expect(logger.error).toHaveBeenCalledWith(
@@ -304,7 +306,6 @@ describe("provisionSsoUserMemberships", () => {
   });
 
   test("retries when the default-team projection reports a failure", async () => {
-    vi.mocked(createMembership).mockResolvedValue(undefined as never);
     vi.mocked(reconcileTeamWorkspaceRelationships).mockResolvedValueOnce(projectionFailed);
     await provisionSsoUserMemberships({ ...baseArgs, assignToDefaultTeam: true });
     expect(createMembership).toHaveBeenCalledTimes(1);

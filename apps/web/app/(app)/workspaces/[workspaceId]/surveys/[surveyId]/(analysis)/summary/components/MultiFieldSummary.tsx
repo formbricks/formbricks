@@ -10,8 +10,8 @@ import type {
 } from "@formbricks/types/surveys/types";
 import { TUserLocale } from "@formbricks/types/user";
 import { useWorkspace } from "@/app/(app)/workspaces/[workspaceId]/context/workspace-context";
-import { timeSince } from "@/lib/time";
 import { EmptyState } from "@/modules/ui/components/empty-state";
+import { useTimeSince } from "@/modules/ui/hooks/use-time-since";
 import { ElementSummaryHeader } from "./ElementSummaryHeader";
 import { SummaryResponseContact } from "./SummaryResponseContact";
 
@@ -35,6 +35,7 @@ export const MultiFieldSummary = <TSummary extends TMultiFieldSummary>({
   renderAnswer,
 }: MultiFieldSummaryProps<TSummary>) => {
   const { t } = useTranslation();
+  const timeSince = useTimeSince();
   const { workspace } = useWorkspace();
   return (
     <div className="rounded-xl border border-slate-200 bg-white shadow-xs">

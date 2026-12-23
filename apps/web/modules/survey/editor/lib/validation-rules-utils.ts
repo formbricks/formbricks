@@ -480,4 +480,5 @@ export const getMaxRankedRuleMessage = (
     case "aboveOptionCount":
       return t("workspace.surveys.edit.validation.max_ranked_above_option_count", { count: optionCount });
   }
+  throw new Error("Unhandled max ranked issue", { cause: found.issue satisfies never });
 };

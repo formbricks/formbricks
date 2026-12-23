@@ -2,6 +2,7 @@ import type { TFunction } from "i18next";
 import type { TEmbeddedDataType } from "@formbricks/types/embedded-data";
 import { getSurveyEmbeddedFields } from "@formbricks/types/embedded-data-resolver";
 import type { TI18nString } from "@formbricks/types/i18n";
+import { isSurveyElementType } from "@formbricks/types/surveys/constants";
 import {
   type TSurveyElement,
   TSurveyElementTypeEnum,
@@ -502,7 +503,7 @@ export const getSurveyVariableRefs = (
                 {
                   kind: "question",
                   label: option.code ?? option.label,
-                  elementType: option.iconKey as TSurveyElementTypeEnum,
+                  elementType: isSurveyElementType(option.iconKey) ? option.iconKey : undefined,
                 },
               ];
             case "hiddenFields":

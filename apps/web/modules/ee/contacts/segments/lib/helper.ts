@@ -365,7 +365,7 @@ const getSurveyIdsNamedBySegmentsOfWorkspace = async (
 ): Promise<Set<string>> => {
   const directory = await getWorkspaceContactDirectory(workspaceIdsOfScope(workspaceScope)[0]);
   if (!directory) return new Set();
-  const segments = await prisma.segment.findMany({
+  const segments: { filters: TBaseFilters }[] = await prisma.segment.findMany({
     where: {
       directoryId: directory.id,
       OR: [{ isPrivate: false }, { workspaceId: whereWorkspaceInScope(workspaceScope) }],
