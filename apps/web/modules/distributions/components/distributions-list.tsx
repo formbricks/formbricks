@@ -9,7 +9,9 @@ import { timeSince } from "@/lib/time";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { Badge } from "@/modules/ui/components/badge";
 import { Button } from "@/modules/ui/components/button";
+import { Label } from "@/modules/ui/components/label";
 import { StatusBadge } from "@/modules/ui/components/survey-status-indicator";
+import { Switch } from "@/modules/ui/components/switch";
 import { ListTable, TableToolbar } from "@/modules/ui/components/table-toolbar";
 import { useDistributionResponseShares } from "../hooks/use-distribution-stats";
 import { useDistributionsList } from "../hooks/use-distributions";
@@ -19,6 +21,8 @@ import { formatStatsRate } from "../lib/stats-format";
 import { DistributionRowMenu } from "./distribution-row-menu";
 import { DistributionTypeIcon, getDistributionTypeLabel } from "./distribution-type";
 import { NewDistributionMenu } from "./new-distribution-menu";
+
+const SHOW_ARCHIVED_ID = "distributions-show-archived";
 
 /** A draft has not been shared yet, so it has no numbers to show. */
 const NumberCell = ({ distribution, value }: Readonly<{ distribution: TDistribution; value: string }>) => (
@@ -157,16 +161,15 @@ export const DistributionsList = ({
   return (
     <div className="space-y-3">
       <TableToolbar
-        settings={{
-          toggles: [
-            {
-              id: "show-archived",
-              label: t("common.table_toolbar.show_archived"),
-              checked: showArchived,
-              onCheckedChange: setShowArchived,
-            },
-          ],
-        }}
+        controls={
+          // The only setting here, so it sits on the page rather than behind the gear.
+          <div className="flex items-center gap-2">
+            <Switch id={SHOW_ARCHIVED_ID} checked={showArchived} onCheckedChange={setShowArchived} />
+            <Label htmlFor={SHOW_ARCHIVED_ID} className="font-normal text-slate-500">
+              {t("common.table_toolbar.show_archived")}
+            </Label>
+          </div>
+        }
         isLoading={list.isLoading}
         actions={
           isReadOnly ? undefined : <NewDistributionMenu workspaceId={workspaceId} surveyId={surveyId} />

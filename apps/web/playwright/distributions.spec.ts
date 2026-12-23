@@ -2,7 +2,7 @@ import { type Page, expect } from "@playwright/test";
 import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
 import { DISTRIBUTIONS_TABLE, openDistributionsTab, seedDistributionsSurvey } from "./utils/distributions";
-import { setTableToggle, tableRow } from "./utils/table-toolbar";
+import { tableRow } from "./utils/table-toolbar";
 
 /**
  * The Distributions tab (ENG-8348): the row menu's status moves, the Show archived switch and the delete
@@ -70,7 +70,7 @@ test.describe("Distributions tab", () => {
     await expect(tableRow(page, DISTRIBUTIONS_TABLE, "Newsletter")).toHaveCount(0);
     expect(await statusOf(link.id)).toBe("archived");
 
-    await setTableToggle(page, "Show archived", true);
+    await page.getByRole("switch", { name: "Show archived" }).click();
     await expect(tableRow(page, DISTRIBUTIONS_TABLE, "Newsletter")).toContainText("Archived");
 
     await openRowMenu(page, "Newsletter");
