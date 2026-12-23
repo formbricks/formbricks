@@ -272,9 +272,11 @@ export const LinkEditor = ({
         )}
       </EditorMenuBar>
 
-      <div className="flex min-h-0 flex-1">
+      {/* Too narrow for two columns, the preview, code or QR code follows the settings and all of it scrolls
+          as one page (ENG-8462). */}
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
         {/* `relative`: absolutely positioned content (sr-only text) stays inside the scroll box. */}
-        <div className="relative w-full shrink-0 space-y-4 overflow-y-auto border-r border-slate-200 bg-slate-50 p-5 lg:w-[30rem] xl:w-[34rem]">
+        <div className="relative w-full shrink-0 space-y-4 border-slate-200 bg-slate-50 p-5 lg:w-[30rem] lg:overflow-y-auto lg:border-r xl:w-[34rem]">
           {!canSave && (
             <Alert variant="info" alertRole="status">
               <AlertDescription>
@@ -339,7 +341,7 @@ export const LinkEditor = ({
           </fieldset>
         </div>
 
-        <aside className="hidden min-w-0 flex-1 bg-slate-100/70 lg:block">
+        <aside className="min-w-0 flex-auto shrink-0 border-t border-slate-200 bg-slate-100/70 lg:flex-1 lg:shrink lg:border-t-0">
           {layout.preview === "qr_code" && (
             <div className="flex h-full w-full items-start justify-center overflow-y-auto p-6">
               <QrCodeCard link={distribution.link} name={form.name} />
