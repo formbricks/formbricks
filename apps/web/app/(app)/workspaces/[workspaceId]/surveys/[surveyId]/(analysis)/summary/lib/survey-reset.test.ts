@@ -291,7 +291,7 @@ describe("deleteResponsesAndDisplaysForSurvey", () => {
         Array.from({ length: responseCount }, (_, r) => ({
           id: `r${r}`,
           data: {
-            [fileUploadElement.id]: Array.from({ length: perResponse }, (_, i) =>
+            [fileUploadElement.id]: Array.from({ length: perResponse }, (_file, i) =>
               scopedUrl(fileUploadElement.id, `f${r}-${i}.png`)
             ),
           },

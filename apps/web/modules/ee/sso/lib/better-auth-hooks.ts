@@ -108,6 +108,7 @@ const deriveNameFromEmail = (email: string): string =>
 export const ssoProfileSyncUpdateBefore = async (
   user: Record<string, unknown>,
   context?: { path?: string; params?: Record<string, string | undefined> } | null
+  // oxlint-disable-next-line typescript/require-await -- Better Auth types a database hook as returning a promise
 ): Promise<{ data: Record<string, unknown> } | void> => {
   if (!resolveSsoIdentityProvider(context)) return; // not an SSO callback
 
@@ -451,6 +452,7 @@ const REJECT_REDIRECT_PATHS = new Map<string, string>([
  * recovery above — that path matches an existing user and never reaches `user.create`. Composed last
  * in auth.ts's `hooks.after`, so the failed-auth audit still records the attempt before we redirect.
  */
+// oxlint-disable-next-line typescript/require-await -- Better Auth middleware returns a promise, and the redirect below is thrown
 export const ssoSignupRejectRedirectAfterHandler = async (ctx: AuthHookContext): Promise<void> => {
   const reason = getSsoSignupRejectReason();
   const path = reason && REJECT_REDIRECT_PATHS.get(reason);

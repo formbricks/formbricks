@@ -19,7 +19,7 @@ import { Uploader } from "./components/uploader";
 import { VideoSettings } from "./components/video-settings";
 import { getAllowedFiles } from "./lib/utils";
 
-const allowedFileTypesForPreview = ["png", "jpeg", "jpg", "webp"];
+const allowedFileTypesForPreview = ["png", "jpeg", "jpg", "webp", "gif"];
 const isImage = (name: string) => {
   return allowedFileTypesForPreview.includes(name.split(".").pop() as TAllowedFileExtension);
 };
@@ -175,7 +175,7 @@ export const FileInput = ({
     setDropEffect(e, "copy");
   };
 
-  const handleDrop = async (e: React.DragEvent<HTMLLabelElement>) => {
+  const handleDrop = (e: React.DragEvent<HTMLLabelElement>) => {
     e.preventDefault();
     e.stopPropagation();
 
@@ -183,13 +183,13 @@ export const FileInput = ({
     void handleUpload(files);
   };
 
-  const handleRemove = async (idx: number) => {
+  const handleRemove = (idx: number) => {
     const newFileUrl = selectedFiles.filter((_, i) => i !== idx).map((file) => file.url);
     onFileUpload(newFileUrl, fileType);
     setImageUrlTemp("");
   };
 
-  const handleUploadMoreDrop = async (e: React.DragEvent<HTMLLabelElement>) => {
+  const handleUploadMoreDrop = (e: React.DragEvent<HTMLLabelElement>) => {
     e.preventDefault();
     e.stopPropagation();
 
@@ -294,7 +294,7 @@ export const FileInput = ({
               {file.uploaded ? (
                 <RemoveFileButton
                   lockReason={getRemoveLockReason?.(file.url)}
-                  onRemove={() => void handleRemove(idx)}
+                  onRemove={() => handleRemove(idx)}
                 />
               ) : (
                 <LoadingSpinner />
@@ -307,11 +307,7 @@ export const FileInput = ({
               <p className="mt-2 w-full truncate text-center text-sm text-slate-500" title={file.name}>
                 <span className="font-semibold">{file.name}</span>
               </p>
-              {file.uploaded ? (
-                <RemoveFileButton onRemove={() => void handleRemove(idx)} />
-              ) : (
-                <LoadingSpinner />
-              )}
+              {file.uploaded ? <RemoveFileButton onRemove={() => handleRemove(idx)} /> : <LoadingSpinner />}
             </div>
           )}
         </div>
@@ -348,7 +344,7 @@ export const FileInput = ({
             unoptimized={isExternalImageSrc(selectedFiles[0].url)}
           />
           {selectedFiles[0].uploaded ? (
-            <RemoveFileButton onRemove={() => void handleRemove(0)} />
+            <RemoveFileButton onRemove={() => handleRemove(0)} />
           ) : (
             <LoadingSpinner />
           )}
@@ -361,7 +357,7 @@ export const FileInput = ({
             <span className="font-semibold">{selectedFiles[0].name}</span>
           </p>
           {selectedFiles[0].uploaded ? (
-            <RemoveFileButton onRemove={() => void handleRemove(0)} />
+            <RemoveFileButton onRemove={() => handleRemove(0)} />
           ) : (
             <LoadingSpinner />
           )}

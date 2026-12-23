@@ -1,3 +1,4 @@
+import type { TSurveyRendererLook } from "@formbricks/types/formbricks-surveys";
 import type { TShowConditions } from "@formbricks/types/show-conditions";
 
 /**
@@ -155,6 +156,160 @@ export interface TBannerPayload extends TCreativePayloadBase {
 /** One entry of the environment payload's `data.creatives`. */
 export type TCreativePayload = TFeedbackButtonPayload | TBannerPayload;
 
+/**
+ * A Pop-up a Feedback button or a Banner opens: its id in the same list's `data.popups`. Never in
+ * `TCreativeDestination`, which the old script reads: only `data.popupOpeners` carries it (ADR 0108).
+ */
+export interface TCreativePopupDestination {
+  type: "popup";
+  popupId: string;
+}
+
+/** `T` (each member of a union on its own) opening a Pop-up. */
+type TOpeningPopup<T> = T extends unknown
+  ? Omit<T, "destination"> & { destination: TCreativePopupDestination }
+  : never;
+
+/**
+ * One entry of the Targeting list's `data.popupOpeners` (ADR 0108): a Feedback button or a Banner whose
+ * Destination is a Pop-up. Never in `data.creatives`, never in `/environment`. `surveyLanguageMatch` is
+ * the languages of the survey its Pop-up holds; whether it hides because its Pop-up's survey would be
+ * skipped is read from that Pop-up's own (`resolvePopupOpeners`), which also covers a Button's survey.
+ */
+export type TPopupOpenerPayload = TOpeningPopup<TCreativePayload>;
+
+/**
+ * A colour an author picked for a Section or a content background, `#rrggbb`. `dark` applies in the
+ * visitor's dark appearance; without one the light value stays.
+ */
+export interface TPopupColor {
+  light: string;
+  dark?: string | null;
+}
+
+export type TPopupSectionBackground =
+  | { type: "none" }
+  | { type: "color"; color: TPopupColor }
+  /** A photo that fills the Section behind its content, cropped from its centre. Decorative. */
+  | { type: "photo"; url: string };
+
+/**
+ * A content item as delivered. Image URLs are absolute and resolved: a "Brand kit logo" Image carries
+ * the kit's logo, and one whose kit has no logo is left out by the server.
+ */
+export type TPopupItemPayload =
+  | {
+      id: string;
+      type: "image";
+      url: string;
+      /** Small 25 %, Medium 50 %, Full 100 % of the content width. */
+      width: "small" | "medium" | "full";
+      /** The text alternative; `null` (or empty in a language) makes the image decorative. */
+      alt: TCreativeText | null;
+      /** A "Brand kit logo" Image: drawn on the kit logo's background colour (`style.logoBackground`). */
+      logo?: boolean;
+    }
+  | { id: string; type: "headline"; text: TCreativeText }
+  | { id: string; type: "text"; text: Record<string, TCreativeTextRun[]> }
+  /** Where the survey the Pop-up holds shows: the shell mounts it into the Pop-up's survey slot. */
+  | { id: string; type: "survey" }
+  | { id: string; type: "button"; label: TCreativeText };
+
+export interface TPopupSectionPayload {
+  id: string;
+  background: TPopupSectionBackground;
+  /** Where the content sits; text is centred in the middle and left-aligned otherwise. */
+  contentPosition: "left" | "middle" | "right";
+  /** A colour behind the items only (a card on a photo); `null` for none. */
+  contentBackground: TPopupColor | null;
+  items: TPopupItemPayload[];
+}
+
+/** The look of the Headline or the Text items: colour per appearance, `#rrggbb`, and size in px. */
+export interface TPopupTextStyle {
+  light: string;
+  dark: string;
+  fontSize: number;
+  fontWeight: number;
+}
+
+/** A Section's Headline and Text colours, `[light, dark]`, fitted to what that Section's content sits on. */
+export interface TPopupSectionText {
+  headline: [light: string, dark: string];
+  text: [light: string, dark: string];
+}
+
+/**
+ * A Pop-up's look, computed by the server from the Pop-up's own brand kit and its custom styles, and only
+ * applied by `renderPopup`. Everything is px, `#rrggbb` or `rgba()`.
+ *
+ * Part of the drawing contract (ADR 0110), like `TPopupView`: change it add-only, with new fields
+ * optional. A page can run a web shell from an earlier build (the CDN keeps `web.umd.cjs` for 30 days)
+ * with the newest drawing file, and that file must still draw what the older shell hands it.
+ */
+export interface TPopupStyle {
+  /** The dialog's width in px (320 to 1,200); never wider than the viewport less a margin. */
+  width: number;
+  /** The backdrop's colour, `rgba()`; `null` for no backdrop, which also makes the Pop-up not modal. */
+  overlay: string | null;
+  /** The frame: the survey card's look from the kit, or the custom styles. `borderColor: null`: no border. */
+  frame: {
+    light: TCreativeColors;
+    dark: TCreativeColors;
+    borderRadius: number;
+    /** Space around the content of each Section, and inside a content background, per device. */
+    padding: { desktop: number; phone: number };
+  };
+  headline: TPopupTextStyle;
+  text: TPopupTextStyle;
+  /** The Button: always the kit's survey button. */
+  button: TCreativeElementStyle;
+  /** `true`: the host page's font (Page font). `false`: the survey font. */
+  pageFont: boolean;
+  /** The Pop-up's own CSS, scoped to `.fb-creative-popup`; `null` when it has none or custom styles are off. */
+  customCss: TCreativeCustomCss | null;
+  /**
+   * Per Section, in order: Headline and Text colours fitted to a Section colour or content background they
+   * sit on (WCAG AA), where the kit's would not read; `null` (or absent) keeps `headline` and `text`.
+   */
+  sectionText?: (TPopupSectionText | null)[];
+  /**
+   * The scrollbar's colour, `#rrggbb`: the kit's brand colour, the same in dark, as in the survey; absent
+   * for the browser's own scrollbar.
+   */
+  scrollbarColor?: string;
+  /** The kit logo's background colour, `#rrggbb`, behind each "Brand kit logo" Image; absent for none. */
+  logoBackground?: string;
+}
+
+/**
+ * One entry of the Targeting list's `data.popups` (ADR 0108): never in `data.creatives`, never in
+ * `/environment`, so only the web shell with SDK Core draws Pop-ups.
+ */
+export interface TPopupPayload extends Omit<TCreativePayloadBase, "style" | "showOn"> {
+  type: "popup";
+  content: { sections: TPopupSectionPayload[] };
+  /** The dialog's name when the Pop-up has no Headline; the first Headline names it otherwise. */
+  accessibleName: TCreativeText | null;
+  /** The words the author doesn't write, in every language a visitor can get: the X's name. */
+  labels: { close: TCreativeText };
+  style: TPopupStyle;
+  /**
+   * The survey the Pop-up holds (its Survey item), with the look to draw it in: the Pop-up kit's
+   * resolved styling and compiled CSS, which replace the survey's own. `null` without a Survey item.
+   * `surveyLanguageMatch` is this survey's then; otherwise the Button's popup survey's, as for a Banner.
+   */
+  survey: { surveyId: string; look: TSurveyRendererLook } | null;
+  /** Seconds between the moment it may show and the moment it shows; `0` for none. */
+  delaySeconds: number;
+  /** `creative`: only when a Feedback button or a Banner opens it. */
+  showOn: "pageView" | "action" | "creative";
+  /** Whether a click on the backdrop closes it; never without a backdrop (`style.overlay: null`). */
+  closeOnClickOutside: boolean;
+  /** The Button's Destination; `null` without a Button. */
+  destination: TCreativeDestination | null;
+}
+
 /** An element's colours in one appearance, `#rrggbb`. `borderColor: null` draws no border. */
 export interface TCreativeColors {
   backgroundColor: string;
@@ -237,3 +392,55 @@ export interface TBannerView {
 }
 
 export type TCreativeView = TFeedbackButtonView | TBannerView;
+
+/** A creative that opens a Pop-up, as `resolvePopupOpeners` decided to show it. */
+export type TPopupOpenerView = TOpeningPopup<TCreativeView>;
+
+/** What `render` draws: it never reads the Destination, so an opener draws as any creative. */
+export type TDrawnCreativeView = TCreativeView | TPopupOpenerView;
+
+/** A content item with its texts picked: what `renderPopup` draws. */
+export type TPopupItemView =
+  | {
+      id: string;
+      type: "image";
+      url: string;
+      width: "small" | "medium" | "full";
+      /** Empty: the image is decorative. */
+      alt: string;
+      /** A "Brand kit logo" Image. */
+      logo?: boolean;
+    }
+  | { id: string; type: "headline"; text: string }
+  | { id: string; type: "text"; runs: TCreativeTextRun[] }
+  | { id: string; type: "survey" }
+  | { id: string; type: "button"; label: string };
+
+export interface TPopupSectionView extends Omit<TPopupSectionPayload, "items"> {
+  items: TPopupItemView[];
+}
+
+/**
+ * A Pop-up with its texts picked (`getPopupView`, `resolvePopups`): what `renderPopup` draws.
+ *
+ * The drawing contract (ADR 0110): `renderPopup`, `loadPopupImages`, this view and everything in it
+ * (`TPopupStyle`, the item and Section views) change add-only, with new fields optional. The drawing
+ * file has one fixed name, so a web shell from an earlier build, still cached for up to 30 days, loads
+ * the newest file: that file must keep drawing the view the older shell builds, and never rename, remove
+ * or repurpose a field.
+ */
+export interface TPopupView {
+  id: string;
+  type: "popup";
+  /** The language its texts are in, for the dialog's `lang`; absent from an earlier shell. */
+  language?: string;
+  sections: TPopupSectionView[];
+  /** The dialog's name when it has no Headline; `null` for none. */
+  accessibleName: string | null;
+  /** The X's name; absent names it "Close" in English (a view built without labels). */
+  closeLabel?: string;
+  style: TPopupStyle;
+  closeOnClickOutside: boolean;
+  survey: TPopupPayload["survey"];
+  destination: TCreativeDestination | null;
+}

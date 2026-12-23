@@ -63,7 +63,7 @@ describe("strictDeep", () => {
 
   test("runs a function default on every parse, so no two parses share the default's object", () => {
     let calls = 0;
-    const strict = strictDeep(
+    const strictSchema = strictDeep(
       z.object({
         config: z.object({ tags: z.array(z.string()) }).default(() => {
           calls += 1;
@@ -72,8 +72,8 @@ describe("strictDeep", () => {
       })
     );
 
-    const first = strict.parse({});
-    const second = strict.parse({});
+    const first = strictSchema.parse({});
+    const second = strictSchema.parse({});
 
     expect(first.config).toEqual({ tags: [] });
     expect(first.config.tags).not.toBe(second.config.tags);
@@ -81,10 +81,10 @@ describe("strictDeep", () => {
   });
 
   test("makes an object under a default strict, keeping the default", () => {
-    const strict = strictDeep(z.object({ config: z.object({ x: z.string() }).default({ x: "a" }) }));
+    const strictSchema = strictDeep(z.object({ config: z.object({ x: z.string() }).default({ x: "a" }) }));
 
-    expect(strict.parse({})).toEqual({ config: { x: "a" } });
-    expect(strict.safeParse({ config: { x: "b", typo: 1 } }).success).toBe(false);
+    expect(strictSchema.parse({})).toEqual({ config: { x: "a" } });
+    expect(strictSchema.safeParse({ config: { x: "b", typo: 1 } }).success).toBe(false);
   });
 
   test("refuses any other wrapper around an inner schema", () => {

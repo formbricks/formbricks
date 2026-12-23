@@ -15,6 +15,7 @@ vi.mock("../offline-storage", () => ({
   addPendingResponse: vi.fn().mockResolvedValue(1),
   countPendingResponsesStrict: vi.fn().mockResolvedValue(0),
   getPendingResponsesStrict: vi.fn().mockResolvedValue([]),
+  getSurveyProgress: vi.fn().mockResolvedValue(undefined),
   removePendingResponseStrict: vi.fn().mockResolvedValue(undefined),
 }));
 

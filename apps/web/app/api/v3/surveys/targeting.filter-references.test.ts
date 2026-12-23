@@ -124,20 +124,16 @@ describe("assertV3SurveyTargetingFilterReferences", () => {
     mockAttributeKeys(["plan"]);
     const filters = [attributeFilterNode("f1", "made_up_key")] as unknown as TFilterTree;
 
-    try {
-      await assertV3SurveyTargetingFilterReferences("ws_1", filters, VISIBLE);
-      throw new Error("expected assertion to throw");
-    } catch (error) {
-      expect(error).toBeInstanceOf(V3SurveyReferenceValidationError);
-      expect((error as V3SurveyReferenceValidationError).invalidParams).toEqual([
-        {
-          name: "targeting.filters.0.resource.root.contactAttributeKey",
-          reason: "Contact attribute key 'made_up_key' was not found in this workspace",
-          code: "invalid_reference",
-          identifier: "made_up_key",
-        },
-      ]);
-    }
+    const validation = assertV3SurveyTargetingFilterReferences("ws_1", filters, VISIBLE);
+    await expect(validation).rejects.toBeInstanceOf(V3SurveyReferenceValidationError);
+    await expect(validation).rejects.toHaveProperty("invalidParams", [
+      {
+        name: "targeting.filters.0.resource.root.contactAttributeKey",
+        reason: "Contact attribute key 'made_up_key' was not found in this workspace",
+        code: "invalid_reference",
+        identifier: "made_up_key",
+      },
+    ]);
   });
 
   test("recurses into nested filter groups and reports the nested path", async () => {

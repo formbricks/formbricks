@@ -98,6 +98,7 @@ export const KIT = {
   defaultForWorkspaces: [{ id: WS_1, name: "Germany" }],
   surveyCount: 21,
   workflowCount: 0,
+  popupCount: 0,
   availableWorkspaceIds: [],
   customCss: null,
   linkPreviewImageUrl: null,

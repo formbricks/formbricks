@@ -118,6 +118,7 @@ describe("buildListCreativesSearchParams", () => {
       limit: 50,
       cursor: "cursor_1",
       surveyId: "clsv1234567890123456789012",
+      popupId: "clpopup1234567890123456789",
       sortBy: "name",
       filter: {
         name: { contains: "Maintenance" },
@@ -129,6 +130,7 @@ describe("buildListCreativesSearchParams", () => {
     expect(params.get("limit")).toBe("50");
     expect(params.get("cursor")).toBe("cursor_1");
     expect(params.get("surveyId")).toBe("clsv1234567890123456789012");
+    expect(params.get("popupId")).toBe("clpopup1234567890123456789");
     expect(params.get("sortBy")).toBe("name");
     expect(params.get("filter[name][contains]")).toBe("Maintenance");
     expect(params.getAll("filter[type][in]")).toEqual(["banner", "feedbackButton"]);
