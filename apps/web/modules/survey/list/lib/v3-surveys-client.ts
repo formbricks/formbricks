@@ -6,6 +6,7 @@ import type {
   TV3SurveyCreatedFrom,
   TV3SurveyValidationRequestBody,
 } from "@/app/api/v3/surveys/schemas";
+import { holdPageWhile } from "@/lib/page-navigation";
 import { parseV3ApiError } from "@/modules/api/lib/v3-client";
 import { normalizeSurveyFilters } from "@/modules/survey/list/lib/utils";
 import { TSurveyListItem, TSurveyOverviewFilters } from "@/modules/survey/list/types/survey-overview";
@@ -194,14 +195,16 @@ export async function updateSurveyStatus(
   surveyId: string,
   status: TSurveyStatus
 ): Promise<{ id: string; status: TSurveyStatus }> {
-  const response = await fetch(`/api/v3/surveys/${surveyId}`, {
-    method: "PATCH",
-    cache: "no-store",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ status }),
-  });
+  const response = await holdPageWhile(() =>
+    fetch(`/api/v3/surveys/${surveyId}`, {
+      method: "PATCH",
+      cache: "no-store",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ status }),
+    })
+  );
 
   if (!response.ok) {
     throw await parseV3ApiError(response);
@@ -229,14 +232,16 @@ export async function updateSurveyVisibility(
   surveyId: string,
   visibility: TSurveyVisibility
 ): Promise<TSurveyVisibilityChangeResult> {
-  const response = await fetch(`/api/v3/surveys/${surveyId}/visibility`, {
-    method: "POST",
-    cache: "no-store",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ visibility }),
-  });
+  const response = await holdPageWhile(() =>
+    fetch(`/api/v3/surveys/${surveyId}/visibility`, {
+      method: "POST",
+      cache: "no-store",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ visibility }),
+    })
+  );
 
   if (!response.ok) {
     throw await parseV3ApiError(response);
@@ -254,14 +259,16 @@ type TV3RenameSurveyResponse = {
 };
 
 export async function renameSurvey(surveyId: string, name: string): Promise<{ id: string; name: string }> {
-  const response = await fetch(`/api/v3/surveys/${surveyId}`, {
-    method: "PATCH",
-    cache: "no-store",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ name }),
-  });
+  const response = await holdPageWhile(() =>
+    fetch(`/api/v3/surveys/${surveyId}`, {
+      method: "PATCH",
+      cache: "no-store",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ name }),
+    })
+  );
 
   if (!response.ok) {
     throw await parseV3ApiError(response);
@@ -272,10 +279,12 @@ export async function renameSurvey(surveyId: string, name: string): Promise<{ id
 }
 
 export async function deleteSurvey(surveyId: string): Promise<void> {
-  const response = await fetch(`/api/v3/surveys/${surveyId}`, {
-    method: "DELETE",
-    cache: "no-store",
-  });
+  const response = await holdPageWhile(() =>
+    fetch(`/api/v3/surveys/${surveyId}`, {
+      method: "DELETE",
+      cache: "no-store",
+    })
+  );
 
   if (!response.ok) {
     throw await parseV3ApiError(response);
@@ -293,10 +302,12 @@ type TV3ArchiveSurveyResponse = {
 export async function archiveSurvey(
   surveyId: string
 ): Promise<{ id: string; status: TSurveyStatus; archivedAt: string | null }> {
-  const response = await fetch(`/api/v3/surveys/${surveyId}/archive`, {
-    method: "POST",
-    cache: "no-store",
-  });
+  const response = await holdPageWhile(() =>
+    fetch(`/api/v3/surveys/${surveyId}/archive`, {
+      method: "POST",
+      cache: "no-store",
+    })
+  );
 
   if (!response.ok) {
     throw await parseV3ApiError(response);
@@ -309,10 +320,12 @@ export async function archiveSurvey(
 export async function restoreSurvey(
   surveyId: string
 ): Promise<{ id: string; status: TSurveyStatus; archivedAt: string | null }> {
-  const response = await fetch(`/api/v3/surveys/${surveyId}/restore`, {
-    method: "POST",
-    cache: "no-store",
-  });
+  const response = await holdPageWhile(() =>
+    fetch(`/api/v3/surveys/${surveyId}/restore`, {
+      method: "POST",
+      cache: "no-store",
+    })
+  );
 
   if (!response.ok) {
     throw await parseV3ApiError(response);
@@ -325,14 +338,16 @@ export async function restoreSurvey(
 export async function generateSurveyCreatePayload(
   body: TV3SurveyGenerateBody
 ): Promise<TV3GenerateSurveyResponse["data"]> {
-  const response = await fetch("/api/v3/surveys/generate", {
-    method: "POST",
-    cache: "no-store",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(body),
-  });
+  const response = await holdPageWhile(() =>
+    fetch("/api/v3/surveys/generate", {
+      method: "POST",
+      cache: "no-store",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+    })
+  );
 
   if (!response.ok) {
     throw await parseV3ApiError(response);
@@ -374,14 +389,16 @@ export async function createV3Survey(
   const url = createdFrom
     ? `/api/v3/surveys?createdFrom=${encodeURIComponent(createdFrom)}`
     : "/api/v3/surveys";
-  const response = await fetch(url, {
-    method: "POST",
-    cache: "no-store",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(payload),
-  });
+  const response = await holdPageWhile(() =>
+    fetch(url, {
+      method: "POST",
+      cache: "no-store",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    })
+  );
 
   if (!response.ok) {
     throw await parseV3ApiError(response);

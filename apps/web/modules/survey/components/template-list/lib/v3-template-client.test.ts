@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { isPageHeld } from "@/lib/page-navigation";
 import { V3ApiError, getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { createSurveyFromTemplate } from "./v3-template-client";
 
@@ -40,6 +41,24 @@ describe("createSurveyFromTemplate", () => {
       surveyType: "app",
       defaultLanguage: "en-US",
     });
+  });
+
+  test("holds the page until the server answers, and lets go before the editor opens", async () => {
+    const answer = Promise.withResolvers<Response>();
+    vi.stubGlobal("fetch", vi.fn().mockReturnValue(answer.promise));
+
+    const create = createSurveyFromTemplate({
+      workspaceId,
+      templateId: "product-market-fit-superhuman",
+      source: "catalog",
+      surveyType: "app",
+      defaultLanguage: "en-US",
+    });
+    expect(isPageHeld()).toBe(true);
+
+    answer.resolve(Response.json({ data: { id: "survey_1" } }));
+    await create;
+    expect(isPageHeld()).toBe(false);
   });
 
   test("returns useful messages for trusted template problem responses", async () => {
