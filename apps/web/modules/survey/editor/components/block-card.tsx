@@ -24,6 +24,7 @@ import { TUserLocale } from "@formbricks/types/user";
 import { cn } from "@/lib/cn";
 import { recallToHeadline } from "@/lib/utils/recall";
 import { type TWorkspaceWithoutCustomCss } from "@/modules/custom-css/lib/types";
+import { createReservedFieldLabeler } from "@/modules/embedded-data/lib/field-display";
 import { AddElementToBlockButton } from "@/modules/survey/editor/components/add-element-to-block-button";
 import { AddressElementForm } from "@/modules/survey/editor/components/address-element-form";
 import { AdvancedSettings } from "@/modules/survey/editor/components/advanced-settings";
@@ -239,7 +240,13 @@ const BlockCardComponent = ({
     element: TSurveyElement,
     languageCode: string
   ): (string | React.ReactElement)[] | string | undefined => {
-    const headlineData = recallToHeadline(element.headline, localSurvey, true, languageCode, t);
+    const headlineData = recallToHeadline(
+      element.headline,
+      localSurvey,
+      true,
+      languageCode,
+      createReservedFieldLabeler(t)
+    );
     const headlineText = headlineData[languageCode];
     if (headlineText) {
       return formatTextWithSlashes(getTextContent(headlineText ?? ""));

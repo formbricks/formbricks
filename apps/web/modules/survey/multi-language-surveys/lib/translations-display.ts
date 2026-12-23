@@ -5,6 +5,7 @@ import type { TSurveyElement } from "@formbricks/types/surveys/elements";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { getTextContent } from "@formbricks/types/surveys/validation";
 import { recallToHeadline } from "@/lib/utils/recall";
+import { createReservedFieldLabeler } from "@/modules/embedded-data/lib/field-display";
 import { type TSurveyText, getSurveyTextFieldLabel } from "@/modules/survey/lib/survey-texts";
 import type { TTranslationsIssue } from "@/modules/survey/translations-excel/types";
 
@@ -22,7 +23,8 @@ const clip = (text: string, max: number): string =>
 /** A stored text as the editor shows it: its words, with each recall as `@Label`. */
 export const toDisplayText = (value: string, survey: TSurvey, isRichText: boolean, t: TFunction): string => {
   const recalled = value.includes("#recall:")
-    ? (recallToHeadline({ default: value }, survey, false, "default", t).default ?? value)
+    ? (recallToHeadline({ default: value }, survey, false, "default", createReservedFieldLabeler(t))
+        .default ?? value)
     : value;
   return (isRichText ? getTextContent(recalled) : recalled).replaceAll(/\s+/g, " ").trim();
 };

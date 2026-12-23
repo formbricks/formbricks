@@ -14,6 +14,7 @@ import {
   recallToHeadline,
   replaceRecallInfoWithUnderline,
 } from "@/lib/utils/recall";
+import { createReservedFieldLabeler } from "@/modules/embedded-data/lib/field-display";
 import { FallbackInput } from "@/modules/survey/components/element-form-input/components/fallback-input";
 import { RecallItemSelect } from "@/modules/survey/components/element-form-input/components/recall-item-select";
 import {
@@ -59,7 +60,9 @@ export const RecallWrapper = ({
   const [showRecallItemSelect, setShowRecallItemSelect] = useState(false);
   const [showFallbackInput, setShowFallbackInput] = useState(false);
   const [recallItems, setRecallItems] = useState<TSurveyRecallItem[]>(
-    value?.includes("#recall:") ? getRecallItems(value, localSurvey, usedLanguageCode, t) : []
+    value?.includes("#recall:")
+      ? getRecallItems(value, localSurvey, usedLanguageCode, createReservedFieldLabeler(t))
+      : []
   );
   const [fallbacks, setFallbacks] = useState<{ [id: string]: string }>(
     value?.includes("/fallback:") ? getFallbackValues(value) : {}
@@ -75,7 +78,12 @@ export const RecallWrapper = ({
   // Update recall items when value changes
   useEffect(() => {
     if (value?.includes("#recall:")) {
-      const newRecallItems = getRecallItems(value, localSurvey, usedLanguageCode, t);
+      const newRecallItems = getRecallItems(
+        value,
+        localSurvey,
+        usedLanguageCode,
+        createReservedFieldLabeler(t)
+      );
       setRecallItems(newRecallItems);
     }
   }, [value, localSurvey, usedLanguageCode, t]);
@@ -94,7 +102,13 @@ export const RecallWrapper = ({
         [usedLanguageCode]: newVal,
       };
 
-      const val = recallToHeadline(updatedText, localSurvey, false, usedLanguageCode, t)[usedLanguageCode];
+      const val = recallToHeadline(
+        updatedText,
+        localSurvey,
+        false,
+        usedLanguageCode,
+        createReservedFieldLabeler(t)
+      )[usedLanguageCode];
 
       setInternalValue(newVal);
 
@@ -202,7 +216,7 @@ export const RecallWrapper = ({
     localSurvey,
     false,
     usedLanguageCode,
-    t
+    createReservedFieldLabeler(t)
   )[usedLanguageCode];
 
   useEffect(() => {

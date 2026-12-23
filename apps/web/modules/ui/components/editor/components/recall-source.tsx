@@ -4,6 +4,7 @@ import type { TFunction } from "i18next";
 import type { ReactNode } from "react";
 import type { TSurvey, TSurveyRecallItem } from "@formbricks/types/surveys/types";
 import { getRecallItemLabel, getRecallItems } from "@/lib/utils/recall";
+import { createReservedFieldLabeler } from "@/modules/embedded-data/lib/field-display";
 import { RecallItemSelect } from "@/modules/survey/components/element-form-input/components/recall-item-select";
 
 export interface TEditorRecallPickerProps {
@@ -56,8 +57,10 @@ export const createSurveyRecallSource = (
   t: TFunction,
   extraGroups?: readonly TRecallExtraGroup[]
 ): TEditorRecallSource => ({
-  getRecallItems: (text) => getRecallItems(text, localSurvey, selectedLanguageCode, t),
-  getRecallItemLabel: (id) => getRecallItemLabel(id, localSurvey, selectedLanguageCode, t),
+  getRecallItems: (text) =>
+    getRecallItems(text, localSurvey, selectedLanguageCode, createReservedFieldLabeler(t)),
+  getRecallItemLabel: (id) =>
+    getRecallItemLabel(id, localSurvey, selectedLanguageCode, createReservedFieldLabeler(t)),
   renderPicker: ({ recallItems, addRecallItem, setShowRecallItemSelect }) => (
     <RecallItemSelect
       localSurvey={localSurvey}

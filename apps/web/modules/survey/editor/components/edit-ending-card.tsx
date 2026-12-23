@@ -15,6 +15,7 @@ import { TUserLocale } from "@formbricks/types/user";
 import { cn } from "@/lib/cn";
 import { extractLanguageCodes } from "@/lib/i18n/utils";
 import { recallToHeadline } from "@/lib/utils/recall";
+import { createReservedFieldLabeler } from "@/modules/embedded-data/lib/field-display";
 import { EditorCardMenu } from "@/modules/survey/editor/components/editor-card-menu";
 import { EndScreenForm } from "@/modules/survey/editor/components/end-screen-form";
 import { RedirectUrlForm } from "@/modules/survey/editor/components/redirect-url-form";
@@ -219,9 +220,13 @@ export const EditEndingCard = ({
 
   const headline =
     endingCard.type === "endScreen" && endingCard.headline
-      ? recallToHeadline(endingCard.headline, localSurvey, true, selectedLanguageCode, t)[
-          selectedLanguageCode
-        ]
+      ? recallToHeadline(
+          endingCard.headline,
+          localSurvey,
+          true,
+          selectedLanguageCode,
+          createReservedFieldLabeler(t)
+        )[selectedLanguageCode]
       : undefined;
 
   return (

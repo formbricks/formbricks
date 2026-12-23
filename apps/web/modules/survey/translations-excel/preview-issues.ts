@@ -1,6 +1,7 @@
 import type { TFunction } from "i18next";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { extractCompleteRecallIds, getRecallItemLabel } from "@/lib/utils/recall";
+import { createReservedFieldLabeler } from "@/modules/embedded-data/lib/field-display";
 import type { TTranslationsIssue, TTranslationsPreviewChange } from "./types";
 
 /** How the translations preview words and filters its report (ENG-4009). */
@@ -14,7 +15,7 @@ export const createRecallNamer = (survey: TSurvey, t: TFunction): ((id: string) 
   return (id) => {
     let name = names.get(id);
     if (name === undefined) {
-      name = getRecallItemLabel(id, survey, "default", t) ?? id;
+      name = getRecallItemLabel(id, survey, "default", createReservedFieldLabeler(t)) ?? id;
       names.set(id, name);
     }
     return name;
