@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
+import type { Prisma } from "@formbricks/database/prisma";
 import type { TOrganizationRole } from "@formbricks/types/memberships";
 import { type TOidcProvider, startOidcProvider } from "@/integration/oidc-provider";
 import { resetDb } from "@/integration/reset-db";
@@ -275,13 +276,16 @@ describe("provisioning writes for an invite", () => {
     return { userId: user.id, outcome };
   };
 
-  /** Edits the invite in a transaction that commits only once `action` waits for the invite's row lock. */
-  const holdInviteLock = async <T>(inviteId: string, action: () => Promise<T>, data: object): Promise<T> => {
+  /** Runs `write` in a transaction that commits only once `action` waits for the invite's row lock. */
+  const holdInviteLock = async <T>(
+    write: (tx: Prisma.TransactionClient) => Promise<unknown>,
+    action: () => Promise<T>
+  ): Promise<T> => {
     let running: Promise<T> | undefined;
     try {
       await prisma.$transaction(
         async (tx) => {
-          await tx.invite.update({ where: { id: inviteId }, data });
+          await write(tx);
           running = action();
           await vi.waitFor(
             async () => {
@@ -316,10 +320,10 @@ describe("provisioning writes for an invite", () => {
 
   test("grants what the invite says when it is spent, after an administrator lowered it mid-sign-up", async () => {
     const seed = await seedInvite("owner");
-    const signUp = await holdInviteLock(seed.invite.id, () => provision(seed), {
-      role: "member",
-      teamIds: [],
-    });
+    const signUp = await holdInviteLock(
+      (tx) => tx.invite.update({ where: { id: seed.invite.id }, data: { role: "member", teamIds: [] } }),
+      () => provision(seed)
+    );
 
     expect(signUp.outcome).toEqual({ inviteSpent: true });
     expect(await prisma.invite.count()).toBe(0);
@@ -344,7 +348,8 @@ describe("provisioning writes for an invite", () => {
     ).rejects.toThrow("rolled back");
     expect(await isUnspent()).toBe(true);
 
-    await prisma.$transaction((tx) => spendInvite(tx, ref));
+    // Asked while the commit is still in progress, it waits for it.
+    expect(await holdInviteLock((tx) => spendInvite(tx, ref), isUnspent)).toBe(false);
     expect(await isUnspent()).toBe(false);
   });
 

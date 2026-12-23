@@ -109,7 +109,7 @@ const validateSsoInviteToken = async (
 
 /** The gate could not read the invite from the database, so it cannot tell what the invite grants. */
 const INVITE_LOOKUP_FAILED = "invite_lookup_failed";
-/** The sign-up's own invite was deleted or has expired. */
+/** The sign-up's own invite was deleted or has expired, or its token no longer verifies. */
 const INVITE_GONE = "invite_gone";
 
 /**
@@ -133,11 +133,12 @@ const isInviteRequired = ({
  * mailed to the invited address; an email match alone does not, because on the
  * `DEFAULT_ORGANIZATION_ID` and `SKIP_INVITE_FOR_SSO` paths the IdP's email may be unverified.
  *
- * A missing, unreadable or mismatched token, and another organization's invite, all mean "no invite". One
- * that is gone or expired returns `INVITE_GONE`: where the invite is what admits the sign-up, it was
- * revoked since the gate validated it. A failed database read is different again: the invite may be valid, and provisioning
- * with the default role would stick, because the invite page no longer raises an existing role. That
- * case returns `INVITE_LOOKUP_FAILED` so the gate rejects and the user can retry the sign-in.
+ * A missing or mismatched token, and another organization's invite, all mean "no invite". One that is gone
+ * or expired, or whose token cannot be read, returns `INVITE_GONE`: where the invite is what admits the
+ * sign-up, the gate validated it a moment ago, so it was revoked or ran out since. A failed database read
+ * is different again: the invite may be valid, and provisioning with the default role would stick, because
+ * the invite page no longer raises an existing role. That case returns `INVITE_LOOKUP_FAILED` so the gate
+ * rejects and the user can retry the sign-in.
  */
 const getSsoInviteId = async (
   email: string,
@@ -153,7 +154,7 @@ const getSsoInviteId = async (
     inviteId = verified.inviteId;
   } catch (error) {
     logger.warn(loggableError(error), "SSO provisioning: could not read the sign-up's invite token");
-    return {};
+    return INVITE_GONE;
   }
 
   try {
@@ -520,10 +521,10 @@ const writeSsoMembership = async (
  * ENG-8359: the invite is spent in the transaction that creates the membership, so the link that let
  * someone in can never let them in again after they are removed.
  *
- * The database writes and the SpiceDB projection retry separately. A failed transaction rolled back,
- * so writing the same role again is safe. Once it has committed, only the projection is retried: a
- * second `createMembership` would update the stored role back to `role`, undoing a change an
- * administrator made in between (ENG-7097).
+ * The database writes and the SpiceDB projection retry separately. The writes are repeated only when the
+ * failed transaction did not commit after all (`isAssignmentCommitted`). Once they have committed, only
+ * the projection is retried: a second `createMembership` would update the stored role back to `role`,
+ * undoing a change an administrator made in between (ENG-7097).
  */
 const assignSsoUserToOrganization = async (args: TSsoAssignmentArgs): Promise<boolean> => {
   const { userId, organizationId } = args;

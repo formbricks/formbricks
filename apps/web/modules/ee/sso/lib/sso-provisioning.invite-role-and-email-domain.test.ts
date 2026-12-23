@@ -59,6 +59,17 @@ describe("gateSsoProvisioning — invite", () => {
     });
   });
 
+  test("rejects the sign-up when its required invite's token stopped verifying since", async () => {
+    vi.mocked(resolveInviteMatch).mockResolvedValue("valid");
+    vi.mocked(verifyInviteToken).mockImplementation(() => {
+      throw new Error("jwt expired");
+    });
+    expect(await gateSsoProvisioning({ email: "a@b.com", callbackUrl: inviteCallback })).toEqual({
+      action: "reject",
+      reason: "invalid_invite_token",
+    });
+  });
+
   test.each(goneInvites)("provisions without a %s invite when none is required", async (_, invite) => {
     vi.mocked(prisma.invite.findUnique).mockResolvedValue(invite as never);
 
