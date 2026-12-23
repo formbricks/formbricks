@@ -390,7 +390,7 @@
     "created_at": "Creado el",
     "created_by": "Creado por",
     "creatives": "Creativos",
-    "custom_head_scripts_disabled": "Los scripts personalizados no se ejecutan en esta instancia porque las encuestas no tienen un dominio distinto al de la aplicación. Pide a tu administrador que configure un dominio independiente para las encuestas.",
+    "custom_head_scripts_disabled": "Los scripts personalizados no se ejecutan en esta instancia porque la aplicación no considera que el dominio de las encuestas sea independiente del suyo. Pide a tu administrador que revise PUBLIC_URL y BETTER_AUTH_TRUSTED_ORIGINS.",
     "custom_overlay": "Personalizado",
     "customer_success": "Experiencia del cliente",
     "dark_overlay": "Superposición oscura",

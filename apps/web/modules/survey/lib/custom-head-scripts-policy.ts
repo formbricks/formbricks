@@ -10,26 +10,31 @@ import {
 /** Any scheme, wildcards included; slashes optional after http(s) because `new URL()` accepts `https:example.com` too. */
 const SCHEME = /^(?:https?:\/*|[^/]*:\/\/)/i;
 
-/** Whether a hostname pattern, in which `*` and `?` are wildcards, matches the hostname. */
-const matchesHostname = (pattern: string, hostname: string): boolean => {
+/** Whether a host pattern, in which `*` and `?` are wildcards, matches the host. */
+const matchesPattern = (pattern: string, host: string): boolean => {
   const source = pattern
     .replace(/[.+^${}()|[\]\\]/g, String.raw`\$&`)
     .replace(/\*+/g, ".*")
     .replaceAll("?", ".");
-  return new RegExp(`^${source}$`, "i").test(hostname);
+  return new RegExp(`^${source}$`, "i").test(host);
 };
 
 /**
- * Whether a trusted-origin entry covers the hostname, on any port. An entry is read both as a URL, which
- * normalizes it as the app's origin check does, and as written: `BETTER_AUTH_TRUSTED_ORIGINS` also takes
- * wildcards (`https://*.example.com`) and entries without a scheme.
+ * Whether a trusted-origin entry covers the survey hostname, on any port. An entry is read both as a URL,
+ * which normalizes it as the app's origin check does, and as written: `BETTER_AUTH_TRUSTED_ORIGINS` also
+ * takes wildcards (`https://*.example.com`, `:844*`) and entries without a scheme. A wildcard can span the
+ * hostname and the port (`surveys*43`), so the entry is also compared with the host including its port.
  */
-const coversHostname = (trustedOrigin: string, hostname: string): boolean => {
+const coversSurveyHost = (trustedOrigin: string, survey: Pick<URL, "host" | "hostname">): boolean => {
   const address = trustedOrigin.replace(SCHEME, "");
   const [authority = ""] = address.split("/", 1);
-  const written = authority.replace(/:(?:\d+|\*)$/, "");
+  const written = authority.replace(/:[\d*?]*$/, "");
   const parsed = URL.canParse(`http://${address}`) ? new URL(`http://${address}`).hostname : written;
-  return matchesHostname(written, hostname) || matchesHostname(parsed, hostname);
+  return (
+    matchesPattern(written, survey.hostname) ||
+    matchesPattern(parsed, survey.hostname) ||
+    matchesPattern(authority, survey.host)
+  );
 };
 
 /**
@@ -37,11 +42,11 @@ const coversHostname = (trustedOrigin: string, hostname: string): boolean => {
  * configured, nothing shows that surveys are separate.
  */
 const hasOwnSurveyHostname = (publicHost: string): boolean => {
-  const surveyHostname = new URL(`http://${publicHost}`).hostname;
+  const survey = new URL(`http://${publicHost}`);
   return (
     AUTH_TRUSTED_ORIGINS.length > 0 &&
     ![...AUTH_TRUSTED_ORIGINS, ...BETTER_AUTH_ENV_TRUSTED_ORIGINS].some((origin) =>
-      coversHostname(origin, surveyHostname)
+      coversSurveyHost(origin, survey)
     )
   );
 };

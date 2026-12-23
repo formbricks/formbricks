@@ -103,10 +103,26 @@ describe("custom head scripts policy", () => {
   });
 
   test.each([
+    `https://${SURVEY_HOST}:844*`,
+    `https://${SURVEY_HOST}:84?3`,
+    `https://${SURVEY_HOST}:*`,
+    `${SURVEY_HOST}:844*`,
+    "https://surveys*43",
+    "surveys*:8443",
+  ])("a wildcard in a trusted origin's port still covers PUBLIC_URL: %s", (origin) => {
+    config.extraOrigins = [origin];
+    config.publicUrl = `https://${SURVEY_HOST}:8443`;
+
+    expect(areCustomHeadScriptsEnabled()).toBe(false);
+    expect(canRunCustomHeadScripts(`${SURVEY_HOST}:8443`)).toBe(false);
+  });
+
+  test.each([
     "https://alt.example.com",
     "https://*.partner.test",
     "https://surveysXexample.com",
     "https://example.com",
+    "https://alt.example.com:844*",
   ])("an extra trusted origin on another hostname changes nothing: %s", (origin) => {
     config.extraOrigins = [origin];
     config.publicUrl = `https://${SURVEY_HOST}`;

@@ -21,11 +21,14 @@ Choose one:
 
 - **Recommended:** serve surveys from their own hostname with
   [`PUBLIC_URL`](/self-hosting/configuration/domain-configuration). Read that page first: survey links and SDK
-  setups that use the app's domain need to move to the new one.
-- **Already on a separate `PUBLIC_URL`:** remove or narrow any `BETTER_AUTH_TRUSTED_ORIGINS` entry that covers it,
-  such as `https://*.example.com`. The survey domain needs no entry there.
+  setups that use the app's domain need to move to the new one. Then check your trusted origins, as below.
+- **Already on a separate `PUBLIC_URL`:** check your trusted origins, as below.
 - **Keep the old behavior:** set `DANGEROUSLY_ALLOW_CUSTOM_HEAD_SCRIPTS_ON_APP_DOMAIN=1`. Do this only if you
   fully trust everyone who can edit head scripts: Owners, Managers, and members or API keys with Manage access.
+
+**Check your trusted origins:** with a separate `PUBLIC_URL`, new or existing, remove or narrow any
+`BETTER_AUTH_TRUSTED_ORIGINS` entry that covers its hostname, such as `https://*.example.com`. Scripts stay off
+while one does. The survey domain needs no entry there.
 
 ## After
 

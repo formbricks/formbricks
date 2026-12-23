@@ -390,7 +390,7 @@
     "created_at": "作成日時",
     "created_by": "作成者",
     "creatives": "クリエイティブ",
-    "custom_head_scripts_disabled": "アンケートにアプリとは別のドメインが設定されていないため、このインスタンスではカスタムスクリプトを実行できません。アンケート専用のドメインを設定するよう管理者に依頼してください。",
+    "custom_head_scripts_disabled": "このインスタンスでは、アプリがアンケートのドメインをアプリ自身のドメインと区別していないため、カスタムスクリプトは実行されません。管理者に PUBLIC_URL と BETTER_AUTH_TRUSTED_ORIGINS の確認を依頼してください。",
     "custom_overlay": "カスタム",
     "customer_success": "顧客体験",
     "dark_overlay": "暗いオーバーレイ",

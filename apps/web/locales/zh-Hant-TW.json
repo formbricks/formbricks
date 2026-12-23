@@ -390,7 +390,7 @@
     "created_at": "建立時間",
     "created_by": "建立者",
     "creatives": "素材",
-    "custom_head_scripts_disabled": "這個執行個體無法執行自訂指令碼，因為問卷未使用與應用程式分開的網域。請洽管理員設定獨立的問卷網域。",
+    "custom_head_scripts_disabled": "由於應用程式未將問卷網域視為與自身網域分離的網域，因此自訂指令碼不會在此執行個體上執行。請管理員檢查 PUBLIC_URL 和 BETTER_AUTH_TRUSTED_ORIGINS。",
     "custom_overlay": "自訂",
     "customer_success": "顧客體驗",
     "dark_overlay": "深色覆蓋",

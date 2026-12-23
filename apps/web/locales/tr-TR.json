@@ -390,7 +390,7 @@
     "created_at": "Oluşturulma tarihi",
     "created_by": "Oluşturan",
     "creatives": "Kreatifler",
-    "custom_head_scripts_disabled": "Anketlerin uygulamadan ayrı bir alan adı olmadığı için bu kurulumda özel betikler çalışmaz. Yöneticinden anketler için ayrı bir alan adı ayarlamasını iste.",
+    "custom_head_scripts_disabled": "Uygulama, anket alan adını kendi alan adından ayrı olarak değerlendirmediği için bu kurulumda özel betikler çalıştırılmıyor. Yöneticinden PUBLIC_URL ve BETTER_AUTH_TRUSTED_ORIGINS ayarlarını kontrol etmesini iste.",
     "custom_overlay": "Özel",
     "customer_success": "Müşteri deneyimi",
     "dark_overlay": "Koyu kaplama",

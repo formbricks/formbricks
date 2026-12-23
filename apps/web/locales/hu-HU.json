@@ -390,7 +390,7 @@
     "created_at": "Létrehozva",
     "created_by": "Létrehozta",
     "creatives": "Kreatívok",
-    "custom_head_scripts_disabled": "Az egyéni szkriptek ezen a példányon nem futnak, mivel a kérdőívek nem rendelkeznek az alkalmazásétól elkülönülő tartománnyal. Kérjük, forduljon a rendszergazdájához, és kérje a kérdőívek számára külön tartomány beállítását.",
+    "custom_head_scripts_disabled": "Az egyéni szkriptek ezen a példányon nem futnak, mivel az alkalmazás a kérdőív tartományát nem kezeli a sajátjától elkülönülő tartományként. Kérjük, kérje meg rendszergazdáját, hogy ellenőrizze a PUBLIC_URL és a BETTER_AUTH_TRUSTED_ORIGINS beállításokat.",
     "custom_overlay": "Egyéni",
     "customer_success": "Ügyfélélmény",
     "dark_overlay": "Sötét rávetítés",

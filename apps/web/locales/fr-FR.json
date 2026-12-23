@@ -390,7 +390,7 @@
     "created_at": "Créé le",
     "created_by": "Créé par",
     "creatives": "Créations",
-    "custom_head_scripts_disabled": "Les scripts personnalisés ne s’exécutent pas sur cette instance, car les enquêtes n’ont pas de domaine distinct de celui de l’application. Demande à ton administrateur de configurer un domaine distinct pour les enquêtes.",
+    "custom_head_scripts_disabled": "Les scripts personnalisés ne s’exécutent pas sur cette instance, car l’application ne considère pas le domaine des enquêtes comme distinct du sien. Demande à ton administrateur de vérifier PUBLIC_URL et BETTER_AUTH_TRUSTED_ORIGINS.",
     "custom_overlay": "Personnalisé",
     "customer_success": "Expérience client",
     "dark_overlay": "Foncée",

@@ -390,7 +390,7 @@
     "created_at": "Erstellt am",
     "created_by": "Erstellt von",
     "creatives": "Creatives",
-    "custom_head_scripts_disabled": "Benutzerdefinierte Skripte werden auf dieser Instanz nicht ausgeführt, weil Umfragen keine von der App getrennte Domain haben. Bitte deinen Administrator, eine separate Domain für Umfragen einzurichten.",
+    "custom_head_scripts_disabled": "Benutzerdefinierte Skripte werden auf dieser Instanz nicht ausgeführt, weil die App die Umfragedomain nicht als von ihrer eigenen Domain getrennt behandelt. Bitte deinen Administrator, PUBLIC_URL und BETTER_AUTH_TRUSTED_ORIGINS zu überprüfen.",
     "custom_overlay": "Benutzerdefiniert",
     "customer_success": "Kundenerlebnis",
     "dark_overlay": "Dunkle Überlagerung",

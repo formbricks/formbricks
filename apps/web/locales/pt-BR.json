@@ -390,7 +390,7 @@
     "created_at": "Data de criação",
     "created_by": "Criado por",
     "creatives": "Criativos",
-    "custom_head_scripts_disabled": "Os scripts personalizados não são executados nesta instância porque as pesquisas não têm um domínio separado do domínio do aplicativo. Peça ao administrador para configurar um domínio separado para as pesquisas.",
+    "custom_head_scripts_disabled": "Os scripts personalizados não são executados nesta instância porque o aplicativo não trata o domínio das pesquisas como separado do próprio domínio. Peça ao seu administrador para verificar PUBLIC_URL e BETTER_AUTH_TRUSTED_ORIGINS.",
     "custom_overlay": "Personalizado",
     "customer_success": "Experiência do cliente",
     "dark_overlay": "sobreposição escura",
