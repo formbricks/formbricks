@@ -82,7 +82,7 @@ export const usePopupPreviewMount = ({
   const viewKey = popup ? JSON.stringify(popup.view) : null;
   useEffect(() => {
     const root = rootRef.current;
-    if (!root || viewKey === null) return;
+    if (!root || viewKey === null) return undefined;
     const handle = renderPopup(JSON.parse(viewKey) as TPopupView, {
       root,
       device,
@@ -111,14 +111,14 @@ export const usePopupPreviewMount = ({
     : null;
   useEffect(() => {
     const host = handleRef.current?.host;
-    if (!host || surveyKey === null) return;
+    if (!host || surveyKey === null) return undefined;
     const [survey, look, isBrandingEnabled, languageCode] = JSON.parse(surveyKey) as [
       TPopupPreview["survey"],
       NonNullable<TPopupView["survey"]>["look"],
       boolean,
       string,
     ];
-    if (!survey) return;
+    if (!survey) return undefined;
     const container = document.createElement("div");
     container.id = SURVEY_CONTAINER_ID;
     container.slot = POPUP_SURVEY_SLOT;

@@ -71,6 +71,7 @@ export const createPopupItem = (
     case "button":
       return { id, type, label: { [language]: buttonLabel } };
   }
+  throw new Error("Unhandled Pop-up item type", { cause: type satisfies never });
 };
 
 /** A content item's fields other than its id and type, for a patch, per item type. */
@@ -299,7 +300,8 @@ const toOptionalTextBody = (
 };
 
 const toItemBody = (item: TPopupItem, languages: TLanguages): TPopupItem => {
-  switch (item.type) {
+  const { type } = item;
+  switch (type) {
     case "headline":
       return { ...item, text: toTextMapBody<string>(item.text, languages, "", isBlank) };
     case "text":
@@ -316,6 +318,7 @@ const toItemBody = (item: TPopupItem, languages: TLanguages): TPopupItem => {
     case "survey":
       return item;
   }
+  throw new Error("Unhandled Pop-up item type", { cause: type satisfies never });
 };
 
 /**

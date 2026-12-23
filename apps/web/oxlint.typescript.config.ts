@@ -115,10 +115,10 @@ export const typescriptOverrides: OxlintOverride[] = [
     rules: { "typescript/require-await": "error" },
   },
   {
-    // A function that returns a value on one path and nothing on another (ENG-7872). `modules/`
-    // still has a backlog (ENG-7871); once it reaches zero, drop this override and the "off" in oxlint.config.ts.
+    // Only survey and UI still have a backlog (ENG-7871). Once clear, drop this override
+    // and the "off" in oxlint.config.ts.
     files: ["**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"],
-    excludeFiles: ["modules/**"],
+    excludeFiles: ["modules/{survey,ui}/**"],
     rules: { "typescript/consistent-return": "error" },
   },
 ];

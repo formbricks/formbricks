@@ -561,7 +561,7 @@ export const PricingTable = ({
 
   useEffect(() => {
     if (!paymentError) {
-      return;
+      return undefined;
     }
 
     const paymentErrorMessage =

@@ -26,6 +26,7 @@ export const getCreateInviteOutputLabel = (output: TWorkflowCreateInviteOutput, 
     case "isNewInvite":
       return t("workspace.workflows.create_invite_output_created");
   }
+  throw new Error("Unhandled create invite output", { cause: output satisfies never });
 };
 
 const isCreateInviteOutput = (field: string): field is TWorkflowCreateInviteOutput =>

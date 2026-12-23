@@ -380,6 +380,7 @@ export const UploadContactsCSVButton = ({
       }, 100);
       return () => clearTimeout(timeoutId);
     }
+    return undefined;
   }, [error]);
 
   // Function to download an example CSV

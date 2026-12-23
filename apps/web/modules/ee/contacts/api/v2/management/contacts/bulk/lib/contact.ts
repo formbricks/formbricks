@@ -26,7 +26,8 @@ const invalidValuesIssue = ({ key, dataType, values }: TBulkContactValueIssue): 
 
 /** A refusal of the shared bulk write, as this API has always answered it. */
 const refusalError = (refusal: TBulkContactRefusal): ApiErrorResponseV2 => {
-  switch (refusal.reason) {
+  const { reason } = refusal;
+  switch (reason) {
     case "identity_too_long":
       return {
         type: "bad_request",
@@ -64,6 +65,7 @@ const refusalError = (refusal: TBulkContactRefusal): ApiErrorResponseV2 => {
         ],
       };
   }
+  throw new Error("Unhandled bulk contact refusal", { cause: reason satisfies never });
 };
 
 /**
