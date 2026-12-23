@@ -14,6 +14,19 @@ describe("what the page shows", () => {
     expect(shownCreativeIds(harness)).toEqual(["creative-1"]);
   });
 
+  test("a malformed survey URL logs only the error kind when applying a language", async () => {
+    const button = feedbackButton({
+      destination: { type: "survey", surveyId: "survey-1", opensAs: "newTab", url: "private input" },
+    });
+    const harness = await setUpWeb({ workspace: workspaceWith([button]) });
+
+    await harness.run("setLanguage", { language: "de-AT" });
+    const result = await harness.run("redrawCreatives", {});
+
+    expect(result).toMatchObject({ ok: true });
+    expect(harness.logs("error")).toContain("Could not show creatives: TypeError");
+  });
+
   test("an unchanged page view sends nothing new", async () => {
     const harness = await setUpWeb({ workspace: workspaceWith([feedbackButton()]) });
 
