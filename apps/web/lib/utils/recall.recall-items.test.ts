@@ -283,6 +283,9 @@ describe("recall utility functions", () => {
       const text = recallToHeadline({ default: saved }, survey, false, "default", french).default;
 
       expect(headlineToRecall(`${text}!`, items, getFallbackValues(saved))).toBe(`${saved}!`);
+
+      const withUrl = getRecallItems(`${saved} #recall:url/fallback:home#`, survey, "default", french);
+      expect(headlineToRecall(text, withUrl, getFallbackValues(saved))).toBe(saved);
     });
 
     test("deleting Source leaves the French Source UTM chip and fallback intact", () => {

@@ -1,16 +1,17 @@
+type TChip = { value: string; itemIndex: number };
 type TRecallPart = { value: string; itemIndex?: number };
 
 // Stored order disambiguates a label followed by literal text. A Source chip followed by
 // " UTM" reads exactly like a Source UTM chip, so keep their positions while both are present.
-const splitInOrder = (text: string, labels: readonly string[]): TRecallPart[] | null => {
+const splitInOrder = (text: string, chips: readonly TChip[]): TRecallPart[] | null => {
   const parts: TRecallPart[] = [];
   let cursor = 0;
-  for (const [itemIndex, label] of labels.entries()) {
-    const value = `@${label}`;
+  for (const chip of chips) {
+    const { value } = chip;
     const start = text.indexOf(value, cursor);
     if (start === -1) return null;
     if (cursor < start) parts.push({ value: text.slice(cursor, start) });
-    parts.push({ value, itemIndex });
+    parts.push(chip);
     cursor = start + value.length;
   }
   if (cursor < text.length) parts.push({ value: text.slice(cursor) });
@@ -18,17 +19,16 @@ const splitInOrder = (text: string, labels: readonly string[]): TRecallPart[] | 
 };
 
 /**
- * When a chip is missing, match the remaining chips longest label first. In French, deleting @Source must leave @Source UTM
- * intact. Keep the original item index so saving, highlighting and removal agree on which chip
- * survived, even when several chips have the same label.
+ * If a chip is missing, match the longest labels first to identify the surviving items.
+ * In French, deleting @Source must leave @Source UTM intact. Keep the original item index
+ * so saving, highlighting and removal agree on which chips survived.
  */
 export const splitRecallLabels = (text: string, labels: readonly string[]): TRecallPart[] => {
-  const ordered = splitInOrder(text, labels);
+  const chips = labels.map((label, itemIndex) => ({ value: `@${label}`, itemIndex }));
+  const ordered = splitInOrder(text, chips);
   if (ordered) return ordered;
 
-  const pending = labels
-    .map((label, itemIndex) => ({ value: `@${label}`, itemIndex }))
-    .sort((a, b) => b.value.length - a.value.length);
+  const pending = [...chips].sort((a, b) => b.value.length - a.value.length);
   const parts: TRecallPart[] = [];
   let cursor = 0;
   let start = text.indexOf("@");
@@ -45,5 +45,13 @@ export const splitRecallLabels = (text: string, labels: readonly string[]): TRec
     start = text.indexOf("@", cursor);
   }
   if (cursor < text.length) parts.push({ value: text.slice(cursor) });
-  return parts;
+  // An unrelated deletion can still leave two identical-looking chips. Restore their saved
+  // order when possible. If the author moved them, keep the matches in the edited text.
+  const missing = new Set(pending);
+  return (
+    splitInOrder(
+      text,
+      chips.filter((chip) => !missing.has(chip))
+    ) ?? parts
+  );
 };
