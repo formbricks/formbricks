@@ -123,6 +123,23 @@ describe("@formbricks/jobs queue helpers", () => {
     expect(mockQueueRemoveJobScheduler).not.toHaveBeenCalled();
   });
 
+  test("identifies the schedule on removal failure without logging the rejected value", async () => {
+    const failure = { message: "private scheduler data" };
+    mockQueueRemoveJobScheduler.mockRejectedValueOnce(failure);
+
+    await expect(recurringJobs.authzedProjectionDelivery.remove()).rejects.toBe(failure);
+
+    expect(mockLoggerError).toHaveBeenCalledWith(
+      {
+        jobName: JOB_NAMES.authzedProjectionDelivery,
+        scheduleId: "authzed-projection-delivery",
+        scope: "global",
+        errType: "object",
+      },
+      "Failed to remove BullMQ AuthZed projection delivery schedule"
+    );
+  });
+
   test("removes the AuthZed delivery schedule from its own queue and the legacy one", async () => {
     // Only the legacy queue still holds the scheduler. Keyed on the queue rather than call order, so a
     // routing regression fails this test instead of leaking queued return values into the next one.

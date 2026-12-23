@@ -87,6 +87,22 @@ describe("@formbricks/jobs queue helpers", () => {
     );
   });
 
+  test("rethrows enqueue failures without logging the job payload echoed by Redis", async () => {
+    const failure = new Error("cannot enqueue private payload");
+    mockQueueAdd.mockRejectedValueOnce(failure);
+
+    await expect(enqueueTestLogJob({ message: "private payload" })).rejects.toBe(failure);
+
+    expect(mockLoggerError).toHaveBeenCalledWith(
+      {
+        jobName: JOB_NAMES.testLog,
+        errName: "Error",
+        errStack: expect.not.stringContaining("private payload") as string,
+      },
+      "Failed to enqueue BullMQ test log job"
+    );
+  });
+
   test("memoizes the producer queue", async () => {
     const first = await getJobsQueue();
     const second = await getJobsQueue();
@@ -427,6 +443,18 @@ describe("@formbricks/jobs queue helpers", () => {
     );
     const [context] = mockLoggerError.mock.calls[0] as [{ queueName: string }, string];
     expect(JOBS_QUEUE_NAMES).toContain(context.queueName);
+  });
+
+  test("resets the producer even when Redis rejects close with a non-Error value", async () => {
+    await getJobsQueue();
+    mockCloseRedisConnection.mockRejectedValueOnce("private connection detail");
+
+    await expect(resetJobsQueueFactory()).resolves.toBeUndefined();
+
+    expect(mockLoggerError).toHaveBeenCalledWith(
+      { errType: "string" },
+      "Failed to close BullMQ producer connection during reset"
+    );
   });
 
   test("clears memoized state after reset so a new queue can be created", async () => {

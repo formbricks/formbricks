@@ -85,6 +85,22 @@ describe("@formbricks/jobs connection helpers", () => {
     expect(mockRedisConnection.on).toHaveBeenCalledWith("error", expect.any(Function));
   });
 
+  test("identifies the worker connection without logging Redis error details", () => {
+    createWorkerConnection({ redisUrl: "redis://localhost:6379" });
+    const listener = mockRedisConnection.on.mock.calls.find(([event]) => event === "error")?.[1];
+
+    listener?.(new Error("private connection detail"));
+
+    expect(mockLogger.error).toHaveBeenCalledWith(
+      {
+        label: "worker",
+        errName: "Error",
+        errStack: expect.not.stringContaining("private connection detail") as string,
+      },
+      "BullMQ Redis connection error"
+    );
+  });
+
   describe("producer idle heartbeat", () => {
     beforeEach(() => {
       vi.useFakeTimers();

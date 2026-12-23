@@ -91,6 +91,19 @@ describe("migration runner TLS wiring", () => {
     );
   });
 
+  test("a failed data migration count stops deployment without logging row details", async () => {
+    const failure = new Error("private row data");
+    queryRaw.mockResolvedValueOnce([]).mockRejectedValueOnce(failure);
+
+    await expect(applyMigrations()).rejects.toBe(failure);
+
+    expect(runPrismaCli).not.toHaveBeenCalled();
+    expect(logger.error).toHaveBeenCalledWith(
+      { errName: "Error", errStack: expect.not.stringContaining("private row data") as string },
+      "Failed to count recorded data migrations"
+    );
+  });
+
   test("logs a fixed hint when a root certificate error stops a schema batch", async () => {
     const reason = 'Root certificate file "/ca.pem" from sslrootcert could not be read (EACCES).';
     queryRaw.mockResolvedValueOnce([]).mockResolvedValueOnce([{ count: 0n }]);

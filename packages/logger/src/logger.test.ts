@@ -357,6 +357,24 @@ describe("Logger", () => {
     processSpy.mockRestore();
   });
 
+  test("logs an unhandled rejection without exposing its message during shutdown", async () => {
+    process.env.NEXT_RUNTIME = "nodejs";
+    const processSpy = vi.spyOn(process, "on").mockImplementation(() => process);
+    try {
+      await import("./logger");
+      const onRejection = processSpy.mock.calls.find(([event]) => event === "unhandledRejection")?.[1];
+      onRejection?.(new Error("private rejection detail"));
+
+      const mockLogger = vi.mocked(Pino).mock.results.find((result) => result.type === "return")?.value;
+      expect(mockLogger?.error).toHaveBeenCalledWith(
+        { errName: "Error", errStack: expect.not.stringContaining("private rejection detail") as string },
+        "Error during shutdown (unhandledRejection)"
+      );
+    } finally {
+      processSpy.mockRestore();
+    }
+  });
+
   test("process handlers are attached only once across bundled logger instances", async () => {
     const processSpy = vi.spyOn(process, "on");
     processSpy.mockImplementation(() => process);
