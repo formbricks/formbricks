@@ -187,18 +187,26 @@ describe("restoreSurvey", () => {
 
     await expect(restoreSurvey(surveyId)).rejects.toThrow(ResourceNotFoundError);
   });
+});
 
-  test("should map a non-P2025 PrismaClientKnownRequestError during restore to DatabaseError", async () => {
+test.each([
+  { operation: archiveSurvey, message: "Error archiving survey" },
+  { operation: restoreSurvey, message: "Error restoring survey" },
+])(
+  "$message maps Prisma failures to DatabaseError without logging their message",
+  async ({ operation, message }) => {
+    vi.clearAllMocks();
     const prismaError = new Prisma.PrismaClientKnownRequestError("Constraint failed", {
       code: "P2003",
       clientVersion: "4.0.0",
     });
     vi.mocked(prisma.$transaction).mockRejectedValue(prismaError);
 
-    await expect(restoreSurvey(surveyId)).rejects.toThrow(DatabaseError);
+    await expect(operation(surveyId)).rejects.toThrow(DatabaseError);
     expect(logger.error).toHaveBeenCalledWith(
       { err: { errName: prismaError.name, errStack: expect.any(String) }, surveyId },
-      "Error restoring survey"
+      message
     );
-  });
-});
+    expect(JSON.stringify(vi.mocked(logger.error).mock.calls)).not.toContain(prismaError.message);
+  }
+);

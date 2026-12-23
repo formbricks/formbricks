@@ -383,6 +383,21 @@ describe("hub service", () => {
       expect(result.error).toBeNull();
     });
 
+    test("warns on an outage without logging the Hub response body", async () => {
+      useClient();
+      const detail = "private feedback text";
+      vi.mocked(hub.similarFeedbackRecords).mockRejectedValueOnce(apiError(503, { detail }));
+
+      const result = await findSimilarFeedbackRecords("rec-1");
+
+      expect(result.error).toMatchObject({ status: 503, problemDetail: detail });
+      expect(logger.warn).toHaveBeenCalledWith(
+        { id: "rec-1", status: 503, err: { errName: "HubApiError", errStack: expect.any(String) } },
+        "Hub: findSimilarFeedbackRecords failed"
+      );
+      expect(JSON.stringify(vi.mocked(logger.warn).mock.calls)).not.toContain(detail);
+    });
+
     // The 404 is load-bearing: callers translate it into "no embedding yet" once they know the record
     // exists, so it must arrive with its status intact rather than as a generic failure. It is also an
     // expected state, so it must not be logged as a fault — a warning per call would carry a stack trace.
