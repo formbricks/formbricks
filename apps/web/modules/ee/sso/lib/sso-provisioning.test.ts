@@ -277,9 +277,7 @@ describe("provisionSsoUserMemberships", () => {
   });
 
   test("retries once and succeeds without logging an error", async () => {
-    vi.mocked(createMembership)
-      .mockRejectedValueOnce(new Error("transient"))
-      .mockResolvedValue(undefined as never);
+    vi.mocked(createMembership).mockRejectedValueOnce(new Error("transient"));
     await provisionSsoUserMemberships(baseArgs);
     expect(createMembership).toHaveBeenCalledTimes(2);
     expect(reconcileOrganizationMembership).toHaveBeenCalledWith("org-1", "u1");
@@ -289,7 +287,6 @@ describe("provisionSsoUserMemberships", () => {
   // ENG-7097: once the membership is committed, a retry must not write the role again, or it would
   // undo a role change an administrator made between the attempts.
   test("retries only the projection when it fails after the membership committed", async () => {
-    vi.mocked(createMembership).mockResolvedValue(undefined as never);
     vi.mocked(reconcileOrganizationMembership).mockResolvedValueOnce(projectionFailed);
     await provisionSsoUserMemberships(baseArgs);
     expect(createMembership).toHaveBeenCalledTimes(1);
@@ -298,7 +295,6 @@ describe("provisionSsoUserMemberships", () => {
   });
 
   test("logs once when the projection fails on every attempt, without rewriting the membership", async () => {
-    vi.mocked(createMembership).mockResolvedValue(undefined as never);
     vi.mocked(reconcileOrganizationMembership).mockResolvedValue(projectionFailed);
     await expect(provisionSsoUserMemberships(baseArgs)).resolves.toEqual({ inviteSpent: false });
     expect(createMembership).toHaveBeenCalledTimes(1);
@@ -310,7 +306,6 @@ describe("provisionSsoUserMemberships", () => {
   });
 
   test("retries when the default-team projection reports a failure", async () => {
-    vi.mocked(createMembership).mockResolvedValue(undefined as never);
     vi.mocked(reconcileTeamWorkspaceRelationships).mockResolvedValueOnce(projectionFailed);
     await provisionSsoUserMemberships({ ...baseArgs, assignToDefaultTeam: true });
     expect(createMembership).toHaveBeenCalledTimes(1);
