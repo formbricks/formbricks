@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
+import { LINEAR_COST_GROWTH, costGrowth } from "@/lib/__fixtures__/work";
 import { buildSampleExport } from "./__fixtures__/sample-export";
 import { createColumnStats } from "./column-stats";
 import { type TSpssInput, assignSpssNames, buildSpssSyntax, cutToBytes, spssString } from "./spss-syntax";
@@ -84,12 +85,11 @@ describe("assignSpssNames", () => {
     expect(names(["comment", "Comm", "comment1", "com"])).toEqual(["comment_", "Comm_", "comment1", "com"]);
   });
 
-  test("drops trailing dots, and stays fast on a very long run of dots", () => {
+  test("drops trailing dots, in time linear in a very long run of dots", () => {
     expect(names(["a..", "b.c.", "..."])).toEqual(["a", "b.c", "v_"]);
-    const started = performance.now();
-    const [name] = names([`${".".repeat(200_000)}x`]);
-    expect(performance.now() - started).toBeLessThan(1000);
-    expect(bytes(name)).toBeLessThanOrEqual(64);
+    const dotted = (dots: number) => `${".".repeat(dots)}x`;
+    expect(bytes(names([dotted(200_000)])[0])).toBeLessThanOrEqual(64);
+    expect(costGrowth(dotted, (name) => names([name]), 32_000)).toBeLessThan(LINEAR_COST_GROWTH);
   });
 
   test("names are unique ignoring case", () => {

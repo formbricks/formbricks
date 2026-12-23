@@ -1,0 +1,93 @@
+---
+title: "Account settings"
+description: "Change your name, email address and language, choose which surveys email you about new responses, and delete your account."
+icon: "circle-user"
+---
+
+Your account settings belong to you, not to an organization: they apply in every organization you are in. Everyone can change their own, on every plan.
+
+Open the menu in the lower left corner and go to **Settings → Account**.
+
+## Your profile
+
+Under **Your profile** you can change:
+
+- **Full name**: the name other members see.
+- **Email**: the address you sign in with and get emails at.
+- **Language**: the language of the app and of the response alerts you get. It doesn't change your surveys.
+
+Choose **Save** to apply your changes.
+
+<Note>
+  If you sign in with single sign-on, such as Google or SAML, your name and email come from your identity
+  provider. Change them there.
+</Note>
+
+### Change your email address
+
+<Steps>
+  <Step title="Enter the new address">
+    Change **Email** and choose **Save**.
+  </Step>
+  <Step title="Confirm with your password">
+    Check the old and the new address, enter your password and confirm.
+  </Step>
+  <Step title="Verify the new address">
+    Open the email sent to the new address and choose the button in it. Your address changes only then. Sign in with the new address from now on.
+  </Step>
+</Steps>
+
+If no email arrives, check the address for typos. The app doesn't tell you when an address already belongs to another account. On a self-hosted instance with email verification turned off, the address changes right away and you are signed out.
+
+### Reset your password
+
+**Reset password** sends you an email with a link to set a new password, and signs you out. It isn't shown if you sign in with single sign-on, or if your self-hosted instance turned password resets off.
+
+To protect your sign-in with a second step, see [Two-factor authentication](/platform/features/user-management/two-factor-auth).
+
+## Notifications
+
+Under **Notifications** you choose which surveys email you when a response comes in.
+
+<Frame>
+  <img
+    src="/images/platform/features/user-management/account-settings/notifications.webp"
+    alt="The Notifications page with a list of surveys, an Every response switch for each, and the Auto-subscribe to new surveys switch"
+  />
+</Frame>
+
+- **Every response** sends you an email for each completed response to that survey. Partial responses don't send one.
+- **Auto-subscribe to new surveys** turns alerts on for the surveys you create from now on in that organization. It doesn't cover surveys other people create, and it is off when you join an organization or create an additional one.
+
+The list shows the surveys whose responses you can read, grouped by organization. Members with the Billing or Dashboard Viewer role don't get response alerts. Each switch saves right away. The links at the bottom of an alert email turn off alerts for that survey, or auto-subscribe for the organization.
+
+Alerts are personal: you can't turn them on for someone else. To tell a whole team, send responses to [Slack](/platform/features/integrations/slack) or build a [workflow](/workflows/overview).
+
+On a self-hosted instance, alerts need [email](/self-hosting/configuration/smtp) to be set up.
+
+## Delete your account
+
+Deleting your account removes your profile, your sign-in and your memberships, and the invites you sent. It can't be undone. Surveys and responses stay with their organization.
+
+### Before you delete it
+
+Check whether you are the **only owner** of an organization:
+
+- If your instance allows several organizations, as Formbricks Cloud does, **every organization you alone own is deleted with your account**, with all its workspaces, surveys and responses. The dialog lists them.
+- Otherwise, **Delete my account** is disabled.
+
+In both cases, make another member an owner first to keep the organization. See [Organizations and roles](/platform/features/user-management/organizations-and-roles#organization-level-roles).
+
+### Delete it
+
+<Steps>
+  <Step title="Open the dialog">
+    In **Your profile**, scroll to **Delete account** and choose **Delete my account**.
+  </Step>
+  <Step title="Read what is deleted">
+    Look for organizations listed as deleted with your account.
+  </Step>
+  <Step title="Confirm">
+    Type your email address, enter your password and choose **Delete account**. If you sign in with single sign-on, there is no password: Formbricks emails you a link instead, and your account is deleted when you open it in a browser where you are signed in. The link is valid for one hour.
+  </Step>
+</Steps>

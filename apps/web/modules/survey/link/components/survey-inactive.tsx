@@ -78,7 +78,7 @@ export const SurveyInactive = async ({
     status !== "response submitted" &&
     status !== "invite link invalid" &&
     status !== "invite link revoked" &&
-    ((status !== "paused" && status !== "completed") || workspace?.linkSurveyBranding || !workspace) &&
+    ((status !== "paused" && status !== "completed") || !workspace || workspace.linkSurveyBranding) &&
     !(status === "completed" && surveyClosedMessage);
 
   return (

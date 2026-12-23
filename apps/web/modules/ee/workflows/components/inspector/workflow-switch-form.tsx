@@ -153,8 +153,8 @@ export const WorkflowSwitchForm = ({ node, isEditable, onChange }: Readonly<Work
             </DropdownMenu>
           ) : null;
           return (
-            // Two lines per case so each field keeps a usable width in the panel: the name with its
-            // menu, then the operator and the value.
+            // Keep short operators beside the value. A longer label wraps the value onto its own
+            // line so the placeholder and dropdown trigger both fit.
             <div
               key={switchCase.id}
               className="flex flex-col gap-2 border-t border-slate-100 pt-3 first:border-t-0 first:pt-0">
@@ -180,8 +180,8 @@ export const WorkflowSwitchForm = ({ node, isEditable, onChange }: Readonly<Work
                 />
                 {menu}
               </div>
-              <div className="flex items-start gap-2">
-                <div className="w-36 shrink-0">
+              <div className="flex flex-wrap items-start gap-2">
+                <div className="max-w-full">
                   <InputCombobox
                     id={`switch-${node.id}-case-${switchCase.id}-operator`}
                     aria-label={t("workspace.workflows.switch_case_operator", {
@@ -200,7 +200,7 @@ export const WorkflowSwitchForm = ({ node, isEditable, onChange }: Readonly<Work
                     }
                   />
                 </div>
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 grow basis-52 empty:hidden">
                   {choiceQuestion && !isPresenceOperator(switchCase.operator) ? (
                     <InputCombobox
                       id={`switch-${node.id}-case-${switchCase.id}-value`}
@@ -309,6 +309,8 @@ export const WorkflowSwitchForm = ({ node, isEditable, onChange }: Readonly<Work
           if (!open) setPendingRemoval(null);
         }}
         title={t("workspace.workflows.switch_remove_case_title")}
+        // Undo restores the case and its branch.
+        description=""
         body={t("workspace.workflows.switch_remove_case_body", { count: pendingRemoval?.stepCount ?? 0 })}
         buttonText={t("workspace.workflows.switch_remove_case")}
         buttonVariant="destructive"

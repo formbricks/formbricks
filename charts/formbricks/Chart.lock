@@ -8,11 +8,11 @@ dependencies:
 - name: gateway-helm
   repository: oci://docker.io/envoyproxy
   version: v1.8.4
-- name: redis
-  repository: oci://registry-1.docker.io/bitnamicharts
-  version: 20.11.2
+- name: valkey
+  repository: oci://ghcr.io/valkey-io/valkey-helm
+  version: 1.1.1
 - name: vllm-stack
   repository: https://vllm-project.github.io/production-stack
   version: 0.1.11
-digest: sha256:155923cbd335e42b26cb0ec9fd96f860b58a5739c338e272ffb3b207cbf3385a
-generated: "2026-10-22T10:36:08.962455256Z"
+digest: sha256:c0b8fd1e1a2d421d2c7982a39b8a5a1d3652fd0a0b9db696db8c4d1b8380eace
+generated: "2026-12-10T10:40:10.356739Z"

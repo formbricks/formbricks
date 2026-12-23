@@ -123,7 +123,7 @@ const parseUserRequestBody = async (
   return { userId: jsonInput.userId, attributes };
 };
 
-export const OPTIONS = async (): Promise<Response> => {
+export const OPTIONS = (): Response => {
   return responses.successResponse(
     {},
     true,

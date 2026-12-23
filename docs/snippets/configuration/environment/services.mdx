@@ -29,7 +29,7 @@ Generate both it and `AUTHZED_TOKEN` with `openssl rand -hex 32`. With the
 `SPICEDB_DATASTORE_CONN_URI` instead and omit `AUTHZED_DATABASE_PASSWORD`. The full PostgreSQL URI, including
 TLS options such as `sslmode=verify-full`, reaches both the migration and runtime services. A private CA file
 referenced by `sslrootcert` must be mounted read-only into both containers. `SPICEDB_IMAGE_REF` can override the
-bundled `authzed/spicedb:v1.57.1` image for an explicitly reviewed upgrade; the migration and server services
+bundled `authzed/spicedb:v1.58.0` image for an explicitly reviewed upgrade; the migration and server services
 always use the same reference.
 
 The v6 server requires `AUTHZED_ENABLED=true` or `1`; unset, `false`, and `0` are rejected before it accepts
@@ -118,3 +118,61 @@ answer filters on large datasets: the shipped `postgres` service sets `shm_size:
 For Helm deployments, the chart deploys Cube by default (`cube.enabled: true`). To use an external Cube
 cluster instead, set `cube.enabled: false`, point `CUBEJS_API_URL` at your endpoint, and supply
 `CUBEJS_API_SECRET` through your existing secret management setup.
+
+#### Hub enrichment
+
+Formbricks Hub can add embeddings, sentiment, emotions and translations to Feedback Records. See
+[Enrichment](/unify-feedback/enrichment) for what they do. Each one is off until you set its provider and model.
+Hub reads these variables, not the Formbricks app, and it doesn't use the app's `AI_*` settings.
+
+| Variable | Description | Default |
+| --- | --- | --- |
+| EMBEDDING_PROVIDER, EMBEDDING_MODEL | Provider and model for embeddings, which semantic search uses. | unset |
+| SENTIMENT_PROVIDER, SENTIMENT_MODEL | Provider and model for sentiment. | unset |
+| EMOTIONS_PROVIDER, EMOTIONS_MODEL | Provider and model for emotions. | unset |
+| TRANSLATION_PROVIDER, TRANSLATION_MODEL | Provider and model for translation. | unset |
+| TRANSLATION_DEFAULT_LANGUAGE | Language feedback is translated into, such as `en-US`. Translation needs it, unless the language is set per tenant in Hub. | unset |
+| EMBEDDING_PROVIDER_API_KEY, SENTIMENT_PROVIDER_API_KEY, EMOTIONS_PROVIDER_API_KEY, TRANSLATION_PROVIDER_API_KEY | API key for each provider. Needed for `openai` and `google`. | unset |
+| EMBEDDING_GOOGLE_CLOUD_PROJECT, EMBEDDING_GOOGLE_CLOUD_LOCATION | Google Cloud project and location. Needed for `google-gemini`. The same pair exists with the `SENTIMENT_`, `EMOTIONS_` and `TRANSLATION_` prefixes. | unset |
+
+The provider is `openai`, `google` (Google AI Studio) or `google-gemini` (Vertex AI, which also needs Application
+Default Credentials). For base URLs, concurrency and other settings, see the
+[Hub environment variables](https://hub.formbricks.com/reference/environment-variables/).
+
+<Warning>
+  A provider without its credentials stops `hub-worker` from starting, and it restarts in a loop. Set the
+  credentials, or leave the provider unset.
+</Warning>
+
+The Hub API and `hub-worker` need the same values. The shipped Docker Compose file doesn't pass these variables from
+`.env` to Hub, so add them in a `docker-compose.override.yml` next to `docker-compose.yml`. This example turns on
+sentiment:
+
+```yaml
+x-hub-enrichment: &hub-enrichment
+  SENTIMENT_PROVIDER: google
+  SENTIMENT_MODEL: gemini-2.5-flash
+  SENTIMENT_PROVIDER_API_KEY: ${SENTIMENT_PROVIDER_API_KEY:-}
+
+services:
+  hub:
+    environment: *hub-enrichment
+  hub-worker:
+    environment: *hub-enrichment
+```
+
+Put the API key in `.env`, then run `docker compose up -d hub hub-worker`.
+
+With Helm, set them in `hub.env`, which reaches both services. Read API keys from a Secret:
+
+```yaml
+hub:
+  env:
+    SENTIMENT_PROVIDER: google
+    SENTIMENT_MODEL: gemini-2.5-flash
+    SENTIMENT_PROVIDER_API_KEY:
+      valueFrom:
+        secretKeyRef:
+          name: formbricks-hub-ai # a Secret you create
+          key: apiKey
+```

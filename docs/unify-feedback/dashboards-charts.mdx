@@ -1,6 +1,5 @@
 ---
 title: "Dashboards & Charts"
-sidebarTitle: "Overview"
 description: "Visualize Feedback Records and group charts onto shareable dashboards."
 icon: "chart-line"
 ---
@@ -31,18 +30,19 @@ Charts live under **Analyze → Analysis**. Each chart is a query plus a visuali
 
 | Type | When to use |
 | --- | --- |
-| **Area Chart** | Trend over time with magnitude emphasis (cumulative volume, NPS trend with shaded area). Default. |
-| **Bar Chart** | Compare a measure across categories (responses per source, NPS by segment). |
-| **Line Chart** | Trend over time without area fill (CSAT week-over-week, response rate). |
-| **Pie Chart** | Share-of-total across a small set of categories (channel mix, sentiment split). |
-| **Big Number** | Headline KPI for a dashboard (total responses, avg NPS, % positive). |
+| **Area / line** | Trend over time (cumulative volume, NPS over time, CSAT week-over-week). Under **Display as**, choose **Filled area** or **Line**. Default. |
+| **Bar** | Compare a measure across categories (responses per source, NPS by segment). |
+| **Pie** | Share-of-total across a small set of categories (channel mix, sentiment split). |
+| **Big number** | Headline KPI for a dashboard (total responses, avg NPS, % positive). |
 | **Matrix** | A grid of two groupings × one measure. Built for matrix (Likert) questions: statements as rows, scale points as columns, each cell the share of that statement's answers. Works for any two groupings too (country × source). |
 
-You can build a chart in two ways:
+Click **New chart** and choose how to start: from a prompt (**Describe it**), from an empty builder
+(**Blank chart**), or from a ready-made NPS or CSAT chart under **Start from a metric**. Every chart stays editable
+in the builder.
 
 ### Manual builder
 
-Pick a Feedback Dataset, choose dimensions and measures (count of records, average NPS, ...), apply filters, and select a chart type. Live preview updates as you tweak.
+Choose **Blank chart**. The builder reads the Feedback Dataset linked to your workspace. Pick measures (number of records, NPS score, ...), group and filter the data, and select a chart type. The live preview updates as you tweak.
 
 ### Filter by embedded data
 
@@ -50,6 +50,27 @@ Embedded data that a Feedback Source carries on its records (a plan, a region, a
 the builder under **Embedded data**, next to the dataset's other fields. You can group by an embedded-data field and
 filter on it like any other text field. The builder lists the 100 most frequent embedded-data keys of the dataset;
 a chart already saved on a rarer key keeps working.
+
+### Group and filter by topic
+
+If your dataset has a [topic tree](/unify-feedback/topics-subtopics), the builder lists four more fields under
+**Topics**. Which one you need depends on what you measure:
+
+| Field | What it holds | Use it with |
+| --- | --- | --- |
+| **Topic** | The topic of the written answer itself | Number of records, sentiment, emotions |
+| **Subtopic** | The subtopic of the written answer itself, shown as "Topic › Subtopic" | Number of records, sentiment, emotions |
+| **Response topic** | The topics of all written answers in the same response | NPS, CSAT, CES, rating, unique responses |
+| **Response subtopic** | The subtopics of all written answers in the same response | NPS, CSAT, CES, rating, unique responses |
+
+A score and a comment are separate records, even when they come from the same response. So "NPS by **Topic**" finds
+nothing, while "NPS by **Response topic**" shows the NPS of the people who mentioned each topic. The builder warns you
+when a field and a measure don't fit, and names the field to use instead.
+
+- A response that mentions two topics counts under both, so the rows can add up to more than the total.
+- **Response topic** and **Response subtopic** can be filtered with **is**, **is set** and **is not set** only.
+- Answers without a topic are grouped as **Unclassified**. On a grouped chart, turn on **Show empty values** to see them.
+- If a topic you filter by is renamed or removed, replace it in the filter before you save the chart again.
 
 ### Filter by answers to another question
 
@@ -75,8 +96,17 @@ settings that fit the chart type are shown.
 - **Bar layout**: a bar chart with several series per category, such as a second grouping or several measures,
   shows them **Stacked** or **Side by side**. The setting appears only when every measure is a count; averages and
   scores such as NPS can't be added up, so their series always stand side by side.
+- **Display as**: an area chart shows a **Filled area** or a **Line**; a pie chart shows a **Pie chart** or
+  **Breakdown bars**.
+- **Bar direction**: a bar chart shows **Vertical bars** or **Horizontal bars**.
 - **Show empty values**: on a grouped bar, area, pie or matrix chart, records with no value for a grouping are
   hidden. Turn this on to show them as their own **(no value)** group.
+
+### See the numbers behind a chart
+
+Every chart has a **Data** view: a table with the values the chart is drawn from. In the builder, switch between
+**Chart** and **Data** above the preview. On a dashboard, use the two icons in the chart's title bar. Your choice there
+is remembered in your browser and doesn't change what others see. The table shows the first 50 rows.
 
 ### Label an embedded-data field
 
@@ -106,7 +136,7 @@ To build any other matrix, turn on **Group data** and pick two fields — the fi
 
 ### AI builder
 
-Describe what you want in natural language ("Average NPS by month over the last 90 days") and Formbricks generates the Cube query for you. You can edit the result in the manual builder afterwards.
+Choose **Describe it** and say what you want in natural language ("Average NPS by month over the last 90 days") and Formbricks generates the Cube query for you. You can edit the result in the manual builder afterwards.
 
 The AI builder requires **Smart functionality (AI)** to be enabled at the organization level and a configured AI provider. See [AI Features](/platform/features/ai-features).
 
@@ -116,9 +146,9 @@ Dashboards live under **Analyze → Analysis**, alongside charts. Each dashboard
 
 From a dashboard you can:
 
-- **Create** a new chart inline and have it added automatically.
-- **Add existing** charts.
-- **Add** an **Image**, a **Text** block with a headline and a description, or a **Separator** to structure a page.
+- **Add** a **Chart**: pick existing charts, or click **Create new chart** to build one that is added automatically.
+- **Add** an **Image**, a **Text** block or a **Separator** to structure a page. See
+  [Images, text and separators](#images-text-and-separators).
 - **Reorder and resize** widgets.
 - **Duplicate** a chart for a quick variation; the copy lands on the same dashboard.
 - **Delete** a widget (the underlying chart stays in the workspace).
@@ -126,6 +156,32 @@ From a dashboard you can:
 A chart can sit on several dashboards, and editing it changes it on all of them. To change it on one dashboard
 only, duplicate it there and remove the original from that dashboard. A chart that is still on a dashboard can't be
 deleted: the delete dialog lists the dashboards that hold it, so you can remove it from them first.
+
+You can also start from the chart: under **Charts**, open its menu and choose **Add to dashboard**. The chart lands on
+the dashboard's first page.
+
+### Images, text and separators
+
+Edit the dashboard, click **Add** and pick a block. Hover a block to move or remove it.
+
+<Frame>
+  <img
+    src="/images/unify-feedback/dashboards-charts/dashboard-blocks.webp"
+    alt="Dashboard in edit mode with an image block, a text block with a headline and a description, and a separator below them"
+  />
+</Frame>
+
+- **Image**: upload a PNG, JPG or WEBP file of up to 5 MB, such as a logo. To replace it, drop a new file on the image.
+  Click the gear icon for the image settings:
+  - **Size**: **Fit** keeps the image at its own size, or smaller if the block is narrower. **Fill** scales it to the
+    block's full width.
+  - **Position**: **Left**, **Center** or **Right**.
+  - **Alt text**: a description for people who use a screen reader, up to 300 characters.
+- **Text**: a headline of up to 200 characters and a description of up to 2,000. Fill in at least one of them. It is plain
+  text; line breaks are kept.
+- **Separator**: a horizontal line.
+
+Image and text blocks are at least as tall as their content.
 
 ### Pages
 
@@ -180,22 +236,22 @@ not offered here: they belong in each chart, in the chart builder.
 - **Fields whose values are looked up**, such as the source name, the field label, or an embedded-data field, list
   the values that occur in the dashboard's charts for **is** and **is not**, narrowed by the date range and the other
   filters. Search the list to find more; it shows up to 100 values at a time. For **contains** you type the text.
-  **Value (Option)**, **Source ID** and **Ending** store ids, so their lists show each option's label, the survey's
+  **Value (option)**, **Source ID** and **Ending** store ids, so their lists show each option's label, the survey's
   name or the ending's headline instead, and you can search by that text.
 - **Fields with a fixed set of options**, such as sentiment, value band or a yes/no field, list all of their options,
   greying out the ones the dashboard's charts don't have. A field with none at all is shown disabled; sentiment then
-  reads "No sentiment yet: turn on AI enrichment".
+  reads "No sentiment on this dashboard's charts".
 - **Free-text fields**, such as the response text or the user ID, and number fields take a value you type, and date
   fields a day you pick. Free-text fields never list values, so the text of individual responses isn't shown to
   everyone who opens the dashboard.
 
 **Is** and **is not** on a field with a list take one value or several: the chip reads "Product is Alpha", "Product is
-any of Alpha, Beta" or "Product is none of Alpha, Beta". Lists also offer **(No value)**: picked with values, **is**
+any of Alpha, Beta" or "Product is none of Alpha, Beta". Lists also offer **(no value)**: picked with values, **is**
 keeps records with any of them or with no value; **is not** keeps records that have a value and it is none of the
 others. For **Language** this option reads **Default**: a response without a language code was answered in its
 survey's default language. Every field can also be **is set** (has a value) or **is not set** (has none).
 
-**Is not** and **contains none of** also keep records that have no value for that field: "Value (Number) is not 10"
+**Is not** and **contains none of** also keep records that have no value for that field: "Value (number) is not 10"
 keeps text answers, which have no number.
 
 Use the date range to pick the period every chart shows. It replaces the period each chart was saved with, so
@@ -234,7 +290,7 @@ only offers values that at least one chart on the dashboard can show.
 If a chart's Feedback Dataset doesn't have the field a filter uses, the chart can't be narrowed by it. The chart then
 says "This chart can't be filtered by" and names the filter, instead of showing data the filter would have left out.
 
-The same goes for **Sentiment**, **Sentiment Score** and **Emotions** on a chart that only shows answers without text,
+The same goes for **Sentiment**, **Sentiment score** and **Emotions** on a chart that only shows answers without text,
 such as an NPS, CSAT or rating chart: AI enrichment only reads text answers, so these answers never carry them. Such a
 chart says "This chart can't be filtered by Sentiment" rather than showing no data. Filters that also keep records
 without a value, such as **is not**, **contains none of** or **is not set**, still apply to it.
@@ -263,7 +319,7 @@ workspaces they can read.
 
 ### Limit a team to selected dashboards
 
-Open the team under **Settings → Organization → Teams** and expand **Dashboard Viewer role settings**. Under
+Open the team under **Settings → Organization → Members** and expand **Dashboard Viewer role settings**. Under
 **Dashboard access**, choose **All dashboards** or **Specific dashboards**, and pick the dashboards from the
 team's workspaces. The team's Dashboard Viewers then open only those.
 
@@ -300,7 +356,7 @@ Owners and Managers have two buttons on a dashboard:
 
 ## Permissions
 
-- Owners, Managers, and members with **Manage** or **Read & Write** access can create and edit dashboards and charts.
+- Owners, Managers, and members with **Manage** or **Read & write** access can create and edit dashboards and charts.
 - Members with **Read** access can view dashboards and charts but cannot edit them.
 - Dashboard Viewers can open the dashboards of the Workspaces their teams have access to and use their filters, and
   see nothing else. Owners and Managers can limit them further, see

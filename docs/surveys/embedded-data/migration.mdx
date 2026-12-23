@@ -28,7 +28,7 @@ The distinction the two names were always making is the one the new vocabulary m
 
 ## What Is New
 
-- **[Reserved fields](/surveys/embedded-data/reserved-fields).** Twenty-eight auto-captured fields (page, campaign, device, timing, request context) are available on every response by name, with no declaration. Thirteen of them are newly captured in the browser, so they only exist on responses collected from now on.
+- **[Reserved fields](/surveys/embedded-data/reserved-fields).** Auto-captured fields (page, campaign, website visit, device, timing, request context) are available on every response by name, with no declaration. Some of them are newer than others, so older responses don't carry them.
 - **[`setEmbeddedData()`](/surveys/embedded-data/set-embedded-data).** Ambient context for app surveys that is not tied to a trigger, in the JavaScript SDK and in all four [mobile SDKs](/surveys/embedded-data/mobile-sdks).
 - **Stable export columns.** The reserved column set is derived from the catalog rather than from whatever the first response happened to carry, so a column no longer disappears because response #1 lacked the value, and headers read `Page Path` rather than `userAgent - browser`.
 - **Typed values in exports.** A numeric field such as `viewportWidth` exports as a number rather than as text.
@@ -69,6 +69,8 @@ New hidden field and variable names must start with a lowercase letter and then 
 The one thing to know before you delete a grandfathered field: **the reprieve is spent once it is gone**, so a name that is refused today cannot be re-added afterwards. That also means re-creating a survey from an export fails with a `400` when the export declares a refused name; rename the field in the payload before importing.
 
 The full rule and the refused list are on the [Passed-in Fields](/surveys/general-features/hidden-fields#naming) page.
+
+<span id="dont-pass-sensitive-data-via-the-url" />
 
 ## Don't Pass Sensitive Data via the URL
 

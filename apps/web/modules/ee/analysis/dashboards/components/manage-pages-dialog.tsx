@@ -18,7 +18,7 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { GripVerticalIcon, PlusIcon, TrashIcon } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TDashboardPageAccess } from "@/modules/ee/analysis/lib/api-client";
 import type { TDashboardPage } from "@/modules/ee/analysis/types/analysis";
@@ -36,6 +36,7 @@ import { InfoTooltip } from "@/modules/ui/components/info-tooltip";
 import { MultiSelect } from "@/modules/ui/components/multi-select";
 import { TabToggle } from "@/modules/ui/components/tab-toggle";
 import { TooltipRenderer } from "@/modules/ui/components/tooltip";
+import { focusOnOpen } from "@/modules/ui/lib/focus-on-open";
 import { PageNameInput } from "./page-name-input";
 
 interface ManagePagesDialogProps {
@@ -216,6 +217,7 @@ export function ManagePagesDialog({
   access,
 }: Readonly<ManagePagesDialogProps>) {
   const { t } = useTranslation();
+  const pageRowsRef = useRef<HTMLTableSectionElement>(null);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
@@ -228,7 +230,9 @@ export function ManagePagesDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent width="wide">
+      <DialogContent
+        width="wide"
+        onOpenAutoFocus={(event) => focusOnOpen(event, pageRowsRef.current?.querySelector("button"))}>
         <DialogHeader>
           <DialogTitle>{t("workspace.analysis.dashboards.manage_pages")}</DialogTitle>
           <DialogDescription>{t("workspace.analysis.dashboards.manage_pages_description")}</DialogDescription>
@@ -243,6 +247,7 @@ export function ManagePagesDialog({
             <table className="w-full table-fixed">
               <thead>
                 <tr className="border-b border-slate-200 text-left text-xs font-medium text-slate-500">
+                  {/* eslint-disable-next-line jsx-a11y/control-has-associated-label -- spacer above the named drag handles */}
                   <th className="w-8" />
                   <th className="w-1/3 py-2 pr-3 font-medium">{t("workspace.analysis.dashboards.page")}</th>
                   <th className="py-2 pr-2 font-medium">
@@ -253,11 +258,12 @@ export function ManagePagesDialog({
                       </InfoTooltip>
                     </span>
                   </th>
+                  {/* eslint-disable-next-line jsx-a11y/control-has-associated-label -- spacer above the named page actions */}
                   <th className="w-10" />
                 </tr>
               </thead>
               <SortableContext items={pages.map((page) => page.id)} strategy={verticalListSortingStrategy}>
-                <tbody>
+                <tbody ref={pageRowsRef}>
                   {pages.map((page) => (
                     <PageRow
                       key={page.id}

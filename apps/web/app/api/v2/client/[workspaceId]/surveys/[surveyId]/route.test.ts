@@ -59,8 +59,8 @@ const callGet = async (ids: { workspaceId?: string; surveyId?: string } = {}) =>
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.redis.clear();
-  mocks.resolveClientApiIds.mockImplementation(async (id: string) =>
-    id === workspaceId || id === legacyEnvironmentId ? { workspaceId } : null
+  mocks.resolveClientApiIds.mockImplementation((id: string) =>
+    Promise.resolve(id === workspaceId || id === legacyEnvironmentId ? { workspaceId } : null)
   );
   mocks.getAppSurveyData.mockResolvedValue(survey);
 });

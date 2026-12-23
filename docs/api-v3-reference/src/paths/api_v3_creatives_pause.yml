@@ -1,12 +1,12 @@
 post:
   operationId: pauseCreativesV3
-  summary: Pause every creative that opens a survey
+  summary: Pause every creative that opens or holds a survey
   description: >
-    Pauses, in one request, every creative whose Destination is `surveyId` and whose `status` is
-    `inProgress`, however many there are. Each one's `status` becomes `paused`, set by its author, so it
-    stays paused whatever the survey does until it is resumed; nothing else about it changes. Drafts,
-    creatives already paused or closed, archived creatives and the creatives of other surveys are left
-    as they are, and so is a creative whose schedule has ended (it shows as closed, and nothing brings it
+    Pauses, in one request, every creative whose `status` is `inProgress` and that opens `surveyId` (its
+    Destination) or holds it (a Pop-up's Survey item), however many there are. Each one's `status`
+    becomes `paused`, set by its author, so it stays paused whatever the survey does until it is
+    resumed; nothing else about it changes. Drafts, creatives already paused or closed, archived
+    creatives and the creatives of other surveys are left as they are, and so is a creative whose schedule has ended (it shows as closed, and nothing brings it
     back). The survey screens call it before resuming a survey whose creatives the author keeps paused.
 
 
@@ -23,7 +23,7 @@ post:
           $ref: ../components/schemas/PauseCreativesRequest.yml
         examples:
           pauseSurveyCreatives:
-            summary: Pause the creatives that open a survey
+            summary: Pause the creatives that open or hold a survey
             value:
               workspaceId: clws1234567890123456789012
               surveyId: clsv1234567890123456789012

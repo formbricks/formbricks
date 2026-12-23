@@ -8,6 +8,7 @@ import {
 import { type TWebSurveyMeta } from "./browser-context";
 import { type TNotShownStep } from "./not-shown-record";
 import { type TPreselectionState } from "./preselection-state";
+import { type TRespondent, isSameRespondent } from "./survey-state";
 
 const DB_NAME = "formbricks-offline";
 const DB_VERSION = 1;
@@ -301,8 +302,10 @@ export const getSurveyProgress = async (surveyId: string): Promise<SurveyProgres
   }
 };
 
+/** Updates the saved progress of `respondent`. Progress saved for someone else stays as it is. */
 export const patchSurveyProgressSnapshot = async (
   surveyId: string,
+  respondent: TRespondent,
   snapshotPatch: Partial<SerializedSurveyState>
 ): Promise<void> => {
   try {
@@ -314,7 +317,7 @@ export const patchSurveyProgressSnapshot = async (
 
       getRequest.onsuccess = () => {
         const existing = getRequest.result as SurveyProgressEntry | undefined;
-        if (!existing) {
+        if (!existing || !isSameRespondent(existing.surveyStateSnapshot, respondent)) {
           resolve();
           return;
         }
@@ -339,16 +342,23 @@ export const patchSurveyProgressSnapshot = async (
   }
 };
 
-export const clearSurveyProgress = async (surveyId: string): Promise<void> => {
+export const clearSurveyProgress = async (
+  surveyId: string,
+  shouldClear: (progress: SurveyProgressEntry) => boolean = () => true
+): Promise<void> => {
   try {
     const db = await openDb();
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(STORE_SURVEY_PROGRESS, "readwrite");
       const store = tx.objectStore(STORE_SURVEY_PROGRESS);
-      const request = store.delete(surveyId);
-
-      request.onsuccess = () => resolve();
-      request.onerror = () => reject(request.error ?? new Error("IndexedDB request failed"));
+      // Check the current entry and delete it in one transaction so a newer save cannot slip between.
+      const request = store.openCursor(surveyId);
+      request.onsuccess = () => {
+        const cursor = request.result;
+        if (cursor && shouldClear(cursor.value as SurveyProgressEntry)) cursor.delete();
+      };
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error ?? new Error("IndexedDB transaction aborted"));
     });
   } catch (e) {
     console.warn("Formbricks: Failed to clear survey progress from IndexedDB", e);

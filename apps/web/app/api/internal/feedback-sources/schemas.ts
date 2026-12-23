@@ -97,5 +97,5 @@ export type TFeedbackSourceImportBody = z.infer<typeof ZFeedbackSourceImportBody
 /** What a write answers with: the source's id. The page re-renders its list from the server. */
 export type TFeedbackSourceWriteResource = { id: string };
 
-/** What an import answers with: how many responses it replayed, failed and skipped. */
-export type TFeedbackSourceImportResource = { successes: number; failures: number; skipped: number };
+/** The accepted background import, shared by duplicate requests while it is pending. */
+export type TFeedbackSourceImportResource = { jobId: string };

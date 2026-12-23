@@ -43,8 +43,8 @@ const queue = (
   getJobCounts: ReturnType<typeof vi.fn>;
   getJobs: ReturnType<typeof vi.fn>;
 } => ({
-  getJobCounts: vi.fn(async () => counts),
-  getJobs: vi.fn(async () => oldest),
+  getJobCounts: vi.fn().mockResolvedValue(counts),
+  getJobs: vi.fn().mockResolvedValue(oldest),
 });
 
 const allQueues = (
@@ -180,8 +180,10 @@ describe("observeJobsQueueStatus", () => {
     const newer: TWaitingJob = { timestamp: nowMs - 1_000 };
     const list = [...handedBack, waitingLonger, newer];
     const workflowRuns = {
-      getJobCounts: vi.fn(async () => ({})),
-      getJobs: vi.fn(async (_types: "waiting"[], start: number, end: number) => list.slice(start, end + 1)),
+      getJobCounts: vi.fn().mockResolvedValue({}),
+      getJobs: vi.fn((_types: "waiting"[], start: number, end: number) =>
+        Promise.resolve(list.slice(start, end + 1))
+      ),
     };
     observeJobsQueueStatus(() =>
       allQueues((queueName) => (queueName === "workflow-runs" ? workflowRuns : queue()))
@@ -203,9 +205,9 @@ describe("observeJobsQueueStatus", () => {
     const nowMs = NOW.getTime();
     const ran: TWaitingJob = { timestamp: nowMs - 3_600_000, processedOn: nowMs - 2_000 };
     const workflowRuns = {
-      getJobCounts: vi.fn(async () => ({})),
-      getJobs: vi.fn(async (_types: "waiting"[], start: number, end: number) =>
-        Array.from({ length: end - start + 1 }, () => ran)
+      getJobCounts: vi.fn().mockResolvedValue({}),
+      getJobs: vi.fn((_types: "waiting"[], start: number, end: number) =>
+        Promise.resolve(Array.from({ length: end - start + 1 }, () => ran))
       ),
     };
     observeJobsQueueStatus(() =>
@@ -234,10 +236,8 @@ describe("observeJobsQueueStatus", () => {
     const { observeJobsQueueStatus } = await loadMetrics();
     const queues = allQueues(() => queue());
     queues["workflow-runs"] = {
-      getJobCounts: vi.fn(async () => {
-        throw new Error("Connection is closed.");
-      }),
-      getJobs: vi.fn(async () => []),
+      getJobCounts: vi.fn().mockRejectedValue(new Error("Connection is closed.")),
+      getJobs: vi.fn().mockResolvedValue([]),
     };
     observeJobsQueueStatus(() => queues);
 
@@ -255,7 +255,7 @@ describe("observeJobsQueueStatus", () => {
     const queues = allQueues(() => queue());
     queues["workflow-runs"] = {
       getJobCounts: vi.fn(() => new Promise<Record<string, number>>(() => undefined)),
-      getJobs: vi.fn(async () => []),
+      getJobs: vi.fn().mockResolvedValue([]),
     };
     observeJobsQueueStatus(() => queues, 5);
 

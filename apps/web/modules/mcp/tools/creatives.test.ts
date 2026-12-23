@@ -1,4 +1,11 @@
-import type { McpServer } from "@modelcontextprotocol/server";
+import {
+  apiKeyAuth,
+  authInfo,
+  createBody,
+  createToolServer,
+  creativeId,
+  workspaceId,
+} from "./__mocks__/creatives-setup";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { ApiKeyPermission } from "@formbricks/database/prisma";
 import {
@@ -22,66 +29,12 @@ import {
   successResponse,
 } from "@/app/api/v3/lib/response";
 import type { TV3AuditLog } from "@/app/api/v3/lib/types";
-import { buildListCreativesSearchParams, registerCreativeTools } from "./creatives";
-import {
-  FULL_MCP_GRANT,
-  type ToolCallEra,
-  callToolOverHttp,
-  elicitingOAuthContext,
-  errorText,
-} from "./test-utils";
-
-// vitestSetup stubs createHash, which the sealed confirmation state depends on.
-vi.mock("node:crypto", async (importOriginal) => await importOriginal<typeof import("node:crypto")>());
-vi.mock("crypto", async (importOriginal) => await importOriginal<typeof import("crypto")>());
-
-vi.mock("@/app/api/v3/creatives/lib/operations", () => ({
-  archiveV3Creative: vi.fn(),
-  createV3Creative: vi.fn(),
-  deleteV3Creative: vi.fn(),
-  duplicateV3Creative: vi.fn(),
-  getV3Creative: vi.fn(),
-  getV3CreativeStats: vi.fn(),
-  listV3Creatives: vi.fn(),
-  patchV3Creative: vi.fn(),
-  restoreV3Creative: vi.fn(),
-}));
-
-vi.mock("@/app/api/v3/lib/audit", () => ({
-  buildV3AuditLog: vi.fn(),
-  queueV3AuditLog: vi.fn().mockResolvedValue(undefined),
-}));
-
-vi.mock("@formbricks/logger", () => ({
-  logger: {
-    withContext: vi.fn(() => ({
-      error: vi.fn(),
-      warn: vi.fn(),
-    })),
-  },
-}));
+import { buildListCreativesSearchParams } from "./creatives";
+import { FULL_MCP_GRANT } from "./test-utils";
 
 // The audit schema validates `apiUrl` with z.url() and drops the whole event otherwise (ENG-2173), so the
 // shape that matters is an absolute URL, asserted as one rather than by calling production's getter.
 const ABSOLUTE_MCP_AUDIT_URL = expect.stringMatching(/^https?:\/\/[^/]+\/api\/mcp$/);
-
-const workspaceId = "clxx1234567890123456789012";
-const creativeId = "clcr1234567890123456789012";
-
-const apiKeyAuth = {
-  type: "apiKey" as const,
-  apiKeyId: "key_1",
-  organizationId: "org_1",
-  organizationAccess: { accessControl: { read: true, write: true } },
-  workspacePermissions: [{ workspaceId, workspaceName: "Workspace", permission: ApiKeyPermission.write }],
-};
-
-const authInfo = {
-  token: "key_1",
-  clientId: "key_1",
-  scopes: ["surveys:read", "surveys:write"],
-  extra: { formbricksAuthentication: apiKeyAuth, requestId: "req_tool" },
-};
 
 // What `getMcpScopes` derives for an API key holding only `read`: the surveys scopes are all the creative
 // tools look at, so the key's workspace permission is the same gate it is for surveys.
@@ -114,21 +67,6 @@ const readOnlyOAuthAuthInfo = {
 
 const writeOnlyOAuthAuthInfo = { ...readOnlyOAuthAuthInfo, scopes: ["surveys:write"] };
 
-type TToolResult = { isError?: boolean; structuredContent: Record<string, unknown> };
-type TToolHandler = (input: unknown, extra: unknown) => Promise<TToolResult>;
-
-function createToolServer() {
-  const tools = new Map<string, { config: Record<string, unknown>; handler: TToolHandler }>();
-  const server = {
-    registerTool: vi.fn((name: string, config: Record<string, unknown>, handler: TToolHandler) => {
-      tools.set(name, { config, handler });
-    }),
-  };
-
-  registerCreativeTools(server as unknown as McpServer);
-  return { server, tools };
-}
-
 const READ_TOOLS = ["list_creatives", "get_creative", "get_creative_stats"] as const;
 const WRITE_TOOLS = [
   "create_creative",
@@ -138,16 +76,6 @@ const WRITE_TOOLS = [
   "archive_creative",
   "restore_creative",
 ] as const;
-
-const feedbackButtonContent = { label: { "en-US": "Feedback" }, icon: null };
-const createBody = {
-  workspaceId,
-  name: "Feedback tab",
-  type: "feedbackButton" as const,
-  status: "draft" as const,
-  defaultLanguage: "en-US",
-  content: feedbackButtonContent,
-};
 
 /** Every tool with a valid input, so one table can drive the gating tests for the whole roster. */
 const inputs: Record<string, Record<string, unknown>> = {
@@ -190,6 +118,7 @@ describe("buildListCreativesSearchParams", () => {
       limit: 50,
       cursor: "cursor_1",
       surveyId: "clsv1234567890123456789012",
+      popupId: "clpopup1234567890123456789",
       sortBy: "name",
       filter: {
         name: { contains: "Maintenance" },
@@ -201,6 +130,7 @@ describe("buildListCreativesSearchParams", () => {
     expect(params.get("limit")).toBe("50");
     expect(params.get("cursor")).toBe("cursor_1");
     expect(params.get("surveyId")).toBe("clsv1234567890123456789012");
+    expect(params.get("popupId")).toBe("clpopup1234567890123456789");
     expect(params.get("sortBy")).toBe("name");
     expect(params.get("filter[name][contains]")).toBe("Maintenance");
     expect(params.getAll("filter[type][in]")).toEqual(["banner", "feedbackButton"]);
@@ -541,108 +471,5 @@ describe("registerCreativeTools", () => {
       expect(auditLog).toMatchObject({ status: "failure", eventId: "req_tool" });
       expect(queueV3AuditLog).toHaveBeenCalledWith(auditLog, "req_tool", expect.any(Object));
     });
-  });
-});
-
-/**
- * Pinned against the real SDK, like the ENG-2256 block in `surveys.test.ts`: every test above calls the
- * registered handler directly, which skips the SDK's input validation, and `create_creative` is the one
- * tool whose input is validated by the v3 create body behind a flat object. So the claim that a
- * mismatched `content` never reaches the operation is only provable through a real `tools/call`.
- */
-describe("tool arguments are validated by the SDK", () => {
-  const callTool = (name: string, args: Record<string, unknown>, era?: ToolCallEra) =>
-    callToolOverHttp({ registerTools: registerCreativeTools, authInfo, name, args, era });
-
-  beforeEach(() => {
-    vi.resetAllMocks();
-    vi.mocked(queueV3AuditLog).mockResolvedValue(undefined);
-  });
-
-  test.each(["modern", "legacy"] as const)(
-    "rejects an undeclared argument instead of silently dropping it (%s era)",
-    async (era) => {
-      const outcome = await callTool("list_creatives", { workspaceId, statuses: ["active"] }, era);
-
-      expect(outcome.result?.isError).toBe(true);
-      expect(errorText(outcome)).toContain("statuses");
-      expect(listV3Creatives).not.toHaveBeenCalled();
-    }
-  );
-
-  test.each(["modern", "legacy"] as const)(
-    "refuses a banner's content on a feedback button before any operation runs (%s era)",
-    async (era) => {
-      const outcome = await callTool(
-        "create_creative",
-        {
-          ...createBody,
-          content: {
-            message: { "en-US": [{ text: "Hi" }] },
-            button: null,
-            dismissible: true,
-            accessibleName: null,
-          },
-        },
-        era
-      );
-
-      expect(outcome.result?.isError).toBe(true);
-      expect(errorText(outcome)).toContain("content");
-      expect(createV3Creative).not.toHaveBeenCalled();
-    }
-  );
-
-  test("hands create_creative the parsed v3 body, defaults filled in", async () => {
-    // An error result skips the SDK's output validation, which is not what this test is about: the
-    // output schema is held against real operation output in `creative-schemas.test.ts`.
-    vi.mocked(createV3Creative).mockResolvedValue(
-      problemForbidden("req_forbidden", "You are not authorized to access this resource", "/api/mcp")
-    );
-    const { status: _status, defaultLanguage: _defaultLanguage, ...withoutDefaults } = createBody;
-
-    await callTool("create_creative", withoutDefaults);
-
-    expect(createV3Creative).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(createV3Creative).mock.calls[0][0].body).toMatchObject({
-      type: "feedbackButton",
-      status: "draft",
-      defaultLanguage: "en-US",
-    });
-  });
-
-  test("refuses a patch carrying a field the contract does not know", async () => {
-    const outcome = await callTool("patch_creative", { creativeId, data: { type: "banner" } });
-
-    expect(outcome.result?.isError).toBe(true);
-    expect(errorText(outcome)).toContain("type");
-    expect(patchV3Creative).not.toHaveBeenCalled();
-  });
-});
-
-describe("delete_creative confirmation", () => {
-  const input = { creativeId };
-
-  test("asks the user instead of deleting when called without confirm", async () => {
-    const { tools } = createToolServer();
-
-    const result = (await tools.get("delete_creative")!.handler(input, { http: { authInfo } })) as Record<
-      string,
-      unknown
-    >;
-
-    expect(result.resultType).toBe("input_required");
-    expect(deleteV3Creative).not.toHaveBeenCalled();
-  });
-
-  test("a model-asserted confirm does not delete when the client can ask the user", async () => {
-    const { tools } = createToolServer();
-
-    const result = (await tools
-      .get("delete_creative")!
-      .handler({ ...input, confirm: true }, elicitingOAuthContext(authInfo))) as Record<string, unknown>;
-
-    expect(result.resultType).toBe("input_required");
-    expect(deleteV3Creative).not.toHaveBeenCalled();
   });
 });

@@ -1,86 +1,33 @@
-import { getStartInfo, isDebugEnabled, sendToShell } from "@/bridge/host";
-import { type TTimerId, startTimer } from "@/bridge/timers";
-import { type TSurveyProps } from "@/bridge/types";
-import { ApiClient } from "@/lib/common/api";
-import { getAppearance } from "@/lib/common/appearance";
+import { getStartInfo } from "@/bridge/host";
+import { type TTimerId } from "@/bridge/timers";
 import { Config } from "@/lib/common/config";
 import { emitDebugSurveyEvent } from "@/lib/common/debug";
 import { FORMBRICKS_EVENTS, emitFormbricksEvent } from "@/lib/common/events";
 import { getExtensions } from "@/lib/common/extensions";
 import { Logger } from "@/lib/common/logger";
 import { TimeoutStack } from "@/lib/common/timeout-stack";
-import { filterSurveys, getCustomCss, getStyling, shouldDisplayBasedOnPercentage } from "@/lib/common/utils";
-import { buildDisplayHiddenFields } from "@/lib/survey/embedded-data";
+import { filterSurveys, shouldDisplayBasedOnPercentage } from "@/lib/common/utils";
 import { chooseSurveyLanguage } from "@/lib/survey/language";
-import { UpdateQueue } from "@/lib/user/update-queue";
+import {
+  closeOpenShows,
+  openShows,
+  openSurveyIds,
+  rememberClosedShow,
+  startShow,
+  waitAndFetch,
+} from "@/lib/survey/show";
 import { getActiveState } from "@/lib/workspace/active-state";
-import { type TTargetingSurvey, type TUserState, type TWorkspaceStateSurvey } from "@/types/config";
+import { type TTargetingSurvey, type TWorkspaceStateSurvey } from "@/types/config";
 import { type TTrackProperties } from "@/types/survey";
 
 let isSurveyRunning = false;
-
-// The surveys currently on screen, so each "formbricks_survey_closed" can name its own. Normally
-// one, since `isSurveyRunning` is held for as long as a survey is up (ENG-2849). Ids are added when the
-// survey is handed to the shell — after the delay, after every skip check — so a survey that was never
-// shown never reports a close.
-const openSurveyIds = new Set<string>();
-
-/** Each `survey.show` the shell has not ended yet: show id → the survey and its callbacks. */
-interface TOpenShow {
-  surveyId: string;
-  onDisplayCreated: () => void;
-  onResponseCreated: (responseId?: string) => void;
-  onFinished: (responseId?: string) => void;
-  /** Set once `survey.finished` arrived, so a show finishes at most once. */
-  isFinished?: boolean;
-}
-const openShows = new Map<string, TOpenShow>();
-/**
- * Shows the shell ended with `survey.closed`, most recent last. The callbacks are not ends: the renderer
- * reports what the server saved once the save returns, which can be after the respondent (or the ending
- * card) closed the survey. A late callback for one of these still counts (ENG-8211), and a late
- * `finished` only once. Forgotten when the user leaves, so it can't write into the next user's state.
- */
-const closedShows = new Map<string, TOpenShow>();
-const MAX_CLOSED_SHOWS = 10;
-let nextShowId = 0;
 
 export const setIsSurveyRunning = (value: boolean): void => {
   isSurveyRunning = value;
 };
 
-/** The surveys on screen. */
-export const getOpenSurveyIds = (): string[] => [...openSurveyIds];
-
-type TInteractionSource = keyof NonNullable<TTargetingSurvey["interactionRefresh"]>;
-
-/**
- * Refresh server-computed segment membership after a survey interaction (display / response / finish).
- *
- * A `surveyInteraction` segment can change who a contact is in the moment they interact (e.g. "have
- * seen X", "have completed X"), so we pull fresh `segments` instead of waiting for the state TTL.
- * But that refresh is a heavy `/user` recompute, so it is:
- *   - Gated per survey and per event via `survey.interactionRefresh`: only interactions that can
- *     actually change some live survey's membership trigger a refetch.
- *   - Routed through the UpdateQueue instead of a raw `sendUpdates`: the display → response → finish
- *     burst coalesces into a single debounced call.
- *
- * No-op for anonymous users (no `userId`) and when the interaction can't change membership.
- */
-const refreshSegmentsAfterInteraction = (
-  userId: string | null,
-  survey: TTargetingSurvey,
-  source: TInteractionSource
-): void => {
-  if (!userId) return;
-
-  const shouldRefresh = survey.interactionRefresh?.[source] ?? false;
-  if (!shouldRefresh) return;
-
-  const updateQueue = UpdateQueue.getInstance();
-  updateQueue.updateUserId(userId);
-  void updateQueue.processUpdates().catch(() => undefined);
-};
+/** Whether the survey slot is taken: a survey open or waiting out its delay, or a Pop-up open (web). */
+export const getIsSurveyRunning = (): boolean => isSurveyRunning;
 
 const passesShowConditions = (
   survey: TTargetingSurvey,
@@ -151,7 +98,10 @@ export const triggerSurvey = async (
  * matches nothing skips the survey; the shell's preferred languages (`start.preferredLanguages`, browser
  * or device) apply only when no explicit language is set and the survey uses the respondent's language.
  */
-const resolveDisplayLanguage = (survey: TTargetingSurvey, language: string | undefined): string | null =>
+export const resolveDisplayLanguage = (
+  survey: TTargetingSurvey,
+  language: string | undefined
+): string | null =>
   chooseSurveyLanguage(survey, {
     explicit: language,
     browser: survey.autoSelectLanguage ? [...(getStartInfo()?.preferredLanguages ?? [])] : [],
@@ -204,15 +154,7 @@ const scheduleSurvey = (
     logger.debug(`Delaying survey "${survey.id}" by ${survey.delay.toString()} seconds.`);
   }
 
-  const { appUrl, workspaceId, targeting } = config.get();
-  const { settings } = getActiveState(config.get()).data;
   const { language } = config.get().user.data;
-
-  const workspaceOverwrites = survey.workspaceOverwrites ?? {};
-  const clickOutside = workspaceOverwrites.clickOutsideClose ?? settings.clickOutsideClose;
-  const overlay = workspaceOverwrites.overlay ?? settings.overlay;
-  const placement = workspaceOverwrites.placement ?? settings.placement;
-  const isBrandingEnabled = settings.inAppSurveyBranding;
 
   // Resolved before anything is scheduled, recorded or shown: a skip below leaves no display, event or
   // timeout behind, only the released `isSurveyRunning`.
@@ -236,222 +178,46 @@ const scheduleSurvey = (
     // First, before anything below can throw: from here the survey is on screen, so its TimeoutStack
     // entry must stop looking like a cancellable schedule (ENG-2849).
     timeoutStack.markFired(timeoutId);
-
-    const sharedProps: TSurveyProps = {
-      appearance: getAppearance(),
-      appUrl: config.get().appUrl,
-      workspaceId: config.get().workspaceId,
-      contactId: config.get().user.data.contactId ?? undefined,
-      survey: fullSurvey,
-      isBrandingEnabled,
-      clickOutside,
-      overlay,
-      languageCode,
-      placement,
-      styling: getStyling(settings, fullSurvey),
-      // Both scopes from the cached workspace state; the renderer applies CSS from this prop only.
-      customCss: getCustomCss(settings, fullSurvey),
-      // The ambient Embedded Data bag (ENG-1844) under the per-trigger `track({ hiddenFields })`
-      // values, snapshotted here at the moment the survey shows.
-      hiddenFieldsRecord: buildDisplayHiddenFields(hiddenFieldsObject),
-    };
-    // Web build: the props only the web renderer takes (the action, the visit, reCAPTCHA, page font).
-    const props = getExtensions().extendSurveyProps?.(sharedProps, fullSurvey, action) ?? sharedProps;
-
-    // After the props are built, so a survey whose props can't be built reports neither event.
-    openSurveyIds.add(survey.id);
-
-    // Paired with "formbricks_survey_closed" off the same set, so a host counting opens against closes
-    // cannot drift (a show the shell refuses closes too). Not gated on the display POST: what was
-    // persisted is the dashboard's Displays count; this event is what the respondent saw.
-    emitFormbricksEvent(FORMBRICKS_EVENTS.surveyShown, { surveyId: survey.id });
-    emitDebugSurveyEvent({ surveyId: survey.id, action, stage: "trigger", outcome: "shown" });
-
-    // Both `responseCreated` and `finished` record the response, since after a close a shell may forward
-    // only `finished` (Android). Once per show, so getting both stores it once.
-    let isResponseRecorded = false;
-    const recordResponse = (): void => {
-      if (isResponseRecorded) return;
-      isResponseRecorded = true;
-      const responses = config.get().user.data.responses;
-      const newPersonState: TUserState = {
-        ...config.get().user,
-        data: {
-          ...config.get().user.data,
-          responses: [...responses, survey.id],
-        },
-      };
-
-      const filteredSurveys = filterSurveys(getActiveState(config.get()), newPersonState);
-
-      config.update({
-        ...config.get(),
-        user: newPersonState,
-        filteredSurveys,
-      });
-    };
-
-    showSurvey(props, {
-      surveyId: survey.id,
-      onDisplayCreated: () => {
-        const existingDisplays = config.get().user.data.displays;
-        const newDisplay = { surveyId: survey.id, createdAt: new Date() };
-        const displays = [...existingDisplays, newDisplay];
-        const previousConfig = config.get();
-
-        const updatedUserState: TUserState = {
-          ...previousConfig.user,
-          data: {
-            ...previousConfig.user.data,
-            displays,
-            lastDisplayAt: new Date(),
-          },
-        };
-
-        const filteredSurveys = filterSurveys(getActiveState(previousConfig), updatedUserState);
-
-        config.update({
-          ...previousConfig,
-          user: updatedUserState,
-          filteredSurveys,
-        });
-
-        // A new display can flip "have seen X" / "have not seen X" segments.
-        refreshSegmentsAfterInteraction(previousConfig.user.data.userId, survey, "onDisplay");
-      },
-      onResponseCreated: (responseId?: string) => {
-        recordResponse();
-
-        // A created response flips "have started responding to X" segments.
-        refreshSegmentsAfterInteraction(config.get().user.data.userId, survey, "onResponse");
-
-        // finished: false — completion gets its own emit in onFinished below. `responseId` is the
-        // renderer's server-acknowledged id.
-        emitFormbricksEvent(FORMBRICKS_EVENTS.responseSubmitted, {
-          surveyId: survey.id,
-          responseId,
-          finished: false,
-        });
-      },
-      onFinished: (responseId?: string) => {
-        recordResponse();
-
-        // Survey completion flips "have completed X" (and clears "have not completed X") segments.
-        refreshSegmentsAfterInteraction(config.get().user.data.userId, survey, "onFinished");
-
-        emitFormbricksEvent(FORMBRICKS_EVENTS.responseSubmitted, {
-          surveyId: survey.id,
-          responseId,
-          finished: true,
-        });
-      },
-    });
+    startShow(survey, fullSurvey, languageCode, { action, hiddenFieldsObject });
   };
 
-  // ADR 0101: a survey from the Targeting list has no content, so it is fetched now, while its delay
-  // runs, and shows once both are done. A survey from `/environment` is complete already.
-  let fullSurvey: TWorkspaceStateSurvey | null = targeting
-    ? null
-    : { ...(survey as TWorkspaceStateSurvey), ...shownAs };
-  let hasDelayEnded = false;
-
-  const showWhenReady = (): void => {
-    if (!hasDelayEnded || !fullSurvey) return;
-    try {
-      showAfterDelay(fullSurvey);
-    } catch (error) {
-      // The shared bug "the survey showing flag gets stuck": SDK Core clears the flag when its own
-      // renderer call throws, not only on `survey.closed` / `survey.failed`.
-      logger.error(
-        `Survey "${survey.id}" could not be shown: ${error instanceof Error ? error.message : String(error)}`
-      );
-      timeoutStack.remove(timeoutId);
-      closeSurvey(survey.id);
-    }
-  };
-
-  const timeoutId: TTimerId = startTimer(() => {
-    hasDelayEnded = true;
-    showWhenReady();
-  }, survey.delay * 1000);
-
-  // A creative's survey has no action, and goes in too: a second press calls off a survey whose fetch is
-  // still out, like logout, a user switch or a page change do.
-  timeoutStack.add(action ?? "", timeoutId);
-
-  // Called off while the fetch is out: the entry left the stack, and whoever called it off released the guard.
-  const isStillScheduled = (): boolean =>
-    timeoutStack.getTimeouts().some((timeout) => timeout.timeoutId === timeoutId);
-
-  if (!fullSurvey) {
-    void new ApiClient({ appUrl, workspaceId, isDebug: isDebugEnabled() })
-      .getSurvey(survey.id)
-      .then((fetched) => {
-        if (!isStillScheduled()) {
-          onNotShown?.("calledOff");
-          return;
-        }
-        if (!fetched.ok) {
-          // Skipped like a survey in a missing language: nothing opens, no display, no retry until the
-          // next trigger. Logged as an error so it shows at the default log level: otherwise a survey
-          // that never shows leaves no trace.
-          logger.error(`Survey "${survey.id}" could not be fetched (${String(fetched.error)}). Skipping.`);
-          emitDebugSurveyEvent({
-            surveyId: survey.id,
-            action,
-            stage: "trigger",
-            outcome: "fetchFailed",
-            fetchError: fetched.error,
-          });
-          timeoutStack.remove(timeoutId);
-          release();
-          onNotShown?.("fetchFailed");
-          return;
-        }
-        fullSurvey = { ...fetched.data, ...shownAs };
-        showWhenReady();
+  // ADR 0101: a survey from the Targeting list has no content, so it is fetched while its delay runs, and
+  // shows once both are done. A creative's survey has no action, and goes in too: a second press calls
+  // off a survey whose fetch is still out, like logout, a user switch or a page change do.
+  const timeoutId: TTimerId = waitAndFetch(survey, survey.delay * 1000, action ?? "", {
+    onReady: (fetched) => {
+      try {
+        showAfterDelay({ ...(fetched as TWorkspaceStateSurvey), ...shownAs });
+      } catch (error) {
+        // The shared bug "the survey showing flag gets stuck": SDK Core clears the flag when its own
+        // renderer call throws, not only on `survey.closed` / `survey.failed`.
+        // Its name only: a message can carry what the survey holds (CODING_STANDARDS.md, Errors).
+        logger.error(
+          `Survey "${survey.id}" could not be shown (${error instanceof Error ? error.name : "error"}).`
+        );
+        timeoutStack.remove(timeoutId);
+        closeSurvey(survey.id);
+      }
+    },
+    onFetchFailed: (error) => {
+      // Skipped like a survey in a missing language: nothing opens, no display, no retry until the next
+      // trigger. Logged as an error so it shows at the default log level: otherwise a survey that never
+      // shows leaves no trace.
+      logger.error(`Survey "${survey.id}" could not be fetched (${String(error)}). Skipping.`);
+      emitDebugSurveyEvent({
+        surveyId: survey.id,
+        action,
+        stage: "trigger",
+        outcome: "fetchFailed",
+        fetchError: error,
       });
-  }
+      release();
+      onNotShown?.("fetchFailed");
+    },
+    onCalledOff: () => onNotShown?.("calledOff"),
+  });
 
   return true;
-};
-
-/** Hands the survey to the shell. Throws when the shell didn't take it, so the caller clears the flag. */
-const showSurvey = (props: TSurveyProps, show: TOpenShow): void => {
-  nextShowId += 1;
-  const id = `survey-${nextShowId.toString()}`;
-  openShows.set(id, show);
-  if (sendToShell({ type: "survey.show", id, props })) return;
-  openShows.delete(id);
-  throw new Error("the shell did not take survey.show");
-};
-
-/**
- * `survey.displayCreated`, `survey.responseCreated` and `survey.finished` for an open show, or a late one
- * for a show that just closed.
- */
-export const receiveSurveyCallback = (message: {
-  type: "survey.displayCreated" | "survey.responseCreated" | "survey.finished";
-  id: string;
-  responseId?: unknown;
-}): void => {
-  const responseId = typeof message.responseId === "string" ? message.responseId : undefined;
-  const show = openShows.get(message.id) ?? closedShows.get(message.id);
-  if (!show) return;
-  if (message.type === "survey.displayCreated") show.onDisplayCreated();
-  else if (message.type === "survey.responseCreated") show.onResponseCreated(responseId);
-  else if (!show.isFinished) {
-    show.isFinished = true;
-    show.onFinished(responseId);
-  }
-};
-
-const rememberClosedShow = (id: string, show: TOpenShow): void => {
-  closedShows.set(id, show);
-  if (closedShows.size > MAX_CLOSED_SHOWS) {
-    const [oldestId] = closedShows.keys();
-    closedShows.delete(oldestId);
-  }
 };
 
 /**
@@ -477,24 +243,6 @@ export const receiveSurveyEnd = (message: {
   closeSurvey(show.surveyId);
 };
 
-/** Logout or a user switch: a late callback for a closed show must not count for the next user. */
-export const forgetClosedShows = (): void => {
-  closedShows.clear();
-};
-
-export const hasOpenShows = (): boolean => openShows.size > 0;
-
-/** Tells the shell to take every open survey off the screen. */
-export const closeOpenShows = (): void => {
-  for (const id of openShows.keys()) sendToShell({ type: "survey.close", id });
-  openShows.clear();
-};
-
-/** `setAppearance` while a survey is open switches it in place. */
-export const updateOpenSurveyAppearance = (appearance: string): void => {
-  for (const id of openShows.keys()) sendToShell({ type: "survey.update", id, appearance });
-};
-
 /**
  * Closes the open survey, or the one `surveyId` names. With no argument (logout, a user switch, a forced
  * setup) SDK Core also tells the shell to take every open survey off the screen, and calls off the
@@ -504,6 +252,8 @@ export const closeSurvey = (surveyId?: string): void => {
   const config = Config.getInstance();
 
   if (surveyId === undefined) {
+    // Web build: an open Pop-up goes too, and ends its survey's show itself.
+    getExtensions().onSurveysClosed?.();
     closeOpenShows();
     const timeoutStack = TimeoutStack.getInstance();
     for (const { timeoutId, fired } of timeoutStack.getTimeouts()) {

@@ -60,7 +60,7 @@ Before getting started, make sure you have:
 
 - A running web application with user authentication in your chosen framework.
 
-- A Formbricks account with your **Workspace ID** and **SDK Connection URL** (the `appUrl` in every snippet below), available under **Settings → Workspace → Web & Mobile SDK**, on the **Workspace details** card.
+- A Formbricks account with your **Workspace ID** and **SDK connection URL** (the `appUrl` in every snippet below), available under **Settings → Workspace → Web & mobile SDK**, on the **Workspace details** card.
 
 ## HTML
 
@@ -670,7 +670,7 @@ Now, visit the [Validate Your Setup](#validate-your-setup) section to verify you
 
 ## Validate your setup
 
-Once you've completed the steps above, load your app so the SDK sends its first request, then open the **Connection status** card under **Settings → Workspace → Web & Mobile SDK** and hit **Re-check**. The card reads the status on load and on **Re-check** only, so it will not turn green while you watch it. It should change from this:
+Once you've completed the steps above, load your app so the SDK sends its first request, then open the **Connection status** card under **Settings → Workspace → Web & mobile SDK** and hit **Re-check**. The card reads the status on load and on **Re-check** only, so it will not turn green while you watch it. It should change from this:
 
 ![The Connection status card, grey, reading "Formbricks SDK is not yet connected."](/images/surveys/website-app-surveys/framework-guides/widget-status-not-connected.webp)
 
@@ -718,14 +718,14 @@ If your app serves a strict `Content-Security-Policy` header, the browser can bl
 
 ### Allowing scripts and API calls
 
-The SDK loads two scripts from your Formbricks instance: `/js/sdk/web.umd.cjs` (the SDK) and `/js/surveys.umd.cjs` (the survey renderer). By default, the SDK adds a prefetch hint once a survey can show to the visitor, so the browser can fetch the renderer early; the renderer executes when a survey is first triggered. The SDK also talks to the client API on the same host. Both directives need to point at your `appUrl`:
+The SDK loads two scripts from your Formbricks instance: `/js/sdk/web.umd.cjs` (the SDK) and `/js/surveys.umd.cjs` (the survey renderer). On a page that shows a [Pop-up](/surveys/creatives/pop-up), it also loads a third, `/js/sdk/web-popup.js`, the code that draws it, from Formbricks 6.4 on. By default, the SDK adds a prefetch hint once a survey can show to the visitor, so the browser can fetch the renderer early; the renderer executes when a survey is first triggered. The SDK also talks to the client API on the same host. Both directives need to point at your `appUrl`:
 
 ```text
 script-src 'self' https://app.formbricks.com;
 connect-src 'self' https://app.formbricks.com;
 ```
 
-The SDK does not put a nonce on the script tags it creates, so allowlisting the host is what makes them load. `'strict-dynamic'` works instead of a host allowlist, but only if the script that loads the SDK carries a matching nonce or hash of its own — both bundles are inserted programmatically, so they inherit trust from that root. Without a trusted root, `'strict-dynamic'` blocks the SDK before it ever reaches `surveys.umd.cjs`.
+The SDK puts a nonce on the script tags it creates only when you set one with `formbricks.setNonce()`; otherwise allowlisting the host is what makes them load. `'strict-dynamic'` works instead of a host allowlist, but only if the script that loads the SDK carries a matching nonce or hash of its own — both bundles are inserted programmatically, so they inherit trust from that root. Without a trusted root, `'strict-dynamic'` blocks the SDK before it ever reaches `surveys.umd.cjs`.
 
 If your `script-src` lists file paths rather than the host, add `https://app.formbricks.com/js/sdk/` next to them. Without it, the HTML snippet loads no SDK at all. The `@formbricks/js` npm package, from the release that ships with Formbricks 6.3, falls back to the older `/js/formbricks.umd.cjs` when `/js/sdk/web.umd.cjs` is blocked, as long as your policy allows that older path.
 

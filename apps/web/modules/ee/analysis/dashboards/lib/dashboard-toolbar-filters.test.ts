@@ -269,7 +269,7 @@ describe("buildToolbarProperties", () => {
     }
   });
 
-  test("emotions picks several of its labels with contains any of / none of, and no (No value)", () => {
+  test("emotions allows multiple labels and omits the empty option", () => {
     expect(byId(EMOTIONS)).toMatchObject({
       valueType: "enum",
       multiValueContains: true,
@@ -293,12 +293,12 @@ describe("buildToolbarProperties", () => {
     expect(await available?.load()).toEqual({ values: [] });
   });
 
-  test("a categorical field and an embedded-data key list their values, after (No value)", () => {
+  test("a categorical field and an embedded-data key list their values, after (no value)", () => {
     for (const id of [SOURCE, "FeedbackRecords.metadataDevice", "FeedbackRecords.ed_region"]) {
       expect(byId(id)).toMatchObject({ valueType: "enum", multiValueEquals: true });
       expect(byId(id)?.quick).toBeUndefined();
       expect(byId(id)?.options).toEqual([
-        { value: NO_VALUE_PICK, label: "workspace.analysis.dashboards.filter_no_value" },
+        { value: NO_VALUE_PICK, label: "workspace.analysis.charts.no_value" },
       ]);
       expect(byId(id)?.loadOptions).toBeTypeOf("function");
       expect(byId(id)?.ruleOperators?.length).toBeGreaterThan(0);
@@ -353,18 +353,18 @@ describe("buildToolbarProperties", () => {
       hasMore: false,
     });
     expect((await option?.loadOptions?.(""))?.options).toEqual([
-      { value: NO_VALUE_PICK, label: "workspace.analysis.dashboards.filter_no_value" },
+      { value: NO_VALUE_PICK, label: "workspace.analysis.charts.no_value" },
       { value: "late", label: "Late" },
       { value: "raw", label: "raw" },
     ]);
     expect(byId(SOURCE)?.labelledValues).toBe(false);
   });
 
-  test("Language's (No value) reads Default; every other field's (No value)", () => {
+  test("labels a missing language as Default and a missing source as (no value)", () => {
     expect(byId("FeedbackRecords.language")?.options).toEqual([
       { value: NO_VALUE_PICK, label: "workspace.analysis.dashboards.filter_no_value_language" },
     ]);
-    expect(byId(SOURCE)?.options?.[0]?.label).toBe("workspace.analysis.dashboards.filter_no_value");
+    expect(byId(SOURCE)?.options?.[0]?.label).toBe("workspace.analysis.charts.no_value");
   });
 
   test("the sentiment score's typed value hints at its range; other numbers keep the default", () => {
@@ -442,7 +442,7 @@ describe("buildToolbarProperties: topic fields (ENG-6990)", () => {
     expect(topic?.loadOptions).toBeDefined();
   });
 
-  test("a topic's empty pick reads Unclassified, not (No value)", () => {
+  test("a topic's empty pick reads Unclassified, not (no value)", () => {
     const properties = build([
       { name: "FeedbackRecords.topic" },
       { name: "FeedbackRecords.responseSubtopic" },

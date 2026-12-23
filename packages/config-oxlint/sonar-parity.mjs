@@ -127,13 +127,20 @@ export const sonarParityTyped = () => {
 };
 
 /*
- * S6825, for the tiers that load jsx-a11y (react, react-hooks, next). The recommended preset leaves
- * it off, so `<button aria-hidden="true">` passed lint.
+ * For the tiers that load jsx-a11y (react, react-hooks, next). S6825: the recommended preset leaves
+ * `no-aria-hidden-on-focusable` off, so `<button aria-hidden="true">` passed lint. S1077: jsx-a11y has no
+ * rule for an inline `<svg>` that is neither named nor hidden, so the repo's own rule covers it.
  */
+const a11yRules = {
+  "jsx-a11y/no-aria-hidden-on-focusable": "error",
+  "formbricks/svg-accessible-name": "error",
+};
+
 export const a11yParity = () => ({
-  rules: { "jsx-a11y/no-aria-hidden-on-focusable": "error" },
+  jsPlugins: [jsPlugins.formbricks],
+  rules: a11yRules,
   // Like the other mirrored rules, not applied to tests (Sonar excludes them from its sources).
-  overrides: [{ files: TEST_FILES, rules: { "jsx-a11y/no-aria-hidden-on-focusable": "off" } }],
+  overrides: [{ files: TEST_FILES, rules: offFor(a11yRules) }],
 });
 
 /*

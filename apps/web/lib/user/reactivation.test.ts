@@ -11,8 +11,8 @@ const statement = (args: unknown[]) => {
 };
 
 const makeTx = (rows: unknown[] = []) => ({
-  $queryRaw: vi.fn(async (...args: unknown[]) =>
-    statement(args).text.includes("clock_timestamp()") ? [{ now: DB_NOW }] : rows
+  $queryRaw: vi.fn((...args: unknown[]) =>
+    Promise.resolve(statement(args).text.includes("clock_timestamp()") ? [{ now: DB_NOW }] : rows)
   ),
   user: { update: vi.fn().mockResolvedValue({ reactivatedAt: DB_NOW }) },
   retentionNotice: { deleteMany: vi.fn() },

@@ -7,7 +7,7 @@ icon: "tags"
 ## Prerequisites
 
 - [Google Tag Manager](https://tagmanager.google.com/) installed on your website
-- Your Formbricks **Workspace ID** (Settings → Workspace → Web & Mobile SDK, on the **Workspace details** card)
+- Your Formbricks **Workspace ID** (Settings → Workspace → Web & mobile SDK, on the **Workspace details** card)
 - Your **App URL**: `https://app.formbricks.com` (or your self-hosted URL)
 
 <Note>
@@ -104,7 +104,7 @@ The push happens through the standard `window.dataLayer = window.dataLayer || []
     1. Variables → New User-defined Variable
     2. Variable Type: **Data Layer Variable**
     3. Data Layer Variable Name: `formbricks.surveyId` (or `formbricks.responseId`, `formbricks.finished`,
-       `formbricks.action`, `formbricks.workspaceId`)
+       `formbricks.action`, `formbricks.workspaceId`, `formbricks.reason`)
     4. Save and publish
   </Step>
 </Steps>
@@ -264,7 +264,7 @@ window.dataLayer.push({
 
 <Steps>
   <Step title="Declare the fields on the survey">
-    In the Formbricks editor, add a **Passed-in Field** for every key you intend to push. A key no survey
+    In the Formbricks editor, add a **Passed-in field** for every key you intend to push. A key no survey
     declares is dropped and logged, never stored.
   </Step>
 
@@ -330,7 +330,7 @@ if (window.formbricks) {
 - Check timing - Formbricks must be initialized first. Trigger on `formbricks_setup_successful` rather than polling for the global
 
 **Embedded Data not on the response?**
-- Confirm the survey declares a **Passed-in Field** with exactly that name
+- Confirm the survey declares a **Passed-in field** with exactly that name
 - Add `?formbricksDebug=true` to the URL: every `setEmbeddedData` call prints the keys it set and what the bag now holds
 - Remember the bag is snapshotted when the survey is displayed, so a value pushed after that lands on the next response
 

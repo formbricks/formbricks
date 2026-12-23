@@ -45,6 +45,7 @@ export const getSurveyRuleIssues = (
     const parsedFilters = ZEditedSegmentFilters.safeParse(survey.segment.filters);
     if (!parsedFilters.success) {
       const message =
+        // eslint-disable-next-line typescript/prefer-nullish-coalescing -- An empty validation message must still show the targeting error.
         parsedFilters.error.issues.find((issue) => issue.code === "custom")?.message ||
         t("workspace.surveys.edit.invalid_targeting");
       issues.push(settingsIssue("targeting", message));

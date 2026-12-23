@@ -44,36 +44,36 @@ const surveyQuestions = [
 ] as unknown as TSurveyElement[];
 
 describe("validateOtherOptionLength", () => {
-  const mockChoices: TSurveyQuestionChoice[] = [
+  const otherChoices: TSurveyQuestionChoice[] = [
     { id: "1", label: { default: "Option 1", fr: "Option one" } },
     { id: "2", label: { default: "Option 2", fr: "Option two" } },
     { id: "3", label: { default: "Option 3", fr: "Option Trois" } },
   ];
 
   test("returns undefined when value matches a choice", () => {
-    const result = validateOtherOptionLength("Option 1", mockChoices, "q1");
+    const result = validateOtherOptionLength("Option 1", otherChoices, "q1");
     expect(result).toBeUndefined();
   });
 
   test("returns undefined when other option is within length limit", () => {
     const shortValue = "A".repeat(MAX_OTHER_OPTION_LENGTH);
-    const result = validateOtherOptionLength(shortValue, mockChoices, "q1");
+    const result = validateOtherOptionLength(shortValue, otherChoices, "q1");
     expect(result).toBeUndefined();
   });
 
   test("uses default language when no language is provided", () => {
-    const result = validateOtherOptionLength("Option 3", mockChoices, "q1");
+    const result = validateOtherOptionLength("Option 3", otherChoices, "q1");
     expect(result).toBeUndefined();
   });
 
   test("handles localized choice labels", () => {
-    const result = validateOtherOptionLength("Option Trois", mockChoices, "q1", "fr");
+    const result = validateOtherOptionLength("Option Trois", otherChoices, "q1", "fr");
     expect(result).toBeUndefined();
   });
 
   test("returns bad request response when other option exceeds length limit", () => {
     const longValue = "A".repeat(MAX_OTHER_OPTION_LENGTH + 1);
-    const result = validateOtherOptionLength(longValue, mockChoices, "q1");
+    const result = validateOtherOptionLength(longValue, otherChoices, "q1");
     expect(result).toBeTruthy();
   });
 });

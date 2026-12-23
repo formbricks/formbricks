@@ -178,8 +178,9 @@ describe("forEachRelationshipPage", () => {
     });
     const pageSizes: number[] = [];
 
-    const snapshot = await forEachRelationshipPage(client, filter, async (relationships) => {
+    const snapshot = await forEachRelationshipPage(client, filter, (relationships) => {
       pageSizes.push(relationships.length);
+      return Promise.resolve();
     });
 
     expect(pageSizes).toEqual([AUTHZED_MAX_RELATIONSHIP_READS, 1]);
@@ -189,14 +190,14 @@ describe("forEachRelationshipPage", () => {
   test("aborts a bounded drain on a cursor that does not advance", async () => {
     // The accumulation cap cannot stand in for this guard: a stalled cursor returning empty pages never
     // grows the accumulator, so the loop would spin forever instead of tripping the bound.
-    const readRelationships = vi
+    const readPage = vi
       .fn()
       .mockResolvedValue({ cursor: { token: "stuck" }, relationships: [], snapshot: null });
 
-    await expect(readAllRelationships({ readRelationships }, { resourceType: "team" })).rejects.toThrow(
-      AUTHZED_ERROR_CODES.INTERNAL
-    );
-    expect(readRelationships).toHaveBeenCalledTimes(2);
+    await expect(
+      readAllRelationships({ readRelationships: readPage }, { resourceType: "team" })
+    ).rejects.toThrow(AUTHZED_ERROR_CODES.INTERNAL);
+    expect(readPage).toHaveBeenCalledTimes(2);
   });
 
   test("aborts on a cursor that does not advance rather than spinning forever", async () => {
@@ -213,9 +214,7 @@ describe("forEachRelationshipPage", () => {
     readRelationships.mockResolvedValueOnce(fullPage("first", "cursor-1"));
 
     await expect(
-      forEachRelationshipPage(client, filter, async () => {
-        throw new Error("classification failed");
-      })
+      forEachRelationshipPage(client, filter, () => Promise.reject(new Error("classification failed")))
     ).rejects.toThrow("classification failed");
   });
 

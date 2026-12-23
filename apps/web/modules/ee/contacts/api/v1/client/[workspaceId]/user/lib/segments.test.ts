@@ -160,7 +160,8 @@ describe("segments lib", () => {
         mockSegmentsData[0].filters,
         mockDirectoryId,
         mockWorkspaceId,
-        mockDeviceType
+        mockDeviceType,
+        expect.objectContaining({ contactId: mockContactId })
       );
       expect(prisma.$transaction).toHaveBeenCalledTimes(1);
       expect(result).toEqual(mockSegmentsData.map((s) => s.id));

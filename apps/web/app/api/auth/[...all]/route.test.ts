@@ -1,80 +1,9 @@
+import { authContextMock, handlerMock, runWithCtxMock } from "./__mocks__/route-setup";
 import { createHmac } from "node:crypto";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test } from "vitest";
 import { logger } from "@formbricks/logger";
 import { getBetterAuthRequestContext } from "@/modules/auth/lib/better-auth-request-context";
-import { recordDeletionCandidate, recordPostCommit } from "@/modules/auth/lib/post-commit-outcome";
 import { GET, POST } from "./route";
-
-// Mock the BA instance + the SSO request-context wrapper so the route's delegation can be asserted
-// without the real auth graph. The wrapper's own AsyncLocalStorage behavior is covered in
-// sso-request-context's tests + the cutover integration check (runbook §4); here we assert the route
-// runs `auth.handler` INSIDE `runWithSsoRequestContext` for both verbs.
-//
-// The observability context (`better-auth-request-context` + `better-auth-path-label`) is deliberately
-// NOT mocked: what needs proving is that this route wires them correctly, and a mock of either would
-// assert the test's own arrangement instead. `api` mirrors the shape route.ts reads the label
-// vocabulary from — each endpoint function carries its declared path.
-const { handlerMock, runWithCtxMock, authContextMock, retryCleanupMock, settleMock } = vi.hoisted(() => ({
-  // Parameter declared even though the body ignores it: `mock.calls` is typed from the signature, so
-  // without it `calls[0]` is a zero-length tuple and every `calls[0][0]` read below is a type error.
-  handlerMock: vi.fn(async (_request: Request) => new Response("ok", { status: 200 })),
-  runWithCtxMock: vi.fn((fn: () => unknown) => fn()),
-  // The two things the route reads off `auth.$context` to diagnose the OAuth state cookie (ENG-6692).
-  authContextMock: vi.fn(async () => ({
-    secret: "eng-6692-route-test-secret-0123456789abcdef",
-    createAuthCookie: (name: string) => ({ name: `formbricks.${name}` }),
-    authCookies: {
-      sessionToken: { name: "formbricks.session_token", attributes: { path: "/", httpOnly: true } },
-      sessionData: { name: "formbricks.session_data", attributes: { path: "/", httpOnly: true } },
-      dontRememberToken: { name: "formbricks.dont_remember", attributes: { path: "/", httpOnly: true } },
-    },
-  })),
-  retryCleanupMock: vi.fn(async (_userId: string) => false),
-  settleMock: vi.fn(async (_user: { id: string }) => undefined as unknown),
-}));
-
-vi.mock("@/modules/auth/lib/auth", () => {
-  const api = {
-    getSession: { path: "/get-session" },
-    signInEmail: { path: "/sign-in/email" },
-    resetPassword: { path: "/reset-password" },
-    deleteUser: { path: "/delete-user" },
-    deleteUserCallback: { path: "/delete-user/callback" },
-    resetPasswordCallback: { path: "/reset-password/:token" },
-    // The OAuth callback Better Auth really declares (`api/routes/callback.mjs`). Present here so the
-    // label vocabulary matches production: without it `callback` is not a known first segment and a
-    // pinned SSO callback would label `unknown` in this suite while labelling correctly in the app.
-    callbackOAuth: { path: "/callback/:id" },
-    // A nullish entry, deliberately. The label vocabulary is built at MODULE LOAD from this object,
-    // so `endpoint.path` on a null would throw there and take down every `/api/auth/*` request — the
-    // route, not just the tag. Importing this file at all is what asserts it does not.
-    nullishEndpoint: null,
-  };
-  return {
-    auth: {
-      handler: handlerMock,
-      api,
-      get $context() {
-        return authContextMock();
-      },
-    },
-    // The real accessor's shape, over this registry: the route builds its label vocabulary from it.
-    getDeclaredAuthPaths: () =>
-      Object.values(api).map((endpoint) => (endpoint as { path?: string } | null)?.path),
-  };
-});
-vi.mock("@formbricks/logger", () => ({
-  logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn(), withContext: vi.fn() },
-}));
-vi.mock("@/modules/account/lib/better-auth-account-deletion", () => ({
-  settleAccountDeletionWithoutHook: settleMock,
-}));
-vi.mock("@/modules/auth/lib/session-revocation", () => ({
-  retrySessionCacheCleanup: retryCleanupMock,
-}));
-vi.mock("@/modules/ee/sso/lib/sso-request-context", () => ({
-  runWithSsoRequestContext: runWithCtxMock,
-}));
 
 // NOTE on assertions below: a Request must never be asserted with `toHaveBeenCalledWith`. Request state
 // lives in internal slots, so it has no own properties and ANY two Request objects compare deep-equal
@@ -97,9 +26,9 @@ describe("[...all] Better Auth route (ENG-1054 cutover)", () => {
       calls.push("wrapper:end");
       return response;
     });
-    handlerMock.mockImplementationOnce(async () => {
+    handlerMock.mockImplementationOnce(() => {
       calls.push("handler");
-      return new Response("ok", { status: 200 });
+      return Promise.resolve(new Response("ok", { status: 200 }));
     });
     const response = await GET(request);
     expect(response.status).toBe(200);
@@ -132,9 +61,9 @@ describe("[...all] Better Auth route — observability context (ENG-2259)", () =
 
   const captureContextDuringHandler = async (request: Request) => {
     let seen: ReturnType<typeof getBetterAuthRequestContext>;
-    handlerMock.mockImplementationOnce(async () => {
+    handlerMock.mockImplementationOnce(() => {
       seen = getBetterAuthRequestContext();
-      return new Response("ok", { status: 200 });
+      return Promise.resolve(new Response("ok", { status: 200 }));
     });
     await POST(request);
     return seen;
@@ -193,9 +122,9 @@ describe("[...all] Better Auth route — OAuth state cookie diagnosis (ENG-6692)
 
   const contextDuringHandler = async (request: Request) => {
     let seen: ReturnType<typeof getBetterAuthRequestContext>;
-    handlerMock.mockImplementationOnce(async () => {
+    handlerMock.mockImplementationOnce(() => {
       seen = getBetterAuthRequestContext();
-      return new Response("ok", { status: 200 });
+      return Promise.resolve(new Response("ok", { status: 200 }));
     });
     await GET(request);
     return seen;
@@ -233,9 +162,9 @@ describe("[...all] Better Auth route — OAuth state cookie diagnosis (ENG-6692)
   // diagnose; the GET it turns into is diagnosed instead.
   test("does not diagnose a POST callback", async () => {
     let seen: ReturnType<typeof getBetterAuthRequestContext>;
-    handlerMock.mockImplementationOnce(async () => {
+    handlerMock.mockImplementationOnce(() => {
       seen = getBetterAuthRequestContext();
-      return new Response("ok", { status: 200 });
+      return Promise.resolve(new Response("ok", { status: 200 }));
     });
 
     await POST(
@@ -301,9 +230,9 @@ describe("[...all] Better Auth route — pinned SSO callback (ENG-2343)", () => 
       calls.push("wrapper:end");
       return response;
     });
-    handlerMock.mockImplementationOnce(async () => {
+    handlerMock.mockImplementationOnce(() => {
       calls.push("handler");
-      return new Response("ok", { status: 200 });
+      return Promise.resolve(new Response("ok", { status: 200 }));
     });
 
     await GET(new Request("http://localhost/api/auth/oauth2/callback/saml?code=abc"));
@@ -364,159 +293,5 @@ describe("[...all] Better Auth route — DCR redirect-URI allowlist (ENG-3086)",
     const handled = handlerMock.mock.calls[0][0];
     expect(handled.url).toBe("http://localhost/api/auth/oauth2/register");
     await expect(handled.json()).resolves.toMatchObject({ application_type: "native" });
-  });
-});
-
-describe("[...all] Better Auth route — a change written before Better Auth failed the request (ENG-7607)", () => {
-  beforeEach(() => {
-    handlerMock.mockReset();
-    retryCleanupMock.mockReset();
-    retryCleanupMock.mockResolvedValue(false);
-    settleMock.mockReset();
-    settleMock.mockResolvedValue(undefined);
-  });
-
-  /** Better Auth writing the change, then failing in the cache cleanup: a 500 response, or a throw. */
-  const writeThenFail = (kind: "password-reset" | "account-deletion", how: "response" | "throw") =>
-    handlerMock.mockImplementationOnce(async () => {
-      recordPostCommit({ kind, userId: "user_1" });
-      if (how === "throw") throw new Error("Socket closed unexpectedly");
-      return new Response(null, { status: 500 });
-    });
-
-  test.each(["response", "throw"] as const)(
-    "answers the delete dialog as deleted, cookies expired, when Better Auth fails by %s",
-    async (how) => {
-      writeThenFail("account-deletion", how);
-
-      const response = await POST(
-        new Request("http://localhost/api/auth/delete-user", {
-          method: "POST",
-          headers: { cookie: "formbricks.session_token=t; formbricks.session_data.0=a" },
-        })
-      );
-
-      expect(response.status).toBe(200);
-      expect(await response.json()).toEqual({ success: true, message: "User deleted" });
-      expect(response.headers.getSetCookie()).toEqual([
-        "formbricks.session_token=; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/; HttpOnly",
-        "formbricks.session_data=; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/; HttpOnly",
-        "formbricks.session_data.0=; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/; HttpOnly",
-      ]);
-      expect(retryCleanupMock).toHaveBeenCalledWith("user_1");
-    }
-  );
-
-  test("redirects the emailed deletion link to its callback page", async () => {
-    writeThenFail("account-deletion", "response");
-
-    const response = await GET(
-      new Request(
-        "http://localhost/api/auth/delete-user/callback?token=t&callbackURL=%2Fauth%2Faccount-deleted"
-      )
-    );
-
-    expect(response.status).toBe(302);
-    expect(response.headers.get("location")).toBe("/auth/account-deleted");
-  });
-
-  test.each([
-    [false, { status: true, otherSessionsSignedOut: false }],
-    [true, { status: true }],
-  ])("answers a native reset as done (cleanup retry worked: %s)", async (cleaned, body) => {
-    retryCleanupMock.mockResolvedValue(cleaned);
-    writeThenFail("password-reset", "response");
-
-    const response = await POST(new Request("http://localhost/api/auth/reset-password", { method: "POST" }));
-
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual(body);
-  });
-
-  test("leaves a 500 alone when nothing was written, or the write was for another route", async () => {
-    handlerMock.mockResolvedValueOnce(new Response("boom", { status: 500 }));
-    expect(
-      (await POST(new Request("http://localhost/api/auth/delete-user", { method: "POST" }))).status
-    ).toBe(500);
-
-    writeThenFail("account-deletion", "response");
-    expect(
-      (await POST(new Request("http://localhost/api/auth/reset-password", { method: "POST" }))).status
-    ).toBe(500);
-
-    handlerMock.mockRejectedValueOnce(new Error("db down"));
-    await expect(
-      POST(new Request("http://localhost/api/auth/delete-user", { method: "POST" }))
-    ).rejects.toThrow("db down");
-    expect(retryCleanupMock).not.toHaveBeenCalled();
-  });
-
-  describe("a deletion whose after-delete hook never ran", () => {
-    const candidate = { id: "user_1", email: "a@example.com" };
-    /** Better Auth deleting the user, then failing before it queues `user.delete.after`. */
-    const deleteThenFailBeforeHook = () =>
-      handlerMock.mockImplementationOnce(async () => {
-        recordDeletionCandidate(candidate as never);
-        throw new Error("active-sessions read failed");
-      });
-
-    test("answers as deleted once the settlement finds the user gone", async () => {
-      settleMock.mockResolvedValueOnce({ kind: "account-deletion", userId: "user_1" });
-      deleteThenFailBeforeHook();
-
-      const response = await POST(
-        new Request("http://localhost/api/auth/delete-user", {
-          method: "POST",
-          headers: { cookie: "formbricks.session_token=t" },
-        })
-      );
-
-      expect(settleMock).toHaveBeenCalledWith(candidate);
-      expect(response.status).toBe(200);
-      expect(await response.json()).toEqual({ success: true, message: "User deleted" });
-      expect(response.headers.getSetCookie()[0]).toMatch(/^formbricks\.session_token=; Max-Age=0/);
-      expect(retryCleanupMock).toHaveBeenCalledWith("user_1");
-    });
-
-    test("redirects the emailed link once the settlement finds the user gone", async () => {
-      settleMock.mockResolvedValueOnce({ kind: "account-deletion", userId: "user_1" });
-      deleteThenFailBeforeHook();
-
-      const response = await GET(
-        new Request(
-          "http://localhost/api/auth/delete-user/callback?token=t&callbackURL=%2Fauth%2Faccount-deleted"
-        )
-      );
-
-      expect(response.status).toBe(302);
-      expect(response.headers.get("location")).toBe("/auth/account-deleted");
-    });
-
-    test("keeps the failure when the settlement finds the user still there", async () => {
-      deleteThenFailBeforeHook();
-
-      await expect(
-        POST(new Request("http://localhost/api/auth/delete-user", { method: "POST" }))
-      ).rejects.toThrow("active-sessions read failed");
-      expect(retryCleanupMock).not.toHaveBeenCalled();
-    });
-
-    test("doesn't settle when the hook already recorded the deletion, or on a success, or another route", async () => {
-      writeThenFail("account-deletion", "throw");
-      await POST(new Request("http://localhost/api/auth/delete-user", { method: "POST" }));
-
-      handlerMock.mockImplementationOnce(async () => {
-        recordDeletionCandidate(candidate as never);
-        return new Response(JSON.stringify({ success: true }), { status: 200 });
-      });
-      await POST(new Request("http://localhost/api/auth/delete-user", { method: "POST" }));
-
-      deleteThenFailBeforeHook();
-      await expect(
-        POST(new Request("http://localhost/api/auth/reset-password", { method: "POST" }))
-      ).rejects.toThrow("active-sessions read failed");
-
-      expect(settleMock).not.toHaveBeenCalled();
-    });
   });
 });

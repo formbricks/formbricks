@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import type { TDebugSurveyEvent } from "@formbricks/sdk-core/web";
+import type { TDebugPopupEvent, TDebugSurveyEvent } from "@formbricks/sdk-core/web";
 import type { TShowConditionGroup, TShowConditionSingle } from "@formbricks/types/show-conditions";
 import {
   type TShowConditionsContext,
@@ -10,6 +10,7 @@ import {
   describeCondition,
   describeConditionTree,
   describeOutcome,
+  describePopupOutcome,
   findCondition,
 } from "@/debug-panel/format";
 
@@ -50,6 +51,20 @@ describe("debug panel text", () => {
     [event({ outcome: "fetchFailed" }), "Not shown: the survey could not be loaded"],
   ])("explains %j", (input, expected) => {
     expect(describeOutcome(input)).toBe(expected);
+  });
+
+  test.each<[Omit<TDebugPopupEvent, "type" | "at" | "popupId">, string]>([
+    [{ outcome: "creative" }, "Opens only from a Feedback button or Banner"],
+    [{ outcome: "schedule" }, "Not shown: outside its schedule"],
+    [
+      { outcome: "excluded", exclusion: "alreadyDisplayed" },
+      "Not shown (its survey): already shown to this visitor (show only once)",
+    ],
+    [{ outcome: "anotherPopup" }, "Not shown: a newer Pop-up opens on this page view"],
+    [{ outcome: "shown" }, "Shown"],
+    [{ outcome: "somethingNew" as TDebugPopupEvent["outcome"] }, "somethingNew"],
+  ])("explains the Pop-up outcome %j", (outcome, expected) => {
+    expect(describePopupOutcome({ type: "popup", at: 0, popupId: "p1", ...outcome })).toBe(expected);
   });
 
   test("describes a condition in one line, cutting long lists", () => {
