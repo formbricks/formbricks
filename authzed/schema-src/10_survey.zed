@@ -100,8 +100,8 @@ definition survey {
     /**
      * Make the survey private or workspace-visible: its owner while they still
      * hold workspace read, or an organization owner/manager. Never workspace
-     * write or team-level manage alone, and never a collaborator at any level. `api_key` is in the annotation only
-     * because the type checker reaches it through `workspace->read`; the
+     * write or team-level manage alone, and never a collaborator at any level.
+     * `api_key` is in the annotation only because the type checker reaches it through `workspace->read`; the
      * intersection with `owner` (a user relation) means no API key can hold it,
      * which `schema-validation.yaml` asserts.
      */

@@ -37,6 +37,8 @@ const WORKSPACE_ID = "workspace-id";
 const row = (overrides: Partial<TSurveyProjectionRow> = {}): TSurveyProjectionRow => ({
   id: SURVEY_ID,
   ownerId: "owner-id",
+  teamCollaborators: [],
+  userCollaborators: [],
   visibility: "workspace",
   visibilityVersion: 3,
   workspaceId: WORKSPACE_ID,
@@ -45,7 +47,7 @@ const row = (overrides: Partial<TSurveyProjectionRow> = {}): TSurveyProjectionRo
 
 const edge = (
   relation: string,
-  objectType: "user" | "workspace",
+  objectType: "user" | "workspace" | "workspace_team",
   objectId: string
 ): TAuthzedRelationship => ({
   relation,
@@ -99,6 +101,33 @@ describe("expectedSurveyRelationships", () => {
       edge("workspace", "workspace", WORKSPACE_ID),
     ]);
   });
+
+  test.each(["restricted", "workspace"] as const)(
+    "names every collaborator at its stored level on a %s survey, a team through its own workspace access",
+    (visibility) => {
+      const collaborators = expectedSurveyRelationships(
+        row({
+          ownerId: null,
+          teamCollaborators: [
+            { permission: "read", teamId: "team-r" },
+            { permission: "write", teamId: "team-w" },
+          ],
+          userCollaborators: [
+            { permission: "read", userId: "user-r" },
+            { permission: "write", userId: "user-w" },
+          ],
+          visibility,
+        })
+      ).filter(({ relation }) => relation.startsWith("reader_") || relation.startsWith("writer_"));
+
+      expect(collaborators).toEqual([
+        edge("reader_team", "workspace_team", `${WORKSPACE_ID}/team-r`),
+        edge("writer_team", "workspace_team", `${WORKSPACE_ID}/team-w`),
+        edge("reader_user", "user", "user-r"),
+        edge("writer_user", "user", "user-w"),
+      ]);
+    }
+  );
 });
 
 describe("diffSurveyRelationships", () => {

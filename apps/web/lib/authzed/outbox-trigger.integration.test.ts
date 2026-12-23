@@ -11,6 +11,7 @@ import {
   pageTeamLimitedMigration,
   seedOrganization,
   seedUser,
+  surveyCollaboratorMigration,
   surveyMigration,
 } from "./outbox-test-fixtures";
 
@@ -27,6 +28,7 @@ describe("AuthZed projection outbox triggers", () => {
       await prisma.$executeRawUnsafe(dashboardMigration);
       await prisma.$executeRawUnsafe(pageTeamLimitedMigration);
       await prisma.$executeRawUnsafe(brandKitMigration);
+      await prisma.$executeRawUnsafe(surveyCollaboratorMigration);
     }
 
     const [catalog] = await prisma.$queryRaw<Array<{ indexes: bigint; triggers: bigint }>>`
@@ -39,7 +41,7 @@ describe("AuthZed projection outbox triggers", () => {
            AND NOT tgisinternal) AS triggers
     `;
     expect(Number(catalog?.indexes)).toBe(3);
-    expect(Number(catalog?.triggers)).toBe(30);
+    expect(Number(catalog?.triggers)).toBe(32);
   });
 
   test("does not classify an accepted invite as a revocation", async () => {

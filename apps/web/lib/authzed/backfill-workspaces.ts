@@ -11,6 +11,7 @@ import {
   observeResources,
   recordObservationSummary,
   recordScopedOrphans,
+  workspaceTeamObservationFilters,
 } from "./backfill-observation";
 import { type TAuthzedWorkspaceSource } from "./backfill-source";
 import { toWorkspaceSourceRefs } from "./backfill-source-refs";
@@ -55,10 +56,11 @@ const observeWorkspace = async (
     ),
   ]);
   // A workspace can hold thousands of surveys, so these go through the bounded windows instead, and
-  // so do its dashboards and their pages.
+  // so do its dashboards, their pages and its teams' `workspace_team` objects.
   const windowed = await observeResources(ctx.client, [
     ...source.surveyIds.map((surveyId) => ({ resourceId: surveyId, resourceType: "survey" })),
     ...dashboardObservationFilters(source),
+    ...workspaceTeamObservationFilters(source),
   ]);
   const summary = summarizeObservation([
     ...observations.flatMap(({ relationships }) => relationships),

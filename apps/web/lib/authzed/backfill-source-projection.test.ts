@@ -214,6 +214,8 @@ describe("survey sources (ENG-3282)", () => {
   const surveyRow = (id: string, overrides: Partial<TSurveyProjectionRow> = {}): TSurveyProjectionRow => ({
     id,
     ownerId: "user-1",
+    teamCollaborators: [],
+    userCollaborators: [],
     visibility: "restricted",
     visibilityVersion: 0,
     workspaceId: "ws-1",

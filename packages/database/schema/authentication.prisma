@@ -172,45 +172,46 @@ model User {
   legacyEmailVerifiedAt DateTime? @map(name: "email_verified_at") @ignore
 
   twoFactorSecret           String?
-  twoFactorEnabled          Boolean              @default(false)
+  twoFactorEnabled          Boolean                  @default(false)
   backupCodes               String?
   password                  String?
-  identityProvider          IdentityProvider     @default(email)
+  identityProvider          IdentityProvider         @default(email)
   identityProviderAccountId String?
   memberships               Membership[]
   accounts                  Account[]
   sessions                  Session[]
   twoFactor                 TwoFactor?
-  oauthClients              oauthClient[]        @relation("OAuthClientUser")
-  oauthAccessTokens         oauthAccessToken[]   @relation("OAuthAccessTokenUser")
-  oauthRefreshTokens        oauthRefreshToken[]  @relation("OAuthRefreshTokenUser")
-  oauthConsents             oauthConsent[]       @relation("OAuthConsentUser")
+  oauthClients              oauthClient[]            @relation("OAuthClientUser")
+  oauthAccessTokens         oauthAccessToken[]       @relation("OAuthAccessTokenUser")
+  oauthRefreshTokens        oauthRefreshToken[]      @relation("OAuthRefreshTokenUser")
+  oauthConsents             oauthConsent[]           @relation("OAuthConsentUser")
   mcpGrants                 McpGrant[]
   passwordResetToken        PasswordResetToken?
   groupId                   String?
-  invitesCreated            Invite[]             @relation("inviteCreatedBy")
-  invitesAccepted           Invite[]             @relation("inviteAcceptedBy")
+  invitesCreated            Invite[]                 @relation("inviteCreatedBy")
+  invitesAccepted           Invite[]                 @relation("inviteAcceptedBy")
   /// [UserNotificationSettings]
-  notificationSettings      Json                 @default("{}")
+  notificationSettings      Json                     @default("{}")
   /// [Locale]
-  locale                    String               @default("en-US")
-  surveys                   Survey[]             @relation("SurveyCreator")
-  ownedSurveys              Survey[]             @relation("SurveyOwner")
-  charts                    Chart[]              @relation("chartCreatedBy")
-  apiKeysCreated            ApiKey[]             @relation("apiKeyCreatedBy")
-  dashboards                Dashboard[]          @relation("dashboardCreatedBy")
-  creatives                 Creative[]           @relation("CreativeCreator")
+  locale                    String                   @default("en-US")
+  surveys                   Survey[]                 @relation("SurveyCreator")
+  ownedSurveys              Survey[]                 @relation("SurveyOwner")
+  surveyCollaborations      SurveyUserCollaborator[]
+  charts                    Chart[]                  @relation("chartCreatedBy")
+  apiKeysCreated            ApiKey[]                 @relation("apiKeyCreatedBy")
+  dashboards                Dashboard[]              @relation("dashboardCreatedBy")
+  creatives                 Creative[]               @relation("CreativeCreator")
   feedbackSources           FeedbackSource[]
   teamUsers                 TeamUser[]
-  workflows                 Workflow[]           @relation("workflowCreatedBy")
-  workflowVersionsPublished WorkflowVersion[]    @relation("workflowVersionPublishedBy")
-  retentionPoliciesUpdated  RetentionPolicy[]    @relation("retentionPolicyUpdatedBy")
-  exemptionsCreated         RetentionExemption[] @relation("retentionExemptionCreatedBy")
-  exemptionsRevoked         RetentionExemption[] @relation("retentionExemptionRevokedBy")
+  workflows                 Workflow[]               @relation("workflowCreatedBy")
+  workflowVersionsPublished WorkflowVersion[]        @relation("workflowVersionPublishedBy")
+  retentionPoliciesUpdated  RetentionPolicy[]        @relation("retentionPolicyUpdatedBy")
+  exemptionsCreated         RetentionExemption[]     @relation("retentionExemptionCreatedBy")
+  exemptionsRevoked         RetentionExemption[]     @relation("retentionExemptionRevokedBy")
   retentionNotices          RetentionNotice[]
   attachmentExports         AttachmentExport[]
   lastLoginAt               DateTime?
-  isActive                  Boolean              @default(true)
+  isActive                  Boolean                  @default(true)
   /// When an admin last reactivated this user. Restarts the members retention clock (ENG-3713)
   /// without touching `lastLoginAt`, which the member list, usage counts and APIs report as a real
   /// sign-in.
