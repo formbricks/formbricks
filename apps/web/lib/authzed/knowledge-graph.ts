@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
+import type { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { isKnowledgeGraphDefinitionMissingFromSchema } from "@/lib/authorization/schema-drift";
 import { mapWithConcurrency } from "@/lib/utils/map-with-concurrency";
@@ -9,11 +10,13 @@ import { getAuthzedClient } from "./client";
 import { AUTHZED_MAX_PARALLEL_RELATIONSHIP_DELETES, AUTHZED_TARGET_CHUNK_SIZE } from "./constants";
 import {
   AUTHZED_MAX_RECONCILIATION_PASSES,
+  AuthzedProjectionFencedError,
   AuthzedProjectionInvalidSourceError,
   AuthzedProjectionUnstableError,
   runBestEffortProjection,
 } from "./projection";
-import { deleteRelationshipsInBoundedBatches, packRelationshipUpdateGroups } from "./relationship-batches";
+import { writeProjectionWithinLock } from "./projection-write-fence";
+import { deleteRelationshipsInBoundedBatches } from "./relationship-batches";
 import { readAllRelationships } from "./relationship-reads";
 
 export type TKnowledgeGraphProjectionTargets = Readonly<{
@@ -55,12 +58,29 @@ export const readKnowledgeGraphOrganizationSource = async (organizationId: strin
   };
 };
 
-export const readKnowledgeGraphProjectionReferences = async (
+const PROJECTION_TIMEOUT_MS = 30_000;
+const WRITE_MARGIN_MS = 5_000;
+
+const lockProjectionTargets = async (tx: Prisma.TransactionClient, keys: string[]) => {
+  if (keys.length === 0) return;
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(key)) FROM unnest(${keys}::text[]) AS key`;
+};
+
+const readSnapshot = async (
+  db: Prisma.TransactionClient,
   graphIds: ReadonlyArray<string>,
-  organizationIds: ReadonlyArray<string>
+  organizationIds: ReadonlyArray<string>,
+  lock = false
 ): Promise<TKnowledgeGraphProjectionSnapshot> => {
+  // Every projector locks sorted graph IDs first, then their sorted organization IDs. The audit
+  // and the closing source check only read, so neither needs to acquire more locks.
+  if (lock)
+    await lockProjectionTargets(
+      db,
+      graphIds.map((id) => `authzed-knowledge-graph:${id}`)
+    );
   const graphs = graphIds.length
-    ? await prisma.knowledgeGraph.findMany({
+    ? await db.knowledgeGraph.findMany({
         where: { id: { in: [...graphIds] } },
         select: { id: true, organizationId: true, archivedAt: true },
         orderBy: { id: "asc" },
@@ -71,16 +91,27 @@ export const readKnowledgeGraphProjectionReferences = async (
     ...organizationIds,
     ...graphs.map((graph) => graph.organizationId),
   ]);
+  if (lock)
+    await lockProjectionTargets(
+      db,
+      ownedOrganizationIds.map((id) => `authzed-knowledge-graph-organization:${id}`)
+    );
   const organizations = ownedOrganizationIds.length
-    ? await prisma.organization.findMany({
+    ? await db.organization.findMany({
         where: { id: { in: ownedOrganizationIds } },
         select: { id: true },
         orderBy: { id: "asc" },
-        take: AUTHZED_TARGET_CHUNK_SIZE * 2,
+        // Explicit targets plus up to one new parent per graph on each reconciliation pass.
+        take: AUTHZED_TARGET_CHUNK_SIZE * (1 + AUTHZED_MAX_RECONCILIATION_PASSES),
       })
     : [];
   return { graphs, organizationIds: organizations.map(({ id }) => id) };
 };
+
+export const readKnowledgeGraphProjectionReferences = (
+  graphIds: readonly string[],
+  organizationIds: readonly string[]
+) => readSnapshot(prisma, graphIds, organizationIds);
 
 const parentRelationship = (
   objectType: "knowledge_graph" | "knowledge_graph_organization",
@@ -104,7 +135,11 @@ export const expectedKnowledgeGraphRelationships = (
 
 // The outbox replays the same parents that create just wrote. Clearing a live parent first
 // would briefly hide the graph or deny the whole list. A touch alone would keep stale parents.
-const writeActiveParents = async (client: TAuthzedClient, parents: readonly TAuthzedRelationship[]) => {
+const writeActiveParents = async (
+  client: TAuthzedClient,
+  parents: readonly TAuthzedRelationship[],
+  deadline: number
+) => {
   const groups = await mapWithConcurrency(
     parents,
     AUTHZED_MAX_PARALLEL_RELATIONSHIP_DELETES,
@@ -121,7 +156,45 @@ const writeActiveParents = async (client: TAuthzedClient, parents: readonly TAut
       ];
     }
   );
-  for (const batch of packRelationshipUpdateGroups(groups.flat())) await client.writeRelationships(batch);
+  await writeProjectionWithinLock(client, groups.flat(), deadline, WRITE_MARGIN_MS);
+};
+
+const writeSnapshot = async (
+  snapshot: TKnowledgeGraphProjectionSnapshot,
+  graphIds: readonly string[],
+  organizationIds: readonly string[],
+  mode: TProjectionMode,
+  deadline: number
+) => {
+  const client = getAuthzedClient();
+  const activeGraphs = new Set(
+    snapshot.graphs.filter(({ archivedAt }) => archivedAt === null).map(({ id }) => id)
+  );
+  const knownGraphs = new Set(snapshot.graphs.map(({ id }) => id));
+  const activeOrganizations = new Set(snapshot.organizationIds);
+  await deleteRelationshipsInBoundedBatches(
+    client,
+    [
+      ...graphIds
+        .filter((id) => !activeGraphs.has(id) && (mode !== "source_repair" || knownGraphs.has(id)))
+        .map((id) => ({
+          resourceType: "knowledge_graph",
+          resourceId: id,
+          ...(mode !== "event" ? { relation: "organization" } : {}),
+        })),
+      ...organizationIds
+        .filter((id) => mode !== "source_repair" && !activeOrganizations.has(id))
+        .map((id) => ({
+          resourceType: "knowledge_graph_organization",
+          resourceId: id,
+          ...(mode !== "event" ? { relation: "organization" } : {}),
+        })),
+    ],
+    () => {
+      if (Date.now() >= deadline) throw new AuthzedProjectionFencedError();
+    }
+  );
+  await writeActiveParents(client, expectedKnowledgeGraphRelationships(snapshot), deadline);
 };
 
 const projectKnowledgeGraphTargets = async (
@@ -134,38 +207,23 @@ const projectKnowledgeGraphTargets = async (
   if (graphIds.length > AUTHZED_TARGET_CHUNK_SIZE || organizationIds.length > AUTHZED_TARGET_CHUNK_SIZE) {
     throw new AuthzedProjectionInvalidSourceError();
   }
-  const client = getAuthzedClient();
   const observedOrganizations = new Set(organizationIds);
   for (let pass = 1; pass <= AUTHZED_MAX_RECONCILIATION_PASSES; pass++) {
-    const snapshot = await readKnowledgeGraphProjectionReferences(graphIds, organizationIds);
-    snapshot.organizationIds.forEach((id) => observedOrganizations.add(id));
-    const activeGraphs = new Set(
-      snapshot.graphs.filter(({ archivedAt }) => archivedAt === null).map(({ id }) => id)
+    const settled = await prisma.$transaction(
+      async (tx) => {
+        // A delayed touch must not land after a newer archive projection has removed the parent.
+        const deadline = Date.now() + PROJECTION_TIMEOUT_MS - WRITE_MARGIN_MS;
+        const organizationTargets = [...observedOrganizations];
+        const snapshot = await readSnapshot(tx, graphIds, organizationTargets, true);
+        snapshot.organizationIds.forEach((id) => observedOrganizations.add(id));
+        await writeSnapshot(snapshot, graphIds, [...observedOrganizations], mode, deadline);
+        return (
+          JSON.stringify(snapshot) === JSON.stringify(await readSnapshot(tx, graphIds, organizationTargets))
+        );
+      },
+      { timeout: PROJECTION_TIMEOUT_MS }
     );
-    const knownGraphs = new Set(snapshot.graphs.map(({ id }) => id));
-    const activeOrganizations = new Set(snapshot.organizationIds);
-    await deleteRelationshipsInBoundedBatches(client, [
-      ...graphIds
-        .filter((id) => !activeGraphs.has(id) && (mode !== "source_repair" || knownGraphs.has(id)))
-        .map((id) => ({
-          resourceType: "knowledge_graph",
-          resourceId: id,
-          ...(mode !== "event" ? { relation: "organization" } : {}),
-        })),
-      ...[...observedOrganizations]
-        .filter((id) => mode !== "source_repair" && !activeOrganizations.has(id))
-        .map((id) => ({
-          resourceType: "knowledge_graph_organization",
-          resourceId: id,
-          ...(mode !== "event" ? { relation: "organization" } : {}),
-        })),
-    ]);
-    await writeActiveParents(client, expectedKnowledgeGraphRelationships(snapshot));
-    if (
-      JSON.stringify(snapshot) ===
-      JSON.stringify(await readKnowledgeGraphProjectionReferences(graphIds, organizationIds))
-    )
-      return pass;
+    if (settled) return pass;
   }
   throw new AuthzedProjectionUnstableError();
 };

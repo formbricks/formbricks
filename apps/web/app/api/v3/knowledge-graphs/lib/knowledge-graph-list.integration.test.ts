@@ -81,12 +81,21 @@ test("a new Knowledge Graph stays readable while the outbox replays its creation
   const readable = () =>
     filterReadableKnowledgeGraphIds({ type: "user", id: owner.id }, organization.id, ids);
   await expect(readable()).resolves.toEqual(new Set(ids));
+  let canList: boolean | undefined;
   let duringReplay: ReadonlySet<string> | undefined;
   observed.beforeWrite.mockImplementationOnce(async () => {
     duringReplay = await readable();
+    canList = (
+      await getAuthzedClient().checkPermission({
+        permission: "read",
+        resource: { objectType: "knowledge_graph_organization", objectId: organization.id },
+        subject: { objectType: "user", objectId: owner.id },
+      })
+    ).allowed;
   });
   await expect(drainAuthzedOutbox()).resolves.toMatchObject({ status: "drained", failed: 0 });
   expect(duringReplay).toEqual(new Set(ids));
+  expect(canList).toBe(true);
 });
 
 test("replay removes stale organization access to both the graph and its list", async () => {
