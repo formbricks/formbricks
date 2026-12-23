@@ -1,4 +1,4 @@
-import { errorName } from "@formbricks/types/error-handlers";
+import { errorName, sdkErrorCode } from "@formbricks/types/error-handlers";
 import { Config } from "@/lib/common/config";
 import { JS_LOCAL_STORAGE_KEY } from "@/lib/common/constants";
 import { startDebugSession } from "@/lib/common/debug";
@@ -483,7 +483,7 @@ export const tearDown = (): void => {
 export const handleErrorOnFirstSetup = (e: unknown): Promise<never> => {
   const logger = Logger.getInstance();
 
-  const code = (e as { code?: unknown } | null)?.code;
+  const code = sdkErrorCode(e);
   const reason = code === "forbidden" || code === "network_error" ? code : errorName(e);
   logger.error(`Error during first setup: ${reason}`);
 

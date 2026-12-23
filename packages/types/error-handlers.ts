@@ -1,8 +1,27 @@
 export type Result<T, E = Error> = { ok: true; data: T } | { ok: false; error: E };
 
 // SDK logs take strings. Caught messages can contain user input, so keep only the error's kind.
-export const errorName = (error: unknown): string =>
-  error instanceof Error && typeof error.name === "string" && error.name ? error.name : typeof error;
+export const errorName = (error: unknown): string => {
+  try {
+    if (error instanceof Error) {
+      const { name } = error;
+      if (typeof name === "string" && name) return name;
+    }
+  } catch {
+    // A host callback can throw a proxy or an Error with a throwing name getter.
+  }
+  return typeof error;
+};
+
+/** Only for structured SDK failures, whose codes are defined by the SDK. */
+export const sdkErrorCode = (error: unknown): string | undefined => {
+  try {
+    const code = (error as { code?: unknown } | null)?.code;
+    return typeof code === "string" ? code : undefined;
+  } catch {
+    return undefined;
+  }
+};
 
 export const ok = <T, E>(data: T): Result<T, E> => ({ ok: true, data });
 

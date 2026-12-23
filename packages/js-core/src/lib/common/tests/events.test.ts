@@ -251,6 +251,28 @@ describe("on() / off() subscriptions", () => {
     );
   });
 
+  test("later subscribers still run when the thrown error's name cannot be read", () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const failure = Object.defineProperty(new Error("private text"), "name", {
+      get() {
+        throw new Error("unreadable name");
+      },
+    });
+    const healthy = vi.fn();
+    onFormbricksEvent(FORMBRICKS_EVENTS.surveyClosed, () => {
+      throw failure;
+    });
+    onFormbricksEvent(FORMBRICKS_EVENTS.surveyClosed, healthy);
+
+    emitFormbricksEvent(FORMBRICKS_EVENTS.surveyClosed, { surveyId: "survey_1" });
+
+    expect(healthy).toHaveBeenCalledTimes(1);
+    expect(errorSpy).toHaveBeenCalledWith(
+      `Formbricks: a "${FORMBRICKS_EVENTS.surveyClosed}" event handler threw`,
+      "object"
+    );
+  });
+
   test("emitting with no subscribers still pushes to the dataLayer", () => {
     expect(() => {
       emitFormbricksEvent(FORMBRICKS_EVENTS.setupSuccessful, { workspaceId: "ws_1" });

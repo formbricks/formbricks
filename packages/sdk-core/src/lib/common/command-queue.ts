@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- required for command queue */
-import { errorName } from "@formbricks/types/error-handlers";
+import { errorName, sdkErrorCode } from "@formbricks/types/error-handlers";
 import { Logger } from "@/lib/common/logger";
 import { checkSetup } from "@/lib/common/status";
 import { wrapThrowsAsync } from "@/lib/common/utils";
@@ -127,11 +127,11 @@ const executeQueueItem = async (item: InternalQueueItem): Promise<Result<void, u
 };
 
 const describeError = (error: unknown): string => {
-  if (error instanceof Error) return errorName(error);
-  if (typeof error === "object" && error !== null) {
-    const { code, message } = error as { code?: unknown; message?: unknown };
-    if (code === "invalid_code" && typeof message === "string") return `invalid_code - ${message}`;
-    if (typeof code === "string") return code;
+  const code = sdkErrorCode(error);
+  // This diagnostic is written by trackCodeAction. Network failures can carry caught messages.
+  if (code === "invalid_code") {
+    const { message } = error as { message?: unknown };
+    if (typeof message === "string") return `invalid_code - ${message}`;
   }
-  return errorName(error);
+  return code ?? errorName(error);
 };
