@@ -28,7 +28,7 @@ Point your client at your Formbricks app's `/api/mcp` endpoint:
 You don't need to understand the details to connect, but here's what happens under the hood when you add the server to a client:
 
 1. **Discovery** — the client reads the server's OAuth metadata to find where to sign in.
-2. **Registration** — the client identifies itself automatically. Claude, ChatGPT and VS Code point to a public metadata document (a Client ID Metadata Document); other clients register themselves using Dynamic Client Registration (DCR). Either way, there's no client ID or secret for you to manage.
+2. **Registration** — the client identifies itself automatically. Claude, Claude Code, ChatGPT, VS Code, Cursor and Grok point to a public metadata document (a Client ID Metadata Document); other clients register themselves using Dynamic Client Registration (DCR). Either way, there's no client ID or secret for you to manage.
 3. **Sign in & consent** — your browser opens to Formbricks. You log in (if you aren't already) and **approve** the requested access on a consent screen.
 4. **Token** — the client receives a short-lived access token it sends on every request, plus a refresh token so it can stay connected without asking you to sign in again.
 

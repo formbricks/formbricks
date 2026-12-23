@@ -77,7 +77,7 @@ plugin out, the metadata stops advertising CIMD and clients register through DCR
 was on then resolves to no client, so its authorization and refresh fail closed and its user reconnects.
 This suspends those connections rather than revoking them: their consents and refresh tokens stay in the
 database, and setting `MCP_CIMD_ENABLED=1` again lets refresh tokens that have not expired work again. Revoke
-an app under Authorized apps to end it for good.
+the client under **Settings → Account → MCP** to end it for good.
 
 A client that supports CIMD but is not on the list follows MCP's order and sends its document URL, gets
 `invalid_client` and does not fall back to DCR. Such a client connects only on an instance with

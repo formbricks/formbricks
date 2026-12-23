@@ -186,7 +186,8 @@ claude mcp add --transport http formbricks-local http://localhost:3000/api/mcp
 ```
 
 Run `/mcp` and authenticate `formbricks-local`. Claude Code discovers the MCP protected-resource
-metadata, registers a public client whose scopes are taken from that metadata's `scopes_supported`
+metadata, identifies itself with its Client ID Metadata Document (or, with `MCP_CIMD_ENABLED=0`, registers a
+public client), requests the scopes in that metadata's `scopes_supported`
 (the read and write scope of every family, plus `offline_access`; see
 [Authentication](/development/technical-handbook/mcp-server#authentication)), and launches the browser-based OAuth flow — there is no
 scope-entry step. You approve the requested scopes on the Formbricks consent screen. A `:write` tool

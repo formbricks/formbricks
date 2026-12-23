@@ -17,7 +17,7 @@ a proxy.
 - Only documents on a fixed list are fetched: the ones for Claude, Claude Code, ChatGPT, VS Code, Cursor and Grok.
   `MCP_CIMD_ALLOWED_CLIENT_IDS` adds more. Any other URL is refused without a fetch.
 - DCR stays available for clients that register.
-- A user's installations of one CIMD client share one entry under Authorized apps, and each connection
+- A user's installations of one CIMD client share one entry under **Settings → Account → MCP**, and each connection
   asks for consent, even when the user already approved that client.
 - A client that offers CIMD with a document that isn't on the list is refused instead of registering. Set
   `MCP_CIMD_ENABLED=0` if your users need such a client.
@@ -32,7 +32,10 @@ Without either, new connections from those clients fail.
 Turning CIMD off later ends the connections made through a document at their next token refresh (access
 tokens already issued last up to 15 minutes): their users connect the client again, and it registers through
 DCR. This suspends them rather than revoking them: turning CIMD on again lets their unexpired refresh tokens
-work again. Revoke an app under Authorized apps to end it for good.
+work again. Revoke the client under **Settings → Account → MCP** to end it for good.
+
+During a rolling upgrade, a connection from one of those clients can fail when an older replica answers part
+of it. Connect again once every replica runs the new version.
 
 ## New settings
 
