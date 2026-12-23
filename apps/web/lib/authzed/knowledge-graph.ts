@@ -34,7 +34,7 @@ const normalizedIds = (ids: ReadonlyArray<string> = []) =>
     if (left < right) return -1;
     return left > right ? 1 : 0;
   });
-type TProjectionMode = "event" | "source_repair" | "orphan_repair";
+type TProjectionMode = "create" | "event" | "source_repair" | "orphan_repair";
 
 /** Closed organization source for repair/audit, containing no context document or names. */
 export const readKnowledgeGraphOrganizationSource = async (organizationId: string) => {
@@ -59,6 +59,10 @@ export const readKnowledgeGraphOrganizationSource = async (organizationId: strin
 };
 
 const PROJECTION_TIMEOUT_MS = 30_000;
+// Create waits for projection after committing. Leave room in the browser's 15s mutation budget
+// for the original write and response. The durable outbox owns any further passes.
+const CREATE_PROJECTION_TIMEOUT_MS = 8_000;
+const CREATE_MAX_WAIT_MS = 1_000;
 const WRITE_MARGIN_MS = 5_000;
 
 const lockProjectionTargets = async (tx: Prisma.TransactionClient, keys: string[]) => {
@@ -208,11 +212,14 @@ const projectKnowledgeGraphTargets = async (
     throw new AuthzedProjectionInvalidSourceError();
   }
   const observedOrganizations = new Set(organizationIds);
-  for (let pass = 1; pass <= AUTHZED_MAX_RECONCILIATION_PASSES; pass++) {
+  const timeout = mode === "create" ? CREATE_PROJECTION_TIMEOUT_MS : PROJECTION_TIMEOUT_MS;
+  const passes = mode === "create" ? 1 : AUTHZED_MAX_RECONCILIATION_PASSES;
+  for (let pass = 1; pass <= passes; pass++) {
     const settled = await prisma.$transaction(
       async (tx) => {
         // A delayed touch must not land after a newer archive projection has removed the parent.
-        const deadline = Date.now() + PROJECTION_TIMEOUT_MS - WRITE_MARGIN_MS;
+        const deadline = Date.now() + timeout - WRITE_MARGIN_MS;
+        if (mode === "create") await tx.$executeRaw`SET LOCAL lock_timeout = '1s'`;
         const organizationTargets = [...observedOrganizations];
         const snapshot = await readSnapshot(tx, graphIds, organizationTargets, true);
         snapshot.organizationIds.forEach((id) => observedOrganizations.add(id));
@@ -221,7 +228,7 @@ const projectKnowledgeGraphTargets = async (
           JSON.stringify(snapshot) === JSON.stringify(await readSnapshot(tx, graphIds, organizationTargets))
         );
       },
-      { timeout: PROJECTION_TIMEOUT_MS }
+      mode === "create" ? { timeout, maxWait: CREATE_MAX_WAIT_MS } : { timeout }
     );
     if (settled) return pass;
   }
@@ -247,6 +254,9 @@ const reconcileGraphTargets = async (targets: TKnowledgeGraphProjectionTargets, 
       return 0;
     }
   });
+
+export const projectCreatedKnowledgeGraph = (graphId: string, organizationId: string) =>
+  reconcileGraphTargets({ graphIds: [graphId], organizationIds: [organizationId] }, "create");
 
 /** Normal source events retire the whole resource, including its independently owned grant edges. */
 export const reconcileKnowledgeGraphRelationships = (targets: TKnowledgeGraphProjectionTargets) =>
