@@ -1,5 +1,6 @@
 import { TFunction } from "i18next";
 import { type TI18nString } from "@formbricks/types/i18n";
+import { isStoredFlagEnabled } from "@formbricks/types/stored-flag";
 import {
   TSurveyElement,
   TSurveyElementTypeEnum,
@@ -59,7 +60,7 @@ export const isRequiredToggleDisabled = (currentElement: TSurveyElement | undefi
       currentElement.country,
     ]
       .filter((field) => field.show)
-      .some((condition) => condition.required === true);
+      .some((condition) => isStoredFlagEnabled(condition.required));
   }
 
   if (currentElement.type === TSurveyElementTypeEnum.ContactInfo) {
@@ -85,7 +86,7 @@ export const isRequiredToggleDisabled = (currentElement: TSurveyElement | undefi
       currentElement.company,
     ]
       .filter((field) => field.show)
-      .some((condition) => condition.required === true);
+      .some((condition) => isStoredFlagEnabled(condition.required));
   }
 
   return false;

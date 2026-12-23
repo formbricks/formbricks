@@ -21,7 +21,7 @@ export const buildColumnSettings = (
   return ordered.map((id) => ({
     id,
     label: labelById.get(id) ?? id,
-    visible: lockedIds.includes(id) || columnVisibility[id] !== false,
+    visible: lockedIds.includes(id) || (columnVisibility[id] ?? true),
     locked: lockedIds.includes(id),
   }));
 };

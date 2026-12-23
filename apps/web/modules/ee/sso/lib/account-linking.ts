@@ -38,6 +38,7 @@ const ACCOUNT_TOKEN_FIELDS = [
 type TAccountTokenField = (typeof ACCOUNT_TOKEN_FIELDS)[number];
 type TAccountTokenUpdate = Partial<Pick<TSsoAccountLinkInput, TAccountTokenField>>;
 
+// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- ties the value read to the key written, so each field keeps its own type.
 const setAccountTokenField = <TField extends TAccountTokenField>(
   accountTokenUpdate: TAccountTokenUpdate,
   account: TSsoAccountLinkInput,
