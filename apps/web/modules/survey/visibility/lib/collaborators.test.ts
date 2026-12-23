@@ -212,7 +212,7 @@ describe("buildVisibilityChange", () => {
   test("suggested teams are stored by activating as Restricted, not as visible to the workspace", () => {
     const suggested = {
       ...base,
-      state: restricted,
+      state: { ...restricted, collaborators: [] },
       collaborators: list,
       isListEdited: false,
       isActivation: true,
