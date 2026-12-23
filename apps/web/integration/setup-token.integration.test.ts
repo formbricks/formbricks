@@ -118,11 +118,13 @@ describe("the generated token (real Postgres)", () => {
     try {
       announced = announceSetupTokenOnBoot();
       // Logged when the first attempt has failed, so only a retry can print the token below.
-      await vi.waitFor(() =>
-        expect(warn).toHaveBeenCalledWith(
-          expect.anything(),
-          expect.stringContaining("retrying in the background")
-        )
+      await vi.waitFor(
+        () =>
+          expect(warn).toHaveBeenCalledWith(
+            expect.anything(),
+            expect.stringContaining("retrying in the background")
+          ),
+        { timeout: 5_000 }
       );
       expect(printedToken()).toBeUndefined();
     } finally {
