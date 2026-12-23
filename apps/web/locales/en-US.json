@@ -7715,6 +7715,7 @@
       "run_caller": "Caller",
       "run_caller_editor_test": "Editor test",
       "run_caller_unknown": "Unknown",
+      "run_case_definition_unavailable": "Case definition unavailable",
       "run_case_unknown": "Removed case",
       "run_condition_matched": "{condition} (matched)",
       "run_condition_not_matched": "{condition} (not matched)",

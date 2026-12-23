@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { zLocaleCode } from "@formbricks/api-v3-schemas";
 import { serializeV3Creative } from "@/app/api/v3/creatives/lib/serializers";
@@ -9,6 +8,7 @@ import { getUserLocale } from "@/lib/user/service";
 import { getTranslate } from "@/lingodotdev/server";
 import { getSurveyBrandKitLook } from "@/modules/brand-kits/lib/service";
 import { getFeatureAccessMap } from "@/modules/entitlements/lib/feature-access";
+import { workspaceFeatureMetadata } from "@/modules/entitlements/lib/feature-metadata";
 import { getWorkspaceLanguages } from "@/modules/survey/editor/lib/workspace";
 import { PageContentWrapper } from "@/modules/ui/components/page-content-wrapper";
 import { PageHeader } from "@/modules/ui/components/page-header";
@@ -29,7 +29,7 @@ import { getCreativesRouteAuth } from "./lib/route-auth";
 type TWorkspaceParams = Promise<{ workspaceId: string }>;
 type TCreativeParams = Promise<{ workspaceId: string; creativeId: string }>;
 
-export const creativesMetadata: Metadata = { title: "Creatives" };
+export const generateCreativesMetadata = workspaceFeatureMetadata("creatives", "common.creatives");
 
 // The list reads `/api/v3/creatives` in the browser; the server only decides who may write.
 export const CreativesListPage = async ({ params }: Readonly<{ params: TWorkspaceParams }>) => {

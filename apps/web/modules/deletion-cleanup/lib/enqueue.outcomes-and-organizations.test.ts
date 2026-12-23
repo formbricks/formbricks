@@ -47,7 +47,7 @@ describe("enqueueResponsesDeletionCleanups for a survey reset", () => {
 });
 
 describe("enqueueWorkspaceDeletionCleanups", () => {
-  const SCOPE = { organizationId: "clorg", workspaceId: "clwsp" };
+  const workspaceScope = { organizationId: "clorg", workspaceId: "clwsp" };
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -58,7 +58,7 @@ describe("enqueueWorkspaceDeletionCleanups", () => {
   test("queues one hubSurvey row per survey, due after the settle", async () => {
     const tx = makeTx(["dir-a", "dir-b"]);
 
-    await enqueueWorkspaceDeletionCleanups(tx as never, { ...SCOPE, surveyIds: ["s1", "s2"] });
+    await enqueueWorkspaceDeletionCleanups(tx as never, { ...workspaceScope, surveyIds: ["s1", "s2"] });
 
     expect(tx.feedbackDirectory.findMany).toHaveBeenCalledWith({
       where: { organizationId: "clorg" },
@@ -69,14 +69,14 @@ describe("enqueueWorkspaceDeletionCleanups", () => {
     expect(tx.deletionCleanup.createMany).toHaveBeenCalledWith({
       data: [
         {
-          ...SCOPE,
+          ...workspaceScope,
           surveyId: "s1",
           kind: "hubSurvey",
           tenantIds: ["dir-a", "dir-b"],
           nextAttemptAt: settledAt,
         },
         {
-          ...SCOPE,
+          ...workspaceScope,
           surveyId: "s2",
           kind: "hubSurvey",
           tenantIds: ["dir-a", "dir-b"],
@@ -92,13 +92,13 @@ describe("enqueueWorkspaceDeletionCleanups", () => {
     const surveyIds = Array.from({ length: DELETION_CLEANUPS_PER_INSERT + 1 }, (_, index) => `s${index}`);
     const settledAt = new Date(NOW.getTime() + CLEANUP_SETTLE_MS);
 
-    await enqueueWorkspaceDeletionCleanups(tx as never, { ...SCOPE, surveyIds });
+    await enqueueWorkspaceDeletionCleanups(tx as never, { ...workspaceScope, surveyIds });
 
     expect(tx.deletionCleanup.createMany).toHaveBeenCalledTimes(2);
     expect(tx.deletionCleanup.createMany.mock.calls[0][0].data).toHaveLength(DELETION_CLEANUPS_PER_INSERT);
     expect(tx.deletionCleanup.createMany.mock.calls[1][0].data).toEqual([
       expect.objectContaining({
-        ...SCOPE,
+        ...workspaceScope,
         surveyId: surveyIds.at(-1),
         kind: "hubSurvey",
         tenantIds: ["dir-a"],
@@ -110,11 +110,11 @@ describe("enqueueWorkspaceDeletionCleanups", () => {
   test("queues nothing for a workspace without surveys or an organisation without feedback directories", async () => {
     const tx = makeTx(["dir-a"]);
 
-    await enqueueWorkspaceDeletionCleanups(tx as never, { ...SCOPE, surveyIds: [] });
+    await enqueueWorkspaceDeletionCleanups(tx as never, { ...workspaceScope, surveyIds: [] });
     expect(tx.feedbackDirectory.findMany).not.toHaveBeenCalled();
 
     const noTenants = makeTx([]);
-    await enqueueWorkspaceDeletionCleanups(noTenants as never, { ...SCOPE, surveyIds: ["s1"] });
+    await enqueueWorkspaceDeletionCleanups(noTenants as never, { ...workspaceScope, surveyIds: ["s1"] });
     expect(noTenants.deletionCleanup.createMany).not.toHaveBeenCalled();
   });
 });

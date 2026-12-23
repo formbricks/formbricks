@@ -211,20 +211,25 @@ describe("Pop-up rows", () => {
       kind: "survey",
       name: null,
     });
-    const button = { id: "b", type: "button" as const, label: { "en-US": "Sign up" } };
-    expect(getPopupItemSummary(button, context)).toEqual({
+    const signupButton = { id: "b", type: "button" as const, label: { "en-US": "Sign up" } };
+    expect(getPopupItemSummary(signupButton, context)).toEqual({
       kind: "button",
       label: "Sign up",
       target: { kind: "survey", name: "Website feedback" },
     });
     expect(
-      getPopupItemSummary(button, { ...context, destination: { type: "link", url: " https://example.com " } })
+      getPopupItemSummary(signupButton, {
+        ...context,
+        destination: { type: "link", url: " https://example.com " },
+      })
     ).toEqual({ kind: "button", label: "Sign up", target: { kind: "link", url: "https://example.com" } });
-    expect(getPopupItemSummary(button, { ...context, destination: { type: "link", url: "" } })).toEqual({
-      kind: "button",
-      label: "Sign up",
-      target: { kind: "none" },
-    });
+    expect(getPopupItemSummary(signupButton, { ...context, destination: { type: "link", url: "" } })).toEqual(
+      {
+        kind: "button",
+        label: "Sign up",
+        target: { kind: "none" },
+      }
+    );
   });
 });
 
