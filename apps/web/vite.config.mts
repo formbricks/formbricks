@@ -21,6 +21,8 @@ const isShardRun = process.argv.some((arg) => arg.startsWith("--shard"));
 const OWN_WORKER_TESTS = [
   // @boxyhq/saml-jackson runs for real here, and keeps its SAML options in the package.
   "modules/ee/auth/saml/**/*.test.ts",
+  // The real Sentry SDK runs here: it patches fetch and history once per process, for good.
+  "lib/sentry/url-credentials-*.test.ts",
 ];
 
 export default defineConfig({
@@ -36,6 +38,8 @@ export default defineConfig({
       FIXTURE_DIR_EXCLUDE,
     ],
     setupFiles: ["./vitestSetup.ts"],
+    // Generates the gitignored link-survey locale subsets the language switch imports (ENG-8008).
+    globalSetup: ["./vitestGlobalSetup.ts"],
     env: loadEnv("", process.cwd(), ""),
     // Node 25+ defines its own global localStorage and sessionStorage (undefined without
     // --localstorage-file), and they shadow jsdom's in the component tests. Tests get jsdom's storage.

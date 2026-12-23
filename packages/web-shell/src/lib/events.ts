@@ -11,6 +11,7 @@ export const DEBUG_EVENT = "formbricks_debug" satisfies TFormbricksEventName;
 const HOST_EVENTS: ReadonlySet<string> = new Set<TFormbricksEventName>([
   "formbricks_setup_successful",
   "formbricks_setup_failed",
+  "formbricks_user_update_failed",
   "formbricks_action_tracked",
   "formbricks_survey_shown",
   "formbricks_response_submitted",

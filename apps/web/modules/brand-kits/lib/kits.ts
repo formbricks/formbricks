@@ -52,8 +52,15 @@ import { countBrandKitWorkflows, moveWorkflowSteps } from "./workflow-usage";
  * kit of another organization is not found.
  */
 
-/** A fresh kit: Formbricks' default theme, unlocked (decision ENG-7132), the page font on, like the trigger's. */
-const NEW_KIT_STYLING: TWorkspaceStyling = { allowStyleOverwrite: true, pageFont: true };
+// The shared brand color must clear 3:1 on both cards. Keep existing kits on their saved colors or fallbacks.
+const NEW_KIT_BRAND_COLOR = "#2563eb";
+export const NEW_KIT_STYLING: TWorkspaceStyling = {
+  allowStyleOverwrite: true,
+  pageFont: true,
+  brandColor: { light: NEW_KIT_BRAND_COLOR },
+  buttonBgColor: { light: NEW_KIT_BRAND_COLOR },
+  progressIndicatorBgColor: { light: NEW_KIT_BRAND_COLOR },
+};
 
 const summarySelect = {
   id: true,
