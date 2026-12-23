@@ -70,4 +70,31 @@ describe.each([
     expect(envelopes).toContain("[redacted]");
     expect(envelopes).not.toContain(TOKEN);
   });
+
+  test("the request's cookies and credential headers are not reported, by this error or the next", async () => {
+    Sentry.captureRequestError(
+      new Error("handler failed"),
+      {
+        path: "/api/v3/surveys",
+        method: "POST",
+        headers: {
+          host: "app.example.com",
+          "user-agent": "curl/8.7.1",
+          cookie: `__Secure-formbricks.session_token=${TOKEN}; other=${TOKEN}`,
+          authorization: `Bearer ${TOKEN}`,
+          "x-api-key": `fbk_${TOKEN}`,
+          "x-next-credential-header": TOKEN,
+        },
+      },
+      { routerKind: "App Router", routePath: "/api/v3/surveys", routeType: "route" }
+    );
+    Sentry.captureException(new Error("unrelated"));
+    await Sentry.flush();
+
+    const envelopes = sent.join("\n");
+    expect(envelopes).toContain("handler failed");
+    expect(envelopes).toContain("unrelated");
+    expect(envelopes).toContain("curl/8.7.1");
+    expect(envelopes).not.toContain(TOKEN);
+  });
 });

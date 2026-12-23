@@ -31,6 +31,24 @@ describe("scrubUrlCredentials", () => {
     expect(scrubUrlCredentials(event).request?.query_string).toBe("token=[redacted]&lang=[redacted]");
   });
 
+  test("keeps only the request headers that help debugging, in any case, and no cookies", () => {
+    const event = {
+      request: {
+        cookies: { session: "secret" },
+        headers: {
+          "User-Agent": "curl",
+          "X-Request-Id": "r-1",
+          Cookie: "session=secret",
+          "X-Api-Key": "secret",
+        },
+      },
+    } as unknown as ErrorEvent;
+
+    expect(scrubUrlCredentials(event).request).toEqual({
+      headers: { "User-Agent": "curl", "X-Request-Id": "r-1" },
+    });
+  });
+
   test("leaves an event without a Secret URL untouched", () => {
     const event = { transaction: "GET /api/v3/surveys", tags: { a: 1 } } as unknown as ErrorEvent;
 
