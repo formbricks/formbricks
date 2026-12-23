@@ -62,7 +62,8 @@ const fillExpiry = (
   now: Date,
   budget: TWorkflowInsertBudget
 ): { expiresAt?: string } | { error: string } => {
-  switch (expiry.type) {
+  const { type } = expiry;
+  switch (type) {
     case "never":
       return {};
     case "afterDays":
@@ -78,6 +79,7 @@ const fillExpiry = (
       };
     }
   }
+  throw new Error("Unhandled invite expiry type", { cause: type satisfies never });
 };
 
 const fillLinkQuery = (

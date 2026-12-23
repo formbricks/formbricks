@@ -69,10 +69,11 @@ const walkDeclarations = (ast: CssNode, notes: TIneffectiveDeclaration[], limit:
       if (notes.length >= limit) return walk.break;
       // Only style rules: @font-face, @property, @counter-style and the like hold descriptors, which are
       // not properties (and are removed with their at-rule anyway).
-      if (cssNode.type !== "Declaration" || !this.rule) return;
+      if (cssNode.type !== "Declaration" || !this.rule) return undefined;
       const node = cssNode as DeclarationNode;
       const property = node.property.toLowerCase();
-      if (property.startsWith("-") || property.includes("\\") || POLICY_PROPERTIES.has(property)) return;
+      if (property.startsWith("-") || property.includes("\\") || POLICY_PROPERTIES.has(property))
+        return undefined;
       const location = fromOneBasedLocation(node.loc?.start);
       if (lexer.checkPropertyName(node.property)) {
         notes.push({
@@ -80,11 +81,11 @@ const walkDeclarations = (ast: CssNode, notes: TIneffectiveDeclaration[], limit:
           reason: `"${node.property}" is not a CSS property, so browsers ignore it. Check the spelling.`,
           location,
         });
-        return;
+        return undefined;
       }
-      if (node.value.type === "Raw") return;
+      if (node.value.type === "Raw") return undefined;
       const value = generate(node.value);
-      if (UNCHECKABLE_VALUE.test(value) || RELATIVE_COLOR.test(value)) return;
+      if (UNCHECKABLE_VALUE.test(value) || RELATIVE_COLOR.test(value)) return undefined;
       const match = lexer.matchProperty(node.property, node.value);
       if (match.error?.name === "SyntaxMatchError") {
         notes.push({
@@ -93,6 +94,7 @@ const walkDeclarations = (ast: CssNode, notes: TIneffectiveDeclaration[], limit:
           location,
         });
       }
+      return undefined;
     },
   });
 };

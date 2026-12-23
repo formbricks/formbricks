@@ -140,7 +140,7 @@ const CreativeMount = ({
   const viewKey = JSON.stringify(view);
   useEffect(() => {
     const root = rootRef.current;
-    if (!root || viewKey === "null") return;
+    if (!root || viewKey === "null") return undefined;
     const host = render(JSON.parse(viewKey) as TCreativeView, {
       root,
       device,
@@ -165,7 +165,7 @@ const CreativeMount = ({
   // A link in a banner's text would leave the editor; it says where it goes instead.
   useEffect(() => {
     const root = rootRef.current;
-    if (!root) return;
+    if (!root) return undefined;
     const onClick = (event: MouseEvent) => {
       const href = getPressedLink(event);
       if (href === null) return;

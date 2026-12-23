@@ -227,7 +227,8 @@ const refuseUnparsed = (
   SAMLResponse: string,
   RelayState: string
 ): Response => {
-  switch (probe.outcome) {
+  const { outcome } = probe;
+  switch (outcome) {
     case "busy":
       warnThrottled(
         "busy",
@@ -273,6 +274,7 @@ const refuseUnparsed = (
         responses.badRequestResponse("SAMLResponse is too costly to process")
       );
   }
+  throw new Error("Unhandled SAML parse outcome", { cause: outcome satisfies never });
 };
 
 /**

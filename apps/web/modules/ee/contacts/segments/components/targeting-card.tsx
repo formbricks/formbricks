@@ -227,6 +227,7 @@ export function TargetingCard({
     } catch {
       toast.error(t("workspace.segments.error_resetting_filters"));
     }
+    return undefined;
   };
 
   if (localSurvey.type === "link") {

@@ -93,7 +93,7 @@ export const useCanvasViewport = ({
   // Opening a step (a click, a new step) or opening/closing the panel: once the panel's width
   // transition settles, the open step is panned into view if the panel or the canvas edge hides it.
   useEffect(() => {
-    if (!openNodeId) return;
+    if (!openNodeId) return undefined;
     const timeoutHandle = setTimeout(() => revealNode(openNodeId), INSPECTOR_RESIZE_SETTLE_MS);
     return () => clearTimeout(timeoutHandle);
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- opening or closing the panel is a trigger to reveal the step again

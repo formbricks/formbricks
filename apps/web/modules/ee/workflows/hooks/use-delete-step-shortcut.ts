@@ -38,7 +38,7 @@ export const useDeleteStepShortcut = (canvasRef: RefObject<HTMLElement | null>) 
   const isCanvasActiveRef = useRef(false);
 
   useEffect(() => {
-    if (!canMutate) return;
+    if (!canMutate) return undefined;
     // Pointer: inside the canvas arms the keys, anywhere else disarms them. Keyboard: tabbing onto a card
     // arms them; focus moving elsewhere is left alone, as a panel may focus its first field on opening.
     const onPointerDown = (event: PointerEvent) => {

@@ -62,7 +62,8 @@ const toAppDashboardWidget = (dashboardId: string, widget: TV3DashboardWidget): 
     layout: widget.layout,
     order: widget.order,
   };
-  switch (widget.kind) {
+  const { kind } = widget;
+  switch (kind) {
     case "chart":
       return widget.chart && widget.chartId
         ? { ...base, kind: "chart", chartId: widget.chartId, chart: toAppChart(widget.chart), content: null }
@@ -87,6 +88,7 @@ const toAppDashboardWidget = (dashboardId: string, widget: TV3DashboardWidget): 
     case "separator":
       return { ...base, kind: "separator", chartId: null, chart: null, content: null };
   }
+  throw new Error("Unhandled dashboard widget kind", { cause: kind satisfies never });
 };
 
 export const requireAppWidget = (dashboardId: string, widget: TV3DashboardWidget): TDashboardWidget => {

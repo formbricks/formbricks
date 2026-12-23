@@ -59,7 +59,7 @@ export const KnowledgeGraphArchiveDialog = ({
   );
   const save = useMutation({
     mutationFn: async () => {
-      if (!impact.data) return;
+      if (!impact.data) return undefined;
       return archiveKnowledgeGraphRequest(graph.id, {
         expectedImpactHash: impact.data.hash,
         ...(replacementId ? { replacementKnowledgeGraphId: replacementId } : {}),
