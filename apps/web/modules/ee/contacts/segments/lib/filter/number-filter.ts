@@ -71,6 +71,8 @@ export const buildNumberAttributeFilterWhereClause = async (
     const row = await prisma.contactAttribute.findFirst({
       where: {
         attributeKey: { ...whereDirectoryAttributeKey(directoryId, contactAttributeKey), dataType: "number" },
+        // Identify needs only its own contact's rows: the full probe reads the whole table once nothing is left to migrate.
+        ...(contactId === undefined ? {} : { contactId }),
         valueNumber: null,
       },
       select: { id: true },

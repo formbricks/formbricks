@@ -236,3 +236,30 @@ test("identify probes each numeric key once across comparisons and nested segmen
     probes.mockRestore();
   }
 });
+
+test("identify probes only its own rows, so another contact's legacy value never triggers the fallback (ENG-8398)", async () => {
+  const { directoryId, contactId } = ids;
+  const { other, age } = await createAgeFixture();
+  await prisma.contactAttribute.createMany({
+    data: [
+      { contactId, attributeKeyId: age.id, value: "40", valueNumber: 40 },
+      { contactId: other.id, attributeKeyId: age.id, value: "40" },
+    ],
+  });
+  const adults = await createSegment("Adults", [numberFilter("age", "greaterThan", 25)]);
+  await createSurveyOn(adults);
+
+  const probe = vi.spyOn(prisma.contactAttribute, "findFirst");
+  const fallback = vi.spyOn(prisma, "$queryRawUnsafe");
+  try {
+    expect(await personSegmentIds()).toEqual([adults]);
+    // Without the contact in the probe, Postgres scans every attribute row to learn that none is left to migrate.
+    expect(probe.mock.calls.map(([args]) => args?.where)).toEqual([
+      { attributeKey: { directoryId, key: "age", dataType: "number" }, contactId, valueNumber: null },
+    ]);
+    expect(fallback).not.toHaveBeenCalled();
+  } finally {
+    probe.mockRestore();
+    fallback.mockRestore();
+  }
+});
