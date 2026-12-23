@@ -262,7 +262,6 @@ describe("provisioning writes for an invite", () => {
   ) => {
     const user = await prisma.user.create({ data: { email: EMAIL, name: "Invitee", emailVerified: true } });
     const { provisionSsoUserMemberships } = await import("@/modules/ee/sso/lib/sso-provisioning");
-    const { id, role, teamIds } = seed.invite;
     const outcome = await provisionSsoUserMemberships({
       userId: user.id,
       email: EMAIL,
@@ -270,10 +269,33 @@ describe("provisioning writes for an invite", () => {
       organizationId: seed.organization.id,
       assignToDefaultTeam: false,
       signupSource: "invite",
-      invite: { id, role, teamIds },
+      inviteId: seed.invite.id,
       ...overrides,
     });
     return { userId: user.id, outcome };
+  };
+
+  /** Edits the invite in a transaction that commits only once `action` waits for the invite's row lock. */
+  const holdInviteLock = async <T>(inviteId: string, action: () => Promise<T>, data: object): Promise<T> => {
+    let running: Promise<T> | undefined;
+    await prisma.$transaction(
+      async (tx) => {
+        await tx.invite.update({ where: { id: inviteId }, data });
+        running = action();
+        await vi.waitFor(
+          async () => {
+            const [{ waiting }] = await prisma.$queryRaw<{ waiting: number }[]>`
+              SELECT count(*)::int AS "waiting" FROM pg_stat_activity
+              WHERE datname = current_database() AND wait_event_type = 'Lock'
+            `;
+            expect(waiting).toBeGreaterThan(0);
+          },
+          { timeout: 8000, interval: 50 }
+        );
+      },
+      { timeout: 10000 }
+    );
+    return running as Promise<T>;
   };
 
   test("grants nothing when the invite was revoked after the gate read it", async () => {
@@ -284,6 +306,22 @@ describe("provisioning writes for an invite", () => {
 
     expect(outcome).toEqual({ inviteSpent: false });
     expect(await readAccess(userId, seed.organization.id)).toEqual(NO_ACCESS);
+  });
+
+  test("grants what the invite says when it is spent, after an administrator lowered it mid-sign-up", async () => {
+    const seed = await seedInvite("owner");
+    const signUp = await holdInviteLock(seed.invite.id, () => provision(seed), {
+      role: "member",
+      teamIds: [],
+    });
+
+    expect(signUp.outcome).toEqual({ inviteSpent: true });
+    expect(await prisma.invite.count()).toBe(0);
+    expect(await readAccess(signUp.userId, seed.organization.id)).toEqual({
+      role: "member",
+      teams: [],
+      attributes: ["Berlin"],
+    });
   });
 
   test("falls back to the configured role when the operator admits everyone", async () => {

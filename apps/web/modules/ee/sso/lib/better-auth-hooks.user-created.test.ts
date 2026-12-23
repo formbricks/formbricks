@@ -83,12 +83,11 @@ describe("ssoDatabaseHooks.user.create.after", () => {
   });
 
   test("forwards the gate's token-validated invite to the write phase (ENG-7097)", async () => {
-    const invite = { id: "inv-1", role: "manager" as const, teamIds: ["team-1"] };
     await runWithSsoRequestContext(async () => {
-      setSsoProvisioningDecision({ ...provisionDecision, invite });
+      setSsoProvisioningDecision({ ...provisionDecision, inviteId: "inv-1" });
       await after({ id: "u1", email: "a@b.com" } as never, callbackCtx as never);
     });
-    expect(provisionSsoUserMemberships).toHaveBeenCalledWith(expect.objectContaining({ invite }));
+    expect(provisionSsoUserMemberships).toHaveBeenCalledWith(expect.objectContaining({ inviteId: "inv-1" }));
   });
 
   test.each([true, false])(

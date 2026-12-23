@@ -17,9 +17,6 @@ describe("gateSsoProvisioning — invite", () => {
   test("carries the invite whose token the callback URL holds", async () => {
     vi.mocked(resolveInviteMatch).mockResolvedValue("valid");
     vi.mocked(prisma.invite.findUnique).mockResolvedValue({
-      id: "inv-1",
-      teamIds: ["team-1"],
-      role: "manager",
       organizationId: "org-1",
       expiresAt: new Date(Date.now() + 60_000),
     } as never);
@@ -27,40 +24,34 @@ describe("gateSsoProvisioning — invite", () => {
     expect(verifyInviteToken).toHaveBeenCalledWith("tok");
     expect(prisma.invite.findUnique).toHaveBeenCalledWith({
       where: { id: "inv-1" },
-      select: { id: true, role: true, teamIds: true, organizationId: true, expiresAt: true },
+      select: { organizationId: true, expiresAt: true },
     });
     expect(decision).toMatchObject({
       action: "provision",
       organizationId: "org-1",
-      invite: { id: "inv-1", role: "manager", teamIds: ["team-1"] },
+      inviteId: "inv-1",
     });
   });
 
   test("ignores an invite that belongs to another organization", async () => {
     vi.mocked(resolveInviteMatch).mockResolvedValue("valid");
     vi.mocked(prisma.invite.findUnique).mockResolvedValue({
-      id: "inv-1",
-      teamIds: ["team-1"],
-      role: "owner",
       organizationId: "other-org",
       expiresAt: new Date(Date.now() + 60_000),
     } as never);
     const decision = await gateSsoProvisioning({ email: "a@b.com", callbackUrl: inviteCallback });
     expect(decision).toMatchObject({ action: "provision" });
-    expect(decision).not.toHaveProperty("invite");
+    expect(decision).not.toHaveProperty("inviteId");
   });
 
   test("ignores an expired invite", async () => {
     vi.mocked(resolveInviteMatch).mockResolvedValue("valid");
     vi.mocked(prisma.invite.findUnique).mockResolvedValue({
-      id: "inv-1",
-      teamIds: ["team-1"],
-      role: "owner",
       organizationId: "org-1",
       expiresAt: new Date(Date.now() - 60_000),
     } as never);
     const decision = await gateSsoProvisioning({ email: "a@b.com", callbackUrl: inviteCallback });
-    expect(decision).not.toHaveProperty("invite");
+    expect(decision).not.toHaveProperty("inviteId");
   });
 
   test("ignores a token issued for another email", async () => {
@@ -68,7 +59,7 @@ describe("gateSsoProvisioning — invite", () => {
     vi.mocked(verifyInviteToken).mockReturnValue({ inviteId: "inv-1", email: "someone@else.com" });
     const decision = await gateSsoProvisioning({ email: "a@b.com", callbackUrl: inviteCallback });
     expect(decision).toMatchObject({ action: "provision" });
-    expect(decision).not.toHaveProperty("invite");
+    expect(decision).not.toHaveProperty("inviteId");
     expect(prisma.invite.findUnique).not.toHaveBeenCalled();
   });
 
@@ -79,7 +70,7 @@ describe("gateSsoProvisioning — invite", () => {
     });
     const decision = await gateSsoProvisioning({ email: "a@b.com", callbackUrl: inviteCallback });
     expect(decision).toMatchObject({ action: "provision" });
-    expect(decision).not.toHaveProperty("invite");
+    expect(decision).not.toHaveProperty("inviteId");
     expect(logger.warn).toHaveBeenCalledWith(
       expect.objectContaining({ errName: expect.any(String) }),
       "SSO provisioning: could not read the sign-up's invite token"
@@ -110,44 +101,25 @@ describe("gateSsoProvisioning — invite", () => {
     });
   });
 
-  test("carries a valid billing invite", async () => {
-    vi.mocked(resolveInviteMatch).mockResolvedValue("valid");
-    vi.mocked(prisma.invite.findUnique).mockResolvedValue({
-      id: "inv-1",
-      teamIds: ["team-1"],
-      role: "billing",
-      organizationId: "org-1",
-      expiresAt: new Date(Date.now() + 60_000),
-    } as never);
-    const decision = await gateSsoProvisioning({ email: "a@b.com", callbackUrl: inviteCallback });
-    expect(decision).toMatchObject({
-      action: "provision",
-      invite: { id: "inv-1", role: "billing", teamIds: ["team-1"] },
-    });
-  });
-
   // The reported escalation: an identity whose email the IdP does not vouch for, signing up without
   // an invite link while an owner invite for that email is pending, used to become owner.
   test("carries no invite without a token, even with DEFAULT_ORGANIZATION_ID set", async () => {
     constantsOverrides.DEFAULT_ORGANIZATION_ID = "default-org";
     const decision = await gateSsoProvisioning({ email: "a@b.com", callbackUrl: "" });
-    expect(decision).not.toHaveProperty("invite");
+    expect(decision).not.toHaveProperty("inviteId");
     expect(prisma.invite.findUnique).not.toHaveBeenCalled();
   });
 
   test("carries a valid invite with DEFAULT_ORGANIZATION_ID set", async () => {
     constantsOverrides.DEFAULT_ORGANIZATION_ID = "default-org";
     vi.mocked(prisma.invite.findUnique).mockResolvedValue({
-      id: "inv-1",
-      teamIds: ["team-1"],
-      role: "manager",
       organizationId: "default-org",
       expiresAt: new Date(Date.now() + 60_000),
     } as never);
     const decision = await gateSsoProvisioning({ email: "a@b.com", callbackUrl: inviteCallback });
     expect(decision).toMatchObject({
       useDefaultOrganization: true,
-      invite: { id: "inv-1", role: "manager", teamIds: ["team-1"] },
+      inviteId: "inv-1",
     });
   });
 });

@@ -1,6 +1,6 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
-import type { IdentityProvider, Invite, Prisma } from "@formbricks/database/prisma";
+import type { IdentityProvider, Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { SIGNUP_EMAIL_DOMAIN_BLOCKED_ERROR_CODE } from "@formbricks/types/errors";
 import type { TOrganizationRole } from "@formbricks/types/memberships";
@@ -21,6 +21,7 @@ import type { TSsoProvisioningRejectReason } from "@/modules/auth/lib/sso-provis
 import { updateUser } from "@/modules/auth/lib/user";
 import {
   InviteNoLongerValidError,
+  type TSpentInvite,
   applyInviteGrants,
   resolveInviteMatch,
   spendInvite,
@@ -32,9 +33,6 @@ import {
 } from "@/modules/ee/sso/lib/default-organization";
 import { getFirstOrganization } from "@/modules/ee/sso/lib/organization";
 import { createDefaultTeamMembership, getOrganizationByTeamId } from "@/modules/ee/sso/lib/team";
-
-/** The invite an SSO sign-up arrived with: what the write phase spends and grants. */
-export type TSsoInvite = Pick<Invite, "id" | "role" | "teamIds">;
 
 export type TSsoProvisioningDecision =
   // The reason is a closed set, not a free string: it leaves the server as the `?error=` code the
@@ -67,9 +65,9 @@ export type TSsoProvisioningDecision =
        * ENG-7097: the invite whose token the callback URL carried, when that token is valid, matches the
        * sign-up's email and belongs to `organizationId`. Absent otherwise: nothing is granted on an email
        * match alone, since that email may be one the IdP does not vouch for. The write phase spends it
-       * (ENG-8359).
+       * (ENG-8359) and only then reads what it grants, because an administrator may edit it in between.
        */
-      invite?: TSsoInvite;
+      inviteId?: string;
     };
 
 /**
@@ -112,7 +110,7 @@ const validateSsoInviteToken = async (
 const INVITE_LOOKUP_FAILED = "invite_lookup_failed";
 
 /**
- * ENG-7097: the invite named by the token on the callback URL, or undefined.
+ * ENG-7097: the id of the invite named by the token on the callback URL, if any.
  *
  * The invite page keeps an existing member's role, so a membership provisioned here has to carry the
  * invite's role already. Only a token proves the sign-up came from that invite's link, which was
@@ -124,30 +122,30 @@ const INVITE_LOOKUP_FAILED = "invite_lookup_failed";
  * with the default role would stick, because the invite page no longer raises an existing role. That
  * case returns `INVITE_LOOKUP_FAILED` so the gate rejects and the user can retry the sign-in.
  */
-const getSsoInvite = async (
+const getSsoInviteId = async (
   email: string,
   callbackUrl: string,
   organizationId: string
-): Promise<TSsoInvite | undefined | typeof INVITE_LOOKUP_FAILED> => {
+): Promise<{ inviteId?: string } | typeof INVITE_LOOKUP_FAILED> => {
   let inviteId: string;
   try {
     const inviteToken = new URL(callbackUrl, WEBAPP_URL).searchParams.get("token");
-    if (!inviteToken) return undefined;
+    if (!inviteToken) return {};
     const verified = verifyInviteToken(inviteToken);
-    if (verified.email.trim().toLowerCase() !== email.trim().toLowerCase()) return undefined;
+    if (verified.email.trim().toLowerCase() !== email.trim().toLowerCase()) return {};
     inviteId = verified.inviteId;
   } catch (error) {
     logger.warn(loggableError(error), "SSO provisioning: could not read the sign-up's invite token");
-    return undefined;
+    return {};
   }
 
   try {
     const invite = await prisma.invite.findUnique({
       where: { id: inviteId },
-      select: { id: true, role: true, teamIds: true, organizationId: true, expiresAt: true },
+      select: { organizationId: true, expiresAt: true },
     });
-    if (invite?.organizationId !== organizationId || invite.expiresAt < new Date()) return undefined;
-    return { id: invite.id, role: invite.role, teamIds: invite.teamIds };
+    if (invite?.organizationId !== organizationId || invite.expiresAt < new Date()) return {};
+    return { inviteId };
   } catch (error) {
     logger.error(loggableError(error), "SSO provisioning: could not look up the sign-up's invite");
     return INVITE_LOOKUP_FAILED;
@@ -158,18 +156,18 @@ type TProvisionDecision = Extract<TSsoProvisioningDecision, { action: "provision
 
 /**
  * Adds the invite to a provision decision, leaving the field absent (not `undefined`) without one.
- * Rejects instead when the invite could not be looked up (see `getSsoInvite`).
+ * Rejects instead when the invite could not be looked up (see `getSsoInviteId`).
  */
 const withInvite = async (
   decision: TProvisionDecision & { organizationId: string },
   email: string,
   callbackUrl: string
 ): Promise<TSsoProvisioningDecision> => {
-  const invite = await getSsoInvite(email, callbackUrl, decision.organizationId);
+  const invite = await getSsoInviteId(email, callbackUrl, decision.organizationId);
   if (invite === INVITE_LOOKUP_FAILED) {
     return { action: "reject", reason: "invite_token_validation_error" };
   }
-  return invite ? { ...decision, invite } : decision;
+  return { ...decision, ...invite };
 };
 
 /**
@@ -402,7 +400,7 @@ interface TSsoAssignmentArgs {
   assignmentRole: TOrganizationRole;
   assignToDefaultTeam: boolean;
   useDefaultOrganization: boolean;
-  invite?: TSsoInvite;
+  inviteId?: string;
 }
 
 interface TSsoAssignment {
@@ -421,17 +419,29 @@ const isInviteRequired = ({ useDefaultOrganization, assignToDefaultTeam }: TSsoA
   !useDefaultOrganization && !assignToDefaultTeam;
 
 /** Spends the sign-up's invite; undefined when there is none, or it is unusable and was not required. */
-const spendSsoInvite = async (tx: Prisma.TransactionClient, args: TSsoAssignmentArgs) => {
-  const { invite, organizationId } = args;
-  if (!invite) return undefined;
+const spendSsoInvite = async (
+  tx: Prisma.TransactionClient,
+  args: TSsoAssignmentArgs
+): Promise<TSpentInvite | undefined> => {
+  const { inviteId, organizationId } = args;
+  if (!inviteId) return undefined;
   try {
-    const attributeValues = await spendInvite(tx, { id: invite.id, organizationId });
-    return { invite: { ...invite, organizationId }, attributeValues };
+    return await spendInvite(tx, { id: inviteId, organizationId });
   } catch (error) {
     if (error instanceof InviteNoLongerValidError && !isInviteRequired(args)) return undefined;
     throw error;
   }
 };
+
+const hasMembership = async (
+  tx: Prisma.TransactionClient,
+  userId: string,
+  organizationId: string
+): Promise<boolean> =>
+  (await tx.membership.findUnique({
+    where: { userId_organizationId: { userId, organizationId } },
+    select: { userId: true },
+  })) !== null;
 
 const writeSsoMembership = async (
   tx: Prisma.TransactionClient,
@@ -440,19 +450,8 @@ const writeSsoMembership = async (
   const { userId, organizationId, assignmentRole, assignToDefaultTeam, useDefaultOrganization } = args;
   const defaultTeamIds = assignToDefaultTeam && DEFAULT_TEAM_ID ? [DEFAULT_TEAM_ID] : [];
 
-  if (args.invite) {
-    // Only an earlier attempt whose commit went through while its answer was lost can have written this.
-    // That attempt settled the role and spent the invite if it still could, so writing again would only
-    // replace the invite's role with the default one.
-    const written = await tx.membership.findUnique({
-      where: { userId_organizationId: { userId, organizationId } },
-      select: { userId: true },
-    });
-    if (written) return { inviteSpent: true, teamIds: [...defaultTeamIds, ...args.invite.teamIds] };
-  }
-
-  const spent = await spendSsoInvite(tx, args);
-  const role = resolveSsoMembershipRole(assignmentRole, spent?.invite.role, useDefaultOrganization);
+  const invite = await spendSsoInvite(tx, args);
+  const role = resolveSsoMembershipRole(assignmentRole, invite?.role, useDefaultOrganization);
   await createMembership(
     organizationId,
     userId,
@@ -462,7 +461,7 @@ const writeSsoMembership = async (
   if (assignToDefaultTeam) {
     await createDefaultTeamMembership(userId, { projection: "deferred", transaction: tx });
   }
-  const inviteTeamIds = spent ? await applyInviteGrants(tx, { ...spent, userId, role }) : [];
+  const inviteTeamIds = invite ? await applyInviteGrants(tx, { invite, userId, role }) : [];
 
   const dbUser = await tx.user.findUnique({
     where: { id: userId },
@@ -482,7 +481,7 @@ const writeSsoMembership = async (
     },
     tx
   );
-  return { inviteSpent: spent !== undefined, teamIds: [...defaultTeamIds, ...inviteTeamIds] };
+  return { inviteSpent: invite !== undefined, teamIds: [...defaultTeamIds, ...inviteTeamIds] };
 };
 
 /**
@@ -508,9 +507,17 @@ const writeSsoMembership = async (
  */
 const assignSsoUserToOrganization = async (args: TSsoAssignmentArgs): Promise<boolean> => {
   const { userId, organizationId } = args;
+  // Set once an attempt has done all its writes, which leaves only its commit to fail. If the commit went
+  // through and just its answer was lost, the membership is there: that attempt's outcome stands, and
+  // writing again would replace the role it settled.
+  let written: TSsoAssignment | undefined;
   const assignment = await withOneRetry("failed to assign new SSO user to its organization", async () => {
     try {
-      return await prisma.$transaction((tx) => writeSsoMembership(tx, args));
+      return await prisma.$transaction(async (tx) => {
+        if (written && (await hasMembership(tx, userId, organizationId))) return written;
+        written = await writeSsoMembership(tx, args);
+        return written;
+      });
     } catch (error) {
       if (!(error instanceof InviteNoLongerValidError)) throw error;
       // Revoked, expired or spent since the gate read it. Final, so not retried.
@@ -555,7 +562,7 @@ export const provisionSsoUserMemberships = async ({
   assignToDefaultTeam,
   signupSource,
   useDefaultOrganization = false,
-  invite,
+  inviteId,
   attributionProperties = {},
 }: {
   userId: string;
@@ -568,7 +575,7 @@ export const provisionSsoUserMemberships = async ({
   /** See `TSsoProvisioningDecision`: find-or-create `organizationId` and derive the role from that. */
   useDefaultOrganization?: boolean;
   /** See `TSsoProvisioningDecision`: set only when the gate validated the sign-up's invite token. */
-  invite?: TSsoInvite;
+  inviteId?: string;
   /** Marketing attribution read from the request cookie in `user.create.before`. */
   attributionProperties?: Record<string, string>;
 }): Promise<{ inviteSpent: boolean }> => {
@@ -591,7 +598,7 @@ export const provisionSsoUserMemberships = async ({
       assignmentRole: assignment.role,
       assignToDefaultTeam,
       useDefaultOrganization,
-      invite,
+      inviteId,
     });
   }
 

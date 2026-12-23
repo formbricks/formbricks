@@ -258,7 +258,7 @@ export const ssoDatabaseHooks: NonNullable<BetterAuthOptions["databaseHooks"]> =
             assignToDefaultTeam: decision.assignToDefaultTeam,
             signupSource: decision.signupSource,
             useDefaultOrganization: decision.useDefaultOrganization,
-            invite: decision.invite,
+            inviteId: decision.inviteId,
             attributionProperties: getSsoAttributionProperties(),
           });
           if (inviteSpent) markSsoInviteSpent();

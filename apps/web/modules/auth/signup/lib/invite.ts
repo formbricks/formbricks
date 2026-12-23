@@ -15,25 +15,36 @@ import {
 /** Thrown inside the acceptance transaction to roll it back: the invite was spent, or expired, since it was checked. */
 export class InviteNoLongerValidError extends Error {}
 
-type TInviteGrant = Pick<InviteWithCreator, "id" | "organizationId" | "teamIds">;
-type TInviteAttributeValues = Awaited<ReturnType<typeof readInviteAttributeValues>>;
+type TInviteRef = Pick<InviteWithCreator, "id" | "organizationId">;
+
+/** What a spent invite grants, as it stood when it was spent. */
+export type TSpentInvite = TInviteRef &
+  Pick<InviteWithCreator, "role" | "teamIds"> & {
+    attributeValues: Awaited<ReturnType<typeof readInviteAttributeValues>>;
+  };
 
 /**
- * Spends an invite on the caller's transaction and returns the Member attribute values it carried. The row
- * is locked and its values read first, because deleting the invite deletes them. Throws
+ * Spends an invite on the caller's transaction and returns what it grants. The row is locked before
+ * anything is read, so the role, teams and Member attribute values are those of the version that is
+ * deleted, never those of one an administrator has edited since the caller looked it up. Throws
  * `InviteNoLongerValidError`, which rolls the caller back, when the invite was spent or expired since it
  * was checked.
  */
 export const spendInvite = async (
   tx: Prisma.TransactionClient,
-  { id, organizationId }: Pick<TInviteGrant, "id" | "organizationId">
-): Promise<TInviteAttributeValues> => {
+  { id, organizationId }: TInviteRef
+): Promise<TSpentInvite> => {
+  // Takes the row lock.
   const attributeValues = await readInviteAttributeValues({ inviteId: id, organizationId }, tx);
+  const grant = await tx.invite.findUnique({
+    where: { id, organizationId },
+    select: { role: true, teamIds: true },
+  });
   const spent = await tx.invite.deleteMany({
     where: { id, organizationId, expiresAt: { gt: new Date() } },
   });
-  if (spent.count === 0) throw new InviteNoLongerValidError();
-  return attributeValues;
+  if (!grant || spent.count === 0) throw new InviteNoLongerValidError();
+  return { id, organizationId, ...grant, attributeValues };
 };
 
 /**
@@ -47,15 +58,13 @@ export const applyInviteGrants = async (
     invite,
     userId,
     role,
-    attributeValues,
   }: {
-    invite: TInviteGrant;
+    invite: TSpentInvite;
     userId: string;
     role: InviteWithCreator["role"];
-    attributeValues: TInviteAttributeValues;
   }
 ): Promise<string[]> => {
-  const { id, organizationId, teamIds } = invite;
+  const { id, organizationId, teamIds, attributeValues } = invite;
   const grantedTeamIds =
     teamIds.length > 0
       ? await createTeamMembership({ organizationId, role, teamIds }, userId, {
@@ -85,18 +94,18 @@ export const applyInviteGrants = async (
  * SpiceDB is not touched here: the caller projects the membership and the returned teams after the commit.
  */
 export const acceptInviteInTransaction = (
-  invite: InviteWithCreator,
+  { id, organizationId }: TInviteRef,
   userId: string
 ): Promise<{ teamIds: string[] }> =>
   prisma.$transaction(async (tx) => {
-    const attributeValues = await spendInvite(tx, invite);
+    const invite = await spendInvite(tx, { id, organizationId });
     await createMembership(
-      invite.organizationId,
+      organizationId,
       userId,
       { accepted: true, role: invite.role },
       { projection: "deferred", transaction: tx }
     );
-    const teamIds = await applyInviteGrants(tx, { invite, userId, role: invite.role, attributeValues });
+    const teamIds = await applyInviteGrants(tx, { invite, userId, role: invite.role });
     return { teamIds };
   });
 

@@ -113,7 +113,7 @@ beforeEach(() => {
   vi.mocked(reconcileTeamWorkspaceRelationships).mockReset().mockResolvedValue(projected);
   vi.mocked(prisma.invite.findUnique).mockResolvedValue(null);
   txMembershipFindUnique.mockReset().mockResolvedValue(null);
-  vi.mocked(spendInvite).mockReset().mockResolvedValue([]);
+  vi.mocked(spendInvite).mockReset().mockResolvedValue(spentInvite("member"));
   vi.mocked(applyInviteGrants).mockReset().mockResolvedValue([]);
   vi.mocked(verifyInviteToken).mockReturnValue({ inviteId: "inv-1", email: "a@b.com" });
 });
@@ -127,6 +127,13 @@ export const baseArgs = {
   signupSource: "direct",
 } as Parameters<typeof provisionSsoUserMemberships>[0];
 
-export const ssoInvite = (role: TOrganizationRole) => ({ id: "inv-1", role, teamIds: ["team-1"] });
+/** What spending the sign-up's invite returns. */
+export const spentInvite = (role: TOrganizationRole) => ({
+  id: "inv-1",
+  organizationId: "org-1",
+  role,
+  teamIds: ["team-1"],
+  attributeValues: [],
+});
 
 export { constantsOverrides, txMembershipFindUnique };
