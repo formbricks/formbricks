@@ -5,7 +5,7 @@ import * as Sentry from "@sentry/nextjs";
 import { logger } from "@formbricks/logger";
 import { SENTRY_DSN, SENTRY_ENVIRONMENT, SENTRY_RELEASE } from "@/lib/constants";
 import { isScannerMultipartNoise } from "@/lib/sentry/scanner-noise";
-import { scrubWebhookTokens } from "@/lib/sentry/scrub-webhook-tokens";
+import { scrubUrlCredentials } from "@/lib/sentry/scrub-url-credentials";
 import { isUntracedFetch } from "@/lib/utils/outbound-tracing";
 
 if (SENTRY_DSN) {
@@ -47,12 +47,12 @@ if (SENTRY_DSN) {
         return null;
       }
 
-      // A Webhook Secret URL's token is a credential (ADR 0057); it never leaves in an event.
-      return scrubWebhookTokens(event);
+      // Our links carry credentials in the path or the query; they never leave in an event.
+      return scrubUrlCredentials(event);
     },
 
     beforeSendTransaction(event) {
-      return scrubWebhookTokens(event);
+      return scrubUrlCredentials(event);
     },
   });
 } else {

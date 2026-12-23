@@ -1,0 +1,41 @@
+import { describe, expect, test } from "vitest";
+import { redactUrlCredentials } from "./redact-url-credentials";
+
+const TOKEN = "q8Zk3vT1xN2yR5wP7mC4bA";
+const JWT = "eyJhbGciOiJIUzI1NiJ9.eyJjb250YWN0SWQiOiJ4In0.c2lnbmF0dXJl";
+
+describe("redactUrlCredentials", () => {
+  test.each([
+    [`https://app.example.com/c/${JWT}`, "https://app.example.com/c/[redacted]"],
+    [
+      `https://app.example.com/base/path/i/${TOKEN}?lang=de`,
+      "https://app.example.com/base/path/i/[redacted]?lang=[redacted]",
+    ],
+    [`app:///c/${JWT}`, "app:///c/[redacted]"],
+    [`/C/${JWT}/`, "/C/[redacted]/"],
+    [
+      `/api/auth/reset-password/${TOKEN}?callbackURL=%2Freset`,
+      "/api/auth/reset-password/[redacted]?callbackURL=[redacted]",
+    ],
+    [`/invite?token=${JWT}`, "/invite?token=[redacted]"],
+    [`/auth/signup?inviteToken=${JWT}&email=a%40b.c`, "/auth/signup?inviteToken=[redacted]&email=[redacted]"],
+    [`/auth/login?callbackUrl=/invite?token=${JWT}`, "/auth/login?callbackUrl=[redacted]"],
+    [`/cb#access_token=${TOKEN}&state=x`, "/cb#access_token=[redacted]&state=[redacted]"],
+    [`/x?next=%2Fc%2F${JWT}`, "/x?next=[redacted]"],
+    [`failed: %2Fc%2F${JWT}`, "failed: %2Fc%2F[redacted]"],
+    [`GET "/s/abc?verify=${JWT}" failed twice`, 'GET "/s/abc?verify=[redacted]" failed twice'],
+  ])("redacts %s", (value, expected) => {
+    expect(redactUrlCredentials(value)).toBe(expected);
+    expect(redactUrlCredentials(expected)).toBe(expected);
+  });
+
+  test.each([
+    "https://app.example.com/workspaces/cm9zr4t2b000208l8h2m1aq3c/surveys#top",
+    "GET /c/[jwt]",
+    "/app/.next/server/app/c/[jwt]/page.js",
+    "/src/i/index.ts",
+    "Is a = b? See issue #123 & retry",
+  ])("keeps %s", (value) => {
+    expect(redactUrlCredentials(value)).toBe(value);
+  });
+});

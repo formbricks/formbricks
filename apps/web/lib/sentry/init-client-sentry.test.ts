@@ -3,11 +3,13 @@ import { SENTRY_CLIENT_RUNTIME_CONFIG_KEY } from "@/lib/sentry/client-runtime-co
 
 const mockInit = vi.hoisted(() => vi.fn());
 const mockAddIntegration = vi.hoisted(() => vi.fn());
+const mockAddEventProcessor = vi.hoisted(() => vi.fn());
 const mockReplayIntegration = vi.hoisted(() => vi.fn(() => ({ name: "Replay" })));
 
 vi.mock("@sentry/nextjs", () => ({
   init: mockInit,
   addIntegration: mockAddIntegration,
+  addEventProcessor: mockAddEventProcessor,
   replayIntegration: mockReplayIntegration,
 }));
 
@@ -22,7 +24,10 @@ describe("initClientSentryFromRuntimeConfig", () => {
   beforeEach(() => {
     vi.resetModules();
     vi.clearAllMocks();
-    vi.stubGlobal("window", { origin: "https://app.example.com" });
+    vi.stubGlobal("window", {
+      origin: "https://app.example.com",
+      location: { href: "https://app.example.com/auth/login" },
+    });
     // An already-loaded page unless a test says otherwise.
     vi.stubGlobal("document", { readyState: "complete" });
   });
@@ -150,7 +155,9 @@ describe("initClientSentryFromRuntimeConfig", () => {
     runIdle();
 
     await vi.waitFor(() => expect(mockAddIntegration).toHaveBeenCalledWith({ name: "Replay" }));
-    expect(mockReplayIntegration).toHaveBeenCalledWith({ maskAllText: true, blockAllMedia: true });
+    expect(mockReplayIntegration).toHaveBeenCalledWith(
+      expect.objectContaining({ maskAllText: true, blockAllMedia: true })
+    );
   });
 
   test("still adds Replay where requestIdleCallback is missing", async () => {
@@ -204,8 +211,8 @@ describe("initClientSentryFromRuntimeConfig", () => {
 
     const notFound = Object.assign(new Error("not found"), { digest: "NEXT_NOT_FOUND" });
     expect(beforeSend(event, { originalException: notFound })).toBeNull();
-    expect(beforeSend(event, { originalException: new Error("boom") })).toBe(event);
-    expect(beforeSend(event, {})).toBe(event);
+    expect(beforeSend(event, { originalException: new Error("boom") })).toEqual(event);
+    expect(beforeSend(event, {})).toEqual(event);
   });
 
   test("drops the Chrome for iOS stack overflow on link surveys (ENG-3679)", async () => {

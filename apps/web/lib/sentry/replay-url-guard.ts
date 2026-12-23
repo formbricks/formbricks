@@ -1,0 +1,45 @@
+import type { Event, addEventProcessor } from "@sentry/nextjs";
+import { scrubUrlCredentials } from "@/lib/sentry/scrub-url-credentials";
+import { redactUrlCredentials } from "@/lib/utils/redact-url-credentials";
+
+type EventProcessor = Parameters<typeof addEventProcessor>[0];
+
+// Leading segments allow a self-hosted BASE_PATH.
+const SIGNED_IN_APP_PATH = /^(?:\/[^/]+)*?\/(?:workspaces|organizations)\//;
+
+/**
+ * Whether Session Replay may record the page at `href`. Replay writes the raw page URL and link targets
+ * into the recording and offers no hook to change them, so a page whose URL can hold a credential is not
+ * recorded at all: one with a token in the path, or any public page with a query or fragment (invite,
+ * reset, email change, `?verify=`). The signed-in app keeps filters and tabs there, never a credential.
+ */
+export const isReplayableUrl = (href: string): boolean => {
+  let url: URL;
+  try {
+    url = new URL(href);
+  } catch {
+    return false;
+  }
+  if (redactUrlCredentials(url.pathname) !== url.pathname) return false;
+  return (!url.search && !url.hash) || SIGNED_IN_APP_PATH.test(url.pathname);
+};
+
+/**
+ * Event processor that checks each replay segment before it is sent, and discards the recording with it.
+ * A client-side navigation can reach a page Replay must not record after recording started: from then on
+ * every segment is dropped and `onBlocked` runs once.
+ */
+export const createReplayUrlGuard = (onBlocked: () => void): EventProcessor => {
+  let isBlocked = false;
+
+  return (event: Event & { urls?: string[] }) => {
+    if (event.type !== "replay_event") return event;
+    if (isBlocked) return null;
+    if ([globalThis.location.href, ...(event.urls ?? [])].every(isReplayableUrl)) {
+      return scrubUrlCredentials(event);
+    }
+    isBlocked = true;
+    onBlocked();
+    return null;
+  };
+};
