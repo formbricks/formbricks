@@ -5094,7 +5094,7 @@
           "untagged": "No network",
           "untagged_hint": "No network: opened or answered through a link without a network's tag, or opened before opens were counted per network."
         },
-        "survey_closed_completed": "This survey is completed. None of its links accept answers.",
+        "survey_closed_completed": "This survey is closed. None of its links accept answers.",
         "survey_closed_draft": "This survey isn't published yet. None of its links accept answers.",
         "survey_closed_paused": "This survey is paused. None of its links accept answers.",
         "survey_closed_scheduled": "This survey is scheduled and not open yet. None of its links accept answers.",

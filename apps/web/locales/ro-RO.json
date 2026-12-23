@@ -5094,7 +5094,7 @@
           "untagged": "Fără rețea",
           "untagged_hint": "Fără rețea: sondajul a fost deschis sau completat printr-un link fără eticheta unei rețele ori a fost deschis înainte ca deschiderile să fie numărate pentru fiecare rețea."
         },
-        "survey_closed_completed": "Acest sondaj este încheiat. Niciunul dintre linkurile sale nu acceptă răspunsuri.",
+        "survey_closed_completed": "Acest sondaj este închis. Niciunul dintre linkurile sale nu mai acceptă răspunsuri.",
         "survey_closed_draft": "Acest sondaj nu este încă publicat. Niciunul dintre linkurile sale nu acceptă răspunsuri.",
         "survey_closed_paused": "Acest sondaj este pus pe pauză. Niciunul dintre linkurile sale nu acceptă răspunsuri.",
         "survey_closed_scheduled": "Acest sondaj este programat și nu este încă deschis. Niciunul dintre linkurile sale nu acceptă răspunsuri.",

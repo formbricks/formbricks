@@ -5094,7 +5094,7 @@
           "untagged": "无网络标签",
           "untagged_hint": "无网络标签：通过不带网络标签的链接打开或填写问卷，或在开始按网络统计打开次数之前打开了问卷。"
         },
-        "survey_closed_completed": "此问卷已结束，所有相关链接均不再接受作答。",
+        "survey_closed_completed": "此问卷已关闭，所有问卷链接均不再接受作答。",
         "survey_closed_draft": "此问卷尚未发布，所有相关链接均不接受作答。",
         "survey_closed_paused": "此问卷已暂停，所有相关链接均不接受作答。",
         "survey_closed_scheduled": "此问卷已设置定时开放，但尚未到开放时间，所有相关链接均不接受作答。",

@@ -5094,7 +5094,7 @@
           "untagged": "Inget nätverk",
           "untagged_hint": "Inget nätverk: enkäten öppnades eller besvarades via en länk utan nätverkstagg, eller öppnades innan öppningar började räknas per nätverk."
         },
-        "survey_closed_completed": "Den här enkäten är avslutad. Ingen av dess länkar tar emot svar.",
+        "survey_closed_completed": "Den här enkäten är stängd. Det går inte att lämna svar via någon av dess länkar.",
         "survey_closed_draft": "Den här enkäten är inte publicerad än. Ingen av dess länkar tar emot svar.",
         "survey_closed_paused": "Den här enkäten är pausad. Ingen av dess länkar tar emot svar.",
         "survey_closed_scheduled": "Den här enkäten är schemalagd och inte öppen än. Ingen av dess länkar tar emot svar.",

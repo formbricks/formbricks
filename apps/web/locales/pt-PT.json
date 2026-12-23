@@ -5094,7 +5094,7 @@
           "untagged": "Sem rede",
           "untagged_hint": "Sem rede: aberto ou respondido através de uma ligação sem etiqueta de rede, ou aberto antes de as aberturas serem contabilizadas por rede."
         },
-        "survey_closed_completed": "Este inquérito está concluído. Nenhum dos seus links aceita respostas.",
+        "survey_closed_completed": "Este inquérito está encerrado. Nenhuma das suas ligações aceita respostas.",
         "survey_closed_draft": "Este inquérito ainda não foi publicado. Nenhum dos seus links aceita respostas.",
         "survey_closed_paused": "Este inquérito está em pausa. Nenhum dos seus links aceita respostas.",
         "survey_closed_scheduled": "Este inquérito está agendado e ainda não está aberto. Nenhum dos seus links aceita respostas.",

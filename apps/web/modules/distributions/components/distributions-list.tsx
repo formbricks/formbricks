@@ -48,7 +48,7 @@ const getColumns = ({
   {
     id: "name",
     header: t("common.name"),
-    size: 280,
+    size: 240,
     cell: ({ row }) => (
       <div className="flex min-w-0 items-center gap-2">
         <DistributionTypeIcon type={row.original.type} />
@@ -64,7 +64,7 @@ const getColumns = ({
   {
     id: "type",
     header: t("common.type"),
-    size: 140,
+    size: 160,
     cell: ({ row }) => (
       <TruncationTooltip className="truncate text-slate-500">
         {getDistributionTypeLabel(row.original.type, t)}
@@ -74,13 +74,13 @@ const getColumns = ({
   {
     id: "status",
     header: t("common.status"),
-    size: 120,
+    size: 110,
     cell: ({ row }) => <StatusBadge status={row.original.status} />,
   },
   {
     id: "opens",
     header: t("workspace.surveys.distributions.opens"),
-    size: 100,
+    size: 85,
     cell: ({ row }) => (
       <NumberCell distribution={row.original} value={formatStatsCount(row.original.stats.opens, locale)} />
     ),
@@ -125,7 +125,7 @@ const getColumns = ({
   {
     id: "updatedAt",
     header: t("common.updated_at"),
-    size: 150,
+    size: 200,
     cell: ({ row }) => (
       <TruncationTooltip className="truncate text-slate-500">
         {timeSince(row.original.updatedAt, locale)}

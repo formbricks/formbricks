@@ -5094,7 +5094,7 @@
           "untagged": "Aucun réseau",
           "untagged_hint": "Aucun réseau : ouverture ou réponse via un lien sans balise de réseau, ou ouverture antérieure à la comptabilisation des ouvertures par réseau."
         },
-        "survey_closed_completed": "Ce questionnaire est terminé. Aucun de ses liens n’accepte de réponses.",
+        "survey_closed_completed": "Ce questionnaire est clôturé. Aucun de ses liens ne permet de soumettre de réponses.",
         "survey_closed_draft": "Ce questionnaire n’est pas encore publié. Aucun de ses liens n’accepte de réponses.",
         "survey_closed_paused": "Ce questionnaire est en pause. Aucun de ses liens n’accepte de réponses.",
         "survey_closed_scheduled": "Ce questionnaire est programmé et n’est pas encore ouvert. Aucun de ses liens n’accepte de réponses.",

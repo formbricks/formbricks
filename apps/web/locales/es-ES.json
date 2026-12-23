@@ -5094,7 +5094,7 @@
           "untagged": "Sin red",
           "untagged_hint": "Sin red: aperturas o respuestas a través de un enlace sin etiqueta de red, o aperturas anteriores al inicio del recuento de aperturas por red."
         },
-        "survey_closed_completed": "Esta encuesta ha finalizado. Ninguno de sus enlaces acepta respuestas.",
+        "survey_closed_completed": "Esta encuesta está cerrada. Ninguno de sus enlaces permite enviar respuestas.",
         "survey_closed_draft": "Esta encuesta aún no está publicada. Ninguno de sus enlaces acepta respuestas.",
         "survey_closed_paused": "Esta encuesta está en pausa. Ninguno de sus enlaces acepta respuestas.",
         "survey_closed_scheduled": "Esta encuesta está programada y aún no está abierta. Ninguno de sus enlaces acepta respuestas.",

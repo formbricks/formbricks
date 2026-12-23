@@ -5094,7 +5094,7 @@
           "untagged": "無社群平台",
           "untagged_hint": "無社群平台：透過未標記社群平台的連結開啟或填答，或是在開始依社群平台統計開啟次數之前開啟。"
         },
-        "survey_closed_completed": "這份問卷已結束，所有連結皆不再接受填答。",
+        "survey_closed_completed": "這份問卷已關閉，所有連結皆不再接受填答。",
         "survey_closed_draft": "這份問卷尚未發布，所有連結皆不接受填答。",
         "survey_closed_paused": "這份問卷已暫停，所有連結皆不接受填答。",
         "survey_closed_scheduled": "這份問卷已排定開放時間，目前尚未開放，所有連結皆不接受填答。",

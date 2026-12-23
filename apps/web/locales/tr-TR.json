@@ -5094,7 +5094,7 @@
           "untagged": "Ağ yok",
           "untagged_hint": "Ağ yok: Ağ etiketi olmayan bir bağlantı üzerinden açılmış veya yanıtlanmış ya da açılmalar ağ bazında sayılmaya başlamadan önce açılmış."
         },
-        "survey_closed_completed": "Bu anket tamamlandı. Ankete ait hiçbir bağlantı yanıt kabul etmiyor.",
+        "survey_closed_completed": "Bu anket kapatıldı. Ankete ait bağlantıların hiçbiri yanıt kabul etmiyor.",
         "survey_closed_draft": "Bu anket henüz yayınlanmadı. Ankete ait hiçbir bağlantı yanıt kabul etmiyor.",
         "survey_closed_paused": "Bu anket duraklatıldı. Ankete ait hiçbir bağlantı yanıt kabul etmiyor.",
         "survey_closed_scheduled": "Bu anket zamanlandı ve henüz açık değil. Ankete ait hiçbir bağlantı yanıt kabul etmiyor.",

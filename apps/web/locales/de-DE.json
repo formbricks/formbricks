@@ -5094,7 +5094,7 @@
           "untagged": "Kein Netzwerk",
           "untagged_hint": "Kein Netzwerk: Über einen Link ohne Netzwerk-Tag geöffnet oder beantwortet oder geöffnet, bevor Aufrufe pro Netzwerk gezählt wurden."
         },
-        "survey_closed_completed": "Diese Umfrage ist abgeschlossen. Über keinen ihrer Links können Antworten eingereicht werden.",
+        "survey_closed_completed": "Diese Umfrage ist geschlossen. Über keinen ihrer Links können noch Antworten eingereicht werden.",
         "survey_closed_draft": "Diese Umfrage ist noch nicht veröffentlicht. Über keinen ihrer Links können Antworten eingereicht werden.",
         "survey_closed_paused": "Diese Umfrage ist pausiert. Über keinen ihrer Links können Antworten eingereicht werden.",
         "survey_closed_scheduled": "Diese Umfrage ist für einen späteren Zeitpunkt geplant und noch nicht geöffnet. Über keinen ihrer Links können Antworten eingereicht werden.",

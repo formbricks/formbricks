@@ -5094,7 +5094,7 @@
           "untagged": "Nincs hozzárendelt hálózat",
           "untagged_hint": "Nincs hozzárendelt hálózat: a megnyitás vagy a válaszadás hálózati címke nélküli hivatkozáson keresztül történt, vagy a megnyitás a megnyitások hálózatonkénti számlálásának bevezetése előtt történt."
         },
-        "survey_closed_completed": "Ez a kérdőív lezárult. Egyik hivatkozásán keresztül sem fogad válaszokat.",
+        "survey_closed_completed": "Ez a kérdőív lezárásra került. Egyetlen hozzá tartozó hivatkozáson keresztül sem nyújtható be válasz.",
         "survey_closed_draft": "Ez a kérdőív még nincs közzétéve. Egyik hivatkozásán keresztül sem fogad válaszokat.",
         "survey_closed_paused": "Ez a kérdőív szünetel. Egyik hivatkozásán keresztül sem fogad válaszokat.",
         "survey_closed_scheduled": "Ez a kérdőív időzítve van, és még nem tölthető ki. Egyik hivatkozásán keresztül sem fogad válaszokat.",

@@ -5094,7 +5094,7 @@
           "untagged": "Geen netwerk",
           "untagged_hint": "Geen netwerk: geopend of beantwoord via een link zonder netwerktag, of geopend voordat het aantal geopende enquêtes per netwerk werd bijgehouden."
         },
-        "survey_closed_completed": "Deze enquête is afgerond. Via geen van de links kunnen nog antwoorden worden ingediend.",
+        "survey_closed_completed": "Deze enquête is gesloten. Via geen van de links kunnen nog antwoorden worden ingediend.",
         "survey_closed_draft": "Deze enquête is nog niet gepubliceerd. Via geen van de links kunnen antwoorden worden ingediend.",
         "survey_closed_paused": "Deze enquête is gepauzeerd. Via geen van de links kunnen antwoorden worden ingediend.",
         "survey_closed_scheduled": "Deze enquête staat ingepland en is nog niet open. Via geen van de links kunnen antwoorden worden ingediend.",
