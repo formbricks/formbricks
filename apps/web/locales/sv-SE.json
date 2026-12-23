@@ -1190,7 +1190,7 @@
     },
     "signup": {
       "create_administrator": "Skapa administratör",
-      "no_sign_up_method": "Registrering via e-post är avstängd och enkel inloggning (SSO) är inte tillgänglig ännu, så det går inte att skapa administratörskontot. Ta bort inställningen EMAIL_AUTH_DISABLED och starta om Formbricks. När administratörskontot har skapats kan du ange inställningen igen.",
+      "no_sign_up_method": "Registrering med e-post är avstängd och enkel inloggning (SSO) är inte tillgänglig ännu, så det går inte att skapa administratörskontot. Ta bort inställningen EMAIL_AUTH_DISABLED och starta om Formbricks. Aktivera den igen först när enkel inloggning fungerar, annars kan ingen logga in.",
       "setup_token": "Installationstoken",
       "setup_token_description": "Formbricks skrev en konfigurationstoken i sina loggar vid starten. Den bekräftar att det är du som kör den här instansen.",
       "setup_token_description_configured": "Ange värdet för SETUP_TOKEN från den här instansens konfiguration.",

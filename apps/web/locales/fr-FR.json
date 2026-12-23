@@ -1190,7 +1190,7 @@
     },
     "signup": {
       "create_administrator": "Créer un compte administrateur",
-      "no_sign_up_method": "L’inscription par e-mail est désactivée et l’authentification unique n’est pas encore disponible. Il est donc impossible de créer le compte administrateur. Supprime la variable EMAIL_AUTH_DISABLED et redémarre Formbricks. Une fois le compte administrateur créé, tu pourras la définir à nouveau.",
+      "no_sign_up_method": "L’inscription par e-mail est désactivée et l’authentification unique n’est pas encore disponible. Il est donc impossible de créer le compte administrateur. Supprime la variable EMAIL_AUTH_DISABLED et redémarre Formbricks. Ne la définis à nouveau qu’une fois l’authentification unique opérationnelle, sinon personne ne pourra se connecter.",
       "setup_token": "Jeton de configuration",
       "setup_token_description": "Formbricks a écrit un jeton de configuration dans ses journaux au démarrage. Ce jeton prouve que tu gères cette instance.",
       "setup_token_description_configured": "Saisis la valeur de SETUP_TOKEN définie dans la configuration de cette instance.",

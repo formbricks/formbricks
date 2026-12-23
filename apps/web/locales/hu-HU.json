@@ -1190,7 +1190,7 @@
     },
     "signup": {
       "create_administrator": "Rendszergazda létrehozása",
-      "no_sign_up_method": "Az e-mail-címmel történő regisztráció le van tiltva, az egyszeri bejelentkezés pedig még nem érhető el, ezért a rendszergazdai fiók létrehozására nincs lehetőség. Kérjük, távolítsa el az EMAIL_AUTH_DISABLED környezeti változó beállítását, majd indítsa újra a Formbricks rendszert. A rendszergazdai fiók létrehozását követően a változót ismét beállíthatja.",
+      "no_sign_up_method": "Az e-mailes regisztráció le van tiltva, az egyszeri bejelentkezés pedig még nem érhető el, ezért a rendszergazdai fiók létrehozása nem lehetséges. Kérjük, szüntesse meg az EMAIL_AUTH_DISABLED környezeti változó beállítását, majd indítsa újra a Formbricks alkalmazást. A változót kizárólag akkor állítsa be ismét, ha az egyszeri bejelentkezés már működik, ellenkező esetben senki sem fog tudni bejelentkezni.",
       "setup_token": "Beállítási token",
       "setup_token_description": "A Formbricks az indításakor egy beállítási tokent írt a naplóiba. Ez igazolja, hogy Ön üzemelteti ezt a példányt.",
       "setup_token_description_configured": "Kérjük, adja meg az e példány konfigurációjában szereplő SETUP_TOKEN értékét.",

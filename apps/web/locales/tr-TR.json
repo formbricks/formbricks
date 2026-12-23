@@ -1190,7 +1190,7 @@
     },
     "signup": {
       "create_administrator": "Yönetici oluştur",
-      "no_sign_up_method": "E-postayla kayıt devre dışı ve çoklu oturum açma (SSO) henüz kullanılamıyor. Bu nedenle yönetici hesabı oluşturulamıyor. EMAIL_AUTH_DISABLED ortam değişkenini kaldırıp Formbricks'i yeniden başlat. Yönetici hesabı oluşturulduktan sonra bu değişkeni yeniden ayarlayabilirsin.",
+      "no_sign_up_method": "E-postayla kayıt kapalı ve tek oturum açma henüz kullanılamıyor. Bu yüzden yönetici hesabı oluşturulamıyor. EMAIL_AUTH_DISABLED ayarını kaldır ve Formbricks’i yeniden başlat. Bu ayarı yalnızca tek oturum açma çalışmaya başladıktan sonra yeniden etkinleştir; aksi takdirde kimse giriş yapamaz.",
       "setup_token": "Kurulum belirteci",
       "setup_token_description": "Formbricks başlatıldığında günlüklerine bir kurulum belirteci yazdı. Bu belirteç, bu örneği senin çalıştırdığını doğrular.",
       "setup_token_description_configured": "Bu örneğin yapılandırmasındaki SETUP_TOKEN değerini gir.",

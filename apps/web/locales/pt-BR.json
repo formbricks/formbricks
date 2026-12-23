@@ -1190,7 +1190,7 @@
     },
     "signup": {
       "create_administrator": "Criar administrador",
-      "no_sign_up_method": "O cadastro por e-mail está desativado e o login único ainda não está disponível, então não é possível criar a conta de administrador. Remova a variável EMAIL_AUTH_DISABLED e reinicie o Formbricks. Depois que a conta de administrador existir, você poderá definir a variável novamente.",
+      "no_sign_up_method": "O cadastro por e-mail está desativado e o login único ainda não está disponível, então não é possível criar a conta de administrador. Remova a variável EMAIL_AUTH_DISABLED e reinicie o Formbricks. Só volte a defini-la quando o login único estiver funcionando, ou ninguém conseguirá entrar.",
       "setup_token": "Token de configuração",
       "setup_token_description": "O Formbricks registrou um token de configuração nos logs ao iniciar. Ele comprova que você é responsável por esta instância.",
       "setup_token_description_configured": "Digite o valor de SETUP_TOKEN definido na configuração desta instância.",

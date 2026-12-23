@@ -1190,7 +1190,7 @@
     },
     "signup": {
       "create_administrator": "Create administrator",
-      "no_sign_up_method": "Email sign-up is turned off and single sign-on isn’t available yet, so there is no way to create the administrator. Unset EMAIL_AUTH_DISABLED and restart Formbricks. Once the administrator exists, you can set it again.",
+      "no_sign_up_method": "Email sign-up is turned off and single sign-on isn’t available yet, so there is no way to create the administrator. Unset EMAIL_AUTH_DISABLED and restart Formbricks. Set it again only once single sign-on works, or nobody can log in.",
       "setup_token": "Setup token",
       "setup_token_description": "Formbricks printed a setup token to its logs when it started. It proves that you run this instance.",
       "setup_token_description_configured": "Enter the value of SETUP_TOKEN from this instance’s configuration.",
