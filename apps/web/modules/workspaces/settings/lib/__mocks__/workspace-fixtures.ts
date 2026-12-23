@@ -91,7 +91,6 @@ vi.mock("@formbricks/database", () => ({
       findMany: vi.fn().mockResolvedValue([]),
       deleteMany: vi.fn(),
       count: vi.fn(),
-      findUniqueOrThrow: vi.fn(),
     },
     brandKitWorkspace: {
       findMany: vi.fn().mockResolvedValue([]),
@@ -184,7 +183,7 @@ const inherited = <T extends object>(workspace: T) => ({ ...workspace, freshBran
 
 beforeEach(() => {
   vi.clearAllMocks();
-  // createWorkspace runs its ownership check and both writes in one transaction. Hand the callback
+  // createWorkspace runs its ownership check and writes in one transaction. Hand the callback
   // the same prisma mock so assertions stay on `prisma.*` and a rollback surfaces as a throw.
   vi.mocked(prisma.$transaction).mockImplementation(async (callback) => callback(prisma));
   vi.mocked(requestEmailAuditErasureRequired).mockResolvedValue(undefined);

@@ -73,6 +73,7 @@ describe("workspace lib", () => {
       expect(data).not.toHaveProperty("styling");
       expect(data).not.toHaveProperty("logo");
       expect(result).toMatchObject({ styling: baseWorkspace.styling, logo: null });
+      expect(prisma.brandKit.update).not.toHaveBeenCalled();
     });
 
     // ENG-1922: a caller must not link a team from another organization to their workspace.
@@ -296,19 +297,28 @@ describe("workspace lib", () => {
       vi.mocked(prisma.$queryRaw).mockResolvedValue([{ id: "org1", defaultBrandKitId: null }]);
     });
 
-    test("names the fresh kit the workspace got, read in the creating transaction", async () => {
+    test("initializes the fresh kit and returns its saved styling and name", async () => {
       vi.mocked(prisma.brandKit.count).mockResolvedValueOnce(3);
       vi.mocked(prisma.workspace.create).mockResolvedValueOnce(toRow(baseWorkspace));
       const fresh = { id: baseWorkspace.defaultBrandKitId, name: "Workspace" };
-      vi.mocked(prisma.brandKit.findUniqueOrThrow).mockResolvedValueOnce(fresh as never);
+      const styling = {
+        allowStyleOverwrite: true,
+        pageFont: true,
+        brandColor: { light: "#2563eb" },
+        buttonBgColor: { light: "#2563eb" },
+        progressIndicatorBgColor: { light: "#2563eb" },
+      };
+      vi.mocked(prisma.brandKit.update, { partial: true }).mockResolvedValueOnce({ ...fresh, styling });
 
       await expect(createWorkspace("org1", { name: "Workspace" }, NEW_ORGANIZATION)).resolves.toEqual({
         ...baseWorkspace,
+        styling,
         freshBrandKit: fresh,
       });
-      expect(prisma.brandKit.findUniqueOrThrow).toHaveBeenCalledWith({
-        where: { id: baseWorkspace.defaultBrandKitId },
-        select: { id: true, name: true },
+      expect(prisma.brandKit.update).toHaveBeenCalledWith({
+        where: { id: baseWorkspace.defaultBrandKitId, organizationId: "org1" },
+        data: { styling },
+        select: { id: true, name: true, styling: true },
       });
     });
 

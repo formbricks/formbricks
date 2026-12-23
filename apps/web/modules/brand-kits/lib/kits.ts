@@ -54,7 +54,7 @@ import { countBrandKitWorkflows, moveWorkflowSteps } from "./workflow-usage";
 
 // The shared brand color must clear 3:1 on both cards. Keep existing kits on their saved colors or fallbacks.
 const NEW_KIT_BRAND_COLOR = "#2563eb";
-const NEW_KIT_STYLING: TWorkspaceStyling = {
+export const NEW_KIT_STYLING: TWorkspaceStyling = {
   allowStyleOverwrite: true,
   pageFont: true,
   brandColor: { light: NEW_KIT_BRAND_COLOR },
