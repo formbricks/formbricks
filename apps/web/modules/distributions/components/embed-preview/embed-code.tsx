@@ -21,7 +21,7 @@ export const EmbedCode = ({ code, className }: Readonly<{ code: string; classNam
 
   return (
     <div className="space-y-4">
-      <CodeBlock language="html" customCodeClass={className} noMargin>
+      <CodeBlock language="html" customEditorClass={className} noMargin>
         {code}
       </CodeBlock>
       <Button onClick={() => void copy()} disabled={code === ""}>
