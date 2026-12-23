@@ -21,7 +21,7 @@ x-api-key: fbk_...
 Do not pass credentials in the query string. The MCP route rejects query credential names such as
 `api_key`, `x-api-key`, `access_token`, `token`, and `authorization` case-insensitively.
 
-API key permissions use the same authority checks as the v3 REST API. Knowledge Graphs require Organization Access → Knowledge graphs: Read or Manage; workspace and Access Control permissions do not grant graph authority:
+API key permissions use the same authority checks as the v3 REST API. Knowledge Graphs require Organization access → Knowledge graphs: Read or Manage; workspace and Access Control permissions do not grant graph authority:
 
 | Tool | Minimum Authority |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -33,6 +33,7 @@ API key permissions use the same authority checks as the v3 REST API. Knowledge 
 | `archive_knowledge_graph` | Knowledge graphs: Manage within the key's organization |
 | `preview_knowledge_graph_assignment_group` | OAuth current organization owner/manager and manage on the source; API keys cannot reassign |
 | `reassign_knowledge_graph_assignment_group` | OAuth current organization owner/manager and manage on both graphs; API keys cannot reassign |
+| `list_workspaces` | `read` on at least one workspace; returns the workspaces the key can reach |
 | `list_responses` | `read` |
 | `count_responses` | `read` |
 | `get_response` | `read` |
@@ -56,6 +57,8 @@ API key permissions use the same authority checks as the v3 REST API. Knowledge 
 | `archive_survey` | `write` or `manage` |
 | `restore_survey` | `write` or `manage` |
 | `get_survey_visibility`, `list_survey_collaborator_candidates`, `set_survey_visibility` | not available: visibility needs a signed-in owner or organization owner/manager, so all three tools refuse API keys |
+| `list_survey_invites`, `get_survey_invite` | `read`; `link` is `null` without `write` or `manage` |
+| `create_survey_invites`, `update_survey_invite`, `revoke_survey_invite`, `delete_survey_invite` | `write` or `manage`; a create that names a contact also needs the Contacts entitlement |
 | `get_workspace_custom_css` | `read` |
 | `patch_workspace_custom_css` | Access Control write on the organization for an API key; an organization owner or manager for an OAuth user — stricter than `surveys:write` |
 | `list_brand_kits`, `get_brand_kit` | Access Control read on the organization (`organization.read_access`); an organization owner or manager for an OAuth user, whose grant limited to selected workspaces reads only the kits available in them, narrowed to those workspaces |
@@ -95,6 +98,8 @@ API key permissions use the same authority checks as the v3 REST API. Knowledge 
 | `count_feedback_records` | `read` |
 | `get_feedback_record` | `read` |
 | `get_topic_tree`, `get_feedback_record_topic_assignments` | `read`; read access to the assigned Feedback Dataset, with Feedback Datasets and Topic Labeling enabled |
+| `get_topic_job`, `get_weekly_topic_additions`, `get_topic_automation` | `read`; same dataset access and features as `get_topic_tree` |
+| `generate_topics`, `create_topic`, `rename_topic`, `move_topic`, `merge_topics`, `remove_topic`, `refresh_topics`, `resume_topic_job`, `set_topic_automation` | `manage`, on a dataset assigned only to that workspace; same features as `get_topic_tree` |
 | `search_feedback_records` | `read` |
 | `find_similar_feedback_records` | `read` |
 | `create_feedback_record` | `write` or `manage` |
@@ -114,14 +119,15 @@ API key permissions use the same authority checks as the v3 REST API. Knowledge 
 | `create_segment`, `update_segment` | `write` or `manage` on any workspace linked to the contact directory, and the Contacts entitlement; `update_segment` also needs write on every survey using the segment in those workspaces |
 | `get_contact_attribute_key` | `read` on any workspace linked to the contact directory, and the Contacts entitlement |
 | `create_contact_attribute_key`, `update_contact_attribute_key` | `write` or `manage` on any workspace linked to the contact directory, and the Contacts entitlement |
-| `list_contact_directories`, `get_contact_directory`, `list_contact_directory_targeted_surveys` | none; Organization Access → Contact directories: Read or Write, and the Contacts entitlement |
-| `create_contact_directory`, `update_contact_directory`, `archive_contact_directory`, `restore_contact_directory` | none; Organization Access → Contact directories: Write, and the Contacts entitlement; a create that links workspaces also needs `manage` on each |
-| `link_workspace_to_contact_directory`, `unlink_workspace_from_contact_directory` | `manage` on the workspace, Organization Access → Contact directories: Write, and the Contacts entitlement; a link into a directory with workspaces also needs `write` on one of them (ADR 0096) |
+| `list_contact_directories`, `get_contact_directory`, `list_contact_directory_targeted_surveys` | none; Organization access → Contact directories: Read or Manage, and the Contacts entitlement |
+| `create_contact_directory`, `update_contact_directory`, `archive_contact_directory`, `restore_contact_directory` | none; Organization access → Contact directories: Manage, and the Contacts entitlement; a create that links workspaces also needs `manage` on each |
+| `link_workspace_to_contact_directory`, `unlink_workspace_from_contact_directory` | `manage` on the workspace, Organization access → Contact directories: Manage, and the Contacts entitlement; a link into a directory with workspaces also needs `write` on one of them (ADR 0096) |
+| `list_member_attribute_keys`, `list_member_attributes`, `get_team_dashboard_limits`, `get_dashboard_viewer_access` | none; Access Control read on the organization, and the Access Control and Dashboards features |
 
-Keys with workspace permissions or an Organization Access grant receive the existing `:read` scope families
+Keys with workspace permissions or an Organization access grant receive the existing `:read` scope families
 (`surveys`, `workflows`, `feedbackRecords`, `responses`, `dashboards`, `audience`, `organization`). A key with
-`write` or `manage` on any workspace also receives those families' `:write` scopes. Access Control: Write or
-Contact directories: Write adds only `organization:write`, preserving read-only workspace scopes. Knowledge
+`write` or `manage` on any workspace also receives those families' `:write` scopes. Teams and members: Manage or
+Contact directories: Manage adds only `organization:write`, preserving read-only workspace scopes. Knowledge
 Graph scopes come separately from the organization's Knowledge graphs Read/Manage flag (`getMcpScopes` in
 `modules/mcp/auth-api-key.ts`). The scope gate and resource authority checks above are independent: a tool
 requires both its scope and the corresponding permission on the resource it names.

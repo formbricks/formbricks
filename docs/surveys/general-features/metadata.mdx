@@ -4,8 +4,6 @@ description: "Formbricks captures metadata of your users for you when they fill 
 icon: "user"
 ---
 
-<TellaVideo tellaVideoIdentifier="clvdr5lv300u90fjq7fmnhs0k" />
-
 <Note>
   This metadata is the **reserved** half of [Embedded Data](/surveys/embedded-data/overview): no survey has
   to declare it, and all of it reaches filters and exports by name. Only what the browser captures can be
@@ -43,6 +41,12 @@ icon: "user"
   Fields](/surveys/embedded-data/reserved-fields) for the full catalog, what each survey type captures, and
   what the **Anonymize responses** toggle suppresses.
 </Note>
+
+### IP address
+
+Formbricks doesn't store IP addresses unless you ask for it. To store the respondent's IP address with each new response, for example to spot duplicates, open **Settings → Response options** in the survey editor and turn on **Capture IP address**.
+
+The toggle is off and locked while **Anonymize responses** is on, because an anonymized survey never stores the IP address. An IP address is personal data in many countries, so tell respondents that you collect it.
 
 ### Opened by creative
 

@@ -160,7 +160,7 @@ operation owns both — so the MCP surface follows the v3 API rather than growin
     (`validate_survey`); one that resolves references is `write` (`validate_response`).
 
     The permissions a tool declares, each with its access level, are how it joins the grant a user sets
-    on the consent screen and on Authorized apps (see `GLOSSARY.md`, "MCP access"). Pick them from the
+    on the consent screen and on the MCP settings page (see `GLOSSARY.md`, "MCP access"). Pick them from the
     registry in `modules/mcp/permissions.ts`; a permission the registry lacks is added there, in the
     category it belongs to, never inline. Declare every permission whose data the tool returns, not just
     the one it is named after: chart tools that read chart numbers declare Charts and Feedback records.
@@ -190,7 +190,7 @@ Reusing `<resource>:read` / `<resource>:write` needs nothing more. A new resourc
    client asking only for the new scope gets `invalid_scope`, and one asking for it alongside others is
    silently granted less than it asked for. Neither logs.
 2. API-key scopes in `getMcpScopes` (`modules/mcp/auth-api-key.ts`), the new category and its permissions in the
-   permission registry (`modules/mcp/permissions.ts`), which is what the consent screen and Authorized apps
+   permission registry (`modules/mcp/permissions.ts`), which is what the consent screen and the MCP settings page
    show, their labels in `grant-editor-labels.ts` plus the en-US strings (then `pnpm i18n`), and the `anyOf`
    list on `list_workspaces` (derived from the permission registry).
 3. `registerXTools(server)` in `modules/mcp/server.ts`, before the final `instrumentMcpServerWithTracing`.

@@ -117,7 +117,6 @@ Integrating Okta with your Formbricks instance lets your users sign in with thei
     OIDC_CLIENT_SECRET=your-client-secret-here
     OIDC_ISSUER=https://your-org.okta.com
     OIDC_DISPLAY_NAME="Okta"
-    OIDC_SIGNING_ALGORITHM=RS256
     ```
 
     | Variable | Description |
@@ -126,7 +125,6 @@ Integrating Okta with your Formbricks instance lets your users sign in with thei
     | `OIDC_CLIENT_SECRET` | The **Client secret** from the app's General tab. |
     | `OIDC_ISSUER` | Your Okta issuer URL (see the step above). |
     | `OIDC_DISPLAY_NAME` | The label shown on the Formbricks login button. |
-    | `OIDC_SIGNING_ALGORITHM` | Optional. Okta signs with `RS256`, which is also the Formbricks default. |
   </Step>
 
   <Step title="Restart and test">
@@ -161,8 +159,8 @@ AUTH_SSO_DEFAULT_TEAM_ID=your-team-id-here
 ### Finding your team ID
 
 1. Log in to Formbricks as an admin.
-2. Go to **Settings → Organization → Teams**.
-3. Click **Manage Team** on the team you want to use as the default.
+2. Go to **Settings → Organization → Members**.
+3. Click **Manage team** on the team you want to use as the default.
 4. The Team ID is displayed in the modal.
 
 <Note>
@@ -176,7 +174,6 @@ OIDC_CLIENT_ID=0oa1b2c3d4EXAMPLE5
 OIDC_CLIENT_SECRET=your-client-secret-here
 OIDC_ISSUER=https://your-org.okta.com
 OIDC_DISPLAY_NAME="Okta"
-OIDC_SIGNING_ALGORITHM=RS256
 AUTH_SKIP_INVITE_FOR_SSO=1
 AUTH_SSO_DEFAULT_TEAM_ID=your-team-id-here
 # Optional: disable email/password login to force Okta-only authentication
@@ -223,11 +220,11 @@ AUTH_SSO_DEFAULT_TEAM_ID=your-team-id-here
     - Restart the Formbricks container after adding the environment variables.
   </Accordion>
 
-  <Accordion title="Users see 'No access to Workspaces' after login">
+  <Accordion title="Users see 'Your account does not have access to any workspaces yet.' after login">
     The user was added to the organization but not assigned to a team. Verify that:
 
     - `AUTH_SSO_DEFAULT_TEAM_ID` is set correctly (the env variable name is `AUTH_SSO_DEFAULT_TEAM_ID`, not `DEFAULT_TEAM_ID`).
     - The Team ID is a valid cuid that exists in your database.
-    - The team is linked to a Workspace via **Workspace Teams** settings.
+    - The team is linked to a Workspace: under **Settings → Organization → Members**, open **Manage team** and check **Workspaces**.
   </Accordion>
 </AccordionGroup>

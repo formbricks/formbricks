@@ -69,7 +69,7 @@ exception, it names it and links to the entry describing it.
 | Keyboard operation | Every question type, navigation button, and control can be operated with a keyboard alone. Keyboard focus is never trapped in a component — it can always be moved away using standard keys. | 2.1.1, 2.1.2 |
 | Visible focus | The element that currently has keyboard focus is shown with a visible focus indicator. | 2.4.7 |
 | Focus order | Focus moves through the survey in an order that preserves meaning and operability. | 2.4.3 |
-| Contrast | Text and images of text in the default survey theme meet the minimum contrast ratio. A survey creator can override every colour, and Formbricks does not check the contrast of a custom theme. | 1.4.3 |
+| Contrast | Text and images of text in the default survey theme meet the minimum contrast ratio. A survey creator can override every colour. The brand kit editor warns when a colour is hard to read, but does not stop the creator from saving it. | 1.4.3 |
 | Resizing text | Text can be resized up to 200% without assistive technology, and without loss of content or functionality. | 1.4.4 |
 | No time limits | There is no time limit on completing a survey, except when a creator enables [Auto close](#auto-close-countdown), which is off by default. | 2.2.1 |
 | No auto-playing media | No audio or video ever plays on its own. The [Auto close](#auto-close-countdown) countdown is the only thing that animates by itself. | 2.2.2 |
@@ -147,7 +147,7 @@ respondent who opens the video in its own tab.
 **Affected criteria:** 2.2.1, 2.2.2 — **Not in the 9 August 2026 report.** Applies only when a survey creator
 enables **Auto close**.
 
-Website and in-app surveys have an optional **Auto close** setting that dismisses an unanswered survey prompt
+Website and in-app surveys have an optional [**Auto close** setting](/surveys/website-app-surveys/display-and-placement#auto-close-on-inactivity) that dismisses an unanswered survey prompt
 after a set number of seconds. It is off by default, it is not available on link surveys, and it applies only
 to the survey's first screen. With it off, nothing described here happens: there is no countdown, no automatic
 animation, and no time limit anywhere in the survey.

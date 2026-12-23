@@ -52,6 +52,25 @@ The vLLM endpoint is available inside the Compose network at `http://vllm:8000/v
 If you run your own Qwen/vLLM service, do not enable the `qwen` profile. Set `AI_PROVIDER`, `AI_MODEL`, and
 `AI_OPENAI_COMPATIBLE_BASE_URL` to your external endpoint instead.
 
+### Change the bundled Qwen settings
+
+Set these in `.env` to run another model or fit your GPU. They only affect the bundled `vllm` service.
+
+| Variable | Description | Default |
+| --- | --- | --- |
+| `QWEN_MODEL_ID` | Hugging Face model that vLLM downloads and serves. | `Qwen/Qwen3-14B-AWQ` |
+| `QWEN_SERVED_MODEL_NAME` | Name the endpoint gives the model. `AI_MODEL` has to match it, and so does `TAXONOMY_LLM_MODEL` if taxonomy uses this endpoint. | `qwen3-14b-awq` |
+| `QWEN_MAX_MODEL_LEN` | Longest prompt and answer together, in tokens. | `8192` |
+| `QWEN_MAX_NUM_SEQS` | Most requests processed at the same time. | `8` |
+| `QWEN_GPU_MEMORY_UTILIZATION` | Share of GPU memory vLLM may use, from `0` to `1`. | `0.9` |
+| `QWEN_DTYPE` | Data type of the model weights. | `float16` |
+| `QWEN_TENSOR_PARALLEL_SIZE` | Number of GPUs the model is split across. | `1` |
+| `QWEN_VLLM_HOST`, `QWEN_VLLM_PORT` | Address and port on the host. Other containers keep using `http://vllm:8000/v1`. | `127.0.0.1`, `8000` |
+| `QWEN_VLLM_IMAGE` | vLLM image. Setting it stops Formbricks releases from updating vLLM. | The version in `docker-compose.yml` |
+
+If the model runs out of GPU memory, lower `QWEN_MAX_MODEL_LEN` or `QWEN_MAX_NUM_SEQS` first. Apply changes with
+`docker compose --profile qwen up -d`.
+
 ### Enable AI taxonomy beta
 
 The standalone AI taxonomy service is included as an opt-in Docker Compose profile. Baseline installs do not
@@ -65,6 +84,7 @@ COMPOSE_PROFILES=qwen,taxonomy
 TAXONOMY_SERVICE_URL=http://taxonomy:8000
 TAXONOMY_SERVICE_TOKEN=$(openssl rand -hex 32)
 HUB_INTERNAL_API_TOKEN=$(openssl rand -hex 32)
+TAXONOMY_ORGANIZATION_POLICY_TOKEN=$(openssl rand -hex 32)
 TAXONOMY_IMAGE_REF=:v0.1.0
 TAXONOMY_LLM_PROVIDER=openai-compatible
 TAXONOMY_LLM_MODEL=qwen3-14b-awq

@@ -8,19 +8,19 @@ icon: "robot"
 
 What you allow a client is stored by Formbricks as its **grant**: an access level for each permission —
 **No access**, **Read** or **Write** — where Write also lets the client read and delete. When you click
-**Allow**, the grant gives each permission the level of the scope the client asked for: approve
+**Allow access**, the grant gives each permission the level of the scope the client asked for: approve
 `surveys:write` and Surveys, Creatives, Survey styling and Invites are at Write. Each permission belongs to the scope
 group of its category: Surveys, Creatives, Survey styling and Invites to `surveys`; Responses and Tags to
 `responses`; Workflows and Workflow runs to `workflows`; Charts and Dashboards to `dashboards`; Feedback
 records and Feedback datasets to `feedbackRecords`; Contacts, Contact attributes, Segments and Action classes
-(the Audience category) to `audience`; Member attributes, Access settings and Contact directories (the Organization category) to `organization`; Knowledge Graphs to `knowledgeGraphs`. Workflow runs, Feedback datasets, Action classes, Member attributes and Access settings only offer Read. Contacts, Contact attributes, Segments and Contact directories offer Write too. Contact directories requires access covering whole organizations. `list_contacts`, `list_segments`, and the single-contact and single-segment tools also require Contact attributes: Read. `set_survey_segment` and a `patch_survey` that sets `data.targeting.segmentId` need Segments: Read alongside Surveys: Write. `update_segment` needs Surveys: Write when it changes filters. The consent screen shows these requirements as hints. Invites at Read returns every invite with `link: null`: only Invites: Write
+(the Audience category) to `audience`; Member attributes, Access settings and Contact directories (the Organization category) to `organization`; Knowledge Graphs to `knowledgeGraphs`. Workflow runs, Feedback datasets, Action classes, Member attributes and Access settings only offer Read. Contacts, Contact attributes, Segments and Contact directories offer Write too. Contact directories and Knowledge Graphs require access covering whole organizations. `list_contacts`, `list_segments`, and the single-contact and single-segment tools also require Contact attributes: Read. `set_survey_segment` and a `patch_survey` that sets `data.targeting.segmentId` need Segments: Read alongside Surveys: Write. `update_segment` needs Surveys: Write when it changes filters. The consent screen shows these requirements as hints. Invites at Read returns every invite with `link: null`: only Invites: Write
 shows invite links, and the consent screen says so. `get_workflow_run` needs only Workflow runs: Read, but leaves
 out a run's trigger payload, data and step inputs and outputs, which carry respondents' answers, unless the
 grant also gives Responses: Read. `run_test` leaves the same fields out of the test run it returns. A chart definition needs Charts: Read alone; only chart numbers need
 Feedback records: Read too. A response's contact id and tags are response data; only the contact's
 `userId` needs Contacts and Contact attributes: Read, and comes back as `null` without them.
 
-You can change a client's grant at any time with **Edit** under **Settings → Account → Authorized Apps**
+You can change a client's grant at any time with **Edit** under **Settings → Account → MCP**
 (see [Manage and revoke access](/platform/mcp/setup#manage-and-revoke-access)). The change applies from
 the client's next tool call, without reconnecting.
 
@@ -56,10 +56,12 @@ for:
 
 ### Knowledge Graph access
 
-Knowledge Graphs use separately issued named read or management rights and an explicit creation capability.
-An organization owner or manager sets them under **Organization Settings → Knowledge Graphs → Credential access**.
-The relevant `knowledgeGraphs:read` or `knowledgeGraphs:write` scope and the grant's Knowledge Graphs permission are also required. Selecting All access or a workspace neither grants nor vetoes the named graph rights; other permission families cannot grant graph access. OAuth also checks the user's current
-organization-administrator authority; API keys cannot preview or reassign workspace assignment groups.
+Knowledge Graphs belong to the organization, so only organization owners and managers can use them through a client.
+The client needs the `knowledgeGraphs:read` or `knowledgeGraphs:write` scope, the grant's Knowledge Graphs permission
+at that level, and access that covers the whole organization: **All access** or **Only selected organizations**. A grant
+limited to selected workspaces can't hold the permission, and no other permission gives access to graphs. An API key
+needs **Knowledge graphs** under its organization access. API keys cannot preview or reassign workspace assignment
+groups.
 
 ### Organization & workspace access
 
