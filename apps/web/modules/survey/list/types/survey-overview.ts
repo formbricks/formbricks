@@ -20,7 +20,7 @@ export const ZSurveyOverviewFilters = z.object({
 
 // Mirrors `TSurveyAccess` in `lib/survey/visibility/access.ts`, the v3 representations' `access` field.
 export const ZSurveyListItemAccess = z.object({
-  via: z.enum(["organizationRole", "owner", "workspace"]),
+  via: z.enum(["collaborator", "organizationRole", "owner", "workspace"]),
   canManageVisibility: z.boolean(),
 });
 

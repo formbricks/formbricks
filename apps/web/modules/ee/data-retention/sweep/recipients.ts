@@ -4,6 +4,7 @@ import { type TUserLocale, ZUserLocale } from "@formbricks/types/user";
 import type { TAuthorizationActor } from "@/lib/authorization";
 import { filterReadableSurveyIds, lookupAuthorizedWorkspaceIds } from "@/lib/authorization/resource-list";
 import { AUTHZED_MAX_BULK_CHECK_ITEMS } from "@/lib/authzed/constants";
+import { findCollaboratorIdsBySurvey } from "@/lib/survey/visibility/collaborators";
 import { findEffectivelyRestrictedSurveyIds } from "@/lib/survey/visibility/outbound";
 import { isSurveyHiddenFromMember } from "@/lib/survey/visibility/predicate";
 import { mapWithConcurrency } from "@/lib/utils/map-with-concurrency";
@@ -127,6 +128,7 @@ export const resolveSurveyNoticeRecipients = async (
       : findEffectivelyRestrictedSurveyIds(surveys.map((survey) => survey.id)),
   ]);
   const restricted = new Set(restrictedIds);
+  const collaborators = await findCollaboratorIdsBySurvey(restrictedIds, personalIds);
   const readable = new Map<string, Set<string>>();
   for (const { userId, allowed } of results) {
     readable.set(userId, new Set([...(readable.get(userId) ?? []), ...allowed]));
@@ -145,6 +147,7 @@ export const resolveSurveyNoticeRecipients = async (
             userId: candidate.userId,
             ownerId: survey.ownerId,
             effectivelyRestricted: restricted.has(survey.id),
+            isCollaborator: collaborators.get(survey.id)?.has(candidate.userId) ?? false,
           })
       );
     const recipient = personal ?? fallbacks[0];

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { InvalidInputError, ResourceNotFoundError } from "@formbricks/types/errors";
 import { TBaseFilters } from "@formbricks/types/segment";
 import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context";
+import { collaboratorSurveyWhere } from "@/lib/survey/visibility/predicate";
 import {
   SEGMENT_FILTERS_READ_HIDDEN_SURVEY_MESSAGE,
   assertAddedSegmentSurveyFiltersVisible,
@@ -65,6 +66,7 @@ describe("segmentFiltersReadHiddenSurvey (ENG-6870)", () => {
     AND: [
       expect.objectContaining({ OR: expect.arrayContaining([{ visibility: "restricted" }]) }),
       { OR: [{ ownerId: null }, { ownerId: { not: "u1" } }] },
+      { NOT: collaboratorSurveyWhere("u1") },
     ],
   };
 

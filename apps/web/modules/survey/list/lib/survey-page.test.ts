@@ -3,6 +3,7 @@ import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { DatabaseError, InvalidInputError } from "@formbricks/types/errors";
+import { collaboratorSurveyWhere } from "@/lib/survey/visibility/predicate";
 import { buildWhereClause } from "@/modules/survey/lib/utils";
 import { decodeSurveyListPageCursor, encodeSurveyListPageCursor, getSurveyListPage } from "./survey-page";
 
@@ -137,6 +138,7 @@ describe("getSurveyListPage", () => {
                   ],
                 },
                 { ownerId: "user_1" },
+                collaboratorSurveyWhere("user_1"),
               ],
             },
             {

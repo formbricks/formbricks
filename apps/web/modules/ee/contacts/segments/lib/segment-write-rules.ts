@@ -3,6 +3,7 @@ import type { Prisma } from "@formbricks/database/prisma";
 import { InvalidInputError } from "@formbricks/types/errors";
 import { type TBaseFilters, type TSegment, ZSegmentFilters } from "@formbricks/types/segment";
 import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context";
+import { buildWritableSurveyWhere } from "@/lib/survey/visibility/predicate";
 import {
   assertAddedSegmentSurveyFiltersVisible,
   assertAddedSurveyInteractionSurveyIds,
@@ -52,14 +53,14 @@ const invalidFiltersMessage = (issues: { code: string; message: string }[]) =>
  * segment (decision 24). One batched, visibility-scoped lookup; a survey the caller cannot see, one that is
  * gone, or a legacy link to a workspace outside the directory counts as unwritable.
  *
- * Given write on every workspace of the scope, which the caller already passed, the visibility predicate
+ * Given write on every workspace of the scope, which the caller already passed, `buildWritableSurveyWhere`
  * admits exactly the surveys `survey.write` allows (`write_v2` in `authzed/schema.zed`: workspace-visible,
- * owned, or an admin's), and fewer while a survey's visibility is pending, so it fails closed. A new grant
- * on `write_v2` must be mirrored in `buildVisibleSurveyWhere`, or this check would refuse it.
+ * owned, collaborated on at Write, or an admin's), and fewer while a survey's visibility is pending, so it
+ * fails closed. A new grant on `write_v2` must be mirrored there, or this check would refuse it.
  */
 export const hasUnwritableTargetedSurveys = async (
   surveyIds: ReadonlyArray<string>,
-  { workspaceScope, visibleSurveyWhere }: Pick<TSegmentWriteActor, "workspaceScope" | "visibleSurveyWhere">,
+  { workspaceScope, actor }: Pick<TSegmentWriteActor, "actor" | "workspaceScope">,
   /** The write's transaction, for its re-check under its locks (ENG-7797). */
   client?: Prisma.TransactionClient
 ): Promise<boolean> => {
@@ -76,7 +77,7 @@ export const hasUnwritableTargetedSurveys = async (
   const writable = await getExistingWorkspaceSurveyIds(
     workspaceScope,
     checked,
-    visibleSurveyWhere,
+    buildWritableSurveyWhere(actor),
     ...through
   );
   return writable.size < checked.length;
