@@ -38,6 +38,8 @@ export default defineConfig({
       FIXTURE_DIR_EXCLUDE,
     ],
     setupFiles: ["./vitestSetup.ts"],
+    // Generates the gitignored link-survey locale subsets the language switch imports (ENG-8008).
+    globalSetup: ["./vitestGlobalSetup.ts"],
     env: loadEnv("", process.cwd(), ""),
     // Node 25+ defines its own global localStorage and sessionStorage (undefined without
     // --localstorage-file), and they shadow jsdom's in the component tests. Tests get jsdom's storage.
