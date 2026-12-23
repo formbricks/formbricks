@@ -1,0 +1,252 @@
+name: Benchmark Comment
+
+# Posts the warn-only benchmark comparison from `Benchmarks` (benchmarks.yml) on its pull request
+# (ENG-3802). It runs from the default branch, so it may write to a fork's PR, and for the same reason
+# it trusts nothing the triggering run produced:
+#   - it checks out no code;
+#   - it finds the PR from GitHub's own run metadata (repository, branch and head SHA), never from the
+#     artifact;
+#   - it reads the artifact through a size cap and a schema check, keeps numbers and names of a fixed
+#     character set only, and never puts artifact or PR text into a `run:` script.
+on:
+  workflow_run: # zizmor: ignore[dangerous-triggers] -- no PR code is checked out or run; the artifact is validated above
+    workflows: ["Benchmarks"]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  comment:
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.path == '.github/workflows/benchmarks.yml' &&
+      github.event.workflow_run.conclusion == 'success'
+    permissions:
+      actions: read # list and download the triggering run's artifact
+      pull-requests: write # the sticky comment
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # One comment job per PR branch at a time, so two runs that finish together cannot both create the
+    # sticky comment. On the job, so a run its `if` skips never takes the slot. The branch name is
+    # only a group key here; it never reaches a script.
+    concurrency:
+      group: benchmark-comment-${{ github.event.workflow_run.head_repository.id }}-${{ github.event.workflow_run.head_branch }}
+      cancel-in-progress: false
+    steps:
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
+      - name: Find the pull request and the artifact
+        id: find
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const MAX_ARTIFACT_BYTES = 64 * 1024;
+            const run = context.payload.workflow_run;
+            if (!run.head_repository || !run.head_sha) return;
+
+            // The open PR whose head is this run's commit, on this run's repository and branch. A
+            // same-repository PR is listed on the event; a fork's is not, so it is looked up by head.
+            // One head can be open against two bases. The run does not say which one it measured, so
+            // then nothing is posted: a comparison on the wrong PR is worse than none.
+            const matches = (pr) =>
+              pr?.state === "open" &&
+              pr.head.sha === run.head_sha &&
+              pr.head.repo?.id === run.head_repository.id &&
+              pr.head.ref === run.head_branch;
+            let found = [];
+            for (const candidate of run.pull_requests ?? []) {
+              const { data } = await github.rest.pulls.get({ ...context.repo, pull_number: candidate.number });
+              if (matches(data)) found.push(data);
+            }
+            // Only when the event lists none: if it lists PRs and none matches, the measured PR has moved
+            // on, and another PR with the same head was not the one measured.
+            if (!run.pull_requests?.length) {
+              const open = await github.paginate(github.rest.pulls.list, {
+                ...context.repo,
+                state: "open",
+                per_page: 100,
+              });
+              found = open.filter(matches);
+            }
+            if (found.length !== 1) {
+              core.info(`${found.length} open pull requests have this run's head; commenting needs exactly one.`);
+              return;
+            }
+            const [pr] = found;
+
+            const { data } = await github.rest.actions.listWorkflowRunArtifacts({
+              ...context.repo,
+              run_id: run.id,
+              name: "benchmark-results",
+            });
+            const artifact = data.artifacts.find((a) => a.name === "benchmark-results" && !a.expired);
+            if (!artifact) {
+              core.info("The run uploaded no benchmark results.");
+              return;
+            }
+            if (artifact.size_in_bytes > MAX_ARTIFACT_BYTES) {
+              core.warning(`The benchmark artifact is ${artifact.size_in_bytes} bytes; refusing anything over ${MAX_ARTIFACT_BYTES}.`);
+              return;
+            }
+            core.setOutput("pr", String(pr.number));
+            core.setOutput("artifact", String(artifact.id));
+
+      - name: Download the results
+        if: steps.find.outputs.artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ steps.find.outputs.artifact }}
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ${{ runner.temp }}/benchmark-results
+
+      - name: Comment on the pull request
+        if: steps.find.outputs.artifact
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          PR_NUMBER: ${{ steps.find.outputs.pr }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          RESULTS_FILE: ${{ runner.temp }}/benchmark-results/benchmark-results.json
+        with:
+          script: |
+            const fs = require("node:fs");
+            const MAX_FILE_BYTES = 256 * 1024;
+            const MAX_SAMPLES = 10;
+            const MAX_BENCHMARKS = 100; // per sample, and in the table
+            // Names reach the comment, so they are limited to characters that cannot open markup, a
+            // link, a mention or a table cell. A name outside the set drops its benchmark.
+            const NAME = /^[A-Za-z0-9 _.,:×()\/+-]{1,160}$/;
+            const THRESHOLD = 0.25; // flag a head slower than base by more than this
+            const MARKER = "<!-- formbricks-benchmark-comment -->";
+            const prNumber = Number(process.env.PR_NUMBER);
+
+            const stat = fs.lstatSync(process.env.RESULTS_FILE, { throwIfNoEntry: false });
+            if (!stat?.isFile() || stat.size > MAX_FILE_BYTES) {
+              core.warning("The benchmark results are missing, not a regular file, or too large.");
+              return;
+            }
+            let raw;
+            try {
+              raw = JSON.parse(fs.readFileSync(process.env.RESULTS_FILE, "utf8"));
+            } catch {
+              core.warning("The benchmark results are not JSON.");
+              return;
+            }
+
+            // Each side is a list of samples; each sample maps a name to a positive finite mean (ms).
+            let dropped = 0;
+            const side = (samples) => {
+              if (!Array.isArray(samples)) return null;
+              const out = [];
+              for (const sample of samples.slice(0, MAX_SAMPLES)) {
+                if (sample === null || typeof sample !== "object" || Array.isArray(sample)) return null;
+                const clean = new Map();
+                const entries = Object.entries(sample);
+                dropped += Math.max(0, entries.length - MAX_BENCHMARKS);
+                for (const [name, mean] of entries.slice(0, MAX_BENCHMARKS)) {
+                  if (NAME.test(name) && typeof mean === "number" && Number.isFinite(mean) && mean > 0) {
+                    clean.set(name, mean);
+                  } else {
+                    dropped++;
+                  }
+                }
+                out.push(clean);
+              }
+              return out;
+            };
+            const base = raw?.schema === 1 ? side(raw.base) : null;
+            const head = raw?.schema === 1 ? side(raw.head) : null;
+            // The count only: a dropped name failed the check, so it does not go into the log either.
+            if (dropped > 0) core.warning(`Dropped ${dropped} benchmark results: a disallowed name or value, or over the limit of ${MAX_BENCHMARKS}.`);
+            if (!base || !head) {
+              core.warning("The benchmark results do not match schema 1.");
+              return;
+            }
+
+            const median = (values) => {
+              if (values.length === 0) return null;
+              const sorted = [...values].sort((a, b) => a - b);
+              const mid = Math.floor(sorted.length / 2);
+              return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+            };
+            const medianOf = (samples, name) =>
+              median(samples.map((s) => s.get(name)).filter((v) => v !== undefined));
+            const format = (ms) => (ms >= 1 ? `${ms.toFixed(2)} ms` : `${(ms * 1000).toFixed(2)} µs`);
+
+            // Capped so the body stays far under GitHub's 65,536-character comment limit.
+            const names = [...new Set([...base, ...head].flatMap((s) => [...s.keys()]))]
+              .sort()
+              .slice(0, MAX_BENCHMARKS);
+            // A code span: GitHub links no bare URL inside one, and a name cannot hold a backtick.
+            const cell = (name) => `\`${name}\``;
+            let flagged = 0;
+            let unmatched = 0;
+            const rows = names.map((name) => {
+              const b = medianOf(base, name);
+              const h = medianOf(head, name);
+              if (h === null) {
+                unmatched++;
+                return `| ${cell(name)} | ${format(b)} | not run | removed |`;
+              }
+              if (b === null) {
+                unmatched++;
+                return `| ${cell(name)} | no baseline | ${format(h)} | no baseline |`;
+              }
+              const change = h / b - 1;
+              const slower = change > THRESHOLD;
+              if (slower) flagged++;
+              const sign = change >= 0 ? "+" : "−";
+              return `| ${cell(name)} | ${format(b)} | ${format(h)} | ${sign}${Math.abs(change * 100).toFixed(1)}%${slower ? " ⚠️" : ""} |`;
+            });
+
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              ...context.repo,
+              issue_number: prNumber,
+              per_page: 100,
+            });
+            const existing = comments.find(
+              (c) => c.user?.login === "github-actions[bot]" && c.body?.startsWith(MARKER)
+            );
+            const compared = names.length - unmatched;
+            // Quiet unless there is something to see: a new comment only for a regression, a benchmark
+            // on one side only, or no comparison at all; an existing one is always brought up to date.
+            // A dropped result alone stays in the log, or one bad name would comment on every PR.
+            if (!existing && compared > 0 && flagged === 0 && unmatched === 0) {
+              core.info("No benchmark moved past the threshold.");
+              return;
+            }
+
+            // Only a benchmark with a result on both sides was compared, so only those are vouched for.
+            const verdict =
+              compared === 0
+                ? "Not comparable: no benchmark has a result on both the base and this PR."
+                : flagged > 0
+                  ? `⚠️ ${flagged} of ${compared} compared benchmark(s) more than ${THRESHOLD * 100}% slower than the base.`
+                  : `None of the ${compared} compared benchmark(s) is more than ${THRESHOLD * 100}% slower than the base.`;
+            const summary = dropped > 0 ? `${verdict} ${dropped} unusable result(s) left out.` : verdict;
+            const body = [
+              MARKER,
+              "### Benchmarks (warn only)",
+              "",
+              // A push can land while this job runs, so the comment names the commit it measured.
+              `Measured at \`${process.env.HEAD_SHA.slice(0, 10)}\`, merged with its base branch.`,
+              "",
+              summary,
+              "",
+              ...(rows.length > 0
+                ? ["| Benchmark | Base | This PR | Change |", "| --- | ---: | ---: | ---: |", ...rows, ""]
+                : []),
+              compared > 0
+                ? `Median of up to ${Math.max(base.length, head.length)} runs on each side, on a shared runner: treat a single flag as a prompt to look, not a measurement.`
+                : "The benchmark run's log says what it measured.",
+              "This check never fails the PR.",
+            ].join("\n");
+
+            if (existing) {
+              await github.rest.issues.updateComment({ ...context.repo, comment_id: existing.id, body });
+            } else {
+              await github.rest.issues.createComment({ ...context.repo, issue_number: prNumber, body });
+            }

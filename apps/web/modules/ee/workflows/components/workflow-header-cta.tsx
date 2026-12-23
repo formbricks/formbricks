@@ -11,16 +11,19 @@ import {
   Undo2Icon,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { usePublishedWorkflowVersion } from "@/modules/ee/workflows/hooks/use-published-workflow-version";
 import { useWorkflowBuilder } from "@/modules/ee/workflows/hooks/use-workflow-builder";
+import { useWorkflowWebhook } from "@/modules/ee/workflows/hooks/use-workflow-webhook";
 import { summarizeValidationProblems, trackWorkflowEvent } from "@/modules/ee/workflows/lib/analytics";
 import { WORKFLOW_CLIENT_EVENTS } from "@/modules/ee/workflows/lib/analytics-events";
 import { deleteWorkflow } from "@/modules/ee/workflows/lib/api-client";
+import { hasSavedWebhookTrigger } from "@/modules/ee/workflows/lib/workflow-samples";
 import {
+  hasExpectedPayloadAtom,
   setWorkflowDefinitionAtom,
   workflowAtom,
   workflowDefinitionAtom,
@@ -53,6 +56,17 @@ export const WorkflowHeaderCta = ({
   const { t } = useTranslation();
   const router = useRouter();
   const workflow = useAtomValue(workflowAtom);
+  // Both Editor and Runs offer Enable. Share just the readiness flag, keeping the payload in the query cache.
+  const editableWebhook = !isReadOnly && hasSavedWebhookTrigger(workflow) ? workflow : null;
+  const webhook = useWorkflowWebhook({
+    workflowId: editableWebhook?.id ?? null,
+    enabled: editableWebhook !== null,
+  });
+  const setHasExpectedPayload = useSetAtom(hasExpectedPayloadAtom);
+  useEffect(() => {
+    setHasExpectedPayload(editableWebhook && webhook.isSuccess ? webhook.data.sample !== null : undefined);
+  }, [editableWebhook, webhook.isSuccess, webhook.data, setHasExpectedPayload]);
+
   const validity = useAtomValue(workflowValidityAtom);
   const validationProblems = useAtomValue(workflowValidationProblemsAtom);
   const builder = useWorkflowBuilder({ workflowId, isReadOnly, loadOnMount: false });

@@ -5,7 +5,7 @@ import { TResponseUpdate } from "@formbricks/types/responses";
 import { TResponseErrorCodesEnum } from "@/types/response-error-codes";
 import type { NextReplayPage, PendingResponseEntry, SerializedSurveyState } from "./offline-storage";
 import type { ResponseQueue } from "./response-queue";
-import { SurveyState } from "./survey-state";
+import { SurveyState, type TRespondent, isSameRespondent } from "./survey-state";
 
 export interface QueueConfig {
   appUrl: string;
@@ -131,9 +131,12 @@ export function removePendingDbId(pendingDbIds: Map<TResponseUpdate, number>, db
 
 function belongsToLiveResponse(snapshot: SerializedSurveyState, live: SurveyState): boolean {
   if (snapshot.responseId && live.responseId) return snapshot.responseId === live.responseId;
+  // A single-use link has one response, whichever display its pages were answered in. Opened for another
+  // user, it stays separate: the live state would send these answers as that user's.
+  if (live.singleUseId) return isSameRespondent(snapshot, live);
   if (snapshot.displayId) return snapshot.displayId === live.displayId;
   // A restored form can have queued answers from before either id was assigned.
-  return live.restoredFromProgress;
+  return live.restoredFromProgress && isSameRespondent(snapshot, live);
 }
 
 export interface ReplayEntry {
@@ -142,42 +145,88 @@ export interface ReplayEntry {
   nextPageId?: number;
 }
 
+/** The response an older entry without a response id belongs to. */
+const getIsolatedChainKey = ({ singleUseId, displayId, contactId, userId }: SerializedSurveyState): string =>
+  JSON.stringify([singleUseId ?? null, singleUseId ? null : displayId, contactId, userId]);
+
+/** A single-use link has one response, whoever opens it: the server hands it to every display of the link. */
+const isSameSingleUseLink = (a: TRespondent, b: TRespondent): boolean =>
+  Boolean(a.singleUseId) && a.singleUseId === b.singleUseId;
+
+/**
+ * The response an older entry without a response id already has, as far as this browser knows. Creating it
+ * again would be rejected and the queued answers dropped. Updates send no user, so the response keeps its own.
+ */
+const findKnownResponseId = (
+  snapshot: SerializedSurveyState,
+  live: SurveyState,
+  savedProgress?: SerializedSurveyState
+): string | null => {
+  if (isSameSingleUseLink(snapshot, live) && live.responseId) return live.responseId;
+  if (!savedProgress) return null;
+  const isSavedResponse = snapshot.singleUseId
+    ? isSameSingleUseLink(savedProgress, snapshot)
+    : snapshot.displayId && getIsolatedChainKey(savedProgress) === getIsolatedChainKey(snapshot);
+  return isSavedResponse ? savedProgress.responseId : null;
+};
+
+/** After the server accepted a page, the other states of its single-use link continue the same response. */
+export const shareLinkResponse = (accepted: SurveyState, others: SurveyState[]): void => {
+  for (const other of others) {
+    if (isSameSingleUseLink(accepted, other)) other.responseId = accepted.responseId;
+  }
+};
+
 /** IndexedDB holds answers for the whole survey, while the live queue belongs to one display. */
 export function prepareReplay(
   entries: PendingResponseEntry[],
   live: SurveyState,
-  pendingIds: Iterable<number>
+  pendingIds: Iterable<number>,
+  savedProgress?: SerializedSurveyState
 ): ReplayEntry[] {
   const liveIds = new Set(pendingIds);
-  // Pages from the current display can be interleaved with an older replay.
-  const unfinished: { live?: ReplayEntry; isolated?: ReplayEntry } = {};
+  // Pages of several responses can be interleaved: the live one, older ones, other respondents'.
+  const unfinished = new Map<string, SurveyState>();
+  const lastPages = new Map<string, ReplayEntry>();
+  let lastChain: string | undefined;
 
   return entries.map((entry) => {
     const snapshot = entry.surveyStateSnapshot;
     const chain =
       (entry.id !== undefined && liveIds.has(entry.id)) || belongsToLiveResponse(snapshot, live)
         ? "live"
-        : "isolated";
-    const previous = unfinished[chain];
+        : getIsolatedChainKey(snapshot);
+    // Without any id, only pages queued back to back can be taken for one response.
+    if (!snapshot.singleUseId && !snapshot.displayId && chain !== "live" && chain !== lastChain) {
+      unfinished.delete(chain);
+      lastPages.delete(chain);
+    }
+    if (chain !== "live") lastChain = chain;
 
-    let state: SurveyState;
-    if (chain === "live") {
-      state = live;
-    } else if (previous && previous.state.displayId === snapshot.displayId) {
-      state = previous.state;
-    } else {
+    let state = chain === "live" ? live : unfinished.get(chain);
+    if (!state) {
       state = new SurveyState(live.surveyId, {
         userId: snapshot.userId,
         contactId: snapshot.contactId,
         singleUseId: snapshot.singleUseId,
+        responseId: findKnownResponseId(snapshot, live, savedProgress),
         pinAuthToken: live.pinAuthToken,
       });
       state.updateDisplayId(snapshot.displayId);
     }
 
-    if (previous?.state === state && !snapshot.responseId) previous.nextPageId = entry.id;
+    // Hands the response id on, so a retry still has it. A single-use link has one response for all its users.
+    const responseKey = snapshot.singleUseId ? `link:${snapshot.singleUseId}` : chain;
+    const previousPage = lastPages.get(responseKey);
+    if (previousPage && !snapshot.responseId) previousPage.nextPageId = entry.id;
     const page = { entry, state };
-    unfinished[chain] = entry.responseUpdate.finished ? undefined : page;
+    if (entry.responseUpdate.finished) {
+      unfinished.delete(chain);
+      lastPages.delete(responseKey);
+    } else {
+      unfinished.set(chain, state);
+      lastPages.set(responseKey, page);
+    }
     return page;
   });
 }

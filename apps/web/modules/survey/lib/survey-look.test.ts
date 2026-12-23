@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { TCustomCssStored } from "@formbricks/types/custom-css";
-import { isSurveyStylingApplied, resolveSurveyLook } from "./survey-look";
+import { hasVisibleSurveyLogo, isSurveyStylingApplied, resolveSurveyLook } from "./survey-look";
 
 const stored = (css: string): TCustomCssStored => ({
   light: { source: css, compiled: css },
@@ -23,6 +23,15 @@ const survey = (overwriteThemeStyling: boolean | null | undefined) => ({
   styling: { overwriteThemeStyling, brandColor: { light: "#222222" }, logo: surveyLogo },
   customCss: surveyCss,
   metadata: { ogImage: "https://cdn.example.com/preview.png" },
+});
+
+describe("hasVisibleSurveyLogo", () => {
+  test("an empty survey logo URL still leaves the kit logo visible unless logos are hidden", () => {
+    const styling = { logo: { url: "" } };
+    expect(hasVisibleSurveyLogo(styling, kitLogo)).toBe(true);
+    expect(hasVisibleSurveyLogo(styling, null)).toBe(false);
+    expect(hasVisibleSurveyLogo({ ...styling, isLogoHidden: true }, kitLogo)).toBe(false);
+  });
 });
 
 describe("resolveSurveyLook", () => {

@@ -15,7 +15,12 @@ import {
   updateV3FeedbackRecord,
 } from "@/app/api/v3/feedbackRecords/lib/operations";
 import { buildV3AuditLog, queueV3AuditLog } from "@/app/api/v3/lib/audit";
-import { problemBadRequest, successListResponse, successResponse } from "@/app/api/v3/lib/response";
+import {
+  problemBadRequest,
+  problemForbidden,
+  successListResponse,
+  successResponse,
+} from "@/app/api/v3/lib/response";
 import type { TV3AuditLog } from "@/app/api/v3/lib/types";
 import { UNKNOWN_DATA } from "@/modules/ee/audit-logs/types/audit-log";
 import { responseToMcpToolResult } from "../errors";
@@ -373,6 +378,35 @@ describe("every feedback-record tool is gated on its own scope", () => {
 
 describe("delete_feedback_record confirmation", () => {
   const input = { workspaceId, feedbackRecordId: recordId, datasetId: directoryId };
+
+  test("names workspace Manage when a Write API key passes the scope check but cannot delete", async () => {
+    vi.mocked(deleteV3FeedbackRecord).mockResolvedValueOnce(problemForbidden("req_tool"));
+    const { tools } = createToolServer();
+
+    const result = await tools
+      .get("delete_feedback_record")!
+      .handler({ ...input, confirm: true }, { http: { authInfo } });
+
+    expect(result.structuredContent).toMatchObject({
+      error: {
+        status: 403,
+        code: "forbidden",
+        detail: "Not permitted: this API key needs Manage on the workspace to delete feedback records.",
+      },
+    });
+  });
+
+  test("preserves a specific dataset refusal for an API key", async () => {
+    const detail = "You are not authorized to access this feedback dataset";
+    vi.mocked(deleteV3FeedbackRecord).mockResolvedValueOnce(problemForbidden("req_tool", detail));
+    const { tools } = createToolServer();
+
+    const result = await tools
+      .get("delete_feedback_record")!
+      .handler({ ...input, confirm: true }, { http: { authInfo } });
+
+    expect(result.structuredContent).toMatchObject({ error: { status: 403, detail } });
+  });
 
   test("asks the user instead of deleting when called without confirm", async () => {
     const { tools } = createToolServer();

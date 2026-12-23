@@ -114,7 +114,10 @@ import { isSurveyIdTitleHeldByOtherSegment } from "@/modules/ee/contacts/segment
 import { deletePrivateSegmentIfUnused } from "@/modules/ee/contacts/segments/lib/segments";
 import {
   assertNoLinkedCreatives,
+  assertNoPopupsShowingSurvey,
   getDestinationSettingTurnedOn,
+  isStoredAsAppSurvey,
+  isTurningIntoLinkSurvey,
 } from "@/modules/ee/creatives/lib/linked-creatives";
 import { isAppSurveyBlockedFromPublishing } from "@/modules/ee/creatives/lib/survey-publish";
 import { getIsContactsEnabled, getIsQuotasEnabled } from "@/modules/ee/license-check/lib/utils";
@@ -343,7 +346,7 @@ const reconcilePersistedSurveySchedulingIfDue = async ({
     throw new ResourceNotFoundError("Survey", survey.id);
   }
 
-  return transformPrismaSurvey<TSurvey>(reconciledSurvey);
+  return transformPrismaSurvey(reconciledSurvey);
 };
 
 const findSurveyById = async (
@@ -372,7 +375,7 @@ const findSurveyById = async (
     return null;
   }
 
-  return transformPrismaSurvey<TSurvey>(surveyPrisma);
+  return transformPrismaSurvey(surveyPrisma);
 };
 
 /** A survey without its stored custom CSS — see {@link selectSurveyWithCustomCss}. */
@@ -410,7 +413,7 @@ export const getSurveysWithCustomCssAndOwnerName = async (
       select: { ...selectSurveyWithCustomCss, owner: { select: { name: true } } },
     });
     return surveysPrisma.map(({ owner, ...surveyPrisma }) => ({
-      survey: transformPrismaSurvey<TSurvey>(surveyPrisma),
+      survey: transformPrismaSurvey(surveyPrisma),
       ownerName: owner?.name ?? null,
     }));
   } catch (error) {
@@ -463,7 +466,7 @@ export const getSurveysByActionClassId = reactCache(
     const surveys: TSurvey[] = [];
 
     for (const surveyPrisma of surveysPrisma) {
-      const transformedSurvey = transformPrismaSurvey<TSurvey>(surveyPrisma);
+      const transformedSurvey = transformPrismaSurvey(surveyPrisma);
       surveys.push(transformedSurvey);
     }
 
@@ -497,7 +500,7 @@ export const getSurveys = reactCache(
         skip: offset,
       });
 
-      return surveysPrisma.map((surveyPrisma) => transformPrismaSurvey<TSurvey>(surveyPrisma));
+      return surveysPrisma.map((surveyPrisma) => transformPrismaSurvey(surveyPrisma));
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
         logger.error(error, "Error getting surveys");
@@ -537,7 +540,7 @@ export const getSurveysByIds = reactCache(
         },
       });
 
-      return surveysPrisma.map((surveyPrisma) => transformPrismaSurvey<TSurvey>(surveyPrisma));
+      return surveysPrisma.map((surveyPrisma) => transformPrismaSurvey(surveyPrisma));
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
         logger.error(loggableError(error), "Error getting surveys by ids");
@@ -1599,6 +1602,13 @@ export const updateSurveyInternal = async (
     if (creativeBlockedChange) {
       await assertNoLinkedCreatives(prisma, linkedCreativesSurvey, creativeBlockedChange);
     }
+    // A Pop-up shows Intercept surveys only, so turning one it shows into a Link survey is refused (409)
+    // the same way: here as a fast refusal on the type read above, and decided in the transaction on the
+    // type stored under the lock a creative write takes to link a survey.
+    if (isTurningIntoLinkSurvey(currentSurvey, updatedSurvey)) {
+      await assertNoPopupsShowingSurvey(prisma, linkedCreativesSurvey);
+    }
+    const writesLinkSurvey = updatedSurvey.type === "link";
 
     // ENG-1939/ENG-2115: validation may only be skipped for a draft-to-draft write, so BOTH sides of
     // the transition are gated. The lenient draft schema (ZSurveyDraft) does not validate elements at
@@ -1654,6 +1664,12 @@ export const updateSurveyInternal = async (
         // First, before anything here locks the survey row (`TSurveySegmentWrite`).
         await runSegmentWriteIn("beforeSurveyRow", segmentWrite, tx);
 
+        // The advisory lock a creative write takes before it key-share locks the survey row, taken here
+        // in the same order (before the row lock below), so the two can't deadlock.
+        if (creativeBlockedChange || writesLinkSurvey) {
+          await lockSurveyVisibility(tx, surveyId);
+        }
+
         if (languages) {
           await assertDefaultLanguageChangeHasNoResponses(
             tx,
@@ -1663,8 +1679,12 @@ export const updateSurveyInternal = async (
         }
 
         if (creativeBlockedChange) {
-          await lockSurveyVisibility(tx, surveyId);
           await assertNoLinkedCreatives(tx, linkedCreativesSurvey, creativeBlockedChange);
+        }
+        // The type as stored now, not as read before the transaction: a save that turned the survey into an
+        // Intercept survey, and a Pop-up that linked it, may have committed since.
+        if (writesLinkSurvey && (await isStoredAsAppSurvey(tx, linkedCreativesSurvey))) {
+          await assertNoPopupsShowingSurvey(tx, linkedCreativesSurvey);
         }
 
         // ADR-0068: the new kit must still be available in the workspace when the write lands; this also
@@ -1746,7 +1766,8 @@ export const updateSurveyInternal = async (
     // blocks that were actually persisted, not the caller's payload — a partial update that omits
     // blocks leaves the stored questions untouched, and diffing its empty payload would delete every
     // mapping. Best-effort: a failure logs inside the helper and never blocks the save.
-    await scheduleFeedbackSourceReconciliation(surveyId, currentSurvey.workspaceId, persistedSurvey.blocks);
+    const persistedBlocks: TSurvey["blocks"] = persistedSurvey.blocks;
+    await scheduleFeedbackSourceReconciliation(surveyId, currentSurvey.workspaceId, persistedBlocks);
 
     if (customCssWrite?.changed) {
       await invalidateCustomCssCaches(currentSurvey.workspaceId);
@@ -1754,7 +1775,7 @@ export const updateSurveyInternal = async (
 
     return await reconcilePersistedSurveySchedulingIfDue({
       logSource: "survey-update",
-      survey: transformPrismaSurvey<TSurvey>(persistedSurvey),
+      survey: transformPrismaSurvey(persistedSurvey),
       workspaceId: updatedSurvey.workspaceId,
     });
   } catch (error) {
@@ -1851,13 +1872,15 @@ const validateSurveyCreateDataMedia = (
   data: Omit<Prisma.SurveyCreateInput, "workspace">
 ): Omit<Prisma.SurveyCreateInput, "workspace"> => {
   if (data.questions) {
-    checkForInvalidImagesInQuestions(data.questions);
+    const questions: TSurvey["questions"] = data.questions;
+    checkForInvalidImagesInQuestions(questions);
   }
 
   if (Array.isArray(data.blocks) && data.blocks.length > 0) {
+    const blocks: TSurvey["blocks"] = data.blocks;
     return {
       ...data,
-      blocks: validateMediaAndPrepareBlocks(data.blocks),
+      blocks: validateMediaAndPrepareBlocks(blocks),
     };
   }
 
@@ -2591,7 +2614,7 @@ export const loadNewSegmentInSurvey = async (
       { operation: "loadNewSegmentInSurvey", surveyId, segmentId: newSegmentId }
     );
 
-    return transformPrismaSurvey<TSurvey>(prismaSurvey);
+    return transformPrismaSurvey(prismaSurvey);
   } catch (error) {
     // Still deadlocked with a segment write after the retries: the segment changed meanwhile.
     if (isDeadlockError(error)) throw new SegmentSurveysChangedError();
@@ -2613,7 +2636,7 @@ export const getSurveysBySegmentId = reactCache(async (segmentId: string): Promi
     const surveys: TSurvey[] = [];
 
     for (const surveyPrisma of surveysPrisma) {
-      const transformedSurvey = transformPrismaSurvey<TSurvey>(surveyPrisma);
+      const transformedSurvey = transformPrismaSurvey(surveyPrisma);
       surveys.push(transformedSurvey);
     }
 

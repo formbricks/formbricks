@@ -132,6 +132,33 @@ describe("streamV3SurveyGeneration", () => {
     }
   );
 
+  test("reports the provider wait and resumption before the first draft", async () => {
+    mocks.streamOrganizationAIObject.mockImplementationOnce(
+      ({ onQuotaWait }: { onQuotaWait: (seconds: number | null) => void }) => {
+        onQuotaWait(30);
+        return {
+          partialObjectStream: {
+            async *[Symbol.asyncIterator]() {
+              onQuotaWait(null);
+              yield { name: "Draft" };
+            },
+          },
+          completion: Promise.resolve({ name: "Draft" }),
+        };
+      }
+    );
+
+    const events = await readEvents(await call());
+
+    expect(events.slice(0, 4)).toEqual([
+      { type: "start", requestId: "req_1" },
+      { type: "quota_wait", seconds: 30 },
+      { type: "quota_wait", seconds: null },
+      { type: "partial", seq: 1, draft: { name: "Draft" } },
+    ]);
+    expect(events.at(-1)).toMatchObject({ type: "done" });
+  });
+
   test("keeps an idle stream alive and clears its heartbeat when cancelled", async () => {
     vi.useFakeTimers();
     hangUntilAborted();
@@ -277,8 +304,8 @@ describe("streamV3SurveyGeneration", () => {
 
     await call(controller.signal);
 
-    const passedSignal = mocks.streamOrganizationAIObject.mock.calls.at(-1)?.[0]?.abortSignal;
-    expect(passedSignal?.aborted).toBe(true);
+    const requestSignal = mocks.streamOrganizationAIObject.mock.calls.at(-1)?.[0]?.abortSignal;
+    expect(requestSignal?.aborted).toBe(true);
   });
 
   test("reports a mid-generation failure in band and still closes cleanly", async () => {

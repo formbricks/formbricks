@@ -76,12 +76,14 @@ export const getBasicSurveyMetadata = async (
           getLocalizedValue(recallToHeadline(welcomeCard.headline, surveyData, false, langCode), langCode)
         ) || ""
       : undefined;
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- Skip empty titles and welcome headlines.
   const title = titleFromMetadata || titleFromWelcome || surveyData.name;
 
   // Set description - priority: custom link metadata > default
   const descriptionFromMetadata = metadata?.description
     ? getLocalizedValue(metadata.description, langCode) || ""
     : undefined;
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- Empty descriptions also use the default.
   const description = descriptionFromMetadata || "Please complete this survey.";
 
   // Get OG image from link metadata if available

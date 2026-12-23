@@ -17,6 +17,7 @@ import {
   mocks,
   operationLimits,
   reset,
+  segmentProps,
   serialized,
   storedSegment,
   update,
@@ -32,6 +33,7 @@ import {
   SegmentRuleRefusedError,
   lockedSegmentRuleChangedMessage,
 } from "@/modules/ee/contacts/segments/lib/segment-errors";
+import { GET } from "./[segmentId]/route";
 
 const KEY_ID = "clkey11111111111111111111";
 const attributeValues = (query = IN_WORKSPACE) =>
@@ -162,6 +164,25 @@ describe("Restricted surveys in segment filters (ENG-7539)", () => {
       },
     },
   ];
+
+  test("GET marks a visible Restricted survey rule as unavailable for a new copy", async () => {
+    const filters = surveyRule([SURVEY_2_ID]);
+    mocks.getSegmentInWorkspace.mockResolvedValue(storedSegment({ filters }));
+    mocks.assertNoAddedRestrictedSurveyReferences.mockRejectedValue(
+      new SegmentRuleRefusedError(RESTRICTED_SURVEY_IN_SEGMENT_MESSAGE)
+    );
+
+    const response = await GET(
+      new NextRequest(`${BASE}/segments/${SEGMENT_ID}${IN_WORKSPACE}`),
+      segmentProps()
+    );
+
+    expect((await response.json()).data).toMatchObject({ canEdit: true, canCopy: false });
+    expect(mocks.assertNoAddedRestrictedSurveyReferences).toHaveBeenCalledWith(filters, [], {
+      workspaceIds: [WORKSPACE_ID],
+      directoryId: DIRECTORY_ID,
+    });
+  });
 
   test("PATCH answers 400 with the reason when the filters add a Restricted survey", async () => {
     mocks.assertNoAddedRestrictedSurveyReferences.mockRejectedValue(

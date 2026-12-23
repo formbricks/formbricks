@@ -52,19 +52,8 @@ describe("createRuleParams", () => {
     expect(params).toEqual({ pattern: "" });
   });
 
-  test("should create empty params for email rule", () => {
-    const params = createRuleParams("email");
-    expect(params).toEqual({});
-  });
-
-  test("should create empty params for url rule", () => {
-    const params = createRuleParams("url");
-    expect(params).toEqual({});
-  });
-
-  test("should create empty params for phone rule", () => {
-    const params = createRuleParams("phone");
-    expect(params).toEqual({});
+  test.each(["email", "url", "phone"] as const)("should create empty params for %s rule", (type) => {
+    expect(createRuleParams(type)).toEqual({});
   });
 
   test("should create params for minValue rule with value", () => {

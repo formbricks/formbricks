@@ -703,7 +703,7 @@ set_compose_secret() {
   local scalar
   local sed_scalar
 
-  scalar=$(serialize_dotenv_value "$3")
+  scalar=$(serialize_dotenv_value "$3") || return 1
   sed_scalar=${scalar//\\/\\\\}
   sed_scalar=${sed_scalar//&/\\&}
   sed_scalar=${sed_scalar//|/\\|}
@@ -998,6 +998,42 @@ END {
   fi
 
   mv "$tmp_file" "$compose_file"
+}
+
+# Replace all earlier assignments in one pass. A quoted value may span lines, including lines that look
+# like other assignments. Blank answers stay unset because startup validation rejects empty credentials.
+write_smtp_setting() {
+  local key="$1" scalar="" tmp_file
+  if [[ -n "$2" ]]; then
+    scalar=$(serialize_dotenv_value "$2") || return 1
+  fi
+
+  tmp_file=$(mktemp .env.tmp.XXXXXX) || return 1
+  if ! INSERT_VALUE="$scalar" awk -v key="$key" '
+    {
+      value = $0
+      if (quote == "") {
+        remove = $0 ~ "^[[:space:]]*(export[[:space:]]+)?" key "[[:space:]]*[=:]"
+        if (match(value, /^[[:space:]]*(export[[:space:]]+)?[][[:alnum:]_.-]+[[:space:]]*[=:][[:space:]]*["\047]/)) {
+          quote = substr(value, RLENGTH, 1)
+          value = substr(value, RLENGTH + 1)
+        }
+      }
+      if (!remove) print
+      if (quote != "") {
+        # Ignore escaped quotes and escaped backslashes when looking for the closing delimiter.
+        gsub(/\\./, "", value)
+        if (index(value, quote)) quote = ""
+      }
+    }
+    END {
+      if (quote != "") exit 1
+      if (ENVIRON["INSERT_VALUE"] != "") print key "=" ENVIRON["INSERT_VALUE"]
+    }
+  ' .env >"$tmp_file" || ! mv "$tmp_file" .env; then
+    rm -f "$tmp_file"
+    return 1
+  fi
 }
 
 install_formbricks() {
@@ -1347,16 +1383,18 @@ EOT
   fi
 
   if [[ -n $mail_from ]]; then
-    upsert_dotenv_var MAIL_FROM "$(serialize_dotenv_value "$mail_from")"
-    upsert_dotenv_var MAIL_FROM_NAME "$(serialize_dotenv_value "$mail_from_name")"
-    upsert_dotenv_var SMTP_HOST "$(serialize_dotenv_value "$smtp_host")"
-    upsert_dotenv_var SMTP_PORT "$(serialize_dotenv_value "$smtp_port")"
-    upsert_dotenv_var SMTP_SECURE_ENABLED "$(serialize_dotenv_value "${smtp_secure_enabled:-0}")"
-    upsert_dotenv_var SMTP_AUTHENTICATED "$(serialize_dotenv_value "${smtp_authenticated:-1}")"
-    if [[ $smtp_authenticated != "0" ]]; then
-      upsert_dotenv_var SMTP_USER "$(serialize_dotenv_value "$smtp_user")"
-      upsert_dotenv_var SMTP_PASSWORD "$(serialize_dotenv_value "$smtp_password")"
+    if [[ $smtp_authenticated == "0" ]]; then
+      smtp_user=""
+      smtp_password=""
     fi
+    write_smtp_setting MAIL_FROM "$mail_from"
+    write_smtp_setting MAIL_FROM_NAME "$mail_from_name"
+    write_smtp_setting SMTP_HOST "$smtp_host"
+    write_smtp_setting SMTP_PORT "$smtp_port"
+    write_smtp_setting SMTP_SECURE_ENABLED "$smtp_secure_enabled"
+    write_smtp_setting SMTP_AUTHENTICATED "${smtp_authenticated:-1}"
+    write_smtp_setting SMTP_USER "$smtp_user"
+    write_smtp_setting SMTP_PASSWORD "$smtp_password"
   fi
 
   if [[ $use_external_s3 == "y" ]]; then

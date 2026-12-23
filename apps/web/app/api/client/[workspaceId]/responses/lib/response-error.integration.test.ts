@@ -38,7 +38,7 @@ describe("handleClientResponseCreateError vs real Prisma 7 + adapter-pg (ENG-217
 
     const error = await prisma.response
       .create({ data: { surveyId: survey.id, singleUseId, data: {} } })
-      .catch((error: unknown) => error);
+      .catch((caught: unknown) => caught);
 
     expect(error).toMatchObject({ code: "P2002" });
 
@@ -57,7 +57,7 @@ describe("handleClientResponseCreateError vs real Prisma 7 + adapter-pg (ENG-217
 
     const error = await prisma.response
       .create({ data: { surveyId: survey.id, displayId: display.id, data: {} } })
-      .catch((error: unknown) => error);
+      .catch((caught: unknown) => caught);
 
     expect(error).toMatchObject({ code: "P2002" });
 

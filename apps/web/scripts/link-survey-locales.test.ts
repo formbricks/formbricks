@@ -197,6 +197,27 @@ describe("writeLinkSurveyLocaleSubsets", () => {
     expect(flatten(subset).length).toBeLessThan(flatten(source).length / 10);
   });
 
+  // `pnpm dev`, `pnpm build` and the unit suite all regenerate the folder, sometimes at once: a run must
+  // never leave it empty or a file half-written while another process imports from it.
+  test("leaves an unchanged subset file in place and replaces a changed one whole", () => {
+    outDir = mkdtempSync(path.join(tmpdir(), "link-survey-locales-"));
+    writeLinkSurveyLocaleSubsets(LOCALES_DIR, outDir);
+    const unchanged = statSync(path.join(outDir, "de-DE.json"));
+    writeFileSync(path.join(outDir, "fr-FR.json"), "{}");
+    const changed = statSync(path.join(outDir, "fr-FR.json"));
+
+    writeLinkSurveyLocaleSubsets(LOCALES_DIR, outDir);
+
+    expect(statSync(path.join(outDir, "de-DE.json")).ino).toBe(unchanged.ino);
+    expect(statSync(path.join(outDir, "de-DE.json")).mtimeMs).toBe(unchanged.mtimeMs);
+    // Renamed into place rather than truncated and rewritten, so a reader sees the old file or the new.
+    expect(statSync(path.join(outDir, "fr-FR.json")).ino).not.toBe(changed.ino);
+    expect(readJson(path.join(outDir, "fr-FR.json"))).toEqual(
+      buildLinkSurveyLocaleSubset(readJson(path.join(LOCALES_DIR, "fr-FR.json")))
+    );
+    expect(readdirSync(outDir).every((file) => file.endsWith(".json"))).toBe(true);
+  });
+
   test("keeps the previous output when a locale file is broken", () => {
     const localesDir = mkdtempSync(path.join(tmpdir(), "link-survey-src-"));
     outDir = mkdtempSync(path.join(tmpdir(), "link-survey-locales-"));

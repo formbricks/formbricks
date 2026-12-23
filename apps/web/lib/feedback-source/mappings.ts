@@ -68,7 +68,7 @@ export const resolveFormbricksMappingsInput = async (
 ): Promise<TFormbricksMappingsInput> => {
   // An input can split a survey's selection across multiple entries. Resolve the union once.
   const selections = Map.groupBy(entries, ({ surveyId }) => surveyId);
-  const surveys = await prisma.survey.findMany({
+  const surveys: { id: string; blocks: TSurveyBlock[] }[] = await prisma.survey.findMany({
     where: { workspaceId, id: { in: [...selections.keys()] } },
     select: { id: true, blocks: true },
     take: selections.size,

@@ -1,3 +1,4 @@
+import { t } from "./__mocks__/definition-to-flow-fixtures";
 import { buildRun, definition, step } from "./__mocks__/run-detail-rows-fixtures";
 import { describe, expect, test } from "vitest";
 import type { TWorkflowDefinition, TWorkflowRunResource } from "@formbricks/workflows";
@@ -18,7 +19,8 @@ describe("toRunDetailRows for a Schedule run", () => {
   test("the trigger row carries the scheduled time and date the steps read", () => {
     const [trigger] = toRunDetailRows(
       buildRun({ triggerType: "schedule", triggerPayload: schedulePayload }),
-      definition
+      definition,
+      t
     );
     expect(trigger).toMatchObject({
       kind: "trigger",
@@ -43,7 +45,8 @@ describe("toRunDetailRows for a Schedule run", () => {
             },
           },
         }),
-        definition
+        definition,
+        t
       )
     ).toEqual([]);
   });
@@ -66,7 +69,8 @@ describe("toRunDetailRows", () => {
           }),
         ],
       }),
-      definition
+      definition,
+      t
     );
 
     expect(rows.map((row) => [row.position, row.kind, row.stepId])).toEqual([
@@ -97,7 +101,8 @@ describe("toRunDetailRows", () => {
           }),
         ],
       }),
-      definition
+      definition,
+      t
     );
 
     expect(ifElse).toMatchObject({
@@ -129,7 +134,8 @@ describe("toRunDetailRows", () => {
           }),
         ],
       }),
-      null
+      null,
+      t
     );
 
     expect(ifElse).toMatchObject({ conditions: [{ id: "gone", matched: true, condition: null }] });
@@ -144,7 +150,8 @@ describe("toRunDetailRows", () => {
           step({ stepId: "after-http", status: "not_taken" }),
         ],
       }),
-      definition
+      definition,
+      t
     );
 
     expect(
@@ -159,7 +166,8 @@ describe("toRunDetailRows", () => {
   test("without the definition a step not taken has no branch", () => {
     const [, notTaken] = toRunDetailRows(
       buildRun({ steps: [step({ stepId: "http", status: "not_taken" })] }),
-      null
+      null,
+      t
     );
     expect(notTaken).toMatchObject({ kind: "not_taken", branch: null, label: null });
   });
@@ -202,7 +210,8 @@ describe("toRunDetailRows", () => {
           step({ stepId: "default-email", status: "not_taken" }),
         ],
       }),
-      routing
+      routing,
+      t
     );
     expect(silver).toMatchObject({
       kind: "switch",
@@ -222,7 +231,8 @@ describe("toRunDetailRows", () => {
           step({ stepId: "gold-email", status: "not_taken" }),
         ],
       }),
-      routing
+      routing,
+      t
     );
     expect(byDefault).toMatchObject({ kind: "switch", taken: { isDefault: true } });
     expect(onGold).toMatchObject({ switchBranch: { isDefault: false, name: "Gold", number: 1 } });
@@ -243,7 +253,8 @@ describe("toRunDetailRows", () => {
           }),
         ],
       }),
-      definition
+      definition,
+      t
     );
 
     expect(email).toMatchObject({
@@ -265,7 +276,8 @@ describe("toRunDetailRows", () => {
           }),
         ],
       }),
-      definition
+      definition,
+      t
     );
 
     expect(email).toMatchObject({ kind: "send_email", brandKitName: null });
@@ -281,7 +293,8 @@ describe("toRunDetailRows", () => {
           step({ stepId: "after-http", status: "failed", error: "No recipient" }),
         ],
       }),
-      definition
+      definition,
+      t
     );
 
     expect(rows.slice(1).map((row) => badgeOf(row))).toEqual(["would_send", "would_call", "failed"]);
@@ -302,7 +315,8 @@ describe("toRunDetailRows", () => {
     };
     const [, invite] = toRunDetailRows(
       buildRun({ steps: [step({ stepId: "invite", stepType: "create_invite", detail })] }),
-      definition
+      definition,
+      t
     );
     expect(invite).toMatchObject({
       kind: "create_invite",
@@ -315,7 +329,8 @@ describe("toRunDetailRows", () => {
 
     const [, testRun] = toRunDetailRows(
       buildRun({ isDryRun: true, steps: [step({ stepId: "invite", stepType: "create_invite", detail })] }),
-      definition
+      definition,
+      t
     );
     expect(badgeOf(testRun)).toBe("would_create");
   });
@@ -348,7 +363,8 @@ describe("toRunDetailRows", () => {
           }),
         ],
       }),
-      definition
+      definition,
+      t
     );
 
     expect(http).toMatchObject({
@@ -381,7 +397,8 @@ describe("toRunDetailRows", () => {
           }),
         ],
       }),
-      definition
+      definition,
+      t
     );
 
     expect(http).toMatchObject({
@@ -409,7 +426,7 @@ describe("toRunDetailRows", () => {
       });
 
     const badges = (["sending", "sent", "failed"] as const).map((delivery) =>
-      badgeOf(toRunDetailRows(buildRun({ steps: [dontWait(delivery)] }), definition)[1])
+      badgeOf(toRunDetailRows(buildRun({ steps: [dontWait(delivery)] }), definition, t)[1])
     );
 
     expect(badges).toEqual(["sending", "sent", "delivery_failed"]);
@@ -436,7 +453,8 @@ describe("toRunDetailRows", () => {
           }),
         ],
       }),
-      definition
+      definition,
+      t
     );
 
     expect(http).toMatchObject({ badge: "would_call", testSample: "missing", response: null });
@@ -454,7 +472,8 @@ describe("toRunDetailRows", () => {
           triggeredAt: "2026-11-12T09:31:12.000Z",
         } as TWorkflowRunResource["triggerPayload"],
       }),
-      null
+      null,
+      t
     );
 
     expect(trigger).toMatchObject({ kind: "trigger", triggerType: "response.completed", payload: null });
@@ -470,7 +489,8 @@ describe("toRunDetailRows", () => {
           step({ stepId: "http", stepType: "http_request", status: "skipped" }),
         ],
       }),
-      definition
+      definition,
+      t
     );
 
     expect(rows.slice(1).map((row) => badgeOf(row))).toEqual(["outcome_unknown", "skipped"]);
@@ -480,7 +500,8 @@ describe("toRunDetailRows", () => {
   test("a step type without a detail is shown with its status only", () => {
     const [, other] = toRunDetailRows(
       buildRun({ steps: [step({ stepId: "x", stepType: "future_step", status: "skipped" })] }),
-      null
+      null,
+      t
     );
     expect(other).toMatchObject({ kind: "other", stepType: "future_step", badge: "skipped" });
   });

@@ -7,10 +7,14 @@ import type {
   TCreativeStyle,
   TCreativeTextRun,
   TCreativeType,
-  TCreativeView,
+  TDrawnCreativeView,
   TFeedbackButtonPlacement,
   TFeedbackButtonView,
 } from "./types";
+
+/** What drawing reads of a view: everything but its Destination, which only a press needs. */
+type TDrawnBanner = Omit<TBannerView, "destination">;
+type TDrawnFeedbackButton = Omit<TFeedbackButtonView, "destination">;
 
 /**
  * The stable class of each type's root element inside its shadow root: what a creative's own Custom CSS
@@ -46,12 +50,12 @@ export interface TRenderOptions {
 export const CREATIVE_PHONE_MEDIA = "(max-width: 767.98px)";
 
 /** Under the survey popup (`z-999999`), so an open survey covers the button that opened it. */
-const Z_INDEX = 999998;
+export const Z_INDEX = 999998;
 
 /** The survey font: the stack the survey renderer sets on `#fbjs`, which loads nothing. */
-const SURVEY_FONT = "Inter,Helvetica,Arial,sans-serif";
+export const SURVEY_FONT = "Inter,Helvetica,Arial,sans-serif";
 
-const colorsCss = ({ backgroundColor, textColor, borderColor }: TCreativeColors): string =>
+export const colorsCss = ({ backgroundColor, textColor, borderColor }: TCreativeColors): string =>
   `color:${textColor};background:${backgroundColor};border:${borderColor ? "1px solid " + borderColor : "0"}`;
 
 /**
@@ -59,7 +63,11 @@ const colorsCss = ({ backgroundColor, textColor, borderColor }: TCreativeColors)
  * only when Page font is on), and the creative's own CSS last. The order statement makes its dark layer
  * win over its light one; inside the shadow root nothing else uses those layers.
  */
-const withSharedCss = ({ pageFont, customCss }: TCreativeStyle, rules: string, hostCss = ""): string =>
+export const withSharedCss = (
+  { pageFont, customCss }: Pick<TCreativeStyle, "pageFont" | "customCss">,
+  rules: string,
+  hostCss = ""
+): string =>
   `:host{all:initial${hostCss}${pageFont ? ";font-family:inherit" : ""}}${rules}` +
   (customCss ? `@layer fb-survey-dark,fb-survey;${customCss.light ?? ""}${customCss.dark ?? ""}` : "");
 
@@ -132,7 +140,7 @@ const focusRingCss = ({ textColor, backgroundColor }: TCreativeColors): string =
  * appearances keyed on `data-appearance`. A forced `device` draws that device's values with no query.
  */
 const feedbackButtonCss = (
-  { style, position }: TFeedbackButtonView,
+  { style, position }: TDrawnFeedbackButton,
   device?: "desktop" | "phone"
 ): string => {
   const { element } = style;
@@ -153,7 +161,7 @@ const feedbackButtonCss = (
 };
 
 /** Font size and padding of one element on one device. */
-const deviceSizeCss = ({ fontSize, paddingX, paddingY }: TCreativeSize): string =>
+export const deviceSizeCss = ({ fontSize, paddingX, paddingY }: TCreativeSize): string =>
   `font-size:${fontSize}px;padding:${paddingY}px ${paddingX}px`;
 
 /**
@@ -187,7 +195,7 @@ const bannerPlacementCss = ({ placement, layout }: TBannerPlacement): string => 
  * button's. Phone values sit in the phone media query, with 44 px touch targets; a forced `device`
  * draws that device's values with no query. Nothing animates: the banner appears in one step.
  */
-const bannerCss = ({ style, position }: TBannerView, device?: "desktop" | "phone"): string => {
+const bannerCss = ({ style, position }: TDrawnBanner, device?: "desktop" | "phone"): string => {
   const { element } = style;
   const button = style.button ?? element;
   const phonePlacement = position.phone ?? position.desktop;
@@ -237,7 +245,7 @@ const SAFE_HREF = /^(?:https?:\/\/|mailto:|tel:|\/(?!\/))/i;
  * Banner text as DOM nodes, never as HTML: each run is a text node inside its formatting elements, and
  * consecutive runs with the same link share one link.
  */
-const drawMessage = (doc: Document, runs: readonly TCreativeTextRun[]): HTMLElement => {
+export const drawMessage = (doc: Document, runs: readonly TCreativeTextRun[]): HTMLElement => {
   const message = doc.createElement("p");
   message.className = "fb-creative-banner-message";
   let link: HTMLAnchorElement | null = null;
@@ -270,7 +278,7 @@ const drawMessage = (doc: Document, runs: readonly TCreativeTextRun[]): HTMLElem
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
-const drawButton = (doc: Document, className: string, onPress: () => void): HTMLButtonElement => {
+export const drawButton = (doc: Document, className: string, onPress: () => void): HTMLButtonElement => {
   const button = doc.createElement("button");
   button.type = "button";
   button.className = className;
@@ -286,7 +294,7 @@ const setAttributes = (element: Element, attributes: Record<string, string>): vo
  * A 24 × 24 line icon drawn in the text colour. Decorative: the control it sits in is named by its
  * text or its `aria-label`, never by the icon.
  */
-const drawIcon = (doc: Document, d: string, attributes: Record<string, string>): SVGSVGElement => {
+export const drawIcon = (doc: Document, d: string, attributes: Record<string, string>): SVGSVGElement => {
   const icon = doc.createElementNS(SVG_NS, "svg");
   setAttributes(icon, {
     viewBox: "0 0 24 24",
@@ -314,7 +322,7 @@ const drawDismiss = (doc: Document, label: string, onDismiss: () => void): HTMLB
 
 const drawBanner = (
   doc: Document,
-  view: TBannerView,
+  view: TDrawnBanner,
   onClick: () => void,
   onDismiss: () => void
 ): HTMLElement => {
@@ -339,7 +347,7 @@ const drawBanner = (
 };
 
 /** A real button whose accessible name is its label, with the optional icon before it. */
-const drawFeedbackButton = (doc: Document, view: TFeedbackButtonView, onClick: () => void): HTMLElement => {
+const drawFeedbackButton = (doc: Document, view: TDrawnFeedbackButton, onClick: () => void): HTMLElement => {
   const button = drawButton(doc, CREATIVE_ROOT_CLASS.feedbackButton, onClick);
   if (view.icon) {
     button.append(drawIcon(doc, CREATIVE_ICON_PATHS[view.icon], { class: "fb-creative-button-icon" }));
@@ -359,7 +367,7 @@ const drawFeedbackButton = (doc: Document, view: TFeedbackButtonView, onClick: (
  * the site's `[data-formbricks-slot="banner-top"]` element when there is one, else into `<body>`.
  */
 export const render = (
-  view: TCreativeView,
+  view: TDrawnCreativeView,
   { onClick, onDismiss = () => undefined, nonce, root, appearance = "light", device }: TRenderOptions
 ): HTMLElement => {
   const isBanner = view.type === "banner";

@@ -126,6 +126,7 @@ describe("patchV3Creative", () => {
       triggers: [{ actionClassId: OTHER_ACTION_CLASS_ID }],
       conditions: null,
       displayPercentage: null,
+      delaySeconds: 0,
     });
     expect(data.schedule).toEqual(original.schedule);
     expect(data.content).toEqual(original.content);

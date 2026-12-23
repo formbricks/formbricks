@@ -32,7 +32,7 @@ export const getSurveys = reactCache(
         take: limit,
         skip: offset,
       });
-      return surveysPrisma.map((surveyPrisma) => transformPrismaSurvey<TSurvey>(surveyPrisma));
+      return surveysPrisma.map((surveyPrisma) => transformPrismaSurvey(surveyPrisma));
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
         logger.error(error, "Error getting surveys");

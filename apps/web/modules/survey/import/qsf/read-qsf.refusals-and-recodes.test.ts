@@ -234,7 +234,7 @@ describe("readQsf", () => {
           ID: `BL_${b}`,
           Description: wrap(`Block ${b}`),
           BlockElements: refs
-            .filter((_, q) => q % shape.blocks === b)
+            .filter((_question, q) => q % shape.blocks === b)
             .map((ref) => ({ Type: "Question", QuestionID: ref })),
         }));
         return minimalQsf([

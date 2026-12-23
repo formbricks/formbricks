@@ -1,4 +1,4 @@
-import type { TBannerForm, TFeedbackButtonForm } from "./editor-form";
+import type { TCreativeEditorForm } from "./editor-form";
 
 /**
  * The texts a creative has, per type, in one list: the v3 write rules, the editor's form, its publish
@@ -60,21 +60,25 @@ export const readCreativeTextMap = <T = unknown>(
 
 /**
  * The texts the editor's Content form has right now: a banner's button label only while its button is
- * on, its Accessible name only while one is written (otherwise visitors hear "Site notice").
+ * on, its Accessible name only while one is written (otherwise visitors hear "Site notice"). A Pop-up's
+ * texts sit in its content items, each a map with every language (`popup-editor.ts`), so none is listed
+ * here.
  */
 export const getCreativeFormTexts = (
-  content: TFeedbackButtonForm | TBannerForm
+  content: TCreativeEditorForm["content"]
 ): readonly TCreativeTextSpec[] =>
-  CREATIVE_TEXTS[content.type].filter(({ field }) => {
-    if (content.type !== "banner") return true;
-    if (field === "buttonLabel") return content.hasButton;
-    if (field === "accessibleName") return content.accessibleName.trim() !== "";
-    return true;
-  });
+  content.type === "popup"
+    ? []
+    : CREATIVE_TEXTS[content.type].filter(({ field }) => {
+        if (content.type !== "banner") return true;
+        if (field === "buttonLabel") return content.hasButton;
+        if (field === "accessibleName") return content.accessibleName.trim() !== "";
+        return true;
+      });
 
 /** The Content form's value of one of its texts (the form names its fields after the texts). */
 export const readCreativeFormText = (
-  content: TFeedbackButtonForm | TBannerForm,
+  content: TCreativeEditorForm["content"],
   field: TCreativeTextField
 ): unknown => (content as Partial<Record<TCreativeTextField, unknown>>)[field];
 

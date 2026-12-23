@@ -24,6 +24,23 @@ describe("toCreativeListFilters", () => {
     ).toMatchObject({ displayStatuses: ["active", "paused"], types: ["banner"], sortBy: "name" });
   });
 
+  test("Pop-up is a type to filter by, alone or with the others", () => {
+    const type = (operator: TTableFilter["operator"], ...values: string[]): TTableFilter => ({
+      property: "type",
+      operator,
+      values,
+    });
+    expect(toCreativeListFilters([type("in", "popup")], "", "updatedAt")?.types).toEqual(["popup"]);
+    expect(toCreativeListFilters([type("in", "popup", "banner")], "", "updatedAt")?.types).toEqual([
+      "banner",
+      "popup",
+    ]);
+    expect(toCreativeListFilters([type("notEquals", "popup")], "", "updatedAt")?.types).toEqual([
+      "feedbackButton",
+      "banner",
+    ]);
+  });
+
   test("Show archived adds archived on top of the picked statuses, or of every live one", () => {
     expect(toCreativeListFilters(setShowArchived([status("draft")], true), "", "updatedAt")).toMatchObject({
       displayStatuses: ["draft", "archived"],

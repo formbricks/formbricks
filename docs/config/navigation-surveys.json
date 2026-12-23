@@ -2,7 +2,14 @@
   "groups": [
     {
       "group": "Overview",
-      "pages": ["surveys/overview", "surveys/analysis/reading-results", "surveys/analysis/export-responses"]
+      "pages": [
+        "surveys/overview",
+        "surveys/survey-editor",
+        "surveys/create-with-ai",
+        "surveys/manage-surveys",
+        "surveys/analysis/reading-results",
+        "surveys/analysis/export-responses"
+      ]
     },
     {
       "group": "Surveys",
@@ -71,6 +78,7 @@
                 "surveys/link-surveys/data-prefilling",
                 "surveys/link-surveys/embed-surveys",
                 "surveys/link-surveys/link-settings",
+                "surveys/link-surveys/qr-code-social-media",
                 "surveys/link-surveys/pretty-url",
                 "surveys/link-surveys/personal-links",
                 "surveys/link-surveys/invite-links",
@@ -106,6 +114,7 @@
                 "surveys/website-app-surveys/recontact",
                 "surveys/website-app-surveys/cooldown-period",
                 "surveys/website-app-surveys/survey-display-logic",
+                "surveys/website-app-surveys/display-and-placement",
                 "surveys/website-app-surveys/show-survey-to-percent-of-users",
                 "surveys/website-app-surveys/lifecycle-events"
               ]
@@ -145,6 +154,7 @@
         "surveys/creatives/overview",
         "surveys/creatives/feedback-button",
         "surveys/creatives/banner",
+        "surveys/creatives/pop-up",
         "surveys/creatives/when-it-shows",
         "surveys/creatives/measure-performance"
       ]

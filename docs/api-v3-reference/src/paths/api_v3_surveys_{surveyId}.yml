@@ -545,7 +545,7 @@ delete:
     Deletes a survey by id. `x-api-key` or a Bearer token.
 
 
-    Refused with **409** (`survey_has_linked_creatives`) while non-archived creatives open the survey;
+    Refused with **409** (`survey_has_linked_creatives`) while non-archived creatives open or show the survey (a Pop-up shows the survey it holds);
     `details.creatives` names them. Archived creatives don't block the delete: they are unlinked with it, and
     each unlink is audited as an update of that creative.
   tags:

@@ -107,6 +107,7 @@ const buildRecord = (): TCreativeRecord => {
     triggers: [],
     languages: [{ default: true, enabled: true, language: { code: "en-US" } }],
     survey: null,
+    popup: null,
   };
 };
 

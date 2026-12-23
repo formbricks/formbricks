@@ -38,7 +38,7 @@ At Formbricks, we understand the importance of integrating with third-party appl
 
 * [Salesforce](/platform/features/integrations/salesforce): Create Salesforce leads or contacts automatically when survey responses are submitted.
 
-* [Slack](/platform/features/integrations/slack): Automatically send responses to a Slack channel of your choice on response events.
+* [Slack](/platform/features/integrations/slack): Automatically send completed responses to a Slack channel of your choice.
 
 * [Snowflake](/platform/features/integrations/snowflake): Stream responses into Snowflake in real time, or load them with the API.
 
@@ -46,7 +46,51 @@ At Formbricks, we understand the importance of integrating with third-party appl
 
 * [Wordpress](/platform/features/integrations/wordpress)(Open Source): Automatically integrate your Formbricks surveys with your Wordpress website.
 
-* [Zapier](/platform/features/integrations/zapier): Connect Formbricks with 2000+ apps on Zapier.
+* [Zapier](/platform/features/integrations/zapier): Connect Formbricks with 5000+ apps on Zapier.
+
+## Manage Airtable, Google Sheets, Notion and Slack
+
+These four integrations are set up inside Formbricks and share the same controls. To open them, go to
+**Settings → Workspace → Integrations** and click **Manage** on the integration's card. Members with read-only
+access to the workspace can't open these pages.
+
+### Additional settings
+
+When you link a survey to Airtable, Google Sheets or Slack, **Additional settings** below the questions controls
+what is sent along with the answers. Airtable and Google Sheets get a column for each value, Slack gets a labeled
+section in the message.
+
+| Setting | What it adds | Label |
+| --- | --- | --- |
+| **Include created at** | When the response was created. On by default. | `Created At` |
+| **Include variables** | One value per variable. A variable the response has no value for is left out. | The variable's name |
+| **Include passed-in fields** | One value per [passed-in Embedded Data field](/surveys/embedded-data/overview). | The field's key |
+| **Include metadata (browser, country, etc.)** | One text value with the source, URL, browser, operating system, device, country, action and IP address, as far as the response has them. | `Metadata` |
+| **Include person attributes** | One value per contact attribute stored with the response. | `person.` and the attribute's key |
+
+Columns that don't exist yet are created when the next response arrives. Airtable adds them as single line text
+fields, Google Sheets adds them after the last header in row 1.
+
+Notion has no **Additional settings**. You map these values to properties instead, see
+[Map questions to Notion properties](/platform/features/integrations/notion#map-questions-to-notion-properties).
+
+### Edit or remove one linked survey
+
+1. Click the survey's row in the list of links. The dialog opens with its current settings.
+2. Change the settings and click **Save**, or click **Delete** to remove this link.
+
+**Delete** removes the link right away, without asking for confirmation. Your other links stay connected, and rows
+or messages that were already sent stay where they are. Changes apply to responses completed from then on.
+
+### Reconnect
+
+Reconnecting signs you in to the service again. Your existing links are kept.
+
+| Integration | Button | When to use it |
+| --- | --- | --- |
+| Airtable, Google Sheets | **Reconnect** | When the page warns that the connection has expired. Responses don't sync until you reconnect. |
+| Notion | **Reconnect Notion** | When a database you want to link is missing from the list, to give Formbricks access to it. |
+| Slack | **Reconnect** | Only shown when Slack needs a new sign-in. |
 
 ***
 

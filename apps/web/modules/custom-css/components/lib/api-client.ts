@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { TCreativeType } from "@formbricks/creatives";
+import type { CreativeTypeZodType as TCreativeType } from "@formbricks/api-v3-schemas";
 import {
   type TCustomCssError,
   type TCustomCssInput,

@@ -23,6 +23,7 @@ import {
 } from "@formbricks/types/surveys/expressions";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
+import { getElementBadgeText } from "@/modules/survey/lib/element-code-label";
 
 /**
  * The formula box's text form of a Set value expression (ENG-6935, ADR 0030): parses what people type
@@ -91,7 +92,7 @@ export const getFormulaReferences = (survey: TSurvey): TFormulaReference[] => {
     block.elements.forEach((element: TSurveyElement) => {
       const valueType = getElementExpressionType(element);
       add({
-        token: ("code" in element && element.code) || element.id,
+        token: getElementBadgeText(element),
         leaf: { type: "element", value: element.id },
         group: "question",
         usable: valueType !== undefined,
@@ -852,7 +853,7 @@ const readSlotToken = (prefix: string, idx: number): { token: TSlotToken; next: 
   const name = /^[A-Za-z_]\w*/.exec(prefix.slice(idx))?.[0];
   if (name) return { token: { kind: "name", value: name }, next: idx + name.length };
   const number = /^\d*\.?\d+/.exec(prefix.slice(idx))?.[0];
-  return { token: { kind: "value" }, next: idx + (number?.length || 1) };
+  return { token: { kind: "value" }, next: idx + (number?.length ?? 1) };
 };
 
 /** The tokens before the cursor, or `insideText` when the cursor sits in quoted text. */

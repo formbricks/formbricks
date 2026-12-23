@@ -3,6 +3,16 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { liveAppSurveyWhere } from "@/app/api/v1/client/[workspaceId]/environment/lib/app-survey-data";
 import { getWorkspaceContactDirectory } from "@/modules/ee/contacts/lib/contact-directory";
 import { getIsCreativesEnabled } from "@/modules/ee/license-check/lib/utils";
+import {
+  type TBody,
+  callGet,
+  feedbackButtonOpening,
+  hasSeenSegment,
+  project,
+  serveWorkspace,
+  storedSurvey,
+  workspaceId,
+} from "./__fixtures__/targeting-route";
 import { GET } from "./route";
 
 /**
@@ -40,203 +50,17 @@ vi.mock("@/modules/ee/license-check/lib/utils", () => ({
 vi.mock("@/modules/ee/contacts/lib/contact-directory", () => ({
   getWorkspaceContactDirectory: vi.fn(() => Promise.resolve(null)),
 }));
+// The dashboard's translator loads locale files; each word here says which locale and key it came from.
+vi.mock("@/lingodotdev/server", () => ({
+  getTranslate: vi.fn((locale: string) => Promise.resolve((key: string) => `${locale}|${key}`)),
+}));
 vi.mock("@/modules/survey/link/lib/respondent-custom-css", () => ({
   resolveRespondentCustomCss: vi.fn(() => Promise.resolve({ surveys: new Map(), kits: new Map() })),
 }));
-vi.mock("@/modules/storage/utils", () => ({ resolveStorageUrlsInObject: vi.fn((value: unknown) => value) }));
-
-const workspaceId = "clworkspace000000000000001";
-
-/** A live app survey as the database holds it: targeting fields and content. */
-const storedSurvey = (index: number) => ({
-  id: `survey-${String(index).padStart(3, "0")}`,
-  createdAt: new Date(Date.UTC(2026, 0, 1, 0, index)),
-  type: "app",
-  status: "inProgress",
-  name: `Survey ${index}`,
-  welcomeCard: { enabled: true, headline: { default: "Welcome" } },
-  questions: [],
-  blocks: [{ id: "block-1", elements: [{ id: "q1", headline: { default: "How was it?" } }] }],
-  endings: [{ id: "end-1", type: "endScreen" }],
-  hiddenFields: { enabled: true, fieldIds: ["plan"] },
-  embeddedDataLinks: [{ field: { key: "plan" } }],
-  styling: { brandColor: { light: "#ff0000" } },
-  customCss: { source: ".x{}", light: ".x{}" },
-  brandKit: { id: "kit-1", styling: {}, customCss: null },
-  recaptcha: { enabled: true, threshold: 0.5 },
-  triggers: [{ actionClass: { name: "Login completed" } }],
-  displayOption: "displayOnce",
-  displayLimit: null,
-  recontactDays: 7,
-  displayPercentage: 50,
-  delay: 5,
-  segment: {
-    id: "segment-1",
-    filters: [
-      {
-        id: "filter-1",
-        connector: null,
-        resource: {
-          id: "resource-1",
-          root: { type: "attribute", contactAttributeKey: "plan" },
-          qualifier: { operator: "equals" },
-          value: "pro",
-        },
-      },
-    ],
-  },
-  languages: [
-    {
-      default: true,
-      enabled: true,
-      language: { id: "lang-1", code: "en-US", alias: null, workspaceId, createdAt: new Date(0) },
-    },
-    {
-      default: false,
-      enabled: true,
-      language: { id: "lang-2", code: "de-DE", alias: "german", workspaceId, createdAt: new Date(0) },
-    },
-  ],
-  autoSelectLanguage: true,
-  showConditions: { connector: "and", conditions: [] },
-  workspaceOverwrites: { placement: "center" },
-});
-
-/** A segment for the people who have seen `surveyId` in the last month. */
-const hasSeenSegment = (surveyId: string): TStoredSurvey["segment"] =>
-  ({
-    id: "segment-interaction",
-    filters: [
-      {
-        id: "filter-interaction",
-        connector: null,
-        resource: {
-          id: "resource-interaction",
-          root: { type: "surveyInteraction" },
-          qualifier: { operator: "haveSeen" },
-          value: { surveyScope: "specific", surveyIds: [surveyId], within: { amount: 1, unit: "months" } },
-        },
-      },
-    ],
-  }) as unknown as TStoredSurvey["segment"];
-
-/** A feedback button that opens `surveyId` as a popup, as the database holds it. */
-const feedbackButtonOpening = (surveyId: string) => ({
-  id: "creative-1",
-  createdAt: new Date("2026-10-10T00:00:00.000Z"),
-  type: "feedbackButton",
-  content: { label: { "en-US": "Feedback" }, icon: null },
-  styling: {
-    position: { desktop: { edge: "right", offset: 50 }, phone: null },
-    theme: {
-      customStyles: false,
-      backgroundColor: null,
-      textColor: null,
-      borderColor: null,
-      borderRadius: null,
-      fontWeight: null,
-      fontSize: { desktop: null, phone: null },
-      paddingX: { desktop: null, phone: null },
-      paddingY: { desktop: null, phone: null },
-    },
-  },
-  surveyId,
-  linkUrl: null,
-  showOn: "pageView",
-  showConditions: null,
-  displayPercentage: null,
-  startAt: null,
-  endAt: null,
-  autoSelectLanguage: null,
-  survey: { type: "app", languages: [], brandKit: { styling: {} } },
-  triggers: [],
-  languages: [{ default: true, enabled: true, language: { code: "en-US", alias: null } }],
-});
-
-type TSurveySelectArgs = {
-  orderBy?: { createdAt: "desc" | "asc" };
-  take?: number;
-  select: Record<string, unknown>;
-};
-
-/** Only the fields a Prisma `select` names, nested selects included. */
-const project = (value: unknown, select: Record<string, unknown>): unknown => {
-  if (Array.isArray(value)) return value.map((item) => project(item, select));
-  if (value === null || typeof value !== "object") return value;
-  return Object.fromEntries(
-    Object.entries(select).map(([field, selected]) => {
-      const fieldValue = (value as Record<string, unknown>)[field];
-      const nested = (selected as { select?: Record<string, unknown> }).select;
-      return [field, nested ? project(fieldValue, nested) : fieldValue];
-    })
-  );
-};
-
-type TStoredSurvey = ReturnType<typeof storedSurvey>;
-
-/** Answers like Prisma: only the selected survey fields, in the asked order, cut at `take`. */
-const serveWorkspace = (
-  surveyCount: number,
-  {
-    appSetupCompleted = true,
-    edit = (survey: TStoredSurvey): TStoredSurvey => survey,
-    creatives = [] as unknown[],
-  } = {}
-) => {
-  const surveys = Array.from({ length: surveyCount }, (_, index) => edit(storedSurvey(index)));
-  prisma.workspace.findUnique.mockImplementation(((args: { select: { surveys: TSurveySelectArgs } }) => {
-    const { orderBy, take, select } = args.select.surveys;
-    const ordered = [...surveys].sort((a, b) =>
-      orderBy?.createdAt === "desc"
-        ? b.createdAt.getTime() - a.createdAt.getTime()
-        : a.createdAt.getTime() - b.createdAt.getTime()
-    );
-    return Promise.resolve({
-      id: workspaceId,
-      organizationId: "org-1",
-      legacyEnvironmentId: null,
-      appSetupCompleted,
-      recontactDays: 3,
-      clickOutsideClose: true,
-      overlay: "none",
-      overlayColor: null,
-      overlayOpacity: null,
-      placement: "bottomRight",
-      organization: { inAppSurveyBranding: true },
-      defaultBrandKitId: "kit-1",
-      defaultBrandKit: { styling: { allowStyleOverwrite: true }, customCss: null },
-      actionClasses: [
-        { id: "action-1", type: "code", name: "Login completed", key: "login", noCodeConfig: null },
-      ],
-      creatives,
-      surveys: ordered.slice(0, take).map((survey) => project(survey, select)),
-    });
-  }) as never);
-};
-
-type TBody = {
-  data: {
-    data: {
-      surveys: Record<string, unknown>[];
-      actionClasses: unknown[];
-      workspace: Record<string, unknown>;
-    };
-    expiresAt: string;
-    serverTime: string;
-  };
-};
-
-const callGet = async (query = "?sdk=web-shell&core=0.0.1"): Promise<Response> => {
-  const handler = GET as unknown as (args: {
-    req: Request;
-    props: { params: Promise<{ workspaceId: string }> };
-  }) => Promise<{ response: Response }>;
-  const { response } = await handler({
-    req: new Request(`https://app.formbricks.test/api/v2/client/${workspaceId}/targeting${query}`),
-    props: { params: Promise.resolve({ workspaceId }) },
-  });
-  return response;
-};
+vi.mock("@/modules/storage/utils", () => ({
+  resolveStorageUrlsInObject: vi.fn((value: unknown) => value),
+  resolveStorageUrl: vi.fn((url: string) => `https://app.formbricks.test${url}`),
+}));
 
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date("2026-12-09T10:00:00.000Z") });

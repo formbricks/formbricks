@@ -86,6 +86,7 @@ export function Survey({
   onOfflineStatusChange,
   showCardlessPreviewLogoSlot = false,
   cardLogo,
+  embedded = false,
 }: Readonly<SurveyContainerProps>) {
   const { t } = useTranslation();
   const workspaceId = workspaceIdProp ?? environmentId;
@@ -153,6 +154,7 @@ export function Survey({
     persistSurveyStateSnapshot,
   } = useSurveyStartState({
     appUrl,
+    surveyState,
     isPreviewMode,
     survey,
     languageCode,
@@ -346,11 +348,14 @@ export function Survey({
   }, [isOnline, isSyncing, pendingSyncCount, onOfflineStatusChange]);
 
   const cardArrangement = useMemo(() => {
+    // One card at a time, never stacked and never the link surveys' cardless layout: the caller's frame
+    // is the card (ADR 0107).
+    if (embedded) return "simple";
     if (localSurvey.type === "link") {
       return styling.cardArrangement?.linkSurveys ?? "straight";
     }
     return styling.cardArrangement?.appSurveys ?? "straight";
-  }, [localSurvey.type, styling.cardArrangement?.linkSurveys, styling.cardArrangement?.appSurveys]);
+  }, [embedded, localSurvey.type, styling.cardArrangement?.linkSurveys, styling.cardArrangement?.appSurveys]);
   const isCardless = cardArrangement === "cardless";
   const linkSurveyCardMaxWidth =
     localSurvey.type === "link" ? getLinkSurveyCardMaxWidth(styling.linkSurveyCardWidth) : undefined;
@@ -362,7 +367,8 @@ export function Survey({
   const contentRef = useRef<HTMLDivElement | null>(null);
   const showProgressBar = !styling.hideProgressBar;
   const getShowSurveyCloseButton = (offset: number) => {
-    return offset === 0 && localSurvey.type !== "link";
+    // An embedded survey's caller owns the close button.
+    return offset === 0 && localSurvey.type !== "link" && !embedded;
   };
   const enabledLanguages = localSurvey.languages.filter((lang) => lang.enabled);
   const getShowLanguageSwitch = (offset: number) => {
@@ -452,7 +458,6 @@ export function Survey({
     persistSurveyStateSnapshot,
     setBlockId,
     responseQueue,
-    setIsResponseSendingFinished,
     isSurveyFinished,
     setSelectedLanguage,
     history,
@@ -620,6 +625,7 @@ export function Survey({
     placement,
     showCardlessPreviewLogoSlot,
     cardLogo,
+    embedded,
     hasInteracted,
     setHasInteracted,
     localSurvey,

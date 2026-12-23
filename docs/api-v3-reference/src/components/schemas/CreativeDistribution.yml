@@ -2,9 +2,11 @@ type: object
 description: >
   When the creative shows. `showOn: pageView` shows it on every page view; `showOn: action` only when
   one of `triggers` fires, and publishing needs at least one. `triggers` must be empty with
-  `pageView`. A creative never falls back to every page view. `conditions` (Show when) narrows
-  either, and `displayPercentage` (Share of visitors) shows it to that share of visitors, each decided
-  once and kept on every page; `null` means everyone.
+  `pageView`. A creative never falls back to every page view. `showOn: creative` is for a Pop-up only:
+  it opens only when a feedback button or a banner opens it, with empty `triggers` and `delaySeconds`
+  0. `conditions` (Show when) narrows `pageView` and `action`, and `displayPercentage` (Share of
+  visitors) shows it to that share of visitors, each decided once and kept on every page; `null` means
+  everyone.
 required:
   - showOn
   - triggers
@@ -16,6 +18,7 @@ properties:
     enum:
       - pageView
       - action
+      - creative
   triggers:
     type: array
     maxItems: 20
@@ -35,9 +38,19 @@ properties:
       - "null"
     minimum: 0.01
     maximum: 100
+  delaySeconds:
+    type: integer
+    minimum: 0
+    maximum: 3600
+    default: 0
+    description: >-
+      Whole seconds a Pop-up waits before it shows once its show rules match; 0 shows it at once.
+      Always present in responses. A non-zero value on a feedback button or a banner, or with `showOn:
+      creative`, answers **422**.
 additionalProperties: false
 example:
   showOn: pageView
   triggers: []
   conditions: null
   displayPercentage: null
+  delaySeconds: 0

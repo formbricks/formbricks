@@ -422,6 +422,12 @@ hub:
     servedModelName: Alibaba-NLP/gte-multilingual-base
 ```
 
+The default TEI image (`ghcr.io/huggingface/text-embeddings-inference:cpu-1.10`) renders with the
+digest the chart was tested with, so nodes cannot drift onto a rebuilt tag under `IfNotPresent`. Any other
+`hub.embeddings.image.repository` or `tag`, including a mirror of the same image, renders as given with no
+digest. To pin it, set `hub.embeddings.image.digest` to its `sha256:` digest; the chart renders
+`repository:tag@digest`. Don't put a digest in `tag` as well.
+
 The generated Hub embedding configuration is:
 
 - `EMBEDDING_PROVIDER=openai`
@@ -1114,9 +1120,10 @@ These don't, and need a namespace exemption or a less strict level:
 | hub.embeddings.huggingFace.existingSecret                          | string | `""`                                                                        |                                                           |
 | hub.embeddings.huggingFace.token                                   | string | `""`                                                                        |                                                           |
 | hub.embeddings.huggingFace.tokenKey                                | string | `"HF_TOKEN"`                                                                |                                                           |
+| hub.embeddings.image.digest                                        | string | `""`                                                                        | Optional sha256 digest; renders repository:tag@digest.    |
 | hub.embeddings.image.pullPolicy                                    | string | `"IfNotPresent"`                                                            |                                                           |
 | hub.embeddings.image.repository                                    | string | `"ghcr.io/huggingface/text-embeddings-inference"`                           |                                                           |
-| hub.embeddings.image.tag                                           | string | `"cpu-1.10"`                                                                |                                                           |
+| hub.embeddings.image.tag                                           | string | `"cpu-1.10"`                                                                | Default tag is pinned to its tested digest.               |
 | hub.embeddings.maxConcurrent                                       | string | `"5"`                                                                       |                                                           |
 | hub.embeddings.model                                               | string | `"Alibaba-NLP/gte-multilingual-base"`                                       |                                                           |
 | hub.embeddings.persistence.enabled                                 | bool   | `true`                                                                      |                                                           |

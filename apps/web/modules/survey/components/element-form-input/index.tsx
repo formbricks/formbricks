@@ -172,7 +172,7 @@ export const ElementFormInput = ({
                 | undefined
             )?.[id.split(".")[1]]
           : // Original behavior
-            (currentElement[id as keyof TSurveyElement] as TI18nString))) ||
+            (currentElement[id as keyof TSurveyElement] as TI18nString))) ??
       createI18nString("", surveyLanguageCodes)
     );
   }, [

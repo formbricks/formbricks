@@ -1,5 +1,5 @@
 import { validCreateBody } from "./__mocks__/schemas-fixtures";
-import { describe, expect, test } from "vitest";
+import { assert, describe, expect, test } from "vitest";
 import { CANONICAL_LANGUAGE_CODES } from "@formbricks/i18n-utils/canonical";
 import { findArrayBudgetViolation } from "@/app/api/v3/lib/array-budget";
 import { V3_INVALID_PARAMS_MAX } from "@/app/api/v3/lib/invalid-params";
@@ -123,10 +123,8 @@ describe("ZV3CreateSurveyBody", () => {
 
       const result = ZV3CreateSurveyBody.safeParse(body);
 
-      expect(result.success).toBe(false);
-      if (!result.success) {
-        expect(result.error.issues).toHaveLength(V3_INVALID_PARAMS_MAX);
-      }
+      assert.isFalse(result.success);
+      expect(result.error.issues).toHaveLength(V3_INVALID_PARAMS_MAX);
     });
 
     // The guard looks a catchall's extra keys up by own key: `metadata.constructor` once resolved to
@@ -196,10 +194,8 @@ describe("ZV3CreateSurveyBody", () => {
 
       expect(reads).toBeGreaterThan(0);
       expect(reads).toBeLessThan(levels / 2);
-      expect(result.success).toBe(false);
-      if (!result.success) {
-        expect(result.error.issues).toHaveLength(1);
-      }
+      assert.isFalse(result.success);
+      expect(result.error.issues).toHaveLength(1);
     });
 
     // An element union is split by its `type`, so an ordinary mistake reads as one problem, not one per
@@ -221,10 +217,8 @@ describe("ZV3CreateSurveyBody", () => {
         blocks: [block({}, [broken, ...Array.from({ length: 300 }, (_unused, index) => fine(index))])],
       });
 
-      expect(result.success).toBe(false);
-      if (!result.success) {
-        expect(result.error.issues).toHaveLength(1);
-      }
+      assert.isFalse(result.success);
+      expect(result.error.issues).toHaveLength(1);
     });
 
     test("applies to a patch body too", () => {
@@ -237,10 +231,8 @@ describe("ZV3CreateSurveyBody", () => {
         ],
       });
 
-      expect(result.success).toBe(false);
-      if (!result.success) {
-        expect(result.error.issues).toHaveLength(V3_INVALID_PARAMS_MAX);
-      }
+      assert.isFalse(result.success);
+      expect(result.error.issues).toHaveLength(V3_INVALID_PARAMS_MAX);
     });
   });
 
@@ -260,16 +252,14 @@ describe("ZV3CreateSurveyBody", () => {
       const keys = Array.from({ length: V3_SURVEY_MAX_TRANSLATIONS + 1 }, (_unused, index) => `k${index}`);
       const result = ZV3CreateSurveyBody.safeParse(withHeadline(translations(keys)));
 
-      expect(result.success).toBe(false);
-      if (!result.success) {
-        expect(formatV3ZodInvalidParams(result.error, "body")).toEqual([
-          {
-            name: "blocks.0.elements.0.headline",
-            reason: `Too big: expected at most ${V3_SURVEY_MAX_TRANSLATIONS} translations`,
-            code: "limit_exceeded",
-          },
-        ]);
-      }
+      assert.isFalse(result.success);
+      expect(formatV3ZodInvalidParams(result.error, "body")).toEqual([
+        {
+          name: "blocks.0.elements.0.headline",
+          reason: `Too big: expected at most ${V3_SURVEY_MAX_TRANSLATIONS} translations`,
+          code: "limit_exceeded",
+        },
+      ]);
     });
 
     // ENG-4100: a cap per field alone let 600 fields of 255 distinct keys through, ~6 s of locale lookups
@@ -290,20 +280,18 @@ describe("ZV3CreateSurveyBody", () => {
         blocks: [{ ...validCreateBody.blocks[0], elements }],
       });
 
-      expect(result.success).toBe(false);
-      if (!result.success) {
-        // Some generated region codes canonicalize onto others and add their own `duplicate_locale`
-        // problems; what matters is the one refusal of the count.
-        expect(
-          formatV3ZodInvalidParams(result.error, "body").filter((param) => param.code === "limit_exceeded")
-        ).toEqual([
-          {
-            name: "blocks.0.elements.1.headline",
-            reason: `Too big: expected at most ${V3_SURVEY_MAX_DOCUMENT_LOCALE_KEYS} distinct translation keys in the survey`,
-            code: "limit_exceeded",
-          },
-        ]);
-      }
+      assert.isFalse(result.success);
+      // Some generated region codes canonicalize onto others and add their own `duplicate_locale`
+      // problems; what matters is the one refusal of the count.
+      expect(
+        formatV3ZodInvalidParams(result.error, "body").filter((param) => param.code === "limit_exceeded")
+      ).toEqual([
+        {
+          name: "blocks.0.elements.1.headline",
+          reason: `Too big: expected at most ${V3_SURVEY_MAX_DOCUMENT_LOCALE_KEYS} distinct translation keys in the survey`,
+          code: "limit_exceeded",
+        },
+      ]);
     });
 
     test("takes a field with exactly the cap's translations", () => {
@@ -414,18 +402,16 @@ describe("ZV3CreateSurveyBody", () => {
       endings: [{ type: "endScreen", headline: { "en-US": "Thanks!" } }],
     });
 
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(formatV3ZodInvalidParams(result.error, "body")).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({
-            name: "endings.0.id",
-            reason: "Missing required field 'id' for ending type 'endScreen'",
-            code: "missing_required_field",
-          }),
-        ])
-      );
-    }
+    assert.isFalse(result.success);
+    expect(formatV3ZodInvalidParams(result.error, "body")).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: "endings.0.id",
+          reason: "Missing required field 'id' for ending type 'endScreen'",
+          code: "missing_required_field",
+        }),
+      ])
+    );
   });
 
   test("reports missing ending type with a precise invalid param path", () => {
@@ -439,18 +425,16 @@ describe("ZV3CreateSurveyBody", () => {
       ],
     });
 
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(formatV3ZodInvalidParams(result.error, "body")).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({
-            name: "endings.0.type",
-            reason: "Missing required field 'type' for survey ending",
-            code: "missing_required_field",
-          }),
-        ])
-      );
-    }
+    assert.isFalse(result.success);
+    expect(formatV3ZodInvalidParams(result.error, "body")).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: "endings.0.type",
+          reason: "Missing required field 'type' for survey ending",
+          code: "missing_required_field",
+        }),
+      ])
+    );
   });
 
   test("rejects duplicate language entries and disabled default language", () => {
@@ -459,22 +443,20 @@ describe("ZV3CreateSurveyBody", () => {
       languages: [{ code: "en-US", enabled: false }, { code: "en_us" }],
     });
 
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(formatV3ZodInvalidParams(result.error, "body")).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({
-            name: "languages.0.enabled",
-            reason: "The default language cannot be disabled",
-          }),
-          expect.objectContaining({
-            name: "languages.1.code",
-            reason: "Language 'en-US' is duplicated",
-            code: "duplicate_locale",
-          }),
-        ])
-      );
-    }
+    assert.isFalse(result.success);
+    expect(formatV3ZodInvalidParams(result.error, "body")).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: "languages.0.enabled",
+          reason: "The default language cannot be disabled",
+        }),
+        expect.objectContaining({
+          name: "languages.1.code",
+          reason: "Language 'en-US' is duplicated",
+          code: "duplicate_locale",
+        }),
+      ])
+    );
   });
 
   test("reports invalid language entries with machine-readable locale metadata", () => {
@@ -483,17 +465,15 @@ describe("ZV3CreateSurveyBody", () => {
       languages: [{ code: "de", enabled: true }],
     });
 
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(formatV3ZodInvalidParams(result.error, "body")).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({
-            name: "languages.0.code",
-            reason: "Language 'de' is not a valid locale code",
-            code: "invalid_locale",
-          }),
-        ])
-      );
-    }
+    assert.isFalse(result.success);
+    expect(formatV3ZodInvalidParams(result.error, "body")).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: "languages.0.code",
+          reason: "Language 'de' is not a valid locale code",
+          code: "invalid_locale",
+        }),
+      ])
+    );
   });
 });

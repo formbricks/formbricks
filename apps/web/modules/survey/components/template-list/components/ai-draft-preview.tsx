@@ -1,9 +1,9 @@
 "use client";
 
 import type React from "react";
-import { type ReactNode, memo, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
+import { isSurveyElementType } from "@formbricks/types/surveys/constants";
 import { cn } from "@/lib/cn";
 import {
   type TAiDraftQuestion,
@@ -32,8 +32,8 @@ const CHOICE_ELEMENT_TYPES = new Set(["multipleChoiceSingle", "multipleChoiceMul
 
 type AiDraftRowProps = {
   question: TAiDraftQuestion;
-  icon?: ReactNode;
-  typeName?: string;
+  iconMap: ReturnType<typeof getElementIconMap>;
+  nameMap: ReturnType<typeof getElementNameMap>;
   t: (key: string, options?: Record<string, unknown>) => string;
   /** Set by the windowed list, which positions each row absolutely inside a fixed-height track. */
   className?: string;
@@ -47,7 +47,10 @@ type AiDraftRowProps = {
  * that is what stops every row re-rendering on each snapshot.
  */
 const AiDraftRow = memo(
-  ({ question, icon, typeName, t, className, style, position }: Readonly<AiDraftRowProps>) => {
+  ({ question, iconMap, nameMap, t, className, style, position }: Readonly<AiDraftRowProps>) => {
+    const type = isSurveyElementType(question.type) ? question.type : undefined;
+    const icon = type && iconMap[type];
+    const typeName = type && nameMap[type];
     const showsOptionCount = question.type ? CHOICE_ELEMENT_TYPES.has(question.type) : false;
     const optionCount =
       showsOptionCount && question.choiceCount
@@ -124,7 +127,7 @@ export const AiDraftPreview = ({
   const showsBlockNames = blocks.length > 1;
 
   const scrollRef = useRef<HTMLElement>(null);
-  const isPinnedRef = useRef(true);
+  const lastPinnedTopRef = useRef<number | null>(0);
   const [scrollTop, setScrollTop] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(0);
   const isVirtualized = draft.questions.length > DRAFT_PREVIEW_VIRTUALIZE_THRESHOLD;
@@ -152,13 +155,13 @@ export const AiDraftPreview = ({
     const wasGenerating = wasGeneratingRef.current;
     wasGeneratingRef.current = isGenerating;
     const action = getGenerationScrollAction(wasGenerating, isGenerating);
-    if (action === "repin") isPinnedRef.current = true;
+    if (action === "repin") lastPinnedTopRef.current = 0;
     if (action === "scroll_to_top") scrollRef.current?.scrollTo({ top: 0, behavior: "auto" });
   }, [isGenerating]);
 
   useEffect(() => {
     const element = scrollRef.current;
-    if (!element || !shouldFollowNewQuestions(isGenerating, isPinnedRef.current)) return;
+    if (!element || !shouldFollowNewQuestions(isGenerating, lastPinnedTopRef.current !== null)) return;
 
     // The CSS reduced-motion kill-switch cannot reach a JS scroll option, so check it here.
     const prefersReducedMotion = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -170,7 +173,7 @@ export const AiDraftPreview = ({
     const element = scrollRef.current;
     if (!element) return;
 
-    isPinnedRef.current = isPinnedToBottom(element);
+    lastPinnedTopRef.current = isPinnedToBottom(element, lastPinnedTopRef.current) ? element.scrollTop : null;
     if (isVirtualized) setScrollTop(element.scrollTop);
   };
 
@@ -234,8 +237,8 @@ export const AiDraftPreview = ({
               <AiDraftRow
                 key={question.key}
                 question={question}
-                icon={iconMap[question.type as TSurveyElementTypeEnum]}
-                typeName={nameMap[question.type as TSurveyElementTypeEnum]}
+                iconMap={iconMap}
+                nameMap={nameMap}
                 t={t}
                 className="absolute inset-x-0 border-b border-slate-100"
                 style={{ top: (rowWindow.first + index) * ROW_HEIGHT_PX, height: ROW_HEIGHT_PX }}
@@ -268,8 +271,8 @@ export const AiDraftPreview = ({
                   <AiDraftRow
                     key={question.key}
                     question={question}
-                    icon={iconMap[question.type as TSurveyElementTypeEnum]}
-                    typeName={nameMap[question.type as TSurveyElementTypeEnum]}
+                    iconMap={iconMap}
+                    nameMap={nameMap}
                     t={t}
                   />
                 ))}

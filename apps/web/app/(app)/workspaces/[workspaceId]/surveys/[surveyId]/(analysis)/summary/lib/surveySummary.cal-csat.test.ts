@@ -6,7 +6,7 @@ import { getElementsFromBlocks } from "@/lib/survey/utils";
 import { getElementSummary } from "./surveySummary";
 
 describe("Cal question type tests", () => {
-  test("getQuestionSummary correctly processes Cal with valid responses", async () => {
+  test("getQuestionSummary correctly processes Cal with valid responses", () => {
     const question = {
       id: "cal-q1",
       type: TSurveyElementTypeEnum.Cal,
@@ -67,7 +67,7 @@ describe("Cal question type tests", () => {
       { elementId: "cal-q1", impressions: 3, dropOffCount: 0, dropOffPercentage: 0 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.Cal);
@@ -82,7 +82,7 @@ describe("Cal question type tests", () => {
     expect(entry.skipped.percentage).toBe(33.33);
   });
 
-  test("getQuestionSummary handles Cal with no responses", async () => {
+  test("getQuestionSummary handles Cal with no responses", () => {
     const element = {
       id: "cal-q1",
       type: TSurveyElementTypeEnum.Cal,
@@ -123,7 +123,7 @@ describe("Cal question type tests", () => {
       { elementId: "cal-q1", impressions: 1, dropOffCount: 1, dropOffPercentage: 100 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.Cal);
@@ -134,7 +134,7 @@ describe("Cal question type tests", () => {
     expect(entry.skipped.percentage).toBe(0);
   });
 
-  test("getQuestionSummary handles Cal with invalid values", async () => {
+  test("getQuestionSummary handles Cal with invalid values", () => {
     const question = {
       id: "cal-q1",
       type: TSurveyElementTypeEnum.Cal,
@@ -175,7 +175,7 @@ describe("Cal question type tests", () => {
       { elementId: "cal-q1", impressions: 1, dropOffCount: 0, dropOffPercentage: 0 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.Cal);
@@ -186,7 +186,7 @@ describe("Cal question type tests", () => {
 });
 
 describe("CSAT question type tests", () => {
-  test("getElementSummary correctly processes CSAT question with valid responses", async () => {
+  test("getElementSummary correctly processes CSAT question with valid responses", () => {
     const question = {
       id: "csat-q1",
       type: TSurveyElementTypeEnum.CSAT,
@@ -253,7 +253,7 @@ describe("CSAT question type tests", () => {
       { elementId: "csat-q1", impressions: 4, dropOffCount: 0, dropOffPercentage: 0 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.CSAT);
@@ -286,7 +286,7 @@ describe("CSAT question type tests", () => {
     expect(entry.dismissed.count).toBe(0);
   });
 
-  test("getElementSummary handles CSAT question with dismissed responses", async () => {
+  test("getElementSummary handles CSAT question with dismissed responses", () => {
     const question = {
       id: "csat-q1",
       type: TSurveyElementTypeEnum.CSAT,
@@ -343,7 +343,7 @@ describe("CSAT question type tests", () => {
       { elementId: "csat-q1", impressions: 3, dropOffCount: 0, dropOffPercentage: 0 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.CSAT);
@@ -354,7 +354,7 @@ describe("CSAT question type tests", () => {
     expect(entry.csat.satisfiedPercentage).toBe(100);
   });
 
-  test("getElementSummary handles CSAT question with no valid responses", async () => {
+  test("getElementSummary handles CSAT question with no valid responses", () => {
     const question = {
       id: "csat-q1",
       type: TSurveyElementTypeEnum.CSAT,
@@ -389,7 +389,7 @@ describe("CSAT question type tests", () => {
       { elementId: "csat-q1", impressions: 1, dropOffCount: 1, dropOffPercentage: 100 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.CSAT);
@@ -400,7 +400,7 @@ describe("CSAT question type tests", () => {
     expect(entry.choices.every((c) => c.count === 0)).toBe(true);
   });
 
-  test("getElementSummary CSAT correctly identifies satisfied ratings (4 and 5 only)", async () => {
+  test("getElementSummary CSAT correctly identifies satisfied ratings (4 and 5 only)", () => {
     const question = {
       id: "csat-q1",
       type: TSurveyElementTypeEnum.CSAT,
@@ -476,7 +476,7 @@ describe("CSAT question type tests", () => {
       { elementId: "csat-q1", impressions: 5, dropOffCount: 0, dropOffPercentage: 0 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.CSAT);
 
     // satisfied = ratings 4 and 5 = 3 out of 5

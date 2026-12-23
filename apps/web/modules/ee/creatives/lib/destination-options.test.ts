@@ -38,7 +38,7 @@ describe("toLinkedSurveyOption", () => {
       survey({ visibilityVersion: 2, visibilityProjectedVersion: 1 }),
       survey({ singleUse: { enabled: true, isEncrypted: true } }),
       survey({ pin: "1234" }),
-    ].map(toLinkedSurveyOption);
+    ].map((facts) => toLinkedSurveyOption(facts));
 
     expect(flagged.map(({ visibility, notAllowed }) => ({ visibility, notAllowed }))).toEqual([
       { visibility: "restricted", notAllowed: true },
@@ -46,5 +46,10 @@ describe("toLinkedSurveyOption", () => {
       { visibility: "workspace", notAllowed: true },
       { visibility: "workspace", notAllowed: true },
     ]);
+  });
+
+  test("a held survey that is no longer an Intercept survey is flagged for a Pop-up only", () => {
+    expect(toLinkedSurveyOption(survey({ type: "link" }), { held: true }).notAllowed).toBe(true);
+    expect(toLinkedSurveyOption(survey({ type: "link" })).notAllowed).toBeUndefined();
   });
 });

@@ -47,6 +47,7 @@ import { registerWorkspaceTools } from "./tools/workspaces";
 // callers (and tests) can invoke this directly.
 type TMcpIdentifyFn = Extract<NonNullable<MCPAnalyticsOptions["identify"]>, CallableFunction>;
 
+// oxlint-disable-next-line typescript/require-await -- @posthog/mcp types `identify` as returning a promise
 export const identifyMcpUser: TMcpIdentifyFn = async (_request, extra) => {
   try {
     // Read BOTH locations, deliberately. @posthog/mcp hands us its own compat context, where SDK v2's

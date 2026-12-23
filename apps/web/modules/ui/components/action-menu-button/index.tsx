@@ -32,6 +32,8 @@ interface ActionMenuButtonProps {
   loading?: boolean;
   align?: "start" | "center" | "end";
   className?: string;
+  /** Where focus goes when the menu closes; call `event.preventDefault()` to keep it off the button. */
+  onCloseAutoFocus?: (event: Event) => void;
 }
 
 /**
@@ -49,6 +51,7 @@ export const ActionMenuButton = ({
   loading = false,
   align = "end",
   className,
+  onCloseAutoFocus,
 }: Readonly<ActionMenuButtonProps>) => (
   <DropdownMenu>
     <DropdownMenuTrigger asChild disabled={disabled || loading || items.length === 0}>
@@ -58,7 +61,7 @@ export const ActionMenuButton = ({
         <ChevronDownIcon className="size-4" aria-hidden />
       </Button>
     </DropdownMenuTrigger>
-    <DropdownMenuContent align={align} className="w-72 p-1">
+    <DropdownMenuContent align={align} className="w-72 p-1" onCloseAutoFocus={onCloseAutoFocus}>
       {items.map((item) => (
         <DropdownMenuItem
           key={item.id}

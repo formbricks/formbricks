@@ -1,4 +1,9 @@
-import { type TSummaryResponse, asSummaryOf, malformedResponses } from "./__mocks__/surveySummary-setup";
+import {
+  type TSummaryResponse,
+  asSummaryOf,
+  malformedResponses,
+  mockBaseSurvey,
+} from "./__mocks__/surveySummary-setup";
 import { describe, expect, test } from "vitest";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { TSurvey, TSurveySummary } from "@formbricks/types/surveys/types";
@@ -6,7 +11,7 @@ import { getElementsFromBlocks } from "@/lib/survey/utils";
 import { getElementSummary } from "./surveySummary";
 
 describe("NPS question type tests", () => {
-  test("getQuestionSummary correctly processes NPS question with valid responses", async () => {
+  test("getQuestionSummary correctly processes NPS question with valid responses", () => {
     const question = {
       id: "nps-q1",
       type: TSurveyElementTypeEnum.NPS,
@@ -77,15 +82,13 @@ describe("NPS question type tests", () => {
       { elementId: "nps-q1", impressions: 4, dropOffCount: 0, dropOffPercentage: 0 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.NPS);
     expect(entry.responseCount).toBe(4);
 
-    // NPS score = (promoters - detractors) / total * 100
-    // Promoters: 2, Detractors: 1, Total: 4
-    // (2 - 1) / 4 * 100 = 25
+    // Two promoters minus one detractor across four numeric answers.
     expect(entry.score).toBe(25);
 
     // Verify promoters
@@ -105,88 +108,71 @@ describe("NPS question type tests", () => {
     expect(entry.dismissed.percentage).toBe(0);
   });
 
-  test("getQuestionSummary handles NPS question with dismissed responses", async () => {
-    const question = {
-      id: "nps-q1",
-      type: TSurveyElementTypeEnum.NPS,
-      headline: { default: "How likely are you to recommend us?" },
-      required: false,
-      lowerLabel: { default: "Not likely" },
-      upperLabel: { default: "Very likely" },
-    };
+  const summarizeOptionalNps = (scores: (number | null)[]) => {
+    const responses: TSummaryResponse[] = scores.map((score, index) => ({
+      id: `response-${index}`,
+      data: score === null ? {} : { nps: score },
+      updatedAt: new Date(),
+      contact: null,
+      contactAttributes: {},
+      language: null,
+      ttc: { nps: 5 },
+      finished: true,
+    }));
 
-    const survey = {
-      id: "survey-1",
-      blocks: [
+    const summary = getElementSummary(
+      mockBaseSurvey,
+      [
         {
-          id: "block1",
-          name: "Block 1",
-          elements: [question],
+          id: "nps",
+          type: TSurveyElementTypeEnum.NPS,
+          headline: { default: "How likely are you to recommend us?" },
+          required: false,
+          isColorCodingEnabled: false,
         },
       ],
-      questions: [],
-      languages: [],
-      welcomeCard: { enabled: false },
-    } as unknown as TSurvey;
+      responses,
+      []
+    );
+    return asSummaryOf(summary[0], TSurveyElementTypeEnum.NPS);
+  };
 
-    const responses: TSummaryResponse[] = [
-      {
-        id: "response-1",
-        data: { "nps-q1": 10 }, // Promoter
-        updatedAt: new Date(),
-        contact: null,
-        contactAttributes: {},
-        language: null,
-        ttc: { "nps-q1": 5 },
-        finished: true,
-      },
-      {
-        id: "response-2",
-        data: {}, // No answer but has time tracking
-        updatedAt: new Date(),
-        contact: null,
-        contactAttributes: {},
-        language: null,
-        ttc: { "nps-q1": 3 },
-        finished: true,
-      },
-      {
-        id: "response-3",
-        data: {}, // No answer but has time tracking
-        updatedAt: new Date(),
-        contact: null,
-        contactAttributes: {},
-        language: null,
-        ttc: { "nps-q1": 2 },
-        finished: true,
-      },
-    ];
+  test.each([
+    { scores: [10, null], dismissed: { count: 1, percentage: 50 } },
+    { scores: [10, null, null], dismissed: { count: 2, percentage: 66.67 } },
+  ])("getElementSummary handles NPS question with dismissed responses: $scores", ({ scores, dismissed }) => {
+    const entry = summarizeOptionalNps(scores);
 
-    const dropOff = [
-      { elementId: "nps-q1", impressions: 3, dropOffCount: 0, dropOffPercentage: 0 },
-    ] as unknown as TSurveySummary["dropOff"];
-
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
-
-    expect(summary).toHaveLength(1);
-    const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.NPS);
-    expect(entry.responseCount).toBe(3);
-
-    // NPS score = (promoters - detractors) / total * 100
-    // Promoters: 1, Detractors: 0, Total: 3
-    // (1 - 0) / 3 * 100 = 33.33
-    expect(entry.score).toBe(33.33);
-
-    // Verify promoters
-    expect(entry.promoters.count).toBe(1);
-    expect(entry.promoters.percentage).toBe(33.33); // 1/3 * 100
-
-    // Verify dismissed
-    expect(entry.dismissed.count).toBe(2);
-    expect(entry.dismissed.percentage).toBe(66.67); // 2/3 * 100
+    expect(entry.responseCount).toBe(scores.length);
+    expect(entry.total).toBe(scores.length);
+    expect(entry.score).toBe(100);
+    expect(entry.promoters).toEqual({ count: 1, percentage: 100 });
+    expect(entry.dismissed).toEqual(dismissed);
   });
 
-  test("getQuestionSummary handles NPS question with no responses", async () => {
+  test("NPS groups and individual scores use only numeric answers, including zero", () => {
+    const entry = summarizeOptionalNps([10, 9, 7, 0, null]);
+
+    expect(entry.score).toBe(25);
+    expect(entry.promoters.percentage).toBe(50);
+    expect(entry.passives.percentage).toBe(25);
+    expect(entry.detractors.percentage).toBe(25);
+    expect(entry.choices).toContainEqual({ rating: 0, count: 1, percentage: 25 });
+    expect(entry.dismissed).toEqual({ count: 1, percentage: 20 });
+  });
+
+  test("NPS score and answer percentages are zero when everyone skips", () => {
+    const entry = summarizeOptionalNps([null, null]);
+
+    expect(entry.score).toBe(0);
+    expect(entry.promoters.percentage).toBe(0);
+    expect(entry.passives.percentage).toBe(0);
+    expect(entry.detractors.percentage).toBe(0);
+    expect(entry.choices.every((choice) => choice.percentage === 0)).toBe(true);
+    expect(entry.dismissed).toEqual({ count: 2, percentage: 100 });
+  });
+
+  test("getQuestionSummary handles NPS question with no responses", () => {
     const question = {
       id: "nps-q1",
       type: TSurveyElementTypeEnum.NPS,
@@ -228,7 +214,7 @@ describe("NPS question type tests", () => {
       { elementId: "nps-q1", impressions: 1, dropOffCount: 1, dropOffPercentage: 100 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.NPS);
@@ -248,7 +234,7 @@ describe("NPS question type tests", () => {
     expect(entry.dismissed.percentage).toBe(0);
   });
 
-  test("getQuestionSummary handles NPS question with invalid values", async () => {
+  test("getQuestionSummary handles NPS question with invalid values", () => {
     const question = {
       id: "nps-q1",
       type: TSurveyElementTypeEnum.NPS,
@@ -309,7 +295,7 @@ describe("NPS question type tests", () => {
       { elementId: "nps-q1", impressions: 3, dropOffCount: 0, dropOffPercentage: 0 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.NPS);
@@ -325,7 +311,7 @@ describe("NPS question type tests", () => {
 });
 
 describe("Rating question type tests", () => {
-  test("getQuestionSummary correctly processes Rating question with valid responses", async () => {
+  test("getQuestionSummary correctly processes Rating question with valid responses", () => {
     const question = {
       id: "rating-q1",
       type: TSurveyElementTypeEnum.Rating,
@@ -398,7 +384,7 @@ describe("Rating question type tests", () => {
       { elementId: "rating-q1", impressions: 4, dropOffCount: 0, dropOffPercentage: 0 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.Rating);
@@ -442,7 +428,7 @@ describe("Rating question type tests", () => {
     expect(entry.dismissed.count).toBe(0);
   });
 
-  test("getQuestionSummary handles Rating question with dismissed responses", async () => {
+  test("getQuestionSummary handles Rating question with dismissed responses", () => {
     const question = {
       id: "rating-q1",
       type: TSurveyElementTypeEnum.Rating,
@@ -505,7 +491,7 @@ describe("Rating question type tests", () => {
       { elementId: "rating-q1", impressions: 3, dropOffCount: 0, dropOffPercentage: 0 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.Rating);
@@ -516,7 +502,7 @@ describe("Rating question type tests", () => {
     expect(entry.dismissed.count).toBe(2);
   });
 
-  test("getQuestionSummary handles Rating question with no responses", async () => {
+  test("getQuestionSummary handles Rating question with no responses", () => {
     const question = {
       id: "rating-q1",
       type: TSurveyElementTypeEnum.Rating,
@@ -560,7 +546,7 @@ describe("Rating question type tests", () => {
       { elementId: "rating-q1", impressions: 1, dropOffCount: 1, dropOffPercentage: 100 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.Rating);

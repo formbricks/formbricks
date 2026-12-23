@@ -276,7 +276,15 @@ hub:
 
     image:
       repository: "ghcr.io/huggingface/text-embeddings-inference"
+      # Bumping this tag? Update the tested digest in "formbricks.hubEmbeddingsImage"
+      # (templates/_helpers.tpl) and tests/embeddings-image.sh too.
       tag: "cpu-1.10"
+      # Optional image digest (sha256:...); renders repository:tag@digest.
+      # When empty, the chart pins the default repository and tag to the digest it
+      # was tested with ("formbricks.hubEmbeddingsImage" in templates/_helpers.tpl), so
+      # nodes cannot drift onto a rebuilt tag under IfNotPresent. Any other repository
+      # or tag renders as given; set digest here to pin your own image.
+      digest: ""
       pullPolicy: IfNotPresent
 
     command: []

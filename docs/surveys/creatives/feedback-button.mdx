@@ -1,6 +1,6 @@
 ---
 title: "Feedback Button"
-description: "An always-available tab on the edge of your website that opens a survey or a link on every click. Set its label, icon, colors, size and position, with separate values for phones."
+description: "An always-available tab on the edge of your website that opens a survey, a link or a Pop-up on every click. Set its label, icon, colors, size and position, with separate values for phones."
 icon: "message"
 ---
 
@@ -20,7 +20,7 @@ On the **Content** tab:
 
 - **Label:** the text on the button, "Feedback" by default.
 - **Icon** (optional): **Message** (the default), **Chat bubble**, **Megaphone**, **Sparkles** or **None**.
-- **On click:** what the button opens. A feedback button always needs one before you can publish it.
+- **On click:** what the button opens. A feedback button always needs one before you can activate it.
 
 ### On click
 
@@ -28,6 +28,7 @@ On the **Content** tab:
   - **App survey · opens as a popup:** the survey opens on the page, right away, on every click, even if the visitor already answered it. Its own delay, auto-close, targeting and recontact settings don't apply to clicks.
   - **Link survey · opens in a new tab:** if your site sets a language with `setLanguage`, the survey opens in that language.
 - **Open a link:** sends visitors to a full `https://` or `http://` address in a new tab, for example your support center.
+- **Open a Pop-up:** opens one of the workspace's [Pop-ups](/surveys/creatives/pop-up#opened-by-a-feedback-button-or-a-banner) on every press, whatever the Pop-up's own Show on and Show when say. It needs the current website script.
 
 A button can't open a Restricted, single-use or PIN-protected survey. See [Which surveys a creative can open](/surveys/creatives/overview#which-surveys-a-creative-can-open).
 
@@ -68,7 +69,7 @@ A feedback button shows its dark colors when your site asks for dark mode throug
 
 ### Custom CSS
 
-**Custom CSS** applies to this button only, and only while **Add custom styles** is on. The button's element is `.fb-creative-button`. **Base CSS** applies in light and dark mode; switch the card to **Dark** for **Dark CSS**, which adds rules for dark mode only. Your brand kit's [Custom CSS](/surveys/general-features/custom-css) doesn't apply to creatives.
+**Custom CSS** applies to this button only, and only while **Add custom styles** is on. The button's element is `.fb-creative-button`. **Base CSS** applies in light and dark mode; switch the preview to dark mode for **Dark CSS**, which adds rules for dark mode only. Your brand kit's [Custom CSS](/surveys/general-features/custom-css) doesn't apply to creatives.
 
 ```css
 .fb-creative-button {

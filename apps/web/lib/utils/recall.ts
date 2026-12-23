@@ -165,9 +165,9 @@ const resolveRecallItemLabel = (
   return undefined;
 };
 
-export const getRecallItemLabel = <T extends TSurvey>(
+export const getRecallItemLabel = (
   recallItemId: string,
-  survey: T,
+  survey: TSurvey,
   languageCode: string
 ): string | undefined =>
   resolveRecallItemLabel(
@@ -178,9 +178,9 @@ export const getRecallItemLabel = <T extends TSurvey>(
   );
 
 // Converts recall information in a headline to a corresponding recall question headline, with or without a slash.
-export const recallToHeadline = <T extends TSurvey>(
+export const recallToHeadline = (
   headline: TI18nString,
-  survey: T,
+  survey: TSurvey,
   withSlash: boolean,
   languageCode: string
 ): TI18nString => {
@@ -529,12 +529,11 @@ export const parseRecallInfoIntoHtml = (
 
 export const getTextContentWithRecallTruncated = (text: string, maxLength: number = 25): string => {
   const cleanText = getTextContent(text).replaceAll(/\s+/g, " ").trim();
-
-  if (cleanText.length <= maxLength) {
-    return replaceRecallInfoWithUnderline(cleanText);
-  }
-
   const recalledCleanText = replaceRecallInfoWithUnderline(cleanText);
+
+  if (recalledCleanText.length <= maxLength) {
+    return recalledCleanText;
+  }
 
   const start = recalledCleanText.slice(0, 10);
   const end = recalledCleanText.slice(-10);

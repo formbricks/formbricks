@@ -162,7 +162,7 @@ describe("seedReservedColumnVisibility", () => {
 
       expect(seeded).not.toHaveProperty(openedBy);
       expect(seeded[openedById]).toBe(false);
-      for (const id of secondaryIds.filter((id) => id !== openedBy)) {
+      for (const id of secondaryIds.filter((candidateId) => candidateId !== openedBy)) {
         expect(seeded[id], id).toBe(false);
       }
     });

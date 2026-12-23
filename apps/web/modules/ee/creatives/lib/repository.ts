@@ -27,10 +27,33 @@ const destinationSurveySelect = {
 
 export type TDestinationSurveyFacts = Prisma.SurveyGetPayload<{ select: typeof destinationSurveySelect }>;
 
+/**
+ * What the `destination` group and the opener's derived status need from the Pop-up a feedback button
+ * or a banner opens: its name, and the facts its own derived status is computed from.
+ */
+const destinationPopupSelect = {
+  id: true,
+  name: true,
+  type: true,
+  status: true,
+  archivedAt: true,
+  startAt: true,
+  endAt: true,
+  content: true,
+  surveyId: true,
+  linkUrl: true,
+  showOn: true,
+  survey: { select: { status: true, archivedAt: true } },
+  _count: { select: { triggers: true } },
+} satisfies Prisma.CreativeSelect;
+
+export type TDestinationPopupFacts = Prisma.CreativeGetPayload<{ select: typeof destinationPopupSelect }>;
+
 export const creativeRecordInclude = {
   triggers: { select: { actionClassId: true }, orderBy: { createdAt: "asc" } },
   languages: { select: { default: true, enabled: true, language: { select: { code: true } } } },
   survey: { select: destinationSurveySelect },
+  popup: { select: destinationPopupSelect },
   creator: { select: { name: true } },
 } satisfies Prisma.CreativeInclude;
 
@@ -49,6 +72,12 @@ export type TCreativeRowData = {
   autoSelectLanguage: boolean | null;
   surveyId: string | null;
   linkUrl: string | null;
+  /** The Pop-up a feedback button or a banner opens. */
+  popupId: string | null;
+  /** A Pop-up's brand kit (ADR 0109); `null` for the other types. */
+  brandKitId: string | null;
+  /** A Pop-up's delay in seconds; `null` for the other types. */
+  delaySeconds: number | null;
   showOn: TCreativeRecord["showOn"];
   showConditions: Prisma.InputJsonValue | null;
   displayPercentage: number | null;
@@ -112,6 +141,8 @@ export type TCreativePageQuery = {
   name?: string;
   types?: string[];
   surveyId?: string;
+  /** Only the creatives that open this Pop-up. */
+  popupId?: string;
   /** Derived statuses to keep; omitted keeps every status but `archived`. */
   displayStatuses?: TCreativeDisplayStatus[];
   now: Date;
@@ -141,6 +172,19 @@ export const findCreativeRecordsPage = async (query: TCreativePageQuery): Promis
       surveyStatus: Prisma.raw('s."status"'),
       surveyArchivedAt: Prisma.raw('s."archivedAt"'),
       deliveryGap: creativeDeliveryGapSql("c"),
+      // The opened Pop-up's own derived status, by the same expression over its row and its survey.
+      popupStatus: Prisma.sql`(CASE WHEN p."id" IS NULL THEN NULL ELSE ${creativeDisplayStatusSql(
+        {
+          status: Prisma.raw('p."status"'),
+          archivedAt: Prisma.raw('p."archivedAt"'),
+          startAt: Prisma.raw('p."startAt"'),
+          endAt: Prisma.raw('p."endAt"'),
+          surveyStatus: Prisma.raw('ps."status"'),
+          surveyArchivedAt: Prisma.raw('ps."archivedAt"'),
+          deliveryGap: creativeDeliveryGapSql("p"),
+        },
+        query.now
+      )} END)`,
     },
     query.now
   );
@@ -155,6 +199,9 @@ export const findCreativeRecordsPage = async (query: TCreativePageQuery): Promis
   }
   if (query.surveyId) {
     conditions.push(Prisma.sql`c."surveyId" = ${query.surveyId}`);
+  }
+  if (query.popupId) {
+    conditions.push(Prisma.sql`c."popupId" = ${query.popupId}`);
   }
   conditions.push(
     query.displayStatuses?.length
@@ -172,6 +219,8 @@ export const findCreativeRecordsPage = async (query: TCreativePageQuery): Promis
     SELECT c."id"
     FROM "Creative" c
     LEFT JOIN "Survey" s ON s."id" = c."surveyId"
+    LEFT JOIN "Creative" p ON p."id" = c."popupId" AND p."workspaceId" = c."workspaceId"
+    LEFT JOIN "Survey" ps ON ps."id" = p."surveyId"
     WHERE ${Prisma.join(conditions, " AND ")}
     ORDER BY ${sort.column} ${direction}, c."id" ${direction}
     LIMIT ${query.take}
@@ -209,6 +258,32 @@ export const lockDestinationSurvey = async (
     select: destinationSurveySelect,
   });
 };
+
+/**
+ * The Pop-up a write links as a Destination, its row locked FOR KEY SHARE: a Pop-up delete holds it
+ * FOR UPDATE while it checks for the creatives that open it, so a link waits for that delete and then
+ * finds no Pop-up, instead of failing on the foreign key. `null` when no creative with this id is in the
+ * workspace; the caller checks that it is a Pop-up and not archived.
+ */
+export const lockDestinationPopup = async (
+  tx: TCreativeTx,
+  popupId: string,
+  workspaceId: string
+): Promise<{ id: string; type: TCreativeRecord["type"]; archivedAt: Date | null } | null> => {
+  await tx.$queryRaw`SELECT 1 FROM "Creative" WHERE "id" = ${popupId} AND "workspaceId" = ${workspaceId} FOR KEY SHARE`;
+  return tx.creative.findFirst({
+    where: { id: popupId, workspaceId },
+    select: { id: true, type: true, archivedAt: true },
+  });
+};
+
+/** The workspace's Workspace default kit: the kit a new Pop-up starts with (ADR 0109). */
+export const findWorkspaceDefaultBrandKitId = async (
+  workspaceId: string,
+  client: Pick<TCreativeTx, "workspace"> = prisma
+): Promise<string | null> =>
+  (await client.workspace.findUnique({ where: { id: workspaceId }, select: { defaultBrandKitId: true } }))
+    ?.defaultBrandKitId ?? null;
 
 export const findWorkspaceActionClassIds = async (
   tx: TCreativeTx,
@@ -280,7 +355,9 @@ export const replaceCreativeRecord = (
   });
 
 /** The columns a lifecycle change (archive, restore) owns; it writes these and nothing else. */
-export type TCreativeLifecycleColumns = Partial<Pick<TCreativeRowData, "status" | "archivedAt" | "surveyId">>;
+export type TCreativeLifecycleColumns = Partial<
+  Pick<TCreativeRowData, "status" | "archivedAt" | "surveyId" | "popupId">
+>;
 
 export const updateCreativeLifecycleColumns = (
   tx: TCreativeTx,
@@ -323,6 +400,25 @@ export const pauseSurveyCreativeRecords = async (
 };
 
 /** Deletes the creative; its triggers and languages (and, later, its counts) go with it by cascade. */
-export const deleteCreativeRecord = async (creativeId: string, workspaceId: string): Promise<void> => {
-  await prisma.creative.delete({ where: { id: creativeId, workspaceId } });
+export const deleteCreativeRecord = async (
+  creativeId: string,
+  workspaceId: string,
+  client: Pick<TCreativeTx, "creative"> = prisma
+): Promise<void> => {
+  await client.creative.delete({ where: { id: creativeId, workspaceId } });
+};
+
+/**
+ * Locks a Pop-up's row FOR UPDATE before it is deleted, so a write linking it as a Destination
+ * (`lockDestinationPopup`) waits for the delete. `false` when no such creative is in the workspace.
+ */
+export const lockPopupForDelete = async (
+  tx: TCreativeTx,
+  popupId: string,
+  workspaceId: string
+): Promise<boolean> => {
+  const rows = await tx.$queryRaw<{ id: string }[]>`
+    SELECT "id" FROM "Creative" WHERE "id" = ${popupId} AND "workspaceId" = ${workspaceId} FOR UPDATE
+  `;
+  return rows.length > 0;
 };

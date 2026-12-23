@@ -33,6 +33,7 @@ describe("creatives on the wire (ENG-3994)", () => {
     },
     surveyId: "survey-1",
     linkUrl: null,
+    popupId: null,
     showOn: "pageView",
     showConditions: null,
     displayPercentage: null,
@@ -94,7 +95,7 @@ describe("creatives on the wire (ENG-3994)", () => {
     expect(prisma.survey.findMany).not.toHaveBeenCalled();
   });
 
-  test("reads only creatives that are published, on, not archived, not ended, and open an Active survey", async () => {
+  test("reads only feedback buttons and banners that are published, on, not archived, not ended, open an Active survey and no Pop-up", async () => {
     mockWorkspaceRow(mockWorkspaceData);
 
     await getWorkspaceStateData(workspaceId);
@@ -109,6 +110,9 @@ describe("creatives on the wire (ENG-3994)", () => {
         { OR: [{ endAt: null }, { endAt: { gt: expect.any(Date) } }] },
         { OR: [{ surveyId: null }, { survey: { is: { status: "inProgress", archivedAt: null } } }] },
       ],
+      // ADR 0108: a Pop-up, or a creative that opens one, is never in `creatives`.
+      type: { in: ["feedbackButton", "banner"] },
+      popupId: null,
     };
     expect(select.creatives.where).toEqual({
       ...deliverable,

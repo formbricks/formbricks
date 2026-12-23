@@ -1,3 +1,4 @@
+import { buildDownloadFileName } from "@/lib/utils/content-disposition";
 import { getCodeNotKeptMessage } from "@/modules/survey/import/lib/code-not-kept-message";
 import { AI_FILE_EXTENSIONS, FORMBRICKS_FILE_INPUT_EXTENSION } from "@/modules/survey/import/lib/import-file";
 import { type TTranslate, getPlaceText, param } from "@/modules/survey/import/lib/report-text";
@@ -407,5 +408,9 @@ const IMPORT_FILE_ENDINGS = [
 export const getSurveyImportReportFileName = (fileName: string): string => {
   const lowerCased = fileName.toLowerCase();
   const ending = IMPORT_FILE_ENDINGS.find((candidate) => lowerCased.endsWith(candidate)) ?? "";
-  return `${fileName.slice(0, fileName.length - ending.length) || "survey"}-import-report.txt`;
+  return buildDownloadFileName(
+    fileName.slice(0, fileName.length - ending.length),
+    "-import-report.txt",
+    "survey"
+  );
 };

@@ -1,3 +1,4 @@
+import { t } from "./__mocks__/definition-to-flow-fixtures";
 import { buildRun, definition, step } from "./__mocks__/run-detail-rows-fixtures";
 import { describe, expect, test } from "vitest";
 import type { TWorkflowDefinition } from "@formbricks/workflows";
@@ -42,7 +43,8 @@ describe("a Filter in run detail (ADR 0056)", () => {
           step({ stepId: "after", status: "not_taken" }),
         ],
       }),
-      filtered
+      filtered,
+      t
     );
 
     expect(gate).toMatchObject({
@@ -69,7 +71,7 @@ describe("a run whose details were deleted", () => {
   });
 
   test("shows only the trigger, without a payload, instead of its steps", () => {
-    expect(toRunDetailRows(deleted, definition)).toEqual([
+    expect(toRunDetailRows(deleted, definition, t)).toEqual([
       { kind: "trigger", position: 1, stepId: null, triggerType: "webhook", payload: null, schedule: null },
     ]);
   });

@@ -31,6 +31,8 @@ describe("kit settings (ENG-7666)", () => {
     surveyCount: 1,
     workflows: [],
     workflowCount: 0,
+    popups: [],
+    popupCount: 0,
     workspaces: [],
     isOrganizationDefault: false,
   };
@@ -127,6 +129,7 @@ describe("kit settings (ENG-7666)", () => {
         defaultBrandKit: { id: KIT_ID, name: "AEG" },
         surveyCount: 14,
         workflowCount: 0,
+        popupCount: 0,
       },
     ];
     mocks.getWorkspaces.mockResolvedValue(rows);

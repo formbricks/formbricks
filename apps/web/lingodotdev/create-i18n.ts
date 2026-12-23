@@ -4,7 +4,8 @@ import { loadLocaleMessages } from "./load-locale-messages";
 
 export type TLocaleMessages = Record<string, unknown>;
 
-const NAMESPACE = "translation";
+/** The one i18next namespace the app's messages live in. */
+export const I18N_NAMESPACE = "translation";
 
 /**
  * Builds an i18next instance that is ready on the first render, on the server and the client alike.
@@ -15,8 +16,10 @@ const NAMESPACE = "translation";
  * turns asynchronous even when the bundle is already there, and every `useTranslation` suspends
  * (ENG-3771).
  *
- * Link surveys still switch language at runtime (`useAppLocale`), so `changeLanguage` loads a missing
- * locale's messages itself before switching. A switch that is overtaken by a later one while its
+ * Link surveys still switch language at runtime (`useAppLocale`), which adds the target locale's
+ * link-survey subset before it calls `changeLanguage`, so today this load never runs. It stays as a
+ * safety net for any other caller: a switch to a locale with no bundle yet gets the full locale, which
+ * is what a dashboard page needs. A switch that is overtaken by a later one while its
  * messages load is dropped, so the language last asked for wins rather than the slowest one.
  *
  * An instance per call rather than the global `i18next` singleton: the provider also renders on the
@@ -28,7 +31,7 @@ export const createI18n = (locale: string, messages: TLocaleMessages): TI18n => 
     .use(ICU)
     .init({
       lng: locale,
-      resources: { [locale]: { [NAMESPACE]: messages } },
+      resources: { [locale]: { [I18N_NAMESPACE]: messages } },
       initAsync: false,
       interpolation: { escapeValue: false },
     })
@@ -40,8 +43,8 @@ export const createI18n = (locale: string, messages: TLocaleMessages): TI18n => 
   let requested: string | undefined;
   instance.changeLanguage = async (language, callback) => {
     requested = language;
-    if (language && !instance.hasResourceBundle(language, NAMESPACE)) {
-      instance.addResourceBundle(language, NAMESPACE, await loadLocaleMessages(language));
+    if (language && !instance.hasResourceBundle(language, I18N_NAMESPACE)) {
+      instance.addResourceBundle(language, I18N_NAMESPACE, await loadLocaleMessages(language));
     }
     if (requested !== language) return instance.t;
     return switchLanguage(language, callback);

@@ -380,7 +380,7 @@ describe("assertSurveyInteractionSurveyIds", () => {
         qualifier: { operator: "haveSeen" },
         value: {
           surveyScope: "specific",
-          surveyIds: Array.from({ length: 100 }, (_, idIndex) => `s_${filterIndex * 100 + idIndex}`),
+          surveyIds: Array.from({ length: 100 }, (_survey, idIndex) => `s_${filterIndex * 100 + idIndex}`),
           within: { amount: 1, unit: "months" },
         },
       },

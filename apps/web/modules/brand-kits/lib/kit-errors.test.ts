@@ -22,6 +22,8 @@ const usage: TBrandKitUsage = {
   surveyCount: 1,
   workflows: [],
   workflowCount: 0,
+  popups: [],
+  popupCount: 0,
   workspaces: [{ id: "ws1", name: "Workspace" }],
   isOrganizationDefault: false,
 };

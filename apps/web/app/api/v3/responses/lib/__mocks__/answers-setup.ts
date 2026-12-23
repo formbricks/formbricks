@@ -41,7 +41,8 @@ export const answer = (
  * after it silently types as `never` while still compiling. The `in` operator narrows on the field
  * that actually distinguishes them.
  */
-export const withSelections = (answer: TV3ResponseAnswer) => {
-  if (!("selections" in answer)) throw new Error(`expected a choice answer, got ${answer.elementType}`);
-  return answer;
+export const withSelections = (responseAnswer: TV3ResponseAnswer) => {
+  if (!("selections" in responseAnswer))
+    throw new Error(`expected a choice answer, got ${responseAnswer.elementType}`);
+  return responseAnswer;
 };

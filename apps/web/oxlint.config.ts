@@ -110,6 +110,7 @@ const PROCESS_ENV_EXEMPT_FILES = [
   "instrumentation.ts",
   "instrumentation-*.ts",
   "sentry.*.config.ts",
+  "vitestRunner.ts",
   "scripts/**",
   "integration/**",
   "*.config.{ts,mts,mjs}",
@@ -170,10 +171,6 @@ export default defineConfig(
           // there with `useWatch`, and start a table child with the `"use no memo"` directive.
           "react/incompatible-library": "off",
 
-          // On in every other workspace. apps/web's source turns it on in an override below (ENG-7868); its
-          // tests keep it off until ENG-7869.
-          "eslint/no-shadow": "off",
-
           // On in every other workspace, and in apps/web outside `modules/` through an override below
           // (ENG-7872). `modules/` keeps it off until ENG-7871 fixes its sites.
           "typescript/consistent-return": "off",
@@ -217,22 +214,8 @@ export default defineConfig(
             rules: { "typescript/require-await": "error" },
           },
           {
-            // A shadowed name makes a closure read a different variable than it appears to (ENG-7868).
-            // Tests still have a backlog (ENG-7869), so they keep the "off" set for apps/web above. The
-            // Playwright specs are in ignorePatterns above anyway.
-            files: ["**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"],
-            excludeFiles: [...TEST_FILES, "**/playwright/**"],
-            rules: { "eslint/no-shadow": "error" },
-          },
-          {
-            // Outside modules/, only the tests of six survey modules remain (ENG-8249).
             files: TEST_FILES,
-            excludeFiles: [
-              "modules/**",
-              "app/api/v3/surveys/{parse-v3-surveys-list-query,reference-validation,serializers.language-selectors,targeting.filter-references}.test.ts",
-              "app/api/v3/surveys/prepare{,.invalid-stored-survey,.patch}.test.ts",
-              "app/api/v3/surveys/schemas{,.app-surveys,.block-operations,.bounds,.patch}.test.ts",
-            ],
+            excludeFiles: ["modules/**"],
             rules: { "vitest/no-conditional-expect": "error" },
           },
           {

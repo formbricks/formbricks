@@ -24,7 +24,7 @@ export const QRCodeTab = ({ surveyUrl }: QRCodeTabProps) => {
   const [isDownloading, setIsDownloading] = useState(false);
 
   useEffect(() => {
-    const generateQRCode = async () => {
+    const generateQRCode = () => {
       try {
         setIsLoading(true);
         setHasError(false);
@@ -48,7 +48,7 @@ export const QRCodeTab = ({ surveyUrl }: QRCodeTabProps) => {
     };
 
     if (surveyUrl) {
-      void generateQRCode();
+      generateQRCode();
     }
 
     return () => {
@@ -59,7 +59,7 @@ export const QRCodeTab = ({ surveyUrl }: QRCodeTabProps) => {
     };
   }, [surveyUrl]);
 
-  const downloadQRCode = async () => {
+  const downloadQRCode = () => {
     try {
       setIsDownloading(true);
       const downloadInstance = new QRCodeStyling(getQRCodeOptions(500, 500));

@@ -1,5 +1,5 @@
 import { survey } from "./__mocks__/prepare-setup";
-import { describe, expect, test } from "vitest";
+import { assert, describe, expect, test } from "vitest";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { prepareV3SurveyPatchInput } from "./prepare";
 
@@ -65,12 +65,10 @@ describe("prepareV3SurveyPatchInput with cyclic block logic (ENG-3946)", () => {
       blocks: buildBlocks("en-US", ["why", "pick", "rate"]),
     });
 
-    expect(preparation.ok).toBe(false);
-    if (!preparation.ok) {
-      expect(preparation.origin).toBe("request");
-      // `Why` only leads into the loop, so it is not reported.
-      expect(preparation.validation.invalidParams).toEqual([loopParam(1, "pick"), loopParam(2, "rate")]);
-    }
+    assert.isFalse(preparation.ok);
+    expect(preparation.origin).toBe("request");
+    // `Why` only leads into the loop, so it is not reported.
+    expect(preparation.validation.invalidParams).toEqual([loopParam(1, "pick"), loopParam(2, "rate")]);
   });
 
   test("keeps a survey that already loops patchable, and accepts the patch that breaks the loop", () => {
@@ -96,10 +94,8 @@ describe("prepareV3SurveyPatchInput with cyclic block logic (ENG-3946)", () => {
       blocks: buildBlocks("en-US", ["pick", "why", "rate"], { rate: "pick", pick: "rate" }),
     });
 
-    expect(preparation.ok).toBe(false);
-    if (!preparation.ok) {
-      expect(preparation.validation.invalidParams).toEqual([loopParam(0, "pick")]);
-    }
+    assert.isFalse(preparation.ok);
+    expect(preparation.validation.invalidParams).toEqual([loopParam(0, "pick")]);
   });
 });
 

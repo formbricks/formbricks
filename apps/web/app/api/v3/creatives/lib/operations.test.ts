@@ -72,7 +72,7 @@ describe("createV3Creative", () => {
       feedbackButton({ destination: { type: "link", url: "https://example.com/help" } })
     );
 
-    expect(survey.destination?.opensAs).toBe("newTab");
+    expect(survey.destination).toMatchObject({ type: "survey", opensAs: "newTab" });
     expect(link.destination).toEqual({ type: "link", url: "https://example.com/help", opensAs: "newTab" });
   });
 
@@ -273,6 +273,7 @@ describe("createV3Creative", () => {
       triggers: [],
       conditions: null,
       displayPercentage: 50,
+      delaySeconds: 0,
     });
   });
 

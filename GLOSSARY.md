@@ -127,7 +127,7 @@ programming or UI concepts, and no implementation details.
 
 **Set up** — The state of an SDK that has workspace data it can target with, either just fetched or saved and still valid.
 
-**Targeting list** — The newest of a workspace's live app surveys up to a limit, plus any older one a creative opens, with what SDK Core needs to decide whether one shows (triggers, display rules, segment and languages) and where it shows, but no content. _Avoid_: targeting document, environment state.
+**Targeting list** — The newest of a workspace's live app surveys up to a limit, plus any older one a creative opens or a Pop-up holds, with what SDK Core needs to decide whether one shows (triggers, display rules, segment and languages) and where it shows, but no content. _Avoid_: targeting document, environment state.
 
 **Storage shape** — The one JSON shape every SDK saves, the one the web saved before SDK Core.
 
@@ -197,17 +197,23 @@ programming or UI concepts, and no implementation details.
 
 ## Creatives
 
-**Creative** — A page element Formbricks shows on a customer's site next to surveys (a Feedback button or a Banner), with its own content, look, display rules and schedule. It is separate from the survey it may open. _Avoid_: widget, prompt, intercept, launcher.
+**Creative** — A page element Formbricks shows on a customer's site next to surveys (a Feedback button, a Banner or a Pop-up), with its own content, look, display rules and schedule. It is separate from the survey it may open or show. _Avoid_: widget, prompt, intercept, launcher.
 
-**Destination** — What a creative opens when pressed: a survey or a link. A Banner without a button has none. The editor labels it "On click". _Avoid_: action, on-click action, target.
+**Pop-up** — A creative that opens in the middle of the page, over a backdrop, on its own or when a Feedback button or a Banner opens it, and shows content built from Sections. It can hold one Intercept survey, which then runs inside it from its first card to its ending, or one Button, never both. A Pop-up that holds a survey opens on its own only when that survey's Display & Recontact options allow it. _Avoid_: overlay (names the backdrop), modal, lightbox, pop-over, intercept (the survey type it can hold, not the Pop-up).
 
-**Show on** — What makes a creative appear: **Every page view** (the default) or **When an action fires**. A creative left with no action never shows; it never falls back to every page. _Avoid_: trigger mode.
+**Section** — A band of a Pop-up that holds its content items, one above the other. It has a background (none, a color or a photo), places its content left, in the middle or right, and can draw a content background behind the items only, such as a white card on a photo. Sections stack and do not nest. _Avoid_: block (a card of a survey), row, container, column.
+
+**Content item** — One piece of a Pop-up's content inside a Section: an Image, a Headline, a Text, a Survey or a Button. The editor shows no noun for it: its button reads "Add content" and each row is named by its type. _Avoid_: block, element (a question in a survey), widget (a part of a dashboard).
+
+**Destination** — What a creative opens when pressed: a survey, a link or, for a Feedback button and a Banner, a Pop-up. A Banner without a button has none, and neither has a Pop-up without a Button. The survey a Pop-up holds is not a Destination: it runs inside the Pop-up and nothing is pressed to open it. The editor labels it "On click". _Avoid_: action, on-click action, target.
+
+**Show on** — What makes a creative appear: **Every page view** (the default) or **When an action fires**. A creative left with no action never shows; it never falls back to every page. A Pop-up has a third choice, **Only when a creative opens it**. _Avoid_: trigger mode.
 
 **Show when** — The conditions on the page, the visit and the device that must hold for a creative to show. Surveys use the same conditions.
 
 **Impression** — One page view on which a creative was shown. Showing it again on the same page doesn't add another; a new page (including a single-page-app route change) does. _Avoid_: view, display (a Display is a survey being shown).
 
-**Click** — One press on a creative that opened its Destination. Dismissing a Banner is not a Click. _Avoid_: conversion, interaction.
+**Click** — One press on a creative that opened its Destination. On a Pop-up that holds a survey, the visitor sending their first answers. Closing a creative is not a Click. A press always opens the Destination, whatever the Show when of a Pop-up or the Display & Recontact options of a survey say. _Avoid_: conversion, interaction.
 
 ## Recoding and exports
 
@@ -233,9 +239,9 @@ programming or UI concepts, and no implementation details.
 
 ## Brand kits
 
-**Brand kit** — An organization-level look for surveys and respondent emails: a theme, a logo, custom CSS, a favicon, a link preview image and an email style, with an "Allow survey-level styling" lock. It is available in all workspaces or in selected ones; every survey and every Send email step uses exactly one. _Avoid_: theme, look & feel, workspace styling, brand.
+**Brand kit** — An organization-level look for surveys, Pop-ups and respondent emails: a theme, a logo, custom CSS, a favicon, a link preview image and an email style, with an "Allow survey-level styling" lock. It is available in all workspaces or in selected ones; every survey, every Pop-up and every Send email step uses exactly one. A survey shown inside a Pop-up wears the Pop-up's kit, not its own. _Avoid_: theme, look & feel, workspace styling, brand.
 
-**Workspace default kit** — The brand kit a workspace's new surveys and new Send email steps start with. Changing it does not move existing surveys or steps. _Avoid_: workspace theme, workspace kit.
+**Workspace default kit** — The brand kit a workspace's new surveys, new Pop-ups and new Send email steps start with. Changing it does not move existing surveys, Pop-ups or steps. _Avoid_: workspace theme, workspace kit.
 
 **Organization default kit** — The brand kit a new workspace starts with as its Workspace default kit. An organization has at most one; without one, a new workspace gets a fresh kit. _Avoid_: global kit, main kit.
 
@@ -243,7 +249,7 @@ programming or UI concepts, and no implementation details.
 
 **Respondent email** — An email sent to someone who answers or is invited to answer a survey: a workflow's Send email, a follow-up and the verification email of a link survey. It wears its brand kit's email style. _Avoid_: customer email, survey email.
 
-**Team email** — An email sent to an organization's members about their work: member invites, invite accepted, response notifications, export notices, retention notices and the survey embed preview email, which goes to the member who asked for it. It shows the organization default kit's email logo and otherwise keeps the Formbricks look. Sign-in and account emails are neither team nor respondent emails. _Avoid_: internal email, notification email.
+**Team email** — An email sent to an organization's members about their work: member invites, invite accepted, response notifications, export notices, retention notices and the survey embed preview email, which goes to the member who asked for it. It always keeps the full Formbricks look, logo included; no brand kit applies to it. The survey card inside the preview email is the exception: it shows the survey in its own styling. Sign-in and account emails are neither team nor respondent emails. _Avoid_: internal email, notification email.
 
 **Survey-level styling** — A survey's own styling, logo and custom CSS, turned on with "Use custom styling for this survey". It applies only while the survey's brand kit allows it; a locked kit ignores it but keeps it. _Avoid_: survey theme, style overwrite, override styling.
 

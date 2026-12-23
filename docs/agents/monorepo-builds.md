@@ -27,6 +27,9 @@ The same skip catches test files that sit outside every workspace. Tests for rep
 and `vitest.root.config.mts` scopes. A new `*.test.ts` anywhere else outside `apps/*`, `packages/*`
 and `docker/` needs that config's `include` widened, or it never runs.
 
+Turbo cancels the other packages' tasks at the first failure. `pnpm test --continue` lets each one finish, so
+one run shows every failing package.
+
 `types` is mostly declarations, but `validation.ts` is runtime logic and is tested like any other
 package — it is in Sonar's scope (ENG-2432), so treat it as covered code, not as a types-only
 workspace.

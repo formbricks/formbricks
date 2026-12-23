@@ -6,6 +6,7 @@ import { updateResponse } from "@/lib/response/service";
 import {
   evaluateResponseQuotas,
   loadQuotaEvaluationContext,
+  lockQuotaResponseCompletion,
 } from "@/modules/ee/quotas/lib/evaluation-service";
 import { recordSurveyInviteCompletion } from "@/modules/survey-invites/lib/link";
 
@@ -24,6 +25,7 @@ export const updateResponseWithQuotaEvaluation = async (
   const quotaContext = await loadQuotaEvaluationContext(surveyId, loadedSurvey);
 
   const txResponse = await prisma.$transaction(async (tx) => {
+    const wasFinished = await lockQuotaResponseCompletion(tx, surveyId, responseId, responseInput.finished);
     const response = await updateResponse(responseId, responseInput, tx);
 
     const quotaResult = await evaluateResponseQuotas({
@@ -33,6 +35,7 @@ export const updateResponseWithQuotaEvaluation = async (
       variables: response.variables,
       // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty language reads as the default
       language: response.language || "default",
+      wasFinished,
       responseFinished: response.finished,
       // The row just written, so `reserved` quota operands resolve (ENG-1840).
       response,

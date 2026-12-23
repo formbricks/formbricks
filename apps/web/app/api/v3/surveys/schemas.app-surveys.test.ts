@@ -1,5 +1,5 @@
 import { validCreateBody } from "./__mocks__/schemas-fixtures";
-import { describe, expect, test } from "vitest";
+import { assert, describe, expect, test } from "vitest";
 import { V3_INVALID_PARAMS_MAX } from "@/app/api/v3/lib/invalid-params";
 import { ZV3CreateSurveyBody, ZV3PatchSurveyBody, formatV3ZodInvalidParams } from "./schemas";
 
@@ -105,15 +105,13 @@ describe("ZV3CreateSurveyBody", () => {
       targeting: { filters: [] },
     });
 
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(formatV3ZodInvalidParams(result.error, "body")).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({ name: "distribution", code: "unsupported_field" }),
-          expect.objectContaining({ name: "targeting", code: "unsupported_field" }),
-        ])
-      );
-    }
+    assert.isFalse(result.success);
+    expect(formatV3ZodInvalidParams(result.error, "body")).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: "distribution", code: "unsupported_field" }),
+        expect.objectContaining({ name: "targeting", code: "unsupported_field" }),
+      ])
+    );
   });
 
   test("accepts displaySome with displayLimit (show at most N times)", () => {
@@ -123,10 +121,8 @@ describe("ZV3CreateSurveyBody", () => {
       distribution: { displayOption: "displaySome", displayLimit: 3 },
     });
 
-    expect(result.success).toBe(true);
-    if (result.success) {
-      expect(result.data.distribution).toMatchObject({ displayOption: "displaySome", displayLimit: 3 });
-    }
+    assert.isTrue(result.success);
+    expect(result.data.distribution).toMatchObject({ displayOption: "displaySome", displayLimit: 3 });
   });
 
   test("requires displayLimit >= 1 when displayOption is displaySome", () => {
@@ -135,17 +131,15 @@ describe("ZV3CreateSurveyBody", () => {
       type: "app",
       distribution: { displayOption: "displaySome" },
     });
-    expect(noLimit.success).toBe(false);
-    if (!noLimit.success) {
-      expect(formatV3ZodInvalidParams(noLimit.error, "body")).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({
-            name: "distribution.displayLimit",
-            code: "missing_required_field",
-          }),
-        ])
-      );
-    }
+    assert.isFalse(noLimit.success);
+    expect(formatV3ZodInvalidParams(noLimit.error, "body")).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: "distribution.displayLimit",
+          code: "missing_required_field",
+        }),
+      ])
+    );
 
     const zeroLimit = ZV3CreateSurveyBody.safeParse({
       ...validCreateBody,
@@ -229,14 +223,12 @@ describe("ZV3CreateSurveyBody", () => {
         },
       });
 
-      expect(result.success).toBe(false);
-      if (!result.success) {
-        expect(formatV3ZodInvalidParams(result.error, "body")).toEqual(
-          expect.arrayContaining([
-            expect.objectContaining({ name: "distribution.showConditions.conditions.0.operator" }),
-          ])
-        );
-      }
+      assert.isFalse(result.success);
+      expect(formatV3ZodInvalidParams(result.error, "body")).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ name: "distribution.showConditions.conditions.0.operator" }),
+        ])
+      );
     });
   });
 
@@ -247,10 +239,8 @@ describe("ZV3CreateSurveyBody", () => {
       distribution: { displayOption: "displayOnce", displayPercentage: 50 },
     });
 
-    expect(result.success).toBe(true);
-    if (result.success) {
-      expect(result.data.distribution).toMatchObject({ displayOption: "displayOnce", displayPercentage: 50 });
-    }
+    assert.isTrue(result.success);
+    expect(result.data.distribution).toMatchObject({ displayOption: "displayOnce", displayPercentage: 50 });
   });
 
   test("rejects unsupported fields inside distribution", () => {
@@ -260,14 +250,12 @@ describe("ZV3CreateSurveyBody", () => {
       distribution: { displayOption: "displayOnce", surprise: true },
     });
 
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(formatV3ZodInvalidParams(result.error, "body")).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({ name: "distribution.surprise", code: "unsupported_field" }),
-        ])
-      );
-    }
+    assert.isFalse(result.success);
+    expect(formatV3ZodInvalidParams(result.error, "body")).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: "distribution.surprise", code: "unsupported_field" }),
+      ])
+    );
   });
 
   test("rejects a malformed trigger action class id", () => {
@@ -296,18 +284,16 @@ describe("ZV3CreateSurveyBody", () => {
       ],
     });
 
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(formatV3ZodInvalidParams(result.error, "body")).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({
-            name: "blocks.0.elements.0.headline.not a locale",
-            reason: "Language key 'not a locale' is not a valid locale code",
-            code: "invalid_locale",
-          }),
-        ])
-      );
-    }
+    assert.isFalse(result.success);
+    expect(formatV3ZodInvalidParams(result.error, "body")).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: "blocks.0.elements.0.headline.not a locale",
+          reason: "Language key 'not a locale' is not a valid locale code",
+          code: "invalid_locale",
+        }),
+      ])
+    );
   });
 
   test("reports missing required element fields before shared element union errors", () => {
@@ -327,18 +313,16 @@ describe("ZV3CreateSurveyBody", () => {
       ],
     });
 
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(formatV3ZodInvalidParams(result.error, "body")).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({
-            name: "blocks.0.elements.0.required",
-            reason: "Missing required field 'required' for element type 'openText'",
-            code: "missing_required_field",
-          }),
-        ])
-      );
-    }
+    assert.isFalse(result.success);
+    expect(formatV3ZodInvalidParams(result.error, "body")).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: "blocks.0.elements.0.required",
+          reason: "Missing required field 'required' for element type 'openText'",
+          code: "missing_required_field",
+        }),
+      ])
+    );
   });
 
   // ENG-4100: an incomplete element is four problems, and 49k `{}` entries fit in 150 KB. The document
@@ -353,39 +337,33 @@ describe("ZV3CreateSurveyBody", () => {
     test("holds at most the response cap of issues however many entries are incomplete", () => {
       const result = ZV3CreateSurveyBody.safeParse(withElements(incompleteElements(1000)));
 
-      expect(result.success).toBe(false);
-      if (!result.success) {
-        expect(result.error.issues).toHaveLength(V3_INVALID_PARAMS_MAX);
-      }
+      assert.isFalse(result.success);
+      expect(result.error.issues).toHaveLength(V3_INVALID_PARAMS_MAX);
     });
 
     test("still counts every problem it did not list", () => {
       const result = ZV3CreateSurveyBody.safeParse(withElements(incompleteElements(1000)));
 
-      expect(result.success).toBe(false);
-      if (!result.success) {
-        const params = formatV3ZodInvalidParams(result.error, "body");
-        expect(params).toHaveLength(V3_INVALID_PARAMS_MAX);
-        expect(params[0]).toMatchObject({
-          name: "blocks.0.elements.0.type",
-          code: "missing_required_field",
-        });
-        // 1,000 elements x 3 missing fields (create generates the id, ENG-7264), minus the 49 listed.
-        expect(params.at(-1)?.reason).toBe(
-          "2951 further problems with this survey document were not reported; fix the ones above and retry"
-        );
-      }
+      assert.isFalse(result.success);
+      const params = formatV3ZodInvalidParams(result.error, "body");
+      expect(params).toHaveLength(V3_INVALID_PARAMS_MAX);
+      expect(params[0]).toMatchObject({
+        name: "blocks.0.elements.0.type",
+        code: "missing_required_field",
+      });
+      // 1,000 elements x 3 missing fields (create generates the id, ENG-7264), minus the 49 listed.
+      expect(params.at(-1)?.reason).toBe(
+        "2951 further problems with this survey document were not reported; fix the ones above and retry"
+      );
     });
 
     test("lists every problem, with no summary, while they fit under the cap", () => {
       const result = ZV3CreateSurveyBody.safeParse(withElements(incompleteElements(12)));
 
-      expect(result.success).toBe(false);
-      if (!result.success) {
-        const params = formatV3ZodInvalidParams(result.error, "body");
-        expect(params).toHaveLength(36);
-        expect(params.every((param) => param.code === "missing_required_field")).toBe(true);
-      }
+      assert.isFalse(result.success);
+      const params = formatV3ZodInvalidParams(result.error, "body");
+      expect(params).toHaveLength(36);
+      expect(params.every((param) => param.code === "missing_required_field")).toBe(true);
     });
 
     test("applies to a patch body too", () => {
@@ -393,10 +371,8 @@ describe("ZV3CreateSurveyBody", () => {
         blocks: [{ ...validCreateBody.blocks[0], elements: incompleteElements(1000) }],
       });
 
-      expect(result.success).toBe(false);
-      if (!result.success) {
-        expect(result.error.issues).toHaveLength(V3_INVALID_PARAMS_MAX);
-      }
+      assert.isFalse(result.success);
+      expect(result.error.issues).toHaveLength(V3_INVALID_PARAMS_MAX);
     });
   });
 
@@ -413,9 +389,7 @@ describe("ZV3CreateSurveyBody", () => {
       ],
     });
 
-    expect(result.success).toBe(true);
-    if (result.success) {
-      expect(result.data.endings?.[0]).toMatchObject({ hideDefaultIcon: true });
-    }
+    assert.isTrue(result.success);
+    expect(result.data.endings?.[0]).toMatchObject({ hideDefaultIcon: true });
   });
 });

@@ -57,6 +57,7 @@ export const V3_PROBLEM_CODES = [
   "not_authenticated",
   "not_found",
   "payload_too_large",
+  "popup_has_linked_creatives",
   "projection_pending",
   "segment_in_use",
   "segment_title_taken",

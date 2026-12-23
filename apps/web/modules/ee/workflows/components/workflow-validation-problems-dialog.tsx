@@ -59,6 +59,9 @@ export const WorkflowValidationProblemsDialog = ({
     trigger_survey_unbound: t("workspace.workflows.validation_problem_trigger_survey_unbound"),
     trigger_survey_restricted: t("workspace.workflows.validation_problem_trigger_survey_restricted"),
     trigger_ending_not_found: t("workspace.workflows.validation_problem_trigger_ending_not_found"),
+    trigger_expected_payload_missing: t(
+      "workspace.workflows.validation_problem_trigger_expected_payload_missing"
+    ),
     trigger_not_connected: t("workspace.workflows.validation_problem_trigger_not_connected"),
     trigger_schedule_no_days: t("workspace.workflows.validation_problem_trigger_schedule_no_days"),
     flow_invalid: t("workspace.workflows.validation_problem_flow_invalid"),

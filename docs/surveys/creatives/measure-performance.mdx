@@ -15,12 +15,12 @@ Every creative counts how often it was shown and clicked. Open a creative from t
 
 ![The summary page of a feedback button with impressions, clicks, click rate, daily totals and pages](/images/surveys/creatives/measure-performance/summary.webp)
 
-The header shows what the creative opens and its schedule, with the status menu, **Refresh** and **Edit** next to it. Below it:
+The header shows what the creative opens and its schedule, with the status button (such as **Pause creative**), **Refresh** and **Edit** next to it. Below it:
 
 | Number | What it counts |
 | --- | --- |
 | **Impressions** | Page views on which the creative showed. Showing it again on the same page doesn't add one; a new page, including a route change in a single-page app, does. A creative counts as shown once it is on the page, even if the visitor didn't scroll to it. |
-| **Clicks** | Presses that opened its survey or link. Closing a banner isn't a click, nor is following a link in a banner's text, nor pressing the creative while its survey is already open. |
+| **Clicks** | Presses that opened its survey, link or Pop-up. On a Pop-up with a survey, the first response per showing: usually the visitor's first answers, but also a response the survey records by itself when its rules end it before the first question. On a Pop-up with a Button, presses on it. Closing a banner or a Pop-up isn't a click, nor is following a link in a banner's text, nor pressing the creative while its survey is already open. |
 | **Click rate** | Clicks divided by impressions. |
 
 **Daily totals** charts impressions and clicks per day. **Pages** lists the 100 pages with the most impressions, each with its impressions, clicks and click rate, and adds up all other pages in one row. A page is the host and path, such as `www.acme-bank.com/loans/mortgages`, without the query string or `#hash`. Each UTC day, a creative counts its first 1,000 different pages one by one and any further pages together, so on a very large site a busy page reached late in the day can land in the all-other-pages row.
@@ -54,7 +54,7 @@ Every response to a survey opened by a creative records which creative opened it
 
 ![The response table with the Opened by creative column](/images/surveys/creatives/measure-performance/opened-by-creative.webp)
 
-This works for app surveys opened as a popup and for link surveys opened in a new tab. Responses keep the creative's name after the creative is renamed or deleted. Both fields are [reserved fields](/surveys/embedded-data/reserved-fields), so they can't be used as names of your own embedded data.
+This works for app surveys opened as a popup, for link surveys opened in a new tab, and for surveys answered inside a [Pop-up](/surveys/creatives/pop-up), which record the Pop-up. Responses keep the creative's name after the creative is renamed or deleted. Both fields are [reserved fields](/surveys/embedded-data/reserved-fields), so they can't be used as names of your own embedded data.
 
 ## Counts in the API
 

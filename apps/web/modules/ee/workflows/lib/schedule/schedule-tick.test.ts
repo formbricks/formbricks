@@ -4,7 +4,7 @@ import type { TWorkflowScheduleSkip } from "@formbricks/workflows";
 import { runWorkflowScheduleTick, toScheduleIdempotencyKey } from "./schedule-tick";
 
 const { db, tx, recordMeter, markDispatched, logger } = vi.hoisted(() => {
-  const tx = {
+  const transaction = {
     workflowSchedule: { updateMany: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
     workflowRun: {
       create:
@@ -16,10 +16,10 @@ const { db, tx, recordMeter, markDispatched, logger } = vi.hoisted(() => {
     },
   };
   return {
-    tx,
+    tx: transaction,
     db: {
       workflowSchedule: { findMany: vi.fn(), deleteMany: vi.fn(), updateMany: vi.fn() },
-      $transaction: vi.fn(async (fn: (client: typeof tx) => Promise<unknown>) => fn(tx)),
+      $transaction: vi.fn(async (fn: (client: typeof transaction) => Promise<unknown>) => fn(transaction)),
     },
     recordMeter: vi.fn(),
     markDispatched: vi.fn(),

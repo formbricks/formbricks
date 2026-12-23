@@ -329,13 +329,14 @@ describe("options", () => {
 });
 
 describe("getBooleanValueOptions", () => {
-  const t = ((key: string) => ({ "common.true": "True", "common.false": "False" })[key] ?? key) as TFunction;
+  const translate = ((key: string) =>
+    ({ "common.true": "True", "common.false": "False" })[key] ?? key) as TFunction;
   const variables = [
     { label: "Payload", value: "payload", options: [{ label: "resolved", value: "payload.resolved" }] },
   ];
 
   test("a yes/no Variable picks True or False, which store as booleans, before the Variables it can compare with", () => {
-    const options = getBooleanValueOptions(t, variables);
+    const options = getBooleanValueOptions(translate, variables);
     expect(options[0].options.map((option) => [option.label, option.value])).toEqual([
       ["True", "true"],
       ["False", "false"],

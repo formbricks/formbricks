@@ -270,6 +270,7 @@ export const EditEndingCard = ({
                         )
                       : t("workspace.surveys.edit.ending_card"))}
                   {endingCard.type === "redirectToUrl" &&
+                    // eslint-disable-next-line typescript/prefer-nullish-coalescing -- An empty redirect label still needs a title.
                     (endingCard.label || t("workspace.surveys.edit.redirect_to_url"))}
                 </p>
                 {!open && (

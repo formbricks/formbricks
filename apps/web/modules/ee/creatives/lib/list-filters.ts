@@ -36,7 +36,7 @@ const LIVE_STATUSES = [
   "paused",
   "closed",
 ] as const satisfies readonly CreativeDisplayStatusZodType[];
-const TYPES = ["feedbackButton", "banner"] as const satisfies readonly CreativeTypeZodType[];
+const TYPES = ["feedbackButton", "banner", "popup"] as const satisfies readonly CreativeTypeZodType[];
 
 export const SHOW_ARCHIVED_PROPERTY = "archived";
 export const CREATIVE_SORT_VALUES: TCreativeSortBy[] = ["updatedAt", "createdAt", "name"];
@@ -73,6 +73,7 @@ export const getCreativeFilterProperties = (t: TFunction): TFilterProperty[] => 
     options: [
       { value: "feedbackButton", label: t("workspace.creatives.type_feedback_button") },
       { value: "banner", label: t("workspace.creatives.type_banner") },
+      { value: "popup", label: t("workspace.creatives.type_popup") },
     ],
   },
   {

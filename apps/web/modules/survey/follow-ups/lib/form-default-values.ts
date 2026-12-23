@@ -30,7 +30,7 @@ export const buildFollowUpFormDefaultValues = ({
 }): TCreateSurveyFollowUpForm => ({
   followUpName: defaultValues?.followUpName ?? "",
   triggerType: defaultValues?.triggerType ?? "response",
-  endingIds: defaultValues?.endingIds || null,
+  endingIds: defaultValues?.endingIds ?? null,
   emailTo: defaultValues?.emailTo ?? firstEmailSendToOptionId ?? "",
   replyTo: defaultValues?.replyTo ?? [userEmail],
   subject: defaultValues?.subject ?? t("workspace.surveys.edit.follow_ups_modal_action_subject"),

@@ -72,7 +72,7 @@ export interface WorkflowStepExecutor<T extends TWorkflowStepType> {
   failsForGood?: boolean;
   /** What the step was asked to do, recorded on its log row before it runs. Never secrets. */
   describeInput: (node: TWorkflowStepNodeOfType<T>) => Record<string, unknown>;
-  execute: (execution: WorkflowStepExecution<T>) => Promise<WorkflowStepOutcome>;
+  execute: (execution: WorkflowStepExecution<T>) => WorkflowStepOutcome | Promise<WorkflowStepOutcome>;
   /**
    * Where the walk goes after a succeeded step, read from its output so a resumed step (output
    * from the log) takes the same way it did the first time. Defaults to `continue`.

@@ -309,6 +309,8 @@ export const WorkflowSwitchForm = ({ node, isEditable, onChange }: Readonly<Work
           if (!open) setPendingRemoval(null);
         }}
         title={t("workspace.workflows.switch_remove_case_title")}
+        // Undo restores the case and its branch.
+        description=""
         body={t("workspace.workflows.switch_remove_case_body", { count: pendingRemoval?.stepCount ?? 0 })}
         buttonText={t("workspace.workflows.switch_remove_case")}
         buttonVariant="destructive"

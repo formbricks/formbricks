@@ -221,7 +221,9 @@ describe("MCP tool permissions", () => {
     // respondent-derived fields are left out without Responses: Read (workflows.respondent-data.test.ts).
     ["get_workflow_run", [{ permission: "workflowRuns", level: "read" }]],
   ])("%s declares the data it returns", { timeout: 120_000 }, async (name, expected) => {
-    const tools = new Map((await loadRegistrations()).map(({ name, permissions }) => [name, permissions]));
+    const tools = new Map(
+      (await loadRegistrations()).map(({ name: toolName, permissions }) => [toolName, permissions])
+    );
     expect(tools.get(name)).toEqual(expected);
   });
 });

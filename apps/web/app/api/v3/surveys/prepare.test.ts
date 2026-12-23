@@ -1,5 +1,5 @@
 import { createBody, rawCreateBody, survey, workspaceId } from "./__mocks__/prepare-setup";
-import { describe, expect, test } from "vitest";
+import { assert, describe, expect, test } from "vitest";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { prepareV3SurveyCreate, prepareV3SurveyCreateInput, prepareV3SurveyPatchInput } from "./prepare";
 import { V3_SURVEY_DOCUMENT_MAX_BYTES } from "./stored-size";
@@ -54,17 +54,15 @@ describe("v3 survey preparation", () => {
       ],
     });
 
-    expect(preparation.ok).toBe(false);
-    if (!preparation.ok) {
-      expect(preparation.validation.invalidParams).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({
-            name: "blocks.0.elements.0.buttonUrl",
-            code: "unsupported_field",
-          }),
-        ])
-      );
-    }
+    assert.isFalse(preparation.ok);
+    expect(preparation.validation.invalidParams).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: "blocks.0.elements.0.buttonUrl",
+          code: "unsupported_field",
+        }),
+      ])
+    );
   });
 
   test("rejects configured languages that are missing from translatable survey content", () => {
@@ -73,19 +71,17 @@ describe("v3 survey preparation", () => {
       languages: [{ code: "pt-PT", enabled: true }],
     });
 
-    expect(preparation.ok).toBe(false);
-    if (!preparation.ok) {
-      expect(preparation.validation.invalidParams).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({
-            name: "blocks.0.elements.0.headline",
-            code: "missing_translation",
-            identifier: "pt-PT",
-            referenceType: "language",
-          }),
-        ])
-      );
-    }
+    assert.isFalse(preparation.ok);
+    expect(preparation.validation.invalidParams).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: "blocks.0.elements.0.headline",
+          code: "missing_translation",
+          identifier: "pt-PT",
+          referenceType: "language",
+        }),
+      ])
+    );
   });
 
   // ENG-7037: the editor stores an untranslated text as "" and refuses to publish it; so does this. A
@@ -177,19 +173,17 @@ describe("v3 survey preparation", () => {
       ],
     });
 
-    expect(preparation.ok).toBe(false);
-    if (!preparation.ok) {
-      expect(preparation.validation.invalidParams).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({
-            name: "blocks.0.elements.0.subheader",
-            code: "missing_translation",
-            identifier: "de-DE",
-            referenceType: "language",
-          }),
-        ])
-      );
-    }
+    assert.isFalse(preparation.ok);
+    expect(preparation.validation.invalidParams).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: "blocks.0.elements.0.subheader",
+          code: "missing_translation",
+          identifier: "de-DE",
+          referenceType: "language",
+        }),
+      ])
+    );
   });
 
   test("rejects metadata translations that are missing configured languages", () => {
@@ -200,19 +194,17 @@ describe("v3 survey preparation", () => {
       },
     });
 
-    expect(preparation.ok).toBe(false);
-    if (!preparation.ok) {
-      expect(preparation.validation.invalidParams).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({
-            name: "metadata.title",
-            code: "missing_translation",
-            identifier: "de-DE",
-            referenceType: "language",
-          }),
-        ])
-      );
-    }
+    assert.isFalse(preparation.ok);
+    expect(preparation.validation.invalidParams).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: "metadata.title",
+          code: "missing_translation",
+          identifier: "de-DE",
+          referenceType: "language",
+        }),
+      ])
+    );
   });
 
   test("rejects undeclared locale keys in translatable survey content", () => {
@@ -221,19 +213,17 @@ describe("v3 survey preparation", () => {
       languages: [],
     });
 
-    expect(preparation.ok).toBe(false);
-    if (!preparation.ok) {
-      expect(preparation.validation.invalidParams).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({
-            name: "blocks.0.elements.0.headline.de-DE",
-            code: "unsupported_locale",
-            identifier: "de-DE",
-            referenceType: "language",
-          }),
-        ])
-      );
-    }
+    assert.isFalse(preparation.ok);
+    expect(preparation.validation.invalidParams).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: "blocks.0.elements.0.headline.de-DE",
+          code: "unsupported_locale",
+          identifier: "de-DE",
+          referenceType: "language",
+        }),
+      ])
+    );
   });
 
   test("rejects undeclared locale keys in translatable metadata fields", () => {
@@ -244,19 +234,17 @@ describe("v3 survey preparation", () => {
       },
     });
 
-    expect(preparation.ok).toBe(false);
-    if (!preparation.ok) {
-      expect(preparation.validation.invalidParams).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({
-            name: "metadata.title.fr-FR",
-            code: "unsupported_locale",
-            identifier: "fr-FR",
-            referenceType: "language",
-          }),
-        ])
-      );
-    }
+    assert.isFalse(preparation.ok);
+    expect(preparation.validation.invalidParams).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: "metadata.title.fr-FR",
+          code: "unsupported_locale",
+          identifier: "fr-FR",
+          referenceType: "language",
+        }),
+      ])
+    );
   });
 
   test("returns language and reference validation issues together", () => {
@@ -271,21 +259,19 @@ describe("v3 survey preparation", () => {
       ],
     });
 
-    expect(preparation.ok).toBe(false);
-    if (!preparation.ok) {
-      expect(preparation.validation.invalidParams).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({
-            name: "blocks.0.elements.0.headline",
-            code: "missing_translation",
-          }),
-          expect.objectContaining({
-            name: "blocks.0.logicFallback",
-            code: "dangling_reference",
-          }),
-        ])
-      );
-    }
+    assert.isFalse(preparation.ok);
+    expect(preparation.validation.invalidParams).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: "blocks.0.elements.0.headline",
+          code: "missing_translation",
+        }),
+        expect.objectContaining({
+          name: "blocks.0.logicFallback",
+          code: "dangling_reference",
+        }),
+      ])
+    );
   });
 
   test("parses a stored survey above a request array cap, and still refuses the cap on the request (ENG-3384)", () => {
@@ -304,13 +290,11 @@ describe("v3 survey preparation", () => {
     expect(renamed.ok).toBe(true);
 
     const resent = prepareV3SurveyPatchInput(oversizedStoredSurvey, { variables });
-    expect(resent.ok).toBe(false);
-    if (!resent.ok) {
-      expect(resent.origin).toBe("request");
-      expect(resent.validation.invalidParams).toEqual([
-        expect.objectContaining({ name: "variables", reason: "Too big: expected array to have <=100 items" }),
-      ]);
-    }
+    assert.isFalse(resent.ok);
+    expect(resent.origin).toBe("request");
+    expect(resent.validation.invalidParams).toEqual([
+      expect.objectContaining({ name: "variables", reason: "Too big: expected array to have <=100 items" }),
+    ]);
   });
 
   test("a draft holding an unfinished show condition stays patchable, without that condition", () => {
@@ -362,12 +346,10 @@ describe("v3 survey preparation", () => {
       ],
     });
 
-    expect(preparation.ok).toBe(false);
-    if (!preparation.ok) {
-      expect(preparation.validation.invalidParams).toEqual(
-        expect.arrayContaining([expect.objectContaining({ name: "blocks.0.logicFallback" })])
-      );
-    }
+    assert.isFalse(preparation.ok);
+    expect(preparation.validation.invalidParams).toEqual(
+      expect.arrayContaining([expect.objectContaining({ name: "blocks.0.logicFallback" })])
+    );
   });
 
   test("rejects a changed server-owned field with read_only_field (ENG-3069)", () => {
@@ -379,16 +361,14 @@ describe("v3 survey preparation", () => {
       defaultLanguage: "de-DE",
     });
 
-    expect(preparation.ok).toBe(false);
-    if (!preparation.ok) {
-      expect(preparation.validation.invalidParams).toEqual([
-        expect.objectContaining({
-          name: "defaultLanguage",
-          code: "read_only_field",
-          identifier: "de-DE",
-          referenceType: "language",
-        }),
-      ]);
-    }
+    assert.isFalse(preparation.ok);
+    expect(preparation.validation.invalidParams).toEqual([
+      expect.objectContaining({
+        name: "defaultLanguage",
+        code: "read_only_field",
+        identifier: "de-DE",
+        referenceType: "language",
+      }),
+    ]);
   });
 });

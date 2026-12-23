@@ -405,7 +405,7 @@ export const FlowView = ({
                 elementIcons={elementIcons}
               />
             </span>
-            {(actions.first || actions.jump) && (
+            {(actions.first ?? actions.jump) && (
               <ArrowRightIcon className="size-4 shrink-0 text-slate-400" aria-hidden="true" />
             )}
             {actions.first && (

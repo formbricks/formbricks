@@ -1,6 +1,7 @@
 import type {
   BannerPlacementZodType,
   CreativeDisplayStatusZodType,
+  CreativeDistributionZodType,
   FeedbackButtonPlacementZodType,
   ShowConditionGroupZodType,
   ShowConditionZodType,
@@ -14,6 +15,11 @@ import {
  * The list's overlap warning: which Active creatives could cover each other on the same page. It compares
  * their position fields and Show when, and renders nothing, so it is a cautious guess rather than a
  * measurement: it may warn about a pair that never meets, and should never miss one that does.
+ *
+ * Pop-ups are a case of their own: one shows at a time, the newest of those that match a page view, so
+ * two Active Pop-ups that open on their own and could match the same page are flagged whatever their
+ * size. A Pop-up only a creative opens never competes, and a Pop-up never overlaps a feedback button or
+ * a banner for this warning.
  */
 
 export type TOverlapCreative = {
@@ -31,7 +37,13 @@ export type TOverlapCreative = {
       type: "banner";
       styling: { position: { desktop: BannerPlacementZodType; phone: BannerPlacementZodType | null } };
     }
+  | {
+      type: "popup";
+      distribution: Pick<CreativeDistributionZodType, "showOn">;
+    }
 );
+
+type TPlacedCreative = Exclude<TOverlapCreative, { type: "popup" }>;
 
 /** How close, in percent of the page edge, two feedback buttons may sit before they could cover each other. */
 export const BUTTON_OVERLAP_DISTANCE = 15;
@@ -61,7 +73,7 @@ type TPlacement =
 // Phone values apply below 768 px whatever the device, so both creatives are compared at both widths.
 const VIEWPORTS = ["desktop", "phone"] as const;
 
-const getPlacement = (creative: TOverlapCreative, viewport: (typeof VIEWPORTS)[number]): TPlacement => {
+const getPlacement = (creative: TPlacedCreative, viewport: (typeof VIEWPORTS)[number]): TPlacement => {
   if (creative.type === "feedbackButton") {
     const { position } = creative.styling;
     return { type: "feedbackButton", placement: position[viewport] ?? position.desktop };
@@ -205,22 +217,34 @@ const couldHoldTogether = (term: TTerm): boolean => couldShareDeviceType(term) &
 
 type TCandidate = { creative: TOverlapCreative; terms: TTerm[] };
 
+const couldMatchSamePage = (a: TCandidate, b: TCandidate): boolean =>
+  a.terms.some((termA) => b.terms.some((termB) => couldHoldTogether([...termA, ...termB])));
+
+/** Whether the two compete for a spot: two Pop-ups always do, a Pop-up and anything else never do. */
+const couldShareSpot = (a: TOverlapCreative, b: TOverlapCreative): boolean => {
+  if (a.type === "popup" || b.type === "popup") return a.type === b.type;
+  return VIEWPORTS.some((viewport) =>
+    placementsCollide(getPlacement(a, viewport), getPlacement(b, viewport))
+  );
+};
+
 const couldOverlap = (a: TCandidate, b: TCandidate): boolean =>
-  VIEWPORTS.some((viewport) =>
-    placementsCollide(getPlacement(a.creative, viewport), getPlacement(b.creative, viewport))
-  ) && a.terms.some((termA) => b.terms.some((termB) => couldHoldTogether([...termA, ...termB])));
+  couldShareSpot(a.creative, b.creative) && couldMatchSamePage(a, b);
+
+/** Active, and for a Pop-up, opening on its own rather than only when a creative opens it. */
+const isCompeting = (creative: TOverlapCreative): boolean =>
+  creative.displayStatus === "active" &&
+  !(creative.type === "popup" && creative.distribution.showOn === "creative");
 
 /**
  * For every Active creative that could overlap another, the ids of those others, in input order.
- * Creatives that overlap nothing are absent from the map.
+ * Creatives that overlap nothing are absent from the map. A Pop-up's others are always Pop-ups.
  */
 export const findCreativeOverlaps = (creatives: readonly TOverlapCreative[]): Map<string, string[]> => {
-  const candidates: TCandidate[] = creatives
-    .filter((creative) => creative.displayStatus === "active")
-    .map((creative) => ({
-      creative,
-      terms: creative.distribution.conditions ? toTerms(creative.distribution.conditions) : ANY_PAGE,
-    }));
+  const candidates: TCandidate[] = creatives.filter(isCompeting).map((creative) => ({
+    creative,
+    terms: creative.distribution.conditions ? toTerms(creative.distribution.conditions) : ANY_PAGE,
+  }));
   const overlaps = new Map<string, string[]>();
   const add = (id: string, otherId: string) => overlaps.set(id, [...(overlaps.get(id) ?? []), otherId]);
 

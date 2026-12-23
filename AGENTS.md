@@ -18,6 +18,9 @@ configuration, workspace CSS, adding tests outside a workspace, or running integ
 it after pulling or merging main, or when a package change is missing from the running app or a direct
 test command fails after switching branches.
 
+In a cloud container or sandbox, read `docs/agents/fresh-container.md` before the first test, `pnpm db:up`, app
+start or Playwright run: Node, Docker (missing, stopped, Hub 429), licence key and local E2E setup.
+
 ## Architecture & Patterns
 
 - Don't add server actions: none are left (ENG-1668, ENG-1825). A first-party endpoint goes under `/api/internal/<resource>` (session or pre-login only, no OpenAPI entry); one for external callers under `/api/v3` ([ADR-0059](docs/adr/0059-internal-endpoints-live-outside-v3.md)). When unsure, default to internal; `CODING_STANDARDS.md` "API Design" has the test. Consume both with TanStack Query and `modules/api/lib/internal-api-client.ts`, keeping server data in the query cache. `scripts/api-boundary/api-boundary.test.ts` fails on any server action and keeps `apps/web/app/api/INTERNAL_ROUTES.md` in sync.

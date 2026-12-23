@@ -25,7 +25,7 @@ pick one.
 | ----------------- | -------------------------- | ------------------------------------------------------------------------------ |
 | **Expected payload** | `payload.customer.email`   | The workflow has a [Webhook trigger](/workflows/webhook-trigger).               |
 | **Response**      | `response.<id>`            | The workflow has a **Response completed** trigger.                              |
-| **Schedule**      | `schedule.scheduledAt`, `schedule.date` | The workflow has a [Schedule trigger](/workflows/schedule-trigger).  |
+| **Schedule trigger** | `schedule.scheduledAt`, `schedule.date` | The workflow has a [Schedule trigger](/workflows/schedule-trigger).  |
 | **An earlier step** | `steps.<stepId>.status`, `steps.<stepId>.body.order.id`, `steps.<stepId>.surveyInviteLink` | The step is an [HTTP request](/workflows/http-request) or a [Create survey invite](/workflows/create-invite) step that runs before this one on the same branch. |
 
 ### Survey Variables
@@ -94,10 +94,10 @@ Each earlier [Create survey invite](/workflows/create-invite#use-the-link-in-lat
 **Create survey invite · ** and the step's name, with **Survey invite link**, **Survey invite ID**, **Formbricks contact ID**, **Contact email** and **Is contact found**
 (all three only when the step has a Contact) and **Is new invite**.
 
-With a Schedule trigger, the **Schedule** group lists **Scheduled time** and **Scheduled date**.
+With a Schedule trigger, the **Schedule trigger** group lists **Scheduled time** and **Scheduled date**.
 
 Steps are named by their ID in a path, so renaming a step never breaks a Variable that uses it. Inserted in a field,
-a step's Variable shows as a chip with the step's name, such as `@link · Ticket invite`.
+a step's Variable shows as a chip with the step's name, such as `@Survey invite link · Ticket invite`.
 
 ## What a Variable can point at
 

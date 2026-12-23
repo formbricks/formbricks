@@ -3,12 +3,15 @@ import { type TResponseData } from "@formbricks/types/responses";
 import { type TSurveyElement } from "@formbricks/types/surveys/elements";
 import { SubmitButton } from "@/components/buttons/submit-button";
 import { processResponseData } from "@/lib/response";
+import { cn } from "@/lib/utils";
 
 interface ResponseErrorComponentProps {
   readonly questions: TSurveyElement[];
   readonly responseData: TResponseData;
   readonly onRetry?: () => void;
   readonly isRetrying?: boolean;
+  /** Drawn in a frame the caller owns (`embedded`): no panel of its own, so it does not show as a box. */
+  readonly embedded?: boolean;
 }
 
 export function ResponseErrorComponent({
@@ -16,10 +19,14 @@ export function ResponseErrorComponent({
   responseData,
   onRetry,
   isRetrying = false,
+  embedded = false,
 }: ResponseErrorComponentProps) {
   const { t } = useTranslation();
   return (
-    <div className="bg-survey-bg text-heading flex flex-col p-4" role="alert" aria-live="assertive">
+    <div
+      className={cn("text-heading flex flex-col", embedded ? "py-4" : "bg-survey-bg p-4")}
+      role="alert"
+      aria-live="assertive">
       <span className="mb-1.5 text-base leading-6 font-bold">{t("common.your_feedback_is_stuck")}</span>
       <p className="max-w-md text-sm leading-6 font-normal">
         {t("common.the_servers_cannot_be_reached_at_the_moment")}

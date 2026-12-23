@@ -146,10 +146,11 @@ export const addBlockWithoutFillingCodes = (
   const newBlock: TSurveyBlock = {
     ...block,
     id: createId(),
+    // eslint-disable-next-line typescript/prefer-nullish-coalescing -- An empty name also gets the automatic block name.
     name: block.name || getAutoBlockName(index ?? blocks.length),
-    elements: block.elements || [],
-    buttonLabel: createI18nString(block.buttonLabel || t("templates.next"), []),
-    backButtonLabel: createI18nString(block.backButtonLabel || t("templates.back"), []),
+    elements: block.elements ?? [],
+    buttonLabel: createI18nString(block.buttonLabel ?? t("templates.next"), []),
+    backButtonLabel: createI18nString(block.backButtonLabel ?? t("templates.back"), []),
   };
 
   if (index === undefined) {

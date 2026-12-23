@@ -313,6 +313,18 @@ paths:
               schema:
                 type: object
           description: OK
+        "409":
+          description: A concurrent write blocked the identify update, or contact data
+            changed during it. Earlier write phases may have committed.
+            Reconcile with current contact state before resubmitting.
+          content:
+            application/json:
+              example:
+                code: conflict
+                details: {}
+                message: Contact data is busy or changed during the identify update.
+              schema:
+                type: object
       summary: Create or Identify User
       tags:
         - Client API - User
@@ -9374,6 +9386,7 @@ components:
                               - jpeg
                               - jpg
                               - webp
+                              - gif
                               - ico
                               - pdf
                               - eml

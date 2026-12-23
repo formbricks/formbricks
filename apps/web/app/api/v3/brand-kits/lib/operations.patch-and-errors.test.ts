@@ -41,6 +41,8 @@ const usage = {
   surveyCount: 1,
   workflows: [],
   workflowCount: 0,
+  popups: [],
+  popupCount: 0,
   workspaces: [{ id: workspaceId, name: "Germany" }],
   isOrganizationDefault: false,
 };

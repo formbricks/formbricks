@@ -52,7 +52,7 @@ When you generate personal links:
     Select the contact segment you want to generate links for using the dropdown menu.
     
     <Note>
-    If no segments are available, you'll see "No segments available" in the dropdown. Create segments first in your Contact Management section.
+    If no segments are available, you'll see "No segments available" in the dropdown. Create segments first under **Contacts** > **Segments**.
     </Note>
   </Step>
   
@@ -76,14 +76,14 @@ Your downloaded CSV file contains the following columns in this order:
 | Column | Description |
 |--------|-------------|
 | **Formbricks Contact ID** | Internal contact identifier (`contactId`) |
-| **Custom ID** | Your custom user identifier (`userId`) |
+| **User ID** | Your custom user identifier (`userId`) |
 | **First Name** | Contact's first name |
 | **Last Name** | Contact's last name |
 | **Email** | Contact's email address |
 | **Personal Link** | Unique survey URL for this contact |
 
 <Tip>
-Use the Custom ID column to match contacts with your existing systems, and the Personal Link column for distribution via your preferred communication channels.
+Use the User ID column to match contacts with your existing systems, and the Personal Link column for distribution via your preferred communication channels.
 </Tip>
 
 ## Generating Personal Links (API)
@@ -109,15 +109,15 @@ Keep these limitations in mind when using Personal Links
   <Tab title="No segments available">
     **Issue**: Dropdown shows "No segments available"
     
-    **Solution**: Create contact segments in your Contact Management section before generating personal links.
+    **Solution**: Create segments under **Contacts** > **Segments** before generating personal links.
   </Tab>
   
   <Tab title="Generation failed">
-    **Issue**: "Something went wrong" error message
+    **Issue**: "Failed to generate links, please try again" or "No contacts found for the selected segment"
     
     **Solution**: 
     - Check your internet connection
-    - Verify you have sufficient contacts in the selected segment
+    - Verify that the selected segment contains contacts
     - Contact support if the issue persists
   </Tab>
   

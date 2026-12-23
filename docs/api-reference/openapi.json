@@ -1537,6 +1537,21 @@
               }
             }
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "conflict",
+                  "details": {},
+                  "message": "Contact data is busy or changed during the identify update."
+                },
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "A concurrent write blocked the identify update, or contact data changed during it. Earlier write phases may have committed. Reconcile with current contact state before resubmitting."
+          },
           "500": {
             "content": {
               "application/json": {
@@ -4431,6 +4446,7 @@
                         "jpeg",
                         "jpg",
                         "webp",
+                        "gif",
                         "ico",
                         "pdf",
                         "eml",

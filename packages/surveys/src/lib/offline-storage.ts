@@ -8,6 +8,7 @@ import {
 import { type TWebSurveyMeta } from "./browser-context";
 import { type TNotShownStep } from "./not-shown-record";
 import { type TPreselectionState } from "./preselection-state";
+import { type TRespondent, isSameRespondent } from "./survey-state";
 
 const DB_NAME = "formbricks-offline";
 const DB_VERSION = 1;
@@ -301,8 +302,10 @@ export const getSurveyProgress = async (surveyId: string): Promise<SurveyProgres
   }
 };
 
+/** Updates the saved progress of `respondent`. Progress saved for someone else stays as it is. */
 export const patchSurveyProgressSnapshot = async (
   surveyId: string,
+  respondent: TRespondent,
   snapshotPatch: Partial<SerializedSurveyState>
 ): Promise<void> => {
   try {
@@ -314,7 +317,7 @@ export const patchSurveyProgressSnapshot = async (
 
       getRequest.onsuccess = () => {
         const existing = getRequest.result as SurveyProgressEntry | undefined;
-        if (!existing) {
+        if (!existing || !isSameRespondent(existing.surveyStateSnapshot, respondent)) {
           resolve();
           return;
         }

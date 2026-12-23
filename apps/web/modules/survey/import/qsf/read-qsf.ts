@@ -430,15 +430,17 @@ class QsfReader {
       return claimed;
     }
     this.languageByRaw.set(raw, null);
-    const reportable = isReportableLanguageCode(raw);
-    const reportKey = reportable ? raw.trim() : "";
-    if (!this.reportedLanguages.has(reportKey)) {
-      this.reportedLanguages.add(reportKey);
-      this.issues.push({
-        code: "language_skipped",
-        severity: "warning",
-        ...(reportable ? { params: { code: reportKey } } : {}),
-      });
+
+    // languageByRaw already deduplicates malformed keys across questions. Never quote them.
+    if (!isReportableLanguageCode(raw)) {
+      this.issues.push({ code: "language_skipped", severity: "warning" });
+      return null;
+    }
+
+    const code = raw.trim();
+    if (!this.reportedLanguages.has(code)) {
+      this.reportedLanguages.add(code);
+      this.issues.push({ code: "language_skipped", severity: "warning", params: { code } });
     }
     return null;
   }

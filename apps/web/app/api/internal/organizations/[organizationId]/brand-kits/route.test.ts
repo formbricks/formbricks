@@ -320,6 +320,8 @@ describe("/api/internal/organizations/{organizationId}/brand-kits/{brandKitId}",
       surveyCount: 21,
       workflows: [],
       workflowCount: 0,
+      popups: [],
+      popupCount: 0,
       workspaces: [{ id: WS_1, name: "Germany" }],
       isOrganizationDefault: true,
     };

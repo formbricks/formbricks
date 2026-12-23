@@ -6,6 +6,7 @@ import {
   setUpStylesTest,
 } from "./__mocks__/styles-setup";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { getScrollbarCss } from "@formbricks/types/scrollbar";
 import { type TSurveyStyling } from "@formbricks/types/surveys/types";
 import { addCustomThemeToDom, addStylesToDom, getStyleNonce, setStyleNonce } from "./styles";
 
@@ -105,7 +106,9 @@ describe("addStylesToDom", () => {
     expect(styleElement.tagName).toBe("STYLE");
     expect(document.head.contains(styleElement)).toBe(true);
 
-    const expectedCss = ".preflight {}.global {}.editor {}";
+    // The scrollbar Pop-ups share, for every box of the survey that scrolls.
+    const scrollbarCss = getScrollbarCss("#fbjs *", "var(--fb-brand-color)");
+    const expectedCss = `.preflight {}.global {}${scrollbarCss}.editor {}`;
     expect(styleElement.innerHTML).toBe(expectedCss);
   });
 

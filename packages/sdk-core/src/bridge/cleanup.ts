@@ -3,7 +3,7 @@ import { Config } from "@/lib/common/config";
 import { dropSavedErrorState } from "@/lib/common/setup";
 import { getIsSetup } from "@/lib/common/status";
 import { EmbeddedDataStore } from "@/lib/survey/embedded-data";
-import { closeOpenShows } from "@/lib/survey/widget";
+import { closeOpenShows } from "@/lib/survey/show";
 import { UpdateQueue } from "@/lib/user/update-queue";
 import * as User from "@/lib/user/user";
 import { type Result, okVoid } from "@/types/error";

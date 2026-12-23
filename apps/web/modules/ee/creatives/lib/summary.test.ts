@@ -4,6 +4,7 @@ import {
   canChangeCreativeStatus,
   formatClickRate,
   formatStatsRange,
+  getClickMeaning,
   getRowStatusActions,
   getStatusChangeMessage,
   getStatusChangeOutcome,
@@ -231,5 +232,38 @@ describe("getStatusChangeMessage", () => {
     [{ kind: "notice", message: "surveyNotActive" }, "paused", "surveyNotActive"],
   ] as const)("keeps %o from %s as %s", (outcome, from, message) => {
     expect(getStatusChangeMessage(outcome, from)).toBe(message);
+  });
+});
+
+describe("getClickMeaning", () => {
+  const ITEMS = {
+    survey: { id: "a", type: "survey" as const, surveyId: "survey_1" },
+    button: { id: "a", type: "button" as const, label: { "en-US": "Go" } },
+    text: { id: "a", type: "text" as const, text: { "en-US": [{ text: "Hi" }] } },
+  };
+  const popupWith = (item: keyof typeof ITEMS) => ({
+    type: "popup" as const,
+    content: {
+      sections: [
+        {
+          id: "s1",
+          background: { type: "none" as const },
+          contentPosition: "middle" as const,
+          contentBackground: null,
+          items: [ITEMS[item]],
+        },
+      ],
+    },
+  });
+
+  test("a press that opened its Destination for a feedback button or a banner", () => {
+    expect(getClickMeaning({ type: "feedbackButton" })).toBe("press");
+    expect(getClickMeaning({ type: "banner" })).toBe("press");
+  });
+
+  test("a Pop-up's Click follows what it holds", () => {
+    expect(getClickMeaning(popupWith("survey"))).toBe("popupSurvey");
+    expect(getClickMeaning(popupWith("button"))).toBe("popupButton");
+    expect(getClickMeaning(popupWith("text"))).toBe("popupNone");
   });
 });

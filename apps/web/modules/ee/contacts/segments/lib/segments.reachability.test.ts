@@ -25,13 +25,13 @@ describe("Segment Service Tests", () => {
     // The write's own directory; and the organization's directoryless private segments, which join it with
     // their ids when their workspace does. A write into a workspace with no directory counts every
     // directory of the organization instead, since the workspace may join one, bringing the nesting segment.
-    const expectedQuery = (segmentIds: string[], directoryId: string | null) => ({
+    const expectedQuery = (segmentIds: string[], contactDirectoryId: string | null) => ({
       where: {
         id: { in: segmentIds },
         isPrivate: true,
         OR: [
-          directoryId
-            ? { directoryId }
+          contactDirectoryId
+            ? { directoryId: contactDirectoryId }
             : { directory: { organization: { workspaces: { some: { id: workspaceId } } } } },
           { directoryId: null, workspace: { organization: { workspaces: { some: { id: workspaceId } } } } },
         ],

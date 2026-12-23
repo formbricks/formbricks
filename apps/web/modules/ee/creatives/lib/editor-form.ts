@@ -10,7 +10,14 @@ import type {
 import type { TShowConditions } from "@formbricks/types/show-conditions";
 import { toCreativeShowConditions } from "./creative-show-conditions";
 import { CREATIVE_TEXTS, type TCreativeTextField, readCreativeTextMap } from "./creative-texts";
-import { type TCreativeStylingForm, toStylingBody, toStylingForm } from "./styling-form";
+import { type TPopupContent, popupHasButton } from "./popup";
+import { toPopupContentBody } from "./popup-editor";
+import {
+  type TCreativeStylingForm,
+  type TPopupStylingForm,
+  toStylingBody,
+  toStylingForm,
+} from "./styling-form";
 
 /**
  * The editor's form and the v3 bodies it sends (ENG-3997, ENG-4005, ENG-4002, ENG-4003). The form holds
@@ -45,27 +52,31 @@ export const buildNewCreativeRequest = ({
   name: string;
   label: string;
   defaultLanguage: string;
-}): TCreateCreativeBody =>
-  type === "feedbackButton"
-    ? {
-        workspaceId,
-        name,
-        type,
-        defaultLanguage,
-        content: { label: { [defaultLanguage]: label }, icon: "messageSquare" },
-      }
-    : {
-        workspaceId,
-        name,
-        type,
-        defaultLanguage,
-        content: {
-          message: { [defaultLanguage]: [] },
-          button: null,
-          dismissible: true,
-          accessibleName: null,
-        },
-      };
+}): TCreateCreativeBody => {
+  if (type === "feedbackButton") {
+    return {
+      workspaceId,
+      name,
+      type,
+      defaultLanguage,
+      content: { label: { [defaultLanguage]: label }, icon: "messageSquare" },
+    };
+  }
+  // A Pop-up starts as the server's: one empty Section, the Workspace default kit, its default look.
+  if (type === "popup") return { workspaceId, name, type, defaultLanguage };
+  return {
+    workspaceId,
+    name,
+    type,
+    defaultLanguage,
+    content: {
+      message: { [defaultLanguage]: [] },
+      button: null,
+      dismissible: true,
+      accessibleName: null,
+    },
+  };
+};
 
 export type TFeedbackButtonForm = { type: "feedbackButton"; label: string; icon: TFeedbackButtonIcon | null };
 
@@ -81,12 +92,20 @@ export type TBannerForm = {
 };
 
 /**
+ * A Pop-up's content as the Content tab edits it: the API's `content`, every text a map keyed by language
+ * (`popup-editor.ts`). The survey a Survey item holds sits in that item, as the API has it.
+ */
+export type TPopupForm = { type: "popup" } & TPopupContent;
+
+/**
  * What pressing the creative opens, as the On click panel holds it: the chosen kind with its value, even
  * when nothing is picked yet. A banner without a button keeps its choice here but sends none.
  */
 export type TCreativeDestinationForm =
   | { type: "survey"; surveyId: string | null }
-  | { type: "link"; url: string };
+  | { type: "link"; url: string }
+  /** A Pop-up the creative opens (a Feedback button's or a Banner's only); `null` until one is picked. */
+  | { type: "popup"; popupId: string | null };
 
 /**
  * One other language's texts, as the Language tab edits them. Only the fields the creative's type and
@@ -112,7 +131,8 @@ export type TCreativeLanguagesForm = {
 
 /** The Settings tab: Show on, Show when and Share of visitors (the v3 `distribution` group). */
 export interface TCreativeDistributionForm {
-  showOn: "pageView" | "action";
+  /** `creative` ("Only when a creative opens it") is a Pop-up's alone. */
+  showOn: "pageView" | "action" | "creative";
   /**
    * The actions that show it, by action class id. Kept while Every page view is picked, so switching
    * back restores them; sent only with When an action fires.
@@ -122,13 +142,15 @@ export interface TCreativeDistributionForm {
   conditions: TShowConditions;
   /** Share of visitors in percent; `null` is everyone who matches. */
   displayPercentage: number | null;
+  /** "Show after N seconds", a Pop-up's alone; 0 for the other types. */
+  delaySeconds: number;
 }
 
 export interface TCreativeEditorForm {
   name: string;
-  content: TFeedbackButtonForm | TBannerForm;
+  content: TFeedbackButtonForm | TBannerForm | TPopupForm;
   destination: TCreativeDestinationForm;
-  styling: TCreativeStylingForm;
+  styling: TCreativeStylingForm | TPopupStylingForm;
   distribution: TCreativeDistributionForm;
   schedule: { startAt: Date | null; endAt: Date | null };
   languages: TCreativeLanguagesForm;
@@ -140,6 +162,7 @@ const toDate = (value: string | null): Date | null => (value === null ? null : n
 
 const toContentForm = (resource: TCreativeResource): TCreativeEditorForm["content"] => {
   const language = resource.defaultLanguage;
+  if (resource.type === "popup") return { type: "popup", ...resource.content };
   if (resource.type === "feedbackButton") {
     return {
       type: "feedbackButton",
@@ -160,7 +183,8 @@ const toContentForm = (resource: TCreativeResource): TCreativeEditorForm["conten
 
 const toDestinationForm = (destination: TCreativeResource["destination"]): TCreativeDestinationForm => {
   if (destination?.type === "link") return { type: "link", url: destination.url };
-  return { type: "survey", surveyId: destination?.surveyId ?? null };
+  if (destination?.type === "popup") return { type: "popup", popupId: destination.popupId };
+  return { type: "survey", surveyId: destination?.type === "survey" ? destination.surveyId : null };
 };
 
 const toTranslation = (resource: TCreativeResource, code: string): TCreativeTranslation => {
@@ -170,6 +194,8 @@ const toTranslation = (resource: TCreativeResource, code: string): TCreativeTran
     buttonLabel: "",
     accessibleName: "",
   };
+  // A Pop-up's texts stay in its content's maps, every language with them (`TPopupForm`).
+  if (resource.type === "popup") return translation as TCreativeTranslation;
   for (const text of CREATIVE_TEXTS[resource.type]) {
     const value = readCreativeTextMap(resource.content, text)?.[code];
     if (value !== undefined) translation[text.field] = value;
@@ -195,11 +221,13 @@ const toDistributionForm = ({
   triggers,
   conditions,
   displayPercentage,
+  delaySeconds,
 }: TCreativeResource["distribution"]): TCreativeDistributionForm => ({
   showOn,
   actionClassIds: triggers.map(({ actionClassId }) => actionClassId),
   conditions,
   displayPercentage,
+  delaySeconds: delaySeconds ?? 0,
 });
 
 export const toCreativeEditorForm = (resource: TCreativeResource): TCreativeEditorForm => ({
@@ -212,28 +240,39 @@ export const toCreativeEditorForm = (resource: TCreativeResource): TCreativeEdit
   languages: toLanguagesForm(resource),
 });
 
-/** Actions go out only with When an action fires: the API refuses them with Every page view. */
-const toDistributionBody = ({
-  showOn,
-  actionClassIds,
-  conditions,
-  displayPercentage,
-}: TCreativeDistributionForm): NonNullable<TCreativePatchBody["distribution"]> => ({
+/**
+ * Actions go out only with When an action fires: the API refuses them with Every page view. The delay is
+ * a Pop-up's alone, and none with "Only when a creative opens it", which the API refuses with one.
+ */
+const toDistributionBody = (
+  { showOn, actionClassIds, conditions, displayPercentage, delaySeconds }: TCreativeDistributionForm,
+  type: TCreativeResourceType
+): NonNullable<TCreativePatchBody["distribution"]> => ({
   showOn,
   triggers: showOn === "action" ? actionClassIds.map((actionClassId) => ({ actionClassId })) : [],
   conditions: toCreativeShowConditions(conditions),
   displayPercentage,
+  ...(type === "popup" && { delaySeconds: showOn === "creative" ? 0 : delaySeconds }),
 });
 
-/** A feedback button always opens something; a banner only when it has a button. */
-export const formNeedsDestination = (content: TCreativeEditorForm["content"]): boolean =>
-  content.type === "feedbackButton" || content.hasButton;
+/**
+ * A feedback button always opens something; a banner, and a Pop-up, only when it has a button. The
+ * survey a Pop-up holds is not a Destination.
+ */
+export const formNeedsDestination = (content: TCreativeEditorForm["content"]): boolean => {
+  if (content.type === "feedbackButton") return true;
+  if (content.type === "popup") return popupHasButton(content);
+  return content.hasButton;
+};
 
 const toDestinationBody = (form: TCreativeEditorForm): TCreativePatchBody["destination"] => {
   if (!formNeedsDestination(form.content)) return null;
   const { destination } = form;
   if (destination.type === "survey") {
     return destination.surveyId ? { type: "survey", surveyId: destination.surveyId } : null;
+  }
+  if (destination.type === "popup") {
+    return destination.popupId ? { type: "popup", popupId: destination.popupId } : null;
   }
   const url = destination.url.trim();
   return url ? { type: "link", url } : null;
@@ -265,6 +304,10 @@ const toContentBody = (
   { content, languages }: TCreativeEditorForm,
   resource: TCreativeResource
 ): NonNullable<TCreativePatchBody["content"]> => {
+  if (content.type === "popup" && resource.type === "popup") {
+    const { type: _type, ...popupContent } = content;
+    return toPopupContentBody(popupContent, languages);
+  }
   if (content.type === "feedbackButton" && resource.type === "feedbackButton") {
     return {
       label: toTextMap(languages, content.label, (texts) => texts.label, isBlankText),
@@ -319,7 +362,7 @@ export const buildCreativePatch = (
   content: toContentBody(form, resource),
   destination: toDestinationBody(form),
   styling: toStylingBody(form.styling),
-  distribution: toDistributionBody(form.distribution),
+  distribution: toDistributionBody(form.distribution, resource.type),
   schedule: {
     startAt: form.schedule.startAt?.toISOString() ?? null,
     endAt: form.schedule.endAt?.toISOString() ?? null,

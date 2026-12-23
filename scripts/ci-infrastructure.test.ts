@@ -210,24 +210,26 @@ test("ci_wait_for_dpkg_lock keeps lock-frontend while it waits for lock, so no a
   expect(await exited).toBe(0);
 }, 30_000);
 
-test.each(["direct", "mirror-file", "blacksmith-mirror-file"])(
-  "apt fallback handles %s Ubuntu sources and preserves third-party sources",
-  (format) => {
+test.each([
+  "http://archive.ubuntu.com/ubuntu",
+  "http://azure.archive.ubuntu.com/ubuntu",
+  "mirror+file:/etc/apt/apt-mirrors.txt",
+  "mirror+file:/etc/apt/blacksmith-ubuntu-mirrors.txt",
+])(
+  "apt fallback switches to an independent Ubuntu mirror for %s and preserves third-party sources",
+  (source) => {
     const { directory, env, command } = fixture();
     command("sudo", 'exec "$@"');
     const apt = join(directory, "apt");
     mkdirSync(join(apt, "apt.conf.d"), { recursive: true });
     mkdirSync(join(apt, "sources.list.d"));
-    // GitHub-hosted runners list Ubuntu mirrors in apt-mirrors.txt; Blacksmith runners in their own file.
-    const mirrorUri =
-      format === "blacksmith-mirror-file"
-        ? "mirror+file:/etc/apt/blacksmith-ubuntu-mirrors.txt"
-        : "mirror+file:/etc/apt/apt-mirrors.txt";
-    const legacyUri = format === "direct" ? "http://us-east-2.ec2.archive.ubuntu.com/ubuntu" : mirrorUri;
-    const uris =
-      format === "direct"
-        ? "http://archive.ubuntu.com/ubuntu http://security.ubuntu.com/ubuntu"
-        : `${mirrorUri} ${mirrorUri}`;
+    const legacyUri =
+      source === "http://archive.ubuntu.com/ubuntu"
+        ? "http://us-east-2.ec2.archive.ubuntu.com/ubuntu"
+        : source;
+    const uris = source.startsWith("mirror+file:")
+      ? `${source} ${source}`
+      : `${source} http://security.ubuntu.com/ubuntu`;
     writeFileSync(join(apt, "sources.list"), `deb ${legacyUri} noble main\n`);
     const sources = join(apt, "sources.list.d/ubuntu.sources");
     writeFileSync(
@@ -249,11 +251,10 @@ test.each(["direct", "mirror-file", "blacksmith-mirror-file"])(
       { cwd: repository, env, encoding: "utf8" }
     );
     expect(result.status, result.stderr).toBe(0);
-    expect(readFileSync(join(apt, "sources.list"), "utf8")).toContain(
-      "https://azure.archive.ubuntu.com/ubuntu noble main"
-    );
+    const fallback = "https://mirrors.edge.kernel.org/ubuntu";
+    expect(readFileSync(join(apt, "sources.list"), "utf8")).toContain(`${fallback} noble main`);
     expect(readFileSync(sources, "utf8")).toBe(
-      "URIs: https://azure.archive.ubuntu.com/ubuntu https://azure.archive.ubuntu.com/ubuntu\nSuites: noble noble-security\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n"
+      `URIs: ${fallback} ${fallback}\nSuites: noble noble-security\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n`
     );
     expect(readFileSync(thirdParty, "utf8")).toBe(thirdPartyContents);
     expect(readFileSync(join(apt, "apt.conf.d/99formbricks-ci"), "utf8")).toContain(
