@@ -5,6 +5,7 @@ import type { TSurveyElement } from "@formbricks/types/surveys/elements";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { getTextContent } from "@formbricks/types/surveys/validation";
 import { recallToHeadline } from "@/lib/utils/recall";
+import { createReservedFieldLabeler } from "@/modules/embedded-data/lib/field-display";
 import { type TSurveyText, getSurveyTextFieldLabel } from "@/modules/survey/lib/survey-texts";
 import type { TTranslationsIssue } from "@/modules/survey/translations-excel/types";
 
@@ -20,20 +21,25 @@ const clip = (text: string, max: number): string =>
   text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
 
 /** A stored text as the editor shows it: its words, with each recall as `@Label`. */
-export const toDisplayText = (value: string, survey: TSurvey, isRichText: boolean): string => {
+export const toDisplayText = (value: string, survey: TSurvey, isRichText: boolean, t: TFunction): string => {
   const recalled = value.includes("#recall:")
-    ? (recallToHeadline({ default: value }, survey, false, "default").default ?? value)
+    ? (recallToHeadline({ default: value }, survey, false, "default", createReservedFieldLabeler(t))
+        .default ?? value)
     : value;
   return (isRichText ? getTextContent(recalled) : recalled).replaceAll(/\s+/g, " ").trim();
 };
 
-const defaultWords = (value: TI18nString | undefined, survey: TSurvey, isRichText: boolean): string =>
-  value?.default ? toDisplayText(value.default, survey, isRichText) : "";
+const defaultWords = (
+  value: TI18nString | undefined,
+  survey: TSurvey,
+  isRichText: boolean,
+  t: TFunction
+): string => (value?.default ? toDisplayText(value.default, survey, isRichText, t) : "");
 
 type TOptionLists = Record<"choices" | "rows" | "columns", { id: string; label?: TI18nString }[] | undefined>;
 
 /** An option, row or column's own words in the default language, when the field is one. */
-const optionWords = (text: Pick<TSurveyText, "owner" | "field">, survey: TSurvey): string => {
+const optionWords = (text: Pick<TSurveyText, "owner" | "field">, survey: TSurvey, t: TFunction): string => {
   if (text.owner.kind !== "element") return "";
   const lists = text.owner.element as unknown as TOptionLists;
   const { field } = text;
@@ -45,12 +51,12 @@ const optionWords = (text: Pick<TSurveyText, "owner" | "field">, survey: TSurvey
   } else if (field.kind === "matrixColumn") {
     option = lists.columns?.find(({ id }) => id === field.columnId);
   }
-  return defaultWords(option?.label, survey, false);
+  return defaultWords(option?.label, survey, false, t);
 };
 
 /** A question by its headline's words in the default language, or its id when the headline is empty. */
-export const describeQuestion = (element: TSurveyElement, survey: TSurvey): string =>
-  clip(defaultWords(element.headline, survey, true), QUESTION_CHARS) || element.id;
+export const describeQuestion = (element: TSurveyElement, survey: TSurvey, t: TFunction): string =>
+  clip(defaultWords(element.headline, survey, true, t), QUESTION_CHARS) || element.id;
 
 /**
  * Where a text lives, as the editor would name it: "Which plan are you on? › Pro" for an option,
@@ -65,9 +71,9 @@ export const describeSurveyText = (
   const field = getSurveyTextFieldLabel(text.field, t);
   switch (text.owner.kind) {
     case "element": {
-      const headline = describeQuestion(text.owner.element, survey);
+      const headline = describeQuestion(text.owner.element, survey, t);
       if (text.field.kind === "property" && text.field.property === "headline") return headline;
-      return `${headline} › ${clip(optionWords(text, survey), QUESTION_CHARS) || field}`;
+      return `${headline} › ${clip(optionWords(text, survey, t), QUESTION_CHARS) || field}`;
     }
     case "welcomeCard":
       return t("workspace.surveys.export.excel.welcome_card_field", { field });
