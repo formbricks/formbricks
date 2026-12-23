@@ -87,7 +87,6 @@ jobs:
       - uses: ./.github/actions/setup-unit-tests
         with:
           cache-scope: web
-          restore-build-cache: ${{ !inputs.save-build-cache }}
 
       # `//#test:root` declares no builds of its own. Its lint tests run type-aware oxlint over real
       # workspaces, which reads the published types of the packages the web app imports; in the

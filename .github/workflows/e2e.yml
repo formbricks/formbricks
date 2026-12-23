@@ -189,8 +189,9 @@ jobs:
           # Set this in the process environment so Turbo hashes E2E_TESTING into the build cache key.
           E2E_TESTING: "1"
           # The pull-request gate runs the web typecheck as its own required job (typecheck.yml), so this
-          # build does not repeat it: apps/web/scripts/build-typecheck.mjs.
-          CI_SKIP_BUILD_TYPECHECK: "1"
+          # build does not repeat it: apps/web/scripts/build-typecheck.mjs. A run started by hand has no
+          # such job beside it and keeps the build's own check. `github` is the caller's here.
+          CI_SKIP_BUILD_TYPECHECK: ${{ github.event_name != 'workflow_dispatch' && '1' || '' }}
         run: |
           set -euo pipefail
 
@@ -295,7 +296,7 @@ jobs:
         run: |
           echo "Starting app..."
           NODE_ENV=test pnpm start --filter=@formbricks/web | tee app.log 2>&1 &
-          # Poll every second for the same 110 seconds the fixed 10-second waits allowed.
+          # Poll every second for about as long as the fixed 10-second waits allowed (100 seconds).
           for attempt in {1..110}; do
             if [ "$(curl -o /dev/null -s -w "%{http_code}" http://localhost:3000/health)" = "200" ]; then
               echo "Application is ready after ${attempt}s."

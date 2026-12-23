@@ -6,12 +6,12 @@ description: >
 inputs:
   cache-scope:
     description: >
-      Which job's builds to restore: each unit-test job builds a different set of packages, so each
-      saves and restores its own cache entry.
+      Which entry of package builds to restore (.github/actions/restore-package-build-cache): `packages`
+      or `web`. The jobs that save one (test.yml, on pushes to `main`) save under the same scope.
     required: true
   restore-build-cache:
     description: >
-      "false" on a run that saves the cache (pushes to `main`), so the saved entry holds this commit's
+      "false" in a job that saves the cache (pushes to `main`), so the saved entry holds this commit's
       builds only instead of every build ever restored into it, and in a job that builds nothing.
     required: false
     default: "true"
