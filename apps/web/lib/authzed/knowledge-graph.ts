@@ -2,10 +2,11 @@ import "server-only";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import { isKnowledgeGraphDefinitionMissingFromSchema } from "@/lib/authorization/schema-drift";
+import { mapWithConcurrency } from "@/lib/utils/map-with-concurrency";
 import { KNOWLEDGE_GRAPH_LIMITS } from "@/modules/ee/knowledge-graphs/lib/document";
-import type { TAuthzedRelationship } from "./client";
+import type { TAuthzedClient, TAuthzedRelationship } from "./client";
 import { getAuthzedClient } from "./client";
-import { AUTHZED_TARGET_CHUNK_SIZE } from "./constants";
+import { AUTHZED_MAX_PARALLEL_RELATIONSHIP_DELETES, AUTHZED_TARGET_CHUNK_SIZE } from "./constants";
 import {
   AUTHZED_MAX_RECONCILIATION_PASSES,
   AuthzedProjectionInvalidSourceError,
@@ -13,6 +14,7 @@ import {
   runBestEffortProjection,
 } from "./projection";
 import { deleteRelationshipsInBoundedBatches, packRelationshipUpdateGroups } from "./relationship-batches";
+import { readAllRelationships } from "./relationship-reads";
 
 export type TKnowledgeGraphProjectionTargets = Readonly<{
   graphIds?: ReadonlyArray<string>;
@@ -100,6 +102,28 @@ export const expectedKnowledgeGraphRelationships = (
   ...snapshot.organizationIds.map((id) => parentRelationship("knowledge_graph_organization", id, id)),
 ];
 
+// The outbox replays the same parents that create just wrote. Clearing a live parent first
+// would briefly hide the graph or deny the whole list. A touch alone would keep stale parents.
+const writeActiveParents = async (client: TAuthzedClient, parents: readonly TAuthzedRelationship[]) => {
+  const groups = await mapWithConcurrency(
+    parents,
+    AUTHZED_MAX_PARALLEL_RELATIONSHIP_DELETES,
+    async (parent) => {
+      const { relationships } = await readAllRelationships(client, {
+        resourceType: parent.resource.objectType,
+        resourceId: parent.resource.objectId,
+        relation: parent.relation,
+      });
+      const stale = relationships.filter(({ subject }) => subject.objectId !== parent.subject.objectId);
+      return [
+        ...stale.map((relationship) => [{ operation: "delete", relationship } as const]),
+        [{ operation: "touch", relationship: parent } as const],
+      ];
+    }
+  );
+  for (const batch of packRelationshipUpdateGroups(groups.flat())) await client.writeRelationships(batch);
+};
+
 const projectKnowledgeGraphTargets = async (
   targets: TKnowledgeGraphProjectionTargets,
   mode: TProjectionMode
@@ -122,24 +146,21 @@ const projectKnowledgeGraphTargets = async (
     const activeOrganizations = new Set(snapshot.organizationIds);
     await deleteRelationshipsInBoundedBatches(client, [
       ...graphIds
-        .filter((id) => mode !== "source_repair" || knownGraphs.has(id))
+        .filter((id) => !activeGraphs.has(id) && (mode !== "source_repair" || knownGraphs.has(id)))
         .map((id) => ({
           resourceType: "knowledge_graph",
           resourceId: id,
-          ...(activeGraphs.has(id) || mode !== "event" ? { relation: "organization" } : {}),
+          ...(mode !== "event" ? { relation: "organization" } : {}),
         })),
       ...[...observedOrganizations]
-        .filter((id) => mode !== "source_repair" || activeOrganizations.has(id))
+        .filter((id) => mode !== "source_repair" && !activeOrganizations.has(id))
         .map((id) => ({
           resourceType: "knowledge_graph_organization",
           resourceId: id,
-          ...(activeOrganizations.has(id) || mode !== "event" ? { relation: "organization" } : {}),
+          ...(mode !== "event" ? { relation: "organization" } : {}),
         })),
     ]);
-    const groups = expectedKnowledgeGraphRelationships(snapshot).map((relationship) => [
-      { operation: "touch", relationship } as const,
-    ]);
-    for (const batch of packRelationshipUpdateGroups(groups)) await client.writeRelationships(batch);
+    await writeActiveParents(client, expectedKnowledgeGraphRelationships(snapshot));
     if (
       JSON.stringify(snapshot) ===
       JSON.stringify(await readKnowledgeGraphProjectionReferences(graphIds, organizationIds))
