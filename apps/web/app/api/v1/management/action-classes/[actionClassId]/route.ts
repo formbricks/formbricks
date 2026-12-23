@@ -10,6 +10,7 @@ import { THandlerParams, withV1ApiWrapper } from "@/app/lib/api/with-api-logging
 import { deleteActionClass, getActionClass, updateActionClass } from "@/lib/actionClass/service";
 import { can } from "@/lib/authorization";
 import { getWorkspaceAuthorizationActionForMethod } from "@/lib/authorization/permission-action";
+import { loggableError } from "@/lib/utils/loggable-error";
 
 const fetchAndAuthorizeActionClass = async (
   authentication: TAuthenticationApiKey,
@@ -98,7 +99,7 @@ export const PUT = withV1ApiWrapper({
           };
         }
 
-        logger.error({ error, url: req.url }, "Error parsing JSON");
+        logger.error({ error: loggableError(error), url: req.url }, "Error parsing JSON");
         return {
           response: responses.badRequestResponse("Malformed JSON input, please check your request body"),
         };

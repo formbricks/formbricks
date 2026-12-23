@@ -77,13 +77,13 @@ export const saveSurvey = async (
   survey: TSurvey,
   unlockedOptionTexts: readonly TUnlockedOptionText[] = []
 ): Promise<TSavedSurvey> =>
-  reviveSurveyDates<TSavedSurvey>(
+  reviveSurveyDates(
     await sendApiRequest<unknown>(surveyPath(survey.id), {
       method: "PUT",
       body: withUnlockedOptionTexts(survey, unlockedOptionTexts),
       timeoutMs: SURVEY_SAVE_TIMEOUT_MS,
     })
-  );
+  ) as TSavedSurvey;
 
 /** Save a draft as it stands, from the draft save and the autosave. Answers the survey as stored. */
 export const saveSurveyDraft = async (survey: TSurveyDraft): Promise<TSurvey> =>

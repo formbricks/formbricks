@@ -1,4 +1,5 @@
 import { logger } from "@formbricks/logger";
+import { loggableError } from "@formbricks/logger/loggable-error";
 import { PrismaClient } from "../prisma";
 import { createPrismaPgAdapter } from "../prisma-adapter";
 
@@ -37,7 +38,7 @@ const createSamlDatabase = async (): Promise<void> => {
 
     logger.info(`Database '${dbName}' created successfully.`);
   } catch (error) {
-    logger.error(error, `Error creating database '${dbName}'`);
+    logger.error(loggableError(error), `Error creating database '${dbName}'`);
     return;
   } finally {
     await prisma.$disconnect();
@@ -49,5 +50,5 @@ createSamlDatabase()
     process.exit(0);
   })
   .catch((error: unknown) => {
-    logger.error(error, "Error creating SAML database");
+    logger.error(loggableError(error), "Error creating SAML database");
   });

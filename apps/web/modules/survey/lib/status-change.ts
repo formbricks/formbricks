@@ -30,6 +30,7 @@ export const getSurveyBadgeStatus = (survey: {
     case "completed":
       return "closed";
   }
+  throw new Error("Unhandled survey status", { cause: survey.status satisfies never });
 };
 
 export type TSurveyStatusAction = "pause" | "resume" | "reopen" | "close";
@@ -67,6 +68,7 @@ export const getSurveyStatusActions = (status: TSurveyStatus): TSurveyStatusActi
     case "draft":
       return [];
   }
+  throw new Error("Unhandled survey status", { cause: status satisfies never });
 };
 
 /** The icon before a change where it sits in a menu. */
@@ -88,6 +90,7 @@ export const getSurveyStatusActionLabel = (action: TSurveyStatusAction, t: TFunc
     case "close":
       return t("workspace.surveys.status_action_close");
   }
+  throw new Error("Unhandled survey status action", { cause: action satisfies never });
 };
 
 /**
@@ -111,4 +114,5 @@ export const getSurveyStatusToast = (
     case "draft":
       return undefined;
   }
+  throw new Error("Unhandled survey status", { cause: result.status satisfies never });
 };

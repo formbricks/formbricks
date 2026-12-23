@@ -27,6 +27,7 @@ import {
 } from "@formbricks/workflows";
 import { env } from "@/lib/env";
 import { isDatabasePoolExhaustionError } from "@/lib/jobs/pool-exhaustion";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { captureWorkflowRunFailed } from "@/modules/ee/workflows/lib/analytics/run-failure";
 import { type WorkflowRunEffects, liveWorkflowRunEffects } from "./effects";
 import { toJsonRecord } from "./json-record";
@@ -646,7 +647,10 @@ const handleRunError = async (
     // Retryable: don't write a terminal status (would defeat the retry via the terminal-skip guard).
     // Record the error trace for observability, then rethrow so BullMQ retries the whole job.
     if (isDatabasePoolExhaustionError(error)) {
-      logger.warn({ ...logContext, err: error }, "Workflow run job hit database pool exhaustion; will retry");
+      logger.warn(
+        { ...logContext, err: loggableError(error) },
+        "Workflow run job hit database pool exhaustion; will retry"
+      );
     }
     await recordRunFailure(run.id, data.workspaceId, error, runData, false, new Date(), logContext);
     throw toError(error, "Workflow run job failed");
@@ -664,7 +668,7 @@ const handleRunError = async (
     finishedAt,
     logContext
   );
-  logger.error({ ...logContext, err: error }, "Workflow run job failed after final attempt");
+  logger.error({ ...logContext, err: loggableError(error) }, "Workflow run job failed after final attempt");
   // Counted once, by the delivery whose terminal write landed; a Test run too, as `run_kind="test"`.
   if (recorded) {
     recordWorkflowRunFinished({
@@ -882,7 +886,10 @@ const recordRunFailure = async (
     // Whether this delivery's write landed: the caller reports the failure only when it did.
     return updated.count > 0;
   } catch (persistError) {
-    logger.error({ ...logContext, err: persistError }, "Failed to persist workflow run failure state");
+    logger.error(
+      { ...logContext, err: loggableError(persistError) },
+      "Failed to persist workflow run failure state"
+    );
     return false;
   }
 };

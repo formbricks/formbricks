@@ -1091,7 +1091,7 @@ export const isNestedByAnotherSegment = async (
     const [row] = await client.$queryRaw<{ nested: boolean }[]>`
       SELECT ${nestedByAnotherSegmentSql(segmentId)} AS "nested"
     `;
-    return row?.nested === true;
+    return row?.nested;
   } catch (error) {
     return rethrowAsDatabaseError(error);
   }

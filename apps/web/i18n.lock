@@ -2507,6 +2507,7 @@ checksums:
     workspace/api_keys/permission_read: 2494ca23d10e5b6381eb271aceeb5270
     workspace/api_keys/permission_write: 0c8cd5e85bbf4a4ef271c6df37736df3
     workspace/api_keys/permissions: 2160be68b1d6b6577e64634e9feba2ed
+    workspace/api_keys/remove_permission_for: 132f667942d690b593acfd8c810d2d3f
     workspace/api_keys/secret: f041e5eb96121c8b4f2b8af7e0f83a9b
     workspace/api_keys/unable_to_copy_api_key: 148506832e31d033fa3569ce292d2120
     workspace/api_keys/unable_to_delete_api_key: 25070c48b06dd59cbccfe4708ae3b9df
@@ -6495,7 +6496,7 @@ checksums:
     workspace/surveys/summary/no_identified_impressions: c3bc42e6feb9010ced905ded51c5afc4
     workspace/surveys/summary/no_responses_found: f10190cffdda4ca1bed479acbb89b13f
     workspace/surveys/summary/not_shown_to_count: faf12ed20d5789b775210dfc59a8f01c
-    workspace/surveys/summary/nps_promoters_tooltip: dea6a683c0c36189e325656d5a7596b8
+    workspace/surveys/summary/nps_promoters_tooltip: 2973392cd7e44448b8b322404053f5fa
     workspace/surveys/summary/open_response_details: 0e5de115b5e605f68ea857cf8ef5533a
     workspace/surveys/summary/other_values_found: 48a74ee68c05f7fb162072b50c683b6a
     workspace/surveys/summary/overall: 6c6d6533013d4739766af84b2871bca6

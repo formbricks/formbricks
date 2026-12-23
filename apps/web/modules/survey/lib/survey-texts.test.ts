@@ -1,7 +1,13 @@
+import type { TFunction } from "i18next";
 import { describe, expect, test } from "vitest";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { EVERY_TEXT_SURVEY } from "./__fixtures__/every-text-survey";
-import { hasDefaultText, walkSurveyTexts } from "./survey-texts";
+import {
+  type TSurveyTextField,
+  getSurveyTextFieldLabel,
+  hasDefaultText,
+  walkSurveyTexts,
+} from "./survey-texts";
 
 describe("walkSurveyTexts", () => {
   test("keys every text by the ids of what holds it, in survey order", () => {
@@ -141,5 +147,17 @@ describe("walkSurveyTexts", () => {
 
     expect(headline.key).toBe("welcomeCard.headline");
     expect(hasDefaultText(headline)).toBe(false);
+  });
+});
+
+describe("getSurveyTextFieldLabel", () => {
+  const t = ((key: string) => key) as unknown as TFunction;
+
+  test.each([
+    [{ kind: "section" }, "Unhandled survey text field"],
+    [{ kind: "property", property: "subtitle" }, "Unhandled survey text property"],
+    [{ kind: "subField", subField: "district" }, "Unhandled survey text subfield"],
+  ] as const)("rejects an unsupported field %j instead of producing a blank label", (field, error) => {
+    expect(() => getSurveyTextFieldLabel(field as unknown as TSurveyTextField, t)).toThrow(error);
   });
 });

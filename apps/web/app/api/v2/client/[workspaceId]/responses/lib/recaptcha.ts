@@ -1,5 +1,6 @@
 import { logger } from "@formbricks/logger";
 import { RECAPTCHA_SECRET_KEY, RECAPTCHA_SITE_KEY } from "@/lib/constants";
+import { loggableError } from "@/lib/utils/loggable-error";
 
 /**
  * Verifies a reCAPTCHA token with Google's reCAPTCHA API
@@ -57,7 +58,7 @@ export const verifyRecaptchaToken = async (token: string, threshold: number): Pr
 
     return true;
   } catch (error) {
-    logger.error(error, "Error verifying reCAPTCHA token");
+    logger.error(loggableError(error), "Error verifying reCAPTCHA token");
     return false;
   } finally {
     clearTimeout(timeoutId);

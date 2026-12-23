@@ -2,6 +2,7 @@ import "server-only";
 import { prisma } from "@formbricks/database";
 import type { Prisma, RetentionEntity, RetentionSurveyCondition } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { sameConditions } from "../lib/policy-rules";
 import {
   RETENTION_SWEEP_STATEMENT_TIMEOUT_MS,
@@ -66,7 +67,7 @@ export const lockUnchangedRetentionPolicy = async (
     FOR SHARE
   `;
   const unchanged =
-    row?.enabled === true &&
+    row?.enabled &&
     row.enabledAt?.getTime() === snapshot.enabledAt.getTime() &&
     row.warnDays === snapshot.warnDays &&
     row.periodDays === snapshot.periodDays &&
@@ -95,7 +96,12 @@ export const actOnTarget = async <T>(
   } catch (error) {
     if (error instanceof RetentionPolicyChangedError) throw error;
     logger.error(
-      { err: error, organizationId: context.policy.organizationId, entity: context.policy.entity, targetId },
+      {
+        err: loggableError(error),
+        organizationId: context.policy.organizationId,
+        entity: context.policy.entity,
+        targetId,
+      },
       "Data retention action failed for one target; the run goes on"
     );
     context.onTargetFailure?.();

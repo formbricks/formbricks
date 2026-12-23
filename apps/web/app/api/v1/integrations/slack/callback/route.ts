@@ -15,6 +15,7 @@ import {
 } from "@/lib/oauth/integration-state";
 import { capturePostHogEvent } from "@/lib/posthog";
 import { getOrganizationIdFromWorkspaceId } from "@/lib/utils/helper";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { canUserWriteWorkspaceIntegrations } from "@/lib/workspace/auth";
 
 /**
@@ -170,7 +171,10 @@ export const GET = withV1ApiWrapper({
             { organizationId, workspaceId }
           );
         } catch (err) {
-          logger.error({ error: err }, "Failed to capture PostHog integration_connected event for slack");
+          logger.error(
+            { error: loggableError(err) },
+            "Failed to capture PostHog integration_connected event for slack"
+          );
         }
 
         return {

@@ -97,7 +97,7 @@ export const SingleResponseCardBody = ({
           if (!row || row.type === "none") return null;
 
           return (
-            <div key={`${question.id}`}>
+            <div key={question.id}>
               {row.type === "answer" ? (
                 <div>
                   <p className="mb-1 flex items-center gap-2 text-sm font-semibold text-slate-600">

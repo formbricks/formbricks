@@ -74,7 +74,7 @@ export const createInMemoryResponseFindMany =
 
 /** `prisma.response.count` over `rows`, for the same `where` as `createInMemoryResponseFindMany`. */
 export const createInMemoryResponseCount =
-  <T extends TPagedRow>(rows: T[]) =>
+  (rows: readonly TPagedRow[]) =>
   ({ where = {} }: Pick<TFindManyArgs, "where">): Promise<number> =>
     Promise.try(() => rows.filter((row) => matchesWhere(row, where)).length);
 

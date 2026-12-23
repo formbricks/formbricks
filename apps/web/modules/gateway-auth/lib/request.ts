@@ -134,7 +134,7 @@ export const authenticateGatewayRequest = async (
         select: { id: true, isActive: true },
       });
 
-      if (!user || user.isActive === false) {
+      if (!user || !user.isActive) {
         logger.warn(
           {
             hasToken: true,

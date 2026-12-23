@@ -1,5 +1,6 @@
 import { logger } from "@formbricks/logger";
 import { Result, err, ok } from "@formbricks/types/error-handlers";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { ApiErrorResponseV2 } from "@/modules/api/v2/types/api-error";
 import { getReservedFutureDefaultAttributeKeyIssue } from "@/modules/ee/contacts/lib/attribute-key-policy";
 import {
@@ -100,7 +101,7 @@ export const upsertBulkContacts = async (
     if (error instanceof ContactDirectoryMissingError) {
       return err({ type: "forbidden", details: [{ field: "workspaceId", issue: error.message }] });
     }
-    logger.error({ error }, "Failed to upsert contacts");
+    logger.error(loggableError(error), "Failed to upsert contacts");
 
     return err({
       type: "internal_server_error",
