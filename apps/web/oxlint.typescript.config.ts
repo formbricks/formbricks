@@ -27,6 +27,15 @@ export const typescriptOverrides: OxlintOverride[] = [
     },
   },
   {
+    // An `async` function that neither awaits nor returns a promise wraps a plain value in one for
+    // no reason. A stub whose signature requires a promise returns `Promise.resolve(…)`. A hook or
+    // handler a library types as async, or a guard that blocks by rejecting, keeps `async` with an
+    // inline disable that says so. Separate overrides cover tests by directory.
+    files: ["**/*.{ts,tsx,mts,cts}"],
+    excludeFiles: [...TEST_FILES, "**/playwright/**", "integration/**"],
+    rules: { "typescript/require-await": "error" },
+  },
+  {
     // sonarParityTyped covers .ts and .tsx. Keep the same check for explicit module extensions.
     files: ["{app,lib,lingodotdev,scripts}/**/*.{mts,cts}"],
     excludeFiles: SONAR_PARITY_TYPED_EXCLUDES,

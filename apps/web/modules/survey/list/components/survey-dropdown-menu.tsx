@@ -555,7 +555,7 @@ export const SurveyDropDownMenu = ({
           open={isCautionDialogOpen}
           setOpen={setIsCautionDialogOpen}
           isLoading={loading}
-          primaryButtonAction={async () => {
+          primaryButtonAction={() => {
             setIsCautionDialogOpen(false);
             router.push(editHref);
           }}
