@@ -12,7 +12,8 @@ import { applySetCookies } from "@/integration/set-cookies";
  * membership, so the same link cannot let the person back in after they are removed.
  *
  * The sign-up is the real one: the auth route, Better Auth, our hooks, Postgres, Redis and SpiceDB, against
- * a loopback identity provider. Only the license and the instance's configuration are faked.
+ * a loopback identity provider. Only the license and the instance's configuration are faked, and
+ * `createMembership` is wrapped so that a test can commit from another session right before it runs.
  */
 
 const idp = vi.hoisted(() => ({ issuer: "", clientId: "", clientSecret: "" }));
