@@ -86,13 +86,13 @@ export const announceSetupTokenOnBoot = async (): Promise<void> => {
       if (attempt === 1) {
         logger.warn(
           loggableError(error),
-          "Could not prepare the setup token yet; retrying in the background. Is the database migrated?"
+          "Could not check yet whether this instance needs its first administrator; retrying in the background. Is the database migrated?"
         );
       }
       if (attempt === ANNOUNCEMENT_MAX_ATTEMPTS) {
         logger.error(
           loggableError(error),
-          "Could not prepare the setup token. If this instance has no administrator yet, restart it once the database is ready"
+          "Could not check whether this instance needs its first administrator. If it has none yet, restart it once the database is ready"
         );
         return;
       }
