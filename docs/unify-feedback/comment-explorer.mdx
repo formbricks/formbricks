@@ -1,0 +1,67 @@
+---
+title: "Comment explorer"
+description: "Search written feedback by meaning instead of exact words."
+icon: "magnifying-glass"
+---
+
+The **Comment explorer** finds written answers that mean something similar to what you type. A search for "checkout is
+confusing" can also find "I couldn't figure out how to pay". Use it to answer a quick question, or to see whether
+several people raise the same issue.
+
+<Note>
+  The Comment explorer is part of Unify Feedback, a module of the
+  [Experience Suite](https://formbricks.com/pricing). Everyone with at least **Read** access to the
+  workspace can use it. It needs neither a topic tree nor the Topic labeling add-on.
+</Note>
+
+## Search comments
+
+<Steps>
+  <Step title="Open the Comment explorer">
+    Go to **Analyze → Feedback data → Comment explorer**. It searches the Feedback Dataset your workspace has access to.
+  </Step>
+  <Step title="Describe what you're looking for">
+    Type a phrase or a sentence in your own words, up to 2,000 characters, and click **Search**.
+  </Step>
+  <Step title="Read the results">
+    The closest comments come first. Click **Load more comments** to see the next ones.
+  </Step>
+</Steps>
+
+<Frame>
+  <img
+    src="/images/unify-feedback/comment-explorer/comment-explorer.webp"
+    alt="Comment explorer tab in Feedback data with the search text checkout is confusing"
+  />
+</Frame>
+
+## What a result shows
+
+- **Match strength**: how close the comment is to your search, in percent. Comments below 50% are not shown.
+- The question and the answer. A translated answer is marked, with the original in the tooltip.
+- The source, type, sentiment, emotions, topics, user ID and date, as far as the record has them. Click the source name
+  to open its Feedback Records.
+
+If you get too few results, describe the feedback in other words or less specifically.
+
+## How it relates to topics
+
+[Topics & Subtopics](/unify-feedback/topics-subtopics) sorts feedback into themes and counts them. The Comment explorer
+only searches: it doesn't change topics, and it doesn't count how often something comes up. To count, use topics in a
+[chart](/unify-feedback/dashboards-charts#group-and-filter-by-topic).
+
+## Requirements and limits
+
+The search compares **embeddings**, a numeric form of each comment's meaning. Formbricks creates them in the background.
+
+- Only records with text can be found. Ratings and scores have no text to search.
+- A new record can take a moment to appear.
+- On Formbricks Cloud, embeddings are set up for you. On a self-hosted instance, the
+  [Formbricks Hub](/unify-feedback/formbricks-hub) needs an
+  [embedding model](/self-hosting/configuration/environment-variables#hub-enrichment).
+
+If you see "Comment search is unavailable", embeddings are not ready yet or the search service can't be reached. Click
+**Retry** after a few minutes. If it stays, ask whoever runs your instance to check the embedding model.
+
+An AI assistant can run the same search with the `search_feedback_records` tool of the
+[MCP server](/platform/mcp/overview).

@@ -20,8 +20,6 @@ Embedding Formbricks surveys directly into your web pages & emails allows you to
 
 ## Embedding Surveys in Web Pages
 
-<TellaVideo tellaVideoIdentifier="clvavyy2f00000fjr0mple922" />
-
 1. Open your link survey's **Distributions** tab.
 2. Click **New distribution** and pick **Website embed**.
 3. Change its [settings](/surveys/link-surveys/link-settings) if you need to, then click **Publish**.
@@ -105,8 +103,6 @@ To embed a Formbricks survey in an email:
 The email shows the survey's first question. A click on an answer opens the survey through the Email embed's own
 link, so its opens and responses count under it.
 
-<TellaVideo tellaVideoIdentifier="clvex3puw05oi0gl4bp1qgc3s" />
-
 ## Embedding the Survey in Emails
 
 Different email clients have different support for HTML and CSS. We recommend testing the email in different email clients to ensure the survey looks good in all of them.
@@ -126,20 +122,20 @@ Gmail does not support HTML embedding natively. It's a WYSIWYG (What You See Is 
 - Open Gmail and compose a new email.
 - Write your email content after which you want to embed the survey.
 
-  ![Choose a link survey template](/images/surveys/link-surveys/embed-surveys/email-content-without-survey.webp)
+  ![An email draft in Gmail before the survey is added](/images/surveys/link-surveys/embed-surveys/email-content-without-survey.webp)
 
 - Right next to the Send button you will see a new button called **HTML Editor**. Click on it.
 - This will open a new window with the **Design** tab active. Switch to the **Source** tab.
 
-  ![Choose a link survey template](/images/surveys/link-surveys/embed-surveys/plugin-source-tab.webp)
+  ![The Source tab of the HTML editor plugin](/images/surveys/link-surveys/embed-surveys/plugin-source-tab.webp)
 
 - Now paste the copied HTML code from Formbricks into this window. On the right, you will see a preview of how the email will look.
 
-  ![Choose a link survey template](/images/surveys/link-surveys/embed-surveys/plugin-add-survey.webp)
+  ![The survey embed code pasted into the HTML editor plugin](/images/surveys/link-surveys/embed-surveys/plugin-add-survey.webp)
 
 - Click on the **Close Editor** button to save the changes & close the editor.
 
-  ![Choose a link survey template](/images/surveys/link-surveys/embed-surveys/email-content-with-survey.webp)
+  ![The email draft in Gmail with the survey embedded](/images/surveys/link-surveys/embed-surveys/email-content-with-survey.webp)
 
 - Voila! You have successfully embedded the survey in your email.
 
@@ -173,7 +169,7 @@ Nodemailer is a Node.js module that allows you to send emails with HTML content.
 
 Embed a survey link in your email signature to collect feedback subtly yet effectively. Here’s how:
 
-![Choose a link survey template](/images/surveys/link-surveys/embed-surveys/jo-signature.webp)
+![An email signature with survey links](/images/surveys/link-surveys/embed-surveys/jo-signature.webp)
 
 1. Create a Survey: Adjust an existing survey or create a new one.
 2. Scroll down to the **Embedded Data** card and choose **Add field**, then **Create new field**.
@@ -187,7 +183,7 @@ Was our conversation helpful?
 <a href="<Link-Survey-URL>?helpful=No">No 👎</a>
 ```
 
-Replace `YOUR_SURVEY_LINK` with the actual survey link.
+Replace `<Link-Survey-URL>` with the actual survey link.
 
 PS: If you do not see any signature settings, just use one of the methods we've mentioned above to embed the HTML code in your email.
 

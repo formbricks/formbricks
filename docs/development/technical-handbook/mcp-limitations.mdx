@@ -10,7 +10,8 @@ icon: "robot"
 - OAuth access tokens must be JWTs audience-bound to `/api/mcp`; opaque MCP access token introspection is not
   accepted by the MCP route.
 - API-key authentication remains supported for compatibility and fallback use.
-- The MCP server exposes only the survey, creative, workflow, response, feedback-record, chart and dashboard operations listed on this page.
+- The MCP server exposes only the operations listed under
+  [Available tools](/development/technical-handbook/mcp-server#available-tools).
 - Creative tools require a Cloud plan or a self-hosted Enterprise license that includes Creatives; elsewhere
   they answer 403 `creatives_not_entitled`. `POST /api/v3/creatives/pause` has no tool.
 - Survey and workflow tool coverage depends on the current v3 Surveys and Workflows REST endpoint
@@ -33,7 +34,8 @@ icon: "robot"
 - The search tools require an embedding model configured on the Hub API **and** the Hub worker; without
   one they return 503. Embedding is asynchronous and covers only records with text.
 - Most survey tools, the workflow tools other than `send_test_request`, `set_expected_response` and
-  `run_test`, the feedback-record and Audience tools, and `list_workspaces` advertise no result shape (`outputSchema`), so a
+  `run_test`, the feedback-record tools, the Audience list and segment tools, the brand kit, member attribute and
+  access settings tools, and `list_workspaces` advertise no result shape (`outputSchema`), so a
   client has to infer theirs from an example. An output schema is built from the v3 resource schema and
   never retyped, and those tools' results are list projections, redacted resources or the survey document,
   which have no single schema to build from. The survey exceptions are `generate_survey` and

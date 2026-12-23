@@ -23,7 +23,7 @@ A **brand kit** is the look of your surveys and of the emails your respondents g
 
 ## Where brand kits live
 
-Open **Organization settings → Brand kits**. Only organization owners and managers see this page; they create, edit and delete kits. Everyone else meets kits in two places:
+Open **Organization settings → Brand kits**. Only organization owners and managers see this page; they create, edit and delete kits. Everyone else meets kits in three places:
 
 - **Settings → Workspace → Appearance** shows the workspace's [Workspace default kit](#workspace-default-kit). People who can manage the workspace can pick another one.
 - The survey editor's **Styling** tab, where people who can edit a survey pick its kit. See [Custom Styling](/surveys/general-features/overwrite-styling).
@@ -50,6 +50,10 @@ Choose **Edit** in a kit's menu. The editor has three tabs:
 - **Settings**: the workspaces the kit is available in, and the [lock](#allow-survey-level-styling).
 
 The header shows how many surveys, Pop-ups and workflows a save changes. **Save** applies the kit to every survey, [Pop-up](/surveys/creatives/pop-up) and Send email step that uses it.
+
+### Duplicate a brand kit
+
+Choose **Duplicate** in a kit's menu to start a new kit from an existing one, for example for a sub-brand or a seasonal look. The copy is named after the original with "(copy)" and has the same theme, images, custom CSS, email style and availability. It is nobody's default and no survey uses it, so you can change it without affecting anything. Duplicating counts as creating a kit and needs the same plan.
 
 ### Workspace default kit
 
@@ -90,27 +94,43 @@ The next sections describe the theme settings in a kit's **Survey** tab.
 
 ### Light And Dark
 
-Select **Dark** at the top of the styling settings to set the dark palette used when your app asks for dark mode. Empty fields show the derived color as a placeholder; the brand color is the same in light and dark. Sizes, fonts and layout are shared by both. Link surveys always render light, so **Background styling** (which only applies to link surveys) is unavailable while **Dark** is selected, and the preview's **Link Survey** option is disabled. For a dark link survey, choose a dark background and light text colors in **Light**; the **Cardless** card arrangement lets the background fill the page. You can also switch the preview between light and dark with the sun and moon toggle under it. See [Dark Mode](/surveys/website-app-surveys/framework-guides#dark-mode).
+Select **Dark** at the top of the styling settings to set the dark palette used when your app asks for dark mode. Empty fields show the derived color as a placeholder; the brand color is the same in light and dark. Sizes, fonts and layout are shared by both. Link surveys always render light, so the **Background** panel (which only applies to link surveys) is unavailable while **Dark** is selected, and the preview's **Link Survey** option is disabled. For a dark link survey, choose a dark background and light text colors in **Light**; the **Cardless** card arrangement lets the background fill the page. You can also switch the preview between light and dark with the sun and moon toggle under it. See [Dark Mode](/surveys/website-app-surveys/framework-guides#dark-mode).
 
 ## Survey styling
 
-The Survey styling section gives you granular control over every text and input element in your survey. Expand the **Survey styling** panel to find collapsible sub-sections for Headlines & Descriptions, Inputs, Buttons, and Options.
+The **Colors and text** panel gives you granular control over every text and input element in your survey. Set the **Brand color** first; **Suggest colors** generates a matching color theme from it. Below are the settings for Headlines & descriptions, Inputs, Buttons and Options, and the [Font](#font).
+
+### Adjust colors for contrast
+
+When a color is hard to read, **Colors and text** shows a warning that lists each one, in Light and in Dark, with its contrast ratio. Text needs at least 4.5 : 1 against its background, buttons and bars 3 : 1.
+
+<Frame>
+  <img
+    src="/images/platform/features/styling-theme/contrast-warning.webp"
+    alt="The contrast warning in Colors and text, listing four colors with their ratios above the Adjust colors for readability button"
+  />
+</Frame>
+
+- Choose an entry to jump to its field and change the color yourself.
+- Choose **Adjust colors for readability** to make the listed colors just dark or light enough. It keeps their hue where it can. Check the preview, then **Save** the kit.
+
+The brand color is the same in Light and Dark. When it is hard to read in Dark, the button leaves it and asks you to change it yourself. The warning never stops you from saving.
 
 ### Headlines & Descriptions
 
-Fine-tune how question headlines, descriptions, and upper labels appear:
+Fine-tune how question headlines, descriptions, and labels appear:
 
 | Property | Description |
 |---|---|
-| **Headline Color** | Color of the question headline text |
-| **Description Color** | Color of the question description text |
-| **Headline Font Size** | Font size for headlines (in `px` or any CSS unit) |
-| **Description Font Size** | Font size for descriptions |
-| **Headline Font Weight** | Numeric font weight for headlines (e.g. `400`, `600`, `700`) |
-| **Description Font Weight** | Numeric font weight for descriptions |
-| **Upper Label Color** | Color of the small labels above input fields |
-| **Upper Label Font Size** | Font size for upper labels |
-| **Upper Label Font Weight** | Numeric font weight for upper labels |
+| **Headline color** | Color of the question headline text |
+| **Description color** | Color of the question description text |
+| **Headline font size** | Font size for headlines (in `px` or any CSS unit) |
+| **Description font size** | Font size for descriptions |
+| **Headline font weight** | Numeric font weight for headlines (e.g. `400`, `600`, `700`) |
+| **Description font weight** | Numeric font weight for descriptions |
+| **Label color** | Color of the small labels above input fields and of scale labels |
+| **Label font size** | Font size for these labels |
+| **Label font weight** | Numeric font weight for these labels |
 
 ### Inputs
 
@@ -118,15 +138,15 @@ Control the appearance of text inputs, textareas, and other form fields:
 
 | Property | Description |
 |---|---|
-| **Input Color** | Background color of input fields |
-| **Input Border Color** | Border color of input fields |
-| **Input Text Color** | Color of text typed into inputs |
-| **Border Radius** | Corner roundness of input fields (in `px` or any CSS unit) |
-| **Height** | Height of input fields |
-| **Font Size** | Font size of text inside inputs |
+| **Input color** | Background color of input fields |
+| **Input border color** | Border color of input fields |
+| **Input text** | Color of text typed into inputs |
+| **Border radius** | Corner roundness of input fields (in `px` or any CSS unit) |
+| **Minimum height** | Minimum height of input fields |
+| **Font size** | Font size of text inside inputs |
 | **Padding X** | Horizontal padding inside inputs |
 | **Padding Y** | Vertical padding inside inputs |
-| **Placeholder Opacity** | Opacity of placeholder text (`0` to `1`) |
+| **Placeholder opacity** | Opacity of placeholder text (`0` to `1`) |
 | **Shadow** | CSS box-shadow value for inputs (e.g. `0 1px 2px rgba(0,0,0,0.1)`) |
 
 ### Buttons
@@ -135,12 +155,12 @@ Customize the submit and navigation buttons:
 
 | Property | Description |
 |---|---|
-| **Button Background** | Background color of buttons |
-| **Button Text** | Text color of buttons |
-| **Border Radius** | Corner roundness of buttons |
-| **Height** | Height of buttons |
-| **Font Size** | Font size of button text |
-| **Font Weight** | Numeric font weight for button text |
+| **Button background** | Background color of buttons |
+| **Button text** | Text color of buttons |
+| **Border radius** | Corner roundness of buttons |
+| **Minimum height** | Minimum height of buttons |
+| **Font size** | Font size of button text |
+| **Font weight** | Numeric font weight for button text |
 | **Padding X** | Horizontal padding inside buttons |
 | **Padding Y** | Vertical padding inside buttons |
 
@@ -150,24 +170,26 @@ Style the select options in single-select, multi-select, and similar question ty
 
 | Property | Description |
 |---|---|
-| **Option Background** | Background color of option items |
-| **Option Label Color** | Text color of option labels |
-| **Border Radius** | Corner roundness of option items |
+| **Background** | Background color of option items |
+| **Label color** | Text color of option labels |
+| **Border color** | Border color of radio and checkbox options |
+| **Border radius** | Corner roundness of option items |
 | **Padding X** | Horizontal padding inside options |
 | **Padding Y** | Vertical padding inside options |
-| **Font Size** | Font size of option text |
+| **Font size** | Font size of option text |
 
 ## Card Styling
 
-Adjust the look of the survey card container:
+Adjust the look of the survey card container in the **Card** panel:
 
 | Property | Description |
 |---|---|
 | **Roundness** | Corner roundness of the survey card (in `px` or any CSS unit) |
-| **Card Background Color** | Background color of the survey card |
-| **Card Border Color** | Border color of the survey card |
-| **Add Highlight Border** | Adds a distinct colored border for emphasis (app surveys only) |
-| **Card Arrangement** | Layout mode for stacking cards: **Simple**, **Straight**, or **Casual** |
+| **Card background color** | Background color of the survey card |
+| **Card border color** | Border color of the survey card |
+| **Add highlight border** | Adds a distinct colored border for emphasis (app surveys only) |
+| **Card arrangement** | Layout mode for stacking cards: **Simple**, **Straight** or **Casual**. Link surveys also offer **Cardless**, which draws no card |
+| **Card width for link surveys** | Width of the card on link survey pages |
 
 ### Progress Bar
 
@@ -175,13 +197,13 @@ When the progress bar is visible (toggle **Hide progress bar** to control it), y
 
 | Property | Description |
 |---|---|
-| **Track Background** | Background color of the progress track |
-| **Indicator Background** | Fill color of the progress indicator |
-| **Track Height** | Height of the progress bar track |
+| **Track background** | Background color of the progress track |
+| **Indicator background** | Fill color of the progress indicator |
+| **Track height** | Height of the progress bar track |
 
 ## Background Styling
 
-Customize the survey background with static colors, animations, or images (upload your own or pick from Unsplash).
+In the **Background** panel, customize the survey background with static colors, animations, or images (upload your own or pick from Unsplash).
 
 <Note>Background styling is only available for Link Surveys.</Note>
 
@@ -191,7 +213,8 @@ Customize the survey background with static colors, animations, or images (uploa
 | **Animation** | Add dynamic animations to enhance user experience |
 | **Upload** | Use a custom uploaded image (5 MB max) |
 | **Image** | Choose from Unsplash's gallery (attribution shown automatically) |
-| **Background Overlay** | Adjust the background's opacity / brightness |
+| **Brightness** | Darken or lighten the background |
+| **Footer link color** | Color of the footer links (imprint, privacy, terms). Left empty, it adjusts to your background |
 
 ## Add Brand Logo
 
@@ -202,7 +225,7 @@ Customize your survey with your brand's logo.
 1. Edit the brand kit and open **Logo and images** in the **Survey** tab.
 2. Upload your logo. Logos must be 5 MB or less.
 3. Optionally turn on **Add background color** — useful for a transparent logo that needs a solid backdrop.
-4. Under **Logo placement on link surveys**, choose **Top left**, **Top center**, **Top right** or **On the card**.
+4. Under **Logo placement**, choose **Top left**, **Top center**, **Top right** or **On the card**.
 5. Choose **Save**. The logo only takes effect once saved.
 
 ![The Logo section with a logo uploaded](/images/platform/features/styling-theme/logo.webp)
@@ -216,7 +239,7 @@ A brand kit can also set what link surveys show outside the page:
 - **Favicon**: the icon in the browser tab. PNG, JPG, WebP or ICO, 100 KB or less; square images work best.
 - **Link preview image**: the image shown when a survey link is shared, for example on WhatsApp or Slack. Landscape, 1200 × 630 px works best. A survey with its own link preview image keeps it. Without an image, links show a card in the kit's brand color.
 
-Set both in **Logo and images** in the kit's **Survey** tab. The **Link preview** button above the preview shows how a shared link looks.
+Set both in **Logo and images** in the kit's **Survey** tab. The **Link preview** button below the preview shows how a shared link looks.
 
 The logo, favicon and link preview image you upload in a kit belong to the kit: deleting a workspace leaves them, and deleting the kit removes them. The Brand kits page shows a kit's favicon only where link surveys show it.
 
@@ -314,7 +337,7 @@ The **Email** tab is open to organization owners and managers, like the rest of 
 With a plan or self-hosted [license](/self-hosting/advanced/license) that includes branding removal:
 
 1. Open **Organization settings → General**. Owners and managers can change it.
-2. Under **Formbricks Branding**, turn off **Show Formbricks Branding** separately for link surveys, app surveys
+2. Under **Formbricks branding**, turn off **Show Formbricks branding** separately for link surveys, app surveys
    and respondent emails.
 3. The changes save automatically. Open a survey of each type, or send a test email from a kit, to check the footer.
 

@@ -44,12 +44,12 @@ Building a research panel with Formbricks involves these key steps:
     
     To create your profiling survey:
     
-    1. Go to [app.formbricks.com](https://app.formbricks.com) and click **Create Survey**
+    1. Go to [app.formbricks.com](https://app.formbricks.com) and click **New survey**
     2. Choose a blank survey or start from a template
     3. Add questions to collect the data you need for segmentation
-    4. Include a **Contact Info** question type to capture email addresses
+    4. Include a **Contact info** question type to capture email addresses
     
-    ![Contact Info question type](/images/surveys/question-type/contact-info/editor.webp)
+    ![Contact info question type](/images/surveys/question-type/contact-info/editor.webp)
     
 
   </Step>
@@ -69,11 +69,11 @@ Building a research panel with Formbricks involves these key steps:
     Once you have collected responses, export them for processing:
     
     1. Navigate to your profiling survey's **Summary** page
-    2. Click the **Download** button
-    3. Select **CSV** format
-    4. Save the file to your computer
+    2. Click **Export**
+    3. Keep **.csv** under **Format**
+    4. Click **Export .csv** and save the file to your computer
     
-    ![The Download menu on the Responses tab](/images/surveys/best-practices/research-panel/download.webp)
+    ![The Export options dialog](/images/surveys/best-practices/research-panel/download.webp)
     
     This CSV contains all the profiling data from your respondents.
   </Step>
@@ -82,8 +82,8 @@ Building a research panel with Formbricks involves these key steps:
     To understand the required format for uploading contacts, download the example CSV:
     
     1. Go to the **Contacts** section in your Workspace
-    2. Click **Upload Contacts**
-    3. Download the **Example CSV** to see the required column structure
+    2. Click **Upload CSV**
+    3. Click **Download example CSV** to see the required column structure
     
     ![Download example contacts CSV](/images/surveys/best-practices/panel-management/download-example-contacts.webp)
     
@@ -107,15 +107,15 @@ Building a research panel with Formbricks involves these key steps:
     | "What is your email?" | `email` |
     | "What is your name?" | `firstName`, `lastName` |
     | "What industry do you work in?" | `industry` |
-    | "How large is your company?" | `companySize` |
-    | "What is your job title?" | `jobTitle` |
+    | "How large is your company?" | `company_size` |
+    | "What is your job title?" | `job_title` |
   </Step>
 
   <Step title="Upload contacts to Formbricks">
     Import your panel members into Formbricks:
     
     1. Go to the **Contacts** section
-    2. Click **Upload Contacts**
+    2. Click **Upload CSV**
     3. Select your prepared CSV file
     4. Review the attribute mapping
     5. Complete the upload
@@ -126,13 +126,13 @@ Building a research panel with Formbricks involves these key steps:
   <Step title="Create segments for targeting">
     Group your panel members into segments based on their attributes:
     
-    1. Go to the **Contacts** tab
-    2. Click **Create Segment**
+    1. Go to **Contacts → Segments**
+    2. Click **Create segment**
     
     ![Create a new segment](/images/surveys/website-app-surveys/targeting/contacts.webp)
     
     3. Define filter conditions based on the attributes you collected:
-       - Example: `industry` equals "Technology" AND `companySize` equals "50-200"
+       - Example: `industry` equals "Technology" AND `company_size` equals "50-200"
     
     ![Attribute filter](/images/surveys/website-app-surveys/targeting/attribute-filter.webp)
     
@@ -146,7 +146,7 @@ Building a research panel with Formbricks involves these key steps:
   <Step title="Create a research survey">
     Now create the survey you want to distribute to your panel:
     
-    1. Click **Create Survey**
+    1. Click **New survey**
     2. Design your research survey with the questions you need
     3. Configure survey settings as needed
     4. Activate the survey
