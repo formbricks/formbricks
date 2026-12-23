@@ -135,12 +135,24 @@ describe("custom head scripts policy", () => {
     "https://example.com",
     "https://alt.example.com:844*",
     "https://alt*43",
+    "https://surveys.example.c?",
+    "https://surveys.example?443",
     String.raw`https://alt\.example.com:*`,
   ])("an extra trusted origin on another hostname changes nothing: %s", (origin) => {
     config.extraOrigins = [origin];
     config.publicUrl = `https://${SURVEY_HOST}`;
 
     expect(canRunCustomHeadScripts(SURVEY_HOST)).toBe(true);
+  });
+
+  test("a `?` in a trusted origin stands for one character", () => {
+    config.extraOrigins = ["https://surveys.example.co?"];
+
+    config.publicUrl = "https://surveys.example.company";
+    expect(areCustomHeadScriptsEnabled()).toBe(true);
+
+    config.publicUrl = `https://${SURVEY_HOST}`;
+    expect(areCustomHeadScriptsEnabled()).toBe(false);
   });
 
   test("an extra trusted origin is normalized before it is compared", () => {

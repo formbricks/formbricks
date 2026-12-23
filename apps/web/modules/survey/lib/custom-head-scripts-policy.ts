@@ -23,16 +23,22 @@ const matchesHostname = (pattern: string, hostname: string): boolean => {
 };
 
 /**
- * The hostname pattern of a trusted-origin entry as written, without its port. Better Auth's wildcards can
- * also match a port (`surveys*43`), so whatever could be one after a wildcard becomes part of that wildcard.
- * Its `\` escapes are dropped: at worst the pattern covers more, which keeps scripts off.
+ * The hostname patterns of a trusted-origin entry as written: the whole entry, and what is left of it
+ * wherever a port could start. Better Auth's wildcards also match the colon and the port, so in
+ * `surveys*43` the `*` can span both, and in `surveys?8443` the `?` can be the colon. Its `\` escapes are
+ * dropped: at worst the pattern covers more, which keeps scripts off.
  */
-const writtenHostnamePattern = (trustedOrigin: string): string => {
+const writtenHostnamePatterns = (trustedOrigin: string): string[] => {
   const [authority = ""] = trustedOrigin.replaceAll("\\", "").replace(SCHEME, "").split("/", 1);
-  const tailStart = authority.split("").findLastIndex((char) => !PORT_CHARACTERS.includes(char)) + 1;
-  const [hostnameTail = ""] = authority.slice(tailStart).split(":", 1);
-  const [literalTail = ""] = hostnameTail.split(/[*?]/, 1);
-  return authority.slice(0, tailStart) + literalTail + (literalTail === hostnameTail ? "" : "*");
+  const patterns = [authority];
+  for (let index = authority.length - 1; index >= 0; index--) {
+    const char = authority[index];
+    if (!PORT_CHARACTERS.includes(char)) break;
+    if (char === "*") patterns.push(authority.slice(0, index + 1));
+    if (char === ":" || (char === "?" && index < authority.length - 1))
+      patterns.push(authority.slice(0, index));
+  }
+  return patterns;
 };
 
 /**
@@ -41,7 +47,8 @@ const writtenHostnamePattern = (trustedOrigin: string): string => {
  * wildcards (`https://*.example.com`) and entries without a scheme.
  */
 const coversHostname = (trustedOrigin: string, hostname: string): boolean => {
-  if (matchesHostname(writtenHostnamePattern(trustedOrigin), hostname)) return true;
+  if (writtenHostnamePatterns(trustedOrigin).some((pattern) => matchesHostname(pattern, hostname)))
+    return true;
   const url = `http://${trustedOrigin.replace(SCHEME, "")}`;
   return URL.canParse(url) && matchesHostname(new URL(url).hostname, hostname);
 };
