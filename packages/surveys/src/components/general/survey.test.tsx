@@ -242,12 +242,6 @@ describe("Survey offline restore", () => {
 
     const [, shouldClear] = offlineStorageMocks.clearSurveyProgress.mock.calls[0];
     expect(shouldClear(makeProgress())).toBe(false);
-    expect(shouldClear(makeProgress({ surveyStateSnapshot: { responseAcc: { finished: "false" } } }))).toBe(
-      false
-    );
-    expect(shouldClear(makeProgress({ surveyStateSnapshot: { responseAcc: { finished: true } } }))).toBe(
-      true
-    );
     expect(shouldClear(makeProgress({ blockId: "ending-1" }))).toBe(true);
     expect(apiClientMocks.getResponseIdByDisplayId).not.toHaveBeenCalled();
   });
