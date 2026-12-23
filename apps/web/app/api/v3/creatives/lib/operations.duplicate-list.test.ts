@@ -154,14 +154,14 @@ describe("concurrent writes", () => {
     const READ_AT = new Date("2026-10-16T09:30:00.000Z");
 
     /** A creative last written at `READ_AT`, so a write made now is told apart from it. */
-    const readCreative = async (): Promise<string> => {
+    const createStoredCreative = async (): Promise<string> => {
       const { id } = await created(feedbackButton({ status: "inProgress" }));
       store.set(id, { ...store.get(id)!, updatedAt: READ_AT });
       return id;
     };
 
     test("applies the change when the creative is as the caller read it", async () => {
-      const id = await readCreative();
+      const id = await createStoredCreative();
 
       const response = await patchV3Creative({
         ...base,
@@ -174,7 +174,7 @@ describe("concurrent writes", () => {
     });
 
     test("answers 409 when it changed since, naming both times, and writes nothing", async () => {
-      const id = await readCreative();
+      const id = await createStoredCreative();
       interleave(() => patchV3Creative({ ...base, creativeId: id, body: patch({ status: "paused" }) }));
 
       const response = await patchV3Creative({
@@ -195,7 +195,7 @@ describe("concurrent writes", () => {
     });
 
     test("a stale one fails even when the patch would change nothing", async () => {
-      const id = await readCreative();
+      const id = await createStoredCreative();
       await patchV3Creative({ ...base, creativeId: id, body: patch({ status: "paused" }) });
 
       const response = await patchV3Creative({
@@ -449,6 +449,13 @@ describe("listV3Creatives", () => {
     expect(findCreativeRecordsPage).toHaveBeenCalledWith(
       expect.objectContaining({ after: { value: "A", id: first.id } })
     );
+  });
+
+  test("passes the Pop-up filter to the page query", async () => {
+    vi.mocked(findCreativeRecordsPage).mockResolvedValue([]);
+
+    expect((await list(`popupId=${UNKNOWN_ID}`)).status).toBe(200);
+    expect(findCreativeRecordsPage).toHaveBeenCalledWith(expect.objectContaining({ popupId: UNKNOWN_ID }));
   });
 
   test("the last page has no cursor", async () => {

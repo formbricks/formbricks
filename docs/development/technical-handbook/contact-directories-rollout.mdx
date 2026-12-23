@@ -65,13 +65,13 @@ To see how a writer of the previous release fares, keep a 6.2 app or a simple in
 -- Data migrations
 SELECT name, status, finished_at - started_at AS took
 FROM "DataMigration"
-WHERE name LIKE '20261123120%'
+WHERE name LIKE '20261201120%'
 ORDER BY started_at;
 
 -- Schema migrations
 SELECT migration_name, finished_at - started_at AS took
 FROM "_prisma_migrations"
-WHERE migration_name LIKE '20261123120%'
+WHERE migration_name LIKE '20261201120%'
 ORDER BY started_at;
 
 -- Nothing left behind: expect 0
@@ -209,7 +209,7 @@ Run on a Cloud-size clone or staging, as noted.
 **Rolling deploy (CI)**
 - The "Check 6.2 writes get a contact directory" step in `docker-build-validation.yml` is green.
 
-The e2e specs that cover parts of this are in `apps/web/playwright/`: `cross-tenant-contact-access.spec.ts`, `segments.spec.ts`, `js.spec.ts` and `api/management/contacts.spec.ts`.
+The e2e specs that cover parts of this are in `apps/web/playwright/`: `cross-tenant-contact-access.spec.ts`, `segments.spec.ts`, `js.spec.ts` and `contact-directories.spec.ts`.
 
 ## One Release Later: Drop The Rollout Trigger
 

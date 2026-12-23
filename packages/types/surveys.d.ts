@@ -11,6 +11,8 @@ declare global {
       setAppearance: (appearance: TSurveyAppearance) => void;
       /** Removes the custom CSS stylesheet. Optional: renderer bundles older than custom CSS lack it. */
       removeCustomCss?: () => void;
+      /** Unmounts the survey drawn into `container`, removing its listeners. Optional: older renderer bundles lack it. */
+      unmountSurvey?: (container: HTMLElement) => void;
     };
     __formbricksNonce?: string;
   }

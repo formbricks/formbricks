@@ -16,13 +16,12 @@ import type {
   TRunDetailIfElseRow,
   TRunDetailRow,
   TRunDetailStepRow,
-  TRunDetailSwitchBranch,
-  TRunDetailSwitchRow,
 } from "@/modules/ee/workflows/lib/run-detail-rows";
 import { Badge } from "@/modules/ui/components/badge";
 import { CodeBlock } from "@/modules/ui/components/code-block";
 import { RunBadgeTick } from "./run-badge-tick";
 import { CreateInviteBody, ScheduleTriggerBody, SendEmailBody } from "./run-detail-fields";
+import { SwitchBody, getSwitchBranchLabel } from "./run-detail-switch";
 import { RunJsonCode } from "./run-json-code";
 
 type TBadgeType = "warning" | "success" | "error" | "gray";
@@ -85,15 +84,6 @@ const getStepTypeLabel = (stepType: string, t: TFunction): string => {
 
 const getBranchLabel = (branch: "then" | "else", t: TFunction): string =>
   branch === "then" ? t("workspace.workflows.branch_then") : t("workspace.workflows.branch_else");
-
-/** A Switch branch by its name: Default, the case's name, or "Case 2" for one without a name. */
-const getSwitchBranchLabel = (branch: TRunDetailSwitchBranch, t: TFunction): string => {
-  if (branch.isDefault) return t("workspace.workflows.switch_default");
-  if (branch.name) return branch.name;
-  return branch.number === null
-    ? t("workspace.workflows.run_case_unknown")
-    : t("workspace.workflows.switch_case_name_default", { number: branch.number });
-};
 
 const RowFrame = ({
   position,
@@ -197,35 +187,6 @@ const FilterBody = ({ row }: { readonly row: TRunDetailFilterRow }) => {
   if (row.passed === true) outcome = t("workspace.workflows.run_filter_passed");
   if (row.passed === false) outcome = t("workspace.workflows.run_filter_ended");
   return <ConditionResults conditions={row.conditions} outcome={outcome} />;
-};
-
-/** "Gold (not matched) · Silver (matched) → Silver": the cases tried, in words, then the case taken as a badge. */
-const SwitchBody = ({ row }: { readonly row: TRunDetailSwitchRow }) => {
-  const { t } = useTranslation();
-  if (row.cases.length === 0 && !row.taken) return null;
-  return (
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600">
-      {row.cases.length > 0 ? (
-        <span>
-          {row.cases
-            .map(({ matched, ...branch }) => {
-              const name = getSwitchBranchLabel({ ...branch, isDefault: false }, t);
-              return matched
-                ? t("workspace.workflows.run_condition_matched", { condition: name })
-                : t("workspace.workflows.run_condition_not_matched", { condition: name });
-            })
-            .join(" · ")}
-        </span>
-      ) : null}
-      {row.taken ? (
-        <>
-          <span aria-hidden="true">→</span>
-          <span className="sr-only">{t("workspace.workflows.run_switch_case_taken")}</span>
-          <Badge text={getSwitchBranchLabel(row.taken, t)} type="gray" size="tiny" />
-        </>
-      ) : null}
-    </div>
-  );
 };
 
 const HttpRequestBody = ({ row }: { readonly row: TRunDetailHttpRequestRow }) => {

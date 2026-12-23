@@ -1,5 +1,5 @@
 import { validSurvey } from "./__mocks__/reference-validation-fixtures";
-import { describe, expect, test } from "vitest";
+import { assert, describe, expect, test } from "vitest";
 import { V3SurveyReferenceValidationError, validateV3SurveyReferences } from "./reference-validation";
 
 describe("validateV3SurveyReferences", () => {
@@ -94,25 +94,23 @@ describe("validateV3SurveyReferences", () => {
       variables: survey.variables,
     });
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.invalidParams).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({ name: "blocks.1.id" }),
-          expect.objectContaining({ name: "endings.1.id" }),
-          expect.objectContaining({ name: "blocks.1.elements.0.id" }),
-          expect.objectContaining({ name: "variables.1.id" }),
-          expect.objectContaining({ name: "hiddenFields.fieldIds.1" }),
-          expect.objectContaining({
-            name: "blocks.1.id",
-            code: "duplicate_identifier",
-            identifier: "clbk1234567890123456789012",
-            referenceType: "block",
-            firstUsedAt: "blocks.0.id",
-          }),
-        ])
-      );
-    }
+    assert.isFalse(result.ok);
+    expect(result.invalidParams).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: "blocks.1.id" }),
+        expect.objectContaining({ name: "endings.1.id" }),
+        expect.objectContaining({ name: "blocks.1.elements.0.id" }),
+        expect.objectContaining({ name: "variables.1.id" }),
+        expect.objectContaining({ name: "hiddenFields.fieldIds.1" }),
+        expect.objectContaining({
+          name: "blocks.1.id",
+          code: "duplicate_identifier",
+          identifier: "clbk1234567890123456789012",
+          referenceType: "block",
+          firstUsedAt: "blocks.0.id",
+        }),
+      ])
+    );
   });
 
   test("rejects cross-namespace identifier collisions", () => {
@@ -130,23 +128,21 @@ describe("validateV3SurveyReferences", () => {
       ],
     });
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.invalidParams).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({ name: "hiddenFields.fieldIds.1" }),
-          expect.objectContaining({ name: "variables.0.id" }),
-          expect.objectContaining({ name: "variables.0.name" }),
-          expect.objectContaining({
-            name: "hiddenFields.fieldIds.1",
-            code: "duplicate_identifier",
-            identifier: "satisfaction",
-            referenceType: "hiddenField",
-            conflictsWith: "blocks.0.elements.0.id",
-          }),
-        ])
-      );
-    }
+    assert.isFalse(result.ok);
+    expect(result.invalidParams).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: "hiddenFields.fieldIds.1" }),
+        expect.objectContaining({ name: "variables.0.id" }),
+        expect.objectContaining({ name: "variables.0.name" }),
+        expect.objectContaining({
+          name: "hiddenFields.fieldIds.1",
+          code: "duplicate_identifier",
+          identifier: "satisfaction",
+          referenceType: "hiddenField",
+          conflictsWith: "blocks.0.elements.0.id",
+        }),
+      ])
+    );
   });
 
   test("reports dangling logic references with actionable paths", () => {
@@ -183,22 +179,20 @@ describe("validateV3SurveyReferences", () => {
       variables: survey.variables,
     });
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.invalidParams).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({ name: "blocks.0.logicFallback" }),
-          expect.objectContaining({ name: "blocks.0.logic.0.actions.0.variableId" }),
-          expect.objectContaining({ name: "blocks.0.logic.0.actions.1.target" }),
-          expect.objectContaining({
-            name: "blocks.0.logic.0.actions.0.variableId",
-            code: "dangling_reference",
-            missingId: "clmiss12345678901234567890",
-            referenceType: "variable",
-          }),
-        ])
-      );
-    }
+    assert.isFalse(result.ok);
+    expect(result.invalidParams).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: "blocks.0.logicFallback" }),
+        expect.objectContaining({ name: "blocks.0.logic.0.actions.0.variableId" }),
+        expect.objectContaining({ name: "blocks.0.logic.0.actions.1.target" }),
+        expect.objectContaining({
+          name: "blocks.0.logic.0.actions.0.variableId",
+          code: "dangling_reference",
+          missingId: "clmiss12345678901234567890",
+          referenceType: "variable",
+        }),
+      ])
+    );
   });
 
   test("rejects logicFallback without logic before persistence", () => {
@@ -220,20 +214,18 @@ describe("validateV3SurveyReferences", () => {
       variables: survey.variables,
     });
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.invalidParams).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({
-            name: "blocks.0.logicFallback",
-            code: "invalid_reference",
-            reason:
-              "logicFallback requires at least one logic rule on the same block; omit logicFallback for normal sequential flow or add blocks[].logic",
-            referenceType: "ending",
-          }),
-        ])
-      );
-    }
+    assert.isFalse(result.ok);
+    expect(result.invalidParams).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: "blocks.0.logicFallback",
+          code: "invalid_reference",
+          reason:
+            "logicFallback requires at least one logic rule on the same block; omit logicFallback for normal sequential flow or add blocks[].logic",
+          referenceType: "ending",
+        }),
+      ])
+    );
   });
 
   test("rejects logicFallback targeting the same block", () => {
@@ -254,18 +246,16 @@ describe("validateV3SurveyReferences", () => {
       variables: survey.variables,
     });
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.invalidParams).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({
-            name: "blocks.0.logicFallback",
-            code: "invalid_reference",
-            reason: "logicFallback cannot target the same block",
-          }),
-        ])
-      );
-    }
+    assert.isFalse(result.ok);
+    expect(result.invalidParams).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: "blocks.0.logicFallback",
+          code: "invalid_reference",
+          reason: "logicFallback cannot target the same block",
+        }),
+      ])
+    );
   });
 
   test("reports dangling recall references with actionable paths", () => {
@@ -293,20 +283,18 @@ describe("validateV3SurveyReferences", () => {
       variables: survey.variables,
     });
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.invalidParams).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({
-            name: "blocks.0.elements.0.headline.default",
-            reason: expect.stringContaining("missing_id"),
-            code: "dangling_reference",
-            missingId: "missing_id",
-            referenceType: "recall",
-          }),
-        ])
-      );
-    }
+    assert.isFalse(result.ok);
+    expect(result.invalidParams).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: "blocks.0.elements.0.headline.default",
+          reason: expect.stringContaining("missing_id"),
+          code: "dangling_reference",
+          missingId: "missing_id",
+          referenceType: "recall",
+        }),
+      ])
+    );
   });
 
   test("reports a repeated dangling recall once per field, however often the token repeats (ENG-3384)", () => {
@@ -334,16 +322,14 @@ describe("validateV3SurveyReferences", () => {
       variables: survey.variables,
     });
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.invalidParams).toEqual([
-        expect.objectContaining({
-          name: "blocks.0.elements.0.headline.default",
-          missingId: "missing_id",
-          referenceType: "recall",
-        }),
-      ]);
-    }
+    assert.isFalse(result.ok);
+    expect(result.invalidParams).toEqual([
+      expect.objectContaining({
+        name: "blocks.0.elements.0.headline.default",
+        missingId: "missing_id",
+        referenceType: "recall",
+      }),
+    ]);
   });
 
   test("returns every reference problem; the response-boundary error caps them at 50 (ENG-3384)", () => {
@@ -366,19 +352,17 @@ describe("validateV3SurveyReferences", () => {
       variables: survey.variables,
     });
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      // Uncapped here on purpose: `getIntroducedIssues` diffs this list against the stored survey's, and
-      // a capped pair would blame the stored survey for a new problem past the cap.
-      expect(result.invalidParams).toHaveLength(60);
+    assert.isFalse(result.ok);
+    // Uncapped here on purpose: `getIntroducedIssues` diffs this list against the stored survey's, and
+    // a capped pair would blame the stored survey for a new problem past the cap.
+    expect(result.invalidParams).toHaveLength(60);
 
-      const thrown = new V3SurveyReferenceValidationError(result.invalidParams);
-      expect(thrown.invalidParams).toHaveLength(50);
-      expect(thrown.invalidParams.at(-1)).toEqual({
-        name: "survey",
-        reason: "11 further problems with this survey were not reported; fix the ones above and retry",
-      });
-    }
+    const thrown = new V3SurveyReferenceValidationError(result.invalidParams);
+    expect(thrown.invalidParams).toHaveLength(50);
+    expect(thrown.invalidParams.at(-1)).toEqual({
+      name: "survey",
+      reason: "11 further problems with this survey were not reported; fix the ones above and retry",
+    });
   });
 
   test("reports dangling recall references in survey-level translatable fields", () => {
@@ -400,21 +384,19 @@ describe("validateV3SurveyReferences", () => {
       },
     });
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.invalidParams).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({
-            name: "welcomeCard.headline.default",
-            reason: expect.stringContaining("missing_welcome_reference"),
-          }),
-          expect.objectContaining({
-            name: "metadata.title.default",
-            reason: expect.stringContaining("missing_metadata_reference"),
-          }),
-        ])
-      );
-    }
+    assert.isFalse(result.ok);
+    expect(result.invalidParams).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: "welcomeCard.headline.default",
+          reason: expect.stringContaining("missing_welcome_reference"),
+        }),
+        expect.objectContaining({
+          name: "metadata.title.default",
+          reason: expect.stringContaining("missing_metadata_reference"),
+        }),
+      ])
+    );
   });
 
   test("ignores recall-like strings in arbitrary metadata values", () => {

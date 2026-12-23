@@ -11,7 +11,9 @@
         "unify-feedback/feedback-sources",
         "unify-feedback/feedback-records",
         "unify-feedback/enrichment",
-        "unify-feedback/topics-subtopics"
+        "unify-feedback/topics-subtopics",
+        "unify-feedback/knowledge-graphs",
+        "unify-feedback/comment-explorer"
       ]
     },
     {

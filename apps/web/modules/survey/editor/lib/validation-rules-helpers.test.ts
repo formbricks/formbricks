@@ -17,7 +17,7 @@ import {
   parseRuleValue,
   shouldResetInputTypeToText,
 } from "./validation-rules-helpers";
-import { createRuleParams } from "./validation-rules-utils";
+import { createRuleParams, getMaxRankedRuleMessage, getRuleValue } from "./validation-rules-utils";
 
 // Mock translation function
 const mockT = (key: string): string => key;
@@ -359,12 +359,34 @@ describe("applyRuleDeletion", () => {
   });
 });
 
-// `parseRuleValue` returning 0 is not the end of the story: `handleRuleValueChange` feeds it into
-// `createRuleParams`, whose `createMinParams`/`createMaxParams` are `Number(value) || defaultValue`
-// — and 0 is falsy, so for every rule type with a non-zero default the rejected paste lands on that
-// default instead of on 0. Asserting the pair together so the value that actually reaches the rule
-// is visible, rather than only what the parser hands back.
+// Exercise the same path as handleRuleValueChange. Some rules replace a parsed zero with their default.
 describe("parseRuleValue composed with createRuleParams", () => {
+  test.each([
+    ["", undefined],
+    ["0", 0],
+    ["1.5", 1.5],
+  ] as const)(
+    "preserves Maximum options ranked input %j and shows the whole-number warning",
+    (input, expected) => {
+      const parsed = parseRuleValue("maxRanked", input, RULE_TYPE_CONFIG.maxRanked);
+      const rule: TValidationRule = {
+        id: "max",
+        type: "maxRanked",
+        params: createRuleParams("maxRanked", parsed),
+      };
+
+      expect(getRuleValue(rule)).toBe(expected);
+      expect(getMaxRankedRuleMessage(rule, [rule], 8, mockT)).toBe(
+        "workspace.surveys.edit.validation.max_ranked_not_whole_number"
+      );
+    }
+  );
+
+  test("a rejected exponent still uses the default for Maximum options ranked", () => {
+    const parsed = parseRuleValue("maxRanked", "1e5", RULE_TYPE_CONFIG.maxRanked);
+    expect(createRuleParams("maxRanked", parsed)).toEqual({ max: 3 });
+  });
+
   test.each([
     ["isLessThan", "1e3", { max: 100 }],
     ["maxLength", "1e5", { max: 100 }],

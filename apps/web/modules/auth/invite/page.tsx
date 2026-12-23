@@ -1,15 +1,10 @@
-/* eslint-disable react-hooks/error-boundaries -- InvitePage is an async Server Component, where
-   try/catch genuinely is the boundary: the awaits that can throw run inside the try, on the server,
-   during this function. The rule's premise (a throw comes from a *child's* render, after this
-   function has returned its element tree, so only an error boundary can catch it) holds for client
-   components and does not apply here. Scoped to the file because ESLint cannot tell a server
-   component from a client one (ENG-2366). */
 import Link from "next/link";
 import { logger } from "@formbricks/logger";
 import { WEBAPP_URL } from "@/lib/constants";
 import { verifyInviteToken } from "@/lib/jwt";
 import { getUser } from "@/lib/user/service";
 import { getTranslate } from "@/lingodotdev/server";
+import { FormWrapper } from "@/modules/auth/components/form-wrapper";
 import { getInvite } from "@/modules/auth/invite/lib/invite";
 import { getSession } from "@/modules/auth/lib/session";
 import { Button } from "@/modules/ui/components/button";
@@ -20,8 +15,7 @@ interface InvitePageProps {
   searchParams: Promise<{ token: string }>;
 }
 
-export const InvitePage = async (props: Readonly<InvitePageProps>) => {
-  const searchParams = await props.searchParams;
+const getInviteScreen = async (searchParams: Awaited<InvitePageProps["searchParams"]>) => {
   const t = await getTranslate();
   const session = await getSession();
   const user = session?.user.id ? await getUser(session.user.id) : null;
@@ -56,14 +50,14 @@ export const InvitePage = async (props: Readonly<InvitePageProps>) => {
       const encodedEmail = encodeURIComponent(email);
       return (
         <ContentLayout
-          headline={t("auth.invite.happy_to_have_you")}
-          description={t("auth.invite.happy_to_have_you_description")}>
-          <Button variant="secondary" asChild>
+          headline={t("auth.invite.you_are_invited")}
+          description={t("auth.invite.sign_in_to_accept_description")}>
+          <Button className="h-11 w-full justify-center sm:h-9" asChild>
             <Link href={`/auth/signup?inviteToken=${searchParams.token}&email=${encodedEmail}`}>
               {t("auth.invite.create_account")}
             </Link>
           </Button>
-          <Button asChild>
+          <Button variant="secondary" className="h-11 w-full justify-center sm:h-9" asChild>
             <Link href={`/auth/login?callbackUrl=${redirectUrl}&email=${encodedEmail}`}>
               {t("auth.invite.login")}
             </Link>
@@ -77,7 +71,7 @@ export const InvitePage = async (props: Readonly<InvitePageProps>) => {
         <ContentLayout
           headline={t("auth.invite.email_does_not_match")}
           description={t("auth.invite.email_does_not_match_description")}>
-          <Button asChild>
+          <Button className="h-11 w-full justify-center sm:h-9" asChild>
             <Link href="/">{t("auth.invite.go_to_app")}</Link>
           </Button>
         </ContentLayout>
@@ -96,3 +90,7 @@ export const InvitePage = async (props: Readonly<InvitePageProps>) => {
     );
   }
 };
+
+export const InvitePage = async (props: Readonly<InvitePageProps>) => (
+  <FormWrapper>{await getInviteScreen(await props.searchParams)}</FormWrapper>
+);

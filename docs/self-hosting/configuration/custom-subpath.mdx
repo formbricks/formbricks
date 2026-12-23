@@ -82,8 +82,8 @@ docker build \
   .
 ```
 
-    During the build logs you should see <code>BASE PATH /custom-path</code>, confirming that Next.js picked up the
-    prefix.
+    The build log does not print the prefix. Check it on the running container instead, as described in
+    [Verify the deployment](#verify-the-deployment).
   </Step>
   <Step title="Run the container behind your proxy">
     Start the resulting image with the same runtime environment variables you normally use (database credentials,
@@ -102,11 +102,11 @@ docker build \
 ### Troubleshooting checklist
 
 - Confirm your build pipeline actually passes `BASE_PATH` (and, if needed, `WEBAPP_URL`/`BETTER_AUTH_URL`) into the build
-  stage—check CI logs for the `BASE PATH /your-prefix` line and make sure custom Dockerfiles or wrappers forward
+  stage. Make sure custom Dockerfiles or wrappers forward
   `--build-arg BASE_PATH=...` correctly.
 - Keep `WEBAPP_URL` and `BETTER_AUTH_URL` configured as shown above for server-side callbacks and discovery, but
   note that they do not fix the browser auth-client request path.
 - Re-run the Docker build when changing `BASE_PATH`; simply editing the container environment is not sufficient.
 - Inspect your proxy configuration to ensure it does not rewrite paths internally (e.g., `strip_prefix` needs to stay
   disabled).
-- When in doubt, rebuild locally with `--progress=plain` and verify that the `BASE PATH` line reflects your prefix.
+- When in doubt, rebuild locally with `--no-cache` and the `--build-arg BASE_PATH` shown above.

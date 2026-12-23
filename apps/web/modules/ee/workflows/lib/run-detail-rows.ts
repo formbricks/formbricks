@@ -85,19 +85,19 @@ export interface TRunDetailFilterRow extends TRunDetailStepRowBase {
   conditions: TRunDetailConditionResult[];
 }
 
-/**
- * A Switch branch as run detail names it: Default, or a case by its name. A case without a name reads
- * by its 1-based number; `number` is null for a case the definition no longer has.
- */
-export type TRunDetailSwitchBranch =
-  | { isDefault: true }
-  | { isDefault: false; name: string | null; number: number | null };
+interface TRunDetailSwitchCase {
+  name: string | null;
+  /** The 1-based position, used to label unnamed cases. Null when the case cannot be found. */
+  number: number | null;
+  /** Only a loaded Switch can tell us whether a recorded case was removed. */
+  definitionUnavailable?: true;
+}
 
-export interface TRunDetailSwitchCaseResult {
+export type TRunDetailSwitchBranch = { isDefault: true } | ({ isDefault: false } & TRunDetailSwitchCase);
+
+export interface TRunDetailSwitchCaseResult extends TRunDetailSwitchCase {
   id: string;
   matched: boolean;
-  name: string | null;
-  number: number | null;
 }
 
 export interface TRunDetailSwitchRow extends TRunDetailStepRowBase {
@@ -207,12 +207,18 @@ const formatResponseBody = (body: unknown): string => {
   return JSON.stringify(body, null, 2);
 };
 
-const describeSwitchBranch = (node: TWorkflowSwitchNode, handle: string): TRunDetailSwitchBranch => {
-  if (handle === WORKFLOW_SWITCH_DEFAULT_BRANCH) return { isDefault: true };
-  const index = node.config.cases.findIndex((switchCase) => switchCase.id === handle);
-  if (index === -1) return { isDefault: false, name: null, number: null };
-  return { isDefault: false, name: node.config.cases[index].name.trim() || null, number: index + 1 };
+const describeSwitchCase = (node: TWorkflowSwitchNode | null, id: string): TRunDetailSwitchCase => {
+  if (!node) return { name: null, number: null, definitionUnavailable: true };
+  const cases = node.config.cases;
+  const index = cases.findIndex((switchCase) => switchCase.id === id);
+  if (index === -1) return { name: null, number: null };
+  return { name: cases[index].name.trim() || null, number: index + 1 };
 };
+
+const describeSwitchBranch = (node: TWorkflowSwitchNode | null, handle: string): TRunDetailSwitchBranch =>
+  handle === WORKFLOW_SWITCH_DEFAULT_BRANCH
+    ? { isDefault: true }
+    : { isDefault: false, ...describeSwitchCase(node, handle) };
 
 /** The branch a step sits on: the handle of the nearest If/else or Switch edge above it. */
 const findBranchOfStep = (
@@ -332,16 +338,8 @@ const toStepRow = (
       return {
         ...base,
         kind: "switch",
-        taken: node && detail.branch ? describeSwitchBranch(node, detail.branch) : null,
-        cases: detail.cases.map(({ id, matched }) => {
-          const named = node ? describeSwitchBranch(node, id) : null;
-          return {
-            id,
-            matched,
-            name: named && !named.isDefault ? named.name : null,
-            number: named && !named.isDefault ? named.number : null,
-          };
-        }),
+        taken: detail.branch ? describeSwitchBranch(node, detail.branch) : null,
+        cases: detail.cases.map(({ id, matched }) => ({ id, matched, ...describeSwitchCase(node, id) })),
       };
     }
     case "send_email":

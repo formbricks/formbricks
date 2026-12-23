@@ -52,7 +52,7 @@ export const GET = withV1ApiWrapper({
         ...new Set(authentication.workspacePermissions.map((permission) => permission.workspaceId)),
       ];
 
-      const surveys = await getSurveys(workspaceIds, limit, offset, await getApiKeyVisibleSurveyWhere());
+      const surveys = await getSurveys(workspaceIds, limit, offset, getApiKeyVisibleSurveyWhere());
 
       // Always expose `questions` (derived from blocks) alongside `blocks` so API v1
       // consumers get a consistent shape regardless of how the survey was built.

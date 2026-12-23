@@ -25,12 +25,14 @@ export type TSurveyGenerationStreamErrorCode =
 
 export type TSurveyGenerationStreamEvent =
   /**
-   * Emitted before the model is reached. Next only flushes response headers on the first chunk, so
+   * Always the first event on the wire. Next only flushes response headers on the first chunk, so
    * without this the client's `fetch()` would not resolve until the first token — and a stream that
    * silently buffers would be indistinguishable from a slow model.
    */
   | { type: "start"; requestId: string }
   | { type: "heartbeat" }
+  /** The provider's Retry-After, or null when the SDK resumes the request. */
+  | { type: "quota_wait"; seconds: number | null }
   | { type: "partial"; seq: number; draft: TSurveyGenerationDraftSnapshot }
   /** Mirrors the public endpoint's result shape, so the client reuses its existing create path. */
   | {

@@ -306,36 +306,14 @@ describe("utils.ts", () => {
       (globalThis as { sessionStorage?: Storage }).sessionStorage?.clear();
     });
 
-    test("returns true if debug parameter is set", () => {
-      Object.defineProperty(window, "location", {
-        value: { search: "?formbricksDebug=true" },
-        writable: true,
-      });
-      expect(getIsDebug()).toBe(true);
-    });
-
-    test("returns false if debug parameter is not set", () => {
-      Object.defineProperty(window, "location", {
-        value: { search: "?otherParam=value" },
-        writable: true,
-      });
-      expect(getIsDebug()).toBe(false);
-    });
-
-    test("returns false if search string is empty", () => {
-      Object.defineProperty(window, "location", {
-        value: { search: "" },
-        writable: true,
-      });
-      expect(getIsDebug()).toBe(false);
-    });
-
-    test("returns false if search string is just '?'", () => {
-      Object.defineProperty(window, "location", {
-        value: { search: "?" },
-        writable: true,
-      });
-      expect(getIsDebug()).toBe(false);
+    test.each([
+      ["returns true if debug parameter is set", "?formbricksDebug=true", true],
+      ["returns false if debug parameter is not set", "?otherParam=value", false],
+      ["returns false if search string is empty", "", false],
+      ["returns false if search string is just '?'", "?", false],
+    ])("%s", (_name, search, expected) => {
+      Object.defineProperty(window, "location", { value: { search }, writable: true });
+      expect(getIsDebug()).toBe(expected);
     });
 
     describe("stays on for the tab", () => {

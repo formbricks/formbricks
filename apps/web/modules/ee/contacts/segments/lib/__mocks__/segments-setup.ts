@@ -56,8 +56,8 @@ vi.mock("@/modules/ee/contacts/lib/contact-directory", async (importOriginal) =>
       if (!directory || (options?.expectedDirectoryId && directory.id !== options.expectedDirectoryId)) {
         throw new actual.ContactDirectoryMissingError();
       }
-      const { prisma } = await import("@formbricks/database");
-      return prisma.$transaction((tx) => write(tx, directory));
+      const { prisma: mockPrisma } = await import("@formbricks/database");
+      return mockPrisma.$transaction((tx) => write(tx, directory));
     },
     lockWorkspaceDirectory: async (_tx: unknown, id: string) => getWorkspaceContactDirectory(id),
   };

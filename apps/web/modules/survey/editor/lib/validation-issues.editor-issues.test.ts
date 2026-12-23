@@ -58,7 +58,9 @@ describe("getSurveyRuleIssues", () => {
     ]);
 
     expect(
-      getSurveyRuleIssues({ survey: base, selectedLanguageCode: "en" }, t).map((issue) => issue.targetId)
+      getSurveyRuleIssues({ survey: base, selectedLanguageCode: "en" }, t).map(
+        (ruleIssue) => ruleIssue.targetId
+      )
     ).toEqual(["q1", "q2"]);
   });
 

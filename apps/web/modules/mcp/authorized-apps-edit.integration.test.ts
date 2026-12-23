@@ -109,11 +109,11 @@ const listClients = async () => {
 
 /** The version Edit opens a grant at: the session user's grant to the client, when it was last saved. */
 const openedVersion = async (clientId: string): Promise<string> => {
-  const grant = await prisma.mcpGrant.findFirst({
+  const storedGrant = await prisma.mcpGrant.findFirst({
     where: { clientId, userId: session.userId },
     select: { updatedAt: true },
   });
-  return (grant?.updatedAt ?? new Date(0)).toISOString();
+  return (storedGrant?.updatedAt ?? new Date(0)).toISOString();
 };
 
 /** The origin check's refusal, which a 403 from the grant's own checks must not be. */

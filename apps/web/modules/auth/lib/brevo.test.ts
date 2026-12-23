@@ -31,9 +31,9 @@ describe("createBrevoCustomer", () => {
       BREVO_LIST_ID: "123",
     }));
 
-    const { createBrevoCustomer } = await import("./brevo");
+    const { createBrevoCustomer: createCustomer } = await import("./brevo");
 
-    const result = await createBrevoCustomer({ id: "123", email: "test@example.com" });
+    const result = await createCustomer({ id: "123", email: "test@example.com" });
 
     expect(result).toBeUndefined();
     expect(global.fetch).not.toHaveBeenCalled();
@@ -79,9 +79,9 @@ describe("updateBrevoCustomer", () => {
       BREVO_LIST_ID: "123",
     }));
 
-    const { updateBrevoCustomer } = await import("./brevo"); // Re-import to get the mocked version
+    const { updateBrevoCustomer: updateCustomer } = await import("./brevo"); // Re-import to get the mocked version
 
-    const result = await updateBrevoCustomer({ id: "user123", email: "test@example.com" });
+    const result = await updateCustomer({ id: "user123", email: "test@example.com" });
 
     expect(result).toBeUndefined();
     expect(global.fetch).not.toHaveBeenCalled();
@@ -149,9 +149,9 @@ describe("deleteBrevoCustomerByEmail", () => {
       BREVO_LIST_ID: "123",
     }));
 
-    const { deleteBrevoCustomerByEmail } = await import("./brevo"); // Re-import to get the mocked version
+    const { deleteBrevoCustomerByEmail: deleteCustomer } = await import("./brevo"); // Re-import to get the mocked version
 
-    const result = await deleteBrevoCustomerByEmail({ email: "test@example.com" });
+    const result = await deleteCustomer({ email: "test@example.com" });
 
     expect(result).toBeUndefined();
     expect(global.fetch).not.toHaveBeenCalled();

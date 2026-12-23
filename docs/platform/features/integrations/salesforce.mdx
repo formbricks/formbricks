@@ -57,13 +57,11 @@ Make is a registered Salesforce app, so you only need to log in and click **Allo
 
 ## Method 2: n8n
 
-The built-in Salesforce node works on n8n Cloud and self-hosted, but needs a Salesforce app for OAuth login. The Formbricks trigger is a community node for self-hosted n8n; on n8n Cloud, use a **Webhook** node as the trigger with a Formbricks webhook pointing at it. The Webhook node nests the request under `body`, so use `$json.body.data.dataByQuestionCode.*` in place of `$json.data.dataByQuestionCode.*` in the expressions below.
+The built-in Salesforce node works on n8n Cloud and self-hosted, but needs a Salesforce app for OAuth login. Use n8n's built-in **Webhook** node as the trigger: the Formbricks community node 1.0.2 can't register its webhook with current Formbricks releases. The Webhook node nests the request under `body`, so answers are under `$json.body.data.dataByQuestionCode.*`.
 
 <Steps>
   <Step title="Add the Formbricks Trigger">
-    Install `@formbricks/n8n-nodes-formbricks` via **Settings** → **Community Nodes**. Then add the **Formbricks** trigger node, connect your API key and host, select **Response Finished**, and choose your survey.
-
-    ![Add Formbricks Trigger](/images/platform/features/integrations/n8n/add-formbricks-trigger.webp)
+    Add n8n's built-in **Webhook** node as the trigger, set the method to **POST** and copy its URL. Then create a Formbricks webhook that points at it: go to **Settings → Workspace → Integrations** → **Manage webhooks** → **Add webhook**, paste the URL, select **Response finished**, and choose your survey. See [n8n](/platform/features/integrations/n8n) for the test and production URLs.
   </Step>
   <Step title="Create a Salesforce App">
     In Salesforce, go to **Setup** → **App Manager** → **New External Client App** (or **New Connected App**). Enable OAuth, set the callback URL n8n shows you (`https://<your-n8n-domain>/rest/oauth2-credential/callback`), and add the `api` and `refresh_token, offline_access` scopes. Copy the Consumer Key and Secret.
@@ -72,16 +70,16 @@ The built-in Salesforce node works on n8n Cloud and self-hosted, but needs a Sal
     Choose **Contact** → **Create or Update**, create a Salesforce OAuth2 credential with the key and secret, and click **Connect my account**.
   </Step>
   <Step title="Map Fields">
-    Create or Update needs an external ID field to match on, such as a custom `Email__c` field on Contact marked as External ID and Unique. Set **Match Against** to `Email__c` and **Value to Match** to `{{ $json.data.dataByQuestionCode.email }}`, then map:
+    Create or Update needs an external ID field to match on, such as a custom `Email__c` field on Contact marked as External ID and Unique. Set **Match Against** to `Email__c` and **Value to Match** to `{{ $json.body.data.dataByQuestionCode.email }}`, then map:
 
     ```
-    Email: {{ $json.data.dataByQuestionCode.email }}
-    First Name: {{ $json.data.dataByQuestionCode.first_name }}
-    Last Name: {{ $json.data.dataByQuestionCode.last_name }}
+    Email: {{ $json.body.data.dataByQuestionCode.email }}
+    First Name: {{ $json.body.data.dataByQuestionCode.first_name }}
+    Last Name: {{ $json.body.data.dataByQuestionCode.last_name }}
     ```
   </Step>
   <Step title="Test and Activate">
-    Click **Listen for event**, submit a test response, confirm the record in Salesforce, and activate the workflow.
+    Click **Listen for test event**, submit a test response, confirm the record in Salesforce, and activate the workflow.
   </Step>
 </Steps>
 
@@ -114,7 +112,7 @@ See [Salesforce's Client Credentials Flow guide](https://help.salesforce.com/s/a
 
 <Steps>
   <Step title="Create a Formbricks Webhook">
-    Go to **Configuration** → **Integrations** → **Manage Webhooks** → **Add Webhook**, enter your endpoint URL, select **Response Finished**, and choose your surveys.
+    Go to **Settings → Workspace → Integrations** → **Manage webhooks** → **Add webhook**, enter your endpoint URL, select **Response finished**, and choose your surveys.
   </Step>
   <Step title="Write the Handler">
     1. Read the answers from `data.dataByQuestionCode` (keyed by question code; `data.data` holds the same answers keyed by Question ID).
@@ -146,7 +144,7 @@ See [Salesforce's Client Credentials Flow guide](https://help.salesforce.com/s/a
 - Expired token or blocked IP: request a new token on 401, and check Trusted IP Ranges.
 
 **Webhook not firing**
-- Check the URL is public, **Response Finished** is selected, and the survey is linked.
+- Check the URL is public, **Response finished** is selected, and the survey is linked.
 
 ---
 

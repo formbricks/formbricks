@@ -13,5 +13,7 @@ properties:
   surveyId:
     type: string
     format: cuid2
-    description: The survey whose creatives to pause, the ones whose Destination it is.
+    description: >-
+      The survey whose creatives to pause: the ones whose Destination it is, and the Pop-ups whose
+      Survey item holds it.
 additionalProperties: false

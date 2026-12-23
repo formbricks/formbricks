@@ -11,7 +11,7 @@ import { getElementsFromBlocks } from "@/lib/survey/utils";
 import { getElementSummary, getSurveySummaryDropOff } from "./surveySummary";
 
 describe("CES question type tests", () => {
-  test("getElementSummary correctly processes CES question with valid responses (range 5)", async () => {
+  test("getElementSummary correctly processes CES question with valid responses (range 5)", () => {
     const question = {
       id: "ces-q1",
       type: TSurveyElementTypeEnum.CES,
@@ -78,7 +78,7 @@ describe("CES question type tests", () => {
       { elementId: "ces-q1", impressions: 4, dropOffCount: 0, dropOffPercentage: 0 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.CES);
@@ -110,7 +110,7 @@ describe("CES question type tests", () => {
     expect((entry as Record<string, unknown>).csat).toBeUndefined();
   });
 
-  test("getElementSummary correctly processes CES question with range 7", async () => {
+  test("getElementSummary correctly processes CES question with range 7", () => {
     const question = {
       id: "ces-q1",
       type: TSurveyElementTypeEnum.CES,
@@ -167,7 +167,7 @@ describe("CES question type tests", () => {
       { elementId: "ces-q1", impressions: 3, dropOffCount: 0, dropOffPercentage: 0 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.CES);
@@ -180,7 +180,7 @@ describe("CES question type tests", () => {
     expect(entry.choices).toHaveLength(7);
   });
 
-  test("getElementSummary handles CES question with dismissed responses", async () => {
+  test("getElementSummary handles CES question with dismissed responses", () => {
     const question = {
       id: "ces-q1",
       type: TSurveyElementTypeEnum.CES,
@@ -225,7 +225,7 @@ describe("CES question type tests", () => {
       { elementId: "ces-q1", impressions: 2, dropOffCount: 0, dropOffPercentage: 0 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.CES);
@@ -234,7 +234,7 @@ describe("CES question type tests", () => {
     expect(entry.dismissed.count).toBe(1);
   });
 
-  test("getElementSummary handles CES question with no valid responses", async () => {
+  test("getElementSummary handles CES question with no valid responses", () => {
     const question = {
       id: "ces-q1",
       type: TSurveyElementTypeEnum.CES,
@@ -269,7 +269,7 @@ describe("CES question type tests", () => {
       { elementId: "ces-q1", impressions: 1, dropOffCount: 1, dropOffPercentage: 100 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.CES);
@@ -300,11 +300,11 @@ describe("scores outside the scale (ENG-3754)", () => {
       welcomeCard: { enabled: false },
     }) as unknown as TSurvey;
 
-  test("an NPS score outside 0-10 counts in the total but adds no bucket", async () => {
+  test("an NPS score outside 0-10 counts in the total but adds no bucket", () => {
     const survey = surveyOf({ id: "nps", type: TSurveyElementTypeEnum.NPS, headline: { default: "NPS" } });
     const outOfRange = Array.from({ length: 50 }, (_, i) => 11 + i);
 
-    const summary = await getElementSummary(
+    const summary = getElementSummary(
       survey,
       getElementsFromBlocks(survey.blocks),
       scoreResponses("nps", [10, ...outOfRange]),
@@ -318,7 +318,7 @@ describe("scores outside the scale (ENG-3754)", () => {
     expect(entry.promoters.count).toBe(51);
   });
 
-  test("a rating outside 1-range counts in the average but adds no bucket", async () => {
+  test("a rating outside 1-range counts in the average but adds no bucket", () => {
     const survey = surveyOf({
       id: "rating",
       type: TSurveyElementTypeEnum.Rating,
@@ -327,7 +327,7 @@ describe("scores outside the scale (ENG-3754)", () => {
       scale: "number",
     });
 
-    const summary = await getElementSummary(
+    const summary = getElementSummary(
       survey,
       getElementsFromBlocks(survey.blocks),
       scoreResponses("rating", [5, 9, 2.5]),
@@ -403,7 +403,7 @@ describe("not shown (ENG-6936)", () => {
     expect(dropOffOf(dropOff, "services").dropOffCount).toBe(1);
   });
 
-  test("a respondent who was not shown a question is outside its base, never skipped", async () => {
+  test("a respondent who was not shown a question is outside its base, never skipped", () => {
     // Time on `sat_netflix` without an answer reads as skipped, unless the record lists its block.
     const skipped = response({ ttc: { sat_netflix: 500 }, notShown: {} });
     const notShown = response({ ttc: { sat_netflix: 500 }, notShown: { blocks: [ids.blocks.ratings] } });
@@ -411,7 +411,7 @@ describe("not shown (ENG-6936)", () => {
     const responses = [skipped, notShown, rated];
     const dropOff = getSurveySummaryDropOff(survey, elements, responses, 3);
 
-    const summary = await getElementSummary(survey, elements, responses, dropOff);
+    const summary = getElementSummary(survey, elements, responses, dropOff);
     const rating = asSummaryOf(
       summary.find((entry) => "element" in entry && entry.element.id === "sat_netflix"),
       TSurveyElementTypeEnum.Rating

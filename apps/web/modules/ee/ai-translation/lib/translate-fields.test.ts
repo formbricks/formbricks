@@ -98,16 +98,16 @@ describe("translation action field limit", () => {
   });
 
   test("rejects a direct action call above the field-count limit", () => {
-    const fields = Array.from({ length: AI_TRANSLATION_MAX_FIELDS_PER_ACTION + 1 }, (_, index) => ({
+    const excessFields = Array.from({ length: AI_TRANSLATION_MAX_FIELDS_PER_ACTION + 1 }, (_, index) => ({
       path: `field-${index}`,
       defaultText: "",
       isRichText: false,
     }));
 
     expect(
-      ZAITranslationFields.safeParse(fields.slice(0, AI_TRANSLATION_MAX_FIELDS_PER_ACTION)).success
+      ZAITranslationFields.safeParse(excessFields.slice(0, AI_TRANSLATION_MAX_FIELDS_PER_ACTION)).success
     ).toBe(true);
-    const result = ZAITranslationFields.safeParse(fields);
+    const result = ZAITranslationFields.safeParse(excessFields);
     assert.isFalse(result.success);
     expect(result.error.issues[0]).toMatchObject({
       path: [],
