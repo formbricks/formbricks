@@ -3,6 +3,7 @@ import { prisma } from "@formbricks/database";
 import type { Prisma } from "@formbricks/database/prisma";
 import type { TOrganizationRole } from "@formbricks/types/memberships";
 import { type TOidcProvider, startOidcProvider } from "@/integration/oidc-provider";
+import { lockUserRow, startWhileLocked } from "@/integration/postgres-locks";
 import { resetDb } from "@/integration/reset-db";
 import { applySetCookies } from "@/integration/set-cookies";
 
@@ -261,10 +262,12 @@ describe("provisioning writes for an invite", () => {
     seed: Awaited<ReturnType<typeof seedInvite>>,
     overrides: { userId?: string; useDefaultOrganization?: boolean; assignToDefaultTeam?: boolean } = {}
   ) => {
-    const user = await prisma.user.create({ data: { email: EMAIL, name: "Invitee", emailVerified: true } });
+    const userId =
+      overrides.userId ??
+      (await prisma.user.create({ data: { email: EMAIL, name: "Invitee", emailVerified: true } })).id;
     const { provisionSsoUserMemberships } = await import("@/modules/ee/sso/lib/sso-provisioning");
     const outcome = await provisionSsoUserMemberships({
-      userId: user.id,
+      userId,
       email: EMAIL,
       provider: "openid",
       organizationId: seed.organization.id,
@@ -273,7 +276,7 @@ describe("provisioning writes for an invite", () => {
       inviteId: seed.invite.id,
       ...overrides,
     });
-    return { userId: user.id, outcome };
+    return { userId, outcome };
   };
 
   const waitForBlockedQuery = () =>
@@ -448,6 +451,54 @@ describe("provisioning writes for an invite", () => {
 
       expect(outcome).toEqual({ inviteSpent: false });
       expect((await readAccess(userId, seed.organization.id)).role).toBe("member");
+    });
+  });
+
+  describe("when a member who is already in changes during the sign-up's writes", () => {
+    /** A manager whose sign-up still has its writes to do, with no invite left and the default team to join. */
+    const seedManager = async () => {
+      const seed = await seedInvite("manager");
+      await prisma.invite.delete({ where: { id: seed.invite.id } });
+      instance.defaultTeamId = seed.team.id;
+      const user = await prisma.user.create({ data: { email: EMAIL, name: "Invitee", emailVerified: true } });
+      const key = { userId: user.id, organizationId: seed.organization.id };
+      await prisma.membership.create({ data: { ...key, role: "manager", accepted: true } });
+      return { seed, user, membership: { userId_organizationId: key } };
+    };
+
+    test("grants the team what a demotion left them", async () => {
+      const { seed, user, membership } = await seedManager();
+
+      await startWhileLocked(
+        async (tx) => {
+          await lockUserRow(tx, user.id);
+          await tx.membership.update({ where: membership, data: { role: "dashboard_viewer" } });
+        },
+        () => provision(seed, { userId: user.id, assignToDefaultTeam: true })
+      );
+
+      expect(await readAccess(user.id, seed.organization.id)).toMatchObject({
+        role: "dashboard_viewer",
+        teams: [{ teamId: seed.team.id, role: "contributor" }],
+      });
+    });
+
+    test("leaves no team access without a membership after a removal", async () => {
+      const { seed, user, membership } = await seedManager();
+
+      await startWhileLocked(
+        async (tx) => {
+          await lockUserRow(tx, user.id);
+          await tx.membership.delete({ where: membership });
+        },
+        () => provision(seed, { userId: user.id, assignToDefaultTeam: true })
+      );
+
+      // Everyone is admitted here, so the sign-up joins as anyone else does, not with the role removed.
+      expect(await readAccess(user.id, seed.organization.id)).toMatchObject({
+        role: "member",
+        teams: [{ teamId: seed.team.id, role: "contributor" }],
+      });
     });
   });
 

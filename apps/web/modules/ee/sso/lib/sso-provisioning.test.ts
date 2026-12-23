@@ -976,6 +976,7 @@ describe("provisionSsoUserMemberships", () => {
             },
           }),
         },
+        $queryRaw: vi.fn().mockResolvedValue([{ id: "7" }]),
       })) as never);
     await provisionSsoUserMemberships(baseArgs); // baseArgs.organizationId === "org-1"
     expect(updateUser).toHaveBeenCalledWith(
