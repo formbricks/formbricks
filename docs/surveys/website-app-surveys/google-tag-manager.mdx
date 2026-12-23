@@ -79,7 +79,7 @@ The SDK pushes its own lifecycle events to `window.dataLayer`, so you can trigge
 | ------------------------------- | ------------------------------------------------------------------------- | ------------------------------------ |
 | `formbricks_setup_successful`   | `setup()` finished — the SDK is ready                                     | `{ workspaceId }`                    |
 | `formbricks_setup_failed`       | `setup()` ran but did not set the SDK up (see below)                      | `{ reason }`                         |
-| `formbricks_user_update_failed` | A batch of user attributes conflicted, was refused or can't be confirmed  | `{ reason }`                         |
+| `formbricks_user_update_failed` | A batch of user attributes may not be saved (see below)                   | `{ reason }`                         |
 | `formbricks_action_tracked`     | An action was tracked (code or no-code)                                   | `{ action }`                         |
 | `formbricks_survey_shown`       | A survey became visible (once per appearance)                             | `{ surveyId }`                       |
 | `formbricks_response_submitted` | The first answer is stored (`finished: false`) and again when it completes | `{ surveyId, responseId?, finished }` |
@@ -89,7 +89,7 @@ The SDK pushes its own lifecycle events to `window.dataLayer`, so you can trigge
 
 `formbricks_setup_failed` tells a tag why a `setup()` call left the SDK not set up: `reason` is `error_state` (an earlier failed setup holds for 10 minutes), `missing_field` or `invalid_input` (the setup call is wrong), `forbidden` (check the workspace ID and app URL), `network_error`, or `unknown`. A setup call that comes while the SDK is already set up sends nothing. When the SDK has saved data from an earlier visit, a `network_error` from the network, a timeout, a server error (5xx), a 408 or a 429 is retried every 60 seconds, and a later success sends `formbricks_setup_successful`. Any other client error on the workspace refresh is final and not retried, such as a workspace the server doesn't know (404) or a bad workspace ID (400). Sent by `/js/sdk/web.umd.cjs` (Formbricks 6.3 and later), not by the older `/js/formbricks.umd.cjs`.
 
-`formbricks_user_update_failed` tells a tag why a batch of user attributes may not be saved: `reason` is `conflict`, `forbidden` or `unconfirmed`. See [Lifecycle Events](/surveys/website-app-surveys/lifecycle-events) for what each one means.
+`formbricks_user_update_failed` tells a tag why a batch of user attributes may not be saved: `reason` is `conflict`, `forbidden` (a 403) or `unconfirmed`. See [Lifecycle Events](/surveys/website-app-surveys/lifecycle-events) for what each one means. Other refusals, such as an invalid email (400), send no event. Sent only by `/js/sdk/web.umd.cjs`, not by the older `/js/formbricks.umd.cjs`.
 
 The push happens through the standard `window.dataLayer = window.dataLayer || []` idiom, so it survives load order: events emitted before GTM loads are still in the array when GTM drains it.
 
