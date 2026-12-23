@@ -1,11 +1,11 @@
 import type { ErrorEvent } from "@sentry/nextjs";
 import { describe, expect, test } from "vitest";
-import { scrubWebhookTokens } from "./scrub-webhook-tokens";
+import { scrubSentryEvent } from "./scrub-sentry-event";
 
 const TOKEN = "q8Zk3vT1xN2yR5wP7mC4bA";
 const PATH = `/api/v3/workflows/cm9zr4t2b000208l8h2m1aq3c/webhook/${TOKEN}`;
 
-describe("scrubWebhookTokens", () => {
+describe("scrubSentryEvent", () => {
   test("removes the token from every part of an event that can carry a request path", () => {
     const event = {
       transaction: `POST ${PATH}`,
@@ -17,7 +17,7 @@ describe("scrubWebhookTokens", () => {
       contexts: { trace: { data: { "http.target": PATH } } },
     } as unknown as ErrorEvent;
 
-    const scrubbed = scrubWebhookTokens(event);
+    const scrubbed = scrubSentryEvent(event);
 
     expect(JSON.stringify(scrubbed)).not.toContain(TOKEN);
     expect(scrubbed.request?.url).toBe(
@@ -25,9 +25,9 @@ describe("scrubWebhookTokens", () => {
     );
   });
 
-  test("leaves an event without a Secret URL untouched", () => {
+  test("leaves an event without credentials untouched", () => {
     const event = { transaction: "GET /api/v3/surveys", tags: { a: 1 } } as unknown as ErrorEvent;
 
-    expect(scrubWebhookTokens(event)).toEqual(event);
+    expect(scrubSentryEvent(event)).toEqual(event);
   });
 });
