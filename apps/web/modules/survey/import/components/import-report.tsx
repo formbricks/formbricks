@@ -15,6 +15,8 @@ import {
 import type { TSurveyImportReport } from "@/modules/survey/import/types";
 import { Button } from "@/modules/ui/components/button";
 
+const REPORT_PAGE_SIZE = 50;
+
 type ImportReportProps = {
   report: TSurveyImportReport;
   className?: string;
@@ -43,6 +45,8 @@ export const ImportReport = ({ report, className }: Readonly<ImportReportProps>)
   const { t } = useTranslation();
   const [isOpen, setIsOpen] = useState(() => hasSurveyImportWarnings(report));
 
+  // A QSF can contain thousands of malformed language keys. Only page the visible lines.
+  const [visibleCount, setVisibleCount] = useState(REPORT_PAGE_SIZE);
   const issues = sortSurveyImportIssues(report.issues);
   const summary = getSurveyImportIssueSummary(issues, t);
 
@@ -88,7 +92,7 @@ export const ImportReport = ({ report, className }: Readonly<ImportReportProps>)
         <ul
           id="import-report-lines"
           className="max-h-40 divide-y divide-slate-100 overflow-y-auto border-t border-slate-100">
-          {issues.map((issue, index) => (
+          {issues.slice(0, visibleCount).map((issue, index) => (
             <li
               // Lines carry no id, and two can read the same, so their position is part of the key.
               key={`${issue.code}-${issue.questionTag ?? ""}-${index}`}
@@ -101,6 +105,17 @@ export const ImportReport = ({ report, className }: Readonly<ImportReportProps>)
               <span className="min-w-0 flex-1">{getSurveyImportIssueLine(issue, t)}</span>
             </li>
           ))}
+          {visibleCount < issues.length ? (
+            <li className="flex justify-center py-1">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setVisibleCount((count) => count + REPORT_PAGE_SIZE)}>
+                {t("common.load_more")}
+              </Button>
+            </li>
+          ) : null}
         </ul>
       ) : null}
     </section>

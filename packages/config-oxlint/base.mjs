@@ -80,7 +80,6 @@ const categoryRulesOff = {
     // Backlogs (ENG-7329).
     "typescript/no-unsafe-type-assertion": "off", // 7,059
     "vitest/require-mock-type-parameters": "off", // 6,910
-    "typescript/no-unsafe-enum-assignment": "off", // 86
   },
 };
 
