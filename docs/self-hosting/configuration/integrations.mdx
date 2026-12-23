@@ -93,5 +93,26 @@ Formbricks Cloud. Follow the matching [Cloud guide](/platform/features/integrati
   [Workflows](/workflows/overview) to trigger actions such as sending an email when a response is completed.
 </Note>
 
+## Add new users to Brevo
+
+If you use Brevo for email, Formbricks can keep a Brevo contact for each person with an account on your instance. This
+covers Formbricks users, not survey respondents or contacts. Set these environment variables and recreate the app
+container:
+
+```env
+BREVO_API_KEY=your-brevo-api-key
+BREVO_LIST_ID=12 # Optional: the ID of the list new users are added to
+```
+
+| When | What happens in Brevo |
+| --- | --- |
+| A user signs up via SSO, or confirms their email address after signing up with a password | A contact is created with the email address and the Formbricks user ID (`ext_id`), and added to the list if you set one. |
+| A user changes their email address | The contact's email address is updated. |
+| A user deletes their account | The contact with that email address is deleted, even if you had added it to Brevo yourself. |
+
+Users who signed up before you set the key aren't added. If Brevo already has a contact with the address, it stays as it is and isn't added to the list. With `EMAIL_VERIFICATION_DISABLED=1`, password users can sign
+in without confirming their address, and they only reach Brevo if they confirm it. Requests to Brevo that fail are
+logged and not retried, and they never block the user. The app needs outbound HTTPS access to `api.brevo.com`.
+
 Still struggling or something not working as expected? [Join our GitHub
 Discussions](https://github.com/formbricks/formbricks/discussions) and we'd be glad to assist you!

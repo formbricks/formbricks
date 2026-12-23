@@ -10,6 +10,8 @@ In self-hosted Formbricks, user management and authentication can be customized 
 
 - `AUTH_SKIP_INVITE_FOR_SSO`
 - `AUTH_SSO_DEFAULT_TEAM_ID`
+- `AUTH_SSO_DEFAULT_ORGANIZATION_ID`
+- `AUTH_SSO_DEFAULT_ORGANIZATION_ROLE`
 
 ## License Requirement for Role Management and SSO Behavior
 
@@ -42,6 +44,33 @@ In self-hosted Formbricks, user management and authentication can be customized 
   - This is useful for onboarding users into a default team, ensuring they have access to relevant Workspaces and resources immediately after joining.
 - **Use case:**
   - Set this to the ID of your default team to streamline onboarding for new SSO users.
+
+### `AUTH_SSO_DEFAULT_ORGANIZATION_ID`
+
+- **Type:** String (Organization ID, a valid CUID)
+- **Default:** None
+- **Description:**
+  - Every new user who signs up via SSO joins this organization, without an invitation. You don't need `AUTH_SKIP_INVITE_FOR_SSO`.
+  - It takes priority over `AUTH_SSO_DEFAULT_TEAM_ID`. When both are set, new users join the organization but aren't added to the team.
+  - If the organization doesn't exist, Formbricks creates it under this ID when the instance's first user signs up via SSO, and makes that user its owner. Anyone else signs up without an organization until it exists. If `SETUP_TOKEN` is set, the first user can't sign up via SSO: finish the setup with the token first.
+  - It only applies at sign-up. Existing users keep their organizations and roles.
+- **Use case:**
+  - Set this when your identity provider already decides who may use Formbricks and everyone belongs in one organization.
+
+### `AUTH_SSO_DEFAULT_ORGANIZATION_ROLE`
+
+- **Type:** `owner`, `manager`, `member` or `billing`
+- **Default:** `manager`
+- **Description:**
+  - The role new users get in the organization set by `AUTH_SSO_DEFAULT_ORGANIZATION_ID`. It has no effect without it.
+  - A user who signs up through an invitation gets the invitation's role if it is higher.
+- **Use case:**
+  - Managers can change organization settings, so set this to `member` unless every SSO user should have that access.
+
+<Warning>
+  Anyone your identity provider lets through gets this role. Limit who is assigned to Formbricks there before you set
+  these variables.
+</Warning>
 
 ## Password Sign-In for SSO Accounts
 
@@ -78,6 +107,13 @@ AUTH_SKIP_INVITE_FOR_SSO=1
 
 # Automatically assign new users to this team
 AUTH_SSO_DEFAULT_TEAM_ID=your-team-id-here
+```
+
+To add every new SSO user to one organization instead:
+
+```env
+AUTH_SSO_DEFAULT_ORGANIZATION_ID=your-organization-id-here
+AUTH_SSO_DEFAULT_ORGANIZATION_ROLE=member
 ```
 
 Refer to the [Environment Variables documentation](./configuration/environment-variables) for a full list and details.

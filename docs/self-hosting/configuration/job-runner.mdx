@@ -123,7 +123,7 @@ These jobs run on [dedicated queues](#dedicated-queues) of their own instead:
 | ----------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------- |
 | AuthZed delivery  | `authzed-projection.deliver`                           | Copies permission changes to SpiceDB every five seconds.                     |
 | AuthZed audits    | `authzed-reconciliation.audit`, `authzed-survey.audit` | Audits SpiceDB against the database every six hours, and surveys once a day. |
-| Data retention    | `data-retention.sweep`                                 | Sends retention notices and acts on what is due, nightly (Enterprise).       |
+| Data retention    | `data-retention.sweep`                                 | Sends [retention](/platform/features/data-retention) notices and acts on what is due, nightly (Enterprise).|
 | Attachment export | `attachment-export.process`                            | Builds one requested attachments ZIP into the bucket and emails the link.    |
 | Taxonomy context  | `taxonomy-context.deliver`                             | Sends knowledge graph context to Hub every five seconds.                     |
 | Workflow runs     | `workflow-run.process`, `workflow-http-request.deliver` | Executes workflow runs, and sends HTTP requests set to "Don't wait". See [Workflow runs queue](#workflow-runs-queue). |

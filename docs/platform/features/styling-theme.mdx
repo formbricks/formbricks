@@ -51,6 +51,10 @@ Choose **Edit** in a kit's menu. The editor has three tabs:
 
 The header shows how many surveys, Pop-ups and workflows a save changes. **Save** applies the kit to every survey, [Pop-up](/surveys/creatives/pop-up) and Send email step that uses it.
 
+### Duplicate a brand kit
+
+Choose **Duplicate** in a kit's menu to start a new kit from an existing one, for example for a sub-brand or a seasonal look. The copy is named after the original with "(copy)" and has the same theme, images, custom CSS, email style and availability. It is nobody's default and no survey uses it, so you can change it without affecting anything. Duplicating counts as creating a kit and needs the same plan.
+
 ### Workspace default kit
 
 Every workspace has one Workspace default kit. New surveys, new Pop-ups and new Send email steps in the workspace start with it, and feedback buttons and banners without a destination survey use it. Changing it doesn't move existing surveys, Pop-ups or steps: each keeps the kit it has.
@@ -95,6 +99,22 @@ Select **Dark** at the top of the styling settings to set the dark palette used 
 ## Survey styling
 
 The **Colors and text** panel gives you granular control over every text and input element in your survey. Set the **Brand color** first; **Suggest colors** generates a matching color theme from it. Below are the settings for Headlines & descriptions, Inputs, Buttons and Options, and the [Font](#font).
+
+### Adjust colors for contrast
+
+When a color is hard to read, **Colors and text** shows a warning that lists each one, in Light and in Dark, with its contrast ratio. Text needs at least 4.5 : 1 against its background, buttons and bars 3 : 1.
+
+<Frame>
+  <img
+    src="/images/platform/features/styling-theme/contrast-warning.webp"
+    alt="The contrast warning in Colors and text, listing four colors with their ratios above the Adjust colors for readability button"
+  />
+</Frame>
+
+- Choose an entry to jump to its field and change the color yourself.
+- Choose **Adjust colors for readability** to make the listed colors just dark or light enough. It keeps their hue where it can. Check the preview, then **Save** the kit.
+
+The brand color is the same in Light and Dark. When it is hard to read in Dark, the button leaves it and asks you to change it yourself. The warning never stops you from saving.
 
 ### Headlines & Descriptions
 

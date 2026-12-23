@@ -32,7 +32,35 @@ A sample CSV is available from the source creation dialog.
 
 Push records into a dataset from your backend using the ingestion interface available to your deployment. Formbricks gateway ingestion is private Beta; confirm access with your Formbricks contact. A standalone [Hub API](/unify-feedback/formbricks-hub#api-and-deployment-boundaries) is a separate interface and does not grant access to Formbricks Cloud datasets.
 
-An AI agent can also create records through the [Formbricks MCP server](/platform/mcp/overview).
+### 4. MCP server
+
+Let an AI assistant such as Claude create Feedback Records for you, for example from call notes or a list of support
+tickets. Choosing **Use MCP server** in the dialog only opens the setup guide: connect your assistant as described in
+[Formbricks MCP server](/platform/mcp/overview), then ask it to add the feedback to your workspace.
+
+The assistant uses the tools `create_feedback_record` and `create_feedback_records`. An MCP client doesn't appear in
+the list of feedback sources. The records it creates appear under **Feedback Records**.
+
+## Suggested surveys
+
+Surveys that aren't connected yet appear below your sources, marked **Suggestion**. Drafts are left out, and you only
+see suggestions if you can edit sources in the workspace.
+
+<Frame>
+  <img
+    src="/images/unify-feedback/feedback-sources/source-suggestion.webp"
+    alt="Feedback sources list with two connected surveys and the Support feedback survey suggested below them, with the buttons Select questions for import and Import responses"
+  />
+</Frame>
+
+- **Import responses** connects the survey in one click. It selects every supported question, imports the completed
+  responses you already have, and keeps syncing new ones.
+- **Select questions for import** opens the source dialog with the survey filled in. Use it to pick only some questions,
+  or to choose whether partial responses are included.
+- **×** hides the suggestion. This is saved in your browser only, and you can still connect the survey through **Add
+  feedback source**.
+
+If a survey is restricted, both buttons are disabled. Make the survey visible to its workspace first.
 
 ## Field mapping
 

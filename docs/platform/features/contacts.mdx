@@ -43,6 +43,24 @@ Each key carries a label, the key your code uses, and a data type.
   A contact directory can hold up to **150 attribute keys**. That is a limit on the number of distinct fields, not on how many contacts have them.
 </Note>
 
+### Edit a contact's attributes
+
+You can correct a single contact by hand. You need Read & write or Manage access to the workspace, or the Owner or Manager role.
+
+1. In the **Contacts** tab, open the contact and choose the pencil icon, **Edit attributes**.
+2. Change a value, add one with **Add attribute**, or remove one with the trash icon. You can only add attributes that exist in the **Attributes** tab.
+3. Choose **Save**.
+
+![The Edit attributes dialog of a contact, with a value field for each attribute](/images/platform/features/contacts/edit-attributes.webp)
+
+A few rules apply:
+
+- `email`, `userId`, `firstName` and `lastName` can be changed but not removed. A contact always keeps an email or a user ID.
+- An email or user ID that another contact in the contact directory already has isn't saved. The other changes are, and a message tells you.
+- Number and date attributes need a valid value. To clear one, remove it.
+
+The contact belongs to the [contact directory](/platform/features/contact-directories), so every workspace on it sees the change. If your app sends the same attribute later, its value replaces yours.
+
 ## Segments
 
 A segment is a saved group of contacts, defined by a filter rather than a fixed list. Membership is evaluated when it is used, so a contact joins or leaves as their attributes change.

@@ -118,6 +118,12 @@ A **locked** passed-in field ignores whatever a URL parameter or the SDK sends a
 
 Locking applies to passed-in fields only. A calculated field is written by the survey's own logic, so there is nothing outside to lock out.
 
+## Public Value
+
+A globe icon on a row in the survey editor marks a passed-in field as a **Public value**: the survey reads it in logic, a show-if or a recall, so its values are sent to the browser of everyone who opens the survey. Hover over the icon to see where the survey reads it.
+
+This matters most for [invite links](/surveys/link-surveys/invite-links), which can carry values the respondent shouldn't see. If a value is confidential, remove the logic, show-if or recall that reads it. Adding one also exposes the values of invites you made earlier.
+
 ## What the Warnings on a Row Mean
 
 A survey carried over from before Embedded Data can hold a field that today's rules would not allow. Those fields keep working — nothing is renamed or dropped — but the card marks them, because the reason each is unusual is worth knowing:
