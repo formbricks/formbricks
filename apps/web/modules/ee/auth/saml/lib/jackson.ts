@@ -39,11 +39,17 @@ const SENDER_FAULT_PREFIX = "SAMLResponse error:";
 // Keep only the operation label on those lines. Truncating the text would still expose the message.
 const JACKSON_ERROR_PREFIXES = [
   SENDER_FAULT_PREFIX,
+  // Match fixed diagnostics and the configured database before the shorter fallback labels.
+  "Authorize error: OAuth server not configured correctly for openid flow, check if JWT signing keys are loaded",
+  "Authorize error: Connection appears to be misconfigured",
+  "Authorize error: SAML binding could not be retrieved",
   "Authorize error:",
   "OIDCResponse error:",
   "OIDCResponse error from provider:",
   "error getting db stats:",
+  "error connecting to engine: sql, type: postgres db:",
   "error connecting to engine:",
+  "error in index namespace execution for engine: sql, type: postgres err:",
   "error in index namespace execution for engine:",
 ];
 

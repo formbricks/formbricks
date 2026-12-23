@@ -96,6 +96,16 @@ describe("SAML Jackson Initialization", () => {
     expect(JSON.stringify(warn.mock.calls)).not.toContain("private assertion text");
 
     // Other failures stay at error level, whether jackson embeds the exception or passes it separately.
+    jacksonLogger.error!("Authorize error: Connection appears to be misconfigured");
+    expect(error).toHaveBeenCalledWith(
+      { source: "saml-jackson", error: undefined },
+      "Authorize error: Connection appears to be misconfigured"
+    );
+    jacksonLogger.error!("error connecting to engine: sql, type: postgres db: private assertion text");
+    expect(error).toHaveBeenCalledWith(
+      { source: "saml-jackson", error: undefined },
+      "error connecting to engine: sql, type: postgres db:"
+    );
     jacksonLogger.error!("Authorize error: private assertion text");
     jacksonLogger.error!("Error connecting to the database", new Error("private assertion text"));
     expect(error).toHaveBeenCalledWith({ source: "saml-jackson", error: undefined }, "Authorize error:");
