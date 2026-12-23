@@ -5,8 +5,7 @@ import * as Sentry from "@sentry/nextjs";
 import { logger } from "@formbricks/logger";
 import { SENTRY_DSN, SENTRY_ENVIRONMENT, SENTRY_RELEASE } from "@/lib/constants";
 import { isScannerMultipartNoise } from "@/lib/sentry/scanner-noise";
-import { scrubSetupProof } from "@/lib/sentry/scrub-setup-proof";
-import { scrubWebhookTokens } from "@/lib/sentry/scrub-webhook-tokens";
+import { scrubSentryEvent } from "@/lib/sentry/scrub-sentry-event";
 import { isUntracedFetch } from "@/lib/utils/outbound-tracing";
 
 if (SENTRY_DSN) {
@@ -48,13 +47,12 @@ if (SENTRY_DSN) {
         return null;
       }
 
-      // A Webhook Secret URL's token is a credential (ADR 0057); it never leaves in an event.
-      // Neither does the setup proof, which can claim an instance that has no administrator yet.
-      return scrubSetupProof(scrubWebhookTokens(event));
+      // Requests carry session cookies, API keys and link tokens; none of them leaves in an event.
+      return scrubSentryEvent(event);
     },
 
     beforeSendTransaction(event) {
-      return scrubSetupProof(scrubWebhookTokens(event));
+      return scrubSentryEvent(event);
     },
   });
 } else {

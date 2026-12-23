@@ -4,7 +4,6 @@ import { cookies } from "next/headers";
 import { createHmac } from "node:crypto";
 import { AUTH_SECRET } from "@/lib/constants";
 import { constantTimeEqual, hashSha256 } from "@/lib/crypto";
-import { SETUP_PROOF_COOKIE_BASE_NAME } from "@/lib/instance/setup-proof-cookie";
 import { getSetupToken, isSetupTokenRequired } from "@/lib/instance/setup-token";
 import { USE_SECURE_COOKIES } from "@/modules/auth/lib/auth-cookies";
 
@@ -27,7 +26,7 @@ const PROOF_DOMAIN = "formbricks.setup_proof.v1";
 export const SETUP_PROOF_TTL_SECONDS = 10 * 60;
 
 /** `__Host-` on HTTPS, so a sibling subdomain cannot plant one (as for the SSO recovery proof). */
-export const SETUP_PROOF_COOKIE_NAME = `${USE_SECURE_COOKIES ? "__Host-" : ""}${SETUP_PROOF_COOKIE_BASE_NAME}`;
+export const SETUP_PROOF_COOKIE_NAME = `${USE_SECURE_COOKIES ? "__Host-" : ""}formbricks.setup_proof`;
 
 export const SETUP_PROOF_COOKIE_OPTIONS = {
   httpOnly: true,
