@@ -111,7 +111,7 @@ describe("initClientSentryFromRuntimeConfig", () => {
     (await importInit())();
 
     expect(mockInit).toHaveBeenCalledTimes(1);
-    expect(mockAddIntegration).not.toHaveBeenCalled();
+    expect(mockReplayIntegration).not.toHaveBeenCalled();
   });
 
   test("drops NEXT_NOT_FOUND errors and keeps everything else", async () => {
