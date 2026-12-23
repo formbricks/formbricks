@@ -5,6 +5,7 @@ import { type Dispatch, type SetStateAction, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import type { TSurveyStatus } from "@formbricks/types/surveys/types";
+import { holdPageWhile } from "@/lib/page-navigation";
 import { useCreativesAccess } from "../components/creatives-access-provider";
 import { hasCreatives } from "../lib/access-rules";
 import {
@@ -134,7 +135,8 @@ export const useSurveyStatusChangeWithCreatives = ({
   };
 
   return {
-    requestStatusChange,
+    // Held from the click: opening the survey editor before the creatives load would drop the change.
+    requestStatusChange: (to: TSurveyStatus) => holdPageWhile(() => requestStatusChange(to)),
     dialog: {
       plan: pending?.plan ?? null,
       keepPaused: pending?.keepPaused ?? false,
@@ -145,7 +147,7 @@ export const useSurveyStatusChangeWithCreatives = ({
         const open = typeof value === "function" ? value(isOpen) : value;
         if (!open && !isSubmitting) setIsOpen(false);
       }) satisfies Dispatch<SetStateAction<boolean>>,
-      onConfirm: confirm,
+      onConfirm: () => holdPageWhile(confirm),
       isSubmitting,
     },
   };

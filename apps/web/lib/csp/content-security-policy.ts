@@ -39,8 +39,8 @@ export type TFrameAncestors = "'self'" | "'none'" | "*";
  *
  * A page keeps the policy it was loaded with, whatever the router shows on it later. So the ways into a
  * profile that allows more load a new page (`lib/page-navigation.ts`): signing in, and links to the editor.
- * The editor is the exception while an export runs in the page, or after a duplicate that leaves a notice
- * to read: it then keeps the `signedIn` policy.
+ * The editor is the exception while work holds the page (a write or an export), or after a duplicate that
+ * leaves a notice to read: it then keeps the `signedIn` policy.
  */
 export type TCspRouteProfile = "signedOut" | "signedIn" | "editor" | "survey";
 

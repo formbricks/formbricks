@@ -22,8 +22,8 @@ export const getSurveyEditorPath = ({ workspaceId, surveyId, mode }: TSurveyEdit
 };
 
 /**
- * Returns the function that opens the survey editor as a new page. While work holds this page (a response
- * export runs), it opens inside the app instead: keeping that work matters more than a preview's embed.
+ * Returns the function that opens the survey editor as a new page. While work holds this page (a write
+ * or an export), it opens inside the app instead: keeping that work matters more than a preview's embed.
  */
 export const useOpenSurveyEditor = (): ((target: TSurveyEditorTarget) => void) => {
   const router = useRouter();
