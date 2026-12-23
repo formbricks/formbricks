@@ -7,6 +7,7 @@ import { toast } from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { logger } from "@formbricks/logger";
 import { getQRCodeOptions } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/summary/lib/get-qr-code-options";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { Alert, AlertDescription, AlertTitle } from "@/modules/ui/components/alert";
 import { Button } from "@/modules/ui/components/button";
 import { LoadingSpinner } from "@/modules/ui/components/loading-spinner";
@@ -24,7 +25,7 @@ export const QRCodeTab = ({ surveyUrl }: QRCodeTabProps) => {
   const [isDownloading, setIsDownloading] = useState(false);
 
   useEffect(() => {
-    const generateQRCode = async () => {
+    const generateQRCode = () => {
       try {
         setIsLoading(true);
         setHasError(false);
@@ -40,7 +41,7 @@ export const QRCodeTab = ({ surveyUrl }: QRCodeTabProps) => {
           }
         }
       } catch (error) {
-        logger.error(error as Error, "Failed to generate QR code");
+        logger.error(loggableError(error), "Failed to generate QR code");
         setHasError(true);
       } finally {
         setIsLoading(false);
@@ -48,7 +49,7 @@ export const QRCodeTab = ({ surveyUrl }: QRCodeTabProps) => {
     };
 
     if (surveyUrl) {
-      void generateQRCode();
+      generateQRCode();
     }
 
     return () => {
@@ -59,7 +60,7 @@ export const QRCodeTab = ({ surveyUrl }: QRCodeTabProps) => {
     };
   }, [surveyUrl]);
 
-  const downloadQRCode = async () => {
+  const downloadQRCode = () => {
     try {
       setIsDownloading(true);
       const downloadInstance = new QRCodeStyling(getQRCodeOptions(500, 500));
@@ -67,7 +68,7 @@ export const QRCodeTab = ({ surveyUrl }: QRCodeTabProps) => {
       void downloadInstance.download({ name: "survey-qr-code", extension: "png" });
       toast.success(t("workspace.surveys.summary.qr_code_download_with_start_soon"));
     } catch (error) {
-      logger.error(error as Error, "Failed to download QR code");
+      logger.error(loggableError(error), "Failed to download QR code");
       toast.error(t("workspace.surveys.summary.qr_code_download_failed"));
     } finally {
       setIsDownloading(false);

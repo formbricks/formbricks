@@ -85,17 +85,17 @@ describe("Auth Utils", () => {
       const { verifyPassword: verifyPasswordMocked }: { verifyPassword: typeof verifyPassword } =
         await import("./utils?t=" + Date.now());
 
-      const password = "testPassword";
+      const plainPassword = "testPassword";
       const invalidHash = "invalid-hash-format";
 
-      const result = await verifyPasswordMocked(password, invalidHash);
+      const result = await verifyPasswordMocked(plainPassword, invalidHash);
 
       // Should return false for security
       expect(result).toBe(false);
 
       // Should log warning with correct signature (Pino format: object first, then message)
       expect(mockLogger.warn).toHaveBeenCalledWith(
-        { error: expect.any(Error) },
+        { error: { errName: "Error", errStack: expect.not.stringContaining("Invalid salt version") } },
         "Secret verification failed due to invalid hash format"
       );
 
@@ -203,12 +203,12 @@ describe("Auth Utils", () => {
 
       test("should create consistent cache keys with bucketed timestamps", async () => {
         const { createCacheKey } = await import("@formbricks/cache");
-        const { createAuditIdentifier } = await import("./utils");
+        const { createAuditIdentifier: buildAuditIdentifier } = await import("./utils");
 
         mockCache.getRedisClient.mockResolvedValue(null);
 
         const identifier = "test@example.com";
-        const hashedIdentifier = createAuditIdentifier(identifier, "ratelimit");
+        const hashedIdentifier = buildAuditIdentifier(identifier, "ratelimit");
 
         const RATE_LIMIT_WINDOW = 5 * 60 * 1000; // 5 minutes = 300000ms
 

@@ -24,7 +24,7 @@ to later steps. Use it to update a CRM, open a ticket, or look up data that a la
 | **Method**           | `GET`, `POST`, `PUT`, `PATCH` or `DELETE`.                                                          |
 | **URL**              | The full `https://` address to call. Its path can insert Variables; its host can't.                 |
 | **Query parameters** | Name and value rows added to the URL. Values can insert Variables and are URL-encoded.              |
-| **Headers**          | Name and value rows. Values can insert Variables. Mark a header as secret for API keys and tokens.  |
+| **Headers**          | Name and value rows. Values can insert Variables. Lock a header to keep its value secret, for API keys and tokens. |
 | **Request body**     | A JSON body for `POST`, `PUT` and `PATCH`. It can insert Variables. `GET` and `DELETE` send no body. |
 
 When the request has a body and no `Content-Type` header, Formbricks sends `Content-Type: application/json`.
@@ -68,8 +68,8 @@ response the step gets.
 
 ## Secret headers
 
-Mark a header as secret for anything that grants access, such as `Authorization: Bearer …` or `X-Api-Key`.
-`Authorization` and headers whose name contains `token`, `key`, `secret` or `cookie` are secret by default.
+Select the open lock next to a header's value to make it secret. Do this for anything that grants access, such as `Authorization: Bearer …` or `X-Api-Key`.
+`Authorization` and headers whose name contains `token`, `key`, `secret` or `cookie` are locked by default. Leave them locked: selecting a closed lock unlocks the header. A value you haven't saved yet then shows as plain text, and a saved value has to be entered again.
 
 - **The value is stored encrypted and never shown again.** The editor, the API, run detail and the audit log show
   `••••••` instead. To change it, select **Replace** and enter a new value. The new value is used from the next
@@ -166,6 +166,8 @@ To fill it, either:
 
 A test request never changes the expected response body by itself. When a newer test response comes back with
 different fields, the card offers it: select **Review**, then **Use it instead** or **Keep the current one**.
+
+<span id="dont-wait" />
 
 ### Don't wait
 

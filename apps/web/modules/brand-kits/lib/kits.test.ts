@@ -2,10 +2,13 @@ import { knownError } from "./__mocks__/kits-setup";
 import { prisma } from "@/lib/__mocks__/database";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { Prisma } from "@formbricks/database/prisma";
+import { ZWorkspaceStyling } from "@formbricks/types/workspace";
 import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { BRAND_KIT_ORGANIZATION_LIMIT } from "../types";
 import { projectBrandKitsAfterCommit } from "./authorization";
+import { getKitContrastWarnings } from "./contrast";
+import { toFormStyling } from "./editor-form";
 import { invalidateBrandKitCaches } from "./kit-cache";
 import {
   BrandKitChangedError,
@@ -209,6 +212,13 @@ describe("createBrandKit", () => {
     vi.mocked(prisma.brandKit.create).mockResolvedValue({ id: "kit-new" } as never);
   });
 
+  test("a new kit opens without contrast warnings in Light or Dark", async () => {
+    await create();
+
+    const styling = ZWorkspaceStyling.parse(vi.mocked(prisma.brandKit.create).mock.calls[0][0].data.styling);
+    expect(getKitContrastWarnings(toFormStyling(styling))).toEqual([]);
+  });
+
   test("creates a trimmed kit, available everywhere, with the whitelabel favicon, and projects it", async () => {
     expect(await create()).toEqual({ id: "kit-new" });
 
@@ -216,7 +226,13 @@ describe("createBrandKit", () => {
       data: {
         organizationId: "org-1",
         name: "AEG",
-        styling: { allowStyleOverwrite: true, pageFont: true },
+        styling: {
+          allowStyleOverwrite: true,
+          pageFont: true,
+          brandColor: { light: "#2563eb" },
+          buttonBgColor: { light: "#2563eb" },
+          progressIndicatorBgColor: { light: "#2563eb" },
+        },
         faviconUrl: "https://cdn.example.com/f.ico",
         availability: "all",
       },

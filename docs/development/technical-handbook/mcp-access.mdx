@@ -15,7 +15,7 @@ reach intersected with the user's current authority. A workspace-only selection 
 workspace access is enforced through SpiceDB relationships, so the order of each write decides what a client
 can do in between:
 
-- Narrowing a grant that stays — consent re-approval (`oauth-grant-revocation.ts`) or Authorized apps' Edit
+- Narrowing a grant that stays — consent re-approval (`oauth-grant-revocation.ts`) or the Edit on the MCP settings page
   (`authorized-clients.ts`) — first asks SpiceDB which workspaces the user can select
   (`readMcpGrantReadableWorkspaceIds`), before its transaction takes any lock. Then it locks the grant row
   (`lockMcpGrant`), resolves the chosen access by the shared rule (`resolveMcpGrantSelection`, which re-checks
@@ -123,7 +123,8 @@ The authorization server supports all of the above, but the MCP protected-resour
 (`/.well-known/oauth-protected-resource/api/mcp`) advertises only the resource scopes an MCP client
 needs — `surveys:read`, `surveys:write`, `workflows:read`, `workflows:write`, `feedbackRecords:read`,
 `feedbackRecords:write`, `responses:read`, `responses:write`, `dashboards:read`, `dashboards:write`,
-`knowledgeGraphs:read`, `knowledgeGraphs:write`, `audience:read`, `organization:read`, and `offline_access`. Clients derive their Dynamic Client Registration scopes
+`knowledgeGraphs:read`, `knowledgeGraphs:write`, `audience:read`, `audience:write`,
+`organization:read`, `organization:write`, and `offline_access`. Clients derive their Dynamic Client Registration scopes
 from that list, so `offline_access` must be advertised there for clients to be issued refresh tokens
 (`openid`/`profile`/`email` are OIDC scopes the MCP resource does not require).
 

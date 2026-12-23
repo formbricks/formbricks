@@ -1,6 +1,7 @@
 import Stripe from "stripe";
 import { logger } from "@formbricks/logger";
 import { OperationNotAllowedError } from "@formbricks/types/errors";
+import { loggableError } from "@/lib/utils/loggable-error";
 
 // Sentinel message of the expected error raised when a billing change would mix currencies on the
 // Stripe customer and can't be done automatically. The billing UI maps it to a localized message.
@@ -45,8 +46,10 @@ export const toBillingCurrencyConflictError = (error: unknown): unknown => {
     error instanceof Stripe.errors.StripeInvalidRequestError &&
     STRIPE_CURRENCY_CONFLICT_MESSAGE.test(error.message)
   ) {
-    // Expected for the user, but still worth seeing: it names a Stripe object support must clean up.
-    logger.warn({ error }, "Stripe refused a billing change that would mix currencies on the customer");
+    logger.warn(
+      loggableError(error),
+      "Stripe refused a billing change that would mix currencies on the customer"
+    );
     return new OperationNotAllowedError(BILLING_CURRENCY_CONFLICT_ERROR_CODE);
   }
 

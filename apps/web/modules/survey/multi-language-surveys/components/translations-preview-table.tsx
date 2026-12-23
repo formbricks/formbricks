@@ -1,5 +1,6 @@
 "use client";
 
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { isRichTextLocator } from "@/modules/survey/translations-excel/locator";
@@ -9,8 +10,8 @@ import { describeSurveyText, toDisplayText } from "../lib/translations-display";
 
 const DISPLAY_CHARS = 140;
 
-const displayText = (value: string, locator: string, survey: TSurvey): string => {
-  const text = toDisplayText(value, survey, isRichTextLocator(locator));
+const displayText = (value: string, locator: string, survey: TSurvey, t: TFunction): string => {
+  const text = toDisplayText(value, survey, isRichTextLocator(locator), t);
   return text.length > DISPLAY_CHARS ? `${text.slice(0, DISPLAY_CHARS - 1)}…` : text;
 };
 
@@ -74,10 +75,10 @@ export const TranslationsPreviewTable = ({
                   {nameLanguage(change.language)}
                 </TableCell>
                 <TableCell className="max-w-[16rem] px-2 py-1.5 align-top break-words text-slate-500">
-                  {displayText(change.current, change.locator, survey) || "—"}
+                  {displayText(change.current, change.locator, survey, t) || "—"}
                 </TableCell>
                 <TableCell className="max-w-[16rem] px-2 py-1.5 align-top break-words">
-                  {displayText(change.next, change.locator, survey) || "—"}
+                  {displayText(change.next, change.locator, survey, t) || "—"}
                 </TableCell>
               </TableRow>
             ))}

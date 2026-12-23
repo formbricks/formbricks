@@ -1,4 +1,5 @@
 import { logger } from "@formbricks/logger";
+import { loggableError } from "@/lib/utils/loggable-error";
 import type { PlainCustomerDetails } from "./customer-details";
 
 export interface PlainInitOptions {
@@ -41,16 +42,13 @@ export const getPlain = (): PlainInstance | null =>
 /**
  * Run one Plain SDK call without letting it break the caller. Plain's methods may return a promise
  * (`setCustomerDetails` and `update` do in the current SDK), so both a synchronous throw and an
- * async rejection are caught. Only the step name is logged — never customer details.
+ * async rejection are caught. Log the step and sanitized error without customer details.
  */
 export const runPlainStep = async (step: string, call: () => unknown): Promise<void> => {
   try {
     await call();
   } catch (error) {
-    logger.warn(
-      { step, error: error instanceof Error ? error.message : String(error) },
-      "Plain SDK call failed"
-    );
+    logger.warn({ step, error: loggableError(error) }, "Plain SDK call failed");
   }
 };
 

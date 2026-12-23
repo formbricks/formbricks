@@ -127,7 +127,7 @@ const addExtraWorkspacesNow = async (input: {
         idempotencyKey: idempotencyKey ? `${idempotencyKey}:restore` : undefined,
       }).catch((restoreError: unknown) => {
         logger.error(
-          { error: restoreError, organizationId, subscriptionId: subscription.id },
+          { ...loggableError(restoreError), organizationId, subscriptionId: subscription.id },
           "Could not put back the scheduled extra-workspace reduction after a failed addition"
         );
       });

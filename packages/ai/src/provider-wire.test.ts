@@ -329,6 +329,62 @@ describe("provider HTTP contracts", () => {
     });
   });
 
+  test.each<Record<string, string>>([
+    { "Retry-After": "30" },
+    { "retry-after-ms": "30000" },
+    { "Retry-After": "30", "retry-after-ms": "1000" },
+  ])("streams report a provider wait and clear it on retry (%j)", async (headers) => {
+    vi.useFakeTimers();
+    try {
+      fetchMock
+        .mockResolvedValueOnce(Response.json({ error: { message: "quota" } }, { status: 429, headers }))
+        .mockResolvedValueOnce(
+          new Response(`data: ${JSON.stringify(compatibleResponse(output, true))}\n\ndata: [DONE]\n\n`, {
+            headers: { "content-type": "text/event-stream" },
+          })
+        );
+      const onQuotaWait = vi.fn();
+      const result = await streamObject({ prompt: "Label", schema, onQuotaWait }, compatible);
+
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(onQuotaWait).toHaveBeenLastCalledWith(30);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(30_000);
+      await expect(result.completion).resolves.toEqual({ label: "Product" });
+      expect(onQuotaWait).toHaveBeenLastCalledWith(null);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test.each([
+    { seconds: 30, maxRetries: 0, timeout: 45_000 },
+    { seconds: 60, maxRetries: 1, timeout: 90_000 },
+    { seconds: 30, maxRetries: 1, timeout: 90_000, retryMs: "60000" },
+    { seconds: 45, maxRetries: 1, timeout: 45_000 },
+  ])(
+    "a terminal 429 does not announce a retry or call the provider early (%j)",
+    async ({ seconds, maxRetries, timeout, retryMs }) => {
+      fetchMock.mockResolvedValue(
+        Response.json(
+          { error: { message: "quota" } },
+          {
+            status: 429,
+            headers: { "Retry-After": String(seconds), ...(retryMs && { "retry-after-ms": retryMs }) },
+          }
+        )
+      );
+      const onQuotaWait = vi.fn();
+      const result = await streamObject(
+        { prompt: "Label", schema, maxRetries, timeout, onQuotaWait },
+        compatible
+      );
+      await expect(result.completion).rejects.toMatchObject({ statusCode: 429 });
+      expect(onQuotaWait).not.toHaveBeenCalled();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    }
+  );
+
   test("Gemini streaming keeps the original quota error available to callers", async () => {
     fetchMock.mockResolvedValue(
       Response.json({ error: { code: 429, message: "quota", status: "RESOURCE_EXHAUSTED" } }, { status: 429 })

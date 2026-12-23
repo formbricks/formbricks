@@ -36,10 +36,10 @@ The Standard export is the file Formbricks has always produced, with two changes
 
 <Steps>
   <Step title="Filter the responses">
-    Set the filter and time range on the Summary or Responses tab first. The export contains the responses the filter matches. To export only some responses, tick their rows in the Responses table and select **Download** in the selection bar: it opens the same modal for the selection.
+    Set the filter and time range on the Summary or Responses tab first. The export contains the responses the filter matches. To export only some responses, tick their rows in the Responses table and select **Download** in the selection bar: it opens the same modal for the selection. A selection can hold up to 25,000 responses. For more, use a filter instead of ticking rows.
   </Step>
   <Step title="Open the Export modal">
-    Select **Export**. The **Export options** modal opens with the settings of the Standard export. A count box at the top says how many responses are included, for example "Include 1,240 responses", and below it what the number is based on, such as your filters, the Low quality responses left out and the total: "Matching your current filters · 3 Low quality left out · 1,300 responses total". The **Export** button waits until the count has loaded.
+    Select **Export**, which reads **Export filtered responses** when a filter is set. The **Export options** modal opens with the settings of the Standard export. A count box at the top says how many responses are included, for example "Include 1,240 responses", and below it what the number is based on, such as your filters, the Low quality responses left out and the total: "Matching your current filters · 3 Low quality left out · 1,300 responses total". The button that starts the export waits until the count has loaded.
   </Step>
   <Step title="Pick the options">
     - **Format**: **.csv** or **.xlsx**.
@@ -47,13 +47,13 @@ The Standard export is the file Formbricks has always produced, with two changes
     - **Display questions** and **Display answers**: **Text only**, **Code only** or **Text and code**, one choice for the column headers and one for the cells.
     - **Include columns**: tick the columns the file keeps, or **Select all**. A multi-select question written as one column per option lists its options and its Other text under it, so you can leave one out without the rest.
     - **Include Low quality responses (N)**: shown when the responses you export contain Low quality ones. It is ticked for the Standard export and unticked once you choose any Analysis option, until you change it yourself. If your filter selects Low quality responses, the filter decides and the checkbox is not shown.
-    - **Advanced options**:
+    - The advanced options, which **Hide advanced export options** folds away:
       - **Split multi-select into 1/0 columns**: one column per option of a multi-select. It is ticked once you choose any Analysis option, and always on with the SPSS syntax file. Untick it to write each multi-select in one cell instead. Ticking it on the Standard settings makes the export an Analysis export.
       - **Add datamap** and **Add unmapped values**, both for CSV and Excel. On CSV, each one adds a file, so the download becomes a zip.
       - **Compress into .zip** downloads a single CSV as a zip.
   </Step>
   <Step title="Export">
-    Select **Export**. The modal shows the progress, for example "Exporting… 600 of 1,240 responses", and you can close it: the download starts when the file is ready. A toast confirms it. If it fails, the toast offers **Try again**.
+    Select the button at the bottom. It names the file you get: **Export .csv**, **Export .xlsx** or **Export .zip**. The modal shows the progress, and you can close it: the download starts when the file is ready. **Cancel export** stops it. A toast confirms the download. If it fails, the toast offers **Try again**.
   </Step>
 </Steps>
 
@@ -63,7 +63,16 @@ The Standard export is the file Formbricks has always produced, with two changes
 
 ### Attachments
 
-If the survey has a file upload question, the modal also has an **Attachments** section with a **Download attachments** button. It downloads the files respondents uploaded, in one zip, for the responses the current filter matches, then closes the modal. The attachments section is not offered when you open the modal for ticked rows.
+If the survey has a file upload question, the modal also has an **Attachments** section with a **Download attachments** button. It closes the modal and prepares one zip of the files respondents uploaded, for the responses the current filter matches. Formbricks builds the zip in the background and emails you a download link when it is ready.
+
+- The link works for 3 months. Only the person who started the export can download it.
+- One export holds at most 5,000 files. If there are more, narrow the filter.
+- A zip holds at most 5 GB. When files are left out, `manifest.csv` in the zip lists every file and marks the ones left out.
+- While one of your exports for a survey is being prepared, you can't start another one for that survey.
+
+On a self-hosted instance without [email](/self-hosting/configuration/smtp), the zip downloads in the browser instead.
+
+The attachments section is not offered when you open the modal for ticked rows.
 
 ### Excel cells
 
@@ -98,7 +107,7 @@ As a guide, with **Text only** or **Code only**:
 
 With **Text and code**, halve those numbers. The columns are one per question, one per option of a multi-select, one per matrix row, and the response columns such as timestamp, tags and metadata.
 
-When a selection is over the limit, the **Excel** option is greyed out, the modal says "Excel is off for this export: the file would hold N cells, more than the 1,000,000 an Excel file can", and **Export** stays off. A button switches the format for you. If your settings produce a zip, it reads **Export as a zip of CSV files**, which we recommend. Otherwise it reads **Export as CSV**. CSV and zip exports have no size limit. You can also narrow the filter until the selection fits.
+When a selection is over the limit, the **Excel** option is greyed out, the modal says "Excel is off for this export: the file would hold N cells, more than the 1,000,000 an Excel file can", and the export button stays off. A button switches the format for you. If your settings produce a zip, it reads **Export as a zip of CSV files**, which we recommend. Otherwise it reads **Export as CSV**. CSV and zip exports have no size limit. You can also narrow the filter until the selection fits.
 
 <Tip>
   Every file of an Analysis export is UTF-8, so Arabic and other non-Latin text stays readable. CSV files start with a byte-order mark so that Excel and SPSS detect the encoding.
@@ -109,7 +118,7 @@ When a selection is over the limit, the **Excel** option is greyed out, the moda
 - The first columns are `response_id`, `language` and `outcome`. The other response columns follow if you included them.
 - Each question has a column named by its question code. A matrix has one column per row, named `<code>_<row code>`.
 - A **single-select** or **picture selection** question has one cell with the answer code. If the question has an **Other** option, the text typed into it goes to `<code>_text`.
-- A **multi-select** question has one column per option, named `<code>_<answer code>`. A cell is `1` when the option was chosen, `0` when the question was answered without it, and blank when the question was not answered or not shown, or when [show if](/surveys/general-features/show-if#show-if-on-options) did not offer the option to the respondent. A multi-select picture selection follows the same rule. Responses from before Formbricks 6.2 don't record what was not shown and keep `0`. Options added after the survey was published also get `0` for earlier responses that answered the question; the datamap notes this.
+- A **multi-select** question has one column per option, named `<code>_<answer code>`. A cell is `1` when the option was chosen, `0` when the question was answered without it, and blank when the question was not answered or not shown, or when [show if](/surveys/general-features/show-if#show-if-on-options) did not offer the option to the respondent. A multi-select picture selection follows the same rule. Responses from before Formbricks 6.2 don't record what was not shown and keep `0`. Options added after the survey was published also get `0` for earlier responses that answered the question.
 - With **Split multi-select into 1/0 columns** unticked, a multi-select question is one column named by its question code. The cell lists the chosen answer codes in option order, separated by `; `, for example `1; 4`. In the text data it lists the answers as given, and an Other answer as its text. Its Other text keeps its own `<code>_<answer code>_text` column.
 - A **ranking** question has one column per option, holding the rank the respondent gave it (`1` is first), blank if the option was not ranked.
 - **Rating, NPS, CSAT and CES** questions hold the number. Number inputs are exported as numbers.
@@ -130,12 +139,12 @@ The datamap explains the export. Tick **Add datamap** to get it. It is in long f
 | Column | The column name in the data, such as `q1` or `q3_2` |
 | Question ID | The Question ID of the question behind the column |
 | Question text | The full question text in the default language, repeated on every row |
-| Type | The kind of question and its detail, such as `csat . 5-point`, `numeric . integer` or `embedded data . true/false` |
+| Type | The kind of question and its detail, such as `csat . 5-point`, `numeric . number` or `embedded data . true/false` |
 | Code | The answer code, as text |
 | Value label | What the code stands for. Scales get one row per point. A picture option uses its alt text, or its option ID when it has none |
 | Notes | What blank means for the column, and other remarks, such as a column that holds unmapped values |
 
-Embedded Data and response information columns are listed with their types. A legacy Embedded Data field that is named like an export column gets an `ed_` prefix and a note.
+Embedded Data and response information columns are listed with their types. A legacy Embedded Data field that is named like an export column gets an `ed_` prefix.
 
 ## Unmapped values
 
@@ -180,8 +189,8 @@ What it does:
 Mark a response as **Low quality** when it should not count, for example a speeder, a duplicate or a test. Nothing is deleted, and you can restore the response at any time.
 
 - On a response card, use **Mark as low quality** in the header, and **Restore as complete** to undo it.
-- In the Responses table, tick several rows and use the bulk action in the selection bar.
-- The response status dropdown in the filter, under "Show all responses that match", has **Low quality responses**, so you can review them. The other choices do not hide them.
+- In the Responses table, tick several rows and use **Mark as low quality** or **Restore as complete** in the selection bar.
+- The **Status** filter has **Low quality responses**, so you can review them. The other choices do not hide them.
 - Read-only seats see the outcome of each response but do not get these buttons.
 - Through the API, set `outcome` to `lowQuality`, or to `null` to restore, with `PATCH /api/v3/responses/{responseId}`. `POST /api/v3/responses/batch-outcome` does it for up to 100 responses at once.
 

@@ -1,0 +1,46 @@
+---
+title: "Usage"
+description: "See how many responses, surveys and members your self-hosted organization has, per workspace and for any date range."
+icon: "chart-column"
+---
+
+The Usage page counts what your organization has collected. Use it to report on adoption, compare workspaces, or find accounts nobody uses anymore.
+
+<Note>
+  The Usage page exists on self-hosted instances only, with or without a license key. Owners and managers can
+  open it. On Formbricks Cloud, see [Billing](/platform/cloud-billing).
+</Note>
+
+Open **Settings → Organization → Usage**.
+
+<Frame>
+  <img
+    src="/images/platform/features/user-management/usage/responses-per-workspace.webp"
+    alt="The Usage page with the date range set to This year and a table of responses and workflow runs per workspace"
+  />
+</Frame>
+
+## Responses per workspace
+
+The table shows every workspace with its number of responses, and a total. Partial responses count too. Deleted responses don't: the page counts what is stored now.
+
+If your license includes [Workflows](/workflows/overview), a second column counts workflow runs. Test runs and skipped firings are left out.
+
+Choose the range above the table: **This year** (the default), **Last 30 days**, **All time** or **Custom range**. The range changes this table only. Days are counted in the time zone shown next to it, which you set as **Display time zone** under **Settings → Organization → General**.
+
+## Surveys
+
+The number of surveys by their current status: **Active**, **Scheduled**, **Paused**, **Closed**, **Draft** and **Archived**. An archived survey counts as archived only, whatever its status was before.
+
+## Members
+
+| Number | Who it counts |
+| --- | --- |
+| **Members** | Everyone in the organization, deactivated members included. Open invites are not counted |
+| **Signed in within 30 days** | Active members whose last sign-in was in the last 30 days |
+| **No sign-in for 90+ days** | Active members whose last sign-in was at least 90 days ago, or who have no recorded sign-in |
+| **Deactivated** | Members who can't sign in until someone [reactivates](/platform/features/user-management/organizations-and-roles#reactivate-a-deactivated-member) them |
+
+Someone who last signed in between 30 and 90 days ago is only in **Members**, so the numbers don't add up to the total.
+
+To see who they are, sort the [member list](/platform/features/user-management/organizations-and-roles#member-list) by last sign-in. To deactivate inactive members automatically, set up [data retention](/platform/features/data-retention#members).

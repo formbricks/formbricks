@@ -57,9 +57,12 @@ describe("a rule before the first question counts as a use, so deleting what it 
   const ids = SURVEY_FLOW_FIXTURE_IDS;
   /** The fixture with only its rules before the first question: no block rule or fallback is a use. */
   const startRulesOnly = (): TSurvey => {
-    const survey = structuredClone(surveyFlowFixture);
-    survey.blocks = survey.blocks.map(({ logicFallback: _fallback, ...block }) => ({ ...block, logic: [] }));
-    return survey;
+    const flowSurvey = structuredClone(surveyFlowFixture);
+    flowSurvey.blocks = flowSurvey.blocks.map(({ logicFallback: _fallback, ...block }) => ({
+      ...block,
+      logic: [],
+    }));
+    return flowSurvey;
   };
   const withoutStartRules = (): TSurvey => ({ ...startRulesOnly(), startLogic: null });
 
@@ -102,14 +105,14 @@ describe("a reference inside a Set value expression counts as used in logic (ENG
 
   test("a question read by a formula", () => {
     // Only the score step left, so nothing else (a jump into csat's block) can count as a use.
-    const survey = structuredClone(surveyFlowFixture);
-    survey.blocks = survey.blocks.map((block) => ({
+    const flowSurvey = structuredClone(surveyFlowFixture);
+    flowSurvey.blocks = flowSurvey.blocks.map((block) => ({
       ...block,
       logic: (block.logic ?? []).filter((rule) => rule.id === SURVEY_FLOW_FIXTURE_IDS.setValue.scoreRule),
     }));
-    expect(findElementUsedInLogic(survey, "csat")).toBe(-1);
+    expect(findElementUsedInLogic(flowSurvey, "csat")).toBe(-1);
 
-    const scoreStep = survey.blocks[1].logic![0];
+    const scoreStep = flowSurvey.blocks[1].logic![0];
     scoreStep.actions[0] = {
       ...scoreStep.actions[0],
       value: {
@@ -118,7 +121,7 @@ describe("a reference inside a Set value expression counts as used in logic (ENG
       },
     } as (typeof scoreStep.actions)[number];
 
-    expect(findElementUsedInLogic(survey, "csat")).not.toBe(-1);
+    expect(findElementUsedInLogic(flowSurvey, "csat")).not.toBe(-1);
   });
 });
 
@@ -126,26 +129,26 @@ describe("removal guards also see show-if (ENG-6931)", () => {
   // Without block logic, the fixture's only uses of "services" and its "prime" option are the show-if
   // of the Heavy users block (block 2, question "hours").
   const withoutLogic = (): TSurvey => {
-    const survey = structuredClone(surveyFlowFixture);
-    survey.blocks = survey.blocks.map((block) => ({ ...block, logic: [], logicFallback: undefined }));
-    return survey;
+    const flowSurvey = structuredClone(surveyFlowFixture);
+    flowSurvey.blocks = flowSurvey.blocks.map((block) => ({ ...block, logic: [], logicFallback: undefined }));
+    return flowSurvey;
   };
-  const flatIndexOf = (survey: TSurvey, elementId: string) =>
-    survey.blocks.flatMap((block) => block.elements).findIndex((element) => element.id === elementId);
+  const flatIndexOf = (targetSurvey: TSurvey, elementId: string) =>
+    targetSurvey.blocks.flatMap((block) => block.elements).findIndex((element) => element.id === elementId);
 
   test("a question a block's show-if depends on is reported as used", () => {
-    const survey = withoutLogic();
+    const flowSurvey = withoutLogic();
     // "recommend" copies "services", which a removal guard names first (ENG-6938); unlinked here.
-    delete (survey.blocks[5].elements[12] as { optionsCopiedFrom?: string }).optionsCopiedFrom;
+    delete (flowSurvey.blocks[5].elements[12] as { optionsCopiedFrom?: string }).optionsCopiedFrom;
 
-    expect(findElementUsedInLogic(survey, "services")).toBe(flatIndexOf(survey, "hours"));
+    expect(findElementUsedInLogic(flowSurvey, "services")).toBe(flatIndexOf(flowSurvey, "hours"));
   });
 
   test("a question another question's show-if depends on is reported as used", () => {
-    const survey = withoutLogic();
+    const flowSurvey = withoutLogic();
 
     // "apple_reason" is shown only if "fav" is Apple TV+.
-    expect(findElementUsedInLogic(survey, "fav")).toBe(flatIndexOf(survey, "apple_reason"));
+    expect(findElementUsedInLogic(flowSurvey, "fav")).toBe(flatIndexOf(flowSurvey, "apple_reason"));
   });
 
   // ENG-7437: removing a question or option a Pre-select answer step fills in would leave it dangling.
@@ -180,41 +183,41 @@ describe("removal guards also see show-if (ENG-6931)", () => {
   });
 
   test("an option a show-if compares against is reported as used", () => {
-    const survey = withoutLogic();
+    const flowSurvey = withoutLogic();
 
-    expect(findOptionUsedInLogic(survey, "services", "prime")).toBe(flatIndexOf(survey, "hours"));
+    expect(findOptionUsedInLogic(flowSurvey, "services", "prime")).toBe(flatIndexOf(flowSurvey, "hours"));
     // ENG-6937: "Apple TV+" in "fav" is offered only if "services" includes Apple TV+.
-    expect(findOptionUsedInLogic(survey, "services", "apple")).toBe(flatIndexOf(survey, "fav"));
+    expect(findOptionUsedInLogic(flowSurvey, "services", "apple")).toBe(flatIndexOf(flowSurvey, "fav"));
   });
 
   test("says which kind of use stops a removal, so the guard can word it (show-if, not logic)", () => {
-    const survey = withoutLogic();
+    const flowSurvey = withoutLogic();
 
-    expect(findElementUse(survey, "fav")).toEqual({
+    expect(findElementUse(flowSurvey, "fav")).toEqual({
       kind: "showIf",
-      elementIndex: flatIndexOf(survey, "apple_reason"),
+      elementIndex: flatIndexOf(flowSurvey, "apple_reason"),
     });
-    expect(findOptionUse(survey, "services", "apple")).toEqual({
+    expect(findOptionUse(flowSurvey, "services", "apple")).toEqual({
       kind: "showIf",
-      elementIndex: flatIndexOf(survey, "fav"),
+      elementIndex: flatIndexOf(flowSurvey, "fav"),
     });
     // With the fixture's logic back, a rule is what the guard names first.
     expect(findElementUse(surveyFlowFixture, "bundle")?.kind).toBe("logic");
   });
 
   test("a question an option's show-if depends on is reported as used (ENG-6937)", () => {
-    const survey = withoutLogic();
+    const flowSurvey = withoutLogic();
 
     // Poster B in "ad_pick" is offered only once "brand_rank" is answered.
-    expect(findElementUsedInLogic(survey, "brand_rank")).toBe(flatIndexOf(survey, "ad_pick"));
+    expect(findElementUsedInLogic(flowSurvey, "brand_rank")).toBe(flatIndexOf(flowSurvey, "ad_pick"));
   });
 
   test("a hidden field a show-if reads is reported as used", () => {
-    const survey = withoutLogic();
+    const flowSurvey = withoutLogic();
     const signupDate = SURVEY_FLOW_FIXTURE_IDS.hiddenFields.signupDate;
-    expect(findHiddenFieldUsedInLogic(survey, signupDate)).toBe(-1);
+    expect(findHiddenFieldUsedInLogic(flowSurvey, signupDate)).toBe(-1);
 
-    survey.blocks[4].elements[3].showIf = {
+    flowSurvey.blocks[4].elements[3].showIf = {
       id: "showifgroup0000000000010",
       connector: "and",
       conditions: [
@@ -226,27 +229,27 @@ describe("removal guards also see show-if (ENG-6931)", () => {
       ],
     };
 
-    expect(findHiddenFieldUsedInLogic(survey, signupDate)).toBe(flatIndexOf(survey, "email"));
+    expect(findHiddenFieldUsedInLogic(flowSurvey, signupDate)).toBe(flatIndexOf(flowSurvey, "email"));
   });
 
   test("a question whose options another question copies is reported as used (ENG-6938)", () => {
-    const survey = withoutLogic();
+    const flowSurvey = withoutLogic();
     // Only the link left: no show-if anywhere reads "brand_rank".
-    const adPick = survey.blocks[5].elements[4] as unknown as { choices: { showIf?: unknown }[] };
+    const adPick = flowSurvey.blocks[5].elements[4] as unknown as { choices: { showIf?: unknown }[] };
     adPick.choices.forEach((choice) => delete choice.showIf);
-    expect(findElementUsedInLogic(survey, "brand_rank")).toBe(-1);
+    expect(findElementUsedInLogic(flowSurvey, "brand_rank")).toBe(-1);
 
-    const recommend = survey.blocks[5].elements[12] as unknown as Record<string, unknown>;
+    const recommend = flowSurvey.blocks[5].elements[12] as unknown as Record<string, unknown>;
     recommend.optionsCopiedFrom = "brand_rank";
 
-    expect(findElementUsedInLogic(survey, "brand_rank")).toBe(flatIndexOf(survey, "recommend"));
+    expect(findElementUsedInLogic(flowSurvey, "brand_rank")).toBe(flatIndexOf(flowSurvey, "recommend"));
   });
 
   test("a real copy reports its source as copied, not as a show-if, though its options' show-ifs read it", () => {
-    const survey = withoutLogic();
+    const flowSurvey = withoutLogic();
     // Every show-if of the survey's own goes; the ones a copy writes on its options stay: "recommend"
     // copies "services", each option shown only if it was picked there.
-    survey.blocks.forEach((block) => {
+    flowSurvey.blocks.forEach((block) => {
       delete block.showIf;
       block.elements.forEach((element) => {
         delete element.showIf;
@@ -255,12 +258,12 @@ describe("removal guards also see show-if (ENG-6931)", () => {
         choices.forEach((choice) => delete choice.showIf);
       });
     });
-    const recommend = survey.blocks[5].elements[12] as unknown as { choices: { showIf?: unknown }[] };
+    const recommend = flowSurvey.blocks[5].elements[12] as unknown as { choices: { showIf?: unknown }[] };
     expect(recommend.choices.filter((choice) => choice.showIf)).toHaveLength(4);
 
-    expect(findElementUse(survey, "services")).toEqual({
+    expect(findElementUse(flowSurvey, "services")).toEqual({
       kind: "copiedOptions",
-      elementIndex: flatIndexOf(survey, "recommend"),
+      elementIndex: flatIndexOf(flowSurvey, "recommend"),
     });
   });
 });
@@ -350,44 +353,46 @@ describe("ranking conditions in the editor (T21, ENG-6937)", () => {
 describe("matrix conditions by id in the editor", () => {
   const PROFILE = 5;
   const reordered = (): TSurvey => {
-    const survey = structuredClone(surveyFlowFixture);
-    const grid = survey.blocks
+    const flowSurvey = structuredClone(surveyFlowFixture);
+    const grid = flowSurvey.blocks
       .flatMap((block) => block.elements)
       .find((element) => element.id === "brand_grid") as { rows: unknown[]; columns: unknown[] };
     grid.rows.reverse();
     grid.columns.reverse();
-    return survey;
+    return flowSurvey;
   };
-  const matrixCondition = (survey: TSurvey): TSingleCondition =>
-    survey.blocks[PROFILE].logic![0].conditions.conditions[0] as TSingleCondition;
+  const matrixCondition = (matrixSurvey: TSurvey): TSingleCondition =>
+    matrixSurvey.blocks[PROFILE].logic![0].conditions.conditions[0] as TSingleCondition;
 
   test("the row picker shows the row the id names, after a reorder", () => {
-    const survey = reordered();
+    const reorderedSurvey = reordered();
 
     // Netflix (row_netflix) was row 0 and is now row 1.
-    expect(getFormatLeftOperandValue(matrixCondition(survey), survey)).toBe("brand_grid.1");
+    expect(getFormatLeftOperandValue(matrixCondition(reorderedSurvey), reorderedSurvey)).toBe("brand_grid.1");
   });
 
   test("the column picker shows the column the id names, after a reorder", () => {
-    const survey = reordered();
+    const reorderedSurvey = reordered();
 
     // Good (col_good) was column 1 and is now column 0.
-    expect(getFormatRightOperandValue(matrixCondition(survey), survey)).toBe("0");
+    expect(getFormatRightOperandValue(matrixCondition(reorderedSurvey), reorderedSurvey)).toBe("0");
   });
 
   test("other conditions show their stored value", () => {
-    const survey = structuredClone(surveyFlowFixture);
-    const dateCondition = survey.blocks[PROFILE].logic![0].conditions.conditions[1] as TSingleCondition;
+    const dateSurvey = structuredClone(surveyFlowFixture);
+    const dateCondition = dateSurvey.blocks[PROFILE].logic![0].conditions.conditions[1] as TSingleCondition;
 
-    expect(getFormatRightOperandValue(dateCondition, survey)).toBe("2026-01-01");
+    expect(getFormatRightOperandValue(dateCondition, dateSurvey)).toBe("2026-01-01");
   });
 
   test("a row condition written in the id form alone gets the row operators", () => {
-    const survey = structuredClone(surveyFlowFixture);
-    const condition = matrixCondition(survey);
-    if (condition.leftOperand.type === "element") condition.leftOperand.meta = { rowId: "row_disney" };
+    const matrixSurvey = structuredClone(surveyFlowFixture);
+    const rowCondition = matrixCondition(matrixSurvey);
+    if (rowCondition.leftOperand.type === "element") rowCondition.leftOperand.meta = { rowId: "row_disney" };
 
-    const operators = getConditionOperatorOptions(condition, survey, t).map((option) => option.value);
+    const operators = getConditionOperatorOptions(rowCondition, matrixSurvey, t).map(
+      (option) => option.value
+    );
     expect(operators).toContain("isAnyOf");
   });
 });

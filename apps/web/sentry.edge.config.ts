@@ -5,7 +5,7 @@
 import * as Sentry from "@sentry/nextjs";
 import { logger } from "@formbricks/logger";
 import { SENTRY_DSN, SENTRY_ENVIRONMENT, SENTRY_RELEASE } from "@/lib/constants";
-import { scrubWebhookTokens } from "@/lib/sentry/scrub-webhook-tokens";
+import { scrubSentryEvent } from "@/lib/sentry/scrub-sentry-event";
 
 if (SENTRY_DSN) {
   logger.info("Sentry DSN found, enabling Sentry on the edge");
@@ -25,9 +25,9 @@ if (SENTRY_DSN) {
     sendDefaultPii: false,
     sendClientReports: false,
 
-    // A Webhook Secret URL's token is a credential (ADR 0057); Proxy sees the request path too.
-    beforeSend: (event) => scrubWebhookTokens(event),
-    beforeSendTransaction: (event) => scrubWebhookTokens(event),
+    // Requests carry session cookies, API keys and link tokens; none of them leaves in an event.
+    beforeSend: (event) => scrubSentryEvent(event),
+    beforeSendTransaction: (event) => scrubSentryEvent(event),
   });
 } else {
   logger.warn("Sentry DSN not found, Sentry will be disabled on the edge");

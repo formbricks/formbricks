@@ -124,14 +124,14 @@ describe("feedback source input limits", () => {
   });
 
   const expectCap = async (
-    send: (body: unknown) => Promise<Response>,
+    sendRequest: (body: unknown) => Promise<Response>,
     accepted: number,
     field: string,
     max: number,
     build: (n: number) => unknown
   ) => {
-    expect((await send(build(max))).status).toBe(accepted);
-    const response = await send(build(max + 1));
+    expect((await sendRequest(build(max))).status).toBe(accepted);
+    const response = await sendRequest(build(max + 1));
     expect(response.status).toBe(400);
     expect((await response.json()).invalid_params).toEqual([expect.objectContaining({ name: field })]);
   };
@@ -284,10 +284,10 @@ describe("every source route", () => {
   // ENG-3683: a lapsed licence leaves the datasets behind, so the dataset checks alone don't stop this.
   test.each(routes)(
     "%s refuses an organization without the Unify licence, before spending budget or writing",
-    async (_name, send) => {
+    async (_name, sendRequest) => {
       mocks.isUnifyEnabled.mockResolvedValue(false);
 
-      const response = await send();
+      const response = await sendRequest();
 
       expect(response.status).toBe(403);
       expect((await response.json()).detail).toMatch(/^Unify Feedback is not enabled for this organization/);
@@ -305,10 +305,10 @@ describe("every source route", () => {
 
   test.each(routes)(
     "%s checks the licence only after the caller is authorized, so it reveals nothing to outsiders",
-    async (_name, send) => {
+    async (_name, sendRequest) => {
       refuse("workspace.write");
 
-      expect((await send()).status).toBe(403);
+      expect((await sendRequest()).status).toBe(403);
       expect(mocks.isUnifyEnabled).not.toHaveBeenCalled();
     }
   );
@@ -317,8 +317,8 @@ describe("every source route", () => {
 describe("every source write", () => {
   test.each(sourceWrites)(
     "%s spends the per-user source budget and records the source and organization",
-    async (_name, send) => {
-      expect((await send()).ok).toBe(true);
+    async (_name, sendRequest) => {
+      expect((await sendRequest()).ok).toBe(true);
       expect(mocks.applyRateLimit).toHaveBeenCalledWith(
         rateLimitConfigs.actions.feedbackSourceMutation,
         USER_ID

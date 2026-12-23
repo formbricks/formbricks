@@ -19,7 +19,7 @@
       "require": "./dist/index.cjs"
     },
     "./types/*": {
-      "types": "./types/*.ts",
+      "types": "./dist/types/*.d.ts",
       "import": "./types/*.ts"
     },
     "./prisma": {

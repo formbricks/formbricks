@@ -16,7 +16,7 @@ export const typescriptOverrides: OxlintOverride[] = [
       "typescript/no-unsafe-member-access": "off",
       // 394 when counted. Only tests under app/api/internal/ still have a backlog.
       "typescript/no-unsafe-return": "off",
-      // 226.
+      // Only tests still have a backlog (ENG-7413).
       "typescript/no-unsafe-argument": "off",
       // Test mocks need to keep returning promises. Enforce by directory (ENG-8004).
       "typescript/require-await": "off",
@@ -25,6 +25,15 @@ export const typescriptOverrides: OxlintOverride[] = [
       // rejection (ENG-7412).
       "typescript/no-misused-promises": ["error", { checksVoidReturn: { attributes: false } }],
     },
+  },
+  {
+    // An `async` function that neither awaits nor returns a promise wraps a plain value in one for
+    // no reason. A stub whose signature requires a promise returns `Promise.resolve(…)`. A hook or
+    // handler a library types as async, or a guard that blocks by rejecting, keeps `async` with an
+    // inline disable that says so. Separate overrides cover tests by directory.
+    files: ["**/*.{ts,tsx,mts,cts}"],
+    excludeFiles: [...TEST_FILES, "**/playwright/**", "integration/**"],
+    rules: { "typescript/require-await": "error" },
   },
   {
     // sonarParityTyped covers .ts and .tsx. Keep the same check for explicit module extensions.
@@ -75,11 +84,14 @@ export const typescriptOverrides: OxlintOverride[] = [
     rules: { "typescript/require-await": "error" },
   },
   {
-    // Returning an `any` from a typed signature hides a wrong shape from every caller (ENG-7873).
+    // Check both arguments and return values at typed call boundaries (ENG-7413, ENG-7873).
     // Tests are enforced separately as each group reaches zero.
     files: ["**/*.{ts,tsx,mts,cts}"],
     excludeFiles: [...TEST_FILES, "**/playwright/**"],
-    rules: { "typescript/no-unsafe-return": "error" },
+    rules: {
+      "typescript/no-unsafe-return": "error",
+      "typescript/no-unsafe-argument": "error",
+    },
   },
   {
     // Enforce in tests everywhere except app/api/internal/.
@@ -106,10 +118,13 @@ export const typescriptOverrides: OxlintOverride[] = [
     rules: { "typescript/require-await": "error" },
   },
   {
-    // A function that returns a value on one path and nothing on another (ENG-7872). `modules/`
-    // still has a backlog (ENG-7871); once it reaches zero, drop this override and the "off" in oxlint.config.ts.
+    // Once the remaining modules are clean, drop both overrides and the "off" in oxlint.config.ts.
     files: ["**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"],
     excludeFiles: ["modules/**"],
+    rules: { "typescript/consistent-return": "error" },
+  },
+  {
+    files: ["modules/{survey,ui}/**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"],
     rules: { "typescript/consistent-return": "error" },
   },
 ];

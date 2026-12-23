@@ -2,12 +2,12 @@ import "server-only";
 import { logger } from "@formbricks/logger";
 import { TFeedbackSourceWithMappings } from "@formbricks/types/feedback-source";
 import { TResponse } from "@formbricks/types/responses";
+import { loggableError } from "@/lib/utils/loggable-error";
 import type { FeedbackRecordCreateParams } from "@/modules/hub";
 import { isHubNotConfigured } from "@/modules/hub/utils";
 import { type TReconcileFailure, isTransientReconcileFailure, reconcileFeedbackRecords } from "./reconcile";
 import { getFeedbackSourcesBySurveyId, updateFeedbackSource } from "./service";
 import { type TFeedbackRecordSurvey, transformResponseToFeedbackRecords } from "./transform";
-import { getErrorMessage } from "./utils";
 
 /**
  * Waits before each re-send of records that failed transiently; its length bounds the retries (ENG-3884).
@@ -226,7 +226,7 @@ export const handleFeedbackSourcePipeline = async (
             feedbackSourceId: feedbackSource.id,
             surveyId: survey.id,
             responseId: response.id,
-            error: getErrorMessage(error),
+            error: loggableError(error),
           },
           "FeedbackSource pipeline: Failed to process feedbackSource"
         );
@@ -238,7 +238,7 @@ export const handleFeedbackSourcePipeline = async (
       {
         surveyId: survey.id,
         responseId: response.id,
-        error: getErrorMessage(error),
+        error: loggableError(error),
       },
       "FeedbackSource pipeline: Failed to handle feedbackSources"
     );

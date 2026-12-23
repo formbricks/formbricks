@@ -107,11 +107,13 @@ describe("phone position", () => {
 });
 
 describe("a Pop-up's styling", () => {
-  const theme = { ...DEFAULT_POPUP_STYLING.theme, padding: { desktop: 32, phone: null } };
+  const customTheme = { ...DEFAULT_POPUP_STYLING.theme, padding: { desktop: 32, phone: null } };
 
   test("padding is set per device; phone goes back to desktop, desktop to the kit", () => {
-    expect(withPopupPadding(theme, "phone", 12)).toEqual({ padding: { desktop: 32, phone: 12 } });
-    expect(withPopupPadding(theme, "desktop", null)).toEqual({ padding: { desktop: null, phone: null } });
+    expect(withPopupPadding(customTheme, "phone", 12)).toEqual({ padding: { desktop: 32, phone: 12 } });
+    expect(withPopupPadding(customTheme, "desktop", null)).toEqual({
+      padding: { desktop: null, phone: null },
+    });
   });
 
   test("closing on a click outside is offered only with a backdrop", () => {
@@ -120,7 +122,7 @@ describe("a Pop-up's styling", () => {
   });
 
   test("a colour a Pop-up sets keeps its light value when its dark one is set", () => {
-    const own = { ...theme, backgroundColor: { light: "#fef3c7" } };
+    const own = { ...customTheme, backgroundColor: { light: "#fef3c7" } };
     expect(withColorValue(own, "backgroundColor", "dark", "#1e293b", "#ffffff")).toEqual({
       backgroundColor: { light: "#fef3c7", dark: "#1e293b" },
     });

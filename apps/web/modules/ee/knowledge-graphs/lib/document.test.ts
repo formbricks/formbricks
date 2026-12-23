@@ -93,7 +93,7 @@ describe("Knowledge Graph content JSON", () => {
         id: `section-${section}`,
         name: " ".repeat(199) + "X",
         description: "",
-        items: Array.from({ length: 19 }, (_, item) => ({
+        items: Array.from({ length: 19 }, (_item, item) => ({
           id: `item-${section}-${item}`,
           name: " ".repeat(199) + "Y",
           description: "",

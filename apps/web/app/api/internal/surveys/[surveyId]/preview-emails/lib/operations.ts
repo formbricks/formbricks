@@ -17,8 +17,8 @@ import { sendEmbedSurveyPreviewEmail } from "@/modules/email";
 
 /**
  * `POST /api/internal/surveys/{surveyId}/preview-emails`: email the caller the survey as an email embed,
- * from the share modal's Email tab. A team email: its frame takes the organization default kit's email
- * logo (the sender reads it), the survey card inside wears the survey's kit. `survey.read` first, so a forbidden
+ * from the share modal's Email tab. A team email: its frame keeps the Formbricks look,
+ * the survey card inside wears the survey's kit. `survey.read` first, so a forbidden
  * survey and a missing one answer alike (ENG-3282). Rate-limited per sender by the email service itself
  * (and by the wrapper per user), as the server action it replaces was. Not audited: it changes nothing.
  *

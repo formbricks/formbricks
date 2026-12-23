@@ -202,7 +202,7 @@ describe("Segment Service Tests", () => {
   });
 
   describe("getSegmentsByIds", () => {
-    const workspaceId = "workspace-1";
+    const segmentWorkspaceId = "workspace-1";
 
     test("reads only the filters of the given ids the workspace reaches, in one query", async () => {
       const filters = [{ id: "filter-1" }] as unknown as TBaseFilters;
@@ -211,7 +211,7 @@ describe("Segment Service Tests", () => {
         { id: "segment-2", filters },
       ] as unknown as Awaited<ReturnType<typeof prisma.segment.findMany>>);
 
-      await expect(getSegmentsByIds(["segment-1", "segment-2"], workspaceId)).resolves.toEqual([
+      await expect(getSegmentsByIds(["segment-1", "segment-2"], segmentWorkspaceId)).resolves.toEqual([
         { id: "segment-1", filters: [] },
         { id: "segment-2", filters },
       ]);
@@ -221,7 +221,7 @@ describe("Segment Service Tests", () => {
         where: {
           id: { in: ["segment-1", "segment-2"] },
           directoryId: "directory-id-mock",
-          OR: [{ isPrivate: false }, { workspaceId }],
+          OR: [{ isPrivate: false }, { workspaceId: segmentWorkspaceId }],
         },
         select: { id: true, filters: true },
       });
@@ -231,10 +231,10 @@ describe("Segment Service Tests", () => {
       vi.mocked(getWorkspaceContactDirectory).mockResolvedValueOnce(null);
       vi.mocked(prisma.segment.findMany).mockResolvedValue([]);
 
-      await getSegmentsByIds(["segment-1"], workspaceId);
+      await getSegmentsByIds(["segment-1"], segmentWorkspaceId);
 
       expect(prisma.segment.findMany).toHaveBeenCalledWith({
-        where: { id: { in: ["segment-1"] }, workspaceId, directoryId: null },
+        where: { id: { in: ["segment-1"] }, workspaceId: segmentWorkspaceId, directoryId: null },
         select: { id: true, filters: true },
       });
     });
@@ -244,7 +244,7 @@ describe("Segment Service Tests", () => {
         new Prisma.PrismaClientKnownRequestError("boom", { code: "P1", clientVersion: "5" })
       );
 
-      await expect(getSegmentsByIds(["segment-1"], workspaceId)).rejects.toThrow(DatabaseError);
+      await expect(getSegmentsByIds(["segment-1"], segmentWorkspaceId)).rejects.toThrow(DatabaseError);
     });
   });
 

@@ -1,7 +1,6 @@
 import {
   baseContext,
   baseData,
-  emailLogo,
   mockEnqueueResponseCompletedWorkflowRuns,
   mockEnqueueWebhookDeliveryJob,
   mockFilterAuthorizedUserIds,
@@ -30,7 +29,6 @@ import {
   smtp,
   smtpPool,
   survey,
-  teamEmailLogo,
 } from "./__mocks__/process-response-pipeline-job-setup";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { FollowUpSendError } from "@/modules/survey/follow-ups/types/follow-up";
@@ -43,7 +41,6 @@ describe("processResponsePipelineJob", () => {
     posthog.key = undefined;
     mockFilterAuthorizedUserIds.mockImplementation((ids: string[]) => Promise.resolve(new Set(ids)));
     mockPrismaOrganizationFindFirst.mockResolvedValue(organization);
-    emailLogo.get.mockResolvedValue(teamEmailLogo);
     mockPrismaSurveyFindUnique.mockResolvedValue(survey);
     mockGetIntegrations.mockResolvedValue([]);
     mockPrismaWebhookFindMany.mockResolvedValue([]);

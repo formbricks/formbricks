@@ -6,9 +6,10 @@ import type { TV3ResponseAnswer } from "./resources";
 
 const toggle = (placeholder: string) => ({ show: true, required: false, placeholder: i18n(placeholder) });
 
-const withFields = (answer: TV3ResponseAnswer) => {
-  if (!("fields" in answer)) throw new Error(`expected a composite answer, got ${answer.elementType}`);
-  return answer;
+const withFields = (responseAnswer: TV3ResponseAnswer) => {
+  if (!("fields" in responseAnswer))
+    throw new Error(`expected a composite answer, got ${responseAnswer.elementType}`);
+  return responseAnswer;
 };
 
 describe("serializeAnswers — one branch per element type", () => {

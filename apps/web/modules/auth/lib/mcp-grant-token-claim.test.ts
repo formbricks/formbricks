@@ -25,10 +25,10 @@ vi.mock("@/modules/mcp/grant-store", () => ({
 vi.mock("@/modules/mcp/grant-audit", () => ({ queueMcpGrantAudit: vi.fn() }));
 vi.mock("./oauth-revocation-marker", async (importOriginal) => {
   // The skew rule is the real one: the claim and the token endpoint decide by the same function.
-  const { REVOCATION_CLOCK_SKEW_MS, isIssuedBeforeRevocation } =
+  const { REVOCATION_CLOCK_SKEW_MS: clockSkewMs, isIssuedBeforeRevocation } =
     await importOriginal<typeof import("./oauth-revocation-marker")>();
   return {
-    REVOCATION_CLOCK_SKEW_MS,
+    REVOCATION_CLOCK_SKEW_MS: clockSkewMs,
     isIssuedBeforeRevocation,
     readExchangedAuthorizationCode: vi.fn(),
     readOAuthRevocationTime: vi.fn(),

@@ -90,7 +90,7 @@ export const getOrganizationByWorkspaceId = reactCache(
       return organization ? mapOrganization(organization) : null;
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
-        logger.error(error, "Error getting organization by workspace id");
+        logger.error(loggableError(error), "Error getting organization by workspace id");
         throw new DatabaseError(error.message);
       }
 
@@ -495,38 +495,35 @@ export const getMonthlyOrganizationWorkflowRunCount = reactCache(
 export const subscribeOrganizationMembersToSurveyResponses = async (
   surveyId: string,
   createdBy: string,
-  organizationId: string
+  organizationId: string,
+  transaction?: Prisma.TransactionClient
 ): Promise<void> => {
-  const surveyCreator = await prisma.user.findUnique({
-    where: {
-      id: createdBy,
-    },
-  });
+  const subscribe = async (tx: Prisma.TransactionClient) => {
+    // Copy submits all destinations in parallel. Serialize changes to the creator's settings without
+    // blocking the key-share locks that inserting those surveys takes on their creator.
+    const [creator] = await tx.$queryRaw<
+      { notificationSettings: Partial<TUserNotificationSettings> | null }[]
+    >`
+      SELECT "notificationSettings" FROM "User" WHERE id = ${createdBy} AND "isActive" = true FOR NO KEY UPDATE
+    `;
+    if (!creator) throw new ResourceNotFoundError("User", createdBy);
 
-  if (!surveyCreator) {
-    throw new ResourceNotFoundError("User", createdBy);
-  }
+    const settings = creator.notificationSettings;
+    if (settings?.unsubscribedOrganizationIds?.includes(organizationId)) return;
 
-  // A Prisma JSON column, so `any` until the PrismaJson declarations reach apps/web (ENG-7897).
-  const creatorNotificationSettings: TUserNotificationSettings | null = surveyCreator.notificationSettings;
-  if (creatorNotificationSettings?.unsubscribedOrganizationIds?.includes(organizationId)) {
-    return;
-  }
-
-  const defaultSettings = { alert: {} as NonNullable<TUserNotificationSettings["alert"]> };
-  const updatedNotificationSettings: TUserNotificationSettings = {
-    ...defaultSettings,
-    ...creatorNotificationSettings,
-    alert: creatorNotificationSettings?.alert
-      ? { ...creatorNotificationSettings.alert }
-      : defaultSettings.alert,
+    await updateUser(
+      createdBy,
+      {
+        notificationSettings: {
+          ...settings,
+          alert: { ...settings?.alert, [surveyId]: true },
+        },
+      },
+      tx
+    );
   };
 
-  updatedNotificationSettings.alert[surveyId] = true;
-
-  await updateUser(surveyCreator.id, {
-    notificationSettings: updatedNotificationSettings,
-  });
+  return transaction ? subscribe(transaction) : prisma.$transaction(subscribe);
 };
 
 export const getOrganizationsWhereUserIsSingleOwner = reactCache(

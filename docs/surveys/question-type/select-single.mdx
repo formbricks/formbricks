@@ -41,9 +41,39 @@ The list of answers the respondent can choose from.
 
 - Add “Other”: Adds an “Other” option to allow respondents to enter a custom answer. This will show two inputs, one for the label text and one for the placeholder.
 
-- Convert to Multiple Select: Converts the question to a multiple select question. This will show checkboxes instead of radio buttons.
+- Add “None of the above”: Adds a last option for respondents who don't fit any other. In a multi-select question, choosing it turns the other options off.
 
-- Order dropdown: Allows you to choose the order in which the options are displayed.
+- Bulk edit: Edit all options as text. See [Bulk edit options](#bulk-edit-options).
+
+- Convert to Multi-select: Converts the question to a multi-select question. This will show checkboxes instead of radio buttons.
+
+- Option order: On the question's **Settings** tab, choose the order in which the options are displayed.
   - Keep current order: Options will be displayed in the order you added them.
-  - Randomize all: Options will be displayed in a random order.
-  - Randomize all except last option: Options will be displayed in a random order, except for the last one.
+  - Randomize all: Options will be displayed in a random order. Not offered when the question has an “Other” or “None of the above” option.
+  - Randomize all except last: Options will be displayed in a random order, except for the last one.
+  - Reverse order occasionally: Some respondents see the options in reverse order. Not offered when the question has an “Other” or “None of the above” option.
+  - Reverse order occasionally except last: The same, except for the last option.
+
+### Bulk edit options
+
+Use **Bulk edit** below the options to paste or change a long list at once.
+
+1. Click **Bulk edit**.
+2. Write one option per line. Empty lines and duplicates are removed.
+3. Click **Update options**.
+
+“Other” and “None of the above” are not in the list and stay as they are. On a survey with several languages, you edit the default language.
+
+Lines are matched to your options by position. If you reorder or remove lines, check the translations and logic of the options afterwards. You can't remove an option that logic or a show-if uses.
+
+Bulk edit is only available while the survey is a draft.
+
+### Display type
+
+On the question's **Settings** tab, **Display type** sets how the options are laid out:
+
+- **List**: One option below the other. This is the default.
+- **Side by side**: Options next to each other, for short labels.
+- **Dropdown**: Options in a menu, for long lists.
+
+![The Settings tab of a single select question with Display type set to Side by side, and the preview showing the options in two columns](/images/surveys/question-type/select-single/display-type.webp)

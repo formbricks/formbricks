@@ -118,7 +118,6 @@ const ALLOWED_CAPITALIZED_WORDS = new Set([
   "Light",
   "Native",
   "Fully",
-  "Wrong",
   "Single-select",
   "Multi-select",
   "SDKs",

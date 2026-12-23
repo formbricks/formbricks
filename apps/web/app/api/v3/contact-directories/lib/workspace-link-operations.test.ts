@@ -86,11 +86,11 @@ const viewer: TTargetedSurveysViewer = {
   readableSurveyIds: null,
 };
 
-const params = (auditLog?: TV3AuditLog) => ({
+const params = (auditEntry?: TV3AuditLog) => ({
   authentication,
   requestId,
   instance,
-  auditLog,
+  auditLog: auditEntry,
   contactDirectoryId,
   workspaceId,
 });

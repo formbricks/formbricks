@@ -79,6 +79,7 @@ export function EndingCard({
   const checkmark = (
     <div className="text-brand-readable flex flex-col items-center justify-center">
       <svg
+        aria-hidden="true"
         xmlns="http://www.w3.org/2000/svg"
         fill="none"
         viewBox="0 0 24 24"
@@ -242,6 +243,7 @@ export function EndingCard({
         {isOfflineWithPending && isResponseSendingFinished && (
           <div className="mx-auto mt-5 flex w-fit items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2">
             <svg
+              aria-hidden="true"
               xmlns="http://www.w3.org/2000/svg"
               viewBox="0 0 20 20"
               fill="currentColor"

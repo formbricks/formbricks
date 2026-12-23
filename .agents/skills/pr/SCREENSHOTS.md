@@ -57,6 +57,9 @@ shots show the same code:
 rm -rf packages/surveys/dist apps/web/public/js/surveys.* node_modules/.cache/turbo && pnpm build --filter=@formbricks/surveys... --force
 ```
 
+If the before shot shows the new code, the dev server is serving a module it compiled before the stash: stop
+it, delete `apps/web/.next/dev`, start it again and reshoot.
+
 **Motion** (scroll, animation, drag, a multi-step transition) needs a clip; read [CLIPS.md](CLIPS.md).
 
 ## 3. Frame the pair

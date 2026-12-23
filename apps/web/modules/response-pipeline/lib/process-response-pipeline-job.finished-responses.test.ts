@@ -22,7 +22,6 @@ import {
   resetProcessResponsePipelineJobMocks,
   smtpPool,
   survey,
-  teamEmailLogo,
   webhookRow,
 } from "./__mocks__/process-response-pipeline-job-setup";
 import { beforeEach, describe, expect, test } from "vitest";
@@ -185,7 +184,7 @@ describe("processResponsePipelineJob", () => {
     expect(mockSendResponseFinishedEmail).toHaveBeenCalledWith(
       expect.objectContaining({ email: "owner@example.com", locale: "en-US" }),
       "workspace_123",
-      { id: "org_123", logo: teamEmailLogo },
+      "org_123",
       expect.objectContaining({ id: "survey_123" }),
       baseData.response,
       // The notification email deliberately reports the *total* response count, not the

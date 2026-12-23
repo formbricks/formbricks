@@ -248,8 +248,11 @@ describe("Pop-ups", () => {
   });
 
   test("a file is read once: an unchanged upload isn't read again, another workspace's is never read", async () => {
-    const created = await createV3Creative({ ...base, body: popup(popupContent(imageItem(UPLOAD_URL))) });
-    const { id } = await readCreative(created);
+    const createdPopup = await createV3Creative({
+      ...base,
+      body: popup(popupContent(imageItem(UPLOAD_URL))),
+    });
+    const { id } = await readCreative(createdPopup);
     expect(vi.mocked(getFileStreamForDownload)).toHaveBeenCalledTimes(1);
 
     vi.mocked(getFileStreamForDownload).mockClear();

@@ -71,7 +71,7 @@ describe("storage utils", () => {
 
   describe("validateClientFileUploads", () => {
     const workspaceId = "clxworkspace123";
-    const surveyId = "clxsurvey123";
+    const uploadSurveyId = "clxsurvey123";
     const elementId = "file_element";
     const blocks = [
       {
@@ -90,11 +90,13 @@ describe("storage utils", () => {
     test("should accept scoped private storage URLs for the matching survey and element", () => {
       const responseData = {
         [elementId]: [
-          `/storage/${workspaceId}/private/surveys/${surveyId}/elements/${elementId}/report--fid--abc.pdf`,
+          `/storage/${workspaceId}/private/surveys/${uploadSurveyId}/elements/${elementId}/report--fid--abc.pdf`,
         ],
       };
 
-      expect(validateClientFileUploads({ data: responseData, workspaceId, surveyId, blocks })).toBe(true);
+      expect(
+        validateClientFileUploads({ data: responseData, workspaceId, surveyId: uploadSurveyId, blocks })
+      ).toBe(true);
     });
 
     test("should reject unscoped legacy storage URLs for new client submissions", () => {
@@ -102,7 +104,9 @@ describe("storage utils", () => {
         [elementId]: [`/storage/${workspaceId}/private/report--fid--abc.pdf`],
       };
 
-      expect(validateClientFileUploads({ data: responseData, workspaceId, surveyId, blocks })).toBe(false);
+      expect(
+        validateClientFileUploads({ data: responseData, workspaceId, surveyId: uploadSurveyId, blocks })
+      ).toBe(false);
     });
 
     test("should reject scoped URLs for a different workspace (cross-tenant, ENG-1981)", () => {
@@ -110,11 +114,13 @@ describe("storage utils", () => {
       // persisting it would let response-deletion cleanup delete that tenant's file by storageId.
       const responseData = {
         [elementId]: [
-          `/storage/otherWorkspace/private/surveys/${surveyId}/elements/${elementId}/report--fid--abc.pdf`,
+          `/storage/otherWorkspace/private/surveys/${uploadSurveyId}/elements/${elementId}/report--fid--abc.pdf`,
         ],
       };
 
-      expect(validateClientFileUploads({ data: responseData, workspaceId, surveyId, blocks })).toBe(false);
+      expect(
+        validateClientFileUploads({ data: responseData, workspaceId, surveyId: uploadSurveyId, blocks })
+      ).toBe(false);
     });
 
     test("should reject scoped URLs for a different survey", () => {
@@ -124,17 +130,21 @@ describe("storage utils", () => {
         ],
       };
 
-      expect(validateClientFileUploads({ data: responseData, workspaceId, surveyId, blocks })).toBe(false);
+      expect(
+        validateClientFileUploads({ data: responseData, workspaceId, surveyId: uploadSurveyId, blocks })
+      ).toBe(false);
     });
 
     test("should reject scoped URLs for a different element", () => {
       const responseData = {
         [elementId]: [
-          `/storage/${workspaceId}/private/surveys/${surveyId}/elements/otherElement/report--fid--abc.pdf`,
+          `/storage/${workspaceId}/private/surveys/${uploadSurveyId}/elements/otherElement/report--fid--abc.pdf`,
         ],
       };
 
-      expect(validateClientFileUploads({ data: responseData, workspaceId, surveyId, blocks })).toBe(false);
+      expect(
+        validateClientFileUploads({ data: responseData, workspaceId, surveyId: uploadSurveyId, blocks })
+      ).toBe(false);
     });
 
     test("should reject external URLs", () => {
@@ -142,17 +152,21 @@ describe("storage utils", () => {
         [elementId]: ["https://example.com/report--fid--abc.pdf"],
       };
 
-      expect(validateClientFileUploads({ data: responseData, workspaceId, surveyId, blocks })).toBe(false);
+      expect(
+        validateClientFileUploads({ data: responseData, workspaceId, surveyId: uploadSurveyId, blocks })
+      ).toBe(false);
     });
 
     test("should reject file extensions not allowed by the matching upload element", () => {
       const responseData = {
         [elementId]: [
-          `/storage/${workspaceId}/private/surveys/${surveyId}/elements/${elementId}/image--fid--abc.png`,
+          `/storage/${workspaceId}/private/surveys/${uploadSurveyId}/elements/${elementId}/image--fid--abc.png`,
         ],
       };
 
-      expect(validateClientFileUploads({ data: responseData, workspaceId, surveyId, blocks })).toBe(false);
+      expect(
+        validateClientFileUploads({ data: responseData, workspaceId, surveyId: uploadSurveyId, blocks })
+      ).toBe(false);
     });
 
     test("should accept an app-origin absolute URL (the shape a GET response returns for re-submission)", () => {
@@ -160,12 +174,14 @@ describe("storage utils", () => {
       // (resolveStorageUrl); re-submitting that value must still validate. Build it via the same
       // helper so the origin matches whatever WEBAPP_URL is in the test environment.
       const absoluteUrl = resolveStorageUrl(
-        `/storage/${workspaceId}/private/surveys/${surveyId}/elements/${elementId}/report--fid--abc.pdf`,
+        `/storage/${workspaceId}/private/surveys/${uploadSurveyId}/elements/${elementId}/report--fid--abc.pdf`,
         "private"
       );
       const responseData = { [elementId]: [absoluteUrl] };
 
-      expect(validateClientFileUploads({ data: responseData, workspaceId, surveyId, blocks })).toBe(true);
+      expect(
+        validateClientFileUploads({ data: responseData, workspaceId, surveyId: uploadSurveyId, blocks })
+      ).toBe(true);
     });
 
     test("should reject a foreign-origin absolute URL even when its path is correctly scoped", () => {
@@ -173,11 +189,13 @@ describe("storage utils", () => {
       // persist a link that renders to users pointing at an arbitrary host.
       const responseData = {
         [elementId]: [
-          `https://attacker.example.com/storage/${workspaceId}/private/surveys/${surveyId}/elements/${elementId}/report--fid--abc.pdf`,
+          `https://attacker.example.com/storage/${workspaceId}/private/surveys/${uploadSurveyId}/elements/${elementId}/report--fid--abc.pdf`,
         ],
       };
 
-      expect(validateClientFileUploads({ data: responseData, workspaceId, surveyId, blocks })).toBe(false);
+      expect(
+        validateClientFileUploads({ data: responseData, workspaceId, surveyId: uploadSurveyId, blocks })
+      ).toBe(false);
     });
 
     // ENG-1981 review (Anshuman): file URLs uploaded before #8044 are only 4 parts
@@ -198,7 +216,7 @@ describe("storage utils", () => {
           validateClientFileUploads({
             data: responseData,
             workspaceId,
-            surveyId,
+            surveyId: uploadSurveyId,
             blocks,
             legacyOwnedStoragePrefixes: [workspaceId, legacyEnvironmentId],
           })
@@ -214,7 +232,7 @@ describe("storage utils", () => {
           validateClientFileUploads({
             data: responseData,
             workspaceId,
-            surveyId,
+            surveyId: uploadSurveyId,
             blocks,
             legacyOwnedStoragePrefixes: [workspaceId, legacyEnvironmentId],
           })
@@ -232,7 +250,7 @@ describe("storage utils", () => {
           validateClientFileUploads({
             data: responseData,
             workspaceId,
-            surveyId,
+            surveyId: uploadSurveyId,
             blocks,
             legacyOwnedStoragePrefixes: [workspaceId, legacyEnvironmentId],
           })
@@ -250,7 +268,7 @@ describe("storage utils", () => {
           validateClientFileUploads({
             data: responseData,
             workspaceId,
-            surveyId,
+            surveyId: uploadSurveyId,
             blocks,
             legacyOwnedStoragePrefixes: [workspaceId, legacyEnvironmentId],
           })
@@ -266,7 +284,7 @@ describe("storage utils", () => {
           validateClientFileUploads({
             data: responseData,
             workspaceId,
-            surveyId,
+            surveyId: uploadSurveyId,
             blocks,
             legacyOwnedStoragePrefixes: [workspaceId, legacyEnvironmentId],
           })
@@ -282,7 +300,7 @@ describe("storage utils", () => {
           validateClientFileUploads({
             data: responseData,
             workspaceId,
-            surveyId,
+            surveyId: uploadSurveyId,
             blocks,
             legacyOwnedStoragePrefixes: [],
           })
@@ -292,7 +310,7 @@ describe("storage utils", () => {
       test("still accepts the current scoped 8-part shape when owned prefixes are supplied", () => {
         const responseData = {
           [elementId]: [
-            `/storage/${workspaceId}/private/surveys/${surveyId}/elements/${elementId}/report--fid--abc.pdf`,
+            `/storage/${workspaceId}/private/surveys/${uploadSurveyId}/elements/${elementId}/report--fid--abc.pdf`,
           ],
         };
 
@@ -300,7 +318,7 @@ describe("storage utils", () => {
           validateClientFileUploads({
             data: responseData,
             workspaceId,
-            surveyId,
+            surveyId: uploadSurveyId,
             blocks,
             legacyOwnedStoragePrefixes: [workspaceId, legacyEnvironmentId],
           })
@@ -320,49 +338,55 @@ describe("storage utils", () => {
       test("accepts a scoped URL resolved from a fileUpload question", () => {
         const responseData = {
           [elementId]: [
-            `/storage/${workspaceId}/private/surveys/${surveyId}/elements/${elementId}/report--fid--abc.pdf`,
+            `/storage/${workspaceId}/private/surveys/${uploadSurveyId}/elements/${elementId}/report--fid--abc.pdf`,
           ],
         };
 
-        expect(validateClientFileUploads({ data: responseData, workspaceId, surveyId, questions })).toBe(
-          true
-        );
+        expect(
+          validateClientFileUploads({ data: responseData, workspaceId, surveyId: uploadSurveyId, questions })
+        ).toBe(true);
       });
 
       test("rejects a cross-tenant URL resolved from a fileUpload question", () => {
         const responseData = {
           [elementId]: [
-            `/storage/otherWorkspace/private/surveys/${surveyId}/elements/${elementId}/report--fid--abc.pdf`,
+            `/storage/otherWorkspace/private/surveys/${uploadSurveyId}/elements/${elementId}/report--fid--abc.pdf`,
           ],
         };
 
-        expect(validateClientFileUploads({ data: responseData, workspaceId, surveyId, questions })).toBe(
-          false
-        );
+        expect(
+          validateClientFileUploads({ data: responseData, workspaceId, surveyId: uploadSurveyId, questions })
+        ).toBe(false);
       });
     });
 
     test("returns true when there is no response data", () => {
-      expect(validateClientFileUploads({ data: undefined, workspaceId, surveyId, blocks })).toBe(true);
+      expect(
+        validateClientFileUploads({ data: undefined, workspaceId, surveyId: uploadSurveyId, blocks })
+      ).toBe(true);
     });
 
     test("rejects when a file-upload answer is not an array", () => {
       const responseData = {
-        [elementId]: `/storage/${workspaceId}/private/surveys/${surveyId}/elements/${elementId}/report--fid--abc.pdf`,
+        [elementId]: `/storage/${workspaceId}/private/surveys/${uploadSurveyId}/elements/${elementId}/report--fid--abc.pdf`,
       } as unknown as TResponseData;
 
-      expect(validateClientFileUploads({ data: responseData, workspaceId, surveyId, blocks })).toBe(false);
+      expect(
+        validateClientFileUploads({ data: responseData, workspaceId, surveyId: uploadSurveyId, blocks })
+      ).toBe(false);
     });
 
     test("rejects when a file-upload answer array contains a non-string entry", () => {
       const responseData = {
         [elementId]: [
-          `/storage/${workspaceId}/private/surveys/${surveyId}/elements/${elementId}/report--fid--abc.pdf`,
+          `/storage/${workspaceId}/private/surveys/${uploadSurveyId}/elements/${elementId}/report--fid--abc.pdf`,
           123,
         ],
       } as unknown as TResponseData;
 
-      expect(validateClientFileUploads({ data: responseData, workspaceId, surveyId, blocks })).toBe(false);
+      expect(
+        validateClientFileUploads({ data: responseData, workspaceId, surveyId: uploadSurveyId, blocks })
+      ).toBe(false);
     });
   });
 });

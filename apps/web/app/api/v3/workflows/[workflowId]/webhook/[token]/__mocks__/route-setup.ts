@@ -21,7 +21,7 @@ export const RUN_ID = "cm9zr4w9d000308l8c5n8xk7e";
 export const tokenHash = (token: string) => createHash("sha256").update(token).digest("hex");
 
 const { mocks, flags, logLines, sentryCalls, TooManyRequests } = vi.hoisted(() => {
-  class TooManyRequests extends Error {
+  class MockTooManyRequests extends Error {
     retryAfter?: number;
     constructor(retryAfter?: number) {
       super("Maximum number of requests reached. Please try again later.");
@@ -30,7 +30,7 @@ const { mocks, flags, logLines, sentryCalls, TooManyRequests } = vi.hoisted(() =
     }
   }
   return {
-    TooManyRequests,
+    TooManyRequests: MockTooManyRequests,
     mocks: {
       workflowFindUnique: vi.fn(),
       txWorkflowFindUnique: vi.fn(),

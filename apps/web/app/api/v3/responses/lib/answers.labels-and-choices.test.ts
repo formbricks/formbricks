@@ -3,9 +3,10 @@ import { describe, expect, test } from "vitest";
 import { buildAnswerPlan, serializeAnswers } from "./answers";
 import type { TV3ResponseAnswer } from "./resources";
 
-const withRows = (answer: TV3ResponseAnswer) => {
-  if (!("rows" in answer)) throw new Error(`expected a matrix answer, got ${answer.elementType}`);
-  return answer;
+const withRows = (responseAnswer: TV3ResponseAnswer) => {
+  if (!("rows" in responseAnswer))
+    throw new Error(`expected a matrix answer, got ${responseAnswer.elementType}`);
+  return responseAnswer;
 };
 
 describe("matrix is keyed by localized labels, never ids", () => {

@@ -2,13 +2,13 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { recordWebhookDeliveryOutcome } from "./webhook-delivery-metrics";
 
 const { mockAdd, mockRecord, mockCreateCounter, mockCreateHistogram } = vi.hoisted(() => {
-  const mockAdd = vi.fn();
-  const mockRecord = vi.fn();
+  const add = vi.fn();
+  const record = vi.fn();
   return {
-    mockAdd,
-    mockRecord,
-    mockCreateCounter: vi.fn(() => ({ add: mockAdd })),
-    mockCreateHistogram: vi.fn(() => ({ record: mockRecord })),
+    mockAdd: add,
+    mockRecord: record,
+    mockCreateCounter: vi.fn(() => ({ add })),
+    mockCreateHistogram: vi.fn(() => ({ record })),
   };
 });
 

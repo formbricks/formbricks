@@ -10,6 +10,7 @@ import {
 } from "@formbricks/creatives";
 import { IS_DEVELOPMENT_BUILD } from "@/lib/env-client";
 import type { TStylingAppearance } from "@/lib/styling/dark-mode";
+import { loggableError } from "@/lib/utils/loggable-error";
 import {
   isSurveysRendererReady,
   loadSurveysScriptOnce,
@@ -154,7 +155,7 @@ export const usePopupPreviewMount = ({
         // The preview must not pull focus from the editor field being typed in.
         autoFocus: false,
         onClose: () => undefined,
-        onFileUpload: async () => "",
+        onFileUpload: () => Promise.resolve(""),
         onPageChange: () => {
           // The host the container sits in now: a redraw moves it into the newest one.
           const currentHost = container.parentElement;
@@ -163,7 +164,9 @@ export const usePopupPreviewMount = ({
         },
       });
     };
-    mount().catch((error: unknown) => console.error("The Pop-up preview could not draw its survey", error));
+    mount().catch((error: unknown) =>
+      console.error("The Pop-up preview could not draw its survey", loggableError(error))
+    );
 
     return () => {
       isCurrent = false;

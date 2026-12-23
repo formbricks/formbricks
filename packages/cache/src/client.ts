@@ -1,5 +1,6 @@
 import { createClient } from "redis";
 import { logger } from "@formbricks/logger";
+import { loggableError } from "@formbricks/logger/loggable-error";
 import { getRedisTlsOptions } from "@formbricks/redis-config";
 import type { RedisClient } from "@/types/client";
 import { type CacheError, ErrorCode, type Result, err, ok } from "@/types/error";
@@ -86,7 +87,7 @@ export async function createRedisClientFromEnv(): Promise<Result<RedisClient, Ca
   try {
     tls = getRedisTlsOptions(url, process.env.REDIS_TLS_CA);
   } catch (error) {
-    logger.error(error, "Invalid Redis TLS configuration");
+    logger.error(loggableError(error), "Invalid Redis TLS configuration");
     return err({ code: ErrorCode.RedisConfigurationError });
   }
 
@@ -106,7 +107,7 @@ export async function createRedisClientFromEnv(): Promise<Result<RedisClient, Ca
   globalForCache.formbricksCacheClient = client as RedisClient;
 
   client.on("error", (error) => {
-    logger.error(error, "Redis client error");
+    logger.error(loggableError(error), "Redis client error");
     discardClient(client as RedisClient);
   });
 
@@ -131,7 +132,7 @@ export async function createRedisClientFromEnv(): Promise<Result<RedisClient, Ca
     }
     return ok(client as RedisClient);
   } catch (error) {
-    logger.error(error, "Redis client connection failed");
+    logger.error(loggableError(error), "Redis client connection failed");
     discardClient(client as RedisClient);
     return err({ code: ErrorCode.RedisConnectionError });
   }

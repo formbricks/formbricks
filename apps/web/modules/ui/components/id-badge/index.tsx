@@ -54,6 +54,7 @@ export const IdBadge: React.FC<IdBadgeProps> = ({
       }, 5000);
       return () => clearTimeout(timer);
     }
+    return undefined;
   }, [isCopied]);
 
   const shouldShowIcon = showCopyIconOnHover ? isHovered : !copyDisabled;

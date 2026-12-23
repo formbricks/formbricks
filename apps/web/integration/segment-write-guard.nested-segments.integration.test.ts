@@ -283,9 +283,11 @@ describe("deletePrivateSegmentIfUnused (ENG-7269)", () => {
   });
 
   test("ignores its own filters and another workspace's segments, and never deletes across workspaces", async () => {
-    const organizationId = (await prisma.workspace.findUniqueOrThrow({ where: { id: workspaceId } }))
+    const workspaceOrganizationId = (await prisma.workspace.findUniqueOrThrow({ where: { id: workspaceId } }))
       .organizationId;
-    const other = await prisma.workspace.create({ data: { name: "Other", organizationId } });
+    const other = await prisma.workspace.create({
+      data: { name: "Other", organizationId: workspaceOrganizationId },
+    });
     const selfNesting = await createPrivate("self-nesting");
     await prisma.segment.update({
       where: { id: selfNesting },

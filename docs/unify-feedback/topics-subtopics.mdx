@@ -13,8 +13,9 @@ can match several topics when it contains several themes. Assigned workspaces sh
 
 ## Generate a tree
 
-Open **Topics & Subtopics**, select a Feedback Dataset, and choose **Generate**. Generation requires
-at least **200 eligible original answers**. Below 750 answers, the page explains that the early tree
+Open **Analyze → Feedback data → Topics & Subtopics** and choose **Generate taxonomy**. The tree is built
+from the Feedback Dataset your workspace is linked to. Generation requires **Smart functionality (AI)** to be on in
+the organization settings and at least **200 eligible original answers**. Below 750 answers, the page explains that the early tree
 may change as more feedback arrives.
 
 Eligible answers include respondent-written open text and identifiable text typed into an Other
@@ -36,7 +37,7 @@ Managers can add empty topics and organize up to four visible levels.
   synonyms until the survivor is renamed. Conflicting children, cycles, or excessive depth prevent the edit.
 - **Remove** hides the topic and its descendants while retaining the feedback. Its retired meaning stays
   excluded from automatic discovery for the lifetime of this tree.
-- **Refresh** checks eligible history up to a fixed cutoff, adds supported matches, and preserves
+- **Regenerate → Refresh topics** checks eligible history up to a fixed cutoff, adds supported matches, and preserves
   established assignments. It can discover additional topics without replacing existing curation.
 
 Counts represent distinct original answers across a topic and its descendants. An answer matching
@@ -45,28 +46,48 @@ therefore exceed the dataset total.
 
 ## Automation and weekly additions
 
-Enable automation to classify incoming eligible feedback and discover weekly additions. Automation
-starts disabled. Pausing keeps the published tree and its assignments available. Weekly additions
-appear on the page with their current names. Long jobs expose progress and resumable paused work
-when processing budgets are reached.
+By default, new feedback is only sorted into topics when someone runs **Refresh topics**. With automation on, Formbricks
+sorts incoming eligible answers for you and looks for new topics every week.
+
+### Topic taxonomy settings
+
+<Steps>
+  <Step title="Open the dataset's settings">
+    Go to **Settings → Organization → Datasets** and click **Manage** on the dataset. Only organization owners and
+    managers can do this. The dataset must be assigned to a workspace.
+  </Step>
+  <Step title="Turn automation on">
+    Under **Topic taxonomy settings**, turn on **Automatic classification and weekly additions**, then click **Save**.
+  </Step>
+</Steps>
+
+The switch covers both parts and applies to the whole dataset, so to every workspace that shares it. It can only be
+turned on while **Smart functionality (AI)** is on. Turning it off keeps the tree and all current assignments.
+
+### Latest weekly additions
+
+When a weekly run adds topics, they appear above the tree under **Latest weekly additions**. Click one to open it in the
+tree and read its feedback. The list shows the most recent completed run and uses the topics' current names. If you
+don't want an addition, rename, move, merge or remove it like any other topic.
+
+Long jobs show their progress. A job that reaches its processing limit pauses, and you can continue it with **Resume**.
 
 ## Start over
 
-Organization owners and managers can generate a fresh draft. The existing tree stays live during
-generation and review. **Apply** replaces it atomically, including its curation and removal exclusions;
-**Discard** retains the existing tree. New arrivals are caught up before activation. Changes to the
+Organization owners and managers can generate a fresh draft with **Regenerate → Start over**. The existing tree stays live during
+generation and review. **Apply draft** replaces it atomically, including its curation and removal exclusions;
+**Discard draft** retains the existing tree. New arrivals are caught up before activation. Changes to the
 live tree or successfully applied business context require rebuilding the draft before Apply.
 
-## Business context and Comment Explorer
+## Business context and Comment explorer
 
-Knowledge Graphs provide versioned business context for discovery and future matching. A successfully
+[Knowledge Graphs](/unify-feedback/knowledge-graphs) tell the AI about your products and terms when it builds and matches topics. A successfully
 synchronized update can help Refresh add historical matches without removing established links.
 If synchronization fails, processing continues with the last successfully applied context and delivery
 is retried. Classification evidence still comes from the original answer.
 
-**Comment Explorer** is a separate page for semantic search across the selected dataset. Results show
-match strength and can be paginated. Reading comments does not require a generated tree or the Topic
-labeling add-on. Dataset permissions still apply.
+To search comments by meaning, with or without a topic tree, use the
+[Comment explorer](/unify-feedback/comment-explorer).
 
 ## Access
 

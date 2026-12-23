@@ -91,7 +91,6 @@ catalog:
   react-day-picker: 9.14.0
   "@radix-ui/react-checkbox": 1.3.3
   "@radix-ui/react-dropdown-menu": 2.1.16
-  "@radix-ui/react-popover": 1.1.15
   "@radix-ui/react-radio-group": 1.3.8
   "@radix-ui/react-slot": 1.2.4
   # The nonce for the scroll lock Radix menus and dialogs inject (react-style-singleton reads it here).
@@ -330,16 +329,10 @@ overrides:
   # load-bearing (dev-only, Prisma CLI): apps/web > @better-auth/oauth-provider > better-auth >
   # @better-auth/prisma-adapter > @prisma/client > prisma > @prisma/config resolves 7.1.5.
   deepmerge-ts@7: 8.0.1
-  # ENG-2825 / GHSA-3f6p-5ww8-9rcr: mysql2 <3.22.0 registers mysql_clear_password as a standard auth
-  # plugin without requiring TLS, so a rogue server (or MITM) can force a client to send credentials in
-  # plaintext via an AuthSwitchRequest; patched in 3.22.0.
-  # GHSA-rgwj-5xj2-c3m3: mysql2 <=3.23.0 has no bound on the decompressed size of a zlib-compressed
-  # protocol packet, so a malicious/compromised server can DoS a client via a decompression bomb;
-  # patched in 3.23.1. Surfaced by `pnpm audit` (no Dependabot/Linear issue open for it yet); folded in
-  # here since it is the same package and pin. Raises the floor to 3.23.1 to close both.
-  # load-bearing: prisma resolves 3.15.3 (dev-only Prisma CLI, mysql adapter) and better-auth /
-  # @boxyhq/saml-jackson / typeorm resolve 3.20.0 (runtime, optional mysql adapters).
-  mysql2: 3.23.1
+  # ENG-8405 / GHSA-f763-mv98-7rv9: mysql2 <3.25.0 escapes query parameters incorrectly under
+  # NO_BACKSLASH_ESCAPES. Formbricks uses PostgreSQL, but Prisma, Better Auth, SAML Jackson and
+  # TypeORM pull in the optional MySQL driver. Keep the runtime image check in sync.
+  mysql2: 3.25.0
   # === Dependabot security batch (ENG-2821/ENG-2822, ENG-2823/ENG-2824, ENG-2839..ENG-2845) ===
   # ENG-2823 / GHSA-c83g-rgw3-j3cx (CVE-2026-73089): browserslist's query-result and AST caches grow
   # without eviction, so a stream of distinct queries (e.g. `since <year>-<month>-<day>`) accumulates

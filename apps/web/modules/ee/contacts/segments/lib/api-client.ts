@@ -5,6 +5,7 @@ import type {
   TSurveySegmentResource,
 } from "@/app/api/internal/segments/serializers";
 import { buildApiUrl, getApiData, sendApiRequest } from "@/modules/api/lib/internal-api-client";
+import type { TSegmentPermissions } from "./access";
 
 const SEGMENTS_PATH = "/api/internal/segments";
 
@@ -35,8 +36,13 @@ export const getSegment = async (
   segmentId: string,
   workspaceId: string,
   { signal }: { signal?: AbortSignal } = {}
-): Promise<TSegment> =>
-  toSegment(await getApiData<TSegmentResource>(segmentInWorkspacePath(segmentId, workspaceId), { signal }));
+): Promise<TSegment & TSegmentPermissions> => {
+  const { canEdit, canCopy, ...segment } = await getApiData<TSegmentResource & TSegmentPermissions>(
+    segmentInWorkspacePath(segmentId, workspaceId),
+    { signal }
+  );
+  return { ...toSegment(segment), canEdit, canCopy };
+};
 
 /** Create a segment, for the survey `surveyId` names when it isn't empty. */
 export const createSegment = async ({ surveyId, ...input }: TSegmentCreateInput): Promise<TSegment> =>

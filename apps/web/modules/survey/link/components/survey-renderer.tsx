@@ -135,7 +135,7 @@ export const renderSurvey = async ({
   }
 
   // Handle email verification flow if enabled. An invite's token stands in for it (ADR 0094).
-  const { gate: verifyEmailGate, verifiedEmail } = await getVerifyEmailState({
+  const { gate: verifyEmailGate, verifiedEmail } = getVerifyEmailState({
     survey,
     verifyToken: searchParams.verify,
     isPreview,
@@ -272,7 +272,7 @@ export const renderSurvey = async ({
  * verification link, `verify` to ask for the email), or none with the verified address. A preview skips the
  * screen, and an invite's token stands in for verification altogether (ADR 0094).
  */
-async function getVerifyEmailState({
+function getVerifyEmailState({
   survey,
   verifyToken,
   isPreview,
@@ -282,10 +282,10 @@ async function getVerifyEmailState({
   verifyToken: string | undefined;
   isPreview: boolean;
   inviteToken: string | undefined;
-}): Promise<{ gate?: "fishy" | "verify"; verifiedEmail?: string }> {
+}): { gate?: "fishy" | "verify"; verifiedEmail?: string } {
   if (!survey.isVerifyEmailEnabled || inviteToken) return {};
 
-  const details = verifyToken ? await getEmailVerificationDetails(survey.id, verifyToken) : undefined;
+  const details = verifyToken ? getEmailVerificationDetails(survey.id, verifyToken) : undefined;
   if (details?.status === "verified" || isPreview) return { verifiedEmail: details?.email };
   return { gate: details?.status === "fishy" ? "fishy" : "verify", verifiedEmail: details?.email };
 }

@@ -19,8 +19,7 @@ import { TEmailTemplateLegalProps } from "../../src/types/email";
 import { ProcessedResponseElement } from "../../src/types/follow-up";
 import { TFunction } from "../../src/types/translations";
 
-// `variables` / `hiddenFields` stay in the pick as the fallback the resolver reads when a survey's
-// EmbeddedData rows are not joined in; the rows themselves arrive as `embeddedFields` (ENG-1837).
+// The joined embeddedFields supply both computed and passed-in fields.
 type TResponseFinishedEmailSurvey = Pick<
   TSurvey,
   "id" | "name" | "variables" | "hiddenFields" | "embeddedFields"
@@ -35,8 +34,6 @@ export interface ResponseFinishedEmailProps extends TEmailTemplateLegalProps {
   /** Only its id is read: the unsubscribe link names the organization. */
   readonly organization: Pick<TOrganization, "id">;
   readonly elements: ProcessedResponseElement[]; // Pre-processed data, not a function
-  readonly logoUrl?: string;
-  readonly hideLogo?: boolean;
   readonly t?: TFunction;
 }
 
@@ -60,13 +57,11 @@ export function ResponseFinishedEmail({
   workspaceId,
   organization,
   elements,
-  logoUrl,
-  hideLogo,
   t = mockT,
   ...legalProps
 }: ResponseFinishedEmailProps): React.JSX.Element {
   return (
-    <EmailTemplate logoUrl={logoUrl} hideLogo={hideLogo} t={t} {...legalProps}>
+    <EmailTemplate t={t} {...legalProps}>
       <Container>
         <Row>
           <Column>
@@ -130,6 +125,7 @@ export function ResponseFinishedEmail({
                     <Column className="w-full font-medium">
                       <Text className="mb-2 flex items-center gap-2 text-sm">
                         {label} <EyeOffIcon />
+                        <span className="sr-only"> ({t("emails.hidden_field")})</span>
                       </Text>
                       <Text className="mt-0 text-sm break-words whitespace-pre-wrap">
                         {hiddenFieldResponse}
@@ -178,6 +174,7 @@ export function ResponseFinishedEmail({
 function EyeOffIcon(): React.JSX.Element {
   return (
     <svg
+      aria-hidden="true"
       xmlns="http://www.w3.org/2000/svg"
       width="24"
       height="24"

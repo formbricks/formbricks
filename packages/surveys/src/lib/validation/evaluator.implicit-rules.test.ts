@@ -181,49 +181,23 @@ describe("validateElementResponse", () => {
   });
 
   describe("implicit validation for OpenText inputType", () => {
-    test("should add implicit email validation for email inputType", () => {
+    test.each([
+      ["email", "invalid-email"],
+      ["url", "not-a-url"],
+      ["phone", "invalid-phone"],
+    ])("should add implicit validation for %s inputType", (inputType, answer) => {
       const element: TSurveyElement = {
         id: "text1",
         type: TSurveyElementTypeEnum.OpenText,
         headline: { default: "Question" },
-        inputType: "email",
+        inputType,
         required: false,
         charLimit: 0,
       } as unknown as TSurveyOpenTextElement;
 
-      const result = validateElementResponse(element, "invalid-email", "en");
+      const result = validateElementResponse(element, answer, "en");
       expect(result.valid).toBe(false);
-      expect(result.errors.some((e) => e.ruleId === "__implicit_email__")).toBe(true);
-    });
-
-    test("should add implicit url validation for url inputType", () => {
-      const element: TSurveyElement = {
-        id: "text1",
-        type: TSurveyElementTypeEnum.OpenText,
-        headline: { default: "Question" },
-        inputType: "url",
-        required: false,
-        charLimit: 0,
-      } as unknown as TSurveyOpenTextElement;
-
-      const result = validateElementResponse(element, "not-a-url", "en");
-      expect(result.valid).toBe(false);
-      expect(result.errors.some((e) => e.ruleId === "__implicit_url__")).toBe(true);
-    });
-
-    test("should add implicit phone validation for phone inputType", () => {
-      const element: TSurveyElement = {
-        id: "text1",
-        type: TSurveyElementTypeEnum.OpenText,
-        headline: { default: "Question" },
-        inputType: "phone",
-        required: false,
-        charLimit: 0,
-      } as unknown as TSurveyOpenTextElement;
-
-      const result = validateElementResponse(element, "invalid-phone", "en");
-      expect(result.valid).toBe(false);
-      expect(result.errors.some((e) => e.ruleId === "__implicit_phone__")).toBe(true);
+      expect(result.errors.some((e) => e.ruleId === `__implicit_${inputType}__`)).toBe(true);
     });
 
     test("should not add implicit rule if explicit rule exists", () => {

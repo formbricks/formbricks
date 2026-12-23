@@ -56,7 +56,7 @@ ADR [0005](https://github.com/formbricks/formbricks/blob/main/docs/adr/0005-rend
 
 **Decision.**
 
-- A tiny DOM renderer, `@formbricks/creatives`, is bundled into js-core and the web shell. `packages/js-core/src/bundle-size.test.ts` holds the part every page loads to 7,200 B gzipped (at most 10,250 B for Pop-ups) and js-core to 21,750 B; `packages/web-shell/src/bundle-size.test.ts` holds `web.umd.cjs` to 37,000 B (at most 38,800 B) and the Pop-up's lazily loaded drawing file to its own 6,000 B.
+- A tiny DOM renderer, `@formbricks/creatives`, is bundled into js-core and the web shell. `packages/js-core/src/bundle-size.test.ts` holds the part every page loads to 7,300 B gzipped (at most 10,250 B for Pop-ups) and js-core to 21,750 B; `packages/web-shell/src/bundle-size.test.ts` holds `web.umd.cjs` to 37,300 B (at most 38,800 B) and the Pop-up's lazily loaded drawing file to its own 6,000 B.
 - `resolve` decides from the cached environment state and the page context what to show; `render` draws it. Neither touches the network.
 - Each creative sits in an open Shadow DOM whose `:host` starts from `all: initial`, with px units. Host-page CSS can't reach in; with **Page font** on, `font-family` inherits through it.
 - Styles arrive as server-resolved values per appearance (light, dark) and device (desktop, phone), so the renderer holds no theme logic. They go into a `<style>` element in the shadow root carrying the nonce from `setNonce()`, so strict CSPs work; insets use `style.setProperty`, which a CSP without `'unsafe-inline'` allows.

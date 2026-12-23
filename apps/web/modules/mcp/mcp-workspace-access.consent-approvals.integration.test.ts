@@ -36,8 +36,8 @@ describe("organization & workspace access on MCP calls", () => {
   // leave a narrowed consent that the refresh check holds the earlier tokens to.
   describe("a failed approval leaves the consent as it was", () => {
     const NARROW = "offline_access surveys:read";
-    const consentsOf = (setup: TSetup, clientId: string) =>
-      prisma.oauthConsent.findMany({ where: { userId: setup.userId, clientId }, select: { scopes: true } });
+    const consentsOf = (fixture: TSetup, clientId: string) =>
+      prisma.oauthConsent.findMany({ where: { userId: fixture.userId, clientId }, select: { scopes: true } });
     const sortedScopes = (scopes: string) => scopes.split(" ").sort((a, b) => a.localeCompare(b));
     const withSpiceDb = async <T>(down: { failing: boolean } | null, run: () => Promise<T>): Promise<T> => {
       if (down) down.failing = true;
@@ -293,13 +293,13 @@ describe("organization & workspace access on MCP calls", () => {
       permissions: { contactAttributes: "read" },
       // A contact directory's contents are addressed by the directory (ADR 0096): link one to the
       // in-grant workspace, which is what reaches it.
-      args: async (setup: TSetup) => {
+      args: async (fixture: TSetup) => {
         const directory = await prisma.contactDirectory.create({
-          data: { organizationId: setup.acmeId, name: "In", matchingKey: "email" },
+          data: { organizationId: fixture.acmeId, name: "In", matchingKey: "email" },
           select: { id: true },
         });
         await prisma.workspace.update({
-          where: { id: setup.inside.workspaceId },
+          where: { id: fixture.inside.workspaceId },
           data: { contactDirectoryId: directory.id },
         });
         return { contactDirectoryId: directory.id };
