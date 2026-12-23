@@ -539,6 +539,9 @@ Do not:
   customer pages, so it assumes a hostile host: no global CSS (`*`, `:root`, `@property`), `type="button"` on
   every button that does not submit the survey, nothing that needs `eval` under a strict CSP, and no reliance
   on host globals (`define`, CSS custom properties such as `--spacing`).
+- `packages/surveys` ships without zod. A helper or constant the renderer needs lives in a zod-free module of
+  `@formbricks/types` (`error-codes.ts`, `overlay-appearance.ts`, `surveys/expression-tree.ts`), which the
+  schema module re-exports; its build fails when a value import brings zod back.
 - A strict `style-src` reports every element the browser parses with a `style` attribute, even one discarded
   afterwards, and every `<style>` without the host's nonce. Survey text is rich-text HTML full of `style`
   attributes, so markup is never parsed or injected raw: pass it through `stripInlineStyles` or

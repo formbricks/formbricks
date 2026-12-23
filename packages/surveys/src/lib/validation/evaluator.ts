@@ -1,8 +1,8 @@
 import type { TFunction } from "i18next";
 import type { TResponseData, TResponseDataValue } from "@formbricks/types/responses";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import type { TSurveyElement } from "@formbricks/types/surveys/elements";
-import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
-import { getElementOptionsNotShownFromRecord } from "@formbricks/types/surveys/not-shown";
+import { getElementOptionsNotShownFromRecord } from "@formbricks/types/surveys/not-shown-record";
 import {
   type TElementOptionsNotShown,
   getElementOptionsNotShown,

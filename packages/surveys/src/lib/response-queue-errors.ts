@@ -1,4 +1,5 @@
-import { type ApiErrorResponse, RESPONSE_ALREADY_FINISHED_ERROR_CODE } from "@formbricks/types/errors";
+import { RESPONSE_ALREADY_FINISHED_ERROR_CODE } from "@formbricks/types/error-codes";
+import type { ApiErrorResponse } from "@formbricks/types/errors";
 import type { TQuotaFullResponse } from "@formbricks/types/quota";
 import { RECAPTCHA_VERIFICATION_ERROR_CODE } from "@/lib/constants";
 import { TResponseErrorCodesEnum } from "@/types/response-error-codes";

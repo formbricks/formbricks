@@ -1,9 +1,9 @@
 import {
   type TResponseCoordinates,
-  type TResponseUpdate,
   normalizeCoordinates,
   normalizeCountryCode,
-} from "@formbricks/types/responses";
+} from "@formbricks/types/response-location";
+import type { TResponseUpdate } from "@formbricks/types/responses";
 import type { TVisitSnapshot } from "@formbricks/types/show-conditions";
 import { type TVisitUtm, UTM_PARAMS, VISIT_URLS_SEPARATOR, readUtmParams } from "@formbricks/types/visit";
 

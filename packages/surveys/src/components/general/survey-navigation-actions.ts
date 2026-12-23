@@ -2,7 +2,7 @@ import type { Dispatch, StateUpdater } from "preact/hooks";
 import { SurveyContainerProps } from "@formbricks/types/formbricks-surveys";
 import { type TJsWorkspaceStateSurvey } from "@formbricks/types/js";
 import type { TResponseData, TResponseTtc } from "@formbricks/types/responses";
-import { getNotShownElementIds } from "@formbricks/types/surveys/not-shown";
+import { getNotShownElementIds } from "@formbricks/types/surveys/not-shown-record";
 import { dropAnswers } from "@formbricks/types/surveys/show-if";
 import { advanceFromBlock } from "@/lib/block-flow";
 import { raiseLowQualityFlag } from "@/lib/low-quality-flag";

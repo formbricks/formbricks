@@ -1,15 +1,14 @@
 import { TDisplayCreateInput } from "@formbricks/types/displays";
+import { FILE_UPLOAD_ERROR_NAMES } from "@formbricks/types/error-codes";
 import { Result } from "@formbricks/types/error-handlers";
-import { type ApiErrorResponse, FILE_UPLOAD_ERROR_NAMES } from "@formbricks/types/errors";
+import type { ApiErrorResponse } from "@formbricks/types/errors";
 import { TSurveyQuotaAction } from "@formbricks/types/quota";
 import { TClientResponseInput, TClientResponseUpdateInput } from "@formbricks/types/responses";
+import type { TUploadFileAccess, TUploadFileConfig, TUploadFileResponse } from "@formbricks/types/storage";
 import {
   STORAGE_CONFIGURATION_ERROR_CODES,
   type TStorageApiErrorDetails,
-  type TUploadFileAccess,
-  type TUploadFileConfig,
-  type TUploadFileResponse,
-} from "@formbricks/types/storage";
+} from "@formbricks/types/storage-error-codes";
 import { makeRequest } from "@/lib/utils";
 
 type TResponseCreateResponseQuotaFull = {

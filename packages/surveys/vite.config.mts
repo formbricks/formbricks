@@ -11,6 +11,7 @@ import { defineConfig } from "vitest/config";
 import { FIXTURE_DIR_EXCLUDE } from "@formbricks/config-oxlint/fixture-dirs";
 import { ON_DEMAND_DATE_FNS_LOCALE_KEYS } from "../survey-ui/src/lib/date-fns-locale-keys";
 import { copyCompiledAssetsPlugin } from "../vite-plugins/copy-compiled-assets";
+import { forbidBundledPackagePlugin } from "../vite-plugins/forbid-bundled-package";
 import { UMD_WITHOUT_AMD_OUTPUT } from "../vite-plugins/umd-without-amd";
 
 // Stubs the @formbricks/survey-ui/styles?inline import during vitest runs so that
@@ -166,7 +167,15 @@ const config = async ({ command, mode }) => {
         publishesDateFnsLocales ? computeDateFnsLocalesHash() : "dev"
       ),
     },
-    plugins: [preact(), tsconfigPaths()],
+    plugins: [
+      preact(),
+      tsconfigPaths(),
+      // Every respondent downloads this bundle, and zod made up an eighth of it (ENG-7995).
+      forbidBundledPackagePlugin(
+        "zod",
+        "The survey renderer ships without zod: import the value from a zod-free module of @formbricks/types, or move it into one."
+      ),
+    ],
   };
 
   if (isUmdBuild) {

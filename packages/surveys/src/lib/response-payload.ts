@@ -1,4 +1,4 @@
-import { mergeResponseChoiceIds } from "@formbricks/types/response-provenance";
+import { mergeResponseChoiceIds } from "@formbricks/types/response-choice-ids";
 import type { TResponseUpdate } from "@formbricks/types/responses";
 import type { ApiClient } from "./api-client";
 import type { SerializedSurveyState } from "./offline-storage";
