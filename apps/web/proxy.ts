@@ -9,6 +9,7 @@ import { CSP_HEADER, CSP_NONCE_HEADER, CSP_REPORT_ONLY_HEADER } from "@/lib/csp/
 import { type TRequestCsp, getRequestCsp } from "@/lib/csp/request-csp";
 import { FORMBRICKS_ORGANIZATION_ID_COOKIE, FORMBRICKS_WORKSPACE_ID_COOKIE } from "@/lib/localStorage";
 import { FORMBRICKS_CLIENT_IP_HEADER, resolveClientIp } from "@/lib/utils/client-ip";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { getValidatedCallbackUrl } from "@/lib/utils/url";
 import { getProxySession } from "@/modules/auth/lib/proxy-session";
 import { MARKETING_LINKS_ROUTE, isMarketingLinkPath } from "@/modules/settings/lib/marketing-redirects";
@@ -69,7 +70,7 @@ const handleDomainAwareRouting = (request: NextRequest): NextResponse | null => 
 
     return null; // Allow the request to continue
   } catch (error) {
-    logger.error(error, "Error handling domain-aware routing");
+    logger.error(loggableError(error), "Error handling domain-aware routing");
     return new NextResponse(null, { status: 404 });
   }
 };

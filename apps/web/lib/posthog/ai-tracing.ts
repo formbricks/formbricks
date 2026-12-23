@@ -2,6 +2,7 @@ import "server-only";
 import { withTracing } from "@posthog/ai/vercel";
 import type { AIResolvedLanguageModel } from "@formbricks/ai";
 import { logger } from "@formbricks/logger";
+import { loggableError } from "@/lib/utils/loggable-error";
 import type { AITracingFeature } from "./ai-tracing-feature";
 import { posthogTracingClient } from "./server";
 
@@ -41,7 +42,10 @@ export function wrapAiModelWithTracing(
       posthogPrivacyMode: true,
     });
   } catch (error) {
-    logger.warn({ error, feature: context.feature }, "Failed to wrap AI model with PostHog tracing");
+    logger.warn(
+      { error: loggableError(error), feature: context.feature },
+      "Failed to wrap AI model with PostHog tracing"
+    );
     return model;
   }
 }

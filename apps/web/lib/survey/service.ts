@@ -365,7 +365,7 @@ const findSurveyById = async (
     });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      logger.error(error, "Error getting survey");
+      logger.error(loggableError(error), "Error getting survey");
       throw new DatabaseError(error.message);
     }
     throw error;
@@ -456,7 +456,7 @@ export const getSurveysByActionClassId = reactCache(
       });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
-        logger.error(error, "Error getting surveys by action class id");
+        logger.error(loggableError(error), "Error getting surveys by action class id");
         throw new DatabaseError(error.message);
       }
 
@@ -503,7 +503,7 @@ export const getSurveys = reactCache(
       return surveysPrisma.map((surveyPrisma) => transformPrismaSurvey(surveyPrisma));
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
-        logger.error(error, "Error getting surveys");
+        logger.error(loggableError(error), "Error getting surveys");
         throw new DatabaseError(error.message);
       }
       throw error;
@@ -568,7 +568,7 @@ export const getSurveyCount = reactCache(async (workspaceId: string): Promise<nu
     return surveyCount;
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      logger.error(error, "Error getting survey count");
+      logger.error(loggableError(error), "Error getting survey count");
       throw new DatabaseError(error.message);
     }
 
@@ -2535,7 +2535,7 @@ export const createSurvey = async (
     }
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      logger.error(error, "Error creating survey");
+      logger.error(loggableError(error), "Error creating survey");
       throw new DatabaseError(error.message);
     }
     throw error;
