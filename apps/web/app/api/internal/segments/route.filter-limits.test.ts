@@ -25,6 +25,7 @@ import {
   storedSegment,
   update,
   visibleWhere,
+  writableWhere,
 } from "./__mocks__/route-setup";
 import { NextRequest } from "next/server";
 import { describe, expect, test } from "vitest";
@@ -219,7 +220,7 @@ describe("GET /api/internal/segments/{segmentId} (ENG-7539)", () => {
     expect(mocks.getExistingWorkspaceSurveyIds).toHaveBeenCalledWith(
       WORKSPACE_ID,
       [SURVEY_ID, SURVEY_2_ID],
-      expect.objectContaining({ OR: expect.arrayContaining([{ ownerId: memberActor.userId }]) })
+      writableWhere
     );
     expect(mocks.getVisibleFilterSurveyIds).toHaveBeenCalledWith([SURVEY_ID, SURVEY_2_ID], {
       workspaceIds: [WORKSPACE_ID],
