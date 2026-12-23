@@ -349,8 +349,8 @@ describe("distribution (ENG-8347)", () => {
   });
 
   test("the value list loaded before the distributions arrive isn't the one shown once they have", async () => {
-    const property = (model: ReturnType<typeof withDistributions>) => {
-      const found = model.properties.find((item) => item.id === "distribution");
+    const distributionFilter = (filterModel: ReturnType<typeof withDistributions>) => {
+      const found = filterModel.properties.find((item) => item.id === "distribution");
       if (!found) throw new Error("no distribution filter");
       return found;
     };
@@ -362,8 +362,8 @@ describe("distribution (ENG-8347)", () => {
       distributions: [],
       t,
     });
-    const before = getFilterValuesQuery(property(beforeData), "");
-    const after = getFilterValuesQuery(property(withDistributions(survey)), "");
+    const before = getFilterValuesQuery(distributionFilter(beforeData), "");
+    const after = getFilterValuesQuery(distributionFilter(withDistributions(survey)), "");
 
     // The empty list cached while the filter data loaded must not stand in for the arrived one.
     expect(after.queryKey).not.toEqual(before.queryKey);
