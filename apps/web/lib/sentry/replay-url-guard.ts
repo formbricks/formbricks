@@ -9,7 +9,8 @@ const SIGNED_IN_APP_PATH = /^(?:\/[^/]+)*?\/(?:workspaces|organizations)\//;
 
 /**
  * Links Replay leaves out of a recording, because it stores a link's target as it is: `maskAttributes`
- * does not apply to `href`. A respondent's answer can hold any URL, and responses render it as a link.
+ * does not apply to `href`. Links in a respondent's answer can hold any URL, so `renderHyperlinkedContent`
+ * marks those `data-sentry-block`, which Replay blocks by default.
  * The app's own links with a query are left out too: they replay as an empty box, without clicks.
  */
 export const REPLAY_BLOCKED_LINKS = [
@@ -21,8 +22,8 @@ export const REPLAY_BLOCKED_LINKS = [
  * Whether Session Replay may record the page at `href`. Replay writes the raw page URL into the recording
  * and offers no hook to change it, so a page whose URL can hold a credential is not recorded at all: one
  * with a token in the path, or one with a query or fragment (invite, reset, email change, `?verify=`).
- * Workspace and organization pages keep searches, filters and tabs there, never a credential, so those are
- * recorded with their query.
+ * Workspace and organization pages keep searches, filters, tabs and a checkout session id there, none of
+ * which signs anyone in, so those are recorded with their query.
  */
 export const isReplayableUrl = (href: string): boolean => {
   let url: URL;
