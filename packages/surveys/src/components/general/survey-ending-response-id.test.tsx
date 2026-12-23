@@ -214,6 +214,29 @@ describe("Response ID on endings", () => {
     expect(api.createResponse).not.toHaveBeenCalled();
   });
 
+  test("a quota that ends the survey early redirects with the ID of the response it finished", async () => {
+    // The server marks the response finished when an endSurvey quota fills, although the page sent
+    // finished: false (modules/ee/quotas/lib/utils.ts).
+    api.createResponse.mockResolvedValue({
+      ok: true,
+      data: {
+        id: "response-created",
+        quotaFull: true,
+        quota: { id: "quota-1", action: "endSurvey", endingCardId: ENDING_ID },
+      },
+    });
+    const props = live();
+    renderSurvey(twoQuestions(redirectEnding), props);
+
+    fireEvent.input(await field(QUESTION), { target: { value: "great" } });
+    fireEvent.click(navButton("common.next"));
+
+    await waitFor(() =>
+      expect(props.onOpenExternalURL).toHaveBeenCalledWith("https://example.com/thanks?rid=response-created")
+    );
+    expect(props.onOpenExternalURL).toHaveBeenCalledTimes(1);
+  });
+
   test("an ID not known yet redirects at once with the fallback, and the late ID never redirects again", async () => {
     const create = deferred<{ ok: true; data: { id: string } }>();
     api.createResponse.mockReturnValueOnce(create.promise);
@@ -316,6 +339,45 @@ describe("Response ID on endings", () => {
       expect(await screen.findByText("Your ID: none")).toBeTruthy();
       expect(screen.getByText("common.response_saved_offline")).toBeTruthy();
     });
+  });
+
+  test("a response a restored form's unattributable page creates is saved to progress as unproven", async () => {
+    // Queued before any display or response ID: another offline run of the survey could have queued it.
+    const survey = oneQuestion(endScreenEnding);
+    const snapshot = serializeSurveyState(new SurveyState(survey.id));
+    storage.getSurveyProgress.mockResolvedValue({
+      surveyId: survey.id,
+      blockId: ENDING_ID,
+      responseData: { how: "great" },
+      ttc: {},
+      currentVariables: {},
+      history: ["block-0"],
+      selectedLanguage: "default",
+      surveyStateSnapshot: snapshot,
+      updatedAt: Date.now(),
+    });
+    storage.countPendingResponses.mockResolvedValue(1);
+    storage.getPendingResponses.mockResolvedValue([
+      {
+        id: 1,
+        surveyId: survey.id,
+        responseUpdate: { finished: true, data: { how: "great" }, ttc: {}, variables: {} },
+        surveyStateSnapshot: snapshot,
+        createdAt: Date.now(),
+      },
+    ]);
+    renderSurvey(survey, live({ offlineSupport: true }));
+
+    // A reload must not trust the ID: the saved progress keeps the marker with it.
+    await waitFor(() =>
+      expect(storage.patchSurveyProgressSnapshot).toHaveBeenCalledWith(
+        survey.id,
+        expect.anything(),
+        { responseId: "response-created", ownerUnproven: true },
+        expect.anything()
+      )
+    );
+    expect(await screen.findByText("Your ID: none")).toBeTruthy();
   });
 
   describe("a completed offline response reloaded with its saved ID", () => {

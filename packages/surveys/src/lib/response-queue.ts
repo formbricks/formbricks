@@ -540,6 +540,8 @@ export class ResponseQueue {
     this.isRequestInProgress = false;
 
     if (quotaFullResponse) {
+      // A full endSurvey quota finishes the response on the server, whatever this page sent.
+      if (quotaFullResponse.action === "endSurvey") this.acknowledgeFinishedResponse();
       this.config.onQuotaFull?.(quotaFullResponse);
     }
 
