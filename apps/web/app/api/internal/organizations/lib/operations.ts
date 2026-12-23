@@ -1,6 +1,5 @@
 import "server-only";
 import { logger } from "@formbricks/logger";
-import type { TUserNotificationSettings } from "@formbricks/types/user";
 import { getOrganizationsByUserId } from "@/app/(app)/workspaces/[workspaceId]/lib/organization";
 import { type TOrgAction, requireOrgActionAccess } from "@/app/api/internal/lib/organization-access";
 import type { TOrganizationRequestContext } from "@/app/api/internal/lib/types";
@@ -22,10 +21,11 @@ import {
   createOrganizationIfNoneExists,
   deleteOrganization,
   getOrganization,
+  unsubscribeFromNewSurveyAlerts,
   updateOrganization,
 } from "@/lib/organization/service";
 import { capturePostHogEvent, getEmailDomain, groupIdentifyPostHog } from "@/lib/posthog";
-import { getUser, updateUser } from "@/lib/user/service";
+import { getUser } from "@/lib/user/service";
 import { DEFAULT_WORKSPACE_NAME } from "@/lib/workspace/constants";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { listDashboardViewerOrganizations } from "@/modules/ee/analysis/lib/dashboard-viewer-access";
@@ -201,6 +201,7 @@ export async function createOrganizationOperation({
     : await createOrganization({ name: body.name });
   if (!organization) return problemForbidden(requestId, FIRST_ORGANIZATION_ONLY_DETAIL, instance);
   await createMembership(organization.id, user.id, { role: "owner", accepted: true });
+  await unsubscribeFromNewSurveyAlerts(user.id, organization.id);
 
   // Stripe setup must run AFTER membership is created so the owner email is available.
   if (IS_FORMBRICKS_CLOUD) {
@@ -242,18 +243,6 @@ export async function createOrganizationOperation({
     { organization_id: organization.id, workspace_id: workspace.id, name: workspace.name },
     { organizationId: organization.id, workspaceId: workspace.id }
   );
-
-  if (flow === "additional") {
-    // The creator starts unsubscribed from the new organization's alerts, as the settings action did.
-    const updatedNotificationSettings: TUserNotificationSettings = {
-      ...user.notificationSettings,
-      alert: { ...user.notificationSettings?.alert },
-      unsubscribedOrganizationIds: Array.from(
-        new Set([...(user.notificationSettings?.unsubscribedOrganizationIds ?? []), organization.id])
-      ),
-    };
-    await updateUser(user.id, { notificationSettings: updatedNotificationSettings });
-  }
 
   return createdResponse(serializeCreatedOrganization(organization), {
     location: `/api/internal/organizations/${organization.id}`,

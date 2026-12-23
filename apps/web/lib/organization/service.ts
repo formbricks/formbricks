@@ -492,6 +492,37 @@ export const getMonthlyOrganizationWorkflowRunCount = reactCache(
   }
 );
 
+// Serialize changes without blocking the key-share locks that concurrent survey inserts take on the creator.
+const lockNotificationSettings = async (tx: Prisma.TransactionClient, userId: string) => {
+  const [user] = await tx.$queryRaw<{ notificationSettings: Partial<TUserNotificationSettings> | null }[]>`
+    SELECT "notificationSettings" FROM "User" WHERE id = ${userId} AND "isActive" = true FOR NO KEY UPDATE
+  `;
+  if (!user) throw new ResourceNotFoundError("User", userId);
+  return user.notificationSettings;
+};
+
+export const unsubscribeFromNewSurveyAlerts = async (
+  userId: string,
+  organizationId: string
+): Promise<void> => {
+  await prisma.$transaction(async (tx) => {
+    const settings = await lockNotificationSettings(tx, userId);
+    await updateUser(
+      userId,
+      {
+        notificationSettings: {
+          ...settings,
+          alert: settings?.alert ?? {},
+          unsubscribedOrganizationIds: [
+            ...new Set([...(settings?.unsubscribedOrganizationIds ?? []), organizationId]),
+          ],
+        },
+      },
+      tx
+    );
+  });
+};
+
 export const subscribeOrganizationMembersToSurveyResponses = async (
   surveyId: string,
   createdBy: string,
@@ -499,16 +530,7 @@ export const subscribeOrganizationMembersToSurveyResponses = async (
   transaction?: Prisma.TransactionClient
 ): Promise<void> => {
   const subscribe = async (tx: Prisma.TransactionClient) => {
-    // Copy submits all destinations in parallel. Serialize changes to the creator's settings without
-    // blocking the key-share locks that inserting those surveys takes on their creator.
-    const [creator] = await tx.$queryRaw<
-      { notificationSettings: Partial<TUserNotificationSettings> | null }[]
-    >`
-      SELECT "notificationSettings" FROM "User" WHERE id = ${createdBy} AND "isActive" = true FOR NO KEY UPDATE
-    `;
-    if (!creator) throw new ResourceNotFoundError("User", createdBy);
-
-    const settings = creator.notificationSettings;
+    const settings = await lockNotificationSettings(tx, createdBy);
     if (settings?.unsubscribedOrganizationIds?.includes(organizationId)) return;
 
     await updateUser(
