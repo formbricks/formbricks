@@ -1,11 +1,11 @@
 import { describe, expect, test } from "vitest";
+import { ZUserLocale } from "@formbricks/types/user";
 import {
   GENERATED_SURVEY_MAX_BLOCKS,
   GENERATED_SURVEY_MAX_QUESTIONS_PER_BLOCK,
   V3_SURVEY_GENERATE_PROMPT_MIN_LENGTH,
 } from "./constants";
 import {
-  V3_AUTO_DETECTED_LANGUAGES,
   V3_SURVEY_GENERATE_ALLOWED_LANGUAGES,
   ZGeneratedSurveyDraft,
   ZGeneratedSurveyDraftForAI,
@@ -298,12 +298,10 @@ describe("getV3SurveyGenerateDraftLanguages", () => {
   });
 
   test("adds a preferred language only when it is outside the automatic detection set", () => {
-    expect(getV3SurveyGenerateDraftLanguages({})).toEqual(V3_AUTO_DETECTED_LANGUAGES);
-    expect(getV3SurveyGenerateDraftLanguages({ language: "de-DE" })).toEqual(V3_AUTO_DETECTED_LANGUAGES);
-    expect(getV3SurveyGenerateDraftLanguages({ language: "it-IT" })).toEqual([
-      ...V3_AUTO_DETECTED_LANGUAGES,
-      "it-IT",
-    ]);
+    const originalLocales = ZUserLocale.options.filter((locale) => locale !== "id-ID");
+    expect(getV3SurveyGenerateDraftLanguages({})).toEqual(originalLocales);
+    expect(getV3SurveyGenerateDraftLanguages({ language: "de-DE" })).toEqual(originalLocales);
+    expect(getV3SurveyGenerateDraftLanguages({ language: "it-IT" })).toEqual([...originalLocales, "it-IT"]);
   });
 });
 
