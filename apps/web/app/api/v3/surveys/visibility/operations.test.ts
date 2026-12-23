@@ -1,12 +1,15 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
+import { Prisma } from "@formbricks/database/prisma";
 import { queueV3AuditLog, skipV3AuditLog } from "@/app/api/v3/lib/audit";
 import { readJson } from "@/app/api/v3/lib/test-utils";
 import { can } from "@/lib/authorization";
 import { lockSurveyVisibility, reconcileSurveyRelationships } from "@/lib/authzed/survey";
+import { deleteLostSurveyCollaboratorsBeforeCommit } from "@/lib/authzed/survey-collaborators";
 import { unlinkSurveyCreatives } from "@/modules/ee/creatives/lib/linked-creatives";
 import { getAuthorizedV3Survey } from "../authorization";
 import { findCreativeBlockers, findSurveyOutboundBlockers } from "./blockers";
+import { applyCollaboratorsDiff, findRefusedCollaborators, getSurveyCollaborators } from "./collaborators";
 import { getSurveyVisibilityImpact } from "./impact";
 import { changeV3SurveyVisibility, getV3SurveyVisibility } from "./operations";
 
@@ -34,6 +37,13 @@ vi.mock("@/lib/authzed/survey", () => ({
   lockSurveyVisibility: vi.fn(),
   reconcileSurveyRelationships: vi.fn(),
 }));
+vi.mock("@/lib/authzed/survey-collaborators", () => ({ deleteLostSurveyCollaboratorsBeforeCommit: vi.fn() }));
+vi.mock("./collaborators", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./collaborators")>()),
+  applyCollaboratorsDiff: vi.fn(),
+  findRefusedCollaborators: vi.fn(),
+  getSurveyCollaborators: vi.fn(),
+}));
 vi.mock("../authorization", () => ({ getAuthorizedV3Survey: vi.fn() }));
 vi.mock("./blockers", () => ({ findCreativeBlockers: vi.fn(), findSurveyOutboundBlockers: vi.fn() }));
 vi.mock("./impact", () => ({ getSurveyVisibilityImpact: vi.fn() }));
@@ -53,6 +63,8 @@ const row = (overrides: Record<string, unknown> = {}) => ({
   visibilityProjectedVersion: 2,
   visibilityVersion: 2,
   workspaceId: "ws_1",
+  teamCollaborators: [],
+  userCollaborators: [],
   ...overrides,
 });
 
@@ -98,6 +110,8 @@ beforeEach(() => {
   vi.mocked(findSurveyOutboundBlockers).mockResolvedValue([]);
   vi.mocked(findCreativeBlockers).mockResolvedValue([]);
   vi.mocked(unlinkSurveyCreatives).mockResolvedValue([]);
+  vi.mocked(findRefusedCollaborators).mockResolvedValue([]);
+  vi.mocked(getSurveyCollaborators).mockResolvedValue([]);
   vi.mocked(getSurveyVisibilityImpact).mockResolvedValue({ memberCount: 3, responseCount: 7 });
   vi.mocked(reconcileSurveyRelationships).mockResolvedValue({ passes: 1, status: "projected" });
   vi.mocked(prisma.user.findUnique).mockResolvedValue({ id: "user_1", name: "Ada" } as never);
@@ -382,6 +396,72 @@ describe("POST …/visibility", () => {
   });
 });
 
+describe("POST …/visibility with collaborators (ENG-8432)", () => {
+  const cuid = (index: number) => `cl${String(index).padStart(23, "0")}`;
+  const person = (index: number, permission = "read") => ({ type: "user", id: cuid(index), permission });
+  const list = (length: number) => Array.from({ length }, (_, index) => person(index));
+  const restricted = (overrides: Record<string, unknown> = {}) =>
+    row({ visibility: "restricted", visibilityProjectedVersion: 2, visibilityVersion: 2, ...overrides });
+  const save = (collaborators: unknown, body: Record<string, unknown> = {}) =>
+    post({ visibility: "restricted", collaborators, expectedVersion: 2, ...body });
+
+  test("takes 100 collaborators and answers 422 naming the limit for 101, before looking the survey up", async () => {
+    store(restricted(), restricted({ visibilityVersion: 3, visibilityProjectedVersion: 3 }));
+    vi.mocked(prisma.survey.findUniqueOrThrow).mockResolvedValue(
+      restricted({ visibilityVersion: 3, visibilityProjectedVersion: 3 }) as never
+    );
+    expect((await save(list(100))).status).toBe(200);
+    vi.mocked(getAuthorizedV3Survey).mockClear();
+
+    const over = await save(list(101));
+
+    expect(over.status).toBe(422);
+    expect(await readJson(over)).toMatchObject({
+      code: "survey_collaborator_limit_reached",
+      details: { limit: 100 },
+    });
+    expect(getAuthorizedV3Survey).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ["no expectedVersion", { expectedVersion: undefined }, [person(1)], "expectedVersion"],
+    ["the same person twice", {}, [person(1), person(1, "write")], "collaborators.1.id"],
+    ["an unknown level", {}, [person(1, "manage")], "collaborators.0.permission"],
+    ["an API key", {}, [{ ...person(1), type: "apiKey" }], "collaborators.0.type"],
+  ])("400 for %s", async (_label, body, collaborators, name) => {
+    const response = await save(collaborators, body);
+
+    expect(response.status).toBe(400);
+    expect((await readJson(response)).invalid_params).toEqual([expect.objectContaining({ name })]);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  test("a restriction that is blocked stores no collaborators either", async () => {
+    vi.mocked(findSurveyOutboundBlockers).mockResolvedValue([{ id: "wh_1", name: "x", type: "webhook" }]);
+    const tx = store(row());
+
+    expect((await save([person(1)])).status).toBe(409);
+    expect(tx.$executeRaw).not.toHaveBeenCalled();
+    expect(applyCollaboratorsDiff).not.toHaveBeenCalled();
+    expect(deleteLostSurveyCollaboratorsBeforeCommit).not.toHaveBeenCalled();
+  });
+
+  test("a team or member the database refused mid-save answers 422, not 500", async () => {
+    store(restricted(), restricted());
+    vi.mocked(applyCollaboratorsDiff).mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError("Foreign key constraint violated", {
+        clientVersion: "7",
+        code: "P2003",
+        meta: { constraint: "SurveyUserCollaborator_route" },
+      })
+    );
+
+    const response = await save([person(1)]);
+
+    expect([response.status, (await readJson(response)).code]).toEqual([422, "survey_collaborators_refused"]);
+  });
+});
+
 describe("GET …/visibility", () => {
   test("describes the state, what a change would do, and what may be requested", async () => {
     vi.mocked(findSurveyOutboundBlockers).mockResolvedValue([
@@ -400,6 +480,7 @@ describe("GET …/visibility", () => {
       access: { canManageVisibility: true, via: "workspace" },
       allowedTargets: [],
       blockers: [{ id: "wf_1", name: "Notify", type: "workflow" }],
+      collaborators: [],
       id: SURVEY_ID,
       impact: { memberCount: 3, responseCount: 7 },
       owner: { name: "Ada" },

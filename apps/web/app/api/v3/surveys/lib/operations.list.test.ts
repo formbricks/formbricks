@@ -17,7 +17,7 @@ import { requireV3WorkspaceAccess } from "@/app/api/v3/lib/auth";
 import { problemForbidden } from "@/app/api/v3/lib/response";
 import { readJson } from "@/app/api/v3/lib/test-utils";
 import { recordSurveyListPredicateMismatch } from "@/lib/authorization/metrics";
-import { filterReadableSurveyIds } from "@/lib/authorization/resource-list";
+import { filterReadableSurveyIds, filterWritableSurveyIds } from "@/lib/authorization/resource-list";
 import { getSurveysWithCustomCssAndOwnerName } from "@/lib/survey/service";
 import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context";
 import { buildVisibleSurveyWhere } from "@/lib/survey/visibility/predicate";
@@ -481,6 +481,44 @@ describe("listV3Surveys visibility (ENG-3282)", () => {
     ]);
     expect(recordSurveyListPredicateMismatch).toHaveBeenCalledWith(1);
     expect((await readJson(response)).data).toEqual([{ id: "survey_ok" }, { id: "survey_fresh" }]);
+  });
+
+  test("says what the caller can do with each survey shared with them, and asks for no other", async () => {
+    visibilityOverride.context = enforcedMember;
+    const settled = { visibility: "restricted", visibilityProjectedVersion: 1, visibilityVersion: 1 };
+    vi.mocked(getSurveyListPage).mockResolvedValue({
+      surveys: [
+        { id: "shared_read", ownerId: "user_2", ...settled },
+        { id: "shared_write", ownerId: "user_2", ...settled },
+        { id: "own", ownerId: "user_1", ...settled },
+        { id: "workspace", ownerId: "user_2", ...settled, visibility: "workspace" },
+      ],
+      nextCursor: null,
+    } as never);
+    vi.mocked(filterReadableSurveyIds).mockImplementation((_actor, ids) => Promise.resolve(new Set(ids)));
+    vi.mocked(filterWritableSurveyIds).mockResolvedValue(new Set(["shared_write"]));
+    vi.mocked(serializeV3SurveyListItem).mockImplementation(
+      ({ id, collaboratorPermission }) =>
+        ({ id, collaboratorPermission }) as ReturnType<typeof serializeV3SurveyListItem>
+    );
+
+    const response = await listV3Surveys({
+      searchParams: new URLSearchParams({ workspaceId }),
+      authentication: sessionAuthentication,
+      requestId,
+      instance,
+    });
+
+    expect(filterWritableSurveyIds).toHaveBeenCalledWith({ type: "user", id: "user_1" }, [
+      "shared_read",
+      "shared_write",
+    ]);
+    expect((await readJson(response)).data).toEqual([
+      { id: "shared_read", collaboratorPermission: "read" },
+      { id: "shared_write", collaboratorPermission: "write" },
+      { id: "own" },
+      { id: "workspace" },
+    ]);
   });
 
   test("skips the bulk check entirely while visibility is not enforced", async () => {

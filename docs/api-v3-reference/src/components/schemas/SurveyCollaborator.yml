@@ -1,0 +1,68 @@
+description: A team or person the survey is shared with, and the level they have.
+oneOf:
+  - type: object
+    required:
+      - type
+      - id
+      - name
+      - memberCount
+      - workspaceAccess
+      - permission
+      - effectivePermission
+    properties:
+      type:
+        type: string
+        const: team
+      id:
+        type: string
+      name:
+        type: string
+      memberCount:
+        type: integer
+        minimum: 0
+        description: People in the team. The team counts as one collaborator.
+      workspaceAccess:
+        allOf:
+          - $ref: ./SurveyCollaboratorPermission.yml
+        description: The highest level this team's access to the workspace allows.
+      permission:
+        allOf:
+          - $ref: ./SurveyCollaboratorPermission.yml
+        description: The level that was chosen. Kept while a lower workspace access caps it.
+      effectivePermission:
+        allOf:
+          - $ref: ./SurveyCollaboratorPermission.yml
+        description: "The level in effect: `permission`, capped by `workspaceAccess`."
+    additionalProperties: false
+  - type: object
+    required:
+      - type
+      - id
+      - name
+      - email
+      - workspaceAccess
+      - permission
+      - effectivePermission
+    properties:
+      type:
+        type: string
+        const: user
+      id:
+        type: string
+      name:
+        type: string
+      email:
+        type: string
+      workspaceAccess:
+        allOf:
+          - $ref: ./SurveyCollaboratorPermission.yml
+        description: The highest level this person's access to the workspace allows.
+      permission:
+        allOf:
+          - $ref: ./SurveyCollaboratorPermission.yml
+        description: The level that was chosen. Kept while a lower workspace access caps it.
+      effectivePermission:
+        allOf:
+          - $ref: ./SurveyCollaboratorPermission.yml
+        description: "The level in effect: `permission`, capped by `workspaceAccess`."
+    additionalProperties: false

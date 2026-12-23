@@ -1,7 +1,12 @@
 import type { Decorator, Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { surveyKeys } from "@/modules/survey/list/lib/query";
-import type { TSurveyVisibilityState } from "@/modules/survey/visibility/types";
+import { MAX_SURVEY_COLLABORATORS } from "@/modules/survey/visibility/lib/constants";
+import type {
+  TSurveyCollaborator,
+  TSurveyCollaboratorCandidate,
+  TSurveyVisibilityState,
+} from "@/modules/survey/visibility/types";
 import { CollaborateModal } from "./index";
 
 const SURVEY_ID = "story-survey";
@@ -11,6 +16,7 @@ const baseState: TSurveyVisibilityState = {
   visibility: "restricted",
   owner: { name: "Ada Lovelace" },
   access: { via: "owner", canManageVisibility: true },
+  collaborators: [],
   blockers: [],
   impact: { memberCount: 12, responseCount: 348 },
   pending: null,
@@ -18,13 +24,65 @@ const baseState: TSurveyVisibilityState = {
   allowedTargets: ["restricted", "workspace"],
 };
 
-/** Seeds the visibility query so the story renders without a backend. */
+const teams: TSurveyCollaboratorCandidate[] = [
+  { type: "team", id: "compliance", name: "Compliance", memberCount: 4, workspaceAccess: "read" },
+  { type: "team", id: "mortgages", name: "Mortgages", memberCount: 8, workspaceAccess: "write" },
+];
+const candidates: TSurveyCollaboratorCandidate[] = [
+  ...teams,
+  {
+    type: "user",
+    id: "ada",
+    name: "Ada Lovelace",
+    email: "ada@example.com",
+    workspaceAccess: "write",
+    isSurveyOwner: true,
+  },
+  {
+    type: "user",
+    id: "lee",
+    name: "Lee Park",
+    email: "lee@example.com",
+    workspaceAccess: "write",
+    isSurveyOwner: false,
+  },
+];
+const collaborators: TSurveyCollaborator[] = [
+  {
+    type: "team",
+    id: "compliance",
+    name: "Compliance",
+    memberCount: 4,
+    workspaceAccess: "read",
+    permission: "write",
+  },
+  {
+    type: "team",
+    id: "mortgages",
+    name: "Mortgages",
+    memberCount: 8,
+    workspaceAccess: "write",
+    permission: "write",
+  },
+  {
+    type: "user",
+    id: "lee",
+    name: "Lee Park",
+    email: "lee@example.com",
+    workspaceAccess: "write",
+    permission: "read",
+  },
+];
+
+/** Seeds the queries so the story renders without a backend. */
 const withVisibilityState = (state: TSurveyVisibilityState | null): Decorator => {
   const WithVisibilityState: Decorator = (Story) => {
     const queryClient = new QueryClient({
       defaultOptions: { queries: { staleTime: Infinity, retry: false } },
     });
     if (state) queryClient.setQueryData(surveyKeys.visibility(SURVEY_ID), state);
+    queryClient.setQueryData(surveyKeys.collaboratorCandidates(SURVEY_ID, ""), candidates);
+    queryClient.setQueryData(surveyKeys.suggestedCollaborators(SURVEY_ID), teams);
     return (
       <QueryClientProvider client={queryClient}>
         <Story />
@@ -43,7 +101,7 @@ const meta: Meta<typeof CollaborateModal> = {
     docs: {
       description: {
         component:
-          "Scope 1 of Collaborate: pick Restricted or Visible to the workspace. Restricting opens the confirmation; making visible saves directly.",
+          "Who can see a survey: Restricted, shared with teams and people at Read or Write, or visible to the workspace. Restricting opens the confirmation; every other change saves directly.",
       },
     },
   },
@@ -58,10 +116,10 @@ const meta: Meta<typeof CollaborateModal> = {
     onVisibilityNotEnabled: { action: "visibilityNotEnabled", table: { category: "Behavior" } },
     listQueryKey: { control: false, table: { category: "Behavior" } },
     surveyId: { control: false, table: { category: "Behavior", type: { summary: "string" } } },
-    workspaceName: {
-      control: "text",
-      description: "The workspace named in the subtitle and the options",
-      table: { category: "Content", type: { summary: "string" } },
+    activation: {
+      control: false,
+      description: "Set while the dialog asks who can see a draft that is about to go live",
+      table: { category: "Behavior" },
     },
   },
 };
@@ -74,10 +132,41 @@ const baseArgs = {
   setOpen: () => undefined,
   onVisibilityNotEnabled: () => undefined,
   surveyId: SURVEY_ID,
-  workspaceName: "Acme",
 };
 
 export const Default: Story = { args: baseArgs, decorators: [withVisibilityState(baseState)] };
+
+/** Compliance only has Read on the workspace, so its Write shows as Read with the reason in a tooltip. */
+export const WithCollaborators: Story = {
+  args: baseArgs,
+  decorators: [withVisibilityState({ ...baseState, collaborators })],
+};
+
+export const CollaboratorLimitReached: Story = {
+  args: baseArgs,
+  decorators: [
+    withVisibilityState({
+      ...baseState,
+      collaborators: Array.from({ length: MAX_SURVEY_COLLABORATORS }, (_, index) => ({
+        type: "user",
+        id: `person-${index}`,
+        name: `Person ${index + 1}`,
+        email: `person-${index + 1}@example.com`,
+        workspaceAccess: "write",
+        permission: "read",
+      })),
+    }),
+  ],
+};
+
+/** The survey owner activates a Restricted draft: their teams start on the list, at Write. */
+export const Activation: Story = {
+  args: {
+    ...baseArgs,
+    activation: { isScheduling: false, isActivating: false, onActivate: () => Promise.resolve() },
+  },
+  decorators: [withVisibilityState(baseState)],
+};
 
 export const VisibleToWorkspace: Story = {
   args: baseArgs,

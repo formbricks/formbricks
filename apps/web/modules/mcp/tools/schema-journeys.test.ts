@@ -344,7 +344,7 @@ describe("confirm names the action it agrees to", () => {
     [
       "set_survey_visibility",
       surveyAndFeedbackSchemas.ZMcpSetSurveyVisibilityInput,
-      "sharing this survey with the whole workspace",
+      "sharing this survey with the whole workspace or with these collaborators",
     ],
     ["merge_tags", tagSchemas.ZMcpMergeTagsInput, "merging these tags"],
   ])("%s", (_tool, schema, step) => {

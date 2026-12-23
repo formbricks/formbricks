@@ -251,14 +251,15 @@ Output matches `edit_survey_blocks`: concise by default, echoing the applied `or
 ### get_survey_visibility
 
 Reads a survey's visibility and what a change would do: the enforced value (`restricted` or `workspace`),
-its owner, your `access.canManageVisibility`, the `blockers[]` that currently make `restricted` refusable,
+its owner, your `access.canManageVisibility`, the `collaborators[]` with the level chosen for each (`permission`), the
+one in effect (`effectivePermission`) and the workspace access that caps it (`workspaceAccess`), the `blockers[]` that currently make `restricted` refusable,
 `impact.memberCount` and `impact.responseCount`, any `pending` change, the `version`, and the
 `allowedTargets[]` a change would act on now (`blockers[]` is empty once the survey is settled at restricted
 with no change in flight). Read-only and idempotent, and it needs **Surveys: Read**; it is limited to the survey's owner while they still
 hold read access to its workspace, or an organization owner/manager; API keys are refused. It also requires the
 survey visibility feature (Access Control), or it answers `403 visibility_not_enabled`.
 
-Use it before `set_survey_visibility` and show the user the impact and any blockers first.
+Use it before `set_survey_visibility` and show the user the impact, the collaborators and any blockers first.
 
 Input:
 
@@ -272,16 +273,37 @@ Output mirrors `GET /api/v3/surveys/{surveyId}/visibility`. The output schema is
 because the visibility components are not in the generated Zod bundle.
 
 
+### list_survey_collaborator_candidates
+
+Lists the teams and people a survey can be shared with: teams with access to its workspace, then members of
+those teams, each with the highest level they can have (`workspaceAccess`). Organization owners and managers see
+every survey already and are not listed; the survey's owner is, marked `isSurveyOwner`, but cannot be added.
+`filter.name.contains` searches names and email addresses, `limit` (50, at most 100) applies to teams and people
+separately, and `meta.truncated` says more match. It needs **Surveys: Read** and, like the visibility tools, the
+right to change the survey's visibility; API keys are refused. The result holds names and email addresses.
+
+```json
+{
+  "surveyId": "clsv1234567890123456789012",
+  "filter": { "name": { "contains": "mortgage" } }
+}
+```
+
+Output mirrors `GET /api/v3/surveys/{surveyId}/collaborator-candidates`.
+
+
 ### set_survey_visibility
 
-Changes a survey between `workspace` (everyone in the workspace can see it) and `restricted` (only its owner
-and organization owners/managers). Destructive: a restriction can remove access and unlinks archived
+Changes a survey between `workspace` (everyone in the workspace can see it) and `restricted` (its owner, its
+collaborators and organization owners/managers), and sets who a restricted survey is shared with. Destructive: a restriction can remove access and unlinks archived
 creatives. Call `get_survey_visibility` first and ask the user.
 
 Sharing (`visibility: "workspace"`) confirms first through the delete gate (see "Confirmation and untrusted
 text"): it shows the survey's responses to every workspace member, and restricting it again cannot take
-back what they read. `confirm` counts only where the client cannot show the prompt. Restricting does not
-ask, and an API key gets the operation's `403` without a prompt. Each sharing call asks again, including a retry after
+back what they read. A call with a non-empty `collaborators` list confirms too: the prompt names every team and
+person with their level, and the answer is sealed to exactly that list, so text planted in a survey or response
+cannot add someone unseen. `confirm` counts only where the client cannot show the prompt. Restricting without
+adding anyone does not ask, and an API key gets the operation's `403` without a prompt. Each sharing call asks again, including a retry after
 `503 projection_pending` and a survey that is already shared.
 
 The operation's rules apply unchanged:
@@ -297,7 +319,14 @@ The operation's rules apply unchanged:
   is stored, retry in a few seconds, and the survey stays restricted until it takes effect.
 - Changes are limited to **10 per minute per actor**, on REST and MCP alike; an over-limit call answers `429`
   with `Retry-After`. A client that retries a `503` every 5 seconds reaches that budget after about 45 seconds.
-- Setting the value the survey already has is a `200` no-op and is not audited.
+- `collaborators` replaces the whole list, saved with the visibility or not at all. Leave it out to keep the
+  list. Start from the list `get_survey_visibility` returned and pass its `version` as `expectedVersion`; if
+  someone saved in between, the call answers `409 survey_visibility_changed` and stores nothing.
+- A team or person without access to the workspace answers `422 survey_collaborators_refused`, and more than 100
+  entries `422 survey_collaborator_limit_reached`. A team counts as one.
+- Access that a call takes away is gone before it answers. Access it adds can lag, with
+  `503 projection_pending` as above.
+- Setting what the survey already has is a `200` no-op and is not audited.
 
 Input:
 

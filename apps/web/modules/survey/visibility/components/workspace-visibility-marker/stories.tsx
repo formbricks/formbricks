@@ -15,11 +15,6 @@ const meta: Meta<typeof WorkspaceVisibilityMarker> = {
     },
   },
   argTypes: {
-    workspaceName: {
-      control: "text",
-      description: "The workspace named in the tooltip and the accessible name",
-      table: { category: "Content", type: { summary: "string" } },
-    },
     children: {
       control: false,
       description: "The survey name the marker precedes",
@@ -38,14 +33,12 @@ type Story = StoryObj<typeof WorkspaceVisibilityMarker>;
 
 export const Default: Story = {
   args: {
-    workspaceName: "Acme",
     children: <div className="w-full truncate">Customer satisfaction Q3</div>,
   },
 };
 
 export const LongSurveyName: Story = {
   args: {
-    workspaceName: "A workspace with a rather long name",
     children: (
       <div className="w-full truncate">
         A survey whose name is far too long to fit in the Name column at all

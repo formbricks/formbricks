@@ -77,6 +77,9 @@ export const ZMcpCursorListMeta = z
   })
   .loose();
 
+/** The `meta` of a bounded list for a picker: no next page, only whether more match than were returned. */
+export const ZMcpTruncatedListMeta = z.object({ limit: z.number().int(), truncated: z.boolean() }).loose();
+
 /**
  * Wrap a resource schema into the envelope a tool actually returns.
  *
@@ -95,7 +98,7 @@ export const ZMcpCursorListMeta = z
  */
 export const mcpToolOutput = <TData extends z.ZodType>(
   data: TData,
-  meta: typeof ZMcpListMeta | typeof ZMcpCursorListMeta = ZMcpListMeta
+  meta: typeof ZMcpListMeta | typeof ZMcpCursorListMeta | typeof ZMcpTruncatedListMeta = ZMcpListMeta
 ) =>
   z
     .object({

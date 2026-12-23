@@ -9,7 +9,7 @@ get:
 
 
     Only surveys you could read anyway are listed: ones in a linked workspace you have read access to, and,
-    of those, the ones survey visibility shows you (a restricted survey only to its owner and the
+    of those, the ones survey visibility shows you (a restricted survey only to its owner, its collaborators and the
     organization's Owners and Managers; an API key never sees one). The others are counted, per workspace,
     in `hiddenCount`, never named.
 

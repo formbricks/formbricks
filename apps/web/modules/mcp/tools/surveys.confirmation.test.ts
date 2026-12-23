@@ -5,6 +5,7 @@ import {
   createToolServer,
   readOnlyOAuthAuthInfo,
 } from "./__mocks__/surveys-setup";
+import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { buildV3AuditLog, queueV3AuditLog, skipV3AuditLog } from "@/app/api/v3/lib/audit";
 import { applyV3OperationRateLimit } from "@/app/api/v3/lib/operation-rate-limit";
@@ -213,6 +214,65 @@ describe("registerSurveyTools", () => {
       expect(changeV3SurveyVisibility).not.toHaveBeenCalled();
     });
 
+    describe("with collaborators", () => {
+      const writer = { type: "user", id: "clus1234567890123456789012", permission: "write" };
+      const team = { type: "team", id: "cltm1234567890123456789012", permission: "read" };
+      const input = { surveyId, visibility: "restricted", collaborators: [writer, team], expectedVersion: 4 };
+      const ask = async (args: unknown) => {
+        const result = await createToolServer()
+          .tools.get("set_survey_visibility")!
+          .handler(args, elicitingOAuthContext(userAuthInfo));
+        return result as unknown as {
+          inputRequests: { confirm: { params: { message: string } } };
+          resultType: string;
+        };
+      };
+
+      test("asks before sharing a restricted survey, naming every collaborator and level", async () => {
+        const result = await ask(input);
+
+        expect(result.resultType).toBe("input_required");
+        expect(result.inputRequests.confirm.params.message).toBe(
+          `Share survey ${surveyId} and its responses with these collaborators: user ${writer.id} (write), team ${team.id} (read)?`
+        );
+        expect(changeV3SurveyVisibility).not.toHaveBeenCalled();
+      });
+
+      test("passes the list and the version on once the user agreed to exactly this list", async () => {
+        const sealed = async (collaborators: unknown[]) => {
+          const entries = collaborators
+            .map((entry) => entry as typeof writer)
+            .map(({ type, id, permission }) => `${type} ${id} (${permission})`);
+          const digest = createHash("sha256").update(entries.join("\u0000")).digest("hex");
+          return createToolServer()
+            .tools.get("set_survey_visibility")!
+            .handler(
+              input,
+              answered({ tool: "set_survey_visibility", resourceId: `${surveyId}->restricted:${digest}` })
+            );
+        };
+
+        expect((await sealed([writer])).isError).toBe(true);
+        expect((await sealed([{ ...writer, permission: "read" }, team])).isError).toBe(true);
+        expect(changeV3SurveyVisibility).not.toHaveBeenCalled();
+
+        expect((await sealed([writer, team])).isError).toBeFalsy();
+        expect(changeV3SurveyVisibility).toHaveBeenCalledWith(
+          expect.objectContaining({
+            body: { visibility: "restricted", collaborators: [writer, team], expectedVersion: 4 },
+          })
+        );
+      });
+
+      test("removing everyone shares nothing, so it doesn't ask", async () => {
+        await createToolServer()
+          .tools.get("set_survey_visibility")!
+          .handler({ ...input, collaborators: [] }, elicitingOAuthContext(userAuthInfo));
+
+        expect(changeV3SurveyVisibility).toHaveBeenCalledTimes(1);
+      });
+    });
+
     test("an API key is never prompted: the operation answers it directly", async () => {
       await createToolServer()
         .tools.get("set_survey_visibility")!
@@ -312,6 +372,17 @@ describe("registerSurveyTools", () => {
       visibility: "workspace",
       owner: { name: "Ada" },
       access: { canManageVisibility: true, via: "owner" },
+      collaborators: [
+        {
+          type: "team",
+          id: "cltm1234567890123456789012",
+          name: "Research",
+          memberCount: 3,
+          workspaceAccess: "read",
+          permission: "write",
+          effectivePermission: "read",
+        },
+      ],
       blockers: [],
       impact: { memberCount: 2, responseCount: 5 },
       pending: null,

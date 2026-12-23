@@ -22,12 +22,13 @@ import { API_KEY_SURVEY_ACTOR, canApiKeyReachSurveyResource, getApiKeyVisibleSur
 
 /**
  * ENG-3282, Gate E: the read paths outside `/api/v3/surveys` against a real PostgreSQL and SpiceDB.
- * Four principals — the survey's owner, an organization manager, a plain read member and a manage-level
- * API key — over one workspace-visible and one restricted survey, each with a tagged response from the
+ * Five principals — the survey's owner, an organization manager, a collaborator, a plain read member and a
+ * manage-level API key — over one workspace-visible and one restricted survey, each with a tagged response from the
  * same contact. Clearing readiness must preserve the same visibility restrictions on every path.
  */
 const ids = {
   apiKey: "",
+  collaborator: "",
   contact: "",
   manager: "",
   member: "",
@@ -73,6 +74,7 @@ beforeAll(async () => {
   ids.owner = await makeUser("owner", "member", "readWrite");
   ids.member = await makeUser("member", "member", "read");
   ids.manager = await makeUser("manager", "manager");
+  ids.collaborator = await makeUser("collaborator", "member", "read");
 
   const apiKey = await prisma.apiKey.create({
     data: { hashedKey: "read-paths-hash", label: "key", organizationId: organization.id },
@@ -105,6 +107,15 @@ beforeAll(async () => {
   };
   ids.visibleSurvey = await survey("Visible", "workspace");
   ids.privateSurvey = await survey("Restricted", "restricted");
+
+  await prisma.surveyUserCollaborator.create({
+    data: {
+      permission: "read",
+      surveyId: ids.privateSurvey,
+      userId: ids.collaborator,
+      workspaceId,
+    },
+  });
 
   await synchronizeAuthzedIntegrationFixture();
 }, 120_000);
@@ -144,6 +155,7 @@ describe.each([false, true])("read paths enforce stored visibility with graph re
   test.each([
     ["owner", () => ids.owner, true],
     ["organization manager", () => ids.manager, true],
+    ["collaborator", () => ids.collaborator, true],
     ["read member", () => ids.member, false],
   ] as const)(
     "pickers, slugs, contact activity and counts, and tag counts for the %s",

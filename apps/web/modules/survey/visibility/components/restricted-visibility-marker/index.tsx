@@ -3,27 +3,19 @@
 import { LockIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { useRestrictedAudience } from "@/modules/survey/visibility/hooks/use-restricted-audience";
 import type { TRestrictedAuthor } from "@/modules/survey/visibility/lib/collaborate";
+import type { TCollaboratorNames } from "@/modules/survey/visibility/lib/collaborators";
 import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 
 interface RestrictedVisibilityMarkerProps {
   /** Who the survey is restricted to, besides the organization's owners and managers. */
   author: TRestrictedAuthor;
+  /** The first collaborators by name, and how many there are. */
+  collaborators: TCollaboratorNames | null;
   /** The survey name the marker precedes. */
   children: ReactNode;
 }
-
-const useRestrictedAudience = (author: TRestrictedAuthor): string => {
-  const { t } = useTranslation();
-  switch (author.kind) {
-    case "you":
-      return t("workspace.surveys.visibility.restricted_marker_you");
-    case "named":
-      return t("workspace.surveys.visibility.restricted_marker_author", { author: author.name });
-    default:
-      return t("workspace.surveys.visibility.restricted_marker_no_author");
-  }
-};
 
 /**
  * The survey list's mark for a restricted survey, the counterpart of `WorkspaceVisibilityMarker`. It
@@ -32,11 +24,12 @@ const useRestrictedAudience = (author: TRestrictedAuthor): string => {
  */
 export const RestrictedVisibilityMarker = ({
   author,
+  collaborators,
   children,
 }: Readonly<RestrictedVisibilityMarkerProps>) => {
   const { t } = useTranslation();
   const label = t("workspace.surveys.visibility.restricted");
-  const audience = useRestrictedAudience(author);
+  const audience = useRestrictedAudience(author, collaborators);
 
   return (
     <>
@@ -46,7 +39,9 @@ export const RestrictedVisibilityMarker = ({
         tooltipContent={
           <div className="space-y-1">
             <p className="font-semibold">{label}</p>
-            <p className="text-slate-300">{audience}</p>
+            <p className="text-slate-300">
+              {t("workspace.surveys.visibility.audience_can_see_survey", { audience })}
+            </p>
           </div>
         }>
         <LockIcon className="size-4" aria-hidden="true" />

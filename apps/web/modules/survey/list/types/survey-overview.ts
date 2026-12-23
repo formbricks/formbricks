@@ -51,6 +51,10 @@ export const ZSurveyListItem = z.object({
   visibility: ZSurveyVisibility,
   owner: z.object({ name: z.string() }).nullable(),
   access: ZSurveyListItemAccess,
+  // ENG-8435: who a restricted survey is shared with: the first three names, teams first, and the total.
+  collaborators: z.object({ names: z.array(z.string()), total: z.number().int() }).nullable(),
+  // ENG-8433: the viewer's own level on a survey shared with them; null for any other survey.
+  collaboratorPermission: z.enum(["read", "write"]).nullable(),
 });
 
 export type TSurveyOverviewType = z.infer<typeof ZSurveyOverviewType>;

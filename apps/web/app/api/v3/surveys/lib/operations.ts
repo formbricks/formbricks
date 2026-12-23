@@ -39,10 +39,11 @@ import {
 import type { TV3AuditLog, TV3Authentication } from "@/app/api/v3/lib/types";
 import type { V3WorkspaceContext } from "@/app/api/v3/lib/workspace-context";
 import { recordSurveyListPredicateMismatch } from "@/lib/authorization/metrics";
-import { filterReadableSurveyIds } from "@/lib/authorization/resource-list";
+import { filterReadableSurveyIds, filterWritableSurveyIds } from "@/lib/authorization/resource-list";
 import { capturePostHogEvent } from "@/lib/posthog";
 import { hasResponsesLockingDateFormats, patchSendsBlocks } from "@/lib/survey/date-format-lock";
 import { getSurveysWithCustomCssAndOwnerName } from "@/lib/survey/service";
+import { isSurveySharedWithActor } from "@/lib/survey/visibility/access";
 import {
   SurveyCreationVisibilityNotAllowedError,
   SurveyCreationVisibilityNotEnabledError,
@@ -62,7 +63,6 @@ import { SurveyPurgingError } from "@/modules/survey/archive/lib/survey-purging-
 import { archiveSurvey, deleteSurvey, restoreSurvey } from "@/modules/survey/lib/surveys";
 import { getSurveyCount, getWorkspaceSurveyCount } from "@/modules/survey/list/lib/survey";
 import { getSurveyListPage } from "@/modules/survey/list/lib/survey-page";
-import type { TSurvey as TSurveyListRecord } from "@/modules/survey/list/types/surveys";
 import { getAuthorizedV3Survey } from "../authorization";
 import {
   type TV3PublicBlock,
@@ -114,6 +114,7 @@ import {
   formatV3ZodInvalidParams,
 } from "../schemas";
 import {
+  type TV3SurveyListRecord,
   type TV3SurveyVisibilityContext,
   V3SurveyLanguageError,
   V3SurveyUnsupportedShapeError,
@@ -331,7 +332,7 @@ export async function getV3SurveyListPage({
   actorContext: TV3SurveyVisibilityContext["actorContext"];
   log: ReturnType<typeof logger.withContext>;
 }): Promise<{
-  surveys: TSurveyListRecord[];
+  surveys: TV3SurveyListRecord[];
   meta: {
     limit: number;
     nextCursor: string | null;
@@ -393,7 +394,23 @@ export async function getV3SurveyListPage({
     workspaceSurveyCount,
   };
 
-  return { surveys, meta };
+  // ENG-8433: a collaborator's level on a survey can be lower than what they may do in the workspace, so
+  // the list says it per survey. Only for shared ones: most pages hold none and ask nothing.
+  const sharedIds = surveys
+    .filter((survey) => isSurveySharedWithActor(survey, actorContext))
+    .map(({ id }) => id);
+  const writable =
+    actor && sharedIds.length > 0 ? await filterWritableSurveyIds(actor, sharedIds) : new Set<string>();
+  const shared = new Set(sharedIds);
+
+  return {
+    surveys: surveys.map((survey) =>
+      shared.has(survey.id)
+        ? { ...survey, collaboratorPermission: writable.has(survey.id) ? "write" : "read" }
+        : survey
+    ),
+    meta,
+  };
 }
 
 export async function listV3Surveys({
@@ -499,7 +516,7 @@ export async function listV3Surveys({
  */
 async function serializeV3SurveyFullListPage(
   workspaceId: string,
-  surveys: TSurveyListRecord[],
+  surveys: TV3SurveyListRecord[],
   visibilityContext: TV3SurveyVisibilityContext,
   log: ReturnType<typeof logger.withContext>
 ) {

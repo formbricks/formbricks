@@ -1,5 +1,9 @@
-description: Conflict — `restricted` was requested while outbound connections depend on the survey. Remove or
-  re-point them, then retry. `details.blockers` matches `blockers[]` from the `GET`.
+description:
+  "Conflict, one of two codes; nothing was saved. `visibility_blocked_by_connections`: `restricted` was requested
+  while outbound connections depend on the survey. Remove or re-point them, then retry; `details.blockers` matches
+  `blockers[]` from the `GET`. `survey_visibility_changed`: the survey's visibility or collaborators changed since
+  the `expectedVersion` was read. Read the state again and decide on top of it; `details.currentVersion` is the
+  stored version."
 headers:
   X-Request-Id:
     required: true
@@ -15,20 +19,35 @@ headers:
 content:
   application/problem+json:
     schema:
-      $ref: ../schemas/VisibilityBlockedProblem.yml
-    example:
-      title: Conflict
-      status: 409
-      detail:
-        Make this survey visible to the workspace to keep using it in 2 connections, or remove them before
-        restricting it.
-      code: visibility_blocked_by_connections
-      requestId: req_01j8z5
-      details:
-        blockers:
-          - type: webhook
-            id: clwh1234567890123456789012
-            name: Zapier — new responses
-          - type: workflow
-            id: clwf1234567890123456789012
-            name: "Notify #product on completion"
+      anyOf:
+        - $ref: ../schemas/VisibilityBlockedProblem.yml
+        - $ref: ../schemas/Problem.yml
+    examples:
+      blockedByConnections:
+        summary: Connections still use the survey
+        value:
+          title: Conflict
+          status: 409
+          detail:
+            Make this survey visible to the workspace to keep using it in 2 connections, or remove them before
+            restricting it.
+          code: visibility_blocked_by_connections
+          requestId: req_01j8z5
+          details:
+            blockers:
+              - type: webhook
+                id: clwh1234567890123456789012
+                name: Zapier — new responses
+              - type: workflow
+                id: clwf1234567890123456789012
+                name: "Notify #product on completion"
+      changedSinceRead:
+        summary: Someone else saved first
+        value:
+          title: Conflict
+          status: 409
+          detail: Someone else changed who can see this survey. Read its visibility again, then repeat your change.
+          code: survey_visibility_changed
+          requestId: req_01j8z8
+          details:
+            currentVersion: 4

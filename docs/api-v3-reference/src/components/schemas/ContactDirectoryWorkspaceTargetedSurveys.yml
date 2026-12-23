@@ -3,7 +3,7 @@ additionalProperties: false
 description: >-
   One linked workspace's surveys that target the contact directory: the first 100 by name among those you
   can read, and how many there are. A survey you can't read elsewhere (in a workspace you have no read
-  access to, or a restricted survey you don't own) is never listed or named; it is only counted, in
+  access to, or a restricted survey not shared with you) is never listed or named; it is only counted, in
   `hiddenCount`.
 required:
   - workspaceId
@@ -31,5 +31,5 @@ properties:
     minimum: 0
     description: >-
       How many of them you can't read, so they are counted but never listed: surveys of a workspace you
-      have no read access to, or restricted surveys you don't own. Always 0 for an organization Owner or
+      have no read access to, or restricted surveys not shared with you. Always 0 for an organization Owner or
       Manager.

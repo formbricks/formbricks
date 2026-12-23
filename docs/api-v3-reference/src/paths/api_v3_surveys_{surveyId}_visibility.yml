@@ -1,8 +1,8 @@
 get:
   operationId: getSurveyVisibilityV3
-  summary: Read a survey's visibility and the impact of changing it
+  summary: Read a survey's visibility, its collaborators and the impact of a change
   description: >
-    Returns the survey's enforced visibility, its owner, the caller's access, and what a change would do:
+    Returns the survey's enforced visibility, its owner, its collaborators, the caller's access, and what a change would do:
     `blockers[]` lists the outbound connections that currently make `restricted` refusable (webhooks,
     integrations, active feedback sources, draft or enabled workflows, and non-archived creatives that open
     it), `impact` carries the numbers the
@@ -12,15 +12,21 @@ get:
 
 
     Requires `survey.change_visibility`, the same permission as the `POST`: the survey's owner while they
-    still hold read access to the workspace, or an organisation owner/manager, with the feature enabled. Everyone else — read or write members, team-level
+    still hold read access to the workspace, or an organisation owner/manager, with the feature enabled. Everyone else — read or write members, collaborators, team-level
     managers, every API key, and anyone who cannot see the survey at all — answers **403** with the same body
     as an unknown id. Connection names and ids are configuration, not survey content, and only the people who
-    may act on them get to read them.
+    may act on them get to read them. The same goes for the collaborators' names and email addresses.
+
+
+    `collaborators[]` lists the teams and people the survey is shared with. `permission` is the level someone
+    chose, `effectivePermission` the one in effect: a collaborator never gets more than their access to the
+    workspace. A team that loses the workspace, or a person who loses their last way into it, is removed from
+    the list for good.
 
 
     While `pending` is non-null the survey is restricted for everyone but its owner (within their workspace
     access: read to view, write to edit) and the organisation's owners and managers, whichever direction is
-    queued — the application fails closed until the graph acknowledges
+    queued — the application fails closed, collaborators included, until the graph acknowledges
     the change — so `visibility` reads `restricted` in that state and `allowedTargets` includes the value that
     cancels the pending change.
   tags:
@@ -70,6 +76,7 @@ get:
                   access:
                     via: workspace
                     canManageVisibility: true
+                  collaborators: []
                   blockers:
                     - type: webhook
                       id: clwh1234567890123456789012
@@ -84,7 +91,7 @@ get:
                   version: 2
                   allowedTargets: []
             privateDraft:
-              summary: Restricted draft seen by its owner
+              summary: Restricted draft shared with a team and one person, seen by its owner
               value:
                 data:
                   id: clsv2234567890123456789012
@@ -94,6 +101,21 @@ get:
                   access:
                     via: owner
                     canManageVisibility: true
+                  collaborators:
+                    - type: team
+                      id: cltm1234567890123456789012
+                      name: Research
+                      memberCount: 6
+                      workspaceAccess: read
+                      permission: write
+                      effectivePermission: read
+                    - type: user
+                      id: clus4234567890123456789012
+                      name: Dave Example
+                      email: dave@example.com
+                      workspaceAccess: write
+                      permission: write
+                      effectivePermission: write
                   blockers: []
                   impact:
                     memberCount: 7
@@ -113,6 +135,7 @@ get:
                   access:
                     via: owner
                     canManageVisibility: true
+                  collaborators: []
                   blockers: []
                   impact:
                     memberCount: 7
@@ -132,6 +155,7 @@ get:
                   access:
                     via: organizationRole
                     canManageVisibility: true
+                  collaborators: []
                   blockers: []
                   impact:
                     memberCount: 7
@@ -156,14 +180,25 @@ get:
     - bearerAuth: []
 post:
   operationId: changeSurveyVisibilityV3
-  summary: Change a survey's visibility
+  summary: Change a survey's visibility and collaborators
   description: >
-    Sets the survey to `restricted` or `workspace`.
+    Sets the survey to `restricted` or `workspace`, and with `collaborators` also the teams and people a
+    restricted survey is shared with.
+
+
+    **Collaborators.** `collaborators` replaces the whole list and is saved together with the visibility, or
+    neither is. Send the `version` you read as `expectedVersion`: if anything changed since, the answer is
+    **409** `survey_visibility_changed` and nothing is saved. Repeat the stored `visibility` to change only the
+    list. Teams and people need access to the survey's workspace; find them with
+    `GET /api/v3/surveys/{surveyId}/collaborator-candidates`. Removing someone, or lowering them to Read, has
+    taken effect when the answer arrives, whether or not the rest is still pending; if it can't, the request fails
+    and nothing changes. A new collaborator, or one raised to Write, may have to wait for the graph, like a grant.
+    A copy of a survey starts without collaborators, and publishing adds none.
 
 
     **Restrictions take effect at once.** A `workspace → restricted` request stores the flag, a new `version` and
     a pending marker in one transaction. From that instant the survey is restricted on every path — single reads,
-    lists and counts, responses, exports — for everyone but the owner and the organisation's owners and
+    lists and counts, responses, exports — for everyone but the owner, its collaborators and the organisation's owners and
     managers, whether or not the graph has caught up (fail closed). The owner keeps only the access their
     workspace role gives them — read to view, write to edit; an owner who loses workspace access loses the
     survey too. The relationships are then
@@ -171,10 +206,11 @@ post:
     `version` inside the request and `pending: "restricted"` when the outbox will finish it.
 
 
-    **Grants take effect when enforced.** A `restricted → workspace` request answers **200** only once the graph
+    **Grants take effect when enforced.** A `restricted → workspace` request, or one that gives a collaborator
+    more access, answers **200** only once the graph
     has acknowledged this exact `version`; until then the survey stays restricted. If the in-request projection
     fails, the answer is **503** `projection_pending`: the change is stored and queued, `GET …/visibility`
-    shows `pending: "workspace"`, and retrying is safe.
+    shows it as `pending`, and retrying without `collaborators` is safe.
 
 
     **Fencing.** Every accepted change increments the survey's `version`. Projection work carries the version
@@ -197,7 +233,7 @@ post:
 
     Allowed for the survey's owner (while they still hold read access to the workspace) and for the
     organisation's owners and managers. **Not** for workspace members with write or team-level manage rights,
-    and never for API keys. Every successful change is audit-logged with the actor.
+    not for collaborators, and never for API keys. Every successful change is audit-logged with the actor.
 
 
     Going `workspace → restricted` is refused with **409** while any outbound connection depends on the survey;
@@ -207,7 +243,7 @@ post:
     duplicate the survey for a restricted copy. Going `restricted → workspace` has no preconditions.
 
 
-    This is the only way to change visibility: `PATCH /api/v3/surveys/{surveyId}` accepts `visibility`,
+    This is the only way to change visibility and collaborators: `PATCH /api/v3/surveys/{surveyId}` accepts `visibility`,
     `owner` and `access` only as the exact values `GET` returned (so a fetched survey round-trips), and
     rejects any other value as an unsupported field.
     Publishing does not change visibility; the publish dialogue chains this call before the status change.
@@ -236,6 +272,18 @@ post:
             summary: Hide from the workspace
             value:
               visibility: restricted
+          share:
+            summary: Restrict to a team and one person
+            value:
+              visibility: restricted
+              collaborators:
+                - type: team
+                  id: cltm1234567890123456789012
+                  permission: write
+                - type: user
+                  id: clus4234567890123456789012
+                  permission: read
+              expectedVersion: 2
   responses:
     "200":
       description: Visibility changed, or already at the requested value

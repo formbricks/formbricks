@@ -22,6 +22,7 @@ const visibilityState = {
   visibility: "workspace",
   owner: { name: "Ada" },
   access: { via: "workspace", canManageVisibility: true },
+  collaborators: [],
   blockers: [{ id: "wh_1", name: "Zapier", type: "webhook" }],
   impact: { memberCount: 4, responseCount: 12 },
   pending: null,

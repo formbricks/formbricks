@@ -18,6 +18,26 @@ const state = {
   visibility: "workspace",
   owner: { name: "Alice Example" },
   access: { via: "workspace", canManageVisibility: true },
+  collaborators: [
+    {
+      type: "team",
+      id: "cltm1234567890123456789012",
+      name: "Research",
+      memberCount: 4,
+      workspaceAccess: "read",
+      permission: "write",
+      effectivePermission: "read",
+    },
+    {
+      type: "user",
+      id: "clus4234567890123456789012",
+      name: "Dave Example",
+      email: "dave@example.com",
+      workspaceAccess: "write",
+      permission: "write",
+      effectivePermission: "write",
+    },
+  ],
   blockers: [
     { type: "webhook", id: "clwh1234567890123456789012", name: "Zapier — new responses" },
     { type: "workflow", id: "clwf1234567890123456789012", name: "Notify #product" },

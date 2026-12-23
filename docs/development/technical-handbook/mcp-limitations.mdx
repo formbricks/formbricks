@@ -40,7 +40,7 @@ icon: "robot"
   `import_survey_text`, and
   `archive_survey` / `restore_survey`, whose lifecycle acknowledgement is typed by hand from the v3
   archive/restore response, because the contract declares that response inline and generates no schema
-  for it; and `get_survey_visibility` / `set_survey_visibility`, also typed by hand, with a type test
+  for it; and `get_survey_visibility` / `list_survey_collaborator_candidates` / `set_survey_visibility`, also typed by hand, with a type test
   (`survey-visibility-schemas.test.ts`) holding them to the v3 visibility operations' results.
 - The response tools cover the v3 operations and nothing more: there is no tool that adds or removes a
   single tag, because `PATCH` replaces the tag set wholesale and such a tool would be a read-modify-write

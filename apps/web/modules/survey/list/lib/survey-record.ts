@@ -1,6 +1,7 @@
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import type { TSurvey } from "@/modules/survey/list/types/surveys";
+import { MAX_NAMED_COLLABORATORS } from "@/modules/survey/visibility/lib/constants";
 
 export const surveySelect = {
   id: true,
@@ -24,6 +25,18 @@ export const surveySelect = {
   owner: { select: { name: true } },
   visibilityVersion: true,
   visibilityProjectedVersion: true,
+  // ENG-8435: the collaborators the lock's tooltip names, and how many there are.
+  teamCollaborators: {
+    select: { workspaceTeam: { select: { team: { select: { name: true } } } } },
+    orderBy: [{ workspaceTeam: { team: { name: "asc" } } }, { teamId: "asc" }],
+    take: MAX_NAMED_COLLABORATORS,
+  },
+  userCollaborators: {
+    select: { user: { select: { name: true } } },
+    orderBy: [{ user: { name: "asc" } }, { userId: "asc" }],
+    take: MAX_NAMED_COLLABORATORS,
+  },
+  _count: { select: { teamCollaborators: true, userCollaborators: true } },
 } satisfies Prisma.SurveySelect;
 
 export type TSurveyRow = Prisma.SurveyGetPayload<{ select: typeof surveySelect }>;
@@ -73,11 +86,19 @@ export async function getResponseCountsBySurveyIds(
 const NO_RESPONSES: Readonly<TSurveyResponseCounts> = Object.freeze({ total: 0, completed: 0 });
 
 export function mapSurveyRowToSurvey(
-  row: TSurveyRow,
+  { _count, teamCollaborators, userCollaborators, ...row }: TSurveyRow,
   responseCounts: TSurveyResponseCounts = NO_RESPONSES
 ): TSurvey {
   return {
     ...row,
+    collaborators: {
+      // Teams first, as the Collaborate dialog lists them.
+      names: [
+        ...teamCollaborators.map(({ workspaceTeam }) => workspaceTeam.team.name),
+        ...userCollaborators.map(({ user }) => user.name),
+      ].slice(0, MAX_NAMED_COLLABORATORS),
+      total: _count.teamCollaborators + _count.userCollaborators,
+    },
     responseCount: responseCounts.total,
     completedResponseCount: responseCounts.completed,
   };

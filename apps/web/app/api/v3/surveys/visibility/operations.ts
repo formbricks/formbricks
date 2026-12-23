@@ -1,7 +1,8 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
+import { isForeignKeyConstraintError, prismaErrorMetaIncludes } from "@formbricks/database/errors";
+import type { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
-import type { TSurveyVisibility } from "@formbricks/types/surveys/types";
 import { queueV3AuditLog, skipV3AuditLog } from "@/app/api/v3/lib/audit";
 import { getV3AuthorizationActor } from "@/app/api/v3/lib/auth";
 import { mapV3ThrownError } from "@/app/api/v3/lib/errors";
@@ -9,6 +10,9 @@ import {
   problemBadRequest,
   problemForbidden,
   problemProjectionPending,
+  problemSurveyCollaboratorLimitReached,
+  problemSurveyCollaboratorsRefused,
+  problemSurveyVisibilityChanged,
   problemVisibilityBlocked,
   problemVisibilityChangeNotAllowed,
   problemVisibilityNotEnabled,
@@ -17,17 +21,33 @@ import {
 import type { TV3AuditLog, TV3Authentication } from "@/app/api/v3/lib/types";
 import { can } from "@/lib/authorization";
 import { lockSurveyVisibility, reconcileSurveyRelationships } from "@/lib/authzed/survey";
+import { deleteLostSurveyCollaboratorsBeforeCommit } from "@/lib/authzed/survey-collaborators";
 import { getPendingVisibility } from "@/lib/survey/visibility/policy";
 import {
   type TLinkedCreative,
   toUnlinkedCreativeAuditEvents,
   unlinkSurveyCreatives,
 } from "@/modules/ee/creatives/lib/linked-creatives";
+import { MAX_SURVEY_COLLABORATORS } from "@/modules/survey/visibility/lib/constants";
 import { getAuthorizedV3Survey } from "../authorization";
 import { type TV3SurveyResourceVisibility, serializeV3SurveyVisibilityFields } from "../serializers";
 import { type TSurveyVisibilityBlocker, findCreativeBlockers, findSurveyOutboundBlockers } from "./blockers";
+import {
+  type TRefusedCollaborator,
+  type TSurveyCollaborator,
+  applyCollaboratorsDiff,
+  diffSurveyCollaborators,
+  findRefusedCollaborators,
+  getSurveyCollaborators,
+  toCollaboratorList,
+  toStoredCollaborators,
+} from "./collaborators";
 import { getSurveyVisibilityImpact } from "./impact";
-import { ZV3SurveyVisibilityBody } from "./schemas";
+import {
+  type TV3SurveyCollaboratorInput,
+  type TV3SurveyVisibilityBody,
+  ZV3SurveyVisibilityBody,
+} from "./schemas";
 import {
   type TVisibilityTransitionPlan,
   type TVisibilityTransitionRow,
@@ -44,7 +64,7 @@ import {
  * because it depends only on the organization and the deployment, never on the survey.
  */
 
-type TVisibilityOperationParams = Readonly<{
+export type TVisibilityOperationParams = Readonly<{
   authentication: TV3Authentication;
   instance: string;
   requestId: string;
@@ -70,6 +90,15 @@ const visibilityRowSelect = {
   workspaceId: true,
 } as const;
 
+/** The row a change is planned on, read under the lock with the collaborators it may replace. */
+const lockedRowSelect = {
+  ...visibilityRowSelect,
+  teamCollaborators: { select: { permission: true, teamId: true } },
+  userCollaborators: { select: { permission: true, userId: true } },
+} as const;
+
+type TLockedVisibilityRow = TVisibilityRow & Parameters<typeof toCollaboratorList>[0];
+
 const forbidden = (requestId: string, instance: string) =>
   problemForbidden(requestId, "You are not authorized to access this resource", instance);
 
@@ -88,7 +117,7 @@ type TAuthorizedVisibilityCaller =
  * `survey.change_visibility`. The graph decides the last one even while a change is pending — who may
  * manage visibility does not depend on which value is in flight.
  */
-async function authorizeVisibilityCaller({
+export async function authorizeVisibilityCaller({
   authentication,
   instance,
   requestId,
@@ -142,10 +171,12 @@ const toStateResult = (
   row: TVisibilityRow,
   visibility: TV3SurveyResourceVisibility,
   blockers: Awaited<ReturnType<typeof findRelevantBlockers>>,
-  impact: Awaited<ReturnType<typeof getSurveyVisibilityImpact>>
+  impact: Awaited<ReturnType<typeof getSurveyVisibilityImpact>>,
+  collaborators: TSurveyCollaborator[]
 ) => ({
   id: row.id,
   ...serializeV3SurveyVisibilityFields(row, visibility.ownerName, visibility),
+  collaborators,
   blockers,
   impact,
   pending: getPendingVisibility(row),
@@ -164,12 +195,13 @@ export async function getV3SurveyVisibility(params: TVisibilityOperationParams):
     if (caller.response) return caller.response;
 
     const { organizationId, row, visibility } = caller;
-    const [blockers, impact] = await Promise.all([
+    const [blockers, impact, collaborators] = await Promise.all([
       findRelevantBlockers(row),
       getSurveyVisibilityImpact(row, organizationId),
+      getSurveyCollaborators(row, organizationId),
     ]);
 
-    return successResponse(toStateResult(row, visibility, blockers, impact), {
+    return successResponse(toStateResult(row, visibility, blockers, impact, collaborators), {
       requestId: params.requestId,
       cache: "private, no-store",
     });
@@ -186,15 +218,75 @@ export async function getV3SurveyVisibility(params: TVisibilityOperationParams):
 /**
  * `previous` is the row as read under the lock, before this change: what the audit records as old.
  * `blockers` are the ones the plan was made with; `unlinkedCreatives` the archived creatives a
- * restriction unlinked.
+ * restriction unlinked. `collaborators` is `null` when the request left the list as it is.
  */
 type TStoredChange = Readonly<{
   blockers: TSurveyVisibilityBlocker[];
+  collaborators: ReturnType<typeof planCollaboratorsChange>;
   plan: TVisibilityTransitionPlan;
   previous: TVisibilityRow;
   row: TVisibilityRow;
   unlinkedCreatives: TLinkedCreative[];
 }>;
+
+/** Nothing was stored: someone else saved first, or the list names someone who can't collaborate. */
+type TRefusedChange =
+  | Readonly<{ currentVersion: number; refusal: "version" }>
+  | Readonly<{ refusal: "collaborators"; refused: TRefusedCollaborator[] }>;
+
+/**
+ * How long a save may run. Its first step can wait behind a projector that holds the survey's lock across
+ * its SpiceDB calls (30 seconds at most, `lib/authzed/survey.ts`), and removing collaborators then makes
+ * SpiceDB calls of its own before the commit.
+ */
+const VISIBILITY_SAVE_TRANSACTION = { maxWait: 10_000, timeout: 45_000 } as const;
+
+/** What holds the survey visible, with the creatives re-read under the lock their own writes take. */
+const readBlockersUnderLock = async (
+  tx: Prisma.TransactionClient,
+  { id, workspaceId }: TVisibilityRow,
+  requested: TV3SurveyVisibilityBody["visibility"],
+  beforeLock: TSurveyVisibilityBlocker[]
+): Promise<TSurveyVisibilityBlocker[]> =>
+  requested === "restricted"
+    ? [
+        ...beforeLock.filter(({ type }) => type !== "creative"),
+        ...(await findCreativeBlockers(tx, id, workspaceId)),
+      ]
+    : beforeLock;
+
+/** Take a new version, with the new visibility if there is one: another list alone leaves its history as it was. */
+const writeNewVersion = (
+  tx: Prisma.TransactionClient,
+  surveyId: string,
+  visibility: TV3SurveyVisibilityBody["visibility"] | null,
+  userId: string
+): Promise<number> =>
+  visibility === null
+    ? tx.$executeRaw`
+        UPDATE "Survey" SET "visibilityVersion" = "visibilityVersion" + 1 WHERE id = ${surveyId}
+      `
+    : tx.$executeRaw`
+        UPDATE "Survey"
+        SET "visibility" = ${visibility}::"SurveyVisibility",
+            "visibilityVersion" = "visibilityVersion" + 1,
+            "visibilityChangedAt" = NOW(),
+            "visibilityChangedById" = ${userId}
+        WHERE id = ${surveyId}
+      `;
+
+/** The requested list against the stored one, or `null` when it is left out or already stored. */
+const planCollaboratorsChange = (
+  previous: TLockedVisibilityRow,
+  requested: TV3SurveyCollaboratorInput[] | undefined
+) => {
+  if (!requested) return null;
+  const from = toCollaboratorList(previous);
+  const diff = diffSurveyCollaborators(from, requested);
+  if (!diff) return null;
+  const next = toStoredCollaborators(requested);
+  return { diff, from, next, requested, to: toCollaboratorList(next) };
+};
 
 /**
  * Plan and store the change under the per-survey lock the projector also takes, so the version this
@@ -209,56 +301,55 @@ type TStoredChange = Readonly<{
  * (a pending change counts as restricted), so a restriction re-reads the creative blockers here, after
  * the lock, and the two can't interleave. A restriction also unlinks the survey's archived creatives,
  * which never block it.
+ *
+ * Collaborators (ADR-0111): the list is stored with the visibility or not at all, on top of the version the
+ * caller read. Changing it takes a new version too, so an older projection can't bring back what it removed,
+ * and lost access leaves SpiceDB before the commit. That comes last: nothing after it can fail but the commit.
  */
 const storeVisibilityChange = (
   surveyId: string,
-  requested: TSurveyVisibility,
+  { collaborators: requestedList, expectedVersion, visibility: requested }: TV3SurveyVisibilityBody,
   blockersBeforeLock: TSurveyVisibilityBlocker[],
   userId: string
-): Promise<TStoredChange> =>
+): Promise<TRefusedChange | TStoredChange> =>
   prisma.$transaction(async (tx) => {
     await lockSurveyVisibility(tx, surveyId);
-    const previous = await tx.survey.findUniqueOrThrow({
+    const previous: TLockedVisibilityRow = await tx.survey.findUniqueOrThrow({
       where: { id: surveyId },
-      select: visibilityRowSelect,
+      select: lockedRowSelect,
     });
-    const blockers =
-      requested === "restricted"
-        ? [
-            ...blockersBeforeLock.filter(({ type }) => type !== "creative"),
-            ...(await findCreativeBlockers(tx, surveyId, previous.workspaceId)),
-          ]
-        : blockersBeforeLock;
+    if (expectedVersion !== undefined && expectedVersion !== previous.visibilityVersion) {
+      return { currentVersion: previous.visibilityVersion, refusal: "version" };
+    }
+    const blockers = await readBlockersUnderLock(tx, previous, requested, blockersBeforeLock);
     const plan = planVisibilityTransition({ blockerCount: blockers.length, requested, row: previous });
-
-    if (plan.kind !== "change" && plan.kind !== "cancel") {
-      return { blockers, plan, previous, row: previous, unlinkedCreatives: [] };
+    const newVisibility = plan.kind === "change" || plan.kind === "cancel" ? plan.to : null;
+    const list = plan.kind === "reject" ? null : planCollaboratorsChange(previous, requestedList);
+    if (newVisibility === null && !list) {
+      return { blockers, collaborators: null, plan, previous, row: previous, unlinkedCreatives: [] };
+    }
+    if (list) {
+      const refused = await findRefusedCollaborators(tx, previous, list.requested);
+      if (refused.length > 0) return { refusal: "collaborators", refused };
     }
 
-    await tx.$executeRaw`
-      UPDATE "Survey"
-      SET "visibility" = ${plan.to}::"SurveyVisibility",
-          "visibilityVersion" = "visibilityVersion" + 1,
-          "visibilityChangedAt" = NOW(),
-          "visibilityChangedById" = ${userId}
-      WHERE id = ${surveyId}
-    `;
+    await writeNewVersion(tx, surveyId, newVisibility, userId);
+    if (list) await applyCollaboratorsDiff(tx, previous, list.diff);
+    const { workspaceId } = previous;
     const unlinkedCreatives =
-      plan.to === "restricted"
-        ? await unlinkSurveyCreatives(tx, {
-            surveyId,
-            workspaceId: previous.workspaceId,
-            include: "archived",
-          })
+      newVisibility === "restricted"
+        ? await unlinkSurveyCreatives(tx, { surveyId, workspaceId, include: "archived" })
         : [];
-    return {
-      blockers,
-      plan,
-      previous,
-      row: await tx.survey.findUniqueOrThrow({ where: { id: surveyId }, select: visibilityRowSelect }),
-      unlinkedCreatives,
-    };
-  });
+    const row = await tx.survey.findUniqueOrThrow({ where: { id: surveyId }, select: visibilityRowSelect });
+    if (list) {
+      await deleteLostSurveyCollaboratorsBeforeCommit(previous, { id: surveyId, workspaceId, ...list.next });
+    }
+    return { blockers, collaborators: list, plan, previous, row, unlinkedCreatives };
+  }, VISIBILITY_SAVE_TRANSACTION);
+
+/** A team or member that lost the workspace between the check and the insert: the database refused the row. */
+const isCollaboratorAccessLost = (error: unknown): boolean =>
+  isForeignKeyConstraintError(error) && prismaErrorMetaIncludes(error, "Collaborator");
 
 const readVisibilityRow = (surveyId: string): Promise<TVisibilityRow> =>
   prisma.survey.findUniqueOrThrow({ where: { id: surveyId }, select: visibilityRowSelect });
@@ -284,6 +375,78 @@ const toChangeResult = async (row: TVisibilityRow, visibility: TV3SurveyResource
 /** The `POST …/visibility` result; the MCP output schema is checked against it at compile time. */
 export type TV3SurveyVisibilityChangeResult = Awaited<ReturnType<typeof toChangeResult>>;
 
+const exceedsCollaboratorLimit = (body: unknown): boolean =>
+  typeof body === "object" &&
+  body !== null &&
+  "collaborators" in body &&
+  Array.isArray(body.collaborators) &&
+  body.collaborators.length > MAX_SURVEY_COLLABORATORS;
+
+/** The validated body, or the problem to answer with. */
+const parseVisibilityBody = (
+  body: unknown,
+  { instance, requestId }: TVisibilityOperationParams
+): TV3SurveyVisibilityBody | Response => {
+  // Before the schema, whose own bound would answer 400: too many is a limit to name, not a malformed body.
+  if (exceedsCollaboratorLimit(body)) {
+    return problemSurveyCollaboratorLimitReached(requestId, MAX_SURVEY_COLLABORATORS, instance);
+  }
+  const parsed = ZV3SurveyVisibilityBody.safeParse(body);
+  if (parsed.success) return parsed.data;
+  return problemBadRequest(requestId, "Invalid request body", {
+    instance,
+    invalid_params: parsed.error.issues.map((issue) => ({
+      name: issue.path.join(".") || "body",
+      reason: issue.message,
+      ...(issue.code === "unrecognized_keys" ? { code: "unsupported_field" as const } : {}),
+    })),
+  });
+};
+
+/** The problem for a change that was refused under the lock: nothing was stored. */
+const toRefusalResponse = (
+  change: TRefusedChange | TStoredChange,
+  { instance, requestId }: TVisibilityOperationParams
+): Response => {
+  if ("refusal" in change) {
+    return change.refusal === "version"
+      ? problemSurveyVisibilityChanged(requestId, change.currentVersion, instance)
+      : problemSurveyCollaboratorsRefused(requestId, change.refused, instance);
+  }
+  const { blockers, plan } = change;
+  return plan.kind === "reject" && plan.status === 422
+    ? problemVisibilityChangeNotAllowed(requestId, instance)
+    : problemVisibilityBlocked(requestId, blockers, instance);
+};
+
+/**
+ * Both sides come from the transaction. Before is the row read under the lock, not the authorization read: a
+ * change that landed in between is the real previous state.
+ */
+const recordVisibilityChange = (
+  auditLog: TV3AuditLog | undefined,
+  { collaborators, plan, previous, row }: TStoredChange
+): void => {
+  // Asked again for what is stored already: only its delivery is retried.
+  if (plan.kind === "retry" && !collaborators) {
+    skipV3AuditLog(auditLog);
+    return;
+  }
+  if (!auditLog) return;
+  auditLog.oldObject = {
+    version: previous.visibilityVersion,
+    visibility: previous.visibility,
+    ...(collaborators && { collaborators: collaborators.from }),
+  };
+  auditLog.newObject = {
+    version: row.visibilityVersion,
+    visibility: row.visibility,
+    ...(collaborators && { collaborators: collaborators.to }),
+  };
+  // Stored and committed whatever the answer: a 503 for a grant still changed the survey.
+  auditLog.status = "success";
+};
+
 export async function changeV3SurveyVisibility(
   params: TVisibilityOperationParams & Readonly<{ auditLog?: TV3AuditLog; body: unknown }>
 ): Promise<Response> {
@@ -291,22 +454,13 @@ export async function changeV3SurveyVisibility(
   const log = logger.withContext({ requestId, surveyId });
 
   try {
-    const parsed = ZV3SurveyVisibilityBody.safeParse(body);
-    if (!parsed.success) {
-      return problemBadRequest(requestId, "Invalid request body", {
-        instance,
-        invalid_params: parsed.error.issues.map((issue) => ({
-          name: issue.path.join(".") || "body",
-          reason: issue.message,
-          ...(issue.code === "unrecognized_keys" ? { code: "unsupported_field" as const } : {}),
-        })),
-      });
-    }
+    const parsed = parseVisibilityBody(body, params);
+    if (parsed instanceof Response) return parsed;
 
     const caller = await authorizeVisibilityCaller(params);
     if (caller.response) return caller.response;
     const { organizationId, userId, visibility } = caller;
-    const requested = parsed.data.visibility;
+    const requested = parsed.visibility;
     // Named as soon as the caller may act on the survey, so a refused change (409, 422) is audited
     // against it rather than an unknown organization and target.
     if (auditLog) {
@@ -318,20 +472,13 @@ export async function changeV3SurveyVisibility(
     // attach is closed at dispatch instead, which skips a restricted survey whatever references it.
     // Creatives are the exception: linking one takes the lock, so they are re-read under it.
     const blockersBeforeLock = requested === "restricted" ? await findRelevantBlockers(caller.row) : [];
-    const {
-      blockers,
-      plan,
-      previous,
-      row: stored,
-      unlinkedCreatives,
-    } = await storeVisibilityChange(surveyId, requested, blockersBeforeLock, userId);
-
-    if (plan.kind === "reject") {
-      log.warn({ code: plan.code, statusCode: plan.status }, "Survey visibility change refused");
-      return plan.status === 422
-        ? problemVisibilityChangeNotAllowed(requestId, instance)
-        : problemVisibilityBlocked(requestId, blockers, instance);
+    const change = await storeVisibilityChange(surveyId, parsed, blockersBeforeLock, userId);
+    if ("refusal" in change || change.plan.kind === "reject") {
+      const refusal = toRefusalResponse(change, params);
+      log.warn({ statusCode: refusal.status }, "Survey visibility change refused");
+      return refusal;
     }
+    const { collaborators, plan, row: stored, unlinkedCreatives } = change;
 
     if (auditLog) {
       // Committed with the restriction: one event per unlinked creative, by the same caller.
@@ -339,7 +486,7 @@ export async function changeV3SurveyVisibility(
       await Promise.all(events.map((event) => queueV3AuditLog(event, requestId, log)));
     }
 
-    if (plan.kind === "noop") {
+    if (plan.kind === "noop" && !collaborators) {
       // Nothing written, nothing audited; changedAt/changedBy still describe the last real change.
       skipV3AuditLog(auditLog);
       return successResponse(await toChangeResult(stored, visibility), {
@@ -354,20 +501,12 @@ export async function changeV3SurveyVisibility(
     const row = await readVisibilityRow(surveyId);
     const pending = getPendingVisibility(row);
 
-    if (plan.kind === "retry") {
-      skipV3AuditLog(auditLog);
-    } else if (auditLog) {
-      // The row read under the lock, not the authorization read: a change that landed in between is the
-      // real previous state.
-      auditLog.oldObject = { version: previous.visibilityVersion, visibility: previous.visibility };
-      auditLog.newObject = { version: stored.visibilityVersion, visibility: stored.visibility };
-      // Stored and committed whatever the answer below: a 503 for a grant still changed the survey.
-      auditLog.status = "success";
-    }
+    recordVisibilityChange(auditLog, change);
 
     // A grant is only in effect once the graph holds this exact version; until then the survey stays
-    // restricted and the caller is told so. A restriction is enforced the moment it is stored.
-    if (plan.to === "workspace" && pending !== null) {
+    // restricted and the caller is told so. A restriction is enforced the moment it is stored, but the people
+    // it adds or gives Write have to wait for the graph.
+    if (pending !== null && (requested === "workspace" || collaborators?.diff.adds)) {
       log.warn(
         { projection: projection.status, version: stored.visibilityVersion },
         "Survey visibility grant stored but not yet projected"
@@ -377,6 +516,10 @@ export async function changeV3SurveyVisibility(
 
     return successResponse(await toChangeResult(row, visibility), { requestId, cache: "private, no-store" });
   } catch (error) {
+    if (isCollaboratorAccessLost(error)) {
+      log.warn({ statusCode: 422 }, "A collaborator lost workspace access while the change was stored");
+      return problemSurveyCollaboratorsRefused(requestId, [], instance);
+    }
     return mapV3ThrownError(error, { instance, log, operation: "surveys.visibility.change", requestId });
   }
 }

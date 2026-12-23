@@ -69,7 +69,9 @@ import { LinkedItemsAlert } from "@/modules/ui/components/linked-items-alert";
 interface SurveyDropDownMenuProps {
   survey: TSurveyListItem;
   publicDomain: string;
-  isSurveyCreationDeletionDisabled?: boolean;
+  /** The viewer can't add surveys to this workspace, so nothing here copies one. */
+  isSurveyCreationDisabled: boolean;
+  /** The viewer can't change this survey. */
   isReadOnly: boolean;
   deleteSurvey: (surveyId: string) => Promise<void>;
   updateSurveyStatus: (surveyId: string, status: TSurveyStatus) => Promise<void>;
@@ -78,7 +80,6 @@ interface SurveyDropDownMenuProps {
   renameSurvey: (surveyId: string, name: string) => Promise<void>;
   /** ENG-3395: the restricted-surveys gate; Collaborate also needs the right to change visibility. */
   surveyVisibilityGate: TSurveyVisibilityUiGate;
-  workspaceName: string;
   listQueryKey: ReturnType<typeof surveyKeys.list>;
   onVisibilityNotEnabled: () => void;
   /**
@@ -92,7 +93,7 @@ interface SurveyDropDownMenuProps {
 export const SurveyDropDownMenu = ({
   survey,
   publicDomain,
-  isSurveyCreationDeletionDisabled,
+  isSurveyCreationDisabled,
   isReadOnly,
   deleteSurvey,
   updateSurveyStatus,
@@ -100,7 +101,6 @@ export const SurveyDropDownMenu = ({
   restoreSurvey,
   renameSurvey,
   surveyVisibilityGate,
-  workspaceName,
   listQueryKey,
   onVisibilityNotEnabled,
   onDeleteBlocked,
@@ -126,7 +126,8 @@ export const SurveyDropDownMenu = ({
   const surveyLink = useMemo(() => `${publicDomain}/s/${survey.id}`, [publicDomain, survey.id]);
   const isSingleUseEnabled = survey.singleUse?.enabled ?? false;
   const isArchived = survey.archivedAt !== null;
-  const canManageSurvey = !isSurveyCreationDeletionDisabled;
+  const canManageSurvey = !isReadOnly;
+  const canCopySurvey = !isSurveyCreationDisabled;
   const canPreviewOrCopyLink = !isArchived && survey.type === "link" && survey.status !== "draft";
   // The status changes the summary's status button offers, for writers on a survey that isn't archived.
   const statusActions = isArchived || isReadOnly ? [] : getSurveyStatusActions(survey.status);
@@ -385,7 +386,7 @@ export const SurveyDropDownMenu = ({
                 {t("common.collaborate")}
               </DropdownMenuItem>
             )}
-            {!isArchived && canManageSurvey && (
+            {!isArchived && canCopySurvey && (
               <DropdownMenuItem>
                 <button
                   type="button"
@@ -418,7 +419,7 @@ export const SurveyDropDownMenu = ({
                 </DropdownMenuItem>
               );
             })}
-            {!isArchived && canManageSurvey && workspace?.organizationId && (
+            {!isArchived && canCopySurvey && workspace?.organizationId && (
               <DropdownMenuItem
                 data-testid="copy-to-workspace"
                 onSelect={(e) => {
@@ -534,7 +535,6 @@ export const SurveyDropDownMenu = ({
           open={isCollaborateModalOpen}
           setOpen={setIsCollaborateModalOpen}
           surveyId={survey.id}
-          workspaceName={workspaceName}
           listQueryKey={listQueryKey}
           onVisibilityNotEnabled={onVisibilityNotEnabled}
         />

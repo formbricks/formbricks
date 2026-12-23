@@ -140,6 +140,7 @@ carry no stability promise and no spec entry; this list is their inventory. CI f
 | `/api/internal/surveys/{surveyId}/single-use-links` | POST | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/single-use-links/route.ts` |
 | `/api/internal/surveys/{surveyId}/single-use-settings` | PUT | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/single-use-settings/route.ts` |
 | `/api/internal/surveys/{surveyId}/slug` | PUT, DELETE | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/slug/route.ts` |
+| `/api/internal/surveys/{surveyId}/suggested-collaborators` | GET | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/suggested-collaborators/route.ts` |
 | `/api/internal/surveys/{surveyId}/summary/queries` | POST | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/summary/queries/route.ts` |
 | `/api/internal/surveys/{surveyId}/translations/preview` | POST | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/translations/preview/route.ts` |
 | `/api/internal/surveys/generate/stream` | POST | session | dashboard | `/api/internal` | `app/api/internal/surveys/generate/stream/route.ts` |

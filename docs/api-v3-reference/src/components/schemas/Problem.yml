@@ -83,8 +83,11 @@ properties:
       - service_unavailable
       - stored_survey_invalid
       - survey_archived
+      - survey_collaborator_limit_reached
+      - survey_collaborators_refused
       - survey_has_linked_creatives
       - survey_not_workspace_visible
+      - survey_visibility_changed
       - too_many_requests
       - unprocessable_content
       - unsupported_media_type

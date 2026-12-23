@@ -2,7 +2,8 @@ import { z } from "zod";
 import { ZSurveyStatus, ZSurveyVisibility } from "@formbricks/types/surveys/types";
 import type { TV3SurveyGenerateResult } from "@/app/api/v3/surveys/generate/service";
 import type { TV3SurveyImportTextResult } from "@/app/api/v3/surveys/import-text/operations";
-import { mcpToolOutput } from "./output-schemas";
+import { ZV3SurveyCollaboratorPermission } from "@/app/api/v3/surveys/visibility/schemas";
+import { ZMcpTruncatedListMeta, mcpToolOutput } from "./output-schemas";
 
 /** The create's verdict on a draft: shared by every tool that returns one. */
 const ZMcpDraftValidation = z
@@ -63,9 +64,9 @@ const ZMcpSurveyVisibilityOwner = z.object({ name: z.string() }).nullable();
 
 const ZMcpSurveyVisibilityAccess = z.object({
   canManageVisibility: z.boolean(),
-  // Open set, deliberately not an enum: named person and team sharing will add values, and a client
-  // treats an unknown string as "some other access path" instead of branching exhaustively.
-  via: z.string().describe("owner, organizationRole or workspace; more values may appear"),
+  // Open set, deliberately not an enum: a client treats an unknown string as "some other access path"
+  // instead of branching exhaustively (`collaborator` was added in 6.4).
+  via: z.string().describe("owner, collaborator, organizationRole or workspace; more values may appear"),
 });
 
 const ZMcpSurveyVisibilityBlocker = z.object({
@@ -78,12 +79,53 @@ const ZMcpSurveyVisibilityBlocker = z.object({
     .describe("creative, dashboard, feedbackSource, integration, webhook or workflow; more may appear"),
 });
 
+const ZMcpSurveyCollaboratorTeam = z.object({
+  type: z.literal("team"),
+  id: z.string(),
+  name: z.string(),
+  memberCount: z.number().int(),
+  workspaceAccess: ZV3SurveyCollaboratorPermission,
+});
+
+const ZMcpSurveyCollaboratorUser = z.object({
+  type: z.literal("user"),
+  id: z.string(),
+  name: z.string(),
+  email: z.string(),
+  workspaceAccess: ZV3SurveyCollaboratorPermission,
+});
+
+const collaboratorLevels = {
+  permission: ZV3SurveyCollaboratorPermission.describe("The level that was chosen."),
+  effectivePermission: ZV3SurveyCollaboratorPermission.describe(
+    "The level in effect: the chosen one, capped by workspaceAccess."
+  ),
+};
+
+export const ZMcpSurveyCollaboratorCandidatesOutput = mcpToolOutput(
+  z.array(
+    z.discriminatedUnion("type", [
+      ZMcpSurveyCollaboratorTeam,
+      ZMcpSurveyCollaboratorUser.extend({
+        isSurveyOwner: z.boolean().describe("The survey's owner has access already and can't be added."),
+      }),
+    ])
+  ),
+  ZMcpTruncatedListMeta
+);
+
 export const ZMcpSurveyVisibilityStateOutput = mcpToolOutput(
   z.object({
     id: z.cuid2(),
     visibility: ZSurveyVisibility,
     owner: ZMcpSurveyVisibilityOwner,
     access: ZMcpSurveyVisibilityAccess,
+    collaborators: z.array(
+      z.discriminatedUnion("type", [
+        ZMcpSurveyCollaboratorTeam.extend(collaboratorLevels),
+        ZMcpSurveyCollaboratorUser.extend(collaboratorLevels),
+      ])
+    ),
     blockers: z.array(ZMcpSurveyVisibilityBlocker),
     impact: z.object({ memberCount: z.number().int(), responseCount: z.number().int() }),
     pending: ZSurveyVisibility.nullable(),

@@ -1,0 +1,52 @@
+description: A team or person the survey can be shared with.
+oneOf:
+  - type: object
+    required:
+      - type
+      - id
+      - name
+      - memberCount
+      - workspaceAccess
+    properties:
+      type:
+        type: string
+        const: team
+      id:
+        type: string
+      name:
+        type: string
+      memberCount:
+        type: integer
+        minimum: 0
+        description: People in the team. The team counts as one collaborator.
+      workspaceAccess:
+        allOf:
+          - $ref: ./SurveyCollaboratorPermission.yml
+        description: The highest level this team's access to the workspace allows.
+    additionalProperties: false
+  - type: object
+    required:
+      - type
+      - id
+      - name
+      - email
+      - workspaceAccess
+      - isSurveyOwner
+    properties:
+      type:
+        type: string
+        const: user
+      id:
+        type: string
+      name:
+        type: string
+      email:
+        type: string
+      workspaceAccess:
+        allOf:
+          - $ref: ./SurveyCollaboratorPermission.yml
+        description: The highest level this person's access to the workspace allows.
+      isSurveyOwner:
+        type: boolean
+        description: The survey's owner is listed, but has access already and can't be added.
+    additionalProperties: false

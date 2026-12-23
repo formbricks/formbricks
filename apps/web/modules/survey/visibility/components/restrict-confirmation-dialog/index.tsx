@@ -1,22 +1,26 @@
 "use client";
 
-import { ArrowUpRightIcon, ShieldIcon } from "lucide-react";
+import { ArrowUpRightIcon, LockIcon } from "lucide-react";
 import type { Dispatch, SetStateAction } from "react";
 import { useTranslation } from "react-i18next";
 import { useCreativesAccess } from "@/modules/ee/creatives/components/creatives-access-provider";
 import { hasCreatives } from "@/modules/ee/creatives/lib/access-rules";
 import { VisibilityBlockersAlert } from "@/modules/survey/visibility/components/visibility-blockers-alert";
-import { useVisibilityCopy } from "@/modules/survey/visibility/hooks/use-visibility-copy";
+import { useRestrictedAudience } from "@/modules/survey/visibility/hooks/use-restricted-audience";
 import { type TRestrictedAuthor, groupBlockersByType } from "@/modules/survey/visibility/lib/collaborate";
+import { getCollaboratorNames } from "@/modules/survey/visibility/lib/collaborators";
 import { SURVEY_VISIBILITY_DOCS_URL } from "@/modules/survey/visibility/lib/constants";
-import type { TSurveyVisibilityBlocker } from "@/modules/survey/visibility/types";
+import type { TSurveyCollaborator, TSurveyVisibilityBlocker } from "@/modules/survey/visibility/types";
 import { ConfirmationModal } from "@/modules/ui/components/confirmation-modal";
 
 interface RestrictConfirmationDialogProps {
   open: boolean;
   setOpen: Dispatch<SetStateAction<boolean>>;
-  workspaceName: string;
   author: TRestrictedAuthor;
+  /** Who keeps access by name or team once the survey is restricted, unsaved changes included. */
+  collaborators: readonly TSurveyCollaborator[];
+  /** The list has unsaved changes. `impact` counts with the stored one, so no number is given then. */
+  hasNewCollaborators: boolean;
   /** Who loses access; `null` while the visibility sub-resource is still loading. */
   impact: Readonly<{ memberCount: number; responseCount: number }> | null;
   blockers: readonly TSurveyVisibilityBlocker[];
@@ -31,15 +35,16 @@ interface RestrictConfirmationDialogProps {
 export const RestrictConfirmationDialog = ({
   open,
   setOpen,
-  workspaceName,
   author,
+  collaborators,
+  hasNewCollaborators,
   impact,
   blockers,
   onConfirm,
   isSubmitting = false,
 }: Readonly<RestrictConfirmationDialogProps>) => {
   const { t } = useTranslation();
-  const copy = useVisibilityCopy({ workspaceName, author });
+  const restrictedAudience = useRestrictedAudience(author, getCollaboratorNames(collaborators));
   const blockerGroups = groupBlockersByType(blockers);
   const yes = t("common.yes");
   const no = t("common.no");
@@ -48,8 +53,8 @@ export const RestrictConfirmationDialog = ({
   const rows = [
     {
       label: t("workspace.surveys.visibility.who_can_access"),
-      before: copy.workspaceAccess,
-      after: copy.restrictedAccess,
+      before: t("workspace.surveys.visibility.everyone_in_workspace_and_owners_managers"),
+      after: restrictedAudience,
     },
     { label: t("workspace.surveys.visibility.can_collect_responses"), before: yes, after: yes },
     { label: t("workspace.surveys.visibility.feedback_sources"), before: yes, after: no },
@@ -61,21 +66,18 @@ export const RestrictConfirmationDialog = ({
     ...(showsCreatives ? [{ label: t("common.creatives"), before: yes, after: no }] : []),
   ];
 
+  const describeImpact = ({ memberCount, responseCount }: NonNullable<typeof impact>) =>
+    hasNewCollaborators
+      ? t("workspace.surveys.visibility.restrict_dialog_impact_collaborators", { responseCount })
+      : t("workspace.surveys.visibility.restrict_dialog_impact", { memberCount, responseCount });
+
   return (
     <ConfirmationModal
       open={open}
       setOpen={setOpen}
-      Icon={ShieldIcon}
+      Icon={LockIcon}
       title={t("workspace.surveys.visibility.restrict_dialog_title")}
-      description={
-        impact
-          ? t("workspace.surveys.visibility.restrict_dialog_impact", {
-              memberCount: impact.memberCount,
-              responseCount: impact.responseCount,
-              workspace: workspaceName,
-            })
-          : ""
-      }
+      description={impact ? describeImpact(impact) : ""}
       body={
         <div className="space-y-4 whitespace-normal">
           <table className="w-full table-fixed text-left text-sm">
@@ -85,10 +87,10 @@ export const RestrictConfirmationDialog = ({
                   <span className="sr-only">{t("common.visibility")}</span>
                 </th>
                 <th scope="col" className="py-2 pr-2 font-medium text-slate-800">
-                  {copy.workspaceLabel}
+                  {t("workspace.surveys.visibility.visible_to_workspace")}
                 </th>
                 <th scope="col" className="py-2 font-medium text-slate-800">
-                  {copy.restrictedLabel}
+                  {t("workspace.surveys.visibility.restricted")}
                 </th>
               </tr>
             </thead>
@@ -120,9 +122,7 @@ export const RestrictConfirmationDialog = ({
       buttonText={t("workspace.surveys.visibility.change_to_restricted")}
       isButtonDisabled={blockerGroups.length > 0 || impact === null}
       buttonLoading={isSubmitting}
-      cancelButtonText={t("workspace.surveys.visibility.keep_visible_to_workspace", {
-        workspace: workspaceName,
-      })}
+      cancelButtonText={t("workspace.surveys.visibility.keep_visible_to_workspace")}
       onConfirm={onConfirm}
     />
   );

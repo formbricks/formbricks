@@ -76,9 +76,14 @@ export function serializeV3SurveyVisibilityFields(
   };
 }
 
+/** A list row with this caller's level on it, set when the survey is shared with them. */
+export type TV3SurveyListRecord = TSurveyListRecord & Readonly<{ collaboratorPermission?: "read" | "write" }>;
+
 export type TV3SurveyListItem = TV3SurveyListItemBase &
   TV3SurveyVisibilityFields & {
+    collaboratorPermission: "read" | "write" | null;
     creator: TV3SurveyCreator | null;
+    collaborators: TSurveyListRecord["collaborators"] | null;
   };
 
 const DEFAULT_V3_SURVEY_LANGUAGE = "en-US";
@@ -123,9 +128,10 @@ export function serializeV3SurveyCreator(creator: TSurveyListRecord["creator"]):
  * Surveys are scoped by workspaceId.
  */
 export function serializeV3SurveyListItem(
-  survey: TSurveyListRecord,
+  survey: TV3SurveyListRecord,
   visibilityContext: TV3SurveyVisibilityContext
 ): TV3SurveyListItem {
+  const visibilityFields = serializeV3SurveyVisibilityFields(survey, survey.owner?.name, visibilityContext);
   return {
     id: survey.id,
     name: survey.name,
@@ -139,7 +145,10 @@ export function serializeV3SurveyListItem(
     responseCount: survey.responseCount,
     completedResponseCount: survey.completedResponseCount,
     creator: serializeV3SurveyCreator(survey.creator),
-    ...serializeV3SurveyVisibilityFields(survey, survey.owner?.name, visibilityContext),
+    ...visibilityFields,
+    // ENG-8435: kept while the survey is visible to the workspace, but they decide nothing then.
+    collaborators: visibilityFields.visibility === "restricted" ? survey.collaborators : null,
+    collaboratorPermission: survey.collaboratorPermission ?? null,
   };
 }
 
@@ -348,7 +357,7 @@ export function serializeV3SurveyResource(
  * older `updatedAt`, or one owner's `access` with another's name.
  */
 export function serializeV3SurveyFullListItem(
-  listRecord: TSurveyListRecord,
+  listRecord: TV3SurveyListRecord,
   document: Readonly<{ survey: TInternalSurvey; ownerName: string | null }>,
   visibilityContext: TV3SurveyVisibilityContext
 ) {

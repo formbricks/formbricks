@@ -10,9 +10,9 @@ icon: "eye"
 
 ## Two options
 
-| | **Restricted** | **Visible to {Workspace}** |
+| | **Restricted** | **Visible to workspace** |
 | --- | --- | --- |
-| Who can see it | The author, plus your organization's owners and managers | Everyone in the workspace |
+| Who can see it | The survey owner, the teams and people it's shared with, and your organization's owners and managers | Everyone in the workspace |
 | Collects responses | Yes | Yes |
 | Sends to follow-ups, integrations, webhooks, workflows and feedback sources | No | Yes |
 | Can be opened by [creatives](/surveys/creatives/overview) | No | Yes |
@@ -20,16 +20,55 @@ icon: "eye"
 New surveys start **Restricted** (on a self-hosted instance, once an admin [turns visibility on](#turn-it-on-when-self-hosting)). Respondents are never affected: a restricted survey still works through its
 link, your website or your app.
 
-## Change visibility
+![The Collaborate dialog of a restricted survey shared with two teams and a person](/images/surveys/general-features/visibility/collaborate.webp)
 
-- **When activating:** Formbricks asks _Who can view this survey in your workspace?_ before it is activated.
+## Change who can see a survey
+
+- **When activating:** activating a **Restricted** draft opens **Collaborate** first, so you can check who sees it.
+  If you own the survey and it has no collaborators yet, your teams are already on the list with Write. Remove
+  the ones you don't want.
 - **Anytime:** open **Collaborate** from the survey's row menu or the editor.
 
-Only the author and organization owners or managers can change it.
+Only the survey owner and organization owners or managers can change it.
+
+## Share a restricted survey
+
+Add teams or people under **Collaborate** and choose what they can do:
+
+| | **Read** | **Write** |
+| --- | --- | --- |
+| Open the survey and its responses | Yes | Yes |
+| Edit, archive and delete the survey | No | Yes |
+| Change visibility and collaborators | No | No |
+
+- **Workspace access is the limit.** You can only add teams and people who can open the workspace, and nobody
+  gets more on the survey than they have there. If a team has Read on the workspace, Write on the survey has no
+  effect until the team gets more access.
+- **Each team counts on its own.** Someone in a team you shared the survey with gets what that team is allowed,
+  even if another of their teams can do more in the workspace. If they are also added by name, the higher of the
+  two applies.
+- **Teams stay up to date.** Whoever joins a team sees the surveys shared with it, and whoever leaves no longer does.
+- **Up to 100 collaborators** per survey. A team counts as one.
+
+Collaborators don't get an email. They can turn on response notifications for the survey themselves.
+
+A survey that is **Visible to workspace** keeps its collaborators, but they make no difference until you restrict
+it again. A copy of a survey starts without collaborators.
+
+### When someone loses access to the workspace
+
+A team or person who loses all access to the workspace is removed from every survey there, restricted or not.
+Giving the access back doesn't add them again. Someone who still has access through another team stays.
+Deactivating a member doesn't remove them.
+
+### If your plan no longer includes roles and teams
+
+Collaborators keep their access, but the list can't be changed.
 
 ## Restricting a survey
 
-Formbricks shows how many colleagues lose access and asks you to confirm.
+Formbricks shows how many colleagues lose access and asks you to confirm. People the survey is shared with keep
+theirs.
 
 <Warning>
   A survey connected to an integration, webhook, workflow or feedback source, or opened by a creative, can't be
@@ -43,9 +82,9 @@ Formbricks shows how many colleagues lose access and asks you to confirm.
   built on them keep showing them.
 </Note>
 
-## If the author leaves
+## If the survey owner leaves
 
-Their restricted surveys stay restricted. Owners and managers can still open them and make them visible to
+Their restricted surveys stay restricted and shared with the same people. Owners and managers can still open them and make them visible to
 the workspace.
 
 ## Turn it on when self-hosting

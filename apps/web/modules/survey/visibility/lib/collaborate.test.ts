@@ -28,32 +28,55 @@ describe("canSaveVisibility", () => {
   const both = ["restricted", "workspace"] as const;
 
   test("needs a different, allowed selection", () => {
-    expect(canSaveVisibility({ current: "restricted", selected: "workspace", allowedTargets: both })).toBe(
-      true
-    );
+    expect(
+      canSaveVisibility({
+        current: "restricted",
+        selected: "workspace",
+        allowedTargets: both,
+        hasCollaboratorChanges: false,
+      })
+    ).toBe(true);
   });
 
   test("not without a selection", () => {
-    expect(canSaveVisibility({ current: "restricted", selected: null, allowedTargets: both })).toBe(false);
+    expect(
+      canSaveVisibility({
+        current: "restricted",
+        selected: null,
+        allowedTargets: both,
+        hasCollaboratorChanges: true,
+      })
+    ).toBe(false);
   });
 
-  test("not for the current value", () => {
-    expect(canSaveVisibility({ current: "workspace", selected: "workspace", allowedTargets: both })).toBe(
-      false
-    );
+  test.each([true, false])("the current value only with another list: %s", (hasCollaboratorChanges) => {
+    expect(
+      canSaveVisibility({
+        current: "restricted",
+        selected: "restricted",
+        allowedTargets: [],
+        hasCollaboratorChanges,
+      })
+    ).toBe(hasCollaboratorChanges);
   });
 
   test("not for a target the server would refuse", () => {
     expect(
-      canSaveVisibility({ current: "workspace", selected: "restricted", allowedTargets: ["workspace"] })
+      canSaveVisibility({
+        current: "workspace",
+        selected: "restricted",
+        allowedTargets: ["workspace"],
+        hasCollaboratorChanges: true,
+      })
     ).toBe(false);
   });
 });
 
 describe("needsRestrictConfirmation", () => {
-  test("restricting confirms, making visible does not", () => {
-    expect(needsRestrictConfirmation("restricted")).toBe(true);
-    expect(needsRestrictConfirmation("workspace")).toBe(false);
+  test("only taking the survey away from the workspace confirms", () => {
+    expect(needsRestrictConfirmation("workspace", "restricted")).toBe(true);
+    expect(needsRestrictConfirmation("restricted", "restricted")).toBe(false);
+    expect(needsRestrictConfirmation("restricted", "workspace")).toBe(false);
   });
 });
 
@@ -62,6 +85,9 @@ describe("getVisibilityErrorReaction", () => {
     [apiError(503, "projection_pending"), "pending"],
     [apiError(403, "visibility_not_enabled"), "hide_controls"],
     [apiError(409, "visibility_blocked_by_connections"), "refetch_blockers"],
+    [apiError(409, "survey_visibility_changed"), "reload"],
+    [apiError(422, "survey_collaborators_refused"), "drop_refused"],
+    [apiError(422, "survey_collaborator_limit_reached"), "show_error"],
     [apiError(422, "visibility_change_not_allowed"), "show_error"],
     [apiError(403, "forbidden"), "show_error"],
     [new Error("offline"), "show_error"],
@@ -198,7 +224,12 @@ describe("showBlockersInCollaborate", () => {
 
   test("Save stays off while the blocked Restricted is picked", () => {
     expect(
-      canSaveVisibility({ current: "workspace", selected: "restricted", allowedTargets: ["workspace"] })
+      canSaveVisibility({
+        current: "workspace",
+        selected: "restricted",
+        allowedTargets: ["workspace"],
+        hasCollaboratorChanges: false,
+      })
     ).toBe(false);
   });
 });

@@ -11,6 +11,7 @@ import {
 } from "@/integration/mcp-client";
 import { createUser, grant, registerClient, signIn } from "@/integration/oauth-flow";
 import { resetDb } from "@/integration/reset-db";
+import { can } from "@/lib/authorization";
 import { drainAuthzedOutbox } from "@/lib/authzed/outbox-processor";
 import {
   clearProjectionScopeReady,
@@ -212,6 +213,68 @@ describe("survey visibility through MCP", () => {
 
     const read = await callMcpTool({ apiKey: key.actualKey }, "get_survey", { surveyId });
     expect(succeeded(read), toolText(read)).toBe(true);
+  });
+
+  test("an owner finds a teammate, shares a restricted survey with them, and takes it back", async () => {
+    await setGrant(setup, { surveys: "write" });
+    const survey = await createSurvey(setup, { visibility: "restricted" });
+    const team = await prisma.team.create({
+      data: { name: "Mortgages", organizationId: setup.organizationId },
+    });
+    await prisma.workspaceTeam.create({
+      data: { permission: "read", teamId: team.id, workspaceId: setup.workspaceId },
+    });
+    const teammate = await prisma.user.create({
+      data: { email: "mcp-collaborator@example.com", name: "Lee Park" },
+    });
+    await prisma.membership.create({
+      data: { accepted: true, organizationId: setup.organizationId, role: "member", userId: teammate.id },
+    });
+    await prisma.teamUser.create({ data: { role: "contributor", teamId: team.id, userId: teammate.id } });
+    await synchronizeAuthzedIntegrationFixture();
+    const canRead = () =>
+      can({ id: teammate.id, type: "user" }, "survey.read", { id: survey.id, type: "survey" });
+    const share = (args: Record<string, unknown>) =>
+      callMcpTool({ accessToken }, "set_survey_visibility", {
+        surveyId: survey.id,
+        visibility: "restricted",
+        confirm: true,
+        ...args,
+      });
+
+    const found = await callMcpTool({ accessToken }, "list_survey_collaborator_candidates", {
+      surveyId: survey.id,
+      filter: { name: { contains: "lee" } },
+    });
+    expect(succeeded(found), toolText(found)).toBe(true);
+    expect(dataOf(found)).toEqual([
+      expect.objectContaining({ type: "user", id: teammate.id, workspaceAccess: "read" }),
+    ]);
+    expect(await canRead()).toBe(false);
+
+    const { version } = dataOf(
+      await callMcpTool({ accessToken }, "get_survey_visibility", { surveyId: survey.id })
+    );
+    const collaborators = [{ type: "user", id: teammate.id, permission: "write" }];
+    const shared = await share({ collaborators, expectedVersion: version });
+    expect(succeeded(shared), toolText(shared)).toBe(true);
+    expect(await canRead()).toBe(true);
+
+    const state = dataOf(
+      await callMcpTool({ accessToken }, "get_survey_visibility", { surveyId: survey.id })
+    );
+    expect(state.collaborators).toEqual([
+      expect.objectContaining({ id: teammate.id, permission: "write", effectivePermission: "read" }),
+    ]);
+
+    // The version read before the save is outdated now, so nothing is overwritten.
+    const outdated = await share({ collaborators: [], expectedVersion: version });
+    expect(problemOf(outdated)).toMatchObject({ status: 409, code: "survey_visibility_changed" });
+    expect(await canRead()).toBe(true);
+
+    const removed = await share({ collaborators: [], expectedVersion: state.version });
+    expect(succeeded(removed), toolText(removed)).toBe(true);
+    expect(await canRead()).toBe(false);
   });
 
   test("a restriction is refused while a webhook uses the survey, then succeeds", async () => {

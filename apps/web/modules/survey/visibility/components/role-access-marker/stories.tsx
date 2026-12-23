@@ -21,11 +21,6 @@ const meta: Meta<typeof RoleAccessMarker> = {
       description: "Why the row is marked",
       table: { category: "Appearance", type: { summary: '"role" | "author_gone"' } },
     },
-    workspaceName: {
-      control: "text",
-      description: "The workspace named in the author-gone tooltip",
-      table: { category: "Content", type: { summary: "string" } },
-    },
   },
   render: (args) => (
     <div className="flex items-center text-sm text-slate-600">
@@ -39,29 +34,27 @@ export default meta;
 type Story = StoryObj<typeof RoleAccessMarker>;
 
 export const Default: Story = {
-  args: { kind: "role", workspaceName: "Acme" },
+  args: { kind: "role" },
 };
 
 export const AuthorGone: Story = {
-  args: { kind: "author_gone", workspaceName: "Acme" },
+  args: { kind: "author_gone" },
   render: (args) => (
     <div className="flex items-center gap-4 rounded-xl border border-slate-200 bg-amber-50 p-4 text-sm text-slate-600">
       <span className="flex items-center">
         <span>Customer interviews Q3</span>
         <RoleAccessMarker {...args} />
       </span>
-      <MakeVisibleToWorkspaceButton workspaceName={args.workspaceName} onClick={() => undefined} />
+      <MakeVisibleToWorkspaceButton onClick={() => undefined} />
     </div>
   ),
 };
 
 export const AuthorGoneReadOnly: Story = {
-  args: { kind: "author_gone", workspaceName: "Acme" },
+  args: { kind: "author_gone" },
 };
 
 export const MakeVisibleLoading: Story = {
-  args: { kind: "author_gone", workspaceName: "Acme" },
-  render: (args) => (
-    <MakeVisibleToWorkspaceButton workspaceName={args.workspaceName} loading onClick={() => undefined} />
-  ),
+  args: { kind: "author_gone" },
+  render: () => <MakeVisibleToWorkspaceButton loading onClick={() => undefined} />,
 };

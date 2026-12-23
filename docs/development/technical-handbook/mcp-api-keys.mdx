@@ -55,7 +55,7 @@ API key permissions use the same authority checks as the v3 REST API. Knowledge 
 | `set_survey_block_order` | `write` or `manage` |
 | `archive_survey` | `write` or `manage` |
 | `restore_survey` | `write` or `manage` |
-| `get_survey_visibility`, `set_survey_visibility` | not available: visibility needs a signed-in owner or organization owner/manager, so both tools refuse API keys |
+| `get_survey_visibility`, `list_survey_collaborator_candidates`, `set_survey_visibility` | not available: visibility needs a signed-in owner or organization owner/manager, so all three tools refuse API keys |
 | `get_workspace_custom_css` | `read` |
 | `patch_workspace_custom_css` | Access Control write on the organization for an API key; an organization owner or manager for an OAuth user — stricter than `surveys:write` |
 | `list_brand_kits`, `get_brand_kit` | Access Control read on the organization (`organization.read_access`); an organization owner or manager for an OAuth user, whose grant limited to selected workspaces reads only the kits available in them, narrowed to those workspaces |

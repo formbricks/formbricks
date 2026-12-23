@@ -32,6 +32,7 @@ describe("POST /api/mcp", () => {
       "edit_survey_blocks",
       "set_survey_block_order",
       "get_survey_visibility",
+      "list_survey_collaborator_candidates",
       "set_survey_visibility",
       "archive_survey",
       "restore_survey",

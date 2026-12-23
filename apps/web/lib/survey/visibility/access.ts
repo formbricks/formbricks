@@ -46,8 +46,18 @@ export const deriveSurveyAccess = (
 
   if (getReportedVisibility(row, gates) === "workspace") return { canManageVisibility, via: "workspace" };
   if (isOwner) return { canManageVisibility, via: "owner" };
-  return { canManageVisibility, via: ctx.isOrganizationAdmin ? "organizationRole" : "collaborator" };
+  return {
+    canManageVisibility,
+    via: isSurveySharedWithActor(row, ctx) ? "collaborator" : "organizationRole",
+  };
 };
+
+/** Whether this caller reaches the survey as one of its collaborators: `deriveSurveyAccess`'s `via`. */
+export const isSurveySharedWithActor = (row: TSurveyAccessRow, ctx: TSurveyActorContext): boolean =>
+  ctx.kind === "user" &&
+  !ctx.isOrganizationAdmin &&
+  row.ownerId !== ctx.userId &&
+  getEffectiveVisibility(row) === "restricted";
 
 /** `owner` on the wire: display only, no identifier (contract §2). */
 export const serializeSurveyOwner = (

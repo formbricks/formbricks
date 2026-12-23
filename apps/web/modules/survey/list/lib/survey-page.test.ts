@@ -51,6 +51,9 @@ function makeSurveyRow(overrides: Record<string, unknown> = {}) {
     updatedAt: new Date("2025-01-02T00:00:00.000Z"),
     creator: { name: "Alice" },
     singleUse: null,
+    teamCollaborators: [],
+    userCollaborators: [],
+    _count: { teamCollaborators: 0, userCollaborators: 0 },
     ...overrides,
   };
 }
