@@ -84,7 +84,10 @@ test("a setup owner gets response alerts for new surveys only after opting in", 
     data: {
       name: "Owner",
       email: "owner@example.com",
-      notificationSettings: { alert: { previousSurvey: true }, unsubscribedOrganizationIds: ["previous"] },
+      notificationSettings: {
+        alert: { previousSurvey: true },
+        unsubscribedOrganizationIds: ["previous", "previous"],
+      },
     },
   });
   const response = await createOrganizationOperation({

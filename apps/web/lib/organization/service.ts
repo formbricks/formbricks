@@ -157,7 +157,9 @@ const insertOrganization = async (
         notificationSettings: {
           ...settings,
           alert: settings?.alert ?? {},
-          unsubscribedOrganizationIds: [...(settings?.unsubscribedOrganizationIds ?? []), organization.id],
+          unsubscribedOrganizationIds: [
+            ...new Set([...(settings?.unsubscribedOrganizationIds ?? []), organization.id]),
+          ],
         },
       },
       client
