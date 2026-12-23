@@ -60,13 +60,13 @@ const baseWorkspace = {
  * The database row of a workspace: its theme and logo live on its Workspace default kit (ADR-0067), its
  * branding on its organization, and the services put them back where `TWorkspace` keeps them.
  */
-const toRow = <T extends Partial<TWorkspace>>({
+const toRow = ({
   styling,
   logo,
   linkSurveyBranding,
   inAppSurveyBranding,
   ...workspace
-}: T) =>
+}: Partial<TWorkspace>) =>
   ({
     ...workspace,
     defaultBrandKitId: baseWorkspace.defaultBrandKitId,

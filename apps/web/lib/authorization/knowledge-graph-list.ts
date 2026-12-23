@@ -28,12 +28,12 @@ const collectReadableGraphIds = (
 ): string[] => {
   const width = credentialRequired ? 2 : 1;
   return graphIds.filter((_graphId, index) => {
-    const reached = !credentialRequired || decisions[index * width + 1] === true;
+    const reached = !credentialRequired || decisions[index * width + 1];
     if (credentialRequired) {
       if (reached) recordMcpReachConfirmed();
       else recordMcpReachDenied();
     }
-    return decisions[index * width] === true && reached;
+    return decisions[index * width] && reached;
   });
 };
 

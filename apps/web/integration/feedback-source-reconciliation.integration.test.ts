@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
-import type { TSurvey } from "@formbricks/types/surveys/types";
 import { flushAfter } from "@/integration/after";
 import { resetDb } from "@/integration/reset-db";
 import { selectSurvey } from "@/lib/survey/service";
@@ -179,7 +178,7 @@ const elementIds = async (feedbackSourceId: string, surveyId: string): Promise<s
 const saveDraft = async (): Promise<void> => {
   const survey = await prisma.survey
     .findUniqueOrThrow({ where: { id: ids.survey }, select: selectSurvey })
-    .then((row) => transformPrismaSurvey<TSurvey>(row));
+    .then((row) => transformPrismaSurvey(row));
   await updateSurveyDraft(survey);
 };
 

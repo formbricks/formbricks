@@ -173,11 +173,7 @@ const toEnqueuedJob = (
   };
 };
 
-const enqueueBackgroundJob = async <TData>(
-  jobName: string,
-  data: TData,
-  options?: JobsOptions
-): Promise<Job> => {
+const enqueueBackgroundJob = async (jobName: string, data: unknown, options?: JobsOptions): Promise<Job> => {
   const definition = getBackgroundJobDefinition(jobName);
 
   if (!definition) {
@@ -189,21 +185,21 @@ const enqueueBackgroundJob = async <TData>(
   return await queue.add(definition.name, parsedData, options);
 };
 
-const scheduleBackgroundJobAt = async <TData>(
+const scheduleBackgroundJobAt = async (
   jobName: string,
   schedule: TRunAtBackgroundJobSchedule,
-  data: TData
+  data: unknown
 ): Promise<Job> => {
   const delay = getDelayForRunAtSchedule(schedule);
 
   return await enqueueBackgroundJob(jobName, data, { delay });
 };
 
-const upsertRecurringBackgroundJobSchedule = async <TData>(
+const upsertRecurringBackgroundJobSchedule = async (
   jobName: string,
   identity: TBackgroundJobScheduleIdentity,
   schedule: TRecurringBackgroundJobSchedule,
-  data: TData
+  data: unknown
 ): Promise<Job> => {
   const definition = getBackgroundJobDefinition(jobName);
 

@@ -275,7 +275,7 @@ export const ssoDatabaseHooks: NonNullable<BetterAuthOptions["databaseHooks"]> =
             organizationId: decision.organizationId,
             provisioningFailed,
           });
-          if (user.emailVerified === false) {
+          if (!user.emailVerified) {
             recordUnverifiedSsoSignup({
               userId: user.id,
               organizationId: decision.organizationId,
