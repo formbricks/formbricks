@@ -251,6 +251,12 @@ export const isExpectedError = (error: Error): boolean => EXPECTED_ERROR_NAMES.h
 export const RESPONSE_ALREADY_FINISHED_ERROR_CODE = "response_already_finished";
 
 /**
+ * Stable marker in `details.code` when a response is refused because its survey or link was closed (paused,
+ * completed, archived, or turned invite-only) while the respondent was answering, so the survey can say so.
+ */
+export const SURVEY_CLOSED_ERROR_CODE = "survey_closed";
+
+/**
  * Cloud uses the same code for every blocked signup domain. The signup route and the SSO
  * redirect share a localized message without disclosing which list matched.
  */

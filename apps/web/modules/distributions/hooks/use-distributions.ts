@@ -16,6 +16,7 @@ import {
   getDistribution,
   listDistributions,
   moveDistribution,
+  publishDistribution,
   renameDistribution,
 } from "../lib/api-client";
 
@@ -72,6 +73,36 @@ export const useDistributionRowActions = (surveyId: string) => {
     rename: useMutation({ mutationFn: renameDistribution, onSettled }),
     remove: useMutation({ mutationFn: deleteDistribution, onSettled }),
   };
+};
+
+/** Takes a draft live from its page. */
+export const usePublishDistribution = (surveyId: string) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: publishDistribution,
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: distributionKeys.lists(surveyId) }),
+        queryClient.invalidateQueries({ queryKey: distributionKeys.details(surveyId) }),
+      ]),
+  });
+};
+
+/**
+ * Whether the survey's Survey link is paused, for the header's Copy link and Preview. It is the first
+ * distribution every link survey gets, so the first of the list, and it can't be archived. Kept with the
+ * lists, so a pause or resume in the row menu refreshes it.
+ */
+export const useIsSurveyLinkPaused = (surveyId: string, { enabled }: { enabled: boolean }): boolean => {
+  const query = useQuery({
+    queryKey: distributionKeys.surveyLink(surveyId),
+    queryFn: async ({ signal }) => {
+      const page = await listDistributions({ surveyId, showArchived: true, limit: 1, signal });
+      return page.data.find((distribution) => distribution.isSurveyLink)?.status ?? null;
+    },
+    enabled,
+  });
+  return query.data === "paused";
 };
 
 /** Makes a Draft distribution; the menu then opens it in its editor. */

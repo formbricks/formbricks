@@ -3,6 +3,7 @@ import {
   RESPONSE_ALREADY_FINISHED_ERROR_CODE,
   ResourceNotFoundError,
   ResponseAlreadyFinishedError,
+  SURVEY_CLOSED_ERROR_CODE,
 } from "@formbricks/types/errors";
 import { TClientResponseUpdateInput, TResponse, TResponseData } from "@formbricks/types/responses";
 import { TResponseNotShown } from "@formbricks/types/surveys/not-shown";
@@ -17,9 +18,12 @@ import { resolveClientApiIds } from "@/lib/utils/resolve-client-id";
 import { formatValidationErrorsForV1Api, validateResponseData } from "@/modules/api/lib/validation";
 import { validateOtherOptionLengthForMultipleChoice } from "@/modules/api/v2/lib/element";
 import {
+  type TWriteDistribution,
   checkStoredResponseDistribution,
   distributionRefusedResponse,
   getGateLink,
+  inviteOnlyRefusedResponse,
+  isStoredResponseShutOutByInviteOnly,
   withDistributionGates,
 } from "@/modules/distributions/lib/write-distribution";
 import { validateClientFileUploads } from "@/modules/storage/utils";
@@ -159,6 +163,7 @@ const validateUpdateRequest = (
     return {
       response: responses.forbiddenResponse("Survey is not accepting submissions", true, {
         surveyId: survey.id,
+        code: SURVEY_CLOSED_ERROR_CODE,
       }),
     };
   }
@@ -277,6 +282,27 @@ const keepSurveyInviteFields = (
   return flags.filter((flag) => !heldKeys.has(flag.key));
 };
 
+/** What a save without an invite token must pass on the response's distribution: invite-only, then its PIN. */
+const refuseSaveWithoutInvite = (
+  survey: TSurvey,
+  distribution: TWriteDistribution | null,
+  existingResponse: TResponse,
+  pinAuthToken: string | null | undefined
+): Response | null => {
+  if (isStoredResponseShutOutByInviteOnly(distribution, existingResponse)) {
+    return inviteOnlyRefusedResponse(survey.id);
+  }
+
+  // Mirror the POST endpoint: PIN-protected link surveys require a server-verifiable PIN token, for the
+  // PIN of the response's distribution. Without this, an unfinished response of a PIN survey could be
+  // updated/finalized without the PIN (CWE-602, ENG-1579).
+  const { pin } = withDistributionGates(survey, distribution);
+  if (pin && !verifyLinkSurveyPinToken(pinAuthToken, survey.id, getGateLink(distribution))) {
+    return responses.forbiddenResponse("Survey is protected by a PIN", true, { surveyId: survey.id });
+  }
+  return null;
+};
+
 export const putResponseHandler = async ({
   req,
   props,
@@ -343,22 +369,11 @@ export const putResponseHandler = async ({
     return { response: distributionRefusedResponse(survey.id) };
   }
   const { distribution } = distributionCheck;
+  const refusal = surveyInvite
+    ? null
+    : refuseSaveWithoutInvite(survey, distribution, existingResponse, responseUpdateInput.pinAuthToken);
+  if (refusal) return { response: refusal };
   const gatedSurvey = withDistributionGates(survey, distribution);
-
-  // Mirror the POST endpoint: PIN-protected link surveys require a server-verifiable PIN token, for the
-  // PIN of the response's distribution. Without this, an unfinished response of a PIN survey could be
-  // updated/finalized without the PIN (CWE-602, ENG-1579).
-  if (
-    !surveyInvite &&
-    gatedSurvey.pin &&
-    !verifyLinkSurveyPinToken(responseUpdateInput.pinAuthToken, survey.id, getGateLink(distribution))
-  ) {
-    return {
-      response: responses.forbiddenResponse("Survey is protected by a PIN", true, {
-        surveyId: survey.id,
-      }),
-    };
-  }
 
   // The update payload carries no `meta`, so there is no token to re-verify here. The address was
   // established authoritatively from the verification token when the response was created, so drop any

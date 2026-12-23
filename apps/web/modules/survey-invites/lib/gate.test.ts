@@ -74,19 +74,13 @@ describe("what a link shows: the order of checks", () => {
     });
   });
 
-  test("5. a draft, paused or archived Link shows the paused screen, scheduled while a draft (ADR 0112)", () => {
-    expect(open(invite(), survey(), { status: "paused" })).toEqual({
-      decision: "link_inactive",
-      isScheduled: false,
-    });
-    expect(open(invite(), survey(), { status: "archived" })).toEqual({
-      decision: "link_inactive",
-      isScheduled: false,
-    });
-    expect(open(invite(), survey(), { status: "draft" })).toEqual({
-      decision: "link_inactive",
-      isScheduled: true,
-    });
+  test("5. a draft, paused or archived Link shows its own closed screen (ADR 0112)", () => {
+    for (const status of ["paused", "archived", "draft"] as const) {
+      expect(open(invite(), survey(), { status })).toEqual({
+        decision: "link_inactive",
+        pauseReason: status,
+      });
+    }
     // An invite made before distributions has no Link of its own: nothing stops it here.
     expect(open(invite(), survey(), null)).toEqual({ decision: "allow" });
   });

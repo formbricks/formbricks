@@ -104,6 +104,10 @@
       "message": "A válaszát nem sikerült elküldeni, és nem lehet újra megpróbálni. Vegye fel a kapcsolatot a kérdőív tulajdonosával, ha folyamatosan ez történik.",
       "title": "A válaszát nem sikerült elküldeni."
     },
+    "survey_closed": {
+      "message": "A kérdőív kitöltését az összes válasz beérkezése előtt felfüggesztették vagy lezárták, ezért a legutóbbi válaszok nem kerültek mentésre. A kérdőívet kizárólag annak tulajdonosa nyithatja meg újra.",
+      "title": "Ez a kérdőív már nem fogad válaszokat."
+    },
     "value_must_contain": "Az értéknek tartalmaznia kell ezt: {value}",
     "value_must_equal": "Az értéknek egyenlőnek kell lennie ezzel: {value}",
     "value_must_not_contain": "Az érték nem tartalmazhatja ezt: {value}",

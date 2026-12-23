@@ -6,7 +6,7 @@ import { verifyContactSurveyToken } from "@/modules/ee/contacts/lib/contact-surv
 import { SurveyInactive } from "@/modules/survey/link/components/survey-inactive";
 import { renderSurvey } from "@/modules/survey/link/components/survey-renderer";
 import { getExistingContactResponse, getResponseBySingleUseId } from "@/modules/survey/link/lib/data";
-import { getSurveyLinkPause } from "@/modules/survey/link/lib/link-entry";
+import { getSurveyLinkPauseReason } from "@/modules/survey/link/lib/link-entry";
 import { getLinkSurveyResponseCount } from "@/modules/survey/link/lib/response-count";
 import { getServableLinkSurvey } from "@/modules/survey/link/lib/servable-survey";
 import { getLinkSurveySingleUseAccess } from "@/modules/survey/link/lib/single-use-link";
@@ -28,7 +28,7 @@ vi.mock("@/modules/survey/link/lib/data", () => ({
   getExistingContactResponse: vi.fn(),
   getResponseBySingleUseId: vi.fn(),
 }));
-vi.mock("@/modules/survey/link/lib/link-entry", () => ({ getSurveyLinkPause: vi.fn() }));
+vi.mock("@/modules/survey/link/lib/link-entry", () => ({ getSurveyLinkPauseReason: vi.fn() }));
 vi.mock("@/modules/survey/link/lib/servable-survey", () => ({ getServableLinkSurvey: vi.fn() }));
 vi.mock("@/modules/survey/link/lib/single-use-link", () => ({ getLinkSurveySingleUseAccess: vi.fn() }));
 vi.mock("@/modules/survey/link/lib/workspace", () => ({
@@ -72,21 +72,21 @@ describe("ContactSurveyPage single-use response handoff", () => {
     vi.mocked(getWorkspaceContextForLinkSurvey).mockResolvedValue({ workspace: {} } as never);
     vi.mocked(findMatchingLocale).mockResolvedValue("en-US");
     vi.mocked(getAcceptedLanguages).mockResolvedValue([]);
-    vi.mocked(getSurveyLinkPause).mockResolvedValue(null);
+    vi.mocked(getSurveyLinkPauseReason).mockResolvedValue(null);
   });
 
-  test("shows the paused or scheduled screen while the Survey link isn't active, as /s/ does", async () => {
-    for (const isScheduled of [false, true]) {
-      vi.mocked(getSurveyLinkPause).mockResolvedValueOnce({ isScheduled });
+  test("shows the closed screen while the Survey link isn't active, as /s/ does", async () => {
+    for (const pauseReason of ["paused", "draft"] as const) {
+      vi.mocked(getSurveyLinkPauseReason).mockResolvedValueOnce(pauseReason);
 
       const result = await ContactSurveyPage({
         params: Promise.resolve({ jwt: "contact-token" }),
         searchParams: Promise.resolve({}),
       });
 
-      expect(result).toMatchObject({ type: SurveyInactive, props: { status: "paused", isScheduled } });
+      expect(result).toMatchObject({ type: SurveyInactive, props: { status: "paused", pauseReason } });
     }
-    expect(getSurveyLinkPause).toHaveBeenCalledWith("survey-1");
+    expect(getSurveyLinkPauseReason).toHaveBeenCalledWith("survey-1");
     expect(renderSurvey).not.toHaveBeenCalled();
   });
 
@@ -97,7 +97,7 @@ describe("ContactSurveyPage single-use response handoff", () => {
       workspaceId: "workspace-1",
       welcomeCard: { showResponseCount: false },
     } as never);
-    vi.mocked(getSurveyLinkPause).mockResolvedValue({ isScheduled: false });
+    vi.mocked(getSurveyLinkPauseReason).mockResolvedValue("paused");
 
     await ContactSurveyPage({
       params: Promise.resolve({ jwt: "contact-token" }),

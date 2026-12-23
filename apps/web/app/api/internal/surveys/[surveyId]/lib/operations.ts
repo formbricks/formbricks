@@ -20,7 +20,6 @@ import { SurveyChangedWhileSavingError, SurveySegmentChangedError } from "@/lib/
 import { getUserVisibleSurveyWhere, resolveSurveyActorContext } from "@/lib/survey/visibility/actor-context";
 import { getOrganizationIdFromSurveyId, getWorkspaceIdFromSurveyId } from "@/lib/utils/helper";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
-import { keepSurveyLinkSettings } from "@/modules/distributions/lib/survey-link-mirror";
 import { assertNoAddedRestrictedSurveyReferences } from "@/modules/ee/contacts/segments/lib/helper";
 import { SegmentRuleRefusedError } from "@/modules/ee/contacts/segments/lib/segment-errors";
 import { redactSurveySegmentForViewer } from "@/modules/ee/contacts/segments/lib/segments";
@@ -194,6 +193,7 @@ const writeOptions = async ({ userId, organizationId }: TSaveScope) => ({
   actor: { type: "user", id: userId } as const,
   customCssPrincipal: userId,
   targetingActor: await resolveSurveyActorContext({ type: "user", id: userId }, organizationId),
+  keepsSurveyLinkSettings: true,
 });
 
 /**
@@ -281,7 +281,7 @@ export async function saveSurveyOperation({
     if (scope instanceof Response) return scope;
     const { userId, organizationId, oldSurvey } = scope;
 
-    const saved = await updateSurvey(keepSurveyLinkSettings(body, oldSurvey), {
+    const saved = await updateSurvey(body, {
       ...(await writeOptions(scope)),
       unlockedOptionTexts,
     });
@@ -327,10 +327,7 @@ export async function saveSurveyDraftOperation({
     if (scope instanceof Response) return scope;
     const { userId, organizationId, oldSurvey } = scope;
 
-    const saved = await updateSurveyDraft(
-      keepSurveyLinkSettings(survey, oldSurvey),
-      await writeOptions(scope)
-    );
+    const saved = await updateSurveyDraft(survey, await writeOptions(scope));
     if (context.auditLog) {
       context.auditLog.oldObject = oldSurvey;
       context.auditLog.newObject = saved;

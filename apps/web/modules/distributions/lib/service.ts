@@ -8,7 +8,7 @@ import { DEFAULT_V3_SURVEY_LANGUAGE } from "@/app/api/v3/surveys/schemas";
 import { DISTRIBUTIONS_PER_SURVEY_MAX } from "./limits";
 import { type TDistributionLinkSettings, updateDistributionLinkSettings } from "./link-settings";
 import { writeDistributionShareCard } from "./share-card";
-import { type TDistributionAction, getDistributionMoveSources, planDistributionMove } from "./status";
+import { type TDistributionAction, planDistributionMove } from "./status";
 
 /**
  * The distributions module behind the v3 Distributions API and its MCP tools: reading, making, changing,
@@ -168,11 +168,19 @@ const planSettings = (
 const isSlugTakenBySurvey = async (
   slug: string,
   ownSurveyId: string | null,
-  db: Pick<Prisma.TransactionClient, "survey"> = prisma
+  db: Pick<Prisma.TransactionClient, "survey">
 ): Promise<boolean> =>
   (await db.survey.count({
     where: { slug, ...(ownSurveyId ? { NOT: { id: ownSurveyId } } : {}) },
   })) > 0;
+
+/**
+ * Lock the survey's row, without blocking its responses' inserts. Taken before any lock on its
+ * distributions: a survey save locks the survey and its trigger then writes the Survey link, so a write that
+ * locked them the other way round could deadlock with it.
+ */
+const lockSurveyRow = (tx: Prisma.TransactionClient, surveyId: string) =>
+  tx.$queryRaw`SELECT "id" FROM "Survey" WHERE "id" = ${surveyId} FOR NO KEY UPDATE`;
 
 // ---------------------------------------------------------------------------------------------------------
 // Create and update
@@ -197,20 +205,27 @@ export const createDistribution = async ({
   type: DistributionType;
   input: TDistributionSettingsInput & { name: string };
 }): Promise<TCreateDistributionResult> => {
+  // Answered before the settings are checked; decided again below, on the survey as it is under the lock.
   if (survey.type !== "link") return { ok: false, reason: "survey_not_link" };
   if (survey.archived) return { ok: false, reason: "survey_archived" };
 
   const plan = planSettings(input, { type, survey, storedMetadata: {} });
   if (!plan.ok) return plan;
-  if (plan.settings.slug && (await isSlugTakenBySurvey(plan.settings.slug, null))) {
-    return { ok: false, reason: "slug_taken" };
-  }
 
   try {
-    const distribution = await prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT "id" FROM "Survey" WHERE "id" = ${survey.id} FOR NO KEY UPDATE`;
+    return await prisma.$transaction(async (tx): Promise<TCreateDistributionResult> => {
+      await lockSurveyRow(tx, survey.id);
+      const stored = await tx.survey.findUnique({
+        where: { id: survey.id },
+        select: { type: true, archivedAt: true },
+      });
+      if (stored?.type !== "link") return { ok: false, reason: "survey_not_link" };
+      if (stored.archivedAt) return { ok: false, reason: "survey_archived" };
       if ((await tx.distribution.count({ where: { surveyId: survey.id } })) >= DISTRIBUTIONS_PER_SURVEY_MAX) {
-        return null;
+        return { ok: false, reason: "limit_exceeded" };
+      }
+      if (plan.settings.slug && (await isSlugTakenBySurvey(plan.settings.slug, null, tx))) {
+        return { ok: false, reason: "slug_taken" };
       }
       const created = await tx.distribution.create({
         data: { name: plan.name ?? input.name, type, surveyId: survey.id, workspaceId: survey.workspaceId },
@@ -222,10 +237,12 @@ export const createDistribution = async ({
         workspaceId: survey.workspaceId,
         settings: plan.settings,
       });
-      return tx.distribution.findUniqueOrThrow({ where: { id: created.id }, select: distributionSelect });
+      const distribution = await tx.distribution.findUniqueOrThrow({
+        where: { id: created.id },
+        select: distributionSelect,
+      });
+      return { ok: true, distribution };
     });
-    if (!distribution) return { ok: false, reason: "limit_exceeded" };
-    return { ok: true, distribution };
   } catch (error) {
     if (isUniqueConstraintError(error)) return { ok: false, reason: "slug_taken" };
     throw error;
@@ -259,6 +276,7 @@ export const updateDistribution = async ({
 }): Promise<TUpdateDistributionResult> => {
   try {
     return await prisma.$transaction(async (tx): Promise<TUpdateDistributionResult> => {
+      await lockSurveyRow(tx, survey.id);
       await tx.$queryRaw`
         SELECT "id" FROM "Distribution" WHERE "id" = ${distributionId} AND "surveyId" = ${survey.id} FOR UPDATE`;
       const before = await tx.distribution.findFirst({
@@ -316,45 +334,43 @@ export type TMoveDistributionResult =
   | { ok: false; reason: "invalid_state"; status: DistributionStatus };
 
 /**
- * Publish, pause, resume, archive or unarchive a distribution. The write is conditional on the status the
- * move starts from, so of two moves at once only one applies; the other is answered from the status it
- * then finds.
+ * Publish, pause, resume, archive or unarchive a distribution. Read, decided and written under a lock on
+ * its row, so of two moves at once the second is decided on the status the first left, and `before` is the
+ * status this move really changed.
  */
 export const moveDistribution = async ({
   surveyId,
   distributionId,
   action,
-  attempt = 1,
 }: {
   surveyId: string;
   distributionId: string;
   action: TDistributionAction;
-  attempt?: number;
-}): Promise<TMoveDistributionResult> => {
-  const current = await getDistribution(surveyId, distributionId);
-  if (!current) return { ok: false, reason: "not_found" };
+}): Promise<TMoveDistributionResult> =>
+  prisma.$transaction(async (tx): Promise<TMoveDistributionResult> => {
+    await tx.$queryRaw`
+      SELECT "id" FROM "Distribution" WHERE "id" = ${distributionId} AND "surveyId" = ${surveyId} FOR NO KEY UPDATE`;
+    const current = await tx.distribution.findFirst({
+      where: { id: distributionId, surveyId },
+      select: distributionSelect,
+    });
+    if (!current) return { ok: false, reason: "not_found" };
 
-  const move = planDistributionMove(current, action);
-  if (!move.ok) {
-    return move.reason === "survey_link"
-      ? { ok: false, reason: "survey_link" }
-      : { ok: false, reason: "invalid_state", status: current.status };
-  }
-  if (!move.changed) return { ok: true, before: current.status, distribution: current, changed: false };
+    const move = planDistributionMove(current, action);
+    if (!move.ok) {
+      return move.reason === "survey_link"
+        ? { ok: false, reason: "survey_link" }
+        : { ok: false, reason: "invalid_state", status: current.status };
+    }
+    if (!move.changed) return { ok: true, before: current.status, distribution: current, changed: false };
 
-  const { count } = await prisma.distribution.updateMany({
-    where: { id: current.id, surveyId, status: { in: [...getDistributionMoveSources(action)] } },
-    data: { status: move.to },
+    const distribution = await tx.distribution.update({
+      where: { id: current.id },
+      data: { status: move.to },
+      select: distributionSelect,
+    });
+    return { ok: true, before: current.status, distribution, changed: true };
   });
-  // Another move won the race: answer from the status it left, once or twice, never in a loop.
-  if (count === 0 && attempt < 3)
-    return moveDistribution({ surveyId, distributionId, action, attempt: attempt + 1 });
-  if (count === 0) return { ok: false, reason: "invalid_state", status: current.status };
-
-  const distribution = await getDistribution(surveyId, distributionId);
-  if (!distribution) return { ok: false, reason: "not_found" };
-  return { ok: true, before: current.status, distribution, changed: true };
-};
 
 // ---------------------------------------------------------------------------------------------------------
 // Delete
@@ -366,8 +382,8 @@ export type TDeleteDistributionResult =
 
 /**
  * Delete a distribution without responses, in any status. Its invites go with it (their foreign key
- * cascades) and its displays lose it. A response stored between the check and the delete makes the
- * response's foreign key refuse the delete, which is answered the same way.
+ * cascades) and its displays lose it. The row is locked first, so what is returned for the audit event is
+ * what was deleted, and a response being stored waits: its foreign key then finds no distribution.
  */
 export const deleteDistribution = async ({
   surveyId,
@@ -376,28 +392,29 @@ export const deleteDistribution = async ({
   surveyId: string;
   distributionId: string;
 }): Promise<TDeleteDistributionResult> => {
-  const distribution = await getDistribution(surveyId, distributionId);
-  if (!distribution) return { ok: false, reason: "not_found" };
-  if (distribution.isSurveyLink) return { ok: false, reason: "survey_link" };
-
-  const [responses, invites] = await Promise.all([
-    prisma.response.count({ where: { distributionId: distribution.id } }),
-    prisma.surveyInvite.count({ where: { distributionId: distribution.id } }),
-  ]);
-  if (responses > 0) return { ok: false, reason: "has_responses" };
-
   try {
-    const { count } = await prisma.distribution.deleteMany({
-      where: { id: distribution.id, surveyId, isSurveyLink: false },
+    return await prisma.$transaction(async (tx): Promise<TDeleteDistributionResult> => {
+      await tx.$queryRaw`
+        SELECT "id" FROM "Distribution" WHERE "id" = ${distributionId} AND "surveyId" = ${surveyId} FOR UPDATE`;
+      const distribution = await tx.distribution.findFirst({
+        where: { id: distributionId, surveyId },
+        select: { id: true, type: true, status: true, isSurveyLink: true },
+      });
+      if (!distribution) return { ok: false, reason: "not_found" };
+      if (distribution.isSurveyLink) return { ok: false, reason: "survey_link" };
+
+      if ((await tx.response.count({ where: { distributionId: distribution.id } })) > 0) {
+        return { ok: false, reason: "has_responses" };
+      }
+      const invites = await tx.surveyInvite.count({ where: { distributionId: distribution.id } });
+      await tx.distribution.delete({ where: { id: distribution.id }, select: { id: true } });
+      return {
+        ok: true,
+        deleted: { id: distribution.id, type: distribution.type, status: distribution.status, invites },
+      };
     });
-    if (count === 0) return { ok: false, reason: "not_found" };
   } catch (error) {
     if (isForeignKeyConstraintError(error)) return { ok: false, reason: "has_responses" };
     throw error;
   }
-
-  return {
-    ok: true,
-    deleted: { id: distribution.id, type: distribution.type, status: distribution.status, invites },
-  };
 };

@@ -39,7 +39,10 @@ export const useLinkInvites = ({
   return { ...query, invites };
 };
 
-/** The Contact column's labels for the invites on screen, keyed by contact id. */
+/**
+ * The Contact column's labels for the invites on screen, keyed by contact id. `isLoading` also while more
+ * invites arrive: the labels held then are the earlier rows'.
+ */
 export const useInviteContactLabels = (surveyId: string, contactIds: readonly string[]) => {
   const ids = useMemo(() => [...new Set(contactIds)], [contactIds]);
   const query = useQuery({
@@ -49,7 +52,8 @@ export const useInviteContactLabels = (surveyId: string, contactIds: readonly st
     placeholderData: keepPreviousData,
     staleTime: 60_000,
   });
-  return useMemo(() => new Map((query.data ?? []).map((label) => [label.id, label])), [query.data]);
+  const labels = useMemo(() => new Map((query.data ?? []).map((label) => [label.id, label])), [query.data]);
+  return { labels, isLoading: query.isLoading || query.isPlaceholderData };
 };
 
 /**

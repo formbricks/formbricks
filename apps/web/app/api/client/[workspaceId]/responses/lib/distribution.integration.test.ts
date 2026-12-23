@@ -44,7 +44,10 @@ beforeEach(async () => {
   vi.mocked(getIsContactsEnabled).mockResolvedValue(true);
 });
 
-type TResult = { status: number; body: { data: { id: string }; message?: string } };
+type TResult = {
+  status: number;
+  body: { data: { id: string }; message?: string; details?: Record<string, unknown> };
+};
 
 const json = async (res: Response): Promise<TResult> => ({
   status: res.status,
@@ -336,6 +339,19 @@ describe("the Link's own gates", () => {
     expect((await create(fixture, { distributionId: link })).status).toBe(403);
     expect((await createV1(fixture, { distributionId: link })).status).toBe(403);
     expect(await responseCount(fixture.surveyId)).toBe(0);
+  });
+
+  test("a respondent halfway through a Link that becomes invite-only can't submit the next block", async () => {
+    const fixture = await seedInviteSurvey();
+    const link = await seedDistribution(fixture);
+    const started = await create(fixture, { distributionId: link });
+    expect(started.status).toBe(200);
+
+    await prisma.distribution.update({ where: { id: link }, data: { access: "invite_only" } });
+
+    const next = await update(fixture, started.body.data.id, { distributionId: link, finished: true });
+    expect(next.status).toBe(403);
+    expect(next.body.details).toMatchObject({ code: "survey_closed" });
   });
 
   test("a PIN typed on one Link doesn't unlock another", async () => {

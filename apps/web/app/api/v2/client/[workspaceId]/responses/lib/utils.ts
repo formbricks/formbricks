@@ -1,3 +1,4 @@
+import { SURVEY_CLOSED_ERROR_CODE } from "@formbricks/types/errors";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { TResponseInputV2 } from "@/app/api/v2/client/[workspaceId]/responses/types/response";
 import { responses } from "@/app/lib/api/response";
@@ -144,6 +145,7 @@ export const checkSurveyValidity = async (
   if (survey.status !== "inProgress") {
     return responses.forbiddenResponse("Survey is not accepting submissions", true, {
       surveyId: survey.id,
+      code: SURVEY_CLOSED_ERROR_CODE,
     });
   }
 

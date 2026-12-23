@@ -4,7 +4,7 @@ import type { Prisma } from "@formbricks/database/prisma";
 import { resetDb } from "@/integration/reset-db";
 import { seedInviteSurvey } from "@/integration/survey-invite-fixture";
 import { generateSurveySingleUseLinkParams } from "@/lib/utils/single-use-surveys";
-import { getLinkEntry, getLinkPathForSlug, getSurveyLinkPause } from "./link-entry";
+import { getLinkEntry, getLinkPathForSlug, getSurveyLinkPauseReason } from "./link-entry";
 
 /**
  * The link entry decision (spec "Link routing", Testing Decisions seam 1, ADR 0114) against real Postgres:
@@ -92,27 +92,16 @@ describe("which distribution a link names", () => {
 });
 
 describe("the order of checks", () => {
-  test("a draft distribution shows the scheduled screen, a paused or archived one the paused screen", async () => {
+  test("a draft, paused or archived distribution shows its own closed screen", async () => {
     const { surveyId } = await seedInviteSurvey();
-    const draft = await addLink(surveyId, { status: "draft" });
-    const paused = await addLink(surveyId, { status: "paused" });
-    const archived = await addLink(surveyId, { status: "archived" });
-
-    expect(await entry(draft.id)).toMatchObject({
-      decision: "inactive",
-      status: "paused",
-      isScheduled: true,
-    });
-    expect(await entry(paused.id)).toMatchObject({
-      decision: "inactive",
-      status: "paused",
-      isScheduled: false,
-    });
-    expect(await entry(archived.id)).toMatchObject({
-      decision: "inactive",
-      status: "paused",
-      isScheduled: false,
-    });
+    for (const status of ["draft", "paused", "archived"] as const) {
+      const link = await addLink(surveyId, { status });
+      expect(await entry(link.id)).toMatchObject({
+        decision: "inactive",
+        status: "paused",
+        pauseReason: status,
+      });
+    }
   });
 
   test("a paused Survey link stops its survey ID while another Link keeps working", async () => {
@@ -133,7 +122,7 @@ describe("the order of checks", () => {
     expect(await entry(pausedLink.id)).toMatchObject({
       decision: "inactive",
       status: "paused",
-      isScheduled: false,
+      pauseReason: "paused",
     });
 
     const completed = await seedInviteSurvey({ status: "completed" });
@@ -169,19 +158,15 @@ describe("the order of checks", () => {
 });
 
 describe("a personal link (/c/), which opens the Survey link", () => {
-  test("is paused while the Survey link is paused or archived, and not open yet while it is a draft", async () => {
+  test("is closed while the Survey link is paused, archived or a draft, and says which", async () => {
     const { surveyId } = await seedInviteSurvey();
     const surveyLink = await surveyLinkOf(surveyId);
 
-    expect(await getSurveyLinkPause(surveyId)).toBeNull();
+    expect(await getSurveyLinkPauseReason(surveyId)).toBeNull();
 
-    for (const [status, isScheduled] of [
-      ["paused", false],
-      ["archived", false],
-      ["draft", true],
-    ] as const) {
+    for (const status of ["paused", "archived", "draft"] as const) {
       await prisma.distribution.update({ where: { id: surveyLink.id }, data: { status } });
-      expect(await getSurveyLinkPause(surveyId)).toEqual({ isScheduled });
+      expect(await getSurveyLinkPauseReason(surveyId)).toBe(status);
     }
   });
 
@@ -189,7 +174,7 @@ describe("a personal link (/c/), which opens the Survey link", () => {
     const { surveyId } = await seedInviteSurvey();
     await addLink(surveyId, { status: "paused" });
 
-    expect(await getSurveyLinkPause(surveyId)).toBeNull();
+    expect(await getSurveyLinkPauseReason(surveyId)).toBeNull();
   });
 });
 

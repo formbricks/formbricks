@@ -108,6 +108,8 @@ export const directory = (found: Record<string, string>) => {
 /** The transaction client: the insert echoes each row back with an ID; `skip` lists references it skips. */
 export const tx = {
   surveyInvite: { createManyAndReturn: vi.fn(), findMany: vi.fn() },
+  // The Link's status, read again under its lock.
+  $queryRaw: vi.fn(),
 };
 
 const client = mockDeep<Prisma.TransactionClient>(tx);
@@ -131,6 +133,7 @@ beforeEach(() => {
   prisma.surveyInvite.findMany.mockResolvedValue([]);
   prisma.$transaction.mockImplementation((callback) => callback(client));
   tx.surveyInvite.findMany.mockResolvedValue([]);
+  tx.$queryRaw.mockResolvedValue([{ status: "active" }]);
   insertEchoing();
 });
 

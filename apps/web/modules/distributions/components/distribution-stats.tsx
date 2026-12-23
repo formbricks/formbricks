@@ -11,6 +11,8 @@ import { Button } from "@/modules/ui/components/button";
 import {
   type ChartConfig,
   ChartContainer,
+  ChartLegend,
+  ChartLegendContent,
   ChartTooltip,
   ChartTooltipContent,
 } from "@/modules/ui/components/chart";
@@ -21,12 +23,18 @@ import { formatStatsCount, formatStatsRate } from "../lib/stats-format";
 import type { TDistributionNetworkStats, TDistributionRangeStatsResponse } from "../lib/stats-math";
 import { SOCIAL_NETWORK_BRANDS } from "./social-share-buttons";
 
+/**
+ * Below this many opens in the range, a day's completion rate is one or two people: it jumps between 0% and
+ * 100% and says nothing, so only the total is shown.
+ */
+const RATE_CHART_MIN_OPENS = 50;
+
 const SECTION = "rounded-xl border border-slate-200 bg-white p-5 shadow-xs";
 
 /**
  * A distribution's numbers on its page (spec "Numbers"): a date range, the Summary page's stat cards for
- * opens, responses and completion rate, a chart of opens and responses per day and one of the completion
- * rate, and a Social post's numbers per network.
+ * opens, responses and completion rate, a chart of opens and responses per day, one of the completion rate
+ * once there are enough opens, and a Social post's numbers per network.
  */
 export const DistributionStats = ({
   surveyId,
@@ -101,6 +109,7 @@ const DistributionStatsContent = ({
   const locale = i18n.resolvedLanguage ?? i18n.language ?? "en-US";
   const { totals } = stats;
   const hasCounts = totals.opens > 0 || totals.responses > 0;
+  const showsRateChart = totals.opens >= RATE_CHART_MIN_OPENS;
   const rows = stats.days.map((day) => ({ ...day, label: formatStatsDay(day.date, locale) }));
 
   const countsConfig: ChartConfig = {
@@ -146,7 +155,7 @@ const DistributionStatsContent = ({
       </div>
 
       {hasCounts ? (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className={cn("grid grid-cols-1 gap-4", showsRateChart && "lg:grid-cols-2")}>
           <section className={SECTION}>
             <h2 className="mb-4 text-sm font-semibold text-slate-900">
               {t("workspace.surveys.distributions.stats.opens_and_responses")}
@@ -163,41 +172,44 @@ const DistributionStatsContent = ({
                   tickFormatter={(value: number) => formatStatsCount(value, locale)}
                 />
                 <ChartTooltip cursor={{ fill: "var(--color-slate-100)" }} content={<ChartTooltipContent />} />
+                <ChartLegend content={<ChartLegendContent />} />
                 <Bar dataKey="opens" fill="var(--color-opens)" radius={[4, 4, 0, 0]} />
                 <Bar dataKey="responses" fill="var(--color-responses)" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ChartContainer>
           </section>
-          <section className={SECTION}>
-            <h2 className="mb-4 text-sm font-semibold text-slate-900">
-              {t("workspace.surveys.distributions.completion_rate")}
-            </h2>
-            <ChartContainer config={rateConfig} className="h-64 w-full">
-              <LineChart data={rows}>
-                <CartesianGrid vertical={false} strokeDasharray="3 3" />
-                {xAxis}
-                <YAxis
-                  tickLine={false}
-                  axisLine={false}
-                  width={44}
-                  tickFormatter={(value: number) => formatStatsRate(value, locale)}
-                />
-                <ChartTooltip content={<CompletionRateTooltip locale={locale} />} />
-                {/* A day without opens has no rate: the line breaks there instead of dropping to 0. Dots show
+          {showsRateChart && (
+            <section className={SECTION}>
+              <h2 className="mb-4 text-sm font-semibold text-slate-900">
+                {t("workspace.surveys.distributions.completion_rate")}
+              </h2>
+              <ChartContainer config={rateConfig} className="h-64 w-full">
+                <LineChart data={rows}>
+                  <CartesianGrid vertical={false} strokeDasharray="3 3" />
+                  {xAxis}
+                  <YAxis
+                    tickLine={false}
+                    axisLine={false}
+                    width={44}
+                    tickFormatter={(value: number) => formatStatsRate(value, locale)}
+                  />
+                  <ChartTooltip content={<CompletionRateTooltip locale={locale} />} />
+                  {/* A day without opens has no rate: the line breaks there instead of dropping to 0. Dots show
                     a day that stands alone between such gaps. */}
-                <Line
-                  dataKey="completionRate"
-                  type="monotone"
-                  stroke="var(--color-completionRate)"
-                  strokeWidth={2}
-                  dot={{ r: 3, fill: "var(--color-completionRate)" }}
-                  connectNulls={false}
-                  // Recharts draws the dots only once the line's animation ends, which a lone point never does.
-                  isAnimationActive={false}
-                />
-              </LineChart>
-            </ChartContainer>
-          </section>
+                  <Line
+                    dataKey="completionRate"
+                    type="monotone"
+                    stroke="var(--color-completionRate)"
+                    strokeWidth={2}
+                    dot={{ r: 3, fill: "var(--color-completionRate)" }}
+                    connectNulls={false}
+                    // Recharts draws the dots only once the line's animation ends, which a lone point never does.
+                    isAnimationActive={false}
+                  />
+                </LineChart>
+              </ChartContainer>
+            </section>
+          )}
         </div>
       ) : (
         <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">

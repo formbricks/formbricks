@@ -15,6 +15,7 @@ import { useSurvey } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyI
 import { getAIUnavailableMessage } from "@/lib/ai/availability";
 import type { TAIUnavailableReason } from "@/lib/ai/service";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
+import { useIsSurveyLinkPaused } from "@/modules/distributions/hooks/use-distributions";
 import { getDistributionsPath } from "@/modules/distributions/lib/paths";
 import { EditPublicSurveyAlertDialog } from "@/modules/survey/components/edit-public-survey-alert-dialog";
 import { getSurveyLinkUrl } from "@/modules/survey/lib/survey-link";
@@ -60,11 +61,18 @@ export const SurveyAnalysisCTA = ({
   const { survey } = useSurvey();
   const { refreshAnalysisData } = useResponseFilter();
   // The Survey link keeps the survey's ID (ADR 0114). While it takes only invites (a survey that had
-  // single-use links on), its bare address opens nothing, so it is neither previewed nor copied here.
+  // single-use links on) or is paused, its bare address opens nothing, so it is neither previewed nor
+  // copied here.
   const surveyLinkUrl = getSurveyLinkUrl(publicDomain, survey.id);
-  const surveyLinkUnavailableReason = survey.singleUse?.enabled
-    ? t("workspace.surveys.summary.survey_link_invite_only")
-    : undefined;
+  const isSurveyLinkPaused = useIsSurveyLinkPaused(survey.id, {
+    enabled: survey.type === "link" && !survey.archivedAt,
+  });
+  let surveyLinkUnavailableReason: string | undefined;
+  if (survey.singleUse?.enabled) {
+    surveyLinkUnavailableReason = t("workspace.surveys.summary.survey_link_invite_only");
+  } else if (isSurveyLinkPaused) {
+    surveyLinkUnavailableReason = t("workspace.surveys.summary.survey_link_paused");
+  }
 
   const appSetupCompleted = survey.type === "app" && workspace.appSetupCompleted;
 

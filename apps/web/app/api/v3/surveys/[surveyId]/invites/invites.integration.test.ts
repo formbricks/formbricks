@@ -18,6 +18,7 @@ import type { InvalidParam } from "@/app/api/v3/lib/problem-response";
 import { GET as listRoute } from "@/app/api/v3/surveys/[surveyId]/invites/route";
 import { callRoute } from "@/integration/api-routes";
 import { getSurveyLinkId, seedDistribution } from "@/integration/distribution-fixture";
+import { startWhileLocked } from "@/integration/postgres-locks";
 import { hashSha256 } from "@/lib/crypto";
 import {
   SURVEY_INVITES_EXTERNAL_REFERENCE_FILTER_MAX,
@@ -277,6 +278,20 @@ describe("the Link the invites belong to (ADR 0112)", () => {
     expect(archived.status).toBe(409);
     expect(archived.body.code).toBe("distribution_archived");
 
+    expect(await inviteCount(surveyId)).toBe(0);
+  });
+
+  test("a Link archived while its invites are being made takes none", async () => {
+    const surveyId = await seedSurvey(owner.workspaceId);
+    const distributionId = await seedDistribution({ surveyId, workspaceId: owner.workspaceId });
+
+    const made = await startWhileLocked(
+      (tx) => tx.distribution.update({ where: { id: distributionId }, data: { status: "archived" } }),
+      () => create(surveyId, { distributionId, invites: [{}] })
+    );
+
+    expect(made.status, JSON.stringify(made.body)).toBe(409);
+    expect(made.body.code).toBe("distribution_archived");
     expect(await inviteCount(surveyId)).toBe(0);
   });
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDownIcon, LockIcon } from "lucide-react";
+import { ChevronDownIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
@@ -12,7 +12,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/modules/ui/components/dropdown-menu";
-import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { useCreateDistribution } from "../hooks/use-distributions";
 import type { TDistribution } from "../lib/api-client";
 import { NEW_DISTRIBUTION_TYPES } from "../lib/new-distribution";
@@ -56,22 +55,10 @@ export const NewDistributionMenu = ({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
-        {NEW_DISTRIBUTION_TYPES.map(({ type, available }) => (
-          <TooltipRenderer
-            key={type}
-            shouldRender={!available}
-            triggerClass="block"
-            tooltipContent={t("workspace.surveys.distributions.type_not_available_yet")}>
-            <DropdownMenuItem
-              disabled={!available}
-              onSelect={() => add(type)}
-              icon={<DistributionTypeIcon type={type} />}>
-              <span className="flex w-full items-center justify-between gap-2">
-                {getDistributionTypeLabel(type, t)}
-                {!available && <LockIcon className="size-3.5 text-slate-400" aria-hidden="true" />}
-              </span>
-            </DropdownMenuItem>
-          </TooltipRenderer>
+        {NEW_DISTRIBUTION_TYPES.map((type) => (
+          <DropdownMenuItem key={type} onSelect={() => add(type)} icon={<DistributionTypeIcon type={type} />}>
+            {getDistributionTypeLabel(type, t)}
+          </DropdownMenuItem>
         ))}
       </DropdownMenuContent>
     </DropdownMenu>

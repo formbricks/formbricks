@@ -382,6 +382,7 @@ export const createSurveyInvites = async (
     if (error instanceof ReferenceOnOtherLinkError) {
       return { ok: false, reason: "invalid_rows", issues: error.issues };
     }
+    if (error instanceof InviteLinkClosedError) return { ok: false, reason: error.reason };
     throw error;
   }
 };
@@ -393,6 +394,26 @@ class ReferenceOnOtherLinkError extends Error {
   }
 }
 
+/** The Link was archived or deleted after it was checked: nothing is written. */
+class InviteLinkClosedError extends Error {
+  constructor(readonly reason: "distribution_not_found" | "distribution_archived") {
+    super("The Link takes no new invites");
+  }
+}
+
+/** The Link as it is now, held until the invites are written: archiving or deleting it waits for them. */
+const assertLinkTakesInvites = async (
+  tx: Prisma.TransactionClient,
+  surveyId: string,
+  distributionId: string
+): Promise<void> => {
+  const [link] = await tx.$queryRaw<{ status: string }[]>`
+    SELECT "status"::TEXT AS "status" FROM "Distribution"
+    WHERE "id" = ${distributionId} AND "surveyId" = ${surveyId} FOR SHARE`;
+  if (!link) throw new InviteLinkClosedError("distribution_not_found");
+  if (link.status === "archived") throw new InviteLinkClosedError("distribution_archived");
+};
+
 const writeSurveyInvites = (
   input: TCreateSurveyInvitesInput,
   rows: TPlannedSurveyInvite[],
@@ -401,6 +422,7 @@ const writeSurveyInvites = (
   distributionId: string
 ): Promise<{ invite: TSurveyInviteRecord; created: boolean }[]> =>
   prisma.$transaction(async (tx) => {
+    await assertLinkTakesInvites(tx, input.survey.id, distributionId);
     const inserted =
       newRows.length === 0
         ? []

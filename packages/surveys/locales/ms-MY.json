@@ -104,6 +104,10 @@
       "message": "Respons anda tidak dapat dihantar dan tidak boleh dicuba semula. Sila hubungi pemilik tinjauan jika masalah ini berterusan.",
       "title": "Respons anda tidak dapat dihantar."
     },
+    "survey_closed": {
+      "message": "Tinjauan ini dijeda atau ditutup sebelum semua jawapan diterima, jadi jawapan terkini tidak disimpan. Hanya pemilik tinjauan boleh membukanya semula.",
+      "title": "Tinjauan ini tidak lagi menerima jawapan."
+    },
     "value_must_contain": "Nilai mesti mengandungi {value}",
     "value_must_equal": "Nilai mesti sama dengan {value}",
     "value_must_not_contain": "Nilai tidak boleh mengandungi {value}",

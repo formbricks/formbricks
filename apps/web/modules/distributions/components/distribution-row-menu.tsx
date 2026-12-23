@@ -20,6 +20,7 @@ import { useTranslation } from "react-i18next";
 import { copyToClipboard } from "@/lib/utils/clipboard";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { Button } from "@/modules/ui/components/button";
+import { ConfirmationModal } from "@/modules/ui/components/confirmation-modal";
 import { DeleteDialog } from "@/modules/ui/components/delete-dialog";
 import {
   DropdownMenu,
@@ -59,6 +60,7 @@ export const DistributionRowMenu = ({
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isRenameOpen, setIsRenameOpen] = useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  const [closingMove, setClosingMove] = useState<"pause" | "archive" | null>(null);
   const { move, rename, remove } = useDistributionRowActions(distribution.surveyId);
   const { actions, isDeleteBlocked } = getDistributionRowMenu(distribution, { canEdit });
   const ids = { surveyId: distribution.surveyId, distributionId: distribution.id };
@@ -81,7 +83,14 @@ export const DistributionRowMenu = ({
   };
 
   const runMove = (action: TDistributionStatusMove) =>
-    move.mutate({ ...ids, move: action }, { onSuccess: () => toast.success(moveToasts[action]), onError });
+    move.mutate(
+      { ...ids, move: action },
+      {
+        onSuccess: () => toast.success(moveToasts[action]),
+        onError,
+        onSettled: () => setClosingMove(null),
+      }
+    );
 
   const handleCopyLink = async () => {
     if (await copyToClipboard(distribution.link)) toast.success(t("common.copied_to_clipboard"));
@@ -166,12 +175,16 @@ export const DistributionRowMenu = ({
         ];
       default: {
         const Icon = MOVE_ICONS[action];
+        // Closing a live link stops the people answering through it right now, so it asks first.
+        const isClosing = distribution.status === "active" && (action === "pause" || action === "archive");
         return (
           <DropdownMenuItem
             key={action}
             icon={<Icon className="size-4" />}
             disabled={move.isPending}
-            onSelect={() => runMove(action)}>
+            onSelect={(event) =>
+              isClosing ? openDialog(event, () => setClosingMove(action)) : runMove(action)
+            }>
             {moveLabels[action]}
           </DropdownMenuItem>
         );
@@ -208,6 +221,25 @@ export const DistributionRowMenu = ({
           onSubmit={handleRename}
         />
       )}
+
+      <ConfirmationModal
+        open={closingMove !== null}
+        setOpen={(open) => {
+          if (!open) setClosingMove(null);
+        }}
+        title={
+          closingMove === "archive"
+            ? t("workspace.surveys.distributions.archive_title")
+            : t("workspace.surveys.distributions.pause_title")
+        }
+        description={t("workspace.surveys.distributions.close_live_description")}
+        body={null}
+        buttonText={moveLabels[closingMove ?? "pause"]}
+        buttonLoading={move.isPending}
+        onConfirm={() => {
+          if (closingMove) runMove(closingMove);
+        }}
+      />
 
       <DeleteDialog
         open={isDeleteOpen}

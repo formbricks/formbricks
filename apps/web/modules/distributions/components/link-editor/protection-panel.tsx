@@ -1,16 +1,17 @@
 "use client";
 
-import { ShieldCheckIcon } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { LockIcon, ShieldCheckIcon } from "lucide-react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { AdvancedOptionToggle } from "@/modules/ui/components/advanced-option-toggle";
 import { Alert, AlertTitle } from "@/modules/ui/components/alert";
+import { Button } from "@/modules/ui/components/button";
 import { EditorPanel } from "@/modules/ui/components/editor-panel";
 import { FieldError, getFieldErrorAria } from "@/modules/ui/components/field-error";
-import { InfoTooltip } from "@/modules/ui/components/info-tooltip";
 import { Input } from "@/modules/ui/components/input";
 import { Label } from "@/modules/ui/components/label";
 import { Slider } from "@/modules/ui/components/slider";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { FeatureUpsellInline } from "@/modules/upsell/components/feature-upsell-context";
 import type { TLinkEditorForm } from "../../lib/link-editor-form";
 
@@ -24,13 +25,15 @@ interface ProtectionPanelProps {
   /** A PIN is stored; it never reaches the browser, so the field starts empty and keeps it. */
   hasStoredPin: boolean;
   pinError: string | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   /** Spam protection on the plan and reCAPTCHA keys on the instance. */
   isSpamProtectionAllowed: boolean;
   /** Read-only. The slider is not a form control, so the page's disabled fieldset doesn't reach it. */
   disabled: boolean;
 }
 
-/** A switch that doesn't apply on an invite-only Link: shown disabled, with the reason beside it. */
+/** A switch that doesn't apply on an invite-only Link: shown disabled, with a lock whose tooltip says why. */
 const SkippedByInvites = ({ isSkipped, children }: Readonly<{ isSkipped: boolean; children: ReactNode }>) => {
   const { t } = useTranslation();
   if (!isSkipped) return <>{children}</>;
@@ -38,7 +41,11 @@ const SkippedByInvites = ({ isSkipped, children }: Readonly<{ isSkipped: boolean
   return (
     <div className="flex items-center">
       <div className="min-w-0 flex-1">{children}</div>
-      <InfoTooltip label={reason}>{reason}</InfoTooltip>
+      <TooltipRenderer tooltipContent={reason}>
+        <Button type="button" variant="ghost" size="icon-sm" aria-label={reason} className="text-slate-400">
+          <LockIcon aria-hidden="true" />
+        </Button>
+      </TooltipRenderer>
     </div>
   );
 };
@@ -49,11 +56,12 @@ export const ProtectionPanel = ({
   isInviteOnly,
   hasStoredPin,
   pinError,
+  open,
+  onOpenChange,
   isSpamProtectionAllowed,
   disabled,
 }: Readonly<ProtectionPanelProps>) => {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(true);
   const on: string[] = [];
   if (value.pinEnabled && !isInviteOnly) on.push(t("workspace.surveys.distributions.editor.pin"));
   if (value.isVerifyEmailEnabled && !isInviteOnly) {
@@ -66,7 +74,8 @@ export const ProtectionPanel = ({
       title={t("workspace.surveys.distributions.editor.protection")}
       icon={ShieldCheckIcon}
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={onOpenChange}
+      attention={pinError ? "error" : undefined}
       summary={on.length > 0 ? on.join(", ") : t("common.off")}
       description={t("workspace.surveys.distributions.editor.protection_description")}>
       <div className="space-y-1">

@@ -34,7 +34,3 @@ export const planDistributionMove = (
   }
   return { ok: false, reason: "invalid_state" };
 };
-
-/** The statuses an action may start from, for a conditional update that loses no race. */
-export const getDistributionMoveSources = (action: TDistributionAction): readonly DistributionStatus[] =>
-  MOVES[action].from;

@@ -9,11 +9,14 @@ import type { TSegment } from "@formbricks/types/segment";
 import { formatDateForDisplay } from "@/lib/utils/datetime";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { Button } from "@/modules/ui/components/button";
+import { TruncationTooltip } from "@/modules/ui/components/info-tooltip";
+import { Skeleton } from "@/modules/ui/components/skeleton";
 import { StatusBadge, type TStatusBadgeStatus } from "@/modules/ui/components/survey-status-indicator";
 import { ListTable, TableToolbar } from "@/modules/ui/components/table-toolbar";
 import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { useInviteContactLabels, useLinkInvites } from "../../hooks/use-link-invites";
 import type { TInviteContactLabel, TSurveyInvite } from "../../lib/invites-api-client";
+import { NO_VALUE } from "../../lib/stats-format";
 import { GenerateInviteLinksDialog } from "./generate-invite-links-dialog";
 import { InviteRowMenu } from "./invite-row-menu";
 import { InviteSegmentDialog } from "./invite-segment-dialog";
@@ -28,56 +31,79 @@ const INVITE_STATUS_BADGES: Record<TSurveyInvite["status"], TStatusBadgeStatus> 
   revoked: "inviteRevoked",
 };
 
+const SHORT_LINK_CHARACTERS = 8;
+
 /** The end of an invite link, enough to tell rows apart; the whole link is one Copy away. */
-const shortLink = (link: string) => `…${link.slice(link.lastIndexOf("/"))}`;
+const shortLink = (link: string) => `…${link.slice(-SHORT_LINK_CHARACTERS)}`;
 
 const DateCell = ({ value, locale }: Readonly<{ value: string | null; locale: string }>) => (
-  <span className="truncate text-slate-500">
-    {value ? formatDateForDisplay(new Date(value), locale) : "—"}
-  </span>
+  <TruncationTooltip className="truncate text-slate-500">
+    {value ? formatDateForDisplay(new Date(value), locale) : NO_VALUE}
+  </TruncationTooltip>
 );
+
+/** Who an invite is for: their email or user ID, and the contact's ID only when they have neither. */
+const ContactCell = ({
+  contactId,
+  label,
+  isLoading,
+}: Readonly<{ contactId: string | null; label: TInviteContactLabel | undefined; isLoading: boolean }>) => {
+  if (contactId && !label && isLoading) return <Skeleton className="h-4 w-32" />;
+  return (
+    <TruncationTooltip className="truncate text-slate-500">
+      {contactId ? (label?.email ?? label?.userId ?? contactId) : NO_VALUE}
+    </TruncationTooltip>
+  );
+};
 
 const getColumns = ({
   t,
   locale,
   canEdit,
   contacts,
+  isLoadingContacts,
 }: {
   t: TFunction;
   locale: string;
   canEdit: boolean;
   contacts: ReadonlyMap<string, TInviteContactLabel>;
+  isLoadingContacts: boolean;
 }): ColumnDef<TSurveyInvite>[] => [
-  {
-    id: "link",
-    header: t("workspace.surveys.distributions.invites.column_invite_link"),
-    size: 160,
-    cell: ({ row }) => (
-      <span className="truncate font-medium text-slate-900">
-        {row.original.link ? shortLink(row.original.link) : "—"}
-      </span>
-    ),
-  },
+  // Only a member who can edit gets the links (ADR 0077); for the others the column would be all dashes.
+  ...(canEdit
+    ? [
+        {
+          id: "link",
+          header: t("workspace.surveys.distributions.invites.column_invite_link"),
+          size: 160,
+          cell: ({ row }) => (
+            <span className="truncate font-medium text-slate-900">
+              {row.original.link ? shortLink(row.original.link) : NO_VALUE}
+            </span>
+          ),
+        } satisfies ColumnDef<TSurveyInvite>,
+      ]
+    : []),
   {
     id: "contact",
     header: t("common.contact"),
     size: 220,
-    cell: ({ row }) => {
-      const { contactId } = row.original;
-      const label = contactId ? contacts.get(contactId) : undefined;
-      return (
-        <span className="truncate text-slate-500">
-          {contactId ? (label?.email ?? label?.userId ?? contactId) : "—"}
-        </span>
-      );
-    },
+    cell: ({ row }) => (
+      <ContactCell
+        contactId={row.original.contactId}
+        label={contacts.get(row.original.contactId ?? "")}
+        isLoading={isLoadingContacts}
+      />
+    ),
   },
   {
     id: "externalReference",
     header: t("workspace.surveys.distributions.invites.column_reference"),
     size: 160,
     cell: ({ row }) => (
-      <span className="truncate text-slate-500">{row.original.externalReference ?? "—"}</span>
+      <TruncationTooltip className="truncate text-slate-500">
+        {row.original.externalReference ?? NO_VALUE}
+      </TruncationTooltip>
     ),
   },
   {
@@ -140,11 +166,14 @@ export const LinkInvites = ({
     () => list.invites.flatMap((invite) => (invite.contactId ? [invite.contactId] : [])),
     [list.invites]
   );
-  const contacts = useInviteContactLabels(surveyId, contactIds);
+  const { labels: contacts, isLoading: isLoadingContacts } = useInviteContactLabels(surveyId, contactIds);
   const canEdit = !isReadOnly;
   const canCreate = canEdit && !isArchived;
 
-  const columns = useMemo(() => getColumns({ t, locale, canEdit, contacts }), [t, locale, canEdit, contacts]);
+  const columns = useMemo(
+    () => getColumns({ t, locale, canEdit, contacts, isLoadingContacts }),
+    [t, locale, canEdit, contacts, isLoadingContacts]
+  );
 
   const table = useReactTable({
     data: list.invites,
@@ -171,10 +200,10 @@ export const LinkInvites = ({
       <h2 id="link-invites-title" className="text-lg font-semibold text-slate-800">
         {t("workspace.surveys.distributions.invites.title")}
       </h2>
-      <TableToolbar
-        isLoading={list.isLoading}
-        actions={
-          canCreate && (
+      {canCreate && (
+        <TableToolbar
+          isLoading={list.isLoading}
+          actions={
             <>
               <Button variant="secondary" size="sm" onClick={() => setDialog("new")}>
                 {t("workspace.surveys.distributions.invites.new_invite")}
@@ -191,9 +220,9 @@ export const LinkInvites = ({
                 {t("workspace.surveys.distributions.invites.generate_links")}
               </Button>
             </>
-          )
-        }
-      />
+          }
+        />
+      )}
       {list.isError && list.invites.length === 0 ? (
         <div className="flex w-full flex-col items-center justify-center gap-4 py-16 text-slate-600">
           <p>{getV3ApiErrorMessage(list.error, t("common.something_went_wrong_please_try_again"))}</p>

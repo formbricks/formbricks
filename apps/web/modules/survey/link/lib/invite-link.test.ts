@@ -68,7 +68,7 @@ describe("getSurveyInviteLink", () => {
     });
   });
 
-  test("shows the paused screen for an invite whose Link is paused, and scheduled for a draft one", async () => {
+  test("shows the closed screen of an invite whose Link is paused or a draft", async () => {
     vi.mocked(findSurveyInviteByToken).mockResolvedValue(invite({ distributionId: "link1" }));
     vi.mocked(getSurveyWithMetadata).mockResolvedValue(survey);
     vi.mocked(getSurveyInviteLinkDistribution).mockResolvedValueOnce({
@@ -79,7 +79,7 @@ describe("getSurveyInviteLink", () => {
 
     expect((await getSurveyInviteLink(TOKEN, "invite_page")).access).toEqual({
       decision: "link_inactive",
-      isScheduled: false,
+      pauseReason: "paused",
     });
     expect(getSurveyInviteLinkDistribution).toHaveBeenCalledWith(
       expect.objectContaining({ surveyId: survey.id, distributionId: "link1" })
@@ -92,7 +92,7 @@ describe("getSurveyInviteLink", () => {
     });
     expect((await getSurveyInviteLink(TOKEN, "invite_page")).access).toEqual({
       decision: "link_inactive",
-      isScheduled: true,
+      pauseReason: "draft",
     });
   });
 

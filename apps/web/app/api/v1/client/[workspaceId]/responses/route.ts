@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import { UAParser } from "ua-parser-js";
 import { logger } from "@formbricks/logger";
+import { SURVEY_CLOSED_ERROR_CODE } from "@formbricks/types/errors";
 import { TResponseWithQuotaFull } from "@formbricks/types/quota";
 import {
   TClientResponseInput,
@@ -179,6 +180,7 @@ const getSurveySubmissionRefusal = (
     return {
       response: responses.forbiddenResponse("Survey is not accepting submissions", true, {
         surveyId: survey.id,
+        code: SURVEY_CLOSED_ERROR_CODE,
       }),
     };
   }

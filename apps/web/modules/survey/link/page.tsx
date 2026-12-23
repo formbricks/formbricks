@@ -88,7 +88,7 @@ export const LinkSurveyPage = async (props: LinkSurveyPageProps) => {
     return entry.decision === "inactive" ? (
       <SurveyInactive
         status={entry.status}
-        isScheduled={entry.isScheduled}
+        pauseReason={entry.pauseReason}
         surveyClosedMessage={survey.surveyClosedMessage}
         workspace={environmentContext.workspace}
       />

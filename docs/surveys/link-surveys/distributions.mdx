@@ -29,12 +29,12 @@ Open a link survey and go to the **Distributions** tab. The **Distribute** butto
 page takes you there too, and so does publishing a link survey.
 
 The list shows each distribution's name, type, status, opens, responses, its **% of responses** and its
-completion rate. A Link that takes only invites says **Invite only**. Turn on **Show archived** to see archived
+completion rate. These numbers are all time. A Link that takes only invites says **Invite only**. Turn on **Show archived** to see archived
 distributions too.
 
 Click a distribution to open its page. It shows the link with a **Copy** button, the [numbers](#numbers), and on a
-Link its [invites](/surveys/link-surveys/invite-links#make-invites-in-the-app). A Social post's page also has its
-share buttons.
+Link its [invites](/surveys/link-surveys/invite-links#make-invites-in-the-app). The page of an active Social post
+also has its share buttons. A draft's page has a **Publish** button, and shows no numbers until it is published.
 
 App surveys have no distributions. Their **Distribute** button shows how to set up the SDK instead.
 
@@ -63,18 +63,19 @@ address. See [Link settings](/surveys/link-surveys/link-settings) for each setti
 
 | Status       | What its link does                                                                   |
 | ------------ | ------------------------------------------------------------------------------------ |
-| **Draft**    | Shows the "scheduled" screen. Not live yet.                                          |
+| **Draft**    | Says that the survey isn't open yet.                                                 |
 | **Active**   | Opens the survey.                                                                    |
 | **Paused**   | Shows the "paused" screen.                                                           |
-| **Archived** | Shows the "paused" screen, and the distribution is hidden from the list unless you turn on **Show archived**. Its settings can't change. |
+| **Archived** | Says that the link is no longer in use. The distribution is hidden from the list unless you turn on **Show archived**, and its settings can't change. |
 
 Each distribution's menu (**⋯** in its row) offers what its status allows: **Edit**, **Copy link**, **Pause** or
 **Resume**, **Rename**, **Archive** or **Unarchive**, and **Delete**. Unarchiving brings a distribution back as
 Paused.
 
 - **The survey decides first.** A paused, scheduled or completed survey shows its own screen on every
-  distribution's link.
-- **Pausing one distribution stops only its link.** The survey and its other distributions keep going.
+  distribution's link. The Distributions tab says so while the survey takes no answers.
+- **Pausing one distribution stops only its link.** The survey and its other distributions keep going. People who
+  are answering through that link can't finish, so Formbricks asks you to confirm first.
 - **The Survey link stays.** You can rename, pause and resume it, but not archive or delete it.
 - **A distribution with responses can't be deleted.** Archive or pause it instead. Deleting a Link also deletes
   its invites, and their links stop working.
@@ -87,7 +88,8 @@ A distribution's page shows its numbers for the date range you pick:
 - **Responses**: responses that came through it, finished or not.
 - **Completion rate**: completed responses divided by opens.
 
-A chart shows opens and responses per day. A **Social post** also splits its opens and responses **By network**.
+A chart shows opens and responses per day. From 50 opens in the range on, a second chart shows the completion rate
+per day. A **Social post** also splits its opens and responses **By network**.
 Its share buttons add `?source=<network>` to the link, so each network is counted apart. A response or open
 without a network's tag counts under **No network**, and so do opens from before opens were counted per network.
 

@@ -104,6 +104,10 @@
       "message": "Javobingizni yuborib bo'lmadi va qayta urinib bo'lmaydi. Agar bu holat takrorlansa, so'rovnoma egasi bilan bog'laning.",
       "title": "Javobingizni yuborib bo'lmadi."
     },
+    "survey_closed": {
+      "message": "So‘rovnoma barcha javoblar kelib tushishidan oldin to‘xtatib turilgan yoki yopilgan, shuning uchun oxirgi javoblar saqlanmagan. Uni faqat so‘rovnoma egasi qayta ochishi mumkin.",
+      "title": "Bu so‘rovnoma endi javoblarni qabul qilmaydi."
+    },
     "value_must_contain": "Qiymatda {value} bo‘lishi kerak",
     "value_must_equal": "Qiymat {value} ga teng bo‘lishi kerak",
     "value_must_not_contain": "Qiymatda {value} bo‘lmasligi kerak",

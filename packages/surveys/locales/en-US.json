@@ -104,6 +104,10 @@
       "message": "Your response could not be submitted and cannot be retried. Please contact the survey owner if this keeps happening.",
       "title": "Your response could not be submitted."
     },
+    "survey_closed": {
+      "message": "It was paused or closed before all answers were in, so the latest answers weren't saved. Only the survey owner can reopen it.",
+      "title": "This survey stopped accepting answers."
+    },
     "value_must_contain": "Value must contain {value}",
     "value_must_equal": "Value must equal {value}",
     "value_must_not_contain": "Value must not contain {value}",

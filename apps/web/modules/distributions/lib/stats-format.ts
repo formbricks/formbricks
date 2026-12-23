@@ -1,5 +1,5 @@
-/** Where there is no rate (nothing opened), as the Summary page's cards show an empty value. */
-export const NO_RATE = "-";
+/** An empty value, in the list and on a distribution's page alike. */
+export const NO_VALUE = "—";
 
 export const formatStatsCount = (count: number, locale: string): string =>
   new Intl.NumberFormat(locale).format(count);
@@ -7,5 +7,5 @@ export const formatStatsCount = (count: number, locale: string): string =>
 /** A rate or share given as a percentage (37.5 for 37.5%), shown to one decimal in the viewer's language. */
 export const formatStatsRate = (percentage: number | null, locale: string): string =>
   percentage === null
-    ? NO_RATE
+    ? NO_VALUE
     : new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 1 }).format(percentage / 100);

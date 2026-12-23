@@ -1,6 +1,7 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
 import type { Prisma } from "@formbricks/database/prisma";
+import { SURVEY_CLOSED_ERROR_CODE } from "@formbricks/types/errors";
 import { type TSurvey, ZSurveyRecaptcha } from "@formbricks/types/surveys/types";
 import { responses } from "@/app/lib/api/response";
 
@@ -84,7 +85,10 @@ export const checkStoredResponseDistribution = async ({
 
 /** The answer to a refused distribution: 403, which the survey treats as final (404 would be retried). */
 export const distributionRefusedResponse = (surveyId: string): Response =>
-  responses.forbiddenResponse("Distribution is not accepting submissions", true, { surveyId });
+  responses.forbiddenResponse("Distribution is not accepting submissions", true, {
+    surveyId,
+    code: SURVEY_CLOSED_ERROR_CODE,
+  });
 
 /**
  * A Link set to "Only people with an invite" takes no response or upload without one. The Survey link's
@@ -93,8 +97,20 @@ export const distributionRefusedResponse = (surveyId: string): Response =>
 export const isInviteOnlyWithoutInvite = (distribution: TWriteDistribution | null): boolean =>
   distribution !== null && !distribution.isSurveyLink && distribution.access === "invite_only";
 
+/**
+ * The same for a save to a stored response, so turning a Link invite-only stops the people halfway through
+ * it. On the Survey link a response made through a single-use link carries that link's ID and may go on.
+ */
+export const isStoredResponseShutOutByInviteOnly = (
+  distribution: TWriteDistribution | null,
+  response: { singleUseId?: string | null }
+): boolean => distribution?.access === "invite_only" && !(distribution.isSurveyLink && response.singleUseId);
+
 export const inviteOnlyRefusedResponse = (surveyId: string): Response =>
-  responses.forbiddenResponse("Only people with an invite can answer through this link", true, { surveyId });
+  responses.forbiddenResponse("Only people with an invite can answer through this link", true, {
+    surveyId,
+    code: SURVEY_CLOSED_ERROR_CODE,
+  });
 
 /**
  * The survey as the write's distribution sets its gates: the PIN, email verification and reCAPTCHA are

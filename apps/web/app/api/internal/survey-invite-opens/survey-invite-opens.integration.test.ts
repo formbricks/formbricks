@@ -259,7 +259,7 @@ describe("what a link that can't be answered gets", () => {
     await setDistributionStatus(link, "paused");
     expect((await getSurveyInviteLink(onLink.token, "invite_page")).access).toEqual({
       decision: "link_inactive",
-      isScheduled: false,
+      pauseReason: "paused",
     });
     expect((await openInvite(onLink.token)).status).toBe(404);
     expect((await inviteTimestamps(onLink.id)).openedAt).toBeNull();
@@ -269,7 +269,7 @@ describe("what a link that can't be answered gets", () => {
     await prisma.distribution.update({ where: { id: link }, data: { status: "draft" } });
     expect((await getSurveyInviteLink(onLink.token, "invite_page")).access).toEqual({
       decision: "link_inactive",
-      isScheduled: true,
+      pauseReason: "draft",
     });
 
     await setDistributionStatus(link, "active");

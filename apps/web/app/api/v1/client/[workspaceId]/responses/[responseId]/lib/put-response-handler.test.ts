@@ -238,7 +238,7 @@ describe("putResponseHandler", () => {
     await expect(result.response.json()).resolves.toEqual({
       code: "forbidden",
       message: "Survey is not accepting submissions",
-      details: { surveyId },
+      details: { surveyId, code: "survey_closed" },
     });
     expect(mocks.updateResponseWithQuotaEvaluation).not.toHaveBeenCalled();
   });

@@ -104,6 +104,10 @@
       "message": "Tvoju odpoveď sa nepodarilo odoslať a nie je možné to opakovať. Ak sa to bude opakovať, kontaktuj prosím autora prieskumu.",
       "title": "Tvoju odpoveď sa nepodarilo odoslať."
     },
+    "survey_closed": {
+      "message": "Prieskum bol pozastavený alebo uzavretý ešte pred odoslaním všetkých odpovedí, takže posledné odpovede sa neuložili. Znova ho môže otvoriť iba jeho vlastník.",
+      "title": "Tento dotazník už neprijíma odpovede."
+    },
     "value_must_contain": "Hodnota musí obsahovať {value}",
     "value_must_equal": "Hodnota musí byť rovná {value}",
     "value_must_not_contain": "Hodnota nesmie obsahovať {value}",

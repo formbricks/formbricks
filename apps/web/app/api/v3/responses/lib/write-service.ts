@@ -26,6 +26,7 @@ import { inlineSurveyEmbeddedFields } from "@/lib/embedded-data/survey-fields";
 import { applyAnonymizePolicy } from "@/lib/response/anonymize";
 import { calBookingsForAnswers } from "@/lib/response/cal-bookings";
 import { drainDeletionCleanups } from "@/modules/deletion-cleanup/lib/drain";
+import { connectSurveyLink } from "@/modules/distributions/lib/response-distribution";
 import { whereContactsOfWorkspace } from "@/modules/ee/contacts/lib/contact-directory";
 import {
   evaluateResponseQuotas,
@@ -479,6 +480,7 @@ export async function createScopedResponse(input: TV3CreateResponsePersist): Pro
       const created = await tx.response.create({
         data: {
           survey: { connect: { id: survey.id } },
+          ...(await connectSurveyLink(survey.id, tx)),
           // Every `connect` below carries its own scope, not just an id. The checks above already
           // refused a foreign reference with a 422 naming the field, so this is the second layer:
           // it re-states the tenant predicate inside the write, where it reaches the SQL and rolls

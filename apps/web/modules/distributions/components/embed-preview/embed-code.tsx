@@ -34,7 +34,7 @@ export const EmbedCode = ({ code, className }: Readonly<{ code: string; classNam
 
 /**
  * The white card holding an embed's preview and its code (mock screens 11 and 11b). While the embed isn't live
- * (draft, paused, archived), a note above it says why its link answers with the paused screen.
+ * (draft, paused, archived), a note above it says why it doesn't show the survey.
  */
 export const EmbedCard = ({ isLive, children }: Readonly<{ isLive: boolean; children: ReactNode }>) => {
   const { t } = useTranslation();

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { TDistribution } from "./api-client";
 import {
+  baselineAfterPublish,
   buildLinkPatch,
   getLinkFormIssues,
   isStricterThanOpenSurveyLink,
@@ -121,6 +122,30 @@ describe("buildLinkPatch", () => {
     form.shareCard.title = { en: "" };
 
     expect(buildLinkPatch(form, base(d), "en")).toEqual({ shareCard: {} });
+  });
+});
+
+describe("baselineAfterPublish", () => {
+  const published = { status: "active", updatedAt: "2026-12-21T11:00:00.000Z" } as const;
+
+  test("Publish alone moves the baseline to what it answered", () => {
+    const d = distribution({ shareCard: { title: { en: "Hi" }, ogImage: "https://cdn.example.com/a.png" } });
+    // The same card with its keys the other way round is still the same card.
+    const answer = distribution({
+      ...published,
+      shareCard: { ogImage: "https://cdn.example.com/a.png", title: { en: "Hi" } },
+    });
+
+    expect(baselineAfterPublish(d, answer)).toBe(answer);
+  });
+
+  test("a change made elsewhere keeps the old updatedAt, so the next save is refused", () => {
+    const d = distribution();
+
+    expect(baselineAfterPublish(d, distribution({ ...published, name: "Renamed elsewhere" }))).toEqual({
+      ...d,
+      status: "active",
+    });
   });
 });
 

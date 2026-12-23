@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
-import { DatabaseError, InvalidInputError, ResourceNotFoundError } from "@formbricks/types/errors";
-import { getSurveysWithSlugsByOrganizationId, updateSurveySlug } from "./slug";
+import { DatabaseError } from "@formbricks/types/errors";
+import { getSurveysWithSlugsByOrganizationId } from "./slug";
 
 vi.mock("server-only", () => ({}));
 
@@ -10,9 +10,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("@formbricks/database", () => ({
   prisma: {
     survey: {
-      findUnique: vi.fn(),
       findMany: vi.fn(),
-      update: vi.fn(),
     },
   },
 }));
@@ -20,60 +18,6 @@ vi.mock("@formbricks/database", () => ({
 describe("Slug Library Tests", () => {
   afterEach(() => {
     vi.clearAllMocks();
-  });
-
-  describe("updateSurveySlug", () => {
-    test("should update slug successfully", async () => {
-      const mockResult = { id: "survey_123", slug: "new-slug", updatedAt: new Date("2026-11-12T10:00:00Z") };
-      vi.mocked(prisma.survey.update).mockResolvedValueOnce(mockResult as never);
-
-      const result = await updateSurveySlug("survey_123", "new-slug");
-      expect(result).toEqual(mockResult);
-      expect(prisma.survey.update).toHaveBeenCalledWith({
-        where: { id: "survey_123" },
-        data: { slug: "new-slug" },
-        select: { id: true, slug: true, updatedAt: true },
-      });
-    });
-
-    test("should throw InvalidInputError on P2002 (unique constraint)", async () => {
-      const prismaError = new Prisma.PrismaClientKnownRequestError("Conflict", {
-        code: "P2002",
-        clientVersion: "0.0.1",
-      });
-      vi.mocked(prisma.survey.update).mockRejectedValue(prismaError);
-
-      await expect(updateSurveySlug("survey_123", "taken-slug")).rejects.toThrow(InvalidInputError);
-      await expect(updateSurveySlug("survey_123", "taken-slug")).rejects.toThrow(
-        "A survey with this slug already exists"
-      );
-    });
-
-    test("should throw ResourceNotFoundError on P2025", async () => {
-      const prismaError = new Prisma.PrismaClientKnownRequestError("Not found", {
-        code: "P2025",
-        clientVersion: "0.0.1",
-      });
-      vi.mocked(prisma.survey.update).mockRejectedValueOnce(prismaError);
-
-      await expect(updateSurveySlug("nonexistent", "new-slug")).rejects.toThrow(ResourceNotFoundError);
-    });
-
-    test("should throw DatabaseError on other prisma errors", async () => {
-      const prismaError = new Prisma.PrismaClientKnownRequestError("Unexpected error", {
-        code: "P1001",
-        clientVersion: "0.0.1",
-      });
-      vi.mocked(prisma.survey.update).mockRejectedValueOnce(prismaError);
-
-      await expect(updateSurveySlug("survey_123", "new-slug")).rejects.toThrow(DatabaseError);
-    });
-
-    test("should rethrow non-prisma errors", async () => {
-      vi.mocked(prisma.survey.update).mockRejectedValueOnce(new Error("boom"));
-
-      await expect(updateSurveySlug("survey_123", "new-slug")).rejects.toThrow("boom");
-    });
   });
 
   describe("getSurveysWithSlugsByOrganizationId", () => {

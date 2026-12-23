@@ -33,6 +33,25 @@ export type TLinkEditorBaseline = {
   savedPin: string | null;
 };
 
+/** The settings the editor's form holds, in one comparable text. */
+const settingsKey = ({
+  name,
+  access,
+  hasPin,
+  isVerifyEmailEnabled,
+  recaptcha,
+  shareCard,
+  slug,
+}: TDistribution) => toKey({ name, access, hasPin, isVerifyEmailEnabled, recaptcha, shareCard, slug });
+
+/**
+ * What the next save is measured against once Publish has answered. Publish sends no settings, so an answer
+ * with other ones than the editor knows carries someone else's change: then only the status is taken and the
+ * old `updatedAt` stays, so the next save is refused instead of overwriting that change.
+ */
+export const baselineAfterPublish = (baseline: TDistribution, published: TDistribution): TDistribution =>
+  settingsKey(published) === settingsKey(baseline) ? published : { ...baseline, status: published.status };
+
 export type TLinkFormIssue = "name_missing" | "pin_invalid";
 
 const DEFAULT_RECAPTCHA = { enabled: false, threshold: 0.1 };
@@ -78,9 +97,9 @@ const toShareCard = (
   };
 };
 
-/** JSON of a card with its keys in one order, so two equal cards compare equal. */
-const cardKey = (card: DistributionShareCardZodType) =>
-  JSON.stringify(card, (_key, value: unknown) =>
+/** JSON with its keys in one order, so two equal values compare equal. */
+const toKey = (stored: unknown) =>
+  JSON.stringify(stored, (_key, value: unknown) =>
     value && typeof value === "object" && !Array.isArray(value)
       ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)))
       : value
@@ -115,7 +134,7 @@ export const buildLinkPatch = (
     patch.recaptcha = form.recaptcha;
   }
   const shareCard = toShareCard(form.shareCard, defaultLanguage);
-  if (cardKey(shareCard) !== cardKey(toShareCard(distribution.shareCard, defaultLanguage))) {
+  if (toKey(shareCard) !== toKey(toShareCard(distribution.shareCard, defaultLanguage))) {
     patch.shareCard = shareCard;
   }
   const slug = form.slug === "" ? null : form.slug;

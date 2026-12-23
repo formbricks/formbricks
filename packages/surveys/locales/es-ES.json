@@ -104,6 +104,10 @@
       "message": "Tu respuesta no pudo enviarse y no se puede reintentar. Por favor, contacta al creador de la encuesta si esto sigue ocurriendo.",
       "title": "Tu respuesta no pudo enviarse."
     },
+    "survey_closed": {
+      "message": "La encuesta se pausó o se cerró antes de que llegaran todas las respuestas, así que las últimas no se guardaron. Solo la persona propietaria de la encuesta puede volver a abrirla.",
+      "title": "Esta encuesta ya no acepta respuestas."
+    },
     "value_must_contain": "El valor debe contener {value}",
     "value_must_equal": "El valor debe ser igual a {value}",
     "value_must_not_contain": "El valor no debe contener {value}",

@@ -104,6 +104,10 @@
       "message": "Non è stato possibile inviare la tua risposta e non è possibile riprovare. Se il problema persiste, contatta il proprietario del sondaggio.",
       "title": "Non è stato possibile inviare la tua risposta."
     },
+    "survey_closed": {
+      "message": "Il sondaggio è stato messo in pausa o chiuso prima che arrivassero tutte le risposte, quindi le ultime risposte non sono state salvate. Solo chi ha creato il sondaggio può riaprirlo.",
+      "title": "Questo sondaggio non accetta più risposte."
+    },
     "value_must_contain": "Il valore deve contenere {value}",
     "value_must_equal": "Il valore deve essere uguale a {value}",
     "value_must_not_contain": "Il valore non deve contenere {value}",

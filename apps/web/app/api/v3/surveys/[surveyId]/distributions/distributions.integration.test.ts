@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { type TApiOwner, createOwnerApiKey, seedOwner } from "@/integration/api-routes";
 import { distributionsApi } from "@/integration/distributions-api";
+import { startWhileLocked } from "@/integration/postgres-locks";
 import { resetDb } from "@/integration/reset-db";
 import { getIsSpamProtectionEnabled } from "@/modules/ee/license-check/lib/utils";
 import { getLinkEntry } from "@/modules/survey/link/lib/link-entry";
@@ -128,6 +129,19 @@ describe("create", () => {
       workspaceId: owner.workspaceId,
       metadata: { title: { default: "Tell us about the event" }, ogImage: "https://example.com/a.png" },
     });
+  });
+
+  test("a survey archived while a distribution is being made gets none", async () => {
+    const surveyId = await seedSurvey(owner.workspaceId);
+
+    const made = await startWhileLocked(
+      (tx) => tx.survey.update({ where: { id: surveyId }, data: { archivedAt: new Date() } }),
+      () => create(surveyId, { name: "Newsletter", type: "link" })
+    );
+
+    expect(made.status, JSON.stringify(made.body)).toBe(409);
+    expect(made.body.code).toBe("survey_archived");
+    expect(await prisma.distribution.count({ where: { surveyId, isSurveyLink: false } })).toBe(0);
   });
 
   test("refuses an app survey with 422 and an archived survey with 409, making nothing", async () => {
@@ -268,7 +282,7 @@ describe("a Link made through the API", () => {
 
     expect(await getLinkEntry({ linkId: pinned.id, surface: "link_page" })).toMatchObject({
       decision: "inactive",
-      isScheduled: true,
+      pauseReason: "draft",
     });
 
     await act("publish", surveyId, pinned.id);

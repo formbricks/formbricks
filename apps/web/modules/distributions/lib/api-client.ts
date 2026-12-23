@@ -25,6 +25,7 @@ export const distributionKeys = {
   lists: (surveyId: string) => [...distributionKeys.all, "list", surveyId] as const,
   list: (surveyId: string, showArchived: boolean) =>
     [...distributionKeys.lists(surveyId), { showArchived }] as const,
+  surveyLink: (surveyId: string) => [...distributionKeys.lists(surveyId), "survey-link"] as const,
   details: (surveyId: string) => [...distributionKeys.all, "detail", surveyId] as const,
   detail: (surveyId: string, distributionId: string) =>
     [...distributionKeys.details(surveyId), distributionId] as const,

@@ -14,6 +14,14 @@ import { ResourceNotFoundError } from "@formbricks/types/errors";
 import { type TV3WriteReadbackRow, createScopedResponse, updateScopedResponse } from "./write-service";
 
 describe("createScopedResponse — what actually reaches Prisma", () => {
+  test("a link survey's response is stored under its Survey link", async () => {
+    const tx = runTx(txStub({ distribution: { findFirst: vi.fn().mockResolvedValue({ id: "cldist1" }) } }));
+
+    await createScopedResponse(createInput());
+
+    expect(tx.response.create.mock.calls[0][0].data.distribution).toEqual({ connect: { id: "cldist1" } });
+  });
+
   test("tags are written as join rows in the same transaction", async () => {
     const tx = runTx(txStub({ tag: { findMany: vi.fn().mockResolvedValue([{ id: "cltg1" }]) } }));
 

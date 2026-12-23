@@ -102,6 +102,9 @@ export const ShareCardPanel = ({
       </div>
       <div className="space-y-1">
         <Label htmlFor="shareCardDescription">{t("common.description")}</Label>
+        <p className="text-xs text-slate-500">
+          {t("workspace.surveys.distributions.editor.share_card_description_help")}
+        </p>
         <Input
           id="shareCardDescription"
           className="bg-white"
@@ -110,13 +113,13 @@ export const ShareCardPanel = ({
           placeholder={fallback.description}
           onChange={(event) => setText("description", event.target.value)}
         />
-        <p className="text-xs text-slate-500">
-          {t("workspace.surveys.distributions.editor.share_card_description_help")}
-        </p>
       </div>
       <div className="space-y-1">
         <p className="text-sm font-medium text-slate-800">
           {t("workspace.surveys.distributions.editor.preview_image")}
+        </p>
+        <p className="text-xs text-slate-500">
+          {t("workspace.surveys.distributions.editor.preview_image_help")}
         </p>
         <FileInput
           id={`share-card-image-${distributionId}`}
@@ -128,9 +131,6 @@ export const ShareCardPanel = ({
           disabled={disabled}
           onFileUpload={(urls) => onChange({ ...value, ogImage: urls?.[0] ?? "" })}
         />
-        <p className="text-xs text-slate-500">
-          {t("workspace.surveys.distributions.editor.preview_image_help")}
-        </p>
       </div>
     </EditorPanel>
   );

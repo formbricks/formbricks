@@ -105,6 +105,7 @@ export const DistributionEditorPage = async ({ params }: Readonly<{ params: TPar
         surveyLink={
           surveyLink && !record.isSurveyLink
             ? {
+                id: surveyLink.id,
                 status: surveyLink.status,
                 access: surveyLink.access,
                 hasPin: Boolean(surveyLink.pin),

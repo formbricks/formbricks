@@ -1,8 +1,9 @@
 "use client";
 
 import { ZapIcon } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import type { PatchDistributionRequestZodType } from "@formbricks/api-v3-schemas";
@@ -17,7 +18,7 @@ import { LinkPreview } from "@/modules/ui/components/link-preview";
 import { StatusBadge } from "@/modules/ui/components/survey-status-indicator";
 import { useBeforeUnloadPrompt } from "@/modules/ui/hooks/use-before-unload-prompt";
 import { useDraftAutosave } from "../../hooks/use-draft-autosave";
-import { useEditedDistribution, useLinkEditorWrites } from "../../hooks/use-link-editor";
+import { useLinkEditorWrites } from "../../hooks/use-link-editor";
 import type { TDistribution } from "../../lib/api-client";
 import type { TEditorLayout } from "../../lib/editor-layout";
 import { DISTRIBUTION_NAME_MAX } from "../../lib/limits";
@@ -39,6 +40,9 @@ import { ProtectionPanel } from "./protection-panel";
 import { ShareCardPanel } from "./share-card-panel";
 import { WhoMayAnswerPanel } from "./who-may-answer-panel";
 
+const isApiErrorCode = (error: unknown, code: string): boolean =>
+  error instanceof V3ApiError && error.code === code;
+
 export interface LinkEditorProps {
   workspaceId: string;
   surveyName: string;
@@ -46,7 +50,7 @@ export interface LinkEditorProps {
   /** Which cards and preview the distribution's type gets (`getEditorLayout`). */
   layout: TEditorLayout;
   /** The survey's Survey link, to say when it undoes this Link's checks; null when editing it. */
-  surveyLink: (TLinkChecks & { status: TDistribution["status"] }) | null;
+  surveyLink: (TLinkChecks & { id: string; status: TDistribution["status"] }) | null;
   languages: { defaultLanguage: string; otherLanguages: string[] };
   preview: {
     fallback: { title: string; description: string };
@@ -89,12 +93,16 @@ export const LinkEditor = ({
 }: Readonly<LinkEditorProps>) => {
   const { t, i18n } = useTranslation();
   const router = useRouter();
-  const distribution = useEditedDistribution(initialDistribution);
-  const writes = useLinkEditorWrites(distribution);
+  const { distribution, ...writes } = useLinkEditorWrites(initialDistribution);
   const [form, setForm] = useState<TLinkEditorForm>(() => toLinkEditorForm(initialDistribution));
   const [savedPin, setSavedPin] = useState<string | null>(null);
   const [cardLanguage, setCardLanguage] = useState(languages.defaultLanguage);
   const [showIssues, setShowIssues] = useState(false);
+  const [isProtectionOpen, setIsProtectionOpen] = useState(true);
+  const [isPrettyUrlOpen, setIsPrettyUrlOpen] = useState(true);
+  // The pretty URL the server last refused as taken: its field says so until it is changed.
+  const [takenSlug, setTakenSlug] = useState<string | null>(null);
+  const lastSaveError = useRef<unknown>(null);
   const [pendingAccess, setPendingAccess] = useState<TLinkEditorForm["access"] | null>(null);
   const [isLeaveDialogOpen, setIsLeaveDialogOpen] = useState(false);
 
@@ -126,8 +134,11 @@ export const LinkEditor = ({
       if (sent.pin) setSavedPin(sent.pin);
       return saved;
     } catch (error) {
-      if (error instanceof V3ApiError && error.status === 409 && error.code === "conflict") {
-        toastChangedSinceOpened();
+      lastSaveError.current = error;
+      if (isApiErrorCode(error, "conflict")) toastChangedSinceOpened();
+      if (isApiErrorCode(error, "distribution_slug_taken") && sent.slug) {
+        setTakenSlug(sent.slug);
+        setIsPrettyUrlOpen(true);
       }
       throw error;
     }
@@ -150,15 +161,26 @@ export const LinkEditor = ({
     else update({ access });
   };
 
-  const publish = async () => {
+  // A refused save or publish shows the field it was refused for, also when its panel is folded.
+  const refuseIssues = (): boolean => {
     setShowIssues(true);
-    if (issues.length > 0) {
-      toast.error(issueMessage);
-      return;
-    }
-    // A draft is published as stored, so its last edits are saved first. The note says why one failed.
+    if (issues.length === 0) return false;
+    if (issues.includes("pin_invalid")) setIsProtectionOpen(true);
+    toast.error(issueMessage);
+    return true;
+  };
+
+  const publish = async () => {
+    if (refuseIssues()) return;
+    // A draft is published as stored, so its last edits are saved first.
     if (!(await autosave.flush())) {
-      toast.error(t("workspace.surveys.distributions.editor.publish_needs_save"));
+      // A change made elsewhere has its own message, with Reload.
+      if (isApiErrorCode(lastSaveError.current, "conflict")) return;
+      toast.error(
+        isApiErrorCode(lastSaveError.current, "distribution_slug_taken")
+          ? t("workspace.surveys.distributions.editor.slug_taken")
+          : t("workspace.surveys.distributions.editor.publish_needs_save")
+      );
       return;
     }
     writes.publish.mutate(undefined, {
@@ -168,16 +190,16 @@ export const LinkEditor = ({
   };
 
   const saveChanges = () => {
-    setShowIssues(true);
-    if (issues.length > 0) {
-      toast.error(issueMessage);
-      return;
-    }
+    if (refuseIssues()) return;
     savePatch(patch)
       .then(() => toast.success(t("workspace.surveys.distributions.editor.toast_saved")))
       .catch((error: unknown) => {
-        if (error instanceof V3ApiError && error.code === "conflict") return;
-        toast.error(getV3ApiErrorMessage(error, fallbackError));
+        if (isApiErrorCode(error, "conflict")) return;
+        toast.error(
+          isApiErrorCode(error, "distribution_slug_taken")
+            ? t("workspace.surveys.distributions.editor.slug_taken")
+            : getV3ApiErrorMessage(error, fallbackError)
+        );
       });
   };
 
@@ -201,6 +223,10 @@ export const LinkEditor = ({
   const pinError =
     issues.includes("pin_invalid") && (showIssues || form.pin !== "")
       ? t("workspace.surveys.distributions.editor.pin_invalid")
+      : null;
+  const slugError =
+    form.slug !== "" && form.slug === takenSlug
+      ? t("workspace.surveys.distributions.editor.slug_taken")
       : null;
   const isBusy = writes.save.isPending || writes.publish.isPending;
 
@@ -261,7 +287,14 @@ export const LinkEditor = ({
           {isUndoneBySurveyLink && (
             <Alert variant="warning" alertRole="status">
               <AlertDescription>
-                {t("workspace.surveys.distributions.editor.survey_link_still_open")}
+                {t("workspace.surveys.distributions.editor.survey_link_still_open")}{" "}
+                {/* A new tab, so unsaved edits stay here. */}
+                <Link
+                  href={getDistributionPath(workspaceId, distribution.surveyId, surveyLink.id)}
+                  target="_blank"
+                  className="font-medium underline">
+                  {t("workspace.surveys.distributions.editor.open_survey_link")}
+                </Link>
               </AlertDescription>
             </Alert>
           )}
@@ -273,6 +306,8 @@ export const LinkEditor = ({
               isInviteOnly={form.access === "invite_only"}
               hasStoredPin={distribution.hasPin}
               pinError={pinError}
+              open={isProtectionOpen}
+              onOpenChange={setIsProtectionOpen}
               isSpamProtectionAllowed={isSpamProtectionAllowed}
               disabled={!canSave}
             />
@@ -294,6 +329,9 @@ export const LinkEditor = ({
             {layout.prettyUrl && isPrettyUrlAvailable && (
               <PrettyUrlPanel
                 slug={form.slug}
+                error={slugError}
+                open={isPrettyUrlOpen}
+                onOpenChange={setIsPrettyUrlOpen}
                 onChange={(slug) => update({ slug })}
                 publicDomain={publicDomain}
               />

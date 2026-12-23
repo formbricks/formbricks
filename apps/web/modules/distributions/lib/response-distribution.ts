@@ -1,7 +1,23 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
+import type { Prisma } from "@formbricks/database/prisma";
 import type { TSurveyType } from "@formbricks/types/surveys/types";
 import { DISTRIBUTIONS_PER_SURVEY_MAX } from "./limits";
+
+/**
+ * Files a response made through the management API under its survey's Survey link (ADR 0113), as the client
+ * API's responses without a distribution are. Empty for an app survey, which has none.
+ */
+export const connectSurveyLink = async (
+  surveyId: string,
+  db: Pick<Prisma.TransactionClient, "distribution"> = prisma
+): Promise<Pick<Prisma.ResponseCreateInput, "distribution">> => {
+  const surveyLink = await db.distribution.findFirst({
+    where: { surveyId, isSurveyLink: true, survey: { type: "link" } },
+    select: { id: true },
+  });
+  return surveyLink ? { distribution: { connect: { id: surveyLink.id } } } : {};
+};
 
 type TShownDistribution = { id: string; name: string };
 

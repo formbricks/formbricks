@@ -12,7 +12,7 @@ describe("formatStatsRate", () => {
   });
 
   test("shows a dash where there is no rate (no opens)", () => {
-    expect(formatStatsRate(null, "en-US")).toBe("-");
+    expect(formatStatsRate(null, "en-US")).toBe("—");
   });
 });
 

@@ -124,13 +124,12 @@ export const renderSurvey = async ({
   const linkSuToken = singleSearchParamValue(searchParams.suToken);
 
   const isSpamProtectionEnabled = Boolean(IS_RECAPTCHA_CONFIGURED && survey.recaptcha?.enabled);
-  const isScheduled = survey.status === "paused" && survey.publishOn !== null;
 
   if (survey.status !== "inProgress") {
     return (
       <SurveyInactive
         status={survey.status}
-        isScheduled={isScheduled}
+        pauseReason={survey.status === "paused" && survey.publishOn ? "scheduled" : "paused"}
         surveyClosedMessage={survey.surveyClosedMessage}
         workspace={workspace}
       />

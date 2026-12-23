@@ -98,46 +98,16 @@ describe.each(ROUTES)("%s refusals", (_name, route, url) => {
     });
   });
 
-  // ENG-8354: a link survey's link settings live on its Survey link, edited in the Link editor. The trigger
-  // mirrors the survey's columns onto the Survey link, so a save carrying the editor's stale copy would undo them.
-  describe("a link survey's link settings", () => {
-    const stored = {
-      pin: "4321",
-      isVerifyEmailEnabled: true,
-      recaptcha: { enabled: true, threshold: 0.7 },
-      metadata: { title: { default: "Shared title" } },
-      slug: "pretty",
-      singleUse: { enabled: true, isEncrypted: true },
-    } satisfies Partial<TSurvey>;
-    const stale = {
-      pin: null,
-      isVerifyEmailEnabled: false,
-      recaptcha: null,
-      metadata: {},
-      slug: null,
-      singleUse: { enabled: false, isEncrypted: false },
-    } satisfies Partial<TSurvey>;
+  // ENG-8354: a link survey's link settings live on its Survey link, edited in the Link editor. The write
+  // leaves them out (`survey-link-mirror.integration.test.ts`), so the editor's stale copy can't undo them.
+  test("asks the write to keep the settings its Survey link owns", async () => {
+    const response = await sendSurvey(survey());
 
-    test("keeps the stored values, whatever the save sends", async () => {
-      mocks.getSurvey.mockResolvedValue(storedSurvey({ type: "link", ...stored }));
-
-      const response = await sendSurvey({ ...survey(), type: "link", ...stale, name: "Renamed" });
-
-      expect(response.status).toBe(200);
-      expect(write).toHaveBeenCalledWith(
-        expect.objectContaining({ name: "Renamed", ...stored }),
-        expect.anything()
-      );
-    });
-
-    test("an app survey still saves its own reCAPTCHA", async () => {
-      mocks.getSurvey.mockResolvedValue(storedSurvey({ type: "app", recaptcha: null }));
-      const recaptcha = { enabled: true, threshold: 0.5 };
-
-      await sendSurvey({ ...survey(), type: "app", segment: null, recaptcha });
-
-      expect(write).toHaveBeenCalledWith(expect.objectContaining({ recaptcha }), expect.anything());
-    });
+    expect(response.status).toBe(200);
+    expect(write).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ keepsSurveyLinkSettings: true })
+    );
   });
 
   describe("the write's refusals keep the message the editor's toast showed", () => {

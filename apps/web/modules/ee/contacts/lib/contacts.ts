@@ -30,10 +30,10 @@ import { getSegment, isSegmentOfWorkspace } from "@/modules/ee/contacts/segments
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
 import { TContact } from "../types/contact";
 
-/** Rows read per query when loading a segment for personal links. */
+/** Rows read per query when loading a segment's contacts. */
 export const SEGMENT_CONTACTS_PAGE_SIZE = 1000;
 
-const PERSONAL_LINK_ATTRIBUTE_KEYS = ["userId", "firstName", "lastName", "email"];
+const SEGMENT_CONTACT_ATTRIBUTE_KEYS = ["userId", "firstName", "lastName", "email"];
 
 const selectSegmentContact = {
   id: true,
@@ -42,7 +42,7 @@ const selectSegmentContact = {
     where: {
       attributeKey: {
         key: {
-          in: PERSONAL_LINK_ATTRIBUTE_KEYS,
+          in: SEGMENT_CONTACT_ATTRIBUTE_KEYS,
         },
       },
     },
@@ -380,10 +380,6 @@ export const deleteContactOfWorkspace = async <T>(
   }
 };
 
-/**
- * Personal links to `surveyId` for every contact in `segmentId`, as `actor` asks for them. The list
- * says who is in the segment, so `actor` must be allowed to evaluate its filters (ENG-6870).
- */
 /**
  * The contacts of a segment, with their `userId`, `firstName`, `lastName` and `email` attributes, for a
  * survey's workspace: null when the segment doesn't exist or can't be read. Throws a `ValidationError`

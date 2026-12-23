@@ -94,6 +94,11 @@ describe("surveyInviteRefusalResponse", () => {
     expect(response.headers.get("Access-Control-Allow-Origin")).toBe("*");
   });
 
+  test("a closed survey's refusal carries the code the survey shows its closed message for", async () => {
+    const { body } = await answer(surveyInviteRefusalResponse({ decision: "survey_closed" }));
+    expect(body.details).toEqual({ code: "survey_closed" });
+  });
+
   test("answers a finished response the way any write to a finished response is answered", async () => {
     expect(await answer(surveyInviteRefusalResponse({ decision: "response_finished" }))).toMatchObject({
       status: 400,

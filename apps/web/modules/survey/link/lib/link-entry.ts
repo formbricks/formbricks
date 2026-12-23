@@ -4,7 +4,12 @@ import { prisma } from "@formbricks/database";
 import type { Prisma } from "@formbricks/database/prisma";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
 import { ZSurveyMetadata, ZSurveyRecaptcha } from "@formbricks/types/surveys/types";
-import { getDistributionLinkId, getSurveyLinkPath } from "@/modules/survey/lib/survey-link";
+import {
+  type TLinkPauseReason,
+  getDistributionLinkId,
+  getDistributionPauseReason,
+  getSurveyLinkPath,
+} from "@/modules/survey/lib/survey-link";
 import { type TLinkSurvey, getSurveyWithMetadata } from "@/modules/survey/link/lib/data";
 import { isLinkSurveyServable } from "@/modules/survey/link/lib/public-access";
 import { getLinkSurveySingleUseAccess } from "@/modules/survey/link/lib/single-use-link";
@@ -43,8 +48,8 @@ type TLinkEntryFound = {
  * `gates`.
  *
  * - `not_found`: the page 404s, the same for an unknown ID and for a survey the page doesn't serve (ENG-4032).
- * - `inactive`: the paused, scheduled or closed screen. A draft distribution is "not open yet" (scheduled),
- *   a paused or archived one is paused. `namesSurvey` is false when the link would be refused even if it
+ * - `inactive`: the closed screen, in the words of its `pauseReason`: the survey is paused or scheduled, or
+ *   the distribution is a draft, paused or archived. `namesSurvey` is false when the link would be refused even if it
  *   were open, so the page metadata must not name the survey either.
  * - `link_invalid`: an invite-only Link opened without an invite, or a bad single-use link.
  */
@@ -53,7 +58,7 @@ export type TLinkEntry =
   | (TLinkEntryFound & {
       decision: "inactive";
       status: "paused" | "completed";
-      isScheduled: boolean;
+      pauseReason: TLinkPauseReason;
       namesSurvey: boolean;
     })
   | (TLinkEntryFound & { decision: "link_invalid" })
@@ -151,16 +156,17 @@ export const getLinkEntry = async ({
       ...found,
       decision: "inactive",
       status: storedSurvey.status,
-      isScheduled: storedSurvey.status === "paused" && storedSurvey.publishOn !== null,
+      pauseReason: storedSurvey.status === "paused" && storedSurvey.publishOn ? "scheduled" : "paused",
       namesSurvey: whoMayAnswer.allowed,
     };
   }
-  if (distribution.status !== "active") {
+  const pauseReason = getDistributionPauseReason(distribution.status);
+  if (pauseReason) {
     return {
       ...found,
       decision: "inactive",
       status: "paused",
-      isScheduled: distribution.status === "draft",
+      pauseReason,
       namesSurvey: whoMayAnswer.allowed,
     };
   }
@@ -208,15 +214,13 @@ export const getLinkPathForSlug = async (slug: string): Promise<string | null> =
 };
 
 /**
- * Whether the Survey link of a survey is closed, for the pages that open it without a link ID: a personal
- * link (`/c/`). A draft Survey link is "not open yet" (scheduled), a paused or archived one is paused, as on
- * `/s/`; `null` while it is active, or when the survey has none (an app survey).
+ * Why the Survey link of a survey is closed, for the pages that open it without a link ID: a personal link
+ * (`/c/`). `null` while it is active, or when the survey has none (an app survey).
  */
-export const getSurveyLinkPause = async (surveyId: string): Promise<{ isScheduled: boolean } | null> => {
+export const getSurveyLinkPauseReason = async (surveyId: string): Promise<TLinkPauseReason | null> => {
   const surveyLink = await prisma.distribution.findFirst({
     where: { surveyId, isSurveyLink: true },
     select: { status: true },
   });
-  if (!surveyLink || surveyLink.status === "active") return null;
-  return { isScheduled: surveyLink.status === "draft" };
+  return surveyLink && getDistributionPauseReason(surveyLink.status);
 };

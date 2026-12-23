@@ -159,6 +159,28 @@ describe("ResponseQueue", () => {
     expect(queue["isRequestInProgress"]).toBe(false);
   });
 
+  test("a survey closed while the respondent was answering shows its own message, without a retry", async () => {
+    surveyState.responseId = "resp1";
+    queue.queue.push(responseUpdate);
+    apiMock.updateResponse.mockResolvedValue({
+      ok: false,
+      error: {
+        code: "forbidden",
+        message: "This distribution is not accepting responses",
+        status: 403,
+        details: { code: "survey_closed" },
+      },
+    });
+
+    await queue.processQueue();
+
+    expect(apiMock.updateResponse).toHaveBeenCalledTimes(1);
+    expect(config.onResponseSendingFailed).toHaveBeenCalledWith(
+      responseUpdate,
+      TResponseErrorCodesEnum.SurveyClosed
+    );
+  });
+
   test("processQueue retries and calls onResponseSendingFailed after max attempts", async () => {
     surveyState.responseId = "resp1";
     queue.queue.push(responseUpdate);

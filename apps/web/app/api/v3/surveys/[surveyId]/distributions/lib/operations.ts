@@ -289,7 +289,7 @@ export async function createV3SurveyDistribution({
             [
               {
                 name: "surveyId",
-                reason: `A survey holds at most ${DISTRIBUTIONS_PER_SURVEY_MAX} distributions, its Survey link included. Delete or archive one first.`,
+                reason: `A survey holds at most ${DISTRIBUTIONS_PER_SURVEY_MAX} distributions, its Survey link included. Delete one first; archived distributions count too.`,
                 code: "limit_exceeded",
               },
             ],

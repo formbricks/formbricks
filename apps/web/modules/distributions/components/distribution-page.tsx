@@ -1,34 +1,68 @@
 "use client";
 
-import { SquarePenIcon } from "lucide-react";
+import { SquarePenIcon, ZapIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
+import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import type { TSegment } from "@formbricks/types/segment";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
-import { Alert, AlertDescription } from "@/modules/ui/components/alert";
+import { Alert, AlertButton, AlertDescription } from "@/modules/ui/components/alert";
 import { Button } from "@/modules/ui/components/button";
+import { GoBackButton } from "@/modules/ui/components/go-back-button";
 import { IconBar } from "@/modules/ui/components/iconbar";
+import { TruncationTooltip } from "@/modules/ui/components/info-tooltip";
 import { PageContentWrapper } from "@/modules/ui/components/page-content-wrapper";
 import { PageHeader } from "@/modules/ui/components/page-header";
 import { Skeleton } from "@/modules/ui/components/skeleton";
 import { StatusBadge } from "@/modules/ui/components/survey-status-indicator";
-import { useDistribution } from "../hooks/use-distributions";
-import { getDistributionEditPath } from "../lib/paths";
+import { useDistribution, usePublishDistribution } from "../hooks/use-distributions";
+import { getDistributionEditPath, getDistributionsPath } from "../lib/paths";
 import { DistributionLink } from "./distribution-link";
 import { DistributionStats } from "./distribution-stats";
 import { LinkInvites } from "./invites/link-invites";
 import { SocialShareButtons } from "./social-share-buttons";
+import { SurveyClosedNote } from "./survey-closed-note";
 
 interface DistributionPageProps {
   workspaceId: string;
   surveyId: string;
   distributionId: string;
-  /** What a Social post's share buttons post along with the link. */
+  /** Named above the distribution, and what a Social post's share buttons post along with the link. */
   surveyName: string;
   isReadOnly: boolean;
   isContactsEnabled: boolean;
   segments: TSegment[];
 }
+
+/** A draft's link opens nothing yet: says so, and takes it live. */
+const DraftNote = ({
+  surveyId,
+  distributionId,
+  canEdit,
+}: Readonly<{ surveyId: string; distributionId: string; canEdit: boolean }>) => {
+  const { t } = useTranslation();
+  const publish = usePublishDistribution(surveyId);
+  // Awaited rather than given callbacks: this note is gone by the time a publish has settled.
+  const handlePublish = async () => {
+    try {
+      await publish.mutateAsync({ surveyId, distributionId });
+      toast.success(t("workspace.surveys.distributions.editor.toast_published"));
+    } catch (error) {
+      toast.error(getV3ApiErrorMessage(error, t("common.something_went_wrong_please_try_again")));
+    }
+  };
+  return (
+    <Alert variant="info" alertRole="status" className="max-w-3xl">
+      <AlertDescription>{t("workspace.surveys.distributions.draft_note")}</AlertDescription>
+      {canEdit && (
+        <AlertButton loading={publish.isPending} onClick={() => void handlePublish()}>
+          <ZapIcon />
+          {t("workspace.surveys.distributions.editor.publish")}
+        </AlertButton>
+      )}
+    </Alert>
+  );
+};
 
 /** One distribution: its name and status, its link, its numbers, and on a Link its invites. */
 export const DistributionPage = ({
@@ -65,12 +99,20 @@ export const DistributionPage = ({
     );
   }
 
+  const isDraft = distribution.status === "draft";
+
   return (
     <PageContentWrapper>
+      <div className="flex min-w-0 items-center gap-3">
+        <GoBackButton url={getDistributionsPath(workspaceId, surveyId)} />
+        <TruncationTooltip className="min-w-0 truncate text-sm text-slate-500">
+          {surveyName}
+        </TruncationTooltip>
+      </div>
       <PageHeader
         pageTitle={
           <span className="flex min-w-0 items-center gap-3">
-            <span className="min-w-0 truncate">{distribution.name}</span>
+            <TruncationTooltip className="min-w-0 truncate">{distribution.name}</TruncationTooltip>
             <StatusBadge status={distribution.status} size="normal" />
           </span>
         }
@@ -88,18 +130,25 @@ export const DistributionPage = ({
         }
       />
 
-      {distribution.type === "social_post" && (
+      <SurveyClosedNote />
+      {isDraft && <DraftNote surveyId={surveyId} distributionId={distributionId} canEdit={!isReadOnly} />}
+      {/* A post that isn't live would send people to a closed screen. */}
+      {distribution.type === "social_post" && distribution.status === "active" && (
         <SocialShareButtons link={distribution.link} text={surveyName} />
       )}
       {distribution.access === "invite_only" ? (
         // Opened without an invite, this link refuses everyone, so there is nothing to copy.
         <Alert variant="info" alertRole="note" className="max-w-3xl">
-          <AlertDescription>{t("workspace.surveys.distributions.invite_only_link_note")}</AlertDescription>
+          <AlertDescription>
+            {isReadOnly
+              ? t("workspace.surveys.distributions.invite_only_link_note_read_only")
+              : t("workspace.surveys.distributions.invite_only_link_note")}
+          </AlertDescription>
         </Alert>
       ) : (
         <DistributionLink link={distribution.link} />
       )}
-      <DistributionStats surveyId={surveyId} distributionId={distributionId} />
+      {!isDraft && <DistributionStats surveyId={surveyId} distributionId={distributionId} />}
 
       {distribution.type === "link" && (
         <LinkInvites

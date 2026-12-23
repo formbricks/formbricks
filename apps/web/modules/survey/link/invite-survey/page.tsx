@@ -59,7 +59,7 @@ export const InviteSurveyPage = async (props: InviteSurveyPageProps) => {
 
   if (access.decision === "link_inactive") {
     const { workspace } = await getWorkspaceContextForLinkSurvey(survey.workspaceId, survey.brandKitId);
-    return <SurveyInactive status="paused" isScheduled={access.isScheduled} workspace={workspace} />;
+    return <SurveyInactive status="paused" pauseReason={access.pauseReason} workspace={workspace} />;
   }
 
   // A live invite, or a paused, scheduled or closed survey, whose screens the renderer shows as on /s/.
