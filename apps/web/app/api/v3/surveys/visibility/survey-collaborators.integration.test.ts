@@ -578,6 +578,17 @@ describe("adding access finishes in the background", () => {
     expect(await mayRead(ids.reader, surveyId)).toBe(true);
   });
 
+  test("taking everyone off again answers 200, though the grant never reached the graph", async () => {
+    const surveyId = await createSurvey();
+    graph.failProjection = true;
+    expect((await save(surveyId, [person(ids.reader)])).status).toBe(503);
+    graph.failProjection = true;
+
+    const response = await save(surveyId, []);
+
+    expect([response.status, (await response.json()).data.pending]).toEqual([200, "restricted"]);
+  });
+
   test("a restriction that only removes people answers 200 while the graph catches up", async () => {
     const surveyId = await createSurvey();
     await save(surveyId, [person(ids.reader), person(ids.writer)]);

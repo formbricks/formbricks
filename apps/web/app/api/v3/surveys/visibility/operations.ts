@@ -327,7 +327,8 @@ const storeVisibilityChange = (
     const plan = planVisibilityTransition({ blockerCount: blockers.length, requested, row: previous });
     const newVisibility = plan.kind === "change" || plan.kind === "cancel" ? plan.to : null;
     const list = plan.kind === "reject" ? null : planCollaboratorsChange(previous, requestedList);
-    const hasCollaborators = previous.teamCollaborators.length + previous.userCollaborators.length > 0;
+    const { teamCollaborators, userCollaborators } = list?.next ?? previous;
+    const hasCollaborators = teamCollaborators.length + userCollaborators.length > 0;
     if (newVisibility === null && !list) {
       return {
         blockers,
