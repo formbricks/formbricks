@@ -8,6 +8,7 @@ import { mapWithConcurrency } from "@/lib/utils/map-with-concurrency";
 import { getNumericEmbeddedFields } from "@/modules/ee/analysis/dashboards/lib/embedded-field-types";
 import { getDatasetChartFields } from "@/modules/ee/analysis/lib/dataset-chart-fields";
 import type { TEmbeddedChartField } from "@/modules/ee/analysis/lib/field-catalog";
+import { TOPIC_FIELDS } from "@/modules/ee/analysis/lib/topic-field-definitions";
 import { authorizeDashboardRead, refuseUnlessDashboardDatasetReadable } from "./chart-data-operations";
 import { getReadablePageIdsCached } from "./dashboard-read-access";
 import type { TV3DashboardFilterFields } from "./resources";
@@ -24,7 +25,7 @@ const DATASET_KEYS_CONCURRENCY = 5;
 const mergeFields = (
   perDataset: ReadonlyArray<readonly TEmbeddedChartField[]>,
   numericFields: ReadonlySet<string>
-): TV3DashboardFilterFields => {
+): Pick<TV3DashboardFilterFields, "fields"> => {
   const byName = new Map<string, TEmbeddedChartField>();
   for (const field of perDataset.flat()) if (!byName.has(field.name)) byName.set(field.name, field);
   return {
@@ -41,7 +42,8 @@ const mergeFields = (
 };
 
 /**
- * `GET /api/v3/dashboards/{dashboardId}/filter-fields` → 200 `{ data: { fields: [{ name, key, label, type }] } }`.
+ * `GET /api/v3/dashboards/{dashboardId}/filter-fields` → 200
+ * `{ data: { fields: [{ name, key, label, type }], topicFields: [{ name, label }] } }`.
  *
  * The embedded-data fields a filter on this dashboard can use: the keys of the Feedback Datasets its charts
  * read, and of no other dataset. A dashboard-bound read (ADR-0025), so a Dashboard viewer may make it: it is
@@ -49,7 +51,9 @@ const mergeFields = (
  * (`GET /api/v3/charts/fields`) refuses. A dataset the caller cannot read through the dashboard is left out
  * rather than failing the list, so its keys are never named to them; its charts refuse them anyway. A
  * Dashboard viewer gets only the keys some chart on the dashboard groups by (`viewer-filter-fields`). A key
- * whose Embedded Data fields are all numbers is `type: "number"` (`getNumericEmbeddedFields`).
+ * whose Embedded Data fields are all numbers is `type: "number"` (`getNumericEmbeddedFields`). `topicFields` are
+ * the four topic fields (ENG-6990), listed when a chart's dataset the caller may read has an active taxonomy,
+ * which is how the dashboard's filter picker learns it can offer them: a viewer cannot read the field catalog.
  *
  * Needs read access to the dashboard's workspace. Spends from the default v3 budget (the route wrapper).
  */
@@ -83,20 +87,31 @@ export async function listV3DashboardFilterFields({
     const datasetIds = [...new Set(row.widgets.map(({ chart }) => chart.feedbackDirectoryId))];
     const perDataset = await mapWithConcurrency(datasetIds, DATASET_KEYS_CONCURRENCY, async (datasetId) => {
       const refused = await refuseUnlessDashboardDatasetReadable(access, datasetId, row, context);
-      if (refused) return [];
-      const { embeddedFields } = await getDatasetChartFields({
-        datasetId,
-        workspaceId: access.workspaceId,
-        organizationId: access.organizationId,
-        actor,
-      });
-      return embeddedFields;
+      if (refused) return { embeddedFields: [], hasTopics: false };
+      const { embeddedFields, topics } = await getDatasetChartFields(
+        {
+          datasetId,
+          workspaceId: access.workspaceId,
+          organizationId: access.organizationId,
+          actor,
+        },
+        { withTopics: true }
+      );
+      return { embeddedFields, hasTopics: topics?.status === "active" };
     });
 
-    const merged = mergeFields(perDataset, await getNumericEmbeddedFields(access.workspaceId, datasetIds));
+    const merged = mergeFields(
+      perDataset.map(({ embeddedFields }) => embeddedFields),
+      await getNumericEmbeddedFields(access.workspaceId, datasetIds)
+    );
     const grouped = getGroupedEmbeddedFields(row.widgets);
     return successResponse(
-      { fields: merged.fields.filter(({ name }) => mayFilterBy(access, name, grouped)) },
+      {
+        fields: merged.fields.filter(({ name }) => mayFilterBy(access, name, grouped)),
+        topicFields: perDataset.some(({ hasTopics }) => hasTopics)
+          ? TOPIC_FIELDS.map(({ id, label }) => ({ name: id, label }))
+          : [],
+      },
       { requestId }
     );
   } catch (error) {

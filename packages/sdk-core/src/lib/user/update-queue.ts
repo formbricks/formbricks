@@ -29,6 +29,24 @@ const mergeUpdates = (older: TUpdates | null, newer: TUpdates | null): TUpdates 
 const isUnconfirmed = (status: number): boolean =>
   (status >= 200 && status < 300) || status === 408 || status >= 500;
 
+/** Why the app has to reconcile a failed batch, or `null` when there is nothing for it to do. */
+const toFailureReason = (status: number): "conflict" | "forbidden" | "unconfirmed" | null => {
+  if (status === 409) return "conflict";
+  if (status === 403) return "forbidden";
+  return isUnconfirmed(status) ? "unconfirmed" : null;
+};
+
+/**
+ * What a failed call leaves for the next `/user` call. A rate-limited call wrote nothing, and a call without
+ * attributes is safe to repeat, so both are kept whole. After a conflict or an unknown outcome the
+ * attributes are the caller's to send again (ENG-3728), but the userId stays: it is saved only once a call
+ * succeeds, so without it later updates would have no user to go to. Other refusals keep nothing.
+ */
+const updatesToPark = (payload: TUpdates, status: number): TUpdates | null => {
+  if (status === 429) return payload;
+  return status === 409 || isUnconfirmed(status) ? { userId: payload.userId } : null;
+};
+
 /**
  * Every `/user` call goes through here (ENG-7620 #13): `setUserId`, `setAttributes`, `setLanguage`, setup,
  * the 60 s user check and the refresh after a survey interaction. A burst of updates goes out as one call.
@@ -38,8 +56,8 @@ export class UpdateQueue {
   /** Updates no call has carried yet. */
   private updates: TUpdates | null = null;
   /**
-   * Updates whose call failed (ENG-7620 #12). They wait for the next `/user` call and go out with it;
-   * nothing calls `/user` just for them.
+   * Updates whose call failed (ENG-7620 #12), as `updatesToPark` keeps them. They wait for the next `/user`
+   * call and go out with it; nothing calls `/user` just for them.
    */
   private parked: TUpdates | null = null;
   private pendingFlush: Promise<TFlushOutcome> | null = null;
@@ -192,20 +210,15 @@ export class UpdateQueue {
 
     if (typeof outcome === "string") return outcome;
     const { status } = outcome;
-    const unconfirmed = isUnconfirmed(status);
-    if (status === 429 || (unconfirmed && Object.keys(payload.attributes ?? {}).length === 0)) {
-      if (isCurrent()) {
-        // Updates queued meanwhile are newer and win when the next call goes out.
-        this.parked = payload;
-        logger.debug("Keeping the failed user updates for the next /user call");
-      }
-      return "dropped";
+    if (isCurrent()) {
+      // Updates queued meanwhile are newer and win when the next call goes out.
+      this.parked = updatesToPark(payload, status);
+      if (this.parked) logger.debug("Keeping the failed user updates for the next /user call");
     }
 
-    if (status !== 409 && status !== 403 && !unconfirmed) return "dropped";
-    let reason: "conflict" | "forbidden" | "unconfirmed" = "unconfirmed";
-    if (status === 409) reason = "conflict";
-    if (status === 403) reason = "forbidden";
+    const reason = toFailureReason(status);
+    const hasAttributes = Object.keys(payload.attributes ?? {}).length > 0;
+    if (!reason || (reason === "unconfirmed" && !hasAttributes)) return "dropped";
     if (isCurrent() && getStartInfo()?.platform === "web-shell") {
       emitFormbricksEvent(FORMBRICKS_EVENTS.userUpdateFailed, { reason });
     }

@@ -1,4 +1,13 @@
 import type { TChartQuery } from "@formbricks/types/analysis";
+import { FIELD_TYPE_DIMENSION_ID } from "@/modules/ee/analysis/lib/dimension-value-lookup";
+import { collectQueryMemberNames } from "@/modules/ee/analysis/lib/embedded-data-fields";
+import {
+  FEEDBACK_MEASURE_IDS,
+  getResponseBaseFamily,
+  getResponseBaseMeasureId,
+  isRatioMeasure,
+} from "@/modules/ee/analysis/lib/schema-definition";
+import { isResponseTopicDimensionId } from "@/modules/ee/analysis/lib/topic-field-definitions";
 import type { TChartDataRow } from "@/modules/ee/analysis/types/analysis";
 
 /**
@@ -76,4 +85,64 @@ const VALUE_ID_DIMENSION = "FeedbackRecords.valueId";
 export const withOptionIdFilter = (query: TChartQuery): TChartQuery => {
   if (!(query.dimensions ?? []).includes(VALUE_ID_DIMENSION)) return query;
   return { ...query, filters: [...(query.filters ?? []), { member: VALUE_ID_DIMENSION, operator: "set" }] };
+};
+
+/**
+ * The query to execute for a chart of one score over a response-topic field (ENG-6989): the same query
+ * narrowed to that score's answers (`fieldType equals <family>`) wherever that cannot change the chart.
+ *
+ * A response-topic field joins every answer of each response, and Cube's deduplication then sorts every
+ * record of the dataset: about 2 s on 583k records, 0.25 s narrowed. Each measure of a score family only
+ * counts that family's answers, so every cell keeps its value; what narrowing can change is which rows
+ * exist, since a group whose answers are all of other types disappears instead of showing empty cells.
+ * So it applies only where that group could not be seen anyway:
+ *
+ * - without a dimension or time granularity the result is one row either way;
+ * - with dimensions, no time granularity, and at least one measure, all scores and averages
+ *   (`isRatioMeasure`), such a group would hold only empty cells, which `dropEmptyMeasureRows` drops.
+ *
+ * With a `limit` the second case can still change the chart, for the better: Cube applies the limit before
+ * empty rows are dropped, so unnarrowed, an empty group takes a slot and the chart shows fewer groups than
+ * the limit allows. Narrowed, that slot goes to the next group with answers. An `offset` is different: it
+ * counts the groups it skips, so narrowed, a page would start at another group than the one the caller
+ * asked for. A query with one runs as it is.
+ *
+ * A count reads 0 for such a group and keeps its row, and an empty time bucket is information, so those
+ * queries run as they are. So does a query that filters or orders by a measure of another kind: Cube
+ * computes that measure over the same rows, so narrowed, "count over 50" would count the score's answers
+ * only, and groups would drop out or reorder. Execution only, like `withOptionIdFilter`.
+ */
+export const withResponseTopicFieldTypeFilter = (query: TChartQuery): TChartQuery => {
+  const members = [...collectQueryMemberNames(query)];
+  if (!members.some(isResponseTopicDimensionId)) return query;
+
+  const measures = query.measures ?? [];
+  // Every measure the query reads, in a filter or an order too, must count the same answers.
+  const measuresRead = new Set([...measures, ...members.filter((id) => FEEDBACK_MEASURE_IDS.includes(id))]);
+  const base = getResponseBaseMeasureId([...measuresRead]);
+  const family = base ? getResponseBaseFamily(base) : undefined;
+  if (!family) return query;
+  if (query.timeDimensions?.some((timeDimension) => Boolean(timeDimension.granularity))) return query;
+  if ((query.offset ?? 0) > 0) return query;
+  // Groups only go if `dropEmptyMeasureRows` would drop them, and it needs a selected measure to read.
+  if ((query.dimensions?.length ?? 0) > 0 && (measures.length === 0 || !measures.every(isRatioMeasure))) {
+    return query;
+  }
+
+  const narrowed = (query.filters ?? []).some(
+    (filter) =>
+      "member" in filter &&
+      filter.member === FIELD_TYPE_DIMENSION_ID &&
+      filter.operator === "equals" &&
+      filter.values?.length === 1 &&
+      filter.values[0] === family
+  );
+  if (narrowed) return query;
+  return {
+    ...query,
+    filters: [
+      ...(query.filters ?? []),
+      { member: FIELD_TYPE_DIMENSION_ID, operator: "equals", values: [family] },
+    ],
+  };
 };

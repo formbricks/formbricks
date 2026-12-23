@@ -6,7 +6,6 @@ import {
   type TWorkflowDefinition,
   type TWorkflowNode,
   WORKFLOW_SWITCH_DEFAULT_BRANCH,
-  getBlankSendEmailContentFields,
   getWorkflowNodeConcreteType,
   isConditionStepNode,
   isResponseCompletedTrigger,
@@ -32,7 +31,11 @@ import {
   describeSwitchParts,
 } from "@/modules/ee/workflows/lib/summary-parts";
 import type { TVariableLabels } from "@/modules/ee/workflows/lib/variable-name";
-import { getBranchHandles, isBranchingStep } from "@/modules/ee/workflows/lib/workflow-steps";
+import {
+  getBranchHandles,
+  getFirstBlankStepField,
+  isBranchingStep,
+} from "@/modules/ee/workflows/lib/workflow-steps";
 import type {
   TWorkflowCanvasBranch,
   TWorkflowNodeData,
@@ -77,8 +80,7 @@ interface WorkflowFlowNodeOptions {
 }
 
 // Client-side counterpart of the dry-run test's checks: flags nodes that can't run as configured.
-// Sequential guidance: while the survey is missing only the trigger carries a flag — the email
-// step can't be configured until a survey exists, so flagging it too is just noise.
+// Guide authors to the trigger first while its survey is missing.
 const getWorkflowNodeIssue = (
   node: TWorkflowNode,
   t: TFunction,
@@ -91,20 +93,20 @@ const getWorkflowNodeIssue = (
   isSurveyTrigger: boolean
 ): TWorkflowNodeIssue | null => {
   const severity = options.isDraft ? "setup" : "error";
-  // Only a Response completed trigger waits for a survey; a Webhook workflow never does.
-  const isWaitingForSurvey = isSurveyTrigger && !options.hasBoundSurvey;
+  if (isSurveyTrigger && !options.hasBoundSurvey) {
+    return node.type === "trigger" ? { severity, label: t("workspace.workflows.node_needs_survey") } : null;
+  }
+  if (node.type === "trigger") return null;
 
-  if (node.type === "trigger" && isWaitingForSurvey) {
-    return { severity, label: t("workspace.workflows.node_needs_survey") };
+  const field = getFirstBlankStepField(node);
+  if (!field) return null;
+  if (field === "surveyId") {
+    return { severity, label: t("workspace.workflows.create_invite_survey_placeholder") };
   }
-  if (node.type === "action" && node.actionType === "send_email" && !isWaitingForSurvey) {
-    // Same completeness rule ZWorkflowEnableDefinition enforces server-side on enable/test,
-    // including its rich-text handling of the body (see isBlankWorkflowRichText).
-    if (getBlankSendEmailContentFields(node.config).length > 0) {
-      return { severity, label: t("workspace.workflows.node_needs_email_content") };
-    }
+  if (field === "url") {
+    return { severity, label: t("workspace.workflows.http_request_unconfigured") };
   }
-  return null;
+  return { severity, label: t("workspace.workflows.node_needs_email_content") };
 };
 
 const getBranchingNodeIds = (definition: TWorkflowDefinition) =>
@@ -171,11 +173,11 @@ const collectConditionPaths = (group: TWorkflowConditionGroup, paths: Set<string
  * compares: the field and the step's name, "Created · Order invite", as the chip in a field shows it,
  * never the step's id. With a step in between, a bare "created" wouldn't say which step it reads.
  */
-const withStepVariables = (
+export const withStepVariables = (
   definition: TWorkflowDefinition,
   t: TFunction,
-  labels: TVariableLabels | undefined,
-  refs: TVariableRefs | undefined
+  labels?: TVariableLabels,
+  refs?: TVariableRefs
 ): { labels: TVariableLabels; refs: TVariableRefs } => {
   const paths = new Set<string>();
   for (const node of definition.nodes) {

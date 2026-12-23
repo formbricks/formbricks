@@ -99,7 +99,7 @@ Both directions exist, and neither loses data.
 
   <Step title="Add to library — from survey field to library field">
     On a survey field's row, **Add to library** gives it a library key, after which any survey in the
-    workspace can add the same field.
+    workspace can add the same field. Save the survey first if the field is new.
   </Step>
 </Steps>
 
@@ -110,11 +110,19 @@ What "remove" means depends on which kind it is, and the dialog says which one y
 - **A library field** is unlinked. It stays in the workspace library, other surveys keep it, and you can add it back at any time. This survey stops collecting it.
 - **A survey field** is deleted. This survey stops collecting it, and **values already recorded on responses are kept** — removing a field never touches data you have already collected.
 
+A field that logic, a show-if, a recall, a follow-up or a quota still uses can't be removed. The editor names the place that uses it: remove it there first.
+
 ## Locked Fields
 
 A **locked** passed-in field ignores whatever a URL parameter or the SDK sends and uses its default instead. That is how you fix a value nobody outside the survey can write — useful when a field must mean the same thing on every response regardless of how the link was built.
 
 Locking applies to passed-in fields only. A calculated field is written by the survey's own logic, so there is nothing outside to lock out.
+
+## Public Value
+
+A globe icon on a row in the survey editor marks a passed-in field as a **Public value**: the survey reads it in logic, a show-if or a recall, so its values are sent to the browser of everyone who opens the survey. Hover over the icon to see where the survey reads it.
+
+This matters most for [invite links](/surveys/link-surveys/invite-links), which can carry values the respondent shouldn't see. If a value is confidential, remove the logic, show-if or recall that reads it. Adding one also exposes the values of invites you made earlier.
 
 ## What the Warnings on a Row Mean
 
@@ -126,11 +134,13 @@ A survey carried over from before Embedded Data can hold a field that today's ru
 | This name is a link-survey URL parameter         | A URL can never fill this field — that parameter belongs to the survey link.                      |
 | This name is now a reserved auto-captured field  | The survey keeps its own, which wins here, so the auto-captured value is not available by that name. |
 | Another field on this survey answers to this name | Recall and logic resolve one of them.                                                            |
+| This name is now a value workflows read from every response | The survey keeps its own, which wins here, so workflows don't get that value by that name. |
+| Locked with no default value | The field ignores incoming values and has no default to use, so it never holds one. Set a default or turn the lock off. |
 
 None of these blocks a save. They are there because the addresses values are already stored under cannot change, so the fix is never a rename.
 
 ## What the API Sees
 
-Nothing about the library changes the shape of the survey resource. `hiddenFields` and `variables` keep the same keys (only `hiddenFields.enabled` is derived), whether a field was declared on the survey or linked from the library, so integrations built against the management API keep working untouched.
+The library changes nothing about the older keys of the survey resource. `hiddenFields` and `variables` keep the same keys (only `hiddenFields.enabled` is derived), whether a field was declared on the survey or linked from the library, so integrations built against the management API keep working untouched.
 
-The library itself is not exposed on the public API in this release, and neither `GET /api/v3/surveys/{id}` nor the MCP `get_survey` tool returns the field definitions behind those two keys.
+`GET /api/v3/surveys/{id}` and the MCP `get_survey` tool also return `embeddedFields`, the survey's full list of fields with each one's name, source, type, default and lock. A linked library field carries its library `key`; for a field of the survey's own, `key` is `null`. The library itself has no public API endpoint.

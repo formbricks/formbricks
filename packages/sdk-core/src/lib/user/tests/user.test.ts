@@ -256,6 +256,28 @@ describe("Identify write reconciliation (ENG-3728)", () => {
     }
   );
 
+  test.each([
+    ["a conflict", { status: 409, body: "{}" }],
+    ["a server error", { status: 503, body: "{}" }],
+    ["a timeout", "hang" as const],
+  ])("after %s on the sign-in batch, later attributes still go to that user", async (_, failure) => {
+    const harness = await setUp();
+    harness.route(isUserRequest, () => failure);
+    harness.command("setUserId", { userId: "user-1" });
+    harness.command("setAttributes", { attributes: { plan: "pro" } });
+    await harness.advance(15_000);
+    expect(userCalls(harness)).toEqual([{ userId: "user-1", attributes: { plan: "pro" } }]);
+
+    harness.route(isUserRequest, () => ({
+      status: 200,
+      body: userBody(makeUserState({ userId: "user-1" }, inMinutes(30))),
+    }));
+    expect(await harness.run("setAttributes", { attributes: { seat: 2 } })).toMatchObject({ ok: true });
+
+    expect(userCalls(harness).slice(1)).toEqual([{ userId: "user-1", attributes: { seat: 2 } }]);
+    expect(harness.lastSaved()).toMatchObject({ user: { data: { userId: "user-1" } } });
+  });
+
   test("a timed-out write is neither retried nor replayed on the next user request", async () => {
     const harness = await setUp();
     await harness.run("setUserId", { userId: "user-1" });

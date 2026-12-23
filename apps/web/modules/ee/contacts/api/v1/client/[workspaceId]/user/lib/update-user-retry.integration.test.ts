@@ -6,7 +6,7 @@ import { logger } from "@formbricks/logger";
 import { createWorkspaceWithContactDirectory } from "@/integration/contact-directory-fixture";
 import { resetDb } from "@/integration/reset-db";
 import { unlinkWorkspaceFromContactDirectory } from "@/modules/ee/contacts/directories/lib/directory-workspace-links";
-import { updateContactAttributeKey } from "@/modules/ee/contacts/lib/contact-attribute-keys";
+import * as attributeKeys from "@/modules/ee/contacts/lib/contact-attribute-keys";
 import { ContactDirectoryMissingError } from "@/modules/ee/contacts/lib/contact-directory";
 import * as bulkAttributes from "@/modules/ee/contacts/lib/directory-contact-bulk-sql";
 import {
@@ -111,6 +111,35 @@ test("returns a conflict while management holds the contact lock during user ID 
       select: { value: true },
     })
   ).toEqual([{ value: "initial" }, { value: "different-user" }]);
+});
+
+test("does not write onto a contact whose user ID was reassigned after Identify read it", async () => {
+  const { workspaceId } = await createIdentifyWorkspace();
+  const { state } = await updateUser(workspaceId, USER_ID, "desktop", { plan: "initial" });
+  const contactId = state.data?.contactId ?? "";
+  const readKeys = attributeKeys.getContactAttributeKeysOfDirectory;
+  // Identify reads the contact first and the keys second, so this lands between its read and its write.
+  const reassign = vi
+    .spyOn(attributeKeys, "getContactAttributeKeysOfDirectory")
+    .mockImplementation(async (directoryId) => {
+      await prisma.contactAttribute.updateMany({
+        where: { contactId, attributeKey: { key: "userId" } },
+        data: { value: "different-user" },
+      });
+      return readKeys(directoryId);
+    });
+
+  await expect(updateUser(workspaceId, USER_ID, "desktop", { plan: "new" })).rejects.toThrow(
+    IdentifyAttributeWriteConflictError
+  );
+
+  expect(reassign).toHaveBeenCalled();
+  expect(
+    await prisma.contactAttribute.findFirst({
+      where: { contactId, attributeKey: { key: "plan" } },
+      select: { value: true },
+    })
+  ).toEqual({ value: "initial" });
 });
 
 test("writes a disjoint attribute while management holds the same contact lock", async () => {
@@ -253,7 +282,7 @@ describe("identify retries a rolled-back attribute write (ENG-3728)", () => {
     try {
       await waitForWaiter(held.blockerPid);
       await expect(
-        updateContactAttributeKey(key.id, held.workspaceId, { description: "Updated" })
+        attributeKeys.updateContactAttributeKey(key.id, held.workspaceId, { description: "Updated" })
       ).resolves.toMatchObject({ description: "Updated" });
     } finally {
       await held.releaseBlocker();
@@ -323,11 +352,37 @@ describe("identify retries a rolled-back attribute write (ENG-3728)", () => {
     );
   });
 
+  test.each([
+    ["lock timeout", "55P03", "canceling statement due to lock timeout", true],
+    ["deadlock", "40P01", "deadlock detected", true],
+    ["statement timeout", "57014", "canceling statement due to statement timeout", false],
+  ])("a %s on both attempts ends as a conflict only for contention", async (_, code, message, isConflict) => {
+    const { workspaceId, directoryId } = await createIdentifyWorkspace();
+    const { state } = await updateUser(workspaceId, USER_ID, "desktop");
+    const writer = createIdentifyAttributeWriter({
+      contactId: state.data?.contactId ?? "",
+      userId: USER_ID,
+      workspaceId,
+      directoryId,
+      storedAttributes: [],
+    });
+    watchRetry();
+    const write = vi.fn((tx: Prisma.TransactionClient) =>
+      tx.$executeRawUnsafe(`DO $$ BEGIN RAISE EXCEPTION '${message}' USING ERRCODE = '${code}'; END $$`)
+    );
+
+    const error = await writer?.run("test.identify", write).catch((reason: unknown) => reason);
+
+    expect(write).toHaveBeenCalledTimes(2);
+    expect(error).toBeInstanceOf(Error);
+    expect(error instanceof IdentifyAttributeWriteConflictError).toBe(isConflict);
+  });
+
   test("a sustained block uses one retry and leaves the whole attribute batch unchanged", async () => {
     const held = await holdLastAttribute();
     const { warn } = watchRetry();
     try {
-      await expect(held.identify()).rejects.toThrow(/lock timeout/i);
+      await expect(held.identify()).rejects.toThrow(IdentifyAttributeWriteConflictError);
       expect(await readValues(held.contactId)).toEqual(["initial", "initial"]);
     } finally {
       await held.releaseBlocker();

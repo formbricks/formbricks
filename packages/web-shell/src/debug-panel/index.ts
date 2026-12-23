@@ -1,10 +1,11 @@
-import type { TDebugSurveyEvent, TDebugVisitEvent } from "@formbricks/sdk-core/web";
+import type { TDebugPopupEvent, TDebugSurveyEvent, TDebugVisitEvent } from "@formbricks/sdk-core/web";
 import { DEBUG_SESSION_STORAGE_KEY } from "@/lib/constants";
 import {
   describeActual,
   describeCondition,
   describeConditionTree,
   describeOutcome,
+  describePopupOutcome,
   findCondition,
 } from "./format";
 
@@ -14,7 +15,8 @@ import {
  *
  * It subscribes to the SDK's `formbricks_debug` event through `formbricks.on()` and shows, per survey,
  * why it did or did not show: dropped before any trigger (display option, cooldown, segment), its show conditions with
- * what each one read, the display percentage, another survey already open. Plus the live visit.
+ * what each one read, the display percentage, another survey already open. Plus the live visit, and what
+ * became of each Pop-up on this page view.
  *
  * Rendered into a shadow root, so the host page's CSS cannot reach it and its CSS cannot leak out.
  * Every value comes from the visitor's URL, referrer or the survey's conditions, so text is only
@@ -46,10 +48,11 @@ const STYLES = `
 interface TPanelState {
   visit?: TDebugVisitEvent;
   surveys: Map<string, TDebugSurveyEvent[]>;
+  popups: Map<string, TDebugPopupEvent[]>;
   collapsed: boolean;
 }
 
-const state: TPanelState = { surveys: new Map(), collapsed: false };
+const state: TPanelState = { surveys: new Map(), popups: new Map(), collapsed: false };
 
 // Typed loosely on purpose: the panel can run next to an SDK of another version.
 type TWindowWithFormbricks = Window & {
@@ -160,6 +163,31 @@ const renderSurveys = (): HTMLElement => {
   return section;
 };
 
+const renderPopups = (): HTMLElement | null => {
+  // Only on a site that has Pop-ups: the SDK says something about each one on every page view.
+  if (state.popups.size === 0) return null;
+  const section = element("div", "section");
+  section.appendChild(element("div", "heading", "Pop-ups"));
+  const newestFirst = [...state.popups.entries()].sort(
+    ([, a], [, b]) => (b.at(-1)?.at ?? 0) - (a.at(-1)?.at ?? 0)
+  );
+  for (const [popupId, events] of newestFirst) {
+    const block = element("div", "survey");
+    block.appendChild(element("div", "row title", `Pop-up ${popupId}`));
+    for (const event of events.slice().reverse()) {
+      block.appendChild(
+        element(
+          "div",
+          `row ${event.outcome === "shown" ? "ok" : ""}`,
+          `${formatTime(event.at)} · ${describePopupOutcome(event)}`
+        )
+      );
+    }
+    section.appendChild(block);
+  }
+  return section;
+};
+
 const render = (container: HTMLElement): void => {
   container.replaceChildren();
 
@@ -190,6 +218,8 @@ const render = (container: HTMLElement): void => {
   if (state.collapsed) return;
   container.appendChild(renderVisit());
   container.appendChild(renderSurveys());
+  const popups = renderPopups();
+  if (popups) container.appendChild(popups);
 };
 
 // The SDK and this panel are cached separately, so anything unexpected is ignored, not trusted.
@@ -197,6 +227,8 @@ const isSurveyEvent = (value: unknown): value is TDebugSurveyEvent =>
   typeof value === "object" && value !== null && (value as { type?: unknown }).type === "survey";
 const isVisitEvent = (value: unknown): value is TDebugVisitEvent =>
   typeof value === "object" && value !== null && (value as { type?: unknown }).type === "visit";
+const isPopupEvent = (value: unknown): value is TDebugPopupEvent =>
+  typeof value === "object" && value !== null && (value as { type?: unknown }).type === "popup";
 
 const handleEvent = (detail: unknown): void => {
   if (isVisitEvent(detail)) {
@@ -205,6 +237,13 @@ const handleEvent = (detail: unknown): void => {
     const events = state.surveys.get(detail.surveyId) ?? [];
     events.push(detail);
     state.surveys.set(detail.surveyId, events.slice(-MAX_EVENTS_PER_SURVEY));
+  } else if (isPopupEvent(detail)) {
+    const events = state.popups.get(detail.popupId) ?? [];
+    // The SDK says so on every decision: an outcome the same as the last one adds nothing.
+    const last = events.at(-1);
+    if (last?.outcome === detail.outcome && last.exclusion === detail.exclusion) return;
+    events.push(detail);
+    state.popups.set(detail.popupId, events.slice(-MAX_EVENTS_PER_SURVEY));
   }
 };
 

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { withoutTrailingSlashes } from "./url";
 
 describe("withoutTrailingSlashes", () => {
@@ -8,10 +8,20 @@ describe("withoutTrailingSlashes", () => {
     expect(withoutTrailingSlashes("///")).toBe("");
   });
 
-  test("stays fast on a long run of slashes that does not end the string", () => {
-    const input = `${"/".repeat(100_000)}x`;
-    const started = performance.now();
-    expect(withoutTrailingSlashes(input)).toBe(input);
-    expect(performance.now() - started).toBeLessThan(100);
+  test("runs no regex, which would retry at every slash of a run that does not end the string", () => {
+    const input = `${"/".repeat(1_000)}x`;
+    // Every regex method of a string goes through `exec`.
+    const exec = vi.spyOn(RegExp.prototype, "exec");
+    let result: string;
+    let regexRuns: number;
+    try {
+      result = withoutTrailingSlashes(input);
+      regexRuns = exec.mock.calls.length;
+    } finally {
+      exec.mockRestore();
+    }
+
+    expect(result).toBe(input);
+    expect(regexRuns).toBe(0);
   });
 });

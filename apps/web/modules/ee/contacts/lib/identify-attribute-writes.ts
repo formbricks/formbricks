@@ -28,16 +28,19 @@ export class IdentifyAttributeWriteConflictError extends Error {
   }
 }
 
-/** A busy guard aborts the transaction and is a conflict if the retry cannot get past it. */
-const lockIdentifyRows = async <T>(query: Promise<T>): Promise<T> => {
-  try {
-    return await query;
-  } catch (error) {
-    if (getPostgresTimeoutReason(error) === "lock_timeout") {
-      throw new IdentifyAttributeWriteConflictError({ cause: error });
-    }
-    throw error;
-  }
+/** Why Postgres rolled the transaction back, when that makes it safe to run again. */
+const getRollbackReason = (error: unknown) =>
+  isTransactionConflictError(error) ? "transaction_conflict" : getPostgresTimeoutReason(error);
+
+/**
+ * What the caller gets once there is no retry left. Any wait on another writer (identity, key, value row or
+ * directory) is a conflict. A statement timeout stays an error: it can also mean the database is slow.
+ */
+const toFinalError = (error: unknown): unknown => {
+  const reason = getRollbackReason(error);
+  return reason === "lock_timeout" || reason === "transaction_conflict"
+    ? new IdentifyAttributeWriteConflictError({ cause: error })
+    : error;
 };
 
 /** One retry across both identify transactions. Backoff starts after the failed transaction ends. */
@@ -69,13 +72,11 @@ export const createIdentifyAttributeWriter = ({
 
     const attributeKeyIds = attributes.map(({ attributeKeyId }) => attributeKeyId);
     const checkDefinitions = async (lock: Prisma.Sql) => {
-      const keys = await lockIdentifyRows(tx.$queryRaw<
-        Pick<TStoredContactAttribute, "id" | "key" | "dataType">[]
-      >`
+      const keys = await tx.$queryRaw<Pick<TStoredContactAttribute, "id" | "key" | "dataType">[]>`
         SELECT "id", "key", "dataType" FROM "ContactAttributeKey"
         WHERE "directoryId" = ${directoryId} AND "id" = ANY(${attributeKeyIds}::text[])
         ${lock}
-      `);
+      `;
       const keysById = new Map(keys.map((key) => [key.id, key]));
       for (const attribute of attributes) {
         const key = keysById.get(attribute.attributeKeyId);
@@ -155,7 +156,7 @@ export const createIdentifyAttributeWriter = ({
           // Fail fast when an identity change is in flight so the SDK need not time out waiting for it.
           // Lock the identity value against reassignment. KEY SHARE on the contact and definition
           // still allows management to edit unrelated attributes and display names.
-          const [identity] = await lockIdentifyRows(tx.$queryRaw<{ id: string }[]>`
+          const [identity] = await tx.$queryRaw<{ id: string }[]>`
             SELECT contact."id" FROM "Contact" AS contact
             JOIN "ContactAttribute" AS identity ON identity."contactId" = contact."id"
             JOIN "ContactAttributeKey" AS identity_key ON identity_key."id" = identity."attributeKeyId"
@@ -164,14 +165,12 @@ export const createIdentifyAttributeWriter = ({
               AND identity."value" = ${userId}
             FOR SHARE OF identity NOWAIT
             FOR KEY SHARE OF contact, identity_key NOWAIT
-          `);
+          `;
           if (!identity) throw new IdentifyAttributeWriteConflictError();
           const result = await write(tx, retrying);
           // Check membership before committing, after any wait on contact values. A directory save
           // can detach this workspace during that wait; a busy or changed membership rolls back the batch.
-          const directory = await lockIdentifyRows(
-            lockWorkspaceDirectory(tx, workspaceId, directoryId, { nowait: true })
-          );
+          const directory = await lockWorkspaceDirectory(tx, workspaceId, directoryId, { nowait: true });
           if (!directory) throw new ContactDirectoryMissingError();
           return result;
         },
@@ -182,25 +181,24 @@ export const createIdentifyAttributeWriter = ({
     try {
       return await attempt(false);
     } catch (error) {
-      const timeoutError = error instanceof IdentifyAttributeWriteConflictError ? error.cause : error;
-      const reason = isTransactionConflictError(error)
-        ? "transaction_conflict"
-        : getPostgresTimeoutReason(timeoutError);
-      const retryReason = reason ?? (canRetry?.(error) ? "attribute_key_vanished" : undefined);
+      const retryReason =
+        getRollbackReason(error) ?? (canRetry?.(error) ? "attribute_key_vanished" : undefined);
       const backoffMs = 25 + Math.random() * 50;
       if (
         !retryReason ||
         retryUsed ||
         performance.now() - startedAt + backoffMs >= IDENTIFY_RETRY_START_BUDGET_MS
       ) {
-        throw error;
+        throw toFinalError(error);
       }
       retryUsed = true;
       const context = { operation, contactId, workspaceId, reason: retryReason };
       logger.warn(context, "Retrying identify attribute transaction");
       await setTimeout(backoffMs);
-      if (performance.now() - startedAt >= IDENTIFY_RETRY_START_BUDGET_MS) throw error;
-      const result = await attempt(true);
+      if (performance.now() - startedAt >= IDENTIFY_RETRY_START_BUDGET_MS) throw toFinalError(error);
+      const result = await attempt(true).catch((retryError: unknown) => {
+        throw toFinalError(retryError);
+      });
       logger.info(context, "Recovered identify attribute transaction");
       return result;
     }

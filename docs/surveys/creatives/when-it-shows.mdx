@@ -4,10 +4,10 @@ description: "Decide where and when a creative appears: on every page view or wh
 icon: "calendar-clock"
 ---
 
-A creative's **Settings** tab decides where and when it appears. With nothing set, a published creative shows on every page of every site that runs the Formbricks snippet for this workspace.
+A creative's **Settings** tab decides where and when it appears. With nothing set, an activated creative shows on every page of every site that runs the Formbricks snippet for this workspace.
 
 <Note>
-  Creatives are part of the [Experience Suite](/self-hosting/advanced/license#the-experience-suite). You have them when your Formbricks
+  Creatives are part of the [Experience Suite](https://formbricks.com/pricing). You have them when your Formbricks
   Cloud plan or your self-hosted license includes Creatives.
 </Note>
 
@@ -15,19 +15,22 @@ A creative's **Settings** tab decides where and when it appears. With nothing se
 
 A creative shows on a page when all of these hold:
 
-1. It is **Active**: published, inside its [schedule](#schedule), and, if it opens a survey, that survey is active. A creative that opens a link, or a banner without a button, doesn't depend on any survey.
+1. It is **Active**: activated, inside its [schedule](#schedule), and, if it opens a survey, that survey is active. A creative that opens a link, or a banner without a button, doesn't depend on any survey.
 2. **Show on** matches: it's a page view, or one of its actions fired on this page.
 3. Its **Show when** conditions match this page, visit and device.
 4. The visitor is in its **Share of visitors**.
 5. The visitor's language doesn't hide it (see [Languages](/surveys/creatives/overview#languages)).
-6. For a banner: the visitor hasn't closed it in this tab.
+6. For a banner, or a Pop-up without a survey: the visitor hasn't closed it in this tab. A Pop-up with a survey also needs the survey's Display & Recontact options to allow it; see [Pop-up](/surveys/creatives/pop-up#when-it-shows).
 
 ## Show on
 
 - **Every page view** (the default): the creative shows on every page where its other settings match. This is the right choice for an always-on feedback button or a site-wide notice.
 - **When an action fires:** pick one or more of the workspace's [actions](/surveys/website-app-surveys/actions), for example a click on "Download statement" or exit intent. The creative appears on the page where one of them fired and goes away on the next page view, a route change in a single-page app included. A change to only the query string or the `#hash` isn't a new page view.
+- **Only when a Feedback button or Banner opens it** (Pop-ups only): the Pop-up never opens on its own, only when a feedback button or a banner that opens it is pressed. See [Opened by a feedback button or a banner](/surveys/creatives/pop-up#opened-by-a-feedback-button-or-a-banner).
 
-A creative set to show on actions with no action never shows; the list and its status tell you so. If the workspace has no actions yet, create one in **User Actions** first.
+A Pop-up also has **Show after**, a wait of 0 to 3,600 seconds before it shows. Once open, a Pop-up stays across page changes until the visitor closes it.
+
+A creative set to show on actions with no action never shows; the list and its status tell you so. If the workspace has no actions yet, create one in **User actions** first.
 
 ## Show when
 
@@ -61,28 +64,36 @@ This works differently from a survey's [display percentage](/surveys/website-app
 
 ## Schedule
 
-Set **Starts** and **Ends** to show the creative only during a time window, to the minute, for example a maintenance notice from 02:00 to 04:00. Leave both empty to show it as soon as it's published, with no end. The end has to be after the start.
+Set **Starts** and **Ends** to show the creative only during a time window, to the minute, for example a maintenance notice from 02:00 to 04:00. Leave both empty to show it as soon as it's activated, with no end. The end has to be after the start.
 
 Times are entered in your browser's time zone, shown next to the fields. The creative switches on and off at the same moment for every visitor, wherever they are. Formbricks corrects for visitors whose device clock is a few minutes off.
 
-Until its start, a published creative reads **Scheduled**. After its end, it reads **Closed**; to show it again, move its end on the **Settings** tab and resume it.
+Until its start, an activated creative reads **Scheduled**. After its end, it reads **Closed**; to show it again, move its end on the **Settings** tab and resume it.
 
 ## When changes reach your site
 
 Formbricks sends each visitor's browser everything it needs to draw your creatives and refreshes it from time to time. So a change you make in Formbricks takes a moment to reach your site:
 
 - **New visitors** get your changes within a few minutes.
-- **Returning visitors** whose browser already has your creatives pick up changes on the next refresh, at most about an hour later. This applies to publishing, editing, pausing and deleting a creative.
-- **A schedule** switches the creative on and off to the minute for visitors whose browser already has it. Publish time-critical banners well ahead of their start.
+- **Returning visitors** whose browser already has your creatives pick up changes on the next refresh, at most about an hour later. This applies to activating, editing, pausing and deleting a creative.
+- **A schedule** switches the creative on and off to the minute for visitors whose browser already has it. Activate time-critical banners well ahead of their start.
 
 <Tip>
   Testing a change? Add `?formbricksDebug=true` to your page's URL. In debug mode the SDK fetches the latest
-  state on every page load instead of waiting for its hourly refresh.
+  state on every page load instead of waiting for its hourly refresh, and a debug panel lists each Pop-up with
+  why it did or didn't open: its schedule, Show on, Show when, share of visitors, language, or its survey's
+  Recontact options, cooldown or segment.
+</Tip>
+
+<Tip>
+  To test as a new anonymous visitor again, open the page in a new private window, or clear the site's local
+  and session storage in your browser's developer tools and reload. That forgets what this browser was
+  shown and closed, so "Show only once" and the cooldown start over. An identified user keeps their history.
 </Tip>
 
 ## Several creatives on one page
 
-Every creative that matches a page shows on it. Banners on the same edge stack, the newest closest to the edge, and feedback buttons move aside so Overlay banners don't cover them. An open survey always sits on top of creatives.
+Every creative that matches a page shows on it. Banners on the same edge stack, the newest closest to the edge, and feedback buttons move aside so Overlay banners don't cover them. An open survey always sits on top of creatives. Pop-ups are the exception: only one shows at a time, the newest of those that match, and never while a survey is open.
 
 To catch overlaps before visitors do, the **Creatives** list flags active creatives that could collide on the same page, such as two feedback buttons at the same spot. See [Manage creatives](/surveys/creatives/overview#manage-creatives).
 
@@ -92,11 +103,12 @@ Check, in order:
 
 1. **Status.** Hover the status in the **Creatives** list. **Scheduled**, **Paused** and **Closed** say why, for example "Paused with its survey, which isn't active".
 2. **The snippet.** The page needs the Formbricks [JavaScript SDK](/surveys/website-app-surveys/quickstart) for this workspace. Mobile apps don't show creatives.
-3. **Timing.** Returning visitors can take up to an hour to see a new or changed creative. Use `?formbricksDebug=true` to load the latest state.
+3. **Timing.** Returning visitors can take up to an hour to see a new or changed creative. Use `?formbricksDebug=true` to load the latest state and see, for a Pop-up, why it didn't open.
 4. **Show on.** If it shows on actions, the action has to fire on the current page.
 5. **Show when and Share of visitors.** Check the conditions against the page, and remember that a visitor outside the share keeps not seeing it.
 6. **Language.** If it opens a multi-language app survey, visitors whose site language the survey lacks don't see it. The editor warns about this on the **Language** tab.
-7. **A closed banner** stays closed for the rest of the visit in that tab. Open the page in a new tab.
+7. **A closed banner** stays closed for the rest of the visit in that tab, and so does a Pop-up without a survey. Open the page in a new tab.
+8. **A Pop-up** also needs the current website script (see [Your website script](/surveys/creatives/pop-up#your-website-script)); with a survey, it shows only as often as that survey's Recontact options allow, and not while a survey is open.
 
 ---
 

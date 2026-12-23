@@ -385,16 +385,12 @@ delete:
     response, and an unknown or inaccessible `responseId` answers **403**.
 
 
-    Deletion cascades to any files uploaded with the response, which are removed from storage after
-    the row is committed. No `responseDeleted` webhook is emitted — no such trigger exists. A response
-    that came from a survey invite (`inviteId` set) takes its invite with it: the invite's link stops
-    working, and its external reference is free again.
-
-
-    **The Hub copy is not removed.** A submission forwarded to the Hub stays there and stays
-    searchable through the feedback-record endpoints after this returns 204. That cascade is ENG-2855
-    and lands after the Hub release; until then, an erasure workflow has to delete the feedback record
-    itself. Stated because a caller cannot cheaply verify deletion semantics on a destructive endpoint.
+    Deletion also removes the response's uploaded files and its Hub copy: both are queued in the
+    delete's transaction and cleaned up after it commits, files at once and the Hub feedback record
+    within minutes, retried until done. So a submission forwarded to the Hub can stay searchable through
+    the feedback-record endpoints for a few minutes after this returns 204. No `responseDeleted` webhook
+    is emitted — no such trigger exists. A response that came from a survey invite (`inviteId` set)
+    takes its invite with it: the invite's link stops working, and its external reference is free again.
   tags:
     - V3 Responses
   parameters:

@@ -39,7 +39,8 @@ const readRetryAfterMs = (headers: Record<string, string>): number | undefined =
 
 /**
  * Whether a try is worth repeating (ENG-7620 #3), and after how long: network errors, timeouts, 5xx and
- * 429 are; other 4xx never are. `null` means don't try again.
+ * 429 are; other 4xx never are. `null` means don't try again. `requestWithRetries` asks this only for a 429
+ * when the request carries user attributes (ENG-3728).
  */
 const retryWaitMs = (response: THttpResponse, retry: number): number | null => {
   const backoff = RETRY_WAITS_MS[retry] as number | undefined;

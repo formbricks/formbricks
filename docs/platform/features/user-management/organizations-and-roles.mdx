@@ -7,7 +7,7 @@ icon: "building"
 Organization-level roles apply to all teams and Workspaces within your Formbricks organization. These roles provide broad permissions that determine what users can do across the entire organization.
 
 <Note>
-  Access roles are part of the [Experience Suite](/self-hosting/advanced/license#the-experience-suite). Without them, you can invite unlimited organization
+  Access roles are part of the [Experience Suite](https://formbricks.com/pricing). Without them, you can invite unlimited organization
   members as `Owner`.
 </Note>
 
@@ -26,7 +26,7 @@ Here are the different access permissions, ranked from highest to lowest access:
 To prevent privilege escalation, the following rules apply:
 
 - **Owners** can:
-  - Invite users as owners, managers, members, or Dashboard Viewers
+  - Invite users as owners, managers, members, or Dashboard Viewers, and on Formbricks Cloud also with the Billing role
   - Assign roles up to owner level
 
 - **Managers** can:
@@ -34,12 +34,12 @@ To prevent privilege escalation, the following rules apply:
   - Assign the member or Dashboard Viewer role only, not manager or owner
 
 - **Members** cannot:
-  - Invite users
+  - Invite users, unless they are a [Team Admin](/platform/features/user-management/teams-and-roles#team-admins). A Team Admin can invite people as members into the teams they administer
   - Assign roles
 
 ## Organization-level roles
 
-All users and their organization-level roles are listed under **Settings → Organization → Teams**. To change a role, open the menu at the end of a person's row, choose **Member settings**, and pick the role there. You can't change your own role.
+All users and their organization-level roles are listed under **Settings → Organization → Members**. To change a role, open the menu at the end of a person's row, choose **Member settings**, and pick the role there. You can't change your own role.
 
 ![The organization's member list, with a role beside each person](/images/platform/features/user-management/organizations-and-roles/members.webp)
 
@@ -52,11 +52,13 @@ Users can hold any of the following org-level roles:
 
 ### Manager
 - Have full management access to all teams and Workspaces
-- Can manage the organization's membership (but can only invite or assign users as members)
+- Can manage the organization's membership (but can only invite or assign users as members or Dashboard Viewers)
 - Can perform Team Admin actions without needing to join the team
-- Cannot change other organization settings like billing or delete the organization
+- Can manage billing and API keys
+- Cannot rename or delete the organization
 
 ### Billing
+- Is available on Formbricks Cloud only, and only owners can assign it
 - Can manage payment and compliance details in the organization
 - Have access to billing settings and subscription management
 - Cannot access other organizational data or settings
@@ -74,12 +76,59 @@ Users can hold any of the following org-level roles:
 
 Read more in [Dashboard Viewer](#dashboard-viewer-role) below.
 
+## Member list
+
+**Settings → Organization → Members** lists members and open invites. Search by name or email, and use the settings menu next to the search to show or hide columns.
+
+- **Last sign-in**: the day each member last signed in, or **No sign-in recorded**. Only owners and managers see it, and only they can sort the list.
+- **Status**: **Active** or **Inactive** for members, **Invited** or **Expired** for [invites](/platform/features/user-management/invite-members#invitation-status). An inactive member is deactivated and can't sign in.
+
+**Download member list** saves members and open invites as a CSV with their name, email, role, teams and [Member attributes](#member-attributes). You can edit the file and upload it again as a [bulk invite](/platform/features/user-management/invite-members#bulk-invitations). For people who are already members, the upload changes only their Member attributes, and an empty attribute cell clears the value. Owners and managers see the button when the plan includes **Access Control** and **Dashboards**.
+
+### Reactivate a deactivated member
+
+Members can be deactivated by a [data retention policy](/platform/features/data-retention#members) or through the API. Their role, teams and work are kept.
+
+To let them back in, choose the **Reactivate** icon next to **Inactive** in their row. Owners can reactivate anyone, managers anyone except owners. A self-hosted instance can limit this further with `USER_MANAGEMENT_MINIMUM_ROLE`. This works without the data retention feature. Someone who also belongs to another organization can't be reactivated from here.
+
+After reactivation, the member signs in again and reconnects their MCP clients.
+
+## Create, leave or delete an organization
+
+<Note>
+  These actions are available where an instance allows several organizations, as Formbricks Cloud does. When
+  self-hosting, this depends on your [license](/self-hosting/advanced/license). Without it, the settings
+  don't show them.
+</Note>
+
+### Create an organization
+
+An organization has its own members, workspaces, brand kits and plan. Create a second one to keep two companies or clients fully apart. To separate teams or products, a workspace is usually enough.
+
+Go to **Settings → Organization → General**, choose **Create new organization** and enter a name. You become its owner, and it starts with one workspace. Switch between organizations with the menu next to **Organization** in the settings.
+
+### Leave an organization
+
+Go to **Settings → Organization → Members** and choose **Leave organization**. You lose access to its surveys and responses at once, and can only come back with a new invite.
+
+- Owners don't have this button. Ask another owner to change your role first.
+- You can't leave the only organization you belong to. To go completely, [delete your account](/platform/features/user-management/account-settings#delete-your-account).
+
+### Delete an organization
+
+Only owners can delete an organization. It deletes all its workspaces, with their surveys, responses, contacts and actions, and its Feedback Records.
+
+1. Go to **Settings → Organization → General** and choose **Delete organization**.
+2. Type the organization's name to confirm, and delete it.
+
+<Warning>Deleting an organization can't be undone. [Export your data](/surveys/analysis/export-responses) first.</Warning>
+
 ## Detailed permissions matrix
 
 |                                  | Owner | Manager | Billing | Member |
 | -------------------------------- | ----- | ------- | ------- | ------ |
 | **Organization**                 |       |         |         |        |
-| Update organization              | ✅    | ❌      | ❌      | ❌     |
+| Rename organization              | ✅    | ❌      | ❌      | ❌     |
 | Delete organization              | ✅    | ❌      | ❌      | ❌     |
 | Add new member                   | ✅    | ✅      | ❌      | ❌     |
 | Delete member                    | ✅    | ✅      | ❌      | ❌     |
@@ -102,19 +151,19 @@ Read more in [Dashboard Viewer](#dashboard-viewer-role) below.
 | Delete response                  | ✅    | ✅      | ❌      | ✅\*   |
 | Add tags on response             | ✅    | ✅      | ❌      | ✅\*   |
 | Edit tags on response            | ✅    | ✅      | ❌      | ✅\*   |
-| Download survey responses (CSV)  | ✅    | ✅      | ❌      | ✅\*   |
+| Download survey responses (CSV)  | ✅    | ✅      | ❌      | ✅     |
 | **Actions**                      |       |         |         |        |
 | Create action                    | ✅    | ✅      | ❌      | ✅\*   |
 | Update action                    | ✅    | ✅      | ❌      | ✅\*   |
 | Delete action                    | ✅    | ✅      | ❌      | ✅\*   |
 | **API keys**                     |       |         |         |        |
-| Create API key                   | ✅    | ✅      | ❌      | ✅\*\* |
-| Update API key                   | ✅    | ✅      | ❌      | ✅\*\* |
-| Delete API key                   | ✅    | ✅      | ❌      | ✅\*\* |
+| Create API key                   | ✅    | ✅      | ❌      | ❌     |
+| Update API key                   | ✅    | ✅      | ❌      | ❌     |
+| Delete API key                   | ✅    | ✅      | ❌      | ❌     |
 | **Tags**                         |       |         |         |        |
 | Create tags                      | ✅    | ✅      | ❌      | ✅\*   |
 | Update tags                      | ✅    | ✅      | ❌      | ✅\*   |
-| Delete tags                      | ✅    | ✅      | ❌      | ✅\*\* |
+| Delete tags                      | ✅    | ✅      | ❌      | ✅\*   |
 | **Contacts**                     |       |         |         |        |
 | Delete contact                   | ✅    | ✅      | ❌      | ✅\*   |
 | **Integrations**                 |       |         |         |        |
@@ -140,7 +189,7 @@ behind them, for example executives, other departments, or a client.
 ### Which dashboards a Dashboard Viewer sees
 
 A Dashboard Viewer sees the dashboards of every Workspace that one of their teams has access to. The team's
-permission on the Workspace (Read, Read & Write, or Manage) makes no difference: a Dashboard Viewer only ever reads
+permission on the Workspace (Read, Read & write, or Manage) makes no difference: a Dashboard Viewer only ever reads
 dashboards. Owners and Managers can limit a team to selected dashboards, a dashboard page to selected teams, and
 the records a Dashboard Viewer sees. See
 [Access for Dashboard Viewers](/unify-feedback/dashboards-charts#access-for-dashboard-viewers).
@@ -152,7 +201,7 @@ To share dashboards with someone:
     Invite the person with the **Dashboard Viewer** role, see [Invite members](/platform/features/user-management/invite-members).
   </Step>
   <Step title="Add them to a team">
-    Add them to a team under **Settings → Organization → Teams**. A Dashboard Viewer who is on no team sees no
+    Add them to a team under **Settings → Organization → Members**. A Dashboard Viewer who is on no team sees no
     dashboards yet.
   </Step>
   <Step title="Give the team access to the Workspace">
@@ -168,8 +217,8 @@ To share dashboards with someone:
 - Pick values in a dashboard's filters and choose a date range. Filters only narrow what each chart's author saved;
   they never show data a chart leaves out. See [Dashboard filters](/unify-feedback/dashboards-charts#dashboard-filters).
 - Switch between the organizations they belong to.
-- Change their profile and notification settings, and see and revoke the apps they connected under
-  **Account → Authorized apps**.
+- Change their profile and notification settings, and see and revoke the MCP clients they connected under
+  **Settings → Account → MCP**.
 - Connect an MCP client or another app over OAuth. The app only gets to read the dashboards the Dashboard Viewer
   can see, whatever else it asks for. The consent screen says so.
 
@@ -200,7 +249,7 @@ Dashboard Viewer sees, see
 [Limit the records a Dashboard Viewer sees](/unify-feedback/dashboards-charts#limit-the-records-a-dashboard-viewer-sees).
 They are available when your plan includes the Dashboard Viewer role, and only Owners and Managers can change them.
 
-- **Create an attribute:** go to **Settings → Organization → Teams**, and under **Member attributes** click
+- **Create an attribute:** go to **Settings → Organization → Members**, and under **Member attributes** click
   **Create attribute**. Give it a label and a key. The key can't change after the attribute is created. An
   organization holds up to 50 attributes. **Email** is built in and is always the member's login email.
 - **Set a member's values:** open **Member settings** from the menu at the end of the member's row. A member can
@@ -217,5 +266,5 @@ first.
 - **Principle of least privilege**: Assign users the minimum role necessary for their responsibilities
 - **Regular audits**: Periodically review organization members and their roles
 - **Owner role**: Limit the number of owners to reduce security risk
-- **Manager role**: Use for team leads who need to manage Workspaces but not organizational settings
+- **Manager role**: Use for people who manage Workspaces, members and billing, but should not rename or delete the organization
 - **Dashboard Viewer role**: Use for people who only need to follow results, instead of giving them Member access

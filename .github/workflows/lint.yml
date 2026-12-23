@@ -28,19 +28,19 @@ jobs:
 
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # The commit and its parent, which "Lint changed database migrations" compares.
+          fetch-depth: 2
           persist-credentials: false
       - name: Restore test services after runner hardening
         uses: ./.github/actions/restore-test-services
         with:
           postgres: ${{ job.services.postgres.id }}
-
-      - uses: ./.github/actions/dangerous-git-checkout
 
       - name: Install pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -53,19 +53,6 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --config.platform=linux --config.architecture=x64
-
-      # The first checkout retains the event commit; dangerous-git-checkout then selects the PR
-      # head. Check the merged workflows too, using the existing dependency install.
-      - name: Check workflow conventions on the merge result
-        env:
-          WORKFLOW_REF: ${{ github.sha }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          workflow_snapshot="$(mktemp -d "$GITHUB_WORKSPACE/.workflow-check.XXXXXX")"
-          trap 'rm -rf "$workflow_snapshot"' EXIT
-          git archive "$WORKFLOW_REF" scripts/check-workflows.mjs .github/workflows | tar -x -C "$workflow_snapshot"
-          node "$workflow_snapshot/scripts/check-workflows.mjs"
 
       - name: Create .env
         run: pnpm dev:setup
@@ -82,7 +69,9 @@ jobs:
 
       - name: Lint changed database migrations
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || '' }}
+          # Empty on a pull request: HEAD is its merge commit there, so HEAD^ is the base it was merged
+          # with. The event's `pull_request.base.sha` can be older than that.
+          BASE_SHA: ${{ github.event.merge_group.base_sha || '' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -90,7 +79,7 @@ jobs:
           base_sha="${BASE_SHA}"
           if [[ -z "${base_sha}" ]]; then
             base_sha="$(git rev-parse HEAD^)"
-            echo "::notice::No event base SHA was provided; comparing against ${base_sha}."
+            echo "::notice::Comparing against the first parent, ${base_sha}."
           fi
 
           if [[ ! "${base_sha}" =~ ^[0-9a-f]{40}$ ]]; then

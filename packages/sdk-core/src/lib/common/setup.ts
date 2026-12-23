@@ -8,7 +8,8 @@ import { isFirstServer, noteFirstOrigin } from "@/lib/common/setup-origin";
 import { type TSetupTarget, setupFromSavedState, stopRecovery } from "@/lib/common/setup-refresh";
 import { getIsSetup, setIsSetup } from "@/lib/common/status";
 import { filterSurveys, isNowExpired } from "@/lib/common/utils";
-import { closeSurvey, forgetClosedShows, hasOpenShows } from "@/lib/survey/widget";
+import { forgetClosedShows, hasOpenShows } from "@/lib/survey/show";
+import { closeSurvey } from "@/lib/survey/widget";
 import { DEFAULT_USER_STATE_NO_USER_ID, addUserStateExpiryCheckListener } from "@/lib/user/state";
 import { UpdateQueue } from "@/lib/user/update-queue";
 import { getActiveState, placeFetchedState } from "@/lib/workspace/active-state";
@@ -330,8 +331,9 @@ const runSetup = async (
   } else {
     // Every show from earlier in this run belongs to the state thrown away, even when a failed forced
     // refresh already left the SDK not set up. An open show means a config is loaded, which closeSurvey reads.
-    forgetClosedShows();
+    // Forgotten after the close, which ends an open Pop-up's show and so keeps it as closed.
     if (wasSetUp || hasOpenShows()) closeSurvey();
+    forgetClosedShows();
     await setupFromScratch(target, configInput, usersToCarry(existingConfig, changed, target));
   }
 
@@ -357,8 +359,10 @@ export const tearDown = (): void => {
     filteredSurveys,
   });
 
-  forgetClosedShows();
+  // After the close: closing an open Pop-up ends its survey's show, which keeps it as closed.
   closeSurvey();
+  forgetClosedShows();
+  getExtensions().onUserReset?.();
 };
 
 /** For iOS `cleanup`: drops a saved error state, and the user it holds, so the next setup starts fresh. */

@@ -9,6 +9,7 @@ import {
   elementsOf,
   exported,
   importSheet,
+  questionByCode,
 } from "./__fixtures__/apply-sheet";
 import { toEarlierExcelExport } from "./__fixtures__/earlier-export";
 import { rowOf } from "./__fixtures__/edit-sheet";
@@ -56,7 +57,7 @@ describe("applyExcelExport: an export 6.2 wrote (format 1, ENG-7065)", () => {
       bytes: earlier(),
     });
 
-    expect(elementOf(applied.survey, "new_q")).toMatchObject({
+    expect(questionByCode(applied.survey, "new_q")).toMatchObject({
       type: "openText",
       headline: { default: "New?", de: "Neu?" },
     });
@@ -109,9 +110,9 @@ describe("applyExcelExport: an export 6.2 wrote (format 1, ENG-7065)", () => {
       (rows) =>
         rows.map((row, index) => {
           if (index === 0) return [...row, "Deutsch (de) – Entwurf", "Notes (internal)", "Notes (default)"];
-          const added = [...row, "Übersetzung", "a note", "another note"];
-          if (row[0] === "element.open.placeholder") added[EN] = "Write here";
-          return added;
+          const extendedRow = [...row, "Übersetzung", "a note", "another note"];
+          if (row[0] === "element.open.placeholder") extendedRow[EN] = "Write here";
+          return extendedRow;
         }),
       { survey: plain, bytes: earlier(plain) }
     );
@@ -140,9 +141,9 @@ describe("applyExcelExport: an export 6.2 wrote (format 1, ENG-7065)", () => {
       (rows) =>
         rows.map((row, index) => {
           if (index === 0) return [...row, "Notes (internal) by Anna"];
-          const added = [...row, "a note"];
-          if (row[0] === "element.open.placeholder") added[DE] = "Schreib hier";
-          return added;
+          const extendedRow = [...row, "a note"];
+          if (row[0] === "element.open.placeholder") extendedRow[DE] = "Schreib hier";
+          return extendedRow;
         }),
       { bytes: earlier() }
     );
@@ -195,9 +196,9 @@ describe("applyExcelExport: an export 6.2 wrote (format 1, ENG-7065)", () => {
       (rows) =>
         rows.map((row, index) => {
           if (index === 0) return [...row, "English (en)"];
-          const added = [...row, "overwritten"];
-          if (row[0] === "element.open.placeholder") added[EN] = "Write here";
-          return added;
+          const extendedRow = [...row, "overwritten"];
+          if (row[0] === "element.open.placeholder") extendedRow[EN] = "Write here";
+          return extendedRow;
         }),
       { bytes: earlier(plain) }
     );
@@ -339,8 +340,8 @@ describe("applyExcelExport: an export 6.2 wrote (format 1, ENG-7065)", () => {
     // One header left unread (`duplicate`), one that ties with German's (`ambiguous`, both headers echoed).
     const causes = applied.issues.map(({ params }) => params?.cause).filter(Boolean);
     expect(causes).toEqual(expect.arrayContaining(["duplicate", "ambiguous"]));
-    const params = applied.issues.flatMap(({ params }) =>
-      Object.values(params ?? {}).flatMap((value) => String(value).split(" · "))
+    const params = applied.issues.flatMap(({ params: issueParams }) =>
+      Object.values(issueParams ?? {}).flatMap((value) => String(value).split(" · "))
     );
     expect(params.every((value) => value.length <= 100)).toBe(true);
     // A parenthesised part longer than a language tag names no language, so that column is not reported at all.

@@ -81,8 +81,8 @@ const adoptRenamed = async (
  * A workspace with no directory (made by a pod of the previous release during the rolling deploy) can
  * still have contacts, attribute keys and segments that pod wrote, all without a `directoryId`. Joining a
  * directory gives them that directory's id:
- * - contacts and private segments join as they are: their titles are survey ids, which no shared segment
- *   may take (ENG-7561), though one written before that check fails the join;
+ * - contacts and private segments join as they are. A shared segment already in the directory that
+ *   took a private segment's survey id before ENG-7561 gets a random suffix first.
  * - a key joins unless the directory already has one by that name, which then takes over its attribute
  *   values and survey filters (the directory's own defaults always do: `email`, `userId`, ...);
  * - a public segment titled with a survey id of the organization joins renamed to `<title>-<random id>`:
@@ -101,6 +101,18 @@ const adoptDirectorylessRows = async (
   const orphan = { workspaceId: { in: workspaceIds }, directoryId: null };
 
   await tx.contact.updateMany({ where: orphan, data: { directoryId } });
+
+  // Free the survey ids before moving the private segments. The directory's titles are unique,
+  // so one fresh suffix keeps all the renamed shared segments distinct without fetching them.
+  await tx.$executeRaw`
+    UPDATE "Segment" AS shared
+    SET "title" = shared."title" || '-' || ${createId()}, "updated_at" = now()
+    FROM "Segment" AS incoming
+    WHERE shared."directoryId" = ${directoryId} AND NOT shared."isPrivate"
+      AND shared."title" = incoming."title"
+      AND incoming."workspaceId" IN (${Prisma.join(workspaceIds)})
+      AND incoming."directoryId" IS NULL AND incoming."isPrivate"
+  `;
   await tx.segment.updateMany({ where: { ...orphan, isPrivate: true }, data: { directoryId } });
 
   const orphanKeys = await tx.contactAttributeKey.findMany({

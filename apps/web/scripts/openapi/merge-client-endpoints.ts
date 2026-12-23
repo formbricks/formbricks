@@ -315,7 +315,7 @@ const v1ClientEndpoints = {
         },
         "409": {
           description:
-            "A concurrent write blocked the identity or attribute key check, or contact data changed during the identify update. Earlier write phases may have committed. Reconcile with current contact state before resubmitting.",
+            "A concurrent write blocked the identify update, or contact data changed during it. Earlier write phases may have committed. Reconcile with current contact state before resubmitting.",
           content: {
             "application/json": {
               example: {

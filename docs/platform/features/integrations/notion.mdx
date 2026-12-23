@@ -12,11 +12,11 @@ icon: "book"
 
 ## Formbricks Cloud
 
-1. Click on the `Configuration` tab in the left sidebar and then click on the `Integrations` tab and click on the `connect` button under the `Notion` card.
+1. Go to **Settings → Workspace → Integrations** and click **Connect** on the **Notion** card.
 
 ![Formbricks Integrations Tab](/images/platform/features/integrations/notion/integrations-tab.webp)
 
-1. Now click on the "Connect with Notion" button to authenticate yourself with Notion.
+1. Now click on the **Connect with Notion** button to authenticate yourself with Notion.
 
 ![Connect Formbricks with your Notion account](/images/platform/features/integrations/notion/connect-with-notion.webp)
 
@@ -31,11 +31,11 @@ icon: "book"
   database in the Notion account you integrated.
 </Note>
 
-1. Now click on the "Link New Database" button to link a Notion database with Formbricks and a modal will open up.
+1. Now click on the **Link new database** button to link a Notion database with Formbricks and a modal will open up.
 
 ![Link Formbricks with a Notion database](/images/platform/features/integrations/notion/link-survey-with-database.webp)
 
-1. Select the Notion database you want to link with Formbricks and the Survey. On doing so, you will be asked to map formbricks' survey questions with selected databases' column. Complete the mapping and click on the "Link Database" button.
+1. Select the Notion database you want to link with Formbricks and the Survey. On doing so, you will be asked to map formbricks' survey questions with selected databases' column. Complete the mapping and click on the **Link database** button.
 
 ![Question to notion database column mapping](/images/platform/features/integrations/notion/link-with-databases.webp)
 
@@ -43,7 +43,44 @@ icon: "book"
 
 ![List of linked notion databases](/images/platform/features/integrations/notion/list-linked-databases.webp)
 
-Congratulations! You have successfully linked a Notion database with Formbricks. Now whenever a response is submitted for the linked survey, it will be automatically added to the linked Notion database.
+Congratulations! You have successfully linked a Notion database with Formbricks. Now whenever a response to the linked survey is completed, it will be automatically added to the linked Notion database.
+
+## Map questions to Notion properties
+
+Each row under **Map Formbricks fields to Notion property** connects one Formbricks field to one Notion property.
+Use the plus button to add a row and the trash button to remove one. A question only fits certain property types:
+
+| Question type | Notion property type |
+| --- | --- |
+| Free text | Title, Text, Number, Email, Phone, URL |
+| Single-Select | Select, Status |
+| Multi-Select | Multi-select |
+| Net Promoter Score (NPS), Rating | Number |
+| Date | Date |
+| Statement (call to action), Consent | Checkbox |
+| Picture selection, File upload, Signature | URL |
+| Address, Contact info, Matrix, Ranking | Text |
+
+You can also map values that aren't answers:
+
+| Formbricks field | Notion property type |
+| --- | --- |
+| **Created at** | Date |
+| **Metadata**, passed-in fields, person attributes | The same types as Free text |
+
+If the types don't match, the row shows an error that names the types you can use, and you can't save until you fix
+it. A few limits apply:
+
+- Schedule a meeting questions can be mapped to a Checkbox property, but a booking doesn't tick it.
+- Customer satisfaction (CSAT) and Customer effort (CES) questions can't be mapped.
+- Notion fills in rollup, created by, created time, last edited by and last edited time itself, so you can't map to them.
+- Text properties hold up to about 2,000 characters. Longer answers are cut off.
+- A Number property stays empty when the text isn't a number.
+- A URL property holds one link. It stays empty when the respondent picked several pictures or uploaded several files.
+- Commas are removed from options in Select and Multi-select properties.
+
+To edit or remove one linked database, or to give Formbricks access to more databases, see
+[Manage Airtable, Google Sheets, Notion and Slack](/platform/features/integrations/overview#manage-airtable-google-sheets-notion-and-slack).
 
 ## Setup in self-hosted Formbricks
 
@@ -54,13 +91,13 @@ Then follow the connection steps above using your instance URL.
 
 To remove the integration with your Notion account,
 
-1. Visit the Integrations tab in your Formbricks Cloud dashboard.
+1. Go to **Settings → Workspace → Integrations**.
 
-2. Select "Manage" button in the Notion card.
+2. Click **Manage** on the **Notion** card.
 
-3. Click on the "Delete Integration" button.
+3. Click on the **Delete integration** button.
 
-4. It will now ask for a confirmation to remove the integration. Click on the "Delete" button to remove the integration. You can always come back and connect again with the same Notion Account.
+4. It will now ask for a confirmation to remove the integration. Click on **Delete integration** to remove the integration. You can always come back and connect again with the same Notion Account.
 
 ![Delete Notion Integration with Formbricks](/images/platform/features/integrations/notion/delete-connection.webp)
 

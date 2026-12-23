@@ -30,6 +30,7 @@ import { whereContactsOfWorkspace } from "@/modules/ee/contacts/lib/contact-dire
 import {
   evaluateResponseQuotas,
   loadQuotaEvaluationContext,
+  lockQuotaResponseCompletion,
 } from "@/modules/ee/quotas/lib/evaluation-service";
 import { enqueueReplacedSignatureFileCleanup } from "@/modules/storage/lib/replaced-signature-files";
 import { recordSurveyInviteCompletion } from "@/modules/survey-invites/lib/link";
@@ -597,6 +598,7 @@ export async function updateScopedResponse({
         return { ok: false as const, issues };
       }
 
+      const wasFinished = await lockQuotaResponseCompletion(tx, survey.id, responseId, patch.finished);
       // `data` replaces the stored data, so the image of a signature this patch drops or swaps is read off
       // the row as it is inside this transaction, scoped like the update. Skipped without data.
       const previous =
@@ -663,6 +665,7 @@ export async function updateScopedResponse({
         data: updated.data,
         variables: updated.variables,
         language: updated.language ?? "default",
+        wasFinished,
         responseFinished: updated.finished,
         response: toQuotaEvaluationRow(updated),
         tx,

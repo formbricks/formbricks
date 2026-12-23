@@ -86,7 +86,7 @@ The **Survey** sheet says what the survey is, one property per row: its ID, name
 
 ## Import a survey
 
-Every import runs through one dialog. Go to **Surveys**, open the **New Survey** menu and choose **Import survey**. The templates page has the same option as a card.
+Every import runs through one dialog. Go to **Surveys**, open the **New survey** menu and choose **Import survey**. The templates page has the same option as a card.
 
 Drop a file into the dialog, or click to choose one, up to 15 MB. Formbricks reads the file and shows you a draft before anything is created:
 
@@ -193,7 +193,9 @@ Each row of the export is matched back to the survey by the question and option 
 
 You can move columns: Formbricks finds them by their headers. A language column whose header was changed is left out, and the report says so.
 
-To add a question, add a row with a new **Question ID**, a question type in **Type** (as the export names types, for example `Free text` or `Single-Select`), and its question in the default language's column. Rows under it add to it: `Choice 1`, `Choice 2` and so on for options, `Row 1` and `Column 1` for a matrix, and `Subheader`, `Placeholder`, `Lower label` or `Upper label` for those texts. A row whose Question ID is an existing question's adds an option or text to that question. Each new question goes in a block of its own after the question above it, with the editor's defaults for its type and no logic: check it in the editor. Picture selection and Cal.com questions can't be added from a sheet.
+To add a question, add a row with a new **Question ID**, a question type in **Type** (as the export names types, for example `Free text` or `Single-Select`), and its question in the default language's column. The **Question ID** you enter on a new row links it to other rows in this sheet. Formbricks generates a fresh ID and uses your entry as the question code when possible (for example, `Q9` becomes `q9`). If the code is invalid or taken, the question gets a default code.
+
+Use the same **Question ID** on other rows to add options (`Choice 1`, `Choice 2`), matrix entries (`Row 1`, `Column 1`) or texts (`Subheader`, `Placeholder`, `Lower label`, `Upper label`). If you leave the ID blank on these rows, they apply to the question above. A row whose Question ID is an existing question's adds an option or text to that question. Each new question goes in a block of its own after the question above it, with the editor's defaults for its type and no logic: check it in the editor. Picture selection and Cal.com questions can't be added from a sheet.
 
 Cells hold plain text. An edited text that had formatting, such as bold or a link, is stored without it, with a warning. A recall the text already had, shown as its `@` label, comes back as the recall; an `@` in a row you add stays as typed. An edit of a text that recalls more than 64 different answers, or two different answers shown with the same `@` label, is left out, with a warning: change that text in the editor.
 
@@ -269,6 +271,12 @@ Each error names the limit the file is past.
 ## Import from Qualtrics
 
 A Qualtrics export (`.qsf`) imports through the same dialog. See [Import from Qualtrics](/surveys/import-export/qualtrics) for what comes across.
+
+## Questions that weren't imported
+
+When a document or Qualtrics import leaves questions out, the editor shows a notice above the questions of the new survey, for example **2 questions from survey.docx weren't imported**. It lists each question with the start of its text and the reason, so you can add it by hand.
+
+The notice stays until you click **Dismiss**. It is kept in the browser you imported with, for your 20 most recent imports with left-out questions. Teammates don't see it. To share the list, use **Download** in the **Import report** before you save.
 
 ## What AI imports need
 

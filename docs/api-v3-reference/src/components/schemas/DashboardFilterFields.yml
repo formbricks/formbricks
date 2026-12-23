@@ -1,11 +1,36 @@
 type: object
 description: >-
-  The embedded-data fields a filter on the dashboard can use: each key of the Feedback Datasets its
-  charts read, once, in key order, with the type the key has on this dashboard. Datasets the caller
-  cannot read through the dashboard are left out.
+  The fields a filter on the dashboard can use beyond the built-in ones: each embedded-data key of the
+  Feedback Datasets its charts read, once, in key order, with the type the key has on this dashboard, and
+  the four topic fields (`topicFields`) when one of those datasets has topics. Datasets the caller cannot
+  read through the dashboard are left out.
 required:
   - fields
+  - topicFields
 properties:
+  topicFields:
+    type: array
+    description: >-
+      The topic fields a filter can use (`FeedbackRecords.topic`, `FeedbackRecords.subtopic`,
+      `FeedbackRecords.responseTopic`, `FeedbackRecords.responseSubtopic`): all four when a chart of the
+      dashboard reads a Feedback Dataset with an active taxonomy the caller may read, none otherwise.
+      Their values are listed by `GET /api/v3/dashboards/{dashboardId}/filters/{filterId}/values`. A response topic
+      field takes only `equals`, `set` and `notSet`.
+    items:
+      type: object
+      required:
+        - name
+        - label
+      properties:
+        name:
+          type: string
+          description: The member a filter names in `filter[<id>]=<operator>:<name>`.
+          example: FeedbackRecords.topic
+        label:
+          type: string
+          description: The field's English name.
+          example: Topic
+      additionalProperties: false
   fields:
     type: array
     items:

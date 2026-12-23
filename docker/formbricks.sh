@@ -152,8 +152,9 @@ upsert_dotenv_var() {
   chmod 600 "$env_file"
   tmp_file=$(mktemp)
 
-  awk -v insert_key="$key" -v insert_val="$value" '
-    BEGIN { updated=0 }
+  # Pass the serialized value verbatim. awk -v interprets backslash escapes in credentials.
+  INSERT_VALUE="$value" awk -v insert_key="$key" '
+    BEGIN { updated=0; insert_val=ENVIRON["INSERT_VALUE"] }
     $0 ~ "^" insert_key "=" {
       print insert_key "=" insert_val
       updated=1
@@ -702,7 +703,7 @@ set_compose_secret() {
   local scalar
   local sed_scalar
 
-  scalar=$(serialize_dotenv_value "$3")
+  scalar=$(serialize_dotenv_value "$3") || return 1
   sed_scalar=${scalar//\\/\\\\}
   sed_scalar=${sed_scalar//&/\\&}
   sed_scalar=${sed_scalar//|/\\|}
@@ -999,6 +1000,42 @@ END {
   mv "$tmp_file" "$compose_file"
 }
 
+# Replace all earlier assignments in one pass. A quoted value may span lines, including lines that look
+# like other assignments. Blank answers stay unset because startup validation rejects empty credentials.
+write_smtp_setting() {
+  local key="$1" scalar="" tmp_file
+  if [[ -n "$2" ]]; then
+    scalar=$(serialize_dotenv_value "$2") || return 1
+  fi
+
+  tmp_file=$(mktemp .env.tmp.XXXXXX) || return 1
+  if ! INSERT_VALUE="$scalar" awk -v key="$key" '
+    {
+      value = $0
+      if (quote == "") {
+        remove = $0 ~ "^[[:space:]]*(export[[:space:]]+)?" key "[[:space:]]*[=:]"
+        if (match(value, /^[[:space:]]*(export[[:space:]]+)?[][[:alnum:]_.-]+[[:space:]]*[=:][[:space:]]*["\047]/)) {
+          quote = substr(value, RLENGTH, 1)
+          value = substr(value, RLENGTH + 1)
+        }
+      }
+      if (!remove) print
+      if (quote != "") {
+        # Ignore escaped quotes and escaped backslashes when looking for the closing delimiter.
+        gsub(/\\./, "", value)
+        if (index(value, quote)) quote = ""
+      }
+    }
+    END {
+      if (quote != "") exit 1
+      if (ENVIRON["INSERT_VALUE"] != "") print key "=" ENVIRON["INSERT_VALUE"]
+    }
+  ' .env >"$tmp_file" || ! mv "$tmp_file" .env; then
+    rm -f "$tmp_file"
+    return 1
+  fi
+}
+
 install_formbricks() {
   local docker_apt_repository docker_apt_distro docker_apt_codename docker_apt_architecture
   local docker_apt_source_status os_description docker_installed=false
@@ -1241,50 +1278,35 @@ EOT
     echo "💡 Created acme.json file with correct permissions."
   fi
 
-  # Prompt for email service setup
+  local mail_from="" mail_from_name smtp_host smtp_port smtp_user smtp_password smtp_authenticated smtp_secure_enabled
   read -p "📧 Do you want to set up the email service? You will need SMTP credentials for the same! [y/N]" email_service
   email_service=$(echo "$email_service" | tr '[:upper:]' '[:lower:]')
-
-  # Set default value for email service setup
-  if [[ -z $email_service ]]; then
-    email_service="n"
-  fi
 
   if [[ $email_service == "y" ]]; then
     echo "Please provide the following email service details: "
 
     echo -n "Enter your SMTP configured Email ID: "
-    read mail_from
+    read -r mail_from
 
     echo -n "Enter your SMTP configured Email Name: "
-    read mail_from_name
+    read -r mail_from_name
 
     echo -n "Enter your SMTP Host URL: "
-    read smtp_host
+    read -r smtp_host
 
     echo -n "Enter your SMTP Host Port: "
-    read smtp_port
+    read -r smtp_port
 
     echo -n "Enter your SMTP username: "
-    read smtp_user
+    read -r smtp_user
 
-    read -s -p "Enter your SMTP password: " smtp_password; echo "***"
+    IFS= read -rs -p "Enter your SMTP password: " smtp_password; echo "***"
 
     echo -n "Enable Authenticated SMTP? Enter 1 for yes and 0 for no(default is 1): "
-    read smtp_authenticated
+    read -r smtp_authenticated
 
     echo -n "Enable Secure SMTP (use SSL)? Enter 1 for yes and 0 for no: "
-    read smtp_secure_enabled
-
-  else
-    mail_from=""
-    mail_from_name=""
-    smtp_host=""
-    smtp_port=""
-    smtp_user=""
-    smtp_password=""
-    smtp_authenticated=1
-    smtp_secure_enabled=0
+    read -r smtp_secure_enabled
   fi
 
   # Prompt for file upload setup
@@ -1361,14 +1383,18 @@ EOT
   fi
 
   if [[ -n $mail_from ]]; then
-    sed -i "s|# MAIL_FROM:|MAIL_FROM: \"$mail_from\"|" docker-compose.yml
-    sed -i "s|# MAIL_FROM_NAME:|MAIL_FROM_NAME: \"$mail_from_name\"|" docker-compose.yml
-    sed -i "s|# SMTP_HOST:|SMTP_HOST: \"$smtp_host\"|" docker-compose.yml
-    sed -i "s|# SMTP_PORT:|SMTP_PORT: \"$smtp_port\"|" docker-compose.yml
-    sed -i "s|# SMTP_SECURE_ENABLED:|SMTP_SECURE_ENABLED: $smtp_secure_enabled|" docker-compose.yml
-    sed -i "s|# SMTP_USER:|SMTP_USER: \"$smtp_user\"|" docker-compose.yml
-    sed -i "s|# SMTP_PASSWORD:|SMTP_PASSWORD: \"$smtp_password\"|" docker-compose.yml
-    sed -i "s|# SMTP_AUTHENTICATED:|SMTP_AUTHENTICATED: $smtp_authenticated|" docker-compose.yml
+    if [[ $smtp_authenticated == "0" ]]; then
+      smtp_user=""
+      smtp_password=""
+    fi
+    write_smtp_setting MAIL_FROM "$mail_from"
+    write_smtp_setting MAIL_FROM_NAME "$mail_from_name"
+    write_smtp_setting SMTP_HOST "$smtp_host"
+    write_smtp_setting SMTP_PORT "$smtp_port"
+    write_smtp_setting SMTP_SECURE_ENABLED "$smtp_secure_enabled"
+    write_smtp_setting SMTP_AUTHENTICATED "${smtp_authenticated:-1}"
+    write_smtp_setting SMTP_USER "$smtp_user"
+    write_smtp_setting SMTP_PASSWORD "$smtp_password"
   fi
 
   if [[ $use_external_s3 == "y" ]]; then
@@ -1711,6 +1737,13 @@ EOF
 
   # Runs through the Docker command preflight chose: the docker group added above only applies to new logins.
   start_formbricks_stack
+
+  if [[ -n $mail_from ]]; then
+    echo "After you confirm SMTP delivery, enable email verification and password resets in formbricks/.env:"
+    echo "   EMAIL_VERIFICATION_DISABLED=0"
+    echo "   PASSWORD_RESET_DISABLED=0"
+    echo "Run '${formbricks_docker_command[*]} compose up -d' from the formbricks directory to apply the changes."
+  fi
 
   echo "🔗 To edit more variables and deeper config, go to the formbricks/docker-compose.yml, edit the file, and restart the container!"
 

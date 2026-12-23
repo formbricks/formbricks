@@ -109,11 +109,11 @@ identity in it with the one you pass on the command line.
 
 ## Verify the Cube Image
 
-The Cube image is published by a different workflow, which runs on the `main` branch. Replace `1.8.35-2`
+The Cube image is published by a different workflow, which runs on the `main` branch. Replace `1.8.42-1`
 with the tag in your Compose file or Helm values.
 
 ```bash
-cosign verify ghcr.io/formbricks/cube:1.8.35-2 \
+cosign verify ghcr.io/formbricks/cube:1.8.42-1 \
   --certificate-identity https://github.com/formbricks/formbricks/.github/workflows/cube-image.yml@refs/heads/main \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```

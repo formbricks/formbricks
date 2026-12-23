@@ -8,7 +8,8 @@ get:
     **Archived creatives are left out** unless `filter[displayStatus][in]` asks for `archived`.
     `filter[displayStatus][in]` filters on the derived `displayStatus`, so it matches what each row
     shows: a creative whose survey is paused matches `paused`, one whose schedule has ended matches
-    `closed`. `surveyId` keeps the creatives that open that survey.
+    `closed`. `surveyId` keeps the creatives that open that survey and the Pop-ups whose Survey item
+    holds it, `popupId` those that open that Pop-up.
 
 
     **Pagination is keyset** on the sort field and `id`. The `cursor` is opaque and bound to the sort
@@ -51,7 +52,13 @@ get:
       schema:
         type: string
         format: cuid2
-      description: Only creatives whose Destination is this survey.
+      description: Only creatives whose Destination is this survey, and Pop-ups whose Survey item holds it.
+    - in: query
+      name: popupId
+      schema:
+        type: string
+        format: cuid2
+      description: Only creatives whose Destination is this Pop-up.
     - in: query
       name: sortBy
       schema:
@@ -179,18 +186,32 @@ post:
   operationId: createCreativeV3
   summary: Create a creative
   description: >
-    Creates a feedback button or a banner. Requires read/write access to `workspaceId`. The creative is
-    a **draft** unless `status` says otherwise.
+    Creates a feedback button, a banner or a Pop-up. Requires read/write access to `workspaceId`. The
+    creative is a **draft** unless `status` says otherwise. A Pop-up created without `content` starts
+    with one empty Section, and without `styling.brandKitId` with the Workspace default kit.
 
 
     **Destination.** A survey Destination must be in the same workspace, visible to the whole workspace
     (never Restricted, nor with a visibility change pending), and neither single-use nor PIN-protected;
-    an `http(s)` link is the alternative. Anything else answers **422** naming `destination`.
+    an `http(s)` link is the alternative. A feedback button or a banner may open a Pop-up instead: a
+    Pop-up of the same workspace, not archived. A Pop-up's `destination` is what its button opens, a
+    survey or a link, and is `null` when it has a survey item or no button. Anything else answers
+    **422** naming `destination`.
+
+
+    **Pop-ups.** At most one survey item or one button in the whole Pop-up, never both; the survey item's
+    survey is an Intercept survey (`type: app`) of the same workspace, with the Destination rules above;
+    images and Section photos are files uploaded to this instance for the workspace; `styling.brandKitId`
+    is a kit available in the workspace; Section and item ids are unique. `showOn: creative` and a
+    non-zero `delaySeconds` are for Pop-ups only. A breach answers **422**.
 
 
     **Publish rules**, checked whenever the resulting `status` isn't `draft`: a feedback button, and a
     banner with a button, need a `destination`; a banner without a button can't have one; the default
-    language's label or message can't be empty; `showOn: action` needs at least one trigger. A breach
+    language's label or message can't be empty; `showOn: action` needs at least one trigger. A Pop-up
+    needs at least one content item, a survey chosen for its survey item, a default-language label and
+    a `destination` for its button, a file for an uploaded image, and a default-language headline or
+    `accessibleName`. A breach
     answers **422** with one `invalid_params` entry per problem.
 
 
@@ -199,7 +220,7 @@ post:
     visitors see the default language.
 
 
-    **Custom CSS** (`styling.theme.customCss`). Adding it needs the Scale plan on Formbricks Cloud
+    **Custom CSS** (`styling.theme.customCss`). Adding it needs Formbricks Pro on Cloud
     (**403** `custom_css_plan_required`), and CSS that cannot be processed answers **422** naming
     `styling.theme.customCss`. Processing counts against the custom CSS budget shared with surveys;
     beyond it the request is a **429** and nothing is written.
@@ -245,6 +266,34 @@ post:
               schedule:
                 startAt: "2026-11-01T01:00:00.000Z"
                 endAt: "2026-11-01T04:00:00.000Z"
+          popup:
+            summary: A draft Pop-up that holds a survey, shown 5 seconds into each page view
+            value:
+              workspaceId: clws1234567890123456789012
+              name: Beta survey pop-up
+              type: popup
+              content:
+                accessibleName: null
+                sections:
+                  - id: s1
+                    background:
+                      type: none
+                    contentPosition: middle
+                    contentBackground: null
+                    items:
+                      - id: h1
+                        type: headline
+                        text:
+                          en-US: Help shape our beta
+                      - id: q1
+                        type: survey
+                        surveyId: clsv1234567890123456789012
+              distribution:
+                showOn: pageView
+                triggers: []
+                conditions: null
+                displayPercentage: null
+                delaySeconds: 5
   responses:
     "201":
       description: Creative created
@@ -351,6 +400,8 @@ post:
       $ref: ../components/responses/V3TooManyRequests.yml
     "500":
       $ref: ../components/responses/V3InternalServerError.yml
+    "502":
+      $ref: ../components/responses/V3CreativeUploadsUnreadable.yml
   security:
     - sessionAuth: []
     - apiKeyAuth: []

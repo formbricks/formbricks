@@ -22,11 +22,11 @@ import { getIsContactsEnabled } from "@/modules/ee/license-check/lib/utils";
  * Only the pipeline (webhooks, integrations) is stubbed.
  */
 
-vi.mock("@/app/lib/pipelines", () => ({ sendToPipeline: vi.fn(async () => undefined) }));
+vi.mock("@/app/lib/pipelines", () => ({ sendToPipeline: vi.fn(() => Promise.resolve()) }));
 vi.mock("next/headers", async () => (await import("@/integration/next-headers")).nextHeadersMock);
 vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/license-check/lib/utils")>()),
-  getIsContactsEnabled: vi.fn(async () => true),
+  getIsContactsEnabled: vi.fn(() => Promise.resolve(true)),
 }));
 
 beforeEach(async () => {

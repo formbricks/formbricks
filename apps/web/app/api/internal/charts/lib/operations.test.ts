@@ -37,7 +37,7 @@ vi.mock("@/modules/ee/analysis/lib/dataset-chart-fields", () => ({
 vi.mock("@/modules/ee/analysis/lib/run-chart-query", () => ({ runChartQuery: vi.fn() }));
 vi.mock("@/modules/ee/analysis/charts/lib/matrix-questions", () => ({ getMatrixQuestions: vi.fn() }));
 vi.mock("@/modules/ee/analysis/api/lib/cube-client", () => ({
-  CubeQueryError: class CubeQueryError extends Error {
+  CubeQueryError: class MockCubeQueryError extends Error {
     constructor(readonly timedOut: boolean) {
       super("Cube query failed.");
       this.name = "CubeQueryError";
@@ -120,7 +120,7 @@ describe("generateInternalChart", () => {
         organizationId: ORGANIZATION_ID,
         actor: { type: "user", id: USER_ID },
       },
-      { withAnswerQuestions: true }
+      { withAnswerQuestions: true, withTopics: true }
     );
     expect(runChartQuery).toHaveBeenCalledWith(
       expect.objectContaining({

@@ -48,7 +48,7 @@ vi.mock("./transaction", async (importOriginal) => ({
 /**
  * The members policy against a real database (a sign-in or recorded activity moves the clock, someone in
  * another organisation is left alone, the last active owner is never deactivated, sessions and grants
- * end, Reactivate wins a race) is proven in `members-sweeper.integration.test.ts`. These pin the
+ * end, Reactivate wins a race) is proven in `members-sweeper*.integration.test.ts`. These pin the
  * decisions made on what the queries return.
  */
 const statement = (args: unknown[]) => {
@@ -207,7 +207,6 @@ describe("createMembersSweeper: notices", () => {
     expect(sendMemberRetentionNoticeEmail).toHaveBeenCalledWith({
       email: "alice@example.com",
       locale: "de-DE",
-      organizationId: "clorg",
       organizationName: "Acme",
       deactivateDate: "9. März 2030",
     });

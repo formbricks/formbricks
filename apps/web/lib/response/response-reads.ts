@@ -11,6 +11,7 @@ import {
   TResponseWithQuotas,
   ZResponseFilterCriteria,
 } from "@formbricks/types/responses";
+import type { TSurvey } from "@formbricks/types/surveys/types";
 import { TTag } from "@formbricks/types/tags";
 import { type TCreatedAtKeyset, ZCreatedAtKeyset, createdAtKeysetArgs } from "@/lib/utils/created-at-keyset";
 import {
@@ -93,23 +94,21 @@ export const getResponsesByContactId = reactCache(
 
       const responses: TResponseWithQuotas[] = [];
 
-      await Promise.all(
-        responsePrisma.map(async (response) => {
-          const responseContact: TResponseContact = {
-            id: response.contact?.id as string,
-            userId: response.contact?.attributes.find((attribute) => attribute.attributeKey.key === "userId")
-              ?.value,
-          };
+      for (const response of responsePrisma) {
+        const responseContact: TResponseContact = {
+          id: response.contact?.id as string,
+          userId: response.contact?.attributes.find((attribute) => attribute.attributeKey.key === "userId")
+            ?.value,
+        };
 
-          responses.push({
-            ...response,
-            contact: responseContact,
+        responses.push({
+          ...response,
+          contact: responseContact,
 
-            tags: response.tags.map((tagPrisma: { tag: TTag }) => tagPrisma.tag),
-            quotas: response.quotaLinks.map((quotaLinkPrisma) => quotaLinkPrisma.quota),
-          });
-        })
-      );
+          tags: response.tags.map((tagPrisma: { tag: TTag }) => tagPrisma.tag),
+          quotas: response.quotaLinks.map((quotaLinkPrisma) => quotaLinkPrisma.quota),
+        });
+      }
 
       return responses;
     } catch (error) {
@@ -294,6 +293,11 @@ export const getResponses = reactCache(
       withInviteId?: boolean;
       /** A condition ANDed with the filter: the standard export's fixed set of responses. */
       within?: Prisma.ResponseWhereInput;
+      /**
+       * The survey, already read by the caller: the standard export passes the one it opened with, so a
+       * batch costs its response read alone rather than another read of the survey (ENG-3802).
+       */
+      survey?: TSurvey;
     }
   ): Promise<TResponseWithQuotas[]> => {
     validateInputs(
@@ -305,7 +309,11 @@ export const getResponses = reactCache(
     );
 
     limit = limit ?? RESPONSES_PER_PAGE;
-    const survey = await getSurvey(surveyId);
+    if (options?.survey && options.survey.id !== surveyId) {
+      // A caller bug, not bad input: a plain Error, so no handler maps it to a 4xx.
+      throw new Error("getResponses: the survey passed in is not the one whose responses are read");
+    }
+    const survey = options?.survey ?? (await getSurvey(surveyId));
     if (!survey) return [];
     try {
       const filtered: Prisma.ResponseWhereInput = {
@@ -399,15 +407,11 @@ export const getResponsesByWorkspaceId = reactCache(
         skip: offset,
       });
 
-      const transformedResponses: TResponse[] = await Promise.all(
-        responses.map(async (responsePrisma) => {
-          return {
-            ...responsePrisma,
-            contact: getResponseContact(responsePrisma),
-            tags: responsePrisma.tags.map((tagPrisma: { tag: TTag }) => tagPrisma.tag),
-          };
-        })
-      );
+      const transformedResponses: TResponse[] = responses.map((responsePrisma) => ({
+        ...responsePrisma,
+        contact: getResponseContact(responsePrisma),
+        tags: responsePrisma.tags.map((tagPrisma: { tag: TTag }) => tagPrisma.tag),
+      }));
 
       return transformedResponses;
     } catch (error) {

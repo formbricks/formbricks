@@ -330,16 +330,10 @@ overrides:
   # load-bearing (dev-only, Prisma CLI): apps/web > @better-auth/oauth-provider > better-auth >
   # @better-auth/prisma-adapter > @prisma/client > prisma > @prisma/config resolves 7.1.5.
   deepmerge-ts@7: 8.0.1
-  # ENG-2825 / GHSA-3f6p-5ww8-9rcr: mysql2 <3.22.0 registers mysql_clear_password as a standard auth
-  # plugin without requiring TLS, so a rogue server (or MITM) can force a client to send credentials in
-  # plaintext via an AuthSwitchRequest; patched in 3.22.0.
-  # GHSA-rgwj-5xj2-c3m3: mysql2 <=3.23.0 has no bound on the decompressed size of a zlib-compressed
-  # protocol packet, so a malicious/compromised server can DoS a client via a decompression bomb;
-  # patched in 3.23.1. Surfaced by `pnpm audit` (no Dependabot/Linear issue open for it yet); folded in
-  # here since it is the same package and pin. Raises the floor to 3.23.1 to close both.
-  # load-bearing: prisma resolves 3.15.3 (dev-only Prisma CLI, mysql adapter) and better-auth /
-  # @boxyhq/saml-jackson / typeorm resolve 3.20.0 (runtime, optional mysql adapters).
-  mysql2: 3.23.1
+  # ENG-8405 / GHSA-f763-mv98-7rv9: mysql2 <3.25.0 escapes query parameters incorrectly under
+  # NO_BACKSLASH_ESCAPES. Formbricks uses PostgreSQL, but Prisma, Better Auth, SAML Jackson and
+  # TypeORM pull in the optional MySQL driver. Keep the runtime image check in sync.
+  mysql2: 3.25.0
   # === Dependabot security batch (ENG-2821/ENG-2822, ENG-2823/ENG-2824, ENG-2839..ENG-2845) ===
   # ENG-2823 / GHSA-c83g-rgw3-j3cx (CVE-2026-73089): browserslist's query-result and AST caches grow
   # without eviction, so a stream of distinct queries (e.g. `since <year>-<month>-<day>`) accumulates
@@ -378,6 +372,15 @@ overrides:
   # above (named `glob`/`globSync`). load-bearing: @sentry/nextjs>@sentry/bundler-plugins and react-email
   # (runtime, apps/web and @formbricks/email) ask for ^13. The workspace's own `glob` catalog entry is on 14.0.6.
   "glob@13": 14.0.6
+  # ENG-8375: pg-pool is only a dependency of pg, so without this entry any update that re-resolves the lockfile
+  # moves it past its `patchedDependencies` version below; pnpm then fails with ERR_PNPM_UNUSED_PATCH, which
+  # rejected every npm update Dependabot tried. The patch key, the selector and the version here move together,
+  # and this entry goes when the patch goes.
+  # Scoped to 3.13.0 so that it stops matching once pg asks for a newer line (pg 8.21.0 declares ^3.14.0). That
+  # update brings in an unpatched copy, which scripts/patched-dependencies.test.ts rejects; an unscoped entry
+  # would silently run pg on a pg-pool older than it declares.
+  # load-bearing: pg@8.20.0 declares ^3.13.0 and would resolve 3.14.0.
+  "pg-pool@3.13.0": 3.13.0
   # === Closed by ENG-2343 (kept as a record, like the section above) ===
   # GHSA-p2fr-6hmx-4528 (@better-auth/oauth-provider RFC 8707 resource-indicator confusion) was carried
   # here as an accepted risk for as long as the only patched line was a pre-release. It is fixed as of

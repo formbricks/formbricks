@@ -98,6 +98,8 @@ export interface TSurveyProps {
   pageFont?: boolean;
   recaptchaSiteKey?: string;
   isSpamProtectionEnabled?: boolean;
+  /** `true` for a survey a creative's press opened: it takes the focus, overlay or not. */
+  autoFocus?: boolean;
 }
 
 // Shell → SDK Core (`sdkCore.receive`).

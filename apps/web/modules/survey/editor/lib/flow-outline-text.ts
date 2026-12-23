@@ -245,6 +245,7 @@ export const describeConditionGroup = (
 
 export const getEndingLabel = (ending: TSurveyEnding, survey: TSurvey, t: TFunction): string => {
   if (ending.type === "redirectToUrl") {
+    // eslint-disable-next-line typescript/prefer-nullish-coalescing -- Skip empty redirect labels and URLs in the outline.
     return ending.label || ending.url || t("workspace.surveys.edit.redirect_thank_you_card");
   }
   return getHeadlineText(ending.headline, survey) || t("workspace.surveys.edit.end_screen_card");
