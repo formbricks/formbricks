@@ -42,7 +42,7 @@ The buttons at the right of a rule's row, as on a question card, let you:
 
 To add a rule, use **Add logic** under a block:
 
-![The Add logic menu under a block: Jump to, Set value, Mark response as Low quality and Show block if…](/images/surveys/general-features/flow-tab/add-logic.webp)
+![The Add logic menu under a block: Jump to, Set value, Pre-select answer, Mark response as Low quality and Show block if…](/images/surveys/general-features/flow-tab/add-logic.webp)
 
 * **Jump to** starts a rule that sends respondents to a later block or an ending.
 * **Set value** starts a step that sets a calculated field from an expression. It always runs until you give it a condition with **Add a condition**. See [Set Value and Expressions](/surveys/general-features/set-value).
@@ -83,7 +83,7 @@ Rules are checked from top to bottom: the first jump that matches wins, and ever
 A screen-out leaves a finished response straight away, even though no question was answered. It holds the ending the respondent was sent to, the URL parameters and passed-in fields that caused it, and any values the rules set, so you can check your screener in the responses.
 
 <Note>
-  For now, a screened-out response counts as **Completed**: it appears in your completed responses and counts toward **Close survey after N responses**. Keep this in mind when you set a response limit on a survey with a screener.
+  For now, a screened-out response counts as **Completed**: it appears in your completed responses and counts toward **Close survey on response limit**. Keep this in mind when you set a response limit on a survey with a screener.
 </Note>
 
 When spam protection is on, the survey runs its reCAPTCHA check before it records a screen-out, as it does before the first answer.

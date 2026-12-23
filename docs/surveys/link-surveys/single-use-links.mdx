@@ -46,17 +46,27 @@ When someone opens the link, Formbricks:
   <Step title="Looks for an existing response">
     Formbricks checks whether a response with this `suId` already exists for the survey.
   </Step>
-  <Step title="Serves, resumes, or blocks">
-    No response yet → the survey opens. An unfinished response → it resumes where the respondent
-    left off. A finished response → they see *"The survey has already been answered."*
+  <Step title="Serves or blocks">
+    No response yet → the survey opens. An unfinished response → the survey opens again, empty, at
+    the first question (see the exception below). A finished response → they see *"The survey has already been answered."*
   </Step>
 </Steps>
 
 <Note>
   A link is only spent once the response is **finished**. If a respondent drops off halfway, they
-  can reopen the same link and continue — they do not lose their answers and do not need a new
-  link.
+  can reopen the same link and do not need a new one. The survey starts empty at the first question,
+  and the new answers go into the same response. To let respondents continue where they stopped, use
+  [invite links](/surveys/link-surveys/invite-links). Only with `offlineSupport=true` in the link does the
+  same browser restore the pages they submitted, until 24 hours after the last saved change. Read the warning
+  below first.
 </Note>
+
+<Warning>
+  In Formbricks 6.3 and earlier, don't add `offlineSupport=true` to single-use links that several people may
+  open in the same browser. [Offline support](/surveys/link-surveys/offline-support#limitations) saves
+  progress per survey there, so the next person can see and continue the answers of the one before, even
+  through a different link.
+</Warning>
 
 The `suId` is stored on the response, and the database enforces one response per `suId` per survey.
 So even if two people open the same link at the same time, only the first submission is accepted.
@@ -150,10 +160,10 @@ endpoint definition.
 
 ## Find the single-use ID of a response
 
-Each response records the `suId` it came from. In the responses table it appears as its own column,
-and in the single response card you'll see it in the metadata when hovering over the avatar:
+Each response records the `suId` it came from. In the responses table it appears in the
+**SingleUse ID** column:
 
-![Single use link survey metadata](/images/surveys/link-surveys/single-use-links/suid-metadata.webp)
+![The SingleUse ID column of the responses table](/images/surveys/link-surveys/single-use-links/suid-metadata.webp)
 
 Responses fetched via the API expose the same value as the `singleUseId` field, which is how you
 match a response back to the person you sent that link to.

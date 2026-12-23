@@ -35,13 +35,13 @@ Enterprise features are organized in a dedicated `modules/ee` directory:
 ```
 modules/
 └── ee/
-├── insights/
-│ ├── components/
-│ ├── experience/
-│ └── types/
-└── contacts/
-├── segments/
-└── components/
+    ├── contacts/
+    │   ├── components/
+    │   ├── segments/
+    │   └── types/
+    └── workflows/
+        ├── components/
+        └── lib/
 ```
 
 ## Component Organization
@@ -74,14 +74,12 @@ A feature module with its components and business logic:
 ```
 modules/survey/
 ├── components/
-│ ├── question-form-input/
+│ ├── element-form-input/
 │ └── template-list/
 ├── editor/
 │ └── components/
-├── lib/
-│ └── utils.ts
-└── types/
-└── index.ts
+└── lib/
+  └── survey.ts
 ```
 
 

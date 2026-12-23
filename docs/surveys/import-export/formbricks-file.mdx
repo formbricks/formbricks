@@ -14,7 +14,7 @@ A Formbricks file (`.formbricks.json`) is a survey written as JSON. You can edit
     Change it by hand, or give it to your assistant along with this page and the [JSON Schema](#the-json-schema).
   </Step>
   <Step title="Import it">
-    Go to **Surveys → New Survey → Import survey** and drop the file. In the workspace the survey came from,
+    Go to **Surveys → New survey → Import survey** and drop the file. In the workspace the survey came from,
     choose **Update** to change it in place, or **Create a new survey** for a copy.
   </Step>
 </Steps>
@@ -133,7 +133,7 @@ Two parts of the file must match the survey: its `type` (link or app) and its `d
 
 ## Common errors
 
-When a file has problems, the dialog says **This Formbricks file has problems. Fix them and import it again:** and lists up to ten of them, each as the field and the reason. Fields are named from the top of the file: `file.survey.blocks.0.elements.1.headline` is the headline of the second question in the first block. Nothing is created until every problem is fixed.
+When a file has problems, the dialog says **This Formbricks file has problems. Fix them and import it again:** and lists up to ten of them. Each one says what is wrong and names the question and option by their text. Open **Technical details** under it for the field and the full reason, which an AI assistant can use to fix the file. Fields are named from the top of the file: `file.survey.blocks.0.elements.1.headline` is the headline of the second question in the first block. Nothing is created until every problem is fixed.
 
 Behind the dialog, the import answers with an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem whose `code` is `formbricks_file_invalid`. Each entry of its `invalid_params` has the field's `name`, the `reason`, and often a `code`:
 
@@ -157,7 +157,7 @@ Other messages the dialog shows for a Formbricks file:
 | Message                                                            | What it means                                                                                                                                                     |
 | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | This kind of file cannot be imported.                              | The file isn't JSON with a `formbricks` part at the top, so Formbricks doesn't see a Formbricks file.                                                             |
-| This file could not be read.                                       | The JSON is broken, for example a missing comma or quote.                                                                                                         |
+| This file is not valid JSON…                                       | The JSON is broken, for example a missing comma or quote. When Formbricks can tell where, the message gives the line and column.                                  |
 | This file was exported from a newer version of Formbricks.         | `formbricks.format` is newer than this instance reads. Update Formbricks, or export the survey again from an instance on the same version.                        |
 | This file is too large or too complex to import.                   | The JSON nests deeper than 256 levels, has an array of more than 1,000 items, or more than 50,000 items in all, or takes Formbricks more than 15 seconds to read. |
 | The survey in this file is too large to import.                    | `survey` is larger than about 2 MB as JSON.                                                                                                                     |

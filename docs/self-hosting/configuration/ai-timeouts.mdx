@@ -12,17 +12,24 @@ Invalid values prevent the app from starting.
 | Operation | Default | With `AI_TIMEOUT_MULTIPLIER=3` |
 | --- | --- | --- |
 | AI chart creation | 30 seconds | 90 seconds |
-| Survey generation, translation, example responses, and each QSF AI call | 45 seconds | 135 seconds |
-| Complete QSF import | 120 seconds | 360 seconds |
+| Survey generation, example responses, and each QSF AI call | 45 seconds | 135 seconds |
+| Translation | 60 seconds | 180 seconds |
+| Each document import AI call | 40 seconds | 120 seconds |
+| Complete QSF or document import | 120 seconds | 360 seconds |
+| Survey import from text over MCP (`import_survey_text`) | 55 seconds | 165 seconds |
 
-The call budget includes retries. QSF attempts share their call's budget and are also limited by the remaining
+The call budget includes retries. Import attempts share their call's budget and are also limited by the remaining
 import deadline; five seconds remain reserved for assembling the draft. The setting applies to every AI
 provider configured for the web app. Hub and taxonomy have their own configuration, and OAuth token requests
 retain their separate ten-second timeout.
 
+Survey import from text has a shorter limit because many MCP clients give up on a tool call after 60 seconds. A long
+questionnaire can come back as a partial draft that names what is missing. If you raise the multiplier, also raise
+the tool timeout in your MCP client.
+
 <Steps>
   <Step title="Set the multiplier">
-    For Docker Compose, add this to `docker/.env`:
+    For Docker Compose, add this to the `.env` file next to your `docker-compose.yml`:
 
     ```bash
     AI_TIMEOUT_MULTIPLIER=3
