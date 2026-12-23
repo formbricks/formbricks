@@ -49,15 +49,11 @@ const POPOVER_MAX_HEIGHT = "min(20rem, var(--radix-dropdown-menu-content-availab
 const POPOVER_PADDING = "0.5rem";
 
 /**
- * Cap the option list at the popover's height minus its chrome, so the list is the only thing that
- * can scroll. Sized any taller — it used to be a flat `400px` against a 320px popover — the list
- * scrolls internally *and* overflows the popover, which then scrolls too, and the dropdown renders
- * two nested scrollbars. The search row is `h-8` plus its 1px bottom border.
+ * Cap the menu's content at the popover's height, so the list, the only part that shrinks, is the only
+ * thing that can scroll. Any taller, the list scrolls internally *and* overflows the popover, which then
+ * scrolls too, and the dropdown renders two nested scrollbars.
  */
-const getOptionListMaxHeight = (showSearch: boolean): string =>
-  showSearch
-    ? `calc(${POPOVER_MAX_HEIGHT} - ${POPOVER_PADDING} - 2rem - 1px)`
-    : `calc(${POPOVER_MAX_HEIGHT} - ${POPOVER_PADDING})`;
+const MENU_CONTENT_MAX_HEIGHT = `calc(${POPOVER_MAX_HEIGHT} - ${POPOVER_PADDING})`;
 
 export interface TComboboxOption {
   icon?: ForwardRefExoticComponent<Omit<LucideProps, "ref"> & RefAttributes<SVGSVGElement>>;
@@ -248,7 +244,7 @@ const ComboboxNotice = ({
     <div
       role="alert"
       data-slot="combobox-notice"
-      className="border-b border-slate-100 px-3 py-2 text-xs font-medium text-slate-500"
+      className="shrink-0 border-b border-slate-100 px-3 py-2 text-xs font-medium text-slate-500"
       onKeyDown={(event) => {
         // The list would take Enter and Space for picking an option, not for a button in here.
         if (event.key === "Enter" || event.key === " ") event.stopPropagation();
@@ -703,10 +699,11 @@ export const InputCombobox: React.FC<InputComboboxProps> = ({
         data-testid="dropdown-menu-content">
         <Command
           className="flex h-full w-full flex-col overflow-hidden"
+          style={{ maxHeight: MENU_CONTENT_MAX_HEIGHT }}
           filter={filterComboboxOption}
           shouldFilter={!onSearchChange}>
           {showSearch ? (
-            <div className="border-b border-slate-100">
+            <div className="shrink-0 border-b border-slate-100">
               <CommandInput
                 placeholder={resolvedSearchPlaceholder}
                 className="h-8 border-none placeholder-slate-300 outline-hidden"
@@ -729,8 +726,7 @@ export const InputCombobox: React.FC<InputComboboxProps> = ({
 
           <CommandList
             ref={listRef}
-            className="subtle-scrollbar max-h-none overflow-y-auto border-0 p-1"
-            style={{ maxHeight: getOptionListMaxHeight(showSearch) }}>
+            className="subtle-scrollbar max-h-none min-h-0 overflow-y-auto border-0 p-1">
             <ComboboxEmpty text={emptyDropdownText} />
 
             {options && options.length > 0 && (
