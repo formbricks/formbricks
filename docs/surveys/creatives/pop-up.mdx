@@ -1,0 +1,185 @@
+---
+title: "Pop-up"
+description: "A window in the middle of your website, over a backdrop, built from pictures, headlines, text and a button, or with an Intercept survey running inside it. It opens on its own or when a feedback button or a banner opens it."
+icon: "layer-group"
+---
+
+A Pop-up is a window in the middle of the page, over a backdrop. You build it from **Sections**, bands stacked one above the other, and fill each Section with **content items**: an Image, a Headline, a Text, a Survey or a Button. Use it to invite visitors into a survey with a picture and a few words around it ("Help us improve online banking"), or to announce something with a button that leads on ("New savings plans for 2027 are here. See the plans").
+
+<Note>
+  Pop-ups are a [Creatives](/surveys/creatives/overview) feature, part of the [Experience Suite](https://formbricks.com/pricing). You
+  have them when your Formbricks Cloud plan or your self-hosted license includes Creatives.
+</Note>
+
+<Warning>
+  Pop-ups, and feedback buttons and banners that open one, need the current website script,
+  `/js/sdk/web.umd.cjs`, from **Formbricks 6.4** or later. Sites that still load the older
+  `/js/formbricks.umd.cjs` don't show them, and keep showing only the feedback buttons and banners that
+  open a survey or a link. See [Your website script](#your-website-script).
+</Warning>
+
+![The Content tab of a Pop-up with two Sections, and the preview with the survey inside](/images/surveys/creatives/pop-up/content.webp)
+
+## Content
+
+A Pop-up holds **one Survey or one Button, never both**. The rest is up to you: an Image, a Headline and a Text are enough for a notice that visitors close with the X.
+
+### Sections
+
+On the **Content** tab, every Section is a row with its content items under it. Open a row to change it. A Section has:
+
+- **Background:** **None**, a **Color** (with its own color for dark mode, if you like), or a **Photo** that fills the Section behind the content. The photo is cropped to fit and doesn't change the size of the Pop-up: the content sets the height. Only a Section with nothing but a photo is as tall as the photo.
+- **Content sits:** **Left**, **Middle** or **Right**. Text is centered in the middle and left-aligned otherwise. Left and right content takes 60% of the width, so a photo stays in view beside it. A Section with the survey always takes the full width, unless it has a photo. On phones, left and right content takes the full width.
+- **Card behind content:** a color behind the items only, such as a white card on a photo. It's offered while the Section has a photo. While a Section has a photo and no card behind its content, the editor reminds you to check that the text is readable.
+
+Add a Section with **Add section**, and content with **Add content** in a Section. Reorder rows by dragging their handle, within a Section or into another one, or with **Move up** and **Move down** in a row's menu, which also has **Duplicate** and **Delete**. **Open all** and **Close all** open or close every row at once.
+
+### Content items
+
+| Item | What it shows |
+| --- | --- |
+| **Image** | The **Brand kit logo** of the Pop-up's brand kit, or a picture you **Upload**. **Width** is **Small**, **Medium** or **Full width** of the content. Add **Alternative text** for screen readers, or leave it empty if the image is decorative only. |
+| **Headline** | One line of large text. The first filled Headline also names the Pop-up for screen readers. |
+| **Text** | A paragraph with **bold**, *italic*, underline and links. Line breaks are kept. A link can point to an `https://` or `http://` address, a `mailto:` or `tel:` link, or a page on your own site; web links in the text open in a new tab, and no link counts as a click. |
+| **Survey** | An Intercept survey that runs inside the Pop-up. See [A survey inside](#a-survey-inside). |
+| **Button** | A button that opens a link or a survey. See [A button](#a-button). |
+
+While no Headline is filled in, a **Name for screen readers** field appears: screen readers announce the Pop-up by that name. A filled Headline names it first. Once you fill the name, the field stays, and adding a Headline later doesn't clear it. Activating needs one or the other.
+
+### A survey inside
+
+Pick an Intercept survey for the Survey item. It runs inside the Pop-up from its first card, a Welcome card included, to its ending, and the Pop-up's other content stays on every card. Only Intercept surveys can be picked, and a survey can't be held if it is Restricted, uses single-use links or is PIN-protected.
+
+- **When it opens:** a Pop-up that holds a survey opens on its own only when that survey's **Display & Recontact** options, its cooldown and its segment allow a display, as if the survey showed by itself. The Settings tab says so under **Recontact options** and links to the survey.
+- **What doesn't apply:** the survey's own triggers, show conditions, share of visitors, delay, auto-close, placement and overlay. The Pop-up's own **Settings** decide when it opens.
+- **Its look:** the questions wear the Pop-up's [brand kit](#styling), not the survey's own styling. The progress bar, **Back** and the language switch follow the survey's settings.
+- **Its end:** an ending card stays until the visitor closes the Pop-up. A survey without an ending card closes the Pop-up when it is done, and a redirect ending redirects as it does for a website survey. Closing the Pop-up halfway keeps the answers given so far; the next time, the survey starts over.
+- **Languages:** the Pop-up shows in the languages its survey has. If the survey has more than one language, a visitor whose site sets a language the survey lacks doesn't see the Pop-up. A survey with one language always shows in it. When the visitor picks another language in the survey's language switch, the Pop-up's own texts change to it too, if the Pop-up has that language.
+
+On the survey's side, the survey editor says that a Pop-up shows the survey and follows its **Display & Recontact** settings, and those settings stay editable. The survey can go live without an action of its own. It can't be deleted or turned into a link survey while a Pop-up holds it: pick another survey in the Pop-up first.
+
+### A button
+
+The Button's **On click** opens, as a banner's button does:
+
+- **Open a survey:** an Intercept survey opens in the website survey card, a link survey in a new tab;
+- **Open a link:** a full `https://` or `http://` address, always in a new tab.
+
+Pressing the Button closes the Pop-up, and it stays closed for the rest of the visit.
+
+## Styling
+
+![The Styling tab of a Pop-up with its brand kit, width and overlay](/images/surveys/creatives/pop-up/styling.webp)
+
+- **Brand kit:** the [brand kit](/platform/features/styling-theme) the Pop-up wears: its card colors, fonts, corners and button, and the survey inside wears it too. A new Pop-up starts with the Workspace default kit and keeps the kit you pick: changing the Workspace default kit later doesn't move it. Deleting a brand kit that Pop-ups use [moves them](/platform/features/styling-theme#delete-a-kit-or-remove-workspaces) to the kit you pick as its replacement, live ones included.
+- **Width:** 320 to 1,200 px on desktop, 480 px by default. On a phone the Pop-up takes the width of the screen, less a small margin.
+- **Overlay:** **No overlay**, **Light overlay**, **Dark overlay** (the default) or a **Custom** color and opacity for the backdrop.
+- **Close on a click outside** (on by default, hidden without an overlay): a click on the backdrop closes the Pop-up. The X and the Esc key always close it.
+
+Turn on **Add custom styles** to give the Pop-up its own look:
+
+| Card | Fields |
+| --- | --- |
+| **Colors** | **Background**, **Text** and **Border** of the window, for light and dark mode. Left empty, a color comes from the brand kit. |
+| **Shape & size** | **Corner radius** and **Padding**. Padding can be different on phones (below 768 px wide). |
+| **Custom CSS** | CSS for this Pop-up only, up to 20 KB. **Base CSS** applies in light and dark mode, **Dark CSS** adds rules for dark mode. |
+
+Custom CSS can use these classes:
+
+| Class | Element |
+| --- | --- |
+| `.fb-creative-popup` | The Pop-up |
+| `.fb-creative-popup-section` | A Section |
+| `.fb-creative-popup-content` | The card behind a Section's content |
+| `.fb-creative-popup-image` | An Image |
+| `.fb-creative-popup-headline` | A Headline |
+| `.fb-creative-popup-text` | A Text |
+| `.fb-creative-popup-button` | The Button |
+| `.fb-creative-popup-dismiss` | The close (×) control |
+
+Custom CSS styles the Pop-up's window and content. It doesn't reach the questions of a survey inside, which follow the brand kit; change those in the brand kit. Your brand kit's own Custom CSS doesn't apply to the window, and nothing can be loaded from another site.
+
+Pop-ups show their dark colors when your site asks for dark mode through the SDK's `setAppearance`. See [Dark mode](/surveys/creatives/feedback-button#dark-mode).
+
+## When it shows
+
+![The Settings tab of a Pop-up with Show on, Show after, Show when, Recontact options and Schedule](/images/surveys/creatives/pop-up/settings.webp)
+
+The **Settings** tab works as for every creative (see [When It Shows](/surveys/creatives/when-it-shows)), with three choices under **Show on**:
+
+- **Every page view** or **When an action fires**, narrowed by **Show when**, **Share of visitors** and **Schedule**;
+- **Only when a Feedback button or Banner opens it:** the Pop-up never opens on its own, only when a [feedback button or a banner opens it](#opened-by-a-feedback-button-or-a-banner). Show when and share of visitors don't apply.
+
+**Show after** waits that many seconds, 0 to 3,600, before the Pop-up shows once its settings match. The wait starts again on every new page, and is called off when the visitor leaves the page.
+
+On your site:
+
+- **One thing at a time.** A Pop-up shares its place with website surveys: while a survey or another Pop-up is open, or a survey waits out its own delay, a Pop-up that would show is skipped, not queued. While a Pop-up is open, no survey and no other Pop-up opens by itself.
+- **Several Pop-ups** that match the same page: only the newest shows. The **Creatives** list warns about two active Pop-ups that could show on the same page.
+- **Once open,** a Pop-up stays across page changes in a single-page app until the visitor closes it.
+- **Closed for the visit:** a Pop-up without a survey that the visitor closed, or whose Button they pressed, stays closed for the rest of the visit in that browser tab. A Pop-up with a survey shows as often as the survey's **Recontact options** allow.
+
+### Opened by a feedback button or a banner
+
+A [feedback button](/surveys/creatives/feedback-button) or a [banner](/surveys/creatives/banner) can open a Pop-up: under **On click**, choose **Open a Pop-up** and pick one of the workspace's Pop-ups.
+
+![The On click card of a banner set to open a Pop-up](/images/surveys/creatives/pop-up/opened-by-banner.webp)
+
+A press always opens the Pop-up, whatever its own **Show on**, **Show when**, share of visitors and **Show after** say, even if the visitor closed it before, and whatever the Recontact options of a survey inside say. Anything already open closes first. Use **Only when a Feedback button or Banner opens it** for a Pop-up that should only open this way.
+
+The Pop-up's **Settings** tab lists the creatives that open it. A creative that opens a Pop-up shows as **Paused** while the Pop-up isn't active, and comes back by itself when it is. Pausing, closing or archiving the Pop-up names those creatives first. A Pop-up that live creatives open can't be deleted; archived ones lose what they open.
+
+## What is counted
+
+| Number | On a Pop-up |
+| --- | --- |
+| **Impressions** | Page views on which the Pop-up showed, including each page it stays open across. |
+| **Clicks** | With a survey: the first response, once per showing. That is usually the visitor's first answers (pressing Start on a Welcome card isn't one), but also a response the survey records by itself when its rules end it before the first question. With a Button: presses on it. Closing the Pop-up isn't a click. |
+| **Click rate** | Clicks divided by impressions. |
+
+A survey shown inside a Pop-up counts a display for the survey, which counts towards its Recontact options like any other. Its responses record the Pop-up as **Opened by creative**. A press on a feedback button or a banner that opens a Pop-up counts as a click for that creative. See [Measure Performance](/surveys/creatives/measure-performance).
+
+## Images
+
+Images and Section photos can be png, jpeg, webp or gif files of up to 5 MB. A larger file, or one whose content doesn't match its extension, is refused when you save, through the API and MCP too. They are stored on your Formbricks instance and loaded from it, so a site with a strict Content Security Policy must allow images from its Formbricks domain in `img-src`. The Pop-up waits up to 3 seconds for its images before it shows. An image that can't be loaded (a file deleted after activation) is left out, and a Section photo leaves the Pop-up's background.
+
+## Limits
+
+| What | Limit |
+| --- | --- |
+| Sections | 1 to 10 |
+| Content items per Section | 10 |
+| Survey or Button | One of them, once, in the whole Pop-up |
+| Headline, Button label, Alternative text, Name for screen readers | 200 characters per language |
+| Text | 2,000 characters per language |
+| Link in a Text, Button link | 2,048 characters |
+| Image, Section photo | png, jpeg, webp, gif; 5 MB |
+| Width | 320 to 1,200 px |
+| Show after | 0 to 3,600 seconds |
+| Custom CSS | 20 KB, light and dark together |
+
+## Accessibility
+
+- A Pop-up is a dialog, announced by its first Headline or by its **Name for screen readers**.
+- When it opens, focus moves into it. A survey a Pop-up's Button opens in the website survey card takes the focus. With an overlay, focus stays inside until it closes, and the page behind can't be clicked, banners and feedback buttons included. With **No overlay**, the page stays usable, and pressing a banner or feedback button closes the Pop-up and opens what it opens.
+- The X closes it, and so does the Esc key while focus is in the Pop-up. When it closes, focus goes back to where it was.
+- It fades in briefly, and not at all for visitors who ask their system for reduced motion. The page behind still scrolls.
+
+## Known limits
+
+- **Your page's CSS can reach a survey inside.** The Pop-up's window is drawn in its own isolated layer, but the survey inside sits in your page, as every website survey does, so broad CSS rules of your site can reach it.
+- **Dropdowns and date pickers can be cut off.** When a Pop-up is taller than the screen, it scrolls inside, and a dropdown or date picker of the survey near its bottom edge can be cut off.
+- **One look at a time.** A Pop-up and a website survey never show together, so the brand kit of a survey inside never meets another survey's look on the page.
+- **Text sizes are fixed in pixels.** A visitor's browser zoom enlarges the Pop-up with the page, but the browser's default font size setting doesn't change its text.
+- **GIFs keep moving.** An animated GIF loops as the file says, also for visitors who ask their system for reduced motion, and there is no control to pause it. Use one that stops within 5 seconds, or a still image.
+- **Transparent images in dark mode.** An Image has no dark-mode version: a transparent logo with dark lettering sits on the dark background in dark mode. Put it on a card behind the content, or use an image with its own background.
+
+## Your website script
+
+Pop-ups are drawn by the current website script, `/js/sdk/web.umd.cjs`, from Formbricks 6.4 or later. To show them, load that script in your [snippet](/surveys/website-app-surveys/framework-guides#html), or use a release of the `@formbricks/js` package that loads it. The older `/js/formbricks.umd.cjs` never shows Pop-ups, and leaves out the feedback buttons and banners that open one.
+
+The website script loads the code that draws a Pop-up only on pages where one is about to show, from the same folder: `/js/sdk/web-popup.js`, with a version query (`?v=…`) that changes with each release. A Content Security Policy that allows your Formbricks host, or its `/js/sdk/` path, already covers it, and the script carries your page's nonce when you set one with `formbricks.setNonce()`. Self-hosted instances serve it from the same build as `web.umd.cjs`. A copy of `web.umd.cjs` that a CDN or browser still caches from an earlier release keeps showing Pop-ups with the newer file; purge `/js/sdk/*` after an upgrade anyway, as for the rest of the SDK, so visitors get the new script.
+
+---
+
+Still have questions? [Join us in GitHub Discussions](https://github.com/formbricks/formbricks/discussions) and we'll be glad to help.

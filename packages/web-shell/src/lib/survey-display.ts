@@ -13,6 +13,45 @@ export type TSurveyAnswer =
   | { type: "survey.failed"; id: string; reason: string };
 
 /**
+ * The survey renderer, with reCAPTCHA first for a spam-protected survey: without it no response could be
+ * saved. Rejects when either fails to load.
+ */
+export const loadSurveyRenderer = async (props: TSurveyProps) => {
+  const renderer = await loadRenderer(props.appUrl);
+  if (props.isSpamProtectionEnabled) await loadRecaptchaScript(props.recaptchaSiteKey);
+  return renderer;
+};
+
+/**
+ * The renderer callbacks every show answers SDK Core with, under its show id: in the website survey card
+ * and inside a Pop-up alike.
+ */
+export const getSurveyAnswerCallbacks = (
+  id: string,
+  props: TSurveyProps,
+  answer: (message: TSurveyAnswer) => void
+) => ({
+  onDisplayCreated: () => {
+    answer({ type: "survey.displayCreated", id });
+  },
+  onResponseCreated: (responseId?: string) => {
+    answer({ type: "survey.responseCreated", id, responseId });
+  },
+  onFinished: (responseId?: string) => {
+    answer({ type: "survey.finished", id, responseId });
+  },
+  getSetIsResponseSendingFinished: () => undefined,
+  getRecaptchaToken: () => executeRecaptcha(props.recaptchaSiteKey),
+});
+
+/** The element that has the focus, inside open shadow roots too (a creative's button), or `null` for none. */
+const getFocused = (): Element | null => {
+  let focused = document.activeElement;
+  while (focused?.shadowRoot?.activeElement) focused = focused.shadowRoot.activeElement;
+  return focused === document.body ? null : focused;
+};
+
+/**
  * Draws what SDK Core shows (`survey.show`), and answers with what the renderer reports. Exactly one of
  * `survey.closed` or `survey.failed` ends every show (ENG-7623 #8). SDK Core alone decides "one survey at
  * a time", so a second show while one is up is a bug there and is answered `busy`.
@@ -22,6 +61,18 @@ export const createSurveyDisplay = (answer: (message: TSurveyAnswer) => void) =>
   let activeShowId: string | null = null;
   // The active show's appearance, kept up to date by `survey.update` while the renderer loads.
   let activeAppearance = "";
+  // What a press that opened the active show left the focus on (`autoFocus`, see `returnFocus`).
+  let pressed: HTMLElement | null = null;
+
+  /**
+   * A survey a press opened takes the focus, so once it is off the page the focus goes back to what was
+   * pressed (a Feedback button, a Banner's button), as a dialog returns it: if that is still on the page
+   * and nothing else took the focus meanwhile. Otherwise it stays on the page's body.
+   */
+  const returnFocus = (): void => {
+    if (pressed?.isConnected && !getFocused()) pressed.focus({ preventScroll: true });
+    pressed = null;
+  };
 
   const end = (id: string, message: TSurveyAnswer): void => {
     if (activeShowId !== id) return;
@@ -36,24 +87,16 @@ export const createSurveyDisplay = (answer: (message: TSurveyAnswer) => void) =>
     }
     activeShowId = id;
     activeAppearance = props.appearance;
+    // Read now: the press that opened it still holds the focus, before the renderer loads and moves it.
+    pressed = props.autoFocus ? (getFocused() as HTMLElement | null) : null;
 
     let renderer: Awaited<ReturnType<typeof loadRenderer>>;
     try {
-      renderer = await loadRenderer(props.appUrl);
+      renderer = await loadSurveyRenderer(props);
     } catch (error) {
-      log("error", `Failed to load the Formbricks survey renderer: ${String(error)}`);
+      log("error", `Failed to load the Formbricks survey renderer or reCAPTCHA: ${String(error)}`);
       end(id, { type: "survey.failed", id, reason: `load error: ${String(error)}` });
       return;
-    }
-    // A spam-protected survey needs reCAPTCHA before it shows: without it no response could be saved.
-    if (props.isSpamProtectionEnabled) {
-      try {
-        await loadRecaptchaScript(props.recaptchaSiteKey);
-      } catch (error) {
-        log("error", `Failed to load reCAPTCHA: ${String(error)}`);
-        end(id, { type: "survey.failed", id, reason: `reCAPTCHA load error: ${String(error)}` });
-        return;
-      }
     }
     // SDK Core closed it (logout) while the renderer loaded: it expects no answer for it any more.
     if (activeShowId !== id) return;
@@ -62,24 +105,15 @@ export const createSurveyDisplay = (answer: (message: TSurveyAnswer) => void) =>
       renderer.renderSurvey({
         ...props,
         appearance: activeAppearance,
-        onDisplayCreated: () => {
-          answer({ type: "survey.displayCreated", id });
-        },
-        onResponseCreated: (responseId?: string) => {
-          answer({ type: "survey.responseCreated", id, responseId });
-        },
-        onFinished: (responseId?: string) => {
-          answer({ type: "survey.finished", id, responseId });
-        },
+        ...getSurveyAnswerCallbacks(id, props, answer),
         // The renderer calls it with no arguments when the respondent closes the survey or the ending
         // card closes itself.
         onClose: () => {
           if (activeShowId !== id) return;
           removeSurveyFromPage();
+          returnFocus();
           end(id, { type: "survey.closed", id });
         },
-        getSetIsResponseSendingFinished: () => undefined,
-        getRecaptchaToken: () => executeRecaptcha(props.recaptchaSiteKey),
       });
     } catch (error) {
       log("error", `The Formbricks survey renderer failed: ${String(error)}`);
@@ -93,6 +127,7 @@ export const createSurveyDisplay = (answer: (message: TSurveyAnswer) => void) =>
     if (activeShowId !== id) return;
     activeShowId = null;
     removeSurveyFromPage();
+    returnFocus();
   };
 
   /** `survey.update`: `setAppearance()` while a survey is open switches it in place. */

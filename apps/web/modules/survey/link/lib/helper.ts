@@ -6,10 +6,7 @@ interface emailVerificationDetails {
   email?: string;
 }
 
-export const getEmailVerificationDetails = async (
-  surveyId: string,
-  token: string
-): Promise<emailVerificationDetails> => {
+export const getEmailVerificationDetails = (surveyId: string, token: string): emailVerificationDetails => {
   if (!token) {
     return { status: "not-verified" };
   } else {

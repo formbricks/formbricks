@@ -145,7 +145,7 @@ describe("Tests for loadNewSegmentInSurvey", () => {
   const mockSurveyId = mockId;
   const mockNewSegmentId = "segment456";
   const mockCurrentSegmentId = "segment-123";
-  const mockWorkspaceId = "env-123";
+  const segmentWorkspaceId = "env-123";
 
   describe("Happy Path", () => {
     test("loads new segment successfully", async () => {
@@ -156,7 +156,7 @@ describe("Tests for loadNewSegmentInSurvey", () => {
       // Mock segment exists
       vi.mocked(prisma.segment.findFirst, { partial: true }).mockResolvedValueOnce({
         id: mockNewSegmentId,
-        workspaceId: mockWorkspaceId,
+        workspaceId: segmentWorkspaceId,
         filters: [],
         title: "Test Segment",
         isPrivate: false,
@@ -197,7 +197,7 @@ describe("Tests for loadNewSegmentInSurvey", () => {
     test("deletes private segment when changing to a new segment", async () => {
       const mockSegment = {
         id: mockCurrentSegmentId,
-        workspaceId: mockWorkspaceId,
+        workspaceId: segmentWorkspaceId,
         title: mockId, // Private segments have title = surveyId
         isPrivate: true,
         filters: [],
@@ -219,7 +219,7 @@ describe("Tests for loadNewSegmentInSurvey", () => {
         id: mockNewSegmentId,
         title: "Test Segment",
         isPrivate: false,
-        workspaceId: mockWorkspaceId,
+        workspaceId: segmentWorkspaceId,
       });
 
       // Mock survey update
@@ -227,7 +227,7 @@ describe("Tests for loadNewSegmentInSurvey", () => {
         ...mockSurveyOutput,
         segment: {
           id: mockNewSegmentId,
-          workspaceId: mockWorkspaceId,
+          workspaceId: segmentWorkspaceId,
           title: "Test Segment",
           isPrivate: false,
           filters: [],
@@ -274,7 +274,7 @@ describe("Tests for loadNewSegmentInSurvey", () => {
       prisma.survey.findUnique.mockResolvedValueOnce({ ...mockSurveyOutput });
       vi.mocked(prisma.segment.findFirst, { partial: true }).mockResolvedValueOnce({
         id: mockNewSegmentId,
-        workspaceId: mockWorkspaceId,
+        workspaceId: segmentWorkspaceId,
         filters: [],
         title: "clothersurvey00000000001",
         isPrivate: true,
@@ -369,7 +369,7 @@ describe("Tests for loadNewSegmentInSurvey", () => {
       //   // Mock segment exists
       vi.mocked(prisma.segment.findFirst, { partial: true }).mockResolvedValueOnce({
         id: mockNewSegmentId,
-        workspaceId: mockWorkspaceId,
+        workspaceId: segmentWorkspaceId,
         filters: [],
         title: "Test Segment",
         isPrivate: false,

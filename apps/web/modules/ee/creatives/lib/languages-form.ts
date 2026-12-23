@@ -4,6 +4,7 @@ import {
 } from "@formbricks/i18n-utils/survey-language-match";
 import { getCreativeFormTexts } from "./creative-texts";
 import type { TCreativeEditorForm, TCreativeLanguagesForm, TCreativeTranslation } from "./editor-form";
+import { getPopupTranslationProgress } from "./popup-texts";
 
 /**
  * What the Language tab does to a creative's languages (ENG-4003), and the warning it shows when the
@@ -89,8 +90,9 @@ export const updateTranslation = (
 });
 
 /** The default language's texts, as the Content tab holds them. */
-const toDefaultTranslation = (content: TCreativeEditorForm["content"]): TCreativeTranslation =>
-  content.type === "feedbackButton"
+export const toDefaultTranslation = (content: TCreativeEditorForm["content"]): TCreativeTranslation => {
+  if (content.type === "popup") return EMPTY_TRANSLATION;
+  return content.type === "feedbackButton"
     ? { ...EMPTY_TRANSLATION, label: content.label }
     : {
         ...EMPTY_TRANSLATION,
@@ -98,6 +100,26 @@ const toDefaultTranslation = (content: TCreativeEditorForm["content"]): TCreativ
         buttonLabel: content.buttonLabel,
         accessibleName: content.accessibleName,
       };
+};
+
+/**
+ * The Content form with `translation` as its default language's texts. A Pop-up's texts are maps keyed
+ * by language, so promoting a language only changes which key the Content tab edits.
+ */
+const withDefaultTexts = (
+  content: TCreativeEditorForm["content"],
+  translation: TCreativeTranslation
+): TCreativeEditorForm["content"] => {
+  if (content.type === "popup") return content;
+  return content.type === "feedbackButton"
+    ? { ...content, label: translation.label }
+    : {
+        ...content,
+        message: translation.message,
+        buttonLabel: translation.buttonLabel,
+        accessibleName: translation.accessibleName,
+      };
+};
 
 /**
  * Makes `code` the language every other one falls back to: its translation becomes what the Content
@@ -113,15 +135,7 @@ export const makeDefaultLanguage = <TForm extends TTextsForm>(form: TForm, code:
 
   return {
     ...form,
-    content:
-      content.type === "feedbackButton"
-        ? { ...content, label: promoted.label }
-        : {
-            ...content,
-            message: promoted.message,
-            buttonLabel: promoted.buttonLabel,
-            accessibleName: promoted.accessibleName,
-          },
+    content: withDefaultTexts(content, promoted),
     languages: {
       ...languages,
       defaultLanguage: code,
@@ -152,6 +166,8 @@ export const getTranslationProgress = (
   { content, languages }: TTextsForm,
   code: string
 ): { translated: number; total: number } => {
+  // A Pop-up's texts are its content items' maps (`popup-texts.ts`).
+  if (content.type === "popup") return getPopupTranslationProgress(content, code, languages.defaultLanguage);
   const fields = getTranslatableFields(content);
   const translation = languages.texts[code] ?? EMPTY_TRANSLATION;
   return {
@@ -188,3 +204,16 @@ export const getLanguagesMissingFromSurvey = (
     effect: survey.type === "app" && survey.languages.length > 1 ? "hidden" : "defaultLanguage",
   };
 };
+
+/**
+ * The survey's shown languages (its default included) that the creative can still add (`addableCodes`, the
+ * workspace's it lacks), in the survey's order: the Language tab offers them in one step.
+ */
+export const getSurveyLanguagesToAdd = (
+  surveyLanguages: readonly TMatchableSurveyLanguage[] | undefined,
+  addableCodes: readonly string[]
+): string[] =>
+  (surveyLanguages ?? [])
+    .filter((entry) => entry.default || entry.enabled)
+    .map((entry) => entry.language.code)
+    .filter((code) => addableCodes.includes(code));

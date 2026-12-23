@@ -14,15 +14,15 @@ import {
 } from "./import-job";
 
 const { store, mockCacheSet } = vi.hoisted(() => {
-  const store = new Map<string, { value: string; ttlMs?: number }>();
+  const entries = new Map<string, { value: string; ttlMs?: number }>();
   type TSetResult = { ok: true; data: undefined } | { ok: false; error: { code: string } };
-  const mockCacheSet = vi.fn((key: string, value: unknown, ttlMs?: number) =>
+  const setCache = vi.fn((key: string, value: unknown, ttlMs?: number) =>
     Promise.try((): TSetResult => {
-      store.set(key, { value: JSON.stringify(value), ttlMs });
+      entries.set(key, { value: JSON.stringify(value), ttlMs });
       return { ok: true, data: undefined };
     })
   );
-  return { store, mockCacheSet };
+  return { store: entries, mockCacheSet: setCache };
 });
 
 // An in-memory Redis behind the cache facade: values go through JSON as they do in Redis, so a stored

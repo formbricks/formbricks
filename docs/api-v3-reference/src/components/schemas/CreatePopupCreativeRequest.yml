@@ -1,0 +1,18 @@
+allOf:
+  - $ref: ./CreateCreativeRequestBase.yml
+  - type: object
+    properties:
+      type:
+        type: string
+        enum:
+          - popup
+      content:
+        $ref: ./PopupContent.yml
+        description: Omit for one empty Section with no background, its content in the middle.
+      styling:
+        $ref: ./PopupStyling.yml
+        description: >-
+          Omit for the Workspace default kit, 480 px wide, a dark backdrop that closes the Pop-up when
+          clicked, with custom styles off (the brand kit's look; see `PopupTheme`).
+unevaluatedProperties: false
+description: Create a Pop-up.

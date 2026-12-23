@@ -27,7 +27,7 @@ describe("getQuestionSummary", () => {
   beforeEach(resetSurveySummaryMocks);
 
   describe("Ranking question type tests", () => {
-    test("getQuestionSummary correctly processes ranking question with non-default language responses", async () => {
+    test("getQuestionSummary correctly processes ranking question with non-default language responses", () => {
       const question = {
         id: "ranking-q1",
         type: TSurveyElementTypeEnum.Ranking,
@@ -72,12 +72,7 @@ describe("getQuestionSummary", () => {
         { elementId: "ranking-q1", impressions: 1, dropOffCount: 0, dropOffPercentage: 0 },
       ] as unknown as TSurveySummary["dropOff"];
 
-      const summary = await getElementSummary(
-        survey,
-        getElementsFromBlocks(survey.blocks),
-        responses,
-        dropOff
-      );
+      const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
       expect(summary).toHaveLength(1);
       const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.Ranking);
@@ -105,7 +100,7 @@ describe("getQuestionSummary", () => {
       expect(item3?.avgRanking).toBe(3);
     });
 
-    test("getQuestionSummary handles ranking question with no ranking data in responses", async () => {
+    test("getQuestionSummary handles ranking question with no ranking data in responses", () => {
       const question = {
         id: "ranking-q1",
         type: TSurveyElementTypeEnum.Ranking,
@@ -160,12 +155,7 @@ describe("getQuestionSummary", () => {
         { elementId: "ranking-q1", impressions: 2, dropOffCount: 2, dropOffPercentage: 100 },
       ] as unknown as TSurveySummary["dropOff"];
 
-      const summary = await getElementSummary(
-        survey,
-        getElementsFromBlocks(survey.blocks),
-        responses,
-        dropOff
-      );
+      const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
       expect(summary).toHaveLength(1);
       const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.Ranking);
@@ -181,7 +171,7 @@ describe("getQuestionSummary", () => {
       );
     });
 
-    test("getQuestionSummary handles ranking question with non-array answers", async () => {
+    test("getQuestionSummary handles ranking question with non-array answers", () => {
       const question = {
         id: "ranking-q1",
         type: TSurveyElementTypeEnum.Ranking,
@@ -226,12 +216,7 @@ describe("getQuestionSummary", () => {
         { elementId: "ranking-q1", impressions: 1, dropOffCount: 0, dropOffPercentage: 0 },
       ] as unknown as TSurveySummary["dropOff"];
 
-      const summary = await getElementSummary(
-        survey,
-        getElementsFromBlocks(survey.blocks),
-        responses,
-        dropOff
-      );
+      const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
       expect(summary).toHaveLength(1);
       const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.Ranking);
@@ -247,7 +232,7 @@ describe("getQuestionSummary", () => {
       );
     });
 
-    test("getQuestionSummary handles ranking question with values not in choices", async () => {
+    test("getQuestionSummary handles ranking question with values not in choices", () => {
       const question = {
         id: "ranking-q1",
         type: TSurveyElementTypeEnum.Ranking,
@@ -292,12 +277,7 @@ describe("getQuestionSummary", () => {
         { elementId: "ranking-q1", impressions: 1, dropOffCount: 0, dropOffPercentage: 0 },
       ] as unknown as TSurveySummary["dropOff"];
 
-      const summary = await getElementSummary(
-        survey,
-        getElementsFromBlocks(survey.blocks),
-        responses,
-        dropOff
-      );
+      const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
       expect(summary).toHaveLength(1);
       const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.Ranking);

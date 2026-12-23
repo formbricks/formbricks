@@ -16,7 +16,7 @@ Most teams never have to think about directories. Every workspace that used cont
 
 Go to **Organization settings → Directories**. The list shows each directory with its workspaces, what it matches contacts by, how many contacts it holds, and whether it is active or archived. Archived directories are hidden until you turn on **Show archived**. A directory made by the upgrade is named after its workspace.
 
-Only organization **Owners** and **Managers** can create and change directories. Other members see a note saying so.
+Only organization **Owners** and **Managers** can create and change directories. Other members don't see **Directories** in the settings navigation.
 
 Scripts and agents can do the same through the [Management API (v3)](/api-v3-reference/introduction), with an API key that has the **Contact directories** permission, and through [MCP](/platform/mcp/overview). No API or MCP tool deletes a directory.
 
@@ -49,7 +49,7 @@ When two or more workspaces use one directory, they share:
 
 Surveys, responses and displays stay with their workspace. On a contact's page, each workspace sees only the responses to its own surveys. But anyone who can see contacts in one workspace sees every contact in the directory.
 
-The Contacts page shows the directory's name ("Northwind directory") when the directory is shared.
+When the directory is shared, the Contacts page shows a directory icon in its header. Point at it to see the directory's name ("Northwind directory").
 
 <Warning>
   You can't delete a contact in a shared directory. Deleting it would also delete its responses in the other workspaces. The Contacts page refuses, and `DELETE /api/v1/management/contacts/{id}` returns `403`.
@@ -88,7 +88,7 @@ A directory can't be deleted, archived or not.
 
 A workspace has no directory when it was created after the upgrade, never used contacts before it, or was removed from its directory. Until it gets one:
 
-- The Contacts page shows **No contact directory linked**. Owners and managers get a button to **Contact directories**. Other members are asked to have an owner or manager assign one. **Upload CSV** is disabled.
+- The Contacts page shows **No contact directory linked**. Owners and managers get the button **Go to contact directories**. Other members are asked to have an owner or manager assign one. **Upload CSV** is disabled.
 - `setUserId` in the SDK and the contact APIs answer `403` with "A contact directory needs to be set up for this workspace before contacts are available." Nothing is created.
 - Responses and displays from people the workspace can't identify are saved without a contact.
 - Surveys for anonymous visitors keep working. Only identifying people and working with contacts need a directory.

@@ -12,7 +12,7 @@ Custom CSS and dark mode touch the server, the survey renderer, the styling edit
 
 | Component | Delivered by | Reaches users |
 | --- | --- | --- |
-| Database columns `Workspace.customCss`, `Workspace.customCssPrevious`, `Survey.customCss` | Server migration (nullable, no backfill) | On deploy |
+| Database columns `BrandKit.customCss`, `BrandKit.customCssPrevious`, `Survey.customCss` | Server migration (nullable). The brand kit migration copies existing workspace CSS into `BrandKit`; `Survey.customCss` has no backfill | On deploy |
 | CSS processor, API v3 and MCP endpoints, delivery in the environment state | Server | On deploy |
 | Survey renderer (`/js/surveys.umd.cjs`): cascade layers, `customCss` prop, `setAppearance`, `data-fb-part` hooks | Server, cached by the CDN | On deploy **and** CDN purge |
 | js-core (`/js/formbricks.umd.cjs`): appearance state, passes both CSS scopes | Server, cached by the CDN | On deploy **and** CDN purge |

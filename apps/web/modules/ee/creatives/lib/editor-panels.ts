@@ -6,14 +6,30 @@ import type { TCreativeStylingForm } from "./styling-form";
  * workspace value, and the two optional Settings cards. Content, Language and Show on stay open: they
  * are short and mostly required, so folding them would hide their errors.
  */
-export type TEditorPanelId = "colors" | "shapeAndSize" | "position" | "customCss" | "showWhen" | "schedule";
+export type TEditorPanelId =
+  | "colors"
+  | "shapeAndSize"
+  | "position"
+  | "layout"
+  | "customCss"
+  | "showWhen"
+  | "schedule";
 
-/** The panels "Add custom styles" locks: they close when it turns off. */
+/** The panels shown only while "Add custom styles" is on: they close when it turns off. */
 export const CUSTOM_STYLE_PANELS: readonly TEditorPanelId[] = ["colors", "shapeAndSize", "customCss"];
 
-/** On load only Colors is open, and only when custom styles are on (Position applies either way). */
-export const getInitialOpenPanels = (styling: TCreativeStylingForm): ReadonlySet<TEditorPanelId> =>
-  new Set<TEditorPanelId>(styling.theme.customStyles ? ["colors"] : []);
+/**
+ * On load Colors is open when custom styles are on (Position applies either way), and a Pop-up's Layout,
+ * its width and backdrop, is open always.
+ */
+export const getInitialOpenPanels = (styling: {
+  type: string;
+  theme: Pick<TCreativeStylingForm["theme"], "customStyles">;
+}): ReadonlySet<TEditorPanelId> =>
+  new Set<TEditorPanelId>([
+    ...(styling.type === "popup" ? (["layout"] as const) : []),
+    ...(styling.theme.customStyles ? (["colors"] as const) : []),
+  ]);
 
 export const withPanelsOpen = (
   current: ReadonlySet<TEditorPanelId>,
@@ -35,7 +51,17 @@ export const PUBLISH_ISSUE_PANELS: Partial<Record<TPublishIssue, TEditorPanelId>
 };
 
 const COLOR_FIELDS = new Set(["backgroundColor", "textColor", "borderColor"]);
-const SHAPE_FIELDS = new Set(["fontSize", "paddingX", "paddingY", "borderRadius", "fontWeight", "pageFont"]);
+const SHAPE_FIELDS = new Set([
+  "fontSize",
+  "paddingX",
+  "paddingY",
+  "padding",
+  "borderRadius",
+  "fontWeight",
+  "pageFont",
+]);
+/** A Pop-up's width and backdrop, outside its theme. */
+const LAYOUT_FIELDS = new Set(["width", "overlay", "overlayColor", "overlayOpacity", "closeOnClickOutside"]);
 
 /**
  * The panel that edits a field a v3 write refused (its `invalid_params[].name`, e.g.
@@ -50,6 +76,7 @@ export const getInvalidParamPanel = (paramName: string): TEditorPanelId | null =
   }
   if (group !== "styling") return null;
   if (section === "position") return "position";
+  if (LAYOUT_FIELDS.has(section)) return "layout";
   if (section !== "theme" || field === undefined) return null;
   if (field === "customCss") return "customCss";
   if (COLOR_FIELDS.has(field)) return "colors";

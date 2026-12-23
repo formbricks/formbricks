@@ -30,6 +30,7 @@ vi.mock("@/modules/storage/lib/replaced-signature-files", () => ({
 vi.mock("@/modules/ee/license-check/lib/quotas-api", () => ({
   evaluateResponseQuotas: vi.fn(),
   loadQuotaEvaluationContext: vi.fn(),
+  lockQuotaResponseCompletion: vi.fn(),
 }));
 
 vi.mock("@/modules/survey-invites/lib/link", () => ({ recordSurveyInviteCompletion: vi.fn() }));

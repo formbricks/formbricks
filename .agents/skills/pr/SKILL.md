@@ -60,6 +60,8 @@ most. A link to the PR's Files tab points at nothing. Nothing risky? Say so in o
 - **Blast radius**: what nearby could break and what to re-check if it does, in a phrase.
 - **Migrations & env**: every new or changed env var, migration or cutover step, breaking or not,
   since a deployer acts on each.
+- **Performance**: when the diff touches a list, export or batch path, name the query-count test in
+  `apps/web/integration/query-count-*.integration.test.ts` that covers it, or add one; otherwise `n/a`.
 
 **Evidence.**
 

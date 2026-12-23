@@ -124,7 +124,7 @@ export const AiDraftPreview = ({
   const showsBlockNames = blocks.length > 1;
 
   const scrollRef = useRef<HTMLElement>(null);
-  const isPinnedRef = useRef(true);
+  const lastPinnedTopRef = useRef<number | null>(0);
   const [scrollTop, setScrollTop] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(0);
   const isVirtualized = draft.questions.length > DRAFT_PREVIEW_VIRTUALIZE_THRESHOLD;
@@ -152,13 +152,13 @@ export const AiDraftPreview = ({
     const wasGenerating = wasGeneratingRef.current;
     wasGeneratingRef.current = isGenerating;
     const action = getGenerationScrollAction(wasGenerating, isGenerating);
-    if (action === "repin") isPinnedRef.current = true;
+    if (action === "repin") lastPinnedTopRef.current = 0;
     if (action === "scroll_to_top") scrollRef.current?.scrollTo({ top: 0, behavior: "auto" });
   }, [isGenerating]);
 
   useEffect(() => {
     const element = scrollRef.current;
-    if (!element || !shouldFollowNewQuestions(isGenerating, isPinnedRef.current)) return;
+    if (!element || !shouldFollowNewQuestions(isGenerating, lastPinnedTopRef.current !== null)) return;
 
     // The CSS reduced-motion kill-switch cannot reach a JS scroll option, so check it here.
     const prefersReducedMotion = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -170,7 +170,7 @@ export const AiDraftPreview = ({
     const element = scrollRef.current;
     if (!element) return;
 
-    isPinnedRef.current = isPinnedToBottom(element);
+    lastPinnedTopRef.current = isPinnedToBottom(element, lastPinnedTopRef.current) ? element.scrollTop : null;
     if (isVirtualized) setScrollTop(element.scrollTop);
   };
 

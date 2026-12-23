@@ -3,6 +3,16 @@ import type { TSurveyRecallItem } from "@formbricks/types/surveys/types";
 import { getRecallItemDisplayLabel } from "./recall-item-display-label";
 
 describe("getRecallItemDisplayLabel", () => {
+  test.each([
+    ["Why #recall:place/fallback:there#?", "Why ___?"],
+    ["<p>How was #recall:place/fallback:there#?</p>", "How was ___?"],
+    ["Why #recall:place/fallback:there# on your last day?", "Why ___ on your last day?"],
+    ["Why #recall:place/fallback:there# on your last trip?", "Why ___ on...last trip?"],
+    ["Why #recall:place/fallback:there# or #recall:other", "Why ___ or #recall:other"],
+  ])("applies the question label limit after replacing complete recalls in %s", (label, expected) => {
+    expect(getRecallItemDisplayLabel({ type: "element", id: "question", label }).text).toBe(expected);
+  });
+
   test("keeps the Create survey invite outputs distinct in the Send email picker", () => {
     const outputs: TSurveyRecallItem[] = [
       { type: "variable", id: "steps.invite.surveyInviteLink", label: "Survey invite link · Invite B" },

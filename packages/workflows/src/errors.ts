@@ -1,6 +1,7 @@
 import { ZodError, type z } from "zod";
 import { buildV3Headers } from "./http";
 import type { WorkflowsLogger } from "./services/ports";
+import { expandUnionIssues } from "./union-issues";
 
 /**
  * Typed domain errors thrown by the workflow service/handlers, plus a single mapper to
@@ -174,8 +175,11 @@ export const validateOutput = <S extends z.ZodType>(schema: S, value: unknown): 
   return result.data;
 };
 
+// Mirrors V3_INVALID_PARAMS_MAX in the app, which this leaf package cannot import.
+const MAX_INVALID_PARAMS = 50;
+
 const invalidParamsFromZodError = (error: ZodError): WorkflowInvalidParam[] =>
-  error.issues.map((issue) => ({
+  expandUnionIssues(error.issues, MAX_INVALID_PARAMS, "body").map((issue) => ({
     name: issue.path.map(String).join("."),
     reason: issue.message,
   }));

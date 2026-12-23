@@ -1,11 +1,13 @@
 oneOf:
   - $ref: ./FeedbackButtonCreative.yml
   - $ref: ./BannerCreative.yml
+  - $ref: ./PopupCreative.yml
 discriminator:
   propertyName: type
   mapping:
     feedbackButton: ./FeedbackButtonCreative.yml
     banner: ./BannerCreative.yml
+    popup: ./PopupCreative.yml
 description: >
   A creative: a page element the web SDK renders on the customer's site next to surveys, with its own
   content, look, display rules and schedule. `type` selects the `content` and `styling` shape: switch

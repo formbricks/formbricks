@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { zCreativeType } from "@formbricks/api-v3-schemas";
 import { ZCustomCssInput, ZCustomCssScope } from "@formbricks/types/custom-css";
 import { ZSegmentFilters } from "@formbricks/types/segment";
 import { ZShowConditions } from "@formbricks/types/show-conditions";
@@ -18,9 +19,14 @@ import {
   ZSurveyVisibility,
   ZSurveyWelcomeCard,
 } from "@formbricks/types/surveys/types";
+import { expandUnionIssues } from "@formbricks/workflows";
 import { lengthBoundedArray } from "@/app/api/v3/lib/bounded-array";
 import { boundedSchema } from "@/app/api/v3/lib/bounded-parse";
-import { BoundedInvalidParams, referenceDetailOf } from "@/app/api/v3/lib/invalid-params";
+import {
+  BoundedInvalidParams,
+  V3_INVALID_PARAMS_MAX,
+  referenceDetailOf,
+} from "@/app/api/v3/lib/invalid-params";
 import { type InvalidParam, isInvalidParamCode } from "@/app/api/v3/lib/response";
 import { ELEMENT_REQUIRED_KEYS, getAllowedElementKeys } from "./element-keys";
 import { V3_EMBEDDED_FIELD_KEYS, ZV3SurveyEmbeddedField } from "./embedded-fields";
@@ -1753,7 +1759,7 @@ export const ZV3SurveyCustomCssValidationRequest = z
     workspaceId: z.cuid2(),
     scope: ZCustomCssScope,
     surveyId: z.cuid2().optional(),
-    creativeType: z.enum(["feedbackButton", "banner"]).optional(),
+    creativeType: zCreativeType.optional(),
     data: z.object({ customCss: ZV3SurveyCustomCss }).strict(),
   })
   .strict()
@@ -1814,7 +1820,7 @@ function toV3InvalidParamReason(message: string): string {
 export function formatV3ZodInvalidParams(error: z.ZodError, fallbackName: string): InvalidParam[] {
   const invalidParams = new BoundedInvalidParams();
 
-  for (const issue of error.issues) {
+  for (const issue of expandUnionIssues(error.issues, V3_INVALID_PARAMS_MAX, fallbackName)) {
     invalidParams.push(() => {
       const params = "params" in issue && isPlainObject(issue.params) ? issue.params : {};
       const code = isInvalidParamCode(params.code) ? params.code : undefined;

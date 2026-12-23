@@ -206,7 +206,6 @@ const notifyMember = async (
     emailSent = await sendMemberRetentionNoticeEmail({
       email: member.email,
       locale,
-      organizationId: context.policy.organizationId,
       organizationName: organization.name,
       deactivateDate: formatRetentionDate(actionAt.toISOString(), locale, organization.timeZone),
     });

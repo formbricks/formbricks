@@ -252,6 +252,8 @@ describe("updateSurveyDraftAction", () => {
         touch();
         return Promise.resolve(mockSurveyOutput);
       });
+      // No Pop-up shows it, so it may become a link survey.
+      prisma.$queryRaw.mockResolvedValue([]);
 
       await expect(updateSurvey({ ...updateSurveyInput, type: "link" })).resolves.toBeDefined();
       expect(prisma.survey.updateMany).toHaveBeenCalledWith(

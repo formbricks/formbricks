@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { embeddedFieldsFromLegacyInput } from "@formbricks/types/embedded-data-mapping";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import {
   renderAccountDeletedEmail,
@@ -112,37 +113,6 @@ const renderers: [string, () => Promise<string>][] = [
   ["renderFollowUpEmail", () => renderFollowUpEmail({ ...exampleData.followUpEmail, ...legal, t })],
 ];
 
-type TLogoRenderer = [string, (logo: { logoUrl?: string; hideLogo?: boolean }) => Promise<string>];
-
-/** Team emails that had no logo prop before ENG-7916: they show the organization default kit's email logo. */
-const teamEmailRenderers: TLogoRenderer[] = [
-  ["renderInviteEmail", (logo) => renderInviteEmail({ ...exampleData.inviteEmail, ...logo, ...legal, t })],
-  [
-    "renderInviteAcceptedEmail",
-    (logo) => renderInviteAcceptedEmail({ ...exampleData.inviteAcceptedEmail, ...logo, ...legal, t }),
-  ],
-  [
-    "renderAttachmentExportReadyEmail",
-    (logo) =>
-      renderAttachmentExportReadyEmail({ ...exampleData.attachmentExportReadyEmail, ...logo, ...legal, t }),
-  ],
-  [
-    "renderAttachmentExportFailedEmail",
-    (logo) =>
-      renderAttachmentExportFailedEmail({ ...exampleData.attachmentExportFailedEmail, ...logo, ...legal, t }),
-  ],
-  [
-    "renderSurveyRetentionNoticeEmail",
-    (logo) =>
-      renderSurveyRetentionNoticeEmail({ ...exampleData.surveyRetentionNoticeEmail, ...logo, ...legal, t }),
-  ],
-  [
-    "renderMemberRetentionNoticeEmail",
-    (logo) =>
-      renderMemberRetentionNoticeEmail({ ...exampleData.memberRetentionNoticeEmail, ...logo, ...legal, t }),
-  ],
-];
-
 describe.each(renderers)("%s", (_name, renderEmail) => {
   test("returns a complete standalone HTML document", async () => {
     const html = await renderEmail();
@@ -191,6 +161,19 @@ describe("translation threading", () => {
     expect(html).toContain(exampleData.responseFinishedEmail.survey.name);
     // The response that triggered the notification is not "more", so the CTA counts 14.
     expect(html).toContain("View 14 more responses");
+  });
+
+  test("identifies passed-in fields with translated text alongside the icon", async () => {
+    const { survey } = exampleData.responseFinishedEmail;
+    const html = await renderResponseFinishedEmail({
+      ...exampleData.responseFinishedEmail,
+      survey: { ...survey, embeddedFields: embeddedFieldsFromLegacyInput(survey) },
+      elements: responseFinishedElements,
+      t: (key, values) => (key === "emails.hidden_field" ? "Passed-in field" : t(key, values)),
+    });
+
+    expect(html).toContain("Passed-in field");
+    expect(html).toContain("user-abc-123");
   });
 
   test("falls back to the summary CTA when this is the only response", async () => {
@@ -338,7 +321,7 @@ describe("legal footer", () => {
 });
 
 describe("custom branding", () => {
-  test("response-finished notification falls back to the Formbricks logo when no organization logo is set", async () => {
+  test("response-finished notification shows the Formbricks logo", async () => {
     const html = await renderResponseFinishedEmail({
       ...exampleData.responseFinishedEmail,
       elements: responseFinishedElements,
@@ -348,41 +331,10 @@ describe("custom branding", () => {
     expect(html).toContain('data-testid="default-logo-image"');
     expect(html).not.toContain('data-testid="logo-image"');
   });
-
-  test("response-finished notification renders the organization's custom logo when set", async () => {
-    const customLogoUrl = "https://example.com/custom-logo.png";
-    const html = await renderResponseFinishedEmail({
-      ...exampleData.responseFinishedEmail,
-      elements: responseFinishedElements,
-      logoUrl: customLogoUrl,
-      t,
-    });
-
-    expect(html).toContain('data-testid="logo-image"');
-    expect(html).toContain(customLogoUrl);
-    expect(html).not.toContain('data-testid="default-logo-image"');
-  });
-});
-
-describe.each(teamEmailRenderers)("%s logo (ENG-7916)", (_name, renderEmail) => {
-  test("renders the given logo instead of the Formbricks one", async () => {
-    const html = await renderEmail({ logoUrl: "https://example.com/kit-email-logo.png" });
-
-    expect(html).toContain('data-testid="logo-image"');
-    expect(html).toContain("https://example.com/kit-email-logo.png");
-    expect(html).not.toContain('data-testid="default-logo-image"');
-  });
-
-  test("keeps the sign-off and the Formbricks line with a logo of its own", async () => {
-    const html = await renderEmail({ logoUrl: "https://example.com/kit-email-logo.png" });
-
-    expect(html).toContain(t("emails.email_footer_text_1"));
-    expect(html).toContain(t("emails.email_template_text_1"));
-  });
 });
 
 describe("removed logo (ENG-545)", () => {
-  // Every email that carries the organization's logo. With `hideLogo` it renders no logo at all —
+  // Every email that can carry the organization's logo. With `hideLogo` it renders no logo at all —
   // neither the custom one nor the Formbricks fallback — and keeps the rest of the chrome.
   const logoCarryingRenderers: [
     string,
@@ -393,27 +345,9 @@ describe("removed logo (ENG-545)", () => {
       (logo) => renderLinkSurveyEmail({ ...exampleData.linkSurveyEmail, logoUrl: "", ...logo, ...legal, t }),
     ],
     [
-      "renderEmbedSurveyPreviewEmail",
-      (logo) =>
-        renderEmbedSurveyPreviewEmail({ ...exampleData.embedSurveyPreviewEmail, ...logo, ...legal, t }),
-    ],
-    [
-      "renderResponseFinishedEmail",
-      (logo) =>
-        renderResponseFinishedEmail({
-          ...exampleData.responseFinishedEmail,
-          elements: responseFinishedElements,
-          ...logo,
-          ...legal,
-          t,
-        }),
-    ],
-    [
       "renderFollowUpEmail",
       (logo) => renderFollowUpEmail({ ...exampleData.followUpEmail, ...logo, ...legal, t }),
     ],
-    // Team emails take the organization default kit's email logo (ENG-7916).
-    ...teamEmailRenderers,
   ];
 
   describe.each(logoCarryingRenderers)("%s", (_name, renderEmail) => {
@@ -459,7 +393,6 @@ describe("logo centering (ENG-2438)", () => {
   test("the default logo sits in a center-aligned cell and carries a pixel width", async () => {
     const html = await renderEmbedSurveyPreviewEmail({
       ...exampleData.embedSurveyPreviewEmail,
-      logoUrl: undefined,
       ...legal,
       t,
     });
@@ -475,8 +408,8 @@ describe("logo centering (ENG-2438)", () => {
   });
 
   test("a custom logo sits in a center-aligned cell and carries a pixel width", async () => {
-    const html = await renderEmbedSurveyPreviewEmail({
-      ...exampleData.embedSurveyPreviewEmail,
+    const html = await renderFollowUpEmail({
+      ...exampleData.followUpEmail,
       logoUrl: "https://example.com/custom-logo.png",
       ...legal,
       t,
@@ -493,5 +426,28 @@ describe("logo centering (ENG-2438)", () => {
     const html = await renderInviteEmail({ ...exampleData.inviteEmail, ...legal, t });
 
     expect(logoCell(html, "default-logo-image")).toContain('align="center"');
+  });
+});
+
+describe("organization name in the invite emails", () => {
+  test("names the organization", async () => {
+    const invite = await renderInviteEmail({ ...exampleData.inviteEmail, ...legal, t });
+    const accepted = await renderInviteAcceptedEmail({ ...exampleData.inviteAcceptedEmail, ...legal, t });
+
+    expect(invite).toContain("John Doe invited you to join Acme on Formbricks.");
+    expect(accepted).toContain("Jane Smith accepted your invitation and joined Acme.");
+  });
+
+  test("leaves the organization out when its name has nothing displayable", async () => {
+    const invite = await renderInviteEmail({ ...exampleData.inviteEmail, organizationName: "", ...legal, t });
+    const accepted = await renderInviteAcceptedEmail({
+      ...exampleData.inviteAcceptedEmail,
+      organizationName: "",
+      ...legal,
+      t,
+    });
+
+    expect(invite).toContain("Your colleague John Doe invited you to join them at Formbricks.");
+    expect(accepted).toContain("Jane Smith accepted your invitation. Have fun collaborating!");
   });
 });

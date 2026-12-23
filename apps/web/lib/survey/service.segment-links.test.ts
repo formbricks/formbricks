@@ -230,9 +230,13 @@ describe("Tests for updateSurvey", () => {
         },
         data: { segmentId: null },
       });
-      // One guarded DELETE: private, no survey left, and (ENG-7269) no other segment nesting it.
-      expect(prisma.$executeRaw).toHaveBeenCalledOnce();
-      expect(vi.mocked(prisma.$executeRaw).mock.calls[0].slice(1)).toEqual(
+      // One guarded DELETE: private, no survey left, and (ENG-7269) no other segment nesting it. The other
+      // raw call is the survey lock a save writing a link survey takes (no Pop-up may show it).
+      const segmentDeletes = vi
+        .mocked(prisma.$executeRaw)
+        .mock.calls.filter((call) => call.slice(1).includes(OWN_PRIVATE_SEGMENT.id));
+      expect(segmentDeletes).toHaveLength(1);
+      expect(segmentDeletes[0].slice(1)).toEqual(
         expect.arrayContaining([OWN_PRIVATE_SEGMENT.id, updateSurveyInput.workspaceId])
       );
       expect(prisma.segment.delete).not.toHaveBeenCalled();

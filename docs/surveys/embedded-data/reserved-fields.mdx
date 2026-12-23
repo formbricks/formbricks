@@ -119,7 +119,7 @@ For filling from the URL, the spelling decides:
 
 ## Anonymize Responses
 
-The **Anonymize responses** toggle in the survey editor's **Settings** tab, under **Response Options**, is off by default and decides which reserved fields are captured at all. It acts at ingest, so a suppressed field is never stored rather than stored and hidden, and responses collected before you turned it on are untouched.
+The **Anonymize responses** toggle in the survey editor's **Settings** tab, under **Response options**, is off by default and decides which reserved fields are captured at all. It acts at ingest, so a suppressed field is never stored rather than stored and hidden, and responses collected before you turned it on are untouched.
 
 | With the toggle on         | Fields                                                                                                                                                                                    |
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -163,7 +163,7 @@ That is deliberate: a recall token can end up interpolated into a redirect URL o
 
 **In exports**, the column set is derived from the catalog rather than from whatever the first response happened to carry, so it is stable for the survey: every response gets every column, and absent values export as empty. `Response ID`, `Survey ID`, `Finished` and the timestamp already have fixed basic columns, so they are not repeated. Turning **Anonymize responses** on removes no column: `Country`, `Browser`, `Os` and `Device Type` stay, responses collected before the toggle keep their values in them, and anonymized responses export them empty. `Ip Address` is only a column when the survey captures it.
 
-**In Settings → Workspace → Embedded Data**, a read-only **Auto-captured fields** card lists every one of them with its type, **Captured when** (what has to be true for a response to carry it, such as `?source=` on the link, or for `country` a value you pass or a CDN header), whether it can be used in logic and recall mid-survey, and what **Anonymize responses** does to it. It is the one place the whole catalog is visible without opening a response, and nothing on it is editable — every survey already has these fields.
+**In Settings → Workspace → Embedded Data**, a read-only **Auto-captured fields** card lists these fields with their type, **Captured when** (what has to be true for a response to carry it, such as `?source=` on the link, or for `country` a value you pass or a CDN header), whether it can be used in logic and recall mid-survey, and what **Anonymize responses** does to it. It leaves out the seven fields the table and card header already show (`responseId`, `surveyId`, `finished`, `language`, `durationSeconds`, `startedAt` and `finishedAt`). Nothing on it is editable — every survey already has these fields.
 
 <Note>
   Export headers are Title Case renderings of the field name (`Page Path`, `Utm Source`) and are deliberately

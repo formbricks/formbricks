@@ -2,6 +2,7 @@ import {
   mockResponse,
   mockResponseWithQuotas,
   mockSingleUseId,
+  mockSurvey,
   mockSurveyId,
   mockSurveySummaryOutput,
 } from "./__mocks__/data.mock";
@@ -15,6 +16,7 @@ import { DatabaseError, ValidationError } from "@formbricks/types/errors";
 import { getSurveySummary } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/summary/lib/surveySummary";
 import { testInputValidation } from "@/vitestSetup";
 import { mockContactAttributeKey, mockSurveyOutput } from "../../survey/__mock__/survey.mock";
+import { getResponses } from "../response-reads";
 import { getResponse, getResponseBySingleUseId, getResponseWithQuotas } from "../service";
 import { openStandardExport } from "../standard-export";
 
@@ -195,6 +197,9 @@ describe("Tests for getSurveySummary service", () => {
 });
 
 describe("Tests for openStandardExport", () => {
+  // The survey read by the id the export was opened with.
+  const exportedSurvey = { ...mockSurveyOutput, id: mockSurveyId };
+
   const readRows = async (exported: Awaited<ReturnType<typeof openStandardExport>>) => {
     const rows: Record<string, string | number>[] = [];
     for await (const batch of exported.rows()) rows.push(...batch);
@@ -203,7 +208,7 @@ describe("Tests for openStandardExport", () => {
 
   describe("Happy Path", () => {
     test("Opens the export of a survey with its header row, its response count and its rows", async () => {
-      prisma.survey.findUnique.mockResolvedValue(mockSurveyOutput);
+      prisma.survey.findUnique.mockResolvedValue(exportedSurvey);
       prisma.response.count.mockResolvedValue(1);
       prisma.response.findMany.mockResolvedValue([mockResponseWithQuotas]);
       prisma.surveyQuota.findMany.mockResolvedValue([]);
@@ -217,8 +222,20 @@ describe("Tests for openStandardExport", () => {
       expect(rows[0]["Response ID"]).toBe(mockResponseWithQuotas.id);
     });
 
+    test("Reads the survey once, not again for each batch of rows", async () => {
+      prisma.survey.findUnique.mockResolvedValue(exportedSurvey);
+      prisma.response.count.mockResolvedValue(1);
+      prisma.response.findMany.mockResolvedValue([mockResponseWithQuotas]);
+      prisma.surveyQuota.findMany.mockResolvedValue([]);
+
+      const rows = await readRows(await openStandardExport({ surveyId: mockSurveyId }));
+
+      expect(rows).toHaveLength(1);
+      expect(prisma.survey.findUnique).toHaveBeenCalledOnce();
+    });
+
     test("Leaves the switched-off Include columns out of the header row", async () => {
-      prisma.survey.findUnique.mockResolvedValue(mockSurveyOutput);
+      prisma.survey.findUnique.mockResolvedValue(exportedSurvey);
       prisma.response.count.mockResolvedValue(1);
       prisma.response.findMany.mockResolvedValue([mockResponseWithQuotas]);
 
@@ -239,11 +256,13 @@ describe("Tests for openStandardExport", () => {
         code: PrismaErrorType.UniqueConstraintViolation,
         clientVersion: "0.0.1",
       });
-      prisma.survey.findUnique.mockResolvedValue(mockSurveyOutput);
+      prisma.survey.findUnique.mockResolvedValue(exportedSurvey);
       prisma.response.count.mockResolvedValue(1);
-      prisma.response.findMany.mockRejectedValue(errToThrow);
+      // The responses dated ahead of now are asked for first, then the contact attributes.
+      prisma.response.findMany.mockResolvedValueOnce([]).mockRejectedValueOnce(errToThrow);
 
       await expect(openStandardExport({ surveyId: mockSurveyId })).rejects.toThrow(DatabaseError);
+      expect(prisma.response.findMany).toHaveBeenCalledTimes(2);
     });
 
     test("Throws DatabaseError on PrismaClientKnownRequestError, when the count fails", async () => {
@@ -251,7 +270,7 @@ describe("Tests for openStandardExport", () => {
         code: PrismaErrorType.UniqueConstraintViolation,
         clientVersion: "0.0.1",
       });
-      prisma.survey.findUnique.mockResolvedValue(mockSurveyOutput);
+      prisma.survey.findUnique.mockResolvedValue(exportedSurvey);
       prisma.response.count.mockRejectedValue(errToThrow);
 
       await expect(openStandardExport({ surveyId: mockSurveyId })).rejects.toThrow(DatabaseError);
@@ -262,7 +281,7 @@ describe("Tests for openStandardExport", () => {
         code: PrismaErrorType.UniqueConstraintViolation,
         clientVersion: "0.0.1",
       });
-      prisma.survey.findUnique.mockResolvedValue(mockSurveyOutput);
+      prisma.survey.findUnique.mockResolvedValue(exportedSurvey);
       prisma.response.count.mockResolvedValue(1);
       // The responses dated ahead of now are asked for first, then the contact attributes; the rows come after.
       prisma.response.findMany
@@ -281,5 +300,16 @@ describe("Tests for openStandardExport", () => {
 
       await expect(openStandardExport({ surveyId: mockSurveyId })).rejects.toThrow(Error);
     });
+  });
+});
+
+describe("Tests for getResponses", () => {
+  test("refuses a survey passed in for another survey's responses", async () => {
+    await expect(
+      getResponses(mockSurveyId, 10, 0, undefined, undefined, {
+        survey: { ...mockSurvey, id: "clotherSurvey00000000000" },
+      })
+    ).rejects.toThrow("not the one whose responses are read");
+    expect(prisma.response.findMany).not.toHaveBeenCalled();
   });
 });

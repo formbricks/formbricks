@@ -203,7 +203,7 @@ export const FollowUpItem = ({
             <Button
               variant="ghost"
               size="icon"
-              onClick={async (e) => {
+              onClick={(e) => {
                 e.stopPropagation();
                 setDeleteFollowUpModalOpen(true);
               }}
@@ -217,7 +217,7 @@ export const FollowUpItem = ({
               <Button
                 variant="ghost"
                 size="icon"
-                onClick={async (e) => {
+                onClick={(e) => {
                   e.stopPropagation();
                   duplicateFollowUp();
                 }}
@@ -259,7 +259,7 @@ export const FollowUpItem = ({
         open={deleteFollowUpModalOpen}
         setOpen={setDeleteFollowUpModalOpen}
         buttonText={t("common.delete_what", { deleteWhat: t("common.mid_sentence.follow_up") })}
-        onConfirm={async () => {
+        onConfirm={() => {
           setLocalSurvey((prev) => {
             return {
               ...prev,
