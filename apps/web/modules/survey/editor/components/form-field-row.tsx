@@ -63,6 +63,7 @@ export const FormFieldRow = ({
         updateElement={(_, data) => onUpdate({ [property]: (data as Record<string, TI18nString>)[inputId] })}
         isInvalid={isInvalid}
         className="mt-0"
+        isErrorBelow
         locale={locale}
         isStorageConfigured={isStorageConfigured}
       />
@@ -71,7 +72,7 @@ export const FormFieldRow = ({
 
   return (
     <div
-      className="flex w-full items-center gap-2"
+      className="flex w-full items-start gap-2"
       ref={setNodeRef}
       style={{
         transition: transition ?? "transform 100ms ease",
@@ -80,6 +81,7 @@ export const FormFieldRow = ({
       <div
         {...listeners}
         {...attributes}
+        className="flex h-10 items-center"
         aria-label={t("workspace.surveys.edit.reorder_field", { field: name })}>
         <GripVerticalIcon className="size-4 cursor-move text-slate-400" />
       </div>
@@ -97,7 +99,7 @@ export const FormFieldRow = ({
         )}
       </div>
 
-      <div className="flex w-28 shrink-0">
+      <div className="flex h-10 w-28 shrink-0 items-center">
         <ValidationRuleInputTypeSelector
           value={field.inputType}
           ariaLabel={t("workspace.surveys.edit.field_input_type", { field: name })}
@@ -105,7 +107,7 @@ export const FormFieldRow = ({
         />
       </div>
 
-      <div className="w-16 shrink-0">
+      <div className="flex h-10 w-16 shrink-0 items-center">
         <Switch
           checked={field.required}
           aria-label={t("workspace.surveys.edit.field_required", { field: name })}
@@ -114,6 +116,7 @@ export const FormFieldRow = ({
       </div>
 
       <TooltipRenderer
+        triggerClass="flex h-10 items-center"
         tooltipContent={
           isDeletable ? t("workspace.surveys.edit.delete_field") : t("workspace.surveys.edit.min_form_fields")
         }>

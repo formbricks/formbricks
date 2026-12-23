@@ -162,7 +162,7 @@ function FormField({
             };
 
             return (
-              <div key={field.id} className="space-y-2">
+              <div key={field.id} className="space-y-2" data-form-field>
                 <Label htmlFor={fieldInputId} variant="default">
                   {fieldRequired ? `${field.label}*` : field.label}
                 </Label>

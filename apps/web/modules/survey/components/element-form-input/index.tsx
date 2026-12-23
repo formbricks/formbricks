@@ -6,7 +6,11 @@ import { type Dispatch, type SetStateAction, useCallback, useMemo, useRef, useSt
 import { useTranslation } from "react-i18next";
 import { type TI18nString } from "@formbricks/types/i18n";
 import { IMAGE_FILE_EXTENSIONS } from "@formbricks/types/storage";
-import { TSurveyElement, TSurveyElementChoice } from "@formbricks/types/surveys/elements";
+import {
+  TSurveyElement,
+  TSurveyElementChoice,
+  TSurveyElementTypeEnum,
+} from "@formbricks/types/surveys/elements";
 import {
   TSurvey,
   TSurveyEndScreenCard,
@@ -62,6 +66,8 @@ interface ElementFormInputProps {
   readonly placeholder?: string;
   readonly onBlur?: React.FocusEventHandler<HTMLInputElement>;
   readonly className?: string;
+  /** One-line inputs only: shows the error under the input instead of above it. */
+  readonly isErrorBelow?: boolean;
   readonly locale: TUserLocale;
   readonly onKeyDown?: React.KeyboardEventHandler<HTMLInputElement>;
   readonly isStorageConfigured: boolean;
@@ -94,6 +100,7 @@ export const ElementFormInput = ({
   placeholder,
   onBlur,
   className,
+  isErrorBelow,
   locale,
   onKeyDown,
   isStorageConfigured,
@@ -334,21 +341,25 @@ export const ElementFormInput = ({
         {label && (
           <div className={cn("mt-3 mb-2 flex items-center justify-between", labelClassName)}>
             <Label htmlFor={id}>{label}</Label>
-            {id === "headline" && currentElement && updateElement && (
-              <div className="flex items-center gap-x-2">
-                <Label htmlFor="required-toggle" className="text-sm">
-                  {t("workspace.surveys.edit.required")}
-                </Label>
-                <Switch
-                  id="required-toggle"
-                  checked={currentElement.required}
-                  disabled={isRequiredToggleDisabled(currentElement)}
-                  onCheckedChange={(checked) => {
-                    updateElement(elementIdx, { required: checked });
-                  }}
-                />
-              </div>
-            )}
+            {/* A Form fields question has no Required of its own: it follows from its fields. */}
+            {id === "headline" &&
+              currentElement &&
+              currentElement.type !== TSurveyElementTypeEnum.FormFields &&
+              updateElement && (
+                <div className="flex items-center gap-x-2">
+                  <Label htmlFor="required-toggle" className="text-sm">
+                    {t("workspace.surveys.edit.required")}
+                  </Label>
+                  <Switch
+                    id="required-toggle"
+                    checked={currentElement.required}
+                    disabled={isRequiredToggleDisabled(currentElement)}
+                    onCheckedChange={(checked) => {
+                      updateElement(elementIdx, { required: checked });
+                    }}
+                  />
+                </div>
+              )}
           </div>
         )}
         <FieldError id={errorId} message={fieldIssue?.message} />
@@ -519,6 +530,7 @@ export const ElementFormInput = ({
       onBlur={onBlur}
       onKeyDown={onKeyDown}
       className={className}
+      isErrorBelow={isErrorBelow}
       disabled={disabled}
     />
   );

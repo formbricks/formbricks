@@ -58,6 +58,7 @@ export const FormFieldsElementForm = ({
   const surveyLanguageCodes = extractLanguageCodes(localSurvey.languages);
   const isFull = element.fields.length >= MAX_FORM_FIELDS;
   const [parent] = useAutoAnimate();
+  const listRef = useRef<HTMLDivElement>(null);
 
   const updateFields = (fields: TSurveyFormField[]) => updateElement(elementIdx, setFormFields(fields));
 
@@ -67,6 +68,13 @@ export const FormFieldsElementForm = ({
   useEffect(() => {
     latestFieldsRef.current = element.fields;
   }, [element.fields]);
+
+  const addField = () => {
+    updateFields([...element.fields, createFormField(surveyLanguageCodes)]);
+    const labelId = `field-${element.fields.length}-label`;
+    // The new row is in the DOM only after this update.
+    setTimeout(() => listRef.current?.querySelector<HTMLInputElement>(`#${labelId}`)?.focus(), 0);
+  };
 
   const deleteField = (field: TSurveyFormField, fieldIdx: number) => {
     const blocker = findFormFieldRemovalBlocker(localSurvey, quotas, element.id, field.id);
@@ -119,7 +127,7 @@ export const FormFieldsElementForm = ({
         />
       )}
 
-      <div className="mt-4">
+      <div className="mt-4" ref={listRef}>
         <div className="flex w-full items-center gap-2 text-left text-slate-800" aria-hidden="true">
           <span className="w-4 shrink-0" />
           <div className="flex w-full gap-x-2">
@@ -164,12 +172,7 @@ export const FormFieldsElementForm = ({
           <TooltipRenderer
             shouldRender={isFull}
             tooltipContent={t("workspace.surveys.edit.max_form_fields", { max: MAX_FORM_FIELDS })}>
-            <Button
-              size="sm"
-              variant="secondary"
-              type="button"
-              disabled={isFull}
-              onClick={() => updateFields([...element.fields, createFormField(surveyLanguageCodes)])}>
+            <Button size="sm" variant="secondary" type="button" disabled={isFull} onClick={addField}>
               {t("workspace.surveys.edit.add_field")}
               {isFull ? <LockIcon /> : <PlusIcon />}
             </Button>

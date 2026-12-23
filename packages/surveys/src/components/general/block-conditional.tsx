@@ -26,7 +26,7 @@ import {
   getUnchangedFieldErrors,
   validateBlockResponses,
 } from "@/lib/validation/evaluator";
-import { focusFirstControl, validateElementForm } from "./block-dom";
+import { focusFirstControl, revealFirstError, validateElementForm } from "./block-dom";
 
 const AUTO_PROGRESS_SUBMIT_DELAY_MS = 350;
 
@@ -374,17 +374,12 @@ export function BlockConditional({
     if (hasValidationErrors) {
       setElementErrors(errorMap);
 
-      // Find the first element with an error, scroll to its input area (not the headline)
-      // and move focus to its first invalid control so keyboard users can fix it directly.
+      // Show the first element with an error and focus its invalid control, so keyboard users can fix it.
       const firstErrorElementId = Object.keys(errorMap)[0];
       const form = elementFormRefs.current.get(firstErrorElementId);
       if (form) {
-        const scrollTarget = form.querySelector("[data-element-input]") ?? form;
-        scrollTarget.scrollIntoView({ behavior: "smooth", block: "center" });
         // Defer so aria-invalid from the new error state is in the DOM.
-        requestAnimationFrame(() => {
-          focusFirstControl(form, true);
-        });
+        requestAnimationFrame(() => revealFirstError(form));
       }
       return;
     }
@@ -392,11 +387,7 @@ export function BlockConditional({
     // Also run legacy validation for elements not yet migrated to centralized validation
     const firstInvalidForm = findFirstInvalidForm(answers);
     if (firstInvalidForm) {
-      const scrollTarget = firstInvalidForm.querySelector("[data-element-input]") ?? firstInvalidForm;
-      scrollTarget.scrollIntoView({ behavior: "smooth", block: "center" });
-      requestAnimationFrame(() => {
-        focusFirstControl(firstInvalidForm, true);
-      });
+      requestAnimationFrame(() => revealFirstError(firstInvalidForm));
       return;
     }
 

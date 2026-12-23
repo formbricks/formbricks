@@ -218,28 +218,38 @@ export const RecodeSection = ({
         />
       </div>
 
-      {element.type === TSurveyElementTypeEnum.FormFields &&
-        element.fields.map((field, fieldIdx) => {
-          const inputId = `code-${element.id}-${fieldIdx}`;
-          const issue = issues?.options.get(optionIssueKey("fields", field.id));
-          return (
-            <div key={field.id} className="flex flex-col gap-2">
-              <Label htmlFor={inputId}>{getFormFieldName(field, fieldIdx, t)}</Label>
-              <CodeField
-                id={inputId}
-                kind="field"
-                inputClassName="max-w-[300px]"
-                locked={lock.isAnswerCodeLocked("fields", field.id)}
-                value={field.code}
-                issue={issue}
-                clashLabel={issue ? getCodeClashLabel(localSurvey, issue, t) : undefined}
-                onChange={(value) =>
-                  updateElement(elementIdx, setOptionCode(element, "fields", field.id, value))
-                }
-              />
-            </div>
-          );
-        })}
+      {element.type === TSurveyElementTypeEnum.FormFields && (
+        <div className="flex flex-col gap-2">
+          {element.fields.map((field, fieldIdx) => {
+            const name = getFormFieldName(field, fieldIdx, t);
+            const issue = issues?.options.get(optionIssueKey("fields", field.id));
+            return (
+              <div key={field.id} className="flex flex-col gap-1">
+                <CodeField
+                  id={`code-${element.id}-${fieldIdx}`}
+                  kind="field"
+                  rowClassName="grid max-w-[600px] grid-cols-[minmax(0,1fr)_204px] items-center gap-x-2"
+                  leading={
+                    <TruncationTooltip
+                      content={name}
+                      className="block h-9 min-w-0 truncate text-sm leading-9">
+                      {name}
+                    </TruncationTooltip>
+                  }
+                  ariaLabel={name}
+                  locked={lock.isAnswerCodeLocked("fields", field.id)}
+                  value={field.code}
+                  issue={issue}
+                  clashLabel={issue ? getCodeClashLabel(localSurvey, issue, t) : undefined}
+                  onChange={(value) =>
+                    updateElement(elementIdx, setOptionCode(element, "fields", field.id, value))
+                  }
+                />
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {lists.map(({ key, options }) => (
         <div key={key} className="flex flex-col gap-2">

@@ -90,6 +90,28 @@ describe("Form fields question", () => {
     expect(describedBy(screen.getByLabelText("Work email"))).toBe("Please enter a valid email address");
   });
 
+  test("scrolls to the first invalid field with its label, and focuses it", async () => {
+    const user = userEvent.setup({ delay: null });
+    const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => {});
+    renderSurvey(
+      buildSurvey({
+        elements: [
+          form([field("name", "Organization name"), field("mail", "Work email", { inputType: "email" })]),
+        ],
+      })
+    );
+
+    const mail = await screen.findByLabelText("Work email");
+    await user.type(mail, "not-an-email");
+    scrollIntoView.mockClear();
+    fireEvent.click(navButton("common.finish"));
+
+    await waitFor(() => expect(scrollIntoView.mock.contexts).toContain(mail.closest("[data-form-field]")));
+    expect(mail.closest("[data-form-field]")?.textContent).toContain("Work email");
+    expect(document.activeElement).toBe(mail);
+    scrollIntoView.mockRestore();
+  });
+
   test("takes a decimal number, and leaves out a field holding only spaces", async () => {
     const user = userEvent.setup({ delay: null });
     const onResponse = vi.fn();

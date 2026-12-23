@@ -41,6 +41,8 @@ interface ElementTextInputProps {
   readonly onBlur?: React.FocusEventHandler<HTMLInputElement>;
   readonly onKeyDown?: React.KeyboardEventHandler<HTMLInputElement>;
   readonly className?: string;
+  /** Shows the error under the input, so the input keeps its place in a row with others. */
+  readonly isErrorBelow?: boolean;
   readonly disabled: boolean;
 }
 
@@ -70,9 +72,17 @@ export const ElementTextInput = ({
   onBlur,
   onKeyDown,
   className,
+  isErrorBelow = false,
   disabled,
 }: ElementTextInputProps) => {
   const { t } = useTranslation();
+  const error = (
+    <FieldError
+      id={errorId}
+      message={fieldIssue?.message}
+      className={isErrorBelow ? "*:mt-1 *:mb-0" : undefined}
+    />
+  );
   const isTranslationIncomplete = useMemo(
     () => isValueIncomplete(inputId, isInvalid, surveyLanguageCodes, value),
     [value, inputId, isInvalid, surveyLanguageCodes]
@@ -128,7 +138,7 @@ export const ElementTextInput = ({
           <Label htmlFor={id}>{label}</Label>
         </div>
       )}
-      <FieldError id={errorId} message={fieldIssue?.message} />
+      {!isErrorBelow && error}
       <RecallWrapper
         localSurvey={localSurvey}
         elementId={elementId}
@@ -204,6 +214,7 @@ export const ElementTextInput = ({
           );
         }}
       />
+      {isErrorBelow && error}
     </div>
   );
 };

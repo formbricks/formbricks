@@ -157,15 +157,15 @@ const getElementColumnsData = (
       const elementHeadline = getElementHeadline(element, survey);
       return element.fields.map((field, index) => {
         const fieldLabel = getFormFieldLabel(field);
+        const code = getFormFieldDisplayCode(element, index);
         return {
           accessorKey: "ELEMENT_" + element.id + "_" + field.id,
-          meta: { label: `${elementHeadline} - ${fieldLabel}` },
-          header: createElementHeader(
-            element.type,
-            elementHeadline,
-            fieldLabel,
-            getFormFieldDisplayCode(element, index)
-          ),
+          meta: {
+            label: `${elementHeadline} - ${fieldLabel}`,
+            headerTooltip: formatCodedLabel(code, `${elementHeadline} - ${fieldLabel}`),
+          },
+          // The label tells the form's columns apart, so the header is only that; the question is in its tooltip.
+          header: createElementHeader(element.type, fieldLabel, undefined, code),
           cell: ({ row }) => {
             const responseValue = getFormFieldAnswer(row.original.formAnswers[element.id], field.id);
             if (responseValue === undefined) return EMPTY_CELL;

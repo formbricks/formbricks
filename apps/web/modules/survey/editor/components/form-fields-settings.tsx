@@ -1,6 +1,7 @@
 "use client";
 
 import { PlusIcon } from "lucide-react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   TSurveyElementTypeEnum,
@@ -23,6 +24,12 @@ import { getAvailableRuleTypes } from "@/modules/survey/editor/lib/validation-ru
 import { getFormFieldName } from "@/modules/survey/lib/form-field-name";
 import { AdvancedOptionToggle } from "@/modules/ui/components/advanced-option-toggle";
 import { Button } from "@/modules/ui/components/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/modules/ui/components/dropdown-menu";
 import { Label } from "@/modules/ui/components/label";
 import { Switch } from "@/modules/ui/components/switch";
 import { TooltipRenderer } from "@/modules/ui/components/tooltip";
@@ -73,12 +80,6 @@ const FieldRules = ({ field, name, className, onChange }: FieldRulesProps) => {
           canAddMore={ruleTypesToAdd.length > 0}
         />
       ))}
-      {rules.length === 0 && (
-        <Button size="sm" variant="secondary" type="button" className="w-fit" onClick={() => addRule(0)}>
-          {t("workspace.surveys.edit.validation.add_rule")}
-          <PlusIcon />
-        </Button>
-      )}
     </div>
   );
 };
@@ -89,38 +90,52 @@ interface FormFieldsSettingsProps {
 }
 
 /**
- * The settings of a Form fields question, one row or group per field: a longer answer for its text fields,
- * and the validation rules of each. Every field has to pass its own rules.
+ * The settings of a Form fields question: a longer answer for its text fields, and the validation rules of
+ * the fields that have any. Every field has to pass its own rules. Turning a setting on changes no field by
+ * itself, it opens the list to pick from; turning it off clears it on every field.
  */
 export const FormFieldsSettings = ({ element, onUpdateFields }: FormFieldsSettingsProps) => {
   const { t } = useTranslation();
   const fields = element.fields.map((field, index) => ({ field, name: getFormFieldName(field, index, t) }));
   const textFields = fields.filter(({ field }) => field.inputType === "text");
-  const hasRules = element.fields.some((field) => Boolean(field.validation?.rules.length));
 
-  const setLongAnswers = (longAnswer: boolean) =>
-    onUpdateFields(
-      element.fields.map((field) => (field.inputType === "text" ? { ...field, longAnswer } : field))
-    );
+  const fieldsWithRules = fields.filter(({ field }) => Boolean(field.validation?.rules.length));
+  const fieldsToAddTo = fields.filter(
+    ({ field }) => getRuleTypesToAdd(field, field.validation?.rules ?? []).length > 0
+  );
+  const hasLongAnswer = textFields.some(({ field }) => field.longAnswer === true);
+  const [isLongAnswerOpen, setIsLongAnswerOpen] = useState(hasLongAnswer);
+  const [isRulesOpen, setIsRulesOpen] = useState(fieldsWithRules.length > 0);
+
+  const toggleLongAnswer = (checked: boolean) => {
+    setIsLongAnswerOpen(checked);
+    if (!checked && hasLongAnswer) {
+      onUpdateFields(
+        element.fields.map((field) => (field.longAnswer ? { ...field, longAnswer: false } : field))
+      );
+    }
+  };
+
+  const setValidation = (fieldId: string, validation: TFieldValidation) =>
+    onUpdateFields(updateFormField(element.fields, fieldId, { validation }));
+
+  const addRule = (field: TSurveyFormField) => {
+    const rules = field.validation?.rules ?? [];
+    setValidation(field.id, {
+      rules: [...rules, createRule(getRuleTypesToAdd(field, rules)[0])],
+      logic: field.validation?.logic ?? "and",
+    });
+  };
 
   const toggleRules = (checked: boolean) => {
-    const [first, ...others] = element.fields;
-    onUpdateFields(
-      checked
-        ? [
-            {
-              ...first,
-              validation: {
-                rules: [createRule(getRuleTypesToAdd(first, [])[0])],
-                logic: first.validation?.logic ?? "and",
-              },
-            },
-            ...others,
-          ]
-        : element.fields.map((field) =>
-            field.validation ? { ...field, validation: { ...field.validation, rules: [] } } : field
-          )
-    );
+    setIsRulesOpen(checked);
+    if (!checked && fieldsWithRules.length > 0) {
+      onUpdateFields(
+        element.fields.map((field) =>
+          field.validation ? { ...field, validation: { ...field.validation, rules: [] } } : field
+        )
+      );
+    }
   };
 
   return (
@@ -129,8 +144,8 @@ export const FormFieldsSettings = ({ element, onUpdateFields }: FormFieldsSettin
         shouldRender={textFields.length === 0}
         tooltipContent={t("workspace.surveys.edit.long_answer_text_only")}>
         <AdvancedOptionToggle
-          isChecked={textFields.some(({ field }) => field.longAnswer === true)}
-          onToggle={setLongAnswers}
+          isChecked={textFields.length > 0 && (isLongAnswerOpen || hasLongAnswer)}
+          onToggle={toggleLongAnswer}
           htmlId={`longAnswer-${element.id}`}
           title={t("workspace.surveys.edit.long_answer")}
           description={t("workspace.surveys.edit.long_answer_toggle_description")}
@@ -153,24 +168,42 @@ export const FormFieldsSettings = ({ element, onUpdateFields }: FormFieldsSettin
       </TooltipRenderer>
 
       <AdvancedOptionToggle
-        isChecked={hasRules}
+        isChecked={isRulesOpen || fieldsWithRules.length > 0}
         onToggle={toggleRules}
         htmlId={`validation-rules-${element.id}`}
         title={t("workspace.surveys.edit.validation_rules")}
         description={t("workspace.surveys.edit.validation_rules_description")}
         customContainerClass="p-0 mt-4"
         childrenContainerClass="flex-col gap-3 space-x-0 p-3">
-        {fields.map(({ field, name }, index) => (
+        {fieldsWithRules.map(({ field, name }, index) => (
           <FieldRules
             key={field.id}
             field={field}
             name={name}
             className={index > 0 ? "border-t border-slate-200 pt-3" : undefined}
-            onChange={(validation) =>
-              onUpdateFields(updateFormField(element.fields, field.id, { validation }))
-            }
+            onChange={(validation) => setValidation(field.id, validation)}
           />
         ))}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              size="sm"
+              variant="secondary"
+              type="button"
+              className="w-fit self-start"
+              disabled={fieldsToAddTo.length === 0}>
+              {t("workspace.surveys.edit.validation.add_rule")}
+              <PlusIcon />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="max-w-80">
+            {fieldsToAddTo.map(({ field, name }) => (
+              <DropdownMenuItem key={field.id} onSelect={() => addRule(field)}>
+                <span className="truncate">{name}</span>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
       </AdvancedOptionToggle>
     </div>
   );
