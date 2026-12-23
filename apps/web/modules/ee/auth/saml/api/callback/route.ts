@@ -24,7 +24,7 @@ import {
 import { samlResponseWithoutAssertion } from "@/modules/ee/auth/saml/lib/saml-response-without-assertion";
 
 /**
- * Longest jackson reason or validation error that reaches the log. They are fixed strings on this path today, but
+ * Longest jackson refusal reason that reaches the log. These are fixed strings on this path today, but
  * nothing in jackson guarantees it (its OIDC path builds 4xx errors from provider text, and its validation errors
  * carry parser text), and this endpoint is anonymous, so the cap keeps any of them from writing attacker-sized
  * lines.
@@ -448,10 +448,10 @@ export const POST = async (req: Request) => {
 
   // A response that fails validation (signature, audience, expiry, decryption) does not throw: jackson returns a
   // redirect back to the sign-in flow with its raw error text in the URL. That text is parser and library detail,
-  // so it is logged here and the redirect is not followed.
+  // so keep it out of the log and do not follow the redirect.
   if (result.error) {
     logger.warn(
-      { stage: "validation", error: toLogText(result.error, LOGGED_TEXT_LIMIT), ...context },
+      { stage: "validation", error: loggableError(result.error), ...context },
       "SAML response failed validation"
     );
     return refuse(req, "saml_response_rejected", jacksonRefusalResponse(400));

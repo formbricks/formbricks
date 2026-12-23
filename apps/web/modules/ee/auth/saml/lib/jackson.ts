@@ -26,10 +26,6 @@ declare global {
 
 const g = global;
 
-/**
- * Longest jackson log message that reaches the log. jackson writes its errors with their parser and library text
- * (`SAMLResponse error: ...`) for responses anyone can post, so it is capped and stripped like any untrusted text.
- */
 const JACKSON_LOG_TEXT_LIMIT = 500;
 
 /**
@@ -39,15 +35,28 @@ const JACKSON_LOG_TEXT_LIMIT = 500;
  */
 const SENDER_FAULT_PREFIX = "SAMLResponse error:";
 
-/** jackson's log lines through Formbricks' logger instead of the console. */
-const jacksonLogger = (level: "info" | "warn" | "error") => (message: string, error?: unknown) =>
-  logger[level === "error" && message.startsWith(SENDER_FAULT_PREFIX) ? "warn" : level](
+// Jackson also appends caught exceptions to the first argument, without passing an Error.
+// Keep only the operation label on those lines. Truncating the text would still expose the message.
+const JACKSON_ERROR_PREFIXES = [
+  SENDER_FAULT_PREFIX,
+  "Authorize error:",
+  "OIDCResponse error:",
+  "OIDCResponse error from provider:",
+  "error getting db stats:",
+  "error connecting to engine:",
+  "error in index namespace execution for engine:",
+];
+
+const jacksonLogger = (level: "info" | "warn" | "error") => (message: string, error?: unknown) => {
+  const prefix = JACKSON_ERROR_PREFIXES.find((label) => message.startsWith(label));
+  logger[level === "error" && prefix === SENDER_FAULT_PREFIX ? "warn" : level](
     {
       source: "saml-jackson",
       error: error === undefined ? undefined : loggableError(error),
     },
-    toLogText(message, JACKSON_LOG_TEXT_LIMIT) ?? ""
+    prefix ?? toLogText(message, JACKSON_LOG_TEXT_LIMIT) ?? ""
   );
+};
 
 /**
  * What jackson checks a response's signature with: the configured connection's IdP certificates (comma-joined when

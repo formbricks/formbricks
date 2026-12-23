@@ -240,17 +240,18 @@ describe("SAML callback route", () => {
     samlResponseMock.mockResolvedValueOnce({
       redirect_url:
         "https://app.example.com/callback?error=access_denied&error_description=Invalid%20signature",
-      error: "Invalid signature",
+      error: "access_denied - private assertion text",
     } as never);
 
     const response = await POST(callback({ SAMLResponse: b64(ISSUER), RelayState: "s" }));
 
     expect(response.status).toBe(400);
     expect(redirectMock).not.toHaveBeenCalled();
+    expect(JSON.stringify(warn.mock.calls)).not.toContain("private assertion text");
     expect(warn).toHaveBeenCalledWith(
       expect.objectContaining({
         stage: "validation",
-        error: "Invalid signature",
+        error: { errType: "string" },
         claimed: expect.objectContaining({ issuer: CLAIMS.issuer }),
       }),
       "SAML response failed validation"
