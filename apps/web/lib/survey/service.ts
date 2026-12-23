@@ -1766,7 +1766,8 @@ export const updateSurveyInternal = async (
     // blocks that were actually persisted, not the caller's payload — a partial update that omits
     // blocks leaves the stored questions untouched, and diffing its empty payload would delete every
     // mapping. Best-effort: a failure logs inside the helper and never blocks the save.
-    await scheduleFeedbackSourceReconciliation(surveyId, currentSurvey.workspaceId, persistedSurvey.blocks);
+    const persistedBlocks: TSurvey["blocks"] = persistedSurvey.blocks;
+    await scheduleFeedbackSourceReconciliation(surveyId, currentSurvey.workspaceId, persistedBlocks);
 
     if (customCssWrite?.changed) {
       await invalidateCustomCssCaches(currentSurvey.workspaceId);
@@ -1871,13 +1872,15 @@ const validateSurveyCreateDataMedia = (
   data: Omit<Prisma.SurveyCreateInput, "workspace">
 ): Omit<Prisma.SurveyCreateInput, "workspace"> => {
   if (data.questions) {
-    checkForInvalidImagesInQuestions(data.questions);
+    const questions: TSurvey["questions"] = data.questions;
+    checkForInvalidImagesInQuestions(questions);
   }
 
   if (Array.isArray(data.blocks) && data.blocks.length > 0) {
+    const blocks: TSurvey["blocks"] = data.blocks;
     return {
       ...data,
-      blocks: validateMediaAndPrepareBlocks(data.blocks),
+      blocks: validateMediaAndPrepareBlocks(blocks),
     };
   }
 

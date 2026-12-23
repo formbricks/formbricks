@@ -14,6 +14,8 @@ type TMembershipDbClient = PrismaClient | Prisma.TransactionClient;
 type TDeferredMembershipProjection = Readonly<{
   projection: "deferred";
   transaction: Prisma.TransactionClient;
+  /** Return a membership that already exists as it is, instead of giving it `data`'s role. */
+  keepExisting?: boolean;
 }>;
 
 const getDbClient = (tx?: Prisma.TransactionClient): TMembershipDbClient => tx ?? prisma;
@@ -85,7 +87,7 @@ export const createMembership = async (
       },
     });
 
-    if (existingMembership && existingMembership.role === data.role) {
+    if (existingMembership && (options?.keepExisting || existingMembership.role === data.role)) {
       membership = existingMembership;
     } else if (!existingMembership) {
       membership = await prismaClient.membership.create({

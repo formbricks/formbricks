@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { TooManyRequestsError } from "@formbricks/types/errors";
 import { MAX_FILE_UPLOAD_SIZES } from "@/lib/constants";
 import { generateSurveySingleUseSignature } from "@/lib/utils/single-use-surveys";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
@@ -351,6 +352,15 @@ describe("POST /api/v1/client/[workspaceId]/storage — survey lifecycle gates (
     mocks.getSurvey.mockResolvedValue(getSurveyWith({ status: "inProgress", archivedAt: new Date() }));
 
     await expectRefusedBeforeSigning(await postUpload());
+  });
+
+  test("returns the workspace upload limit's reset time in Retry-After", async () => {
+    mocks.applyRateLimit.mockRejectedValueOnce(new TooManyRequestsError("Rate limit exceeded", 41));
+
+    const { response } = await postUpload();
+
+    expect(response.status).toBe(429);
+    expect(response.headers.get("Retry-After")).toBe("41");
   });
 
   test("still issues an upload URL for an open survey, scoped to its element", async () => {

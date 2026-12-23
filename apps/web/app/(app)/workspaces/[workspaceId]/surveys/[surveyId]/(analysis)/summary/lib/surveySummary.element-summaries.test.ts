@@ -10,7 +10,6 @@ import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import {
   TSurvey,
   TSurveyElementSummaryMultipleChoice,
-  TSurveyElementSummaryRanking,
   TSurveySummary,
 } from "@formbricks/types/surveys/types";
 import { getElementsFromBlocks } from "@/lib/survey/utils";
@@ -362,7 +361,7 @@ describe("getQuestionSummary", () => {
         dropOff
       );
 
-      const choices = (summary[0] as TSurveyElementSummaryRanking).choices;
+      const choices = asSummaryOf(summary[0], TSurveyElementTypeEnum.Ranking).choices;
       expect(choices.map((c) => c.value)).toEqual(["Item 1", "Item 2", "Other"]);
 
       const other = choices[2];
@@ -436,7 +435,7 @@ describe("getQuestionSummary", () => {
         ] as unknown as TSurveySummary["dropOff"]
       );
 
-      const other = (summary[0] as TSurveyElementSummaryRanking).choices.at(-1);
+      const other = asSummaryOf(summary[0], TSurveyElementTypeEnum.Ranking).choices.at(-1);
       expect(other).toEqual(expected);
     });
 
@@ -482,7 +481,7 @@ describe("getQuestionSummary", () => {
         ] as unknown as TSurveySummary["dropOff"]
       );
 
-      const choices = (summary[0] as TSurveyElementSummaryRanking).choices;
+      const choices = asSummaryOf(summary[0], TSurveyElementTypeEnum.Ranking).choices;
       expect(choices.map((c) => c.value)).toEqual(["Item 1", "Item 2"]);
       expect(choices[0].avgRanking).toBe(2);
     });

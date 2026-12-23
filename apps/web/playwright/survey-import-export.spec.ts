@@ -170,6 +170,11 @@ test.describe("Survey import and export", () => {
       // The survey's id belongs to workspace A, so nothing here matches it: no Update is offered.
       await expect(dialog.getByText(headline, { exact: true })).toBeVisible({ timeout: 30000 });
       await expect(dialog.getByTestId("survey-import-match")).toHaveCount(0);
+      const cancel = dialog.getByRole("button", { name: "Cancel" });
+      await cancel.press("Enter");
+      await page.getByRole("button", { name: "Keep editing" }).press("Enter");
+      await expect(cancel).toBeFocused();
+
       await dialog.getByTestId("survey-import-save").click();
       await page.waitForURL(/\/workspaces\/[^/]+\/surveys\/[^/]+\/edit/, { timeout: 60000 });
 

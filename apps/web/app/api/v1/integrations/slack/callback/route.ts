@@ -124,7 +124,8 @@ export const GET = withV1ApiWrapper({
         },
       });
 
-      const data = await response.json();
+      const data: (TIntegrationSlackCredential & { ok: true }) | { ok: false; error: string } =
+        await response.json();
 
       if (!data.ok) {
         return {

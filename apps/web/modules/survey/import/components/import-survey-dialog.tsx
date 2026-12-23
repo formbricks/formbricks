@@ -1,7 +1,7 @@
 "use client";
 
 import { UploadIcon } from "lucide-react";
-import { type ReactNode, useCallback, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ImportSurveyForm } from "@/modules/survey/import/components/import-survey-form";
 import { useOpenSurveyEditor } from "@/modules/survey/lib/open-survey-editor";
@@ -45,8 +45,22 @@ export const ImportSurveyDialog = ({
   const [isImporting, setIsImporting] = useState(false);
   const [isConfirmingDiscard, setIsConfirmingDiscard] = useState(false);
 
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
+
   const isControlled = open !== undefined;
   const isOpen = isControlled ? open : internalOpen;
+
+  // The confirmation has no Radix trigger. Keep editing returns to the control that opened it,
+  // or the dialog itself if the import finished and replaced that control.
+  useEffect(() => {
+    if (isConfirmingDiscard || !returnFocusRef.current) return;
+    const target = returnFocusRef.current;
+    returnFocusRef.current = null;
+    if (!isOpen) return;
+    target.focus();
+    if (!dialogRef.current?.contains(document.activeElement)) dialogRef.current?.focus();
+  }, [isConfirmingDiscard, isOpen]);
 
   const commitOpenChange = useCallback(
     (nextOpen: boolean) => {
@@ -61,6 +75,9 @@ export const ImportSurveyDialog = ({
 
     // Closing throws away a running import or a draft nobody opened, so it asks first.
     if (!nextOpen && hasUnsavedWork) {
+      const active = document.activeElement;
+      returnFocusRef.current =
+        active instanceof HTMLElement && dialogRef.current?.contains(active) ? active : dialogRef.current;
       setIsConfirmingDiscard(true);
       return;
     }
@@ -83,6 +100,7 @@ export const ImportSurveyDialog = ({
     <Dialog open={isOpen} onOpenChange={setDialogOpen}>
       {trigger ? <DialogTrigger asChild>{trigger}</DialogTrigger> : null}
       <DialogContent
+        ref={dialogRef}
         width="default"
         className="overflow-hidden"
         // A stray click outside must not kill an import, but Escape still closes (with the confirm).

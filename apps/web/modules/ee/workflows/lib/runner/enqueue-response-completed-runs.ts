@@ -64,7 +64,8 @@ const loadEnabledWorkflowCandidates = async (
       );
       continue;
     }
-    if (!readResponseCompletedTriggerConfig(publishedVersion.definition)) {
+    const definition: WorkflowMatchCandidate["definition"] = publishedVersion.definition;
+    if (!readResponseCompletedTriggerConfig(definition)) {
       logger.warn(
         { ...logContext, workflowId: workflow.id, workspaceId, workflowVersionId: publishedVersion.id },
         "Published workflow version has no usable response.completed trigger; skipping workflow run enqueue"
@@ -74,7 +75,7 @@ const loadEnabledWorkflowCandidates = async (
     candidates.push({
       workflowId: workflow.id,
       publishedVersionId: publishedVersion.id,
-      definition: publishedVersion.definition,
+      definition,
     });
   }
 

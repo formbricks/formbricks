@@ -16,10 +16,14 @@ import {
   OperationNotAllowedError,
   ResourceNotFoundError,
 } from "@formbricks/types/errors";
+import type { TBaseFilters } from "@formbricks/types/segment";
 import { withoutEarlierLabels } from "@formbricks/types/surveys/earlier-labels";
-import { TSurveyFilterCriteria } from "@formbricks/types/surveys/types";
+import { type TSurvey, TSurveyFilterCriteria } from "@formbricks/types/surveys/types";
 import { reconcileEmbeddedData } from "@/lib/embedded-data/reconcile";
-import { getOrganizationByWorkspaceId } from "@/lib/organization/service";
+import {
+  getOrganizationByWorkspaceId,
+  subscribeOrganizationMembersToSurveyResponses,
+} from "@/lib/organization/service";
 import { fillSurveyBlockCodes } from "@/lib/survey/fill-codes";
 import { checkForInvalidMediaInBlocks } from "@/lib/survey/utils";
 import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context";
@@ -551,8 +555,9 @@ const assertCopiedSegmentVisible = async (
   target: TCopyTarget,
   { userId, organizationId }: { userId: string; organizationId: string }
 ): Promise<void> => {
+  const filters: TBaseFilters = segment.filters;
   await assertSegmentSurveyFiltersVisible(
-    segment.filters,
+    filters,
     target.targetWorkspaceId,
     await resolveSurveyActorContext({ type: "user", id: userId }, organizationId),
     isSegmentShared(segment, target) ? segment.id : undefined
@@ -667,7 +672,8 @@ export const copySurveyToOtherWorkspace = async (
 
     // ENG-6782: the copy keeps every code; an older survey that never had any is coded here.
     // ADR 0069: the copy has no answers yet, so it starts without the source's earlier texts.
-    const copiedBlocks = fillSurveyBlockCodes(withoutEarlierLabels(structuredClone(existingSurvey.blocks)), {
+    const sourceBlocks: TSurvey["blocks"] = existingSurvey.blocks;
+    const copiedBlocks = fillSurveyBlockCodes(withoutEarlierLabels(structuredClone(sourceBlocks)), {
       embeddedFields: copiedEmbeddedFields,
     });
     const mediaCheck = checkForInvalidMediaInBlocks(copiedBlocks);
@@ -799,6 +805,13 @@ export const copySurveyToOtherWorkspace = async (
           workspaceId: createdSurvey.workspaceId,
           patch: { embeddedFields: copiedEmbeddedFields },
         });
+
+        await subscribeOrganizationMembersToSurveyResponses(
+          createdSurvey.id,
+          userId,
+          targetOrganizationId,
+          tx
+        );
 
         // The legacy keys this result has always carried (it is the audit log's `newObject`), derived
         // from the plan the rows were just written from, as every other read derives them.
