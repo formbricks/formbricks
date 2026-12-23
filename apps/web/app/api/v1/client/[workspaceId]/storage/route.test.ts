@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { logger } from "@formbricks/logger";
 import { TooManyRequestsError } from "@formbricks/types/errors";
 import { MAX_FILE_UPLOAD_SIZES } from "@/lib/constants";
 import { generateSurveySingleUseSignature } from "@/lib/utils/single-use-surveys";
@@ -18,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   verifyLinkSurveyPinToken: vi.fn(),
 }));
 
+vi.mock("@formbricks/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn() } }));
 vi.mock("@/app/lib/api/with-api-logging", () => ({
   withV1ApiWrapper: ({ handler }: { handler: unknown }) => handler,
 }));
@@ -47,6 +49,7 @@ vi.mock("@/modules/storage/utils", () => ({
   validateSurveyAllowsUpload: mocks.validateSurveyAllowsUpload,
 }));
 
+const STORAGE_URL = "http://localhost/api/v1/client/ws/storage";
 const WORKSPACE_ID = "cm0wwwwwwwwwwwwwwwwwwwww1";
 const SURVEY_ID = "cm0aaaaaaaaaaaaaaaaaaaaa1";
 const SINGLE_USE_ID = "cm0suaaaaaaaaaaaaaaaaaaa1";
@@ -61,20 +64,22 @@ const singleUseSurvey = {
 
 const validSingleUseLink = `https://x.test/s/${SURVEY_ID}?suId=${SINGLE_USE_ID}&suToken=${generateSurveySingleUseSignature(SURVEY_ID, SINGLE_USE_ID)}`;
 
-const callPost = (extra: Record<string, unknown> = {}) =>
+const postBody = (body: string) =>
   (POST as unknown as (args: unknown) => Promise<{ response: Response }>)({
-    req: new Request("http://localhost/api/v1/client/ws/storage", {
-      method: "POST",
-      body: JSON.stringify({
-        fileName: "photo.png",
-        fileType: "image/png",
-        surveyId: SURVEY_ID,
-        elementId: "file-el",
-        ...extra,
-      }),
-    }),
+    req: new Request(STORAGE_URL, { method: "POST", body }),
     props: { params: Promise.resolve({ workspaceId: WORKSPACE_ID }) },
   });
+
+const callPost = (extra: Record<string, unknown> = {}) =>
+  postBody(
+    JSON.stringify({
+      fileName: "photo.png",
+      fileType: "image/png",
+      surveyId: SURVEY_ID,
+      elementId: "file-el",
+      ...extra,
+    })
+  );
 
 describe("POST /api/v1/client/[workspaceId]/storage", () => {
   beforeEach(() => {
@@ -96,6 +101,35 @@ describe("POST /api/v1/client/[workspaceId]/storage", () => {
       ok: true,
       data: { signedUrl: "https://s3/upload", fileUrl: "/storage/x", presignedFields: {} },
     });
+  });
+
+  test("keeps the JSON parser message in the 400 response but out of the upload log", async () => {
+    const body = "private-filename";
+    const { response } = await postBody(body);
+
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({
+      details: { error: expect.stringContaining(body) },
+    });
+    expect(logger.error).toHaveBeenCalledWith(
+      {
+        error: { errName: "SyntaxError", errStack: expect.not.stringContaining(body) },
+        url: STORAGE_URL,
+      },
+      "Error parsing JSON input"
+    );
+  });
+
+  test("preserves field diagnostics for valid JSON with an invalid upload", async () => {
+    const { response } = await postBody("{}");
+
+    expect(response.status).toBe(400);
+    const { details } = await response.json();
+    expect(details).toHaveProperty("fileName");
+    expect(logger.error).toHaveBeenCalledWith(
+      { error: details, url: STORAGE_URL },
+      "Fields are missing or incorrectly formatted"
+    );
   });
 
   test("refuses a PIN-protected survey when the PIN token does not verify", async () => {
