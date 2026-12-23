@@ -745,6 +745,46 @@ test("an ID created by an unattributable page stays unproven when its finishing 
   expect(onFinishedResponseAcknowledged).not.toHaveBeenCalled();
 });
 
+test("a page queued while an unattributable page's create waits gets the ID with its unproven marker", async () => {
+  const surveyId = "ambiguous-restored-queued";
+  await addPendingResponse({
+    surveyId,
+    responseUpdate: { data: { page: 1 }, finished: false },
+    surveyStateSnapshot: serializeSurveyState(new SurveyState(surveyId)),
+    createdAt: 1,
+  });
+  const live = new SurveyState(surveyId);
+  live.restoredFromProgress = true;
+  const config = {
+    appUrl: "http://localhost",
+    workspaceId: "ws1",
+    retryAttempts: 1,
+    persistOffline: true,
+    surveyId,
+  };
+  let resolveCreate!: (value: ReturnType<typeof ok>) => void;
+  const create = vi.spyOn(ApiClient.prototype, "createResponse").mockReturnValue(
+    new Promise((resolve) => {
+      resolveCreate = resolve;
+    }) as ReturnType<ApiClient["createResponse"]>
+  );
+  vi.spyOn(ApiClient.prototype, "updateResponse").mockResolvedValue(
+    err({ code: "internal_server_error", message: "Unavailable", status: 503 })
+  );
+  const queue = new ResponseQueue(config, live);
+
+  const sync = queue.syncPersistedResponses();
+  await vi.waitFor(() => expect(create).toHaveBeenCalled());
+  // Saved before the create returns, so its own snapshot has neither the ID nor the marker.
+  queue.add({ data: { page: 2 }, finished: false });
+  await vi.waitFor(async () => expect(await getPendingResponsesStrict(surveyId)).toHaveLength(2));
+  resolveCreate(ok({ id: "other-run-response", quotaFull: false }));
+  await sync;
+
+  const [queued] = await getPendingResponsesStrict(surveyId);
+  expect(queued.surveyStateSnapshot).toMatchObject({ responseId: "other-run-response", ownerUnproven: true });
+});
+
 test("the live run's own finishing save never releases an ID an unattributable page created", async () => {
   const surveyId = "ambiguous-restored-live-finish";
   await addPendingResponse({

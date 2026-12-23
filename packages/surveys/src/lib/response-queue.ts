@@ -150,11 +150,14 @@ export class ResponseQueue {
 
   /** The page queued after `dbId` on this display. It can go offline before its turn, so it needs the response id. */
   private getNextQueuedPage(dbId: number): NextReplayPage | undefined {
-    const { responseId } = this.surveyState;
+    const { responseId, responseOwnerUnproven } = this.surveyState;
     const id = this.queue
       .map((responseUpdate) => this.pendingDbIds.get(responseUpdate))
       .find((queuedId) => queuedId !== undefined && queuedId > dbId);
-    return id !== undefined && responseId ? { id, responseId } : undefined;
+    // A page saved before an unproven create returned has the ID handed on here, so the marker goes too.
+    return id !== undefined && responseId
+      ? { id, responseId, ownerUnproven: responseOwnerUnproven }
+      : undefined;
   }
 
   /** The page to hand a synced entry's response id to: from the replay, or queued while it was running. */
