@@ -1,7 +1,7 @@
 import { type TSummaryResponse, asSummaryOf } from "./__mocks__/surveySummary-setup";
 import { describe, expect, test } from "vitest";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
-import { TSurvey, TSurveyElementSummarySignature, TSurveySummary } from "@formbricks/types/surveys/types";
+import { TSurvey, TSurveySummary } from "@formbricks/types/surveys/types";
 import { getElementsFromBlocks } from "@/lib/survey/utils";
 import { getElementSummary } from "./surveySummary";
 
@@ -485,12 +485,7 @@ describe("Signature question type tests", () => {
       { ...base, id: "r3", data: {}, ttc: {} },
     ];
 
-    const summary = getElementSummary(
-      survey,
-      getElementsFromBlocks(survey.blocks),
-      responses,
-      []
-    ) as TSurveyElementSummarySignature[];
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, []);
 
     expect(summary).toHaveLength(1);
     expect(summary[0]).toMatchObject({
@@ -499,6 +494,8 @@ describe("Signature question type tests", () => {
       skippedCount: 1,
       responseCount: 2,
     });
-    expect(summary[0].signatures).toEqual([expect.objectContaining({ id: "r1", value: url })]);
+    expect(asSummaryOf(summary[0], TSurveyElementTypeEnum.Signature).signatures).toEqual([
+      expect.objectContaining({ id: "r1", value: url }),
+    ]);
   });
 });

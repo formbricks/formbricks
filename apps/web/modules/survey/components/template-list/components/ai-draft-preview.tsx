@@ -1,9 +1,9 @@
 "use client";
 
 import type React from "react";
-import { type ReactNode, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
+import { isSurveyElementType } from "@formbricks/types/surveys/constants";
 import { cn } from "@/lib/cn";
 import {
   type TAiDraftQuestion,
@@ -27,8 +27,8 @@ const CHOICE_ELEMENT_TYPES = new Set(["multipleChoiceSingle", "multipleChoiceMul
 
 type AiDraftRowProps = {
   question: TAiDraftQuestion;
-  icon?: ReactNode;
-  typeName?: string;
+  iconMap: ReturnType<typeof getElementIconMap>;
+  nameMap: ReturnType<typeof getElementNameMap>;
   t: (key: string, options?: Record<string, unknown>) => string;
   /** The windowed list mounts only some rows, so each says where it sits in the whole list. */
   virtualPosition?: { index: number; total: number };
@@ -38,7 +38,10 @@ type AiDraftRowProps = {
  * Memoised, and the reducer guarantees an unchanged question keeps its object identity — together
  * that is what stops every row re-rendering on each snapshot.
  */
-const AiDraftRow = memo(({ question, icon, typeName, t, virtualPosition }: Readonly<AiDraftRowProps>) => {
+const AiDraftRow = memo(({ question, iconMap, nameMap, t, virtualPosition }: Readonly<AiDraftRowProps>) => {
+  const type = isSurveyElementType(question.type) ? question.type : undefined;
+  const icon = type && iconMap[type];
+  const typeName = type && nameMap[type];
   const showsOptionCount = question.type ? CHOICE_ELEMENT_TYPES.has(question.type) : false;
   const optionCount =
     showsOptionCount && question.choiceCount
@@ -242,8 +245,8 @@ export const AiDraftPreview = ({
               <AiDraftRow
                 key={question.key}
                 question={question}
-                icon={iconMap[question.type as TSurveyElementTypeEnum]}
-                typeName={nameMap[question.type as TSurveyElementTypeEnum]}
+                iconMap={iconMap}
+                nameMap={nameMap}
                 t={t}
                 virtualPosition={{ index: rowWindow.first + index, total: rowWindow.total }}
               />
@@ -274,8 +277,8 @@ export const AiDraftPreview = ({
                   <AiDraftRow
                     key={question.key}
                     question={question}
-                    icon={iconMap[question.type as TSurveyElementTypeEnum]}
-                    typeName={nameMap[question.type as TSurveyElementTypeEnum]}
+                    iconMap={iconMap}
+                    nameMap={nameMap}
                     t={t}
                   />
                 ))}
