@@ -452,6 +452,13 @@ const getTransactionId = async (tx: Prisma.TransactionClient): Promise<string> =
 };
 
 /**
+ * Holds the user's row until `tx` ends. `NO KEY` lets another acceptance's membership insert through, whose
+ * foreign key locks this row while it holds the invite.
+ */
+const lockUser = (tx: Prisma.TransactionClient, userId: string) =>
+  tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR NO KEY UPDATE`;
+
+/**
  * Whether an attempt that did all its writes also committed, when its answer was lost. PostgreSQL is asked
  * about that very transaction: neither the membership nor the spent invite proves it, since another
  * acceptance can create the one and spend the other. The attempt updated the user, so taking that row's
@@ -462,7 +469,7 @@ const isTransactionCommitted = async (
   userId: string,
   transactionId: string
 ): Promise<boolean> => {
-  await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR NO KEY UPDATE`;
+  await lockUser(tx, userId);
   const [transaction] = await tx.$queryRaw<{ status: string | null }[]>`
     SELECT pg_xact_status(${transactionId}::text::xid8) AS "status"
   `;
@@ -476,6 +483,9 @@ const writeSsoMembership = async (
   const { userId, organizationId, assignmentRole, assignToDefaultTeam, useDefaultOrganization } = args;
   const defaultTeamIds = assignToDefaultTeam && DEFAULT_TEAM_ID ? [DEFAULT_TEAM_ID] : [];
 
+  // A demotion and a removal lock the user too, so neither can slip in between the role read below and the
+  // team grants made from it. Taken before the invite, which a removal expires after locking the user.
+  await lockUser(tx, userId);
   const invite = await spendSsoInvite(tx, args);
   // Another acceptance can have let this user in since the gate, and the role it granted stands. Read after
   // the invite's row lock, which waits for an acceptance of the same invite still in progress.
