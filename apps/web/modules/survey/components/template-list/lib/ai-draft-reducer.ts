@@ -1,3 +1,4 @@
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import type { TSurveyGenerationDraftSnapshot } from "@/app/api/internal/surveys/generate/lib/events";
 
 /** One question row as the preview renders it, flattened out of the block structure. */
@@ -114,13 +115,18 @@ function flattenSnapshotQuestions(snapshot: TSurveyGenerationDraftSnapshot): TAi
       // and a placeholder would just be a row that appears and then jumps.
       if (!type && !headline) return;
 
+      // AI streams matrix rows directly. Import snapshots already represent them as choices.
+      const options =
+        type === TSurveyElementTypeEnum.Matrix && Array.isArray(question.rows)
+          ? question.rows
+          : question.choices;
       questions.push({
         key: `${blockIndex}:${questionIndex}`,
         blockKey: String(blockIndex),
         blockName: typeof block?.name === "string" && block.name.length > 0 ? block.name : undefined,
         type,
         headline,
-        choiceCount: Array.isArray(question.choices) ? question.choices.length : undefined,
+        choiceCount: Array.isArray(options) ? options.length : undefined,
       });
     });
   });

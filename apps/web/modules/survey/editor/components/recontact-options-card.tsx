@@ -1,7 +1,7 @@
 "use client";
 
 import { RepeatIcon } from "lucide-react";
-import { useMemo, useState } from "react";
+import { type Dispatch, type SetStateAction, useMemo, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { cn } from "@/lib/cn";
@@ -30,7 +30,7 @@ interface WaitingTimeOption {
 
 interface RecontactOptionsCardProps {
   localSurvey: TSurvey;
-  setLocalSurvey: (survey: TSurvey) => void;
+  setLocalSurvey: Dispatch<SetStateAction<TSurvey>>;
   /**
    * How creatives open the survey, if any. A click ignores these settings (ENG-3579): they are
    * switched off when only creatives open it, and noted as popup-only when it has actions too. A Pop-up
@@ -116,17 +116,11 @@ export const RecontactOptionsCard = ({
     return "overwrite";
   };
 
-  // Auto animate
-
   const handleWaitingTimeChange = (optionId: string) => {
     const option = waitingTimeOptions.find((opt) => opt.id === optionId);
     if (option) {
-      let newRecontactDays = option.value;
-      if (optionId === "overwrite") {
-        newRecontactDays = inputDays;
-      }
-      const updatedSurvey = { ...localSurvey, recontactDays: newRecontactDays };
-      setLocalSurvey(updatedSurvey);
+      const recontactDays = option.id === "overwrite" ? inputDays : option.value;
+      setLocalSurvey((survey) => ({ ...survey, recontactDays }));
     }
   };
 
@@ -139,8 +133,7 @@ export const RecontactOptionsCard = ({
     }
     setInputDays(value);
 
-    const updatedSurvey = { ...localSurvey, recontactDays: value };
-    setLocalSurvey(updatedSurvey);
+    setLocalSurvey((survey) => ({ ...survey, recontactDays: value }));
   };
 
   const handleDisplayLimitChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -150,8 +143,7 @@ export const RecontactOptionsCard = ({
     }
     setDisplayLimit(value);
 
-    const updatedSurvey = { ...localSurvey, displayLimit: value } satisfies TSurvey;
-    setLocalSurvey(updatedSurvey);
+    setLocalSurvey((survey) => ({ ...survey, displayLimit: value }));
   };
 
   // Switching to a link survey collapses the card. Adjusted during render.
@@ -269,15 +261,9 @@ export const RecontactOptionsCard = ({
           disabled={isDisabled}
           onValueChange={(v) => {
             if (v === "displayOnce" || v === "displayMultiple" || v === "respondMultiple") {
-              const updatedSurvey: TSurvey = { ...localSurvey, displayOption: v };
-              setLocalSurvey(updatedSurvey);
+              setLocalSurvey((survey) => ({ ...survey, displayOption: v }));
             } else if (v === "displaySome") {
-              const updatedSurvey: TSurvey = {
-                ...localSurvey,
-                displayOption: v,
-                displayLimit,
-              };
-              setLocalSurvey(updatedSurvey);
+              setLocalSurvey((survey) => ({ ...survey, displayOption: v, displayLimit }));
             }
           }}>
           {displayOptions.map((option) => (
