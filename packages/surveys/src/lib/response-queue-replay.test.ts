@@ -762,11 +762,12 @@ test("a page queued while an unattributable page's create waits gets the ID with
     persistOffline: true,
     surveyId,
   };
-  let resolveCreate!: (value: ReturnType<typeof ok>) => void;
+  type CreateResult = Awaited<ReturnType<ApiClient["createResponse"]>>;
+  let resolveCreate!: (value: CreateResult) => void;
   const create = vi.spyOn(ApiClient.prototype, "createResponse").mockReturnValue(
-    new Promise((resolve) => {
+    new Promise<CreateResult>((resolve) => {
       resolveCreate = resolve;
-    }) as ReturnType<ApiClient["createResponse"]>
+    })
   );
   vi.spyOn(ApiClient.prototype, "updateResponse").mockResolvedValue(
     err({ code: "internal_server_error", message: "Unavailable", status: 503 })
