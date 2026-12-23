@@ -10,6 +10,7 @@ import { loggableError } from "@/lib/utils/loggable-error";
  * throw here would audit an already-committed write as failed; the unprojected response is the safe
  * answer.
  */
+// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- `TBody` names the shape the caller reads the body as; the body is the API's own answer, so it is not validated again here.
 export async function mapJsonResponseBody<TBody>(
   response: Response,
   map: (body: TBody) => unknown

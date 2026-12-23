@@ -58,6 +58,7 @@ const getValidationToast = (
         duration: 6000,
       };
   }
+  throw new Error("Unhandled language validation error", { cause: error satisfies never });
 };
 
 export function EditLanguage({ workspace, locale, isReadOnly }: EditLanguageProps) {

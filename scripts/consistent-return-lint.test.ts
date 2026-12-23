@@ -4,7 +4,7 @@ import { type FixtureDiagnostic, lintFixtures } from "@formbricks/config-oxlint/
 
 /*
  * `typescript/consistent-return` left the base backlog for every workspace. apps/web turns it on
- * outside `modules/` (ENG-7872) and keeps it off under `modules/` until ENG-7871 fixes its sites. A
+ * outside `modules/` (ENG-7872) and in the survey and ui modules (ENG-7871). A
  * function that returns a value on one path and nothing on another reports as an error wherever it is on.
  */
 
@@ -26,6 +26,12 @@ const cases: Record<string, { dir: string; file: string; severity: "error" | und
     file: "app/consistent-return.tsx",
     severity: "error",
   },
+  "next, survey": { dir: dirOf("../apps/web/"), file: `modules/survey/lib/${FILE}`, severity: "error" },
+  "next, ui": {
+    dir: dirOf("../apps/web/"),
+    file: "modules/ui/components/consistent-return.tsx",
+    severity: "error",
+  },
   "next, under modules/": { dir: dirOf("../apps/web/"), file: `modules/${FILE}`, severity: undefined },
   tooling: { dir: dirOf("./"), file: FILE, severity: "error" },
 };
@@ -45,7 +51,7 @@ describe("typescript/consistent-return", () => {
     for (const [name, { dir, file }] of Object.entries(cases)) {
       results.set(name, lintFixtures(dir, { [file]: SOURCE }, { typeAware: true })[file]);
     }
-    // Seven type-aware oxlint runs, each loading its tier's JS plugins; well past vitest's 5s default.
+    // Multiple type-aware oxlint runs, each loading its tier's JS plugins; well past vitest's 5s default.
   }, 240_000);
 
   test.each(Object.keys(cases))("%s", (name) => {

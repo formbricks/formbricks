@@ -105,7 +105,7 @@ export const useSurveyEditorHistory = ({
   const redo = useCallback(() => apply(redoStep), [apply]);
 
   useEffect(() => {
-    if (!canEdit) return;
+    if (!canEdit) return undefined;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || isInDialog(event.target)) return;
       const action = getHistoryShortcut(event);

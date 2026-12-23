@@ -231,7 +231,7 @@ async function finalizeV3AppSurveyCreate(
       where: { id: survey.id },
       select: selectSurveyWithCustomCss,
     });
-    return reread ? transformPrismaSurvey<TSurvey>(reread) : survey;
+    return reread ? transformPrismaSurvey(reread) : survey;
   }
 
   return (await getSurveyWithCustomCss(survey.id)) ?? survey;

@@ -6754,7 +6754,7 @@
         "no_identified_impressions": "Geen weergaven van geïdentificeerde contacten",
         "no_responses_found": "Geen reacties gevonden",
         "not_shown_to_count": "Niet getoond aan {count}",
-        "nps_promoters_tooltip": "{percentage}% van de respondenten gaf een beoordeling van 9 of 10 (NPS promoters).",
+        "nps_promoters_tooltip": "{percentage}% van de mensen die deze vraag hebben beantwoord, gaf een 9 of 10.",
         "open_response_details": "Details open antwoorden",
         "other_values_found": "Andere waarden gevonden",
         "overall": "Algemeen",

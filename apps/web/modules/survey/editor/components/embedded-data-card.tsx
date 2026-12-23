@@ -150,6 +150,7 @@ export const EmbeddedDataCard = ({
       case "followUp":
         return t("workspace.surveys.edit.embedded_field_used_in_follow_up", { name });
     }
+    throw new Error("Unhandled embedded field blocker", { cause: blocker satisfies never });
   };
 
   const requestRemove = (entry: TLinkedEmbeddedField) => {

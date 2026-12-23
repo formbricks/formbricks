@@ -6754,7 +6754,7 @@
         "no_identified_impressions": "Tanımlanmış kişilerden gösterim yok",
         "no_responses_found": "Yanıt bulunamadı",
         "not_shown_to_count": "{count} kişiye gösterilmedi",
-        "nps_promoters_tooltip": "Yanıt verenlerin %{percentage}'si 9 veya 10 puan verdi (NPS tavsiye edenler).",
+        "nps_promoters_tooltip": "Bu soruyu yanıtlayanların %{percentage} kadarı 9 veya 10 puan verdi.",
         "open_response_details": "Açık yanıt detayları",
         "other_values_found": "Diğer değerler bulundu",
         "overall": "Genel",

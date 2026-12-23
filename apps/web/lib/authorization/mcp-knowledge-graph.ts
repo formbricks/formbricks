@@ -61,9 +61,9 @@ export const checkMcpKnowledgeGraphPermission = async (
       { permission, resource: object, subject: { objectId: actor.id, objectType: "user" } },
       { permission: namedPermission, resource: object, subject: toMcpGrantSubject(credential.id) },
     ]);
-    if (credentialAllowed === true) recordMcpReachConfirmed();
+    if (credentialAllowed) recordMcpReachConfirmed();
     else recordMcpReachDenied();
-    return userAllowed === true && credentialAllowed === true;
+    return userAllowed && credentialAllowed;
   } catch (error) {
     if (!isPermissionMissingFromSchema(error, namedPermission)) throw error;
     recordMcpReachDenied();

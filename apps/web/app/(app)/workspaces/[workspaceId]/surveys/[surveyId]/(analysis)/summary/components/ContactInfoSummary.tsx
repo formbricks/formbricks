@@ -4,9 +4,9 @@ import { useTranslation } from "react-i18next";
 import { TSurvey, TSurveyElementSummaryContactInfo } from "@formbricks/types/surveys/types";
 import { TUserLocale } from "@formbricks/types/user";
 import { useWorkspace } from "@/app/(app)/workspaces/[workspaceId]/context/workspace-context";
-import { timeSince } from "@/lib/time";
 import { ArrayResponse } from "@/modules/ui/components/array-response";
 import { EmptyState } from "@/modules/ui/components/empty-state";
+import { useTimeSince } from "@/modules/ui/hooks/use-time-since";
 import { ElementSummaryHeader } from "./ElementSummaryHeader";
 import { SummaryResponseContact } from "./SummaryResponseContact";
 
@@ -18,6 +18,7 @@ interface ContactInfoSummaryProps {
 
 export const ContactInfoSummary = ({ elementSummary, survey, locale }: ContactInfoSummaryProps) => {
   const { t } = useTranslation();
+  const timeSince = useTimeSince();
   const { workspace } = useWorkspace();
   return (
     <div className="rounded-xl border border-slate-200 bg-white shadow-xs">

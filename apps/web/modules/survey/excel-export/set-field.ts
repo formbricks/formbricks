@@ -46,4 +46,5 @@ export const setField = (
       return { undo: () => delete element[field.property] };
     }
   }
+  throw new Error("Unhandled Excel export field", { cause: field satisfies never });
 };

@@ -1,3 +1,4 @@
+import { errorName } from "@formbricks/types/error-handlers";
 import { getStartInfo } from "@/bridge/host";
 import { type TTimerId } from "@/bridge/timers";
 import { Config } from "@/lib/common/config";
@@ -192,9 +193,7 @@ const scheduleSurvey = (
         // The shared bug "the survey showing flag gets stuck": SDK Core clears the flag when its own
         // renderer call throws, not only on `survey.closed` / `survey.failed`.
         // Its name only: a message can carry what the survey holds (CODING_STANDARDS.md, Errors).
-        logger.error(
-          `Survey "${survey.id}" could not be shown (${error instanceof Error ? error.name : "error"}).`
-        );
+        logger.error(`Survey "${survey.id}" could not be shown (${errorName(error)}).`);
         timeoutStack.remove(timeoutId);
         closeSurvey(survey.id);
       }
