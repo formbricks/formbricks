@@ -234,15 +234,17 @@ describe("UpdateQueue", () => {
 
   test("waitForPendingWork returns false when processUpdates rejects", async () => {
     loggerMock.mockReturnValue(mockLogger as unknown as Logger);
-    (sendUpdates as Mock).mockRejectedValue(new Error("network error"));
+    const failure = new TypeError("private update");
+    vi.mocked(sendUpdates).mockRejectedValue(failure);
 
     updateQueue.updateUserId(mockUserId1);
 
-    const processPromise = updateQueue.processUpdates().catch(() => {});
+    const processPromise = updateQueue.processUpdates();
 
     const result = await updateQueue.waitForPendingWork();
     expect(result).toBe(false);
-    await processPromise;
+    await expect(processPromise).rejects.toBe(failure);
+    expect(mockLogger.error).toHaveBeenCalledWith("Failed to process updates: TypeError");
   });
 
   test("waitForPendingWork returns false when flush hangs past timeout", async () => {

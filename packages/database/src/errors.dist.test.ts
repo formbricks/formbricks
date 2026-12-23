@@ -27,7 +27,7 @@ type Build = ErrorsModule & PrismaModule;
 const importBuilt = async <T>(file: string): Promise<T> =>
   (await import(/* @vite-ignore */ pathToFileURL(resolve(dist, file)).href)) as T;
 
-const requireBuilt = <T>(file: string): T => createRequire(import.meta.url)(resolve(dist, file)) as T;
+const requireBuilt = createRequire(import.meta.url);
 
 const loadEsm = async (): Promise<Build> => ({
   ...(await importBuilt<ErrorsModule>("src/errors.js")),
@@ -35,8 +35,8 @@ const loadEsm = async (): Promise<Build> => ({
 });
 
 const loadCjs = (): Build => ({
-  ...requireBuilt<ErrorsModule>("src/errors.cjs"),
-  ...requireBuilt<PrismaModule>("src/prisma.cjs"),
+  ...(requireBuilt(resolve(dist, "src/errors.cjs")) as ErrorsModule),
+  ...(requireBuilt(resolve(dist, "src/prisma.cjs")) as PrismaModule),
 });
 
 const builds: [string, () => Build | Promise<Build>][] = [

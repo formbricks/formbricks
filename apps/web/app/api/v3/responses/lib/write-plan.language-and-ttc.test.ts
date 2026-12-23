@@ -66,7 +66,7 @@ describe("resolveV3WriteLanguage", () => {
   test("a language the survey does not declare is refused", () => {
     const resolved = resolveV3WriteLanguage(languages, "es");
     expect(resolved.ok).toBe(false);
-    expect(resolved.ok === false && resolved.issue).toMatchObject({
+    expect(!resolved.ok && resolved.issue).toMatchObject({
       name: "language",
       referenceType: "language",
     });

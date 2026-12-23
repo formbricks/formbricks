@@ -3,7 +3,6 @@ import { describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import { DatabaseError } from "@formbricks/types/errors";
-import { TSurvey } from "@formbricks/types/surveys/types";
 import { selectPublicSurveyEmbeddedDataLinks } from "@/lib/embedded-data/survey-fields";
 import { transformPrismaSurvey } from "@/modules/survey/lib/utils";
 import { getSurveyOwnerId, getSurveyWithMetadata } from "./data";
@@ -32,7 +31,7 @@ describe("legacy Embedded Data shape on the wire (ENG-1838)", () => {
     const actual = await vi.importActual<typeof import("@/modules/survey/lib/utils")>(
       "@/modules/survey/lib/utils"
     );
-    const survey = actual.transformPrismaSurvey<TSurvey>({
+    const survey = actual.transformPrismaSurvey({
       id: "survey-1",
       embeddedDataLinks: [
         {

@@ -66,6 +66,9 @@ describe("getOrganizationBillingByWorkspaceId", () => {
     vi.mocked(prisma.organization.findFirst).mockRejectedValueOnce(error);
     const result = await getOrganizationBillingByWorkspaceId(workspaceId);
     expect(result).toBeNull();
-    expect(logger.error).toHaveBeenCalledWith(error, "Failed to get organization billing by workspace ID");
+    expect(logger.error).toHaveBeenCalledWith(
+      { errName: "Error", errStack: expect.any(String) },
+      "Failed to get organization billing by workspace ID"
+    );
   });
 });

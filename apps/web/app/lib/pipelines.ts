@@ -3,6 +3,7 @@ import { logger } from "@formbricks/logger";
 import type { TUserLocale } from "@formbricks/types/user";
 import { getJobsQueueingConfig } from "@/lib/jobs/config";
 import { findMatchingLocale } from "@/lib/utils/locale";
+import { loggableError } from "@/lib/utils/loggable-error";
 
 export const sendToPipeline = async (job: TResponsePipelineJobData): Promise<void> => {
   try {
@@ -26,7 +27,7 @@ export const sendToPipeline = async (job: TResponsePipelineJobData): Promise<voi
     await producer.enqueueResponsePipeline({ ...job, locale });
   } catch (error) {
     logger.error(
-      { error, event: job.event, surveyId: job.surveyId, workspaceId: job.workspaceId },
+      { error: loggableError(error), event: job.event, surveyId: job.surveyId, workspaceId: job.workspaceId },
       "Error queueing pipeline event"
     );
     throw error;

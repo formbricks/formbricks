@@ -34,7 +34,7 @@ export function useBeforeUnloadPrompt(
   });
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled) return undefined;
 
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
       if (!shouldPromptRef.current()) return;

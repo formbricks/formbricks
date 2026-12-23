@@ -22,6 +22,7 @@ const statusLabel = (status: TSurveyStatus, t: TFunction): string => {
     case "completed":
       return t("common.completed");
   }
+  throw new Error("Unhandled survey status", { cause: status satisfies never });
 };
 
 const typeLabel = (type: TSurvey["type"], t: TFunction): string =>

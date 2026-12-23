@@ -8,6 +8,7 @@ import {
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import {
   START_SCOPE_BLOCK_IDX,
+  type TNewRuleKind,
   createRule,
   duplicateRule,
   getAllowedActionObjectives,
@@ -123,6 +124,10 @@ describe("new rules from the Add logic menu", () => {
     leftOperand: { type: "element" as const, value: "fav" },
     operator: "isSubmitted" as const,
   };
+
+  test("rejects an unknown rule kind before creating a rule with a missing action", () => {
+    expect(() => createRule("unsupported" as TNewRuleKind, { condition })).toThrow("Unhandled rule kind");
+  });
 
   test("a jump rule starts with one condition and an empty jump", () => {
     const rule = createRule("jump", { condition });

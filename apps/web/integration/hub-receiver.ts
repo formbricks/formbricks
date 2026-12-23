@@ -1,4 +1,5 @@
 import { createServer } from "node:http";
+import { buffer } from "node:stream/consumers";
 import { getHubClient } from "@/modules/hub/hub-client";
 
 type THubIntegrationCall = { method: string; url: URL; body: unknown };
@@ -17,9 +18,7 @@ export async function startHubIntegrationReceiver(
     const url = new URL(request.url ?? "/", "http://127.0.0.1");
     requests.push(url);
     const receive = async () => {
-      const chunks: Buffer[] = [];
-      for await (const chunk of request) chunks.push(Buffer.from(chunk));
-      const raw = Buffer.concat(chunks).toString("utf8");
+      const raw = (await buffer(request)).toString("utf8");
       const call = { method: request.method ?? "GET", url, body: raw ? JSON.parse(raw) : null };
       calls.push(call);
       const reply = respond?.(call) ?? { body, status };

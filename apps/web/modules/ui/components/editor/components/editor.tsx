@@ -1,7 +1,7 @@
 import { CodeHighlightNode, CodeNode } from "@lexical/code";
 import { AutoLinkNode, LinkNode } from "@lexical/link";
 import { ListItemNode, ListNode } from "@lexical/list";
-import { LINK, TRANSFORMERS } from "@lexical/markdown";
+import { LINK, ORDERED_LIST, TRANSFORMERS, UNORDERED_LIST } from "@lexical/markdown";
 import { AutoFocusPlugin } from "@lexical/react/LexicalAutoFocusPlugin";
 import { LexicalComposer } from "@lexical/react/LexicalComposer";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
@@ -291,13 +291,11 @@ export const Editor = (props: TextEditorProps) => {
                 allowLinkButtons={props.allowLinkButtons}
               />
               <MarkdownShortcutPlugin
-                transformers={
-                  props.disableLists
-                    ? TRANSFORMERS.filter((value, index) => {
-                        if (index !== 3 && index !== 4) return value;
-                      }).filter((t) => (props.isExternalUrlsAllowed ? true : t !== LINK))
-                    : TRANSFORMERS.filter((t) => (props.isExternalUrlsAllowed ? true : t !== LINK))
-                }
+                transformers={TRANSFORMERS.filter((transformer) => {
+                  if (props.disableLists && (transformer === ORDERED_LIST || transformer === UNORDERED_LIST))
+                    return false;
+                  return props.isExternalUrlsAllowed === true || transformer !== LINK;
+                })}
               />
             </div>
             {characterLimit !== undefined && (

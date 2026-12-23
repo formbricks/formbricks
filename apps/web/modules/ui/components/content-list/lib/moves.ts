@@ -16,8 +16,8 @@ export interface TItemPosition {
   itemIndex: number;
 }
 
-export const findItemPosition = <TSection extends TContentListSection>(
-  sections: readonly TSection[],
+export const findItemPosition = (
+  sections: readonly TContentListSection[],
   itemId: string
 ): TItemPosition | null => {
   for (let sectionIndex = 0; sectionIndex < sections.length; sectionIndex++) {
@@ -67,8 +67,8 @@ export const moveItem = <TSection extends TContentListSection>(
 };
 
 /** Where Move up / Move down takes an item, or null when it is already first or last, or the next Section is full. */
-const stepTarget = <TSection extends TContentListSection>(
-  sections: readonly TSection[],
+const stepTarget = (
+  sections: readonly TContentListSection[],
   itemId: string,
   direction: TContentListDirection,
   limits?: TContentListLimits
@@ -90,8 +90,8 @@ const stepTarget = <TSection extends TContentListSection>(
   return { sectionId: below.id, index: 0 };
 };
 
-export const canMoveItemByStep = <TSection extends TContentListSection>(
-  sections: readonly TSection[],
+export const canMoveItemByStep = (
+  sections: readonly TContentListSection[],
   itemId: string,
   direction: TContentListDirection,
   limits?: TContentListLimits
@@ -124,8 +124,8 @@ export const moveSection = <TSection extends TContentListSection>(
   return next;
 };
 
-export const canMoveSectionByStep = <TSection extends TContentListSection>(
-  sections: readonly TSection[],
+export const canMoveSectionByStep = (
+  sections: readonly TContentListSection[],
   sectionId: string,
   direction: TContentListDirection
 ): boolean => {
@@ -169,8 +169,8 @@ const copyItem = <TItem extends TContentListItem>(item: TItem, createId: () => s
   id: createId(),
 });
 
-export const canDuplicateItem = <TSection extends TContentListSection>(
-  sections: readonly TSection[],
+export const canDuplicateItem = (
+  sections: readonly TContentListSection[],
   itemId: string,
   onceTypes: ReadonlySet<string>,
   limits?: TContentListLimits
@@ -270,8 +270,8 @@ export const getPresentOnceTypes = (
  * sortable list does; in another Section it goes before that item, or after it when `placeAfter` (the
  * pointer is past the item's middle). Null when the item is not in the list.
  */
-export const getItemDropTarget = <TSection extends TContentListSection>(
-  sections: readonly TSection[],
+export const getItemDropTarget = (
+  sections: readonly TContentListSection[],
   activeItemId: string,
   over: { id: string; kind: "item" | "section" },
   placeAfter: boolean

@@ -335,7 +335,7 @@ const checkAnyOf = async (
   const allowed = decisions.slice(0, checks.length).includes(true);
   if (!mcpGrant) return allowed;
 
-  const grantReaches = decisions[checks.length] === true;
+  const grantReaches = decisions[checks.length];
   if (grantReaches) recordMcpReachConfirmed();
   else recordMcpReachDenied();
   return allowed && grantReaches;
@@ -364,9 +364,9 @@ const checkWithinMcpGrant = async (
       subject: toMcpGrantSubject(mcpGrant.id),
     },
   ]);
-  if (grantReaches === true) recordMcpReachConfirmed();
+  if (grantReaches) recordMcpReachConfirmed();
   else recordMcpReachDenied();
-  return userAllowed === true && grantReaches === true;
+  return userAllowed && grantReaches;
 };
 
 export const spicedbEvaluator: AuthorizationEvaluator = {

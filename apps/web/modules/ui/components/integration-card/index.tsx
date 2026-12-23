@@ -76,7 +76,7 @@ export const Card: React.FC<CardProps> = ({
   <div className="relative rounded-xl border border-slate-200 bg-white p-4 text-left shadow-xs">
     {connected != undefined && statusText != undefined && (
       <div className="absolute top-4 right-4 flex items-center rounded-sm bg-slate-100 px-2 py-1 text-xs text-slate-500 dark:bg-slate-800 dark:text-slate-400">
-        {connected === true ? (
+        {connected ? (
           <span className="relative mr-1 flex size-2">
             <span className="absolute inline-flex h-full w-full animate-ping-slow rounded-full bg-green-500 opacity-75"></span>
             <span className="relative inline-flex size-2 rounded-full bg-green-500"></span>

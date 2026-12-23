@@ -1,3 +1,4 @@
+import { errorName } from "@formbricks/types/error-handlers";
 import { isDebugEnabled } from "@/bridge/host";
 import { startRepeatingTimer } from "@/bridge/timers";
 import { ApiClient, targetingListPath } from "@/lib/common/api";
@@ -184,24 +185,24 @@ export const addWorkspaceStateExpiryCheckListener = (): void => {
         });
 
         getExtensions().onWorkspaceRefreshed?.();
-      } else {
-        throw new Error(
-          `Error fetching workspace state: ${workspace.error.code} (status ${workspace.error.status.toString()})`
-        );
+        return;
       }
+      logger.error(
+        `Error during expiry check: ${workspace.error.code} (status ${workspace.error.status.toString()})`
+      );
     } catch (e) {
-      logger.error(`Error during expiry check: ${e instanceof Error ? e.message : String(e)}`);
-      logger.debug("Extending config and try again later.");
-      const existingConfig = appConfig.get();
-      const extended = {
-        ...getActiveState(existingConfig),
-        expiresAt: new Date(Date.now() + 1000 * 60 * 30), // 30 minutes
-      };
-      appConfig.update({
-        ...existingConfig,
-        ...setActiveState(existingConfig, extended),
-      });
+      logger.error(`Error during expiry check: ${errorName(e)}`);
     }
+    logger.debug("Extending config and try again later.");
+    const existingConfig = appConfig.get();
+    const extended = {
+      ...getActiveState(existingConfig),
+      expiresAt: new Date(Date.now() + 1000 * 60 * 30), // 30 minutes
+    };
+    appConfig.update({
+      ...existingConfig,
+      ...setActiveState(existingConfig, extended),
+    });
   };
 
   stopWorkspaceExpiryCheck = startRepeatingTimer(intervalHandler, updateInterval);
