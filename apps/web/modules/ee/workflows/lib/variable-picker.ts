@@ -31,6 +31,7 @@ import {
   isWorkflowVariablePath,
 } from "@formbricks/workflows";
 import { getLocalizedValue } from "@/lib/i18n/utils";
+import { getFormFieldDisplayCode } from "@/lib/response/form-fields";
 import { extractCompleteRecallIds, replaceRecallInfoWithUnderline } from "@/lib/utils/recall";
 import {
   getWorkflowSurveyDeclaredKeys,
@@ -399,14 +400,14 @@ const toPlainLabel = (text: TI18nString): string =>
 
 /** A Form fields question as one Variable per form field, each named by its own code and label. */
 const getFormFieldOptions = (element: TSurveyFormFieldsElement): TWorkflowVariableOption[] =>
-  element.fields.map((field) => ({
+  element.fields.map((field, index) => ({
     path: `response.${toFormFieldPath(element.id, field.id)}`,
-    label: formatCodedLabel(field.code, toPlainLabel(field.label)),
+    label: formatCodedLabel(field.code && getFormFieldDisplayCode(element, index), toPlainLabel(field.label)),
     typeHint: field.inputType === "number" ? "number" : "text",
     isPickable: true,
     iconKey: element.type,
     section: "questions",
-    code: field.code ?? getElementBadgeText(element),
+    code: field.code ? getFormFieldDisplayCode(element, index) : getElementBadgeText(element),
   }));
 
 /**

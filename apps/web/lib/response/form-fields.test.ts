@@ -4,8 +4,8 @@ import {
   findFormFieldByPath,
   formatFormAnswer,
   getFormFieldColumnName,
+  getFormFieldDisplayCode,
   getFormFieldLabel,
-  listFormAnswerLines,
 } from "./form-fields";
 
 const form = {
@@ -43,6 +43,21 @@ describe("getFormFieldColumnName", () => {
   });
 });
 
+describe("getFormFieldDisplayCode", () => {
+  const withCode = (code: string) => ({ ...form, fields: [{ ...form.fields[0], code }] });
+
+  test("reads a default code with a dot", () => {
+    expect(getFormFieldDisplayCode(withCode("q5_1"), 0)).toBe("q5.1");
+    expect(getFormFieldDisplayCode(form, 1)).toBe("q5.2");
+  });
+
+  test("leaves a code the author typed as it is", () => {
+    for (const code of ["firm", "org_name", "q5_name", "q50_1"]) {
+      expect(getFormFieldDisplayCode(withCode(code), 0)).toBe(code);
+    }
+  });
+});
+
 describe("findFormFieldByPath", () => {
   const elements = [form, { id: "text", type: "openText" }] as unknown as TSurveyElement[];
 
@@ -54,16 +69,16 @@ describe("findFormFieldByPath", () => {
   });
 });
 
-describe("listFormAnswerLines", () => {
+describe("formatFormAnswer", () => {
   test("lists the filled fields in form order, whatever order the answer holds them in", () => {
     const answer = { seats: "12", company: "Acme" };
-    expect(listFormAnswerLines(form, answer)).toEqual(["Company: Acme", "Seats: 12"]);
+    expect(formatFormAnswer(form, answer)).toBe("Company: Acme\nSeats: 12");
     expect(formatFormAnswer(form, answer, "de")).toBe("Firma: Acme\nSeats: 12");
   });
 
   test("leaves out empty fields and answers that are no form answer", () => {
-    expect(listFormAnswerLines(form, { company: "Acme" })).toEqual(["Company: Acme"]);
-    expect(listFormAnswerLines(form, undefined)).toEqual([]);
-    expect(listFormAnswerLines(form, "text")).toEqual([]);
+    expect(formatFormAnswer(form, { company: "Acme" })).toBe("Company: Acme");
+    expect(formatFormAnswer(form, undefined)).toBe("");
+    expect(formatFormAnswer(form, "text")).toBe("");
   });
 });

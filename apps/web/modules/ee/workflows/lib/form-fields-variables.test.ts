@@ -53,7 +53,7 @@ describe("a form's fields as workflow Variables", () => {
       survey,
     });
     expect(questions.options.map(({ path, typeHint, code }) => ({ path, typeHint, code }))).toEqual([
-      { path: "response.form.name", typeHint: "text", code: "q1_1" },
+      { path: "response.form.name", typeHint: "text", code: "q1.1" },
       { path: "response.form.seats", typeHint: "number", code: "seats" },
     ]);
     expect(questions.options[0].label).toContain("Name");

@@ -17,7 +17,7 @@ import { TSurvey } from "@formbricks/types/surveys/types";
 import { getTextContent } from "@formbricks/types/surveys/validation";
 import { TUserLocale } from "@formbricks/types/user";
 import { getLocalizedValue } from "@/lib/i18n/utils";
-import { getFormFieldColumnName, getFormFieldLabel } from "@/lib/response/form-fields";
+import { getFormFieldDisplayCode, getFormFieldLabel } from "@/lib/response/form-fields";
 import { extractChoiceIdsFromResponse } from "@/lib/response/utils";
 import { getContactIdentifier } from "@/lib/utils/contact";
 import { recallToHeadline } from "@/lib/utils/recall";
@@ -164,7 +164,7 @@ const getElementColumnsData = (
             element.type,
             elementHeadline,
             fieldLabel,
-            getFormFieldColumnName(element, index)
+            getFormFieldDisplayCode(element, index)
           ),
           cell: ({ row }) => {
             const responseValue = getFormFieldAnswer(row.original.formAnswers[element.id], field.id);

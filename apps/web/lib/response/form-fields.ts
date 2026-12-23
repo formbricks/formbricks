@@ -5,7 +5,11 @@ import type {
   TSurveyFormField,
   TSurveyFormFieldsElement,
 } from "@formbricks/types/surveys/elements";
-import { listFormFieldAnswers, parseFormFieldPath } from "@formbricks/types/surveys/form-fields";
+import {
+  DEFAULT_FIELD_CODE_NUMBER_PATTERN,
+  listFormFieldAnswers,
+  parseFormFieldPath,
+} from "@formbricks/types/surveys/form-fields";
 import { getTextContent } from "@formbricks/types/surveys/validation";
 
 /**
@@ -40,8 +44,24 @@ export const getFormFieldColumnName = (
   index: number
 ): string => element.fields[index].code ?? `${element.code ?? element.id}_${String(index + 1)}`;
 
+/**
+ * How a field code reads in front of a label on screen: `q5.1` for the default code `q5_1`, and a code the
+ * author typed as it is. Never for a file, a key or a parameter: those use the code itself.
+ */
+export const getFormFieldDisplayCode = (
+  element: Pick<TSurveyFormFieldsElement, "id" | "code" | "fields">,
+  index: number
+): string => {
+  const columnName = getFormFieldColumnName(element, index);
+  const questionCode = element.code ?? element.id;
+  const position = columnName.slice(questionCode.length + 1);
+  return columnName === `${questionCode}_${position}` && DEFAULT_FIELD_CODE_NUMBER_PATTERN.test(position)
+    ? `${questionCode}.${position}`
+    : columnName;
+};
+
 /** The filled fields of a form as `Label: value`, one line each. */
-export const listFormAnswerLines = (
+const listFormAnswerLines = (
   element: Pick<TSurveyFormFieldsElement, "fields">,
   answer: unknown,
   languageCode?: string
