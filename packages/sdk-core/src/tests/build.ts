@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { resolve } from "node:path";
-import { type Rollup, build } from "vite";
+import { type Plugin, type PluginOption, type Rollup, build, loadConfigFromFile } from "vite";
 
 export const PACKAGE_ROOT = resolve(__dirname, "../..");
 
@@ -11,17 +11,34 @@ export interface TBuiltFile {
   sha256: string;
 }
 
+/** vite-plugin-dts's name. */
+const DECLARATIONS_PLUGIN = "vite:dts";
+
+const isDeclarationsPlugin = (plugin: PluginOption): boolean =>
+  (plugin as Plugin | undefined)?.name === DECLARATIONS_PLUGIN;
+
 /**
- * Builds one SDK Core file in memory with the package's own `vite.config.ts`, exactly as `pnpm build`
- * does, so the boundary checks never depend on a stale `dist/`.
+ * Builds one SDK Core file in memory with the package's own `vite.config.ts`, so the boundary checks
+ * never depend on a stale `dist/`. The JavaScript is what `pnpm build` writes; the type declarations are
+ * left out. The web build's declaration plugin type-checks the whole package, about 30 times the cost of
+ * the bundle itself, and with coverage on in CI that alone outran the callers' hook timeout.
  */
 export const buildInMemory = async (target: "mobile" | "web" | "conformance"): Promise<TBuiltFile> => {
+  const loaded = await loadConfigFromFile(
+    { command: "build", mode: target },
+    resolve(PACKAGE_ROOT, "vite.config.ts"),
+    PACKAGE_ROOT,
+    "silent"
+  );
+  if (!loaded) throw new Error("Could not load vite.config.ts");
   const result = await build({
-    configFile: resolve(PACKAGE_ROOT, "vite.config.ts"),
+    ...loaded.config,
+    plugins: loaded.config.plugins?.filter((plugin) => !isDeclarationsPlugin(plugin)),
+    configFile: false,
     root: PACKAGE_ROOT,
     mode: target,
     logLevel: "silent",
-    build: { write: false },
+    build: { ...loaded.config.build, write: false },
   });
   const outputs = (Array.isArray(result) ? result : [result]) as Rollup.RollupOutput[];
   const chunks = outputs
