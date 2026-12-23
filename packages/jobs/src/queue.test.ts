@@ -78,7 +78,11 @@ describe("@formbricks/jobs queue helpers", () => {
     errorListener(queueError);
 
     expect(mockLoggerError).toHaveBeenCalledWith(
-      expect.objectContaining({ err: queueError, queueName: JOBS_QUEUE_NAME }),
+      expect.objectContaining({
+        errName: "Error",
+        errStack: expect.any(String) as string,
+        queueName: JOBS_QUEUE_NAME,
+      }),
       "BullMQ queue error"
     );
   });
@@ -417,11 +421,12 @@ describe("@formbricks/jobs queue helpers", () => {
     expect(mockQueueClose).toHaveBeenCalledTimes(JOBS_QUEUE_NAMES.length);
     expect(mockCloseRedisConnection).toHaveBeenCalledWith(mockConnection);
     expect(mockLoggerError).toHaveBeenCalledTimes(1);
-    const loggerCalls = mockLoggerError.mock.calls as [{ err: Error; queueName: string }, string][];
-    const [context, message] = loggerCalls[0];
-    expect(context.err).toBeInstanceOf(Error);
+    expect(mockLoggerError).toHaveBeenCalledWith(
+      { errName: "Error", errStack: expect.any(String) as string, queueName: expect.any(String) as string },
+      "Failed to close BullMQ producer queue"
+    );
+    const [context] = mockLoggerError.mock.calls[0] as [{ queueName: string }, string];
     expect(JOBS_QUEUE_NAMES).toContain(context.queueName);
-    expect(message).toBe("Failed to close BullMQ producer queue");
   });
 
   test("clears memoized state after reset so a new queue can be created", async () => {

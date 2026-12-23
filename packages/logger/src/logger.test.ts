@@ -381,7 +381,13 @@ describe("Logger", () => {
     processOffSpy.mockImplementation(() => process);
     process.env.NEXT_RUNTIME = "nodejs";
 
+    const mockLogger = createMockLogger();
+    vi.mocked(Pino).mockReturnValue(mockLogger as unknown as ReturnType<typeof Pino>);
     await import("./logger");
+    expect(mockLogger.error).toHaveBeenCalledWith(
+      { errName: "Error", errStack: expect.not.stringContaining("registration failed") as string },
+      "Error attaching process event handlers"
+    );
     expect(processOffSpy).toHaveBeenCalledTimes(2);
     expect(processOffSpy).toHaveBeenCalledWith("unhandledRejection", expect.any(Function));
     expect(processOffSpy).toHaveBeenCalledWith("uncaughtException", expect.any(Function));

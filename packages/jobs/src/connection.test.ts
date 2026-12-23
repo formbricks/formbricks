@@ -163,7 +163,7 @@ describe("@formbricks/jobs connection helpers", () => {
       await vi.advanceTimersByTimeAsync(1000);
 
       expect(mockLogger.warn).toHaveBeenCalledWith(
-        { err: pingError, label: "producer" },
+        { errName: "Error", errStack: expect.any(String) as string, label: "producer" },
         "BullMQ Redis heartbeat failed"
       );
     });

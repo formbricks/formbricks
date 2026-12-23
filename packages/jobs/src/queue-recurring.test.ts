@@ -105,7 +105,11 @@ describe("@formbricks/jobs queue helpers", () => {
     ).rejects.toThrow("redis down");
 
     expect(mockLoggerError).toHaveBeenCalledWith(
-      expect.objectContaining({ err: redisError, jobName: JOB_NAMES.authzedProjectionDelivery }),
+      expect.objectContaining({
+        errName: "Error",
+        errStack: expect.any(String) as string,
+        jobName: JOB_NAMES.authzedProjectionDelivery,
+      }),
       "Failed to upsert BullMQ AuthZed projection delivery schedule"
     );
   });

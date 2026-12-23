@@ -205,7 +205,12 @@ describe("@formbricks/jobs runtime", () => {
     expect(retentionQueueMock.close).toHaveBeenCalledTimes(1);
     expect(mockCloseRedisConnection).toHaveBeenCalledTimes(4 + DEDICATED_JOBS_QUEUE_NAMES.length);
     expect(mockLogger.error).toHaveBeenCalledWith(
-      { err: startupError, queueName: JOBS_QUEUE_NAME, prefix: JOBS_PREFIX },
+      {
+        errName: "Error",
+        errStack: expect.any(String) as string,
+        queueName: JOBS_QUEUE_NAME,
+        prefix: JOBS_PREFIX,
+      },
       "Failed to start BullMQ runtime"
     );
   });
@@ -238,13 +243,10 @@ describe("@formbricks/jobs runtime", () => {
     sigtermRegistration?.[1]();
 
     await vi.waitFor(() => {
-      const shutdownFailureCall = mockLogger.error.mock.calls.find(
-        (call) => call[1] === "Failed to close BullMQ Redis connection cleanly"
-      ) as [unknown, string] | undefined;
-
-      expect(shutdownFailureCall).toBeDefined();
-      const shutdownFailureContext = shutdownFailureCall?.[0] as { err?: unknown } | undefined;
-      expect(shutdownFailureContext?.err).toBeInstanceOf(Error);
+      expect(mockLogger.error).toHaveBeenCalledWith(
+        { errName: "Error", errStack: expect.any(String) as string, connectionName: "producer" },
+        "Failed to close BullMQ Redis connection cleanly"
+      );
     });
 
     expect(processExitSpy).toHaveBeenCalledWith(0);
