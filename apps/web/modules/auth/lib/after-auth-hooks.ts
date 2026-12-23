@@ -1,6 +1,7 @@
 import "server-only";
 import {
   type AuthHookContext,
+  spentInviteRedirectAfterHandler,
   ssoRecoveryAfterHandler,
   ssoSignupRejectRedirectAfterHandler,
 } from "@/modules/ee/sso/lib/better-auth-hooks";
@@ -49,6 +50,8 @@ export const runAfterAuthHooks = async (ctx: AuthHookContext): Promise<Response 
   await requireOAuthConsentOnRefreshAfterHandler(ctx);
   await revokeTokensBeyondConsentAfterHandler(ctx);
   await ssoSignupRejectRedirectAfterHandler(ctx);
+  // ENG-8359: exclusive with the rejection above, since only a provisioned sign-up spends an invite.
+  spentInviteRedirectAfterHandler(ctx);
   // ENG-2099: a correct password on an unverified account answers like every other failed sign-in. Only
   // touches `/sign-in/email`, so it is path-disjoint from the SSO redirect above; last because the response
   // it returns replaces the request's.

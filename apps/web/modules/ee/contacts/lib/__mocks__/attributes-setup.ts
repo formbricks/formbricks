@@ -24,11 +24,15 @@ vi.mock("@/modules/ee/contacts/lib/contact-attributes", async () => {
 });
 vi.mock("@/modules/ee/contacts/lib/contact-directory", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/modules/ee/contacts/lib/contact-directory")>();
-  return { ...actual, requireWorkspaceContactDirectory: vi.fn() };
+  return { ...actual, lockWorkspaceDirectory: vi.fn(), requireWorkspaceContactDirectory: vi.fn() };
 });
+vi.mock("@/modules/ee/contacts/lib/directory-contact-bulk-sql", () => ({
+  upsertAttributesInBatches: vi.fn(),
+}));
 vi.mock("@formbricks/database", () => ({
   prisma: {
     $transaction: vi.fn(),
+    $queryRaw: vi.fn(),
     contactAttribute: { upsert: vi.fn(), findMany: vi.fn(), deleteMany: vi.fn() },
     contactAttributeKey: { createManyAndReturn: vi.fn(), findMany: vi.fn() },
     // The contact is in the workspace's directory unless a test says otherwise.

@@ -6,7 +6,7 @@ import { findMatchingLocale } from "@/lib/utils/locale";
 import { enforceCredentialSignupBackstop } from "@/modules/auth/lib/credential-signup-backstop";
 import { queueAuditEventBackground } from "@/modules/ee/audit-logs/lib/handler";
 import { getIsSamlSsoEnabled, getIsSsoEnabled } from "@/modules/ee/license-check/lib/utils";
-import { gateSsoProvisioning } from "../sso-provisioning";
+import { gateSsoProvisioning, provisionSsoUserMemberships } from "../sso-provisioning";
 import { startSsoRecovery } from "../sso-recovery";
 
 // Spread the REAL module: only `getOAuthState` and the middleware wrapper need stubbing. A hand-rolled
@@ -47,8 +47,12 @@ vi.mock("@/modules/auth/lib/setup-authorization", () => ({
   bindSetupProofToSsoSignIn: vi.fn(() => Promise.resolve(undefined)),
   getBoundSetupProof: vi.fn((proof: string | null) => Promise.resolve(proof ?? undefined)),
 }));
-// Under a custom subpath, which a redirect built with `new URL("/…", WEBAPP_URL)` would drop.
-vi.mock("@/lib/constants", () => ({ WEBAPP_URL: "http://localhost:3000/custom-path" }));
+const constants = vi.hoisted(() => ({ WEBAPP_URL: "http://localhost:3000" }));
+vi.mock("@/lib/constants", () => ({
+  get WEBAPP_URL() {
+    return constants.WEBAPP_URL;
+  },
+}));
 vi.mock("@/lib/instance/service", () => ({
   markInstanceSetupCompleted: vi.fn(() => Promise.resolve(undefined)),
 }));
@@ -76,6 +80,7 @@ beforeEach(() => {
   vi.mocked(findMatchingLocale).mockResolvedValue("en-US");
   vi.mocked(getOAuthState).mockResolvedValue({ callbackURL: "/" } as never);
   vi.mocked(gateSsoProvisioning).mockResolvedValue(provisionDecision);
+  vi.mocked(provisionSsoUserMemberships).mockResolvedValue({ inviteSpent: false });
   vi.mocked(getIsSsoEnabled).mockResolvedValue(true);
   vi.mocked(getIsSamlSsoEnabled).mockResolvedValue(true);
   vi.mocked(enforceCredentialSignupBackstop).mockResolvedValue(undefined);
@@ -92,3 +97,5 @@ beforeEach(() => {
 });
 
 export { loggerError, loggerWarn, loggerWithContext };
+
+export { constants };

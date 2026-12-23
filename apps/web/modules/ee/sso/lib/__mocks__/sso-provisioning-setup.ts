@@ -1,21 +1,28 @@
 import { beforeEach, vi } from "vitest";
 import { prisma } from "@formbricks/database";
+import type { TOrganizationRole } from "@formbricks/types/memberships";
 import { reconcileOrganizationMembership } from "@/lib/authzed/organization-membership";
 import { reconcileTeamWorkspaceRelationships } from "@/lib/authzed/team-workspace";
 import { getIsFreshInstance } from "@/lib/instance/service";
 import { verifyInviteToken } from "@/lib/jwt";
 import { createMembership } from "@/lib/membership/service";
 import { exchangeSetupTokenForProof } from "@/modules/auth/lib/setup-authorization";
+import { applyInviteGrants, spendInvite } from "@/modules/auth/signup/lib/invite";
 import { getAccessControlPermission, getIsMultiOrgEnabled } from "@/modules/ee/license-check/lib/utils";
 import { ensureDefaultOrganization } from "@/modules/ee/sso/lib/default-organization";
 import { getFirstOrganization } from "@/modules/ee/sso/lib/organization";
 import { getOrganizationByTeamId } from "@/modules/ee/sso/lib/team";
 import { provisionSsoUserMemberships } from "../sso-provisioning";
 
+/** Answers for the queries about the attempt's own transaction. */
+const transactionStatus = vi.hoisted(() => ({ status: "committed" }));
 vi.mock("@formbricks/database", () => ({
   prisma: {
     $transaction: vi.fn((cb: (tx: unknown) => Promise<unknown>) =>
-      cb({ user: { findUnique: vi.fn().mockResolvedValue({ notificationSettings: {} }) } })
+      cb({
+        user: { findUnique: vi.fn().mockResolvedValue({ notificationSettings: {} }) },
+        $queryRaw: vi.fn(() => Promise.resolve([{ id: "7", status: transactionStatus.status }])),
+      })
     ),
     invite: { findUnique: vi.fn() },
   },
@@ -33,7 +40,12 @@ vi.mock("@/lib/membership/service", () => ({ createMembership: vi.fn() }));
 vi.mock("@/lib/posthog", () => ({ capturePostHogEvent: vi.fn(), identifyPostHogPerson: vi.fn() }));
 vi.mock("@/modules/auth/lib/brevo", () => ({ createBrevoCustomer: vi.fn() }));
 vi.mock("@/modules/auth/lib/user", () => ({ updateUser: vi.fn() }));
-vi.mock("@/modules/auth/signup/lib/invite", () => ({ resolveInviteMatch: vi.fn() }));
+vi.mock("@/modules/auth/signup/lib/invite", () => ({
+  InviteNoLongerValidError: class InviteNoLongerValidError extends Error {},
+  applyInviteGrants: vi.fn(),
+  resolveInviteMatch: vi.fn(),
+  spendInvite: vi.fn(),
+}));
 vi.mock("@/modules/ee/license-check/lib/utils", () => ({
   getAccessControlPermission: vi.fn(),
   getIsMultiOrgEnabled: vi.fn(),
@@ -104,6 +116,9 @@ beforeEach(() => {
   vi.mocked(reconcileOrganizationMembership).mockReset().mockResolvedValue(projected);
   vi.mocked(reconcileTeamWorkspaceRelationships).mockReset().mockResolvedValue(projected);
   vi.mocked(prisma.invite.findUnique).mockResolvedValue(null);
+  transactionStatus.status = "committed";
+  vi.mocked(spendInvite).mockReset().mockResolvedValue(spentInvite("member"));
+  vi.mocked(applyInviteGrants).mockReset().mockResolvedValue([]);
   vi.mocked(verifyInviteToken).mockReturnValue({ inviteId: "inv-1", email: "a@b.com" });
 });
 
@@ -128,4 +143,13 @@ export const openFreshInstance = async (): Promise<string> => {
   return proof;
 };
 
-export { constantsOverrides };
+/** What spending the sign-up's invite returns. */
+export const spentInvite = (role: TOrganizationRole) => ({
+  id: "inv-1",
+  organizationId: "org-1",
+  role,
+  teamIds: ["team-1"],
+  attributeValues: [],
+});
+
+export { constantsOverrides, transactionStatus };

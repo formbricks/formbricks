@@ -204,20 +204,49 @@ describe("GET /api/internal/segments/{segmentId} (ENG-7539)", () => {
   const read = (query = IN_WORKSPACE) =>
     GET(new NextRequest(`${BASE}/segments/${SEGMENT_ID}${query}`), segmentProps());
 
-  test("answers only the surveys the caller may see, as the Segments page list does", async () => {
+  test("blocks editing when a connected survey is hidden, without naming it", async () => {
     mocks.getSegmentInWorkspace.mockResolvedValue(storedSegment({ surveys: [SURVEY_ID, SURVEY_2_ID] }));
     // SURVEY_2_ID is a Restricted survey of the caller's workspace they may not see.
     mocks.getVisibleFilterSurveyIds.mockResolvedValue(new Set([SURVEY_ID]));
+    mocks.getExistingWorkspaceSurveyIds.mockResolvedValue(new Set([SURVEY_ID]));
 
     const response = await read();
 
     expect(response.status).toBe(200);
-    expect((await response.json()).data.surveys).toEqual([SURVEY_ID]);
+    expect((await response.json()).data).toEqual(
+      serialized({ surveys: [SURVEY_ID], canEdit: false, canCopy: true })
+    );
+    expect(mocks.getExistingWorkspaceSurveyIds).toHaveBeenCalledWith(
+      WORKSPACE_ID,
+      [SURVEY_ID, SURVEY_2_ID],
+      expect.objectContaining({ OR: expect.arrayContaining([{ ownerId: memberActor.userId }]) })
+    );
     expect(mocks.getVisibleFilterSurveyIds).toHaveBeenCalledWith([SURVEY_ID, SURVEY_2_ID], {
       workspaceIds: [WORKSPACE_ID],
       directoryId: null,
       visibleSurveyWhere: visibleWhere,
     });
+  });
+
+  test("keeps a workspace reader read-only even when every connected survey is visible", async () => {
+    mocks.can.mockImplementation((_actor, action) => Promise.resolve(action === "workspace.read"));
+
+    const response = await read();
+
+    expect((await response.json()).data).toEqual(serialized({ canEdit: false, canCopy: false }));
+  });
+
+  test("allows a writer when the only omitted survey belongs to a linked workspace", async () => {
+    mocks.getSegmentInWorkspace.mockResolvedValue(storedSegment({ surveys: [SURVEY_ID, SURVEY_2_ID] }));
+    mocks.getVisibleFilterSurveyIds.mockResolvedValue(new Set([SURVEY_ID]));
+    mocks.getExistingWorkspaceSurveyIds.mockResolvedValue(new Set([SURVEY_ID]));
+    mocks.getOtherWorkspaceSurveyIds.mockResolvedValue([SURVEY_2_ID]);
+
+    const response = await read();
+
+    expect((await response.json()).data).toEqual(
+      serialized({ surveys: [SURVEY_ID], canEdit: true, canCopy: true })
+    );
   });
 
   test("answers the segment as the edit modal opens it, read now and redacted for the caller", async () => {
@@ -231,7 +260,12 @@ describe("GET /api/internal/segments/{segmentId} (ENG-7539)", () => {
 
     expect(response.status).toBe(200);
     expect((await response.json()).data).toEqual(
-      serialized({ title: "Renamed since the page loaded", filters: lockedRule })
+      serialized({
+        title: "Renamed since the page loaded",
+        filters: lockedRule,
+        canEdit: true,
+        canCopy: true,
+      })
     );
     expect(mocks.getSegmentInWorkspace).toHaveBeenCalledWith(SEGMENT_ID, WORKSPACE_ID);
     expect(mocks.redactSegmentsForViewer).toHaveBeenCalledWith(expect.any(Array), {

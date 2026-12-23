@@ -14,6 +14,7 @@ import { reconcileTeamWorkspaceRelationships } from "@/lib/authzed/team-workspac
 import { ITEMS_PER_PAGE } from "@/lib/constants";
 import { hasOnlyDashboardViewerRoles } from "@/lib/membership/dashboard-viewer";
 import { lockUserActiveState } from "@/lib/user/reactivation";
+import { escapeLikePattern } from "@/lib/utils/like-pattern";
 import { validateInputs } from "@/lib/utils/validate";
 import { finishRevokedMcpGrants, revokeAllUserOAuthGrants } from "@/modules/auth/lib/mcp-grant-revocation";
 import { TOrganizationMember } from "@/modules/ee/teams/team-list/types/team";
@@ -105,7 +106,7 @@ export const deleteMembership = async (
 
           const target = await tx.membership.findUnique({
             where: { userId_organizationId: { organizationId, userId } },
-            select: { role: true },
+            select: { role: true, user: { select: { email: true } } },
           });
 
           // Someone left with only Dashboard viewer memberships keeps no OAuth grant from the wider role they
@@ -151,10 +152,19 @@ export const deleteMembership = async (
 
           // A pending invite is only as trustworthy as the member who sent it, so once the creator is out
           // of the organization it must stop granting access. Expired rather than deleted: admins still see
-          // it in the invite list and can resend it on purpose.
+          // it in the invite list and can resend it on purpose. The same goes for an invite addressed to the
+          // removed member, which would let them straight back in with its role (ENG-8359). The address is
+          // matched ignoring case, as the invite's acceptance does.
           const now = new Date();
+          const addressedToMember = target
+            ? [{ email: { equals: escapeLikePattern(target.user.email), mode: "insensitive" as const } }]
+            : [];
           await tx.invite.updateMany({
-            where: { organizationId, creatorId: userId, expiresAt: { gt: now } },
+            where: {
+              organizationId,
+              OR: [{ creatorId: userId }, ...addressedToMember],
+              expiresAt: { gt: now },
+            },
             data: { expiresAt: now },
           });
 
