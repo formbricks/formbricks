@@ -335,3 +335,12 @@ export const LongContent: Story = {
     },
   },
 };
+
+export const UnderDialogTitle: Story = {
+  render: () => (
+    <Alert variant="warning">
+      <AlertTitle as="h3">One language is switched off</AlertTitle>
+      <AlertDescription>Complete the missing translations before enabling this language.</AlertDescription>
+    </Alert>
+  ),
+};
