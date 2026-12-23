@@ -126,7 +126,8 @@ describe("Invite Management", () => {
     test("grants what the invite says once it is locked, not what the caller read before", async () => {
       tx.invite.findUnique.mockResolvedValue({ role: "billing", teamIds: ["team-2"] });
 
-      await acceptInviteInTransaction({ ...mockInvite, role: "owner" as const }, "user-1");
+      const readBefore = { ...mockInvite, role: "owner" as const };
+      await acceptInviteInTransaction(readBefore, "user-1");
 
       expect(createMembership).toHaveBeenCalledWith(
         mockOrganizationId,
