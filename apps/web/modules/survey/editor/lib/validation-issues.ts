@@ -2,7 +2,7 @@ import { TFunction } from "i18next";
 import { ZEditedSegmentFilters } from "@formbricks/types/segment";
 import { TSurvey, TSurveyStatus, getStoredCtaUrlCheck } from "@formbricks/types/surveys/types";
 import { getElementsWithEmptyFallbackValue } from "@/lib/utils/recall";
-import { type TPublishedLockContext, getOptionTextLockIssues } from "./option-text-lock-issues";
+import { type TPublishedLockContext, getPublishedLockIssues } from "./published-lock-issues";
 import { hasValidSurveyClosedMessageHeading, isMissingRequiredTrigger } from "./validation";
 import { getSchemaIssues } from "./validation-issue-mapping";
 import { TEditorIssue, TIssueTab, withKey } from "./validation-issue-types";
@@ -140,7 +140,7 @@ export const collectEditorIssues = (context: TCollectIssuesContext, t: TFunction
     ...getSurveyRuleIssues(context, t)
   );
   if (context.publishedLock) {
-    issues.push(...getOptionTextLockIssues(context.survey, context.publishedLock, t, context.locale));
+    issues.push(...getPublishedLockIssues(context.survey, context.publishedLock, t, context.locale));
   }
 
   // The same problem can come up twice (two schema issues on one field).

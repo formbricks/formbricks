@@ -5134,6 +5134,7 @@
         "code_error_empty": "コードを入力してください",
         "code_error_export_column_taken": "{code}はエクスポート列の名前として使われています。別のコードを選んでください。",
         "code_error_leading_underscore": "アンダースコアで始めることはできません",
+        "code_error_retired": "このアンケートでは、{highest}までの質問コードが予約されています。それより大きい番号か、独自の名前を使ってください。",
         "code_error_spss_reserved": "{code}はSPSSの予約語です。別のコードを選んでください。",
         "code_error_start_lowercase": "小文字の英字で始めてください",
         "code_error_too_long": "{max}文字以内で入力してください",

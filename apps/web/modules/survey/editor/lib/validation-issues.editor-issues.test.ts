@@ -156,6 +156,21 @@ describe("collectEditorIssues", () => {
     ]);
   });
 
+  test("points a retired question code at the new question before saving", () => {
+    const storedSurvey = buildSurvey([], { status: "inProgress", highestQuestionNumber: 5 });
+    const question = openText({ default: "Name?", de: "Name?" }, { id: "replacement", code: "q5" });
+    const survey = buildSurvey([block([question])], { status: "inProgress" });
+    const publishedLock = { storedSurvey, unlockedOptionTexts: [] };
+
+    expect(collectEditorIssues({ ...context, survey, publishedLock }, t)).toMatchObject([
+      {
+        targetId: "replacement",
+        field: "code",
+        message: 'workspace.surveys.edit.code_error_retired:{"highest":"q5"}',
+      },
+    ]);
+  });
+
   describe("option texts the published lock refuses (ADR 0069)", () => {
     const fruit = (labels: [Record<string, string>, Record<string, string>]) => ({
       id: "q1",

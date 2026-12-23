@@ -51,6 +51,8 @@ export type TPublishedLockViolation = {
   /** Path in the NEXT survey, e.g. `["blocks", 0, "elements", 1, "choices", 2, "code"]`. A deleted option is reported at its list. */
   path: (string | number)[];
   elementId: string;
+  /** Only for a new question code in the range reserved by a published survey. */
+  highestQuestionNumber?: number;
   /** The option, row or column the violation is about. */
   optionId?: string;
   /** Only for the option text kinds: the language key (`default`, `de`, ...) whose text changed. */
@@ -367,6 +369,7 @@ const checkNewQuestionCodes = (
         kind: "question_code_changed",
         path: ["blocks", blockIndex, "elements", elementIndex, "code"],
         elementId: id,
+        highestQuestionNumber: highest,
         message: `Question "${id}" needs a question code above q${highest} or a custom name. Omit the code to assign it automatically.`,
       });
     }
