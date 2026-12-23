@@ -23,9 +23,9 @@ const defaultsFor = (type: TSurveyElementTypeEnum) =>
 const signature = () => getElementTypes(t).find((type) => type.id === TSurveyElementTypeEnum.Signature);
 
 test("rejects an unknown element before building its defaults or naming it", () => {
-  const type = "unsupported";
+  const type = "unsupported" as unknown as TSurveyElementTypeEnum;
   expect(() => getElementDefaults(type, undefined, t)).toThrow("Unhandled element type");
-  expect(() => getElementTypeLabel(type as TSurveyElementTypeEnum, t)).toThrow("Unhandled element type");
+  expect(() => getElementTypeLabel(type, t)).toThrow("Unhandled element type");
 });
 
 describe("Signature in the element catalog", () => {

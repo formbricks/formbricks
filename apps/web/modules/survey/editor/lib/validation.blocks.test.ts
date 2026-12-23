@@ -79,7 +79,7 @@ describe("validation.getValidateIdErrorMessage", () => {
   }) as TFunction;
 
   test("rejects an unknown ID validation error", () => {
-    const error = { code: "unsupported" as TValidateIdErrorCode, field: "score" };
+    const error = { code: "unsupported" as unknown as TValidateIdErrorCode, field: "score" };
     expect(() => validation.getValidateIdErrorMessage(error, mockT)).toThrow("Unhandled ID validation error");
   });
 

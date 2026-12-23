@@ -171,7 +171,7 @@ describe("getEmbeddedFieldErrorMessage", () => {
   };
 
   test("rejects an unknown ID error when naming an embedded field", () => {
-    expect(() => message("unsupported" as TValidateIdErrorCode, "Name")).toThrow(
+    expect(() => message("unsupported" as unknown as TValidateIdErrorCode, "Name")).toThrow(
       "Unhandled ID validation error"
     );
   });
