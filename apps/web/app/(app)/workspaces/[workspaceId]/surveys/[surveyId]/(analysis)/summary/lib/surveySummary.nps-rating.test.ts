@@ -88,9 +88,7 @@ describe("NPS question type tests", () => {
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.NPS);
     expect(entry.responseCount).toBe(4);
 
-    // NPS score = (promoters - detractors) / total * 100
-    // Promoters: 2, Detractors: 1, Total: 4
-    // (2 - 1) / 4 * 100 = 25
+    // Two promoters minus one detractor across four numeric answers.
     expect(entry.score).toBe(25);
 
     // Verify promoters

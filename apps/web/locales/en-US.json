@@ -6754,7 +6754,7 @@
         "no_identified_impressions": "No impressions from identified contacts",
         "no_responses_found": "No responses found",
         "not_shown_to_count": "Not shown to {count}",
-        "nps_promoters_tooltip": "{percentage}% of respondents gave a rating of 9 or 10 (NPS promoters).",
+        "nps_promoters_tooltip": "{percentage}% of people who answered this question gave a rating of 9 or 10.",
         "open_response_details": "Open response details",
         "other_values_found": "Other values found",
         "overall": "Overall",
