@@ -1,0 +1,103 @@
+---
+title: "Survey Editor"
+description: "Build a survey in the editor: tabs, blocks and questions, auto-save, undo, preview, activating, and what changes once the survey is live."
+icon: "pen-to-square"
+---
+
+You build and change every survey in the survey editor. It opens when you create a survey, or when you choose **Edit** in a survey's **⋮** menu in the survey list.
+
+Organization owners and managers can edit surveys, and so can members whose team has **Read & write** or **Manage** access to the workspace. See [Teams and roles](/platform/features/user-management/teams-and-roles).
+
+![The survey editor with the Questions tab open: block 1 with one free text question on the left, the survey preview on the right, and the Auto-save on, undo, redo, Save as draft and Activate controls at the top](/images/surveys/survey-editor/editor-overview.webp)
+
+## Tabs
+
+| Tab | What you do there |
+| --- | --- |
+| **Questions** | Add and edit the welcome card, blocks, questions, endings and [Embedded Data](/surveys/embedded-data/overview) |
+| **Flow** | See the whole survey as an outline and add logic. See [Flow Tab](/surveys/general-features/flow-tab) |
+| **Styling** | Change how the survey looks. See [Overwrite Styling](/surveys/general-features/overwrite-styling) |
+| **Language** | Add translations. See [Multi-language Surveys](/surveys/general-features/multi-language-surveys) |
+| **Settings** | Choose the survey type, who sees it and when, quotas and response options |
+
+To rename the survey, click its name at the top.
+
+## Blocks and questions
+
+A block is one page of the survey. It holds one or more questions, which respondents see together.
+
+| To do this | Do that |
+| --- | --- |
+| Add a block | Click **Add block** below the last block and pick its first question |
+| Add a question to a page | Click **Add question to block**, or choose **⋯ → Add question below** on a question |
+| Move a block | Drag it by its numbered side bar, or use its arrows |
+| Move a question to another page | **⋯ → Move question to block** on the question |
+| Duplicate or delete | Use the copy and trash icons on the block or question |
+| Change a question's type | **⋯ → Change question type** on the question |
+| Rename a block | Click its name. Respondents don't see it |
+
+Block and question cards each have a **Settings** tab, for example for button labels and [show-if](/surveys/general-features/show-if) conditions.
+
+A survey keeps at least one question. If another part of the survey uses the question you delete, Formbricks tells you:
+
+- A question that is [recalled](/surveys/general-features/recall) elsewhere or used in a [quota](/surveys/general-features/quota-management) can't be deleted until you remove that use.
+- For a question used in logic, a show-if, or as the source of another question's options, you are asked to confirm first.
+
+## Saving
+
+While a survey is a draft, the editor saves your changes every 10 seconds. The badge at the top reads **Auto-save on**, and **Progress saved** right after a save. **Save as draft** saves at once.
+
+| Badge | What it means |
+| --- | --- |
+| **Changes not saved** | The last auto-save failed. The editor keeps trying, and you can save by hand |
+| **Auto-save paused** | The draft has an activation date. Click **Schedule survey** to keep it. **Save without scheduling** saves your changes but removes the activation and close dates |
+| **Auto-save disabled** | The survey is no longer a draft. Click **Save** or **Save & close** to apply your changes |
+
+## Undo and redo
+
+Use the arrows at the top, or the keyboard:
+
+| Action | Mac | Windows and Linux |
+| --- | --- | --- |
+| Undo | `Cmd` + `Z` | `Ctrl` + `Z` |
+| Redo | `Shift` + `Cmd` + `Z` | `Ctrl` + `Y` or `Shift` + `Ctrl` + `Z` |
+
+While your cursor is in a text field, the shortcuts undo your typing in that field. Click outside the field to undo changes to the survey. The editor keeps the last 50 steps until you close or reload it.
+
+## Preview
+
+The preview on the right follows the question you are editing. Click through it like a respondent, use **Restart** to begin again, and switch between mobile and desktop below it.
+
+## Activate the survey
+
+<Steps>
+  <Step title="Check the settings">
+    For a website or app survey, the button first reads **Continue to settings**. Choose there what triggers the survey.
+  </Step>
+  <Step title="Click Activate">
+    The survey goes live and its summary opens. For a link survey, you get the link to share.
+  </Step>
+  <Step title="Fix errors, if any">
+    If something is missing, a red badge shows how many errors were found. Click it to see the list. **Activate** stays off until they are fixed. You can still save the draft.
+  </Step>
+</Steps>
+
+To go live later, set **Activate survey on date** in **Settings → Response options**. The button then reads **Schedule survey**. See [Schedule a Survey](/surveys/general-features/survey-scheduling).
+
+## Edit a survey that is live
+
+Once a survey has responses, choosing **Edit** opens a warning first, because answers from before and after a change get mixed in the summary. For bigger changes, duplicate the survey instead: **Duplicate & edit** does this from the survey's summary page.
+
+From the moment you activate or schedule a survey, some parts are locked, even if you pause or close it later. You can't:
+
+- change question codes and answer codes
+- change the type of a question
+- delete an option that existed when the survey went live. [Hide it](/surveys/general-features/show-if#hidden-options) instead
+- change the text of an option, until you unlock it with the lock icon next to it
+- use **Bulk edit** on options
+- switch a picture selection question between one and several answers
+- change the format of a date question, once it has responses
+
+You can still add questions and options, change question texts, and delete questions. [What locks when you publish](/surveys/general-features/recoding#what-locks-when-you-publish) explains why.
+
+To pause, close, copy or archive a survey, see [Manage Surveys](/surveys/manage-surveys).

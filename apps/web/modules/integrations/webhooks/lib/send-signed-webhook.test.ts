@@ -36,7 +36,7 @@ const URL = "https://hooks.example.com/in/abc?token=capability-token";
 const BODY = JSON.stringify({ event: "responseFinished", data: { answer: 42 } });
 const MESSAGE_ID = "a".repeat(64);
 
-const createDispatcher = () => ({ destroy: vi.fn(async () => undefined) });
+const createDispatcher = () => ({ destroy: vi.fn().mockResolvedValue(undefined) });
 
 const stubFetch = (impl: (url: string, init: RequestInit) => Promise<unknown>) => {
   const fetchMock = vi.fn(impl);
@@ -76,7 +76,7 @@ describe("sendSignedWebhookRequest", () => {
   });
 
   test("validates, pins, signs and POSTs the exact body with Standard Webhooks headers", async () => {
-    const fetchMock = stubFetch(async () => ({ status: 200 }));
+    const fetchMock = stubFetch(() => Promise.resolve({ status: 200 }));
 
     const result = await sendSignedWebhookRequest({
       url: URL,
@@ -110,7 +110,7 @@ describe("sendSignedWebhookRequest", () => {
   });
 
   test("sends unsigned when the webhook has no secret", async () => {
-    const fetchMock = stubFetch(async () => ({ status: 204 }));
+    const fetchMock = stubFetch(() => Promise.resolve({ status: 204 }));
 
     await sendSignedWebhookRequest({ url: URL, body: BODY, messageId: MESSAGE_ID, secret: null });
 
@@ -121,7 +121,7 @@ describe("sendSignedWebhookRequest", () => {
   });
 
   test.each([302, 404, 429, 500])("returns status %s to the caller instead of throwing", async (status) => {
-    stubFetch(async () => ({ status }));
+    stubFetch(() => Promise.resolve({ status }));
 
     await expect(sendSignedWebhookRequest({ url: URL, body: BODY, messageId: MESSAGE_ID })).resolves.toEqual({
       statusCode: status,
@@ -132,7 +132,7 @@ describe("sendSignedWebhookRequest", () => {
   test("never fetches when URL validation rejects, and propagates the InvalidInputError", async () => {
     const rejection = new InvalidInputError("Webhook URL must not point to private or internal IP addresses");
     vi.mocked(validateAndResolveWebhookUrl).mockRejectedValue(rejection);
-    const fetchMock = stubFetch(async () => ({ status: 200 }));
+    const fetchMock = stubFetch(() => Promise.resolve({ status: 200 }));
 
     await expect(sendSignedWebhookRequest({ url: URL, body: BODY, messageId: MESSAGE_ID })).rejects.toBe(
       rejection
@@ -145,7 +145,7 @@ describe("sendSignedWebhookRequest", () => {
   test("follows redirects and skips pinning when internal URLs are allowed and validation returns no address", async () => {
     constantsMock.dangerouslyAllow = true;
     vi.mocked(validateAndResolveWebhookUrl).mockResolvedValue(null);
-    const fetchMock = stubFetch(async () => ({ status: 200 }));
+    const fetchMock = stubFetch(() => Promise.resolve({ status: 200 }));
 
     await sendSignedWebhookRequest({ url: "http://localhost:4000/hook", body: BODY, messageId: MESSAGE_ID });
 
@@ -215,7 +215,7 @@ describe("sendSignedWebhookRequest", () => {
 
   test("logs dispatcher cleanup failures with the host only and still returns the outcome", async () => {
     dispatcher.destroy.mockRejectedValueOnce(new Error("socket already closed"));
-    stubFetch(async () => ({ status: 200 }));
+    stubFetch(() => Promise.resolve({ status: 200 }));
 
     await expect(sendSignedWebhookRequest({ url: URL, body: BODY, messageId: MESSAGE_ID })).resolves.toEqual({
       statusCode: 200,

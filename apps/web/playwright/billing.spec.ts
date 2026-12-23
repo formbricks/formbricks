@@ -88,14 +88,16 @@ test.describe("Billing on Formbricks Cloud", () => {
         await expect(page.getByRole("link", { name: "Feedback data" })).toHaveCount(0);
         await expect(page.getByRole("link", { name: "Workflows" })).toHaveCount(0);
 
-        for (const path of ["dashboards", "charts", "unify/sources", "workflows"]) {
+        for (const path of ["dashboards", "charts", "unify/sources", "workflows", "creatives"]) {
           await page.goto(`/workspaces/${workspaceId}/${path}`);
           await expect(page.getByRole("heading", { name: "Page not found" }), path).toBeVisible();
+          await expect(page, path).toHaveTitle("Page not found | Formbricks");
         }
         // The organization settings of hidden features are not found either.
         for (const path of ["data-retention", "feedback-directories"]) {
           await page.goto(`/organizations/${organizationId}/settings/${path}`);
           await expect(page.getByRole("heading", { name: "Page not found" }), path).toBeVisible();
+          await expect(page, path).toHaveTitle("Page not found | Formbricks");
         }
       });
 

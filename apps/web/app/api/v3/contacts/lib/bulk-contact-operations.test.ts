@@ -3,6 +3,7 @@ import { DatabaseError } from "@formbricks/types/errors";
 import { requireV3ContactDirectoryContentsWrite } from "@/app/api/v3/lib/contact-directory-contents";
 import type { TV3ContactDirectoryContents } from "@/app/api/v3/lib/contact-directory-contents";
 import { problemForbidden } from "@/app/api/v3/lib/response";
+import { readJson } from "@/app/api/v3/lib/test-utils";
 import type { TV3AuditLog } from "@/app/api/v3/lib/types";
 import { MAX_ATTRIBUTE_CLASSES_PER_ENVIRONMENT } from "@/lib/constants";
 import { ContactDirectoryMissingError } from "@/modules/ee/contacts/lib/contact-directory";
@@ -84,8 +85,6 @@ const upsert = (contacts: TRowAttributes[], auditLog?: TV3AuditLog) =>
     instance,
     ...(auditLog ? { auditLog } : {}),
   });
-
-const invalidParams = async (response: Response) => (await response.json()).invalid_params;
 
 describe("bulkUpsertV3Contacts", () => {
   beforeEach(() => {
@@ -249,7 +248,7 @@ describe("bulkUpsertV3Contacts", () => {
     const response = await upsert(rows);
 
     expect(response.status).toBe(422);
-    expect(await invalidParams(response)).toEqual([
+    expect((await readJson(response)).invalid_params).toEqual([
       expect.objectContaining({ name: "contacts", code: "limit_exceeded" }),
     ]);
     expect(upsertDirectoryContactsBulk).not.toHaveBeenCalled();
@@ -264,7 +263,7 @@ describe("bulkUpsertV3Contacts", () => {
     ]);
 
     expect(response.status).toBe(422);
-    expect(await invalidParams(response)).toEqual([
+    expect((await readJson(response)).invalid_params).toEqual([
       expect.objectContaining({ name: "contacts.1.attributes.email", code: "missing_required_field" }),
       expect.objectContaining({ name: "contacts.2.attributes.email", code: "missing_required_field" }),
       { name: "contacts.3.attributes.email", reason: "Invalid email format" },
@@ -280,7 +279,7 @@ describe("bulkUpsertV3Contacts", () => {
     ]);
 
     expect(response.status).toBe(422);
-    expect(await invalidParams(response)).toEqual([
+    expect((await readJson(response)).invalid_params).toEqual([
       expect.objectContaining({ name: "contacts.2.attributes.email", code: "duplicate_identifier" }),
     ]);
     expect(upsertDirectoryContactsBulk).not.toHaveBeenCalled();
@@ -296,7 +295,7 @@ describe("bulkUpsertV3Contacts", () => {
     const response = await upsert([{ email: "ada@example.com" }]);
 
     expect(response.status).toBe(422);
-    expect(await invalidParams(response)).toEqual([
+    expect((await readJson(response)).invalid_params).toEqual([
       expect.objectContaining({ name: "contacts.0.attributes.email", code: "missing_required_field" }),
     ]);
   });
@@ -366,7 +365,7 @@ describe("bulkUpsertV3Contacts", () => {
     );
 
     expect(response.status).toBe(422);
-    expect(await invalidParams(response)).toEqual(params);
+    expect((await readJson(response)).invalid_params).toEqual(params);
     expect(auditLog.newObject).toBeUndefined();
   });
 
@@ -387,7 +386,7 @@ describe("bulkUpsertV3Contacts", () => {
 
     const response = await upsert([{ email: "ada@example.com" }]);
 
-    expect((await invalidParams(response))[0].name).toBe("contacts.0.attributes.ghost");
+    expect((await readJson(response)).invalid_params?.[0].name).toBe("contacts.0.attributes.ghost");
   });
 
   test("the workspace leaving the directory meanwhile answers the uniform 403", async () => {

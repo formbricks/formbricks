@@ -8,7 +8,7 @@ import { TActionClass } from "@formbricks/types/action-classes";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { getAccessFlags } from "@/lib/membership/utils";
 import { OpenedByCreatives } from "@/modules/ee/creatives/components/survey-side/opened-by-creatives";
-import type { TSurveyLinkedCreative } from "@/modules/ee/creatives/lib/survey-side";
+import { type TSurveyLinkedCreative, getPopupsShowingSurvey } from "@/modules/ee/creatives/lib/survey-side";
 import { getTeamPermissionFlags } from "@/modules/ee/teams/utils/teams";
 import { TTeamPermission } from "@/modules/ee/teams/workspace-teams/types/team";
 import { ShowConditionsBlock } from "@/modules/show-conditions/components/show-conditions-block";
@@ -17,10 +17,11 @@ import { useSettingsCardIssues, useSettingsCardOpen } from "@/modules/survey/edi
 import { getTriggerSummary } from "@/modules/survey/editor/lib/settings-cards";
 import { ActionClassInfo } from "@/modules/ui/components/action-class-info";
 import { AdvancedOptionToggle } from "@/modules/ui/components/advanced-option-toggle";
-import { Alert, AlertTitle } from "@/modules/ui/components/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/modules/ui/components/alert";
 import { Button } from "@/modules/ui/components/button";
 import { EditorPanel } from "@/modules/ui/components/editor-panel";
 import { Input } from "@/modules/ui/components/input";
+import { Label } from "@/modules/ui/components/label";
 import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { ACTION_TYPE_ICON_LOOKUP } from "@/modules/workspaces/settings/(setup)/app-connection/utils";
 import { ActionDetailModal } from "@/modules/workspaces/settings/(setup)/components/ActionDetailModal";
@@ -190,7 +191,15 @@ export const WhenToSendCard = ({
 
   const getSummary = () => {
     const summary = getTriggerSummary(localSurvey, openedByCreatives.length);
-    const openedByCreativesLabel = t("workspace.surveys.edit.card_summary.opened_by_creatives");
+    // A Pop-up that holds the survey shows it rather than opening it on a click.
+    const showingPopups = getPopupsShowingSurvey(openedByCreatives).length;
+    const openedByCreativesLabel = [
+      showingPopups > 0 && t("workspace.surveys.edit.card_summary.shown_in_popup"),
+      showingPopups < openedByCreatives.length &&
+        t("workspace.surveys.edit.card_summary.opened_by_creatives"),
+    ]
+      .filter(Boolean)
+      .join(" · ");
     let shownBy = summary.openedByCreatives
       ? openedByCreativesLabel
       : t("workspace.surveys.edit.card_summary.no_trigger");
@@ -311,6 +320,13 @@ export const WhenToSendCard = ({
               {t("workspace.surveys.edit.add_a_delay_or_auto_close_the_survey")}
             </p>
           </div>
+          {getPopupsShowingSurvey(openedByCreatives).length > 0 && (
+            <Alert variant="info" alertRole="status" className="mb-4">
+              <AlertDescription>
+                {t("workspace.creatives.survey_side.display_shown_by_popup")}
+              </AlertDescription>
+            </Alert>
+          )}
           <AdvancedOptionToggle
             htmlId="delay"
             isChecked={delay}
@@ -351,25 +367,25 @@ export const WhenToSendCard = ({
               "workspace.surveys.edit.automatically_close_the_survey_if_the_user_does_not_respond_after_certain_number_of_seconds"
             )}
             childBorder={true}>
-            <label htmlFor="autoCloseSeconds" className="cursor-pointer p-4">
-              <p className="text-sm font-semibold text-slate-700">
-                <Trans
-                  i18nKey="workspace.surveys.edit.automatically_close_survey_after_n_seconds_if_no_response"
-                  components={{
-                    autoCloseInput: (
-                      <Input
-                        type="number"
-                        min="1"
-                        id="autoCloseSeconds"
-                        value={localSurvey.autoClose?.toString()}
-                        onChange={(e) => handleInputSeconds(e)}
-                        className="mx-2 inline w-16 bg-white text-center text-sm"
-                      />
-                    ),
-                  }}
-                />
-              </p>
-            </label>
+            <Label
+              htmlFor="autoCloseSeconds"
+              className="cursor-pointer p-4 leading-5 font-semibold text-slate-700">
+              <Trans
+                i18nKey="workspace.surveys.edit.automatically_close_survey_after_n_seconds_if_no_response"
+                components={{
+                  autoCloseInput: (
+                    <Input
+                      type="number"
+                      min="1"
+                      id="autoCloseSeconds"
+                      value={localSurvey.autoClose?.toString()}
+                      onChange={(e) => handleInputSeconds(e)}
+                      className="mx-2 inline w-16 bg-white text-center text-sm"
+                    />
+                  ),
+                }}
+              />
+            </Label>
           </AdvancedOptionToggle>
           <AdvancedOptionToggle
             htmlId="keepEndingCardOpen"
@@ -385,23 +401,23 @@ export const WhenToSendCard = ({
             title={t("workspace.surveys.edit.show_survey_to_users")}
             description={t("workspace.surveys.edit.only_display_the_survey_to_a_subset_of_the_users")}
             childBorder={true}>
-            <label htmlFor="small-range" className="cursor-pointer p-4">
-              <p className="text-sm font-semibold text-slate-700">
-                {t("workspace.surveys.edit.show_to_x_percentage_of_targeted_users", {
-                  percentage: localSurvey.displayPercentage,
-                })}
-                <Input
-                  id="small-range"
-                  type="number"
-                  step="0.01"
-                  min="0.01"
-                  max="100"
-                  value={localSurvey.displayPercentage ?? ""}
-                  onChange={handleRandomizerInput}
-                  className="mx-2 inline w-20 bg-white text-center text-sm"
-                />
-              </p>
-            </label>
+            <Label
+              htmlFor="small-range"
+              className="cursor-pointer p-4 leading-5 font-semibold text-slate-700">
+              {t("workspace.surveys.edit.show_to_x_percentage_of_targeted_users", {
+                percentage: localSurvey.displayPercentage,
+              })}
+              <Input
+                id="small-range"
+                type="number"
+                step="0.01"
+                min="0.01"
+                max="100"
+                value={localSurvey.displayPercentage ?? ""}
+                onChange={handleRandomizerInput}
+                className="mx-2 inline w-20 bg-white text-center text-sm"
+              />
+            </Label>
           </AdvancedOptionToggle>
         </div>
       </EditorPanel>

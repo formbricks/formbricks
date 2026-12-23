@@ -1,3 +1,12 @@
+import {
+  answeredWith,
+  mockDescription,
+  mockOgImageUrl,
+  mockOgTitle,
+  mockSurveyId,
+  mockSurveyName,
+  noIndexRules,
+} from "./__mocks__/metadata-setup";
 import { notFound } from "next/navigation";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
@@ -6,112 +15,9 @@ import { getRemoveBrandingPermission } from "@/modules/ee/license-check/lib/util
 import { getResponseBySingleUseId, getSurveyWithMetadata } from "@/modules/survey/link/lib/data";
 import { getWorkspaceContextForLinkSurvey } from "@/modules/survey/link/lib/workspace";
 import { getBasicSurveyMetadata, getSurveyOpenGraphMetadata } from "./lib/metadata-utils";
-import {
-  getGenericSurveyMetadata,
-  getMetadataForContactSurvey,
-  getMetadataForInviteSurvey,
-  getMetadataForLinkSurvey,
-} from "./metadata";
+import { getGenericSurveyMetadata, getMetadataForContactSurvey, getMetadataForLinkSurvey } from "./metadata";
 
-vi.mock("@/modules/survey/link/lib/data", () => ({
-  getResponseBySingleUseId: vi.fn(),
-  getSurveyWithMetadata: vi.fn(),
-}));
-
-vi.mock("@/modules/ee/license-check/lib/utils", () => ({
-  getRemoveBrandingPermission: vi.fn(),
-}));
-
-vi.mock("@/modules/survey/link/lib/workspace", () => ({
-  getWorkspaceContextForLinkSurvey: vi.fn(),
-}));
-
-// The single-use check runs for real, on real HMAC tokens; see actions.test.ts.
-const { KEY } = vi.hoisted(() => ({ KEY: "0123456789abcdef".repeat(4) }));
-vi.mock("@/lib/env", () => ({ env: { ENCRYPTION_KEY: KEY, SINGLE_USE_LEGACY_UNSIGNED_UNTIL: undefined } }));
-vi.mock("@/lib/constants", async (importOriginal: () => Promise<typeof import("@/lib/constants")>) => ({
-  ...(await importOriginal()),
-  ENCRYPTION_KEY: KEY,
-}));
-vi.mock("@formbricks/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn() } }));
-
-vi.mock("next/navigation", () => ({
-  notFound: vi.fn(),
-}));
-
-vi.mock("./lib/metadata-utils", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("./lib/metadata-utils")>();
-  return {
-    ...actual,
-    getSurveyOpenGraphMetadata: vi.fn(),
-    getBasicSurveyMetadata: vi.fn(),
-  };
-});
-
-// One shared setup for the /s and /c metadata builders, which share the survey-metadata helper.
 describe("link-survey metadata", () => {
-  const mockSurveyId = "survey-123";
-  const mockSurveyName = "Test Survey";
-  // Distinct from the page title so the tests can tell which one reaches the social previews.
-  const mockOgTitle = "Test Survey | Formbricks";
-  const mockDescription = "Please complete this survey.";
-  const mockOgImageUrl = "https://example.com/custom-image.png";
-  const noIndexRules = {
-    index: false,
-    follow: true,
-    googleBot: { index: false, follow: true, noimageindex: true },
-  };
-  const answeredWith = (finished: boolean) =>
-    vi.mocked(getResponseBySingleUseId).mockReturnValue(async () => ({ id: "r1", finished }));
-
-  beforeEach(() => {
-    vi.resetAllMocks();
-    vi.mocked(notFound).mockImplementation(() => {
-      throw new Error("NEXT_HTTP_ERROR_FALLBACK;404");
-    });
-    vi.mocked(getResponseBySingleUseId).mockReturnValue(async () => null);
-
-    vi.mocked(getBasicSurveyMetadata).mockResolvedValue({
-      title: mockSurveyName,
-      ogTitle: mockOgTitle,
-      description: mockDescription,
-      survey: null,
-      ogImage: undefined,
-    });
-    vi.mocked(getSurveyOpenGraphMetadata).mockReturnValue({
-      openGraph: {
-        title: mockSurveyName,
-        images: ["/api/v1/client/og?brandColor=%2364748b&name=Test%20Survey"],
-        description: "Thanks a lot for your time 🙏",
-      },
-      twitter: {
-        title: mockSurveyName,
-        images: ["/api/v1/client/og?brandColor=%2364748b&name=Test%20Survey"],
-        description: "Thanks a lot for your time 🙏",
-      },
-    });
-    vi.mocked(getWorkspaceContextForLinkSurvey).mockResolvedValue({
-      workspace: {
-        id: "workspace-123",
-        name: "Test Workspace",
-        styling: { allowStyleOverwrite: true },
-        logo: null,
-        logoPlacement: "topLeft",
-        linkSurveyBranding: true,
-        customHeadScripts: null,
-      },
-      customCss: null,
-      organizationId: "org-123",
-      organizationBilling: {
-        usageCycleAnchor: new Date(),
-        stripeCustomerId: null,
-        limits: { workspaces: 3, monthly: { responses: 1500 } },
-      },
-      brandKitImages: { faviconUrl: null, linkPreviewImageUrl: null },
-    });
-    vi.mocked(getRemoveBrandingPermission).mockResolvedValue(false);
-  });
-
   test("returns correct metadata for a valid link survey", async () => {
     const mockSurvey = {
       id: mockSurveyId,
@@ -472,166 +378,6 @@ describe("link-survey metadata", () => {
       });
 
       expect(result).toMatchObject({ title: mockSurveyName, ...indexingRules });
-    });
-  });
-
-  describe("getMetadataForContactSurvey", () => {
-    const contactSurvey = (overrides: Record<string, unknown> = {}) =>
-      ({
-        id: mockSurveyId,
-        name: mockSurveyName,
-        workspaceId: "workspace-123",
-        type: "link",
-        status: "inProgress",
-        archivedAt: null,
-        ...overrides,
-      }) as never;
-
-    test.each([
-      ["a draft", { status: "draft" }],
-      ["an archived", { status: "completed", archivedAt: new Date("2026-10-01T00:00:00Z") }],
-      ["an app", { type: "app" }],
-    ])("gives %s survey generic metadata, never its name", async (_label, state) => {
-      vi.mocked(getSurveyWithMetadata).mockResolvedValue(contactSurvey(state));
-
-      expect(await getMetadataForContactSurvey({ surveyId: mockSurveyId })).toEqual(
-        getGenericSurveyMetadata()
-      );
-      expect(getBasicSurveyMetadata).not.toHaveBeenCalled();
-    });
-
-    test("gives a survey that can't be loaded generic metadata", async () => {
-      vi.mocked(getSurveyWithMetadata).mockRejectedValue(new ResourceNotFoundError("Survey", mockSurveyId));
-
-      expect(await getMetadataForContactSurvey({ surveyId: mockSurveyId })).toEqual(
-        getGenericSurveyMetadata()
-      );
-    });
-
-    test("gives a single-use survey opened without its link generic metadata (ENG-4041)", async () => {
-      vi.mocked(getSurveyWithMetadata).mockResolvedValue(
-        contactSurvey({ singleUse: { enabled: true, isEncrypted: false } })
-      );
-
-      expect(await getMetadataForContactSurvey({ surveyId: mockSurveyId })).toEqual(
-        getGenericSurveyMetadata()
-      );
-      expect(getBasicSurveyMetadata).not.toHaveBeenCalled();
-    });
-
-    test("names a single-use survey opened with a valid link", async () => {
-      vi.mocked(getSurveyWithMetadata).mockResolvedValue(
-        contactSurvey({ singleUse: { enabled: true, isEncrypted: false } })
-      );
-      const link = generateSurveySingleUseLinkParams(mockSurveyId, false);
-
-      expect(await getMetadataForContactSurvey({ surveyId: mockSurveyId, ...link })).toMatchObject({
-        title: mockSurveyName,
-      });
-    });
-
-    test("gives a single-use survey opened with an already answered link generic metadata", async () => {
-      vi.mocked(getSurveyWithMetadata).mockResolvedValue(
-        contactSurvey({ singleUse: { enabled: true, isEncrypted: false } })
-      );
-      const link = generateSurveySingleUseLinkParams(mockSurveyId, false);
-      answeredWith(true);
-
-      expect(await getMetadataForContactSurvey({ surveyId: mockSurveyId, ...link })).toEqual(
-        getGenericSurveyMetadata()
-      );
-      expect(getBasicSurveyMetadata).not.toHaveBeenCalled();
-    });
-
-    test("names a public survey with the /s robots rules, but without its canonical URL", async () => {
-      const survey = contactSurvey();
-      vi.mocked(getSurveyWithMetadata).mockResolvedValue(survey);
-
-      const result = await getMetadataForContactSurvey({ surveyId: mockSurveyId, acceptedLanguages: ["de"] });
-
-      expect(getBasicSurveyMetadata).toHaveBeenCalledWith(mockSurveyId, undefined, survey, ["de"]);
-      expect(result).toEqual({
-        title: mockSurveyName,
-        description: mockDescription,
-        openGraph: {
-          title: mockSurveyName,
-          description: mockDescription,
-          images: ["/api/v1/client/og?brandColor=%2364748b&name=Test%20Survey"],
-        },
-        twitter: {
-          title: mockSurveyName,
-          description: mockDescription,
-          images: ["/api/v1/client/og?brandColor=%2364748b&name=Test%20Survey"],
-        },
-        robots: noIndexRules,
-      });
-    });
-
-    // A personal link that ends up public must not be indexed any more than an /s link (ENG-7436).
-    test.each([
-      ["a public survey", () => contactSurvey()],
-      [
-        "a single-use survey opened without its link",
-        () => contactSurvey({ singleUse: { enabled: true, isEncrypted: false } }),
-      ],
-    ])("asks search engines not to index %s, like /s", async (_label, survey) => {
-      vi.mocked(getSurveyWithMetadata).mockResolvedValue(survey());
-
-      const contact = await getMetadataForContactSurvey({ surveyId: mockSurveyId });
-
-      expect(contact.robots).toEqual(noIndexRules);
-      expect(contact.alternates).toBeUndefined();
-    });
-
-    test("asks search engines not to index a survey that can't be loaded", async () => {
-      vi.mocked(getSurveyWithMetadata).mockRejectedValue(new DatabaseError("down"));
-
-      expect((await getMetadataForContactSurvey({ surveyId: mockSurveyId })).robots).toEqual(noIndexRules);
-    });
-  });
-
-  // /i/<token> (spec 5.1, "Page title and link preview").
-  describe("getMetadataForInviteSurvey", () => {
-    const inviteSurvey = (overrides: Record<string, unknown> = {}) =>
-      ({
-        id: mockSurveyId,
-        name: mockSurveyName,
-        workspaceId: "workspace-123",
-        type: "link",
-        status: "inProgress",
-        archivedAt: null,
-        ...overrides,
-      }) as never;
-
-    test.each([
-      ["no survey", null],
-      ["an archived survey", inviteSurvey({ archivedAt: new Date() })],
-      ["a draft", inviteSurvey({ status: "draft" })],
-    ])("gives %s the generic metadata", async (_label, survey) => {
-      expect(await getMetadataForInviteSurvey({ survey })).toEqual(getGenericSurveyMetadata());
-      expect(getBasicSurveyMetadata).not.toHaveBeenCalled();
-    });
-
-    test("names a live invite's survey like /s, without the survey's address or canonical URL", async () => {
-      vi.mocked(getSurveyOpenGraphMetadata).mockReturnValue({
-        openGraph: { title: mockSurveyName, url: `/s/${mockSurveyId}`, images: ["/og.png"] },
-        twitter: { title: mockSurveyName, images: ["/og.png"] },
-      });
-
-      const result = await getMetadataForInviteSurvey({ survey: inviteSurvey(), languageCode: "de" });
-
-      expect(result).toMatchObject({
-        title: mockSurveyName,
-        description: mockDescription,
-        robots: noIndexRules,
-      });
-      expect(result.openGraph).toEqual({
-        title: mockSurveyName,
-        images: ["/og.png"],
-        description: mockDescription,
-      });
-      expect(result.alternates).toBeUndefined();
-      expect(JSON.stringify(result)).not.toContain(mockSurveyId);
     });
   });
 

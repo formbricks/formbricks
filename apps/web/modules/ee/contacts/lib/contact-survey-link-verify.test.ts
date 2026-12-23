@@ -65,8 +65,7 @@ describe("verifyContactSurveyToken", () => {
   test("an expired token reports expiry and is a warning", () => {
     const token = jwt.sign(claims(), KEY, { algorithm: "HS256", expiresIn: "-1s" });
     const result = verifyContactSurveyToken(token);
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error).toMatchObject({ details: [{ issue: "token_expired" }] });
+    expect(result).toMatchObject({ ok: false, error: { details: [{ issue: "token_expired" }] } });
     expect(logger.error).not.toHaveBeenCalled();
   });
 

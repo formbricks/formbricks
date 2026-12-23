@@ -209,7 +209,7 @@ describe("SAML Jackson Initialization", () => {
   test("reuse existing controllers if already initialized", async () => {
     global.oauthController = mockOAuthController as unknown as typeof global.oauthController;
     global.connectionController = mockConnectionController as unknown as typeof global.connectionController;
-    const decryptionKey = async () => "sp-private-key";
+    const decryptionKey = () => Promise.resolve("sp-private-key");
     global.samlDecryptionKey = decryptionKey;
     global.samlIdpVerification = { publicKey: "cert-a" };
 

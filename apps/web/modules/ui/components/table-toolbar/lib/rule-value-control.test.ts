@@ -10,7 +10,7 @@ const property = (overrides: Partial<TFilterProperty>): TFilterProperty => ({
   ...overrides,
 });
 
-const loadOptions = async () => ({ options: [], hasMore: false });
+const loadOptions = () => Promise.resolve({ options: [], hasMore: false });
 
 describe("getRuleValueControl", () => {
   test("holds the slot until a property and an operator are chosen", () => {

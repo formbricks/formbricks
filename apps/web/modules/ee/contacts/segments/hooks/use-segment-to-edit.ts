@@ -4,7 +4,19 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import type { TSegmentWithSurveyRefs } from "@formbricks/types/segment";
 import { contactQueryKeys } from "../../lib/query-keys";
+import type { TSegmentPermissions } from "../lib/access";
 import { getSegment } from "../lib/api-client";
+
+export type TSegmentToEdit = TSegmentWithSurveyRefs & TSegmentPermissions;
+
+/** Both editors need the current write decision, including surveys omitted from the list. */
+export const useSegmentDetail = (workspaceId: string, segmentId?: string) =>
+  useQuery({
+    queryKey: contactQueryKeys.segmentDetail(workspaceId, segmentId ?? ""),
+    queryFn: ({ signal }) => getSegment(segmentId ?? "", workspaceId, { signal }),
+    enabled: !!segmentId,
+    gcTime: 0,
+  });
 
 /**
  * ENG-7539: the segment the edit modal opens for a row of the segment list, read from the app when it
@@ -20,12 +32,7 @@ import { getSegment } from "../lib/api-client";
 export const useSegmentToEdit = (workspaceId: string) => {
   const queryClient = useQueryClient();
   const [row, setRow] = useState<TSegmentWithSurveyRefs | null>(null);
-  const query = useQuery({
-    queryKey: contactQueryKeys.segmentDetail(workspaceId, row?.id ?? ""),
-    queryFn: ({ signal }) => getSegment(row?.id ?? "", workspaceId, { signal }),
-    enabled: row !== null,
-    gcTime: 0,
-  });
+  const query = useSegmentDetail(workspaceId, row?.id);
 
   const open = useCallback(
     (nextRow: TSegmentWithSurveyRefs) => {
@@ -42,8 +49,7 @@ export const useSegmentToEdit = (workspaceId: string) => {
   );
   const close = useCallback(() => setRow(null), []);
 
-  const segment: TSegmentWithSurveyRefs | null =
-    row && query.data?.id === row.id ? { ...row, ...query.data } : null;
+  const segment: TSegmentToEdit | null = row && query.data?.id === row.id ? { ...row, ...query.data } : null;
   return {
     segment,
     error: row && query.isError && query.data === undefined ? query.error : null,

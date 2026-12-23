@@ -30,6 +30,7 @@ model BrandKit {
   availability           BrandKitAvailability   @default(all)
   workspaces             BrandKitWorkspace[]
   surveys                Survey[]
+  creatives              Creative[]
   defaultForWorkspaces   Workspace[]            @relation("WorkspaceDefaultBrandKit")
   defaultForOrganization Organization?          @relation("OrganizationDefaultBrandKit")
   retainedFiles          BrandKitRetainedFile[]

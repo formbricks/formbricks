@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, test } from "vitest";
 import { ZodError } from "zod";
 import {
   CSV_IMPORT_MAX_COLUMNS,
@@ -8,19 +8,18 @@ import {
 } from "../lib/csv-import-limits";
 import {
   ZContact,
-  ZContactBulkUploadRequest,
   ZContactCSVAttributeMap,
   ZContactCSVRecords,
-  ZContactCreateRequest,
-  ZContactResponse,
   ZContactTableData,
   ZContactWithAttributes,
-  getContactBulkUploadRequestSchema,
   getContactCSVUploadSchema,
-  getContactCreateRequestSchema,
-  validateIdentityAttribute,
-  validateUniqueAttributeKeys,
 } from "./contact";
+import {
+  ZContactBulkUploadRequest,
+  ZContactCreateRequest,
+  getContactBulkUploadRequestSchema,
+  getContactCreateRequestSchema,
+} from "./contact-api-requests";
 
 const ZEmailCSVUpload = getContactCSVUploadSchema("email");
 const ZEmailBulkUploadRequest = getContactBulkUploadRequestSchema("email");
@@ -334,516 +333,6 @@ describe("the CSV import's caps", () => {
   });
 });
 
-describe("getContactBulkUploadRequestSchema (email directory)", () => {
-  test("should validate valid bulk upload request", () => {
-    const validRequest = {
-      workspaceId: "cld1234567890abcdef123456",
-      contacts: [
-        {
-          attributes: [
-            {
-              attributeKey: {
-                key: "email",
-                name: "Email",
-              },
-              value: "test@example.com",
-            },
-          ],
-        },
-      ],
-    };
-    const result = ZEmailBulkUploadRequest.parse(validRequest);
-    expect(result).toEqual(validRequest);
-  });
-
-  test("should reject request without email attribute", () => {
-    const invalidRequest = {
-      workspaceId: "cld1234567890abcdef123456",
-      contacts: [
-        {
-          attributes: [
-            {
-              attributeKey: {
-                key: "firstName",
-                name: "First Name",
-              },
-              value: "John",
-            },
-          ],
-        },
-      ],
-    };
-    expect(() => ZEmailBulkUploadRequest.parse(invalidRequest)).toThrow(ZodError);
-  });
-
-  test("should reject request with empty email value", () => {
-    const invalidRequest = {
-      workspaceId: "cld1234567890abcdef123456",
-      contacts: [
-        {
-          attributes: [
-            {
-              attributeKey: {
-                key: "email",
-                name: "Email",
-              },
-              value: "",
-            },
-          ],
-        },
-      ],
-    };
-    expect(() => ZEmailBulkUploadRequest.parse(invalidRequest)).toThrow(ZodError);
-  });
-
-  test("should reject request with invalid email format", () => {
-    const invalidRequest = {
-      workspaceId: "cld1234567890abcdef123456",
-      contacts: [
-        {
-          attributes: [
-            {
-              attributeKey: {
-                key: "email",
-                name: "Email",
-              },
-              value: "invalid-email",
-            },
-          ],
-        },
-      ],
-    };
-    expect(() => ZEmailBulkUploadRequest.parse(invalidRequest)).toThrow(ZodError);
-  });
-
-  test("should reject request with duplicate emails across contacts", () => {
-    const invalidRequest = {
-      workspaceId: "cld1234567890abcdef123456",
-      contacts: [
-        {
-          attributes: [
-            {
-              attributeKey: {
-                key: "email",
-                name: "Email",
-              },
-              value: "test@example.com",
-            },
-          ],
-        },
-        {
-          attributes: [
-            {
-              attributeKey: {
-                key: "email",
-                name: "Email",
-              },
-              value: "test@example.com",
-            },
-          ],
-        },
-      ],
-    };
-    expect(() => ZEmailBulkUploadRequest.parse(invalidRequest)).toThrow(ZodError);
-  });
-
-  test("should reject request with duplicate userIds across contacts", () => {
-    const invalidRequest = {
-      workspaceId: "cld1234567890abcdef123456",
-      contacts: [
-        {
-          attributes: [
-            {
-              attributeKey: {
-                key: "email",
-                name: "Email",
-              },
-              value: "test1@example.com",
-            },
-            {
-              attributeKey: {
-                key: "userId",
-                name: "User ID",
-              },
-              value: "user123",
-            },
-          ],
-        },
-        {
-          attributes: [
-            {
-              attributeKey: {
-                key: "email",
-                name: "Email",
-              },
-              value: "test2@example.com",
-            },
-            {
-              attributeKey: {
-                key: "userId",
-                name: "User ID",
-              },
-              value: "user123",
-            },
-          ],
-        },
-      ],
-    };
-    expect(() => ZEmailBulkUploadRequest.parse(invalidRequest)).toThrow(ZodError);
-  });
-
-  test("should reject request with duplicate attribute keys within same contact", () => {
-    const invalidRequest = {
-      workspaceId: "cld1234567890abcdef123456",
-      contacts: [
-        {
-          attributes: [
-            {
-              attributeKey: {
-                key: "email",
-                name: "Email",
-              },
-              value: "test@example.com",
-            },
-            {
-              attributeKey: {
-                key: "email",
-                name: "Email Duplicate",
-              },
-              value: "test2@example.com",
-            },
-          ],
-        },
-      ],
-    };
-    expect(() => ZEmailBulkUploadRequest.parse(invalidRequest)).toThrow(ZodError);
-  });
-
-  test("should reject request exceeding 250 contacts", () => {
-    const invalidRequest = {
-      workspaceId: "cld1234567890abcdef123456",
-      contacts: Array.from({ length: 251 }, (_, i) => ({
-        attributes: [
-          {
-            attributeKey: {
-              key: "email",
-              name: "Email",
-            },
-            value: `test${i}@example.com`,
-          },
-        ],
-      })),
-    };
-    expect(() => ZEmailBulkUploadRequest.parse(invalidRequest)).toThrow(ZodError);
-  });
-});
-
-describe("getContactCreateRequestSchema (email directory)", () => {
-  test("should validate valid create request with simplified flat attributes", () => {
-    const validRequest = {
-      workspaceId: "cld1234567890abcdef123456",
-      attributes: {
-        email: "test@example.com",
-        firstName: "John",
-        lastName: "Doe",
-      },
-    };
-    const result = ZEmailCreateRequest.parse(validRequest);
-    expect(result).toEqual(validRequest);
-  });
-
-  test("should validate create request with only email attribute", () => {
-    const validRequest = {
-      workspaceId: "cld1234567890abcdef123456",
-      attributes: {
-        email: "test@example.com",
-      },
-    };
-    const result = ZEmailCreateRequest.parse(validRequest);
-    expect(result).toEqual(validRequest);
-  });
-
-  test("should reject create request without email attribute", () => {
-    const invalidRequest = {
-      workspaceId: "cld1234567890abcdef123456",
-      attributes: {
-        firstName: "John",
-        lastName: "Doe",
-      },
-    };
-    expect(() => ZEmailCreateRequest.parse(invalidRequest)).toThrow(ZodError);
-  });
-
-  test("should reject create request with invalid email format", () => {
-    const invalidRequest = {
-      workspaceId: "cld1234567890abcdef123456",
-      attributes: {
-        email: "invalid-email",
-        firstName: "John",
-      },
-    };
-    expect(() => ZEmailCreateRequest.parse(invalidRequest)).toThrow(ZodError);
-  });
-
-  test("should reject create request with empty email", () => {
-    const invalidRequest = {
-      workspaceId: "cld1234567890abcdef123456",
-      attributes: {
-        email: "",
-        firstName: "John",
-      },
-    };
-    expect(() => ZEmailCreateRequest.parse(invalidRequest)).toThrow(ZodError);
-  });
-
-  test("should reject create request with invalid workspaceId", () => {
-    const invalidRequest = {
-      workspaceId: "",
-      attributes: {
-        email: "test@example.com",
-      },
-    };
-    expect(() => ZEmailCreateRequest.parse(invalidRequest)).toThrow(ZodError);
-  });
-});
-
-describe("ZContactResponse", () => {
-  test("should validate valid contact response with flat string attributes", () => {
-    const validResponse = {
-      id: "cld1234567890abcdef123456",
-      createdAt: new Date(),
-      workspaceId: "cld1234567890abcdef123456",
-      attributes: {
-        email: "test@example.com",
-        firstName: "John",
-        lastName: "Doe",
-      },
-    };
-    const result = ZContactResponse.parse(validResponse);
-    expect(result).toEqual(validResponse);
-  });
-
-  test("should validate contact response with only email attribute", () => {
-    const validResponse = {
-      id: "cld1234567890abcdef123456",
-      createdAt: new Date(),
-      workspaceId: "cld1234567890abcdef123456",
-      attributes: {
-        email: "test@example.com",
-      },
-    };
-    const result = ZContactResponse.parse(validResponse);
-    expect(result).toEqual(validResponse);
-  });
-
-  test("should reject contact response with null attribute values", () => {
-    const invalidResponse = {
-      id: "cld1234567890abcdef123456",
-      createdAt: new Date(),
-      workspaceId: "cld1234567890abcdef123456",
-      attributes: {
-        email: "test@example.com",
-        firstName: "John",
-        lastName: null,
-      },
-    };
-    expect(() => ZContactResponse.parse(invalidResponse)).toThrow(ZodError);
-  });
-
-  test("should reject contact response with invalid id format", () => {
-    const invalidResponse = {
-      id: "invalid-id",
-      createdAt: new Date(),
-      workspaceId: "cld1234567890abcdef123456",
-      attributes: {
-        email: "test@example.com",
-      },
-    };
-    expect(() => ZContactResponse.parse(invalidResponse)).toThrow(ZodError);
-  });
-
-  test("should reject contact response with invalid workspaceId format", () => {
-    const invalidResponse = {
-      id: "cld1234567890abcdef123456",
-      createdAt: new Date(),
-      workspaceId: "",
-      attributes: {
-        email: "test@example.com",
-      },
-    };
-    expect(() => ZContactResponse.parse(invalidResponse)).toThrow(ZodError);
-  });
-});
-
-describe("validateIdentityAttribute", () => {
-  test("should validate email attribute successfully", () => {
-    const attributes = [
-      {
-        attributeKey: {
-          key: "email",
-          name: "Email",
-        },
-        value: "test@example.com",
-      },
-    ];
-    const mockCtx = {
-      addIssue: () => {},
-    } as unknown as Parameters<typeof validateIdentityAttribute>[1];
-    const result = validateIdentityAttribute(attributes, mockCtx, "email");
-    expect(result.isValid).toBe(true);
-    expect(result.identityAttr).toEqual(attributes[0]);
-  });
-
-  test("should fail validation when email attribute is missing", () => {
-    const attributes = [
-      {
-        attributeKey: {
-          key: "firstName",
-          name: "First Name",
-        },
-        value: "John",
-      },
-    ];
-    const mockCtx = {
-      addIssue: () => {},
-    } as unknown as Parameters<typeof validateIdentityAttribute>[1];
-    const result = validateIdentityAttribute(attributes, mockCtx, "email");
-    expect(result.isValid).toBe(false);
-    expect(result.identityAttr).toBeUndefined();
-  });
-
-  test("should fail validation when email value is empty", () => {
-    const attributes = [
-      {
-        attributeKey: {
-          key: "email",
-          name: "Email",
-        },
-        value: "",
-      },
-    ];
-    const mockCtx = {
-      addIssue: () => {},
-    } as unknown as Parameters<typeof validateIdentityAttribute>[1];
-    const result = validateIdentityAttribute(attributes, mockCtx, "email");
-    expect(result.isValid).toBe(false);
-  });
-
-  test("should fail validation when email format is invalid", () => {
-    const attributes = [
-      {
-        attributeKey: {
-          key: "email",
-          name: "Email",
-        },
-        value: "invalid-email",
-      },
-    ];
-    const mockCtx = {
-      addIssue: () => {},
-    } as unknown as Parameters<typeof validateIdentityAttribute>[1];
-    const result = validateIdentityAttribute(attributes, mockCtx, "email");
-    expect(result.isValid).toBe(false);
-  });
-
-  test("should include contact index in error messages when provided", () => {
-    const attributes = [
-      {
-        attributeKey: {
-          key: "firstName",
-          name: "First Name",
-        },
-        value: "John",
-      },
-    ];
-    const mockCtx = {
-      addIssue: () => {},
-    } as unknown as Parameters<typeof validateIdentityAttribute>[1];
-    const result = validateIdentityAttribute(attributes, mockCtx, "email", 5);
-    expect(result.isValid).toBe(false);
-  });
-});
-
-describe("validateUniqueAttributeKeys", () => {
-  test("should pass validation for unique attribute keys", () => {
-    const attributes = [
-      {
-        attributeKey: {
-          key: "email",
-          name: "Email",
-        },
-        value: "test@example.com",
-      },
-      {
-        attributeKey: {
-          key: "firstName",
-          name: "First Name",
-        },
-        value: "John",
-      },
-    ];
-    const mockCtx = {
-      addIssue: vi.fn(),
-    } as unknown as Parameters<typeof validateUniqueAttributeKeys>[1];
-    validateUniqueAttributeKeys(attributes, mockCtx);
-    expect(mockCtx.addIssue).not.toHaveBeenCalled();
-  });
-
-  test("should fail validation for duplicate attribute keys", () => {
-    const attributes = [
-      {
-        attributeKey: {
-          key: "email",
-          name: "Email",
-        },
-        value: "test@example.com",
-      },
-      {
-        attributeKey: {
-          key: "email",
-          name: "Email Duplicate",
-        },
-        value: "test2@example.com",
-      },
-    ];
-    let issueAdded = false;
-    const mockCtx = {
-      addIssue: () => {
-        issueAdded = true;
-      },
-    } as unknown as Parameters<typeof validateUniqueAttributeKeys>[1];
-    validateUniqueAttributeKeys(attributes, mockCtx);
-    expect(issueAdded).toBe(true);
-  });
-
-  test("should include contact index in error messages when provided", () => {
-    const attributes = [
-      {
-        attributeKey: {
-          key: "email",
-          name: "Email",
-        },
-        value: "test@example.com",
-      },
-      {
-        attributeKey: {
-          key: "email",
-          name: "Email Duplicate",
-        },
-        value: "test2@example.com",
-      },
-    ];
-    let issueAdded = false;
-    const mockCtx = {
-      addIssue: () => {
-        issueAdded = true;
-      },
-    } as unknown as Parameters<typeof validateUniqueAttributeKeys>[1];
-    validateUniqueAttributeKeys(attributes, mockCtx, 3);
-    expect(issueAdded).toBe(true);
-  });
-});
-
 describe("identity checks for a userId directory", () => {
   const workspaceId = "cld1234567890abcdef123456";
   const bulkAttr = (key: string, value: string) => ({ attributeKey: { key, name: key }, value });
@@ -945,6 +434,31 @@ describe("base request schemas (checked before the directory is known)", () => {
     ).toBe(true);
   });
 
+  test("accept environmentId as the workspaceId alias", () => {
+    const environmentId = "cld1234567890abcdef123456";
+    expect(
+      ZContactBulkUploadRequest.safeParse({
+        environmentId,
+        contacts: [{ attributes: [{ attributeKey: { key: "firstName", name: "First" }, value: "J" }] }],
+      }).success
+    ).toBe(true);
+    expect(
+      ZContactCreateRequest.safeParse({
+        environmentId,
+        attributes: { firstName: "John" },
+      }).success
+    ).toBe(true);
+  });
+
+  test("requires workspaceId or environmentId", () => {
+    expect(
+      ZContactBulkUploadRequest.safeParse({
+        contacts: [{ attributes: [{ attributeKey: { key: "firstName", name: "First" }, value: "J" }] }],
+      }).success
+    ).toBe(false);
+    expect(ZContactCreateRequest.safeParse({ attributes: { firstName: "John" } }).success).toBe(false);
+  });
+
   test("still enforce the row limit and unique userIds", () => {
     expect(ZContactCSVRecords.safeParse(Array.from({ length: 10001 }, () => ({}))).success).toBe(false);
     expect(
@@ -977,5 +491,63 @@ describe("email directory messages stay as before", () => {
       ZEmailCreateRequest.safeParse({ workspaceId: "cld1234567890abcdef123456", attributes: {} }).error
         ?.issues[0].message
     ).toBe("Email attribute is required");
+  });
+});
+
+// ENG-1744: an identity over 500 characters is refused, never truncated; a longer custom value is let
+// through to the write, which stores it cut to 500 characters.
+describe("identity value length (ENG-1744)", () => {
+  const workspaceId = "cld1234567890abcdef123456";
+  const overlong = "x".repeat(501);
+  const bulkAttribute = (key: string, value: string) => ({ attributeKey: { key, name: key }, value });
+  const messagesOf = (result: { success: boolean; error?: { issues: { message: string }[] } }) =>
+    result.error?.issues.map((issue) => issue.message) ?? [];
+
+  test.each(["userId", "email"])("the v2 create request refuses an overlong %s", (key) => {
+    const result = ZContactCreateRequest.safeParse({ workspaceId, attributes: { [key]: overlong } });
+    expect(messagesOf(result)).toContain(`${key} must be at most 500 characters`);
+  });
+
+  test("the v2 create request accepts a 500-character userId and a longer custom value", () => {
+    expect(
+      ZContactCreateRequest.safeParse({
+        workspaceId,
+        attributes: { userId: "u".repeat(500), notes: "n".repeat(9000) },
+      }).success
+    ).toBe(true);
+  });
+
+  test("both v2 bulk checks defer identity length until contacts are matched", () => {
+    const request = {
+      workspaceId,
+      contacts: [{ attributes: [bulkAttribute("userId", overlong), bulkAttribute("plan", "paid")] }],
+    };
+    expect(ZContactBulkUploadRequest.safeParse(request).success).toBe(true);
+    expect(getContactBulkUploadRequestSchema("userId").safeParse(request).success).toBe(true);
+  });
+
+  test("the v2 bulk request accepts a longer custom value", () => {
+    expect(
+      ZContactBulkUploadRequest.safeParse({
+        workspaceId,
+        contacts: [{ attributes: [bulkAttribute("notes", "n".repeat(9000))] }],
+      }).success
+    ).toBe(true);
+  });
+
+  test.each([
+    ["userId", "email" as const],
+    ["email", "userId" as const],
+  ])("the CSV import defers an overlong %s (a %s directory)", (key, identityKey) => {
+    const record = { userId: "u-1", email: "a@example.com", [key]: overlong };
+    const result = getContactCSVUploadSchema(identityKey).safeParse([record]);
+    expect(result.success).toBe(true);
+  });
+
+  test("the CSV import accepts a longer custom value", () => {
+    expect(
+      getContactCSVUploadSchema("email").safeParse([{ email: "a@example.com", notes: "n".repeat(9000) }])
+        .success
+    ).toBe(true);
   });
 });

@@ -3,7 +3,7 @@
 import { AlertCircle, ChevronDownIcon, ChevronUpIcon, LockIcon, PencilIcon, UsersIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import React, { useEffect, useId, useMemo, useState } from "react";
+import React, { useEffect, useId, useState } from "react";
 import toast from "react-hot-toast";
 import { Trans, useTranslation } from "react-i18next";
 import { TContactAttributeKey } from "@formbricks/types/contact-attribute-key";
@@ -42,7 +42,9 @@ import { SaveAsNewSegmentModal } from "@/modules/ui/components/save-as-new-segme
 import { SegmentTitle } from "@/modules/ui/components/segment-title";
 import { TargetingIndicator } from "@/modules/ui/components/targeting-indicator";
 import { TooltipRenderer } from "@/modules/ui/components/tooltip";
+import { useSegmentDetail } from "../hooks/use-segment-to-edit";
 import { AddFilterModal } from "./add-filter-modal";
+import { SegmentCopyButton } from "./segment-copy-button";
 import { SegmentEditor } from "./segment-editor";
 
 interface TargetingCardProps {
@@ -80,6 +82,27 @@ const useTargetingCardOpen = (segment: TSegment | null, surveyType: TSurvey["typ
   return [open, setOpen] as const;
 };
 
+// The survey's own private segment is edited with the survey. Shared segments need the same
+// fresh permission check as the Segments page, including after Load and undo.
+const useTargetingSegmentAccess = (
+  survey: TSurvey,
+  segment: TSegment | null,
+  otherDirectorySegmentId: string | null
+) => {
+  const sharedSegmentId =
+    survey.type === "app" && segment && !segment.isPrivate && segment.id !== otherDirectorySegmentId
+      ? segment.id
+      : undefined;
+  const { data, error } = useSegmentDetail(survey.workspaceId, sharedSegmentId);
+  return {
+    canEdit: segment?.isPrivate ? true : data?.canEdit,
+    canCopy: data?.canCopy,
+    isSegmentUsedInOtherSurveys: (segment?.surveys.length ?? 0) > 1,
+    readError: data ? null : error,
+    isOtherDirectorySegment: segment?.id === otherDirectorySegmentId && segment.filters.length > 0,
+  };
+};
+
 export function TargetingCard({
   localSurvey,
   setLocalSurvey,
@@ -97,7 +120,6 @@ export function TargetingCard({
   const [segment, setSegment] = useState<TSegment | null>(localSurvey.segment);
   const hasLockedRule = hasLockedSurveyInteractionRule(segment?.filters ?? []);
   const saveAsNewLockedHintId = useId();
-  const cloneLockedHintId = useId();
 
   const [addFilterModalOpen, setAddFilterModalOpen] = useState(false);
   const [saveAsNewSegmentModalOpen, setSaveAsNewSegmentModalOpen] = useState(false);
@@ -123,10 +145,9 @@ export function TargetingCard({
     setSharedSegmentEdit((edit) => keepSharedSegmentEditFor(edit, segment?.id));
   }, [segment?.id, setSharedSegmentEdit]);
 
-  const isSegmentUsedInOtherSurveys = useMemo(
-    () => (localSurvey.segment ? localSurvey.segment.surveys.length > 1 : false),
-    [localSurvey.segment]
-  );
+  const { canEdit, canCopy, isSegmentUsedInOtherSurveys, readError, isOtherDirectorySegment } =
+    useTargetingSegmentAccess(localSurvey, segment, otherDirectorySegmentId);
+  const showEditor = isSegmentEditorOpen && canEdit;
 
   const handleCloneSegment = async () => {
     if (!segment) return;
@@ -216,6 +237,30 @@ export function TargetingCard({
     throw new Error(t("workspace.segments.invalid_segment"));
   }
 
+  // An open shared edit must still be discardable if a fresh permission check refuses Save.
+  const renderCancelEdit = () =>
+    isSegmentEditorOpen && !segment.isPrivate ? (
+      <Button
+        className="flex items-center gap-2"
+        onClick={() => {
+          setIsSegmentEditorOpen(false);
+          setSegmentEditorViewOnly(true);
+
+          // Back to the filters as stored when the edit opened or was last saved: `initialSegment`
+          // is the page's copy, which an earlier Save leaves behind.
+          if (sharedSegmentEdit?.segmentId === segment.id) {
+            setSegment({ ...segment, filters: sharedSegmentEdit.savedFilters });
+          } else if (initialSegment) {
+            setSegment(initialSegment);
+          }
+          setSharedSegmentEdit(null);
+        }}
+        size="sm"
+        variant="ghost">
+        {t("common.cancel")}
+      </Button>
+    ) : null;
+
   const renderSegmentEditor = () => (
     <div className="flex w-full flex-col gap-2">
       <SegmentTitle
@@ -250,7 +295,7 @@ export function TargetingCard({
           {t("common.add_filter")}
         </Button>
 
-        {isSegmentEditorOpen && !segment?.isPrivate ? (
+        {!segment.isPrivate ? (
           <Button
             onClick={() => {
               void handleSaveSegment({ filters: segment?.filters ?? [] });
@@ -261,27 +306,7 @@ export function TargetingCard({
           </Button>
         ) : null}
 
-        {isSegmentEditorOpen && !segment?.isPrivate ? (
-          <Button
-            className="flex items-center gap-2"
-            onClick={() => {
-              setIsSegmentEditorOpen(false);
-              setSegmentEditorViewOnly(true);
-
-              // Back to the filters as stored when the edit opened or was last saved: `initialSegment`
-              // is the page's copy, which an earlier Save leaves behind.
-              if (segment && sharedSegmentEdit?.segmentId === segment.id) {
-                setSegment({ ...segment, filters: sharedSegmentEdit.savedFilters });
-              } else if (initialSegment) {
-                setSegment(initialSegment);
-              }
-              setSharedSegmentEdit(null);
-            }}
-            size="sm"
-            variant="ghost">
-            {t("common.cancel")}
-          </Button>
-        ) : null}
+        {renderCancelEdit()}
       </div>
 
       <AddFilterModal
@@ -347,33 +372,17 @@ export function TargetingCard({
           )}
         </Button>
 
-        {isSegmentUsedInOtherSurveys ? (
-          // ENG-7539: a copy names every survey of the source anew, and a locked rule's hidden ones are
-          // Restricted surveys no new segment may name, so the server would refuse the copy.
-          <TooltipRenderer
-            shouldRender={hasLockedRule}
-            tooltipContent={t("workspace.segments.clone_and_edit_segment_locked_hint")}>
-            <Button
-              className="flex items-center gap-2"
-              aria-disabled={hasLockedRule || undefined}
-              aria-describedby={hasLockedRule ? cloneLockedHintId : undefined}
-              onClick={() => {
-                if (hasLockedRule) return;
-                void handleCloneSegment();
-              }}
-              size="sm"
-              variant="secondary">
-              {hasLockedRule ? <LockIcon className="size-4" aria-hidden="true" /> : null}
-              {t("workspace.segments.clone_and_edit_segment")}
-            </Button>
-            {hasLockedRule ? (
-              <span id={cloneLockedHintId} className="sr-only">
-                {t("workspace.segments.clone_and_edit_segment_locked_hint")}
-              </span>
-            ) : null}
-          </TooltipRenderer>
+        {!isSegmentEditorOpen &&
+        canCopy !== undefined &&
+        (canEdit === false || isSegmentUsedInOtherSurveys) ? (
+          <SegmentCopyButton
+            canCopy={canCopy}
+            segment={segment}
+            onCopy={() => void handleCloneSegment()}
+            label={canEdit === false ? t("common.copy") : t("workspace.segments.clone_and_edit_segment")}
+          />
         ) : null}
-        {!isSegmentUsedInOtherSurveys && (
+        {canEdit && !isSegmentUsedInOtherSurveys && (
           <Button
             onClick={() => {
               setIsSegmentEditorOpen(true);
@@ -381,13 +390,24 @@ export function TargetingCard({
               setSharedSegmentEdit((edit) => startSharedSegmentEdit(edit, segment));
             }}
             size="sm"
-            variant={isSegmentUsedInOtherSurveys ? "ghost" : "secondary"}>
+            variant="secondary">
             {t("workspace.segments.edit_segment")}
             <PencilIcon className="ml-2 size-3" />
           </Button>
         )}
+        {renderCancelEdit()}
       </div>
-      {isSegmentUsedInOtherSurveys ? (
+      {canEdit === false && (
+        <p className="text-sm text-slate-600">{t("workspace.segments.segment_targets_unwritable_surveys")}</p>
+      )}
+      {readError && (
+        <Alert variant="error">
+          <AlertDescription>
+            {getV3ApiErrorMessage(readError, t("common.something_went_wrong_please_try_again"))}
+          </AlertDescription>
+        </Alert>
+      )}
+      {canEdit && isSegmentUsedInOtherSurveys ? (
         <p className="mt-1 flex items-center text-xs text-slate-500">
           <AlertCircle className="mr-1 inline size-3" />
           <Trans
@@ -403,7 +423,10 @@ export function TargetingCard({
     </div>
   );
 
-  const isOtherDirectorySegment = segment.id === otherDirectorySegmentId && segment.filters.length > 0;
+  let attention: "error" | "warning" | undefined;
+  if (hasIssue) attention = "error";
+  else if (isOtherDirectorySegment) attention = "warning";
+
   const getSummary = () => {
     const summary = getTargetingSummary(segment);
     if (summary.kind === "segment") return summary.title;
@@ -411,9 +434,6 @@ export function TargetingCard({
       return t("workspace.surveys.edit.card_summary.filters", { count: summary.count });
     return t("workspace.surveys.edit.card_summary.everyone");
   };
-  let attention: "error" | "warning" | undefined;
-  if (hasIssue) attention = "error";
-  else if (isOtherDirectorySegment) attention = "warning";
 
   return (
     <EditorPanel
@@ -435,20 +455,18 @@ export function TargetingCard({
         <TargetingIndicator segment={segment} />
 
         <div className="filter-scrollbar flex flex-col gap-4 overflow-auto rounded-lg border border-slate-300 bg-slate-50 p-4">
-          {Boolean(segment) && (
-            <LoadSegmentModal
-              currentSegment={segment}
-              onSegmentLoad={handleLoadNewSegment}
-              open={loadSegmentModalOpen}
-              segments={segments}
-              setIsSegmentEditorOpen={setIsSegmentEditorOpen}
-              setOpen={setLoadSegmentModalOpen}
-              setSegment={setSegment}
-              surveyId={localSurvey.id}
-            />
-          )}
+          <LoadSegmentModal
+            currentSegment={segment}
+            onSegmentLoad={handleLoadNewSegment}
+            open={loadSegmentModalOpen}
+            segments={segments}
+            setIsSegmentEditorOpen={setIsSegmentEditorOpen}
+            setOpen={setLoadSegmentModalOpen}
+            setSegment={setSegment}
+            surveyId={localSurvey.id}
+          />
 
-          {isSegmentEditorOpen ? renderSegmentEditor() : renderSegmentSummary()}
+          {showEditor ? renderSegmentEditor() : renderSegmentSummary()}
         </div>
 
         <div className="flex gap-3">
@@ -472,7 +490,7 @@ export function TargetingCard({
             </Button>
           )}
 
-          {isSegmentEditorOpen && Boolean(segment?.filters.length) ? (
+          {showEditor && Boolean(segment?.filters.length) ? (
             // ENG-7539: a locked rule would lose the surveys the viewer can't see in a new segment.
             <TooltipRenderer
               shouldRender={hasLockedRule}

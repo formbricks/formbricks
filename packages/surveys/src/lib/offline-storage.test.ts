@@ -255,7 +255,7 @@ describe("offline-storage (IndexedDB)", () => {
         }),
       });
 
-      await patchSurveyProgressSnapshot("survey-1", { responseId: "response-1" });
+      await patchSurveyProgressSnapshot("survey-1", makeSurveyStateSnapshot(), { responseId: "response-1" });
 
       const result = await getSurveyProgress("survey-1");
       expect(result?.blockId).toBe("block-1");
@@ -276,6 +276,7 @@ describe("offline-storage (IndexedDB)", () => {
 
         await patchSurveyProgressSnapshot(
           "survey-1",
+          makeSurveyStateSnapshot(),
           { responseId: "response-1" },
           { displayId: "display-1" }
         );
@@ -290,6 +291,7 @@ describe("offline-storage (IndexedDB)", () => {
 
         await patchSurveyProgressSnapshot(
           "survey-1",
+          makeSurveyStateSnapshot(),
           { responseId: "response-1" },
           { displayId: "display-1" }
         );
@@ -302,6 +304,7 @@ describe("offline-storage (IndexedDB)", () => {
 
         await patchSurveyProgressSnapshot(
           "survey-1",
+          makeSurveyStateSnapshot(),
           { responseId: "response-1" },
           { displayId: "display-1" }
         );
@@ -312,7 +315,12 @@ describe("offline-storage (IndexedDB)", () => {
       test("marks the ID unproven when neither run has a display to tell them apart", async () => {
         await saveRun(null);
 
-        await patchSurveyProgressSnapshot("survey-1", { responseId: "response-1" }, { displayId: null });
+        await patchSurveyProgressSnapshot(
+          "survey-1",
+          makeSurveyStateSnapshot(),
+          { responseId: "response-1" },
+          { displayId: null }
+        );
 
         const snapshot = (await getSurveyProgress("survey-1"))?.surveyStateSnapshot;
         expect(snapshot?.responseId).toBe("response-1");
@@ -324,6 +332,7 @@ describe("offline-storage (IndexedDB)", () => {
 
         await patchSurveyProgressSnapshot(
           "survey-1",
+          makeSurveyStateSnapshot(),
           { displayId: "display-1" },
           { displayId: null, responseId: "response-1" }
         );
@@ -339,11 +348,13 @@ describe("offline-storage (IndexedDB)", () => {
 
         await patchSurveyProgressSnapshot(
           "survey-1",
+          makeSurveyStateSnapshot(),
           { displayId: "display-1" },
           { displayId: null, responseId: null }
         );
         await patchSurveyProgressSnapshot(
           "survey-1",
+          makeSurveyStateSnapshot(),
           { responseId: "response-1" },
           { displayId: "display-1" }
         );
@@ -358,6 +369,7 @@ describe("offline-storage (IndexedDB)", () => {
 
         await patchSurveyProgressSnapshot(
           "survey-1",
+          makeSurveyStateSnapshot(),
           { displayId: "display-1" },
           { displayId: null, responseId: null }
         );
@@ -370,6 +382,7 @@ describe("offline-storage (IndexedDB)", () => {
 
         await patchSurveyProgressSnapshot(
           "survey-1",
+          makeSurveyStateSnapshot(),
           { displayId: "display-1" },
           { displayId: null, responseId: null }
         );
@@ -378,16 +391,42 @@ describe("offline-storage (IndexedDB)", () => {
       });
     });
 
+    test.each([
+      { saved: "another single-use link", progress: { surveyStateSnapshot: { singleUseId: "first" } } },
+      { saved: "an older bundle without a snapshot", progress: { surveyStateSnapshot: undefined } },
+    ])("patchSurveyProgressSnapshot leaves the progress of $saved alone", async ({ progress }) => {
+      const entry = { surveyId: "survey-1", ...makeProgress(progress) };
+      await saveSurveyProgress(entry);
+
+      await patchSurveyProgressSnapshot("survey-1", makeSurveyStateSnapshot({ singleUseId: "second" }), {
+        responseId: "response-1",
+      });
+
+      expect(await getSurveyProgress("survey-1")).toEqual(entry);
+    });
+
     test("patchSurveyProgressSnapshot is a no-op when survey progress does not exist", async () => {
-      await expect(patchSurveyProgressSnapshot("missing-survey", { responseId: "response-1" })).resolves.toBe(
-        undefined
-      );
+      await expect(
+        patchSurveyProgressSnapshot("missing-survey", makeSurveyStateSnapshot(), { responseId: "response-1" })
+      ).resolves.toBe(undefined);
       expect(await getSurveyProgress("missing-survey")).toBeUndefined();
     });
 
     test("getSurveyProgress returns undefined for non-existent surveyId", async () => {
       const result = await getSurveyProgress("non-existent");
       expect(result).toBeUndefined();
+    });
+
+    test("conditional cleanup preserves active progress and removes finished progress", async () => {
+      const clearFinished = () => clearSurveyProgress("survey-1", (progress) => progress.blockId === "end");
+      const active = { surveyId: "survey-1", ...makeProgress() };
+      await saveSurveyProgress(active);
+      await clearFinished();
+      expect(await getSurveyProgress("survey-1")).toEqual(active);
+
+      await saveSurveyProgress({ ...active, blockId: "end" });
+      await clearFinished();
+      expect(await getSurveyProgress("survey-1")).toBeUndefined();
     });
 
     test("clearSurveyProgress removes the entry", async () => {

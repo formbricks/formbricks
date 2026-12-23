@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The E2E job runs each phase as a separate step, with the same workflow revision even on older PRs.
+# The E2E job runs each phase as a separate step.
 set -e -o pipefail
 
 # Survey visibility is enforced for the whole suite — the state production runs in. Same order as

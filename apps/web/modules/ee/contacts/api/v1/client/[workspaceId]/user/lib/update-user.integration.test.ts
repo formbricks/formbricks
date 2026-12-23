@@ -1,3 +1,4 @@
+import { randomBytes, randomInt } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import {
@@ -7,6 +8,7 @@ import {
 import { resetDb } from "@/integration/reset-db";
 import { updateAttributes } from "@/modules/ee/contacts/lib/attributes";
 import { ContactDirectoryMissingError } from "@/modules/ee/contacts/lib/contact-directory";
+import * as bulkAttributes from "@/modules/ee/contacts/lib/directory-contact-bulk-sql";
 import { updateUser } from "./update-user";
 
 /**
@@ -249,7 +251,7 @@ describe("updateUser writes only the attribute values that changed", () => {
   test("an identify with every attribute unchanged runs no contactAttribute upsert", async () => {
     const { workspaceId, contactId, first } = await setUpContactWithTenAttributes();
     const before = await readUpdatedAt(contactId);
-    const upsert = vi.spyOn(prisma.contactAttribute, "upsert");
+    const upsert = vi.spyOn(bulkAttributes, "upsertAttributesInBatches");
 
     const repeat = await updateUser(workspaceId, USER_ID, "desktop", TEN_ATTRIBUTES);
 
@@ -261,17 +263,17 @@ describe("updateUser writes only the attribute values that changed", () => {
     expect(repeat.errors).toBeUndefined();
   });
 
-  test("an identify with one changed value upserts only that value", async () => {
+  test("an identify writes multiple changed values in one batch", async () => {
     const { workspaceId, contactId } = await setUpContactWithTenAttributes();
     const before = await readUpdatedAt(contactId);
-    const upsert = vi.spyOn(prisma.contactAttribute, "upsert");
+    const upsert = vi.spyOn(bulkAttributes, "upsertAttributesInBatches");
 
-    await updateUser(workspaceId, USER_ID, "desktop", { ...TEN_ATTRIBUTES, seats: 13 });
+    await updateUser(workspaceId, USER_ID, "desktop", { ...TEN_ATTRIBUTES, seats: 13, country: "US" });
 
     expect(upsert).toHaveBeenCalledTimes(1);
     const after = await readUpdatedAt(contactId);
     const rewritten = Object.keys(after).filter((key) => after[key] !== before[key]);
-    expect(rewritten).toEqual(["seats"]);
+    expect(rewritten.toSorted()).toEqual(["country", "seats"]);
     expect(
       await prisma.contactAttribute.findFirst({
         where: { contactId, attributeKey: { key: "seats" } },
@@ -282,12 +284,13 @@ describe("updateUser writes only the attribute values that changed", () => {
 
   test("a new key is still created next to unchanged values", async () => {
     const { workspaceId, contactId } = await setUpContactWithTenAttributes();
-    // The new key's value is written inside its own interactive transaction, not through this client.
-    const upsert = vi.spyOn(prisma.contactAttribute, "upsert");
+    const upsert = vi.spyOn(bulkAttributes, "upsertAttributesInBatches");
 
     const result = await updateUser(workspaceId, USER_ID, "desktop", { ...TEN_ATTRIBUTES, team: "core" });
 
-    expect(upsert).not.toHaveBeenCalled();
+    expect(upsert).toHaveBeenCalledExactlyOnceWith(expect.anything(), [
+      expect.objectContaining({ contactId, value: "core" }),
+    ]);
     expect(result.messages).toEqual(["Created new attribute 'team' with type 'string'"]);
     expect(
       await prisma.contactAttribute.findFirst({
@@ -306,7 +309,7 @@ describe("updateUser writes only the attribute values that changed", () => {
       data: { value: "7", valueNumber: null },
     });
     await prisma.contactAttributeKey.updateMany({ where: { key: "role" }, data: { dataType: "number" } });
-    const upsert = vi.spyOn(prisma.contactAttribute, "upsert");
+    const upsert = vi.spyOn(bulkAttributes, "upsertAttributesInBatches");
 
     await updateUser(workspaceId, USER_ID, "desktop", { ...TEN_ATTRIBUTES, role: 7 });
 
@@ -317,5 +320,120 @@ describe("updateUser writes only the attribute values that changed", () => {
         select: { value: true, valueNumber: true },
       })
     ).toEqual({ value: "7", valueNumber: 7 });
+  });
+});
+
+/**
+ * ENG-1744: `ContactAttribute.value` sits under a B-tree index on `(attributeKeyId, value)`, whose entries
+ * Postgres caps at about 2,704 bytes. A long incompressible value (random hex, as `openssl rand -hex 4500`
+ * makes) overflowed it, and the whole identify call failed with "index row requires N bytes".
+ */
+describe("updateUser with values past the 500-character cap", () => {
+  /** Random, so Postgres can't compress it under the index cap: `openssl rand -hex <length / 2>`. */
+  const randomHex = (length: number) =>
+    randomBytes(Math.ceil(length / 2))
+      .toString("hex")
+      .slice(0, length);
+  /** Random four-byte characters (U+10000 to U+10FFFF), the widest UTF-8 a character can take. */
+  const randomFourByteCharacters = (count: number) =>
+    Array.from({ length: count }, () => String.fromCodePoint(0x10000 + randomInt(0x100000))).join("");
+
+  const setUp = async () => {
+    const organizationId = await createOrganization();
+    const { workspaceId, directoryId } = await createWorkspaceWithContactDirectory(organizationId);
+    await createDirectoryDefaultKeys(directoryId);
+    const first = await updateUser(workspaceId, USER_ID, "desktop", { plan: "free" });
+    return { workspaceId, contactId: first.state.data?.contactId ?? "" };
+  };
+
+  const storedValues = async (contactId: string) =>
+    Object.fromEntries(
+      (
+        await prisma.contactAttribute.findMany({
+          where: { contactId },
+          select: { value: true, attributeKey: { select: { key: true } } },
+        })
+      ).map(({ attributeKey, value }) => [attributeKey.key, value])
+    );
+
+  test("truncates a 9,000-character incompressible value, on a new key and an existing one, and keeps the rest", async () => {
+    const { workspaceId, contactId } = await setUp();
+    const onNewKey = randomHex(9000);
+    const onExistingKey = randomHex(9000);
+
+    const result = await updateUser(workspaceId, USER_ID, "desktop", {
+      token: onNewKey,
+      plan: onExistingKey,
+      company: "Formbricks",
+    });
+
+    expect(result.errors).toBeUndefined();
+    expect(await storedValues(contactId)).toEqual({
+      userId: USER_ID,
+      token: onNewKey.slice(0, 500),
+      plan: onExistingKey.slice(0, 500),
+      company: "Formbricks",
+    });
+  });
+
+  test("stores 500 random four-byte characters as they are, and cuts the 501st", async () => {
+    const { workspaceId, contactId } = await setUp();
+    const atCap = randomFourByteCharacters(500);
+    const overCap = randomFourByteCharacters(501);
+
+    await updateUser(workspaceId, USER_ID, "desktop", { at_cap: atCap, over_cap: overCap });
+
+    const stored = await storedValues(contactId);
+    expect(stored.at_cap).toBe(atCap);
+    expect(stored.over_cap).toBe(Array.from(overCap).slice(0, 500).join(""));
+  });
+
+  test("identifies a 500-character incompressible userId", async () => {
+    const organizationId = await createOrganization();
+    const { workspaceId, directoryId } = await createWorkspaceWithContactDirectory(organizationId);
+    await createDirectoryDefaultKeys(directoryId);
+    const userId = randomHex(500);
+
+    const result = await updateUser(workspaceId, userId, "desktop");
+
+    expect(result.state.data?.userId).toBe(userId);
+    expect(await storedValues(result.state.data?.contactId ?? "")).toEqual({ userId });
+  });
+
+  test("creates a contact with a 255-character email", async () => {
+    const { workspaceId } = await setUp();
+    const email = `${"e".repeat(243)}@example.com`;
+
+    const result = await updateUser(workspaceId, "new-user", "desktop", { email });
+
+    expect(await storedValues(result.state.data?.contactId ?? "")).toMatchObject({ email });
+  });
+
+  test("refuses a new 256-character email before creating the contact", async () => {
+    const { workspaceId } = await setUp();
+    const email = `${"e".repeat(244)}@example.com`;
+
+    await expect(updateUser(workspaceId, "new-user", "desktop", { email })).rejects.toThrow(
+      "email must be at most 255 characters"
+    );
+    expect(await prisma.contact.count({ where: { workspaceId } })).toBe(1);
+  });
+
+  test("refuses a 9,000-character incompressible userId or email before writing anything", async () => {
+    const { workspaceId, contactId } = await setUp();
+    const before = await storedValues(contactId);
+
+    await expect(
+      updateAttributes(contactId, USER_ID, workspaceId, { userId: randomHex(9000), plan: "pro" })
+    ).rejects.toThrow("userId must be at most 500 characters");
+    await expect(
+      updateAttributes(contactId, USER_ID, workspaceId, {
+        email: `${randomHex(9000)}@example.com`,
+        plan: "pro",
+      })
+    ).rejects.toThrow("email must be at most 500 characters");
+
+    expect(await storedValues(contactId)).toEqual(before);
+    expect(await prisma.contact.count()).toBe(1);
   });
 });

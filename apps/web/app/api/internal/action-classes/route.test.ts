@@ -113,10 +113,12 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.getSession.mockResolvedValue({ user: { id: USER_ID } });
   mocks.assertCan.mockResolvedValue(undefined);
-  mocks.resolveWorkspace.mockImplementation(async (workspaceId: string) => ({
-    workspaceId,
-    organizationId: ORG_ID,
-  }));
+  mocks.resolveWorkspace.mockImplementation((workspaceId: string) =>
+    Promise.resolve({
+      workspaceId,
+      organizationId: ORG_ID,
+    })
+  );
   mocks.getActionClass.mockResolvedValue(actionClass());
   mocks.updateActionClass.mockResolvedValue(actionClass({ name: "Clicked upgrade button" }));
   mocks.deleteActionClass.mockResolvedValue(actionClass());
@@ -295,8 +297,9 @@ describe("DELETE /api/internal/action-classes/{actionClassId}", () => {
 
   test("refuses a read-only member with 403", async () => {
     // A read-only member: reading the workspace is allowed, writing it is not.
-    mocks.assertCan.mockImplementation(async (_actor: unknown, action: string) => {
-      if (action === "workspace.write") throw new AuthorizationError("Not authorized");
+    mocks.assertCan.mockImplementation((_actor: unknown, action: string) => {
+      if (action === "workspace.write") return Promise.reject(new AuthorizationError("Not authorized"));
+      return Promise.resolve();
     });
     expect((await remove()).status).toBe(403);
     expect(mocks.deleteActionClass).not.toHaveBeenCalled();

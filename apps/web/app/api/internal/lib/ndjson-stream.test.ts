@@ -66,9 +66,10 @@ describe("createNdjsonResponse", () => {
   test("streams what produce writes, then closes, with headers that stop buffering", async () => {
     const onSettled = vi.fn();
     const response = createNdjsonResponse<TEvent>({
-      produce: async (emit) => {
+      produce: (emit) => {
         emit({ type: "start" });
         emit({ type: "done" });
+        return Promise.resolve();
       },
       onError: () => null,
       onCancel: vi.fn(),
@@ -85,8 +86,9 @@ describe("createNdjsonResponse", () => {
 
   test("closes cleanly when the settle hook throws, and logs where it failed but not what it said", async () => {
     const response = createNdjsonResponse<TEvent>({
-      produce: async (emit) => {
+      produce: (emit) => {
         emit({ type: "done" });
+        return Promise.resolve();
       },
       onError: () => null,
       onCancel: vi.fn(),
@@ -109,9 +111,9 @@ describe("createNdjsonResponse", () => {
   test("still delivers what was written and closes cleanly when the error mapper throws", async () => {
     const onSettled = vi.fn();
     const response = createNdjsonResponse<TEvent>({
-      produce: async (emit) => {
+      produce: (emit) => {
         emit({ type: "start" });
-        throw new Error("produce failed");
+        return Promise.reject(new Error("produce failed"));
       },
       onError: () => {
         throw new TypeError("mapper broke on secret-from-the-stream");
@@ -131,9 +133,9 @@ describe("createNdjsonResponse", () => {
 
   test("turns an escaped failure into a final event and still closes cleanly", async () => {
     const response = createNdjsonResponse<TEvent>({
-      produce: async (emit) => {
+      produce: (emit) => {
         emit({ type: "start" });
-        throw new Error("provider failed");
+        return Promise.reject(new Error("provider failed"));
       },
       onError: () => ({ type: "error" }),
       onCancel: vi.fn(),
@@ -144,9 +146,7 @@ describe("createNdjsonResponse", () => {
 
   test("ends quietly when onError returns null", async () => {
     const response = createNdjsonResponse<TEvent>({
-      produce: async () => {
-        throw new Error("aborted");
-      },
+      produce: () => Promise.reject(new Error("aborted")),
       onError: () => null,
       onCancel: vi.fn(),
     });
@@ -240,7 +240,7 @@ describe("createNdjsonResponse", () => {
   test.each([0, -1, Number.NaN])("refuses a heartbeat interval of %s", (intervalMs) => {
     expect(() =>
       createNdjsonResponse<TEvent>({
-        produce: async () => undefined,
+        produce: () => Promise.resolve(),
         onError: () => null,
         onCancel: vi.fn(),
         heartbeat: { intervalMs, event: () => ({ type: "progress" }) },

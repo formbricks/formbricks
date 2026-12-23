@@ -1,6 +1,10 @@
 import { ZodOpenApiOperationObject, ZodOpenApiPathsObject } from "zod-openapi";
 import { ZContactAttributeKey } from "@formbricks/database/zod/contact-attribute-keys";
-import { makePartialSchema, responseWithMetaSchema } from "@/modules/api/v2/types/openapi-response";
+import {
+  makePartialSchema,
+  responseSchema,
+  responseWithMetaSchema,
+} from "@/modules/api/v2/types/openapi-response";
 import {
   deleteContactAttributeKeyEndpoint,
   getContactAttributeKeyEndpoint,
@@ -50,7 +54,7 @@ export const createContactAttributeKeyEndpoint: ZodOpenApiOperationObject = {
       description: "Contact attribute key created successfully.",
       content: {
         "application/json": {
-          schema: makePartialSchema(ZContactAttributeKey),
+          schema: responseSchema(makePartialSchema(ZContactAttributeKey)),
         },
       },
     },

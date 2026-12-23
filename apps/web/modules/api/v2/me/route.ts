@@ -7,6 +7,7 @@ import { lookupAuthorizedWorkspaceIds } from "@/lib/authorization/resource-list"
 import { authenticatedApiClient } from "@/modules/api/v2/auth/authenticated-api-client";
 import { responses } from "@/modules/api/v2/lib/response";
 import { handleApiError } from "@/modules/api/v2/lib/utils";
+import type { TMeResponse } from "@/modules/api/v2/me/types/me";
 
 export const GET = async (request: NextRequest) =>
   authenticatedApiClient({
@@ -75,7 +76,7 @@ export const GET = async (request: NextRequest) =>
           environmentPermissions,
           organizationId: authentication.organizationId,
           organizationAccess: authentication.organizationAccess,
-        },
+        } satisfies TMeResponse,
       });
     },
   });

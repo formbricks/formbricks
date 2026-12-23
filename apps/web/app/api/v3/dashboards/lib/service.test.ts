@@ -35,7 +35,7 @@ vi.mock("@formbricks/database", () => ({
   prisma: {
     dashboard: { findUnique: vi.fn(), findMany: vi.fn(), create: vi.fn(), delete: vi.fn() },
     dashboardPage: { findMany: vi.fn() },
-    $transaction: vi.fn(async (fn: (client: typeof tx) => unknown) => fn(tx)),
+    $transaction: vi.fn((fn: (client: typeof tx) => unknown) => Promise.try(fn, tx)),
   },
 }));
 
@@ -380,13 +380,15 @@ describe("duplicateDashboardRow", () => {
         widgets: [widget("late", 3, 1), widget("tie-later", 1, 3), widget("tie-earlier", 1, 2)],
       },
     ];
-    tx.dashboard.findUnique.mockImplementation(async ({ select }) => ({
-      ...source,
-      pages: sortRows(stored, select.pages.orderBy).map((page) => ({
-        ...page,
-        widgets: sortRows(page.widgets, select.pages.select.widgets.orderBy),
-      })),
-    }));
+    tx.dashboard.findUnique.mockImplementation(({ select }) =>
+      Promise.resolve({
+        ...source,
+        pages: sortRows(stored, select.pages.orderBy).map((page) => ({
+          ...page,
+          widgets: sortRows(page.widgets, select.pages.select.widgets.orderBy),
+        })),
+      })
+    );
 
     await duplicateDashboardRow({ sourceId: DASHBOARD_ID, createdBy: null, name: "Copy" });
 
@@ -394,7 +396,7 @@ describe("duplicateDashboardRow", () => {
       writtenPages().map(({ name, order, widgets }) => ({
         name,
         order,
-        widgets: widgets.map(({ chartId, order }) => [chartId, order]),
+        widgets: widgets.map(({ chartId, order: widgetOrder }) => [chartId, widgetOrder]),
       }))
     ).toEqual([
       {
@@ -479,8 +481,8 @@ describe("listReadableDashboardRows", () => {
       .mockResolvedValueOnce(rows(0, 100) as never)
       .mockResolvedValueOnce(rows(100, 100) as never);
     // Only every 40th dashboard is readable: the first batch keeps 3, the second fills the page.
-    const readable = vi.fn(
-      async (ids: readonly string[]) => new Set(ids.filter((id) => Number(id.slice(5)) % 40 === 0))
+    const readable = vi.fn((ids: readonly string[]) =>
+      Promise.resolve(new Set(ids.filter((id) => Number(id.slice(5)) % 40 === 0)))
     );
 
     const result = await listReadableDashboardRows(args(4, readable));
@@ -499,7 +501,7 @@ describe("listReadableDashboardRows", () => {
     const result = await listReadableDashboardRows(
       args(
         20,
-        vi.fn(async () => new Set(["dash-1"]))
+        vi.fn(() => Promise.resolve(new Set(["dash-1"])))
       )
     );
     expect(result).toEqual({ rows: [row(1)], resumeAfter: null });
@@ -513,7 +515,7 @@ describe("listReadableDashboardRows", () => {
     const result = await listReadableDashboardRows(
       args(
         20,
-        vi.fn(async () => new Set<string>())
+        vi.fn(() => Promise.resolve(new Set<string>()))
       )
     );
     expect(prisma.dashboard.findMany).toHaveBeenCalledTimes(READABLE_SCAN_MAX_ROUNDS);

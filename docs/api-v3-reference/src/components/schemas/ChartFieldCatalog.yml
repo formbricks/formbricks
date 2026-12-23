@@ -8,6 +8,7 @@ required:
   - datePresets
   - answerQuestions
   - questions
+  - topicsStatus
 properties:
   fields:
     type: array
@@ -41,4 +42,15 @@ properties:
       not listed: their records carry a per-option id. Empty for a dataset without surveys.
     items:
       $ref: ./ChartQuestion.yml
+  topicsStatus:
+    type: string
+    enum:
+      - active
+      - inactive
+      - unavailable
+      - forbidden
+    description: >-
+      Whether `fields` lists the dataset's topic fields: `active` when it does; `inactive` when the
+      dataset has no active taxonomy yet; `unavailable` when its topics could not be loaded, so retry
+      later; `forbidden` when the organization lacks Feedback Datasets or the Topic labeling add-on.
 additionalProperties: false

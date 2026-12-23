@@ -3,6 +3,7 @@ import {
   type TCheckResult,
   checkGlobals,
   checkHttp,
+  checkPreferredLanguages,
   checkQueue,
   checkSavedAfterRemove,
   checkSavedAfterRestart,
@@ -94,6 +95,7 @@ export const createSdkCore = (host: THost, scope: object = globalThis): TSdkCore
   let mode: TMode = "normal";
   let saved: string | null = null;
   let platform: unknown = null;
+  let startMessage: Record<string, unknown> = {};
   let appUrl: string | null = null;
   let workspaceId = "";
   let mismatchReported = false;
@@ -133,6 +135,7 @@ export const createSdkCore = (host: THost, scope: object = globalThis): TSdkCore
   const mainRun = async (add: (result: TCheckResult) => void): Promise<void> => {
     add(await checkTimers(timers ?? NO_TIMERS, session));
     add(checkGlobals(scope, platform));
+    add(checkPreferredLanguages(startMessage));
     if (appUrl === null) {
       add({
         check: "setup",
@@ -186,6 +189,7 @@ export const createSdkCore = (host: THost, scope: object = globalThis): TSdkCore
     started = true;
     saved = typeof message.saved === "string" ? message.saved : null;
     platform = message.platform;
+    startMessage = message;
     mode = readArmedMode(saved);
 
     switch (mode) {

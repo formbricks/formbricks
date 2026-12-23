@@ -84,9 +84,9 @@ describe("useDashboards", () => {
 
   test("stops after a batch of empty pages and walks one more batch on Load more", async () => {
     let call = 0;
-    fetchMock.mockImplementation(async () => {
+    fetchMock.mockImplementation(() => {
       call += 1;
-      return page([], `cursor-${String(call + 1)}`);
+      return Promise.resolve(page([], `cursor-${String(call + 1)}`));
     });
 
     const { result } = render();

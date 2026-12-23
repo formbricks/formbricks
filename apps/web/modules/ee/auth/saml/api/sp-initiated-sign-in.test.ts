@@ -36,19 +36,21 @@ vi.mock("@/lib/constants", async (importOriginal) => ({
     return idp.metadataDir;
   },
 }));
-vi.mock("@/modules/ee/license-check/lib/utils", () => ({ getIsSamlSsoEnabled: vi.fn(async () => true) }));
+vi.mock("@/modules/ee/license-check/lib/utils", () => ({
+  getIsSamlSsoEnabled: vi.fn(() => Promise.resolve(true)),
+}));
 vi.mock("@/modules/core/rate-limit/helpers", () => ({
-  applyIPRateLimit: vi.fn(async () => ({ allowed: true })),
+  applyIPRateLimit: vi.fn(() => Promise.resolve({ allowed: true })),
 }));
 vi.mock("next/navigation", () => ({
   redirect: vi.fn((url: string) => new Response(null, { status: 307, headers: { location: url } })),
 }));
 vi.mock("@boxyhq/saml-jackson", async (importOriginal) => {
-  const jackson = await importOriginal<typeof import("@boxyhq/saml-jackson")>();
+  const originalJackson = await importOriginal<typeof import("@boxyhq/saml-jackson")>();
   return {
-    ...jackson,
-    controllers: (opts: Parameters<typeof jackson.controllers>[0]) =>
-      jackson.controllers({ ...opts, db: { engine: "mem" }, noAnalytics: true }),
+    ...originalJackson,
+    controllers: (opts: Parameters<typeof originalJackson.controllers>[0]) =>
+      originalJackson.controllers({ ...opts, db: { engine: "mem" }, noAnalytics: true }),
   };
 });
 

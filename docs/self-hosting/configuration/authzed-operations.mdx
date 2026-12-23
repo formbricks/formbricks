@@ -55,7 +55,7 @@ There is no browser health or administration page. Use the release-matched opera
 | `AUTHZED_CONSISTENCY`        | Authorization read consistency                                        | `fully_consistent`                                  |
 | `AUTHZED_DATABASE_PASSWORD`  | Password for bundled Docker's dedicated `spicedb` PostgreSQL role     | No default in bundled mode                          |
 | `SPICEDB_DATASTORE_CONN_URI` | Full PostgreSQL URI for external Docker SpiceDB migration and runtime | Required with the external Compose override         |
-| `SPICEDB_IMAGE_REF`          | Reviewed override used by both Docker migration and server services   | `authzed/spicedb:v1.57.1`                           |
+| `SPICEDB_IMAGE_REF`          | Reviewed override used by both Docker migration and server services   | `authzed/spicedb:v1.58.0`                           |
 
 `AUTHZED_ENABLED` and `AUTHZED_INSECURE` accept `true`, `false`, `1`, and `0`. The endpoint must contain an
 explicit port and no scheme, path, query, credentials, or whitespace. Examples include `spicedb:50051`,
@@ -717,6 +717,7 @@ signals are:
 | `formbricks_authzed_projection_outbox_oldest_pending_age_seconds`         | Age of the oldest pending event                                  |
 | `formbricks_authzed_projection_outbox_last_drain_timestamp_seconds`       | Unix time at which the last outbox delivery run completed        |
 | `formbricks_authzed_projection_outbox_status_last_read_timestamp_seconds` | Unix time at which the outbox status was last read               |
+| `formbricks_authzed_survey_list_predicate_mismatches_total` | Survey list rows the database allowed but SpiceDB denied; should stay at zero |
 | `formbricks_authzed_reconciliation_audit_total`                           | Scheduled audit outcomes                                         |
 | `formbricks_authzed_reconciliation_drift_total`                           | Attributable drift and failures observed by scheduled audits     |
 | `formbricks_authzed_reconciliation_repair_total`                          | Repaired and failed attributable relationship repair results     |

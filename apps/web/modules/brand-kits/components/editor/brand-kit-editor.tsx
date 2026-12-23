@@ -46,6 +46,7 @@ import {
   type TBrandKitAvailabilityInput,
   type TBrandKitLogoPlacement,
 } from "../../types";
+import { useBrandKitUsesFormatter } from "../use-brand-kit-uses-text";
 import { EmailPreviewColumn } from "./email-preview-column";
 import { EmailTab } from "./email-tab";
 import { hasUnsavedKitChanges, useKitBackgroundUpload, usePendingUploads } from "./kit-editor-state";
@@ -110,8 +111,11 @@ export const BrandKitEditor = ({
   showFormbricksBranding,
 }: Readonly<BrandKitEditorProps>) => {
   const { t } = useTranslation();
+  const formatKitUses = useBrandKitUsesFormatter();
   const router = useRouter();
   const { data: kit = initialKit } = useBrandKit({ organizationId, brandKitId: initialKit.id });
+  // Pop-ups count too: saving restyles them on customers' sites.
+  const kitUses = formatKitUses(kit);
   const update = useUpdateBrandKit({ organizationId });
   // The kit version the drafts are based on. The query can refetch a newer version saved elsewhere; the
   // drafts never saw it, so the Save checks against this one and a newer kit answers `brand_kit_changed`.
@@ -232,9 +236,8 @@ export const BrandKitEditor = ({
         removed > 0
           ? t("workspace.custom_css.saved_with_warnings", { count: removed })
           : t("workspace.settings.brand_kits.editor.saved", {
-              total: saved.surveyCount + saved.workflowCount,
-              surveyCount: saved.surveyCount,
-              workflowCount: saved.workflowCount,
+              total: saved.surveyCount + saved.workflowCount + saved.popupCount,
+              uses: formatKitUses(saved) ?? "",
             })
       );
     } catch (error) {
@@ -281,13 +284,10 @@ export const BrandKitEditor = ({
             "aria-label": t("workspace.settings.brand_kits.editor.name_label"),
             maxLength: BRAND_KIT_NAME_MAX_LENGTH,
           }}>
-          {kit.surveyCount + kit.workflowCount > 0 && (
+          {kitUses && (
             <Alert variant="warning" size="small" className="w-auto" alertRole="status">
               <AlertTitle>
-                {t("workspace.settings.brand_kits.editor.save_applies", {
-                  surveyCount: kit.surveyCount,
-                  workflowCount: kit.workflowCount,
-                })}
+                {t("workspace.settings.brand_kits.editor.save_applies", { uses: kitUses })}
               </AlertTitle>
             </Alert>
           )}

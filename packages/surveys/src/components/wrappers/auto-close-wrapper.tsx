@@ -10,6 +10,8 @@ interface AutoCloseProps {
   children: React.ReactNode;
   hasInteracted: boolean;
   setHasInteracted: (hasInteracted: boolean) => void;
+  /** No countdown and no bar, whatever the survey's auto-close: an embedded survey never closes itself. */
+  disabled?: boolean;
 }
 
 export function AutoCloseWrapper({
@@ -19,11 +21,13 @@ export function AutoCloseWrapper({
   questionIdx,
   hasInteracted,
   setHasInteracted,
+  disabled = false,
 }: AutoCloseProps) {
   const [countDownActive, setCountDownActive] = useState(true);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const isAppSurvey = survey.type === "app";
+  const autoClose = disabled ? null : survey.autoClose;
 
   const isFirstQuestion = useMemo(() => {
     if (survey.welcomeCard.enabled) return questionIdx === -1;
@@ -33,7 +37,7 @@ export function AutoCloseWrapper({
   const showAutoCloseProgressBar = countDownActive && isAppSurvey && isFirstQuestion && !hasInteracted;
 
   const startCountdown = () => {
-    if (!survey.autoClose || !isFirstQuestion || hasInteracted) return;
+    if (!autoClose || !isFirstQuestion || hasInteracted) return;
 
     if (timeoutRef.current) {
       stopCountdown();
@@ -42,7 +46,7 @@ export function AutoCloseWrapper({
     timeoutRef.current = setTimeout(() => {
       onClose?.();
       setCountDownActive(false);
-    }, survey.autoClose * 1000);
+    }, autoClose * 1000);
   };
 
   const stopCountdown = () => {
@@ -62,7 +66,7 @@ export function AutoCloseWrapper({
     startCountdown();
     return stopCountdown;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- we don't want to run this effect on every render
-  }, [survey.autoClose, isFirstQuestion]);
+  }, [autoClose, isFirstQuestion]);
 
   // Cancel the countdown on the first interaction. Listeners are attached to the
   // container (events bubble up from the children) so the wrapper stays a plain,
@@ -71,7 +75,7 @@ export function AutoCloseWrapper({
   // auto-focuses its first field, which must not count as a user interaction.
   useEffect(() => {
     const node = containerRef.current;
-    if (!node || !survey.autoClose || !isFirstQuestion) return undefined;
+    if (!node || !autoClose || !isFirstQuestion) return undefined;
 
     const handleInteraction = (): void => {
       stopCountdown();
@@ -93,16 +97,16 @@ export function AutoCloseWrapper({
       node.removeEventListener("keydown", handleInteraction);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- stopCountdown only touches stable setters/refs
-  }, [survey.autoClose, isFirstQuestion]);
+  }, [autoClose, isFirstQuestion]);
 
   return (
     <div className="flex h-full w-full flex-col">
       <div ref={containerRef} className="h-full w-full" data-testid="fb__surveys__auto-close-wrapper-test">
         {children}
       </div>
-      {survey.type === "app" && survey.autoClose && (
+      {isAppSurvey && autoClose && (
         <div className="h-2 w-full" aria-hidden={!showAutoCloseProgressBar}>
-          {showAutoCloseProgressBar && <AutoCloseProgressBar autoCloseTimeout={survey.autoClose} />}
+          {showAutoCloseProgressBar && <AutoCloseProgressBar autoCloseTimeout={autoClose} />}
         </div>
       )}
     </div>

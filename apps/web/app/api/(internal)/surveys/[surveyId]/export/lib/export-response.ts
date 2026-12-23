@@ -1,6 +1,7 @@
 import "server-only";
 import { Readable } from "node:stream";
 import { prisma } from "@formbricks/database";
+import { logger } from "@formbricks/logger";
 import type { TResponseFilterCriteria } from "@formbricks/types/responses";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { buildAnalysisWhere, buildLowQualityScopeWhere, openAnalysisExport } from "@/lib/analysis-export";
@@ -22,6 +23,7 @@ import {
 } from "@/lib/analysis-export/excel-size";
 import { type TExportPlan, exportFileType } from "@/lib/analysis-export/export-request";
 import {
+  XLSX_LIMITS,
   XlsxLimitError,
   buildAnalysisWorkbook,
   createAnalysisZip,
@@ -29,10 +31,13 @@ import {
 } from "@/lib/analysis-export/files";
 import { createAnalysisRowBuilder } from "@/lib/analysis-export/row-builder";
 import type { TAnalysisExport, TAnalysisResponseFields, TAnswerDisplay } from "@/lib/analysis-export/types";
-import { getResponseDownloadFile } from "@/lib/response/service";
 import { standardColumnGroups } from "@/lib/response/standard-columns";
+import { StandardExportTooLargeError, openStandardExport } from "@/lib/response/standard-export";
+import { standardCsvStream, standardXlsxStream } from "@/lib/response/standard-export-files";
 import { extractSurveyDetails, getResponsesFileName } from "@/lib/response/utils";
 import { buildWhereClause } from "@/lib/response/where-clause";
+import { ExportCancelledError, throwIfCancelled } from "@/lib/utils/export-cancelled";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { EXCEL_EXPORT_MAX_CELLS } from "./export-limits";
 
 /** The columns an Analysis export offers: all of them, the Include columns list switches some off. */
@@ -48,24 +53,61 @@ const ANALYSIS_EXPORT_FIELDS: TAnalysisResponseFields = {
   contactAttributes: true,
 };
 
-/** Thrown while rows are read once the client has gone: the work stops instead of finishing for nobody. */
-export class ExportCancelledError extends Error {
-  constructor() {
-    super("The export was cancelled because the client disconnected");
-    this.name = "ExportCancelledError";
+/** The batches of an export with a check before each, so a cancelled request stops reading the database. */
+async function* abortableBatches<T>(batches: AsyncIterable<T>, signal: AbortSignal): AsyncGenerator<T> {
+  throwIfCancelled(signal);
+  for await (const batch of batches) {
+    throwIfCancelled(signal);
+    yield batch;
   }
 }
 
-/** The same export with a check between batches, so a cancelled request stops reading the database. */
+/**
+ * `batches` with its first batch already read, so a failure of the first query surfaces before the response
+ * headers go out. A failure later can only cut the download short, so it is logged here (message-free: no
+ * row data). Closing the iterator closes `batches`, whether or not anything was read from it.
+ */
+const primed = async <T>(batches: AsyncGenerator<T>, surveyId: string): Promise<AsyncIterable<T>> => {
+  let first: IteratorResult<T> | undefined;
+  try {
+    first = await batches.next();
+  } catch (error) {
+    await batches.return(undefined);
+    throw error;
+  }
+
+  const iterator: AsyncIterator<T> = {
+    next: async () => {
+      if (first) {
+        const result = first;
+        first = undefined;
+        return result;
+      }
+      try {
+        return await batches.next();
+      } catch (error) {
+        if (!(error instanceof ExportCancelledError)) {
+          logger.error(
+            { surveyId, err: loggableError(error) },
+            "The Standard export failed after it started"
+          );
+        }
+        throw error;
+      }
+    },
+    return: async () => {
+      first = undefined;
+      await batches.return(undefined);
+      return { done: true, value: undefined };
+    },
+  };
+  return { [Symbol.asyncIterator]: () => iterator };
+};
+
+/** The same Analysis export, with that check between batches. */
 export const stopWhenAborted = (exported: TAnalysisExport, signal: AbortSignal): TAnalysisExport => ({
   ...exported,
-  rows: async function* () {
-    if (signal.aborted) throw new ExportCancelledError();
-    for await (const batch of exported.rows()) {
-      if (signal.aborted) throw new ExportCancelledError();
-      yield batch;
-    }
-  },
+  rows: () => abortableBatches(exported.rows(), signal),
 });
 
 export const buildExportFileName = (surveyName: string, plan: TExportPlan): string =>
@@ -241,7 +283,11 @@ const NO_COLUMNS: TExportResult = {
   message: "Select at least 1 column to export.",
 };
 
-/** The Standard export: the existing path, its bytes unchanged; `zip` only wraps them in a one-file archive. */
+/**
+ * The Standard export, streamed: its bytes are unchanged (ENG-6779 pins them), but they leave as the rows
+ * are read, so memory holds one batch whatever the survey's size. `zip` only wraps them in a one-file archive.
+ * What can be refused (no column left, a sheet Excel cannot hold) is refused here, before the response starts.
+ */
 const buildStandardResponse = async ({
   survey,
   plan,
@@ -249,6 +295,7 @@ const buildStandardResponse = async ({
   includeLowQuality,
   excludedColumns,
   isQuotasAllowed,
+  signal,
 }: {
   survey: TSurvey;
   plan: Extract<TExportPlan, { kind: "standard" }>;
@@ -256,32 +303,57 @@ const buildStandardResponse = async ({
   includeLowQuality: boolean;
   excludedColumns: readonly string[];
   isQuotasAllowed: boolean;
+  signal: AbortSignal;
 }): Promise<TExportResult> => {
   const groups = standardGroupsOf(survey, isQuotasAllowed);
   if (groups.length > 0 && groups.every((group) => excludedColumns.includes(group.id))) return NO_COLUMNS;
-  const { fileContents, fileName } = await getResponseDownloadFile(
-    survey.id,
-    plan.format,
-    standardFilter(filter, includeLowQuality),
-    excludedColumns
-  );
-  if (plan.zip) {
-    const archive = createSingleFileZip(fileName, fileContents);
+
+  let exported;
+  try {
+    exported = await openStandardExport({
+      surveyId: survey.id,
+      filterCriteria: standardFilter(filter, includeLowQuality),
+      excludedColumns,
+      // +1 for the header row. Refused before anything is read but the count.
+      maxResponses: plan.format === "xlsx" ? XLSX_LIMITS.rows - 1 : undefined,
+      signal,
+    });
+  } catch (error) {
+    if (!(error instanceof StandardExportTooLargeError)) throw error;
     return {
-      ok: true,
-      response: new Response(Readable.toWeb(archive) as ReadableStream<Uint8Array>, {
-        headers: downloadHeaders(plan, fileName.replace(/\.csv$/, ".zip")),
-      }),
+      ok: false,
+      reason: "excel_too_large",
+      message: `A sheet holds at most ${XLSX_LIMITS.rows} rows, this export needs ${error.responseCount + 1}. Export as CSV instead: CSV files have no size limit.`,
     };
   }
-  const body = plan.format === "xlsx" ? Buffer.from(fileContents, "base64") : fileContents;
-  return { ok: true, response: new Response(body, { headers: downloadHeaders(plan, fileName) }) };
+  if (plan.format === "xlsx" && exported.headers.length > XLSX_LIMITS.columns) {
+    return {
+      ok: false,
+      reason: "excel_too_large",
+      message: `A sheet holds at most ${XLSX_LIMITS.columns} columns, this export needs ${exported.headers.length}. Export as CSV instead: CSV files have no size limit.`,
+    };
+  }
+
+  const fileName = getResponsesFileName(survey.name || "", plan.format);
+  // The first batch is read before the response starts, so a database error there is an error response.
+  const batches = await primed(abortableBatches(exported.rows(), signal), survey.id);
+  const file =
+    plan.format === "xlsx"
+      ? standardXlsxStream(exported.headers, batches)
+      : standardCsvStream(exported.headers, batches);
+  const body = plan.zip ? createSingleFileZip(fileName, file) : file;
+  return {
+    ok: true,
+    response: new Response(Readable.toWeb(body) as ReadableStream<Uint8Array>, {
+      headers: downloadHeaders(plan, plan.zip ? fileName.replace(/\.csv$/, ".zip") : fileName),
+    }),
+  };
 };
 
 /**
- * The file of an export, as a download. The Standard export goes through the existing path unchanged
- * (`getResponseDownloadFile`, ENG-6779 pins its bytes). An Analysis export streams when it can: the CSV
- * and the zip hold one batch of rows in memory; only Excel is built whole.
+ * The file of an export, as a download. The Standard export streams, Excel included, and its bytes are
+ * pinned (ENG-6779). An Analysis export streams when it can: the CSV and the zip hold one batch of rows in
+ * memory; only its Excel is built whole.
  */
 export const buildExportResponse = async ({
   survey,
@@ -311,6 +383,7 @@ export const buildExportResponse = async ({
       includeLowQuality,
       excludedColumns,
       isQuotasAllowed,
+      signal,
     });
   }
 

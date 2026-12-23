@@ -3,6 +3,7 @@ import path from "node:path";
 import { logger } from "@formbricks/logger";
 import { loggableError } from "@formbricks/logger/loggable-error";
 import { runPrismaCli } from "../prisma-cli-tls";
+import { failureSummary } from "./failure-summary";
 import {
   MIGRATIONS_DIR,
   PRISMA_CONFIG_PATH,
@@ -74,7 +75,10 @@ export const runSchemaMigrationBatch = async (
     });
     logger.info(`Successfully applied schema migration batch (${batch.length.toString()})`);
   } catch (err) {
-    logger.error(loggableError(err), `Schema migration batch failed: ${batchNames.join(", ")}`);
+    logger.error(
+      loggableError(err),
+      failureSummary(`Schema migration batch failed: ${batchNames.join(", ")}`, err)
+    );
     throw err;
   }
 };

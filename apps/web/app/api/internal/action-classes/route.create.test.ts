@@ -101,10 +101,12 @@ beforeEach(() => {
   mocks.getSession.mockResolvedValue({ user: { id: USER_ID } });
   mocks.assertCan.mockResolvedValue(undefined);
   mocks.applyRateLimit.mockResolvedValue(undefined);
-  mocks.resolveWorkspace.mockImplementation(async (workspaceId: string) => ({
-    workspaceId,
-    organizationId: ORG_ID,
-  }));
+  mocks.resolveWorkspace.mockImplementation((workspaceId: string) =>
+    Promise.resolve({
+      workspaceId,
+      organizationId: ORG_ID,
+    })
+  );
   mocks.createActionClass.mockResolvedValue(stored());
 });
 
@@ -215,8 +217,9 @@ describe("POST /api/internal/action-classes", () => {
   });
 
   test("refuses another tenant's workspace with 403", async () => {
-    mocks.assertCan.mockImplementation(async (_actor, _action, target: { id: string }) => {
-      if (target.id === OTHER_WORKSPACE_ID) throw new AuthorizationError("Not authorized");
+    mocks.assertCan.mockImplementation((_actor, _action, target: { id: string }) => {
+      if (target.id === OTHER_WORKSPACE_ID) return Promise.reject(new AuthorizationError("Not authorized"));
+      return Promise.resolve();
     });
 
     expect((await post(noCodeInput(), { workspaceId: OTHER_WORKSPACE_ID })).status).toBe(403);
@@ -241,10 +244,13 @@ describe("POST /api/internal/action-classes", () => {
     await post(noCodeInput());
     expect(mocks.applyRateLimit).toHaveBeenCalledWith(rateLimitConfigs.actions.stateMutation, WORKSPACE_ID);
 
-    mocks.applyRateLimit.mockImplementation(async (config: { namespace: string }) => {
+    mocks.applyRateLimit.mockImplementation((config: { namespace: string }) => {
       if (config.namespace === rateLimitConfigs.actions.stateMutation.namespace) {
-        throw new TooManyRequestsError("Maximum number of requests reached. Please try again later.");
+        return Promise.reject(
+          new TooManyRequestsError("Maximum number of requests reached. Please try again later.")
+        );
       }
+      return Promise.resolve();
     });
     expect((await post(noCodeInput())).status).toBe(429);
     expect(mocks.createActionClass).toHaveBeenCalledTimes(1);

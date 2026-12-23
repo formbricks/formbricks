@@ -41,7 +41,7 @@ x-environment: &environment
     CRON_SECRET:
 
     # Note 11.
-    REDIS_URL: redis://redis:6379
+    REDIS_URL: ${REDIS_URL:-redis://redis:6379}
 
     # Note 12.
     HUB_API_KEY: ${HUB_API_KEY:-}
@@ -92,10 +92,13 @@ x-environment: &environment
     ############################################## OPTIONAL (APP CONFIGURATION) ##############################################
 
     # Note 26.
-    EMAIL_VERIFICATION_DISABLED: 1
+    EMAIL_VERIFICATION_DISABLED: ${EMAIL_VERIFICATION_DISABLED:-1}
+
+    # Formbricks Cloud only. Ignored on self-hosted instances.
+    # SIGNUP_BLOCKED_DOMAINS: ""
 
     # Note 27.
-    PASSWORD_RESET_DISABLED: 1
+    PASSWORD_RESET_DISABLED: ${PASSWORD_RESET_DISABLED:-1}
 
     # Note 28.
 
@@ -249,7 +252,7 @@ services:
         condition: service_healthy
 
   spicedb-migrate:
-    image: ${SPICEDB_IMAGE_REF:-authzed/spicedb:v1.57.1}
+    image: ${SPICEDB_IMAGE_REF:-authzed/spicedb:v1.58.0}
     restart: "no"
     command: datastore migrate head
     environment:
@@ -260,7 +263,7 @@ services:
         condition: service_completed_successfully
 
   spicedb:
-    image: ${SPICEDB_IMAGE_REF:-authzed/spicedb:v1.57.1}
+    image: ${SPICEDB_IMAGE_REF:-authzed/spicedb:v1.58.0}
     restart: always
     command: serve
     mem_limit: 512m
@@ -540,7 +543,7 @@ services:
   # Note 94.
   cube:
     restart: always
-    image: ghcr.io/formbricks/cube:1.8.40-2
+    image: ghcr.io/formbricks/cube:1.8.45-1
     depends_on:
       hub-migrate:
         condition: service_completed_successfully

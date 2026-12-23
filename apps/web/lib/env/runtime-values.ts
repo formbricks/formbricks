@@ -1,3 +1,5 @@
+import { isFormbricksCloudFlag } from "./cloud-flag";
+
 export const readRuntimeEnv = () => ({
   AI_TIMEOUT_MULTIPLIER: process.env.AI_TIMEOUT_MULTIPLIER,
   AI_PROVIDER: process.env.AI_PROVIDER,
@@ -31,6 +33,9 @@ export const readRuntimeEnv = () => ({
   AUTHZED_INSECURE: process.env.AUTHZED_INSECURE,
   AUTHZED_SYSTEM_KEY: process.env.AUTHZED_SYSTEM_KEY,
   AUTHZED_TOKEN: process.env.AUTHZED_TOKEN,
+  SIGNUP_BLOCKED_DOMAINS: isFormbricksCloudFlag(process.env.IS_FORMBRICKS_CLOUD)
+    ? process.env.SIGNUP_BLOCKED_DOMAINS
+    : undefined,
   SIGNUP_DOMAIN_CHECK_ON_INVITES: process.env.SIGNUP_DOMAIN_CHECK_ON_INVITES,
   SINGLE_USE_LEGACY_UNSIGNED_UNTIL: process.env.SINGLE_USE_LEGACY_UNSIGNED_UNTIL,
   BULLMQ_EXTERNAL_WORKER_ENABLED: process.env.BULLMQ_EXTERNAL_WORKER_ENABLED,

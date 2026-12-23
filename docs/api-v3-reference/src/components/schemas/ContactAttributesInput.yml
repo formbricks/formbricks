@@ -1,7 +1,8 @@
 type: object
 description: >-
   Attribute values keyed by attribute key: a string, or a JSON number for a `number` key. At most 250
-  keys.
+  keys. A string over 500 characters is stored cut to its first 500 characters, except a `userId` or
+  `email`, which is refused with 400 instead.
 maxProperties: 250
 additionalProperties:
   oneOf:

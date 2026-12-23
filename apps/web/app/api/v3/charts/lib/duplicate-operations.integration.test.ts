@@ -18,7 +18,7 @@ import type { TV3ChartResource } from "./resources";
 
 vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/license-check/lib/utils")>()),
-  getIsDashboardsEnabled: vi.fn(async () => true),
+  getIsDashboardsEnabled: vi.fn().mockResolvedValue(true),
 }));
 
 let fixture: TDashboardsFixture;

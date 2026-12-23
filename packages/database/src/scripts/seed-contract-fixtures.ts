@@ -127,6 +127,8 @@ const CONTRACT_IDS = {
   CREATIVE_RESTORE: "clctcreativerestore00001",
   CREATIVE_DUPLICATE: "clctcreativeduplicate001",
   CREATIVE_PAUSE: "clctcreativepause0000001",
+  CREATIVE_POPUP: "clctcreativepopup0000001",
+  CREATIVE_POPUP_OPENER: "clctcreativepopupopener1",
   // Survey invites (ENG-7789): one per write operation, plus an opened, a completed and a revoked one on
   // the read survey, so the reads return every status shape.
   INVITE_READ: "clctinviteread0000000001",
@@ -948,38 +950,86 @@ async function seedCreative(
     archived = false,
     surveyId = null,
     linkUrl = null,
+    popupId = null,
+    brandKitId = null,
+    bannerButton = false,
   }: {
     name: string;
-    type: "feedbackButton" | "banner";
+    type: "feedbackButton" | "banner" | "popup";
     status: "draft" | "inProgress";
     archived?: boolean;
     surveyId?: string | null;
     linkUrl?: string | null;
+    /** The Pop-up a feedback button or banner opens. */
+    popupId?: string | null;
+    /** A Pop-up's kit (its own column, not in the styling JSON). */
+    brandKitId?: string | null;
+    /** A banner with a button, which a Destination needs. */
+    bannerButton?: boolean;
   }
 ): Promise<void> {
-  const fields =
-    type === "feedbackButton"
-      ? {
-          content: { label: { "en-US": "Feedback", "de-DE": "Feedback geben" }, icon: "messageSquare" },
-          styling: {
-            position: { desktop: { edge: "right", offset: 50 }, phone: null },
-            theme: { ...NO_THEME_OVERRIDES, borderRadius: null },
-          },
-        }
-      : {
-          content: {
-            message: {
-              "en-US": [{ text: "Contract fixture notice. " }, { text: "Details", href: "/details" }],
+  const popupFields = {
+    content: {
+      accessibleName: null,
+      sections: [
+        {
+          id: "section-1",
+          background: { type: "color", color: { light: "#ffffff", dark: null } },
+          contentPosition: "middle",
+          contentBackground: null,
+          items: [
+            {
+              id: "headline-1",
+              type: "headline",
+              text: { "en-US": "Join our beta", "de-DE": "Beta testen" },
             },
-            button: null,
-            dismissible: true,
-            accessibleName: null,
-          },
-          styling: {
-            position: { desktop: { placement: "top", layout: "inPage" }, phone: null },
-            theme: NO_THEME_OVERRIDES,
-          },
-        };
+            { id: "button-1", type: "button", label: { "en-US": "Sign up", "de-DE": "Anmelden" } },
+          ],
+        },
+      ],
+    },
+    styling: {
+      width: 480,
+      overlay: "dark",
+      overlayColor: null,
+      overlayOpacity: null,
+      closeOnClickOutside: true,
+      theme: {
+        customStyles: false,
+        backgroundColor: null,
+        textColor: null,
+        borderColor: null,
+        borderRadius: null,
+        padding: { desktop: null, phone: null },
+      },
+    },
+    delaySeconds: 5,
+  };
+  const fieldsByType = {
+    popup: popupFields,
+    feedbackButton: {
+      content: { label: { "en-US": "Feedback", "de-DE": "Feedback geben" }, icon: "messageSquare" },
+      styling: {
+        position: { desktop: { edge: "right", offset: 50 }, phone: null },
+        theme: { ...NO_THEME_OVERRIDES, borderRadius: null },
+      },
+    },
+    banner: {
+      content: {
+        message: {
+          "en-US": [{ text: "Contract fixture notice. " }, { text: "Details", href: "/details" }],
+        },
+        button: bannerButton ? { label: { "en-US": "Open" } } : null,
+        dismissible: true,
+        accessibleName: null,
+      },
+      styling: {
+        position: { desktop: { placement: "top", layout: "inPage" }, phone: null },
+        theme: NO_THEME_OVERRIDES,
+      },
+    },
+  };
+  const fields = fieldsByType[type];
   const data = {
     name,
     type,
@@ -989,6 +1039,8 @@ async function seedCreative(
     workspaceId: SEED_IDS.WORKSPACE,
     surveyId,
     linkUrl,
+    popupId,
+    brandKitId,
     ...fields,
   };
   await prisma.creative.upsert({ where: { id }, update: data, create: { id, ...data } });
@@ -1284,6 +1336,24 @@ async function main(): Promise<void> {
     type: "feedbackButton",
     status: "inProgress",
     surveyId: CONTRACT_IDS.SURVEY_PAUSE_CREATIVES,
+  });
+
+  // A published Pop-up with a Button and the banner that opens it, so the list and the detail reads
+  // validate `PopupCreative` and a Pop-up Destination. Neither is a mutation fixture: deleting the Pop-up
+  // would answer 409 while the banner opens it.
+  await seedCreative(CONTRACT_IDS.CREATIVE_POPUP, {
+    name: "Contract fixture — pop-up",
+    type: "popup",
+    status: "inProgress",
+    linkUrl: "https://example.com/beta",
+    brandKitId: readBrandKitId,
+  });
+  await seedCreative(CONTRACT_IDS.CREATIVE_POPUP_OPENER, {
+    name: "Contract fixture — opens the pop-up",
+    type: "banner",
+    status: "inProgress",
+    bannerButton: true,
+    popupId: CONTRACT_IDS.CREATIVE_POPUP,
   });
 
   await seedInvites();

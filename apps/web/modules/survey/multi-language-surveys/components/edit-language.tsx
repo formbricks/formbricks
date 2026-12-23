@@ -188,7 +188,7 @@ export function EditLanguage({ workspace, locale, isReadOnly }: EditLanguageProp
     setConfirmationModal((prev) => ({ ...prev, isOpen: false }));
   };
 
-  const handleCancelChanges = async () => {
+  const handleCancelChanges = () => {
     setLanguages(workspace.languages);
     // A save that failed part-way may have stored some rows; re-read so Cancel shows what was stored.
     router.refresh();

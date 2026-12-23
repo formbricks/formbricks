@@ -18,18 +18,18 @@ const ACCESS = { workspaceId: "ws", organizationId: "org", asDashboardViewer: tr
 beforeEach(() => {
   vi.clearAllMocks();
   store.clear();
-  vi.mocked(cache.get).mockImplementation(
-    async (key) => ({ ok: true, data: store.get(key) ?? null }) as never
+  vi.mocked(cache.get).mockImplementation((key) =>
+    Promise.resolve({ ok: true, data: store.get(key) ?? null } as never)
   );
-  vi.mocked(cache.set).mockImplementation(async (key, value) => {
+  vi.mocked(cache.set).mockImplementation((key, value) => {
     store.set(key, value);
-    return { ok: true } as never;
+    return Promise.resolve({ ok: true } as never);
   });
 });
 
 describe("withCachedDashboardDecision", () => {
   test("decides once, then answers the same principal from the cache for 30 seconds", async () => {
-    const decide = vi.fn(async () => ACCESS);
+    const decide = vi.fn(() => Promise.resolve(ACCESS));
 
     expect(await withCachedDashboardDecision(parts, decide)).toEqual(ACCESS);
     expect(await withCachedDashboardDecision(parts, decide)).toEqual(ACCESS);
@@ -40,7 +40,7 @@ describe("withCachedDashboardDecision", () => {
   });
 
   test("never caches a refusal", async () => {
-    const decide = vi.fn(async () => new Response(null, { status: 403 }));
+    const decide = vi.fn(() => Promise.resolve(new Response(null, { status: 403 })));
 
     expect((await withCachedDashboardDecision<Response>(parts, decide)).status).toBe(403);
     expect((await withCachedDashboardDecision<Response>(parts, decide)).status).toBe(403);
@@ -49,7 +49,7 @@ describe("withCachedDashboardDecision", () => {
   });
 
   test("asks again for another principal, another decision, or once the dashboard is saved", async () => {
-    const decide = vi.fn(async () => ACCESS);
+    const decide = vi.fn(() => Promise.resolve(ACCESS));
     await withCachedDashboardDecision(parts, decide);
 
     await withCachedDashboardDecision({ ...parts, principal: "user_2" }, decide);
@@ -63,7 +63,7 @@ describe("withCachedDashboardDecision", () => {
   });
 
   test("without a principal, or with the cache down, it decides every time", async () => {
-    const decide = vi.fn(async () => ACCESS);
+    const decide = vi.fn(() => Promise.resolve(ACCESS));
     await withCachedDashboardDecision({ ...parts, principal: null }, decide);
     await withCachedDashboardDecision({ ...parts, principal: null }, decide);
     expect(cache.get).not.toHaveBeenCalled();

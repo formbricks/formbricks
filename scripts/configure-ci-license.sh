@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# The workflow may be newer than the PR head under test. Only use the staging
-# protocol when the checked-out app knows it. Never print a key to Actions.
+# Only use the staging protocol when the checked-out app knows it. Never print a key to Actions.
 set -euo pipefail
 
 key="${ENTERPRISE_LICENSE_KEY:-}"

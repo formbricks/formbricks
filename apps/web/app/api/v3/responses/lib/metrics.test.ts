@@ -3,13 +3,13 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { TV3ResponsesFilter } from "./parse-v3-responses-list-query";
 
 const { mockAdd, mockRecord, mockCreateCounter, mockCreateHistogram } = vi.hoisted(() => {
-  const mockAdd = vi.fn();
-  const mockRecord = vi.fn();
+  const add = vi.fn();
+  const record = vi.fn();
   return {
-    mockAdd,
-    mockRecord,
-    mockCreateCounter: vi.fn((name: string) => ({ name, add: mockAdd })),
-    mockCreateHistogram: vi.fn((name: string) => ({ name, record: mockRecord })),
+    mockAdd: add,
+    mockRecord: record,
+    mockCreateCounter: vi.fn((name: string) => ({ name, add })),
+    mockCreateHistogram: vi.fn((name: string) => ({ name, record })),
   };
 });
 
@@ -299,7 +299,9 @@ describe("withV3ResponsesReadMetrics", () => {
    * reads never reached the counter. Here the route never calls `startV3ResponsesRead` at all.
    */
   test("a read the wrapper refuses before the operation runs is still counted", async () => {
-    const route = withV3ResponsesReadMetrics("list", async () => new Response(null, { status: 401 }));
+    const route = withV3ResponsesReadMetrics("list", () =>
+      Promise.resolve(new Response(null, { status: 401 }))
+    );
 
     const response = await route(request({ authorization: "Bearer nope" }), undefined);
 
@@ -311,7 +313,7 @@ describe("withV3ResponsesReadMetrics", () => {
   });
 
   test("a read that reaches the operation is recorded once, with what the operation observed", async () => {
-    const route = withV3ResponsesReadMetrics("list", async () => {
+    const route = withV3ResponsesReadMetrics("list", () => {
       const read = startV3ResponsesRead({
         operation: "list",
         authentication: { user: { id: "user_1" } } as never,
@@ -321,7 +323,7 @@ describe("withV3ResponsesReadMetrics", () => {
       read.observation.cursorUsed = false;
       read.observation.includeTotalCount = false;
       read.observation.pageSurveyCount = 1;
-      return read.done(new Response(null, { status: 200 }));
+      return Promise.resolve(read.done(new Response(null, { status: 200 })));
     });
 
     await route(request({ "x-api-key": "fbk_looks_like_a_key" }), undefined);
@@ -346,9 +348,7 @@ describe("withV3ResponsesReadMetrics", () => {
   });
 
   test("a route that throws is recorded as a 5xx and the error still propagates", async () => {
-    const route = withV3ResponsesReadMetrics("get", async () => {
-      throw new Error("escaped");
-    });
+    const route = withV3ResponsesReadMetrics("get", () => Promise.reject(new Error("escaped")));
 
     await expect(route(request(), undefined)).rejects.toThrow("escaped");
     expect(addsTo(V3_RESPONSES_READS_TOTAL)).toEqual([

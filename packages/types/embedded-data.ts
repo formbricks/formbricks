@@ -323,7 +323,7 @@ export type TSurveyEmbeddedData = z.infer<typeof ZSurveyEmbeddedData>;
  * `TResolvableEmbeddedField`, plus `name`, plus the two addresses below — never the row's owning
  * survey, workspace or timestamps: this shape ships to public survey payloads, so anything extra
  * would be a leak rather than an unused field. A type-level assignability test in
- * embedded-data-resolver.test.ts keeps the two definitions in step.
+ * embedded-data-resolver.survey-fields.test.ts keeps the two definitions in step.
  *
  * **One shape for read and write** (ENG-3228). The survey write path accepts these same pairs, so
  * `id` and `key` have to survive the read or the editor could never hand a shared link back: a

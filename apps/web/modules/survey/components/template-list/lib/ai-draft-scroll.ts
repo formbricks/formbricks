@@ -3,9 +3,16 @@ export const PIN_THRESHOLD_PX = 32;
 
 type TScrollMetrics = Pick<HTMLElement, "scrollHeight" | "scrollTop" | "clientHeight">;
 
-/** Whether the list is close enough to its end that new questions should keep it there. */
-export const isPinnedToBottom = ({ scrollHeight, scrollTop, clientHeight }: TScrollMetrics): boolean =>
-  scrollHeight - scrollTop - clientHeight < PIN_THRESHOLD_PX;
+/**
+ * A smooth scroll emits intermediate positions. While following, only scrolling back up can
+ * release the pin, even if another row has already moved the bottom beyond the threshold.
+ */
+export const isPinnedToBottom = (
+  { scrollHeight, scrollTop, clientHeight }: TScrollMetrics,
+  lastPinnedTop: number | null = null
+): boolean =>
+  scrollHeight - scrollTop - clientHeight < PIN_THRESHOLD_PX ||
+  (lastPinnedTop !== null && scrollTop >= lastPinnedTop);
 
 /**
  * What a change in `isGenerating` asks of the list. A new generation follows its questions down again,

@@ -4,11 +4,12 @@ import { embeddedFieldsFromLegacyInput } from "@formbricks/types/embedded-data-m
 import { TResponse } from "@formbricks/types/responses";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { TSurvey } from "@formbricks/types/surveys/types";
-import { convertToCsv, convertToXlsxBuffer } from "@/lib/utils/file-conversion";
+import { convertToCsv } from "@/lib/utils/file-conversion";
 import { resolveStorageUrlsInObject } from "@/modules/storage/utils";
+import { standardFile } from "./__fixtures__/standard-file";
 import { extractSurveyDetails, getResponsesJson } from "./utils";
 
-// The same chain `getResponseDownloadFile` runs: resolve storage URLs, build the rows, write the file.
+// The same chain `openStandardExport` and the file streams run: resolve storage URLs, build the rows, write the file.
 // A Signature answer is one stored URL string (ADR 0023), so it must come out as one absolute URL cell
 // under the element's headline, with no extra columns.
 
@@ -69,7 +70,7 @@ const buildExport = () => {
     response("r2", { name1: "Grace", sig1: "" }),
     response("r3", { name1: "Linus" }),
   ];
-  const { elements, metaDataFields } = extractSurveyDetails(readSurvey, responses);
+  const { elements, metaDataFields } = extractSurveyDetails(readSurvey, []);
   const resolved = responses.map((r) => ({ ...r, data: resolveStorageUrlsInObject(r.data) }));
   const rows = getResponsesJson(readSurvey, resolved, elements, []);
   const headers = [
@@ -115,10 +116,10 @@ describe("Signature in CSV and Excel exports", () => {
     expect(firstRow).toMatch(/"https?:\/\/[^"]+signature--fid--abc\.png"/);
   });
 
-  test("Excel carries the same URL in the same column", () => {
+  test("Excel carries the same URL in the same column", async () => {
     const { rows, headers } = buildExport();
 
-    const sheet = xlsx.read(convertToXlsxBuffer(headers, rows), { type: "buffer" });
+    const sheet = xlsx.read(await standardFile("xlsx", headers, rows), { type: "buffer" });
     const cells = sheet.Sheets[sheet.SheetNames[0]];
     const column = headers.indexOf("2. Sign here");
     const cell = (row: number) => cells[xlsx.utils.encode_cell({ r: row, c: column })] as xlsx.CellObject;

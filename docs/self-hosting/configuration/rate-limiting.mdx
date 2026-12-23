@@ -119,6 +119,38 @@ These are the limits that still run inside the Formbricks application server:
 | `auth.loginFailuresPerAccount` | 10 failures | 15 minutes | Hash of the email address | Wrong passwords at password sign-in, however many IPs they come from. A correct password never spends it; once spent, password sign-in for that address is refused until the window passes (SSO and password reset are unaffected) |
 | `actions.validateSurveyPinFailuresPerSurvey` | 20 failures | 15 minutes | Survey ID | Wrong PINs on a PIN-protected link survey, on top of the per-IP limit. A right PIN never spends it; once spent, every PIN attempt on that survey is refused until the window passes |
 | `actions.twoFactorManage`     | 10 requests  | 60 minutes | User ID                       | Starting, confirming and turning off two-factor authentication in the profile settings (each checks a password or a code). The only limit on codes checked there: Better Auth's lockout counts sign-in attempts only |
+| `api.mcpAuth` | 30 requests | 1 minute | IP hash | MCP requests that fail authentication |
+| `api.v3StateMutation` | 120 requests | 1 minute | User ID or API key ID | Batch writes to responses in `/api/v3` |
+| `api.v3SurveyGenerate` | 10 requests | 1 minute | User ID or API key ID | AI survey generation and survey imports |
+| `api.internalAiTranslate` | 20 requests | 1 minute | User ID | AI translation in the survey editor |
+| `api.v3SurveyVisibility` | 10 requests | 1 minute | User ID or API key ID | Changing who can see a survey |
+| `api.v3SurveysFullList` | 30 requests | 1 minute | User ID or API key ID | Listing surveys with `view=full`, on top of `api.v3` |
+| `api.v3CustomCss` | 60 requests | 1 minute | User ID or API key ID | Validating and saving custom CSS, on top of `api.v3` |
+| `api.v3ChartQueries` | 600 requests | 1 minute | User ID or API key ID | Chart data, previews and field values, instead of `api.v3` |
+| `api.v3ChartQueriesInFlight` | 20 at once | — | User ID or API key ID | Chart queries running at the same time |
+| `api.v3SurveyInviteCreateCalls` | 600 requests | 1 minute | User ID or API key ID | Creating survey invites, instead of `api.v3` |
+| `api.v3SurveyInvitesCreated` | 60000 invites | 1 minute | User ID or API key ID | Survey invites created, counted one by one |
+| `api.v3MemberAttributesBulk` | 20 requests | 1 minute | User ID or API key ID | Bulk updates of member attributes |
+| `api.internalChartGeneration` | 1 request | 1 minute | User ID | AI chart creation |
+| `api.internalDatasetPurge` | 5 requests | 60 minutes | User ID | Deleting all records of a feedback dataset |
+| `api.internalRetentionExport` | 10 requests | 60 minutes | User ID | Exporting the data retention history |
+| `api.internalFeedbackCsvImport` | 10 requests | 1 minute | User ID | CSV uploads to a feedback source |
+| `api.internalHeicConversion` | 20 requests | 1 minute | User ID | Converting HEIC photos picked in the dashboard |
+| `actions.accountDeletion` | 5 requests | 60 minutes | User ID | Deleting your account |
+| `actions.validateSurveyPin` | 10 requests | 1 minute | IP hash | PIN attempts on PIN-protected link surveys |
+| `actions.webhookTest` | 10 requests | 1 minute | User ID | Testing a webhook endpoint |
+| `actions.webhookSecretReveal` | 30 requests | 1 minute | User ID | Revealing a webhook secret |
+| `actions.unsplash` | 30 requests | 1 minute | User ID | Unsplash image search |
+| `actions.generateExampleResponses` | 1 request | 1 minute | User ID | Generating example responses |
+| `actions.integrationMutation` | 30 requests | 1 minute | User ID | Saving or deleting an integration |
+| `actions.feedbackSourceMutation` | 60 requests | 1 minute | User ID | Changing feedback sources |
+| `actions.historicalResponseImport` | 10 requests | 60 minutes | User ID | Importing existing survey responses as feedback |
+| `actions.feedbackDirectoryMutation` | 60 requests | 1 minute | User ID | Changing feedback datasets |
+| `actions.feedbackRecordDeletion` | 100 requests | 1 minute | User ID | Deleting feedback records |
+| `actions.stateMutation` | 120 requests | 1 minute | Organization or workspace ID | Settings changes in the dashboard, and contact and segment writes in `/api/v3` |
+| `storage.uploadPerWorkspace` | 100 requests | 1 minute | Workspace ID | `POST /api/v1/client/[workspaceId]/storage`, counted across all IPs |
+| `storage.attachmentsExport` | 3 requests | 10 minutes | User ID | Exporting a survey's attachments |
+| `storage.responsesExport` | 20 requests | 10 minutes | User ID | Exporting a survey's responses |
 
 Invite limits count successfully created or refreshed invites. A bulk request for 25 people consumes 25 units
 only when all 25 invites are created; recipients who are already members, already invited, or otherwise fail do
@@ -140,28 +172,29 @@ The address is stored only as a keyed hash.
 | `invite`                      | see invite limits    | see invite limits      | 3 per day         | 5000 per day       |
 | `email_verification`          | —                    | 3 per hour per account | 5 per hour        | —                  |
 | `sso_recovery_verification`   | —                    | —                      | 5 per hour        | —                  |
-| `email_change_verification`   | —                    | 3 per hour             | —                 | 1000 per hour      |
+| `email_change_verification`   | —                    | 3 per hour             | 3 per hour        | —                  |
 | `password_reset`              | —                    | 3 per hour             | 6 per hour        | —                  |
 | `sso_sign_in_hint`            | —                    | 3 per hour per account | 3 per hour        | —                  |
 | `response_notification`       | 2000 per hour        | —                      | —                 | —                  |
 | `survey_preview`              | —                    | 10 per hour            | —                 | —                  |
 | `customization_preview`       | —                    | 10 per hour            | —                 | —                  |
+| `verified_survey_link`        | 200 per hour         | 300 per hour           | 5 per hour        | —                  |
 | Survey email to outside addresses | 200 per hour     | 300 per hour           | 5 per hour        | —                  |
 
-"Survey email to outside addresses" is one budget shared by verified survey links, follow-ups and workflow
-emails sent to an address that is not a member of the organization: a respondent's answer, a visitor's
-verification request, or an address the author typed. Follow-ups and workflow emails to an address the author
+"Survey email to outside addresses" is one budget shared by follow-ups and workflow emails sent to an address that
+is not a member of the organization: a respondent's answer or an address the author typed. The email a visitor
+requests to open a survey with email verification (`verified_survey_link`) has its own budget of the same size. Follow-ups and workflow emails to an address the author
 typed that belongs to a member are not counted against it, so respondents cannot use it up for them. The
 per-sender cap is higher than the per-organization one, so respondents flooding one organization cannot use up
 the owner's email in their other organizations.
 
-`invite_accepted`, `password_reset_notification`, `account_deletion`, `sso_recovery_notification` and
-`data_retention_notice` go to an account or an organization's own members and are bounded by the flow that sends
+`invite_accepted`, `password_reset_notification`, `account_deletion`, `account_deletion_notification`,
+`sso_recovery_notification`, `sso_identity_linked`, `two_factor_enabled`, `two_factor_disabled`,
+`attachment_export` and `data_retention_notice` go to an account or an organization's own members and are bounded by the flow that sends
 them.
 
 A per-deployment cap is shared by every organization, so whoever can reach it stops that email for everyone.
-Only email a signed-in user sends to an address they typed in has one, set far above what a few accounts can
-send. Sign-in and account email has none, and neither does email that respondents or visitors trigger.
+Only invites have one, set far above what a few accounts can send. Sign-in and account email has none, and neither does email that respondents or visitors trigger.
 
 What happens when an email is capped depends on the flow:
 
@@ -241,7 +274,7 @@ This setting disables only the **application-level** limiter. It does **not** di
 - Redis/Valkey is required for the application-level limiter (`REDIS_URL`).
 - If you deploy Envoy rate limiting, use a dedicated Redis/Valkey backend for Envoy instead of sharing the app cache.
 - If application Redis is unavailable at runtime, abuse limits **fail closed** and every other limit **fails open**:
-  - **Refused until Redis is back:** sign-up, resending the verification email, organization creation, invites, forgot-password, and the email-change, password-reset and account-deletion requests in account settings, plus the brute-force guards (survey PIN, password sign-in per account, two-factor setup, password-reset and email-change links, failed MCP authentication). These fail with the usual rate-limit error ("Maximum number of requests reached").
+  - **Refused until Redis is back:** sign-up, resending the verification email, organization creation, invites, forgot-password, and the email-change, password-reset and account-deletion requests in account settings, plus the brute-force guards (survey PIN, password sign-in per account, two-factor setup, password-reset and email-change links, failed MCP authentication), link-survey verification emails, survey follow-ups and the workflow "Send test request" button. These fail with the usual rate-limit error ("Maximum number of requests reached").
   - **Every counted outbound email** is also refused before it reaches your SMTP server. Email sent in the background, such as survey follow-ups and workflow emails, is skipped and logged rather than shown to anyone.
   - **Allowed without enforcement:** API throughput, other settings changes, storage, AI features and SAML sign-in, so the app and your surveys keep working.
 - Every rate-limit check that cannot reach Redis is logged at error level (`Redis unavailable` or `Rate limit check failed`) and counted in the `formbricks_rate_limiter_unavailable_total` metric, with `fail_mode` (`open` / `closed`) and `reason` (`no_client` / `error`) labels. The metric is exported when `PROMETHEUS_ENABLED` or `OTEL_EXPORTER_OTLP_ENDPOINT` is set. To be paged on a Redis outage, alert when it keeps increasing, for example `sum(rate(formbricks_rate_limiter_unavailable_total[5m])) > 0` for 5 minutes. The metric only moves when Redis refuses or drops the connection: a Redis that accepts connections but stops answering stalls those requests instead, with nothing logged or counted, so keep a separate health check on Redis itself.

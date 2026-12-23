@@ -165,7 +165,7 @@ describe("get_creative_stats input", () => {
 /**
  * The SDK validates every successful result against the tool's output schema, so a schema that is stricter
  * than the operation's real answer fails every call that would have succeeded. The operations' own tests
- * hold their answers to the generated schemas (`operations.test.ts`); these hold the tool envelopes to the
+ * hold their answers to the generated schemas (`operations*.test.ts`); these hold the tool envelopes to the
  * same ones, with the one deviation from the shared envelope made on purpose.
  */
 describe("output envelopes", () => {

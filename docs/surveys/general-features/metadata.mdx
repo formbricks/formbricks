@@ -4,8 +4,6 @@ description: "Formbricks captures metadata of your users for you when they fill 
 icon: "user"
 ---
 
-<TellaVideo tellaVideoIdentifier="clvdr5lv300u90fjq7fmnhs0k" />
-
 <Note>
   This metadata is the **reserved** half of [Embedded Data](/surveys/embedded-data/overview): no survey has
   to declare it, and all of it reaches filters and exports by name. Only what the browser captures can be
@@ -44,9 +42,15 @@ icon: "user"
   what the **Anonymize responses** toggle suppresses.
 </Note>
 
+### IP address
+
+Formbricks doesn't store IP addresses unless you ask for it. To store the respondent's IP address with each new response, for example to spot duplicates, open **Settings → Response options** in the survey editor and turn on **Capture IP address**.
+
+The toggle is off and locked while **Anonymize responses** is on, because an anonymized survey never stores the IP address. An IP address is personal data in many countries, so tell respondents that you collect it.
+
 ### Opened by creative
 
-When a [creative](/surveys/creatives/overview), a feedback button or a banner, opened the survey, the response also records **Opened by creative** (the creative's name) and **Opened by creative ID**. On surveys that creatives open, **Opened by creative** is a column of the response table by default, and both fields are in the filter and the export. See [Measure Performance](/surveys/creatives/measure-performance#responses-opened-by-a-creative).
+When a [creative](/surveys/creatives/overview), a feedback button, a banner or a Pop-up, opened the survey, the response also records **Opened by creative** (the creative's name) and **Opened by creative ID**. On surveys that creatives open, **Opened by creative** is a column of the response table by default, and both fields are in the filter and the export. See [Measure Performance](/surveys/creatives/measure-performance#responses-opened-by-a-creative).
 
 ## View Response Metadata
 

@@ -24,8 +24,8 @@ const KEY = "fb:two_factor:user_1:removal_proof";
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.runRedisOperation.mockImplementation(async (operation: (redis: unknown) => unknown) =>
-    operation({ set: mocks.set, eval: mocks.eval })
+  mocks.runRedisOperation.mockImplementation((operation: (redis: unknown) => unknown) =>
+    Promise.try(operation, { set: mocks.set, eval: mocks.eval })
   );
 });
 

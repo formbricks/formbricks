@@ -36,7 +36,7 @@ const properties: TFilterProperty[] = [
     label: "Source",
     valueType: "enum",
     quick: true,
-    loadOptions: async () => ({ options: [], hasMore: false }),
+    loadOptions: () => Promise.resolve({ options: [], hasMore: false }),
   },
   {
     id: "archived",
@@ -205,7 +205,7 @@ describe("every operator round-trips through the URL", () => {
       label: "Text",
       valueType: "string",
       quick: true,
-      loadOptions: async () => ({ options: [], hasMore: false }),
+      loadOptions: () => Promise.resolve({ options: [], hasMore: false }),
       ruleOperators,
     },
     {

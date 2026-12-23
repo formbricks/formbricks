@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import type { TSurveyVisibility } from "@formbricks/types/surveys/types";
 import {
   type TWorkflowCreateInviteActionConfig,
@@ -13,6 +14,7 @@ import {
 } from "@formbricks/workflows";
 import { DATE_DISPLAY_OPTIONS, formatDateTimeForDisplay } from "@/lib/utils/datetime";
 import { V3ApiError } from "@/modules/api/lib/v3-client";
+import type { TRunDetailCreateInviteRow } from "./run-detail-rows";
 
 /**
  * The Create invite panel's logic (spec 5.3), kept out of the component: the survey as the step's checks
@@ -186,6 +188,35 @@ export const formatInviteExpiresAt = (expiresAt: string, locale: string, timeZon
     minute: "2-digit",
     timeZone,
   })} (${timeZone})`;
+
+export const getInviteRunResult = (
+  row: TRunDetailCreateInviteRow,
+  t: TFunction,
+  locale: string,
+  timeZone: string
+): { created: string | null; expires: string; note: string } | null => {
+  // A successful Test run can have no ID, and a reused invite has created=false.
+  if (row.inviteId === null && row.created === null) return null;
+
+  const isTestRun = row.badge === "would_create";
+  let created: string | null = null;
+  if (row.created === true) {
+    created = isTestRun
+      ? t("workspace.workflows.run_invite_would_create")
+      : t("workspace.workflows.run_invite_created_by_run");
+  } else if (row.created === false) {
+    created = t("workspace.workflows.run_invite_existed");
+  }
+  return {
+    created,
+    expires: row.expiresAt
+      ? formatInviteExpiresAt(row.expiresAt, locale, timeZone)
+      : t("workspace.workflows.create_invite_expires_never"),
+    note: isTestRun
+      ? t("workspace.workflows.run_invite_test_run_note")
+      : t("workspace.workflows.run_invite_link_note"),
+  };
+};
 
 /**
  * The canvas's Valid badge for Create invite steps: a step whose survey checks fail (a field removed or

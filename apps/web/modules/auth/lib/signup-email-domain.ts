@@ -2,6 +2,7 @@ import "server-only";
 import disposableEmailDomains from "disposable-email-domains/index.json";
 import wildcardDisposableEmailDomains from "disposable-email-domains/wildcard.json";
 import { IS_FORMBRICKS_CLOUD, SIGNUP_DOMAIN_CHECK_ON_INVITES } from "@/lib/constants";
+import { env } from "@/lib/env";
 import { PERSONAL_EMAIL_DOMAINS } from "./personal-email-domains";
 
 /**
@@ -50,34 +51,34 @@ const isSubdomainOfWildcardDomain = (domain: string): boolean => {
   return false;
 };
 
-/**
- * Pure predicate: is the email's domain a known personal/free/disposable provider?
- *
- * Environment-agnostic — callers apply the Cloud gate and invite exemption via
- * {@link isSignupEmailDomainBlocked}. Assumes the address has already passed email-format
- * validation; malformed or absent input (missing/empty address, empty local part, empty domain) is
- * treated as not-blocked, so an unexpected caller degrades to "allow" rather than throwing.
- */
-export const isBlockedEmailDomain = (email: string): boolean => {
-  if (!email) return false;
+// Use the same normalization for configured domains and built-in providers. An absent or
+// malformed address has no usable domain and is left to the caller's email validation.
+const getEmailDomain = (email: string): string => {
+  if (!email) return "";
   const normalized = email.trim().toLowerCase();
   const atIndex = normalized.lastIndexOf("@");
   // Reject empty local part ("@gmail.com"), missing domain ("test@") and no-`@` inputs.
-  if (atIndex <= 0 || atIndex === normalized.length - 1) return false;
+  if (atIndex <= 0 || atIndex === normalized.length - 1) return "";
   // Strip trailing FQDN dots ("gmail.com." → "gmail.com") so they can't slip past the Set. Done with a
   // linear scan, not /\.+$/: that pattern backtracks super-linearly on adversarial input, and the SSO
   // email reaching this gate is not zod-validated.
   let end = normalized.length;
   while (end > atIndex + 1 && normalized[end - 1] === ".") end--;
-  const domain = normalized.slice(atIndex + 1, end);
-  return blockedEmailDomains.has(domain) || isSubdomainOfWildcardDomain(domain);
+  return normalized.slice(atIndex + 1, end);
 };
+
+const isBlockedProvider = (domain: string): boolean =>
+  blockedEmailDomains.has(domain) || isSubdomainOfWildcardDomain(domain);
+
+/** Whether an email belongs to a built-in personal, free or disposable provider. */
+export const isBlockedEmailDomain = (email: string): boolean => isBlockedProvider(getEmailDomain(email));
 
 /**
  * Sign-up policy: should this email be blocked from creating a new account?
  *
  * - Enforced only on Formbricks Cloud (`IS_FORMBRICKS_CLOUD`); self-hosted is never affected.
- * - Invited users are exempt unless the `SIGNUP_DOMAIN_CHECK_ON_INVITES` kill-switch is enabled.
+ * - Configured domains always block signup, including invited users.
+ * - Built-in providers exempt invites unless SIGNUP_DOMAIN_CHECK_ON_INVITES is enabled.
  *   The exemption is decided by a caller-supplied check (a validated invite token whose email
  *   matches the address), invoked lazily so the token/DB work only runs when the domain is
  *   actually blocked and invites are actually exempt.
@@ -90,7 +91,9 @@ export const isSignupEmailDomainBlocked = async (
   hasValidMatchingInvite: () => Promise<boolean>
 ): Promise<boolean> => {
   if (!IS_FORMBRICKS_CLOUD) return false;
-  if (!isBlockedEmailDomain(email)) return false;
+  const domain = getEmailDomain(email);
+  if (env.SIGNUP_BLOCKED_DOMAINS.some((root) => domain === root || domain.endsWith(`.${root}`))) return true;
+  if (!isBlockedProvider(domain)) return false;
   if (!SIGNUP_DOMAIN_CHECK_ON_INVITES && (await hasValidMatchingInvite())) return false;
   return true;
 };

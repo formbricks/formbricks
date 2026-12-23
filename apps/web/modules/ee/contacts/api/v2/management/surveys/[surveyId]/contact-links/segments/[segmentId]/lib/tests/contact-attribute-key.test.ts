@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { assert, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { getContactAttributeKeys } from "../contact-attribute-key";
 
@@ -35,10 +35,8 @@ describe("getContactAttributeKeys", () => {
       select: { key: true },
     });
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data).toEqual(["email", "name", "userId"]);
-    }
+    assert.isTrue(result.ok);
+    expect(result.data).toEqual(["email", "name", "userId"]);
   });
 
   test("handles database error gracefully", async () => {
@@ -47,12 +45,10 @@ describe("getContactAttributeKeys", () => {
 
     const result = await getContactAttributeKeys(mockWorkspaceId);
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error).toEqual({
-        type: "internal_server_error",
-        details: [{ field: "contact attribute keys", issue: mockError.message }],
-      });
-    }
+    assert.isFalse(result.ok);
+    expect(result.error).toEqual({
+      type: "internal_server_error",
+      details: [{ field: "contact attribute keys", issue: mockError.message }],
+    });
   });
 });

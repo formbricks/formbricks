@@ -4,6 +4,7 @@ import { TooManyRequestsError } from "@formbricks/types/errors";
 import { skipV3AuditLog } from "@/app/api/v3/lib/audit";
 import { requireV3WorkspaceAccess } from "@/app/api/v3/lib/auth";
 import { problemForbidden } from "@/app/api/v3/lib/response";
+import { readJson } from "@/app/api/v3/lib/test-utils";
 import { can } from "@/lib/authorization";
 import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
 import { getCustomCssHealth } from "@/modules/custom-css/lib/delivery";
@@ -69,12 +70,12 @@ const warning = {
  * Owners/managers hold `organization.manage`; the Access Control key holds `organization.manage_access`;
  * the manage-level key holds only `workspace.manage`.
  */
-const grant = async (actor: { type: string; id: string }, action: string) =>
-  (actor.id === "user_owner" && action === "organization.manage") ||
-  (actor.id === "key_ac" && action === "organization.manage_access") ||
-  (actor.id === "key_manage" && action === "workspace.manage");
-
-const readJson = async (response: Response) => response.json();
+const grant = (actor: { type: string; id: string }, action: string) =>
+  Promise.resolve(
+    (actor.id === "user_owner" && action === "organization.manage") ||
+      (actor.id === "key_ac" && action === "organization.manage_access") ||
+      (actor.id === "key_manage" && action === "workspace.manage")
+  );
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -289,7 +290,11 @@ describe("patchV3WorkspaceCustomCss", () => {
     const response = await patch(owner, { customCss: { light: "b{}", dark: null } });
 
     expect(response.status).toBe(403);
-    expect(await readJson(response)).toMatchObject({ code: "custom_css_plan_required" });
+    expect(await readJson(response)).toMatchObject({
+      code: "custom_css_plan_required",
+      detail:
+        "Adding or editing custom CSS requires Formbricks Pro. Existing custom CSS keeps applying, and you can still remove it.",
+    });
   });
 
   test("rejected CSS is a 422 with located errors, and the saved CSS is left as it was", async () => {

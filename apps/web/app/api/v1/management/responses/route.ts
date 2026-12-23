@@ -76,7 +76,7 @@ export const GET = withV1ApiWrapper({
           workspaceIds,
           limit,
           offset,
-          await getApiKeyVisibleSurveyWhere()
+          getApiKeyVisibleSurveyWhere()
         );
         allResponses.push(...workspaceResponses);
       }

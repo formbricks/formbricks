@@ -1,14 +1,21 @@
 import { z } from "zod";
 import { ZodOpenApiOperationObject, ZodOpenApiPathsObject } from "zod-openapi";
-import { ZResponse } from "@formbricks/database/zod/responses";
 import { RESPONSE_COUNT_CAP_LABEL, ZResponseCountRelation } from "@/lib/response/count-cap";
 import {
   deleteResponseEndpoint,
   getResponseEndpoint,
   updateResponseEndpoint,
 } from "@/modules/api/v2/management/responses/[responseId]/lib/openapi";
-import { ZGetResponsesFilter, ZResponseInput } from "@/modules/api/v2/management/responses/types/responses";
-import { makePartialSchema, responseWithMetaSchema } from "@/modules/api/v2/types/openapi-response";
+import {
+  ZGetResponsesFilter,
+  ZResponseInput,
+  ZResponseOutput,
+} from "@/modules/api/v2/management/responses/types/responses";
+import {
+  makePartialSchema,
+  responseSchema,
+  responseWithMetaSchema,
+} from "@/modules/api/v2/types/openapi-response";
 
 export const getResponsesEndpoint: ZodOpenApiOperationObject = {
   operationId: "getResponses",
@@ -25,7 +32,7 @@ By default \`meta.total\` counts the responses the filter matches below ${RESPON
       description: "Responses retrieved successfully.",
       content: {
         "application/json": {
-          schema: responseWithMetaSchema(makePartialSchema(ZResponse), {
+          schema: responseWithMetaSchema(makePartialSchema(ZResponseOutput), {
             total: z
               .number()
               .describe(
@@ -61,7 +68,7 @@ export const createResponseEndpoint: ZodOpenApiOperationObject = {
       description: "Response created successfully.",
       content: {
         "application/json": {
-          schema: makePartialSchema(ZResponse),
+          schema: responseSchema(makePartialSchema(ZResponseOutput)),
         },
       },
     },

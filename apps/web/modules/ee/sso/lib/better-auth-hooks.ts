@@ -27,6 +27,8 @@ import {
   getSsoAttributionProperties,
   getSsoProvisioningDecision,
   getSsoSignupRejectReason,
+  isSsoInviteSpent,
+  markSsoInviteSpent,
   setSsoAttributionProperties,
   setSsoProvisioningDecision,
   setSsoSignupRejectReason,
@@ -101,6 +103,7 @@ const deriveNameFromEmail = (email: string): string =>
 export const ssoProfileSyncUpdateBefore = async (
   user: Record<string, unknown>,
   context?: { path?: string; params?: Record<string, string | undefined> } | null
+  // oxlint-disable-next-line typescript/require-await -- Better Auth types a database hook as returning a promise
 ): Promise<{ data: Record<string, unknown> } | void> => {
   if (!resolveSsoIdentityProvider(context)) return; // not an SSO callback
 
@@ -247,7 +250,7 @@ export const ssoDatabaseHooks: NonNullable<BetterAuthOptions["databaseHooks"]> =
 
         let provisioningFailed = false;
         try {
-          await provisionSsoUserMemberships({
+          const { inviteSpent } = await provisionSsoUserMemberships({
             userId: user.id,
             email: user.email,
             name: user.name,
@@ -256,9 +259,10 @@ export const ssoDatabaseHooks: NonNullable<BetterAuthOptions["databaseHooks"]> =
             assignToDefaultTeam: decision.assignToDefaultTeam,
             signupSource: decision.signupSource,
             useDefaultOrganization: decision.useDefaultOrganization,
-            inviteRole: decision.inviteRole,
+            inviteId: decision.inviteId,
             attributionProperties: getSsoAttributionProperties(),
           });
+          if (inviteSpent) markSsoInviteSpent();
         } catch (error) {
           provisioningFailed = true;
           throw error;
@@ -413,7 +417,7 @@ export const ssoRecoveryAfterHandler = async (ctx: AuthHookContext): Promise<voi
 export const ssoRecoveryAfter = createAuthMiddleware(ssoRecoveryAfterHandler);
 
 /**
- * Request hook (`hooks.after`) that redirects a personal-email SSO sign-up rejection back to the
+ * Request hook (`hooks.after`) that redirects an SSO signup domain rejection back to the
  * sign-up page. When `user.create.before` rejects the domain (throws, aborting the insert), Better
  * Auth finishes the OAuth callback with an error redirect carrying that reason code.
  * We detect our own reject reason — stashed in the same request scope — and rewrite that redirect to
@@ -424,6 +428,7 @@ export const ssoRecoveryAfter = createAuthMiddleware(ssoRecoveryAfterHandler);
  * recovery above — that path matches an existing user and never reaches `user.create`. Composed last
  * in auth.ts's `hooks.after`, so the failed-auth audit still records the attempt before we redirect.
  */
+// oxlint-disable-next-line typescript/require-await -- Better Auth middleware returns a promise, and the redirect below is thrown
 export const blockedSignupDomainRedirectAfterHandler = async (ctx: AuthHookContext): Promise<void> => {
   if (getSsoSignupRejectReason() !== SIGNUP_EMAIL_DOMAIN_BLOCKED_ERROR_CODE) return;
 
@@ -439,3 +444,22 @@ export const blockedSignupDomainRedirectAfterHandler = async (ctx: AuthHookConte
 };
 
 export const blockedSignupDomainRedirectAfter = createAuthMiddleware(blockedSignupDomainRedirectAfterHandler);
+
+/**
+ * Request hook (`hooks.after`) for an SSO sign-up that joined through its invite. The callback URL is that
+ * invite's page, and the sign-up has already spent the invite (ENG-8359), so the page would answer "Invite
+ * not found" to someone who just joined. Send them to the app. Only a redirect to the invite page is
+ * rewritten; an error redirect stays as it is.
+ */
+export const spentInviteRedirectAfterHandler = (ctx: AuthHookContext): void => {
+  if (!isSsoInviteSpent()) return;
+
+  const responseHeaders = (ctx.context as { responseHeaders?: { get(name: string): string | null } })
+    .responseHeaders;
+  const location = responseHeaders?.get("location");
+  // Built as the sign-up form builds it, so a WEBAPP_URL with a trailing slash or a path still matches.
+  const invitePagePath = new URL(`${WEBAPP_URL}/invite`).pathname;
+  if (!location || new URL(location, WEBAPP_URL).pathname !== invitePagePath) return;
+
+  throw ctx.redirect(new URL(WEBAPP_URL).toString());
+};

@@ -15,11 +15,77 @@ import {
 /** Thrown inside the acceptance transaction to roll it back: the invite was spent, or expired, since it was checked. */
 export class InviteNoLongerValidError extends Error {}
 
+type TInviteRef = Pick<InviteWithCreator, "id" | "organizationId">;
+
+/** What a spent invite grants, as it stood when it was spent. */
+export type TSpentInvite = TInviteRef &
+  Pick<InviteWithCreator, "role" | "teamIds"> & {
+    attributeValues: Awaited<ReturnType<typeof readInviteAttributeValues>>;
+  };
+
 /**
- * A sign-up's invite acceptance, all or nothing: the same steps, in the same order, as the existing-account
- * acceptance (`POST /api/internal/invites/acceptances`). The invite row is locked and its Member attribute
- * values read first, so a concurrent bulk write to the invite either commits before the read or waits and
- * then fails on the spent invite's foreign key. The invite is then spent (spending it deletes its values),
+ * Spends an invite on the caller's transaction and returns what it grants. The row is locked before
+ * anything is read, so the role, teams and Member attribute values are those of the version that is
+ * deleted, never those of one an administrator has edited since the caller looked it up. Throws
+ * `InviteNoLongerValidError`, which rolls the caller back, when the invite was spent or expired since it
+ * was checked.
+ */
+export const spendInvite = async (
+  tx: Prisma.TransactionClient,
+  { id, organizationId }: TInviteRef
+): Promise<TSpentInvite> => {
+  // Takes the row lock.
+  const attributeValues = await readInviteAttributeValues({ inviteId: id, organizationId }, tx);
+  const grant = await tx.invite.findUnique({
+    where: { id, organizationId },
+    select: { role: true, teamIds: true },
+  });
+  const spent = await tx.invite.deleteMany({
+    where: { id, organizationId, expiresAt: { gt: new Date() } },
+  });
+  if (!grant || spent.count === 0) throw new InviteNoLongerValidError();
+  return { id, organizationId, ...grant, attributeValues };
+};
+
+/**
+ * Writes what a spent invite grants besides the role, onto the membership the caller just created: its
+ * teams and its Member attribute values. `role` is the membership's, which decides the role in each team.
+ * Returns the teams written, for the caller to project after the commit.
+ */
+export const applyInviteGrants = async (
+  tx: Prisma.TransactionClient,
+  {
+    invite,
+    userId,
+    role,
+  }: {
+    invite: TSpentInvite;
+    userId: string;
+    role: InviteWithCreator["role"];
+  }
+): Promise<string[]> => {
+  const { id, organizationId, teamIds, attributeValues } = invite;
+  const grantedTeamIds =
+    teamIds.length > 0
+      ? await createTeamMembership({ organizationId, role, teamIds }, userId, {
+          projection: "deferred",
+          transaction: tx,
+        })
+      : [];
+  await copyInviteAttributeValuesToMembership({
+    inviteId: id,
+    organizationId,
+    userId,
+    values: attributeValues,
+    transaction: tx,
+  });
+  return grantedTeamIds;
+};
+
+/**
+ * A sign-up's invite acceptance, all or nothing. The invite row is locked and what it grants read first, so
+ * a concurrent write to the invite or its Member attribute values either commits before the read or waits
+ * and then finds the invite spent. The invite is then spent (spending it deletes its values),
  * conditioned on still existing and not having expired, and the membership, team memberships and copied
  * values are written on the same transaction, so a bulk write to the new membership can only follow the
  * copy, never be overtaken by it (ENG-7468).
@@ -27,40 +93,18 @@ export class InviteNoLongerValidError extends Error {}
  * SpiceDB is not touched here: the caller projects the membership and the returned teams after the commit.
  */
 export const acceptInviteInTransaction = (
-  invite: InviteWithCreator,
+  { id, organizationId }: TInviteRef,
   userId: string
 ): Promise<{ teamIds: string[] }> =>
   prisma.$transaction(async (tx) => {
-    const attributeValues = await readInviteAttributeValues(
-      { inviteId: invite.id, organizationId: invite.organizationId },
-      tx
-    );
-    const spent = await tx.invite.deleteMany({
-      where: { id: invite.id, organizationId: invite.organizationId, expiresAt: { gt: new Date() } },
-    });
-    if (spent.count === 0) throw new InviteNoLongerValidError();
-
+    const invite = await spendInvite(tx, { id, organizationId });
     await createMembership(
-      invite.organizationId,
+      organizationId,
       userId,
       { accepted: true, role: invite.role },
       { projection: "deferred", transaction: tx }
     );
-    const teamIds =
-      invite.teamIds.length > 0
-        ? await createTeamMembership(
-            { organizationId: invite.organizationId, role: invite.role, teamIds: invite.teamIds },
-            userId,
-            { projection: "deferred", transaction: tx }
-          )
-        : [];
-    await copyInviteAttributeValuesToMembership({
-      inviteId: invite.id,
-      organizationId: invite.organizationId,
-      userId,
-      values: attributeValues,
-      transaction: tx,
-    });
+    const teamIds = await applyInviteGrants(tx, { invite, userId, role: invite.role });
     return { teamIds };
   });
 

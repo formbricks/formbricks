@@ -42,11 +42,12 @@ describe("parseRetryAfterSeconds", () => {
 
 describe("streamSurveyImportFile", () => {
   test("uploads the file as it is, in a multipart form with the workspace, and hands over each event", async () => {
-    const fetchMock = vi.fn(
-      async () =>
+    const fetchMock = vi.fn(() =>
+      Promise.resolve(
         new Response('{"type":"start","requestId":"r1"}\n{"type":"done","payload":{},"report":{}}\n', {
           headers: { "Content-Type": "application/x-ndjson" },
         })
+      )
     );
     vi.stubGlobal("fetch", fetchMock);
 
@@ -70,12 +71,13 @@ describe("streamSurveyImportFile", () => {
   test("throws a refusal with its problem code and Retry-After", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(
-        async () =>
+      vi.fn(() =>
+        Promise.resolve(
           new Response(JSON.stringify({ status: 429, detail: "wait", code: "concurrency_limit_reached" }), {
             status: 429,
             headers: { "Content-Type": "application/problem+json", "Retry-After": "15" },
           })
+        )
       )
     );
 
@@ -89,8 +91,8 @@ describe("streamSurveyImportFile", () => {
   test("keeps a refusal's details, so a broken JSON file's line and column reach the dialog", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(
-        async () =>
+      vi.fn(() =>
+        Promise.resolve(
           new Response(
             JSON.stringify({
               status: 422,
@@ -103,6 +105,7 @@ describe("streamSurveyImportFile", () => {
             }),
             { status: 422, headers: { "Content-Type": "application/problem+json" } }
           )
+        )
       )
     );
 
@@ -116,7 +119,7 @@ describe("streamSurveyImportFile", () => {
   test("fails a stream that ends without done or error", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => new Response('{"type":"progress","stage":"ai"}\n'))
+      vi.fn(() => Promise.resolve(new Response('{"type":"progress","stage":"ai"}\n')))
     );
 
     await expect(collect()).rejects.toThrow(/without a result/);

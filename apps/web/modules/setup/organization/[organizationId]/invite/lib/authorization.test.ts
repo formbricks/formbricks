@@ -21,7 +21,9 @@ beforeEach(() => {
 const floorAllows = (allowed: boolean) =>
   vi
     .mocked(can)
-    .mockImplementation(async (_actor, action) => action !== "organization.manage_access" || allowed);
+    .mockImplementation((_actor, action) =>
+      Promise.resolve(action !== "organization.manage_access" || allowed)
+    );
 
 describe("checkSetupInviteAuthorization", () => {
   test("requires the owner-only organization write capability", async () => {

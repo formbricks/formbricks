@@ -64,6 +64,20 @@ export const POST = async (request: NextRequest) =>
         );
       }
 
+      const { workspaceId } = body;
+
+      // Narrows the type: `bodyTransform` has already resolved workspaceId, so this never fires.
+      if (!workspaceId) {
+        return handleApiError(
+          request,
+          {
+            type: "bad_request",
+            details: [{ field: "workspaceId", issue: "workspaceId must be provided" }],
+          },
+          auditLog
+        );
+      }
+
       if (body.surveyIds && body.surveyIds.length > 0) {
         const workspaceIdResult = await getWorkspaceIdFromSurveyIds(body.surveyIds);
 
@@ -73,7 +87,7 @@ export const POST = async (request: NextRequest) =>
 
         // The body's workspace is the one the key was authorized for; its surveys must be that
         // workspace's too, as the PUT already checks.
-        if (workspaceIdResult.data !== body.workspaceId) {
+        if (workspaceIdResult.data !== workspaceId) {
           return handleApiError(
             request,
             {
@@ -92,7 +106,14 @@ export const POST = async (request: NextRequest) =>
         }
       }
 
-      const createWebhookResult = await createWebhook(body);
+      const createWebhookResult = await createWebhook({
+        name: body.name,
+        url: body.url,
+        source: body.source,
+        workspaceId,
+        triggers: body.triggers,
+        surveyIds: body.surveyIds,
+      });
 
       if (!createWebhookResult.ok) {
         return handleApiError(request, createWebhookResult.error, auditLog);

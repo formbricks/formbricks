@@ -1,6 +1,9 @@
 import type { ReactNode } from "react";
 import { ApiQueryClientProvider } from "@/modules/api/components/api-query-client-provider";
+import { workspaceFeatureMetadata } from "@/modules/entitlements/lib/feature-metadata";
 import { notFoundWhenFeatureHidden } from "@/modules/entitlements/lib/hidden-feature";
+
+export const generateMetadata = workspaceFeatureMetadata("dashboards");
 
 /**
  * Dashboards and charts answer not found when the organization has Dashboards Hidden (ADR 0105).

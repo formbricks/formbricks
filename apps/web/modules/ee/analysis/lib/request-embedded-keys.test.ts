@@ -23,7 +23,9 @@ const query = (...members: string[]) => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(getEmbeddedKeysForQuery).mockImplementation(async (scope) => [`keys-of-${scope.datasetId}`]);
+  vi.mocked(getEmbeddedKeysForQuery).mockImplementation((scope) =>
+    Promise.resolve([`keys-of-${scope.datasetId}`])
+  );
 });
 
 describe("createRequestEmbeddedKeys", () => {

@@ -6,7 +6,7 @@ import { listScopedResponseSurveyRefs, setScopedResponsesOutcome } from "./write
 /**
  * The scoped `connect`s, against a real Postgres.
  *
- * Two different things have to be true, and only one of them can be unit-tested. `write-service.test.ts`
+ * Two different things have to be true, and only one of them can be unit-tested. `write-service.create.test.ts`
  * proves *we hand Prisma the scoped connect* — delete the scope and those assertions go red. It cannot
  * prove *Prisma honours it*, because that behaviour lives in the query engine: an extended
  * `where`-unique carrying a non-unique filter beside the id is accepted by the types either way, so a

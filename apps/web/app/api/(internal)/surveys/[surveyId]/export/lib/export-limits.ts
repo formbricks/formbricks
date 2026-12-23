@@ -1,7 +1,8 @@
 /**
- * The most cells an Excel export may hold, over its data sheets (every position, header and blanks
- * included). Excel is built whole in memory inside the web process; CSV and the zip stream and have no
- * cap. Above it the route answers 422 and the Export modal switches Excel off and offers CSV.
+ * The most cells an Analysis export in Excel may hold, over its data sheets (every position, header and
+ * blanks included). That workbook is built whole in memory inside the web process; CSV, the zip and the
+ * Standard export (Excel too, which streams) have no cap beyond Excel's own sheet limits. Above it the
+ * route answers 422 and the Export modal switches Excel off and offers CSV.
  *
  * MEASURED (ENG-6793; Node 22.22, 4 vCPU, the real `buildAnalysisWorkbook`, two data sheets Labels + Codes,
  * 300 columns, ~15% blank cells, Arabic open text; one process per run, default 2 GB V8 heap; peak RSS
@@ -33,7 +34,7 @@ export const EXPORT_MAX_CONCURRENT = 6;
 export const EXPORT_MAX_CONCURRENT_PER_USER = 3;
 
 /**
- * A second Excel export waits for the process's one build slot instead of being refused: a build takes
+ * A second Analysis workbook waits for the process's one build slot instead of being refused: a build takes
  * seconds. Each waiter still holds one of the route's `EXPORT_MAX_CONCURRENT` slots while it waits, so the
  * one build plus its waiters stay within half of them, and CSV and zip exports keep the rest.
  */

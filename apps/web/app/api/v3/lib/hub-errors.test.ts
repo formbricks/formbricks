@@ -229,7 +229,7 @@ describe("hubErrorToProblemResponse", () => {
     expect((await response.json()).detail).toBe("The Hub integration is not configured on this deployment.");
   });
 
-  test("keeps a connection failure — status 0, but not the sentinel — a 502", async () => {
+  test("keeps a connection failure — status 0, but not the sentinel — a 502", () => {
     const response = hubErrorToProblemResponse(
       { status: 0, message: "Connection error.", detail: "Connection error." },
       requestId,
@@ -263,7 +263,7 @@ describe("hubErrorToProblemResponse", () => {
   });
 
   // Without it there is nothing useful to report missing — a create is the case in point.
-  test("keeps a Hub 404 a 502 when the caller names no resource", async () => {
+  test("keeps a Hub 404 a 502 when the caller names no resource", () => {
     expect(hubErrorToProblemResponse(hubError(404), requestId, instance).status).toBe(502);
   });
 

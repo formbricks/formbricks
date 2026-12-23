@@ -19,7 +19,7 @@ vi.mock("@/lib/tag/service", () => ({
 vi.mock("@/lib/tagOnResponse/service", () => ({ getTagsOnResponsesCount: vi.fn() }));
 // Tag counts only cover responses the caller may read (ENG-3282); enforcement off here.
 vi.mock("@/app/api/v3/responses/lib/visibility", () => ({
-  resolveV3ResponsesActorContext: async () => ({ enforced: false, kind: "apiKey" }),
+  resolveV3ResponsesActorContext: () => Promise.resolve({ enforced: false, kind: "apiKey" }),
 }));
 vi.mock("@/modules/workspaces/settings/lib/tag", () => ({
   deleteTag: vi.fn(),

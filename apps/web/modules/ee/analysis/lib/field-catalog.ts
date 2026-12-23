@@ -1,6 +1,10 @@
 import { DATE_RANGE_PRESETS } from "@/lib/date-ranges";
 import { ANSWER_MEMBER, MAX_ANSWER_RULES, type TAnswerQuestion } from "./answer-filter";
-import { isEmbeddedNumberMemberName, toEmbeddedNumberMember } from "./embedded-data-fields";
+import {
+  collectQueryMemberNames,
+  isEmbeddedNumberMemberName,
+  toEmbeddedNumberMember,
+} from "./embedded-data-fields";
 import {
   FEEDBACK_FIELDS,
   FILTER_OPERATORS,
@@ -9,6 +13,12 @@ import {
   TIME_GRANULARITIES,
   type TimeGranularity,
 } from "./schema-definition";
+import {
+  RESPONSE_TOPIC_FILTER_OPERATORS,
+  TOPIC_FIELDS,
+  isResponseTopicDimensionId,
+  isTopicDimensionId,
+} from "./topic-field-definitions";
 
 /**
  * The field catalog (ADR 0001): the fields a chart query may use, published to API and MCP callers and
@@ -23,9 +33,10 @@ import {
  * Field names keep their data-source prefix (`FeedbackRecords.npsScore`): the prefix names the source,
  * and charts over other sources are expected.
  *
- * Two kinds of field are not in `FEEDBACK_FIELDS`. `FeedbackRecords.answer` is the answer filter
- * (ENG-6894): a virtual, filter-only member Cube's queryRewrite expands. And each Feedback Dataset adds its
- * embedded-data keys (ENG-6893) as `FeedbackRecords.ed_*` dimensions, so the catalog for a dataset is
+ * Three kinds of field are not in `FEEDBACK_FIELDS`. `FeedbackRecords.answer` is the answer filter
+ * (ENG-6894): a virtual, filter-only member Cube's queryRewrite expands. Each Feedback Dataset adds its
+ * embedded-data keys (ENG-6893) as `FeedbackRecords.ed_*` dimensions. And a dataset with an active
+ * taxonomy adds the topic fields (ENG-6989, `TOPIC_FIELDS`). So the catalog for a dataset is
  * `getChartFieldCatalog(dataset)`; the static `CHART_FIELD_CATALOG` is the part every dataset shares.
  */
 
@@ -104,10 +115,39 @@ export const FILTER_ONLY_FIELDS: ReadonlySet<string> = new Set([ANSWER_MEMBER]);
 
 export const CHART_FIELD_CATALOG: readonly TChartField[] = [...buildCatalog(), ANSWER_FIELD];
 
-const CATALOG_BY_NAME = new Map(CHART_FIELD_CATALOG.map((field) => [field.name, field]));
+/**
+ * The topic fields as catalog fields (ENG-6989). Listed only for a dataset with an active taxonomy
+ * (`getChartFieldCatalog`), but a query naming one is valid on any dataset: a saved chart keeps running
+ * when its dataset's taxonomy goes away, and simply finds no topics.
+ */
+export const TOPIC_CHART_FIELDS: readonly TChartField[] = TOPIC_FIELDS.map(
+  (field): TChartField => ({
+    name: field.id,
+    kind: "dimension",
+    type: "string",
+    label: field.label,
+    description: field.description ?? null,
+    filterOperators: isResponseTopicDimensionId(field.id)
+      ? RESPONSE_TOPIC_FILTER_OPERATORS
+      : FILTER_OPERATORS.string,
+    granularities: [],
+    valueLookup: true,
+  })
+);
 
-/** A field every dataset has. A dataset's embedded-data fields need `createChartFieldLookup`. */
+const CATALOG_BY_NAME = new Map(
+  [...CHART_FIELD_CATALOG, ...TOPIC_CHART_FIELDS].map((field) => [field.name, field])
+);
+
+/**
+ * A field a query may name on any dataset: the shared fields, and the topic fields. A dataset's
+ * embedded-data fields need `createChartFieldLookup`.
+ */
 export const getChartField = (name: string): TChartField | undefined => CATALOG_BY_NAME.get(name);
+
+/** Whether a chart query names a topic field anywhere: grouping, filter, order. */
+export const queryNamesTopicField = (query: unknown): boolean =>
+  [...collectQueryMemberNames(query)].some(isTopicDimensionId);
 
 /**
  * An embedded-data key of a dataset and the member it compiles to (`getEmbeddedMemberName`). `label` is the
@@ -116,12 +156,43 @@ export const getChartField = (name: string): TChartField | undefined => CATALOG_
 export type TEmbeddedChartField = { name: string; key: string; label?: string };
 
 /**
+ * A Feedback Dataset's current topic labels (ENG-6989): the values its topic fields hold. `topics` are
+ * the level-1 labels, `subtopics` the level-2 ones written "Topic › Subtopic", as Cube writes them.
+ */
+export type TDatasetTopics = {
+  topics: readonly string[];
+  subtopics: readonly string[];
+};
+
+/**
+ * Whether a dataset's topic fields can be offered, and with which values (`getDatasetTopics`):
+ * - `active`: it has an active directory taxonomy, and the organization may read taxonomies.
+ * - `inactive`: it has no active directory taxonomy.
+ * - `forbidden`: the organization lacks Feedback Datasets or the Topic labeling add-on.
+ * - `unavailable`: Hub could not be asked.
+ */
+export type TDatasetTopicsState =
+  | { status: "active"; labels: TDatasetTopics }
+  | { status: "inactive" | "forbidden" | "unavailable" };
+
+/** Why a dataset's topic fields cannot be used where they must be current: written, previewed, looked up. */
+export const TOPICS_UNAVAILABLE_REASONS: Record<Exclude<TDatasetTopicsState["status"], "active">, string> = {
+  inactive: "This dataset has no active taxonomy yet, so it has no topics. Generate its topics first.",
+  forbidden:
+    "Topic fields need Feedback Datasets and the Topic labeling add-on. An organization owner can enable them in billing or license settings.",
+  unavailable: "The dataset's topics could not be loaded. Try again shortly.",
+};
+
+/**
  * What one Feedback Dataset adds to the catalog. `answerQuestions` is left out where they were not
- * loaded; answer rules are then checked for shape only.
+ * loaded; answer rules are then checked for shape only. `topics` is left out where they were not asked
+ * for (`getDatasetChartFields`'s `withTopics`): reading a saved chart does not, so its topic fields run
+ * unchecked, while listing, writing and previewing do.
  */
 export type TDatasetChartFields = {
   embeddedFields: readonly TEmbeddedChartField[];
   answerQuestions?: readonly TAnswerQuestion[];
+  topics?: TDatasetTopicsState;
 };
 
 /** The catalog field an embedded-data key of a dataset is: a text dimension listed under the key. */
@@ -138,9 +209,13 @@ export const toEmbeddedChartField = ({ name, key, label }: TEmbeddedChartField):
   key,
 });
 
-/** The catalog for one Feedback Dataset: the shared fields, then its embedded-data keys. */
+/**
+ * The catalog for one Feedback Dataset: the shared fields, its topic fields when it has an active
+ * taxonomy, then its embedded-data keys.
+ */
 export const getChartFieldCatalog = (dataset?: TDatasetChartFields): TChartField[] => [
   ...CHART_FIELD_CATALOG,
+  ...(dataset?.topics?.status === "active" ? TOPIC_CHART_FIELDS : []),
   ...(dataset?.embeddedFields ?? []).map(toEmbeddedChartField),
 ];
 
@@ -166,8 +241,9 @@ export const isFilterOnlyField = (name: string): boolean =>
   FILTER_ONLY_FIELDS.has(name) || isEmbeddedNumberMemberName(name);
 
 /**
- * Looks a field up in one dataset's catalog; without a dataset, only the shared fields exist. A dataset's
- * embedded-data key is found by its member and by its numeric twin (`toEmbeddedNumberChartField`).
+ * Looks a field up in one dataset's catalog; without a dataset, only the fields every dataset may name
+ * exist (`getChartField`). A dataset's embedded-data key is found by its member and by its numeric twin
+ * (`toEmbeddedNumberChartField`).
  */
 export const createChartFieldLookup = (
   dataset?: TDatasetChartFields

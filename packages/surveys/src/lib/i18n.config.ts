@@ -8,6 +8,7 @@ import {
   resolveSurveyRuntimeBundle,
 } from "@formbricks/i18n-utils/survey-runtime-languages";
 import enUSTranslations from "../../locales/en-US.json";
+import { hasDateFnsLocaleSettled, loadDateFnsLocale } from "./date-fns-locale-loader";
 
 /**
  * Map any requested language tag to the bundle we actually ship, then English.
@@ -90,7 +91,7 @@ const pendingLoads = new Map<string, Promise<void>>();
  * Resolves rather than rejects when a language has no bundle, the base URL is unset, or the request
  * fails — the caller renders, and i18next falls through to the bundled English strings.
  */
-export const loadLanguage = async (code: string): Promise<void> => {
+const loadStrings = async (code: string): Promise<void> => {
   const bundle = resolveSurveyRuntimeBundle(code);
   if (!bundle || bundle === DEFAULT_SURVEY_LANGUAGE_CODE) return;
   if (i18n.hasResourceBundle(bundle, "translation")) return;
@@ -117,12 +118,23 @@ export const loadLanguage = async (code: string): Promise<void> => {
   return load;
 };
 
-/** Whether the strings for a language are already in memory — no fetch, no await. */
-export const hasLanguageLoaded = (code: string): boolean => {
+/**
+ * Ensure a language is ready to render: its strings (above) and the date-fns locale of its date
+ * question, loaded together so no caller can paint a date picker in English first and swap.
+ */
+export const loadLanguage = async (code: string): Promise<void> => {
+  await Promise.all([loadStrings(code), loadDateFnsLocale(code)]);
+};
+
+const hasStringsLoaded = (code: string): boolean => {
   const bundle = resolveSurveyRuntimeBundle(code);
   if (!bundle || bundle === DEFAULT_SURVEY_LANGUAGE_CODE) return true;
   return i18n.hasResourceBundle(bundle, "translation");
 };
+
+/** Whether the strings and date locale for a language are already in memory — no fetch, no await. */
+export const hasLanguageLoaded = (code: string): boolean =>
+  hasStringsLoaded(code) && hasDateFnsLocaleSettled(code);
 
 /**
  * The tag to hand `i18n.changeLanguage` for a survey language: the bundle `loadLanguage` fetched for it.

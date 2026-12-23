@@ -29,21 +29,23 @@ beforeEach(() => {
   vi.clearAllMocks();
   constantsMock.minimumRole = "manager";
   vi.mocked(getAuthzedClient).mockReturnValue({ checkPermission } as never);
-  vi.mocked(resolveAuthorizationScope).mockImplementation(async (_actor, resource) => ({
-    actorValid: true,
-    organizationId: "org-1",
-    permissionResource:
-      resource.type === "survey" ||
-      resource.type === "dashboard" ||
-      resource.type === "dashboardPage" ||
-      resource.type === "response"
-        ? { type: "workspace", id: "workspace-1" }
-        : resource.type === "feedbackDirectoryAssignment"
-          ? { type: resource.type, id: "assignment-1" }
-          : resource.type === "brandKit"
-            ? { type: "organization", id: "org-1" }
-            : resource,
-  }));
+  vi.mocked(resolveAuthorizationScope).mockImplementation((_actor, resource) =>
+    Promise.resolve({
+      actorValid: true,
+      organizationId: "org-1",
+      permissionResource:
+        resource.type === "survey" ||
+        resource.type === "dashboard" ||
+        resource.type === "dashboardPage" ||
+        resource.type === "response"
+          ? { type: "workspace", id: "workspace-1" }
+          : resource.type === "feedbackDirectoryAssignment"
+            ? { type: resource.type, id: "assignment-1" }
+            : resource.type === "brandKit"
+              ? { type: "organization", id: "org-1" }
+              : resource,
+    })
+  );
   checkPermission.mockResolvedValue({ allowed: true });
 });
 

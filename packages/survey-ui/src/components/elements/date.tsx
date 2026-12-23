@@ -11,7 +11,7 @@ import {
   keepPickableParts,
   parseIsoDateParts,
 } from "@/lib/date-parts";
-import { getDateFnsLocale } from "@/lib/locale";
+import { useDateFnsLocale } from "@/lib/locale";
 
 // Parse YYYY-MM-DD format as local date (not UTC)
 const parseLocalDate = (value: string | undefined): Date | undefined => {
@@ -299,10 +299,8 @@ function CalendarDateInput({
     }
   };
 
-  // Get locale for date formatting
-  const dateLocale = React.useMemo(() => {
-    return locale ? getDateFnsLocale(locale) : undefined;
-  }, [locale]);
+  // Get locale for date formatting: re-renders when an on-demand locale arrives
+  const dateLocale = useDateFnsLocale(locale);
 
   const startMonth = React.useMemo(() => {
     if (!minDate) return undefined;

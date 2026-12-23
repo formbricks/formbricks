@@ -21,7 +21,7 @@ const country: TFilterProperty = {
   valueType: "string",
   group: "Embedded data",
   ruleOperators: ["equals", "notEquals", "contains", "isSet"],
-  loadOptions: async () => ({ options: [], hasMore: false }),
+  loadOptions: () => Promise.resolve({ options: [], hasMore: false }),
 };
 /** A list property: its is / is not take several values. */
 const region: TFilterProperty = { ...country, id: "region", label: "Region", multiValueEquals: true };

@@ -9,6 +9,7 @@ import {
 } from "@/lib/date-ranges";
 import { formatDateForDisplay, formatLocalDay, parseLocalDay } from "@/lib/utils/datetime";
 import type { TCreativeDisplayStatus, TCreativeDisplayStatusReason, TCreativeStatus } from "./display-status";
+import { type TPopupContent, popupHasButton, popupHasSurveyItem } from "./popup";
 import { MAX_STATS_RANGE_DAYS, type TStatsRange } from "./stats";
 
 // What the creative summary page derives from its state and the stats response. Counts are stored per
@@ -204,4 +205,21 @@ export const getStatusChangeMessage = (
     if (from === "completed") return "reopened";
   }
   return outcome.message;
+};
+
+/**
+ * What a Click is for this creative, for the hint next to Clicks: a press that opened its Destination; for
+ * a Pop-up with a Survey item, the visitor sending their first answers (pressing Start on a Welcome card
+ * isn't one); for a Pop-up with a Button, a press on the Button; a Pop-up with neither counts none.
+ */
+export type TClickMeaning = "press" | "popupSurvey" | "popupButton" | "popupNone";
+
+export const getClickMeaning = (
+  creative:
+    | { type: "feedbackButton" | "banner" }
+    | { type: "popup"; content: Pick<TPopupContent, "sections"> }
+): TClickMeaning => {
+  if (creative.type !== "popup") return "press";
+  if (popupHasSurveyItem(creative.content)) return "popupSurvey";
+  return popupHasButton(creative.content) ? "popupButton" : "popupNone";
 };

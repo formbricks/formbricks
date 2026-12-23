@@ -155,34 +155,35 @@ const run = async (): Promise<void> => {
     // Every relationship the harness seeded is absent from PostgreSQL by construction, so reporting
     // each observed record as missing is both honest and the fullest exercise of the orphan path.
     const source: TAuthzedBackfillSource = {
-      findMismatchedParentEdges: async () => [],
-      findMissingSourceRefs: async (refs) => refs,
-      organizationExists: async () => true,
-      readOrganizationIdPage: async () => [],
-      readOrganizationSource: async () => emptySource,
+      findMismatchedParentEdges: () => Promise.resolve([]),
+      findMissingSourceRefs: (refs) => Promise.resolve(refs),
+      organizationExists: () => Promise.resolve(true),
+      readOrganizationIdPage: () => Promise.resolve([]),
+      readOrganizationSource: () => Promise.resolve(emptySource),
       readSurveyIdPage: () => Promise.resolve([]),
       readSurveySource: () => Promise.resolve({ expectedRelationships: [], surveyIds: [] }),
-      readWorkspaceSource: async () => ({
-        apiKeyWorkspaceGrants: [],
-        dashboardIds: [],
-        dashboardPageIds: [],
-        expectedRelationships: [],
-        feedbackDirectoryAssignments: [],
-        invalidApiKeyWorkspaceGrants: [],
-        invalidFeedbackDirectoryAssignments: [],
-        invalidWorkspaceTeamGrants: [],
-        mcpGrantSelections: [],
-        organizationId: null,
-        surveyIds: [],
-        workspaceExists: false,
-        workspaceTeamGrants: [],
-      }),
+      readWorkspaceSource: () =>
+        Promise.resolve({
+          apiKeyWorkspaceGrants: [],
+          dashboardIds: [],
+          dashboardPageIds: [],
+          expectedRelationships: [],
+          feedbackDirectoryAssignments: [],
+          invalidApiKeyWorkspaceGrants: [],
+          invalidFeedbackDirectoryAssignments: [],
+          invalidWorkspaceTeamGrants: [],
+          mcpGrantSelections: [],
+          organizationId: null,
+          surveyIds: [],
+          workspaceExists: false,
+          workspaceTeamGrants: [],
+        }),
     };
 
     const handedOver: unknown[] = [];
-    const record = async (targets: unknown) => {
+    const record = (targets: unknown) => {
       handedOver.push(targets);
-      return { passes: 1, status: "projected" } as const;
+      return Promise.resolve({ passes: 1, status: "projected" } as const);
     };
 
     const applying = command !== "report";

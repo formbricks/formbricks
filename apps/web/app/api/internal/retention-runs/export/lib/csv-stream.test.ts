@@ -34,7 +34,7 @@ async function* rowsOf(rows: TRetentionExportRow[], failAfter?: number) {
   for (const row of rows) {
     if (failAfter !== undefined && index === failAfter) throw new Error("database went away");
     index++;
-    yield row;
+    yield Promise.resolve(row);
   }
 }
 

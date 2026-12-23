@@ -55,8 +55,8 @@ const fakeTx = ({
 });
 
 const runWith = (tx: ReturnType<typeof fakeTx>) => {
-  vi.mocked(prisma.$transaction).mockImplementation((async (run: (client: typeof tx) => unknown) =>
-    run(tx)) as never);
+  vi.mocked(prisma.$transaction).mockImplementation(((run: (client: typeof tx) => unknown) =>
+    Promise.try(run, tx)) as never);
   return tx;
 };
 

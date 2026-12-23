@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { mockDeep } from "vitest-mock-extended";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
@@ -212,7 +213,7 @@ describe("deleteMembership", () => {
     vi.mocked(prisma.teamUser.findMany).mockResolvedValue([]);
     vi.mocked(prisma.membership.findUnique).mockResolvedValue({
       role: "member",
-      user: { isActive: true },
+      user: { isActive: true, email: "member@example.com" },
     } as never);
     vi.mocked(prisma.membership.findMany).mockResolvedValue([{ role: "dashboard_viewer" }] as never);
     vi.mocked(revokeAllUserOAuthGrants)
@@ -230,17 +231,29 @@ describe("deleteMembership", () => {
     expect(finishRevokedMcpGrants).toHaveBeenCalledTimes(1);
     expect(finishRevokedMcpGrants).toHaveBeenCalledWith(committed, { actorUserId: ACTOR_ID });
   });
-  test("expires the removed member's pending invites in that organization", async () => {
+  test("expires the pending invites the removed member sent or was sent in that organization", async () => {
     const now = new Date("2026-10-08T12:00:00.000Z");
     vi.useFakeTimers();
     vi.setSystemTime(now);
     try {
       vi.mocked(prisma.teamUser.findMany).mockResolvedValue([]);
+      vi.mocked(prisma.membership.findUnique).mockResolvedValue({
+        role: "member",
+        user: { isActive: true, email: "in_vitee@example.com" },
+      } as never);
 
       await deleteMembership(userId, organizationId, ACTOR_ID);
 
       expect(prisma.invite.updateMany).toHaveBeenCalledWith({
-        where: { organizationId, creatorId: userId, expiresAt: { gt: now } },
+        where: {
+          organizationId,
+          OR: [
+            { creatorId: userId },
+            // Escaped, or `_` would match any character (ENG-8359).
+            { email: { equals: String.raw`in\_vitee@example.com`, mode: "insensitive" } },
+          ],
+          expiresAt: { gt: now },
+        },
         data: { expiresAt: now },
       });
     } finally {
@@ -290,11 +303,14 @@ describe("deleteMembership", () => {
   // The last-owner guard used to be a cached count read in the action, before the delete's transaction,
   // so two owners removed at once could both pass it.
   describe("last-owner guard", () => {
-    const owner = (isActive: boolean) => ({ role: "owner" as const, user: { isActive } });
+    const owner = (isActive: boolean) => ({
+      role: "owner" as const,
+      user: { isActive, email: "owner@example.com" },
+    });
 
     test("refuses to delete the only active owner, reading the count inside the transaction", async () => {
       // A transaction client of its own, so a guard read outside the transaction would miss these.
-      const tx = {
+      const tx = mockDeep<Prisma.TransactionClient>({
         membership: {
           findUnique: vi.fn().mockResolvedValue(owner(true)),
           count: vi.fn().mockResolvedValue(1),
@@ -303,10 +319,8 @@ describe("deleteMembership", () => {
         teamUser: { findMany: vi.fn(), deleteMany: vi.fn() },
         invite: { updateMany: vi.fn() },
         $queryRaw: vi.fn(),
-      };
-      vi.mocked(prisma.$transaction).mockImplementation(async (transaction) =>
-        (transaction as (client: unknown) => unknown)(tx)
-      );
+      });
+      vi.mocked(prisma.$transaction).mockImplementation((transaction) => transaction(tx));
 
       await expect(deleteMembership(userId, organizationId, ACTOR_ID)).rejects.toThrow(ValidationError);
 
@@ -358,7 +372,7 @@ describe("deleteMembership", () => {
     test("does not count owners when removing a non-owner", async () => {
       vi.mocked(prisma.membership.findUnique).mockResolvedValue({
         role: "member",
-        user: { isActive: true },
+        user: { isActive: true, email: "member@example.com" },
       } as never);
       vi.mocked(prisma.teamUser.findMany).mockResolvedValue([]);
 

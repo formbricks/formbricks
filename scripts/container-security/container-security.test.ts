@@ -5,7 +5,14 @@ import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { collectImages, composeDefault, inventory } from "./inventory.mjs";
 import { imageRepository, normalizeReport, selectPlatforms } from "./scan.mjs";
-import { description, findings, reconciliation } from "./sync.mjs";
+import {
+  description,
+  findings,
+  listedFindings,
+  plannedUpdate,
+  reconciliation,
+  reopensCanceled,
+} from "./sync.mjs";
 
 const digest = `sha256:${"a".repeat(64)}`;
 const vulnerability = {
@@ -68,6 +75,38 @@ describe("image inventory", () => {
         entries.some((e: { sources: string[] }) => e.sources.some((source) => source.startsWith(`${file}#`)))
       ).toBe(true);
     }
+  });
+
+  describe("Formbricks image", () => {
+    const pod = (reference: string) =>
+      `kind: Pod\nspec:\n  containers:\n  - image: ghcr.io/formbricks/formbricks${reference}\n`;
+    // Resolves the tag like the chart's formbricks.deploymentImage helper: the value, else appVersion.
+    const renderChart = (_command: string, args: string[]) => {
+      const tag = args.find((arg) => arg.startsWith("deployment.image.tag="))?.split("=")[1] ?? "6.2.7";
+      return pod(`:${tag}`);
+    };
+
+    test("scans the latest release for the chart too, not the committed appVersion", () => {
+      const entries: { image: string; sources: string[] }[] = inventory(renderChart);
+      const formbricks = entries.filter(
+        ({ image }) => imageRepository(image) === "ghcr.io/formbricks/formbricks"
+      );
+      expect(formbricks.map(({ image }) => image)).toEqual(["ghcr.io/formbricks/formbricks:latest"]);
+      expect(formbricks[0].sources).toEqual(
+        expect.arrayContaining([
+          "docker/docker-compose.yml#formbricks",
+          "charts/formbricks#default",
+          "charts/formbricks#optional",
+        ])
+      );
+    });
+
+    test.each([":6.2.7", `@sha256:${"a".repeat(64)}`])(
+      "fails when the chart renders %s instead",
+      (reference) => {
+        expect(() => inventory(() => pod(reference))).toThrow(`ghcr.io/formbricks/formbricks${reference}`);
+      }
+    );
   });
 });
 
@@ -170,6 +209,90 @@ describe("Linear reconciliation", () => {
     expect(failures.size).toBe(1);
     expect([...failures.values()][0].priority).toBe(2);
     expect([...failures.values()][0].title).toContain("Cannot scan");
+  });
+
+  test("reads the listed findings back from a description as Linear stores it", () => {
+    const [ticket] = findings(repo, [result()]).values();
+    expect(listedFindings(description(repo, ticket))).toEqual(new Set(["CVE-2026-1234 in libssl (debian)"]));
+    const stored = [
+      "Image repository: `docker.io/example/server`",
+      "* CRITICAL CVE-2026-1234 in libssl (debian): example/server:1: 1, fix: not available (linux/amd64)",
+      "* HIGH CVE-2026-9999 in lib\\_z (gobinary): example/server:1: v1, fix: 2 (linux/amd64)",
+      "* HIGH CVE-2026-78661 in [golang.org/x/net](<http://golang.org/x/net>) (gobinary): [docker.io/example/server:1:](<http://docker.io/example/server:1:>) v0.58.0, fix: 0.62.0 (linux/amd64)",
+      "* HIGH CVE-2026-84445 in [google.golang.org/grpc](http://google.golang.org/grpc) (gobinary): example/server:1: v1, fix: 2 (linux/amd64)",
+      "* Scan failure: manifest not found. Sources: compose.yml#server",
+      "Not listed: 3 medium/low/unrated findings. See the scan artifacts.",
+    ].join("\n");
+    expect(listedFindings(stored)).toEqual(
+      new Set([
+        "CVE-2026-1234 in libssl (debian)",
+        "CVE-2026-9999 in lib_z (gobinary)",
+        "CVE-2026-78661 in golang.org/x/net (gobinary)",
+        "CVE-2026-84445 in google.golang.org/grpc (gobinary)",
+      ])
+    );
+    expect(listedFindings(undefined)).toEqual(new Set());
+  });
+
+  test("reopens a canceled ticket only for a critical/high finding it didn't list", () => {
+    const [ticket] = findings(repo, [result()]).values();
+    const canceled = { ...existing[0], description: description(repo, ticket), state: { type: "canceled" } };
+    expect(reopensCanceled(canceled, ticket)).toBe(false);
+    const added = result("example/server:1", [
+      vulnerability,
+      { ...vulnerability, VulnerabilityID: "CVE-2026-9999", PkgName: "zlib", Severity: "HIGH" },
+    ]);
+    const [grown] = findings(repo, [added]).values();
+    expect(reopensCanceled(canceled, grown)).toBe(true);
+    const sameCveOtherPackage = result("example/server:1", [{ ...vulnerability, PkgName: "openssl" }]);
+    expect(reopensCanceled(canceled, [...findings(repo, [sameCveOtherPackage]).values()][0])).toBe(true);
+    const newVersionOrTag = result("example/server:2", [{ ...vulnerability, InstalledVersion: "2" }]);
+    expect(reopensCanceled(canceled, [...findings(repo, [newVersionOrTag]).values()][0])).toBe(false);
+    const [failure] = findings(repo, [{ ...result(), scans: [], errors: ["manifest not found"] }]).values();
+    expect(reopensCanceled({ ...canceled, description: description(repo, failure) }, failure)).toBe(false);
+    // A description that lists nothing readable can't vouch for any finding, so the ticket reopens.
+    expect(reopensCanceled({ ...canceled, description: undefined }, ticket)).toBe(true);
+    expect(reopensCanceled({ ...canceled, description: "Not exploitable, see thread" }, ticket)).toBe(true);
+  });
+
+  test("updates a canceled ticket only to reopen it for a new finding, and always reopens a done one", () => {
+    const backlog = "74fa7d3b-6dba-4dbb-b88a-2febcb0b35bf";
+    const [ticket] = findings(repo, [result()]).values();
+    const body = description(repo, ticket);
+    const at = (type: string, text = body) => ({
+      ...existing[0],
+      description: text,
+      priority: ticket.priority,
+      state: { type },
+    });
+    const [grown] = findings(repo, [
+      result("example/server:1", [
+        vulnerability,
+        { ...vulnerability, VulnerabilityID: "CVE-2026-9999", PkgName: "zlib", Severity: "HIGH" },
+      ]),
+    ]).values();
+    const grownBody = description(repo, grown);
+    // Canceled with the same findings: no write at all, even when the description would change.
+    expect(plannedUpdate(at("canceled"), ticket, `${body}\n`)).toBeNull();
+    expect(plannedUpdate(at("canceled"), grown, grownBody)).toEqual({
+      description: grownBody,
+      priority: grown.priority,
+      stateId: backlog,
+    });
+    expect(plannedUpdate(at("completed"), ticket, body)).toEqual({
+      description: body,
+      priority: ticket.priority,
+      stateId: backlog,
+    });
+    expect(plannedUpdate(at("started"), ticket, body)).toBeNull();
+    expect(plannedUpdate({ ...at("started"), priority: 3 }, ticket, body)).toEqual({
+      description: body,
+      priority: ticket.priority,
+    });
+    expect(plannedUpdate(at("started"), grown, grownBody)).toEqual({
+      description: grownBody,
+      priority: grown.priority,
+    });
   });
 
   test("only closes a disappeared finding after a complete successful inventory", () => {

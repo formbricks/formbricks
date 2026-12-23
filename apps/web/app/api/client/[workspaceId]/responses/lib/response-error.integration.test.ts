@@ -38,9 +38,9 @@ describe("handleClientResponseCreateError vs real Prisma 7 + adapter-pg (ENG-217
 
     const error = await prisma.response
       .create({ data: { surveyId: survey.id, singleUseId, data: {} } })
-      .catch((e) => e);
+      .catch((caught: unknown) => caught);
 
-    expect(error?.code).toBe("P2002");
+    expect(error).toMatchObject({ code: "P2002" });
 
     expect(() => handleClientResponseCreateError(error)).toThrow(UniqueConstraintError);
     expect(() => handleClientResponseCreateError(error)).toThrow(
@@ -57,9 +57,9 @@ describe("handleClientResponseCreateError vs real Prisma 7 + adapter-pg (ENG-217
 
     const error = await prisma.response
       .create({ data: { surveyId: survey.id, displayId: display.id, data: {} } })
-      .catch((e) => e);
+      .catch((caught: unknown) => caught);
 
-    expect(error?.code).toBe("P2002");
+    expect(error).toMatchObject({ code: "P2002" });
 
     expect(() => handleClientResponseCreateError(error)).toThrow(InvalidInputError);
     expect(() => handleClientResponseCreateError(error)).not.toThrow(DatabaseError);

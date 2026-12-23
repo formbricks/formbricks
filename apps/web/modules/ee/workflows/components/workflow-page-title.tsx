@@ -5,6 +5,7 @@ import { useAtomValue, useSetAtom } from "jotai";
 import { usePathname, useRouter, useSearchParams, useSelectedLayoutSegment } from "next/navigation";
 import { type ClipboardEvent, type KeyboardEvent, useEffect, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { WORKFLOW_NAME_MAX_LENGTH } from "@formbricks/workflows";
 import { cn } from "@/lib/cn";
 import { useWorkflowBuilder } from "@/modules/ee/workflows/hooks/use-workflow-builder";
 import { getWorkflow } from "@/modules/ee/workflows/lib/api-client";
@@ -18,10 +19,6 @@ interface WorkflowPageTitleProps {
   workflowId: string;
   isReadOnly: boolean;
 }
-
-// Mirrors the PATCH contract (`name: z.string().min(1).max(120)`) so the title input can't author a
-// value the API would reject. Keep in sync with ZPatchWorkflowInput in packages/workflows.
-const WORKFLOW_NAME_MAX_LENGTH = 120;
 
 // The header bar renders server-side while the workflow is still being fetched client-side. Without
 // a placeholder the name slot collapses, so the bar reads as blank and the pill jumps in later.

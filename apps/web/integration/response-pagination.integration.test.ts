@@ -1,11 +1,13 @@
+import { createId } from "@paralleldrive/cuid2";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import * as xlsx from "xlsx";
 import { prisma } from "@formbricks/database";
 import { type TResponseFilterCriteria } from "@formbricks/types/responses";
 import { getSurveySummary } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/summary/lib/surveySummary";
 import { resetDb } from "@/integration/reset-db";
+import { writeStandardExport } from "@/lib/response/__fixtures__/standard-file";
 import { whereAfterResponseCursor } from "@/lib/response/pagination";
-import { getResponseDownloadFile } from "@/lib/response/service";
+import { openStandardExport } from "@/lib/response/standard-export";
 
 /**
  * The response batch cursor against real Postgres.
@@ -101,7 +103,7 @@ describe("survey summary and response export over the same responses", () => {
   const START = Date.UTC(2025, 0, 1);
   const secondsAfterStart = (seconds: number) => new Date(START + seconds * 1000);
 
-  // 7,200 responses: past the summary's 5,000-row batch and two of the export's 3,000-row batches.
+  // 7,200 responses: past the summary's 5,000-row batch and seven of the export's 1,000-row batches.
   // Prisma assigns ids in insertion order, as in production; createdAt is backdated in a different
   // order, as with imported responses, and every timestamp is shared by three responses. Every sixth
   // response is unfinished.
@@ -118,11 +120,8 @@ describe("survey summary and response export over the same responses", () => {
   let surveyId: string;
 
   const exportedIds = async (format: "csv" | "xlsx", filterCriteria?: TResponseFilterCriteria) => {
-    const { fileContents } = await getResponseDownloadFile(surveyId, format, filterCriteria);
-    const workbook =
-      format === "xlsx"
-        ? xlsx.read(fileContents, { type: "base64" })
-        : xlsx.read(fileContents, { type: "string" });
+    const bytes = await writeStandardExport(await openStandardExport({ surveyId, filterCriteria }), format);
+    const workbook = xlsx.read(bytes, { type: "buffer" });
     const rows = xlsx.utils.sheet_to_json<Record<string, string>>(workbook.Sheets[workbook.SheetNames[0]]);
     return rows.map((row) => row["Response ID"]);
   };
@@ -169,5 +168,134 @@ describe("survey summary and response export over the same responses", () => {
     expect(sorted(await exportedIds("csv"))).toEqual(allIds);
     expect(sorted(await exportedIds("xlsx"))).toEqual(allIds);
     expect(sorted(await exportedIds("csv", FILTER))).toEqual(filteredIds);
+  }, 60_000);
+});
+
+describe("the Standard export reads one survey, as it was when the export opened", () => {
+  const attributeKey = "other_survey_plan";
+  let surveyA: string;
+  let surveyB: string;
+
+  const idsOf = async (exported: Awaited<ReturnType<typeof openStandardExport>>): Promise<string[]> => {
+    const ids: string[] = [];
+    for await (const batch of exported.rows()) for (const row of batch) ids.push(String(row["Response ID"]));
+    return ids;
+  };
+
+  beforeEach(async () => {
+    await resetDb();
+    surveyA = await createSurvey();
+    surveyB = await createSurvey();
+    await prisma.response.createMany({
+      data: [
+        { id: "resp-a1", surveyId: surveyA, createdAt: new Date("2026-01-01T00:00:00.000Z") },
+        // Newer than every response of A, with a contact attribute key A does not have.
+        {
+          id: "resp-b1",
+          surveyId: surveyB,
+          createdAt: new Date("2026-06-01T00:00:00.000Z"),
+          contactAttributes: { [attributeKey]: "pro" },
+        },
+        // Older than A's newest, so only the survey scope (not the bound) keeps it out.
+        {
+          id: "resp-b0",
+          surveyId: surveyB,
+          createdAt: new Date("2025-06-01T00:00:00.000Z"),
+          contactAttributes: { [attributeKey]: "pro" },
+        },
+      ].map((row) => ({ finished: true, data: {}, ...row })),
+    });
+  });
+
+  test("another survey's responses are not counted, bounded by or read for attribute columns", async () => {
+    const exported = await openStandardExport({ surveyId: surveyA });
+
+    expect(exported.responseCount).toBe(1);
+    expect(exported.headers).not.toContain(`person.${attributeKey}`);
+    expect(await idsOf(exported)).toEqual(["resp-a1"]);
+  });
+
+  test("a response created after the export opened is not in it, even when another survey has newer ones", async () => {
+    const exported = await openStandardExport({ surveyId: surveyA });
+    // Between A's newest (January) and B's newest (June): only A's own bound keeps it out.
+    await prisma.response.create({
+      data: {
+        id: "resp-a-late",
+        surveyId: surveyA,
+        createdAt: new Date("2026-03-01T00:00:00.000Z"),
+        finished: true,
+        data: {},
+      },
+    });
+
+    expect(await idsOf(exported)).toEqual(["resp-a1"]);
+  });
+
+  test("a response created after the export opened is not in it, and a future-dated one before is", async () => {
+    const future = new Date(Date.now() + 3 * 24 * 3600 * 1000);
+    await prisma.response.create({
+      data: { id: "resp-a-future", surveyId: surveyA, createdAt: future, finished: true, data: {} },
+    });
+    const exported = await openStandardExport({ surveyId: surveyA });
+    await prisma.response.create({
+      data: {
+        id: "resp-a-late",
+        surveyId: surveyA,
+        createdAt: new Date(future.getTime() + 1000),
+        finished: true,
+        data: {},
+      },
+    });
+
+    expect(await idsOf(exported)).toEqual(["resp-a-future", "resp-a1"]);
+  });
+
+  test("with a response dated ahead, a response created after the export opened is still not in it", async () => {
+    // The newest response of A is three days ahead of now: a bound at "the newest response" would admit
+    // every ordinary response created before then, so the bound cannot be the newest alone.
+    await prisma.response.create({
+      data: {
+        id: "resp-a-ahead",
+        surveyId: surveyA,
+        createdAt: new Date(Date.now() + 3 * 24 * 3600 * 1000),
+        finished: true,
+        data: {},
+      },
+    });
+    const exported = await openStandardExport({ surveyId: surveyA });
+    await prisma.response.create({
+      data: {
+        id: "resp-a-new",
+        surveyId: surveyA,
+        createdAt: new Date(),
+        finished: true,
+        data: {},
+        contactAttributes: { created_meanwhile: "x" },
+      },
+    });
+
+    expect(exported.responseCount).toBe(2);
+    expect(exported.headers).not.toContain("person.created_meanwhile");
+    expect(await idsOf(exported)).toEqual(["resp-a-ahead", "resp-a1"]);
+  });
+
+  test("a contact attribute only the oldest of more than one key-pass batch has is still a column", async () => {
+    // The key pass reads 5,000 responses at a time: 5,001 puts the one with the key in the second batch.
+    const base = new Date("2025-01-01T00:00:00.000Z").getTime();
+    await prisma.response.createMany({
+      data: Array.from({ length: 5001 }, (_, index) => ({
+        id: createId(),
+        surveyId: surveyA,
+        createdAt: new Date(base - index * 1000),
+        finished: true,
+        data: {},
+        contactAttributes: index === 5000 ? { oldest_only: "x" } : {},
+      })),
+    });
+
+    const exported = await openStandardExport({ surveyId: surveyA });
+
+    expect(exported.headers).toContain("person.oldest_only");
+    expect(exported.responseCount).toBe(5002);
   }, 60_000);
 });

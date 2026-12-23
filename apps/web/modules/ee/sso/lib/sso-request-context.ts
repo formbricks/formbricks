@@ -23,6 +23,9 @@ interface SsoRequestStore {
   /** Set by `user.create.before` when an SSO sign-up is rejected (e.g. personal email domain on
    *  Cloud); read by the after-hook to redirect back to /auth/signup with a tailored error. */
   signupRejectReason?: string;
+  /** Set by `user.create.after` when provisioning spent the sign-up's invite; read by the after-hook
+   *  that sends the new member to the app instead of the page of an invite that no longer exists. */
+  inviteSpent?: true;
 }
 
 const ssoRequestContext = new AsyncLocalStorage<SsoRequestStore>();
@@ -66,7 +69,7 @@ export const getSsoAttributionProperties = (): Record<string, string> =>
 
 /**
  * Stash the reason an SSO sign-up was rejected in `user.create.before`, so the after-hook can turn
- * Better Auth's generic create-failure redirect into a tailored one (personal-email block →
+ * Better Auth's generic create-failure redirect into a tailored one (blocked domain →
  * /auth/signup with a toast). Best-effort: a missing request context still blocks the sign-up (the
  * gate already returned `false`); only the tailored redirect degrades to Better Auth's default.
  */
@@ -77,6 +80,14 @@ export const setSsoSignupRejectReason = (reason: string): void => {
 
 export const getSsoSignupRejectReason = (): string | undefined =>
   ssoRequestContext.getStore()?.signupRejectReason;
+
+/** Record that provisioning spent this sign-up's invite. Best-effort: only the redirect depends on it. */
+export const markSsoInviteSpent = (): void => {
+  const store = ssoRequestContext.getStore();
+  if (store) store.inviteSpent = true;
+};
+
+export const isSsoInviteSpent = (): boolean => ssoRequestContext.getStore()?.inviteSpent === true;
 
 /**
  * Capture the resolved SSO identity (email + provider account id) during `mapProfileToUser`, so the

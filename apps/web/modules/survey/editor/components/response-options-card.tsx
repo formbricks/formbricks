@@ -81,7 +81,7 @@ export const ResponseOptionsCard = ({
   locale,
   linkedCreatives = NO_CREATIVES,
 }: Readonly<ResponseOptionsCardProps>) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { toCalendarDate, getMinimumSurveySchedulingCalendarDate } = useMemo(
     () => createSurveySchedulingDateUtils(surveySchedulingConfig),
     [surveySchedulingConfig]
@@ -484,28 +484,28 @@ export const ResponseOptionsCard = ({
             "workspace.surveys.edit.automatically_close_the_survey_after_a_certain_number_of_responses"
           )}
           childBorder={true}>
-          <label htmlFor="autoCompleteResponses" className="cursor-pointer bg-slate-50 p-4">
-            <p className="text-sm font-semibold text-slate-700">
-              <Trans
-                i18nKey="workspace.surveys.edit.automatically_mark_complete_after_n_responses"
-                components={{
-                  autoCompleteInput: (
-                    <Input
-                      type="number"
-                      min={finishedResponseCount ? (finishedResponseCount + 1).toString() : "1"}
-                      id="autoCompleteResponses"
-                      isInvalid={!!responseLimitIssue}
-                      {...getFieldErrorAria("autoCompleteResponses-error", responseLimitIssue?.message)}
-                      value={localSurvey.autoComplete?.toString()}
-                      onChange={handleInputResponse}
-                      onBlur={handleInputResponseBlur}
-                      className="mr-2 ml-2 inline w-20 bg-white text-center text-sm"
-                    />
-                  ),
-                }}
-              />
-            </p>
-          </label>
+          <Label
+            htmlFor="autoCompleteResponses"
+            className="cursor-pointer bg-slate-50 p-4 leading-5 font-semibold text-slate-700">
+            <Trans
+              i18nKey="workspace.surveys.edit.automatically_mark_complete_after_n_responses"
+              components={{
+                autoCompleteInput: (
+                  <Input
+                    type="number"
+                    min={finishedResponseCount ? (finishedResponseCount + 1).toString() : "1"}
+                    id="autoCompleteResponses"
+                    isInvalid={!!responseLimitIssue}
+                    {...getFieldErrorAria("autoCompleteResponses-error", responseLimitIssue?.message)}
+                    value={localSurvey.autoComplete?.toString()}
+                    onChange={handleInputResponse}
+                    onBlur={handleInputResponseBlur}
+                    className="mr-2 ml-2 inline w-20 bg-white text-center text-sm"
+                  />
+                ),
+              }}
+            />
+          </Label>
           {responseLimitIssue ? (
             <FieldError
               id="autoCompleteResponses-error"
@@ -629,7 +629,7 @@ export const ResponseOptionsCard = ({
               description={
                 isPinLocked
                   ? t("workspace.creatives.survey_side.pin_locked", {
-                      creatives: joinCreativeNames(linkedCreatives),
+                      creatives: joinCreativeNames(linkedCreatives, i18n.language),
                     })
                   : t("workspace.surveys.edit.protect_survey_with_pin_description")
               }
@@ -647,7 +647,8 @@ export const ResponseOptionsCard = ({
                   name="pin"
                   placeholder={t("workspace.surveys.edit.add_a_four_digit_pin")}
                   onBlur={handleProtectSurveyPinBlurEvent}
-                  defaultValue={localSurvey.pin ? localSurvey.pin : undefined}
+                  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- A cleared PIN leaves the input without a default.
+                  defaultValue={localSurvey.pin || undefined}
                   onKeyDown={handleSurveyPinInputKeyDown}
                   onChange={(e) => handleProtectSurveyPinChange(e.target.value)}
                   maxLength={4}

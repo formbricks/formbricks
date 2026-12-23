@@ -336,7 +336,7 @@ const foldDuplicateSubmission = async (
   return responses.successResponse({ id: duplicate.id, ...createQuotaFullObject() }, true);
 };
 
-export const OPTIONS = async (): Promise<Response> => {
+export const OPTIONS = (): Response => {
   return responses.successResponse(
     {},
     true,

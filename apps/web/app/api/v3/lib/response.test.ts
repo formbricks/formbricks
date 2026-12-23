@@ -66,7 +66,7 @@ describe("v3 problem responses", () => {
    * authentication scheme applies at all and Bearer would be a false statement. The wrapper attaches it
    * for the auth modes that really do accept `Authorization: Bearer`.
    */
-  test("problemUnauthorized does not assert a scheme on its own", async () => {
+  test("problemUnauthorized does not assert a scheme on its own", () => {
     const res = problemUnauthorized("r1");
     expect(res.headers.get("WWW-Authenticate")).toBeNull();
   });
@@ -150,7 +150,7 @@ describe("v3 problem responses", () => {
     expect(body.code).toBe("too_many_requests");
   });
 
-  test("problemTooManyRequests without Retry-After", async () => {
+  test("problemTooManyRequests without Retry-After", () => {
     const res = problemTooManyRequests("r6", "nope");
     expect(res.headers.get("Retry-After")).toBeNull();
   });
@@ -203,7 +203,7 @@ describe("successListResponse", () => {
     });
   });
 
-  test("custom Cache-Control", async () => {
+  test("custom Cache-Control", () => {
     const res = successListResponse([], { limit: 5, nextCursor: null }, { cache: "private, max-age=0" });
     expect(res.headers.get("Cache-Control")).toBe("private, max-age=0");
   });
@@ -220,7 +220,7 @@ describe("successResponse", () => {
     });
   });
 
-  test("allows custom status and cache headers", async () => {
+  test("allows custom status and cache headers", () => {
     const res = successResponse(
       { ok: true },
       {

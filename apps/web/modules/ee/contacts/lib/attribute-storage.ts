@@ -1,4 +1,11 @@
+import { logger } from "@formbricks/logger";
+import {
+  CONTACT_ATTRIBUTE_STORED_VALUE_MAX_LENGTH,
+  isContactAttributeValueTooLong,
+  truncateContactAttributeValue,
+} from "@formbricks/types/contact-attribute";
 import { TContactAttributeDataType } from "@formbricks/types/contact-attribute-key";
+import { hasNullByte } from "@/lib/utils/postgres-text";
 import { detectAttributeDataType, detectSDKAttributeDataType, tryParseDate } from "./detect-attribute-type";
 
 type TRawValue = string | number | Date;
@@ -10,6 +17,22 @@ export type TAttributeStorageColumns = {
   value: string;
   valueNumber: number | null;
   valueDate: Date | null;
+};
+
+/** Remove exact legacy matches from the pending writes and return the rows an overwrite must keep. */
+export const omitUnchangedOverlongValues = <T extends { attributeKey: { key: string }; value: string }>(
+  changes: Record<string, string | number | null>,
+  stored: T[]
+): T[] => {
+  const preserved: T[] = [];
+  for (const attribute of stored) {
+    const { attributeKey, value } = attribute;
+    if (changes[attributeKey.key] === value && isContactAttributeValueTooLong(value)) {
+      delete changes[attributeKey.key];
+      preserved.push(attribute);
+    }
+  }
+  return preserved;
 };
 
 /**
@@ -141,14 +164,23 @@ const handleDateType = (value: TRawValue): TAttributeStorageColumns => {
 };
 
 /**
- * Prepares attribute column values based on the data type.
- * Used when updating an existing attribute with a known data type.
- *
- * @param value - The raw value to store (string, number, or Date)
- * @param dataType - The data type of the attribute key
- * @returns Object with column values for storage
+ * The columns with `value` cut to `CONTACT_ATTRIBUTE_STORED_VALUE_MAX_LENGTH` characters (ENG-1744), so it fits
+ * the `(attributeKeyId, value)` index whatever its content. Every write path stores a value through here;
+ * each refuses an overlong identity (`userId`, `email`) before, so only a custom value is cut. The
+ * warning carries the length, never the value.
  */
-export const prepareAttributeColumnsForStorage = (
+export const capAttributeStorageColumns = (columns: TAttributeStorageColumns): TAttributeStorageColumns => {
+  // A value holding U+0000 is left whole, so the writer's NUL check still sees it and refuses it: a cut
+  // could drop the NUL and let the value through.
+  if (!isContactAttributeValueTooLong(columns.value) || hasNullByte(columns.value)) return columns;
+  logger.warn(
+    { valueUtf16Length: columns.value.length, maxLength: CONTACT_ATTRIBUTE_STORED_VALUE_MAX_LENGTH },
+    "Truncated an overlong contact attribute value"
+  );
+  return { ...columns, value: truncateContactAttributeValue(columns.value) };
+};
+
+const prepareUncappedColumns = (
   value: TRawValue,
   dataType: TContactAttributeDataType
 ): TAttributeStorageColumns => {
@@ -169,6 +201,20 @@ export const prepareAttributeColumnsForStorage = (
 };
 
 /**
+ * Prepares attribute column values based on the data type, `value` capped at
+ * `CONTACT_ATTRIBUTE_STORED_VALUE_MAX_LENGTH` characters.
+ * Used when updating an existing attribute with a known data type.
+ *
+ * @param value - The raw value to store (string, number, or Date)
+ * @param dataType - The data type of the attribute key
+ * @returns Object with column values for storage
+ */
+export const prepareAttributeColumnsForStorage = (
+  value: TRawValue,
+  dataType: TContactAttributeDataType
+): TAttributeStorageColumns => capAttributeStorageColumns(prepareUncappedColumns(value, dataType));
+
+/**
  * A value's columns in lenient mode (the single contact writes and the bulk upsert): converted to its
  * key's type where it can be. A blank value stays blank text, whatever the type: converting it would store
  * "" on a number key as 0.
@@ -178,7 +224,7 @@ export const prepareLenientAttributeColumns = (
   dataType: TContactAttributeDataType
 ): TAttributeStorageColumns =>
   typeof value === "string" && value.trim() === ""
-    ? { value, valueNumber: null, valueDate: null }
+    ? capAttributeStorageColumns({ value, valueNumber: null, valueDate: null })
     : prepareAttributeColumnsForStorage(value, dataType);
 
 /**

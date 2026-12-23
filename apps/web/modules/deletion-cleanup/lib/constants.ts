@@ -40,6 +40,19 @@ export const DELETION_CLEANUP_HUB_CALL_BUDGET = 5000;
 /** Hub records listed, then deleted, per page. */
 export const HUB_CLEANUP_PAGE_SIZE = 100;
 
+/**
+ * A Hub listing accepts at most 100 `submission_id` filter values (`FeedbackRecordsSubmissionId.maxItems`),
+ * so a `hubResponses` cleanup row carries at most this many response ids.
+ */
+export const HUB_RESPONSE_IDS_PER_CLEANUP = 100;
+
+/**
+ * Cleanup rows per `createMany` when one delete queues an unbounded number of them (a workspace delete's
+ * `hubSurvey` rows, a survey reset's `hubResponses` and `storageFiles` rows), keeping each statement well under Postgres's
+ * bind-parameter limit.
+ */
+export const DELETION_CLEANUPS_PER_INSERT = 1000;
+
 /** Hub deletes in flight at once. */
 export const HUB_CLEANUP_CONCURRENCY = 8;
 

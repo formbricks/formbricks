@@ -15,9 +15,9 @@ import { EnrichmentStatusBanner } from "./enrichment-status-banner";
  * invalidate this read instead of leaving the indicator stale until a manual reload.
  */
 export const EnrichmentStatus = ({ workspaceId }: Readonly<{ workspaceId: string }>) => {
-  const { data } = useEnrichmentStatus({ workspaceId });
+  const { data, isStalled, refresh } = useEnrichmentStatus({ workspaceId });
 
   if (!data || data.unavailable) return null;
 
-  return <EnrichmentStatusBanner enrichments={data.enrichments} />;
+  return <EnrichmentStatusBanner enrichments={data.enrichments} isStalled={isStalled} onRefresh={refresh} />;
 };

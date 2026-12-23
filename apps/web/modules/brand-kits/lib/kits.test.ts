@@ -1,71 +1,35 @@
+import { knownError } from "./__mocks__/kits-setup";
 import { prisma } from "@/lib/__mocks__/database";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { Prisma } from "@formbricks/database/prisma";
+import { ZWorkspaceStyling } from "@formbricks/types/workspace";
 import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { BRAND_KIT_ORGANIZATION_LIMIT } from "../types";
 import { projectBrandKitsAfterCommit } from "./authorization";
+import { getKitContrastWarnings } from "./contrast";
+import { toFormStyling } from "./editor-form";
 import { invalidateBrandKitCaches } from "./kit-cache";
 import {
   BrandKitChangedError,
   BrandKitImageLocationError,
   BrandKitImagesPlanRequiredError,
-  BrandKitInUseError,
   BrandKitLimitReachedError,
   BrandKitNameRequiredError,
   BrandKitNameTakenError,
   BrandKitNotFoundError,
-  BrandKitReplacementInvalidError,
   BrandKitsPlanRequiredError,
 } from "./kit-errors";
-import {
-  deleteBrandKitFilesBestEffort,
-  moveKitFilesToSurveys,
-  selectUnreferencedLegacyKitKeys,
-} from "./kit-storage";
-import { readUsage, writeAvailability } from "./kit-usage";
+import { writeAvailability } from "./kit-usage";
 import {
   createBrandKit,
-  deleteBrandKit,
   getBrandKit,
   getBrandKitOrganizationId,
   listBrandKitDetails,
   listBrandKits,
   updateBrandKit,
 } from "./kits";
-import { countBrandKitWorkflows, moveWorkflowSteps } from "./workflow-usage";
-
-/**
- * Kit CRUD against a mocked Prisma: what each function answers and which rule error it throws. The CSS
- * half of a save spends one unit of the saver's custom CSS budget per save that edits the CSS, whichever
- * pass first sees the edit; the budget (`applyRateLimit`) and the plan are the mocked boundaries, the CSS
- * resolver and processor are real. The rows a write leaves and the locks are covered against PostgreSQL
- * (`kits.integration.test.ts`).
- */
-
-vi.mock("@/modules/core/rate-limit/helpers", () => ({ applyRateLimit: vi.fn() }));
-vi.mock("@/modules/custom-css/lib/access", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/modules/custom-css/lib/access")>()),
-  getCustomCssPlanAllowed: vi.fn(async () => true),
-}));
-vi.mock("./authorization", () => ({ projectBrandKitsAfterCommit: vi.fn() }));
-vi.mock("./kit-cache", () => ({ invalidateBrandKitCaches: vi.fn() }));
-vi.mock("./kit-storage", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./kit-storage")>()),
-  deleteBrandKitFilesBestEffort: vi.fn(),
-  moveKitFilesToSurveys: vi.fn(),
-  selectUnreferencedLegacyKitKeys: vi.fn(),
-}));
-vi.mock("./kit-usage", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./kit-usage")>()),
-  readUsage: vi.fn(),
-  writeAvailability: vi.fn(),
-}));
-// The JSONB workflow queries run against real PostgreSQL in workflow-usage.integration.test.ts.
-vi.mock("./workflow-usage", () => ({
-  countBrandKitWorkflows: vi.fn(async () => new Map()),
-  moveWorkflowSteps: vi.fn(async () => ({ workflowIds: [], workspaceIds: [] })),
-}));
+import { countBrandKitWorkflows } from "./workflow-usage";
 
 const css = (light: string) => ({
   light: { source: light, compiled: light },
@@ -82,7 +46,7 @@ const detailRow = (customCss: ReturnType<typeof css>) => ({
   availability: "all",
   defaultForOrganization: null,
   defaultForWorkspaces: [],
-  _count: { surveys: 0 },
+  _count: { surveys: 0, creatives: 0 },
   workspaces: [],
   customCss,
   linkPreviewImageUrl: null,
@@ -104,15 +68,6 @@ const budgetSpent = () =>
     return principal;
   });
 
-beforeEach(() => {
-  vi.clearAllMocks();
-  prisma.$transaction.mockImplementation(async (callback) =>
-    typeof callback === "function" ? callback(prisma) : []
-  );
-  prisma.$queryRaw.mockResolvedValue([{ id: "kit-1" }]);
-  vi.mocked(applyRateLimit).mockResolvedValue(undefined as never);
-});
-
 const save = (light: string) =>
   updateBrandKit({
     organizationId: "org-1",
@@ -120,6 +75,8 @@ const save = (light: string) =>
     customCss: { light, dark: null },
     principal: "user-1",
   });
+
+const UPDATED_AT = new Date("2026-12-01T00:00:00Z");
 
 describe("updateBrandKit CSS budget", () => {
   // The save reads `ahead` outside the lock and `locked` under it (see `stored`).
@@ -144,22 +101,14 @@ describe("updateBrandKit CSS budget", () => {
   });
 });
 
-const UPDATED_AT = new Date("2026-12-01T00:00:00Z");
-const NO_USAGE = {
-  surveys: [],
-  surveyCount: 0,
-  workflows: [],
-  workflowCount: 0,
-  workspaces: [],
-  isOrganizationDefault: false,
-};
-const knownError = (code: string) =>
-  new Prisma.PrismaClientKnownRequestError("database error", { code, clientVersion: "test" });
-
 describe("reading kits", () => {
   test("lists the organization's kits by name as summaries", async () => {
     vi.mocked(prisma.brandKit.findMany).mockResolvedValue([
-      { ...detailRow(css("a{}")), defaultForOrganization: { id: "org-1" }, _count: { surveys: 3 } },
+      {
+        ...detailRow(css("a{}")),
+        defaultForOrganization: { id: "org-1" },
+        _count: { surveys: 3, creatives: 0 },
+      },
     ] as never);
     vi.mocked(countBrandKitWorkflows).mockResolvedValueOnce(new Map([["kit-1", 2]]));
 
@@ -175,6 +124,7 @@ describe("reading kits", () => {
         defaultForWorkspaces: [],
         surveyCount: 3,
         workflowCount: 2,
+        popupCount: 0,
       },
     ]);
     // One workflow count for the organization's kits, not one per kit.
@@ -262,6 +212,13 @@ describe("createBrandKit", () => {
     vi.mocked(prisma.brandKit.create).mockResolvedValue({ id: "kit-new" } as never);
   });
 
+  test("a new kit opens without contrast warnings in Light or Dark", async () => {
+    await create();
+
+    const styling = ZWorkspaceStyling.parse(vi.mocked(prisma.brandKit.create).mock.calls[0][0].data.styling);
+    expect(getKitContrastWarnings(toFormStyling(styling))).toEqual([]);
+  });
+
   test("creates a trimmed kit, available everywhere, with the whitelabel favicon, and projects it", async () => {
     expect(await create()).toEqual({ id: "kit-new" });
 
@@ -269,7 +226,13 @@ describe("createBrandKit", () => {
       data: {
         organizationId: "org-1",
         name: "AEG",
-        styling: { allowStyleOverwrite: true, pageFont: true },
+        styling: {
+          allowStyleOverwrite: true,
+          pageFont: true,
+          brandColor: { light: "#2563eb" },
+          buttonBgColor: { light: "#2563eb" },
+          progressIndicatorBgColor: { light: "#2563eb" },
+        },
         faviconUrl: "https://cdn.example.com/f.ico",
         availability: "all",
       },
@@ -341,10 +304,11 @@ describe("updateBrandKit", () => {
 
   beforeEach(() => {
     vi.mocked(prisma.brandKit.findUniqueOrThrow).mockResolvedValue(before as never);
-    vi.mocked(prisma.brandKit.update).mockImplementation((async ({ data }: { data: object }) => ({
-      ...before,
-      ...data,
-    })) as never);
+    vi.mocked(prisma.brandKit.update).mockImplementation((({ data }: { data: object }) =>
+      Promise.resolve({
+        ...before,
+        ...data,
+      })) as never);
   });
 
   test("writes only the fields given, trimmed, and answers the kit before and after", async () => {
@@ -495,230 +459,5 @@ describe("updateBrandKit", () => {
     await expect(
       updateBrandKit({ organizationId: "org-1", brandKitId: "kit-1", name: "Electrolux" })
     ).rejects.toBe(error);
-  });
-});
-
-describe("deleteBrandKit", () => {
-  const deletedRow = {
-    name: "AEG",
-    styling: { allowStyleOverwrite: true },
-    logo: null,
-    faviconUrl: null,
-    linkPreviewImageUrl: null,
-  };
-
-  beforeEach(() => {
-    vi.mocked(prisma.brandKit.findUniqueOrThrow).mockResolvedValue(deletedRow as never);
-    vi.mocked(prisma.organization.count).mockResolvedValue(0);
-    vi.mocked(readUsage).mockResolvedValue(NO_USAGE);
-    vi.mocked(selectUnreferencedLegacyKitKeys).mockResolvedValue(["ws-1/public/logo.png"]);
-  });
-
-  test("deletes a kit nothing uses, its files with it, and answers what it was", async () => {
-    expect(await deleteBrandKit("org-1", "kit-1")).toEqual({
-      name: "AEG",
-      styling: { allowStyleOverwrite: true },
-      logo: null,
-    });
-
-    expect(prisma.brandKit.delete).toHaveBeenCalledWith({ where: { id: "kit-1" } });
-    expect(moveKitFilesToSurveys).toHaveBeenCalledWith(prisma, {
-      organizationId: "org-1",
-      brandKitId: "kit-1",
-    });
-    expect(selectUnreferencedLegacyKitKeys).toHaveBeenCalledWith(prisma, {
-      organizationId: "org-1",
-      brandKitId: "kit-1",
-      kit: deletedRow,
-    });
-    expect(deleteBrandKitFilesBestEffort).toHaveBeenCalledWith("kit-1", ["ws-1/public/logo.png"]);
-    // Steps that don't count as use (archived workflows, older versions) go to their workspace's default.
-    expect(moveWorkflowSteps).toHaveBeenCalledWith(prisma, {
-      organizationId: "org-1",
-      brandKitId: "kit-1",
-      toBrandKitId: null,
-    });
-  });
-
-  test("a kit of another organization is not found and nothing is deleted", async () => {
-    prisma.$queryRaw.mockResolvedValue([]);
-
-    await expect(deleteBrandKit("org-1", "kit-1")).rejects.toBeInstanceOf(BrandKitNotFoundError);
-    expect(prisma.brandKit.delete).not.toHaveBeenCalled();
-    expect(deleteBrandKitFilesBestEffort).not.toHaveBeenCalled();
-  });
-
-  test.each([
-    { name: "the Organization default kit", usage: { ...NO_USAGE, isOrganizationDefault: true } },
-    { name: "a kit surveys use", usage: { ...NO_USAGE, surveyCount: 2 } },
-    { name: "a kit only a workflow uses", usage: { ...NO_USAGE, workflowCount: 1 } },
-    {
-      name: "a Workspace default kit",
-      usage: { ...NO_USAGE, workspaces: [{ id: "ws-1", name: "Norway" }] },
-    },
-  ])("$name is in use, with what uses it, and nothing is deleted", async ({ usage }) => {
-    vi.mocked(prisma.organization.count).mockResolvedValue(usage.isOrganizationDefault ? 1 : 0);
-    vi.mocked(readUsage).mockResolvedValue(usage);
-
-    const error = await deleteBrandKit("org-1", "kit-1").catch((thrown: unknown) => thrown);
-
-    expect(error).toBeInstanceOf(BrandKitInUseError);
-    expect((error as BrandKitInUseError).usage).toEqual(usage);
-    expect(readUsage).toHaveBeenCalledWith(prisma, {
-      organizationId: "org-1",
-      brandKitId: "kit-1",
-      isOrganizationDefault: usage.isOrganizationDefault,
-    });
-    expect(moveWorkflowSteps).not.toHaveBeenCalled();
-    expect(prisma.brandKit.delete).not.toHaveBeenCalled();
-  });
-
-  test("a use landing after the check is refused by the foreign key, answered with the usage read again", async () => {
-    vi.mocked(prisma.brandKit.delete).mockRejectedValue(knownError("P2003"));
-    const usage = { ...NO_USAGE, surveyCount: 1, isOrganizationDefault: true };
-    vi.mocked(readUsage).mockResolvedValueOnce(NO_USAGE).mockResolvedValueOnce(usage);
-    vi.mocked(prisma.organization.count).mockResolvedValueOnce(0).mockResolvedValueOnce(1);
-
-    const error = await deleteBrandKit("org-1", "kit-1").catch((thrown: unknown) => thrown);
-
-    expect(error).toBeInstanceOf(BrandKitInUseError);
-    expect((error as BrandKitInUseError).usage).toEqual(usage);
-    expect(readUsage).toHaveBeenLastCalledWith(prisma, {
-      organizationId: "org-1",
-      brandKitId: "kit-1",
-      isOrganizationDefault: true,
-    });
-    expect(deleteBrandKitFilesBestEffort).not.toHaveBeenCalled();
-  });
-
-  test("any other error is passed on", async () => {
-    const error = knownError("P2025");
-    vi.mocked(prisma.brandKit.delete).mockRejectedValue(error);
-
-    await expect(deleteBrandKit("org-1", "kit-1")).rejects.toBe(error);
-  });
-
-  describe("with a replacement kit", () => {
-    beforeEach(() => {
-      prisma.$queryRaw.mockResolvedValue([{ id: "kit-1" }, { id: "kit-2" }]);
-      vi.mocked(prisma.survey.groupBy).mockResolvedValue([
-        { workspaceId: "ws-1" },
-        { workspaceId: "ws-2" },
-      ] as never);
-      vi.mocked(prisma.workspace.findMany).mockResolvedValue([{ id: "ws-2" }, { id: "ws-3" }] as never);
-      vi.mocked(prisma.brandKit.findUniqueOrThrow)
-        .mockResolvedValueOnce(deletedRow as never)
-        .mockResolvedValueOnce({ availability: "workspaces" } as never);
-      vi.mocked(prisma.survey.updateMany).mockResolvedValue({ count: 400 });
-      vi.mocked(prisma.workspace.updateMany).mockResolvedValue({ count: 2 });
-      vi.mocked(prisma.organization.updateMany).mockResolvedValue({ count: 1 });
-      vi.mocked(moveWorkflowSteps).mockResolvedValue({
-        workflowIds: ["wf-1", "wf-2"],
-        workspaceIds: ["ws-3", "ws-4"],
-      });
-    });
-
-    test("moves the surveys, Workspace defaults and Organization default in one statement each, then deletes", async () => {
-      const result = await deleteBrandKit("org-1", "kit-1", "kit-2");
-
-      expect(result).toEqual({
-        name: "AEG",
-        styling: { allowStyleOverwrite: true },
-        logo: null,
-        replacement: {
-          brandKitId: "kit-2",
-          surveysMoved: 400,
-          workflowsMoved: 2,
-          workspacesMoved: 2,
-          organizationDefaultMoved: true,
-        },
-      });
-      expect(prisma.survey.updateMany).toHaveBeenCalledWith({
-        where: { brandKitId: "kit-1" },
-        data: { brandKitId: "kit-2" },
-      });
-      expect(prisma.workspace.updateMany).toHaveBeenCalledWith({
-        where: { defaultBrandKitId: "kit-1" },
-        data: { defaultBrandKitId: "kit-2" },
-      });
-      expect(prisma.organization.updateMany).toHaveBeenCalledWith({
-        where: { id: "org-1", defaultBrandKitId: "kit-1" },
-        data: { defaultBrandKitId: "kit-2" },
-      });
-      expect(moveWorkflowSteps).toHaveBeenCalledWith(prisma, {
-        organizationId: "org-1",
-        brandKitId: "kit-1",
-        toBrandKitId: "kit-2",
-      });
-      expect(readUsage).not.toHaveBeenCalled();
-      expect(prisma.brandKit.delete).toHaveBeenCalledWith({ where: { id: "kit-1" } });
-      expect(deleteBrandKitFilesBestEffort).toHaveBeenCalledWith("kit-1", ["ws-1/public/logo.png"]);
-    });
-
-    test("makes a kit available in selected workspaces available in every workspace that moved to it, and projects it", async () => {
-      await deleteBrandKit("org-1", "kit-1", "kit-2");
-
-      expect(prisma.brandKitWorkspace.createMany).toHaveBeenCalledWith({
-        data: [
-          { brandKitId: "kit-2", workspaceId: "ws-1" },
-          { brandKitId: "kit-2", workspaceId: "ws-2" },
-          { brandKitId: "kit-2", workspaceId: "ws-3" },
-          { brandKitId: "kit-2", workspaceId: "ws-4" },
-        ],
-        skipDuplicates: true,
-      });
-      expect(projectBrandKitsAfterCommit).toHaveBeenCalledWith(["kit-2"]);
-      expect(invalidateBrandKitCaches).toHaveBeenCalledWith("kit-2");
-    });
-
-    test("leaves the availability of a kit available in all workspaces alone, but drops its caches", async () => {
-      vi.mocked(prisma.brandKit.findUniqueOrThrow)
-        .mockReset()
-        .mockResolvedValueOnce(deletedRow as never)
-        .mockResolvedValueOnce({ availability: "all" } as never);
-
-      await deleteBrandKit("org-1", "kit-1", "kit-2");
-
-      expect(prisma.brandKitWorkspace.createMany).not.toHaveBeenCalled();
-      expect(projectBrandKitsAfterCommit).not.toHaveBeenCalled();
-      expect(invalidateBrandKitCaches).toHaveBeenCalledWith("kit-2");
-    });
-
-    test("locks both kits in id order, whichever is the replacement", async () => {
-      await deleteBrandKit("org-1", "kit-2", "kit-1");
-
-      const [strings, ...values] = prisma.$queryRaw.mock.calls[0] as unknown as [
-        TemplateStringsArray,
-        ...unknown[],
-      ];
-      expect(strings.join("?")).toMatch(/ORDER BY "id"\s+FOR UPDATE/);
-      expect(JSON.stringify(values)).toContain("kit-2");
-      expect(JSON.stringify(values)).toContain("kit-1");
-    });
-
-    test("a replacement of another organization is refused and nothing moves", async () => {
-      prisma.$queryRaw.mockResolvedValue([{ id: "kit-1" }]);
-
-      await expect(deleteBrandKit("org-1", "kit-1", "kit-other")).rejects.toBeInstanceOf(
-        BrandKitReplacementInvalidError
-      );
-      expect(prisma.survey.updateMany).not.toHaveBeenCalled();
-      expect(prisma.brandKit.delete).not.toHaveBeenCalled();
-      expect(invalidateBrandKitCaches).not.toHaveBeenCalled();
-    });
-
-    test("the kit itself is not a replacement, and nothing is locked", async () => {
-      await expect(deleteBrandKit("org-1", "kit-1", "kit-1")).rejects.toBeInstanceOf(
-        BrandKitReplacementInvalidError
-      );
-      expect(prisma.$queryRaw).not.toHaveBeenCalled();
-    });
-
-    test("an unknown deleted kit is not found", async () => {
-      prisma.$queryRaw.mockResolvedValue([{ id: "kit-2" }]);
-
-      await expect(deleteBrandKit("org-1", "kit-1", "kit-2")).rejects.toBeInstanceOf(BrandKitNotFoundError);
-      expect(prisma.survey.updateMany).not.toHaveBeenCalled();
-    });
   });
 });

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ZodOpenApiOperationObject, ZodOpenApiPathsObject } from "zod-openapi";
-import { ZContactBulkUploadRequest } from "@/modules/ee/contacts/types/contact";
+import { ZContactBulkUploadRequest } from "@/modules/ee/contacts/types/contact-api-requests";
 
 const bulkContactEndpoint: ZodOpenApiOperationObject = {
   operationId: "uploadBulkContacts",
@@ -95,12 +95,14 @@ const bulkContactEndpoint: ZodOpenApiOperationObject = {
             data: z.object({
               status: z.string(),
               message: z.string(),
-              skippedContacts: z.array(
-                z.object({
-                  index: z.number(),
-                  userId: z.string(),
-                })
-              ),
+              meta: z.object({
+                skippedContacts: z.array(
+                  z.object({
+                    index: z.number(),
+                    userId: z.string().optional(),
+                  })
+                ),
+              }),
             }),
           }),
         },

@@ -21,7 +21,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.tryLock.mockResolvedValue({ ok: true, data: true });
   mocks.redisEval.mockResolvedValue(1);
-  mocks.runRedisOperation.mockImplementation(async (operation: (redis: unknown) => unknown) =>
+  mocks.runRedisOperation.mockImplementation((operation: (redis: unknown) => Promise<unknown>) =>
     operation({ eval: mocks.redisEval })
   );
 });
@@ -96,7 +96,7 @@ describe("acquireOrganizationBillingLock", () => {
   test("keeps a SET Redis may have applied after the deadline, since its holders sync unlocked", async () => {
     mocks.tryLock.mockResolvedValue({ ok: false, error: { code: ErrorCode.RedisOperationError } });
 
-    expect(await withOrganizationBillingLock("org_1", async () => 1, { ttlMs: 30_000 })).toEqual({
+    expect(await withOrganizationBillingLock("org_1", () => Promise.resolve(1), { ttlMs: 30_000 })).toEqual({
       ran: true,
       value: 1,
     });
@@ -116,9 +116,9 @@ describe("acquireOrganizationBillingLock", () => {
 
 describe("withOrganizationBillingLock", () => {
   test("runs the work holding the lock, then gives it back", async () => {
-    const work = vi.fn(async () => {
+    const work = vi.fn(() => {
       expect(mocks.redisEval).not.toHaveBeenCalled();
-      return "done";
+      return Promise.resolve("done");
     });
 
     expect(await withOrganizationBillingLock("org_1", work, { ttlMs: 120_000 })).toEqual({
@@ -146,7 +146,7 @@ describe("withOrganizationBillingLock", () => {
   test("runs the work unlocked when Redis is unavailable", async () => {
     mocks.tryLock.mockResolvedValue({ ok: false, error: { code: "RedisConnectionError" } });
 
-    expect(await withOrganizationBillingLock("org_1", async () => 1, { ttlMs: 120_000 })).toEqual({
+    expect(await withOrganizationBillingLock("org_1", () => Promise.resolve(1), { ttlMs: 120_000 })).toEqual({
       ran: true,
       value: 1,
     });

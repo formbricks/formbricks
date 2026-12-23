@@ -95,7 +95,13 @@ test.describe("Survey overview", () => {
       });
     }
 
-    await page.goto(`/workspaces/${workspaceId}/surveys`);
+    // Hold the scripts so the first search always lands in the server-rendered toolbar, before hydration.
+    const searchFilled = Promise.withResolvers<void>();
+    await page.route("**/*.js*", async (route) => {
+      await searchFilled.promise;
+      await route.continue();
+    });
+    await page.goto(`/workspaces/${workspaceId}/surveys`, { waitUntil: "commit" });
     await expect(page.getByText(targetSurveyName, { exact: true })).toBeVisible({ timeout: 10000 });
     await expect(page.getByText(pausedSurveyName, { exact: true })).toBeVisible();
     await expect(page.getByText(appSurveyName, { exact: true })).toBeVisible();
@@ -103,13 +109,23 @@ test.describe("Survey overview", () => {
     await expect(page.getByTestId("table-match-count")).toHaveText("14 results");
 
     await test.step("search narrows the list and survives a reload", async () => {
-      await page.getByPlaceholder("Search by survey name").fill(targetSurveyName);
-      await expect(page.getByText(pausedSurveyName, { exact: true })).toHaveCount(0);
-      await expect(page.getByText(targetSurveyName, { exact: true })).toBeVisible();
-      await expect(page).toHaveURL(/search=/);
+      const search = page.getByPlaceholder("Search by survey name");
+      const expectTargetOnly = async () => {
+        await expect(page).toHaveURL((url) => url.searchParams.get("search") === targetSurveyName);
+        await expect(search).toHaveValue(targetSurveyName);
+        await expect(page.getByTestId("table-match-count")).toHaveText("1 result");
+        await expect(page.getByText(targetSurveyName, { exact: true })).toBeVisible();
+        await expect(page.getByText(pausedSurveyName, { exact: true })).toHaveCount(0);
+        await expect(page.getByText(appSurveyName, { exact: true })).toHaveCount(0);
+      };
+
+      await search.fill(targetSurveyName);
+      searchFilled.resolve();
+      await page.waitForLoadState();
+      await page.unroute("**/*.js*");
+      await expectTargetOnly();
       await page.reload();
-      await expect(page.getByPlaceholder("Search by survey name")).toHaveValue(targetSurveyName);
-      await expect(page.getByText(appSurveyName, { exact: true })).toHaveCount(0);
+      await expectTargetOnly();
       await page.getByRole("button", { name: "Clear search" }).click();
       await expect(page.getByText(pausedSurveyName, { exact: true })).toBeVisible();
     });
@@ -194,7 +210,7 @@ test.describe("Survey overview", () => {
     await expect(page.getByText("Copy...", { exact: true })).toHaveCount(0);
     await expect(page.getByText("Preview", { exact: true })).toHaveCount(0);
     await expect(page.getByTestId("copy-link")).toHaveCount(0);
-    await page.getByRole("button", { name: "Delete", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Delete survey", exact: true }).click();
 
     await deleteStarted;

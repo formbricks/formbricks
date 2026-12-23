@@ -1,7 +1,7 @@
 import { H3, Small } from "@/modules/ui/components/typography";
 
 interface TabContainerProps {
-  readonly title: string;
+  readonly title: React.ReactNode;
   readonly description: string;
   readonly children: React.ReactNode;
 }

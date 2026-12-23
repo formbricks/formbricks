@@ -28,6 +28,9 @@ const dockerComposeOverrideKeys = [
   "AUTHZED_SYSTEM_KEY",
   "FORMBRICKS_UNSET_PASSWORD_SENTINEL",
   // Compose prefers a shell value over .env, so one exported on the developer's machine would win over a fixture's.
+  "EMAIL_VERIFICATION_DISABLED",
+  "PASSWORD_RESET_DISABLED",
+  "REDIS_URL",
   "ENCRYPTION_KEY",
   "BETTER_AUTH_SECRET",
   "NEXTAUTH_SECRET",

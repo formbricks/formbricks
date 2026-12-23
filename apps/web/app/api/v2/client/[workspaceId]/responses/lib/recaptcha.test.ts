@@ -92,7 +92,7 @@ describe("verifyRecaptchaToken", () => {
     expect(logger.error).toHaveBeenCalledWith(expect.any(Error), "Error verifying reCAPTCHA token");
   });
 
-  test("aborts fetch after timeout", async () => {
+  test("aborts fetch after timeout", () => {
     vi.useFakeTimers();
     let abortCalled = false;
     const abortController = {

@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Button } from "@/modules/ui/components/button";
 import { ColorPicker } from "@/modules/ui/components/color-picker";
 
 interface ColorSurveyBgProps {
@@ -8,11 +10,12 @@ interface ColorSurveyBgProps {
 }
 
 export const ColorSurveyBg = ({ handleBgChange, colors, background }: ColorSurveyBgProps) => {
+  const { t } = useTranslation();
   const [color, setColor] = useState(background || "#FFFFFF");
 
-  const handleBg = (x: string) => {
-    setColor(x);
-    handleBgChange(x, "color");
+  const handleBg = (presetColor: string) => {
+    setColor(presetColor);
+    handleBgChange(presetColor, "color");
   };
   return (
     <div>
@@ -20,16 +23,20 @@ export const ColorSurveyBg = ({ handleBgChange, colors, background }: ColorSurve
         <ColorPicker color={color} onChange={handleBg} />
       </div>
       <div className="flex flex-wrap gap-4">
-        {colors.map((x) => {
+        {colors.map((presetColor) => {
           return (
-            <button
+            <Button
+              variant="ghost"
+              size="icon"
               type="button"
-              className={`h-16 w-16 cursor-pointer rounded-lg border border-slate-300 ${
-                color === x ? "border-4 border-slate-500" : ""
+              className={`size-16 cursor-pointer rounded-lg border border-slate-300 ${
+                color === presetColor ? "border-4 border-slate-500" : ""
               }`}
-              key={x}
-              style={{ backgroundColor: `${x}` }}
-              onClick={() => handleBg(x)}></button>
+              key={presetColor}
+              aria-label={t("workspace.surveys.edit.set_background_color", { color: presetColor })}
+              style={{ backgroundColor: presetColor }}
+              onClick={() => handleBg(presetColor)}
+            />
           );
         })}
       </div>

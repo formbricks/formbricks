@@ -63,7 +63,10 @@ const baseSurvey = {
 } as unknown as TSurvey;
 
 const label = (text: string) => ({ default: text });
-const asSent = (block: object) => JSON.parse(JSON.stringify(block).replaceAll('"default"', '"en-US"'));
+const asSent = (block: object) => {
+  const sent: Record<string, unknown> = JSON.parse(JSON.stringify(block).replaceAll('"default"', '"en-US"'));
+  return sent;
+};
 
 describe("prepareV3SurveyPatchInput fills copies only for questions new to the survey (ENG-7264)", () => {
   const known = {
@@ -174,7 +177,7 @@ describe("prepareV3SurveyPatchInput fills copies only for questions new to the s
         {
           ...asSent(blockB),
           elements: [
-            ...asSent(blockB).elements,
+            ...blockB.elements.map(asSent),
             {
               id: "ranked",
               type: "ranking",
@@ -207,7 +210,7 @@ describe("prepareV3SurveyPatchInput fills copies only for questions new to the s
             label: { "en-US": `Option ${String(index)}` },
           })),
         },
-        ...asSent(blockA).elements,
+        ...blockA.elements.map(asSent),
       ],
     };
     const targets = (count: number) =>
@@ -257,7 +260,7 @@ describe("prepareV3SurveyPatchInput fills copies only for questions new to the s
               required: true,
               optionsCopiedFrom: "trimmed",
             },
-            ...asSent(blockA).elements,
+            ...blockA.elements.map(asSent),
           ],
         },
         asSent(blockB),

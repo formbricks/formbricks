@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
-import { updateAttributes } from "@/modules/ee/contacts/lib/attributes";
+import { ContactIdentityTooLongError, updateAttributes } from "@/modules/ee/contacts/lib/attributes";
 import {
   ContactDirectoryMissingError,
   requireWorkspaceContactDirectory,
@@ -48,11 +48,14 @@ const mockWorkspaceId = "workspace-id-mock";
 const mockDirectoryId = "directory-id-mock";
 const mockUserId = "test-user-id";
 const mockContactId = "test-contact-id";
+const mockUpdatedAt = new Date("2026-01-01T00:00:00.000Z");
 
 const mockContactData = {
   id: mockContactId,
   attributes: [
     {
+      id: "attribute-user-id",
+      updatedAt: mockUpdatedAt,
       attributeKeyId: "key-user-id",
       attributeKey: { key: "userId", dataType: "string" as const },
       value: mockUserId,
@@ -60,6 +63,8 @@ const mockContactData = {
       valueDate: null,
     },
     {
+      id: "attribute-email",
+      updatedAt: mockUpdatedAt,
       attributeKeyId: "key-email",
       attributeKey: { key: "email", dataType: "string" as const },
       value: "test@example.com",
@@ -74,6 +79,8 @@ const mockContactData = {
 // The loaded attributes identify hands to updateAttributes, so it neither re-reads nor rewrites them.
 const mockStoredAttributes = [
   {
+    id: "attribute-user-id",
+    updatedAt: mockUpdatedAt,
     attributeKeyId: "key-user-id",
     key: "userId",
     dataType: "string",
@@ -82,6 +89,8 @@ const mockStoredAttributes = [
     valueDate: null,
   },
   {
+    id: "attribute-email",
+    updatedAt: mockUpdatedAt,
     attributeKeyId: "key-email",
     key: "email",
     dataType: "string",
@@ -135,6 +144,8 @@ describe("updateUser", () => {
         id: true,
         attributes: {
           select: {
+            id: true,
+            updatedAt: true,
             attributeKeyId: true,
             attributeKey: { select: { key: true, dataType: true } },
             value: true,
@@ -192,6 +203,50 @@ describe("updateUser", () => {
     );
     expect(prisma.contact.create).not.toHaveBeenCalled();
     expect(result.state.data?.contactId).toBe(mockContactId);
+  });
+
+  // ENG-1744: a new identity over the cap is refused before the contact is created; an existing
+  // contact's own identity, stored before the cap, is still found and kept.
+  describe("identity length", () => {
+    test.each([
+      ["userId", "u".repeat(501), undefined, 500],
+      ["email", mockUserId, { email: `${"e".repeat(500)}@example.com` }, 255],
+    ])(
+      "refuses a new contact with a %s over its limit before creating it",
+      async (key, userId, attrs, limit) => {
+        vi.mocked(prisma.contact.findFirst).mockResolvedValue(null);
+
+        const refusal = updateUser(mockWorkspaceId, userId, "desktop", attrs);
+
+        await expect(refusal).rejects.toBeInstanceOf(ContactIdentityTooLongError);
+        await expect(refusal).rejects.toThrow(`${key} must be at most ${String(limit)} characters`);
+        expect(prisma.contact.create).not.toHaveBeenCalled();
+        expect(updateAttributes).not.toHaveBeenCalled();
+      }
+    );
+
+    test("creates a new contact with a 500-character userId", async () => {
+      vi.mocked(prisma.contact.findFirst).mockResolvedValue(null);
+      vi.mocked(prisma.contact.create, { partial: true, deep: true }).mockResolvedValue(mockContactData);
+
+      await updateUser(mockWorkspaceId, "u".repeat(500), "desktop");
+
+      expect(prisma.contact.create).toHaveBeenCalledOnce();
+    });
+
+    test("identifies an existing contact whose stored userId is over 500 characters", async () => {
+      const storedUserId = "u".repeat(600);
+      const storedContact = {
+        ...mockContactData,
+        attributes: [{ ...mockContactData.attributes[0], value: storedUserId }],
+      };
+      vi.mocked(prisma.contact.findFirst, { partial: true, deep: true }).mockResolvedValue(storedContact);
+
+      const result = await updateUser(mockWorkspaceId, storedUserId, "desktop");
+
+      expect(prisma.contact.create).not.toHaveBeenCalled();
+      expect(result.state.data?.contactId).toBe(mockContactId);
+    });
   });
 
   test("refuses a workspace with no directory before reading or creating anything", async () => {

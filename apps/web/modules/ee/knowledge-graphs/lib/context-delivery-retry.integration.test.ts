@@ -1,5 +1,5 @@
-import { createHash } from "node:crypto";
-import { type IncomingMessage, type ServerResponse, createServer } from "node:http";
+import { readPayload, reply } from "./__mocks__/context-receiver";
+import { type ServerResponse, createServer } from "node:http";
 import { afterAll, afterEach, beforeEach, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
 import { createHubClient } from "@formbricks/hub";
@@ -62,22 +62,6 @@ const receiver = async (
     fetch: fetchHubWithContextLimit,
   });
 };
-const readPayload = async (request: IncomingMessage) => {
-  const parts: Buffer[] = [];
-  for await (const part of request) parts.push(Buffer.from(part));
-  return JSON.parse(Buffer.concat(parts).toString("utf8"));
-};
-const acknowledge = (response: ServerResponse, payload: Awaited<ReturnType<typeof readPayload>>) => {
-  response.writeHead(200, { "Content-Type": "application/json" });
-  response.end(
-    JSON.stringify({
-      ...payload,
-      content_hash: createHash("sha256").update(JSON.stringify(payload.document)).digest("hex"),
-      updated_at: "2026-12-07T00:00:00Z",
-    })
-  );
-};
-
 test.each([
   { status: 429, format: "seconds" },
   { status: 429, format: "date" },
@@ -148,7 +132,7 @@ test("a late throttled failure cannot cool down the newer desired graph revision
   const release = Promise.withResolvers<void>();
   let requests = 0;
   const client = await receiver(async (response, payload) => {
-    if (++requests > 1) return acknowledge(response, payload);
+    if (++requests > 1) return reply(response, payload);
     arrived.resolve();
     await release.promise;
     response.writeHead(429, { "Content-Type": "application/json", "Retry-After": "600" });
@@ -176,7 +160,7 @@ test("a new graph revision replaces the previous revision's persisted retry cool
   const f = await fixture();
   let requests = 0;
   const client = await receiver(async (response, payload) => {
-    if (++requests > 1) return acknowledge(response, payload);
+    if (++requests > 1) return reply(response, payload);
     response.writeHead(503, { "Content-Type": "application/json", "Retry-After": "600" });
     response.end("{}");
   });

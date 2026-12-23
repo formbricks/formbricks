@@ -5,21 +5,22 @@
       "pages": ["unify-feedback/overview"]
     },
     {
-      "group": "Unify Feedback Features",
+      "group": "Unify & Enrich",
       "pages": [
         "unify-feedback/feedback-datasets",
         "unify-feedback/feedback-sources",
         "unify-feedback/feedback-records",
         "unify-feedback/enrichment",
-        {
-          "group": "Dashboards & Charts",
-          "icon": "chart-line",
-          "pages": [
-            "unify-feedback/dashboards-charts",
-            "unify-feedback/dashboards-charts/creating-your-first-charts"
-          ]
-        },
-        "unify-feedback/topics-subtopics"
+        "unify-feedback/topics-subtopics",
+        "unify-feedback/knowledge-graphs",
+        "unify-feedback/comment-explorer"
+      ]
+    },
+    {
+      "group": "Dashboards & Reports",
+      "pages": [
+        "unify-feedback/dashboards-charts",
+        "unify-feedback/dashboards-charts/creating-your-first-charts"
       ]
     },
     {
@@ -43,5 +44,5 @@
       "pages": ["unify-feedback/formbricks-hub"]
     }
   ],
-  "tab": "Unify Feedback (Analyze)"
+  "tab": "2. Analyze"
 }

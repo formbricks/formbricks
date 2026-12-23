@@ -59,7 +59,7 @@ describe("useDashboardOptions", () => {
   });
 
   test("stops at the page ceiling even if the cursor never runs out", async () => {
-    fetchMock.mockImplementation(async () => page(["x"], "again"));
+    fetchMock.mockImplementation(() => Promise.resolve(page(["x"], "again")));
 
     const { result } = renderHook(() => useDashboardOptions({ workspaceId: WORKSPACE_ID, enabled: true }), {
       wrapper,

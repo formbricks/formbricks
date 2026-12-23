@@ -69,6 +69,25 @@ to this provider that you must set, and it has to be a valid HTTP(S) URL.
   `http://vllm:8000/v1` on the internal Compose network.
 </Warning>
 
+### OpenAI
+
+To use OpenAI's own API, set its base URL, an API key and the model:
+
+```bash
+AI_PROVIDER=openai-compatible
+AI_MODEL=gpt-6-luna
+AI_OPENAI_COMPATIBLE_BASE_URL=https://api.openai.com/v1
+AI_OPENAI_COMPATIBLE_API_KEY=your-api-key
+```
+
+Newer models such as `gpt-6-luna` work, and so do older ones such as `gpt-4.1-mini`. From GPT-5 on, and for the
+o-series, OpenAI expects different request parameters, and Formbricks sends those when the base URL is
+`api.openai.com` or one of its regional hosts. A gateway or proxy on another host gets the standard request, so it
+has to translate the parameters itself to serve these models.
+
+Leave `AI_OPENAI_COMPATIBLE_SUPPORTS_STRUCTURED_OUTPUTS` unset for OpenAI: with it set, OpenAI rejects the schemas
+of survey generation and AI charts.
+
 ### Behind an OAuth2 gateway
 
 Some gateways in front of a model do not accept a static API key. They issue short-lived access tokens through the
@@ -192,9 +211,14 @@ Keep `llm.enabled=false` when you use Google Cloud, Azure, AWS Bedrock, or your 
 Configure those providers with `deployment.env` in your Helm values or with environment variables in your
 deployment platform.
 
+## Feedback enrichment
+
+Sentiment, emotions, translation and embeddings for feedback records run in Formbricks Hub and have their own
+variables. See [Hub enrichment](/self-hosting/configuration/environment-variables#hub-enrichment).
+
 ## Verifying the setup
 
-Restart your containers after changing any of these variables, then open **Settings → Organization → General**.
+Recreate your containers (`docker compose up -d`) or roll out the pods after changing any of these variables, then open **Settings → Organization → General**.
 While the instance is not configured, the AI toggle stays disabled and the page says so — the setting cannot be
 turned on from the UI until the environment variables are in place.
 

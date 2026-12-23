@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ZUser } from "@formbricks/database/zod/users";
-import { ZUserName } from "@formbricks/types/user";
+import { USER_NAME_UNTRIMMED_PATTERN } from "@formbricks/types/user";
 import { ZGetFilter } from "@/modules/api/v2/types/api-filter";
 
 export const ZGetUsersFilter = ZGetFilter.extend({
@@ -20,12 +20,22 @@ export const ZGetUsersFilter = ZGetFilter.extend({
 
 export type TGetUsersFilter = z.infer<typeof ZGetUsersFilter>;
 
+// Doc-only overrides: runtime validation is unchanged, so what the API accepts and refuses stays the same.
+const requestNameOpenApiMeta = { override: { pattern: USER_NAME_UNTRIMMED_PATTERN } };
+// `assertCanAssignRole` never enables dashboard_viewer on the `managementApi` channel, so the route answers 403
+// for it; the request enum leaves it out.
+const requestRoleOpenApiMeta = {
+  override: { enum: ZUser.shape.role.options.filter((role) => role !== "dashboard_viewer") },
+};
+
 export const ZUserInput = ZUser.omit({
   id: true,
   createdAt: true,
   updatedAt: true,
   lastLoginAt: true,
 }).extend({
+  name: ZUser.shape.name.meta(requestNameOpenApiMeta),
+  role: ZUser.shape.role.meta(requestRoleOpenApiMeta),
   isActive: ZUser.shape.isActive.optional(),
 });
 
@@ -33,8 +43,8 @@ export type TUserInput = z.infer<typeof ZUserInput>;
 
 export const ZUserInputPatch = ZUserInput.extend({
   // Override specific fields to be optional
-  name: ZUserName.optional(),
-  role: ZUser.shape.role.optional(),
+  name: ZUserInput.shape.name.optional(),
+  role: ZUserInput.shape.role.optional(),
   teams: ZUser.shape.teams.optional(),
   isActive: ZUser.shape.isActive.optional(),
 });

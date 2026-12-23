@@ -50,7 +50,7 @@ void window.formbricks.setup(...args);
    - All new API endpoints must be documented in the OpenAPI specification
    - Include request/response schemas, authentication requirements, and examples
    - Document both Client API and Management API endpoints
-   - Use `docs/api-reference/openapi.json` for v1, `docs/api-v2-reference/openapi.yml` for v2, and the v3 sources under `docs/api-v3-reference/src/`; regenerate the v3 bundle with `pnpm api:v3:sync`
+   - Use `docs/api-reference/openapi.json` for v1, `docs/api-v2-reference/openapi.yml` for v2, and the v3 sources under `docs/api-v3-reference/src/`; regenerate the v2 spec with `pnpm generate-api-specs` (CI checks it with `pnpm api:v2:check`) and the v3 bundle with `pnpm api:v3:sync`
 
 2. **Authentication**
    - Clearly specify authentication requirements
@@ -82,9 +82,9 @@ icon: "appropriate-icon"
 ```
 
 2. **Navigation**
-   - Add new pages to the appropriate section in `docs/docs.json`
+   - Add new pages to the appropriate section in `docs/config/navigation-*.json`, which `docs/docs.json` references
    - Follow the existing navigation structure
-   - Include proper redirects if URLs change
+   - Add redirects in `docs/config/redirects-source-*.json` if URLs change
 
 ### Content Guidelines
 

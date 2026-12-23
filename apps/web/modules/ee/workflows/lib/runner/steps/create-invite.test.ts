@@ -259,7 +259,7 @@ describe("createInviteStepExecutor", () => {
       );
       await expectRefusal(
         await run(),
-        'No contact has the email in @customer.email, so no invite was created. To create the invite without a contact in this case, turn on "Create the invite even when the contact isn\'t found" on the step.'
+        'No contact has the email in @customer.email, so no invite was created. To create the invite without a contact in this case, turn on "Create invite even when contact isn\'t found" on the step.'
       );
     });
 

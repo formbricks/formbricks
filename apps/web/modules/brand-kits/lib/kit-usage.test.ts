@@ -21,9 +21,9 @@ vi.mock("server-only", () => ({}));
 
 // The JSONB workflow queries run against real PostgreSQL in workflow-usage.integration.test.ts.
 vi.mock("./workflow-usage", () => ({
-  readWorkflowUsage: vi.fn(async () => ({ workflows: [], workflowCount: 0 })),
-  countBrandKitWorkflowsByWorkspace: vi.fn(async () => new Map()),
-  moveWorkflowSteps: vi.fn(async () => ({ workflowIds: [], workspaceIds: [] })),
+  readWorkflowUsage: vi.fn(() => Promise.resolve({ workflows: [], workflowCount: 0 })),
+  countBrandKitWorkflowsByWorkspace: vi.fn(() => Promise.resolve(new Map())),
+  moveWorkflowSteps: vi.fn(() => Promise.resolve({ workflowIds: [], workspaceIds: [] })),
 }));
 
 const tx = vi.hoisted(() => ({
@@ -36,6 +36,7 @@ const tx = vi.hoisted(() => ({
 const usageTx = {
   brandKitWorkspace: { createMany: vi.fn(), deleteMany: vi.fn(), findMany: vi.fn() },
   survey: { count: vi.fn(), findMany: vi.fn() },
+  creative: { count: vi.fn(), findMany: vi.fn() },
   workspace: { count: vi.fn(), findMany: vi.fn() },
 };
 const asTx = usageTx as unknown as Prisma.TransactionClient;
@@ -130,6 +131,10 @@ describe("readUsage", () => {
       { id: "s1", name: "Survey", workspace: { id: WS_A, name: "Workspace A" } },
     ]);
     usageTx.survey.count.mockResolvedValue(25);
+    usageTx.creative.findMany.mockResolvedValue([
+      { id: "p1", name: "Beta pop-up", workspace: { id: WS_A, name: "Workspace A" } },
+    ]);
+    usageTx.creative.count.mockResolvedValue(2);
     usageTx.workspace.findMany.mockResolvedValue([{ id: WS_B, name: "Workspace B" }]);
   });
 
@@ -144,6 +149,8 @@ describe("readUsage", () => {
       surveyCount: 25,
       workflows: [workflow],
       workflowCount: 3,
+      popups: [{ id: "p1", name: "Beta pop-up", workspaceId: WS_A, workspaceName: "Workspace A" }],
+      popupCount: 2,
       workspaces: [{ id: WS_B, name: "Workspace B" }],
       isOrganizationDefault: true,
     });
@@ -159,6 +166,9 @@ describe("readUsage", () => {
 
     expect(usageTx.survey.count).toHaveBeenCalledWith({
       where: { brandKitId: KIT_ID, workspaceId: { in: [WS_A] } },
+    });
+    expect(usageTx.creative.count).toHaveBeenCalledWith({
+      where: { brandKitId: KIT_ID, type: "popup", workspaceId: { in: [WS_A] } },
     });
     expect(readWorkflowUsage).toHaveBeenCalledWith(asTx, {
       organizationId: ORG_ID,
@@ -187,6 +197,8 @@ describe("writeAvailability", () => {
     usageTx.workspace.findMany.mockResolvedValue([]);
     usageTx.survey.findMany.mockResolvedValue([]);
     usageTx.survey.count.mockResolvedValue(0);
+    usageTx.creative.findMany.mockResolvedValue([]);
+    usageTx.creative.count.mockResolvedValue(0);
   });
 
   test("available in all workspaces drops the selected ones", async () => {
@@ -265,6 +277,14 @@ describe("writeAvailability", () => {
 
     await expect(write("workspaces", [WS_A])).rejects.toBeInstanceOf(BrandKitAvailabilityInUseError);
   });
+
+  test("narrowing is refused while a Pop-up in a workspace it leaves uses the kit", async () => {
+    usageTx.brandKitWorkspace.findMany.mockResolvedValue([{ workspaceId: WS_B }]);
+    usageTx.creative.count.mockResolvedValue(1);
+
+    await expect(write("workspaces", [WS_A])).rejects.toMatchObject({ usage: { popupCount: 1 } });
+    expect(usageTx.brandKitWorkspace.deleteMany).not.toHaveBeenCalled();
+  });
 });
 
 describe("getBrandKitWorkspaces", () => {
@@ -275,6 +295,9 @@ describe("getBrandKitWorkspaces", () => {
       { id: WS_B, name: "B", defaultBrandKit: null },
     ] as never);
     vi.mocked(prisma.survey.groupBy).mockResolvedValue([{ workspaceId: WS_A, _count: { _all: 2 } }] as never);
+    vi.mocked(prisma.creative.groupBy).mockResolvedValue([
+      { workspaceId: WS_B, _count: { _all: 1 } },
+    ] as never);
   });
 
   test("a kit the organization doesn't have is not found", async () => {
@@ -298,8 +321,17 @@ describe("getBrandKitWorkspaces", () => {
         defaultBrandKit: { id: KIT_ID, name: "Kit" },
         surveyCount: 2,
         workflowCount: 0,
+        popupCount: 0,
       },
-      { id: WS_B, name: "B", isAvailable: true, defaultBrandKit: null, surveyCount: 0, workflowCount: 4 },
+      {
+        id: WS_B,
+        name: "B",
+        isAvailable: true,
+        defaultBrandKit: null,
+        surveyCount: 0,
+        workflowCount: 4,
+        popupCount: 1,
+      },
     ]);
   });
 

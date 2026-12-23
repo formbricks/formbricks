@@ -19,23 +19,24 @@ import {
 import { can } from "@/lib/authorization";
 import { getOrganization } from "@/lib/organization/service";
 import { capturePostHogEvent } from "@/lib/posthog";
+import { ExportCancelledError } from "@/lib/utils/export-cancelled";
 import { checkRateLimit } from "@/modules/core/rate-limit/rate-limit";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { getIsQuotasEnabled } from "@/modules/ee/license-check/lib/utils";
 import { EXCEL_MAX_WAITERS, EXCEL_WAIT_MS } from "./export-limits";
-import { ExportCancelledError, buildExportResponse, countExportResponses } from "./export-response";
+import { buildExportResponse, countExportResponses } from "./export-response";
 
 /**
- * An Excel workbook is built whole in memory, about 0.5 GB at the cell cap (`export-limits.ts`), so one build
- * runs per process; a second answers 429 and the modal's retry picks it up. CSV and the zip stream and are
- * bounded by the route's own limiter instead. Exported for the tests.
+ * An Analysis workbook is built whole in memory, about 0.5 GB at the cell cap (`export-limits.ts`), so one
+ * build runs per process; a second answers 429 and the modal's retry picks it up. Everything else streams
+ * (the CSV, the zip and the Standard export, Excel included) and is bounded by the route's own limiter
+ * instead. Exported for the tests.
  */
 export const excelBuildLimiter = new ConcurrencyLimiter(1);
 const EXCEL_BUSY_RETRY_SECONDS = 15;
 
 /**
- * A second Excel export waits for the slot instead of being refused on the spot: even today's Standard
- * export is one. Up to `EXCEL_MAX_WAITERS` wait at once, each for at most `EXCEL_WAIT_MS`; past either, the
+ * A second Excel build waits for the slot instead of being refused on the spot. Up to `EXCEL_MAX_WAITERS` wait at once, each for at most `EXCEL_WAIT_MS`; past either, the
  * answer is the 429.
  */
 const EXCEL_POLL_MS = 100;
@@ -75,24 +76,25 @@ const rateLimitedResponse = async (
 type TBuiltExport = Awaited<ReturnType<typeof buildExportResponse>>;
 
 /**
- * Runs the build under the Excel limit: a workbook takes the process's one slot for as long as it is built
- * (a second one waits for it, and is a 429 only when the wait queue is full or times out), and a client that
- * went away is a 499. Anything else it throws is the caller's.
+ * Runs the build under the Excel limit: an Analysis workbook takes the process's one slot for as long as it
+ * is built (a second one waits for it, and is a 429 only when the wait queue is full or times out), and a
+ * client that went away is a 499. Anything else it throws is the caller's.
  */
 const buildWithinLimits = async ({
-  format,
+  buildsWholeWorkbook,
   requestId,
   signal,
   surveyId,
   build,
 }: {
-  format: TExportRequest["format"];
+  /** The file is built whole in memory: an Analysis export in Excel. The Standard one is streamed. */
+  buildsWholeWorkbook: boolean;
   requestId: string;
   signal: AbortSignal;
   surveyId: string;
   build: () => Promise<TBuiltExport>;
 }): Promise<TBuiltExport | Response> => {
-  const excelSlot = format === "xlsx" ? await acquireExcelSlot(signal) : null;
+  const excelSlot = buildsWholeWorkbook ? await acquireExcelSlot(signal) : null;
   if (excelSlot && !excelSlot.ok) {
     // Gave up waiting because the client left: nobody is listening for the 429.
     if (signal.aborted) return new Response(null, { status: 499 });
@@ -197,7 +199,7 @@ export const handleExportRequest = async ({
   ]);
 
   const built = await buildWithinLimits({
-    format: body.format,
+    buildsWholeWorkbook: plan.kind === "analysis" && body.format === "xlsx",
     requestId,
     signal,
     surveyId: survey.id,

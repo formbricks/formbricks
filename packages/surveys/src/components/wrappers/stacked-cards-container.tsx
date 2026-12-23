@@ -26,6 +26,11 @@ interface StackedCardsContainerProps {
   fullSizeCards: boolean;
   placement?: TPlacement;
   hasError: boolean;
+  /**
+   * Drawn inside a frame the caller owns (`embedded`, ADR 0107): the current card only, with no surface
+   * of its own (no border, background or card styling hook). The caller passes the "simple" arrangement.
+   */
+  embedded?: boolean;
 }
 
 export function StackedCardsContainer({
@@ -39,19 +44,20 @@ export function StackedCardsContainer({
   fullSizeCards,
   placement = "bottomRight",
   hasError,
+  embedded = false,
 }: Readonly<StackedCardsContainerProps>) {
   const [hovered, setHovered] = useState(false);
-  const highlightBorderColor = survey.styling?.overwriteThemeStyling
-    ? survey.styling?.highlightBorderColor?.light
-    : styling.highlightBorderColor?.light;
-  const cardBorderColor = survey.styling?.overwriteThemeStyling
-    ? survey.styling?.cardBorderColor?.light
-    : styling.cardBorderColor?.light;
+  // The resolved look the survey renders with (the survey's own styling only when its kit allows it, or
+  // a look the caller passed), never `survey.styling`, so the borders always match the theme.
+  const highlightBorderColor = styling.highlightBorderColor?.light;
+  const cardBorderColor = styling.cardBorderColor?.light;
   const cardElementsRef = useRef<(HTMLDivElement | null)[]>([]);
   const resizeObserver = useRef<ResizeObserver | null>(null);
   const [cardHeight, setCardHeight] = useState("auto");
   const [cardWidth, setCardWidth] = useState<number>(0);
   const isCardless = cardArrangement === "cardless";
+  // No card surface: a cardless link survey, or a survey drawn in its caller's frame.
+  const hasCardSurface = !isCardless && !embedded;
 
   const blockIdxTemp = useMemo(() => {
     if (currentBlockId === "start") return survey.welcomeCard.enabled ? -1 : 0;
@@ -148,7 +154,7 @@ export function StackedCardsContainer({
   return (
     <div // NOSONAR - hover handlers are for visual feedback on card animation, not interactive content
       data-testid="stacked-cards-container"
-      className={cn("relative flex justify-center", isCardless ? "w-full" : "h-full items-center")}
+      className={cn("relative flex justify-center", hasCardSurface ? "h-full items-center" : "w-full")}
       onMouseEnter={() => {
         setHovered(true);
       }}
@@ -163,14 +169,14 @@ export function StackedCardsContainer({
             <div
               id={`questionCard-${blockIdxTemp.toString()}`}
               data-testid={`questionCard-${blockIdxTemp.toString()}`}
-              // Public styling hook (ENG-3554). A cardless layout has no card surface to style.
-              data-fb-part={isCardless ? undefined : FB_PART.card}
+              // Public styling hook (ENG-3554). A cardless or embedded survey has no card surface to style.
+              data-fb-part={hasCardSurface ? FB_PART.card : undefined}
               className={cn(
                 "w-full",
-                !isCardless && "bg-survey-bg overflow-hidden",
-                fullSizeCards && !isCardless ? "h-full" : ""
+                hasCardSurface && "bg-survey-bg overflow-hidden",
+                fullSizeCards && hasCardSurface ? "h-full" : ""
               )}
-              style={isCardless ? undefined : borderStyles}>
+              style={hasCardSurface ? borderStyles : undefined}>
               {getCardContent(blockIdxTemp, 0)}
             </div>
           )

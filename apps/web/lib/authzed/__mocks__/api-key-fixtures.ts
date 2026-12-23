@@ -1,3 +1,4 @@
+import { mockedPrisma } from "@/lib/__mocks__/mocked-prisma";
 import { vi } from "vitest";
 import type { TAuthzedClient, TAuthzedRelationshipUpdate } from "../client";
 
@@ -76,7 +77,7 @@ export const setStableSnapshot = (
   options: Parameters<typeof createSnapshot>[0] = {}
 ): ReturnType<typeof createSnapshot> => {
   const snapshot = createSnapshot(options);
-  vi.mocked(prisma.apiKey.findMany).mockResolvedValue([snapshot] as never);
+  mockedPrisma(prisma).apiKey.findMany.mockResolvedValue([snapshot]);
   return snapshot;
 };
 

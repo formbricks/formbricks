@@ -11,7 +11,11 @@ import {
   ZTeamInput,
 } from "@/modules/api/v2/organizations/[organizationId]/teams/types/teams";
 import { ZOrganizationIdSchema } from "@/modules/api/v2/organizations/[organizationId]/types/organizations";
-import { makePartialSchema, responseWithMetaSchema } from "@/modules/api/v2/types/openapi-response";
+import {
+  makePartialSchema,
+  responseSchema,
+  responseWithMetaSchema,
+} from "@/modules/api/v2/types/openapi-response";
 
 export const getTeamsEndpoint: ZodOpenApiOperationObject = {
   operationId: "getTeams",
@@ -60,7 +64,7 @@ export const createTeamEndpoint: ZodOpenApiOperationObject = {
       description: "Team created successfully.",
       content: {
         "application/json": {
-          schema: makePartialSchema(ZTeam),
+          schema: responseSchema(makePartialSchema(ZTeam)),
         },
       },
     },

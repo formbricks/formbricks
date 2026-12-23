@@ -4,7 +4,7 @@ import { webhookHandler } from "@/modules/ee/billing/api/lib/stripe-webhook";
 import { POST } from "./route";
 
 vi.mock("next/headers", () => ({
-  headers: vi.fn(async () => new Headers({ "stripe-signature": "t=1,v1=signature" })),
+  headers: vi.fn(() => Promise.resolve(new Headers({ "stripe-signature": "t=1,v1=signature" }))),
 }));
 vi.mock("@formbricks/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn() } }));
 vi.mock("@/modules/ee/billing/api/lib/stripe-webhook", () => ({ webhookHandler: vi.fn() }));

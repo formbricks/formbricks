@@ -17,7 +17,9 @@ import { PUT } from "./[surveyId]/route";
  *
  * `withV1ApiWrapper` is reduced to its handler, as in `survey-put-codes.test.ts`.
  */
-vi.mock("@/lib/authzed/scope-readiness", () => ({ isSurveyVisibilityReady: vi.fn(async () => false) }));
+vi.mock("@/lib/authzed/scope-readiness", () => ({
+  isSurveyVisibilityReady: vi.fn(() => Promise.resolve(false)),
+}));
 vi.mock("@/app/lib/api/with-api-logging", () => ({
   withV1ApiWrapper: ({ handler }: { handler: unknown }) => handler,
 }));
@@ -34,12 +36,8 @@ vi.mock("@/modules/survey/follow-ups/lib/utils", () => ({ getSurveyFollowUpsPerm
 vi.mock("@/modules/survey/lib/permission", () => ({ getExternalUrlsPermission: vi.fn() }));
 vi.mock("@/app/api/v1/management/surveys/lib/surveys", () => ({ getSurveys: vi.fn() }));
 vi.mock("@/app/api/v1/management/surveys/[surveyId]/lib/surveys", () => ({ deleteSurvey: vi.fn() }));
-vi.mock("@/app/lib/api/legacy-environment-id", () => ({
-  addLegacyEnvironmentId: vi.fn(async (value) => value),
-  addLegacyEnvironmentIdBestEffort: vi.fn(async (value) => value),
-  addLegacyEnvironmentIdToList: vi.fn(async (value) => value),
-}));
-vi.mock("@/modules/storage/utils", () => ({ resolveStorageUrlsInObject: vi.fn((value) => value) }));
+vi.mock("@/app/lib/api/legacy-environment-id", () => import("./__mocks__/legacy-environment-id"));
+vi.mock("@/modules/storage/utils", () => ({ resolveStorageUrlsInObject: vi.fn(<T>(value: T) => value) }));
 
 const ids = SURVEY_FLOW_FIXTURE_IDS;
 const apiKey = { apiKeyId: "key_1", workspacePermissions: [], organizationId: "org_1" };
@@ -73,7 +71,7 @@ beforeEach(() => {
   vi.mocked(getExternalUrlsPermission).mockResolvedValue(true);
   vi.mocked(getSurvey).mockResolvedValue(surveyFlowFixture);
   vi.mocked(updateSurvey).mockReset();
-  vi.mocked(updateSurvey).mockImplementation(async (survey) => survey);
+  vi.mocked(updateSurvey).mockImplementation((survey) => Promise.resolve(survey));
   vi.mocked(getOrganizationByWorkspaceId).mockResolvedValue({ id: "org_1" } as never);
 });
 

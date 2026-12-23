@@ -44,9 +44,7 @@ vi.mock("@formbricks/database", () => {
     },
     workspace: {
       count: vi.fn(),
-      findMany: vi.fn(async (args: { where: { id: { in: string[] } } }) =>
-        args.where.id.in.map((id) => ({ id, knowledgeGraphId: "graph-1" }))
-      ),
+      findMany: vi.fn(),
     },
     feedbackSource: {
       count: vi.fn().mockResolvedValue(0),
@@ -107,10 +105,10 @@ const makeForeignKeyError = (constraintName: string): PrismaClientKnownRequestEr
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(prisma.$queryRaw).mockResolvedValue([{ id: mockOrganizationId }]);
-  vi.mocked(prisma.workspace.findMany, { partial: true, deep: true }).mockImplementation(async (args) => {
+  vi.mocked(prisma.workspace.findMany, { partial: true, deep: true }).mockImplementation((args) => {
     const filter = args?.where?.id;
     const ids = typeof filter === "object" && filter !== null && Array.isArray(filter.in) ? filter.in : [];
-    return ids.map((id) => ({ id, knowledgeGraphId: "graph-1" }));
+    return Promise.resolve(ids.map((id) => ({ id, knowledgeGraphId: "graph-1" })));
   });
   vi.mocked(prisma.feedbackDirectory.findFirst, { partial: true }).mockResolvedValue({
     knowledgeGraphId: "graph-1",

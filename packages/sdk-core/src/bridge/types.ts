@@ -98,6 +98,8 @@ export interface TSurveyProps {
   pageFont?: boolean;
   recaptchaSiteKey?: string;
   isSpamProtectionEnabled?: boolean;
+  /** `true` for a survey a creative's press opened: it takes the focus, overlay or not. */
+  autoFocus?: boolean;
 }
 
 // Shell → SDK Core (`sdkCore.receive`).
@@ -118,7 +120,12 @@ export interface TStartMessage {
   oldSdkData?: TOldSdkData;
   logLevel: TLogLevel;
   debug: boolean;
-  /** Web only: the browser's preferred languages, most preferred first. */
+  /**
+   * The browser's or device's preferred languages, most preferred first, as BCP-47 tags that
+   * `Intl.getCanonicalLocales` accepts (so no extlang forms like `zh-cmn`). Mobile
+   * shells put the app's own language first. Left out when there are none. The matcher tries only the
+   * first `MAX_BROWSER_LANGUAGE_CANDIDATES` (10) entries.
+   */
   preferredLanguages?: string[];
 }
 
@@ -159,7 +166,11 @@ export type TToShell =
       timeoutMs: number;
     }
   | { type: "command.result"; id: string; ok: true }
-  | { type: "command.result"; id: string; error: { code: TCommandErrorCode; message: string } }
+  | {
+      type: "command.result";
+      id: string;
+      error: { code: TCommandErrorCode; message: string; status?: number };
+    }
   | { type: "survey.show"; id: string; props: TSurveyProps }
   | { type: "survey.update"; id: string; appearance: string }
   | { type: "survey.close"; id: string }

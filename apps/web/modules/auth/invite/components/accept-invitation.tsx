@@ -39,7 +39,7 @@ export const AcceptInvitation = ({ token }: Readonly<{ token: string }>) => {
   };
 
   const goToApp = (
-    <Button asChild>
+    <Button className="h-11 w-full justify-center sm:h-9" asChild>
       <Link href="/">{t("auth.invite.go_to_app")}</Link>
     </Button>
   );
@@ -80,11 +80,11 @@ export const AcceptInvitation = ({ token }: Readonly<{ token: string }>) => {
         <ContentLayout
           headline={t("auth.invite.you_are_invited")}
           description={t("auth.invite.you_are_invited_description")}>
-          <Button onClick={handleAccept} loading={isAccepting}>
+          <Button className="h-11 w-full justify-center sm:h-9" onClick={handleAccept} loading={isAccepting}>
             {t("auth.invite.accept_invitation")}
           </Button>
           {hasFailed && (
-            <p role="alert" className="w-full text-sm text-error">
+            <p role="alert" className="text-center text-sm text-error">
               {t("common.something_went_wrong_please_try_again")}
             </p>
           )}

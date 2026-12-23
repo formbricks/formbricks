@@ -17,22 +17,26 @@ import { VERIFICATION_LINK_TTL_SECONDS } from "@/modules/auth/lib/verification-l
  */
 
 const mocks = vi.hoisted(() => ({
-  sendMail: vi.fn(async () => ({ messageId: "1" })),
+  sendMail: vi.fn(() => Promise.resolve({ messageId: "1" })),
   createToken: vi.fn(() => "recovery-token"),
   createEmailToken: vi.fn(() => "email-token"),
 }));
 
 vi.mock("nodemailer", () => ({
-  createTransport: () => ({ sendMail: mocks.sendMail, verify: vi.fn(async () => true), close: vi.fn() }),
+  createTransport: () => ({
+    sendMail: mocks.sendMail,
+    verify: vi.fn().mockResolvedValue(true),
+    close: vi.fn(),
+  }),
 }));
 vi.mock("@/lib/jwt", () => ({ createToken: mocks.createToken, createEmailToken: mocks.createEmailToken }));
-vi.mock("@/lingodotdev/server", () => ({ getTranslate: async () => (key: string) => key }));
+vi.mock("@/lingodotdev/server", () => ({ getTranslate: () => Promise.resolve((key: string) => key) }));
 // The link's lifetime is the subject here, not the email limits, so this never touches Redis.
 vi.mock("@/modules/email/lib/email-rate-limits", () => ({ applyEmailRateLimits: vi.fn() }));
 vi.mock("@/lib/organization/service", () => ({ getOrganizationByWorkspaceId: vi.fn() }));
 vi.mock("@formbricks/email", () => ({
-  renderVerificationEmail: vi.fn(async () => "<html>verify</html>"),
-  renderSsoRecoveryEmail: vi.fn(async () => "<html>recover</html>"),
+  renderVerificationEmail: vi.fn(() => Promise.resolve("<html>verify</html>")),
+  renderSsoRecoveryEmail: vi.fn(() => Promise.resolve("<html>recover</html>")),
 }));
 
 const { sendVerificationEmail } = await import("./index");

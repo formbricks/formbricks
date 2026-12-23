@@ -13,10 +13,10 @@ describe("runInSurveyWriteTransaction", () => {
   test("runs every after-commit effect, in order, once the write has committed", async () => {
     const ran: string[] = [];
 
-    const result = await runInSurveyWriteTransaction(async ({ afterCommit }) => {
-      afterCommit(async () => ran.push("first"));
-      afterCommit(async () => ran.push("second"));
-      return "written";
+    const result = await runInSurveyWriteTransaction(({ afterCommit }) => {
+      afterCommit(() => Promise.resolve(ran.push("first")));
+      afterCommit(() => Promise.resolve(ran.push("second")));
+      return Promise.resolve("written");
     });
 
     expect(result).toBe("written");
@@ -28,15 +28,11 @@ describe("runInSurveyWriteTransaction", () => {
     const scheduling = new Error("scheduling failed");
     const cache = new Error("cache invalidation failed");
 
-    const error = await runInSurveyWriteTransaction(async ({ afterCommit }) => {
-      afterCommit(async () => {
-        throw scheduling;
-      });
-      afterCommit(async () => ran.push("subscription"));
-      afterCommit(async () => {
-        throw cache;
-      });
-      return "written";
+    const error = await runInSurveyWriteTransaction(({ afterCommit }) => {
+      afterCommit(() => Promise.reject(scheduling));
+      afterCommit(() => Promise.resolve(ran.push("subscription")));
+      afterCommit(() => Promise.reject(cache));
+      return Promise.resolve("written");
     }).catch((thrown: unknown) => thrown);
 
     expect(ran).toEqual(["subscription"]);

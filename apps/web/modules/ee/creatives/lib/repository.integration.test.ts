@@ -2,14 +2,9 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { resetDb } from "@/integration/reset-db";
 import { DEFAULT_CREATIVE_DISTRIBUTION, DEFAULT_CREATIVE_STYLING, type TCreativeState } from "./creative";
+import { CreativeReferenceError } from "./creative-errors";
 import { type TCreativeRecord, findCreativeRecordsPage } from "./repository";
-import {
-  CreativeReferenceError,
-  archiveCreative,
-  createCreative,
-  pauseSurveyCreatives,
-  updateCreative,
-} from "./service";
+import { archiveCreative, createCreative, pauseSurveyCreatives, updateCreative } from "./service";
 
 /**
  * The creatives storage against a real PostgreSQL: the list query (the derived-status filter, the
@@ -167,9 +162,13 @@ describe("findCreativeRecordsPage", () => {
         after = { value: sortBy === "name" ? last.name : last[sortBy].toISOString(), id: last.id };
       }
 
-      expect(new Set(seen.map(({ id }) => id)).size).toBe(7);
+      const ids = seen.map(({ id }) => id);
+      expect(new Set(ids).size).toBe(7);
       expect(seen).toHaveLength(7);
-      if (sortBy === "name") expect(names(seen)).toEqual(["a", "a", "a", "b", "b", "c", "c"]);
+      // With identical timestamps the descending ID tie-breaker determines the entire order.
+      const expectedOrder =
+        sortBy === "name" ? ["a", "a", "a", "b", "b", "c", "c"] : ids.toSorted().reverse();
+      expect(sortBy === "name" ? names(seen) : ids).toEqual(expectedOrder);
     }
   );
 });
@@ -318,5 +317,104 @@ describe("pauseSurveyCreatives", () => {
     expect(await pauseSurveyCreatives(other.activeSurvey.id, workspaceId, NOW)).toBeNull();
     expect(await pauseSurveyCreatives("clunknownsurvey000000001", workspaceId, NOW)).toBeNull();
     expect((await readRow(theirs.id)).status).toBe("inProgress");
+  });
+});
+
+describe("Pop-ups", () => {
+  const popupState = (surveyId: string | null, overrides: Partial<TCreativeState> = {}): TCreativeState =>
+    ({
+      ...feedbackButtonState(),
+      type: "popup",
+      content: {
+        accessibleName: null,
+        sections: [
+          {
+            id: "s",
+            background: { type: "none" },
+            contentPosition: "middle",
+            contentBackground: null,
+            items: [
+              { id: "h", type: "headline", text: { "en-US": "Join our beta" } },
+              { id: "q", type: "survey", surveyId },
+            ],
+          },
+        ],
+      },
+      styling: DEFAULT_CREATIVE_STYLING.popup,
+      distribution: { ...DEFAULT_CREATIVE_DISTRIBUTION, delaySeconds: 5 },
+      ...overrides,
+    }) as TCreativeState;
+
+  const readRow = (id: string) => prisma.creative.findUniqueOrThrow({ where: { id } });
+  const readColumns = (id: string) =>
+    prisma.creative.findUniqueOrThrow({
+      where: { id },
+      select: { surveyId: true, brandKitId: true, delaySeconds: true, content: true, styling: true },
+    });
+
+  test("a create and a patch keep the survey, the kit and the delay in their columns, and the content JSON without the survey", async () => {
+    const { workspaceId, activeSurvey, pausedSurvey } = await seedWorkspace("Pop-up");
+    const { defaultBrandKitId } = await prisma.workspace.findUniqueOrThrow({
+      where: { id: workspaceId },
+      select: { defaultBrandKitId: true },
+    });
+
+    const created = await createCreative({
+      workspaceId,
+      createdBy: null,
+      state: popupState(activeSurvey.id),
+    });
+    const afterCreate = await readColumns(created.id);
+    expect(afterCreate).toMatchObject({
+      surveyId: activeSurvey.id,
+      brandKitId: defaultBrandKitId,
+      delaySeconds: 5,
+    });
+    expect(JSON.stringify(afterCreate.content)).not.toContain(activeSurvey.id);
+    expect(afterCreate.styling).not.toHaveProperty("brandKitId");
+
+    await updateCreative({
+      creativeId: created.id,
+      workspaceId,
+      surveyIdToLink: pausedSurvey.id,
+      plan: (current) =>
+        Promise.resolve(
+          popupState(pausedSurvey.id, {
+            styling: current.styling,
+            distribution: { ...current.distribution, delaySeconds: 10 },
+          } as Partial<TCreativeState>)
+        ),
+    });
+    const afterPatch = await readColumns(created.id);
+    expect(afterPatch).toMatchObject({
+      surveyId: pausedSurvey.id,
+      brandKitId: defaultBrandKitId,
+      delaySeconds: 10,
+    });
+    expect(JSON.stringify(afterPatch.content)).not.toContain(pausedSurvey.id);
+  });
+
+  test("a creative opens a Pop-up of its own workspace only, and the opener is paused with its Pop-up", async () => {
+    const { workspaceId, activeSurvey } = await seedWorkspace("Opener");
+    const other = await seedWorkspace("Other opener");
+    const popup = await createCreative({
+      workspaceId,
+      createdBy: null,
+      state: popupState(activeSurvey.id, { status: "draft", publishedAt: null }),
+    });
+    const opener = await create(workspaceId, {
+      name: "opens the pop-up",
+      destination: { type: "popup", popupId: popup.id },
+    });
+    expect((await readRow(opener.id)).popupId).toBe(popup.id);
+    expect(names(await page(workspaceId, { displayStatuses: ["paused"] }))).toContain("opens the pop-up");
+
+    await expect(
+      create(other.workspaceId, { destination: { type: "popup", popupId: popup.id } })
+    ).rejects.toBeInstanceOf(CreativeReferenceError);
+    // The composite foreign key holds even when the app's check is bypassed.
+    await expect(
+      prisma.creative.update({ where: { id: opener.id }, data: { workspaceId: other.workspaceId } })
+    ).rejects.toThrow(/foreign key/i);
   });
 });

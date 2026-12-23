@@ -13,7 +13,7 @@ How a respondent ends up in a given language depends on the survey type:
 | Survey type | How the language is chosen | If the requested translation is missing |
 | --- | --- | --- |
 | Link survey | The `lang` URL parameter, then the browser language (if enabled), or the respondent picks it in the language switch | Falls back to the browser language (if enabled), then the survey's default language |
-| App & website survey | The `language` attribute you set through the SDK with `setLanguage()`, otherwise the browser language (if enabled) | The survey is **not shown** to that user |
+| App & website survey | The `language` attribute you set through the SDK with `setLanguage()`, otherwise the respondent's browser or device languages (if enabled) | The survey is **not shown** to that user |
 
 That difference is deliberate: a link is a public URL that must always render something, while an app survey
 is targeted at a known user, and showing them a survey in a language they did not ask for is worse than not
@@ -27,10 +27,10 @@ rule.
 Languages live on the workspace, so every survey in it can use the same list.
 
 <Steps>
-  <Step title="Open the Survey Languages settings">
-    Go to your workspace settings and open **Survey Languages**:
+  <Step title="Open the Survey languages settings">
+    Go to your workspace settings and open **Survey languages**:
 
-    ![Survey Languages settings in the workspace](/images/surveys/general-features/multi-language-surveys/survey-languages-settings.webp)
+    ![Survey languages settings in the workspace](/images/surveys/general-features/multi-language-surveys/survey-languages-settings.webp)
   </Step>
 
   <Step title="Add a language">
@@ -51,6 +51,16 @@ Languages live on the workspace, so every survey in it can use the same list.
   editable. A language that is still used by a survey cannot be removed; Formbricks lists the surveys that
   hold it so you can remove it there first.
 </Note>
+
+### Set the default survey language
+
+On the same page, **Default survey language** sets the language new surveys start in. Click **Edit languages**, pick one of the workspace's languages and click **Save changes**.
+
+- Without it, a new survey starts in the app language of the person who creates it.
+- Existing surveys keep their language, and you can still choose another default language per survey.
+- Surveys [created with AI](/surveys/create-with-ai) use the [language you choose there](/surveys/create-with-ai#create-the-draft).
+- A language marked **Not supported yet** can't be the default, because Formbricks has no [built-in interface translations](#built-in-interface-translations) for it.
+- To remove the default language from the workspace, pick another default first.
 
 ---
 
@@ -160,11 +170,11 @@ language, so a respondent can find their own language even if they cannot read t
 
 ---
 
-## Use the respondent's browser language
+## Use the respondent's language
 
-Turn on **Use browser language by default** in the Language tab, right below **Show language switch**, and a
-respondent who arrives without an explicit language sees the survey in their browser's language — as long as
-that language is shown on the survey. If none of their browser languages is, the survey opens in its default
+Turn on **Use the respondent's language by default** in the Language tab, right below **Show language
+switch**, and a respondent who arrives without an explicit language sees the survey in the first of their
+browser or device languages that is shown on the survey. If none of them is, the survey opens in its default
 language.
 
 The setting is switched on for you the first time you activate translations on a survey, and switched off
@@ -173,7 +183,28 @@ language switch: you can open the right language automatically without showing r
 
 For link surveys the browser language is read from the request itself, so the survey renders in the right
 language from the first paint, including when it is embedded on another site. For app and website surveys
-the SDK reads it from the browser.
+in a browser, the JS SDK reads it from the browser. In a mobile app, the mobile SDK reads the device's
+languages, from the versions listed under [Mobile SDKs](#mobile-sdks).
+
+### Mobile SDKs
+
+Each mobile SDK reads the device's preferred languages, in the order the user set them. If your app has its
+own language, set by the user in the device settings or by the app itself, that one comes first. The list is read once, when the
+app starts. Support starts at these SDK versions:
+
+| SDK | Minimum version |
+| --- | --- |
+| iOS | Not yet supported |
+| Android | Not yet supported |
+| React Native | Not yet supported |
+| Flutter | Not yet supported |
+
+<Note>
+  React Native reads the full list only when your app already has
+  [`react-native-localize`](https://github.com/zoontek/react-native-localize) or
+  [`expo-localization`](https://docs.expo.dev/versions/latest/sdk/localization/) installed. Without one of
+  them, Android passes only the device's first language; iOS still passes the full list.
+</Note>
 
 ---
 
@@ -183,8 +214,9 @@ Formbricks picks the survey language in this order:
 
 1. **An explicit language.** The `lang` URL parameter on a link survey, or the language you set with
    `setLanguage()` for app and website surveys.
-2. **The browser language**, only when **Use browser language by default** is on. Browser languages are tried
-   in the respondent's order of preference, and each one is matched fully before the next is tried.
+2. **The respondent's browser or device languages**, only when **Use the respondent's language by default**
+   is on. They are tried in the respondent's order of preference, and each one is matched fully before the
+   next is tried. Only the first 10 are tried.
 3. **The survey's default language.**
 
 What happens when the explicit language matches nothing differs by survey type:
@@ -192,12 +224,12 @@ What happens when the explicit language matches nothing differs by survey type:
 - **Link surveys** fall through to the next step. A mistyped `?lang=xx`, or a link to a language you have
   since hidden, opens in the browser language when the setting is on, and in the default language otherwise.
 - **App and website surveys are the exception: the survey is skipped.** If you called `setLanguage("fr")` and
-  the survey has no visible French, the user does not see it — even when their browser language would match.
-  The browser language is only used when no language was set through the SDK.
+  the survey has no visible French, the user does not see it — even when their browser or device language
+  would match. Those languages are only used when no language was set through the SDK.
 
 ### How a language is matched
 
-The same matching rules apply to the `lang` parameter, `setLanguage()` and every browser language. Matching
+The same matching rules apply to the `lang` parameter, `setLanguage()` and every browser or device language. Matching
 is case-insensitive, treats `_` and `-` alike, and only ever considers languages that are shown on the survey —
 plus the survey's default language, which always matches. The first rule that finds a language wins:
 
@@ -233,8 +265,8 @@ survey URL — Formbricks appends the parameter for you, so you can copy one lin
 an old `?lang=pt` link still reaches a language since stored as `pt-BR`.
 
 Without a `lang` parameter — or with one that names a language the survey does not have, or one that is not
-shown — the survey opens in the respondent's browser language when **Use browser language by default** is on
-and that language is shown, and in its default language otherwise.
+shown — the survey opens in the respondent's browser language when **Use the respondent's language by
+default** is on and that language is shown, and in its default language otherwise.
 
 <Note>
   In **Distribute → Link settings** you can also set the link preview title and description per language,
@@ -271,10 +303,10 @@ For a survey with more than one language, Formbricks resolves the user's `langua
 
 | The user's `language` attribute | What the user sees |
 | --- | --- |
-| Not set | The survey in the browser language when **Use browser language by default** is on and it matches, otherwise in its default language |
+| Not set | The survey in the first matching browser or device language when **Use the respondent's language by default** is on, otherwise in its default language |
 | Matches the survey's default language | The survey in its default language |
 | Matches a visible language on the survey | The survey in that language |
-| Matches nothing on the survey, or a language that is not visible | **Nothing — the survey is skipped**, whatever the browser language |
+| Matches nothing on the survey, or a language that is not visible | **Nothing — the survey is skipped**, whatever the browser or device language |
 
 The last row is deliberate: a targeted survey is skipped rather than shown in a language the user did not ask
 for. A survey with only one language, or with translations switched off entirely, is exempt — it ignores the
@@ -304,23 +336,32 @@ from you. These include:
 - Offline, retry, and "sending responses" notices
 - Attribution and helper labels like "Powered by" and "Required"
 
-These built-in strings are currently provided in languages including:
+These built-in strings are currently provided in these languages:
 
 | Language | Code | Language | Code |
 | --- | --- | --- | --- |
-| English (base) | `en-US` | Japanese | `ja-JP` |
-| Arabic | `ar-EG` | Khmer | `km-KH` |
+| English (base) | `en-US` | Korean | `ko-KR` |
+| Arabic | `ar-EG` | Latvian | `lv-LV` |
+| Bulgarian | `bg-BG` | Lithuanian | `lt-LT` |
 | Chinese (Simplified) | `zh-Hans-CN` | Malay | `ms-MY` |
 | Chinese (Traditional) | `zh-Hant-TW` | Nepali | `ne-NP` |
-| Danish | `da-DK` | Portuguese (Brazil) | `pt-BR` |
-| Dutch | `nl-NL` | Romanian | `ro-RO` |
+| Croatian | `hr-HR` | Norwegian | `no-NO` |
+| Czech | `cs-CZ` | Norwegian Bokmål | `nb-NO` |
+| Danish | `da-DK` | Polish | `pl-PL` |
+| Dutch | `nl-NL` | Portuguese (Brazil) | `pt-BR` |
+| Dutch (Belgium) | `nl-BE` | Romanian | `ro-RO` |
 | Estonian | `et-EE` | Russian | `ru-RU` |
-| French | `fr-FR` | Spanish | `es-ES` |
-| German | `de-DE` | Swedish | `sv-SE` |
+| Finnish | `fi-FI` | Slovak | `sk-SK` |
+| French | `fr-FR` | Slovenian | `sl-SI` |
+| German | `de-DE` | Spanish | `es-ES` |
+| Greek | `el-GR` | Swedish | `sv-SE` |
 | Hindi | `hi-IN` | Turkish | `tr-TR` |
-| Hungarian | `hu-HU` | Urdu | `ur-PK` |
-| Indonesian | `id-ID` | Uzbek | `uz-UZ` |
-| Italian | `it-IT` | Vietnamese | `vi-VN` |
+| Hungarian | `hu-HU` | Ukrainian | `uk-UA` |
+| Indonesian | `id-ID` | Urdu | `ur-PK` |
+| Italian | `it-IT` | Uzbek | `uz-UZ` |
+| Italian (Switzerland) | `it-CH` | Vietnamese | `vi-VN` |
+| Japanese | `ja-JP` | | |
+| Khmer | `km-KH` | | |
 
 Formbricks matches the survey's active language to the closest available bundle — for example, `de-AT` and
 `de` both use the German bundle, and `pt-PT` uses `pt-BR`. Writing script is preserved when matching, so

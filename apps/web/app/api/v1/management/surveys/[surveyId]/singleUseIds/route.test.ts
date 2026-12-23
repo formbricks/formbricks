@@ -41,8 +41,8 @@ const get = () => {
 const actAsKey = (surveyAllowed: boolean) =>
   vi
     .mocked(can)
-    .mockImplementation(async (_actor, _action, resource) =>
-      resource.type === "survey" ? surveyAllowed : true
+    .mockImplementation((_actor, _action, resource) =>
+      Promise.resolve(resource.type === "survey" ? surveyAllowed : true)
     );
 
 beforeEach(() => {

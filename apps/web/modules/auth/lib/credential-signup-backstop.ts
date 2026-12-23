@@ -25,11 +25,9 @@ import { isBootstrapAdminSignup, isSignupDomainAllowed } from "@/modules/auth/li
 export const enforceCredentialSignupBackstop = async (
   email: string
 ): Promise<false | { data: { isBootstrapAdmin: BootstrapAdminMarker } } | undefined> => {
-  // the sign-up route runs the full personal-email policy (Cloud gate + invite exemption) and marks the
-  // request scope before calling signUpEmail. If that mark is absent, the sign-up did not come through
-  // the action, so both re-checks below re-enforce what the action would have applied (no invite is
-  // carried on that path). The raw HTTP route is closed since ENG-3988, so this covers in-process callers
-  // and any future plugin that creates users.
+  // The signup route marks the request after applying the Cloud domain policy. In-process
+  // callers without that mark must pass both checks below without an invite. The raw HTTP
+  // route is closed (ENG-3988).
   if (isSignupDomainAllowed()) {
     // ENG-2247: the action already decided, and recorded WHY it admitted this sign-up. Stamp the
     // marker here rather than there because this is the only point that can reach the insert.
@@ -38,7 +36,7 @@ export const enforceCredentialSignupBackstop = async (
       : undefined;
   }
 
-  if (await isSignupEmailDomainBlocked(email, async () => false)) {
+  if (await isSignupEmailDomainBlocked(email, () => Promise.resolve(false))) {
     return false;
   }
   // ENG-2293 BACKSTOP: closed-instance policy (SIGNUP_ENABLED / multi-org / fresh-instance), including

@@ -19,7 +19,7 @@ import { getErrorResponseFromStorageError, validateSurveyAllowsUpload } from "@/
 import { checkSurveyInviteCreate } from "@/modules/survey-invites/lib/client-responses";
 import { verifyLinkSurveyPinToken } from "@/modules/survey/link/lib/pin-token";
 
-export const OPTIONS = async (): Promise<Response> => {
+export const OPTIONS = (): Response => {
   return responses.successResponse(
     {},
     true,

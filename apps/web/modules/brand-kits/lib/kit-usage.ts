@@ -41,7 +41,8 @@ export const countBrandKitSurveysInWorkspaces = async (
 
 /**
  * What uses the kit, in every workspace or only in `workspaceIds`: its surveys, its workflows (ADR 0097:
- * a draft or live version on it, archived ones not), and the Workspace default kits.
+ * a draft or live version on it, archived ones not), its Pop-ups (ADR 0109, archived ones too) and the
+ * Workspace default kits.
  */
 export const readUsage = async (
   tx: Prisma.TransactionClient,
@@ -53,7 +54,8 @@ export const readUsage = async (
   }: { organizationId: string; brandKitId: string; isOrganizationDefault: boolean; workspaceIds?: string[] }
 ): Promise<TBrandKitUsage> => {
   const inWorkspaces = workspaceIds ? { workspaceId: { in: workspaceIds } } : {};
-  const [surveys, surveyCount, workflowUsage, workspaces] = await Promise.all([
+  const popupWhere = { brandKitId, type: "popup" as const, ...inWorkspaces };
+  const [surveys, surveyCount, workflowUsage, workspaces, popups, popupCount] = await Promise.all([
     tx.survey.findMany({
       where: { brandKitId, ...inWorkspaces },
       select: { id: true, name: true, workspace: { select: { id: true, name: true } } },
@@ -67,6 +69,13 @@ export const readUsage = async (
       select: { id: true, name: true },
       orderBy: [{ name: "asc" }, { id: "asc" }],
     }),
+    tx.creative.findMany({
+      where: popupWhere,
+      select: { id: true, name: true, workspace: { select: { id: true, name: true } } },
+      orderBy: [{ name: "asc" }, { id: "asc" }],
+      take: BRAND_KIT_IN_USE_SURVEYS_LIMIT,
+    }),
+    tx.creative.count({ where: popupWhere }),
   ]);
   return {
     surveys: surveys.map(({ id, name, workspace }) => ({
@@ -77,6 +86,13 @@ export const readUsage = async (
     })),
     surveyCount,
     ...workflowUsage,
+    popups: popups.map(({ id, name, workspace }) => ({
+      id,
+      name,
+      workspaceId: workspace.id,
+      workspaceName: workspace.name,
+    })),
+    popupCount,
     workspaces,
     isOrganizationDefault,
   };
@@ -87,6 +103,7 @@ export const isBrandKitUsed = (usage: TBrandKitUsage): boolean =>
   usage.isOrganizationDefault ||
   usage.surveyCount > 0 ||
   usage.workflowCount > 0 ||
+  usage.popupCount > 0 ||
   usage.workspaces.length > 0;
 
 /**
@@ -171,7 +188,7 @@ export const getBrandKitWorkspaces = async (
   });
   if (!kit) throw new BrandKitNotFoundError();
 
-  const [workspaces, counts, workflowCounts] = await Promise.all([
+  const [workspaces, counts, workflowCounts, popupCounts] = await Promise.all([
     prisma.workspace.findMany({
       where: { organizationId },
       select: { id: true, name: true, defaultBrandKit: { select: { id: true, name: true } } },
@@ -179,7 +196,9 @@ export const getBrandKitWorkspaces = async (
     }),
     prisma.survey.groupBy({ by: ["workspaceId"], where: { brandKitId }, _count: { _all: true } }),
     countBrandKitWorkflowsByWorkspace(prisma, organizationId, brandKitId),
+    prisma.creative.groupBy({ by: ["workspaceId"], where: { brandKitId }, _count: { _all: true } }),
   ]);
+  const popupCountByWorkspace = new Map(popupCounts.map((row) => [row.workspaceId, row._count._all]));
   const selected = new Set(kit.workspaces.map(({ workspaceId }) => workspaceId));
   const countByWorkspace = new Map(counts.map((row) => [row.workspaceId, row._count._all]));
   return workspaces.map(({ id, name, defaultBrandKit }) => ({
@@ -189,6 +208,7 @@ export const getBrandKitWorkspaces = async (
     defaultBrandKit,
     surveyCount: countByWorkspace.get(id) ?? 0,
     workflowCount: workflowCounts.get(id) ?? 0,
+    popupCount: popupCountByWorkspace.get(id) ?? 0,
   }));
 };
 

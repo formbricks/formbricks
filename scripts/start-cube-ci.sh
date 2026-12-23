@@ -14,8 +14,11 @@ readonly CUBE_CONTAINER="formbricks-cube-ci"
 readonly CUBE_PORT="${CUBE_PORT:-4000}"
 # Same Hub release and digest the Helm chart deploys (charts/formbricks/values.yaml, hub.image).
 readonly HUB_IMAGE="${HUB_IMAGE_REF:-ghcr.io/formbricks/hub:0.15.0@sha256:a243c35fab23817194b44a6ec7a23646e8da092d753fe16dcd1eb8008f6f9f65}"
-# Same Cube release the bundled install and the Helm chart run (cube.image.tag), pinned to its index.
-readonly CUBE_IMAGE="${CUBE_IMAGE_REF:-ghcr.io/formbricks/cube:1.8.20-1@sha256:1b8b6f2a13cd4d94012cc930f6910e43f1e3ae2eea4d0d2f7a9139f919c1a671}"
+# A published ghcr.io/formbricks/cube release, pinned to its index digest. It follows the bundled tag
+# (docker/docker-compose.yml, cube.image.tag) one step behind: cube-image.yml publishes a new tag only
+# from main, so a Cube bump PR can't pull it yet. Move it in a follow-up PR once that tag is published
+# ("Bumping Cube" in docker/cube-image/README.md).
+readonly CUBE_IMAGE="${CUBE_IMAGE_REF:-ghcr.io/formbricks/cube:1.8.40-2@sha256:e83baa55ed76f138b6eaab5ed274c44d4cdc4535a06033837591b8a82f68e152}"
 
 read_env() {
   local name="$1"

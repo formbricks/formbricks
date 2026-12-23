@@ -283,6 +283,13 @@ describe("findWorkflowEmailLinkTargets", () => {
     for (const target of targets) expect(html.slice(target.start, target.end)).toBe(target.value);
   });
 
+  test("only the first href counts, even when another attribute contains href text", () => {
+    const html = `<a title='see href="text"' href="https://example.com/?a=1&amp;b=2" href="${token("payload.redirect")}">Go</a>`;
+    const targets = findWorkflowEmailLinkTargets(html);
+    expect(targets.map((target) => target.value)).toEqual(["https://example.com/?a=1&amp;b=2"]);
+    expect(html.slice(targets[0].start, targets[0].end)).toBe(targets[0].value);
+  });
+
   test("an anchor without its closing bracket ends the scan", () => {
     expect(findWorkflowEmailLinkTargets(`<a href="x"${"<a ".repeat(1000)}`)).toEqual([]);
   });

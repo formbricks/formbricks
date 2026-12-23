@@ -1,4 +1,5 @@
 import { TContactAttributeDataType } from "@formbricks/types/contact-attribute-key";
+import { capAttributeStorageColumns } from "./attribute-storage";
 
 type TRawValue = string | number | Date;
 
@@ -164,9 +165,19 @@ const validateDateType = (value: TRawValue, attributeKey: string): TAttributeVal
  * @param value - The value to validate (string, number, or Date)
  * @param expectedDataType - The expected data type of the attribute key
  * @param attributeKey - The attribute key name (for error messages)
- * @returns Validation result with parsed values for storage or error message
+ * @returns Validation result with parsed values for storage, `value` capped like every stored value
+ * (ENG-1744), or error message
  */
 export const validateAndParseAttributeValue = (
+  value: TRawValue,
+  expectedDataType: TContactAttributeDataType,
+  attributeKey: string
+): TAttributeValidationResult => {
+  const result = validateUncapped(value, expectedDataType, attributeKey);
+  return result.valid ? { valid: true, parsedValue: capAttributeStorageColumns(result.parsedValue) } : result;
+};
+
+const validateUncapped = (
   value: TRawValue,
   expectedDataType: TContactAttributeDataType,
   attributeKey: string

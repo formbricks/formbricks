@@ -1,9 +1,10 @@
 "use client";
 
 import { DownloadIcon, UploadIcon } from "lucide-react";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/modules/ui/components/button";
+import { FieldError, getFieldErrorAria } from "@/modules/ui/components/field-error";
 import { Input } from "@/modules/ui/components/input";
 import {
   KnowledgeGraphContentFileError,
@@ -30,7 +31,9 @@ export const KnowledgeGraphContentFiles = ({
 }>) => {
   const { t } = useTranslation();
   const input = useRef<HTMLInputElement>(null);
+  const errorId = useId();
   const [error, setError] = useState<KnowledgeGraphContentFileError["code"] | null>(null);
+  const errorMessage = error ? getKnowledgeGraphImportErrorMessage(error, t) : null;
   const importFile = async (file: File) => {
     setError(null);
     onBusyChange(true);
@@ -66,6 +69,7 @@ export const KnowledgeGraphContentFiles = ({
           type="file"
           accept=".json,application/json"
           aria-label={t("knowledge_graphs.import_json")}
+          {...getFieldErrorAria(errorId, errorMessage)}
           // The shared Input's w-full and padding outlast `sr-only` in the cascade; the explicit size
           // replaces them, or the hidden input spans the dialog and scrolls it sideways on focus.
           className="sr-only h-px w-px border-0 p-0"
@@ -80,6 +84,7 @@ export const KnowledgeGraphContentFiles = ({
           type="button"
           variant="ghost"
           size="sm"
+          aria-describedby={errorMessage ? errorId : undefined}
           disabled={disabled}
           onClick={() => input.current?.click()}>
           <UploadIcon />
@@ -93,11 +98,7 @@ export const KnowledgeGraphContentFiles = ({
         )}
       </div>
       <p className="text-xs text-slate-500">{t("knowledge_graphs.file_help")}</p>
-      {error && (
-        <p role="alert" className="text-sm text-red-700">
-          {getKnowledgeGraphImportErrorMessage(error, t)}
-        </p>
-      )}
+      <FieldError id={errorId} message={errorMessage} />
     </div>
   );
 };

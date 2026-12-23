@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { LINEAR_COST_GROWTH, costGrowth } from "@/lib/__fixtures__/work";
 import { MAX_EMAIL_DISPLAY_TEXT_LENGTH, toEmailDisplayText } from "./email-display-text";
 
 const RIGHT_TO_LEFT_OVERRIDE = String.fromCodePoint(0x202e);
@@ -61,17 +62,16 @@ describe("toEmailDisplayText", () => {
     expect(toEmailDisplayText("foo.рф", "Anonymous")).toBe("Anonymous");
   });
 
-  test("checks long dotted names in linear time", () => {
-    const started = performance.now();
-
-    expect(Array.from(toEmailDisplayText(`${"a.".repeat(100_000)}x`, "Anonymous"))).toHaveLength(
-      MAX_EMAIL_DISPLAY_TEXT_LENGTH
-    );
+  test.each([
+    ["dotted name", "a."],
     // A run of dots before the last letter is what a trailing-punctuation regex backtracks on.
-    expect(Array.from(toEmailDisplayText(`${".".repeat(100_000)}a`, "Anonymous"))).toHaveLength(
-      MAX_EMAIL_DISPLAY_TEXT_LENGTH
-    );
-    expect(performance.now() - started).toBeLessThan(1000);
+    ["run of dots", "."],
+  ])("checks a long %s in linear time", (_case, unit) => {
+    const name = (length: number) => `${unit.repeat(length / unit.length)}x`;
+    const display = (text: string) => toEmailDisplayText(text, "Anonymous");
+
+    expect(Array.from(display(name(100_000)))).toHaveLength(MAX_EMAIL_DISPLAY_TEXT_LENGTH);
+    expect(costGrowth(name, display, 32_000)).toBeLessThan(LINEAR_COST_GROWTH);
   });
 
   test("removes links that hide an invisible character inside the scheme or host", () => {

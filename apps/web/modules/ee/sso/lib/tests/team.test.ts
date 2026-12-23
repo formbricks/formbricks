@@ -43,7 +43,7 @@ vi.mock("@formbricks/logger", () => ({
 }));
 
 vi.mock("@/lib/utils/validate", () => ({
-  validateInputs: vi.fn((args) => args),
+  validateInputs: vi.fn(<T>(args: T) => args),
 }));
 
 // Keep the cache mock at module scope so Vitest hoists it with the other mocks.
@@ -51,7 +51,7 @@ vi.mock("react", async () => {
   const actual = await vi.importActual("react");
   return {
     ...actual,
-    cache: vi.fn().mockImplementation((fn) => fn),
+    cache: vi.fn(<T>(fn: T) => fn),
   };
 });
 

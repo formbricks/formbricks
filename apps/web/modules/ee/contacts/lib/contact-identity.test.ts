@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { groupContactsByIdentity, pickContactForRow } from "./contact-identity";
+import { findIdentityLengthIssue, groupContactsByIdentity, pickContactForRow } from "./contact-identity";
 
 const contact = (id: string, attributes: Record<string, string>) => ({
   id,
@@ -48,5 +48,23 @@ describe("pickContactForRow", () => {
 
   test("returns undefined when nothing matches", () => {
     expect(pickContactForRow([], "u-1")).toBeUndefined();
+  });
+});
+
+describe("findIdentityLengthIssue", () => {
+  test("only exempts the selected contact's legacy email when several contacts match", () => {
+    const email = "a".repeat(501) + "@example.com";
+    const userId = "same";
+    const matches = groupContactsByIdentity(
+      [contact("oldest", { userId, email }), contact("other", { userId, email: "b" + email })],
+      "userId"
+    );
+
+    expect(findIdentityLengthIssue([{ userId, email }], "userId", matches)).toBeNull();
+    expect(findIdentityLengthIssue([{ userId, email: "b" + email }], "userId", matches)).toEqual({
+      key: "email",
+      index: 0,
+      message: "email must be at most 500 characters",
+    });
   });
 });

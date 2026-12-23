@@ -99,14 +99,12 @@ To create a Legacy Private App:
 ## Method 2: Using n8n (Self-Hosted Option)
 
 <Note>
-  The Formbricks n8n node is available as a community node. Install it via **Settings** → **Community Nodes** → install `@formbricks/n8n-nodes-formbricks`.
+  Use n8n's built-in **Webhook** node as the trigger. The Formbricks community node 1.0.2 can't register its webhook with current Formbricks releases.
 </Note>
 
 <Steps>
   <Step title="Set Up the Formbricks Trigger">
-    Create a new workflow in n8n, add the **Formbricks** trigger node, connect it with your Formbricks API Key and host, select **Response Finished** as the event, and choose your survey.
-
-    ![Add Formbricks Trigger](/images/platform/features/integrations/n8n/add-formbricks-trigger.webp)
+    Create a new workflow in n8n. Add n8n's built-in **Webhook** node as the trigger, set the method to **POST** and copy its URL. Then create a Formbricks webhook that points at it: go to **Settings → Workspace → Integrations** → **Manage webhooks** → **Add webhook**, paste the URL, select **Response finished**, and choose your survey. See [n8n](/platform/features/integrations/n8n) for the test and production URLs.
   </Step>
   <Step title="Add the HubSpot Node">
     Add a new node and search for **HubSpot**, select **Create/Update Contact** as the operation, and connect your HubSpot account (n8n supports both OAuth and access token authentication).
@@ -115,17 +113,17 @@ To create a Legacy Private App:
     In the HubSpot node, map the fields:
 
     ```
-    Email: {{ $json.data.dataByQuestionCode.email }}
-    First Name: {{ $json.data.dataByQuestionCode.first_name }}
-    Last Name: {{ $json.data.dataByQuestionCode.last_name }}
+    Email: {{ $json.body.data.dataByQuestionCode.email }}
+    First Name: {{ $json.body.data.dataByQuestionCode.first_name }}
+    Last Name: {{ $json.body.data.dataByQuestionCode.last_name }}
     ```
 
-    The Formbricks node passes the whole webhook body, so the response sits under `data` and its answers under `data.dataByQuestionCode`. If you use a **Webhook** node as the trigger instead, the request is nested under `body`: use `$json.body.data.dataByQuestionCode.*`. Re-test the trigger after changing the survey so n8n shows the new fields.
+    The Webhook node nests the request under `body`, so the response sits under `body.data` and its answers under `body.data.dataByQuestionCode`. Re-test the trigger after changing the survey so n8n shows the new fields.
 
     For custom HubSpot properties, use the **Additional Fields** section to add mappings like `survey_source`, `response_id`, and `submission_date`.
   </Step>
   <Step title="Test Your Workflow">
-    Click **Listen for event** in the Formbricks trigger, submit a test survey response, verify the data flows through to HubSpot, and activate your workflow.
+    Click **Listen for test event** in the Webhook node, submit a test survey response, verify the data flows through to HubSpot, and activate your workflow.
   </Step>
 </Steps>
 
@@ -141,7 +139,7 @@ For maximum flexibility, you can use Formbricks webhooks with a custom endpoint 
 
 <Steps>
   <Step title="Create a Formbricks Webhook">
-    Go to **Settings → Workspace → Integrations** in Formbricks, click **Manage Webhooks** → **Add Webhook**, enter your endpoint URL, select **Response Finished** as the trigger, and choose the surveys to monitor.
+    Go to **Settings → Workspace → Integrations** in Formbricks, click **Manage webhooks** → **Add webhook**, enter your endpoint URL, select **Response finished** as the trigger, and choose the surveys to monitor.
 
     ![Integrations Tab](/images/platform/features/integrations/webhooks/integrations-tab.webp)
   </Step>
@@ -172,7 +170,7 @@ For maximum flexibility, you can use Formbricks webhooks with a custom endpoint 
 ### Webhook Not Triggering
 
 1. Verify the webhook URL is publicly accessible
-2. Check that **Response Finished** trigger is selected
+2. Check that the **Response finished** trigger is selected
 3. Ensure the survey is linked to the webhook
 
 ### Testing Your Integration

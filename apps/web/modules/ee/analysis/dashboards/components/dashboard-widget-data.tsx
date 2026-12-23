@@ -72,6 +72,7 @@ export function DashboardWidgetData({
   if (result.unfilterableFilters.length > 0) {
     return (
       <ChartEmptyState
+        fitContainer
         message={t("workspace.analysis.dashboards.chart_cannot_be_filtered_by", {
           label: formatFilterLabels(
             result.unfilterableFilters.map((filter) => filterFieldLabel(filter.label)),

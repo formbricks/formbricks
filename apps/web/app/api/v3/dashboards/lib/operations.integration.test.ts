@@ -33,7 +33,7 @@ import { ZV3DashboardListQuery } from "./schemas";
 const entitlement = vi.hoisted(() => ({ dashboards: true }));
 vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/license-check/lib/utils")>()),
-  getIsDashboardsEnabled: vi.fn(async () => entitlement.dashboards),
+  getIsDashboardsEnabled: vi.fn(() => Promise.resolve(entitlement.dashboards)),
 }));
 
 let fixture: TDashboardsFixture;

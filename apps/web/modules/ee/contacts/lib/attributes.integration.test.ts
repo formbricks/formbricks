@@ -3,6 +3,7 @@ import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import { createWorkspaceWithContactDirectory } from "@/integration/contact-directory-fixture";
 import { resetDb } from "@/integration/reset-db";
+import { updateUser } from "@/modules/ee/contacts/api/v1/client/[workspaceId]/user/lib/update-user";
 import { updateAttributes } from "@/modules/ee/contacts/lib/attributes";
 
 /**
@@ -158,9 +159,7 @@ describe("updateAttributes under concurrent identify calls (ENG-2252)", () => {
       expect(failures, `round ${round}: concurrent identify calls must not fail`).toEqual([]);
 
       for (const result of results) {
-        if (result.status === "fulfilled") {
-          expect(result.value.success).toBe(true);
-        }
+        expect(result).toMatchObject({ status: "fulfilled", value: { success: true } });
       }
     }
 
@@ -269,18 +268,15 @@ describe("updateAttributes behind a long-held row lock (ENG-3285)", () => {
   const LOCK_HELD_MS = 7_000;
 
   test("commits once the lock is released instead of expiring at Prisma's 5 s default", async () => {
-    const { workspaceId, contactId, attributeKeyIdsSorted } = await seedContactWithAttributes([
-      "userId",
-      "attr_a",
-      "attr_b",
-    ]);
+    const { workspaceId, contactId } = await seedContactWithAttributes(["userId", "attr_a", "attr_b"]);
     const competitorHoldsRow = createGate();
 
     const competingWriter = prisma.$transaction(
       async (tx) => {
         await tx.$queryRaw`
           SELECT "id" FROM "ContactAttribute"
-          WHERE "contactId" = ${contactId} AND "attributeKeyId" = ${attributeKeyIdsSorted[0]}
+          WHERE "contactId" = ${contactId}
+            AND "attributeKeyId" = (SELECT "id" FROM "ContactAttributeKey" WHERE "workspaceId" = ${workspaceId} AND "key" = 'attr_a')
           FOR UPDATE
         `;
         competitorHoldsRow.open();
@@ -291,8 +287,7 @@ describe("updateAttributes behind a long-held row lock (ENG-3285)", () => {
 
     await competitorHoldsRow.wait;
     const startedAt = Date.now();
-    const identify = updateAttributes(contactId, USER_ID, workspaceId, {
-      userId: USER_ID,
+    const identify = updateUser(workspaceId, USER_ID, "desktop", {
       attr_a: "after-the-wait",
       attr_b: "after-the-wait",
     });
@@ -302,7 +297,7 @@ describe("updateAttributes behind a long-held row lock (ENG-3285)", () => {
     const [identifyResult] = await Promise.all([identify, competingWriter]);
     const elapsed = Date.now() - startedAt;
 
-    expect(identifyResult.success).toBe(true);
+    expect(identifyResult.state.data?.contactId).toBe(contactId);
     // It really did wait past the old budget — otherwise this proves nothing about it.
     expect(elapsed).toBeGreaterThan(6_000);
     const values = await prisma.contactAttribute.findMany({

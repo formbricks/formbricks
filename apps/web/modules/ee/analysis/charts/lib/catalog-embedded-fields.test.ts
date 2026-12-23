@@ -96,6 +96,11 @@ describe("namesDatasetField", () => {
     ).toBe(true);
   });
 
+  test("counts a topic field as the dataset's, listed only with its taxonomy (ENG-6990)", () => {
+    expect(namesDatasetField([row("FeedbackRecords.responseTopic")])).toBe(true);
+    expect(namesDatasetField(["FeedbackRecords.subtopic"])).toBe(true);
+  });
+
   test("reads dimension names too", () => {
     expect(namesDatasetField(["FeedbackRecords.sourceName", TIER])).toBe(true);
   });

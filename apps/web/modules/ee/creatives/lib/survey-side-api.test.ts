@@ -11,6 +11,8 @@ import {
 const pausedWithSurvey = (index: number): TSurveyLinkedCreative => ({
   id: `creative-${index}`,
   name: `Creative ${index}`,
+  type: "feedbackButton",
+  destination: { type: "survey", surveyId: "survey-1", surveyName: "Site visit", opensAs: "popup" },
   status: "inProgress",
   displayStatus: "paused",
   displayStatusReason: "surveyNotActive",
@@ -21,13 +23,13 @@ const pausedWithSurvey = (index: number): TSurveyLinkedCreative => ({
 /** `GET /api/v3/creatives?surveyId=` as the API pages it: `limit` a page, a cursor while more follow. */
 const serveLinkedCreatives = (total: number, { endless = false } = {}) => {
   const creatives = Array.from({ length: total }, (_, index) => pausedWithSurvey(index));
-  const fetchMock = vi.fn(async (url: string) => {
+  const fetchMock = vi.fn((url: string) => {
     const params = new URL(url, "http://localhost").searchParams;
     const start = Number(params.get("cursor") ?? 0);
     const limit = Number(params.get("limit"));
     const end = start + limit;
     const nextCursor = endless || end < total ? String(end) : null;
-    return Response.json({ data: creatives.slice(start, end), meta: { limit, nextCursor } });
+    return Promise.resolve(Response.json({ data: creatives.slice(start, end), meta: { limit, nextCursor } }));
   });
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
@@ -59,7 +61,7 @@ describe("listSurveyLinkedCreatives", () => {
 
 describe("pauseSurveyCreatives", () => {
   test("keeps every creative of the survey paused with one request, however many there are", async () => {
-    const fetchMock = vi.fn(async () => Response.json({ data: { paused: 251, creativeIds: [] } }));
+    const fetchMock = vi.fn(() => Promise.resolve(Response.json({ data: { paused: 251, creativeIds: [] } })));
     vi.stubGlobal("fetch", fetchMock);
 
     await pauseSurveyCreatives({ workspaceId: "ws", surveyId: "sv" });
@@ -74,10 +76,12 @@ describe("pauseSurveyCreatives", () => {
   test("rejects when the server refuses, so the survey is not resumed", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () =>
-        Response.json(
-          { title: "Forbidden", status: 403, code: "forbidden", detail: "Not allowed" },
-          { status: 403, headers: { "Content-Type": "application/problem+json" } }
+      vi.fn(() =>
+        Promise.resolve(
+          Response.json(
+            { title: "Forbidden", status: 403, code: "forbidden", detail: "Not allowed" },
+            { status: 403, headers: { "Content-Type": "application/problem+json" } }
+          )
         )
       )
     );

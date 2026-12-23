@@ -4,7 +4,8 @@ properties:
     type: string
     minLength: 1
     maxLength: 120
+    pattern: '^\s*[^\s\u0000][^\u0000]*$'
     description: >-
-      Optional name for the duplicate. If omitted, the server chooses a
-      non-conflicting copy name.
+      Optional name for the duplicate. Omit it to add a copy suffix to the original name.
+      The server trims leading and trailing whitespace. The 120-character limit includes this whitespace.
 additionalProperties: false

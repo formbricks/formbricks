@@ -175,7 +175,8 @@ export const isZipAvailable = (options: TExportOptions): boolean => options.form
 
 /**
  * What the row count can be read from while the file arrives: a CSV has one line per row, and the first
- * file of a zip is a CSV. Excel is built whole and the Standard export is built whole too: no rows to count.
+ * file of a zip is a CSV. Excel has no lines to count, and neither has the Standard export: its answers may
+ * hold line breaks, so a line is not a row.
  */
 export const rowProgressOutput = (request: TExportRequest): "csv" | "zip" | null => {
   const plan = planExport(request);

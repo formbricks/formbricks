@@ -10,6 +10,7 @@ import {
   makeSurvey,
   makeUserState,
   makeWorkspaceState,
+  userBody,
 } from "@/tests/fixtures";
 import { createHarness, createSetUpHarness, isEnvironmentRequest, isUserRequest } from "@/tests/harness";
 
@@ -411,7 +412,12 @@ describe("cleanup", () => {
   /** Set up, with a track waiting on a hanging /user call and a setUserId queued behind it. */
   const withQueuedCommands = async () => {
     const harness = await createSetUpHarness({ workspace: makeWorkspaceState({ surveys: [makeSurvey()] }) });
-    harness.route(isUserRequest, () => "hang");
+    harness.route(isUserRequest, ({ body }) => {
+      const { userId } = JSON.parse(body ?? "{}") as { userId: string };
+      return userId === "user-1"
+        ? "hang"
+        : { status: 200, body: userBody(makeUserState({ userId }, inMinutes(30))) };
+    });
     harness.command("setUserId", { userId: "user-1" });
     await harness.advance(0);
     const trackId = harness.command("track", { code: "checkout" });

@@ -100,6 +100,7 @@ const fieldName = (ctx: TLogicContext, storageKey: string, source: "computed" | 
   const linked = ctx.embeddedFields.find(
     ({ field, link }) => link.storageKey === storageKey && field.source === source
   );
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- A blank field name falls back to its storage key.
   return linked?.field.name.trim() || storageKey;
 };
 

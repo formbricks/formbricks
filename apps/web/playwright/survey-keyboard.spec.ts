@@ -211,10 +211,11 @@ test.describe("Survey keyboard interaction @slow", () => {
     await page.keyboard.press("Enter");
     await expect(page.getByText("Which features do you use?")).toBeVisible();
 
-    // Multi-select dropdown: same path in, Space toggles and keeps the menu open,
-    // ArrowUp from the first option returns to the search input.
+    // The headline can appear a frame before the multi-select trigger gets focus.
+    await expect(page.getByRole("button", { name: /Which features do you use/ })).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("textbox", { name: "Search…" })).toBeFocused();
+    await expect(page.getByRole("menu")).toBeVisible();
+    await expect(search).toBeFocused();
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Space");
     await expect(page.getByRole("menuitemcheckbox", { name: MULTI_CHOICES[0] })).toHaveAttribute(
@@ -222,7 +223,7 @@ test.describe("Survey keyboard interaction @slow", () => {
       "checked"
     );
     await page.keyboard.press("ArrowUp");
-    await expect(page.getByRole("textbox", { name: "Search…" })).toBeFocused();
+    await expect(search).toBeFocused();
     await page.keyboard.press("Escape");
 
     await navButton(page, "Next").click();

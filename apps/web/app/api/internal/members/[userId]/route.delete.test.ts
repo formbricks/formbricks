@@ -57,9 +57,9 @@ const remove = (userId = TARGET_ID) =>
   );
 
 const roles = ({ caller, target }: { caller: string | null; target: string | null }) =>
-  mocks.getMembershipByUserIdOrganizationId.mockImplementation(async (userId: string) => {
+  mocks.getMembershipByUserIdOrganizationId.mockImplementation((userId: string) => {
     const role = userId === CALLER_ID ? caller : target;
-    return role ? { userId, organizationId: ORG_ID, role, accepted: true } : null;
+    return Promise.resolve(role ? { userId, organizationId: ORG_ID, role, accepted: true } : null);
   });
 const lastAudit = () => mocks.queueAuditEvent.mock.calls.at(-1)?.[0];
 const checkedActions = () => mocks.can.mock.calls.map(([, action]) => action);
@@ -99,8 +99,8 @@ describe("DELETE /api/internal/members/{userId}", () => {
 
   // ENG-6812: the user-management floor holds whatever the UI hides.
   test("refuses an owner or manager below the floor, with its reason", async () => {
-    mocks.can.mockImplementation(
-      async (_actor: unknown, action: string) => action !== "organization.manage_access"
+    mocks.can.mockImplementation((_actor: unknown, action: string) =>
+      Promise.resolve(action !== "organization.manage_access")
     );
 
     const response = await remove();
@@ -111,7 +111,9 @@ describe("DELETE /api/internal/members/{userId}", () => {
   });
 
   test("refuses a caller without organization.manage before spending the budget", async () => {
-    mocks.can.mockImplementation(async (_actor: unknown, action: string) => action !== "organization.manage");
+    mocks.can.mockImplementation((_actor: unknown, action: string) =>
+      Promise.resolve(action !== "organization.manage")
+    );
 
     expect((await remove()).status).toBe(403);
     expect(stateMutationSpent()).toBe(false);
@@ -119,8 +121,11 @@ describe("DELETE /api/internal/members/{userId}", () => {
   });
 
   test("answers a spent budget with 429", async () => {
-    mocks.applyRateLimit.mockImplementation(async (config: unknown) => {
-      if (config === rateLimitConfigs.actions.stateMutation) throw new TooManyRequestsError("Slow down", 60);
+    mocks.applyRateLimit.mockImplementation((config: unknown) => {
+      if (config === rateLimitConfigs.actions.stateMutation) {
+        return Promise.reject(new TooManyRequestsError("Slow down", 60));
+      }
+      return Promise.resolve();
     });
 
     expect((await remove()).status).toBe(429);

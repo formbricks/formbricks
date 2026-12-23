@@ -34,13 +34,13 @@ const valueListKey = (
     viewAs
   );
 
-/** Whether the "(No value)" option belongs in the list for a search: no search, or one its label holds. */
+/** Whether the "(no value)" option belongs in the list for a search: no search, or one its label holds. */
 const matchesSearch = (option: TFilterOption, search: string): boolean =>
   !search || option.label.toLowerCase().includes(search.trim().toLowerCase());
 
 /**
- * Whether a value list offers "(No value)". Unsearched, only beside at least one real value: when no record
- * on the charts has a value, every record matches "(No value)", so picking it would narrow nothing and the
+ * Whether a value list offers "(no value)". Unsearched, only beside at least one real value: when no record
+ * on the charts has a value, every record matches "(no value)", so picking it would narrow nothing and the
  * list should read as empty instead. Searched, whenever the search names it.
  */
 const offersNoValue = (noValueOption: TFilterOption, search: string, valueCount: number): boolean =>
@@ -48,9 +48,9 @@ const offersNoValue = (noValueOption: TFilterOption, search: string, valueCount:
 
 /**
  * A categorical field as the toolbar's value list takes it: the values the dashboard's charts let through
- * for the filters already applied and the date range, one search at a time, after the "(No value)" option
+ * for the filters already applied and the date range, one search at a time, after the "(no value)" option
  * (`noValueOption`). Each search is cached under the chart data keys (`dashboardKeys.filterValues`), so
- * editing a chart refreshes the list as it refreshes the charts. The "(No value)" option is also the
+ * editing a chart refreshes the list as it refreshes the charts. The "(no value)" option is also the
  * property's one fixed option, so a chip names it. A value stored as an id a survey names (an answer's
  * option, a source, an ending) is listed by the label the server gives it, and a chip or picker looks that
  * label up for a picked value (`labelledValues`).
@@ -108,7 +108,7 @@ const occurringValues = async (scope: TValueListScope, signal?: AbortSignal): Pr
 /**
  * Which of a fixed-option field's values (sentiment, value band, yes/no) occur on the dashboard's charts,
  * for the filters already applied and the date range: asked of the same value list, and cached beside it.
- * "(No value)" counts as occurring whenever any value does. With none at all the field shows `emptyHint`,
+ * "(no value)" counts as occurring whenever any value does. With none at all the field shows `emptyHint`,
  * unless the field has values outside the filters and date range: then `narrowedHint`, so the hint does
  * not send anyone to switch on what is already on.
  */

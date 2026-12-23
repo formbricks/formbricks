@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { carryOverCodes, fillMissingCodes } from "./fill-missing-codes";
+import { measureMapSetWork } from "./test-fixtures/measure-map-set-work";
 
 type El = Record<string, unknown> & { id: string; type: string };
 const block = (id: string, ...elements: El[]) => ({ id, name: id, elements });
@@ -220,6 +221,206 @@ describe("fillMissingCodes: numbers too large to count from", () => {
   test("a huge question number never prints in exponent form", () => {
     const result = fillMissingCodes([block("b1", open("a", { code: `q1${"0".repeat(29)}` }), open("b"))], []);
     expect(codesOf(result)).toEqual([`q1${"0".repeat(29)}`, "q1"]);
+  });
+});
+
+describe("fillMissingCodes: codes synced from outside the copy group", () => {
+  test("a new option does not reuse a code the question took from a source outside its group", () => {
+    // S cannot hold copies, so it joins no copy group, but its code for "a" still reaches E.
+    const blocks = [
+      {
+        id: "b1",
+        elements: [
+          { id: "T", type: "multipleChoiceMulti", choices: [{ id: "a", code: "1" }] },
+          { id: "S", type: "openText", optionsCopiedFrom: "T", choices: [{ id: "a" }] },
+          {
+            id: "E",
+            type: "multipleChoiceSingle",
+            optionsCopiedFrom: "S",
+            choices: [{ id: "a" }, { id: "x" }],
+          },
+        ],
+      },
+    ];
+
+    const [filled] = fillMissingCodes(blocks, []);
+
+    expect(optionCodes(filled.elements[2] as El)).toEqual(["1", "2"]);
+  });
+});
+
+describe("fillMissingCodes: linear-time guards (ENG-7864)", () => {
+  const blocksOf = (elements: El[]) => {
+    const blocks = [];
+    for (let index = 0; index < elements.length; index += 10_000) {
+      blocks.push({ id: `b${String(index)}`, elements: elements.slice(index, index + 10_000) });
+    }
+    return blocks;
+  };
+  const allElements = (blocks: ReturnType<typeof blocksOf>) => blocks.flatMap((current) => current.elements);
+
+  test("fills a long ordered chain of uniquely coded choices in linear time", () => {
+    const count = 1_000;
+    const elements = Array.from({ length: count }, (_, index) => ({
+      id: `q${String(index)}`,
+      type: "multipleChoiceSingle",
+      ...(index === 0 ? {} : { optionsCopiedFrom: `q${String(index - 1)}` }),
+      choices: [{ id: "a", code: String(index + 1) }],
+    }));
+    const blocks = blocksOf(elements);
+
+    const { result: filled, work } = measureMapSetWork(() => fillMissingCodes(blocks, []));
+    const filledElements = allElements(filled);
+
+    expect(work).toBeLessThan(count * 200);
+    expect(optionCodes(filledElements[0])).toEqual(["1"]);
+    expect(optionCodes(filledElements[filledElements.length - 1])).toEqual(["1"]);
+  });
+
+  test("fills many questions copying one large source in linear time", () => {
+    const sourceChoices = 300;
+    const targets = 300;
+    const elements: El[] = [
+      {
+        id: "source",
+        type: "multipleChoiceSingle",
+        choices: Array.from({ length: sourceChoices }, (_, index) => ({
+          id: `o${String(index)}`,
+          code: String(index + 1),
+        })),
+      },
+      ...Array.from({ length: targets }, (_, index) => ({
+        id: `t${String(index)}`,
+        type: "multipleChoiceSingle",
+        optionsCopiedFrom: "source",
+        choices: [],
+      })),
+    ];
+    const blocks = blocksOf(elements);
+
+    const { result: filled, work } = measureMapSetWork(() => fillMissingCodes(blocks, []));
+    const filledElements = allElements(filled);
+
+    expect(work).toBeLessThan((sourceChoices + targets) * 100);
+    expect(filledElements[0].code).toBe("q1");
+    expect(filledElements[filledElements.length - 1].code).toBe(`q${String(targets + 1)}`);
+  });
+
+  test("fills uncoded fixed options after a long shared code list in linear time", () => {
+    const targets = 1_000;
+    const sourceChoices = 1_000;
+    const elements: El[] = Array.from({ length: targets }, (_, index) => ({
+      id: `q${String(index)}`,
+      type: "multipleChoiceSingle",
+      optionsCopiedFrom: `q${String(index + 1)}`,
+      choices: [{ id: `x${String(index)}` }],
+    }));
+    elements.push({
+      id: `q${String(targets)}`,
+      type: "multipleChoiceSingle",
+      choices: Array.from({ length: sourceChoices }, (_, index) => ({
+        id: `o${String(index)}`,
+        code: String(index + 1),
+      })),
+    });
+    const blocks = blocksOf(elements);
+
+    const { result: filled, work } = measureMapSetWork(() => fillMissingCodes(blocks, []));
+    const filledElements = allElements(filled);
+
+    expect(work).toBeLessThan((targets + sourceChoices) * 150);
+    expect(optionCodes(filledElements[0])).toEqual([String(sourceChoices + 1)]);
+    expect(optionCodes(filledElements[targets - 1])).toEqual([String(targets + sourceChoices)]);
+  });
+
+  test("fills uncoded options in linear time when many questions share a question code", () => {
+    const count = 1_000;
+    const elements: El[] = [
+      ...Array.from({ length: count }, (_, index) => ({
+        id: `bk${String(index)}`,
+        type: "openText",
+        code: `a_${String(index + 1)}`,
+      })),
+      ...Array.from({ length: count }, (_, index) => ({
+        id: `d${String(index)}`,
+        type: "multipleChoiceMulti",
+        code: "a",
+        choices: [{ id: `x${String(index)}` }],
+      })),
+    ];
+    const blocks = blocksOf(elements);
+
+    const { result: filled, work } = measureMapSetWork(() => fillMissingCodes(blocks, []));
+    const filledElements = allElements(filled);
+
+    expect(work).toBeLessThan(count * 150);
+    expect(optionCodes(filledElements[count])).toEqual([String(count + 1)]);
+    expect(optionCodes(filledElements[filledElements.length - 1])).toEqual([String(count + 1)]);
+  });
+
+  test("fills copy-group choices in linear time across groups sharing a question code", () => {
+    const count = 1_000;
+    const elements: El[] = [
+      ...Array.from({ length: count }, (_, index) => ({
+        id: `bk${String(index)}`,
+        type: "openText",
+        code: `q1_${String(index + 1)}`,
+      })),
+      ...Array.from({ length: count }, (_, index) => ({
+        id: `s${String(index)}`,
+        type: "openText",
+      })),
+      ...Array.from({ length: count }, (_, index) => ({
+        id: `t${String(index)}`,
+        type: "multipleChoiceMulti",
+        code: "q1",
+        optionsCopiedFrom: `s${String(index)}`,
+        choices: [{ id: `x${String(index)}` }],
+      })),
+    ];
+    const blocks = blocksOf(elements);
+
+    const { result: filled, work } = measureMapSetWork(() => fillMissingCodes(blocks, []));
+    const filledElements = allElements(filled);
+
+    expect(work).toBeLessThan(count * 300);
+    expect(optionCodes(filledElements[count * 2])).toEqual([String(count + 1)]);
+    expect(optionCodes(filledElements[filledElements.length - 1])).toEqual([String(count + 1)]);
+  });
+
+  test("fills copy-group choices in linear time when used and rejected codes alternate", () => {
+    const count = 500;
+    const elements: El[] = [
+      {
+        id: "source",
+        type: "multipleChoiceMulti",
+        code: "qs",
+        choices: Array.from({ length: count }, (_, index) => ({
+          id: `o${String(index)}`,
+          code: String((index + 1) * 2),
+        })),
+      },
+      ...Array.from({ length: count }, (_, index) => ({
+        id: `bk${String(index)}`,
+        type: "openText",
+        code: `q1_${String(index * 2 + 1)}`,
+      })),
+      ...Array.from({ length: count }, (_, index) => ({
+        id: `t${String(index)}`,
+        type: "multipleChoiceMulti",
+        code: "q1",
+        optionsCopiedFrom: "source",
+        choices: [{ id: `x${String(index)}` }],
+      })),
+    ];
+    const blocks = blocksOf(elements);
+
+    const { result: filled, work } = measureMapSetWork(() => fillMissingCodes(blocks, []));
+    const filledElements = allElements(filled);
+
+    expect(work).toBeLessThan(count * 400);
+    expect(optionCodes(filledElements[count + 1])).toEqual([String(count * 2 + 1)]);
+    expect(optionCodes(filledElements[filledElements.length - 1])).toEqual([String(count * 3)]);
   });
 });
 

@@ -54,31 +54,35 @@ const makeTx = ({
   pageId?: string | null;
   touched?: number;
 } = {}) => ({
-  $queryRaw: vi.fn(async () => (locked ? [{ updatedAt: locked }] : [])),
-  $executeRaw: vi.fn(async () => 1),
+  $queryRaw: vi.fn(() => Promise.resolve(locked ? [{ updatedAt: locked }] : [])),
+  $executeRaw: vi.fn().mockResolvedValue(1),
   dashboardPage: {
-    findFirst: vi.fn(async () => (pageId ? { id: pageId } : null)),
+    findFirst: vi.fn(() => Promise.resolve(pageId ? { id: pageId } : null)),
   },
   dashboardWidget: {
-    findMany: vi.fn(async () => siblings),
+    findMany: vi.fn().mockResolvedValue(siblings),
     findFirst: vi.fn(),
-    count: vi.fn(async () => count ?? siblings.length),
-    create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => ({ id: "clwg_new", ...data })),
-    update: vi.fn(async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => ({
-      id: where.id,
-      ...data,
-    })),
-    deleteMany: vi.fn(async () => ({ count: 1 })),
+    count: vi.fn().mockResolvedValue(count ?? siblings.length),
+    create: vi.fn(({ data }: { data: Record<string, unknown> }) =>
+      Promise.resolve({ id: "clwg_new", ...data })
+    ),
+    update: vi.fn(({ where, data }: { where: { id: string }; data: Record<string, unknown> }) =>
+      Promise.resolve({
+        id: where.id,
+        ...data,
+      })
+    ),
+    deleteMany: vi.fn(() => Promise.resolve({ count: 1 })),
   },
   dashboard: {
-    updateMany: vi.fn(async () => ({ count: touched })),
+    updateMany: vi.fn(() => Promise.resolve({ count: touched })),
   },
 });
 
 type TTx = ReturnType<typeof makeTx>;
 
 const stubTransaction = (tx: TTx) => {
-  mockTransaction.mockImplementation(async (callback: (client: TTx) => unknown) => callback(tx));
+  mockTransaction.mockImplementation((callback: (client: TTx) => unknown) => Promise.try(callback, tx));
   return tx;
 };
 
@@ -179,7 +183,7 @@ describe("addWidgetRow", () => {
       { id: PAGE_ID, dashboardId: DASHBOARD_ID, order: 0, createdAt: new Date("2026-01-02") },
       { id: "clpg_elsewhere", dashboardId: "cldb_other", order: -1, createdAt: new Date("2026-01-01") },
     ];
-    tx.dashboardPage.findFirst.mockImplementation((async ({
+    tx.dashboardPage.findFirst.mockImplementation((({
       where,
       orderBy = [],
     }: {
@@ -196,7 +200,7 @@ describe("addWidgetRow", () => {
           }
           return 0;
         });
-      return first ? { id: first.id } : null;
+      return Promise.resolve(first ? { id: first.id } : null);
     }) as never);
 
     await addChart("clch_b");
@@ -304,7 +308,7 @@ describe("addWidgetRow", () => {
       .mockRejectedValueOnce(
         new Prisma.PrismaClientKnownRequestError("deadlock", { code: "P2034", clientVersion: "7" })
       )
-      .mockImplementationOnce(async (callback: (client: TTx) => unknown) => callback(tx));
+      .mockImplementationOnce((callback: (client: TTx) => unknown) => Promise.try(callback, tx));
 
     expect((await addChart("clch_b")).kind).toBe("ok");
     expect(mockTransaction).toHaveBeenCalledTimes(2);

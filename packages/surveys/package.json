@@ -70,6 +70,7 @@
     "autoprefixer": "10.4.27",
     "concurrently": "9.2.5",
     "cross-env": "catalog:",
+    "date-fns": "catalog:",
     "dotenv-cli": "catalog:",
     "fake-indexeddb": "6.2.5",
     "happy-dom": "21.0.4",

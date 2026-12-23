@@ -1,7 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { createCacheKey } from "@formbricks/cache";
-import { CREATIVE_ROOT_CLASS, type TCreativeCustomCss } from "@formbricks/creatives";
+import { CREATIVE_ROOT_CLASS, POPUP_ROOT_CLASS, type TCreativeCustomCss } from "@formbricks/creatives";
 import { logger } from "@formbricks/logger";
 import type { TCustomCssInput } from "@formbricks/types/custom-css";
 import { cache } from "@/lib/cache";
@@ -27,9 +27,15 @@ import { CREATIVE_CSS_SCOPE } from "./style";
  */
 export { CREATIVE_CSS_SCOPE };
 
+/** The class each creative's own CSS is scoped to: the root element its renderer draws. */
+const CREATIVE_CSS_ROOT_CLASS: Record<TCreativeType, string> = {
+  ...CREATIVE_ROOT_CLASS,
+  popup: POPUP_ROOT_CLASS,
+};
+
 export const getCreativeCssRoot = (type: TCreativeType): TCustomCssRoot => ({
   type: "class",
-  name: CREATIVE_ROOT_CLASS[type],
+  name: CREATIVE_CSS_ROOT_CLASS[type],
 });
 
 /** Same bound as reprocessed survey CSS: a source is compiled a few times a day, not per request. */
@@ -37,7 +43,7 @@ const COMPILED_TTL_MS = 6 * 60 * 60 * 1000;
 
 const hashSource = (type: TCreativeType, source: TCustomCssInput): string =>
   createHash("sha256")
-    .update(JSON.stringify({ root: CREATIVE_ROOT_CLASS[type], source }))
+    .update(JSON.stringify({ root: CREATIVE_CSS_ROOT_CLASS[type], source }))
     .digest("hex");
 
 type TCompiled = { ok: true; css: TCreativeCustomCss | null } | { ok: false };

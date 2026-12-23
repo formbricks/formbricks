@@ -25,9 +25,11 @@ const ATTRIBUTES: Record<"email" | "userId", Record<string, string>> = {
 
 beforeEach(() => {
   mockGetContactIdsByAttributeValues.mockImplementation(
-    async (_workspaceId: string, key: "email" | "userId", values: string[]) =>
-      Object.fromEntries(
-        values.filter((value) => Object.hasOwn(ATTRIBUTES[key], value)).map((v) => [v, ATTRIBUTES[key][v]])
+    (_workspaceId: string, key: "email" | "userId", values: string[]) =>
+      Promise.resolve(
+        Object.fromEntries(
+          values.filter((value) => Object.hasOwn(ATTRIBUTES[key], value)).map((v) => [v, ATTRIBUTES[key][v]])
+        )
       )
   );
 });

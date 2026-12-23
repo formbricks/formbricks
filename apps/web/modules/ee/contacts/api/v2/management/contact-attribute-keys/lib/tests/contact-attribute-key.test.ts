@@ -1,9 +1,9 @@
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { assert, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { ContactAttributeKey, Prisma } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
 import {
-  TContactAttributeKeyInput,
+  TContactAttributeKeyCreateInput,
   TGetContactAttributeKeysFilter,
 } from "@/modules/ee/contacts/api/v2/management/contact-attribute-keys/types/contact-attribute-keys";
 import { createContactAttributeKey, getContactAttributeKeys } from "../contact-attribute-key";
@@ -60,7 +60,7 @@ describe("getContactAttributeKeys", () => {
     vi.mocked(prisma.$transaction).mockResolvedValueOnce([fakeContactAttributeKeys, count]);
 
     const result = await getContactAttributeKeys(workspaceIds, params);
-    expect(result.ok).toBe(true);
+    assert.isTrue(result.ok);
     expect(prisma.contactAttributeKey.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { directoryId: { in: ["dir-1"] } },
@@ -68,33 +68,27 @@ describe("getContactAttributeKeys", () => {
       })
     );
 
-    if (result.ok) {
-      expect(result.data.data).toStrictEqual([
-        { id: "key1", name: "Key One", key: "keyOne", workspaceId: "ws1" },
-        { id: "key2", name: "Key Two", key: "keyTwo", workspaceId: "ws1" },
-      ]);
-      expect(result.data.meta).toEqual({
-        total: count,
-        limit: params.limit,
-        offset: params.skip,
-      });
-    }
+    expect(result.data.data).toStrictEqual([
+      { id: "key1", name: "Key One", key: "keyOne", workspaceId: "ws1" },
+      { id: "key2", name: "Key Two", key: "keyTwo", workspaceId: "ws1" },
+    ]);
+    expect(result.data.meta).toEqual({
+      total: count,
+      limit: params.limit,
+      offset: params.skip,
+    });
   });
 
   test("returns error when prisma.$transaction throws", async () => {
     vi.mocked(prisma.$transaction).mockRejectedValueOnce(new Error("Test error"));
 
     const result = await getContactAttributeKeys(workspaceIds, params);
-    expect(result.ok).toBe(false);
-
-    if (!result.ok) {
-      expect((result.error as { type: string })?.type).toEqual("internal_server_error");
-    }
+    expect(result).toMatchObject({ ok: false, error: { type: "internal_server_error" } });
   });
 });
 
 describe("createContactAttributeKey", () => {
-  const inputContactAttributeKey: TContactAttributeKeyInput = {
+  const inputContactAttributeKey: TContactAttributeKeyCreateInput = {
     workspaceId: "workspace-1",
     name: "New Contact Attribute Key",
     key: "newKey",
@@ -120,7 +114,6 @@ describe("createContactAttributeKey", () => {
 
     const result = await createContactAttributeKey(inputContactAttributeKey);
     expect(prisma.contactAttributeKey.create).toHaveBeenCalled();
-    expect(result.ok).toBe(true);
 
     expect(prisma.contactAttributeKey.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
@@ -130,12 +123,11 @@ describe("createContactAttributeKey", () => {
       select: expect.not.objectContaining({ directoryId: true }),
     });
 
-    if (result.ok) {
-      expect(result.data).toEqual({
-        ...createdContactAttributeKey,
-        workspaceId: inputContactAttributeKey.workspaceId,
-      });
-    }
+    assert.isTrue(result.ok);
+    expect(result.data).toEqual({
+      ...createdContactAttributeKey,
+      workspaceId: inputContactAttributeKey.workspaceId,
+    });
   });
 
   test("creates nothing for a workspace with no directory", async () => {
@@ -143,22 +135,17 @@ describe("createContactAttributeKey", () => {
 
     const result = await createContactAttributeKey(inputContactAttributeKey);
 
-    expect(result.ok).toBe(false);
+    assert.isFalse(result.ok);
     expect(prisma.contactAttributeKey.create).not.toHaveBeenCalled();
-    if (!result.ok) {
-      expect(result.error.type).toBe("forbidden");
-    }
+    expect(result.error.type).toBe("forbidden");
   });
 
   test("returns error when creation fails", async () => {
     vi.mocked(prisma.contactAttributeKey.create).mockRejectedValueOnce(new Error("Creation failed"));
 
     const result = await createContactAttributeKey(inputContactAttributeKey);
-    expect(result.ok).toBe(false);
-
-    if (!result.ok) {
-      expect(result.error.type).toEqual("internal_server_error");
-    }
+    assert.isFalse(result.ok);
+    expect(result.error.type).toEqual("internal_server_error");
   });
 
   test("returns bad request when key is reserved for future defaults", async () => {
@@ -166,21 +153,19 @@ describe("createContactAttributeKey", () => {
       ...inputContactAttributeKey,
       key: "user_id",
     });
-    expect(result.ok).toBe(false);
+    assert.isFalse(result.ok);
     expect(prisma.contactAttributeKey.create).not.toHaveBeenCalled();
 
-    if (!result.ok) {
-      expect(result.error).toStrictEqual({
-        type: "bad_request",
-        details: [
-          {
-            field: "key",
-            issue:
-              "Reserved attribute key(s): user_id. These keys are reserved for the v5.1 safe-identifier default attribute migration and cannot be created as custom attributes.",
-          },
-        ],
-      });
-    }
+    expect(result.error).toStrictEqual({
+      type: "bad_request",
+      details: [
+        {
+          field: "key",
+          issue:
+            "Reserved attribute key(s): user_id. These keys are reserved for the v5.1 safe-identifier default attribute migration and cannot be created as custom attributes.",
+        },
+      ],
+    });
   });
 
   test("returns conflict error when key already exists", async () => {
@@ -191,19 +176,16 @@ describe("createContactAttributeKey", () => {
     vi.mocked(prisma.contactAttributeKey.create).mockRejectedValueOnce(errToThrow);
 
     const result = await createContactAttributeKey(inputContactAttributeKey);
-    expect(result.ok).toBe(false);
-
-    if (!result.ok) {
-      expect(result.error).toStrictEqual({
-        type: "conflict",
-        details: [
-          {
-            field: "contactAttributeKey",
-            issue: 'Contact attribute key with "newKey" already exists',
-          },
-        ],
-      });
-    }
+    assert.isFalse(result.ok);
+    expect(result.error).toStrictEqual({
+      type: "conflict",
+      details: [
+        {
+          field: "contactAttributeKey",
+          issue: 'Contact attribute key with "newKey" already exists',
+        },
+      ],
+    });
   });
 
   test("returns not found error when related record does not exist", async () => {
@@ -214,18 +196,15 @@ describe("createContactAttributeKey", () => {
     vi.mocked(prisma.contactAttributeKey.create).mockRejectedValueOnce(errToThrow);
 
     const result = await createContactAttributeKey(inputContactAttributeKey);
-    expect(result.ok).toBe(false);
-
-    if (!result.ok) {
-      expect(result.error).toStrictEqual({
-        type: "not_found",
-        details: [
-          {
-            field: "contactAttributeKey",
-            issue: "not found",
-          },
-        ],
-      });
-    }
+    assert.isFalse(result.ok);
+    expect(result.error).toStrictEqual({
+      type: "not_found",
+      details: [
+        {
+          field: "contactAttributeKey",
+          issue: "not found",
+        },
+      ],
+    });
   });
 });

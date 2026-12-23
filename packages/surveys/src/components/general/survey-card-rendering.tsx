@@ -54,6 +54,7 @@ export function renderSurveyCards(inputs: TRenderSurveyCardsInputs) {
     placement,
     showCardlessPreviewLogoSlot,
     cardLogo,
+    embedded,
     hasInteracted,
     setHasInteracted,
     localSurvey,
@@ -98,9 +99,12 @@ export function renderSurveyCards(inputs: TRenderSurveyCardsInputs) {
     onBack,
     retryResponse,
   } = inputs;
-  // The close button row an error card shows outside link surveys.
+  // Drawn without a card of its own, so without an inner scroll area either: the page, or the caller's
+  // frame for an embedded survey, scrolls instead.
+  const isFrameless = isCardless || embedded;
+  // The close button row an error card shows outside link surveys; an embedded survey's caller owns it.
   const renderErrorCloseRow = (): JSX.Element | null =>
-    localSurvey.type !== "link" ? (
+    localSurvey.type !== "link" && !embedded ? (
       <div className="bg-survey-bg relative w-full">
         <div className={cn("flex w-full items-center justify-end", SURVEY_CLOSE_BUTTON_ROW_CLASS_NAME)}>
           <SurveyCloseButton
@@ -124,6 +128,7 @@ export function renderSurveyCards(inputs: TRenderSurveyCardsInputs) {
               questions={questions}
               onRetry={retryResponse}
               isRetrying={isRetrying}
+              embedded={embedded}
             />
           </>
         );
@@ -134,7 +139,7 @@ export function renderSurveyCards(inputs: TRenderSurveyCardsInputs) {
         return (
           <>
             {renderErrorCloseRow()}
-            <ErrorComponent errorType={errorType} />
+            <ErrorComponent errorType={errorType} embedded={embedded} />
           </>
         );
     }
@@ -164,7 +169,7 @@ export function renderSurveyCards(inputs: TRenderSurveyCardsInputs) {
           variablesData={currentVariables}
           isPreviewMode={isPreviewMode}
           fullSizeCards={fullSizeCards}
-          isCardless={isCardless}
+          isCardless={isFrameless}
         />
       );
     } else if (blockIdx >= localSurvey.blocks.length) {
@@ -186,7 +191,7 @@ export function renderSurveyCards(inputs: TRenderSurveyCardsInputs) {
             onOpenExternalURL={onOpenExternalURL}
             isPreviewMode={isPreviewMode}
             fullSizeCards={fullSizeCards}
-            isCardless={isCardless}
+            isCardless={isFrameless}
             isOfflineWithPending={offlinePersistEnabled && !isOnline && isSurveyFinished}
           />
         );
@@ -271,7 +276,7 @@ export function renderSurveyCards(inputs: TRenderSurveyCardsInputs) {
             onOpenExternalURL={onOpenExternalURL}
             dir={dir}
             fullSizeCards={fullSizeCards}
-            isCardless={isCardless}
+            isCardless={isFrameless}
             signatureDrafts={signatureDrafts}
           />
         )
@@ -333,6 +338,18 @@ export function renderSurveyCards(inputs: TRenderSurveyCardsInputs) {
     );
   };
 
+  // The branding row below a card's content, which is also the card's bottom padding. An embedded
+  // survey has no card to pad, so it only draws the row when there is branding to show.
+  const renderCardBranding = (hasTopBarControls: boolean): JSX.Element | null => {
+    if (embedded && !isBrandingEnabled && !isSpamProtectionEnabled) return null;
+    return (
+      <div className={cn("flex flex-col justify-center gap-2", hasTopBarControls ? "p-2" : "p-3")}>
+        {isBrandingEnabled ? <FormbricksBranding /> : null}
+        {isSpamProtectionEnabled ? <RecaptchaBranding /> : null}
+      </div>
+    );
+  };
+
   const getCardContent = (blockIdx: number, offset: number): JSX.Element | undefined => {
     if (showError) {
       const errorCard = renderErrorCard();
@@ -350,6 +367,7 @@ export function renderSurveyCards(inputs: TRenderSurveyCardsInputs) {
     return (
       <AutoCloseWrapper
         survey={localSurvey}
+        disabled={embedded}
         onClose={onClose}
         questionIdx={blockIdx} // Now tracks block index, not question index
         hasInteracted={hasInteracted}
@@ -359,46 +377,37 @@ export function renderSurveyCards(inputs: TRenderSurveyCardsInputs) {
           // paints bg-survey-bg, and a second fill here would cover a background set on that hook.
           className={cn(
             "no-scrollbar flex w-full flex-col justify-between transition-opacity duration-1000 ease-in-out",
-            isCardless ? "" : "h-full overflow-hidden",
+            // Frameless: nothing to clip to, and clipping would cut the focus rings at the edges.
+            isFrameless ? "" : "h-full overflow-hidden",
             offset === 0 || cardArrangement === "simple" || isCardless ? "opacity-100" : "opacity-0"
           )}>
           <div className={cn("relative")}>
             {renderCardTopBar(isLanguageSwitchVisible, isCloseButtonVisible, isCloseButtonBesideContent)}
-            {offset === 0 && !isCardless && cardLogo?.url ? <CardLogo logo={cardLogo} /> : null}
+            {offset === 0 && !isFrameless && cardLogo?.url ? <CardLogo logo={cardLogo} /> : null}
             <div
               ref={contentRef}
               className={cn(
                 loadingElement ? "animate-pulse opacity-60" : "",
                 fullSizeCards ? "" : "my-auto",
+                // The inner scroll area's top padding is gone with the card; keep the gap to the bar.
+                embedded && showProgressBar && "pt-4",
                 isCloseButtonBesideContent && SURVEY_CLOSE_BUTTON_HEADLINE_CLEARANCE_CLASS_NAME,
                 isCloseButtonBesideContent && SURVEY_CLOSE_BUTTON_SCROLL_FADE_CLASS_NAME
               )}>
               {renderCardBody(blockIdx, offset)}
             </div>
 
-            <div
-              className={cn(
-                "flex flex-col justify-center gap-2",
-                isCloseButtonVisible || isLanguageSwitchVisible ? "p-2" : "p-3"
-              )}>
-              {isBrandingEnabled ? <FormbricksBranding /> : null}
-              {isSpamProtectionEnabled ? <RecaptchaBranding /> : null}
-            </div>
+            {renderCardBranding(Boolean(isCloseButtonVisible || isLanguageSwitchVisible))}
           </div>
         </div>
       </AutoCloseWrapper>
     );
   };
 
-  // Survey instructions, available on every page. They live on the welcome card, which the
-  // respondent leaves after one click and can never get back to — so the text that explains what the
-  // survey is for was gone for the rest of it (the second half of the 2.4.2 VPAT finding).
-  //
-  // Rendered once here rather than inside getCardContent, which runs per card and would emit a
-  // duplicate id for every peeking card in the stacked layout. Visually hidden: the card designs
-  // have no room for a persistent block, and a sighted respondent has already read it on the
-  // welcome card. SurveyContainer points the form's aria-describedby at this id, so a screen reader
-  // announces it on entry to each page.
+  // Keep an enabled welcome card's subheader available to screen readers on every page (VPAT 2.4.2).
+  // A disabled card can retain text the survey owner never chose to show.
+  // Render once outside getCardContent so stacked cards share a single target for the form's
+  // aria-describedby in SurveyContainer.
   const instructions = hasSurveyInstructions(localSurvey) ? (
     <div id={SURVEY_INSTRUCTIONS_ID} className="sr-only">
       <Subheader
@@ -428,6 +437,7 @@ export function renderSurveyCards(inputs: TRenderSurveyCardsInputs) {
       fullSizeCards={fullSizeCards}
       placement={placement}
       hasError={showError}
+      embedded={embedded}
     />
   );
 

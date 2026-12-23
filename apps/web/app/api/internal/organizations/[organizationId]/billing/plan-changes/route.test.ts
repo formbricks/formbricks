@@ -223,8 +223,11 @@ describe("POST /api/internal/organizations/{organizationId}/billing/plan-changes
   });
 
   test("answers 429 once the organization's state-mutation budget is spent", async () => {
-    mocks.applyRateLimit.mockImplementation(async (config: { namespace: string }) => {
-      if (config.namespace === STATE_MUTATION[0]) throw new TooManyRequestsError("Too many requests", 60);
+    mocks.applyRateLimit.mockImplementation((config: { namespace: string }) => {
+      if (config.namespace === STATE_MUTATION[0]) {
+        return Promise.reject(new TooManyRequestsError("Too many requests", 60));
+      }
+      return Promise.resolve();
     });
 
     expect((await send()).status).toBe(429);

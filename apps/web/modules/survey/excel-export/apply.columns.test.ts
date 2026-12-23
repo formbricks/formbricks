@@ -1,5 +1,14 @@
 import { describe, expect, test } from "vitest";
-import { EN, SURVEY, added, elementOf, exported, importSheet, t } from "./__fixtures__/apply-sheet";
+import {
+  EN,
+  SURVEY,
+  added,
+  elementOf,
+  exported,
+  importSheet,
+  questionByCode,
+  t,
+} from "./__fixtures__/apply-sheet";
 import { editExcelExport, rowOf } from "./__fixtures__/edit-sheet";
 import { readExportBytes } from "./__fixtures__/read-export";
 import { applyExcelExport } from "./apply";
@@ -18,7 +27,7 @@ describe("applyExcelExport: columns", () => {
       ])
     );
 
-    expect(elementOf(applied.survey, "moved").type).toBe("openText");
+    expect(questionByCode(applied.survey, "moved")?.type).toBe("openText");
   });
 });
 

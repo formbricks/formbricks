@@ -50,7 +50,7 @@ vi.mock("@/modules/survey/link/lib/data", () => ({
   getSurveyWithMetadata: vi.fn(),
 }));
 vi.mock("@/modules/email/lib/email-actor", () => ({
-  resolveEmailActorUserId: vi.fn(async (ownerUserId: string | null) => ownerUserId ?? "org-owner"),
+  resolveEmailActorUserId: vi.fn((ownerUserId: string | null) => Promise.resolve(ownerUserId ?? "org-owner")),
 }));
 vi.mock("@/modules/auth/lib/session", () => ({ getSession: vi.fn() }));
 vi.mock("@/app/api/v1/auth", () => ({ authenticateRequest: vi.fn() }));
@@ -103,7 +103,7 @@ const sendEmail = () => sendEmailWith({ suId: "" });
 
 const singleUse = (isEncrypted = false) => ({ singleUse: { enabled: true, isEncrypted } });
 const answeredWith = (finished: boolean) =>
-  vi.mocked(getResponseBySingleUseId).mockReturnValue(async () => ({ id: "r1", finished }));
+  vi.mocked(getResponseBySingleUseId).mockReturnValue(() => Promise.resolve({ id: "r1", finished }));
 
 // Every way a survey can exist without respondents being able to take it from its public link.
 const notOpen = [
@@ -156,7 +156,7 @@ beforeEach(() => {
   vi.mocked(getOrganizationIdFromSurveyId).mockResolvedValue("org-1");
   vi.mocked(getSurveyOwnerId).mockResolvedValue("owner-1");
   vi.mocked(getSurveyEmailStyle).mockResolvedValue(emailStyle);
-  vi.mocked(getResponseBySingleUseId).mockReturnValue(async () => null);
+  vi.mocked(getResponseBySingleUseId).mockReturnValue(() => Promise.resolve(null));
   vi.mocked(sendLinkSurveyToVerifiedEmail).mockResolvedValue(true);
   mockSurvey();
 });

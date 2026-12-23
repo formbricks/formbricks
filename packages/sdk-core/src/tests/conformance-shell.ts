@@ -45,6 +45,8 @@ export interface TShellOptions {
   faults?: TShellFaults;
   /** The renderer fails to load, so every show ends as `failed` before the fake asks to close it. */
   rendererFails?: boolean;
+  /** Sent as `start.preferredLanguages`; left out when undefined. Any value, so a test can send a bad one. */
+  preferredLanguages?: unknown;
 }
 
 /** The device: what survives a restart. */
@@ -128,7 +130,7 @@ export interface TReferenceShell {
 export const startReferenceShell = (
   device: TDevice,
   engine: TEngine,
-  { faults = {}, rendererFails = false }: TShellOptions = {}
+  { faults = {}, rendererFails = false, preferredLanguages }: TShellOptions = {}
 ): TReferenceShell => {
   const logs: { level: string; message: string }[] = [];
   const warnings: string[] = [];
@@ -322,6 +324,7 @@ export const startReferenceShell = (
     saved: device.stored,
     logLevel: "debug",
     debug: false,
+    ...(preferredLanguages === undefined ? {} : { preferredLanguages }),
   });
   if (!faults.waitsForeverForReady) {
     setTimeout(() => {

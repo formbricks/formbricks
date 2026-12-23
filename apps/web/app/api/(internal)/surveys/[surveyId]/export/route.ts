@@ -17,8 +17,9 @@ export const dynamic = "force-dynamic";
  * of rows travels as a list of ids, which a query string cannot carry. `?dryRun=true` returns the counts
  * for the modal's "Include X responses" line instead of a file.
  *
- * The export runs in the request. The CSV and the zip stream; Excel is built whole, one build per process. A client that goes
- * away aborts `req.signal`, which stops the reading, so leaving the page cancels the export.
+ * The export runs in the request. Everything streams, one batch of rows in memory, except an Analysis export in
+ * Excel, which is built whole, one build per process. A client that goes away aborts `req.signal`, which
+ * stops the reading, so leaving the page cancels the export.
  */
 
 const paramsSchema = z.object({ surveyId: z.cuid2() });

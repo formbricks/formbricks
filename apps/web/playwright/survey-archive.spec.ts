@@ -1,5 +1,6 @@
 import { expect } from "@playwright/test";
 import { test } from "./lib/fixtures";
+import { clickUntilVisible } from "./utils/click-until";
 import { seedPublishedSurvey } from "./utils/seed";
 import { setTableToggle, tableRow } from "./utils/table-toolbar";
 
@@ -28,7 +29,7 @@ test.describe("Survey archive @slow", () => {
     await expect(page.getByText(surveyName, { exact: true })).toBeVisible({ timeout: 10000 });
 
     // Archive an in-progress survey → hard warning with "Stop and archive".
-    await page.locator("[data-testid='survey-dropdown-trigger']").click();
+    await clickUntilVisible(page.getByTestId("survey-dropdown-trigger"), page.getByRole("menu"));
     await page.getByTestId("archive-survey").click();
     await page.getByRole("dialog").getByRole("button", { name: "Stop and archive", exact: true }).click();
 

@@ -1,20 +1,30 @@
 "use client";
 
+import Link from "next/link";
 import { useTranslation } from "react-i18next";
 import { EmbeddedFieldRenameButton } from "@/modules/ee/analysis/charts/components/embedded-field-rename-button";
+import { TopicPairingHints } from "@/modules/ee/analysis/charts/components/topic-pairing-hint";
+import type { TTopicFilterField } from "@/modules/ee/analysis/charts/lib/filter-conditions";
+import {
+  getListedTopicFieldNames,
+  getTopicPairingHints,
+} from "@/modules/ee/analysis/charts/lib/topic-fields";
 import { getEmbeddedFieldDisplayName } from "@/modules/ee/analysis/lib/embedded-field-label-limits";
 import type { TEmbeddedChartField } from "@/modules/ee/analysis/lib/field-catalog";
 import {
   FEEDBACK_FIELDS,
   VALUE_ID_DIMENSION_ID,
   VALUE_TEXT_DIMENSION_ID,
+  getFieldById,
   getTranslatedFieldDescription,
   getTranslatedFieldLabel,
 } from "@/modules/ee/analysis/lib/schema-definition";
+import { getUnifySectionHref } from "@/modules/ee/unify-feedback/lib/unify-hrefs";
 import { AiIcon } from "@/modules/ui/components/ai";
 import { Alert, AlertDescription } from "@/modules/ui/components/alert";
 import { Label } from "@/modules/ui/components/label";
 import { MultiSelect } from "@/modules/ui/components/multi-select";
+import { useOptionalFeatureAccess } from "@/modules/upsell/components/feature-upsell-context";
 
 interface DimensionsPanelProps {
   selectedDimensions: string[];
@@ -24,6 +34,14 @@ interface DimensionsPanelProps {
   isMatrix?: boolean;
   /** The dataset's embedded-data keys, offered as groupings under their own names (ENG-6893). */
   embeddedFields?: readonly TEmbeddedChartField[];
+  /** The dataset's topic fields (ENG-6990), listed under their own heading; empty when it has no taxonomy. */
+  topicFields?: readonly TTopicFilterField[];
+  /** The chart's measures, so a topic field that does not suit them is flagged. */
+  selectedMeasures?: readonly string[];
+  /** The dataset loaded and has no topics: says where to generate them instead of leaving the fields missing. */
+  showTopicsEmptyState?: boolean;
+  /** The dataset's topics could not be loaded (Hub unreachable): says so, rather than that there are none. */
+  topicsUnavailable?: boolean;
   /**
    * With a workspace, a chosen imported field's chip carries a ✎ that renames the key across the workspace.
    * Built-in fields keep their translated names.
@@ -39,10 +57,16 @@ export function DimensionsPanel({
   hideTitle = false,
   isMatrix = false,
   embeddedFields = [],
+  topicFields = [],
+  selectedMeasures = [],
+  showTopicsEmptyState = false,
+  topicsUnavailable = false,
   workspaceId,
   onEmbeddedFieldRenamed,
 }: Readonly<DimensionsPanelProps>) {
   const { t } = useTranslation();
+  // The Topics & Subtopics page exists only for an organization with topic labeling; others would be sent to a 404.
+  const canGenerateTopics = useOptionalFeatureAccess("topic-labeling") === "on";
 
   // Grouping a choice question by its answer text is the trap this hint exists for: it looks like
   // the natural pick, then splits one option into several buckets as soon as a translated label, an
@@ -52,13 +76,23 @@ export function DimensionsPanel({
     selectedDimensions.includes(VALUE_TEXT_DIMENSION_ID) &&
     !selectedDimensions.includes(VALUE_ID_DIMENSION_ID);
 
+  const topicFieldNames = getListedTopicFieldNames(topicFields, selectedDimensions);
   const dimensionOptions = FEEDBACK_FIELDS.dimensions.map((d) => ({
     value: d.id,
     label: getTranslatedFieldLabel(d.id, t),
     description: getTranslatedFieldDescription(d.id, d.description, t),
     icon: d.isGenerated ? <AiIcon /> : undefined,
     // Headed only beside a second group, as the filter field picker does.
-    group: embeddedFields.length > 0 ? t("workspace.analysis.charts.dimensions") : undefined,
+    group:
+      embeddedFields.length > 0 || topicFieldNames.length > 0
+        ? t("workspace.analysis.charts.dimensions")
+        : undefined,
+  }));
+  const topicOptions = topicFieldNames.map((name) => ({
+    value: name,
+    label: getTranslatedFieldLabel(name, t),
+    description: getTranslatedFieldDescription(name, getFieldById(name)?.description, t),
+    group: t("workspace.analysis.charts.topics"),
   }));
   // Under one "Embedded data" heading, as the filter field picker groups them (U15).
   // Listed under the workspace's name for a key, when it renamed it; the key itself is the description.
@@ -93,7 +127,7 @@ export function DimensionsPanel({
             : t("workspace.analysis.charts.group_by_description")}
         </p>
         <MultiSelect
-          options={[...dimensionOptions, ...embeddedOptions]}
+          options={[...dimensionOptions, ...topicOptions, ...embeddedOptions]}
           value={selectedDimensions}
           onChange={onDimensionsChange}
           placeholder={t("workspace.analysis.charts.select_dimensions")}
@@ -109,6 +143,27 @@ export function DimensionsPanel({
               {selectedDimensions[1] ? fieldLabel(selectedDimensions[1]) : "\u2013"}
             </dd>
           </dl>
+        )}
+        <TopicPairingHints
+          context="grouping"
+          hints={getTopicPairingHints(selectedMeasures, selectedDimensions)}
+        />
+        {topicsUnavailable && (
+          <Alert variant="warning" alertRole="status">
+            <AlertDescription>{t("workspace.unify.taxonomy_assignment_unavailable")}</AlertDescription>
+          </Alert>
+        )}
+        {canGenerateTopics && showTopicsEmptyState && topicFields.length === 0 && (
+          <Alert variant="info" alertRole="status">
+            <AlertDescription>
+              {t("workspace.analysis.charts.topics_empty_state")}{" "}
+              {workspaceId && (
+                <Link className="font-medium underline" href={getUnifySectionHref(workspaceId, "taxonomy")}>
+                  {t("workspace.analysis.charts.topics_empty_state_link")}
+                </Link>
+              )}
+            </AlertDescription>
+          </Alert>
         )}
         {suggestsOptionGrouping && (
           // Full size so it wraps: this one is several sentences, and truncated it says nothing.

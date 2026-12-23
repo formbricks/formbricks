@@ -98,11 +98,7 @@ export const OpenElementForm = ({
       <div className="mt-2">
         <ElementFormInput
           id="placeholder"
-          value={
-            element.placeholder
-              ? element.placeholder
-              : createI18nString(defaultPlaceholder, surveyLanguageCodes)
-          }
+          value={element.placeholder ?? createI18nString(defaultPlaceholder, surveyLanguageCodes)}
           localSurvey={localSurvey}
           elementIdx={elementIdx}
           isInvalid={isInvalid}

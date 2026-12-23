@@ -119,8 +119,8 @@ describe("getActiveWorkspaceIdForUser", () => {
       return undefined;
     });
     mocks.getOrganizationsByUserId.mockResolvedValue([{ id: "org-1" }, { id: "org-2" }]);
-    mocks.getWorkspacesByUserId.mockImplementation(async (_userId: string, organizationId: string) =>
-      organizationId === "org-2" ? [{ id: "ws-b" }] : [{ id: "ws-a" }]
+    mocks.getWorkspacesByUserId.mockImplementation((_userId: string, organizationId: string) =>
+      Promise.resolve(organizationId === "org-2" ? [{ id: "ws-b" }] : [{ id: "ws-a" }])
     );
 
     expect(await getActiveOrganizationIdForUser("user-1")).toBe("org-2");

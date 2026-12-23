@@ -1,5 +1,5 @@
 import jwt from "jsonwebtoken";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { assert, beforeEach, describe, expect, test, vi } from "vitest";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { ENCRYPTION_KEY } from "@/lib/constants";
 import * as crypto from "@/lib/crypto";
@@ -245,14 +245,12 @@ describe("Contact Survey Link", () => {
       });
 
       const result = contactSurveyLink.verifyContactSurveyToken(mockToken);
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error).toEqual({
-          type: "bad_request",
-          message: "Invalid survey token",
-          details: [{ field: "token", issue: "invalid_token" }],
-        });
-      }
+      assert.isFalse(result.ok);
+      expect(result.error).toEqual({
+        type: "bad_request",
+        message: "Invalid survey token",
+        details: [{ field: "token", issue: "invalid_token" }],
+      });
     });
 
     test("returns an error when token has invalid format", () => {
@@ -266,14 +264,12 @@ describe("Contact Survey Link", () => {
       vi.spyOn(console, "error").mockImplementation(() => {});
 
       const result = contactSurveyLink.verifyContactSurveyToken(mockToken);
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error).toEqual({
-          type: "bad_request",
-          message: "Invalid survey token",
-          details: [{ field: "token", issue: "invalid_token" }],
-        });
-      }
+      assert.isFalse(result.ok);
+      expect(result.error).toEqual({
+        type: "bad_request",
+        message: "Invalid survey token",
+        details: [{ field: "token", issue: "invalid_token" }],
+      });
     });
 
     test("returns an error when ENCRYPTION_KEY is not available", async () => {
@@ -283,13 +279,11 @@ describe("Contact Survey Link", () => {
       }));
       const { verifyContactSurveyToken } = await import("./contact-survey-link");
       const result = verifyContactSurveyToken(mockToken);
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error).toEqual({
-          type: "internal_server_error",
-          message: "Encryption key not found - cannot verify survey token",
-        });
-      }
+      assert.isFalse(result.ok);
+      expect(result.error).toEqual({
+        type: "internal_server_error",
+        message: "Encryption key not found - cannot verify survey token",
+      });
     });
   });
 });

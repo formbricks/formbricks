@@ -1,6 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import vm from "node:vm";
 import type { TSdkCore } from "@/bridge/types";
+import { checkPreferredLanguages } from "@/conformance/checks";
 import { createSdkCore } from "@/conformance/core";
 import { RESULT_PREFIX, RUN_CODES } from "@/conformance/protocol";
 import { type TBuiltFile, buildInMemory } from "@/tests/build";
@@ -17,6 +18,7 @@ import { runConformanceSuite } from "@/tests/conformance-suite";
 const ALL_CHECKS = [
   "baseline.timers",
   "baseline.globals",
+  "start.preferredLanguages",
   "http.roundTrip",
   "http.status",
   "http.otherOrigin",
@@ -77,6 +79,7 @@ describe("a correct shell", () => {
       passed: [
         "baseline.timers",
         "baseline.globals",
+        "start.preferredLanguages",
         "http.roundTrip",
         "http.status",
         "http.otherOrigin",
@@ -134,6 +137,54 @@ describe("a shell that breaks a bridge rule fails the check for it", () => {
     const { checks } = await runConformanceSuite(fromSource, { faults: { sendsClosedAndFailed: true } });
 
     expect(checks["survey.oneEnd"].message).toContain("conformance-show-1");
+  });
+});
+
+describe("start.preferredLanguages", () => {
+  test.each<[string, unknown]>([
+    ["a single tag", ["en"]],
+    ["the app's own language first, then the device's", ["fr-CH", "de-CH", "en-US"]],
+    ["script and region subtags", ["zh-Hant-TW", "sr-Latn"]],
+  ])("passes %s", (_, preferredLanguages) => {
+    expect(checkPreferredLanguages({ type: "start", preferredLanguages })).toMatchObject({ ok: true });
+  });
+
+  test("reports only the count of a passing list, not the languages", () => {
+    const result = checkPreferredLanguages({ type: "start", preferredLanguages: ["fr-CH", "de-CH"] });
+    expect(result.details).toEqual({ count: 2 });
+  });
+
+  test("passes when start leaves the field out", () => {
+    expect(checkPreferredLanguages({ type: "start" })).toMatchObject({ ok: true });
+  });
+
+  test.each<[string, unknown, string]>([
+    ["null", null, "must be an array"],
+    ["an empty array", [], "leave the field out"],
+    ["a single string", "en-US", "must be an array"],
+    ["an empty string", ["en", ""], "BCP-47 tag"],
+    ["a number", ["en", 7], "BCP-47 tag"],
+    ["an underscore tag", ["en_US"], "BCP-47 tag"],
+    ["a made-up tag", ["not a language"], "BCP-47 tag"],
+    ["the same tag twice", ["de", "en", "de"], "de more than once"],
+    ["the same tag in another case", ["en-US", "en-us"], "en-US more than once"],
+  ])("fails %s", (_, preferredLanguages, message) => {
+    expect(checkPreferredLanguages({ type: "start", preferredLanguages })).toMatchObject({
+      ok: false,
+      message: expect.stringContaining(message),
+    });
+  });
+
+  test("a shell that sends valid preferred languages passes every check", async () => {
+    const { checks } = await runConformanceSuite(fromSource, { preferredLanguages: ["de-CH", "en"] });
+
+    expect(failedChecks(checks), JSON.stringify(checks, null, 2)).toEqual([]);
+  });
+
+  test("a shell that sends bad preferred languages fails only that check", async () => {
+    const { checks } = await runConformanceSuite(fromSource, { preferredLanguages: ["en", "en", "_"] });
+
+    expect(failedChecks(checks)).toEqual(["start.preferredLanguages"]);
   });
 });
 

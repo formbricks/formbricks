@@ -5,12 +5,14 @@
 /// @property label - Optional descriptive name for the key
 /// @property hashedKey - Securely stored API key
 /// @property organization - The organization this key belongs to
-/// @property createdBy - User ID who created this key
+/// @property creator - User who created this key; null for keys migrated from the legacy table and
+///   once the creator's account is deleted (the key itself stays: it belongs to the organization)
 /// @property lastUsedAt - Timestamp of last usage
 /// @property apiKeyWorkspaces - Workspaces this key has access to
 model ApiKey {
   id                 String            @id @default(cuid())
   createdAt          DateTime          @default(now())
+  creator            User?             @relation("apiKeyCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
   createdBy          String?
   lastUsedAt         DateTime?
   label              String
@@ -23,6 +25,7 @@ model ApiKey {
   organizationAccess Json              @default("{}")
 
   @@index([organizationId])
+  @@index([createdBy])
 }
 
 /// Defines permission levels for API keys.

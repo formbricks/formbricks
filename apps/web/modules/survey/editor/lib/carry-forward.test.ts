@@ -179,6 +179,25 @@ describe("syncCarriedForwardOptions", () => {
     expect(last.choices.map((choice) => choice.id)).toEqual(["initech", "acme", "globex", "own", "x", "y"]);
   });
 
+  test("settles a long chain inside one block: Q4 from Q3 from Q2 from C1", () => {
+    const s = linked();
+    const q2 = { ...s.blocks[1].elements[0], id: "q2" };
+    const q3 = { ...c2, id: "q3", optionsCopiedFrom: "q2", choices: [] };
+    const q4 = { ...c2, id: "q4", optionsCopiedFrom: "q3", choices: [] };
+    const oneBlock = structuredClone({
+      ...s,
+      blocks: [{ id: "b0", name: "Block 0", elements: [s.blocks[0].elements[0], q2, q3, q4] }],
+    }) as TSurvey;
+    const settled = structuredClone(syncCarriedForwardOptions(oneBlock, idCounter()));
+    (settled.blocks[0].elements[0] as unknown as typeof c1).choices[0].label = { default: "Acme Inc." };
+    const synced = syncCarriedForwardOptions(settled, idCounter());
+    const acmeLabels = synced.blocks[0].elements.map(
+      (element) =>
+        (element as unknown as typeof c1).choices.find((choice) => choice.id === "acme")?.label.default
+    );
+    expect(acmeLabels).toEqual(["Acme Inc.", "Acme Inc.", "Acme Inc.", "Acme Inc."]);
+  });
+
   test("leaves a question alone whose source is missing or below it", () => {
     const s = survey([{ ...c2, optionsCopiedFrom: "gone" }]);
     expect(syncCarriedForwardOptions(s, idCounter())).toBe(s);

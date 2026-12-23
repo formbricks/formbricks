@@ -22,7 +22,7 @@ const property = (result: TAvailableValuesResult): TFilterProperty => ({
   availableValues: {
     queryKey: ["available", JSON.stringify(result)],
     emptyHint: "turn it on",
-    load: async () => result,
+    load: () => Promise.resolve(result),
   },
 });
 

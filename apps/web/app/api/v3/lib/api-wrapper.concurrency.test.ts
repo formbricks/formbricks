@@ -2,14 +2,14 @@ import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { z } from "zod";
 import { TooManyRequestsError } from "@formbricks/types/errors";
-import { SAME_ORIGIN_HEADERS, countingPost } from "@/app/api/v3/lib/test-utils";
+import { SAME_ORIGIN_HEADERS, countingPost, okResponse } from "@/app/api/v3/lib/test-utils";
 import { ConcurrencyLimiter } from "@/app/lib/api/concurrency-limiter";
 import { DEFAULT_REQUEST_BODY_LIMIT_BYTES, REQUEST_BODY_READ_DEADLINE_MS } from "@/app/lib/api/request-body";
 import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
 import { withV3ApiWrapper } from "./api-wrapper";
 
 // The slot is taken before the body is read (ENG-8055), and held under a read deadline. The rest of the
-// per-route concurrency behaviour is in `api-wrapper.test.ts`.
+// per-route concurrency behaviour is in `api-wrapper.body-limit.test.ts`.
 
 const { mockGetSession } = vi.hoisted(() => ({ mockGetSession: vi.fn() }));
 
@@ -19,7 +19,7 @@ vi.mock("@/modules/core/rate-limit/helpers", () => ({
   applyRateLimit: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("@/modules/ee/audit-logs/lib/handler", () => ({
-  queueAuditEvent: vi.fn().mockImplementation(async () => undefined),
+  queueAuditEvent: vi.fn(() => Promise.resolve()),
 }));
 vi.mock("@/app/lib/api/with-api-logging", () => ({
   buildAuditLogBaseObject: vi.fn(() => ({ status: "failure" })),
@@ -47,8 +47,6 @@ const limitedRoute = (
     handler,
   });
 
-const ok = async () => Response.json({ ok: true });
-
 beforeEach(() => {
   vi.resetAllMocks();
   mockGetSession.mockResolvedValue(sessionUser);
@@ -62,7 +60,7 @@ describe("the concurrency slot is taken before the body is read", () => {
   test("a full route answers 503 capacity_reached with Retry-After, whatever the body", async () => {
     const limiter = new ConcurrencyLimiter(1);
     const held = limiter.tryAcquire("someone_else");
-    const handler = vi.fn(ok);
+    const handler = vi.fn(okResponse);
     const malformed = json("not json");
     const valid = json('{"a":"x"}');
 
@@ -82,7 +80,7 @@ describe("the concurrency slot is taken before the body is read", () => {
   test("a caller at its share answers 429 concurrency_limit_reached, while another caller still gets in", async () => {
     const limiter = new ConcurrencyLimiter(3, { maxPerKey: 1 });
     const mine = limiter.tryAcquire("user_1");
-    const handler = vi.fn(ok);
+    const handler = vi.fn(okResponse);
     const upload = json('{"a":"x"}');
 
     const response = await limitedRoute(limiter, handler)(upload.request, {});
@@ -102,7 +100,7 @@ describe("the concurrency slot is taken before the body is read", () => {
     vi.mocked(applyRateLimit).mockRejectedValueOnce(new TooManyRequestsError("slow down", 60));
     const upload = json('{"a":"x"}');
 
-    const response = await limitedRoute(limiter, ok)(upload.request, {});
+    const response = await limitedRoute(limiter, okResponse)(upload.request, {});
 
     expect(response.status).toBe(429);
     await expect(response.json()).resolves.toMatchObject({ code: "too_many_requests" });
@@ -117,7 +115,7 @@ describe("the concurrency slot is taken before the body is read", () => {
     const arrival = new Promise<void>((resolve) => {
       bodyArrives = resolve;
     });
-    const handler = vi.fn(ok);
+    const handler = vi.fn(okResponse);
     const route = limitedRoute(limiter, handler);
     const slow = json('{"a":"x"}', arrival);
 
@@ -144,7 +142,7 @@ describe("the concurrency slot is taken before the body is read", () => {
     ["is over the route's limit", `{"a":"${"x".repeat(DEFAULT_REQUEST_BODY_LIMIT_BYTES)}"}`, 413],
   ])("the slot is freed when the body %s", async (_label, body, status) => {
     const limiter = new ConcurrencyLimiter(1);
-    const handler = vi.fn(ok);
+    const handler = vi.fn(okResponse);
 
     const response = await limitedRoute(limiter, handler)(json(body).request, {});
 
@@ -156,8 +154,8 @@ describe("the concurrency slot is taken before the body is read", () => {
   test("a request the limit does not apply to has its body read, and is never refused for a slot", async () => {
     const limiter = new ConcurrencyLimiter(1);
     const held = limiter.tryAcquire("someone_else");
-    const handler = vi.fn(async ({ parsedInput }: { parsedInput: { body: { a: string } } }) =>
-      Response.json({ a: parsedInput.body.a })
+    const handler = vi.fn(({ parsedInput }: { parsedInput: { body: { a: string } } }) =>
+      Promise.resolve(Response.json({ a: parsedInput.body.a }))
     );
     const route = withV3ApiWrapper({
       auth: "session",
@@ -199,7 +197,7 @@ describe("a body that does not arrive in time", () => {
   test("is refused with a 400 that names the limit, and frees the slot", async () => {
     const { expire, timeout } = controlDeadline();
     const limiter = new ConcurrencyLimiter(1);
-    const handler = vi.fn(ok);
+    const handler = vi.fn(okResponse);
     const upload = json('{"a":"x"}', stalled);
 
     const pending = limitedRoute(limiter, handler)(upload.request, {});
@@ -218,7 +216,7 @@ describe("a body that does not arrive in time", () => {
   test("is refused the same way for a multipart upload", async () => {
     const { expire } = controlDeadline();
     const limiter = new ConcurrencyLimiter(1);
-    const handler = vi.fn(ok);
+    const handler = vi.fn(okResponse);
     const route = withV3ApiWrapper({
       auth: "session",
       schemas: { formData: z.object({ file: z.instanceof(File) }) },
@@ -244,7 +242,7 @@ describe("a body that does not arrive in time", () => {
   test("is refused the same way on a route that declares no body schema, and the body is cancelled", async () => {
     const { expire } = controlDeadline();
     const limiter = new ConcurrencyLimiter(1);
-    const handler = vi.fn(ok);
+    const handler = vi.fn(okResponse);
     const route = withV3ApiWrapper({
       auth: "session",
       concurrency: { limiter, retryAfterSeconds: 7 },
@@ -268,7 +266,7 @@ describe("a body that does not arrive in time", () => {
     const route = withV3ApiWrapper({
       auth: "session",
       schemas: { body: z.object({ a: z.string() }) },
-      handler: ok,
+      handler: okResponse,
     });
 
     const response = await route(

@@ -17,40 +17,40 @@ describe("getEmailVerificationDetails", () => {
     vi.resetAllMocks();
   });
 
-  test("returns not-verified status when no token is provided", async () => {
-    const result = await getEmailVerificationDetails(testSurveyId, "");
+  test("returns not-verified status when no token is provided", () => {
+    const result = getEmailVerificationDetails(testSurveyId, "");
 
     expect(result).toEqual({ status: "not-verified" });
     expect(mockedVerifyTokenForLinkSurvey).not.toHaveBeenCalled();
   });
 
-  test("returns verified status with email when token is valid", async () => {
+  test("returns verified status with email when token is valid", () => {
     mockedVerifyTokenForLinkSurvey.mockReturnValueOnce(testEmail);
     const testToken = "valid-token";
 
-    const result = await getEmailVerificationDetails(testSurveyId, testToken);
+    const result = getEmailVerificationDetails(testSurveyId, testToken);
 
     expect(result).toEqual({ status: "verified", email: testEmail });
     expect(mockedVerifyTokenForLinkSurvey).toHaveBeenCalledWith(testToken, testSurveyId);
   });
 
-  test("returns fishy status when token verification returns falsy value", async () => {
+  test("returns fishy status when token verification returns falsy value", () => {
     mockedVerifyTokenForLinkSurvey.mockReturnValueOnce("");
     const testToken = "fishy-token";
 
-    const result = await getEmailVerificationDetails(testSurveyId, testToken);
+    const result = getEmailVerificationDetails(testSurveyId, testToken);
 
     expect(result).toEqual({ status: "fishy" });
     expect(mockedVerifyTokenForLinkSurvey).toHaveBeenCalledWith(testToken, testSurveyId);
   });
 
-  test("returns not-verified status when verification throws an error", async () => {
+  test("returns not-verified status when verification throws an error", () => {
     mockedVerifyTokenForLinkSurvey.mockImplementationOnce(() => {
       throw new Error("Verification failed");
     });
     const testToken = "error-token";
 
-    const result = await getEmailVerificationDetails(testSurveyId, testToken);
+    const result = getEmailVerificationDetails(testSurveyId, testToken);
 
     expect(result).toEqual({ status: "not-verified" });
     expect(mockedVerifyTokenForLinkSurvey).toHaveBeenCalledWith(testToken, testSurveyId);

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ZChartConfig } from "@formbricks/types/analysis";
 import { V3_LIST_DEFAULT_LIMIT, V3_LIST_MAX_LIMIT } from "@/app/api/v3/lib/cursor-pagination";
+import { FIELD_VALUE_SEARCH_MAX_LENGTH } from "@/modules/ee/analysis/lib/dimension-value-lookup";
 import { ZChartType } from "@/modules/ee/analysis/types/analysis";
 
 /**
@@ -150,7 +151,7 @@ export const ZV3ChartFieldValuesParams = z.object({ field: z.string().min(1).max
 export const ZV3ChartFieldValuesQuery = z
   .object({
     ...datasetScope,
-    search: z.string().trim().min(1).max(V3_NAME_MAX_LENGTH).optional(),
+    search: z.string().trim().min(1).max(FIELD_VALUE_SEARCH_MAX_LENGTH).optional(),
   })
   .strict();
 export type TV3ChartFieldValuesQuery = z.infer<typeof ZV3ChartFieldValuesQuery>;

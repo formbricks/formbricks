@@ -24,10 +24,10 @@ import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
  *
  * ## Why this does not call `getResponses`
  *
- * `getResponses` hydrates tags, contact and quota joins for every response, and
- * `getResponseDownloadFile` shows where that leads — it loops it until the survey is exhausted and holds
- * every fully-hydrated response in memory. An attachment export only needs `id`, `createdAt` and `data`,
- * so it runs its own lean select over the same `buildWhereClause` the CSV export filters with.
+ * `getResponses` hydrates tags, contact and quota joins for every response, which the Standard export
+ * needs for its columns and reads a batch at a time (`openStandardExport`). An attachment export only needs
+ * `id`, `createdAt` and `data`, so it runs its own lean select over the same `buildWhereClause` the CSV
+ * export filters with.
  *
  * ## Why every URL's workspace is re-resolved
  *

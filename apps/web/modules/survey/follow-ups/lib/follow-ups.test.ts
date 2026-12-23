@@ -28,10 +28,11 @@ vi.mock("@/lib/survey/service", () => ({
 
 // Owners resolve to themselves; only team@example.com and direct@example.com are members of the organization.
 vi.mock("@/modules/email/lib/email-actor", () => ({
-  resolveEmailActorUserId: vi.fn(async (ownerUserId: string | null) => ownerUserId ?? "org-owner"),
-  getOrganizationMemberEmails: vi.fn(
-    async (_organizationId: string, emails: readonly string[]) =>
+  resolveEmailActorUserId: vi.fn((ownerUserId: string | null) => Promise.resolve(ownerUserId ?? "org-owner")),
+  getOrganizationMemberEmails: vi.fn((_organizationId: string, emails: readonly string[]) =>
+    Promise.resolve(
       new Set(emails.filter((email) => ["team@example.com", "direct@example.com"].includes(email)))
+    )
   ),
 }));
 

@@ -36,8 +36,8 @@ const fakeTx = ({ locked, widgets }: { locked: { id: string }[]; widgets: unknow
 });
 
 const runTransactionWith = (tx: ReturnType<typeof fakeTx>) => {
-  vi.mocked(prisma.$transaction).mockImplementation((async (run: (client: typeof tx) => unknown) =>
-    run(tx)) as never);
+  vi.mocked(prisma.$transaction).mockImplementation(((run: (client: typeof tx) => unknown) =>
+    Promise.try(run, tx)) as never);
 };
 
 beforeEach(() => {
@@ -178,7 +178,7 @@ describe("deleteChartRow", () => {
       .mockRejectedValueOnce(
         new Prisma.PrismaClientKnownRequestError("deadlock", { code: "P2034", clientVersion: "7" })
       )
-      .mockImplementationOnce((async (run: (client: typeof tx) => unknown) => run(tx)) as never);
+      .mockImplementationOnce(((run: (client: typeof tx) => unknown) => Promise.try(run, tx)) as never);
 
     expect(await deleteChartRow(chartId)).toEqual({ kind: "deleted" });
     expect(prisma.$transaction).toHaveBeenCalledTimes(2);

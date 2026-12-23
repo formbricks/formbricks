@@ -1,4 +1,4 @@
-import { rawQueryString, splitConnectionUrl } from "./connection-url";
+import { SSLACCEPT_CONFLICT_MESSAGE, rawQueryString, splitConnectionUrl } from "./connection-url";
 
 // Guards that make the migrations read a database URL's TLS settings exactly as the app's node-postgres does, so
 // prisma-cli-tls can translate them without a parser differential. pg reads the URL through pg-connection-string,
@@ -21,6 +21,18 @@ const tlsConfigHints = {
   unsupportedSslNegotiation: "Unsupported sslnegotiation in the database URL; use postgres or direct.",
   unreadableRootCert:
     "The configured root certificate file is unreadable. Check the certificate mount and permissions.",
+  controlCharacter: "The database URL holds a tab, newline or other control character; remove it.",
+  malformedUrlText: "The database URL is not well-formed text; pg cannot read it.",
+  encodedTlsParameter:
+    "A TLS parameter name is percent-encoded in the database URL. Write the name without escapes.",
+  inconsistentTlsEncoding:
+    "The app and migration drivers read a TLS setting differently. Encode literal spaces as %20 and fix malformed percent escapes in the database URL.",
+  emptyTlsParameter: "A TLS parameter is empty in the database URL. Set a value or remove the parameter.",
+  conflictingSslAccept: SSLACCEPT_CONFLICT_MESSAGE,
+  systemRootCertRequiresVerifyFull:
+    "sslrootcert=system requires sslmode=verify-full. Check sslmode in the database URL and PGSSLMODE.",
+  weakerEnvSslMode:
+    "PGSSLMODE would make migrations use weaker TLS than the database URL. Set sslmode in the database URL instead.",
 } as const;
 
 type TTlsConfigHint = keyof typeof tlsConfigHints;
@@ -29,7 +41,7 @@ type TTlsConfigHint = keyof typeof tlsConfigHints;
 export class PrismaCliTlsConfigError extends Error {
   constructor(
     message: string,
-    private readonly hint?: TTlsConfigHint
+    private readonly hint: TTlsConfigHint
   ) {
     super(message);
     this.name = "PrismaCliTlsConfigError";
@@ -41,9 +53,7 @@ export class PrismaCliTlsConfigError extends Error {
 
   /** Only fixed diagnostics are suitable for the migration log. */
   get logHint(): string {
-    return this.hint
-      ? tlsConfigHints[this.hint]
-      : "Review the TLS settings in the migration database URL and environment.";
+    return tlsConfigHints[this.hint];
   }
 }
 
@@ -75,9 +85,7 @@ export const trimConnectionUrl = (databaseUrl: string): string => {
   const trimmed = databaseUrl.slice(start, end);
   for (let index = 0; index < trimmed.length; index += 1) {
     if (isControlCharacter(codePointAt(trimmed, index))) {
-      throw new PrismaCliTlsConfigError(
-        "The database URL holds a tab, newline or other control character; remove it."
-      );
+      throw PrismaCliTlsConfigError.withHint("controlCharacter");
     }
   }
   return trimmed;
@@ -99,7 +107,7 @@ const pgQueryParams = (databaseUrl: string): URLSearchParams | undefined => {
   } catch (err) {
     // encodeURI throws URIError only, for a lone surrogate, which pg's parse() cannot read either.
     if (!(err instanceof URIError)) throw err;
-    throw new PrismaCliTlsConfigError("The database URL is not well-formed text; pg cannot read it.");
+    throw PrismaCliTlsConfigError.withHint("malformedUrlText");
   }
   return splitConnectionUrl(reencoded).params;
 };
@@ -118,7 +126,8 @@ export const assertPgReadsTlsAlike = (rawDatabaseUrl: string, params: URLSearchP
     const [name] = new URLSearchParams(segment).keys();
     if (TLS_PARAM_NAMES.has(name)) {
       throw new PrismaCliTlsConfigError(
-        `A TLS parameter name in the database URL is percent-encoded, which pg may not decode; write it as ${name}.`
+        `A TLS parameter name in the database URL is percent-encoded, which pg may not decode; write it as ${name}.`,
+        "encodedTlsParameter"
       );
     }
   }
@@ -129,7 +138,8 @@ export const assertPgReadsTlsAlike = (rawDatabaseUrl: string, params: URLSearchP
     if (!sequenceEqual(params.getAll(name), pgParams.getAll(name))) {
       throw new PrismaCliTlsConfigError(
         `The app's database driver reads ${name} in the database URL differently from the migrations, because ` +
-          `the URL holds a space or a malformed % escape. Encode spaces as %20, and write ${name} without % escapes.`
+          `the URL holds a space or a malformed % escape. Encode spaces as %20, and write ${name} without % escapes.`,
+        "inconsistentTlsEncoding"
       );
     }
   }

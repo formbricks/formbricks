@@ -386,9 +386,9 @@ describe("importV3SurveyText (ENG-7264)", () => {
 
   test("answers a caller who left without logging a failure", async () => {
     const controller = new AbortController();
-    vi.mocked(runDocumentImport).mockImplementationOnce(async () => {
+    vi.mocked(runDocumentImport).mockImplementationOnce(() => {
       controller.abort();
-      throw new DOMException("aborted", "AbortError");
+      return Promise.reject(new DOMException("aborted", "AbortError"));
     });
 
     const response = await run(controller.signal);
@@ -400,10 +400,10 @@ describe("importV3SurveyText (ENG-7264)", () => {
   test("hands the plan a signal that the caller leaving aborts", async () => {
     const controller = new AbortController();
     let seen: AbortSignal | undefined;
-    vi.mocked(runDocumentImport).mockImplementationOnce(async (params) => {
+    vi.mocked(runDocumentImport).mockImplementationOnce((params) => {
       seen = params.signal;
       controller.abort();
-      return { payload: draft, report } as never;
+      return Promise.resolve({ payload: draft, report } as never);
     });
 
     await run(controller.signal);

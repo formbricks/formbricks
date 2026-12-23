@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { callsOf } from "@/lib/__fixtures__/work";
 import { findClosingTag, findOpeningTag } from "./html-opening-tag";
 
 // The regexes this module replaces, kept here as the oracle every case is compared against.
@@ -82,13 +83,13 @@ describe("html opening tag scanner", () => {
 
   test("stays linear where the regex was quadratic", () => {
     // `<p ` repeated with no `>` anywhere: the regex rescans to the end from every occurrence.
-    const pathological = "<p ".repeat(70000);
+    const pathological = "<p ".repeat(1_000);
 
-    const startedAt = performance.now();
-    const result = findOpeningTag(pathological, "p");
-    const elapsedMs = performance.now() - startedAt;
+    const searches = callsOf(String.prototype, "indexOf", () => {
+      expect(findOpeningTag(pathological, "p")).toBeNull();
+    }).filter(({ args: [search] }) => search === ">");
 
-    expect(result).toBeNull();
-    expect(elapsedMs).toBeLessThan(500);
+    // The `>` is looked for once, after the first `<p`, never again from a later one.
+    expect(searches.map(({ args }) => args)).toEqual([[">", "<p".length]]);
   });
 });

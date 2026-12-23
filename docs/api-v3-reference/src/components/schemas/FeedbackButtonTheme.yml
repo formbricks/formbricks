@@ -74,7 +74,7 @@ properties:
       with `customStyles` on, only to this creative, and is scoped to its element `.fb-creative-button`
       inside the creative's shadow root; a brand kit's Custom CSS never reaches a creative. The server
       processes it on every write that adds or edits it, silently removing `@import`, `@font-face` and
-      external `url()`. Adding or editing it needs the Scale plan on Formbricks Cloud (403
+      external `url()`. Adding or editing it needs Formbricks Pro on Cloud (403
       `custom_css_plan_required`); CSS that cannot be processed is a 422 naming `styling.theme.customCss`.
       Removing it, or sending it back unchanged, needs no plan. Limited to 20 000 UTF-8 bytes.
 additionalProperties: false

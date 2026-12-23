@@ -274,6 +274,7 @@ describe("instrumentation-jobs", () => {
     expect(mockProcessTwoFactorSessionRevocationJob).toHaveBeenCalledWith(revocation, revocationContext);
 
     const historicalImport = {
+      configRevision: "a".repeat(64),
       feedbackSourceId: "fs_123",
       surveyId: "survey_123",
       workspaceId: "ws_123",

@@ -13,23 +13,23 @@ import { getDashboardsUnavailable } from "./dashboards-unavailable";
 
 const session = vi.hoisted(() => ({ userId: "" }));
 vi.mock("@/modules/auth/lib/session", () => ({
-  getSession: vi.fn(async () => ({ user: { id: session.userId } })),
+  getSession: vi.fn(() => Promise.resolve({ user: { id: session.userId } })),
 }));
-vi.mock("next/headers", () => ({ cookies: vi.fn(async () => ({ get: () => undefined })) }));
+vi.mock("next/headers", () => ({ cookies: vi.fn(() => Promise.resolve({ get: () => undefined })) }));
 vi.mock("@/lib/constants", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/constants")>()),
   IS_FORMBRICKS_CLOUD: true,
 }));
 vi.mock("@/modules/ee/license-check/lib/license", () => ({
-  getEnterpriseLicense: vi.fn(async () => ({ active: true, features: { isMultiOrgEnabled: true } })),
+  getEnterpriseLicense: vi.fn(() => Promise.resolve({ active: true, features: { isMultiOrgEnabled: true } })),
 }));
 vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/license-check/lib/utils")>()),
   // A lapsed plan, so the unavailable page renders rather than redirecting to a dashboard.
-  getIsDashboardViewerRoleEnabled: vi.fn(async () => false),
-  getIsMultiOrgEnabled: vi.fn(async () => true),
-  getAccessControlPermission: vi.fn(async () => false),
-  getOrganizationWorkspacesLimit: vi.fn(async () => 3),
+  getIsDashboardViewerRoleEnabled: vi.fn(() => Promise.resolve(false)),
+  getIsMultiOrgEnabled: vi.fn(() => Promise.resolve(true)),
+  getAccessControlPermission: vi.fn(() => Promise.resolve(false)),
+  getOrganizationWorkspacesLimit: vi.fn(() => Promise.resolve(3)),
 }));
 
 const SECRETS = ["cus_viewer_secret", "sub_viewer_secret", "evt_viewer_secret", "987654"];

@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
+import { enqueueFeedbackSourceImportJob } from "@formbricks/jobs";
 import { InvalidInputError, OperationNotAllowedError } from "@formbricks/types/errors";
 import type { TRequestContext } from "@/app/api/internal/lib/types";
 import { requireUnifyFeedbackWorkspaceAccess } from "@/app/api/v3/lib/feedback-access";
@@ -15,7 +16,7 @@ import {
 import type { TV3Authentication } from "@/app/api/v3/lib/types";
 import { assertCan } from "@/lib/authorization";
 import { assertFeedbackSourceDirectoryAccess } from "@/lib/feedback-source/access";
-import { importHistoricalResponses } from "@/lib/feedback-source/import";
+import { assertFormbricksSurveySource, getFeedbackSourceImportRevision } from "@/lib/feedback-source/import";
 import { resolveFormbricksMappingsInput } from "@/lib/feedback-source/mappings";
 import {
   type TMappingsInput,
@@ -253,7 +254,7 @@ export async function deleteFeedbackSourceOperation({
 }
 
 /**
- * `POST /api/internal/feedback-sources/{id}/imports`: replay one survey's past responses into the source.
+ * `POST /api/internal/feedback-sources/{id}/imports`: enqueue one survey's past responses into the source.
  * Safe to repeat: the import reconciles rather than inserts.
  *
  * The survey must be in the source's own workspace — the import copies every response of it into the
@@ -288,10 +289,17 @@ export async function importFeedbackSourceResponsesOperation({
 
   const result = await runWrite(context, async () => {
     await assertNewlyAttachedSurveysWorkspaceVisible([survey.id]);
-    return importHistoricalResponses(feedbackSource, survey);
+    assertFormbricksSurveySource(feedbackSource);
+    const { jobId } = await enqueueFeedbackSourceImportJob({
+      configRevision: getFeedbackSourceImportRevision(feedbackSource, survey.id),
+      feedbackSourceId,
+      surveyId: survey.id,
+      workspaceId: scope.workspaceId,
+    });
+    return { jobId };
   });
   if (result instanceof Response) return result;
 
   if (auditLog) auditLog.newObject = result;
-  return successResponse<TFeedbackSourceImportResource>(result, { requestId });
+  return successResponse<TFeedbackSourceImportResource>(result, { requestId, status: 202 });
 }

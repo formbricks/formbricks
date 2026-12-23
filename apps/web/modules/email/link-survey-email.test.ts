@@ -2,14 +2,16 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { TResolvedEmailStyle } from "@formbricks/email";
 import { type TVerifiedLinkSurveyEmailData, sendLinkSurveyToVerifiedEmail } from "./index";
 
-const mocks = vi.hoisted(() => ({ sendEmail: vi.fn(async () => true) }));
+const mocks = vi.hoisted(() => ({ sendEmail: vi.fn(() => Promise.resolve(true)) }));
 
 vi.mock("@/modules/email/lib/send-email", () => ({ sendEmail: mocks.sendEmail }));
 const SURVEY_NAME_LABEL = "Survey name";
 
 vi.mock("@/lingodotdev/server", () => ({
-  getTranslate: async () => (key: string) =>
-    key === "emails.verification_email_survey_name" ? SURVEY_NAME_LABEL : key,
+  getTranslate: () =>
+    Promise.resolve((key: string) =>
+      key === "emails.verification_email_survey_name" ? SURVEY_NAME_LABEL : key
+    ),
 }));
 vi.mock("@/lib/jwt", () => ({ createTokenForLinkSurvey: () => "token" }));
 vi.mock("@/lib/organization/service", () => ({ getOrganizationByWorkspaceId: vi.fn() }));

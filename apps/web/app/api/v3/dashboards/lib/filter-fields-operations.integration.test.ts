@@ -29,9 +29,9 @@ vi.mock("@cubejs-client/core", async (importOriginal) =>
 );
 vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/license-check/lib/utils")>()),
-  getIsDashboardsEnabled: vi.fn(async () => true),
-  getIsDashboardViewerRoleEnabled: vi.fn(async () => true),
-  getAccessControlPermission: vi.fn(async () => true),
+  getIsDashboardsEnabled: vi.fn().mockResolvedValue(true),
+  getIsDashboardViewerRoleEnabled: vi.fn().mockResolvedValue(true),
+  getAccessControlPermission: vi.fn().mockResolvedValue(true),
 }));
 
 let fixture: TDashboardsFixture;

@@ -24,11 +24,13 @@ import {
   patchSurveyProgressSnapshot,
 } from "@/lib/offline-storage";
 import { startSurvey } from "@/lib/start-survey";
+import { type SurveyState } from "@/lib/survey-state";
 import { findBlockByElementId, getDefaultLanguageCode, getElementsFromSurveyBlocks } from "@/lib/utils";
 import { seedComputedVariables } from "./survey-state-helpers";
 
 type TUseSurveyStartStateInputs = Readonly<{
   readonly appUrl: SurveyContainerProps["appUrl"];
+  readonly surveyState: SurveyState | null;
   readonly isPreviewMode: Exclude<SurveyContainerProps["isPreviewMode"], undefined>;
   readonly survey: SurveyContainerProps["survey"];
   readonly languageCode: SurveyContainerProps["languageCode"];
@@ -46,6 +48,7 @@ type TUseSurveyStartStateInputs = Readonly<{
 export function useSurveyStartState(inputs: TUseSurveyStartStateInputs) {
   const {
     appUrl,
+    surveyState,
     isPreviewMode,
     survey,
     languageCode,
@@ -221,10 +224,10 @@ export function useSurveyStartState(inputs: TUseSurveyStartStateInputs) {
 
   const persistSurveyStateSnapshot = useCallback(
     async (snapshotPatch: Partial<SerializedSurveyState>, owner?: ProgressOwner) => {
-      if (!offlinePersistEnabled) return;
-      await patchSurveyProgressSnapshot(survey.id, snapshotPatch, owner);
+      if (!offlinePersistEnabled || !surveyState) return;
+      await patchSurveyProgressSnapshot(survey.id, surveyState, snapshotPatch, owner);
     },
-    [offlinePersistEnabled, survey.id]
+    [offlinePersistEnabled, survey.id, surveyState]
   );
   return {
     webSurveyMetaRef,

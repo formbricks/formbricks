@@ -1,7 +1,9 @@
+import { randomBytes } from "node:crypto";
+import type { Readable } from "node:stream";
 import { describe, expect, test } from "vitest";
 import * as xlsx from "xlsx";
 import { readZip } from "./__fixtures__/read-zip";
-import { XLSX_LIMITS, XlsxLimitError, createXlsxWorkbook } from "./xlsx-writer";
+import { XLSX_LIMITS, XlsxLimitError, createXlsxWorkbook, streamXlsxSheet } from "./xlsx-writer";
 
 const build = async (
   sheets: { name: string; header: string[]; rows: (string | number | null)[][] }[]
@@ -135,5 +137,168 @@ describe("createXlsxWorkbook", () => {
     const workbook = createXlsxWorkbook();
     expect(() => workbook.addSheet("a/b", ["a"])).toThrow(/sheet name/i);
     expect(() => workbook.addSheet("x".repeat(32), ["a"])).toThrow(/sheet name/i);
+  });
+});
+
+async function* batchesOf(...batches: (string | number | null)[][][]) {
+  for (const batch of batches) yield Promise.resolve(batch);
+}
+
+const collect = async (stream: Readable): Promise<Buffer> => {
+  const chunks: Buffer[] = [];
+  for await (const chunk of stream) chunks.push(chunk as Buffer);
+  return Buffer.concat(chunks);
+};
+
+describe("streamXlsxSheet", () => {
+  const stream = (
+    header: string[],
+    batches: AsyncIterable<(string | number | null)[][]>,
+    limits?: { rows: number; columns: number }
+  ) => collect(streamXlsxSheet({ sheetName: "Response Data", header, batches, limits }));
+
+  test("a sheet reads back with its name, header and every batch's rows in order", async () => {
+    const buffer = await stream(
+      ["a", "b"],
+      batchesOf(
+        [["x", 1]],
+        [
+          ["y", 2],
+          ["z", 3],
+        ]
+      )
+    );
+    const book = readBack(buffer);
+    expect(book.SheetNames).toEqual(["Response Data"]);
+    expect(xlsx.utils.sheet_to_json(book.Sheets["Response Data"], { header: 1 })).toEqual([
+      ["a", "b"],
+      ["x", 1],
+      ["y", 2],
+      ["z", 3],
+    ]);
+  });
+
+  test("text stays text and is never evaluated; numbers are numbers; a blank is not written", async () => {
+    const payloads = ["=1+1", "+SUM(A1)", "-2+3", "@cmd", "007", "\tTab", "'quoted"];
+    const buffer = await stream(
+      ["v"],
+      batchesOf(
+        payloads.map((value) => [value]),
+        [[5], [null]]
+      )
+    );
+    const sheet = readBack(buffer).Sheets["Response Data"];
+    payloads.forEach((value, index) => {
+      const cell = sheet[`A${index + 2}`] as xlsx.CellObject;
+      expect(cell.t).toBe("s");
+      expect(cell.v).toBe(value);
+      expect(cell.f).toBeUndefined();
+    });
+    expect((sheet[`A${payloads.length + 2}`] as xlsx.CellObject).t).toBe("n");
+    expect(sheet[`A${payloads.length + 3}`]).toBeUndefined();
+  });
+
+  test("text over Excel's cell limit is cut and says so, in the header too", async () => {
+    const buffer = await stream(["h".repeat(40000)], batchesOf([["x".repeat(40000)]]));
+    const sheet = readBack(buffer).Sheets["Response Data"];
+    for (const ref of ["A1", "A2"]) {
+      const text = String((sheet[ref] as xlsx.CellObject).v);
+      expect(text).toHaveLength(32767);
+      expect(text.endsWith("...[truncated]")).toBe(true);
+    }
+  });
+
+  test("characters XML cannot hold are dropped, markup is escaped, Arabic and emoji survive", async () => {
+    const buffer = await stream(["v"], batchesOf([["a\u0000b\u0008c <b>&\"' مرحبا 😀"]]));
+    expect(String((readBack(buffer).Sheets["Response Data"].A2 as xlsx.CellObject).v)).toBe(
+      "abc <b>&\"' مرحبا 😀"
+    );
+  });
+
+  test("a text that spells an Excel character escape is written as typed", async () => {
+    const buffer = await stream(["v"], batchesOf([["_x0041_"], ["a_x005F_b"], ["snake_case_x"]]));
+    const sheet = readBack(buffer).Sheets["Response Data"];
+    expect(["A2", "A3", "A4"].map((ref) => (sheet[ref] as xlsx.CellObject).v)).toEqual([
+      "_x0041_",
+      "a_x005F_b",
+      "snake_case_x",
+    ]);
+  });
+
+  test("a sheet with no rows is the header alone", async () => {
+    const buffer = await stream(["a"], batchesOf());
+    expect(xlsx.utils.sheet_to_json(readBack(buffer).Sheets["Response Data"], { header: 1 })).toEqual([
+      ["a"],
+    ]);
+  });
+
+  test("a reader that does not pull holds the batches back: memory is not the dataset", async () => {
+    const pulled: number[] = [];
+    async function* many() {
+      for (let i = 0; i < 400; i++) {
+        pulled.push(i);
+        // Incompressible, so the deflate stage cannot swallow it.
+        yield Promise.resolve([[randomBytes(30_000).toString("base64")]]);
+      }
+    }
+    const archive = streamXlsxSheet({ sheetName: "S", header: ["n"], batches: many() });
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const held = pulled.length;
+    // Read ahead stops at the stream buffers (a few MB here), well short of the 400 batches (16 MB)...
+    expect(held).toBeLessThan(150);
+    // ...and stays there: it does not creep on.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(pulled).toHaveLength(held);
+
+    // Once a reader comes, it all arrives.
+    await collect(archive);
+    expect(pulled).toHaveLength(400);
+  });
+
+  test("refuses a header or sheet name Excel rejects before it starts", () => {
+    expect(() => streamXlsxSheet({ sheetName: "a/b", header: ["a"], batches: batchesOf() })).toThrow(
+      /sheet name/i
+    );
+    expect(() =>
+      streamXlsxSheet({
+        sheetName: "S",
+        header: ["a", "b", "c"],
+        batches: batchesOf(),
+        limits: { rows: 10, columns: 2 },
+      })
+    ).toThrow(XlsxLimitError);
+  });
+
+  test("fails the stream past Excel's row limit, instead of writing a file Excel cannot open", async () => {
+    await expect(
+      stream(["a"], batchesOf([["1"], ["2"]], [["3"]]), { rows: 3, columns: 2 })
+    ).rejects.toBeInstanceOf(XlsxLimitError);
+    // Exactly the limit, header included, fits.
+    await expect(stream(["a"], batchesOf([["1"], ["2"]]), { rows: 3, columns: 2 })).resolves.toBeInstanceOf(
+      Buffer
+    );
+  });
+
+  test("a failure while reading the batches destroys the stream with that error", async () => {
+    async function* broken(): AsyncGenerator<(string | number | null)[][]> {
+      yield [["1"]];
+      await Promise.reject(new Error("database went away"));
+    }
+    await expect(stream(["a"], broken())).rejects.toThrow("database went away");
+  });
+
+  test("closing the stream early stops reading the batches", async () => {
+    let finished = false;
+    async function* endless(): AsyncGenerator<(string | number | null)[][]> {
+      try {
+        for (;;) yield Promise.resolve([["x".repeat(1000)]]);
+      } finally {
+        finished = true;
+      }
+    }
+    const archive = streamXlsxSheet({ sheetName: "S", header: ["a"], batches: endless() });
+    for await (const _chunk of archive) break;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(finished).toBe(true);
   });
 });

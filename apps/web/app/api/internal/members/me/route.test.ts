@@ -116,8 +116,11 @@ describe("DELETE /api/internal/members/me", () => {
   });
 
   test("answers a spent budget with 429", async () => {
-    mocks.applyRateLimit.mockImplementation(async (config: unknown) => {
-      if (config === rateLimitConfigs.actions.stateMutation) throw new TooManyRequestsError("Slow down", 60);
+    mocks.applyRateLimit.mockImplementation((config: unknown) => {
+      if (config === rateLimitConfigs.actions.stateMutation) {
+        return Promise.reject(new TooManyRequestsError("Slow down", 60));
+      }
+      return Promise.resolve();
     });
 
     expect((await leave()).status).toBe(429);

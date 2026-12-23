@@ -1,4 +1,5 @@
 import { prisma } from "@formbricks/database";
+import { assertTestDatabaseName } from "./test-database";
 
 /**
  * Reset the test database between integration tests (ENG-1054 harness).
@@ -32,7 +33,23 @@ import { prisma } from "@formbricks/database";
  * `InstanceSetup` (ENG-7313) is instance-level and has no foreign keys, so it must be listed too: a leaked
  * marker would make every later test see an already-set-up instance.
  */
-export const resetDb = (): Promise<unknown> =>
-  prisma.$executeRawUnsafe(
+let checkedDatabase = false;
+
+/**
+ * The guard reads the name the connection actually landed on, not the URL: `current_database()` cannot
+ * be fooled by a URL the client rewrote or a fallback it took. Checked once per test file (modules are
+ * isolated per file), so it costs one query per file, not one per test.
+ */
+const assertConnectedToTestDatabase = async (): Promise<void> => {
+  if (checkedDatabase) return;
+  const [row] = await prisma.$queryRaw<{ name: string }[]>`SELECT current_database() AS name`;
+  assertTestDatabaseName(row?.name, "truncate the integration database");
+  checkedDatabase = true;
+};
+
+export const resetDb = async (): Promise<unknown> => {
+  await assertConnectedToTestDatabase();
+  return prisma.$executeRawUnsafe(
     'TRUNCATE "User", "Organization", "Team", "AuthzedProjectionOutbox", "AuthzedProjectionScopeState", "oauthResource", "DeletionCleanup", "InstanceSetup", "TaxonomyContextDeliveryCursor" RESTART IDENTITY CASCADE;'
   );
+};

@@ -1,0 +1,67 @@
+type: object
+description: >-
+  A Pop-up's brand kit, size, backdrop and custom styles. The width, the backdrop and
+  `closeOnClickOutside` apply whether or not custom styles are on.
+required:
+  - width
+  - overlay
+  - overlayColor
+  - overlayOpacity
+  - closeOnClickOutside
+  - theme
+properties:
+  brandKitId:
+    type: string
+    format: cuid2
+    description: >-
+      The brand kit the Pop-up and a survey inside it wear. It must be available in the creative's
+      workspace (**422** otherwise). Always present in responses. On create, omit it for the Workspace
+      default kit; on a `PATCH`, omit it to keep the stored kit. It never changes on its own: switching
+      the Workspace default kit later does not move an existing Pop-up.
+  width:
+    type: integer
+    minimum: 320
+    maximum: 1200
+    description: The dialog's width in px on desktop; on a phone it fills the screen width.
+  overlay:
+    type: string
+    enum:
+      - none
+      - light
+      - dark
+    description: The backdrop behind the dialog, as a survey's overlay setting.
+  overlayColor:
+    type:
+      - string
+      - "null"
+    pattern: ^#(?:[A-Fa-f0-9]{3}|[A-Fa-f0-9]{6})$
+    description: A custom backdrop colour for `light` or `dark`; `null` uses the preset's.
+  overlayOpacity:
+    type:
+      - integer
+      - "null"
+    minimum: 10
+    maximum: 100
+    description: The custom backdrop's opacity in percent for `light` or `dark`; `null` uses the preset's.
+  closeOnClickOutside:
+    type: boolean
+    description: Whether a click on the backdrop closes the Pop-up. Ignored while `overlay` is `none`.
+  theme:
+    $ref: ./PopupTheme.yml
+additionalProperties: false
+example:
+  brandKitId: clbk1234567890123456789012
+  width: 480
+  overlay: dark
+  overlayColor: null
+  overlayOpacity: null
+  closeOnClickOutside: true
+  theme:
+    customStyles: false
+    backgroundColor: null
+    textColor: null
+    borderColor: null
+    borderRadius: null
+    padding:
+      desktop: null
+      phone: null

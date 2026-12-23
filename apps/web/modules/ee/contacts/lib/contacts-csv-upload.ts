@@ -3,6 +3,7 @@ import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { ZId } from "@formbricks/types/common";
+import { isContactAttributeValueTooLong } from "@formbricks/types/contact-attribute";
 import { TContactAttributeDataType } from "@formbricks/types/contact-attribute-key";
 import { DatabaseError, ValidationError } from "@formbricks/types/errors";
 import { formatSnakeCaseToTitleCase, isSafeIdentifier } from "@formbricks/types/safe-identifier";
@@ -16,17 +17,22 @@ import {
   getReservedFutureDefaultAttributeKeyIssue,
   getReservedFutureDefaultAttributeKeys,
 } from "@/modules/ee/contacts/lib/attribute-key-policy";
-import { prepareAttributeColumnsForStorage } from "@/modules/ee/contacts/lib/attribute-storage";
+import {
+  omitUnchangedOverlongValues,
+  prepareAttributeColumnsForStorage,
+} from "@/modules/ee/contacts/lib/attribute-storage";
 import {
   type TWorkspaceContactDirectory,
   withWorkspaceDirectory,
 } from "@/modules/ee/contacts/lib/contact-directory";
 import {
   CONTACTS_OLDEST_FIRST,
+  findIdentityLengthIssue,
   groupContactsByIdentity,
   pickContactForRow,
 } from "@/modules/ee/contacts/lib/contact-identity";
 import { detectAttributeDataType } from "@/modules/ee/contacts/lib/detect-attribute-type";
+import { lockMatchedContacts, lockUniqueValues } from "@/modules/ee/contacts/lib/directory-contact-writes";
 import {
   TContact,
   ZContactCSVAttributeMap,
@@ -79,6 +85,7 @@ export const getUniqueValueKeys = (identityKey: string): TUniqueValueKey[] =>
   identityKey === "email" ? ["userId"] : ["email"];
 
 type TUniqueValueKey = "userId" | "email";
+const UNIQUE_VALUE_KEYS: readonly TUniqueValueKey[] = ["email", "userId"];
 
 /** For each unique key, the contacts already holding each value the upload names. */
 type TTakenValues = Map<TUniqueValueKey, Map<string, Set<string>>>;
@@ -111,21 +118,25 @@ const leaveOutValuesOfOtherContacts = (
 };
 
 /**
- * Extracts unique identity values, userIds, and attribute keys from CSV data
+ * Collects attribute metadata and the matching values to look up before any writes.
  */
 const extractCsvMetadata = (
   csvData: Record<string, string>[],
   identityKey: string
 ): {
-  csvIdentityValues: string[];
+  preflightValues: string[];
   csvKeys: Set<string>;
   attributeValuesByKey: Map<string, string[]>;
 } => {
-  const csvIdentityValues = Array.from(new Set(csvData.map((r) => r[identityKey]).filter(Boolean)));
+  const preflightValues: string[] = [];
   const csvKeys = new Set<string>();
   const attributeValuesByKey = new Map<string, string[]>();
 
   for (const record of csvData) {
+    // Only an overlong identity needs an exact stored match before the import may start.
+    if (UNIQUE_VALUE_KEYS.some((key) => isContactAttributeValueTooLong(record[key] ?? ""))) {
+      preflightValues.push(record[identityKey]);
+    }
     for (const [key, value] of Object.entries(record)) {
       csvKeys.add(key);
 
@@ -137,7 +148,7 @@ const extractCsvMetadata = (
     }
   }
 
-  return { csvIdentityValues, csvKeys, attributeValuesByKey };
+  return { preflightValues, csvKeys, attributeValuesByKey };
 };
 
 /**
@@ -322,6 +333,36 @@ type TExistingContactFromCsv = {
   attributes: { attributeKey: { key: string; id: string }; value: string }[];
 };
 
+const readCsvMatches = async (
+  client: Prisma.TransactionClient,
+  directory: TWorkspaceContactDirectory,
+  rows: Record<string, string>[],
+  identityValues: string[],
+  offset: number
+) => {
+  const identityKey = directory.matchingKey;
+  const contacts = await client.contact.findMany({
+    where: {
+      directoryId: directory.id,
+      attributes: {
+        some: {
+          attributeKey: whereDirectoryAttributeKey(directory.id, identityKey),
+          value: { in: identityValues },
+        },
+      },
+    },
+    select: {
+      id: true,
+      attributes: { select: { attributeKey: { select: { key: true, id: true } }, value: true } },
+    },
+    orderBy: CONTACTS_OLDEST_FIRST,
+  });
+  const matches = groupContactsByIdentity(contacts, identityKey);
+  const issue = findIdentityLengthIssue(rows, identityKey, matches);
+  if (issue) throw new ValidationError(`${issue.message} (record ${offset + issue.index + 1})`);
+  return matches;
+};
+
 type TCsvProcessingContext = {
   lowercaseToActualKeyMap: Map<string, string>;
   /** Existing contacts by identity value, oldest first. One value can match several contacts. */
@@ -344,8 +385,6 @@ type TCsvRecordResult = {
   /** Unique values the row named that another contact already holds, so they weren't written. */
   leftOut: TUniqueValueKey[];
 };
-
-const UNIQUE_VALUE_KEYS: readonly TUniqueValueKey[] = ["email", "userId"];
 
 /**
  * The rows with `email` and `userId` spelled as their keys, whatever case the file used. The identity
@@ -466,6 +505,12 @@ const handleDuplicateContact = async (
   workspaceId: string,
   client: Prisma.TransactionClient
 ): Promise<TContact> => {
+  // Keep every unchanged overlong value, including an identity restored after a uniqueness conflict.
+  // Passing one through either storage path would truncate it.
+  const preservedKeyIds = omitUnchangedOverlongValues(recordToProcess, existingContact.attributes).map(
+    ({ attributeKey }) => attributeKey.id
+  );
+
   if (duplicateContactsAction === "update") {
     const attributesToUpsert = Object.entries(recordToProcess).map(([key, value]) => {
       const dataType = attributeTypeMap.get(key)?.dataType ?? "string";
@@ -511,7 +556,7 @@ const handleDuplicateContact = async (
     where: { id: existingContact.id },
     data: {
       attributes: {
-        deleteMany: {},
+        deleteMany: preservedKeyIds.length ? { attributeKeyId: { notIn: preservedKeyIds } } : {},
         create: createAttributeConnections(recordToProcess, attributeKeyMap, attributeTypeMap),
       },
     },
@@ -557,27 +602,11 @@ export const createContactsFromCSV = async (
 
   try {
     // Step 2: Extract metadata from CSV data
-    const { csvIdentityValues, csvKeys, attributeValuesByKey } = extractCsvMetadata(csvData, identityKey);
+    const { preflightValues, csvKeys, attributeValuesByKey } = extractCsvMetadata(csvData, identityKey);
     const uniqueValueKeys = getUniqueValueKeys(identityKey);
 
     // Step 3: Fetch existing data from database
-    const [existingContactsByIdentity, existingUniqueValues, existingAttributeKeys] = await Promise.all([
-      prisma.contact.findMany({
-        where: {
-          directoryId: directory.id,
-          attributes: {
-            some: {
-              attributeKey: whereDirectoryAttributeKey(directory.id, identityKey),
-              value: { in: csvIdentityValues },
-            },
-          },
-        },
-        select: {
-          id: true,
-          attributes: { select: { attributeKey: { select: { key: true, id: true } }, value: true } },
-        },
-        orderBy: CONTACTS_OLDEST_FIRST,
-      }),
+    const [existingUniqueValues, existingAttributeKeys] = await Promise.all([
       // Who already holds each userId (email directory) or email (userId directory) the file names.
       prisma.contactAttribute.findMany({
         where: {
@@ -592,11 +621,11 @@ export const createContactsFromCSV = async (
         where: whereAttributeKeysOfDirectory(directory.id),
         select: { key: true, id: true, dataType: true },
       }),
+      // Refuse invalid identities across the whole file before creating keys or writing the first chunk.
+      preflightValues.length > 0 ? readCsvMatches(prisma, directory, csvData, preflightValues, 0) : undefined,
     ]);
 
     // Step 3: Build lookup maps
-    const identityToContactsMap = groupContactsByIdentity(existingContactsByIdentity, identityKey);
-
     const takenValues: TTakenValues = new Map(uniqueValueKeys.map((key) => [key, new Map()]));
     for (const { value, contactId, attributeKey } of existingUniqueValues) {
       const holdersByValue = takenValues.get(attributeKey.key as TUniqueValueKey);
@@ -635,9 +664,8 @@ export const createContactsFromCSV = async (
     );
 
     // Step 6: Process each CSV record
-    const processingContext: Omit<TCsvProcessingContext, "client"> = {
+    const processingContext: Omit<TCsvProcessingContext, "client" | "identityToContactsMap"> = {
       lowercaseToActualKeyMap,
-      identityToContactsMap,
       identityKey,
       takenValues,
       attributeKeyMap,
@@ -658,8 +686,20 @@ export const createContactsFromCSV = async (
       // directory the workspace has left. A chunk keeps the lock short; the whole import would not.
       const chunkResults = await withWorkspaceDirectory(
         workspaceId,
-        (tx) =>
-          Promise.all(chunk.map((record) => processCsvRecord(record, { ...processingContext, client: tx }))),
+        async (tx) => {
+          // Preflight can be stale. Lock in bulk-upsert order and use the same fresh matches for
+          // identity validation, duplicate selection and preservation of unchanged values.
+          const values = chunk.map((row) => row[identityKey]);
+          await lockUniqueValues(
+            tx,
+            directory.id,
+            values.map((value) => [identityKey, value])
+          );
+          await lockMatchedContacts(tx, directory.id, identityKey, values);
+          const identityToContactsMap = await readCsvMatches(tx, directory, chunk, values, i);
+          const context = { ...processingContext, identityToContactsMap, client: tx };
+          return Promise.all(chunk.map((record) => processCsvRecord(record, context)));
+        },
         { expectedDirectoryId: directory.id, timeout: CSV_CHUNK_TIMEOUT_MS }
       );
       allResults.push(...chunkResults);

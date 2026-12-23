@@ -1,4 +1,15 @@
 import { NextRequest } from "next/server";
+import type { ProblemBody } from "./problem-response";
+
+/** Read either a success or a problem. Each operation checks its own data payload. */
+export const readJson = async (response: Response) => {
+  const body: Partial<ProblemBody> & { data?: unknown; meta?: Record<string, unknown> } =
+    await response.json();
+  return body;
+};
+
+/** Each handler call needs a fresh response body. */
+export const okResponse = () => Promise.resolve(Response.json({ ok: true }));
 
 /**
  * Headers a browser sends on a same-origin `fetch`. Session-authenticated and pre-login requests without

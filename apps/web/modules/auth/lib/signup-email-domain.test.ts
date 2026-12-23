@@ -20,7 +20,11 @@ vi.mock("@/lib/constants", async (importOriginal) => {
   };
 });
 
+vi.stubEnv("IS_FORMBRICKS_CLOUD", "1");
+vi.stubEnv("SIGNUP_BLOCKED_DOMAINS", "first.example, Blocked.Example. ");
 const { isBlockedEmailDomain, isSignupEmailDomainBlocked } = await import("./signup-email-domain");
+
+vi.unstubAllEnvs();
 
 beforeEach(() => {
   constantsOverrides.IS_FORMBRICKS_CLOUD = true;
@@ -180,6 +184,17 @@ describe("isSignupEmailDomainBlocked", () => {
   const noInvite = () => Promise.resolve(false);
   const validInvite = () => Promise.resolve(true);
 
+  test("blocks configured Cloud domains even with a matching invite", async () => {
+    expect(await isSignupEmailDomainBlocked("user@first.example", noInvite)).toBe(true);
+    expect(await isSignupEmailDomainBlocked("user+tag@BLOCKED.example.", validInvite)).toBe(true);
+  });
+
+  test("blocks configured subdomains only at a label boundary", async () => {
+    expect(await isSignupEmailDomainBlocked("user@a.b.blocked.example", validInvite)).toBe(true);
+    expect(await isSignupEmailDomainBlocked("user@notblocked.example", noInvite)).toBe(false);
+    expect(await isSignupEmailDomainBlocked("user@blocked.example.org", noInvite)).toBe(false);
+  });
+
   test("blocks a personal domain on Cloud when there is no matching invite", async () => {
     expect(await isSignupEmailDomainBlocked("user@gmail.com", noInvite)).toBe(true);
   });
@@ -200,6 +215,7 @@ describe("isSignupEmailDomainBlocked", () => {
   test("never blocks when not on Formbricks Cloud", async () => {
     constantsOverrides.IS_FORMBRICKS_CLOUD = false;
     expect(await isSignupEmailDomainBlocked("user@gmail.com", noInvite)).toBe(false);
+    expect(await isSignupEmailDomainBlocked("user@blocked.example", noInvite)).toBe(false);
     expect(await isSignupEmailDomainBlocked("user@mailinator.com", validInvite)).toBe(false);
   });
 

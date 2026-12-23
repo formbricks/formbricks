@@ -53,7 +53,7 @@ tool either — an agent writes the chart query itself.
 - **Dashboard filter fields.** `list_dashboard_filter_fields` is `GET /api/v3/dashboards/{dashboardId}/filter-fields`:
   the embedded-data fields (`FeedbackRecords.ed_*`) of the feedback datasets the dashboard's charts read, which an
   agent uses as a filter's `field` in `set_dashboard_filters`, `get_chart_data` and `list_dashboard_filter_values`.
-  A Dashboard viewer cannot call `list_chart_fields`, so this is how its agent finds them. It is gated like
+  The response also lists the four topic fields (`topicFields`) when a dataset has topics. A Dashboard viewer cannot call `list_chart_fields`, so this is how its agent finds them. It is gated like
   `list_dashboard_filter_values`, and spends from the default v3 budget.
 - **Pages and blocks.** `get_dashboard` returns the dashboard's `pages` (with each page's `teamIds`) and each
   widget's `pageId`, `kind` and `content`. `create_dashboard_page`, `update_dashboard_page` (rename only) and

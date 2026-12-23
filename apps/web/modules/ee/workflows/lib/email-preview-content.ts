@@ -1,7 +1,7 @@
 import {
   WORKFLOW_RESPONSE_LINK_PATH,
+  createWorkflowEmailLinkTargetCheck,
   escapeWorkflowHtml,
-  findWorkflowEmailLinkTargets,
   getWorkflowInviteLinkStepId,
   isWorkflowVariablePath,
   replaceWorkflowRecallTokens,
@@ -77,9 +77,7 @@ export const toWorkflowEmailPreviewContent = ({
 }): { subject: string; body: string } => {
   const placeholder = (id: string) => `[${labels.get(id) ?? fallbackLabel(id)}]`;
 
-  const targets = findWorkflowEmailLinkTargets(body);
-  const isInTarget = (position: number) =>
-    targets.some((target) => position >= target.start && position < target.end);
+  const isInTarget = createWorkflowEmailLinkTargetCheck(body);
 
   return {
     // The sent subject fills in Variables only (`renderWorkflowSubject`): a survey answer's bare-id token

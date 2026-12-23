@@ -36,7 +36,7 @@ There is no delete tool, and none changes a matching key.
   An unlink with targeted surveys and no `targetedSurveys` (`pause` or `keep`) is the operation's 409, relayed
   with the surveys it lists; `keep` changes nothing but the link (ADR 0063).
 
-- **Whole-organization grants only (ADR 0042).** Contact directories is the one permission a grant that selects
+- **Whole-organization grants only (ADR 0042).** Contact directories, like Knowledge Graphs, is a permission a grant that selects
   workspaces can't hold: `isMcpPermissionOfferedForAccess` hides it from the editor for such a grant, the draft
   saves without it, `writeMcpGrant` strips it, and `mcpGrantAllows` refuses it even if a stored row names it.
   SpiceDB's `mcp_reach` is the backstop. `list_workspaces` returns each workspace's `contactDirectoryId`, so a

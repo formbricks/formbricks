@@ -80,13 +80,13 @@ survey operations used by the REST routes:
 | `generate_survey` | `POST /api/v3/surveys/generate` |
 | `import_survey_text` | none (see its section) |
 | `patch_survey` | `PATCH /api/v3/surveys/{surveyId}` |
+| `set_survey_segment` | `PATCH /api/v3/surveys/{surveyId}` (`targeting`) |
 | `edit_survey_blocks` | `PATCH /api/v3/surveys/{surveyId}/blocks` |
 | `set_survey_block_order` | `PUT /api/v3/surveys/{surveyId}/blocks/order` |
 | `archive_survey` | `POST /api/v3/surveys/{surveyId}/archive` |
 | `restore_survey` | `POST /api/v3/surveys/{surveyId}/restore` |
 | `get_survey_visibility` | `GET /api/v3/surveys/{surveyId}/visibility` |
 | `set_survey_visibility` | `POST /api/v3/surveys/{surveyId}/visibility` |
-| `delete_survey` | `DELETE /api/v3/surveys/{surveyId}` |
 | `get_workspace_custom_css` | `GET /api/v3/workspaces/{workspaceId}/custom-css` |
 | `patch_workspace_custom_css` | `PATCH /api/v3/workspaces/{workspaceId}/custom-css` |
 | `list_brand_kits` | `GET /api/v3/brand-kits?organizationId=…` |
@@ -99,7 +99,7 @@ survey operations used by the REST routes:
 
 When the v3 OpenAPI contract changes, update the MCP schemas and this page together. The v3 spec is
 hand-authored under `docs/api-v3-reference/src/` and bundled to `docs/api-v3-reference/openapi.yml`. For
-resources whose schemas are generated (Responses today), the tools' output schemas follow the contract through
+resources whose schemas are generated (such as Responses and Creatives), the tools' output schemas follow the contract through
 `pnpm api:v3:sync`; their input schemas and this page are still updated by hand. See
 [API v3 Schema Generation](/development/technical-handbook/api-v3-schema-generation).
 

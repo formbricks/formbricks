@@ -3,6 +3,10 @@
 `container-security.yml` scans the image defaults committed to **main** every day. It renders the
 bundled Helm chart twice (default and optional components), reads every service in both Compose files,
 and includes operator-created SpiceDB and Envoy workloads. No containers or clusters are started.
+The chart is rendered with the Formbricks image tag `latest`, the one Compose uses, not with the
+`appVersion` committed to main: each published chart gets its own release's version, and nothing
+updates main's copy. `formbricks-release.yml` moves `latest` only for the release GitHub marks as
+latest, after its image is verified, so the scan follows releases without a lookup or a version bump.
 Dependency updates are separate daily Dependabot version PRs for Helm, Compose and Dockerfiles;
 review and normal CI remain required. A newer tag is not proof that a CVE is fixed.
 
@@ -14,7 +18,7 @@ SCAN_ENTRY='{"image":"postgres:17-alpine","sources":["manual"]}' \
   node scripts/container-security/scan.mjs /tmp/container-reports/postgres
 GITHUB_REPOSITORY=formbricks/formbricks node scripts/container-security/sync.mjs \
   /tmp/images.json /tmp/container-reports --dry-run
-pnpm test:root -- scripts/container-security/container-security.test.ts
+pnpm test:root scripts/container-security/container-security.test.ts
 ```
 
 The dry run will report an incomplete inventory unless every discovered image has a result. Without a
@@ -56,7 +60,15 @@ closing. Images with no packages recognized by Trivy are reported with an explic
 is limited to Trivy-supported package types.
 Closing means the finding is absent from main's current image inventory, not that customers upgraded.
 Suppression is deliberately not applied to this monitoring scan; temporary build-gate exceptions do
-not hide findings from triage. The sync reopens manually closed tickets if the finding is still present.
+not hide findings from triage. A ticket marked done reopens when its finding is still present. A canceled
+ticket is a person's decision, so the sync leaves it alone, description included: it reopens only when the
+image gains a critical/high finding (CVE, package and type) that the canceled description doesn't list.
+Canceled scan-failure tickets stay canceled. A canceled description that can't be read back (edited
+by hand, or empty) counts every current finding as new, so the ticket reopens rather than hiding one.
+A canceled ticket does not reopen when a listed finding gets a fix, changes between critical and high,
+changes version or tag, or goes away and later comes back, and a finding added to its description by hand
+counts as listed: whoever cancels a ticket owns rechecking it. Linear's Duplicate status is a canceled
+state, so marking a ticket a duplicate counts as canceling it.
 
 Uses the existing `LINEAR_API_KEY` (or `LINEAR_ACCESS_KEY`) with issue read/write permissions.
 `GITHUB_TOKEN` needs package read only for the scanning job. No additional GitHub alert token is needed.

@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { FormProvider, useForm } from "react-hook-form";
 import toast from "react-hot-toast";
@@ -23,6 +23,7 @@ import { TermsPrivacyLinks } from "@/modules/auth/signup/components/terms-privac
 import { getSignupErrorPlacement } from "@/modules/auth/signup/lib/signup-error";
 import { type TSignupInput, ZSignupInput } from "@/modules/auth/signup/lib/signup-input";
 import { SSOOptions } from "@/modules/ee/sso/components/sso-options";
+import { Alert, AlertDescription, AlertTitle } from "@/modules/ui/components/alert";
 import { Button } from "@/modules/ui/components/button";
 import { Checkbox } from "@/modules/ui/components/checkbox";
 import { FormControl, FormError, FormField, FormItem, FormLabel } from "@/modules/ui/components/form";
@@ -89,18 +90,10 @@ export const SignupForm = ({
   // resolves to `any`. Its own bound object types the one method used here.
   const turnstile: Pick<BoundTurnstileObject, "reset"> = useTurnstile();
 
-  // An SSO sign-up rejected for a personal email domain redirects back here with ?error=<code>.
-  // Match the known code exactly (never echo the raw param). Track the last error value we toasted
-  // (rather than a permanent boolean) so strict-mode's double effect invocation and locale re-renders
-  // are deduped, but a fresh, distinct rejection value would still notify.
-  const oauthError = searchParams?.get("error");
-  const lastToastedOauthError = useRef<string | null>(null);
-  useEffect(() => {
-    if (oauthError !== SIGNUP_EMAIL_DOMAIN_BLOCKED_ERROR_CODE) return;
-    if (lastToastedOauthError.current === oauthError) return;
-    lastToastedOauthError.current = oauthError;
-    toast.error(t("auth.signup.company_email_required"));
-  }, [oauthError, t]);
+  // An SSO sign-up rejected by the Cloud domain policy redirects back here with ?error=<code>.
+  // Match the known code exactly (never echo the raw param). The message carries support guidance,
+  // so it is an inline alert, like the login page's SSO errors, rather than a one-line toast.
+  const isOauthDomainBlocked = searchParams?.get("error") === SIGNUP_EMAIL_DOMAIN_BLOCKED_ERROR_CODE;
 
   const returnToUrl = useMemo(() => {
     if (inviteToken) {
@@ -197,6 +190,14 @@ export const SignupForm = ({
   return (
     <div className="text-center">
       <h1 className="mb-4 text-xl font-semibold text-balance text-slate-800">{t("auth.signup.title")}</h1>
+      {isOauthDomainBlocked && (
+        <Alert variant="error" className="mb-4 text-left" alertRole="alert">
+          <AlertTitle>{t("auth.login.oauth_signup_not_allowed_title")}</AlertTitle>
+          <AlertDescription>
+            <p>{t("auth.signup.email_domain_not_allowed")}</p>
+          </AlertDescription>
+        </Alert>
+      )}
       {emailAuthEnabled && (
         <FormProvider {...form}>
           <form onSubmit={form.handleSubmit(handleSubmit)} className="mb-2">

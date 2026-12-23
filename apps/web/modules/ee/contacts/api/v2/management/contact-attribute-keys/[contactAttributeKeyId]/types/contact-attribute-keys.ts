@@ -5,10 +5,6 @@ export const ZContactAttributeKeyIdSchema = z
   .cuid2()
   .meta({
     id: "contactAttributeKeyId",
-    param: {
-      name: "id",
-      in: "path",
-    },
   })
   .describe("The ID of the contact attribute key");
 

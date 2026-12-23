@@ -143,7 +143,10 @@ const WorkspacesPanel = ({
       .filter(
         (row) =>
           row.isAvailable &&
-          (row.surveyCount > 0 || row.workflowCount > 0 || row.defaultBrandKit.id === kit.id)
+          (row.surveyCount > 0 ||
+            row.workflowCount > 0 ||
+            row.popupCount > 0 ||
+            row.defaultBrandKit.id === kit.id)
       )
       .map(({ id }) => id);
     onAvailabilityChange({ type: "workspaces", workspaceIds: inUse });
@@ -235,6 +238,19 @@ const AvailabilityInUseAlert = ({ usage }: Readonly<{ usage: TBrandKitUsage }>) 
             </ul>
             {lines.moreWorkflows > 0 && (
               <p>{t("workspace.settings.brand_kits.and_more_workflows", { count: lines.moreWorkflows })}</p>
+            )}
+          </div>
+        )}
+        {lines.popups.length > 0 && (
+          <div>
+            <p>{t("workspace.settings.brand_kits.used_by_popups")}</p>
+            <ul className="list-disc pl-5">
+              {lines.popups.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+            {lines.morePopups > 0 && (
+              <p>{t("workspace.settings.brand_kits.and_more_popups", { count: lines.morePopups })}</p>
             )}
           </div>
         )}

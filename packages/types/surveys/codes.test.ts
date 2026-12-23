@@ -21,10 +21,12 @@ describe("textStart", () => {
     expect(textStart("a < b <i>c</i>")).toBe("a < b c");
   });
 
-  test("stays fast on a run of unclosed tags", () => {
-    const started = performance.now();
+  test("reads only the first 2,000 characters, so a run of unclosed tags stays cheap", () => {
     expect(textStart(`${"<".repeat(50_000)}x`)).toBe("<<<<<<<<<<<<<<<<<<<<<<<<…");
-    expect(performance.now() - started).toBeLessThan(50);
+    expect(textStart(`${" ".repeat(1_999)}x`)).toBe("x");
+    expect(textStart(`${" ".repeat(2_000)}x`)).toBe("");
+    // Cut before the tags are stripped: this one closes past the cut, so it is still there.
+    expect(textStart(`<${"b".repeat(2_000)}>x`)).toBe(`<${"b".repeat(23)}…`);
   });
 });
 

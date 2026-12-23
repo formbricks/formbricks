@@ -68,3 +68,17 @@ describe("the mobile SDK Core file, /js/sdk/mobile-<sha12>.umd.cjs", () => {
     expect(cacheControl[0]).toContain("s-maxage=2592000");
   });
 });
+
+// The survey runtime imports a survey's date-fns locale with `import()` (ENG-7994). A module script is
+// refused unless it is served as JavaScript, and an embed on a customer's page imports it cross-origin,
+// which needs the CORS header. The `?v=` token in the URL is what lets it keep the 30-day rule.
+describe("the on-demand date-fns locales, /js/date-fns-locales/*", () => {
+  test("are JavaScript, open to any origin and cached like the bundle", async () => {
+    const pathname = "/js/date-fns-locales/ptBR.js";
+    expect(await headerValues(pathname, "Content-Type")).toEqual(["application/javascript; charset=UTF-8"]);
+    expect(await headerValues(pathname, "Access-Control-Allow-Origin")).toEqual(["*"]);
+    const cacheControl = await headerValues(pathname, "Cache-Control");
+    expect(cacheControl).toHaveLength(1);
+    expect(cacheControl[0]).toContain("s-maxage=2592000");
+  });
+});

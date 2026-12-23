@@ -1,5 +1,4 @@
 import "server-only";
-import { prisma } from "@formbricks/database";
 import { Prisma, Response } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { TEmbeddedValueResponse } from "@formbricks/types/embedded-data-resolver";
@@ -8,6 +7,7 @@ import { TSurvey } from "@formbricks/types/surveys/types";
 import { toJsWorkspaceStateSurvey } from "@/lib/survey/client-utils";
 import { getSurvey } from "@/lib/survey/service";
 import { buildServerEmbeddedValues } from "@/lib/surveyLogic/utils";
+import { snapshotQuotaLinks, updateQuotaCounters } from "./quota-counter";
 import { getQuotas } from "./quotas";
 import { evaluateQuotas, handleQuotas } from "./utils";
 
@@ -40,9 +40,11 @@ export interface QuotaEvaluationInput {
   responseId: string;
   data: Response["data"];
   responseFinished: boolean;
+  /** Before an edit that can change completion, read under the response lock. */
+  wasFinished?: boolean;
   variables?: Response["variables"];
   language?: string;
-  tx?: Prisma.TransactionClient;
+  tx: Prisma.TransactionClient;
   /**
    * From `loadQuotaEvaluationContext`, called before the transaction. Required so every caller makes
    * the load explicit (each call site's tests pin that it happens before `$transaction`); `null` means
@@ -98,9 +100,8 @@ const readQuotaEvaluationContext = async (
  * Loads what `evaluateResponseQuotas` screens against. Call it before opening the write transaction and
  * pass the result in as `quotaContext`.
  *
- * Never throws: a failed read skips quota evaluation for this response, exactly as the same read did
- * when it ran inside `evaluateResponseQuotas`, which swallows its errors so quotas can never fail an
- * ingest.
+ * A failed definition read skips screening. Counter maintenance still runs when completion
+ * changes, and a counter write failure rolls back the response transaction.
  *
  * A caller that already holds the full survey (`getSurvey`'s `TSurvey`, never a partial select) passes
  * it as `loadedSurvey`, so the write doesn't read the survey a second time: React `cache()` doesn't
@@ -170,6 +171,22 @@ export interface QuotaEvaluationResult {
   refreshedResponse?: Response | null;
 }
 
+// Management edits can finish or reopen a response. Lock before writing so concurrent
+// edits cannot both claim the same transition. Client edits already hold this lock.
+export const lockQuotaResponseCompletion = async (
+  tx: Prisma.TransactionClient,
+  surveyId: string,
+  responseId: string,
+  finished: boolean | undefined
+): Promise<boolean | undefined> => {
+  if (finished === undefined) return undefined;
+  const [row] = await tx.$queryRaw<{ finished: boolean }[]>`
+    SELECT finished FROM "Response"
+    WHERE id = ${responseId} AND "surveyId" = ${surveyId} FOR NO KEY UPDATE
+  `;
+  return row?.finished;
+};
+
 /**
  * Reusable common quota evaluation logic for all API versions
  * @param input - The quota evaluation input containing survey, response, and form data
@@ -183,21 +200,19 @@ export const evaluateResponseQuotas = async (input: QuotaEvaluationInput): Promi
     variables = {},
     language = "default",
     responseFinished,
+    wasFinished = responseFinished,
     tx,
     response,
     quotaContext,
   } = input;
-  const prismaClient = tx ?? prisma;
 
-  if (!quotaContext) {
-    return { shouldEndSurvey: false };
-  }
+  if (!quotaContext && wasFinished === responseFinished) return { shouldEndSurvey: false };
 
   // Fail closed: definitions loaded for another survey would link this response to that survey's
   // quotas — possibly another tenant's — and hand its quota back to the respondent as `quotaFull`.
   if (
-    quotaContext.survey.id !== surveyId ||
-    quotaContext.quotas.some((quota) => quota.surveyId !== surveyId)
+    quotaContext &&
+    (quotaContext.survey.id !== surveyId || quotaContext.quotas.some((quota) => quota.surveyId !== surveyId))
   ) {
     logger.error(
       { surveyId, contextSurveyId: quotaContext.survey.id, responseId },
@@ -206,7 +221,9 @@ export const evaluateResponseQuotas = async (input: QuotaEvaluationInput): Promi
     return { shouldEndSurvey: false };
   }
 
+  if (quotaContext) await snapshotQuotaLinks(tx, responseId);
   try {
+    if (!quotaContext) return { shouldEndSurvey: false };
     const result = screenWithContext(quotaContext, { data, variables, language, response });
 
     const quotaFull = await handleQuotas(
@@ -214,11 +231,11 @@ export const evaluateResponseQuotas = async (input: QuotaEvaluationInput): Promi
       responseId,
       { passedQuotas: result.passedQuotas, failedQuotas: result.failedQuotas },
       responseFinished,
-      prismaClient
+      tx
     );
 
     if (quotaFull?.action === "endSurvey") {
-      const refreshedResponse = await prismaClient.response.findUnique({
+      const refreshedResponse = await tx.response.findUnique({
         where: { id: responseId },
       });
 
@@ -236,5 +253,7 @@ export const evaluateResponseQuotas = async (input: QuotaEvaluationInput): Promi
   } catch (error) {
     logger.error({ error, responseId }, "Error evaluating quotas for response");
     return { shouldEndSurvey: false };
+  } finally {
+    await updateQuotaCounters(tx, responseId, wasFinished, quotaContext !== null);
   }
 };

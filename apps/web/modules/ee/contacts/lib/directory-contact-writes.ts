@@ -1,6 +1,7 @@
 import "server-only";
 import { createId } from "@paralleldrive/cuid2";
 import type { Prisma } from "@formbricks/database/prisma";
+import { getContactIdentityAttributeLengthIssue } from "@formbricks/types/contact-attribute";
 import {
   whereAttributeKeysOfDirectory,
   whereDirectoryAttributeKey,
@@ -8,17 +9,19 @@ import {
 import type { TContactDirectoryMatchingKey } from "@/modules/ee/contacts/directories/types";
 import {
   type TAttributeStorageColumns,
+  omitUnchangedOverlongValues,
   prepareLenientAttributeColumns,
 } from "@/modules/ee/contacts/lib/attribute-storage";
 import {
   type TWorkspaceContactDirectory,
   withWorkspaceDirectory,
 } from "@/modules/ee/contacts/lib/contact-directory";
+import type { TContactWithAttributeValues } from "@/modules/ee/contacts/lib/contact-identity";
 import {
   formatValidationError,
   validateAndParseAttributeValue,
 } from "@/modules/ee/contacts/lib/validate-attribute-type";
-import { getUniqueValueKey } from "@/modules/ee/contacts/types/contact";
+import { getUniqueValueKey } from "@/modules/ee/contacts/types/contact-api-requests";
 import { upsertAttributesInBatches } from "./directory-contact-bulk-sql";
 
 /**
@@ -36,8 +39,8 @@ import { upsertAttributesInBatches } from "./directory-contact-bulk-sql";
  * (`withWorkspaceDirectory`), so it never lands in a directory the workspace has left, and the
  * uniqueness check runs inside it under a transaction-scoped advisory lock on each `(directory, key,
  * value)` it writes: two of these writes racing for the same email serialize, and the second sees the
- * first. A refusal is returned before anything is written. The SDK's identify and the CSV import check
- * the same values without that lock (they predate it).
+ * first. A refusal is returned before anything is written. CSV locks its matching values per chunk. The SDK's
+ * identify checks the same values without that lock.
  */
 
 /** A value a caller writes: text, or a number for a `number` key. */
@@ -54,6 +57,7 @@ export type TDirectoryContactValueMode = "strict" | "lenient";
 export type TDirectoryContactWriteRefusal =
   /** The matching key is missing or empty (create), or set to null or empty (update). */
   | { reason: "identity_required"; key: TContactDirectoryMatchingKey }
+  | { reason: "identity_too_long"; key: TContactDirectoryMatchingKey; message: string }
   /** Another contact of the directory holds this `email` or `userId`. */
   | { reason: "value_taken"; key: TContactDirectoryMatchingKey }
   /** Keys the directory doesn't have, in request order. */
@@ -116,6 +120,29 @@ export const lockUniqueValues = async (
     .map(([key, value]) => `contact-unique-value:${directoryId}:${key}:${value}`)
     .sort(compareCodeUnits);
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(key)) FROM unnest(${lockKeys}::text[]) AS key`;
+};
+
+/**
+ * Locks, by id, the rows of the directory's contacts holding one of `identityValues` as their matching
+ * key's value. Taken after the values' advisory locks (`lockUniqueValues`), never before.
+ */
+export const lockMatchedContacts = async (
+  tx: TTransaction,
+  directoryId: string,
+  identityKey: string,
+  identityValues: string[]
+): Promise<void> => {
+  await tx.$executeRaw`
+    SELECT c."id" FROM "Contact" c
+    WHERE c."directoryId" = ${directoryId}
+      AND EXISTS (
+        SELECT 1 FROM "ContactAttribute" a
+        JOIN "ContactAttributeKey" k ON k."id" = a."attributeKeyId"
+        WHERE a."contactId" = c."id" AND k."directoryId" = ${directoryId} AND k."key" = ${identityKey}
+          AND a."value" = ANY(${identityValues}::text[])
+      )
+    ORDER BY c."id"
+    FOR NO KEY UPDATE OF c`;
 };
 
 /** The first unique key among `values` that another contact of the directory holds, if any. */
@@ -274,11 +301,12 @@ export const createDirectoryContact = async <T>({
  * the contact as `read` sees it under the lock, before the change, and after it.
  *
  * Refused, in this order, when the contact isn't in the directory, when it changed since
- * `expectedUpdatedAt`, when the matching key would be removed, when another contact holds an `email` or
- * `userId` sent, when a key isn't the directory's, or when a value isn't of its key's type. Throws
+ * `expectedUpdatedAt`, when a new or changed identity exceeds the length cap, when the matching key
+ * would be removed, when another contact holds an `email` or `userId` being set, when a key isn't
+ * the directory's, or when a value isn't of its key's type. Throws
  * `ContactDirectoryMissingError` when `directory` is no longer the workspace's.
  */
-export const updateDirectoryContact = async <T>({
+export const updateDirectoryContact = async <T extends TContactWithAttributeValues>({
   directory,
   workspaceId,
   contactId,
@@ -311,19 +339,25 @@ export const updateDirectoryContact = async <T>({
       }
       // Read under the lock, so `before` is exactly what this change replaced.
       const before = await read(tx, contactId);
-      if (Object.keys(attributes).length === 0) return { ok: true as const, data: { before, after: before } };
+      // Compare full values under the lock before uniqueness checks or storage can truncate them.
+      const changes = { ...attributes };
+      omitUnchangedOverlongValues(changes, before.attributes);
+      const changedUniqueValues = uniqueValuesOf(identityKey, changes);
+      for (const [key, value] of changedUniqueValues) {
+        const message = getContactIdentityAttributeLengthIssue(key, value);
+        if (message) return refuse<{ before: T; after: T }>({ reason: "identity_too_long", key, message });
+      }
+      if (Object.keys(changes).length === 0) return { ok: true as const, data: { before, after: before } };
 
-      if (identityKey in attributes) {
-        const identityValue = attributes[identityKey];
-        if (identityValue === null || identityValue === "") {
-          return refuse<{ before: T; after: T }>({ reason: "identity_required", key: identityKey });
-        }
+      const identityValue = changes[identityKey];
+      if (identityValue === null || identityValue === "") {
+        return refuse<{ before: T; after: T }>({ reason: "identity_required", key: identityKey });
       }
 
-      const taken = await findTakenUniqueKey(tx, directory.id, uniqueValues, contactId);
+      const taken = await findTakenUniqueKey(tx, directory.id, changedUniqueValues, contactId);
       if (taken) return refuse<{ before: T; after: T }>({ reason: "value_taken", key: taken });
 
-      const resolved = await resolveValues(tx, directory.id, attributes, "strict");
+      const resolved = await resolveValues(tx, directory.id, changes, "strict");
       if (!resolved.ok) return refuse<{ before: T; after: T }>(resolved.refusal);
 
       if (resolved.removeKeyIds.length > 0) {

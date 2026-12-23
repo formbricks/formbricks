@@ -134,7 +134,7 @@ describe("authorizeGatewayRequest", () => {
     workspacePermissions: [],
   };
 
-  const allow = async () => ({ status: "allow" as const });
+  const allow = () => Promise.resolve({ status: "allow" as const });
 
   const runAuthorization = ({
     authorize = vi.fn(allow),

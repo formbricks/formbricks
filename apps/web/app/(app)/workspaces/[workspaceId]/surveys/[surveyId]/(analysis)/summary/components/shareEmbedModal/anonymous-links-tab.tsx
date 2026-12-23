@@ -38,7 +38,7 @@ export const AnonymousLinksTab = ({
   isReadOnly,
 }: AnonymousLinksTabProps) => {
   const router = useRouter();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { replaceSurvey } = useSurvey();
 
   const [isMultiUseLink, setIsMultiUseLink] = useState(!survey.singleUse?.enabled);
@@ -122,7 +122,7 @@ export const AnonymousLinksTab = ({
     }
   };
 
-  const handleSingleUseToggle = async (newValue: boolean) => {
+  const handleSingleUseToggle = (newValue: boolean) => {
     if (newValue) {
       // Turning single-use on - turn multi-use off
       setDisableLinkModal({
@@ -290,7 +290,7 @@ export const AnonymousLinksTab = ({
             description={
               isSingleUseLocked
                 ? t("workspace.creatives.survey_side.single_use_locked", {
-                    creatives: joinCreativeNames(linkedCreatives),
+                    creatives: joinCreativeNames(linkedCreatives, i18n.language),
                   })
                 : t("workspace.surveys.share.anonymous_links.single_use_link_description")
             }

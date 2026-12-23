@@ -9,7 +9,9 @@ import { getEmailTemplateHtml } from "./emailTemplate";
 
 vi.mock("@/lib/survey/service", () => ({ getSurvey: vi.fn() }));
 vi.mock("@/modules/brand-kits/lib/service", () => ({ getSurveyBrandKitLook: vi.fn() }));
-vi.mock("@/lingodotdev/server", () => ({ getTranslate: async () => mockT as unknown as TFunction }));
+vi.mock("@/lingodotdev/server", () => ({
+  getTranslate: () => Promise.resolve(mockT as unknown as TFunction),
+}));
 vi.mock("@/lib/getPublicUrl", () => ({ getPublicDomain: () => "https://surveys.example.com" }));
 
 /** ENG-7665: the survey embed email takes its look from the survey's brand kit, through the resolver. */

@@ -3,7 +3,7 @@ import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react
 import * as React from "react";
 import { type DayButton, DayPicker, getDefaultClassNames } from "react-day-picker";
 import { Button, buttonVariants } from "@/components/general/button";
-import { getDateFnsLocale } from "@/lib/locale";
+import { useDateFnsLocale } from "@/lib/locale";
 import { FB_PART } from "@/lib/parts";
 import { cn } from "@/lib/utils";
 
@@ -73,13 +73,8 @@ function Calendar({
   const defaultClassNames = getDefaultClassNames();
 
   // Resolve locale to Locale object if string is provided
-  const resolvedLocale = React.useMemo(() => {
-    if (!locale) return undefined;
-    if (typeof locale === "string") {
-      return getDateFnsLocale(locale);
-    }
-    return locale;
-  }, [locale]);
+  const localeFromCode = useDateFnsLocale(typeof locale === "string" ? locale : undefined);
+  const resolvedLocale = typeof locale === "string" ? localeFromCode : locale;
 
   // Read the clock once, not on every render: the dropdown range below is centred on this year.
   const [currentYear] = React.useState(() => new Date().getFullYear());

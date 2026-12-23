@@ -23,8 +23,7 @@ export const TopicCommentExplorer = ({ scope }: Readonly<{ scope: TTopicScope }>
   });
   const matches = query.data?.pages.flatMap((page) => page.data) ?? [];
   return (
-    <section className="max-w-4xl space-y-3 rounded-lg border border-slate-200 bg-white p-4">
-      <h2 className="text-sm font-semibold">{t("workspace.unify.topic_management.comment_explorer")}</h2>
+    <div className="space-y-3">
       <p className="text-xs text-slate-500">
         {t("workspace.unify.topic_management.comment_explorer_description")}
       </p>
@@ -73,7 +72,7 @@ export const TopicCommentExplorer = ({ scope }: Readonly<{ scope: TTopicScope }>
               />
             ) : (
               <article key={match.feedback_record_id} className="rounded-md border border-slate-200 p-3">
-                <h3 className="text-xs font-semibold text-slate-500">{match.field_label}</h3>
+                <h2 className="text-xs font-semibold text-slate-500">{match.field_label}</h2>
                 <p className="mt-1 text-sm break-words whitespace-pre-wrap">{match.value_text}</p>
                 <p className="mt-2 text-xs text-slate-500">{strength}</p>
               </article>
@@ -90,6 +89,6 @@ export const TopicCommentExplorer = ({ scope }: Readonly<{ scope: TTopicScope }>
           )}
         </div>
       )}
-    </section>
+    </div>
   );
 };

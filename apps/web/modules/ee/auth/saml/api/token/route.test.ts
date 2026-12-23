@@ -4,7 +4,7 @@ import { POST } from "./route";
 const { token } = vi.hoisted(() => ({ token: vi.fn() }));
 
 vi.mock("@/modules/ee/auth/saml/lib/jackson", () => ({
-  default: async () => ({ oauthController: { token } }),
+  default: () => Promise.resolve({ oauthController: { token } }),
 }));
 
 const tokenRequest = (contentType: string, body: BodyInit) =>

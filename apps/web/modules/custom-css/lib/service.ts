@@ -166,7 +166,7 @@ export const previewCustomCss = (
  *
  * - Unchanged normalized source: the existing value back, with no plan check and no reprocessing.
  * - Removal of one field or all CSS: allowed on every plan, without reprocessing.
- * - Addition or edit: the Scale plan on Cloud, then one unit of `principal`'s custom CSS budget, then
+ * - Addition or edit: plan access on Cloud, then one unit of `principal`'s custom CSS budget, then
  *   the shared processor. Nothing a caller supplied beyond the two source strings is ever trusted.
  */
 export const resolveCustomCssWrite = async (args: {

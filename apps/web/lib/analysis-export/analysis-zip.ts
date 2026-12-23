@@ -14,6 +14,7 @@ import { DATAMAP_HEADERS, buildDatamap } from "./datamap";
 import { buildSpssSyntax } from "./spss-syntax";
 import type { TAnalysisExport } from "./types";
 import { UNMAPPED_HEADERS, buildUnmappedValuesTable, unmappedColumnNames } from "./unmapped-values";
+import { appendStreamedEntry } from "./zip-entry";
 
 /** Resolves when archiver has taken the entry; rejects if the archive is closed or fails first. */
 const appendEntry = (archive: Archiver, source: Readable | string, name: string): Promise<void> =>
@@ -42,10 +43,14 @@ const appendEntry = (archive: Archiver, source: Readable | string, name: string)
     archive.append(source, { name });
   });
 
-/** A zip of one file: the Standard export's CSV when "Compress into .zip" is ticked. The CSV bytes are unchanged. */
-export const createSingleFileZip = (name: string, contents: string): Readable => {
+/**
+ * A zip of one file: the Standard export's CSV when "Compress into .zip" is ticked. The CSV bytes are
+ * unchanged. A stream is deflated as it is read, so the file never has to be held whole.
+ */
+export const createSingleFileZip = (name: string, contents: string | Readable): Readable => {
   const archive = new ZipArchive({ zlib: { level: 6 } });
-  archive.append(contents, { name });
+  if (typeof contents === "string") archive.append(contents, { name });
+  else appendStreamedEntry(archive, contents, name);
   void archive.finalize();
   return archive;
 };

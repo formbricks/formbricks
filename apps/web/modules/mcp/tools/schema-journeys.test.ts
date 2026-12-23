@@ -288,12 +288,12 @@ describe("array arguments are length-bounded (ENG-3384)", () => {
 
   test.each(cases)(
     "%s over its cap costs one issue through the SDK's validate",
-    async (_name, schema, input, path) => {
+    async (_name, schema, input, expectedPath) => {
       const result = await schema["~standard"].validate(input);
 
       expect(result.issues).toHaveLength(1);
       expect(result.issues?.[0]).toMatchObject({
-        path,
+        path: expectedPath,
         message: expect.stringMatching(/^Too big: expected array to have <=\d+ items$/),
       });
     }
@@ -347,7 +347,6 @@ describe("confirm names the action it agrees to", () => {
       "sharing this survey with the whole workspace",
     ],
     ["merge_tags", tagSchemas.ZMcpMergeTagsInput, "merging these tags"],
-    ["delete_survey", surveyAndFeedbackSchemas.ZMcpDeleteSurveyInput, "this deletion"],
   ])("%s", (_tool, schema, step) => {
     const description = confirmDescription(schema);
     expect(description).toContain(`agreed to ${step}`);

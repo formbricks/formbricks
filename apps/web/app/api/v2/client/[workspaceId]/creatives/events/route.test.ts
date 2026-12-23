@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { TooManyRequestsError } from "@formbricks/types/errors";
+import type { incrementCreativeCounters } from "@/modules/ee/creatives/lib/counters";
 import { POST } from "./route";
 
 /**
@@ -13,7 +14,7 @@ const mocks = vi.hoisted(() => ({
   findWorkspaceByIdOrLegacyEnvId: vi.fn(),
   findCreatives: vi.fn(),
   getIsCreativesEnabled: vi.fn(),
-  incrementCreativeCounters: vi.fn(),
+  incrementCreativeCounters: vi.fn<typeof incrementCreativeCounters>(),
   withCache: vi.fn(),
   warn: vi.fn(),
 }));
@@ -94,7 +95,7 @@ const matches = (value: unknown, condition: unknown): boolean => {
 /** Prisma's `findMany` over `stored`: `where` (equality, `null`, `{ not }`, `{ in }`), `orderBy`, `take`. */
 const storeCreatives = (stored: TStoredCreative[]) =>
   mocks.findCreatives.mockImplementation(
-    async ({
+    ({
       where,
       orderBy,
       take,
@@ -112,7 +113,7 @@ const storeCreatives = (stored: TStoredCreative[]) =>
         const direction = orderBy.updatedAt === "desc" ? -1 : 1;
         rows.sort((a, b) => direction * (a.updatedAt.getTime() - b.updatedAt.getTime()));
       }
-      return rows.slice(0, take).map(({ id }) => ({ id }));
+      return Promise.resolve(rows.slice(0, take).map(({ id }) => ({ id })));
     }
   );
 

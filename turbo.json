@@ -216,7 +216,8 @@
         "$TURBO_ROOT$/apps/web/public/js/surveys.*",
         "$TURBO_ROOT$/apps/web/public/js/validation.*",
         "$TURBO_ROOT$/apps/web/public/js/locales/**",
-        "$TURBO_ROOT$/apps/web/public/js/fonts/**"
+        "$TURBO_ROOT$/apps/web/public/js/fonts/**",
+        "$TURBO_ROOT$/apps/web/public/js/date-fns-locales/**"
       ]
     },
     "@formbricks/surveys#build:dev": {
@@ -335,7 +336,8 @@
       "outputs": [
         "dist/**",
         "$TURBO_ROOT$/apps/web/public/js/sdk/web.*",
-        "$TURBO_ROOT$/apps/web/public/js/sdk/web-debug.*"
+        "$TURBO_ROOT$/apps/web/public/js/sdk/web-debug.*",
+        "$TURBO_ROOT$/apps/web/public/js/sdk/web-popup.*"
       ]
     },
     "@formbricks/web-shell#build:dev": {

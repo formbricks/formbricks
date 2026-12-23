@@ -2,11 +2,13 @@ import "server-only";
 import { prisma } from "@formbricks/database";
 import type { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
+import { getContactIdentityAttributeLengthIssue } from "@formbricks/types/contact-attribute";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
 import type { TV3ContactDirectoryContents } from "@/app/api/v3/lib/contact-directory-contents";
 import {
   createdResponse,
   noContentResponse,
+  problemBadRequest,
   problemConflict,
   problemForbidden,
   successResponse,
@@ -24,7 +26,7 @@ import {
   createDirectoryContact,
   updateDirectoryContact,
 } from "@/modules/ee/contacts/lib/directory-contact-writes";
-import { getContactIdentityValueIssue } from "@/modules/ee/contacts/types/contact";
+import { getContactIdentityValueIssue } from "@/modules/ee/contacts/types/contact-api-requests";
 import { type TV3ContactResource, V3_CONTACT_SELECT, serializeV3Contact } from "../serializers";
 import {
   type TV3ContactOperationContext,
@@ -89,6 +91,11 @@ const refusalResponse = (
           code: "missing_required_field",
         },
       ]);
+    case "identity_too_long":
+      return problemBadRequest(requestId, "Invalid request body", {
+        instance,
+        invalid_params: [{ name: attributeParam(refusal.key), reason: refusal.message }],
+      });
     case "value_taken":
       return problemConflict(
         requestId,
@@ -244,8 +251,11 @@ export async function patchV3Contact({
     const access = await authorize(contactDirectoryId, "write", context);
     if (access instanceof Response) return access;
 
-    const invalidIdentity = identityValueProblem(access, body.attributes, context);
-    if (invalidIdentity) return invalidIdentity;
+    // An overlong matching email may be a legacy value. The locked write either skips it or refuses it.
+    if (!getContactIdentityAttributeLengthIssue(access.matchingKey, body.attributes[access.matchingKey])) {
+      const invalidIdentity = identityValueProblem(access, body.attributes, context);
+      if (invalidIdentity) return invalidIdentity;
+    }
 
     const result = await runWrite(
       () =>

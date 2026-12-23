@@ -3,7 +3,7 @@ import { AI_DATA_PROFILE_LIMITS } from "./ai-data-profile";
 import { getAIDataProfile } from "./ai-data-profile.server";
 
 const mocks = vi.hoisted(() => ({
-  executeTenantScopedQuery: vi.fn(),
+  executeTenantScopedQuery: vi.fn<typeof import("../api/lib/cube-client").executeTenantScopedQuery>(),
   withCache: vi.fn(),
   warn: vi.fn(),
 }));

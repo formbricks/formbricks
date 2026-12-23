@@ -1,11 +1,15 @@
 import { mockValidateFileUploads } from "./__mocks__/storage-utils";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { zResponseValidationResult } from "@formbricks/api-v3-schemas";
 import type { InvalidParam } from "@/app/api/v3/lib/problem-response";
+import { readJson } from "@/app/api/v3/lib/test-utils";
 import { validateV3Response, validateV3ResponseFromRawInput } from "./validate-operations";
 
 // Exercise response writes with an authorized actor; denial behavior is covered in visibility.test.ts.
-vi.mock("@/lib/authzed/scope-readiness", () => ({ isSurveyVisibilityReady: vi.fn(async () => false) }));
-vi.mock("@/lib/authorization", () => ({ can: vi.fn(async () => true) }));
+vi.mock("@/lib/authzed/scope-readiness", () => ({
+  isSurveyVisibilityReady: vi.fn(() => Promise.resolve(false)),
+}));
+vi.mock("@/lib/authorization", () => ({ can: vi.fn(() => Promise.resolve(true)) }));
 vi.mock("server-only", () => ({}));
 vi.mock("node:crypto", async (importOriginal) => await importOriginal<typeof import("node:crypto")>());
 vi.mock("crypto", async (importOriginal) => await importOriginal<typeof import("crypto")>());
@@ -36,7 +40,7 @@ const {
   mockScreenQuotas: vi.fn(),
   mockGroupBy: vi.fn(),
   mockGetOrganization: vi.fn(),
-  mockIsCloud: vi.fn(),
+  mockIsCloud: vi.fn<() => boolean>(),
   mockValidateResponseData: vi.fn(),
 }));
 
@@ -45,7 +49,7 @@ vi.mock("@/app/api/v3/lib/auth", () => ({
   getV3AuthorizationActor: () => ({ type: "apiKey", id: "key" }),
 }));
 vi.mock("@/modules/api/lib/validation", () => ({ validateResponseData: mockValidateResponseData }));
-vi.mock("@/lib/workspace/service", () => ({ getWorkspaceLegacyStoragePrefixes: async () => [] }));
+vi.mock("@/lib/workspace/service", () => ({ getWorkspaceLegacyStoragePrefixes: () => Promise.resolve([]) }));
 vi.mock("@/lib/organization/service", () => ({ getOrganization: mockGetOrganization }));
 // Metering is Cloud-only, so the constant has to be controllable or only the false branch is ever
 // reachable — a regression that stopped metering a real Cloud organization would pass unnoticed.
@@ -140,7 +144,7 @@ const validate = async (body: unknown) =>
     instance: "/api/v3/responses/validate",
   });
 
-const bodyOf = async (response: Response) => (await response.json()).data;
+const bodyOf = async (response: Response) => zResponseValidationResult.parse((await readJson(response)).data);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -240,7 +244,7 @@ describe("the verdict", () => {
     const data = await bodyOf(response);
     expect(data.valid).toBe(false);
     expect(data.operation).toBe("create");
-    expect((data.invalid_params as InvalidParam[]).map((param) => param.name)).toContain("endingId");
+    expect(data.invalid_params.map((param) => param.name)).toContain("endingId");
     expect(data.effects).toBeUndefined();
   });
 
@@ -267,7 +271,7 @@ describe("the verdict", () => {
     expect(response.status).toBe(200);
     const data = await bodyOf(response);
     expect(data.valid).toBe(false);
-    expect((data.invalid_params as InvalidParam[]).map((param) => param.name)).toContain("finished");
+    expect(data.invalid_params.map((param) => param.name)).toContain("finished");
   });
 
   /**
@@ -306,7 +310,7 @@ describe("effects", () => {
     );
 
     expect(data.valid).toBe(true);
-    expect(data.effects.language).toBeNull();
+    expect(data.effects?.language).toBeNull();
   });
 
   test("a translated survey reports the code that would be stamped", async () => {
@@ -326,7 +330,7 @@ describe("effects", () => {
       })
     );
 
-    expect(data.effects.language).toBe("de");
+    expect(data.effects?.language).toBe("de");
   });
 
   /**
@@ -339,21 +343,21 @@ describe("effects", () => {
     const created = await bodyOf(
       await validate({ operation: "create", data: { surveyId: SURVEY_ID, finished: false, data: {} } })
     );
-    expect(created.effects.firesPipeline).toBe(true);
-    expect(created.effects.countsTowardMeteredResponses).toBe(false);
+    expect(created.effects?.firesPipeline).toBe(true);
+    expect(created.effects?.countsTowardMeteredResponses).toBe(false);
 
     const finishing = await bodyOf(
       await validate({ operation: "patch", responseId: RESPONSE_ID, data: { finished: true } })
     );
-    expect(finishing.effects.firesPipeline).toBe(true);
+    expect(finishing.effects?.firesPipeline).toBe(true);
 
     mockGetScoped.mockResolvedValueOnce(storedResponse({ finished: true }));
     const alreadyFinished = await bodyOf(
       await validate({ operation: "patch", responseId: RESPONSE_ID, data: { finished: true } })
     );
     // The patch that changes nothing about `finished` still emits `responseUpdated`.
-    expect(alreadyFinished.effects.firesPipeline).toBe(true);
-    expect(alreadyFinished.effects.countsTowardMeteredResponses).toBe(false);
+    expect(alreadyFinished.effects?.firesPipeline).toBe(true);
+    expect(alreadyFinished.effects?.countsTowardMeteredResponses).toBe(false);
   });
 
   /**
@@ -372,7 +376,7 @@ describe("effects", () => {
       await validate({ operation: "create", data: { surveyId: SURVEY_ID, finished: true, data: {} } })
     );
 
-    expect(data.effects.countsTowardMeteredResponses).toBe(expected);
+    expect(data.effects?.countsTowardMeteredResponses).toBe(expected);
   });
 
   /** A patch is never a `responseCreated`, so it is never metered whatever the plan says. */
@@ -384,7 +388,7 @@ describe("effects", () => {
       await validate({ operation: "patch", responseId: RESPONSE_ID, data: { finished: true } })
     );
 
-    expect(data.effects.countsTowardMeteredResponses).toBe(false);
+    expect(data.effects?.countsTowardMeteredResponses).toBe(false);
   });
 
   /**
@@ -394,21 +398,21 @@ describe("effects", () => {
   test("every quota is reported, and a matched one says whether it would fill", async () => {
     mockScreenQuotas.mockResolvedValueOnce({
       quotas: [
-        { id: "q-match", name: "Germans", limit: 2 },
-        { id: "q-miss", name: "Finns", limit: 5 },
+        { id: "clqt000000000000000000001", name: "Germans", limit: 2 },
+        { id: "clqt000000000000000000002", name: "Finns", limit: 5 },
       ],
-      passedQuotas: [{ id: "q-match", name: "Germans", limit: 2 }],
-      failedQuotas: [{ id: "q-miss", name: "Finns", limit: 5 }],
+      passedQuotas: [{ id: "clqt000000000000000000001", name: "Germans", limit: 2 }],
+      failedQuotas: [{ id: "clqt000000000000000000002", name: "Finns", limit: 5 }],
     });
-    mockGroupBy.mockResolvedValueOnce([{ quotaId: "q-match", _count: { responseId: 1 } }]);
+    mockGroupBy.mockResolvedValueOnce([{ quotaId: "clqt000000000000000000001", _count: { responseId: 1 } }]);
 
     const data = await bodyOf(
       await validate({ operation: "create", data: { surveyId: SURVEY_ID, finished: true, data: {} } })
     );
 
-    expect(data.effects.quotas).toEqual([
-      { quotaId: "q-match", quotaName: "Germans", wouldCount: true, wouldFill: true },
-      { quotaId: "q-miss", quotaName: "Finns", wouldCount: false },
+    expect(data.effects?.quotas).toEqual([
+      { quotaId: "clqt000000000000000000001", quotaName: "Germans", wouldCount: true, wouldFill: true },
+      { quotaId: "clqt000000000000000000002", quotaName: "Finns", wouldCount: false },
     ]);
   });
 
@@ -424,7 +428,7 @@ describe("effects", () => {
     expect(response.status).toBe(200);
     const data = await bodyOf(response);
     expect(data.valid).toBe(true);
-    expect(data.effects.quotas).toEqual([]);
+    expect(data.effects?.quotas).toEqual([]);
   });
 
   test("a patch reports the tag set that would end up applied", async () => {
@@ -435,7 +439,7 @@ describe("effects", () => {
     const kept = await bodyOf(
       await validate({ operation: "patch", responseId: RESPONSE_ID, data: { finished: true } })
     );
-    expect(kept.effects.tagsToApply).toEqual(["cltg000000000000000000001"]);
+    expect(kept.effects?.tagsToApply).toEqual(["cltg000000000000000000001"]);
 
     const replaced = await bodyOf(
       await validate({
@@ -444,7 +448,7 @@ describe("effects", () => {
         data: { tags: ["cltg000000000000000000002", "cltg000000000000000000002"] },
       })
     );
-    expect(replaced.effects.tagsToApply).toEqual(["cltg000000000000000000002"]);
+    expect(replaced.effects?.tagsToApply).toEqual(["cltg000000000000000000002"]);
   });
 });
 

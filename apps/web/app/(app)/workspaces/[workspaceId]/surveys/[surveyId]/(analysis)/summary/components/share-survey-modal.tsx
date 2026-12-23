@@ -37,6 +37,7 @@ import {
 import { getSurveyUrl } from "@/modules/analysis/utils";
 import type { TFeatureAccess } from "@/modules/entitlements/lib/feature-access-types";
 import { Dialog, DialogContent, DialogTitle } from "@/modules/ui/components/dialog";
+import { ProBadge } from "@/modules/upsell/components/upsell-parts";
 import { ShareView } from "./shareEmbedModal/share-view";
 import { SuccessView } from "./shareEmbedModal/success-view";
 
@@ -104,7 +105,12 @@ export const ShareSurveyModal = ({
         type: LinkTabsType.SHARE_VIA,
         label: t("workspace.surveys.share.personal_links.nav_title"),
         icon: UserIcon,
-        title: t("workspace.surveys.share.personal_links.nav_title"),
+        title: (
+          <span className="flex flex-wrap items-center gap-2">
+            {t("workspace.surveys.share.personal_links.nav_title")}
+            {contactsAccess === "upsell" && <ProBadge />}
+          </span>
+        ),
         description: t("workspace.surveys.share.personal_links.description"),
         content: (
           <PersonalLinksTab

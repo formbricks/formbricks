@@ -1,58 +1,45 @@
 import { prisma } from "@formbricks/database";
-import type { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { ZId, ZString } from "@formbricks/types/common";
 import {
   TContactAttributes,
   TContactAttributesInput,
   ZContactAttributesInput,
+  getContactIdentityAttributeLengthIssue,
+  isContactAttributeValueTooLong,
 } from "@formbricks/types/contact-attribute";
 import { ResourceNotFoundError, ValidationError } from "@formbricks/types/errors";
-import { formatSnakeCaseToTitleCase, isSafeIdentifier } from "@formbricks/types/safe-identifier";
+import { isSafeIdentifier } from "@formbricks/types/safe-identifier";
 import { MAX_ATTRIBUTE_CLASSES_PER_ENVIRONMENT } from "@/lib/constants";
-import { whereAttributeKeysOfDirectory } from "@/lib/contacts/attribute-key-scope";
 import { NULL_BYTE_REASON, hasNullByte } from "@/lib/utils/postgres-text";
-import { retryOnDeadlock } from "@/lib/utils/prisma-deadlock";
 import { validateInputs } from "@/lib/utils/validate";
 import {
   getReservedFutureDefaultAttributeKeyIssue,
   isReservedFutureDefaultAttributeKey,
 } from "@/modules/ee/contacts/lib/attribute-key-policy";
 import { TAttributeUpdateMessage } from "@/modules/ee/contacts/lib/attribute-messages";
-import { prepareNewSDKAttributeForStorage } from "@/modules/ee/contacts/lib/attribute-storage";
 import {
   TDirectoryAttributeKey,
   getContactAttributeKeysOfDirectory,
 } from "@/modules/ee/contacts/lib/contact-attribute-keys";
+import {
+  type TNewAttributeWrite,
+  createAttributeKeysAndValues,
+  splitAttributesByKey,
+  upsertExistingAttributes,
+} from "@/modules/ee/contacts/lib/contact-attribute-writes";
 import {
   getContactAttributes,
   hasEmailAttribute,
   hasUserIdAttribute,
 } from "@/modules/ee/contacts/lib/contact-attributes";
 import { requireWorkspaceContactDirectory } from "@/modules/ee/contacts/lib/contact-directory";
+import { createIdentifyAttributeWriter } from "@/modules/ee/contacts/lib/identify-attribute-writes";
 import {
   TStoredContactAttribute,
   selectChangedWrites,
   toContactAttributes,
 } from "@/modules/ee/contacts/lib/stored-attributes";
-import {
-  formatValidationError,
-  validateAndParseAttributeValue,
-} from "@/modules/ee/contacts/lib/validate-attribute-type";
-
-/**
- * Total, locale-independent ordering of two strings by code unit.
- *
- * Deliberately NOT `localeCompare` (ENG-2252): this decides the order in which the attribute
- * transactions below take their row locks, and that order must be byte-identical on every server in
- * the fleet. `localeCompare` varies with the runtime's locale, so two pods could sort the same keys
- * differently, take locks in opposite orders, and reintroduce the deadlock this ordering prevents.
- */
-const compareCodeUnits = (a: string, b: string): number => {
-  if (a < b) return -1;
-  if (a > b) return 1;
-  return 0;
-};
 
 // Default/system attributes that should not be deleted even if missing from payload
 const DEFAULT_ATTRIBUTES = new Set(["email", "userId", "firstName", "lastName"]);
@@ -93,13 +80,6 @@ const deleteAttributes = async (
     success: true,
   };
 };
-
-type TExistingAttributeWrite = {
-  key: string;
-  attributeKeyId: string;
-  columns: { value: string; valueNumber: number | null; valueDate: Date | null };
-};
-type TNewAttributeWrite = { key: string; value: string | number };
 
 /** The caller's loaded attributes as `getContactAttributes` returns them, or a fresh read without them. */
 const readCurrentAttributes = async (
@@ -196,87 +176,6 @@ const resolveIdentityAttributes = ({
   return { contactAttributes, ignoreEmailAttribute, ignoreUserIdAttribute };
 };
 
-/** The attributes whose key exists (type-checked), and the ones that will create a key. */
-const splitAttributesByKey = (
-  contactAttributes: Record<string, string | number>,
-  contactAttributeKeyMap: Map<string, TDirectoryAttributeKey>,
-  messages: TAttributeUpdateMessage[]
-): { existingAttributes: TExistingAttributeWrite[]; newAttributes: TNewAttributeWrite[] } => {
-  const existingAttributes: {
-    key: string;
-    attributeKeyId: string;
-    columns: { value: string; valueNumber: number | null; valueDate: Date | null };
-  }[] = [];
-  const newAttributes: { key: string; value: string | number }[] = [];
-
-  for (const [key, value] of Object.entries(contactAttributes)) {
-    const attributeKey = contactAttributeKeyMap.get(key);
-
-    if (attributeKey) {
-      // Existing attribute - validate type and prepare columns
-      const validationResult = validateAndParseAttributeValue(value, attributeKey.dataType, key);
-
-      if (validationResult.valid) {
-        existingAttributes.push({
-          key,
-          attributeKeyId: attributeKey.id,
-          columns: validationResult.parsedValue,
-        });
-      } else {
-        // Type mismatch - add structured error
-        messages.push({
-          code: "attribute_type_validation_error",
-          params: {
-            key,
-            dataType: attributeKey.dataType,
-            error: formatValidationError(validationResult.error),
-          },
-        });
-      }
-    } else {
-      // New attribute - will detect type on creation
-      newAttributes.push({ key, value });
-    }
-  }
-
-  return { existingAttributes, newAttributes };
-};
-
-/**
- * Update all existing attributes with typed column values, locked in a deterministic order (ENG-2252),
- * with a bounded deadlock retry.
- */
-const upsertExistingAttributes = async (
-  contactId: string,
-  workspaceId: string,
-  existingAttributes: TExistingAttributeWrite[]
-): Promise<void> => {
-  const orderedExistingAttributes = [...existingAttributes].sort((a, b) =>
-    compareCodeUnits(a.attributeKeyId, b.attributeKeyId)
-  );
-  await retryOnDeadlock(
-    () =>
-      prisma.$transaction(
-        orderedExistingAttributes.map((attribute) => upsertAttributeValue(prisma, contactId, attribute))
-      ),
-    { operation: "updateAttributes.existingAttributes", contactId, workspaceId }
-  );
-};
-
-/** Writes one typed value onto an attribute key, on the given client. */
-const upsertAttributeValue = (
-  client: Pick<Prisma.TransactionClient, "contactAttribute">,
-  contactId: string,
-  { attributeKeyId, columns }: TExistingAttributeWrite
-) => {
-  const values = { value: columns.value, valueNumber: columns.valueNumber, valueDate: columns.valueDate };
-  return client.contactAttribute.upsert({
-    where: { contactId_attributeKeyId: { contactId, attributeKeyId } },
-    update: values,
-    create: { contactId, attributeKeyId, ...values },
-  });
-};
-
 /**
  * The new attribute keys that will be created: safe, unreserved and within the limit. The rest are
  * skipped and reported in `errors` or `messages`.
@@ -358,109 +257,63 @@ const assertNoNullByte = (key: string, value: unknown): void => {
   }
 };
 
-/** A raced key vanished before the re-read; retried once. */
-class RacedKeyVanishedError extends Error {
-  constructor() {
-    super("A raced attribute key vanished before the re-read");
-  }
-}
+/** `ZUserEmail`'s length cap: the email lookup refuses a longer one with a plain `ValidationError`. */
+const LOOKUP_EMAIL_MAX_LENGTH = 255;
 
-const NEW_KEYS_MAX_ATTEMPTS = 2;
+/** An identity (`email`, `userId`) over the length cap, refused before any write (ENG-1744). Answers 400. */
+export class ContactIdentityTooLongError extends ValidationError {}
+
+/** New and changed emails must also fit the email lookup, before any contact is written. */
+export const assertEmailWithinLookupLimit = (email: unknown): void => {
+  if (typeof email === "string" && email.length > LOOKUP_EMAIL_MAX_LENGTH) {
+    throw new ContactIdentityTooLongError(
+      `email must be at most ${String(LOOKUP_EMAIL_MAX_LENGTH)} characters`
+    );
+  }
+};
 
 /**
- * Creates the new keys on the directory with this contact's values, converging when a concurrent
- * identify call creates one first (ENG-4018): `skipDuplicates` turns the lost `(directoryId, key)` race
- * into a skipped row instead of a 500 (as in `contacts.ts`, `formbricks-file/resolve.ts`), and skipped
- * keys are re-read from the directory and type-checked like existing keys. In a shared directory the
- * winner may be another workspace. Keys and values commit together, in a deterministic order
- * (ENG-2252), with a bounded deadlock retry. A new key records the sending workspace as its origin.
+ * Applies the value length cap (ENG-1744) before any write. An overlong `email` or `userId` is refused: a
+ * long incompressible one overflows the attribute index and fails the write, and a shortened one would
+ * merge or split contacts. An overlong custom value is truncated where it is stored. An overlong value
+ * the contact already holds is dropped from `attributes` rather than written again (and truncated), so a
+ * form or SDK that sends every attribute back leaves a value stored before the cap as it is.
  */
-const createAttributeKeysAndValues = async ({
-  contactId,
-  workspaceId,
-  directoryId,
-  newAttributes,
-  messages,
-}: {
-  contactId: string;
-  workspaceId: string;
-  directoryId: string;
-  newAttributes: TNewAttributeWrite[];
-  messages: TAttributeUpdateMessage[];
-}): Promise<void> => {
-  // Prepare new attributes with SDK-specific type detection
-  const orderedNewAttributes = newAttributes
-    .map(({ key, value }) => ({ key, value, ...prepareNewSDKAttributeForStorage(value) }))
-    .sort((a, b) => compareCodeUnits(a.key, b.key));
-
-  const writeKeysAndValues = async (tx: Prisma.TransactionClient) => {
-    const createdKeys = await tx.contactAttributeKey.createManyAndReturn({
-      data: orderedNewAttributes.map(({ key, dataType }) => ({
-        key,
-        name: formatSnakeCaseToTitleCase(key),
-        type: "custom" as const,
-        dataType,
-        directoryId,
-        workspaceId,
-      })),
-      select: { id: true, key: true },
-      skipDuplicates: true,
-    });
-    const createdKeyIds = new Map(createdKeys.map(({ key, id }) => [key, id]));
-
-    const attributesToWrite: TExistingAttributeWrite[] = [];
-    const racedAttributes: TNewAttributeWrite[] = [];
-    for (const { key, value, columns } of orderedNewAttributes) {
-      const attributeKeyId = createdKeyIds.get(key);
-      if (attributeKeyId) attributesToWrite.push({ key, attributeKeyId, columns });
-      else racedAttributes.push({ key, value });
+const applyValueLengthCap = (
+  attributes: Record<string, string | number>,
+  currentAttributes: TContactAttributes
+): void => {
+  for (const [key, value] of Object.entries(attributes)) {
+    if (typeof value !== "string" || !isContactAttributeValueTooLong(value)) continue;
+    if (value === currentAttributes[key]) {
+      delete attributes[key];
+      continue;
     }
-
-    const typeMessages: TAttributeUpdateMessage[] = [];
-    if (racedAttributes.length > 0) {
-      const racedKeys = await tx.contactAttributeKey.findMany({
-        where: {
-          ...whereAttributeKeysOfDirectory(directoryId),
-          key: { in: racedAttributes.map(({ key }) => key) },
-        },
-      });
-      const { existingAttributes, newAttributes: vanishedAttributes } = splitAttributesByKey(
-        Object.fromEntries(racedAttributes.map(({ key, value }) => [key, value])),
-        new Map(racedKeys.map((attributeKey) => [attributeKey.key, attributeKey])),
-        typeMessages
-      );
-      if (vanishedAttributes.length > 0) throw new RacedKeyVanishedError();
-      attributesToWrite.push(...existingAttributes);
-    }
-
-    attributesToWrite.sort((a, b) => compareCodeUnits(a.attributeKeyId, b.attributeKeyId));
-    for (const attribute of attributesToWrite) {
-      await upsertAttributeValue(tx, contactId, attribute);
-    }
-    return { createdKeyIds, racedCount: racedAttributes.length, typeMessages };
-  };
-
-  for (let attempt = 1; ; attempt++) {
-    try {
-      const { createdKeyIds, racedCount, typeMessages } = await retryOnDeadlock(
-        () => prisma.$transaction(writeKeysAndValues),
-        { operation: "updateAttributes.newAttributeKeys", contactId, workspaceId }
-      );
-      for (const { key, dataType } of orderedNewAttributes.filter((attribute) =>
-        createdKeyIds.has(attribute.key)
-      )) {
-        logger.info({ workspaceId, attributeKey: key, dataType }, "Created new contact attribute");
-        messages.push({ code: "new_attribute_created", params: { key, dataType } });
-      }
-      if (racedCount > 0) {
-        logger.warn({ contactId, workspaceId, racedCount }, "Wrote onto raced contact attribute keys");
-      }
-      messages.push(...typeMessages);
-      return;
-    } catch (error) {
-      if (!(error instanceof RacedKeyVanishedError) || attempt >= NEW_KEYS_MAX_ATTEMPTS) throw error;
-    }
+    const issue = getContactIdentityAttributeLengthIssue(key, value);
+    if (issue) throw new ContactIdentityTooLongError(issue);
   }
+};
+
+/** The submitted identities to look up: one too long for its lookup is left out (ENG-1744). */
+const getIdentityLookupValues = (
+  emailValue: string | null,
+  userIdValue: string | null
+): { lookupEmail: string | null; lookupUserId: string | null } => ({
+  lookupEmail: emailValue && emailValue.length <= LOOKUP_EMAIL_MAX_LENGTH ? emailValue : null,
+  lookupUserId: userIdValue && !isContactAttributeValueTooLong(userIdValue) ? userIdValue : null,
+});
+
+/**
+ * Refuses a changed identity over the cap, or a changed email too long for its lookup, before any write
+ * (ENG-1744). One the contact already holds is its own, so it skipped the lookups and is left as it is.
+ */
+const assertIdentitiesWithinCap = (
+  coercedAttributes: Record<string, string | number>,
+  currentAttributes: TContactAttributes,
+  emailValue: string | null
+): void => {
+  applyValueLengthCap(coercedAttributes, currentAttributes);
+  if (emailValue !== currentAttributes.email) assertEmailWithinLookupLimit(emailValue);
 };
 
 /**
@@ -513,6 +366,10 @@ export const updateAttributes = async (
   assertNoNullByte("email", emailValue);
   assertNoNullByte("userId", userIdValue);
 
+  // An identity too long for its lookup is not looked up: it is either the contact's own, or refused
+  // below with a 400 before any write (ENG-1744).
+  const { lookupEmail, lookupUserId } = getIdentityLookupValues(emailValue, userIdValue);
+
   // Keys and the email/userId checks belong to the workspace's contact directory. Throws for a workspace
   // with no directory, before anything is read or written.
   const { id: directoryId } = await requireWorkspaceContactDirectory(workspaceId);
@@ -530,10 +387,11 @@ export const updateAttributes = async (
     prisma.contact.findFirst({ where: { id: contactId, directoryId }, select: { id: true } }),
     readCurrentAttributes(contactId, storedAttributes),
     getContactAttributeKeysOfDirectory(directoryId),
-    emailValue ? hasEmailAttribute(emailValue, directoryId, contactId) : Promise.resolve(null),
-    userIdValue ? hasUserIdAttribute(userIdValue, directoryId, contactId) : Promise.resolve(null),
+    lookupEmail ? hasEmailAttribute(lookupEmail, directoryId, contactId) : Promise.resolve(null),
+    lookupUserId ? hasUserIdAttribute(lookupUserId, directoryId, contactId) : Promise.resolve(null),
   ]);
   if (!contactInDirectory) throw new ResourceNotFoundError("contact", contactId);
+  assertIdentitiesWithinCap(coercedAttributes, currentAttributes, emailValue);
 
   // Process email and userId existence early
   const emailExists = !!existingEmailAttribute;
@@ -550,6 +408,8 @@ export const updateAttributes = async (
     userIdExists,
     messages,
   });
+  // An identity restored from the stored one (a blank one submitted) equals it: not written, so not cut.
+  applyValueLengthCap(contactAttributes, currentAttributes);
 
   // Create lookup map for attribute keys
   const contactAttributeKeyMap = new Map(contactAttributeKeys.map((ack) => [ack.key, ack]));
@@ -588,21 +448,17 @@ export const updateAttributes = async (
     messages.push({ code: "userid_already_exists", params: {} });
   }
 
-  // Update all existing attributes with typed column values.
-  //
-  // Lock in a deterministic order (ENG-2252): concurrent identify calls for the same contact send the
-  // same keys in whatever order the caller's payload carries, and the upserts acquire the
-  // ContactAttribute row locks in exactly that order — so two payloads with opposite key order form a
-  // lock cycle and Postgres aborts one with SQLSTATE 40P01 ("deadlock detected"). Sorting by
-  // attributeKeyId (the locked rows' identity — contactId is constant here) makes every transaction
-  // take the locks in the same order, so no cycle can form between identify calls. The bounded retry
-  // covers what ordering can't: collisions with other write paths touching the same rows. Both are
-  // safe because a deadlock rolls the whole transaction back and the upserts are idempotent.
-  //
   // A value the caller loaded and that the write would leave as it is takes no row lock (ENG-7955).
   const changedExistingAttributes = selectChangedWrites(existingAttributes, storedAttributes);
+  const identifyWriter = createIdentifyAttributeWriter({
+    contactId,
+    userId,
+    workspaceId,
+    directoryId,
+    storedAttributes,
+  });
   if (changedExistingAttributes.length > 0) {
-    await upsertExistingAttributes(contactId, workspaceId, changedExistingAttributes);
+    await upsertExistingAttributes(contactId, workspaceId, changedExistingAttributes, identifyWriter);
   }
 
   // Then create the new attributes, if any survived the checks
@@ -613,6 +469,7 @@ export const updateAttributes = async (
       directoryId,
       newAttributes: newAttributesToCreate,
       messages,
+      identifyWriter,
     });
   }
 

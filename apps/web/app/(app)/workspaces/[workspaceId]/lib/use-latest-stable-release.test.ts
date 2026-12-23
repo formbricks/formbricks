@@ -62,7 +62,7 @@ describe("useLatestStableRelease", () => {
     expect(result.current).toBe("");
   });
 
-  test("does not check at all for a member", async () => {
+  test("does not check at all for a member", () => {
     const { result } = renderHook(() => useLatestStableRelease(false));
 
     // Nobody but an owner/manager is shown the prompt, so the request is not worth making.
@@ -96,31 +96,36 @@ describe("useLatestStableRelease", () => {
   test("ignores a stale response that resolves after a newer one", async () => {
     // Role flips true -> false -> true, so two requests exist at once. The first is stale by the
     // time it lands; without the cleanup guard its result overwrites the newer one.
-    const resolvers: ((value: string) => void)[] = [];
-    getLatestRelease.mockImplementation(() => new Promise((resolve) => resolvers.push(resolve)));
+    const requests: PromiseWithResolvers<string>[] = [];
+    getLatestRelease.mockImplementation(() => {
+      const request = Promise.withResolvers<string>();
+      requests.push(request);
+      return request.promise;
+    });
 
     const { result, rerender } = renderHook(({ owner }) => useLatestStableRelease(owner), {
       initialProps: { owner: true },
     });
     await waitFor(() => {
-      expect(resolvers).toHaveLength(1);
+      expect(requests).toHaveLength(1);
     });
 
     rerender({ owner: false });
     rerender({ owner: true });
     await waitFor(() => {
-      expect(resolvers).toHaveLength(2);
+      expect(requests).toHaveLength(2);
     });
 
     // Newest request answers first, then the abandoned one.
-    resolvers[1](NEWER);
+    requests[1].resolve(NEWER);
     await waitFor(() => {
       expect(result.current).toBe(NEWER);
     });
     // act() flushes the stale callback and any state update it triggers, so this asserts the
     // update did not happen rather than racing it.
-    await act(async () => {
-      resolvers[0]("v5.0.0");
+    await act(() => {
+      requests[0].resolve("v5.0.0");
+      return requests[0].promise;
     });
 
     expect(result.current).toBe(NEWER);

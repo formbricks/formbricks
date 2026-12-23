@@ -71,8 +71,8 @@ ci_use_fallback_apt_mirror() {
   local apt_dir="${1:-/etc/apt}" architecture
   # Handle both legacy .list and deb822 .sources files. Only Ubuntu archive, security and ports hosts
   # change; GitHub's and Blacksmith's Ubuntu mirror+file sources also become a direct fallback URL.
-  # Package signatures, suites and third-party repositories remain as configured. Azure's archive mirror
-  # carries amd64 and i386 only, so other architectures (the arm64 release smoke jobs) use its ports mirror.
+  # Package signatures, suites and third-party repositories remain as configured. The archive serves
+  # amd64 and i386 only, so other architectures (the arm64 release smoke jobs) still use Ubuntu Ports.
   architecture="$(dpkg --print-architecture)"
   sudo python3 - "$apt_dir" "$architecture" <<'PY'
 from pathlib import Path
@@ -83,7 +83,9 @@ root = Path(sys.argv[1])
 mirror_files = r'|mirror\+file:/etc/apt/(?:apt|blacksmith-ubuntu)-mirrors\.txt(?=\s|$)'
 if sys.argv[2] in ('amd64', 'i386'):
     ubuntu = r'https?://(?:[\w.-]+\.)?archive\.ubuntu\.com/ubuntu\b|https?://security\.ubuntu\.com/ubuntu\b'
-    fallback = 'https://azure.archive.ubuntu.com/ubuntu'
+    # GitHub's mirror list already includes Azure, archive and security. Use a separate
+    # Ubuntu mirror so a stalled host cannot take both install attempts (ENG-8418).
+    fallback = 'https://mirrors.edge.kernel.org/ubuntu'
 else:
     ubuntu = r'https?://(?:[\w.-]+\.)?ports\.ubuntu\.com/ubuntu-ports\b'
     fallback = 'https://azure.ports.ubuntu.com/ubuntu-ports'

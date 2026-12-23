@@ -27,10 +27,10 @@ vi.mock("node:crypto", async (importOriginal) => await importOriginal());
 const { cacheStore } = vi.hoisted(() => ({ cacheStore: new Map<string, unknown>() }));
 vi.mock("@/lib/cache", () => ({
   cache: {
-    get: vi.fn(async (key: string) => ({ ok: true, data: cacheStore.get(key) ?? null })),
-    set: vi.fn(async (key: string, value: unknown) => {
+    get: vi.fn((key: string) => Promise.resolve({ ok: true, data: cacheStore.get(key) ?? null })),
+    set: vi.fn((key: string, value: unknown) => {
       cacheStore.set(key, value);
-      return { ok: true };
+      return Promise.resolve({ ok: true });
     }),
   },
 }));
@@ -39,11 +39,11 @@ vi.mock("./service", () => ({
   keepChartsOnPages: <TRow>(row: TRow) => row,
 }));
 vi.mock("./dashboard-read-access", () => ({
-  refuseUnlessDashboardOpenable: vi.fn(async () => null),
-  getReadablePageIdsCached: vi.fn(async () => new Set(["page"])),
+  refuseUnlessDashboardOpenable: vi.fn(() => Promise.resolve(null)),
+  getReadablePageIdsCached: vi.fn(() => Promise.resolve(new Set(["page"]))),
 }));
 vi.mock("@/modules/ee/dashboard-access/lib/viewer-data-access", () => ({
-  getViewerAccessClaimForDataset: vi.fn(async () => null),
+  getViewerAccessClaimForDataset: vi.fn(() => Promise.resolve(null)),
 }));
 vi.mock("@/app/api/v3/lib/dashboards-access", () => ({
   requireDashboardsAccess: vi.fn(),
@@ -52,9 +52,9 @@ vi.mock("@/app/api/v3/lib/dashboards-access", () => ({
 }));
 vi.mock("@/app/api/v3/charts/lib/data-operations", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/app/api/v3/charts/lib/data-operations")>()),
-  applyChartQueryRateLimit: vi.fn(async () => null),
-  runV3ChartQuery: vi.fn(async () => new Response("{}", { status: 200 })),
-  getOrganizationReportingTimeZone: vi.fn(async () => "UTC"),
+  applyChartQueryRateLimit: vi.fn(() => Promise.resolve(null)),
+  runV3ChartQuery: vi.fn(() => Promise.resolve(new Response("{}", { status: 200 }))),
+  getOrganizationReportingTimeZone: vi.fn(() => Promise.resolve("UTC")),
 }));
 vi.mock("@/modules/ee/analysis/dashboards/lib/dataset-fields", () => ({ getDatasetFieldMatcher: vi.fn() }));
 vi.mock("@formbricks/logger", () => ({
@@ -225,6 +225,58 @@ describe("the dashboard's locked filters", () => {
     expect(response.status).toBe(500);
     expect(((await response.json()) as { detail: string }).detail).toContain("cldb000000000000000000001");
     expect(runV3ChartQuery).not.toHaveBeenCalled();
+  });
+});
+
+describe("a pick on the response's topic (ENG-6989)", () => {
+  const TOPIC: TDashboardFilter = {
+    id: "f3",
+    field: "FeedbackRecords.responseTopic",
+    operator: "equals",
+    label: "Response topic",
+  };
+  const savedForPayments = () =>
+    vi.mocked(getDashboardChartsRow).mockResolvedValue({
+      id: "cldb000000000000000000001",
+      workspaceId: "clws000000000000000000001",
+      updatedAt: new Date(),
+      widgets: [
+        {
+          chart: {
+            id: chartId,
+            type: "bar",
+            query: {
+              measures: ["FeedbackRecords.npsScore"],
+              filters: [{ member: TOPIC.field, operator: "equals", values: ["Payments"] }],
+            },
+            feedbackDirectoryId: "clds000000000000000000001",
+            updatedAt: new Date(),
+          },
+        },
+      ],
+    } as never);
+  const pick = (value: string) =>
+    read({ [`filter[${TOPIC.id}]`]: encodeFilterRule(TOPIC), [`picks[${TOPIC.id}]`]: value });
+
+  test("is unfilterable when it clashes with the topic the chart is saved for, and nothing runs", async () => {
+    savedForPayments();
+
+    const response = await pick("Login");
+
+    expect(response.status).toBe(200);
+    expect(
+      ((await response.json()) as { data: { unfilterableFilters: unknown } }).data.unfilterableFilters
+    ).toEqual([expect.objectContaining({ id: TOPIC.id })]);
+    expect(runV3ChartQuery).not.toHaveBeenCalled();
+  });
+
+  test("narrows the chart when its topic is the chart's own", async () => {
+    savedForPayments();
+
+    expect((await pick("Payments")).status).toBe(200);
+    expect(vi.mocked(runV3ChartQuery).mock.calls[0][0].extraFilters).toEqual([
+      { member: TOPIC.field, operator: "equals", values: ["Payments"] },
+    ]);
   });
 });
 

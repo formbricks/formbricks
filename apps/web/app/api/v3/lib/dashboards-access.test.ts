@@ -17,10 +17,12 @@ vi.mock("@/modules/ee/license-check/lib/utils", () => ({
 }));
 vi.mock("@/lib/membership/service", () => ({ getMembershipByUserIdOrganizationId: vi.fn() }));
 vi.mock("./workspace-context", () => ({
-  resolveV3WorkspaceContext: vi.fn(async (workspaceId: string) => ({
-    workspaceId,
-    organizationId: "clorg00000000000000000001",
-  })),
+  resolveV3WorkspaceContext: vi.fn((workspaceId: string) =>
+    Promise.resolve({
+      workspaceId,
+      organizationId: "clorg00000000000000000001",
+    })
+  ),
 }));
 vi.mock("./auth", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./auth")>()),
@@ -296,8 +298,8 @@ describe("dashboard-bound reads admit a Dashboard viewer through SpiceDB (ADR-00
 
 describe("View as (ENG-7484)", () => {
   test("refuses an API key, and any write, before asking anything", async () => {
-    const apiKey = { type: "apiKey", apiKeyId: "key_1", organizationId: "org" } as never;
-    const asKey = await requireDashboardsAccess(apiKey, WORKSPACE_ID, "read", "req", "/i", {
+    const apiKeyAuth = { type: "apiKey", apiKeyId: "key_1", organizationId: "org" } as never;
+    const asKey = await requireDashboardsAccess(apiKeyAuth, WORKSPACE_ID, "read", "req", "/i", {
       allowDashboardViewer: true,
       viewAs: "user_2",
     });

@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, renderHook } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { type ReactNode, createElement } from "react";
 import toast from "react-hot-toast";
@@ -69,9 +69,8 @@ const setup = (dashboard: TAppDashboard = DASHBOARD) => {
 };
 
 const enterEdit = async (result: ReturnType<typeof setup>["result"]) => {
-  await act(async () => {
-    result.current.handleEnterEditMode();
-  });
+  act(() => result.current.handleEnterEditMode());
+  await waitFor(() => expect(result.current.isEditing).toBe(true));
 };
 
 describe("useDashboardEditor", () => {
@@ -190,15 +189,13 @@ describe("useDashboardEditor", () => {
     expect(result.current.removedByOverwrite).toEqual(["Chart theirs"]);
 
     vi.mocked(replaceDashboard).mockResolvedValueOnce(latest);
-    await act(async () => {
-      result.current.handleSaveAnyway();
-    });
+    act(() => result.current.handleSaveAnyway());
+    await waitFor(() => expect(result.current.isEditing).toBe(false));
     expect(replaceDashboard).toHaveBeenLastCalledWith(
       "d1",
       expect.objectContaining({ name: "Mine", expectedUpdatedAt: latest.updatedAt })
     );
     expect(result.current.isStale).toBe(false);
-    expect(result.current.isEditing).toBe(false);
   });
 
   test("reloading the latest version discards the edit", async () => {

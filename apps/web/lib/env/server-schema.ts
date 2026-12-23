@@ -20,6 +20,11 @@ import {
   emptyStringToUndefined,
 } from "./shared";
 
+const ZSignupDomain = z
+  .hostname()
+  .transform((domain) => domain.replace(/\.$/, ""))
+  .pipe(z.string().includes("."));
+
 export const SERVER_ENV_SCHEMA = {
   ...AI_SELECTION_ENV_SCHEMA,
   AIRTABLE_CLIENT_ID: z.string().optional(),
@@ -55,6 +60,9 @@ export const SERVER_ENV_SCHEMA = {
   AUTHZED_INSECURE: ZAuthzedBoolean.optional(),
   AUTHZED_SYSTEM_KEY: ZAuthzedSystemKey,
   AUTHZED_TOKEN: ZAuthzedToken,
+  SIGNUP_BLOCKED_DOMAINS: ZOptionalNonEmptyString.transform((value) =>
+    value ? value.split(",").map((domain) => domain.trim().toLowerCase()) : []
+  ).pipe(z.array(ZSignupDomain)),
   // Cloud-only: when "1", the personal-email sign-up block also applies to invited users.
   // Default (unset/"0") exempts invites — see isSignupEmailDomainBlocked.
   SIGNUP_DOMAIN_CHECK_ON_INVITES: z.enum(["1", "0"]).optional(),

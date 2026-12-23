@@ -62,7 +62,7 @@ const ZApiKey = z.object({
   id: z.string(),
   createdAt: z.date(),
   updatedAt: z.date(),
-  createdBy: z.string(),
+  createdBy: z.string().nullable(),
   lastUsedAt: z.date().nullable(),
   label: z.string(),
   hashedKey: z.string(),

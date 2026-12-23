@@ -280,7 +280,7 @@ describe("lockAddedFilterReferences", () => {
 
 describe("asContendedOnDeadlock", () => {
   test("answers a deadlock as SegmentWriteContendedError and passes anything else through", async () => {
-    await expect(asContendedOnDeadlock(async () => 1)).resolves.toBe(1);
+    await expect(asContendedOnDeadlock(() => Promise.resolve(1))).resolves.toBe(1);
     await expect(
       asContendedOnDeadlock(() => Promise.reject(new Error("deadlock detected")))
     ).rejects.toBeInstanceOf(SegmentWriteContendedError);
@@ -305,7 +305,7 @@ describe("refusalResponse", () => {
     expect(body.invalid_params).toEqual([issue]);
   });
 
-  test("answers a contended write as 409", async () => {
+  test("answers a contended write as 409", () => {
     const response = refusalResponse(new SegmentWriteContendedError(), context);
     expect(response.status).toBe(409);
   });

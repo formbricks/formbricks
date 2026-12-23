@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { logger } from "@formbricks/logger";
+import { StorageErrorCode } from "@formbricks/storage";
 import { findWorkspaceByIdOrLegacyEnvId } from "@/lib/utils/resolve-client-id";
 import { deleteFile } from "@/modules/storage/service";
 import { RESPONSE_FILE_DELETE_CONCURRENCY, deleteResponseFileUrls } from "./delete-response-files";
@@ -33,6 +34,9 @@ const mockedDeleteFile = vi.mocked(deleteFile);
 
 const OWN_WORKSPACE = "ws-own";
 const FOREIGN_WORKSPACE = "ws-victim";
+
+const resolveWorkspace = (id: string) =>
+  Promise.resolve({ id, organizationId: id === OWN_WORKSPACE ? "org-1" : "org-2" });
 
 describe("deleteResponseFileUrls", () => {
   beforeEach(() => {
@@ -94,11 +98,7 @@ describe("deleteResponseFileUrls", () => {
   });
 
   test("in a mixed batch, deletes the owned file and refuses the foreign one", async () => {
-    mockedResolve.mockImplementation(async (id: string) =>
-      id === OWN_WORKSPACE
-        ? { id: OWN_WORKSPACE, organizationId: "org-1" }
-        : { id: id, organizationId: "org-2" }
-    );
+    mockedResolve.mockImplementation(resolveWorkspace);
 
     await deleteResponseFileUrls(
       [`/storage/${OWN_WORKSPACE}/private/mine.png`, `/storage/${FOREIGN_WORKSPACE}/public/theirs.png`],
@@ -113,9 +113,7 @@ describe("deleteResponseFileUrls", () => {
   // logged — otherwise a leftover object looks like a clean success.
   test("logs when deleteFile returns a failure result", async () => {
     mockedResolve.mockResolvedValue({ id: OWN_WORKSPACE, organizationId: "org-1" });
-    mockedDeleteFile.mockResolvedValue({ ok: false, error: { code: "s3_client_error" } } as Awaited<
-      ReturnType<typeof mockedDeleteFile>
-    >);
+    mockedDeleteFile.mockResolvedValue({ ok: false, error: { code: StorageErrorCode.S3ClientError } });
 
     await deleteResponseFileUrls([`/storage/${OWN_WORKSPACE}/private/answer.png`], OWN_WORKSPACE);
 
@@ -207,17 +205,20 @@ describe("deleteResponseFileUrls", () => {
     const own = (name: string) => `/storage/${OWN_WORKSPACE}/private/${name}`;
 
     beforeEach(() => {
-      mockedResolve.mockImplementation(async (id: string) => ({ id, organizationId: "org-1" }));
+      mockedResolve.mockImplementation((id: string) => Promise.resolve({ id, organizationId: "org-1" }));
     });
 
     test("reports storage errors and a throw, but not success, not-found or a refused key", async () => {
-      mockedDeleteFile.mockImplementation((async (_id: string, _access: string, fileName: string) => {
-        if (fileName === "s3-down.png") return { ok: false, error: { code: "s3_client_error" } };
-        if (fileName === "throws.png") throw new Error("socket hang up");
-        if (fileName === "gone.png") return { ok: false, error: { code: "file_not_found_error" } };
-        if (fileName === "refused.png") return { ok: false, error: { code: "invalid_input" } };
-        return { ok: true, data: undefined };
-      }) as never);
+      mockedDeleteFile.mockImplementation((_id, _access, fileName) => {
+        if (fileName === "s3-down.png")
+          return Promise.resolve({ ok: false, error: { code: StorageErrorCode.S3ClientError } });
+        if (fileName === "throws.png") return Promise.reject(new Error("socket hang up"));
+        if (fileName === "gone.png")
+          return Promise.resolve({ ok: false, error: { code: StorageErrorCode.FileNotFoundError } });
+        if (fileName === "refused.png")
+          return Promise.resolve({ ok: false, error: { code: StorageErrorCode.InvalidInput } });
+        return Promise.resolve({ ok: true, data: undefined });
+      });
 
       const result = await deleteResponseFileUrls(
         ["ok.png", "s3-down.png", "throws.png", "gone.png", "refused.png"].map(own),
@@ -251,13 +252,9 @@ describe("deleteResponseFileUrls", () => {
   // ENG-3721: a response file URL carries the file name the respondent chose, which can be personal data.
   test("never logs a file name, whatever the outcome", async () => {
     const secret = "passport_jane_doe.pdf";
-    mockedResolve.mockImplementation(async (id: string) =>
-      id === OWN_WORKSPACE ? { id, organizationId: "org-1" } : { id, organizationId: "org-2" }
-    );
-    mockedDeleteFile.mockImplementation(async () => {
-      throw new Error("socket hang up");
-    });
-    mockedDeleteFile.mockResolvedValueOnce({ ok: false, error: { code: "s3_client_error" } } as never);
+    mockedResolve.mockImplementation(resolveWorkspace);
+    mockedDeleteFile.mockRejectedValue(new Error("socket hang up"));
+    mockedDeleteFile.mockResolvedValueOnce({ ok: false, error: { code: StorageErrorCode.S3ClientError } });
 
     await deleteResponseFileUrls(
       [

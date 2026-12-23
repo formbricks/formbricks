@@ -1,4 +1,4 @@
-import type { TRendererCustomCss } from "./custom-css";
+import type { TCustomCssCompiled, TRendererCustomCss } from "./custom-css";
 import type { TJsFileUploadParams, TJsWorkspaceStateSurvey } from "./js";
 import type {
   TResponseChoiceIds,
@@ -56,6 +56,20 @@ export interface TSurveyCardRect {
   y: number;
   width: number;
   height: number;
+}
+
+/**
+ * A look a caller draws a survey in, in place of the survey's own (ADR 0107): a Pop-up draws the survey it
+ * holds in the Pop-up's brand kit. Passed as `look`, it wins over `survey.resolvedStyling`, the `styling`
+ * prop, `survey.brandKitCustomCss` and the `customCss` prop, so neither the survey's own kit nor its
+ * Survey-level styling (theme or custom CSS) applies. Only the progress bar keeps following the survey's
+ * own styling, because showing it is a setting of the survey.
+ */
+export interface TSurveyRendererLook {
+  /** The resolved theme to draw the survey in, as `styling` takes it. */
+  styling: TSurveyStyling | TWorkspaceStyling;
+  /** The caller's compiled kit CSS, applied in the workspace layer; `null` when the kit has none. */
+  customCss: TCustomCssCompiled | null;
 }
 
 export interface SurveyBaseProps {
@@ -156,6 +170,18 @@ export interface SurveyContainerProps extends Omit<SurveyBaseProps, "onFileUploa
   onCardRectChange?: (rect: TSurveyCardRect | null) => void;
   mode?: "modal" | "inline";
   containerId?: string;
+  /**
+   * Inline mode only (ADR 0107): the survey is drawn inside a frame the caller owns, such as a Pop-up. It
+   * draws no card frame (border, rounded corners, card background), no close button, no auto-close bar
+   * and timer, no stacked cards and no card logo, and has no inner scroll area: the caller's frame
+   * scrolls. It keeps the progress bar, Back, the language switch and the branding as the survey's
+   * settings say, opens on whatever the survey shows first (the welcome card included) and, as every
+   * inline survey, keeps its ending card until the caller removes it. It never calls `onClose` itself;
+   * a survey without an ending card reports its end through `onFinished`. Ignored in modal mode.
+   */
+  embedded?: boolean;
+  /** The look to draw the survey in instead of its own; see `TSurveyRendererLook`. */
+  look?: TSurveyRendererLook;
   /** Light by default. Can be changed later without a re-render via `formbricksSurveys.setAppearance`. */
   appearance?: TSurveyAppearance;
   /**

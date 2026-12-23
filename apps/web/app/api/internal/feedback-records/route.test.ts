@@ -98,8 +98,9 @@ const lookupContacts = (userIds: string[]) =>
   LOOKUP_CONTACTS(send("POST", `${base}/contact-lookups?workspaceId=${WORKSPACE_ID}`, { userIds }), noParams);
 
 const refuse = (refused: string) =>
-  mocks.assertCan.mockImplementation(async (_actor: unknown, action: string) => {
-    if (action === refused) throw new AuthorizationError("Not authorized");
+  mocks.assertCan.mockImplementation((_actor: unknown, action: string) => {
+    if (action === refused) return Promise.reject(new AuthorizationError("Not authorized"));
+    return Promise.resolve();
   });
 const lastAudit = () => mocks.queueAuditEvent.mock.calls.at(-1)?.[0];
 const withoutRequestId = async (response: Response) => {
@@ -112,10 +113,12 @@ beforeEach(() => {
   mocks.getSession.mockResolvedValue({ user: { id: USER_ID } });
   mocks.assertCan.mockResolvedValue(undefined);
   mocks.getOrganizationIdFromWorkspaceId.mockResolvedValue(ORG_ID);
-  mocks.resolveWorkspace.mockImplementation(async (workspaceId: string) => ({
-    workspaceId,
-    organizationId: ORG_ID,
-  }));
+  mocks.resolveWorkspace.mockImplementation((workspaceId: string) =>
+    Promise.resolve({
+      workspaceId,
+      organizationId: ORG_ID,
+    })
+  );
   mocks.isEnabled.mockResolvedValue(true);
   mocks.getDatasets.mockResolvedValue([{ id: DATASET_ID, name: "Support" }]);
   mocks.retrieveFeedbackRecord.mockResolvedValue({ data: record(), error: null });

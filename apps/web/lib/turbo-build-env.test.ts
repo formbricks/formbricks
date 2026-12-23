@@ -96,6 +96,11 @@ describe("web build env stays in sync with next.config.mjs", () => {
     ).toEqual([]);
   });
 
+  test("changes to the configured signup domains invalidate cached build validation", () => {
+    expect(webBuildEnv).toContain("IS_FORMBRICKS_CLOUD");
+    expect(webBuildEnv).toContain("SIGNUP_BLOCKED_DOMAINS");
+  });
+
   test("no var is listed in both env and passThroughEnv in the web build task", () => {
     const overlap = webBuildEnv.filter((name) => webPassThroughEnv.includes(name));
     expect(overlap).toEqual([]);

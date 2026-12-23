@@ -5,8 +5,12 @@
 {{- if not .Values.hub.embeddingBackfill.runId }}
   {{- fail "hub.embeddingBackfill.runId is required when the backfill Job is enabled" }}
 {{- end }}
-{{- if not (regexReplaceAll "[^a-z0-9-]+" (.Values.hub.embeddingBackfill.runId | lower) "-" | trimAll "-") }}
+{{- $runID := regexReplaceAll "[^a-z0-9-]+" (.Values.hub.embeddingBackfill.runId | lower) "-" }}
+{{- if not (trimAll "-" $runID) }}
   {{- fail "hub.embeddingBackfill.runId must contain at least one letter or number" }}
+{{- end }}
+{{- if and .Values.hub.embeddingBackfill.extraVolumeMounts (gt (len $runID) 20) }}
+  {{- fail "hub.embeddingBackfill.runId must fit in 20 characters after normalization when extraVolumeMounts is set" }}
 {{- end }}
 {{- if lt (int .Values.hub.embeddingBackfill.maxRecords) 0 }}
   {{- fail "hub.embeddingBackfill.maxRecords cannot be negative" }}
@@ -82,4 +86,11 @@ spec:
           resources:
             {{- toYaml . | nindent 12 }}
           {{- end }}
+          {{- with .Values.hub.embeddingBackfill.extraVolumeMounts }}
+          volumeMounts:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      {{- with include "formbricks.hubJobVolumes" (dict "volumes" .Values.hub.extraVolumes "mounts" .Values.hub.embeddingBackfill.extraVolumeMounts) }}
+      {{- . | nindent 6 }}
+      {{- end }}
 {{- end }}

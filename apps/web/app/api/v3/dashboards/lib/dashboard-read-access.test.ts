@@ -96,8 +96,8 @@ describe("getReadablePageIdsCached", () => {
       if (!(decided instanceof Response)) cache.set(decision, decided);
       return decided;
     });
-    vi.mocked(filterReadablePageIds).mockImplementation(
-      async (_subject, pageIds) => new Set(pageIds.filter((pageId) => pageId === "p1"))
+    vi.mocked(filterReadablePageIds).mockImplementation((_subject, pageIds) =>
+      Promise.resolve(new Set(pageIds.filter((pageId) => pageId === "p1")))
     );
 
     expect(await getReadablePageIdsCached(viewer, dashboard, ["p1", "p2", "p1"], context)).toEqual(
@@ -105,8 +105,8 @@ describe("getReadablePageIdsCached", () => {
     );
 
     // SpiceDB now allows every page except p1: p1's kept allow is reused, p2's denial is decided again.
-    vi.mocked(filterReadablePageIds).mockImplementation(
-      async (_subject, pageIds) => new Set(pageIds.filter((pageId) => pageId !== "p1"))
+    vi.mocked(filterReadablePageIds).mockImplementation((_subject, pageIds) =>
+      Promise.resolve(new Set(pageIds.filter((pageId) => pageId !== "p1")))
     );
     expect(await getReadablePageIdsCached(viewer, dashboard, ["p1", "p2", "p3"], context)).toEqual(
       new Set(["p1", "p2", "p3"])

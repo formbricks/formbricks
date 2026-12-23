@@ -11,7 +11,9 @@ const requestHeaders = vi.hoisted(() => ({
 vi.mock("server-only", () => ({}));
 vi.mock("@formbricks/logger", () => ({ logger: { error: vi.fn() } }));
 vi.mock("next/headers", () => ({
-  headers: vi.fn(async () => new Headers(requestHeaders.cookie ? { cookie: requestHeaders.cookie } : {})),
+  headers: vi.fn(() =>
+    Promise.resolve(new Headers(requestHeaders.cookie ? { cookie: requestHeaders.cookie } : {}))
+  ),
 }));
 vi.mock("@/modules/auth/lib/auth", () => ({
   auth: {

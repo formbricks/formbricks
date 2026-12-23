@@ -10,7 +10,7 @@ const renderOgImage = async (
   const url = new URL("http://localhost/api/v1/client/og");
   if (brandColor !== undefined) url.searchParams.set("brandColor", brandColor);
   if (name !== null) url.searchParams.set("name", name);
-  const response = await GET(new NextRequest(url));
+  const response = GET(new NextRequest(url));
   return Buffer.from(await response.arrayBuffer());
 };
 

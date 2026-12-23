@@ -13,7 +13,7 @@ import { generateSurveySingleUseSignature } from "@/lib/utils/single-use-surveys
 import { getIsSpamProtectionEnabled } from "@/modules/ee/license-check/lib/utils";
 
 vi.mock("@/lib/i18n/utils", () => ({
-  getLocalizedValue: vi.fn().mockImplementation((value, language) => {
+  getLocalizedValue: vi.fn((value: string | Record<string, string>, language: string) => {
     return typeof value === "string" ? value : value[language] || value["default"] || "";
   }),
 }));

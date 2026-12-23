@@ -21,7 +21,9 @@ const PAGES: Record<string, TFilterOptionsPage> = {
 };
 
 const optionProperty = (labelledValues = true) => {
-  const loadOptions = vi.fn(async (search: string) => PAGES[search] ?? { options: [], hasMore: false });
+  const loadOptions = vi.fn((search: string) =>
+    Promise.resolve(PAGES[search] ?? { options: [], hasMore: false })
+  );
   const property: TFilterProperty = {
     id: `option-${String(labelledValues)}`,
     label: "Value (Option)",

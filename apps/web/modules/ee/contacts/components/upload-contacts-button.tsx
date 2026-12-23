@@ -105,7 +105,7 @@ export const UploadContactsCSVButton = ({
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const processCSVFile = async (file: File) => {
+  const processCSVFile = (file: File) => {
     if (!file) return;
 
     // Check file type
@@ -127,7 +127,7 @@ export const UploadContactsCSVButton = ({
     }
 
     const reader = new FileReader();
-    reader.onload = async (e) => {
+    reader.onload = (e) => {
       setError("");
       const csv = e.target?.result as string;
 
@@ -160,7 +160,7 @@ export const UploadContactsCSVButton = ({
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target?.files?.[0];
     if (file) {
-      void processCSVFile(file);
+      processCSVFile(file);
     }
   };
 
@@ -464,7 +464,7 @@ export const UploadContactsCSVButton = ({
 
     const file = getDroppedFiles(e)[0];
     if (file) {
-      void processCSVFile(file);
+      processCSVFile(file);
     }
   };
 

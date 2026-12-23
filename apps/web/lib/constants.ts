@@ -1,12 +1,13 @@
 import "server-only";
 import { TUserLocale } from "@formbricks/types/user";
 import { env } from "./env";
+import { isFormbricksCloudFlag } from "./env/cloud-flag";
 import { isPlainChatConfigured } from "./plain-chat-config";
 import { isSelfHostedSwitchOn } from "./utils/self-hosted-switch";
 
 export { DEFAULT_BRAND_COLOR } from "./brand-color";
 
-export const IS_FORMBRICKS_CLOUD = env.IS_FORMBRICKS_CLOUD === "1";
+export const IS_FORMBRICKS_CLOUD = isFormbricksCloudFlag(env.IS_FORMBRICKS_CLOUD);
 
 export const IS_PRODUCTION = env.NODE_ENV === "production";
 

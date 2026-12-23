@@ -38,7 +38,9 @@ const list = (query = `organizationId=${ORG_ID}`) =>
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.getSession.mockResolvedValue({ user: { id: USER_ID } });
-  mocks.can.mockImplementation(async (_actor: unknown, action: string) => action === "organization.manage");
+  mocks.can.mockImplementation((_actor: unknown, action: string) =>
+    Promise.resolve(action === "organization.manage")
+  );
   mocks.checkRoleManagementPermission.mockResolvedValue(undefined);
   mocks.getTeamsByOrganizationId.mockResolvedValue([
     { id: "clteam1111111111111111111", name: "Product", memberCount: 4 },

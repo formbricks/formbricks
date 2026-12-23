@@ -79,9 +79,10 @@ const remove = ({ id = ORG_ID, headers = SAME_ORIGIN_REQUEST_HEADERS } = {}) =>
 
 /** Grant exactly these actions, on that organization only. */
 const allowOn = (organizationId: string, ...actions: string[]) =>
-  mocks.can.mockImplementation(
-    async (_actor: unknown, action: string, resource: { type: string; id: string }) =>
+  mocks.can.mockImplementation((_actor: unknown, action: string, resource: { type: string; id: string }) =>
+    Promise.resolve(
       resource.type === "organization" && resource.id === organizationId && actions.includes(action)
+    )
   );
 /** Grant exactly these actions on the organization under test. */
 const allow = (...actions: string[]) => allowOn(ORG_ID, ...actions);
@@ -94,8 +95,8 @@ beforeEach(() => {
   mocks.getSession.mockResolvedValue({ user: { id: USER_ID } });
   allow("organization.write", "organization.manage");
   mocks.getOrganization.mockResolvedValue(organization());
-  mocks.updateOrganization.mockImplementation(async (_id: string, data: Record<string, unknown>) =>
-    organization(data)
+  mocks.updateOrganization.mockImplementation((_id: string, data: Record<string, unknown>) =>
+    Promise.resolve(organization(data))
   );
   mocks.deleteOrganization.mockResolvedValue(organization());
   mocks.isInstanceAIConfigured.mockReturnValue(true);

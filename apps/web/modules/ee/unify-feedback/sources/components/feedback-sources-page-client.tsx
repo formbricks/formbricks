@@ -30,14 +30,7 @@ import { PageContentWrapper } from "@/modules/ui/components/page-content-wrapper
 import { PageHeader } from "@/modules/ui/components/page-header";
 import { UnifyConfigNavigation } from "../../components/unify-config-navigation";
 import { TFieldMapping, TUnifySurvey, getTranslatedFeedbackSourceError } from "../types";
-import {
-  type TFeedbackImportTotals,
-  getMappedSurveyIds,
-  getSelectableQuestionIds,
-  getSuggestedSurveys,
-  notifyImportResult,
-  sumImportTotals,
-} from "../utils";
+import { getMappedSurveyIds, getSelectableQuestionIds, getSuggestedSurveys } from "../utils";
 import { CreateFeedbackSourceModal } from "./create-feedback-source-modal";
 import { CsvImportModal } from "./csv-import-modal";
 import { EditFeedbackSourceModal } from "./edit-feedback-source-modal";
@@ -208,6 +201,23 @@ export function FeedbackSourcesSection({
     setIsCreateModalOpen(true);
   };
 
+  const startHistoricalImport = async (feedbackSourceId: string, surveyIds: string[]): Promise<void> => {
+    try {
+      for (const [index, surveyId] of surveyIds.entries()) {
+        await importFeedbackSourceResponses(feedbackSourceId, surveyId);
+        // A later refusal cannot undo the first accepted job.
+        if (index === 0) toast.success(t("workspace.unify.historical_import_started"));
+      }
+    } catch (error) {
+      toast.error(
+        getTranslatedFeedbackSourceError(
+          getV3ApiErrorReason(error, t("common.something_went_wrong_please_try_again")),
+          t
+        )
+      );
+    }
+  };
+
   // "Import responses": one-click create the source (all supported questions) and import historical data.
   const handleImportResponses = async (survey: TUnifySurvey): Promise<void> => {
     if (isRestrictedSurveyPick(surveyVisibilityEnabled, survey)) {
@@ -243,35 +253,15 @@ export function FeedbackSourcesSection({
       return;
     }
 
-    try {
-      announceImportResult(await importFeedbackSourceResponses(feedbackSourceId, survey.id));
-    } catch (error) {
-      // The source was created; only the historical import failed.
-      toast.error(
-        getTranslatedFeedbackSourceError(
-          getV3ApiErrorReason(error, t("common.something_went_wrong_please_try_again")),
-          t
-        )
-      );
-    }
-
+    await startHistoricalImport(feedbackSourceId, [survey.id]);
     router.refresh();
-  };
-
-  /** Announces the totals, picking the toast by `failures` — see `notifyImportResult`. */
-  const announceImportResult = (totals: TFeedbackImportTotals): void => {
-    const { successes, failures, skipped } = totals;
-    notifyImportResult(
-      totals,
-      t("workspace.unify.historical_import_complete", { successes, failures, skipped })
-    );
   };
 
   /**
    * Replays the linked survey's historic responses into this source again, so questions added to the
    * mapping after the first import no longer need the source deleted and rebuilt (ENG-1889).
    *
-   * Safe to run repeatedly: `importHistoricalResponses` reconciles rather than inserts, and carries
+   * Safe to run repeatedly: the job reconciles existing records and carries
    * a `snapshotAt` so a record the live pipeline has since corrected is not reverted to this older
    * copy. It also honours the source's saved `importMode`, so a re-import never widens a
    * completed-only source to partials.
@@ -288,35 +278,13 @@ export function FeedbackSourcesSection({
       return;
     }
     const surveyIds = getMappedSurveyIds(feedbackSource);
-    // Unreachable from the menu, which renders the item only under `canReimportHistoricalData` —
-    // itself this same predicate. Kept so a future caller of `onReimport` that does not gate fails
-    // loudly instead of running an import that reports "0 succeeded".
+    // The menu checks this too, but other callers need feedback when there is nothing to queue.
     if (surveyIds.length === 0) {
       toast.error(t("workspace.unify.reimport_no_survey_mapped"));
       return;
     }
 
-    try {
-      const totals: TFeedbackImportTotals[] = [];
-      // Sequential rather than concurrent: each import walks every response of a survey in batches
-      // and writes them into the same feedback directory, so running them in parallel would only
-      // multiply the load on one directory. Normally there is a single survey anyway.
-      for (const surveyId of surveyIds) {
-        totals.push(await importFeedbackSourceResponses(feedbackSource.id, surveyId));
-      }
-
-      announceImportResult(sumImportTotals(totals));
-    } catch (error) {
-      toast.error(
-        getTranslatedFeedbackSourceError(
-          getV3ApiErrorReason(error, t("common.something_went_wrong_please_try_again")),
-          t
-        )
-      );
-      return;
-    }
-
-    router.refresh();
+    await startHistoricalImport(feedbackSource.id, surveyIds);
   };
 
   const handleToggleStatus = async (feedbackSource: TFeedbackSourceWithMappings): Promise<void> => {

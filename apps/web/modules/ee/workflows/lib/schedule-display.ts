@@ -6,6 +6,7 @@ import {
   type TWorkflowTriggerNode,
   type TWorkflowTriggerRunPayload,
   WORKFLOW_SCHEDULE_DAYS,
+  ZWorkflowSchedule,
   padClockNumber,
 } from "@formbricks/workflows";
 import { formatDateForDisplay, formatDateTimeForDisplay, formatTimeAmount } from "@/lib/utils/datetime";
@@ -188,4 +189,13 @@ export const getRunScheduleNote = (
     duration: formatLateBy(startedAt - new Date(run.scheduledAt).getTime(), locale),
     time,
   });
+};
+
+/** Ignore invalid drafts so clearing or partially typing a time never changes the schedule. */
+export const getScheduleWithTime = (
+  schedule: Extract<TWorkflowSchedule, { type: "days_of_week" }>,
+  time: string
+) => {
+  const next = { ...schedule, time };
+  return ZWorkflowSchedule.safeParse(next).success ? next : null;
 };

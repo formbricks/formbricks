@@ -14,6 +14,7 @@ import {
   expectNoCspViolations,
   serveSdkHostPage,
 } from "./utils/sdk-host-page";
+import { OPEN_TEXT_PRESET_HEADLINE, SEEDED_ENDING_HEADLINE, seedPublishedSurvey } from "./utils/seed";
 
 /**
  * The Creatives journey (ENG-4007): the only place the server's delivery payload, the SDK's creative
@@ -73,6 +74,7 @@ for (const sdkScript of SDK_SCRIPTS) {
         const typeGroup = dialog.getByRole("radiogroup", { name: "Type" });
         const feedbackButton = typeGroup.getByRole("radio", { name: /^Feedback button/ });
         const banner = typeGroup.getByRole("radio", { name: /^Banner/ });
+        const popup = typeGroup.getByRole("radio", { name: /^Pop-up/ });
 
         await feedbackButton.press("ArrowRight");
         await expect(banner).toBeChecked();
@@ -81,6 +83,9 @@ for (const sdkScript of SDK_SCRIPTS) {
         await expect(dialog.getByRole("button", { name: "Continue" })).toBeFocused();
         await page.keyboard.press("Shift+Tab");
         await expect(banner).toBeFocused();
+        await page.keyboard.press("ArrowDown");
+        await expect(popup).toBeChecked();
+        // The last type wraps around to the first.
         await page.keyboard.press("ArrowDown");
         await expect(feedbackButton).toBeChecked();
         await expect(feedbackButton).toBeFocused();
@@ -192,3 +197,175 @@ for (const sdkScript of SDK_SCRIPTS) {
     });
   });
 }
+
+const POPUP_NAME = "Online banking Pop-up";
+const WEB_SHELL = (() => {
+  const script = SDK_SCRIPTS.find(({ name }) => name === "web shell");
+  if (!script) throw new Error("SDK_SCRIPTS has no web shell entry");
+  return script;
+})();
+const POPUP_HEADLINE = "Tell us about online banking";
+
+/**
+ * The Pop-up journey: a Pop-up holding an Intercept survey opens on the host page, the survey runs inside
+ * it from its first card to its ending, and Esc closes it. Only the current website script draws Pop-ups
+ * (the old JS Core never receives them, ADR 0108), so this journey runs on the web shell alone. Its
+ * drawing code arrives as a second file (`/js/sdk/web-popup.js`, ADR 0110), loaded under the same
+ * customer-style CSP as the feedback button journey.
+ */
+test.describe(`Creatives: Pop-up (${WEB_SHELL.name}, ${WEB_SHELL.path})`, () => {
+  let hostPage: SdkHostPage;
+  let workspaceId = "";
+
+  test.beforeAll(async () => {
+    hostPage = await serveSdkHostPage({
+      appUrl: configuredAppUrl(),
+      getWorkspaceId: () => workspaceId,
+      scriptPath: WEB_SHELL.path,
+    });
+  });
+
+  test.afterAll(async () => {
+    await hostPage.close();
+  });
+
+  test("a Pop-up shows its survey inside, keeps its content to the ending and closes with Esc", async ({
+    page,
+    users,
+  }) => {
+    const user = await users.create({ skipSurveySeed: true });
+    if (!user.workspaceId) throw new Error("users.create() did not return a workspaceId");
+    workspaceId = user.workspaceId;
+    // Shown once: the reload at the end proves the Pop-up follows its survey's Display options.
+    const survey = await seedPublishedSurvey({
+      workspaceId,
+      userId: user.id,
+      type: "app",
+      name: "Pop-up survey",
+      data: { displayOption: "displayOnce" },
+    });
+    await user.login();
+
+    const licensed = await test.step("the instance's license includes Creatives", () =>
+      hasCreativesLicense(page.request, workspaceId));
+    expect(
+      licensed,
+      "the instance's Enterprise license must include Creatives (403 creatives_not_entitled)"
+    ).toBe(true);
+
+    const popupId =
+      await test.step("publish a Pop-up with a Headline and the survey through API v3", async () => {
+        // A held survey must be visible to the whole workspace with no visibility change pending.
+        await expect
+          .poll(
+            async () =>
+              (
+                await prisma.survey.findUniqueOrThrow({
+                  where: { id: survey.id },
+                  select: { visibilityPending: true },
+                })
+              ).visibilityPending,
+            { message: "the seeded survey's visibility was never projected", timeout: 30_000 }
+          )
+          .toBe(false);
+
+        const response = await page.request.post("/api/v3/creatives", {
+          headers: SAME_ORIGIN_HEADERS,
+          data: {
+            workspaceId,
+            name: POPUP_NAME,
+            type: "popup",
+            status: "inProgress",
+            content: {
+              accessibleName: null,
+              sections: [
+                {
+                  id: "s1",
+                  background: { type: "none" },
+                  contentPosition: "middle",
+                  contentBackground: null,
+                  items: [
+                    { id: "h1", type: "headline", text: { "en-US": POPUP_HEADLINE } },
+                    { id: "q1", type: "survey", surveyId: survey.id },
+                  ],
+                },
+              ],
+            },
+            destination: null,
+          },
+        });
+        expect(response.status(), await response.text()).toBe(201);
+        const { data } = (await response.json()) as { data: { id: string; displayStatus: string } };
+        expect(data.displayStatus).toBe("active");
+        return data.id;
+      });
+
+    const cspConsoleMessages = await collectCspViolations(page);
+    const dialog = page.getByRole("dialog", { name: POPUP_HEADLINE });
+    // The survey stays in the page's DOM, a child of the Pop-up's host shown through its slot (ADR 0107).
+    const surveyInPopup = page.locator("#formbricks-popup-survey");
+
+    await test.step("the Pop-up opens on the host page with the survey's first card inside", async () => {
+      await page.goto(hostPage.url);
+      await expect(dialog).toBeVisible();
+      await expect(dialog.getByRole("heading", { name: POPUP_HEADLINE })).toBeVisible();
+      await expect(surveyInPopup.getByText(OPEN_TEXT_PRESET_HEADLINE)).toBeVisible();
+    });
+
+    await test.step("the visitor answers; the headline stays on the ending card", async () => {
+      await surveyInPopup.getByRole("textbox").fill("The new transfer screen is clear.");
+      await surveyInPopup.getByRole("button", { name: "Finish" }).click();
+      await expect(surveyInPopup.getByText(SEEDED_ENDING_HEADLINE)).toBeVisible();
+      await expect(dialog.getByRole("heading", { name: POPUP_HEADLINE })).toBeVisible();
+    });
+
+    await test.step("with focus in the Pop-up, Esc closes it", async () => {
+      // Esc closes a Pop-up only while focus is in it: its shadow tree (the host is the document's
+      // active element then) or the survey slotted into it. Focus going back on close is proven in
+      // packages/creatives/src/popup-focus.test.ts.
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const host = document.getElementById("formbricks-popup-survey")?.parentElement;
+            const focused = document.activeElement;
+            return !!host && !!focused && (focused === host || host.contains(focused));
+          })
+        )
+        .toBe(true);
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+      await expect(surveyInPopup).toHaveCount(0);
+      await expectNoCspViolations(page, cspConsoleMessages);
+    });
+
+    await test.step("the Display records the Pop-up, and a reload doesn't show it again", async () => {
+      await expect
+        .poll(
+          () => prisma.response.findFirst({ where: { surveyId: survey.id }, select: { finished: true } }),
+          { message: "the response was not stored as finished", timeout: 15_000 }
+        )
+        .toMatchObject({ finished: true });
+      const displays = await prisma.display.findMany({
+        where: { surveyId: survey.id },
+        select: { creativeId: true },
+      });
+      expect(displays).toEqual([{ creativeId: popupId }]);
+
+      // The survey shows once, so the Pop-up holding it no longer opens on its own. SDK Core decides that
+      // when setup completes, before it would fetch the survey; waiting for setup and then for the network
+      // to go quiet lets a wrongly scheduled Pop-up fetch its survey, load its drawing code and draw.
+      await page.reload();
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolve) => {
+            (
+              window as unknown as { formbricks: { on: (name: string, listener: () => void) => void } }
+            ).formbricks.on("formbricks_setup_successful", () => resolve());
+          })
+      );
+      await page.waitForLoadState("networkidle");
+      await expect(dialog).toHaveCount(0);
+      expect(await prisma.display.count({ where: { surveyId: survey.id } })).toBe(1);
+    });
+  });
+});

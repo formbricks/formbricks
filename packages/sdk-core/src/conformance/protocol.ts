@@ -97,6 +97,7 @@ export const TIMING = {
 export const CHECKS = [
   "baseline.timers",
   "baseline.globals",
+  "start.preferredLanguages",
   "http.roundTrip",
   "http.status",
   "http.otherOrigin",

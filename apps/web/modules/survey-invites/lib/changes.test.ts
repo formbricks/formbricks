@@ -70,7 +70,9 @@ describe("updateSurveyInvite", () => {
       $queryRaw: vi.fn().mockResolvedValue(before ? [{ id: before.id }] : []),
       surveyInvite: {
         findUniqueOrThrow: vi.fn().mockResolvedValue(before),
-        update: vi.fn(async ({ data }: { data: Partial<TSurveyInviteRecord> }) => ({ ...before, ...data })),
+        update: vi.fn(({ data }: { data: Partial<TSurveyInviteRecord> }) =>
+          Promise.resolve({ ...before, ...data })
+        ),
       },
     };
     prisma.$transaction.mockImplementation(((run: (client: typeof tx) => unknown) => run(tx)) as never);

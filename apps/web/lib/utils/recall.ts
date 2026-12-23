@@ -529,12 +529,11 @@ export const parseRecallInfoIntoHtml = (
 
 export const getTextContentWithRecallTruncated = (text: string, maxLength: number = 25): string => {
   const cleanText = getTextContent(text).replaceAll(/\s+/g, " ").trim();
-
-  if (cleanText.length <= maxLength) {
-    return replaceRecallInfoWithUnderline(cleanText);
-  }
-
   const recalledCleanText = replaceRecallInfoWithUnderline(cleanText);
+
+  if (recalledCleanText.length <= maxLength) {
+    return recalledCleanText;
+  }
 
   const start = recalledCleanText.slice(0, 10);
   const end = recalledCleanText.slice(-10);
