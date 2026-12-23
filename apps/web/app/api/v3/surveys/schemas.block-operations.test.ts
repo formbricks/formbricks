@@ -1,5 +1,5 @@
 import { validCreateBody } from "./__mocks__/schemas-fixtures";
-import { describe, expect, test } from "vitest";
+import { assert, describe, expect, test } from "vitest";
 import { z } from "zod";
 import {
   V3_SURVEY_BLOCK_OPS_MAX,
@@ -71,22 +71,18 @@ describe("block operation bodies are bounded (ENG-1652)", () => {
     const junk = Array.from({ length: 5000 }, () => 0);
 
     const order = ZV3SetSurveyBlockOrderBody.safeParse({ order: junk });
-    expect(order.success).toBe(false);
-    if (!order.success) {
-      expect(order.error.issues).toHaveLength(1);
-      expect(formatV3ZodInvalidParams(order.error, "body")).toEqual([
-        expect.objectContaining({
-          name: "order",
-          reason: `Too big: expected array to have <=${V3_SURVEY_BLOCK_ORDER_MAX} items`,
-        }),
-      ]);
-    }
+    assert.isFalse(order.success);
+    expect(order.error.issues).toHaveLength(1);
+    expect(formatV3ZodInvalidParams(order.error, "body")).toEqual([
+      expect.objectContaining({
+        name: "order",
+        reason: `Too big: expected array to have <=${V3_SURVEY_BLOCK_ORDER_MAX} items`,
+      }),
+    ]);
 
     const ops = ZV3EditSurveyBlocksBody.safeParse({ ops: junk });
-    expect(ops.success).toBe(false);
-    if (!ops.success) {
-      expect(ops.error.issues).toHaveLength(1);
-    }
+    assert.isFalse(ops.success);
+    expect(ops.error.issues).toHaveLength(1);
 
     const viaStandard = await ZV3SetSurveyBlockOrderBody["~standard"].validate({ order: junk });
     expect(viaStandard.issues).toHaveLength(1);
@@ -240,21 +236,17 @@ describe("top-level array bounds (ENG-3384)", () => {
     "%s over its cap costs one issue on create, on patch and via ~standard.validate",
     async (_name, path, createExtra, patchExtra) => {
       const create = ZV3CreateSurveyBody.safeParse({ ...validCreateBody, ...createExtra });
-      expect(create.success).toBe(false);
-      if (!create.success) {
-        expect(create.error.issues).toHaveLength(1);
-        expect(create.error.issues[0]).toMatchObject({
-          path,
-          message: expect.stringMatching(/^Too big: expected array to have <=\d+ items$/),
-        });
-      }
+      assert.isFalse(create.success);
+      expect(create.error.issues).toHaveLength(1);
+      expect(create.error.issues[0]).toMatchObject({
+        path,
+        message: expect.stringMatching(/^Too big: expected array to have <=\d+ items$/),
+      });
 
       const patch = ZV3PatchSurveyBody.safeParse(patchExtra);
-      expect(patch.success).toBe(false);
-      if (!patch.success) {
-        expect(patch.error.issues).toHaveLength(1);
-        expect(patch.error.issues[0]).toMatchObject({ path });
-      }
+      assert.isFalse(patch.success);
+      expect(patch.error.issues).toHaveLength(1);
+      expect(patch.error.issues[0]).toMatchObject({ path });
 
       const viaStandard = await ZV3CreateSurveyBody["~standard"].validate({
         ...validCreateBody,
@@ -278,13 +270,11 @@ describe("top-level array bounds (ENG-3384)", () => {
     expect(embeddedAtCap.success).toBe(true);
 
     const noBlocks = ZV3CreateSurveyBody.safeParse({ ...validCreateBody, blocks: [] });
-    expect(noBlocks.success).toBe(false);
-    if (!noBlocks.success) {
-      expect(noBlocks.error.issues[0]).toMatchObject({
-        path: ["blocks"],
-        message: "At least one block is required",
-      });
-    }
+    assert.isFalse(noBlocks.success);
+    expect(noBlocks.error.issues[0]).toMatchObject({
+      path: ["blocks"],
+      message: "At least one block is required",
+    });
   });
 
   test("advertises every bound as maxItems in the JSON schema", () => {

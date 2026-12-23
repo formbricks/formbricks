@@ -2,7 +2,10 @@ type: string
 enum:
   - feedbackButton
   - banner
+  - popup
 description: >-
   The kind of creative, which fixes its `content` and `styling` shape. A `feedbackButton` is a tab on
   an edge of the page that always opens its Destination; a `banner` is a bar across the top or bottom
-  of the page with a message and an optional button. Fixed at creation: it can never change.
+  of the page with a message and an optional button; a `popup` is a dialog in the middle of the page,
+  over a backdrop, built from Sections, that holds one survey or one button. Fixed at creation: it can
+  never change. New values may be added.

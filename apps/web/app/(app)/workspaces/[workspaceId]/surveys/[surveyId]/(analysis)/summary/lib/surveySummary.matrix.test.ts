@@ -7,7 +7,7 @@ import { getElementsFromBlocks } from "@/lib/survey/utils";
 import { getElementSummary } from "./surveySummary";
 
 describe("Matrix question type tests", () => {
-  test("getQuestionSummary correctly processes Matrix question with valid responses", async () => {
+  test("getQuestionSummary correctly processes Matrix question with valid responses", () => {
     const question = {
       id: "matrix-q1",
       type: TSurveyElementTypeEnum.Matrix,
@@ -79,7 +79,7 @@ describe("Matrix question type tests", () => {
       { elementId: "matrix-q1", impressions: 2, dropOffCount: 0, dropOffPercentage: 0 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.Matrix);
@@ -146,7 +146,7 @@ describe("Matrix question type tests", () => {
   });
 
   // The schema lets two rows (or columns) share an id: each keeps its own count.
-  test("getQuestionSummary counts rows and columns that share an id separately", async () => {
+  test("getQuestionSummary counts rows and columns that share an id separately", () => {
     const question = {
       id: "matrix-q1",
       type: TSurveyElementTypeEnum.Matrix,
@@ -184,7 +184,7 @@ describe("Matrix question type tests", () => {
       { elementId: "matrix-q1", impressions: 1, dropOffCount: 0, dropOffPercentage: 0 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.Matrix);
     expect(entry.data.map((row) => [row.rowLabel, row.totalResponsesForRow, row.columnPercentages])).toEqual([
@@ -207,7 +207,7 @@ describe("Matrix question type tests", () => {
     ]);
   });
 
-  test("getQuestionSummary correctly processes Matrix question with non-default language responses", async () => {
+  test("getQuestionSummary correctly processes Matrix question with non-default language responses", () => {
     const question = {
       id: "matrix-q1",
       type: TSurveyElementTypeEnum.Matrix,
@@ -280,7 +280,7 @@ describe("Matrix question type tests", () => {
       return "";
     });
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     // Reset the mock after test
     vi.mocked(getLocalizedValue).mockImplementation(getLocalizedValueOriginal);
@@ -334,7 +334,7 @@ describe("Matrix question type tests", () => {
     ).toBe(100);
   });
 
-  test("getQuestionSummary handles missing or invalid data for Matrix questions", async () => {
+  test("getQuestionSummary handles missing or invalid data for Matrix questions", () => {
     const question = {
       id: "matrix-q1",
       type: TSurveyElementTypeEnum.Matrix,
@@ -413,7 +413,7 @@ describe("Matrix question type tests", () => {
       { elementId: "matrix-q1", impressions: 4, dropOffCount: 4, dropOffPercentage: 100 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.Matrix);
@@ -434,7 +434,7 @@ describe("Matrix question type tests", () => {
     );
   });
 
-  test("getQuestionSummary handles partial and incomplete matrix responses", async () => {
+  test("getQuestionSummary handles partial and incomplete matrix responses", () => {
     const question = {
       id: "matrix-q1",
       type: TSurveyElementTypeEnum.Matrix,
@@ -506,7 +506,7 @@ describe("Matrix question type tests", () => {
       { elementId: "matrix-q1", impressions: 2, dropOffCount: 0, dropOffPercentage: 0 },
     ] as unknown as TSurveySummary["dropOff"];
 
-    const summary = await getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
+    const summary = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, dropOff);
 
     expect(summary).toHaveLength(1);
     const entry = asSummaryOf(summary[0], TSurveyElementTypeEnum.Matrix);

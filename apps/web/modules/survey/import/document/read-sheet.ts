@@ -192,6 +192,7 @@ const skippedSheets = (book: XLSX.WorkBook): string[] =>
   );
 
 const titleOf = (book: XLSX.WorkBook): string | null => {
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- A blank workbook title counts as missing.
   return book.Props?.Title?.trim() || null;
 };
 

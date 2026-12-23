@@ -22,8 +22,9 @@ them before it opens an SMTP connection. The caller says who the email is sent f
   sent about 13,000 invites through throwaway organizations. Take it only from a field the server sets: a
   survey's `createdBy` can be named in an API request, its `ownerId` cannot.
 - `externalRecipient`: the address is not a member of the organization (`isOrganizationMemberEmail`).
+- `workflowId`: the workflow sending to an address it read from the run, such as a Webhook payload.
 
-A type's limits can count per organization, per actor, per recipient and per deployment, and types can share one
+A type's limits can count per organization, per actor, per workflow, per recipient and per deployment, and types can share one
 budget. All of them are charged together, and a refused email hands the others back. A refusal throws
 `TooManyRequestsError`. The values, and what each flow does with a refusal, are listed in
 [Rate Limiting](/self-hosting/configuration/rate-limiting#email-limits).
@@ -35,11 +36,13 @@ Three rules shape those limits:
   trigger follow-ups, workflow emails and verified links, so those have none. A follow-up or workflow email to an
   address the author typed that belongs to a member is not counted at all.
 - **A per-recipient cap must not let one sender block someone.** It counts one address from one organization. Only
-  account email, which an address gets from its own account alone, is counted across everyone. Where a stranger can
+  account email, which an address gets from its own account alone, and the email-change verification are counted
+  across everyone. Where a stranger can
   ask for account email (forgot password, a verification resend), the per-account limit where it starts sits below
   the recipient cap, so strangers cannot spend all of it.
-- **Spreading email across types gains nothing.** Follow-ups, workflow emails and verified links to outside
-  addresses share one budget per organization and per owner. The owner's cap is the higher of the two, so
+- **Spreading email across types gains nothing.** Follow-ups and workflow emails to outside addresses share one
+  budget per organization and per owner. Verified links have a budget of their own with the same limits, so a visitor
+  who asks for many links can't use up the follow-up and workflow budget. The owner's cap is the higher of the two, so
   respondents flooding one organization stop at its cap and cannot use up the owner's email elsewhere.
 
 Some flows also limit where they start, before any email exists: invites count recipients per organization and
@@ -56,19 +59,23 @@ anyone's.
 | `invite_accepted` | An invite is accepted | Server (the inviter) | Bounded by invites |
 | `email_verification` | Sign-up, resend, sign-in to an unverified account | Whoever signs up | IP, and account for a resend (where it starts); recipient |
 | `sso_recovery_verification` | SSO account recovery | Server (the account) | Recipient; the SSO callback itself is unmetered (ENG-2558) |
-| `email_change_verification` | A user changes their email | The user | User (where it starts); deployment |
+| `email_change_verification` | A user changes their email | The user | User (where it starts); recipient, across users |
 | `password_reset` | Forgot password; reset from profile settings | Whoever asks, or the user | IP and account, or the signed-in user (where it starts); recipient |
 | `password_reset_notification` | A password was reset | Server (the account) | Only a valid reset token sends it |
 | `account_deletion` | An SSO user deletes their account | Server (the account) | User (where it starts) |
+| `account_deletion_notification` | An account was deleted | Server (the account) | One per deleted account |
 | `sso_recovery_notification` | SSO recovery removed local sign-in factors | Server (the account) | Follows the recovery flow |
 | `sso_sign_in_hint` | Forgot password on an account that signs in with SSO | Whoever asks | Account (where it starts); recipient |
+| `sso_identity_linked` | SSO recovery linked a provider to an account | Server (the account) | Follows the recovery flow |
+| `two_factor_enabled`, `two_factor_disabled` | A user turned two-factor authentication on or off | Server (the account) | User (10 changes an hour, where it starts) |
 | `data_retention_notice` | Nightly data retention sweep | Server (organization members) | Bounded by the sweep |
+| `attachment_export` | An attachment export is ready or has failed | Server (the user who started it) | User (where the export starts) |
 | `response_notification` | A response is completed | Server (subscribed members) | Organization |
 | `survey_preview` | "Send preview" from the embed tab | Server (the user) | User |
 | `customization_preview` | "Send test email" in a brand kit's Email tab | Server (the user) | User |
-| `verified_survey_link` | A visitor asks for a verified survey link | The visitor | IP (where it starts); outside-address budget: organization, survey owner, recipient |
+| `verified_survey_link` | A visitor asks for a verified survey link | The visitor | IP (where it starts); its own budget: organization, survey owner, recipient |
 | `survey_follow_up` | A response is completed and the survey has follow-ups | The survey author, or a respondent's answer | Organization (50 an hour where it starts); to an outside address, the outside-address budget |
-| `workflow_email` | A workflow runs its "send email" step | The workflow author (workspace members only), or a respondent's answer | To a respondent's address, the outside-address budget |
+| `workflow_email` | A workflow runs its "send email" step | The workflow author (workspace members only), or a respondent's answer | To a respondent's address, the outside-address budget; to an address read from the run, also 50 an hour per workflow |
 
 ## Checklist for a new email feature
 

@@ -18,6 +18,8 @@ const NO_USAGE = {
   surveyCount: 0,
   workflows: [],
   workflowCount: 0,
+  popups: [],
+  popupCount: 0,
   workspaces: [],
   isOrganizationDefault: false,
 };
@@ -133,7 +135,9 @@ describe("deleteBrandKit", () => {
       vi.mocked(prisma.brandKit.findUniqueOrThrow)
         .mockResolvedValueOnce(deletedRow as never)
         .mockResolvedValueOnce({ availability: "workspaces" } as never);
+      vi.mocked(prisma.creative.groupBy).mockResolvedValue([{ workspaceId: "ws-1" }] as never);
       vi.mocked(prisma.survey.updateMany).mockResolvedValue({ count: 400 });
+      vi.mocked(prisma.creative.updateMany).mockResolvedValue({ count: 3 });
       vi.mocked(prisma.workspace.updateMany).mockResolvedValue({ count: 2 });
       vi.mocked(prisma.organization.updateMany).mockResolvedValue({ count: 1 });
       vi.mocked(moveWorkflowSteps).mockResolvedValue({
@@ -154,10 +158,15 @@ describe("deleteBrandKit", () => {
           surveysMoved: 400,
           workflowsMoved: 2,
           workspacesMoved: 2,
+          popupsMoved: 3,
           organizationDefaultMoved: true,
         },
       });
       expect(prisma.survey.updateMany).toHaveBeenCalledWith({
+        where: { brandKitId: "kit-1" },
+        data: { brandKitId: "kit-2" },
+      });
+      expect(prisma.creative.updateMany).toHaveBeenCalledWith({
         where: { brandKitId: "kit-1" },
         data: { brandKitId: "kit-2" },
       });

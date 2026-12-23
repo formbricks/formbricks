@@ -339,7 +339,7 @@ export const SurveyAnalysisCTA = ({
           open={isCautionDialogOpen}
           setOpen={setIsCautionDialogOpen}
           isLoading={loading}
-          primaryButtonAction={async () => {
+          primaryButtonAction={() => {
             setIsCautionDialogOpen(false);
             openSurveyEditor({ workspaceId: workspace.id, surveyId: survey.id });
           }}

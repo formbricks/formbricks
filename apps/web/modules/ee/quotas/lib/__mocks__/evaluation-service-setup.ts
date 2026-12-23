@@ -1,5 +1,4 @@
 import { vi } from "vitest";
-import { prisma } from "@formbricks/database";
 import { TSurveyQuota } from "@formbricks/types/quota";
 import { TResponseData } from "@formbricks/types/responses";
 import { TSurveyQuestionTypeEnum } from "@formbricks/types/surveys/types";
@@ -8,15 +7,6 @@ import { TSurvey } from "@formbricks/types/surveys/types";
 // Mock dependencies
 vi.mock("@/lib/survey/service", () => ({
   getSurvey: vi.fn(),
-}));
-
-vi.mock("@formbricks/database", () => ({
-  prisma: {
-    $transaction: vi.fn(),
-    response: {
-      findUnique: vi.fn(),
-    },
-  },
 }));
 
 vi.mock("@formbricks/logger", () => ({
@@ -34,12 +24,6 @@ vi.mock("../utils", () => ({
   handleQuotas: vi.fn(),
 }));
 
-export type MockTx = {
-  $transaction: ReturnType<typeof vi.fn>;
-  response: {
-    findUnique: ReturnType<typeof vi.fn>;
-  };
-};
 export const mockSurveyId = "survey123";
 const mockQuotaId = "quota123";
 const mockEndingCardId = "ending123";
@@ -148,17 +132,8 @@ export const mockResponseData: TResponseData = {
   q1: "22",
 };
 
-export let mockTx: MockTx;
+export { prisma as mockTx } from "@/lib/__mocks__/database";
 
 export const resetEvaluationServiceMocks = () => {
   vi.clearAllMocks();
-
-  mockTx = {
-    $transaction: vi.fn(),
-    response: {
-      findUnique: vi.fn(),
-    },
-  };
-  vi.mocked(prisma.$transaction).mockImplementation(((cb: (tx: MockTx) => Promise<unknown>) =>
-    cb(mockTx)) as never);
 };

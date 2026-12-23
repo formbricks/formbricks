@@ -16,6 +16,8 @@ A **Trigger** (a matching action) is the event that then shows an already-eligib
 
 When the trigger fires, the survey's [show conditions](/surveys/website-app-surveys/show-conditions) are checked: the page, the visit so far and the device. Only a survey that meets them goes on to the [display percentage](/surveys/website-app-surveys/show-survey-to-percent-of-users), so the percentage samples visitors who qualify. They are covered in Level 5.
 
+This page covers whether a survey shows. For when it appears, when it closes and where it sits on the page, see [Display & Placement](/surveys/website-app-surveys/display-and-placement).
+
 A click on a [creative](/surveys/creatives/overview) that opens the survey skips all of this; see [Surveys opened by a creative](#surveys-opened-by-a-creative).
 
 <Note>
@@ -61,7 +63,7 @@ See [Recontact Options](/surveys/website-app-surveys/recontact) for setup.
 On top of per-survey recontact, a **Cooldown Period** enforces a minimum gap between surveys. Two settings feed it, but they share **one clock**:
 
 - **Workspace Cooldown Period** (default **7 days**): after a user sees *any* survey, no survey shows again for the Cooldown Period.
-- **Per-survey override** (*Ignore Cooldown Period* / *Set custom Cooldown Period*): replaces the workspace number **for that survey only**.
+- **Per-survey override** (*Ignore cooldown period* / *Set custom cooldown period*): replaces the workspace number **for that survey only**.
 
 <Warning>
   The Cooldown Period is measured from the last time the user saw **any** survey — not from the last time they saw *this* one. So a per-survey "wait 90 days" really means "90 days since the user saw *any* survey," which frequently-shown surveys keep resetting. The per-survey number changes the *value*, not the *clock*. To gate one survey on its **own** schedule, use interaction-based segments (Level 4).
@@ -86,7 +88,7 @@ See [Cooldown Period](/surveys/website-app-surveys/cooldown-period) for setup.
   Targeting is part of [Attribute-based Targeting](/surveys/website-app-surveys/attribute-based-targeting), part of [Pro](/platform/cloud-billing) on Formbricks Cloud and the Pro [license](/self-hosting/advanced/license) on a self-hosted instance.
 </Note>
 
-Targeting restricts **who** is eligible. A survey can be assigned a Segment built from **Attributes**, other **Segments**, and **Devices**. Only users who match the Segment pass this layer; everyone else never sees the survey, regardless of triggers or the Cooldown Period.
+Targeting restricts **who** is eligible. A survey can be assigned a Segment built from **Attributes**, other **Segments** and survey interactions (Level 4). Only users who match the Segment pass this layer; everyone else never sees the survey, regardless of triggers or the Cooldown Period.
 
 **Example:** a Segment `plan = "pro"` means only Pro users are eligible for the survey.
 
@@ -103,7 +105,7 @@ See [Attribute-based Targeting](/surveys/website-app-surveys/attribute-based-tar
 
 ## Level 4 — Interaction-based Segments
 
-Interaction-based segments add a fourth Segment filter type: target users by **how they interacted with your surveys** — seen, started, or completed within a recent window. Because these look at a *specific* survey's own displays and responses, they do what the shared Cooldown Period clock cannot.
+Interaction-based segments are another Segment filter type: target users by **how they interacted with your surveys** — seen, started, or completed within a recent window. Because these look at a *specific* survey's own displays and responses, they do what the shared Cooldown Period clock cannot.
 
 <Info>
   **Mobile apps need a recent Formbricks SDK** — `FormbricksSDK` 2.1.0 on iOS, `com.formbricks:android` 2.1.0, `@formbricks/react-native` 3.1.0, or `formbricks` 1.1.0 on Flutter. Older SDKs target the wrong people here, silently — see the warning at the end of this section. Web has no minimum.
@@ -132,7 +134,7 @@ A filter reads as one sentence:
 This is what interaction segments unlock over the built-in Cooldown Period. To show an **NPS survey on its own ~3-month cadence**, driven by that survey's own history rather than the shared cross-survey clock:
 
 - **Recontact:** *Keep showing while conditions match*.
-- **Cooldown Period:** set a **small** custom value (e.g. *1 day*) — a short guard so it can't repeat within a session (see the note below). Do **not** use *Ignore Cooldown Period*.
+- **Cooldown Period:** set a **small** custom value (e.g. *1 day*) — a short guard so it can't repeat within a session (see the note below). Do **not** use *Ignore cooldown period*.
 - **Targeting Segment:** `have not seen NPS within 3 months` (specific survey = NPS).
 
 The Segment provides the real 3-month per-survey cadence; the small Cooldown Period is only a short-term guard.
@@ -163,7 +165,7 @@ flowchart LR
 
 **Example:** an exit survey on the plan pages only, for visitors who have spent two minutes on the site or seen three pages. The trigger is exit intent; the conditions are *Current URL contains any of /plan-compare* and *Time on site is at least 120 seconds or Pages viewed is at least 3*.
 
-They are checked again right before the survey appears, after its delay if it has one.
+They are checked again right before the survey appears, after its [delay](/surveys/website-app-surveys/display-and-placement#add-delay-before-showing-survey) if it has one.
 
 ## Recontact Options or Interaction-based Segments?
 
@@ -205,7 +207,9 @@ The display still counts for the survey's own rules, like any other display:
 - It counts toward the survey's **Recontact Options**. After a click, a survey set to *Show only once* no longer pops up by itself for that visitor.
 - It starts the **Cooldown Period** for every other survey that uses it.
 
-An app survey that only creatives open needs no action of its own, and its **Display & Recontact** settings are disabled in the editor, because they only govern automatic popups.
+An app survey that only creatives open needs no action of its own, and its **Display & recontact** settings are disabled in the editor, because they only govern automatic popups.
+
+A [Pop-up](/surveys/creatives/pop-up) that holds a survey is different: it shows by itself, on its own show rules, and the survey it holds keeps its **Display & Recontact** settings, its Cooldown Period and its segment, which decide whether the Pop-up opens for a visitor. The survey's triggers, show conditions, display percentage and delay don't apply; the Pop-up's own do. A Pop-up and a website survey never show at the same time.
 
 ## Putting it all together
 

@@ -12,11 +12,39 @@ import { type TCreativeDestinationSurveyState, getCreativeDisplayState } from ".
  * over the creatives `GET /api/v3/creatives?surveyId=` returns; the screens fetch, these decide.
  */
 
-/** A **linked creative** as the survey screens read it: never archived, its Destination this survey. */
+/**
+ * A **linked creative** as the survey screens read it: never archived, and either its Destination is this
+ * survey or, for a Pop-up, its Survey item holds it.
+ */
 export type TSurveyLinkedCreative = Pick<
   CreativeResourceBaseZodType,
-  "id" | "name" | "status" | "displayStatus" | "displayStatusReason" | "archivedAt" | "schedule"
+  | "id"
+  | "name"
+  | "type"
+  | "status"
+  | "displayStatus"
+  | "displayStatusReason"
+  | "archivedAt"
+  | "schedule"
+  | "destination"
 >;
+
+/**
+ * How a linked creative uses the survey. A Pop-up with a Survey item **shows** it, inside the Pop-up, and
+ * follows its Display and Recontact options; a feedback button, a banner, or a Pop-up through its Button
+ * **opens** it on a click, whatever those options say (ENG-3579).
+ */
+export type TSurveyLinkRole = "shows" | "opens";
+
+/** A Pop-up that holds the survey has no Destination; every other linked creative has the survey as one. */
+export const getSurveyLinkRole = (
+  creative: Pick<TSurveyLinkedCreative, "type" | "destination">
+): TSurveyLinkRole => (creative.type === "popup" && creative.destination === null ? "shows" : "opens");
+
+/** The linked creatives that show the survey: the Pop-ups that hold it. */
+export const getPopupsShowingSurvey = <T extends Pick<TSurveyLinkedCreative, "type" | "destination">>(
+  creatives: readonly T[]
+): T[] => creatives.filter((creative) => getSurveyLinkRole(creative) === "shows");
 
 const ACTIVE_SURVEY: TCreativeDestinationSurveyState = { status: "inProgress", archivedAt: null };
 
@@ -96,9 +124,10 @@ export const shouldKeepCreativesPaused = (plan: TSurveyStatusChangePlan, keepPau
  * How creatives open the survey, for the editor's Recontact & Visibility card. A click ignores the
  * survey's recontact, cooldown and display limits (ENG-3579), so when only creatives open it those
  * settings govern nothing and are switched off; with actions of its own they still govern its
- * automatic popups. `null` when no linked creative opens it.
+ * automatic popups. A Pop-up that shows the survey follows them (`shownByPopup`), so they stay editable
+ * whatever else opens it. `null` when no linked creative opens or shows it.
  */
-export type TCreativeOpenedMode = "creativesOnly" | "creativesAndActions";
+export type TCreativeOpenedMode = "creativesOnly" | "creativesAndActions" | "shownByPopup";
 
 export const getCreativeOpenedMode = ({
   triggers,
@@ -109,6 +138,7 @@ export const getCreativeOpenedMode = ({
   creatives: readonly TSurveyLinkedCreative[];
 }>): TCreativeOpenedMode | null => {
   if (creatives.length === 0) return null;
+  if (getPopupsShowingSurvey(creatives).length > 0) return "shownByPopup";
   return triggers.some(Boolean) ? "creativesAndActions" : "creativesOnly";
 };
 
@@ -153,9 +183,14 @@ export const leavesSurveyUnopened = ({
     isOpenedByCreative: linkedCreatives.some(({ id }) => id !== creativeId),
   });
 
-/** The creatives' names as one run of text for the survey screens' copy ("{creatives}" placeholders). */
-export const joinCreativeNames = (creatives: readonly Readonly<{ name: string }>[]): string =>
-  creatives.map(({ name }) => name).join(", ");
+/**
+ * The creatives' names as one list in the UI's language ("A, B and C"), for the survey screens' copy
+ * ("{creatives}" placeholders).
+ */
+export const joinCreativeNames = (
+  creatives: readonly Readonly<{ name: string }>[],
+  language: string
+): string => new Intl.ListFormat(language, { type: "conjunction" }).format(creatives.map(({ name }) => name));
 
 const LINKED_CREATIVES_PROBLEM_CODE = "survey_has_linked_creatives";
 

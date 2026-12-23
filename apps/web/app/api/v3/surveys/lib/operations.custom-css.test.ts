@@ -236,6 +236,22 @@ describe("custom CSS (ENG-3641)", () => {
       });
     });
 
+    test("a Pop-up's CSS is accepted and compiled for the Pop-up's root element", async () => {
+      const response = await validateV3SurveyFromRawInput({
+        body: customCssBody({ creativeType: "popup" }),
+        authentication,
+        requestId,
+        instance,
+      });
+
+      expect(response.status).toBe(200);
+      expect(previewCustomCss).toHaveBeenCalledWith(
+        "survey",
+        { light: "a{}", dark: null },
+        { type: "class", name: "fb-creative-popup" }
+      );
+    });
+
     test("the raw entry point rejects compiled output and a surveyId on workspace scope", async () => {
       for (const body of [
         customCssBody({ data: { customCss: { light: "a{}", dark: null, compiled: "x" } } }),

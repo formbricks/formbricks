@@ -10,6 +10,7 @@ import {
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { getTextContent } from "@formbricks/types/surveys/validation";
 import { getLocalizedValue } from "@/lib/i18n/utils";
+import { getElementBadgeText } from "@/modules/survey/lib/element-code-label";
 import { getElementTypeLabel } from "@/modules/survey/lib/element-type-labels";
 import { type TOptionListKey, getElementCodeIssues, optionIssueKey } from "./element-codes";
 
@@ -217,8 +218,7 @@ export const describeLockRefusal = (
     for (const block of survey.blocks) {
       const element = block.elements.find((candidate) => candidate.id === elementId);
       if (!element) continue;
-      const code = "code" in element ? element.code : undefined;
-      return getTextContent(getLocalizedValue(element.headline, "default")) || code || element.id;
+      return getTextContent(getLocalizedValue(element.headline, "default")) || getElementBadgeText(element);
     }
     return elementId;
   };

@@ -10,6 +10,7 @@ export const CUSTOM_HEAD_SCRIPTS_PERMISSION_MESSAGE =
 
 // An empty script and no script render the same page; a missing mode is treated as "add" by the
 // link-survey injector. Normalising both keeps an untouched survey from reading as a change.
+// eslint-disable-next-line typescript/prefer-nullish-coalescing -- An empty script is equivalent to no script.
 const normalizeScripts = (value: string | null | undefined): string | null => value || null;
 const normalizeMode = (value: TSurvey["customHeadScriptsMode"] | undefined) => value ?? "add";
 

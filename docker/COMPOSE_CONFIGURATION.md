@@ -95,7 +95,7 @@ Runtime settings: [docker-compose.yml](docker-compose.yml).
 ## Explanation 19
 
 ```yaml
-# Enterprise License Key (More info at: https://formbricks.com/docs/self-hosting/license)
+# Enterprise License Key (More info at: https://formbricks.com/docs/self-hosting/advanced/license)
 # Required to access Enterprise-only features
 # ENTERPRISE_LICENSE_KEY:
 ```

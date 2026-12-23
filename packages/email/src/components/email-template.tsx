@@ -1,3 +1,4 @@
+import { Fragment, isValidElement } from "react";
 import { Body, Column, Container, Head, Html, Img, Link, Row, Section, Tailwind, Text } from "react-email";
 import { cn } from "../lib/cn";
 import { TEmailTemplateLegalProps } from "../types/email";
@@ -137,8 +138,11 @@ export function EmailTemplate({
 
 /**
  * Under a style the footer runs: the kit's footer text, the Formbricks line (unless the organization switched
- * it off), the legal lines, all in Canvas text, links underlined. The legal lines lose their 50% opacity
- * there: it would take Canvas text below the contrast the resolver keeps it at.
+ * it off), the legal line, all in Canvas text, links underlined.
+ *
+ * The legal line (the sender's postal address, Imprint, Privacy Policy) is required in every email, against
+ * spam complaints and for the imprint duty: no style and no branding switch may drop it. It is one small,
+ * slightly transparent row, so it does not compete with the customer's own footer.
  */
 function EmailTemplateFooter({
   t,
@@ -152,8 +156,33 @@ function EmailTemplateFooter({
   const legalLink = emailStyle
     ? { color: emailStyle.canvasTextColor, textDecoration: "underline" as const }
     : undefined;
-  const lineClass = cn("m-0 text-sm font-normal", !emailStyle && "text-slate-500 opacity-50");
-  const legalLinkClass = cn("text-sm", !emailStyle && "text-slate-500");
+  const legalLineClass = cn("m-0 mt-1 text-xs font-normal opacity-70", !emailStyle && "text-slate-500");
+  const legalLinkClass = cn("text-xs", !emailStyle && "text-slate-500");
+  const legalParts = [
+    imprintAddress && <Fragment key="address">{imprintAddress}</Fragment>,
+    imprintUrl && (
+      <Link
+        key="imprint"
+        href={imprintUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={legalLinkClass}
+        style={legalLink}>
+        {t("emails.imprint")}
+      </Link>
+    ),
+    privacyUrl && (
+      <Link
+        key="privacy"
+        href={privacyUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={legalLinkClass}
+        style={legalLink}>
+        {t("emails.privacy_policy")}
+      </Link>
+    ),
+  ].filter(isValidElement);
 
   return (
     <Section className="mt-4 text-center text-sm">
@@ -177,34 +206,16 @@ function EmailTemplateFooter({
           {t("emails.email_template_text_1")}
         </Link>
       )}
-      {imprintAddress && (
-        <Text className={lineClass} style={canvasText}>
-          {imprintAddress}
+      {legalParts.length > 0 && (
+        <Text className={legalLineClass} style={canvasText}>
+          {legalParts.map((part, index) => (
+            <Fragment key={part.key}>
+              {index > 0 && " • "}
+              {part}
+            </Fragment>
+          ))}
         </Text>
       )}
-      <Text className={lineClass} style={canvasText}>
-        {imprintUrl && (
-          <Link
-            href={imprintUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={legalLinkClass}
-            style={legalLink}>
-            {t("emails.imprint")}
-          </Link>
-        )}
-        {imprintUrl && privacyUrl && " • "}
-        {privacyUrl && (
-          <Link
-            href={privacyUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={legalLinkClass}
-            style={legalLink}>
-            {t("emails.privacy_policy")}
-          </Link>
-        )}
-      </Text>
     </Section>
   );
 }

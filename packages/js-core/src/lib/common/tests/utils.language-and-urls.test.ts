@@ -150,101 +150,35 @@ describe("utils.ts", () => {
   // checkUrlMatch
   // ---------------------------------------------------------------------------------
   describe("checkUrlMatch()", () => {
-    test("returns true if url matches", () => {
-      const url = "https://example.com/path";
-      const pageUrlValue = "https://example.com/path";
-      const pageUrlRule = "exactMatch" as unknown as TActionClassPageUrlRule;
-
-      expect(checkUrlMatch(url, pageUrlValue, pageUrlRule)).toBe(true);
-    });
-
-    test("returns false if url does not match", () => {
-      const url = "https://example.com/path";
-      const pageUrlValue = "https://example.com/other";
-      const pageUrlRule = "exactMatch" as unknown as TActionClassPageUrlRule;
-
-      expect(checkUrlMatch(url, pageUrlValue, pageUrlRule)).toBe(false);
-    });
-
-    test("returns true if url matches with startsWith rule", () => {
-      const url = "https://example.com/path";
-      const pageUrlValue = "https://example.com";
-      const pageUrlRule = "startsWith" as unknown as TActionClassPageUrlRule;
-
-      expect(checkUrlMatch(url, pageUrlValue, pageUrlRule)).toBe(true);
-    });
-
-    test("returns false if url does not match with startsWith rule", () => {
-      const url = "https://example.com/path";
-      const pageUrlValue = "https://example.com/other";
-      const pageUrlRule = "startsWith" as unknown as TActionClassPageUrlRule;
-
-      expect(checkUrlMatch(url, pageUrlValue, pageUrlRule)).toBe(false);
-    });
-
-    test("returns true if url matches with endsWith rule", () => {
-      const url = "https://example.com/path";
-      const pageUrlValue = "path";
-      const pageUrlRule = "endsWith" as unknown as TActionClassPageUrlRule;
-
-      expect(checkUrlMatch(url, pageUrlValue, pageUrlRule)).toBe(true);
-    });
-
-    test("returns false if url does not match with endsWith rule", () => {
-      const url = "https://example.com/path";
-      const pageUrlValue = "other";
-      const pageUrlRule = "endsWith" as unknown as TActionClassPageUrlRule;
-
-      expect(checkUrlMatch(url, pageUrlValue, pageUrlRule)).toBe(false);
-    });
-
-    test("returns true if url matches with contains rule", () => {
-      const url = "https://example.com/path";
-      const pageUrlValue = "path";
-      const pageUrlRule = "contains" as unknown as TActionClassPageUrlRule;
-
-      expect(checkUrlMatch(url, pageUrlValue, pageUrlRule)).toBe(true);
-    });
-
-    test("returns false if url does not match with contains rule", () => {
-      const url = "https://example.com/path";
-      const pageUrlValue = "other";
-      const pageUrlRule = "contains" as unknown as TActionClassPageUrlRule;
-
-      expect(checkUrlMatch(url, pageUrlValue, pageUrlRule)).toBe(false);
-    });
-
-    test("returns true if url matches with notMatch rule", () => {
-      const url = "https://example.com/path";
-      const pageUrlValue = "https://example.com/other";
-      const pageUrlRule = "notMatch" as unknown as TActionClassPageUrlRule;
-
-      expect(checkUrlMatch(url, pageUrlValue, pageUrlRule)).toBe(true);
-    });
-
-    test("returns false if url does not match with notMatch rule", () => {
-      const url = "https://example.com/path";
-      const pageUrlValue = "https://example.com/path";
-      const pageUrlRule = "notMatch" as unknown as TActionClassPageUrlRule;
-
-      expect(checkUrlMatch(url, pageUrlValue, pageUrlRule)).toBe(false);
-    });
-
-    test("returns true if url matches with notContains rule", () => {
-      const url = "https://example.com/path";
-      const pageUrlValue = "https://example.com/other";
-      const pageUrlRule = "notContains" as unknown as TActionClassPageUrlRule;
-
-      expect(checkUrlMatch(url, pageUrlValue, pageUrlRule)).toBe(true);
-    });
-
-    test("returns false if url does not match with notContains rule", () => {
-      const url = "https://example.com/path";
-      const pageUrlValue = "path";
-      const pageUrlRule = "notContains" as unknown as TActionClassPageUrlRule;
-
-      expect(checkUrlMatch(url, pageUrlValue, pageUrlRule)).toBe(false);
-    });
+    test.each([
+      ["returns true if url matches", "exactMatch", "https://example.com/path", true],
+      ["returns false if url does not match", "exactMatch", "https://example.com/other", false],
+      ["returns true if url matches with startsWith rule", "startsWith", "https://example.com", true],
+      [
+        "returns false if url does not match with startsWith rule",
+        "startsWith",
+        "https://example.com/other",
+        false,
+      ],
+      ["returns true if url matches with endsWith rule", "endsWith", "path", true],
+      ["returns false if url does not match with endsWith rule", "endsWith", "other", false],
+      ["returns true if url matches with contains rule", "contains", "path", true],
+      ["returns false if url does not match with contains rule", "contains", "other", false],
+      ["returns true if url matches with notMatch rule", "notMatch", "https://example.com/other", true],
+      [
+        "returns false if url does not match with notMatch rule",
+        "notMatch",
+        "https://example.com/path",
+        false,
+      ],
+      ["returns true if url matches with notContains rule", "notContains", "https://example.com/other", true],
+      ["returns false if url does not match with notContains rule", "notContains", "path", false],
+    ] satisfies [string, TActionClassPageUrlRule, string, boolean][])(
+      "%s",
+      (_name, pageUrlRule, pageUrlValue, expected) => {
+        expect(checkUrlMatch("https://example.com/path", pageUrlValue, pageUrlRule)).toBe(expected);
+      }
+    );
   });
 
   // ---------------------------------------------------------------------------------

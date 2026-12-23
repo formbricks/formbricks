@@ -97,6 +97,13 @@ describe("getTestInputKind for a Schedule workflow", () => {
 });
 
 describe("pickRunGraph", () => {
+  test("withholds the draft while the selected run's graph is loading or failed to load", () => {
+    expect(pickRunGraph({ runDefinition: null, source: null, draft })).toEqual({
+      definition: null,
+      isCurrentDraft: false,
+    });
+  });
+
   test("draws a run on the graph it ran when that is known", () => {
     expect(pickRunGraph({ runDefinition: definition, source: "test_run", draft })).toEqual({
       definition,

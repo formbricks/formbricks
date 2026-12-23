@@ -8,8 +8,12 @@ hidden: true
 **Surveys**: **GET /api/v3/surveys**, **POST /api/v3/surveys**, **POST
 /api/v3/surveys/generate**, **POST /api/v3/surveys/validate**, **GET
 /api/v3/surveys/{surveyId}**, **PATCH /api/v3/surveys/{surveyId}**, **PATCH
-/api/v3/surveys/{surveyId}/blocks**, **PUT /api/v3/surveys/{surveyId}/blocks/order**, and
-**DELETE /api/v3/surveys/{surveyId}**.
+/api/v3/surveys/{surveyId}/blocks**, **PUT /api/v3/surveys/{surveyId}/blocks/order**, **POST
+/api/v3/surveys/{surveyId}/archive**, **POST /api/v3/surveys/{surveyId}/restore**, **GET** and **POST
+/api/v3/surveys/{surveyId}/visibility**, and **DELETE /api/v3/surveys/{surveyId}**.
+
+
+**Action classes**: **GET /api/v3/action-classes**.
 
 
 **Brand kits**: an organization's kits (**GET**, **POST /api/v3/brand-kits**; **GET**, **PATCH**,
@@ -51,10 +55,13 @@ field the survey declares.
 **Creatives**: **GET /api/v3/creatives**, **POST /api/v3/creatives**, **GET**, **PATCH** and
 **DELETE /api/v3/creatives/{creativeId}**, **POST /api/v3/creatives/{creativeId}/archive**,
 **/restore** and **/duplicate**, **GET /api/v3/creatives/{creativeId}/stats**, and **POST
-/api/v3/creatives/pause**, which pauses every creative that opens a survey. A creative is a
-feedback button or a banner the web SDK renders on the customer's site; pressing it opens its
-Destination, a survey or a link. Writes set the author's `status`; reads add the derived
-`displayStatus`; `stats` returns its daily Impressions and Clicks.
+/api/v3/creatives/pause**, which pauses every creative that opens a survey, and every Pop-up that
+holds it. A creative is a
+feedback button, a banner or a Pop-up the web SDK renders on the customer's site; pressing a
+feedback button or a banner opens its Destination, a survey, a link or a Pop-up (`popupId` on the
+list finds the creatives that open one). A Pop-up holds a survey that runs inside it, or a button.
+Writes set the author's `status`; reads add the derived `displayStatus`; `stats` returns its daily
+Impressions and Clicks.
 
 
 Creatives needs a Formbricks Cloud plan or a self-hosted license that includes it. With one, every
@@ -96,7 +103,9 @@ Control and Dashboards.
 can access, each with `contactDirectoryId`, the contact directory it uses (or `null`). A contact
 directory holds the contacts, attribute keys and segments that every workspace linked to it shares,
 read under **/api/v3/contact-directories/{contactDirectoryId}/contacts**, **…/contacts/attribute-values**,
-**…/contact-attribute-keys** and **…/segments**. Contacts are created with **POST …/contacts**, created or updated up to 250 at a time with
+**…/contact-attribute-keys** and **…/segments**. Attribute keys are created with **POST …/contact-attribute-keys**,
+and read, changed and deleted with **GET**, **PATCH** and **DELETE …/contact-attribute-keys/{contactAttributeKeyId}**.
+Contacts are created with **POST …/contacts**, created or updated up to 250 at a time with
 **PUT …/contacts/bulk**, and read, changed and deleted with **GET**, **PATCH** and **DELETE
 …/contacts/{contactId}**. Segments are created with **POST …/segments**, and read,
 changed and deleted with **GET**, **PATCH** and **DELETE …/segments/{segmentId}**, under the app's
@@ -123,6 +132,25 @@ Contacts on the organization's plan.
 **Dashboard access**: a Feedback Dataset's Dashboard Viewer access (**GET**, **PUT
 /api/v3/feedback-datasets/{datasetId}/dashboard-viewer-access**) and a team's dashboard limits
 (**GET**, **PUT /api/v3/teams/{teamId}/dashboard-limits**). Same access and plan as Member attributes.
+
+
+**Knowledge Graphs**: an organization's graphs (**GET**, **POST /api/v3/knowledge-graphs**; **GET**, **PATCH
+/api/v3/knowledge-graphs/{knowledgeGraphId}**; **GET**, **POST
+/api/v3/knowledge-graphs/{knowledgeGraphId}/archive**, to see what an archive affects and to archive), and which
+Feedback Datasets share one (**POST /api/v3/knowledge-graphs/assignment-group/preview**, **PATCH
+/api/v3/knowledge-graphs/assignment-group**).
+
+
+**Topics**: the Topic tree of a Feedback Dataset (**GET**, **POST /api/v3/taxonomy/topics**; **PATCH**, **DELETE
+/api/v3/taxonomy/topics/{topicId}**; **POST …/move** and **POST …/merge**), how it is made and kept up to date
+(**POST /api/v3/taxonomy/generate**, **POST /api/v3/taxonomy/refresh**, **GET**, **PATCH
+/api/v3/taxonomy/automation**, **GET /api/v3/taxonomy/weekly-additions**, **GET /api/v3/taxonomy/jobs/{jobId}**,
+**POST /api/v3/taxonomy/jobs/{jobId}/resume**), and an answer's topics (**GET
+/api/v3/taxonomy/assignments/{recordId}**).
+
+
+**Feedback Records**: the eight operations under **/api/v3/feedbackRecords**, served by the API gateway. See the
+[introduction](/api-v3-reference/introduction#feedback-records).
 
 
 **Charts and dashboards**: charts on a Feedback Dataset (**GET**, **POST /api/v3/charts**;

@@ -36,9 +36,20 @@ You need to add at least two options so that users can rearrange them in numeric
 
 - Add “Other”: Adds an “Other” option so respondents can rank an answer that is not on the list. This shows two inputs, one for the label text and one for the placeholder. When a respondent ranks “Other”, a text field appears inside it, and they must fill it in before continuing. Their text is saved in the position they ranked it, and the summary lists every text entered for “Other”.
 
-### Select ordering
+### Option order
 
-- Keep current order: This will keep the order of options the same for all respondents.
-- Randomize all: This will randomize the options for each respondent.
+<span id="select-ordering" />
+
+<Note>
+  Ranking questions added in the editor don't show this setting at the moment. Their options appear in the order you set.
+</Note>
+
+Where the setting is available, **Option order** on the question's **Settings** tab sets the order of the options:
+
+- **Keep current order**: Every respondent sees the order you set.
+- **Randomize all**: The options are in a random order for each respondent.
+- **Randomize all except last**: Random order, but the last option stays last.
+- **Reverse order occasionally**: Some respondents see the options in reverse order.
+- **Reverse order occasionally except last**: The same, but the last option stays last.
 
 When the question has an “Other” option, it always stays last, so the orderings that would move it (“Randomize all” and “Reverse order occasionally”) are replaced by their “except last” versions.
