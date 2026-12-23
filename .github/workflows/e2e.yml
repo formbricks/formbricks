@@ -189,7 +189,7 @@ jobs:
           # Set this in the process environment so Turbo hashes E2E_TESTING into the build cache key.
           E2E_TESTING: "1"
           # The pull-request gate runs the web typecheck as its own required job (typecheck.yml), so this
-          # build does not repeat it: apps/web/scripts/build-typecheck.mjs. A run started by hand has no
+          # build does not repeat it: apps/web/scripts/skip-build-typecheck.mjs. A run started by hand has no
           # such job beside it and keeps the build's own check. `github` is the caller's here.
           CI_SKIP_BUILD_TYPECHECK: ${{ github.event_name != 'workflow_dispatch' && '1' || '' }}
         run: |

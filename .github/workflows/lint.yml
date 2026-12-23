@@ -39,8 +39,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --config.platform=linux --config.architecture=x64
 
+      # Formats only what the pull request changed: .github/actions/check-formatting.
       - name: Check formatting
-        run: pnpm format:check
+        uses: ./.github/actions/check-formatting
 
   build:
     name: Linters
