@@ -12,7 +12,7 @@ import {
   SIGNUP_EMAIL_DOMAIN_BLOCKED_ERROR_CODE,
   UnknownError,
 } from "@formbricks/types/errors";
-import { ZUser, ZUserLocale } from "@formbricks/types/user";
+import { type TUserLocale, ZUser, ZUserLocale } from "@formbricks/types/user";
 import type { TSignupBody } from "@/app/api/internal/signups/schemas";
 import { reconcileOrganizationMembership } from "@/lib/authzed/organization-membership";
 import { runPostCommitProjection } from "@/lib/authzed/projection-boundary";
@@ -245,11 +245,12 @@ async function handleInviteAcceptance(
   // Best-effort: the membership is committed by now, so a notice the SMTP server refuses must not fail the
   // sign-up.
   try {
+    const creatorLocale: TUserLocale = invite.creator.locale;
     await sendInviteAcceptedEmail(
       invite.creator.name ?? "",
       user.name,
       invite.creator.email,
-      invite.creator.locale,
+      creatorLocale,
       user.id,
       invite.organizationId
     );

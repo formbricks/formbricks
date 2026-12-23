@@ -454,6 +454,13 @@ const getTransactionId = async (tx: Prisma.TransactionClient): Promise<string> =
 };
 
 /**
+ * Holds the user's row until `tx` ends. `NO KEY` lets another acceptance's membership insert through, whose
+ * foreign key locks this row while it holds the invite.
+ */
+const lockUser = (tx: Prisma.TransactionClient, userId: string) =>
+  tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR NO KEY UPDATE`;
+
+/**
  * Whether an attempt that did all its writes also committed, when its answer was lost. PostgreSQL is asked
  * about that very transaction: neither the membership nor the spent invite proves it, since another
  * acceptance can create the one and spend the other. The attempt updated the user, so taking that row's
@@ -464,7 +471,7 @@ const isTransactionCommitted = async (
   userId: string,
   transactionId: string
 ): Promise<boolean> => {
-  await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR NO KEY UPDATE`;
+  await lockUser(tx, userId);
   const [transaction] = await tx.$queryRaw<{ status: string | null }[]>`
     SELECT pg_xact_status(${transactionId}::text::xid8) AS "status"
   `;
@@ -478,13 +485,20 @@ const writeSsoMembership = async (
   const { userId, organizationId, assignmentRole, assignToDefaultTeam, useDefaultOrganization } = args;
   const defaultTeamIds = assignToDefaultTeam && DEFAULT_TEAM_ID ? [DEFAULT_TEAM_ID] : [];
 
+  // A demotion and a removal lock the user too, so neither can slip in between the role kept below and the
+  // team grants made from it. Taken before the invite, which a removal expires after locking the user.
+  await lockUser(tx, userId);
   const invite = await spendSsoInvite(tx, args);
-  const role = resolveSsoMembershipRole(assignmentRole, invite?.role, useDefaultOrganization);
-  await createMembership(
+  // Another acceptance can have let this user in since the gate, and the role it granted stands. One that
+  // commits during the insert fails it on the unique key, and the retry then finds that membership.
+  const { role } = await createMembership(
     organizationId,
     userId,
-    { role, accepted: true },
-    { projection: "deferred", transaction: tx }
+    {
+      role: resolveSsoMembershipRole(assignmentRole, invite?.role, useDefaultOrganization),
+      accepted: true,
+    },
+    { projection: "deferred", transaction: tx, keepExisting: true }
   );
   if (assignToDefaultTeam) {
     await createDefaultTeamMembership(userId, { projection: "deferred", transaction: tx });
@@ -530,14 +544,14 @@ const writeSsoMembership = async (
  *
  * The database writes and the SpiceDB projection retry separately. The writes are repeated only when the
  * failed transaction did not commit after all (`isTransactionCommitted`). Once they have committed, only
- * the projection is retried: a second `createMembership` would update the stored role back to `role`,
- * undoing a change an administrator made in between (ENG-7097).
+ * the projection is retried: writing again would find the invite spent, and could let back in someone an
+ * administrator removed in between.
  */
 const assignSsoUserToOrganization = async (args: TSsoAssignmentArgs): Promise<boolean> => {
   const { userId, organizationId } = args;
   // Set once an attempt has done all its writes, which leaves only its commit to fail. If the commit went
-  // through and just its answer was lost, that attempt's outcome stands: writing again would replace the
-  // role it settled.
+  // through and just its answer was lost, that attempt's outcome stands: writing again would find its own
+  // invite spent.
   let written: { transactionId: string; assignment: TSsoAssignment } | undefined;
   const settled = await withOneRetry("failed to assign new SSO user to its organization", async () => {
     try {

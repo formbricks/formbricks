@@ -13,6 +13,7 @@ import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
 import { DecrementQuotasCheckbox } from "@/modules/ui/components/decrement-quotas-checkbox";
 import { DeleteDialog } from "@/modules/ui/components/delete-dialog";
+import { useIsHydrated } from "@/modules/ui/hooks/use-is-hydrated";
 import { ResponseTagsWrapper } from "./components/ResponseTagsWrapper";
 import { SingleResponseCardBody } from "./components/SingleResponseCardBody";
 import { SingleResponseCardHeader } from "./components/SingleResponseCardHeader";
@@ -56,6 +57,9 @@ export const SingleResponseCard = ({
   const hasQuotas = (response?.quotas && response.quotas.length > 0) ?? false;
   const [decrementQuotas, setDecrementQuotas] = useState(hasQuotas);
   const { t } = useTranslation();
+  const isHydrated = useIsHydrated();
+  const canResponseBeDeleted =
+    response.finished || (isHydrated && isSubmissionTimeMoreThan5Minutes(response.updatedAt));
   const workspaceId = survey.workspaceId;
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -111,10 +115,6 @@ export const SingleResponseCard = ({
     updateResponse?.(response.id, updatedResponse);
   };
 
-  const canResponseBeDeleted = response.finished
-    ? true
-    : isSubmissionTimeMoreThan5Minutes(response.updatedAt);
-
   return (
     <div className="group relative">
       <div className="relative z-20 rounded-xl border border-slate-200 bg-white shadow-xs transition-all">
@@ -126,6 +126,7 @@ export const SingleResponseCard = ({
         ) : (
           <SingleResponseCardHeader
             pageType="response"
+            canResponseBeDeleted={canResponseBeDeleted}
             response={response}
             survey={survey}
             user={user}

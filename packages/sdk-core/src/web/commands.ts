@@ -1,3 +1,4 @@
+import { errorName } from "@formbricks/types/error-handlers";
 import { toCommandError } from "@/bridge/commands";
 import { getIsStopped, getStartInfo, sendToShell } from "@/bridge/host";
 import { CommandQueue, CommandType } from "@/lib/common/command-queue";
@@ -176,9 +177,7 @@ export const receiveWebMessage = (json: string): boolean => {
     handle(message);
   } catch (error) {
     // As in the shared receive: a throw is logged and SDK Core carries on.
-    Logger.getInstance().error(
-      `Could not handle a "${String(type)}" message: ${error instanceof Error ? error.message : String(error)}`
-    );
+    Logger.getInstance().error(`Could not handle a "${String(type)}" message: ${errorName(error)}`);
   }
   return true;
 };

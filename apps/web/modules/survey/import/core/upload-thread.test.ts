@@ -14,6 +14,8 @@ import { openSurveyImportUploadInProcess } from "./__fixtures__/in-process-uploa
 import { bundleUploadWorker } from "./__fixtures__/upload-worker-bundle";
 import { zipOf } from "./__fixtures__/zip-builders";
 import { toSurveyImportRefusal } from "./errors";
+import { readSurveyImportUpload } from "./read-upload";
+import type { TSurveyImportFile } from "./sniff";
 import { serveSurveyImportUpload } from "./upload-worker";
 
 const limits = vi.hoisted(() => ({ readTimeMs: 15_000 }));
@@ -27,6 +29,11 @@ vi.mock("../limits", async (importOriginal) => ({
 }));
 
 const { openSurveyImportUpload, readSurveyImportUploadAs } = await import("./upload-thread");
+
+test("the upload reader rejects an unrecognized file type", () => {
+  const upload = { type: "pdf" } as unknown as TSurveyImportFile;
+  expect(() => readSurveyImportUpload(upload, "survey.pdf")).toThrow("Unhandled survey import file");
+});
 
 const encode = (text: string) => new TextEncoder().encode(text);
 

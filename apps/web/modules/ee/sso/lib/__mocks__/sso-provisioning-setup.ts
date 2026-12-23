@@ -112,7 +112,11 @@ beforeEach(() => {
   vi.mocked(getOrganizationByTeamId).mockResolvedValue(mockOrg);
   vi.mocked(ensureDefaultOrganization).mockResolvedValue({ organizationId: "default-org", role: "manager" });
   // clearAllMocks keeps implementations, so reset the one tests override with rejections.
-  vi.mocked(createMembership).mockReset();
+  vi.mocked(createMembership)
+    .mockReset()
+    .mockImplementation((organizationId, userId, data) =>
+      Promise.resolve({ organizationId, userId, accepted: true, role: "member", ...data })
+    );
   vi.mocked(reconcileOrganizationMembership).mockReset().mockResolvedValue(projected);
   vi.mocked(reconcileTeamWorkspaceRelationships).mockReset().mockResolvedValue(projected);
   vi.mocked(prisma.invite.findUnique).mockResolvedValue(null);

@@ -364,6 +364,8 @@ authzed:
 
   cluster:
     name: ""
+    # The bundled operator update-graph.yaml ends at v1.56.2. Refresh the graph
+    # before aligning this pin with the newer Compose image.
     version: v1.56.2
     channel: stable
     replicas: 2

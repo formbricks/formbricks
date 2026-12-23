@@ -6,6 +6,7 @@ import { logger } from "@formbricks/logger";
 import { ZString } from "@formbricks/types/common";
 import { DatabaseError, UnknownError } from "@formbricks/types/errors";
 import { TMembership, ZMembership } from "@formbricks/types/memberships";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { reconcileOrganizationMembership } from "../authzed/organization-membership";
 import { validateInputs } from "../utils/validate";
 
@@ -14,6 +15,8 @@ type TMembershipDbClient = PrismaClient | Prisma.TransactionClient;
 type TDeferredMembershipProjection = Readonly<{
   projection: "deferred";
   transaction: Prisma.TransactionClient;
+  /** Return a membership that already exists as it is, instead of giving it `data`'s role. */
+  keepExisting?: boolean;
 }>;
 
 const getDbClient = (tx?: Prisma.TransactionClient): TMembershipDbClient => tx ?? prisma;
@@ -40,7 +43,7 @@ const getMembershipByUserIdOrganizationIdUncached = async (
     return membership;
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      logger.error(error, "Error getting membership by user id and organization id");
+      logger.error(loggableError(error), "Error getting membership by user id and organization id");
       throw new DatabaseError(error.message);
     }
 
@@ -85,7 +88,7 @@ export const createMembership = async (
       },
     });
 
-    if (existingMembership && existingMembership.role === data.role) {
+    if (existingMembership && (options?.keepExisting || existingMembership.role === data.role)) {
       membership = existingMembership;
     } else if (!existingMembership) {
       membership = await prismaClient.membership.create({

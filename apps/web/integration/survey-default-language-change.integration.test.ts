@@ -64,7 +64,7 @@ const seed = async (): Promise<void> => {
 const loadSurvey = async (): Promise<TSurvey> =>
   prisma.survey
     .findUniqueOrThrow({ where: { id: surveyId }, select: selectSurvey })
-    .then((survey) => transformPrismaSurvey<TSurvey>(survey));
+    .then((survey) => transformPrismaSurvey(survey));
 
 /** The survey as saved after moving the default to `code`: only the flags change, which is all this test needs. */
 const withDefault = (survey: TSurvey, code: string): TSurvey => ({

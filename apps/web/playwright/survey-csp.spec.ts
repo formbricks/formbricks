@@ -7,7 +7,7 @@ import { type AddressInfo } from "node:net";
 import path from "node:path";
 import { type TSurveyEnding } from "@formbricks/types/surveys/types";
 import { transformQuestionsToBlocks } from "@/app/lib/api/survey-transformation";
-import { buildKitchenSinkQuestions } from "./utils/kitchen-sink";
+import { SINGLE_SELECT_HEADLINE, buildKitchenSinkQuestions } from "./utils/kitchen-sink";
 import {
   SDK_SCRIPTS,
   buildHostCsp,
@@ -27,9 +27,9 @@ import {
  * parses or injects markup; only a real browser, a real policy and styled content catch the rest.
  *
  * Needs neither login nor database: it renders the BUILT bundle (apps/web/public/js, produced by the same
- * build that starts the app) on a static page, one survey per question type of the accessibility
- * kitchen sink, so a question type added there is covered here without touching this file. Every rich-text
- * field carries styled markup, in the spellings the editor and API produce.
+ * build that starts the app) on a static page. It covers every question in the accessibility kitchen
+ * sink plus the dropdown variants of both choice questions. Every rich-text field carries styled markup,
+ * in the spellings the editor and API produce.
  */
 
 const PUBLIC_DIR = path.resolve(__dirname, "../public");
@@ -138,9 +138,13 @@ const endings = [
 
 type TSurvey = typeof baseSurvey & { id: string; blocks: unknown[]; endings: TSurveyEnding[] };
 
-/** One survey per question type, so every card is the first card and renders without being answered. */
+/** One survey per question, so every card is the first card and renders without being answered. */
 const buildSurveys = (origin: string): { name: string; survey: TSurvey }[] => {
-  const questions = buildKitchenSinkQuestions(origin).map(withStyledText);
+  const kitchenSink = buildKitchenSinkQuestions(origin);
+  const dropdowns = kitchenSink
+    .filter(({ type }) => type === "multipleChoiceSingle" || type === "multipleChoiceMulti")
+    .map((question) => ({ ...question, id: createId(), displayType: "dropdown" }));
+  const questions = [...kitchenSink, ...dropdowns].map(withStyledText);
   const surveys = questions.map((question) => ({
     name: String(question.type),
     survey: {
@@ -313,6 +317,20 @@ test.describe("Survey renderer under a customer-style CSP", () => {
         // The native inputs are visually hidden (sr-only), so click the element itself.
         if (await control.count()) await control.evaluate((element) => (element as HTMLElement).click());
       }
+    });
+
+    // The menu's scroll lock injects a style element only when the dropdown opens.
+    await test.step("pick an option in both dropdowns", async () => {
+      const single = page.getByRole("button", { name: SINGLE_SELECT_HEADLINE });
+      await single.click();
+      await page.getByRole("menuitemradio", { name: "Pro" }).click();
+      await expect(single).toHaveText("Pro");
+
+      const multi = page.getByRole("button", { name: /Which features do you use/ });
+      await multi.click();
+      await page.getByRole("menuitemcheckbox", { name: "Contacts" }).click();
+      await page.keyboard.press("Escape");
+      await expect(multi).toHaveText("Contacts");
     });
 
     await test.step("welcome card to ending card", async () => {

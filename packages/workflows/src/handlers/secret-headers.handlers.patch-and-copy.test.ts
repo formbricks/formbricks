@@ -58,6 +58,25 @@ describe("secret headers on patch", () => {
     );
   });
 
+  test("a failed secret audit keeps the patch successful and the header value out of logs", async () => {
+    const ctx = makeCtx();
+    recordSecretHeaderChanges.mockRejectedValueOnce(new Error("could not audit private value"));
+
+    const res = await handlers.patch({
+      req: jsonRequest("PATCH", {
+        definition: definitionWith([{ name: "Authorization", secret: true, value: "private value" }]),
+      }),
+      ctx,
+      params: { workflowId },
+    });
+
+    expect(res.status).toBe(200);
+    expect(ctx.logger.error).toHaveBeenCalledWith(
+      { workflowId, errName: "Error", errStack: expect.not.stringContaining("private value") as string },
+      "Failed to record workflow secret audit"
+    );
+  });
+
   test("a value entered again for a step moved to another host is bound to the URL being saved", async () => {
     const movedSecretId = "cm9zr4t2b000208l8moved001";
     store.replace.mockResolvedValue({ id: movedSecretId });
@@ -262,6 +281,21 @@ describe("duplicate and enable", () => {
       workspaceId,
       referencedSecretIds: [storedSecretId],
     });
+  });
+
+  test("a cleanup failure after enabling logs only the workflow id and rejection type", async () => {
+    const ctx = makeCtx();
+    service.getWorkflowById.mockResolvedValue(makeRow());
+    service.enableWorkflow.mockResolvedValue(makeRow({ status: "enabled" }));
+    store.deleteUnreferenced.mockRejectedValueOnce({ message: "private value" });
+
+    const res = await handlers.enable({ ctx, params: { workflowId } });
+
+    expect(res.status).toBe(200);
+    expect(ctx.logger.warn).toHaveBeenCalledWith(
+      { workflowId, errType: "object" },
+      "Failed to delete unreferenced workflow secrets"
+    );
   });
 
   test("Enable refuses while a stored secret was set for another host than its step's URL", async () => {

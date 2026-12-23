@@ -11,6 +11,7 @@ import {
   warnOnAuthSecretRisks,
 } from "@/lib/env";
 import { tagRequestErrorWithUser } from "@/lib/sentry/request-error-user";
+import { loggableError } from "@/lib/utils/loggable-error";
 
 export const onRequestError: Instrumentation.onRequestError = async (...args) => {
   const [error, request] = args;
@@ -58,15 +59,21 @@ export const register = async () => {
         const { registerJobsWorker, registerRecurringJobs } = await import("./instrumentation-jobs");
         void registerRecurringJobs().catch((error: unknown) => {
           logger.error(
-            { err: error },
+            { err: loggableError(error) },
             "BullMQ recurring job registration failed during Next.js instrumentation"
           );
         });
         void registerJobsWorker().catch((error: unknown) => {
-          logger.error({ err: error }, "BullMQ worker registration failed during Next.js instrumentation");
+          logger.error(
+            { err: loggableError(error) },
+            "BullMQ worker registration failed during Next.js instrumentation"
+          );
         });
       } catch (error) {
-        logger.error({ err: error }, "BullMQ instrumentation import failed during Next.js instrumentation");
+        logger.error(
+          { err: loggableError(error) },
+          "BullMQ instrumentation import failed during Next.js instrumentation"
+        );
       }
 
       // Not awaited: the database may still be migrating, and that must not hold up the boot.

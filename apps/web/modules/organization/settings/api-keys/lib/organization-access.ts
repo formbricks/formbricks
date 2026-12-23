@@ -24,7 +24,7 @@ export const assertCanGrantOrganizationAccess = async (
   organizationId: string,
   organizationAccess: TOrganizationAccess
 ): Promise<void> => {
-  if (organizationAccess?.accessControl?.write !== true) return;
+  if (!organizationAccess?.accessControl?.write) return;
 
   await assertUserManagementAllowed(userId, organizationId);
 };
