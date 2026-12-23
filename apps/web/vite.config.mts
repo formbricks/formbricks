@@ -21,6 +21,8 @@ const isShardRun = process.argv.some((arg) => arg.startsWith("--shard"));
 const OWN_WORKER_TESTS = [
   // @boxyhq/saml-jackson runs for real here, and keeps its SAML options in the package.
   "modules/ee/auth/saml/**/*.test.ts",
+  // The real Sentry SDK runs here: it patches fetch and history once per process, for good.
+  "lib/sentry/url-credentials-*.test.ts",
 ];
 
 export default defineConfig({

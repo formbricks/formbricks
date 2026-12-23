@@ -19,7 +19,13 @@ export const renderHyperlinkedContent = (data: string): JSX.Element[] => {
 
   return parts.map((part, index) =>
     part.match(urlPattern) && isValidUrl(part) ? (
-      <a key={index} href={part} target="_blank" rel="noopener noreferrer" className="text-blue-500">
+      <a
+        key={index}
+        href={part}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="text-blue-500"
+        data-sentry-block>
         {part}
       </a>
     ) : (
