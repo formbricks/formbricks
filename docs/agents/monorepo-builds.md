@@ -76,7 +76,10 @@ Compiler diagnostic flags are forwarded. Trace files go into one subdirectory pe
 project overrides, watch mode and emitting output are rejected explicitly because they bypass the
 complete, one-shot typecheck contract.
 
-The web production build runs this same complete check including generated page, layout and route-export contracts before invoking Next.js. The generated
+The web production build runs this same complete check including generated page, layout and route-export contracts before invoking Next.js
+(`apps/web/scripts/build-typecheck.mjs`). The one exception is `CI_SKIP_BUILD_TYPECHECK=1`, which the E2E and
+API v3 contract-test jobs set: the pull-request gate they belong to runs the check once, as the required
+Typecheck job, and each repeat cost a build four to five minutes. Set it nowhere else; image builds never do. The generated
 files are explicit roots in the `next` scope so the general `.next` exclusion cannot hide them. Next's duplicate
 monolithic checker is disabled in `next.config.mjs`; use the package's `build` script (through Turbo)
 so a failed scope stops the build before compilation. Do not invoke `next build` directly.
@@ -141,8 +144,9 @@ usually meet it, iterating on one test file. The root `pnpm test` and `pnpm type
 suite runs. The unit-test workflow (`test.yml`) builds through the same graph: its packages job runs
 `turbo run test:coverage`, and each web shard runs `turbo run build --filter='@formbricks/web^...'`
 before Vitest — do **not** read "green on CI, red locally" as evidence of a stale `dist/`; both build
-from the same graph. In CI those builds are usually cache hits: each unit-test job restores the Turborepo cache that
-the last push to `main` saved (`.github/actions/setup-unit-tests`), so a pull request rebuilds only
+from the same graph. In CI those builds are usually cache hits: the unit-test, integration, typecheck
+and lint jobs restore the Turborepo cache that the last push to `main` saved
+(`.github/actions/restore-package-build-cache`), so a pull request rebuilds only
 the packages whose inputs it changed. A build output missing from a task's `outputs` is therefore
 missing from a CI cache hit too.
 

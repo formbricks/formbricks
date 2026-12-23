@@ -7,6 +7,7 @@
         "ASSET_PREFIX_URL",
         "BASE_PATH",
         "BETTER_AUTH_URL",
+        "CI_SKIP_BUILD_TYPECHECK",
         "E2E_TESTING",
         "IS_FORMBRICKS_CLOUD",
         "NEXTAUTH_URL",

@@ -133,6 +133,9 @@ jobs:
           # reads this at build time — so setting it only in `.env` would let a cached non-E2E build
           # be replayed here. Same reason e2e.yml passes it twice.
           E2E_TESTING: "1"
+          # The pull-request gate runs the web typecheck as its own required job (typecheck.yml), so this
+          # build does not repeat it: apps/web/scripts/build-typecheck.mjs.
+          CI_SKIP_BUILD_TYPECHECK: "1"
         run: pnpm build --filter=@formbricks/web...
         shell: bash
 

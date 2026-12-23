@@ -6,6 +6,42 @@ permissions:
   contents: read
 
 jobs:
+  # A job of its own, beside the linters: `prettier --check .` reads every tracked file on one core and
+  # takes two to three minutes, which the linters used to wait for. A formatting slip still fails on
+  # its own, and `Run Linters` (what pr.yml's `required` reads) is green only when both jobs are.
+  # Formatting is otherwise only applied by the lint-staged pre-commit hook, which
+  # `git commit --no-verify` skips. Run `pnpm format` to fix failures.
+  format:
+    name: Formatting
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node.js (version from .nvmrc)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: ".nvmrc"
+          cache: pnpm
+
+      # Prettier loads its plugins from node_modules.
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --config.platform=linux --config.architecture=x64
+
+      - name: Check formatting
+        run: pnpm format:check
+
   build:
     name: Linters
     runs-on: ubuntu-latest
@@ -56,13 +92,6 @@ jobs:
 
       - name: Create .env
         run: pnpm dev:setup
-
-      # Runs before the linters: formatting takes seconds where linting takes
-      # minutes, so a formatting slip fails fast instead of after a full lint.
-      # Otherwise only applied by the lint-staged pre-commit hook, which
-      # `git commit --no-verify` skips. Run `pnpm format` to fix failures.
-      - name: Check formatting
-        run: pnpm format:check
 
       - name: Check generated documentation redirects
         run: node scripts/docs/generate-redirects.mjs --check
@@ -141,6 +170,13 @@ jobs:
 
           printf 'Linting migration: %s\n' "${migration_files[@]}"
           pnpm --filter @formbricks/database lint:migrations -- "${absolute_migration_files[@]}"
+
+      # `turbo run lint:code` builds the packages whose types the type-aware rules read, the same
+      # builds the web unit shards restore.
+      - name: Restore the package build cache
+        uses: ./.github/actions/restore-package-build-cache
+        with:
+          cache-scope: web
 
       - name: Build migration drift check dependencies
         run: pnpm build --filter=@formbricks/logger
