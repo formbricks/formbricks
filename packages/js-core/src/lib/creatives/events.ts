@@ -4,6 +4,7 @@ import {
   type TCreativeEventsBody,
   getCountedPage,
 } from "@formbricks/creatives";
+import { errorName } from "@formbricks/types/error-handlers";
 import { Config } from "@/lib/common/config";
 import { Logger } from "@/lib/common/logger";
 import { getDeviceInfo } from "@/lib/visit/device";
@@ -43,7 +44,7 @@ const sendBatch = (): void => {
       keepalive: true,
     }).catch(() => undefined);
   } catch (error) {
-    Logger.getInstance().debug(`Could not send creative events: ${String(error)}`);
+    Logger.getInstance().debug(`Could not send creative events: ${errorName(error)}`);
   }
 };
 

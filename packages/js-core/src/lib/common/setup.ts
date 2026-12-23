@@ -1,3 +1,4 @@
+import { errorName } from "@formbricks/types/error-handlers";
 import { Config } from "@/lib/common/config";
 import { JS_LOCAL_STORAGE_KEY } from "@/lib/common/constants";
 import { startDebugSession } from "@/lib/common/debug";
@@ -282,9 +283,7 @@ export const setup = async (
           workspace = workspaceResponse.data;
           logger.debug(`Fetched ${workspace.data.surveys.length.toString()} surveys from the backend`);
         } else {
-          logger.error(
-            `Error fetching workspace state: ${workspaceResponse.error.code} - ${workspaceResponse.error.responseMessage ?? ""}`
-          );
+          logger.error(`Error fetching workspace state: ${workspaceResponse.error.code}`);
           removeCreatives();
           return err({
             code: "network_error",
@@ -301,9 +300,7 @@ export const setup = async (
         if (updatesResponse.ok) {
           userState = updatesResponse.data.state;
         } else {
-          logger.error(
-            `Error updating user state: ${updatesResponse.error.code} - ${updatesResponse.error.responseMessage ?? ""}`
-          );
+          logger.error(`Error updating user state: ${updatesResponse.error.code}`);
           removeCreatives();
           return err({
             code: "network_error",
@@ -381,7 +378,7 @@ export const setup = async (
 
       const workspaceResponse = await workspaceRequest;
       if (!workspaceResponse.ok) {
-        // eslint-disable-next-line @typescript-eslint/only-throw-error -- the catch below feeds this structured ApiErrorResponse (code/responseMessage) to handleErrorOnFirstSetup
+        // eslint-disable-next-line @typescript-eslint/only-throw-error -- the catch below feeds this structured ApiErrorResponse to handleErrorOnFirstSetup
         throw workspaceResponse.error;
       }
 
@@ -390,9 +387,7 @@ export const setup = async (
         if (updatesResponse.ok) {
           userState = updatesResponse.data.state;
         } else {
-          logger.error(
-            `Error updating user state: ${updatesResponse.error.code} - ${updatesResponse.error.responseMessage ?? ""}`
-          );
+          logger.error(`Error updating user state: ${updatesResponse.error.code}`);
 
           // The migration is one-shot: the config just written no longer looks legacy, so `changed`
           // is false on every later load and this id is gone for good if it is not kept now. Keep
@@ -421,7 +416,7 @@ export const setup = async (
         `${surveyIds.length.toString()} surveys could be shown to current user on trigger: ${surveyIds.join(", ")}`
       );
     } catch (e) {
-      await handleErrorOnFirstSetup(e as { code: string; responseMessage: string });
+      await handleErrorOnFirstSetup(e);
     }
   }
 
@@ -485,14 +480,12 @@ export const tearDown = (): void => {
   resetPageUrlCheck();
 };
 
-export const handleErrorOnFirstSetup = (e: { code: string; responseMessage: string }): Promise<never> => {
+export const handleErrorOnFirstSetup = (e: unknown): Promise<never> => {
   const logger = Logger.getInstance();
 
-  if (e.code === "forbidden") {
-    logger.error(`Authorization error: ${e.responseMessage}`);
-  } else {
-    logger.error(`Error during first setup: ${e.code} - ${e.responseMessage}. Please try again later.`);
-  }
+  const code = (e as { code?: unknown } | null)?.code;
+  const reason = code === "forbidden" || code === "network_error" ? code : errorName(e);
+  logger.error(`Error during first setup: ${reason}`);
 
   // put formbricks in error state (by creating a new config) and throw error
   const initialErrorConfig: Partial<TConfig> = {

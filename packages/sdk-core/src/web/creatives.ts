@@ -11,6 +11,7 @@ import {
   resolveClick,
   resolvePopupOpeners,
 } from "@formbricks/creatives";
+import { errorName } from "@formbricks/types/error-handlers";
 import { getStartInfo } from "@/bridge/host";
 import { type TTimerId, cancelTimer, startTimer } from "@/bridge/timers";
 import { Config } from "@/lib/common/config";
@@ -190,7 +191,7 @@ const drawCreatives = (): void => {
     );
     scheduleNextChange(boundaries.length > 0 ? Math.min(...boundaries) : null, now);
   } catch (error) {
-    Logger.getInstance().error(`Could not show creatives: ${String(error)}`);
+    Logger.getInstance().error(`Could not show creatives: ${errorName(error)}`);
   }
 };
 

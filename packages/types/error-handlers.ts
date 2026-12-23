@@ -1,5 +1,9 @@
 export type Result<T, E = Error> = { ok: true; data: T } | { ok: false; error: E };
 
+// SDK logs take strings. Caught messages can contain user input, so keep only the error's kind.
+export const errorName = (error: unknown): string =>
+  error instanceof Error && typeof error.name === "string" && error.name ? error.name : typeof error;
+
 export const ok = <T, E>(data: T): Result<T, E> => ({ ok: true, data });
 
 export const okVoid = <E>(): Result<void, E> => ({ ok: true, data: undefined });

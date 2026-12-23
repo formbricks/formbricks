@@ -1,3 +1,4 @@
+import { errorName } from "@formbricks/types/error-handlers";
 import { FORMBRICKS_DEBUG_EVENT, notifyFormbricksSubscribers, onFormbricksEvent } from "@/lib/common/events";
 import { getIsDebug } from "@/lib/common/utils";
 import type { TDebugEvent, TDebugSurveyEvent, TDebugVisitEvent } from "@/types/debug";
@@ -37,7 +38,7 @@ export const onDebugEvent = (handler: (event: TDebugEvent) => void): (() => void
     try {
       handler(event);
     } catch (error) {
-      console.error(`Formbricks: a "${FORMBRICKS_DEBUG_EVENT}" event handler threw`, error);
+      console.error(`Formbricks: a "${FORMBRICKS_DEBUG_EVENT}" event handler threw`, errorName(error));
     }
   });
   return unsubscribe;

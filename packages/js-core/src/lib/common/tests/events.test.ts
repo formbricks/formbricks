@@ -245,7 +245,10 @@ describe("on() / off() subscriptions", () => {
 
     expect(healthy).toHaveBeenCalledTimes(1);
     expect(window.dataLayer).toHaveLength(1);
-    expect(errorSpy).toHaveBeenCalled();
+    expect(errorSpy).toHaveBeenCalledWith(
+      `Formbricks: a "${FORMBRICKS_EVENTS.surveyClosed}" event handler threw`,
+      "Error"
+    );
   });
 
   test("emitting with no subscribers still pushes to the dataLayer", () => {

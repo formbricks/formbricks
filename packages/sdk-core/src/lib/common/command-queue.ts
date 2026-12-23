@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- required for command queue */
+import { errorName } from "@formbricks/types/error-handlers";
 import { Logger } from "@/lib/common/logger";
 import { checkSetup } from "@/lib/common/status";
 import { wrapThrowsAsync } from "@/lib/common/utils";
@@ -115,7 +116,7 @@ const executeQueueItem = async (item: InternalQueueItem): Promise<Result<void, u
   const result = await wrapThrowsAsync(async () => item.command.apply(null, item.commandArgs))();
 
   if (!result.ok) {
-    logger.error(`Global error: ${describeError(result.error)}`);
+    logger.error(`Global error: ${errorName(result.error)}`);
     return err(result.error);
   }
   if (result.data && !result.data.ok) {
@@ -126,10 +127,11 @@ const executeQueueItem = async (item: InternalQueueItem): Promise<Result<void, u
 };
 
 const describeError = (error: unknown): string => {
-  if (error instanceof Error) return error.message;
+  if (error instanceof Error) return errorName(error);
   if (typeof error === "object" && error !== null) {
     const { code, message } = error as { code?: unknown; message?: unknown };
-    return [code, message].filter((part) => typeof part === "string").join(" - ");
+    if (code === "invalid_code" && typeof message === "string") return `invalid_code - ${message}`;
+    if (typeof code === "string") return code;
   }
-  return String(error);
+  return errorName(error);
 };
