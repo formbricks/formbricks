@@ -2,8 +2,10 @@
 import type * as SentryModule from "@sentry/nextjs";
 import { createRequire } from "node:module";
 import path from "node:path";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { SENTRY_CLIENT_RUNTIME_CONFIG_KEY } from "@/lib/sentry/client-runtime-config";
+import { renderHyperlinkedContent } from "@/modules/analysis/utils";
 
 // The real browser SDK with only the network stubbed: what the SDK adds to an event, and what Replay
 // records, is the subject. Outside a browser bundler `@sentry/nextjs` resolves to its server build. The
@@ -121,6 +123,8 @@ describe("credentials in page URLs and the browser SDK", () => {
       ...[...CREDENTIAL_PAGES, `/api/auth/reset-password/${TOKEN}`].map(
         (page) => `<a href="https://app.example.com${page}">link</a>`
       ),
+      // A respondent's own link: its secret is in a path no selector knows.
+      renderToStaticMarkup(renderHyperlinkedContent(`https://hooks.example.com/services/${TOKEN}`)),
       '<a href="https://app.example.com/docs">docs</a>',
     ].join("");
     const Sentry = await startOn(APP_PAGE);
