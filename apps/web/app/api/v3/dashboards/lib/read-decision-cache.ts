@@ -1,5 +1,6 @@
 import "server-only";
-import { createCacheKey } from "@formbricks/cache";
+import { type CacheKey, createCacheKey } from "@formbricks/cache";
+import { logger } from "@formbricks/logger";
 import { getV3RateLimitPrincipal } from "@/app/api/v3/lib/operation-rate-limit";
 import type { TV3Authentication } from "@/app/api/v3/lib/types";
 import { getMcpGrantForActor } from "@/lib/authorization/context";
@@ -66,6 +67,11 @@ const readDashboardDecision = async <T extends object>(
   return cached.ok ? { key, data: cached.data } : { key: null, data: null };
 };
 
+const cacheDashboardDecision = async (key: CacheKey, decision: object): Promise<void> => {
+  const stored = await cache.set(key, decision, DASHBOARD_READ_DECISION_TTL_MS);
+  if (!stored.ok) logger.warn({ error: stored.error }, "Could not cache a dashboard read decision");
+};
+
 /**
  * `decide`, answered for 30 seconds from the cache for the same principal, dashboard version and
  * `decision` (the dashboard itself, or one of its datasets). Only an allowed decision is kept: a refusal
@@ -82,7 +88,7 @@ export const withCachedDashboardDecision = async <T extends object>(
 
   const decided = await decide();
   if (key && !(decided instanceof Response)) {
-    await cache.set(key, decided, DASHBOARD_READ_DECISION_TTL_MS);
+    await cacheDashboardDecision(key, decided);
   }
   return decided;
 };
@@ -106,7 +112,7 @@ export const withCachedPageDecisions = async (
   await Promise.all(
     misses.map(async ({ id, key }) => {
       if (key && readable.has(id)) {
-        await cache.set(key, { allowed: true }, DASHBOARD_READ_DECISION_TTL_MS);
+        await cacheDashboardDecision(key, { allowed: true });
       }
     })
   );
