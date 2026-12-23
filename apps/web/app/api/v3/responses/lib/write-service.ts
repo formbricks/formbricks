@@ -601,7 +601,7 @@ export async function updateScopedResponse({
       const wasFinished = await lockQuotaResponseCompletion(tx, survey.id, responseId, patch.finished);
       // `data` replaces the stored data, so the image of a signature this patch drops or swaps is read off
       // the row as it is inside this transaction, scoped like the update. Skipped without data.
-      const previous =
+      const previous: { data: TResponseData; calBookings: TCalBookingsByQuestionId | null } | null =
         patch.data === undefined
           ? null
           : await tx.response.findFirst({

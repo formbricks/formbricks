@@ -1517,9 +1517,9 @@ export const getSegmentsByAttributeKey = reactCache(async (workspaceId: string, 
     // search for contactAttributeKey in the filters
     const clonedSegments = structuredClone(segments);
 
-    const filteredSegments = clonedSegments.filter((segment) => {
-      return searchForAttributeKeyInSegment(segment.filters, attributeKey);
-    });
+    const filteredSegments = clonedSegments.filter(({ filters }: Pick<TSegment, "filters">) =>
+      searchForAttributeKeyInSegment(filters, attributeKey)
+    );
 
     return filteredSegments;
   } catch (error) {
