@@ -62,7 +62,7 @@ type Pod = {
     containerStatuses?: { name: string; imageID: string; ready: boolean }[];
   };
 };
-type Workload = {
+export type Workload = {
   metadata: Metadata & { generation: number };
   spec: {
     replicas?: number;

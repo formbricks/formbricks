@@ -9,6 +9,7 @@ import { TJsWorkspaceStateSurvey } from "@formbricks/types/js";
 import { PUBLIC_API_SURVEY_NAME_PLACEHOLDER } from "@formbricks/types/js-constants";
 import { isCustomOverlay, resolveOverlayAppearance } from "@formbricks/types/overlay";
 import { type TBaseFilters, buildSurveyInteractionRefreshMap } from "@formbricks/types/segment";
+import type { TSurveyWorkspaceOverwrites } from "@formbricks/types/surveys/types";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { validateInputs } from "@/lib/utils/validate";
 import { getWorkspaceContactDirectory } from "@/modules/ee/contacts/lib/contact-directory";
@@ -177,7 +178,8 @@ export const buildAppSurvey = (
 
   // Sent inside the survey object, not `workspaceSettings`: every SDK forwards the raw survey JSON
   // to `renderSurvey`, so the renderer gets it with no SDK release. Omitted for a preset overlay.
-  const overlayAppearance = resolveOverlayAppearance(survey.workspaceOverwrites, workspace);
+  const overwrites: TSurveyWorkspaceOverwrites | null = survey.workspaceOverwrites;
+  const overlayAppearance = resolveOverlayAppearance(overwrites, workspace);
 
   const surveyCustomCss = customCss.surveys.get(survey.id);
   // Absent for a survey on the Workspace default kit (its CSS is `workspaceSettings.customCss`), so

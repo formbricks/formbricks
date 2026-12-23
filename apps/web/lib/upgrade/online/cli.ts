@@ -2,7 +2,7 @@ import "server-only";
 import { readFile } from "node:fs/promises";
 import { ONLINE_UPGRADE_RELEASE } from "../compatibility";
 import { OnlineUpgradeBlocked, summarizeOnlineState, toOnlineBlocker } from "./coordinator";
-import { KubernetesUpgrade, onlineConfigSchema } from "./kubernetes";
+import { KubernetesUpgrade, type Workload, onlineConfigSchema } from "./kubernetes";
 import { readOnlineStatus, runOnlineCommand } from "./runtime";
 
 export const runKubernetesOnlineCli = async (args: string[], assetRoot: URL) => {
@@ -48,7 +48,9 @@ export const runKubernetesOnlineCli = async (args: string[], assetRoot: URL) => 
         verifyConsumers: () => platform.waitForConsumers(),
         handoff: async (assertLock) => {
           platform.assertLock = assertLock;
-          const template = JSON.parse(await readFile("/etc/formbricks-online/deployment.json", "utf8"));
+          const template: Workload = JSON.parse(
+            await readFile("/etc/formbricks-online/deployment.json", "utf8")
+          );
           await platform.handoff(template);
         },
         releaseAccess: async (assertLock) => {
