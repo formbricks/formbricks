@@ -2603,6 +2603,7 @@
       "permission_read": "Чтение",
       "permission_write": "Запись",
       "permissions": "Права доступа",
+      "remove_permission_for": "Отозвать разрешение для рабочего пространства {workspaceName}",
       "secret": "Секрет",
       "unable_to_copy_api_key": "Не удалось скопировать API-ключ",
       "unable_to_delete_api_key": "Не удалось удалить API-ключ",

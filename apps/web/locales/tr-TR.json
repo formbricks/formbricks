@@ -2603,6 +2603,7 @@
       "permission_read": "Okuma",
       "permission_write": "Yazma",
       "permissions": "İzinler",
+      "remove_permission_for": "{workspaceName} için izni kaldır",
       "secret": "Gizli Anahtar",
       "unable_to_copy_api_key": "API anahtarı kopyalanamıyor",
       "unable_to_delete_api_key": "API anahtarı silinemedi",

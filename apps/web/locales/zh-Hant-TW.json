@@ -2603,6 +2603,7 @@
       "permission_read": "讀取",
       "permission_write": "寫入",
       "permissions": "權限",
+      "remove_permission_for": "移除 {workspaceName} 的權限",
       "secret": "密鑰",
       "unable_to_copy_api_key": "無法複製 API 金鑰",
       "unable_to_delete_api_key": "無法刪除 API 金鑰",
