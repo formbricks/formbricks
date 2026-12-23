@@ -1,4 +1,5 @@
 import type { TCustomCssStored } from "@formbricks/types/custom-css";
+import { isStoredFlagEnabled } from "@formbricks/types/stored-flag";
 import type { TLogo, TWorkspaceStyling } from "@formbricks/types/workspace";
 import type { TBrandKitLogoPlacement } from "../types";
 
@@ -54,7 +55,7 @@ export type TBrandKitOption = TBrandKitLook & {
 
 /** Whether a kit lets its surveys use Survey-level styling ("Allow survey-level styling", ADR-0067). */
 export const isBrandKitLocked = (styling: Pick<TWorkspaceStyling, "allowStyleOverwrite">): boolean =>
-  !styling.allowStyleOverwrite;
+  !isStoredFlagEnabled(styling.allowStyleOverwrite);
 
 /** Prisma select for a kit's look. */
 export const brandKitLookSelect = { id: true, styling: true, logo: true, logoPlacement: true } as const;

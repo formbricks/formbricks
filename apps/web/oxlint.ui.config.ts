@@ -10,7 +10,8 @@ import { TEST_FILES, stagedSeverity } from "@formbricks/config-oxlint/sonar-pari
  * comment does not work here: the whole-repo lint, where the rule is off, reports it as unused.
  */
 const RAW_CONTROL_FILES: string[] = [
-  // The whole picture card is clickable. Button's fixed height and nowrap would change its layout.
+  // The picture card stacks a responsive image and count row above a full-width progress bar.
+  // Button's default inline-flex layout and fixed height would put the bar beside the image.
   "app/(app)/workspaces/*/surveys/*/(analysis)/summary/components/PictureChoiceSummary.tsx",
   // Rendered into survey emails (modules/email/components/preview-email-template.tsx), where Gmail needs a
   // table layout with inline styles, not the app's Tailwind-classed Table.

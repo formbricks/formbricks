@@ -5,6 +5,7 @@ import {
 import { SurveyContainerProps } from "@formbricks/types/formbricks-surveys";
 import { type TJsWorkspaceStateSurvey } from "@formbricks/types/js";
 import type { TResponseData, TResponseTtc, TResponseVariables } from "@formbricks/types/responses";
+import { isStoredFlagEnabled } from "@formbricks/types/stored-flag";
 import { ApiClient } from "@/lib/api-client";
 import { type SerializedSurveyState, getSurveyProgress } from "@/lib/offline-storage";
 import { isFinishedBlockId } from "@/lib/survey-navigation";
@@ -50,7 +51,7 @@ export const isFinishedProgress = (
   progress: TSurveyProgress
 ): boolean =>
   isFinishedBlockId(localSurvey, progress.blockId) ||
-  (progress.surveyStateSnapshot?.responseAcc?.finished ?? false);
+  isStoredFlagEnabled(progress.surveyStateSnapshot?.responseAcc?.finished);
 
 /** Whether the saved blockId still exists in the current survey. */
 export const progressBlockExists = (localSurvey: TJsWorkspaceStateSurvey, blockId: string): boolean =>

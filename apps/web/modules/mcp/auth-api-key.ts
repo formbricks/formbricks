@@ -3,6 +3,7 @@ import type { NextRequest } from "next/server";
 import { logger } from "@formbricks/logger";
 import type { TAuthenticationApiKey } from "@formbricks/types/auth";
 import { TooManyRequestsError } from "@formbricks/types/errors";
+import { isStoredFlagEnabled } from "@formbricks/types/stored-flag";
 import { problemTooManyRequests } from "@/app/api/v3/lib/response";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { authenticateApiKeyFromHeaders } from "@/modules/api/lib/api-key-auth";
@@ -32,7 +33,9 @@ function getMcpScopes(authentication: TAuthenticationApiKey): string[] {
   );
 
   const organizationWriteScopes =
-    contactDirectories?.write || accessControl?.write ? ["organization:write"] : [];
+    isStoredFlagEnabled(contactDirectories?.write) || isStoredFlagEnabled(accessControl?.write)
+      ? ["organization:write"]
+      : [];
   const workspaceScopes = canWrite
     ? [...MCP_READ_SCOPES, ...MCP_WRITE_SCOPES]
     : [...MCP_READ_SCOPES, ...organizationWriteScopes];

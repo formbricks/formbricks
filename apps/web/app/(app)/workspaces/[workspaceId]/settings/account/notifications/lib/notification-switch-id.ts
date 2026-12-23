@@ -1,3 +1,4 @@
+import { isStoredFlagEnabled } from "@formbricks/types/stored-flag";
 import type { TUserNotificationSettings } from "@formbricks/types/user";
 
 export type TNotificationSwitchType = "alert" | "unsubscribedOrganizationIds";
@@ -23,4 +24,4 @@ export const isNotificationSwitchChecked = (
 ): boolean =>
   notificationType === "unsubscribedOrganizationIds"
     ? !notificationSettings.unsubscribedOrganizationIds?.includes(surveyOrWorkspaceOrOrganizationId)
-    : (notificationSettings[notificationType]?.[surveyOrWorkspaceOrOrganizationId] ?? false);
+    : isStoredFlagEnabled(notificationSettings[notificationType]?.[surveyOrWorkspaceOrOrganizationId]);

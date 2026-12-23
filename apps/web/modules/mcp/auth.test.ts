@@ -199,6 +199,25 @@ describe("authenticateMcpRequest", () => {
     );
   });
 
+  test("a malformed stored write flag cannot grant organization write scope", async () => {
+    const accessControl = { read: true, write: false };
+    // The JSON column is read without parsing it.
+    Object.assign(accessControl, { write: "false" });
+    vi.mocked(authenticateApiKeyFromHeaders).mockResolvedValue({
+      ...apiKeyAuth,
+      organizationAccess: { accessControl },
+      workspacePermissions: [],
+    });
+
+    const result = await authenticateMcpRequest(
+      createRequest("http://localhost/api/mcp", { "x-api-key": "fbk_test" })
+    );
+
+    assert.isTrue(result.ok);
+    expect(result.authInfo.scopes).toContain("organization:read");
+    expect(result.authInfo.scopes).not.toContain("organization:write");
+  });
+
   test("keeps a workspace read-only when Access Control grants organization write", async () => {
     vi.mocked(authenticateApiKeyFromHeaders).mockResolvedValue({
       ...apiKeyAuth,
