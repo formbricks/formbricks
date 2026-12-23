@@ -166,7 +166,11 @@ export type TToShell =
       timeoutMs: number;
     }
   | { type: "command.result"; id: string; ok: true }
-  | { type: "command.result"; id: string; error: { code: TCommandErrorCode; message: string } }
+  | {
+      type: "command.result";
+      id: string;
+      error: { code: TCommandErrorCode; message: string; status?: number };
+    }
   | { type: "survey.show"; id: string; props: TSurveyProps }
   | { type: "survey.update"; id: string; appearance: string }
   | { type: "survey.close"; id: string }

@@ -100,8 +100,12 @@ import { buildPopupDrawingFile, buildWebShellFile } from "@/tests/build";
  * project's 38,800: in debug mode only, SDK Core tells the debug panel why each Pop-up did or didn't open
  * (its rules, its survey's Display options, cooldown or segment, a newer Pop-up, a taken slot), ~245 B.
  * The panel itself, and its texts, load only with `?formbricksDebug=true`.
+ *
+ * Raised to 37,800 by Identify conflict recovery (ENG-3728; 37,686 B gz, same margin, to the next 100): the
+ * SDK reports conflicts to the website and doesn't replay attribute writes whose outcome it can't confirm
+ * (~470 B).
  */
-const WEB_SHELL_MAX_GZIP_BYTES = 37_300;
+const WEB_SHELL_MAX_GZIP_BYTES = 37_800;
 
 /**
  * `/js/sdk/web-popup.js`, the Pop-up's drawing code (ADR 0110): 4,444 B gz when it moved out of the shell,

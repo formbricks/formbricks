@@ -19,7 +19,10 @@ import {
 import { withoutEarlierLabels } from "@formbricks/types/surveys/earlier-labels";
 import { TSurveyFilterCriteria } from "@formbricks/types/surveys/types";
 import { reconcileEmbeddedData } from "@/lib/embedded-data/reconcile";
-import { getOrganizationByWorkspaceId } from "@/lib/organization/service";
+import {
+  getOrganizationByWorkspaceId,
+  subscribeOrganizationMembersToSurveyResponses,
+} from "@/lib/organization/service";
 import { fillSurveyBlockCodes } from "@/lib/survey/fill-codes";
 import { checkForInvalidMediaInBlocks } from "@/lib/survey/utils";
 import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context";
@@ -804,6 +807,13 @@ export const copySurveyToOtherWorkspace = async (
           workspaceId: createdSurvey.workspaceId,
           patch: { embeddedFields: copiedEmbeddedFields },
         });
+
+        await subscribeOrganizationMembersToSurveyResponses(
+          createdSurvey.id,
+          userId,
+          targetOrganizationId,
+          tx
+        );
 
         // The legacy keys this result has always carried (it is the audit log's `newObject`), derived
         // from the plan the rows were just written from, as every other read derives them.

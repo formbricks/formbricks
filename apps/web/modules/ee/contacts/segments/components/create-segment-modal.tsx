@@ -23,19 +23,23 @@ import {
   DialogTitle,
 } from "@/modules/ui/components/dialog";
 import { Input } from "@/modules/ui/components/input";
+import type { TSegmentToEdit } from "../hooks/use-segment-to-edit";
 import { AddFilterModal } from "./add-filter-modal";
+import { SegmentCopyButton } from "./segment-copy-button";
 import { SegmentEditor } from "./segment-editor";
 
 interface TCreateSegmentModalProps {
   segments: TSegment[];
   contactAttributeKeys: TContactAttributeKey[];
   workspaceId: string;
+  copyFrom?: TSegmentToEdit;
 }
 
 export function CreateSegmentModal({
   contactAttributeKeys,
   segments,
   workspaceId,
+  copyFrom,
 }: Readonly<TCreateSegmentModalProps>) {
   const { t } = useTranslation();
   const router = useRouter();
@@ -43,9 +47,9 @@ export function CreateSegmentModal({
   // state and again on each reset, never on a re-render.
   const createInitialSegmentState = (): TSegment => ({
     title: "",
-    description: "",
+    description: copyFrom?.description ?? "",
     isPrivate: false,
-    filters: [],
+    filters: copyFrom?.filters ?? [],
     workspaceId,
     id: "",
     surveys: [],
@@ -141,14 +145,14 @@ export function CreateSegmentModal({
 
   return (
     <>
-      <Button
-        onClick={() => {
-          setOpen(true);
-        }}
-        size="sm">
-        {t("common.create_segment")}
-        <PlusIcon />
-      </Button>
+      {copyFrom ? (
+        <SegmentCopyButton canCopy={copyFrom.canCopy} segment={copyFrom} onCopy={() => setOpen(true)} />
+      ) : (
+        <Button onClick={() => setOpen(true)} size="sm">
+          {t("common.create_segment")}
+          <PlusIcon />
+        </Button>
+      )}
 
       <Dialog
         open={open}
@@ -160,7 +164,7 @@ export function CreateSegmentModal({
         <DialogContent className="sm:max-w-4xl" disableCloseOnOutsideClick>
           <DialogHeader>
             <UsersIcon />
-            <DialogTitle>{t("common.create_segment")}</DialogTitle>
+            <DialogTitle>{copyFrom ? t("common.copy") : t("common.create_segment")}</DialogTitle>
             <DialogDescription>
               {t("workspace.segments.segments_help_you_target_users_with_same_characteristics_easily")}
             </DialogDescription>
@@ -258,7 +262,7 @@ export function CreateSegmentModal({
                 void handleCreateSegment();
               }}
               type="submit">
-              {t("common.create_segment")}
+              {copyFrom ? t("common.copy") : t("common.create_segment")}
             </Button>
           </DialogFooter>
         </DialogContent>

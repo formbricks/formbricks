@@ -73,6 +73,7 @@ vi.mock("@/lib/authorization", () => ({
 
 vi.mock("@/lib/organization/service", () => ({
   getOrganizationByWorkspaceId: vi.fn(),
+  subscribeOrganizationMembersToSurveyResponses: vi.fn(),
 }));
 
 vi.mock("@/modules/survey/lib/utils", () => ({
