@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { Config } from "@/lib/common/config";
 import { trackNoCodeAction } from "@/lib/survey/action";
 import {
   addClickEventListener,
@@ -13,17 +12,12 @@ import {
   removeScrollDepthListener,
   setIsHistoryPatched,
 } from "@/lib/survey/no-code-action";
+import type { TConfig } from "@/types/config";
 
-// The listeners outlive the config: `resetConfig()` nulls it while they stay attached, and `get()` then
-// throws this (ENG-6775).
+const getConfig = vi.hoisted(() => vi.fn<() => Partial<TConfig>>());
+
 vi.mock("@/lib/common/config", () => ({
-  Config: {
-    getInstance: vi.fn(() => ({
-      get: vi.fn(() => {
-        throw new Error("config is null, maybe the init function was not called?");
-      }),
-    })),
-  },
+  Config: { getInstance: () => ({ get: getConfig }) },
 }));
 
 vi.mock("@/lib/common/logger", () => ({
@@ -62,8 +56,16 @@ const fire = async (event: string, payload?: unknown): Promise<unknown[]> => {
   return rejections;
 };
 
-describe("no-code listeners with no config", () => {
+describe.each(["no config", "a status-only config"])("no-code listeners with %s", (state) => {
   beforeEach(() => {
+    if (state === "no config") {
+      getConfig.mockImplementation(() => {
+        throw new Error("config is null, maybe the init function was not called?");
+      });
+    } else {
+      getConfig.mockReturnValue({ status: { value: "error", expiresAt: new Date() } });
+    }
+
     listeners.clear();
     vi.stubGlobal("window", {
       addEventListener: record,
@@ -98,7 +100,7 @@ describe("no-code listeners with no config", () => {
 
   test("checkPageUrl resolves without tracking instead of rejecting", async () => {
     await expect(checkPageUrl()).resolves.toEqual({ ok: true, data: undefined });
-    expect(Config.getInstance).toHaveBeenCalled();
+    expect(getConfig).toHaveBeenCalled();
     expect(trackNoCodeAction).not.toHaveBeenCalled();
   });
 
