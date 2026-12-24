@@ -34,6 +34,10 @@ const dockerComposeOverrideKeys = [
   "ENCRYPTION_KEY",
   "BETTER_AUTH_SECRET",
   "NEXTAUTH_SECRET",
+  "FORMBRICKS_RUSTFS_SERVICE_USER",
+  "FORMBRICKS_RUSTFS_SERVICE_PASSWORD",
+  "FORMBRICKS_RUSTFS_BUCKET_NAME",
+  "FORMBRICKS_RUSTFS_REGION",
   // These pick the project's files, so one exported on the developer's machine would render their project instead.
   "COMPOSE_FILE",
   "COMPOSE_ENV_FILES",
