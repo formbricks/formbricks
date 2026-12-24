@@ -5,7 +5,7 @@ const BATCH_SIZE = 5_000;
 const PROGRESS_EVERY_BATCHES = 50;
 
 /**
- * ENG-8346 (ADR 0111, 0112): every invite made before the status column gets the status its timestamps
+ * ENG-8346 (ADR 0112, 0115): every invite made before the status column gets the status its timestamps
  * say, and an invite still without a distribution gets its survey's Survey link (the previous release's
  * pods made some after `20261222120003_backfill_distribution_ids` ran). The `survey_invite_status` trigger
  * keeps both right from here on, for every writer.

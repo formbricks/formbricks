@@ -19,7 +19,7 @@ export type TSurveyInviteListFilter = {
   createdAtLt?: Date;
 };
 
-/** The condition for one status: the stored status (ADR 0111), and `expired` read against `now`. */
+/** The condition for one status: the stored status (ADR 0115), and `expired` read against `now`. */
 const statusWhere = (status: TSurveyInviteStatus, now: Date): SurveyInviteWhereInput => {
   switch (status) {
     case "completed":

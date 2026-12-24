@@ -95,7 +95,7 @@ export const ONLINE_INDEXES: readonly OnlineIndex[] = [
     table: "SurveyInvite",
     columns: ["distributionId", "created_at", "id"],
   },
-  // A Link's invites by status (ENG-8346, ADR 0111). Built after 20261222120005_backfill_survey_invites has
+  // A Link's invites by status (ENG-8346, ADR 0115). Built after 20261222120005_backfill_survey_invites has
   // written every invite's status.
   {
     name: "SurveyInvite_distributionId_status_created_at_id_idx",

@@ -3,7 +3,7 @@ import type { SurveyInviteStatus } from "@formbricks/database/prisma";
 
 /**
  * A survey invite's status as the Invites API returns it (`SurveyInviteStatus` in the OpenAPI spec): the
- * stored status (ADR 0111), or `expired` once the expiry has passed on an invite that is not completed or
+ * stored status (ADR 0115), or `expired` once the expiry has passed on an invite that is not completed or
  * revoked. Completed and Revoked are final; Expired is not, because the expiry can still move.
  */
 export type TSurveyInviteStatus = SurveyInviteStatusZodType;

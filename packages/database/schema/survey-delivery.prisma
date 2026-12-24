@@ -5,7 +5,7 @@ enum SurveyInviteSource {
   workflow
 }
 
-/// A survey invite's stored status (ADR 0111). Expired is not stored: it is read from `expiresAt`.
+/// A survey invite's stored status (ADR 0115). Expired is not stored: it is read from `expiresAt`.
 enum SurveyInviteStatus {
   created
   opened
@@ -18,7 +18,7 @@ enum SurveyInviteStatus {
 /// Its link carries a random token and nothing else.
 ///
 /// The `survey_invite_status` trigger writes `status` from the timestamps on every insert and update, in
-/// the statement that changes them (ADR 0111), so no writer sets it, the previous release's pods included.
+/// the statement that changes them (ADR 0115), so no writer sets it, the previous release's pods included.
 /// The same trigger gives an invite inserted without a distribution its survey's Survey link.
 ///
 /// @property tokenHash - SHA-256 of the token, what an open finds the invite by
@@ -63,7 +63,7 @@ model SurveyInvite {
   @@index([workflowId])
   @@index([workspaceId])
   @@index([distributionId, createdAt, id])
-  // A Link's invites by status (ADR 0111): its counts per status and its list filtered by one.
+  // A Link's invites by status (ADR 0115): its counts per status and its list filtered by one.
   @@index([distributionId, status, createdAt, id])
 }
 

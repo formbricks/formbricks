@@ -5,7 +5,7 @@ const NOW = new Date("2026-12-04T12:00:00.000Z");
 const EARLIER = new Date("2026-12-01T12:00:00.000Z");
 const LATER = new Date("2026-12-10T12:00:00.000Z");
 
-describe("getSurveyInviteStatus (ADR 0111)", () => {
+describe("getSurveyInviteStatus (ADR 0115)", () => {
   test("the stored status is the status while the invite has no expiry", () => {
     for (const status of ["created", "opened", "started", "completed", "revoked"] as const) {
       expect(getSurveyInviteStatus({ status, expiresAt: null }, NOW)).toBe(status);
