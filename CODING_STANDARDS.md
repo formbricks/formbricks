@@ -274,10 +274,11 @@ are under "API Design", caps on what a caller sends under "Input Limits", and te
   it denies rather than treating the gap as a pass. Abuse limits stay closed when Redis is down
   ([ADR-0016](docs/adr/0016-abuse-limits-fail-closed.md)).
 - Log a caught error through `loggableError` (`apps/web/lib/utils/loggable-error.ts`): its name and frames,
-  never its message. A message can carry prompts, file text, OAuth codes or respondent answers, so a new
-  `logger.*({ error })` on a path that handles such content is a finding. The pre-commit hook fails a new
-  raw log inside a `catch` (`formbricks/loggable-error`); review still catches the ones it cannot see,
-  such as an error passed to a helper that logs it. The migration runner may append a fixed diagnostic from
+  never its message. A message can carry prompts, file text, OAuth codes or respondent answers.
+  `pnpm lint` and CI reject raw logs inside a `catch` across the repo (`formbricks/loggable-error`).
+  The pre-commit hook checks every line of each staged file. Test files are exempt. Review still
+  catches cases the rule cannot see, such as an error passed to a helper that logs it.
+  The migration runner may append a fixed diagnostic from
   `PrismaCliTlsConfigError.logHint` through `failureSummary`.
 
 ## Performance in Review
