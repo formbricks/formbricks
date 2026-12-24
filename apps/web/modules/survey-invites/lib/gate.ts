@@ -38,7 +38,7 @@ export type TSurveyInviteGateInput =
   | (TGateBase & {
       intent: "open";
       /**
-       * The Link the invite belongs to (ADR 0112), or null when it has none. Only opening asks: the response writes refuse a Link that isn't active on their own
+       * The Link the invite belongs to (ADR 0116), or null when it has none. Only opening asks: the response writes refuse a Link that isn't active on their own
        * (`modules/distributions/lib/write-distribution.ts`).
        */
       link: { status: DistributionStatus } | null;

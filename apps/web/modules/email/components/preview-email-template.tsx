@@ -29,6 +29,7 @@ import {
 import { type TSurvey, type TSurveyStyling } from "@formbricks/types/surveys/types";
 import { WEBAPP_URL } from "@/lib/constants";
 import { getLocalizedValue } from "@/lib/i18n/utils";
+import { getFormFieldLabel } from "@/lib/response/form-fields";
 import { getElementsFromBlocks } from "@/lib/survey/utils";
 import { parseRecallInfo } from "@/lib/utils/recall";
 import { RatingSmiley } from "@/modules/analysis/components/RatingSmiley";
@@ -716,6 +717,18 @@ export function PreviewEmailTemplate({
       return (
         <PreviewQuestionCard headline={headline} styleTokens={styleTokens} subheader={subheader} t={t}>
           <PreviewFieldList fields={contactFields} href={previewSurveyUrl} styleTokens={styleTokens} />
+        </PreviewQuestionCard>
+      );
+    }
+    case TSurveyElementTypeEnum.FormFields: {
+      const formFields = firstQuestion.fields.map((field) => ({
+        id: field.id,
+        label: getFormFieldLabel(field, defaultLanguageCode),
+      }));
+
+      return (
+        <PreviewQuestionCard headline={headline} styleTokens={styleTokens} subheader={subheader} t={t}>
+          <PreviewFieldList fields={formFields} href={previewSurveyUrl} styleTokens={styleTokens} />
         </PreviewQuestionCard>
       );
     }

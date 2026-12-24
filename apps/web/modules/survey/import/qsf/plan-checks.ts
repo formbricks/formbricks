@@ -1,3 +1,4 @@
+import { MAX_FORM_FIELDS } from "@formbricks/types/surveys/form-fields";
 import {
   IMPORT_PLAN_RANGES,
   addPlanFailure,
@@ -12,6 +13,7 @@ import {
   QSF_PLAN_ADDRESS_FIELDS,
   QSF_PLAN_CONTACT_FIELDS,
   QSF_PLAN_ELEMENT_TYPES,
+  QSF_PLAN_INPUT_TYPES,
   type TQsfPlanElementType,
   type TQsfPlanFormField,
   type TQsfPlanQuestion,
@@ -47,6 +49,8 @@ export type TQsfPlanFailure =
   | "duplicate_ref"
   | "placed_and_skipped"
   | "type_not_allowed"
+  /** A contact form, an address or a Form fields question planned for a question that is no form. */
+  | "not_a_form"
   | "foreign_key"
   | "key_reused"
   | "role_not_for_type"
@@ -55,6 +59,8 @@ export type TQsfPlanFailure =
   | "too_many_options"
   | "invalid_range"
   | "missing_format";
+
+type TQsfPlanInputType = NonNullable<TQsfPlanQuestion["inputType"]>;
 
 export interface TQsfPlannedOption {
   key: TQsfTextKey;
@@ -70,7 +76,9 @@ export interface TQsfPlannedQuestion {
   columns: TQsfTextKey[];
   labelKey: TQsfTextKey | null;
   contactFields: { field: TQsfPlanFormField; key: TQsfTextKey }[];
-  inputType: NonNullable<TQsfPlanQuestion["inputType"]>;
+  /** A Form fields question's fields, in the file's order. */
+  formFields: { key: TQsfTextKey; inputType: TQsfPlanInputType }[];
+  inputType: TQsfPlanInputType;
   scale: TQsfPlanQuestion["scale"];
   range: number | null;
   format: TQsfPlanQuestion["format"];
@@ -113,7 +121,7 @@ const ROLE_TYPES: Record<
   otherChoiceKey: ["multipleChoiceSingle", "multipleChoiceMulti"],
   noneChoiceKey: ["multipleChoiceMulti"],
   labelKey: ["consent"],
-  contactFields: ["contactInfo", "address"],
+  contactFields: ["contactInfo", "address", "formFields"],
 };
 
 const usesRole = (type: TQsfPlanElementType, role: keyof typeof ROLE_TYPES): boolean =>
@@ -240,15 +248,46 @@ function checkChoiceRoles(
   if (type === "consent" && (entry.labelKey === null || !choiceKeys.has(entry.labelKey))) {
     fail("missing_role");
   }
-  if (type === "contactInfo" || type === "address") {
-    const own: ReadonlySet<string> = new Set(
-      type === "address" ? QSF_PLAN_ADDRESS_FIELDS : QSF_PLAN_CONTACT_FIELDS
-    );
-    const fields = entry.contactFields.map((field) => field.field);
-    if (fields.length === 0 || new Set(fields).size !== fields.length || fields.some((f) => !own.has(f)))
-      fail("missing_role");
-    if (entry.contactFields.some((field) => !choiceKeys.has(field.key))) fail("foreign_key");
-  }
+  if (entry.contactFields.some((field) => !choiceKeys.has(field.key))) fail("foreign_key");
+}
+
+/**
+ * Whether every field of the form is one of the type's own, each once: only then does a contact form or
+ * an address hold the whole question. Any other form is a Form fields element, whatever the model called
+ * it, so no field of the file is dropped for having no place in the fixed ones.
+ */
+function fitsFixedForm(
+  type: "contactInfo" | "address",
+  question: TQsfQuestion,
+  entry: TQsfPlanQuestion
+): boolean {
+  const own: ReadonlySet<string> = new Set(
+    type === "address" ? QSF_PLAN_ADDRESS_FIELDS : QSF_PLAN_CONTACT_FIELDS
+  );
+  const fields = entry.contactFields.map(({ field }) => field);
+  return (
+    fields.length > 0 &&
+    fields.length === question.choices.length &&
+    new Set(fields).size === fields.length &&
+    fields.every((field) => own.has(field))
+  );
+}
+
+const isInputType = (field: string): field is TQsfPlanInputType =>
+  (QSF_PLAN_INPUT_TYPES as readonly string[]).includes(field);
+
+/** A Form fields question's fields: every choice in the file's order, as text unless the plan says more. */
+function planFormFields(
+  entry: TQsfPlanQuestion,
+  keys: readonly TQsfTextKey[],
+  fail: TFail
+): TQsfPlannedQuestion["formFields"] {
+  if (keys.length === 0) fail("too_few_options");
+  const fieldByKey = new Map(entry.contactFields.map(({ key, field }) => [key, field]));
+  return keys.slice(0, MAX_FORM_FIELDS).map((key) => {
+    const field = fieldByKey.get(key) ?? "text";
+    return { key, inputType: isInputType(field) ? field : "text" };
+  });
 }
 
 /**
@@ -272,12 +311,28 @@ function leftOutKeys(
 const isRatingType = (type: TQsfPlanElementType): type is "rating" | "csat" | "ces" =>
   type === "rating" || type === "csat" || type === "ces";
 
+/**
+ * The type to build: a contact form or an address that does not hold the whole form becomes a Form fields
+ * question, and none of the three is taken for a question that is no form (`null`).
+ */
+function resolveType(
+  planned: TQsfPlanElementType,
+  question: TQsfQuestion,
+  entry: TQsfPlanQuestion
+): TQsfPlanElementType | null {
+  if (!usesRole(planned, "contactFields")) return planned;
+  if (!question.formChoiceKeys) return null;
+  const isFixedForm = planned === "contactInfo" || planned === "address";
+  return isFixedForm && !fitsFixedForm(planned, question, entry) ? "formFields" : planned;
+}
+
 /** Whether the roles in one entry fit its type and the question it is about. */
 export function checkQuestionRoles(question: TQsfQuestion, entry: TQsfPlanQuestion): TRoleResult {
   if (!ALLOWED_TYPES.has(entry.type)) {
     return { ok: false, reasons: ["type_not_allowed"] };
   }
-  const type = entry.type as TQsfPlanElementType;
+  const type = resolveType(entry.type as TQsfPlanElementType, question, entry);
+  if (type === null) return { ok: false, reasons: ["not_a_form"] };
   const reasons = new Set<TQsfPlanFailure>();
   const fail: TFail = (reason) => reasons.add(reason);
 
@@ -300,6 +355,8 @@ export function checkQuestionRoles(question: TQsfQuestion, entry: TQsfPlanQuesti
       })
     : null;
   if (type === "date" && entry.format === null) fail("missing_format");
+  const formKeys = type === "formFields" ? listed("choices") : [];
+  const formFields = type === "formFields" ? planFormFields(entry, formKeys, fail) : [];
   checkChoiceRoles(type, question, entry, fail);
 
   if (reasons.size > 0) return { ok: false, reasons: [...reasons] };
@@ -314,13 +371,20 @@ export function checkQuestionRoles(question: TQsfQuestion, entry: TQsfPlanQuesti
       rows,
       columns,
       labelKey: entry.labelKey,
-      contactFields: entry.contactFields,
+      contactFields: type === "formFields" ? [] : entry.contactFields,
+      formFields,
       inputType: entry.inputType ?? "text",
       scale: entry.scale,
       range,
       format: entry.format,
       notes: cleanRuleNotes(entry.logicNotes),
-      leftOut: leftOutKeys(type, question, entry),
+      leftOut:
+        type === "formFields"
+          ? [
+              ...sourceKeys(question, "choices").filter((key) => excluded.has(key)),
+              ...formKeys.slice(MAX_FORM_FIELDS),
+            ]
+          : leftOutKeys(type, question, entry),
     },
   };
 }

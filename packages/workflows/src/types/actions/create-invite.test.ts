@@ -281,7 +281,7 @@ describe("checkCreateInviteStepSurvey", () => {
     }
   });
 
-  test("the step needs a Link of its survey that isn't archived; a draft or paused one passes (ADR 0112)", () => {
+  test("the step needs a Link of its survey that isn't archived; a draft or paused one passes (ADR 0116)", () => {
     expect(codes(checkCreateInviteStepSurvey(node({ distributionId: "" }), survey(), licensed))).toEqual([
       "create_invite_distribution_missing@distributionId",
     ]);

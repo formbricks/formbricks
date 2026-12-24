@@ -5,7 +5,7 @@ import { PrismaErrorType } from "@formbricks/database/types/error";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
 import type { TSurveyMetadata, TSurveyRecaptcha } from "@formbricks/types/surveys/types";
 
-/** A Link's own settings (ADR 0112): who may answer, PIN, email verification, reCAPTCHA, share card, pretty URL. */
+/** A Link's own settings (ADR 0116): who may answer, PIN, email verification, reCAPTCHA, share card, pretty URL. */
 export type TDistributionLinkSettings = Partial<{
   access: "anyone" | "invite_only";
   pin: string | null;

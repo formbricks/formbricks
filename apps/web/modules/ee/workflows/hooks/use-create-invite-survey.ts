@@ -99,7 +99,7 @@ export const workflowSurveyLinksQueryOptions = (surveyId: string) =>
   });
 
 /**
- * The Links a Create invite step's invite may belong to (ADR 0112), oldest first, so the Survey link comes
+ * The Links a Create invite step's invite may belong to (ADR 0116), oldest first, so the Survey link comes
  * first. `links` is null while loading or when they can't be read.
  */
 export const useCreateInviteLinks = (

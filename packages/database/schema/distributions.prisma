@@ -1,4 +1,4 @@
-/// The kinds of distribution (`GLOSSARY.md`, "Distribution"). Only a `link` holds survey invites (ADR 0112).
+/// The kinds of distribution (`GLOSSARY.md`, "Distribution"). Only a `link` holds survey invites (ADR 0116).
 enum DistributionType {
   link
   qr_code
@@ -16,7 +16,7 @@ enum DistributionStatus {
   archived
 }
 
-/// Who may answer through a distribution's own link. Invite links answer either way (ADR 0112).
+/// Who may answer through a distribution's own link. Invite links answer either way (ADR 0116).
 enum DistributionAccess {
   anyone
   invite_only

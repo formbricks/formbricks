@@ -5,7 +5,7 @@ import { compose, jsPlugins } from "./compose.mjs";
  * and the CI lint job had passed. Sonar analyses a PR roughly fifteen minutes after the push, so
  * catching these at lint time saves a review round trip.
  *
- * Every rule here is an error in the whole-repo lint (`pnpm lint`, the CI lint job). An existing
+ * Rules in `sonarRules` are errors in `pnpm lint`, CI and the pre-commit hook. An existing
  * exception carries an inline disable with its reason, or (applied data migrations) a per-file
  * override in its package (ENG-7329).
  *
@@ -47,14 +47,12 @@ const sonarRules = {
   // S7780. eslint-plugin-unicorn's own rule: oxlint's native one skips template literals that hold
   // an expression, which Sonar flags.
   "unicorn-js/prefer-string-raw": "error",
+  // CODING_STANDARDS.md, Errors. This repo rule shares the Sonar rules' test exclusions.
+  "formbricks/loggable-error": "error",
 };
 
-// Rules that still have a backlog, held only to the staged lines (see above).
-const stagedLinesRules = (severity) => ({
-  // CODING_STANDARDS.md, Errors (ENG-7688). Repo-specific, not a Sonar rule: it rides this mechanism for
-  // its backlog of raw `{ error }` logs.
-  "formbricks/loggable-error": severity,
-});
+// Add rules with a backlog here at _severity until the whole repo passes.
+const stagedLinesRules = (_severity) => ({});
 
 const testRules = { "vitest/prefer-to-have-length": "error" };
 

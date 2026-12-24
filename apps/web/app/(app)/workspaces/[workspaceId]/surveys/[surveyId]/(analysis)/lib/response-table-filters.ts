@@ -44,9 +44,9 @@ import type {
 // and back, so the server query, the download and the Summary's click-to-filter are unchanged.
 //
 // Property ids follow the v3 syntax: `status`, `createdAt`, `tag`, `language`, `distribution` (the quick
-// filters, ENG-6703, ENG-8347), then `question.<id>`, `question.<id>.<rowId>`, `attribute.<key>`,
-// `hiddenField.<key>`, `variable.<key>`, `meta.<name>` and `quota.<id>` for Advanced filter, and
-// `shown.<kind>.<id>[.<itemId>]` for shown / not shown (ENG-6951).
+// filters, ENG-6703, ENG-8347), then `question.<id>`, `question.<id>.<rowId or form field id>`,
+// `attribute.<key>`, `hiddenField.<key>`, `variable.<key>`, `meta.<name>` and `quota.<id>` for Advanced
+// filter, and `shown.<kind>.<id>[.<itemId>]` for shown / not shown (ENG-6951).
 
 const STATUS_PROPERTY = "status";
 const CREATED_AT_PROPERTY = "createdAt";
@@ -112,7 +112,7 @@ const QUESTION_OPERATORS: Record<string, TRuleOperator> = {
   Skipped: "isNotSet",
 };
 
-/** Typed field (hidden field, variable, meta) and attribute operator labels ↔ table operators. */
+/** Typed field (hidden field, variable, meta, form field) and attribute operator labels ↔ table operators. */
 const FIELD_OPERATORS: Record<string, TRuleOperator> = {
   Equals: "equals",
   "Not equals": "notEquals",
@@ -165,6 +165,10 @@ const questionProperty = (
   const options = toOptions(filterOption.filterComboBoxOptions);
   if (EQUALS_TYPES.has(elementType)) {
     return { id, label, valueType: "enum", options, ruleOperators: ["equals"] };
+  }
+  if (elementType === TSurveyElementTypeEnum.FormFields) {
+    const ruleOperators = mapOperators(filterOption.filterOptions, FIELD_OPERATORS);
+    return { id, label, valueType: "string", ruleOperators };
   }
   const ruleOperators = mapOperators(filterOption.filterOptions, QUESTION_OPERATORS);
   if (SCALE_TYPES.has(elementType)) return { id, label, valueType: "number", options, ruleOperators };
@@ -511,7 +515,8 @@ const questionFilterType = (
   if (EQUALS_TYPES.has(type)) {
     return filter.operator === "equals" ? { filterValue: "is", filterComboBoxValue: filter.values[0] } : null;
   }
-  const label = QUESTION_LABELS[filter.operator as TRuleOperator];
+  const labels = type === TSurveyElementTypeEnum.FormFields ? FIELD_LABELS : QUESTION_LABELS;
+  const label = labels[filter.operator as TRuleOperator];
   if (!label) return null;
   if (filter.operator === "includesOneOf" || filter.operator === "includesAllOf") {
     return { filterValue: label, filterComboBoxValue: [...filter.values] };

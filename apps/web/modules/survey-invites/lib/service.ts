@@ -73,7 +73,7 @@ export type TSurveyInviteSurvey = {
   archived: boolean;
   embeddedFields: TLinkedEmbeddedField[];
   elementIds: ReadonlySet<string>;
-  /** Its Survey link (ADR 0112): every link survey has one, also after it was switched to an app survey. */
+  /** Its Survey link (ADR 0116): every link survey has one, also after it was switched to an app survey. */
   surveyLinkId: string | null;
 };
 
@@ -118,7 +118,7 @@ export type TCreateSurveyInvitesInput = {
   survey: TSurveyInviteSurvey;
   organizationId: string;
   /**
-   * The Link every invite of the call belongs to (ADR 0112). Null only for a workflow's Create invite step
+   * The Link every invite of the call belongs to (ADR 0116). Null only for a workflow's Create invite step
    * saved before distributions, which makes its invites on the survey's Survey link.
    */
   distributionId: string | null;
@@ -261,7 +261,7 @@ type TLinkCheck =
   | { ok: false; reason: "distribution_not_found" | "distribution_not_link" | "distribution_archived" };
 
 /**
- * The Link the invites belong to (ADR 0112): a distribution of this survey of type `link` that isn't
+ * The Link the invites belong to (ADR 0116): a distribution of this survey of type `link` that isn't
  * archived. A draft or paused Link takes invites; whether its own address takes responses doesn't matter.
  */
 const checkInviteLink = async (input: TCreateSurveyInvitesInput): Promise<TLinkCheck> => {
@@ -339,7 +339,7 @@ export const getSurveyInviteTokens = async (
  * reference to commit or roll back, and the rows it skipped are then read back. Nothing checks first and
  * writes second.
  *
- * Every invite of the call belongs to one Link (ADR 0112). A reference whose invite is on another Link of
+ * Every invite of the call belongs to one Link (ADR 0116). A reference whose invite is on another Link of
  * the survey refuses its row, also when a concurrent call made that invite: the reference stays unique per
  * survey, and returning another Link's invite would count it under the wrong channel.
  *

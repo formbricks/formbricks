@@ -784,6 +784,7 @@ export const zResponseAnswerBase = z.object({
     "ranking",
     "contactInfo",
     "signature",
+    "formFields",
   ]),
   elementLabel: z.string(),
   durationSeconds: z.number().gte(0).lte(86400).optional(),
@@ -1017,11 +1018,33 @@ export const zResponseAnswerComposite = z.strictObject({
 export type ResponseAnswerCompositeZodType = z.infer<typeof zResponseAnswerComposite>;
 
 /**
+ * Answer to a `formFields` element. Stored as an object keyed by form field id, so reordering or relabelling a field never moves an answer. `match` is `exact` or `unmatched`.
+ */
+export const zResponseAnswerFormFields = z.strictObject({
+  position: z.int().gte(1),
+  elementId: z.string(),
+  elementType: z.enum(["formFields"]),
+  elementLabel: z.string(),
+  durationSeconds: z.number().gte(0).lte(86400).optional(),
+  fields: z.array(
+    z.strictObject({
+      fieldId: z.string(),
+      fieldCode: z.string().nullable(),
+      fieldLabel: z.string(),
+      valueText: z.string(),
+      match: zResponseValueMatch,
+    })
+  ),
+});
+
+export type ResponseAnswerFormFieldsZodType = z.infer<typeof zResponseAnswerFormFields>;
+
+/**
  * One answer, carrying the element's id, its label, its type and its value. `elementType` selects the shape: switch on it rather than probing for which value field is present.
  *
  * Answers are a **typed array**, not a map keyed by element id, because a consumer holding only a response would otherwise see bare ids and have to fetch the survey and join to learn what was asked — a join that is easy to get wrong and that agent clients cannot make cheaply. The array also separates answers from hidden fields and variables, which the stored representation mixes into one flat map. Non-answer data lives in `embeddedData[]`.
  *
- * Several element types share a value shape and therefore a schema — the four numeric scales, the four choice styles, the two composites. All eighteen element types are covered.
+ * Several element types share a value shape and therefore a schema — the four numeric scales, the four choice styles, the two composites. All nineteen element types are covered.
  *
  * Only elements the respondent actually reached appear here. Data whose element has since been deleted appears in `unresolved[]` instead.
  *
@@ -1037,6 +1060,7 @@ export const zResponseAnswer = z.union([
   zResponseAnswerBooking,
   zResponseAnswerMatrix,
   zResponseAnswerComposite,
+  zResponseAnswerFormFields,
 ]);
 
 export type ResponseAnswerZodType = z.infer<typeof zResponseAnswer>;

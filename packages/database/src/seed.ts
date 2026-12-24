@@ -39,7 +39,8 @@ type SurveyElementType =
   | "matrix"
   | "address"
   | "ranking"
-  | "contactInfo";
+  | "contactInfo"
+  | "formFields";
 
 interface SurveyQuestion {
   id: string;
@@ -50,6 +51,13 @@ interface SurveyQuestion {
   placeholder?: { default: string; [key: string]: string };
   longAnswer?: boolean;
   choices?: { id: string; label: { default: string }; imageUrl?: string }[];
+  fields?: {
+    id: string;
+    label: { default: string };
+    placeholder?: { default: string };
+    required: boolean;
+    inputType: "text" | "email" | "url" | "number" | "phone";
+  }[];
   lowerLabel?: { default: string };
   upperLabel?: { default: string };
   buttonLabel?: { default: string };
@@ -690,6 +698,24 @@ const KITCHEN_SINK_QUESTIONS: SurveyQuestion[] = [
     phone: { show: true, required: false, placeholder: { default: "Phone" } },
     company: { show: true, required: false, placeholder: { default: "Company" } },
   },
+  {
+    id: createId(),
+    type: "formFields",
+    headline: { default: "Tell us about your organization" },
+    // Derived from the fields: true as soon as one is required.
+    required: true,
+    fields: [
+      { id: createId(), label: { default: "Organization name" }, required: true, inputType: "text" },
+      {
+        id: createId(),
+        label: { default: "Website" },
+        placeholder: { default: "https://example.com" },
+        required: false,
+        inputType: "url",
+      },
+      { id: createId(), label: { default: "Number of employees" }, required: false, inputType: "number" },
+    ],
+  },
 ];
 
 interface SurveyBlock {
@@ -736,6 +762,16 @@ const generateQuestionResponse = (q: SurveyQuestion, index: number): ResponseVal
       lastName: "Doe",
       email: `john.doe.${String(index)}@example.com`,
     }),
+    formFields: () => {
+      const samples = {
+        text: `Organization ${String(index)}`,
+        email: `team.${String(index)}@example.com`,
+        url: "https://example.com",
+        number: String(10 + index),
+        phone: "+49 30 1234567",
+      };
+      return q.fields && Object.fromEntries(q.fields.map(({ id, inputType }) => [id, samples[inputType]]));
+    },
   };
 
   return responseGenerators[q.type]();

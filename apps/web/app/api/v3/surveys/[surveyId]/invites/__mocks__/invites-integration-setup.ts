@@ -86,7 +86,7 @@ export const seedSurvey = async (
 
 /**
  * A create on the survey's Survey link unless the body names another distribution (or sets
- * `distributionId: undefined` to send none): every invite belongs to a Link (ADR 0112).
+ * `distributionId: undefined` to send none): every invite belongs to a Link (ADR 0116).
  */
 export const create = async (surveyId: string, body: Record<string, unknown>, key = apiKey) =>
   callRoute(createRoute, {

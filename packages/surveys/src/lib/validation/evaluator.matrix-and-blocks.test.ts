@@ -4,11 +4,18 @@ import type { TResponseData } from "@formbricks/types/responses";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import type {
   TSurveyElement,
+  TSurveyFormFieldsElement,
   TSurveyMatrixElement,
   TSurveyOpenTextElement,
   TSurveyRankingElement,
 } from "@formbricks/types/surveys/elements";
-import { getFirstErrorMessage, validateBlockResponses, validateElementResponse } from "./evaluator";
+import {
+  getFirstErrorMessage,
+  getFormFieldErrorMessages,
+  getUnchangedFieldErrors,
+  validateBlockResponses,
+  validateElementResponse,
+} from "./evaluator";
 
 describe("validateElementResponse", () => {
   describe("matrix element validation rules", () => {
@@ -468,5 +475,98 @@ describe("getFirstErrorMessage", () => {
     const errorMap = {};
     const message = getFirstErrorMessage(errorMap, "text1");
     expect(message).toBeUndefined();
+  });
+});
+
+describe("form fields validation", () => {
+  const form = (
+    fields: Partial<TSurveyFormFieldsElement["fields"][number]>[],
+    required = false
+  ): TSurveyFormFieldsElement => ({
+    id: "form",
+    type: TSurveyElementTypeEnum.FormFields,
+    headline: { default: "Form" },
+    required,
+    fields: fields.map((field, index) => ({
+      id: `f${String(index + 1)}`,
+      label: { default: "Label" },
+      required: false,
+      inputType: "text",
+      ...field,
+    })),
+  });
+  const minLength = (id: string, min: number) => ({ id, type: "minLength" as const, params: { min } });
+  const contains = (id: string, value: string) => ({ id, type: "contains" as const, params: { value } });
+  const failedFields = (element: TSurveyFormFieldsElement, answer: Record<string, string> | undefined) =>
+    validateElementResponse(element, answer as Record<string, string>, "en").errors.map(
+      ({ fieldId, ruleId }) => [fieldId, ruleId]
+    );
+
+  test("a required field must be filled, whatever the others hold", () => {
+    const element = form([{ required: true }, {}], true);
+
+    expect(failedFields(element, undefined)).toEqual([["f1", "required"]]);
+    expect(failedFields(element, { f2: "x" })).toEqual([["f1", "required"]]);
+    expect(failedFields(element, { f1: "x" })).toEqual([]);
+  });
+
+  test("a form a rule made required needs every field when none is required by itself", () => {
+    expect(failedFields(form([{}, {}], true), { f1: "x" })).toEqual([["f2", "required"]]);
+  });
+
+  test("the input type is checked per field, and an empty optional field passes", () => {
+    const element = form([{ inputType: "email" }, { inputType: "url" }, { inputType: "phone" }]);
+
+    expect(failedFields(element, {})).toEqual([]);
+    expect(failedFields(element, { f1: "nope", f2: "https://formbricks.com", f3: "abc" })).toEqual([
+      ["f1", "__implicit_email__"],
+      ["f3", "__implicit_phone__"],
+    ]);
+  });
+
+  test("each field combines its own rules with its own switch, and every field must pass", () => {
+    const element = form([
+      { validation: { logic: "or", rules: [minLength("long", 5), contains("dot", ".")] } },
+      { validation: { logic: "and", rules: [minLength("long2", 5), contains("dot2", ".")] } },
+    ]);
+
+    expect(failedFields(element, { f1: "a.b", f2: "abcde." })).toEqual([]);
+    // The first field passing its "any" does not carry the second one.
+    expect(failedFields(element, { f1: "a.b", f2: "a.b" })).toEqual([["f2", "long2"]]);
+  });
+
+  test.each([
+    ["email", "not-an-email"],
+    ["url", "not a url"],
+    ["phone", "invalid-phone"],
+  ] as const)("a passing rule under any does not excuse a wrong %s", (inputType, answer) => {
+    const element = form([{ inputType, validation: { logic: "or", rules: [minLength("long", 5)] } }]);
+    expect(failedFields(element, { f1: answer })).toEqual([["f1", `__implicit_${inputType}__`]]);
+  });
+
+  test("a number field refuses text, required or not, and stays valid when empty", () => {
+    const element = form([{ inputType: "number" }]);
+    expect(failedFields(element, { f1: "abc" })).toEqual([["f1", "__implicit_number__"]]);
+    expect(failedFields(element, { f1: "0x10" })).toEqual([["f1", "__implicit_number__"]]);
+    expect(failedFields(element, { f1: "-12.5" })).toEqual([]);
+    expect(failedFields(element, { f1: "1e3" })).toEqual([]);
+    expect(failedFields(element, {})).toEqual([]);
+  });
+
+  test("under any, a right input type does not excuse failing every rule", () => {
+    const element = form([
+      { inputType: "email", validation: { logic: "or", rules: [minLength("long", 50)] } },
+    ]);
+    expect(failedFields(element, { f1: "a@example.com" })).toEqual([["f1", "long"]]);
+  });
+
+  test("messages are listed by field, and changing one answer keeps the other fields' errors", () => {
+    const element = form([{ required: true }, { required: true }], true);
+    const errors = validateBlockResponses([element], {}, "en");
+
+    expect(Object.keys(getFormFieldErrorMessages(errors, "form"))).toEqual(["f1", "f2"]);
+    expect(getUnchangedFieldErrors(errors.form, {}, { f1: "x" }).map(({ fieldId }) => fieldId)).toEqual([
+      "f2",
+    ]);
   });
 });

@@ -133,6 +133,7 @@
             "surveys/question-type/csat",
             "surveys/question-type/date",
             "surveys/question-type/file-upload",
+            "surveys/question-type/form-fields",
             "surveys/question-type/free-text",
             "surveys/question-type/matrix",
             "surveys/question-type/net-promoter-score",

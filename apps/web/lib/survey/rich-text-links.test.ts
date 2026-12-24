@@ -145,6 +145,11 @@ describe("getRichTextLinks with recall", () => {
     expect(getRichTextLinks(withHeadline(html))).toContain("https://example.com/a");
   });
 
+  test("finds an href the fallback of a form field's token completes", () => {
+    const html = "<p><a h#recall:q1.site/fallback:ref=https://example.com/a#>go</a></p>";
+    expect(getRichTextLinks(withHeadline(html))).toContain("https://example.com/a");
+  });
+
   test("finds an href a text variable's value completes", () => {
     const html = `<p><a h#recall:${VARIABLE_ID}/fallback:x#="https://example.com/a">go</a></p>`;
     expect(getRichTextLinks(withVariable(html, "ref"))).toContain("https://example.com/a");

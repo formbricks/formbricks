@@ -20,7 +20,7 @@ export type TSurveyInviteLink = {
 
 /**
  * The survey as its invite's Link shows it: the page's reCAPTCHA and its share card are the Link's, as on
- * `/s/` (ADR 0112), so the page asks for the reCAPTCHA token the response create checks.
+ * `/s/` (ADR 0116), so the page asks for the reCAPTCHA token the response create checks.
  */
 const withInviteLinkSettings = (
   survey: TLinkSurvey,

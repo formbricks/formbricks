@@ -50,7 +50,7 @@ model SurveyInvite {
   workflow          Workflow?          @relation(fields: [workflowId], references: [id], onDelete: SetNull)
   workflowId        String?
   response          Response?
-  /// The Link the invite belongs to (ADR 0112). Nullable for this release only: the previous release's
+  /// The Link the invite belongs to (ADR 0116). Nullable for this release only: the previous release's
   /// pods insert invites without one, and the trigger gives them the Survey link.
   distribution      Distribution?      @relation(fields: [distributionId], references: [id], onDelete: Cascade)
   distributionId    String?

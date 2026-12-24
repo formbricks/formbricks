@@ -114,7 +114,7 @@ export const inviteOnlyRefusedResponse = (surveyId: string): Response =>
 
 /**
  * The survey as the write's distribution sets its gates: the PIN, email verification and reCAPTCHA are
- * each Link's own (ADR 0112). With no distribution (an app survey), the survey's own.
+ * each Link's own (ADR 0116). With no distribution (an app survey), the survey's own.
  */
 export const withDistributionGates = <
   TGatedSurvey extends Pick<TSurvey, "pin" | "isVerifyEmailEnabled" | "recaptcha">,

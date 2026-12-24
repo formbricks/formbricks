@@ -1,4 +1,4 @@
--- ENG-8343 (ADRs 0112, 0114): distributions, schema step. The "Distribution" table, its enums and indexes,
+-- ENG-8343 (ADRs 0114, 0116): distributions, schema step. The "Distribution" table, its enums and indexes,
 -- and the `distribution_survey_link` trigger that keeps every link survey's Survey link. Additive only: the
 -- previous release never reads the table. Every statement is guarded, so the file reruns on a database built
 -- with `db:push`. `20261222120001_create_survey_links` then gives every existing link survey its Survey link.

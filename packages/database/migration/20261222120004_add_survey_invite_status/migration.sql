@@ -1,4 +1,4 @@
--- ENG-8346 (ADR 0112, 0115): a survey invite stores its status. Metadata only: an enum and a column with a
+-- ENG-8346 (ADR 0115, 0116): a survey invite stores its status. Metadata only: an enum and a column with a
 -- constant default, so nothing scans the table while this file holds its lock.
 --
 -- The trigger writes the status from the timestamps on every insert and update, in the statement that

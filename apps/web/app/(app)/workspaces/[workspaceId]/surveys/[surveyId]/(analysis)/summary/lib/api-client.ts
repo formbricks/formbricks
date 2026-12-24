@@ -38,6 +38,8 @@ const reviveSummaryItem = (item: TSurveySummaryItemResource): TSurveySummaryItem
       return { ...item, samples: item.samples.map(reviveSample) };
     case TSurveyElementTypeEnum.ContactInfo:
       return { ...item, samples: item.samples.map(reviveSample) };
+    case TSurveyElementTypeEnum.FormFields:
+      return { ...item, samples: item.samples.map(reviveSample) };
     case "hiddenField":
       return { ...item, samples: item.samples.map(reviveSample) };
     case TSurveyElementTypeEnum.FileUpload:

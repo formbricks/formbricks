@@ -2,7 +2,11 @@ import "server-only";
 import { randomInt, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { type TResponseData, type TResponseInput, type TResponseTtc } from "@formbricks/types/responses";
-import { type TSurveyElement, TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
+import {
+  type TSurveyElement,
+  TSurveyElementTypeEnum,
+  type TSurveyFormField,
+} from "@formbricks/types/surveys/elements";
 import { type TSurvey } from "@formbricks/types/surveys/types";
 import { buildOpenTextResponsesSchema, fillOpenTextAnswers } from "./example-responses-open-text";
 import {
@@ -56,6 +60,7 @@ const TTC_BANDS_MS: Partial<Record<TSurveyElementTypeEnum, [number, number]>> = 
   [TSurveyElementTypeEnum.Matrix]: [6000, 18000],
   [TSurveyElementTypeEnum.Address]: [15000, 45000],
   [TSurveyElementTypeEnum.ContactInfo]: [10000, 30000],
+  [TSurveyElementTypeEnum.FormFields]: [10000, 30000],
   [TSurveyElementTypeEnum.PictureSelection]: [3000, 9000],
   [TSurveyElementTypeEnum.Consent]: [2000, 5000],
 };
@@ -338,6 +343,23 @@ const pickContactInfoValue = (
   );
 };
 
+/** A form field's example answer, by the kind of text its input takes. */
+const pickFormFieldValue = (field: TSurveyFormField, rowIndex: number): string => {
+  const contact = CONTACT_INFO_FIXTURES[rowIndex % CONTACT_INFO_FIXTURES.length];
+  switch (field.inputType) {
+    case "email":
+      return contact.email;
+    case "phone":
+      return contact.phone;
+    case "url":
+      return "https://example.com";
+    case "number":
+      return String((rowIndex % 9) + 1);
+    default:
+      return `${contact.firstName} ${contact.lastName}`;
+  }
+};
+
 const buildClosedAnswerForElement = (
   element: TSurveyElement,
   profile: TExampleRespondentProfile,
@@ -383,6 +405,10 @@ const buildClosedAnswerForElement = (
       return pickAddressValue(element, rowIndex);
     case TSurveyElementTypeEnum.ContactInfo:
       return pickContactInfoValue(element, rowIndex);
+    case TSurveyElementTypeEnum.FormFields:
+      return Object.fromEntries(
+        element.fields.map((field) => [field.id, pickFormFieldValue(field, rowIndex)])
+      );
     case TSurveyElementTypeEnum.PictureSelection: {
       const ids = pictureSelectionIds(element);
       const first = getLumpyIndex(ids.length, rowIndex);

@@ -12,16 +12,19 @@ import {
 } from "@formbricks/types/embedded-data-resolver";
 import { TResponseTableData } from "@formbricks/types/responses";
 import { TSurveyElement, TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
+import { getFormFieldAnswer } from "@formbricks/types/surveys/form-fields";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { getTextContent } from "@formbricks/types/surveys/validation";
 import { TUserLocale } from "@formbricks/types/user";
 import { getLocalizedValue } from "@/lib/i18n/utils";
+import { getFormFieldDisplayCode, getFormFieldLabel } from "@/lib/response/form-fields";
 import { extractChoiceIdsFromResponse } from "@/lib/response/utils";
 import { getContactIdentifier } from "@/lib/utils/contact";
 import { recallToHeadline } from "@/lib/utils/recall";
 import { RenderResponse } from "@/modules/analysis/components/SingleResponseCard/components/RenderResponse";
 import { ContactNotAvailable } from "@/modules/analysis/components/contact-not-available";
 import { responseStatus } from "@/modules/analysis/response-outcome/lib/outcome";
+import { renderHyperlinkedContent } from "@/modules/analysis/utils";
 import { displayEmbeddedFieldValue } from "@/modules/embedded-data/lib/value-display";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
 import { formatCodedLabel, getChoiceBadgeText } from "@/modules/survey/lib/element-code-label";
@@ -73,8 +76,13 @@ const getElementColumnsData = (
   const contactInfoFields = ["firstName", "lastName", "email", "phone", "company"];
 
   // Helper function to create consistent column headers
-  const createElementHeader = (elementType: TSurveyElementTypeEnum, headline: string, suffix?: string) => {
-    const title = formatCodedLabel(elementCode, suffix ? `${headline} - ${suffix}` : headline);
+  const createElementHeader = (
+    elementType: TSurveyElementTypeEnum,
+    headline: string,
+    suffix?: string,
+    code = elementCode
+  ) => {
+    const title = formatCodedLabel(code, suffix ? `${headline} - ${suffix}` : headline);
     const ElementHeader = () => (
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-x-2 overflow-hidden">
@@ -144,6 +152,32 @@ const getElementColumnsData = (
           },
         };
       });
+
+    case TSurveyElementTypeEnum.FormFields: {
+      const elementHeadline = getElementHeadline(element, survey);
+      return element.fields.map((field, index) => {
+        const fieldLabel = getFormFieldLabel(field);
+        const code = getFormFieldDisplayCode(element, index);
+        return {
+          accessorKey: "ELEMENT_" + element.id + "_" + field.id,
+          meta: {
+            label: `${elementHeadline} - ${fieldLabel}`,
+            headerTooltip: formatCodedLabel(code, `${elementHeadline} - ${fieldLabel}`),
+          },
+          // The label tells the form's columns apart, so the header is only that; the question is in its tooltip.
+          header: createElementHeader(element.type, fieldLabel, undefined, code),
+          cell: ({ row }) => {
+            const responseValue = getFormFieldAnswer(row.original.formAnswers[element.id], field.id);
+            if (responseValue === undefined) return EMPTY_CELL;
+            return (
+              <p className={cn("text-slate-900", isExpanded ? "whitespace-pre-line" : "truncate")}>
+                {renderHyperlinkedContent(responseValue)}
+              </p>
+            );
+          },
+        };
+      });
+    }
 
     case TSurveyElementTypeEnum.Address:
       return addressFields.map((addressField) => {

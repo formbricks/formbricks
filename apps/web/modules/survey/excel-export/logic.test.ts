@@ -169,6 +169,22 @@ describe("createLogicRenderer: conditions", () => {
     );
   });
 
+  test("names a form field by its label, or by its place while it has none", () => {
+    const onField = (fieldId: string) =>
+      renderCondition({
+        leftOperand: onElement("org", { fieldId }),
+        operator: "contains",
+        rightOperand: { type: "static", value: "acme" },
+      });
+
+    expect(onField("name")).toContain(
+      "If question “Headline of org”, field “Organization name” contains “acme”"
+    );
+    expect(onField("site")).toContain("If question “Headline of org”, field “Field 2” contains “acme”");
+    // A field the question does not have leaves the question's own name.
+    expect(onField("gone")).toContain("If question “Headline of org” contains “acme”");
+  });
+
   test("compares against another question or field when the right side is one", () => {
     expect(
       renderCondition({

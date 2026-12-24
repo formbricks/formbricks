@@ -55,6 +55,12 @@ export const BASE_BLOCK = {
         { id: "pic-b", imageUrl: "https://example.com/b.png" },
       ],
     }),
+    element("org", TSurveyElementTypeEnum.FormFields, {
+      fields: [
+        { id: "name", label: { default: "Organization name" }, required: true, inputType: "text" },
+        { id: "site", label: { default: "" }, required: false, inputType: "url" },
+      ],
+    }),
     element("when", TSurveyElementTypeEnum.Date),
     element("terms", TSurveyElementTypeEnum.Consent),
     element("guide", TSurveyElementTypeEnum.CTA),

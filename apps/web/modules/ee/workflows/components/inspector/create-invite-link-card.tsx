@@ -26,7 +26,7 @@ interface CreateInviteLinkCardProps extends Pick<
 }
 
 /**
- * The Link the step's invites belong to (ADR 0112). An archived Link takes no invites, so it is listed only
+ * The Link the step's invites belong to (ADR 0116). An archived Link takes no invites, so it is listed only
  * while it is the one picked, which Enable refuses.
  */
 export const CreateInviteLinkCard = ({

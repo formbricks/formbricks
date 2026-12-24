@@ -8,7 +8,7 @@ import { andVisibleSurveys } from "@/lib/survey/visibility/predicate";
 export interface PublishedLinkSurvey {
   id: string;
   name: string;
-  /** The distribution its invites are made on: every link survey's own Survey link (ADR 0112). */
+  /** The distribution its invites are made on: every link survey's own Survey link (ADR 0116). */
   surveyLinkId: string;
 }
 

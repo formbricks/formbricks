@@ -74,7 +74,7 @@ describe("what a link shows: the order of checks", () => {
     });
   });
 
-  test("5. a draft, paused or archived Link shows its own closed screen (ADR 0112)", () => {
+  test("5. a draft, paused or archived Link shows its own closed screen (ADR 0116)", () => {
     for (const status of ["paused", "archived", "draft"] as const) {
       expect(open(invite(), survey(), { status })).toEqual({
         decision: "link_inactive",

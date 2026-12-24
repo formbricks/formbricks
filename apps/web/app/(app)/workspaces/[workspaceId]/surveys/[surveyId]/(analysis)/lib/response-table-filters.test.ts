@@ -1,4 +1,11 @@
-import { criteriaFor, model, options, survey, t } from "./__mocks__/response-table-filters-fixtures";
+import {
+  criteriaFor,
+  element as makeElement,
+  model,
+  options,
+  survey,
+  t,
+} from "./__mocks__/response-table-filters-fixtures";
 import { describe, expect, test } from "vitest";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import {
@@ -411,5 +418,69 @@ describe("distribution (ENG-8347)", () => {
       "UTC"
     );
     expect(getFormattedFilters(survey, selectedFilter, dateRange).others).toBeUndefined();
+  });
+});
+
+describe("form fields", () => {
+  const formSurvey = {
+    ...survey,
+    blocks: [
+      {
+        id: "block1",
+        name: "Block 1",
+        elements: [
+          makeElement({
+            id: "form",
+            type: TSurveyElementTypeEnum.FormFields,
+            fields: [
+              { id: "company", label: { default: "Company" }, inputType: "text" },
+              { id: "seats", label: { default: "Seats" }, inputType: "number" },
+            ],
+          }),
+        ],
+      },
+    ],
+  } as unknown as TSurvey;
+  const { elementOptions, elementFilterOptions } = generateElementAndFilterOptions({
+    survey: formSurvey,
+    environmentTags: [],
+    attributes: {},
+    reservedValues: {},
+    hiddenFields: {},
+    variableValues: {},
+    quotas: [],
+    t,
+  });
+  const formModel = buildResponseFilterModel({
+    survey: formSurvey,
+    elementOptions,
+    elementFilterOptions,
+    tagNames: [],
+    t,
+  });
+  const criteria = (filters: TTableFilter[]) => {
+    const { selectedFilter, dateRange } = toResponseFilterState(filters, formModel.fields, "UTC");
+    return getFormattedFilters(formSurvey, selectedFilter, dateRange).data;
+  };
+  const operatorsOf = (id: string) => formModel.properties.find((item) => item.id === id)?.ruleOperators;
+
+  test("each field is a filter of its own with text operators; a number has no text search", () => {
+    expect(operatorsOf("question.form")).toBeUndefined();
+    expect(operatorsOf("question.form.company")).toEqual(
+      expect.arrayContaining(["equals", "notEquals", "contains", "isSet", "isNotSet"])
+    );
+    expect(operatorsOf("question.form.seats")).toEqual(["equals", "notEquals", "isSet", "isNotSet"]);
+  });
+
+  test("a rule reaches the criteria under the form field path", () => {
+    expect(criteria([{ property: "question.form.company", operator: "contains", values: ["Ac"] }])).toEqual({
+      "form.company": { op: "contains", value: "Ac" },
+    });
+    expect(criteria([{ property: "question.form.seats", operator: "equals", values: ["12"] }])).toEqual({
+      "form.seats": { op: "equals", value: "12" },
+    });
+    expect(
+      Object.keys(criteria([{ property: "question.form.seats", operator: "isSet", values: [] }]) ?? {})
+    ).toEqual(["form.seats"]);
   });
 });

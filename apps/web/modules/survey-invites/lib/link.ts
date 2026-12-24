@@ -26,7 +26,7 @@ import { hashSurveyInviteToken, isSurveyInviteTokenShape } from "./token";
 export type TSurveyInviteForLink = TSurveyInviteGateInvite & {
   embeddedData: TSurveyInviteEmbeddedData;
   contactId: string | null;
-  /** The Link it belongs to (ADR 0112); none on an invite made before distributions: the Survey link. */
+  /** The Link it belongs to (ADR 0116); none on an invite made before distributions: the Survey link. */
   distributionId: string | null;
 };
 
@@ -74,7 +74,7 @@ export const findSurveyInviteByToken = async (
 /**
  * The Link an invite belongs to: its status, for the gate, and the settings an invite's page takes from it
  * (reCAPTCHA and share card; its PIN and email verification don't apply to an invite, ADR 0094). An invite
- * the backfill hasn't reached yet has no `distributionId` and belongs to its survey's Survey link (ADR 0112).
+ * the backfill hasn't reached yet has no `distributionId` and belongs to its survey's Survey link (ADR 0116).
  */
 export const getSurveyInviteLinkDistribution = (
   invite: Pick<TSurveyInviteForLink, "surveyId" | "distributionId">

@@ -359,10 +359,16 @@ const foldInvalidLabels = (issues: TSurveyImportPipelineIssue[]): TSurveyImportP
   return [summary, ...rest];
 };
 
-/** `element` with no question code and no answer code on any of its option lists. */
-const withoutAnyCode = (element: TSurveyImportDraftElement): TSurveyImportDraftElement => {
+/** `element` without its question code, and without the field codes a form derives from it. */
+const withoutQuestionCode = (element: TSurveyImportDraftElement): TSurveyImportDraftElement => {
   const { code: _code, ...rest } = element;
-  let result: TSurveyImportDraftElement = rest;
+  if (rest.type !== "formFields") return rest;
+  return { ...rest, fields: rest.fields.map(({ code: _fieldCode, ...field }) => field) };
+};
+
+/** `element` with no question code, no field code and no answer code on any of its option lists. */
+const withoutAnyCode = (element: TSurveyImportDraftElement): TSurveyImportDraftElement => {
+  let result = withoutQuestionCode(element);
   for (const key of ["choices", "rows", "columns"] as const) {
     const options = (element as Partial<Record<typeof key, TDraftChoice[]>>)[key];
     if (!Array.isArray(options)) continue;
@@ -376,11 +382,7 @@ const withoutCodes = (
   element: TSurveyImportDraftElement,
   dropped: ReadonlySet<string>
 ): TSurveyImportDraftElement => {
-  let result = element;
-  if (dropped.has(element.id)) {
-    const { code: _code, ...rest } = element;
-    result = rest;
-  }
+  let result = dropped.has(element.id) ? withoutQuestionCode(element) : element;
   for (const key of ANSWER_CODE_LISTS) {
     const options = optionList(element, key);
     if (!options?.some((option) => dropped.has(answerKey(element.id, key, option.id)))) continue;

@@ -21,7 +21,7 @@ export interface TWorkflowInviteSurveyFacts {
   questionIds: string[];
   /**
    * The survey's Links (distributions of type `link`) and their status, or null while they aren't known
-   * (the step's panel before they load). Only a Link takes invites (ADR 0112).
+   * (the step's panel before they load). Only a Link takes invites (ADR 0116).
    */
   links: { id: string; status: "draft" | "active" | "paused" | "archived" }[] | null;
 }

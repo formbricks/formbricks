@@ -8,6 +8,28 @@ import { runInNewContext } from "node:vm";
 import { expect, test } from "vitest";
 import { fixture, holders, repository } from "./ci-infrastructure-fixtures";
 
+const e2eWorkflow = yaml.load(readFileSync(join(repository, ".github/workflows/e2e.yml"), "utf8")) as {
+  jobs: {
+    build: {
+      "timeout-minutes": number;
+      steps: { name?: string; run?: string; uses?: string; "timeout-minutes"?: number }[];
+    };
+  };
+};
+const job = e2eWorkflow.jobs.build;
+const build = job.steps.find((step) => step.name?.startsWith("Build App"));
+
+test("E2E deadlines accommodate a half-speed run and stop hangs before the merge queue expires", () => {
+  // Merge queue run 50897418738 spent 639s building, 358s testing and 141s on everything else.
+  const buildMinutes = build?.["timeout-minutes"];
+  const suiteMinutes = job.steps.find((step) => step.name === "Run E2E Tests")?.["timeout-minutes"];
+  if (!buildMinutes || !suiteMinutes) throw new Error("Missing E2E step timeout");
+  expect.soft(buildMinutes * 60).toBeGreaterThan(2 * 639);
+  expect.soft(suiteMinutes * 60).toBeGreaterThan(2 * 358);
+  expect(job["timeout-minutes"] * 60).toBeGreaterThan((buildMinutes + suiteMinutes) * 60 + 2 * 141);
+  expect(job["timeout-minutes"]).toBeLessThan(60);
+});
+
 test("E2E setup recovers from an apt timeout before installing the requested browsers", () => {
   const { directory, env, command } = fixture();
   command(
@@ -22,12 +44,8 @@ if [[ "$*" == *install-deps* || "$*" == *--with-deps* ]]; then
   fi
 fi`
   );
-  const workflow = yaml.load(readFileSync(join(repository, ".github/workflows/e2e.yml"), "utf8")) as {
-    jobs: { build: { steps: { name?: string; run?: string; uses?: string }[] } };
-  };
-  const build = workflow.jobs.build.steps.find((step) => step.name?.startsWith("Build App"));
   if (!build?.run) throw new Error("Missing E2E build step");
-  if (workflow.jobs.build.steps.some((step) => step.uses === "./.github/actions/stage-ci-network")) {
+  if (job.steps.some((step) => step.uses === "./.github/actions/stage-ci-network")) {
     const stage = yaml.load(
       readFileSync(join(repository, ".github/actions/stage-ci-network/action.yml"), "utf8")
     ) as { runs: { steps: { run: string }[] } };

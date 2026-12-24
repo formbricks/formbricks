@@ -10,7 +10,7 @@
 --
 -- Response: NO ACTION, so a distribution with responses can't be deleted, while a survey or workspace delete,
 -- which cascades to both, still succeeds (checked at the end of the statement, unlike RESTRICT).
--- Display: SET NULL. SurveyInvite: CASCADE (ADR 0112). SurveyInvite's column stays nullable this release.
+-- Display: SET NULL. SurveyInvite: CASCADE (ADR 0116). SurveyInvite's column stays nullable this release.
 --
 -- Guarded, so the file reruns on a database built with `db:push`.
 BEGIN;

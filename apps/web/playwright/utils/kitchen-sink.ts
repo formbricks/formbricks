@@ -99,6 +99,22 @@ export const buildKitchenSinkQuestions = (baseURL: string) => [
   },
   {
     id: createId(),
+    type: "formFields",
+    headline: i18nValue("Tell us about your organization"),
+    required: true,
+    fields: [
+      {
+        id: createId(),
+        label: i18nValue("Organization name"),
+        placeholder: i18nValue("Acme Inc."),
+        required: true,
+        inputType: "text",
+      },
+      { id: createId(), label: i18nValue("Billing email"), required: false, inputType: "email" },
+    ],
+  },
+  {
+    id: createId(),
     type: "date",
     headline: i18nValue("When did you start using us?"),
     required: true,

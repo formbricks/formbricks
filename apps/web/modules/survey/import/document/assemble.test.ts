@@ -263,6 +263,61 @@ describe("assembleDocumentDraft: elements", () => {
     expect(checkImportDraft(document)).toEqual([]);
   });
 
+  test("a form of the file's own fields keeps every label, with the input type each names", async () => {
+    const field = (english: string, german: string, name: TDocumentPlannedOption["field"]) => ({
+      ...option(english, { german }),
+      field: name,
+    });
+    const { document } = await assemble(
+      [
+        entry("R1", {
+          kind: "formFields",
+          label: "org",
+          required: true,
+          headline: text("Your organization", "Ihre Organisation"),
+          options: [
+            field("Organization name", "Name der Organisation", "text"),
+            field("Website", "Webseite", "url"),
+            // Not an input type: a text field.
+            field("City", "Stadt", "city"),
+          ],
+        }),
+      ],
+      { languages: BILINGUAL }
+    );
+
+    expect(elementByCode(document, "org")).toMatchObject({
+      type: "formFields",
+      fields: [
+        {
+          label: { "en-US": "Organization name", "de-DE": "Name der Organisation" },
+          inputType: "text",
+          required: true,
+          code: "org_1",
+        },
+        { label: { "en-US": "Website" }, inputType: "url", code: "org_2" },
+        { label: { "en-US": "City" }, inputType: "text", code: "org_3" },
+      ],
+    });
+    expect(checkImportDraft(document)).toEqual([]);
+  });
+
+  test("a form of more than 20 fields keeps the first 20 and names the rest in the report", async () => {
+    const { document, issues } = await assemble([
+      entry("R1", {
+        kind: "formFields",
+        label: "long",
+        options: Array.from({ length: 21 }, (_, index) => option(`Field ${String(index + 1)}`)),
+      }),
+    ]);
+    const form = elementByCode(document, "long");
+
+    expect(form?.type === "formFields" && form.fields).toHaveLength(20);
+    expect(issues).toContainEqual(
+      expect.objectContaining({ code: "options_left_out", params: { count: 1, options: "Field 21" } })
+    );
+  });
+
   test("keeps a question's required flag, codes elements by the file's IDs, else by default, ids random", async () => {
     const { document, elementRefs, issues } = await assemble([
       entry("R2", { label: "VIS01", required: true }),

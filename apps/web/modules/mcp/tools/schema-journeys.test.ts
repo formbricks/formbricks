@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, test, vi } from "vitest";
 import { z } from "zod";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
+import { FORM_FIELDS_ELEMENT_TYPE } from "@formbricks/types/surveys/form-fields";
 import { APPLICABLE_RULES } from "@formbricks/types/surveys/validation-rules";
 import {
   V3_SURVEY_MAX_BLOCKS,
@@ -150,11 +151,15 @@ describe("Mark as low quality discoverability (ENG-6933)", () => {
 describe("validation rule discoverability (ENG-7264)", () => {
   test("the blocks description lists every element type's rule types from the shared map", () => {
     const description = surveyAndFeedbackSchemas.ZMcpCreateSurveyInput.shape.blocks.description ?? "";
-    const applicable = Object.entries(APPLICABLE_RULES).filter(([, rules]) => rules.length > 0);
+    // A form takes its rules on each field, so the API refuses `validation` on the element.
+    const applicable = Object.entries(APPLICABLE_RULES).filter(
+      ([elementType, rules]) => rules.length > 0 && elementType !== FORM_FIELDS_ELEMENT_TYPE
+    );
     for (const [elementType, rules] of applicable) {
       expect(description).toContain(`${elementType}: ${rules.join(", ")}`);
     }
     expect(description).toContain("ranking: minRanked, maxRanked, rankAll");
+    expect(description).not.toContain("formFields: ");
   });
 });
 

@@ -74,7 +74,7 @@ describe("getSurveyInviteSurvey", () => {
   });
 });
 
-describe("planSurveyInvites: the Link the invites belong to (ADR 0112)", () => {
+describe("planSurveyInvites: the Link the invites belong to (ADR 0116)", () => {
   test.each(["qr_code", "social_post", "website_embed", "email_embed"])(
     "a %s distribution holds no invites",
     async (type) => {

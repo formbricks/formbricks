@@ -86,10 +86,10 @@ export const narrowToPublishableValue = (raw: unknown): TV3ResponseRawValue | un
 };
 
 /**
- * Nine value shapes across seventeen element types, discriminated on `elementType`.
+ * Eleven value shapes across nineteen element types, discriminated on `elementType`.
  *
- * Rebuilt from the generated members rather than used as generated. The contract maps seventeen
- * element types onto nine schemas, and the generator turns a many-to-one mapping into one union option
+ * Rebuilt from the generated members rather than used as generated. The contract maps nineteen
+ * element types onto eleven schemas, and the generator turns a many-to-one mapping into one union option
  * per element type — nearly doubling the JSON Schema the MCP server advertises for every response tool.
  * Its normalizer drops the redundant mapping (each member's own `elementType` enum carries it), which
  * leaves a plain `z.union`; re-wrapping its members as a discriminated union restores dispatch on

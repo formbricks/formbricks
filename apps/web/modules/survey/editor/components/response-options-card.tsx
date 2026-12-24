@@ -114,7 +114,7 @@ export const ResponseOptionsCard = ({
   const isPublishOnDateEnabled = localSurvey.publishOn !== null;
   const isCloseOnDateEnabled = localSurvey.closeOn !== null;
 
-  // A link survey's reCAPTCHA, PIN and email verification belong to its Links (ADR 0112): only an app
+  // A link survey's reCAPTCHA, PIN and email verification belong to its Links (ADR 0116): only an app
   // survey has spam protection here.
   const isAppSurvey = localSurvey.type === "app";
 

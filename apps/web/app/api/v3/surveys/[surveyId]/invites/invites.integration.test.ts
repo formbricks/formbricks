@@ -218,7 +218,7 @@ describe("create", () => {
   });
 });
 
-describe("the Link the invites belong to (ADR 0112)", () => {
+describe("the Link the invites belong to (ADR 0116)", () => {
   test("an invite reads the Link it was made on, and the list filters by it", async () => {
     const surveyId = await seedSurvey(owner.workspaceId);
     const surveyLinkId = await getSurveyLinkId(surveyId);

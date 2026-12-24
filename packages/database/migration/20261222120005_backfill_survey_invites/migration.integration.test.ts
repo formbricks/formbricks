@@ -11,7 +11,7 @@ import { backfillSurveyInvites } from "./migration";
 vi.mock("@formbricks/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 
 /**
- * ENG-8346 (ADR 0112, 0115): the invite status column and its trigger, on a database shaped like the
+ * ENG-8346 (ADR 0115, 0116): the invite status column and its trigger, on a database shaped like the
  * previous release, then the backfill that writes the status of the invites made before it and gives an
  * invite still without a distribution its Survey link. Opt-in against an isolated database, like the
  * other migration integration tests: each run works in a schema of its own and drops it.

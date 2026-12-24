@@ -119,7 +119,7 @@ export const getResponseOptionsSummary = (
     ["startsOnDate", !!survey.publishOn],
     ["closesOnDate", !!survey.closeOn],
     ["responseLimit", survey.autoComplete !== null],
-    // A link survey's reCAPTCHA, PIN and email verification belong to its Links (ADR 0112), so only an app
+    // A link survey's reCAPTCHA, PIN and email verification belong to its Links (ADR 0116), so only an app
     // survey's card has spam protection.
     ["spamProtection", !isLink && isSpamProtectionAllowed && !!survey.recaptcha?.enabled],
     // The closed message only exists on link surveys.

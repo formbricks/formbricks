@@ -5,7 +5,7 @@ import type { MigrationScript } from "../../src/scripts/migration-runner";
 const CHUNK_SIZE = 5000;
 
 /**
- * ENG-8343 (ADRs 0112, 0114): gives every link survey its Survey link, an active Link distribution named
+ * ENG-8343 (ADRs 0114, 0116): gives every link survey its Survey link, an active Link distribution named
  * "Survey link" that keeps the address `/s/{surveyId}`, with the survey's link settings copied over: PIN,
  * email verification, reCAPTCHA, share card and pretty URL. A survey with single-use links on gets "Only
  * people with an invite"; its single-use links made before keep working until 7.0.
