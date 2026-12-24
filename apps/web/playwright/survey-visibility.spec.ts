@@ -284,7 +284,7 @@ test.describe("Restricted surveys", () => {
       await expect(row.getByRole("combobox")).toHaveText("Write");
       await expect(row.getByRole("combobox")).toBeInViewport({ ratio: 1 });
       await Promise.all([
-        page.waitForURL(/\/surveys\/[^/]+\/summary(\?.*)?$/),
+        page.waitForURL(/\/surveys\/[^/]+\/distributions(\?.*)?$/),
         dialog.getByRole("button", { name: "Activate survey" }).click(),
       ]);
       await expect
