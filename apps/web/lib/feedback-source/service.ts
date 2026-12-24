@@ -27,7 +27,7 @@ import {
 } from "@formbricks/types/feedback-source";
 import { ITEMS_PER_PAGE } from "../constants";
 import { validateInputs } from "../utils/validate";
-import { checkSurveyAttachments } from "./mappings";
+import { assertSurveyAttachmentsAllowed } from "./mappings";
 
 const selectFeedbackSourceWithMappings = {
   id: true,
@@ -190,7 +190,7 @@ export const getFeedbackSourcesBySurveyId = reactCache(
 );
 
 /**
- * Every formbricks_survey source mapping `surveyId`, regardless of status — the reconciliation read.
+ * Every source tracking `surveyId`, including surveys with a scope but no eligible questions.
  *
  * Deliberately not filtered to `active` like the publish-path reader above, and deliberately not
  * request-cached: a paused source is exactly the one whose rows must not be allowed to drift. A
@@ -391,10 +391,10 @@ export const createFeedbackSourceWithMappings = async (
       });
 
       if (mappingsInput?.type === "formbricks_survey") {
-        await checkSurveyAttachments(
+        await assertSurveyAttachmentsAllowed(
           tx,
-          workspaceId,
           feedbackSource.id,
+          workspaceId,
           mappingsInput.surveyScopes.map(({ surveyId }) => surveyId)
         );
         await insertSurveyMappings(tx, feedbackSource.id, workspaceId, mappingsInput);
@@ -475,9 +475,17 @@ export const updateFeedbackSourceWithMappings = async (
           workspaceId,
           surveyId: { in: mappingsInput.surveyScopes.map(({ surveyId }) => surveyId) },
         };
-        await checkSurveyAttachments(tx, workspaceId, feedbackSourceId, where.surveyId.in);
+        await assertSurveyAttachmentsAllowed(tx, feedbackSourceId, workspaceId, where.surveyId.in);
+        // Check before deleting mappings. Only a source that was already empty is being
+        // replaced. Otherwise even an unmapped sibling must keep its tracking rule.
+        await tx.feedbackSourceSurveyScope.deleteMany({
+          where: {
+            feedbackSourceId,
+            workspaceId,
+            OR: [{ surveyId: where.surveyId }, { feedbackSource: { formbricksMappings: { none: {} } } }],
+          },
+        });
         await tx.feedbackSourceFormbricksMapping.deleteMany({ where });
-        await tx.feedbackSourceSurveyScope.deleteMany({ where });
         await insertSurveyMappings(tx, feedbackSourceId, workspaceId, mappingsInput);
 
         // Update the legacy summary last. Updating it before the individual scopes lets the

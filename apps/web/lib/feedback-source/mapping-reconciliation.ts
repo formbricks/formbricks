@@ -303,7 +303,7 @@ export const applyReconciliationToFeedbackSource = async (
 };
 
 /**
- * Keep every active feedback source that maps `surveyId` in sync with the survey's persisted blocks.
+ * Reconcile every source tracking `surveyId`, including paused sources and those without mappings.
  *
  * Best-effort by design: a reconciliation failure is logged and swallowed so it can never block the
  * survey write that triggered it. Call it *after* the survey has been persisted, and pass the blocks

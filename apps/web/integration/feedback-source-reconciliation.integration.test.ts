@@ -1,6 +1,7 @@
 import { assert, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
-import { OperationNotAllowedError } from "@formbricks/types/errors";
+import { OperationNotAllowedError, ResourceNotFoundError } from "@formbricks/types/errors";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { flushAfter } from "@/integration/after";
 import { resetDb } from "@/integration/reset-db";
 import { reconcileFeedbackSourcesForSurvey } from "@/lib/feedback-source/mapping-reconciliation";
@@ -78,6 +79,7 @@ const BLOCKS = [
 ];
 
 const ids = {
+  organization: "",
   workspace: "",
   survey: "",
   sibling: "",
@@ -121,6 +123,7 @@ const seedSurveys = async (): Promise<void> => {
     data: { name: "ENG-2064 Workspace", organizationId: organization.id },
   });
   ids.workspace = workspace.id;
+  ids.organization = organization.id;
 
   ids.survey = (
     await prisma.survey.create({
@@ -254,6 +257,44 @@ describe("editing one survey of a feedback source", () => {
   const added = "q-new";
   const tracked = [added, NPS, OPEN_TEXT];
 
+  test("treats a real survey from another workspace as missing", async () => {
+    const other = await prisma.workspace.create({
+      data: { name: "Other", organizationId: ids.organization },
+    });
+    await expect(
+      resolveFormbricksMappingsInput([{ surveyId: ids.survey, elementIds: all }], other.id)
+    ).rejects.toThrow(ResourceNotFoundError);
+  });
+
+  test("rechecks visibility when creating a source after survey selection", async () => {
+    const selection = await resolveFormbricksMappingsInput(
+      [{ surveyId: ids.survey, elementIds: all }],
+      ids.workspace
+    );
+    await prisma.survey.update({ where: { id: ids.survey }, data: { visibility: "restricted" } });
+    await expect(
+      createFeedbackSourceWithMappings(
+        ids.workspace,
+        { name: "Restricted", type: "formbricks_survey", feedbackDirectoryId: ids.directory },
+        selection
+      )
+    ).rejects.toThrow(OperationNotAllowedError);
+  });
+
+  test("allows an edit to a survey restricted after attachment", async () => {
+    const sourceId = await seedSource("Existing", "all", [
+      { surveyId: ids.survey, elementId: OPEN_TEXT, hubFieldType: "text" },
+    ]);
+    await prisma.survey.update({ where: { id: ids.survey }, data: { visibility: "restricted" } });
+    const selection = await resolveFormbricksMappingsInput(
+      [{ surveyId: ids.survey, elementIds: [NPS] }],
+      ids.workspace,
+      [ids.survey]
+    );
+    await updateFeedbackSourceWithMappings(sourceId, ids.workspace, {}, selection);
+    expect(await elementIds(sourceId, ids.survey)).toEqual([NPS]);
+  });
+
   test("refuses to attach a sibling that became restricted after selection", async () => {
     const sourceId = await seedSource("Unchanged", "all", [
       { surveyId: ids.survey, elementId: OPEN_TEXT, hubFieldType: "text" },
@@ -302,6 +343,35 @@ describe("editing one survey of a feedback source", () => {
     expect(await elementIds(sourceId, ids.sibling)).toEqual([NPS, OPEN_TEXT]);
   });
 
+  test("repairing an empty source with another survey keeps the replaced survey disconnected", async () => {
+    const sourceId = await seedSource("Replace", "all", [
+      { surveyId: ids.survey, elementId: OPEN_TEXT, hubFieldType: "text" },
+    ]);
+    const survey = await getSurvey(ids.survey);
+    assert(survey);
+    const [block] = survey.blocks;
+    const upload = {
+      id: OPEN_TEXT,
+      type: TSurveyElementTypeEnum.FileUpload as const,
+      headline: { default: "Upload a file" },
+      required: false,
+      allowMultipleFiles: false,
+    };
+    await reconcileFeedbackSourcesForSurvey(ids.survey, [{ ...block, elements: [upload] }]);
+    expect(await elementIds(sourceId, ids.survey)).toEqual([]);
+
+    const replacement = await resolveFormbricksMappingsInput(
+      [{ surveyId: ids.sibling, elementIds: all }],
+      ids.workspace
+    );
+    const repaired = await updateFeedbackSourceWithMappings(sourceId, ids.workspace, {}, replacement);
+    expect(repaired.status).toBe("active");
+
+    await reconcileFeedbackSourcesForSurvey(ids.survey, survey.blocks);
+    expect(await elementIds(sourceId, ids.survey)).toEqual([]);
+    expect(await elementIds(sourceId, ids.sibling)).toEqual([NPS, OPEN_TEXT]);
+  });
+
   test("a survey tracking all regains eligible questions after losing its last mapping", async () => {
     const sourceId = await seedSource("Retyped", "all", [
       { surveyId: ids.survey, elementId: OPEN_TEXT, hubFieldType: "text" },
@@ -314,6 +384,14 @@ describe("editing one survey of a feedback source", () => {
       { ...block, elements: [{ ...block.elements[2], id: OPEN_TEXT }] },
     ]);
     expect(await elementIds(sourceId, ids.sibling)).toEqual([]);
+
+    // Editing the only remaining mapped survey must not count as replacing an empty source.
+    await updateFeedbackSourceWithMappings(
+      sourceId,
+      ids.workspace,
+      {},
+      await resolveFormbricksMappingsInput([{ surveyId: ids.survey, elementIds: all }], ids.workspace)
+    );
     await reconcileFeedbackSourcesForSurvey(ids.sibling, sibling.blocks);
     expect(await elementIds(sourceId, ids.sibling)).toEqual([NPS, OPEN_TEXT]);
   });
@@ -364,6 +442,8 @@ describe("editing one survey of a feedback source", () => {
         {},
         await resolveFormbricksMappingsInput([{ surveyId: ids.survey, elementIds: selected }], ids.workspace)
       );
+      // At least one of the two surveys remains curated, even when the edit selects all.
+      expect(updated.elementScope).toBe("specific");
       const preserved = updated.formbricksMappings.filter((m) => m.surveyId === ids.sibling);
       expect(preserved).toHaveLength(sibling.length);
       expect(preserved).toEqual(expect.arrayContaining(original));

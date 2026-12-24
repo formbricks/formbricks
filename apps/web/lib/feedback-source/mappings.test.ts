@@ -135,17 +135,6 @@ describe("resolveFormbricksMappingsInput", () => {
     });
   });
 
-  // Tenancy guard: the caller is authorized on `workspaceId`, but `surveyId` is caller-supplied and
-  // survey ids are not secret (they appear in every /s/<surveyId> link). Not-found rather than
-  // unauthorized, so the response cannot confirm that a foreign survey id exists.
-  test("rejects a survey from another workspace", async () => {
-    findSurveys.mockResolvedValue([]);
-
-    await expect(
-      resolveFormbricksMappingsInput([{ surveyId: SURVEY_ID, elementIds: ["el-text"] }], WORKSPACE_ID)
-    ).rejects.toThrow(ResourceNotFoundError);
-  });
-
   test("answers not-found for a foreign survey before any visibility check can confirm it exists", async () => {
     findSurveys.mockResolvedValue([]);
     outbound.assertNewlyAttachedSurveysWorkspaceVisible.mockRejectedValueOnce(

@@ -99,8 +99,7 @@ describe("updateFeedbackSourceWithMappings", () => {
       where: { feedbackSourceId: FEEDBACK_SOURCE_ID, workspaceId: ENV_ID, surveyId: { in: [SURVEY_ID] } },
     });
     expect(tx.feedbackSourceFormbricksMapping.createMany).toHaveBeenCalledTimes(1);
-    // Re-derived on every save in the same transaction as the rows: this is also what gives sources
-    // created before the column existed their real scope.
+    // With no curated sibling, the legacy summary can also move to "all".
     expect(tx.feedbackSource.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ elementScope: "all" }) })
     );

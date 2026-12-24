@@ -101,10 +101,10 @@ export const resolveFormbricksMappingsInput = async (
 };
 
 /** Recheck new attachments under lock. An existing connection may be edited after restriction. */
-export const checkSurveyAttachments = async (
+export const assertSurveyAttachmentsAllowed = async (
   tx: Prisma.TransactionClient,
-  workspaceId: string,
   feedbackSourceId: string,
+  workspaceId: string,
   surveyIds: string[]
 ) => {
   const added = await tx.$queryRaw<{ id: string }[]>`
