@@ -27,7 +27,7 @@ export const LevelPicker = ({ id, value, onChange, "aria-label": ariaLabel }: Re
       onValueChange={(next) => {
         if (next === "read" || next === "write") onChange(next);
       }}>
-      <SelectTrigger id={id} aria-label={ariaLabel} className="w-28 shrink-0 bg-white">
+      <SelectTrigger id={id} aria-label={ariaLabel} className="w-32 shrink-0 bg-white">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
