@@ -129,6 +129,7 @@
       "authorized_apps_load_failed": "无法加载你已连接的 MCP 客户端。",
       "authorized_apps_title": "已连接的 MCP 客户端",
       "client": "客户端",
+      "client_id_host": "客户端 ID 主机",
       "client_uri": "客户端 URI",
       "connected_at": "连接时间",
       "consent_failed": "OAuth 授权失败。请重试。",
@@ -221,6 +222,8 @@
       "revoke": "撤销",
       "revoke_access_label": "撤销 {clientName} 的访问权限",
       "revoke_confirmation": "要撤销此 MCP 客户端对你的 Formbricks 账户的访问权限吗？",
+      "shared_grant_description": "你使用 {clientName} 的所有设备和账号共用同一份授权。你在这里的选择会替换所有设备和账号的现有授权，撤销授权则会断开它们的所有连接。",
+      "shared_grant_title": "{clientName} 已获得访问权限",
       "unknown_client": "未知客户端"
     },
     "password_compromised": "该密码曾出现在数据泄露事件中，请选择其他密码。",

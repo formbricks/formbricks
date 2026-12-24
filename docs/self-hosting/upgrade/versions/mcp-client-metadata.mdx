@@ -1,0 +1,45 @@
+---
+title: "Next release: MCP clients identify by metadata document"
+description: "MCP clients such as Claude, ChatGPT, VS Code, Cursor and Grok can connect with a Client ID Metadata Document instead of registering, which needs outbound https from the server."
+icon: "plug"
+---
+
+**Applies to:** the first release after 6.3.1 that includes it (this page takes that version's number once
+it is set). Check it if your server can't open `https` connections to the internet directly, or only through
+a proxy.
+**Upgrade impact: Action required only for servers without direct `https` egress to the internet.**
+
+## What changes
+
+- The authorization server advertises Client ID Metadata Documents (CIMD). An MCP client that supports them
+  (Claude, Claude Code, ChatGPT, VS Code, Cursor and Grok do) uses an `https` URL as its `client_id` instead of registering
+  through Dynamic Client Registration (DCR), and Formbricks fetches the JSON document at that URL.
+- Only documents on a fixed list are fetched: the ones for Claude, Claude Code, ChatGPT, VS Code, Cursor and Grok.
+  `MCP_CIMD_ALLOWED_CLIENT_IDS` adds more. Any other URL is refused without a fetch.
+- DCR stays available for clients that register.
+- A user's installations of one CIMD client share one entry under **Settings → Account → MCP**, and each connection
+  asks for consent, even when the user already approved that client.
+- A client that offers CIMD with a document that isn't on the list is refused instead of registering. Set
+  `MCP_CIMD_ENABLED=0` if your users need such a client.
+
+## What you need to do
+
+Each replica fetches the documents from `claude.ai`, `chatgpt.com`, `vscode.dev`, `cursor.com` and `grok.com` over `https`, directly:
+the fetch pins the address it checked and does not use `HTTPS_PROXY`. Allow that egress, or set
+`MCP_CIMD_ENABLED=0` so the server stops offering CIMD and those clients keep registering through DCR.
+Without either, new connections from those clients fail.
+
+Turning CIMD off later ends the connections made through a document at their next token refresh (access
+tokens already issued last up to 15 minutes): their users connect the client again, and it registers through
+DCR. This suspends them rather than revoking them: turning CIMD on again lets their unexpired refresh tokens
+work again. Revoke the client under **Settings → Account → MCP** to end it for good.
+
+During a rolling upgrade, a connection from one of those clients can fail when an older replica answers part
+of it. Connect again once every replica runs the new version.
+
+## New settings
+
+| Setting | Meaning |
+| --- | --- |
+| `MCP_CIMD_ALLOWED_CLIENT_IDS` | Extra exact `https` URLs of metadata documents that MCP clients may use. See [MCP setup](/platform/mcp/setup). |
+| `MCP_CIMD_ENABLED` | `0` turns CIMD off (default `1`); MCP clients register through DCR instead. |

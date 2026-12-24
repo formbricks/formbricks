@@ -179,6 +179,12 @@ x-environment: &environment
 
     ############################################# OPTIONAL (OAUTH CONFIGURATION) #############################################
 
+    # Note 96.
+    MCP_CIMD_ALLOWED_CLIENT_IDS: ${MCP_CIMD_ALLOWED_CLIENT_IDS:-}
+
+    # Note 97.
+    MCP_CIMD_ENABLED: ${MCP_CIMD_ENABLED:-}
+
     # Note 51.
 
     # Note 52.

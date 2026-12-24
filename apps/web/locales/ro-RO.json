@@ -129,6 +129,7 @@
       "authorized_apps_load_failed": "Nu am putut încărca clienții MCP conectați.",
       "authorized_apps_title": "Clienți MCP conectați",
       "client": "Client",
+      "client_id_host": "Gazda ID-ului de client",
       "client_uri": "URI client",
       "connected_at": "Conectat",
       "consent_failed": "Consimțământul OAuth a eșuat. Te rugăm să încerci din nou.",
@@ -221,6 +222,8 @@
       "revoke": "Revocă",
       "revoke_access_label": "Revocă accesul pentru {clientName}",
       "revoke_confirmation": "Revoci accesul acestui client MCP la contul tău Formbricks?",
+      "shared_grant_description": "Toate dispozitivele și conturile pe care folosești {clientName} au o singură autorizare comună. Ceea ce alegi aici înlocuiește autorizarea pentru toate, iar revocarea ei le deconectează pe toate.",
+      "shared_grant_title": "{clientName} are deja acces",
       "unknown_client": "Client necunoscut"
     },
     "password_compromised": "Această parolă a apărut într-o breșă de date. Te rugăm să alegi alta.",
