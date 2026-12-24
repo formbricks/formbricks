@@ -96,11 +96,8 @@ const collectUnmappedElements = (
 /**
  * Which of the classified rows actually get deleted.
  *
- * A source with zero rows for a survey is unrecoverable: every other write path requires min(1), and
- * getFeedbackSourcesToReconcile matches on `formbricksMappings: { some: { surveyId } }`, so the source
- * would never be found for this survey again. Where the only rows left are inert, keeping them costs
- * nothing and preserves that handle — a pending create rescues the source too, so the hold only
- * applies when nothing is being added.
+ * Keep inert rows when the survey would otherwise lose its last mapping. The edit dialog
+ * uses mappings to identify the survey even though reconciliation can read a retained scope.
  *
  * Leaking rows are never held back: stopping the export outranks keeping the source discoverable.
  */
@@ -129,11 +126,9 @@ const resolveDeletions = (
     return unmappable;
   }
 
-  // Only leaking rows are left, so they all go and the source loses its handle on this survey. That is
-  // the lesser harm, but it needs a human, so say so loudly.
   logger.error(
     { surveyId, mappingCount: surveyMappingCount },
-    "Removing every feedback-source mapping for this survey: all mapped questions were retyped to types with no Hub field. The source must be re-mapped."
+    "Removing every feedback-source mapping for this survey: all mapped questions were retyped to types with no Hub field."
   );
   return unmappable;
 };
@@ -256,12 +251,7 @@ export const applyReconciliationToFeedbackSource = async (
         });
       }
 
-      // A source stripped of its last mapping has nothing left to publish, and reconciliation can
-      // never find it again (its lookup matches on `formbricksMappings: { some: { surveyId } }`), so
-      // it would sit in the sources table looking healthy while silently doing nothing. Flag it: the
-      // `error` badge already renders, and the status also takes it out of the publish path until
-      // someone re-maps it.
-      //
+      // Flag a source with no mappings until an edit or reconciliation repairs it.
       // Counted after the creates, and across every survey the source maps rather than just this one —
       // a source still serving a sibling survey is working, and erroring it would stop that too.
       // The flag below is set by a previous run, not necessarily this one, so the repair has to clear
@@ -314,7 +304,7 @@ export const applyReconciliationToFeedbackSource = async (
 };
 
 /**
- * Keep every active feedback source that maps `surveyId` in sync with the survey's persisted blocks.
+ * Reconcile every source tracking `surveyId`, including paused sources and those without mappings.
  *
  * Best-effort by design: a reconciliation failure is logged and swallowed so it can never block the
  * survey write that triggered it. Call it *after* the survey has been persisted, and pass the blocks
