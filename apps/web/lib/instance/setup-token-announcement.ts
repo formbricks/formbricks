@@ -20,7 +20,7 @@ const RETRY_MAX_DELAY_MS = 30_000;
 /**
  * Write straight to stdout, on purpose. The logger would drop the line at a higher `LOG_LEVEL` and export
  * it over OTLP, and Sentry records `console.*` calls as breadcrumbs: the token must reach the container's
- * own output every time and nothing else (docs/adr/0111).
+ * own output every time and nothing else (docs/adr/0112).
  */
 const printToConsole = (lines: string[]): void => {
   process.stdout.write(`\n${lines.join("\n")}\n\n`);
