@@ -4979,8 +4979,6 @@
           "pin_description": "Alleen mensen met de pincode kunnen via deze link antwoorden.",
           "pin_invalid": "Voer een pincode van vier cijfers in.",
           "pin_placeholder": "Voeg een pincode van vier cijfers toe",
-          "pin_stored_description": "Voor de veiligheid wordt de pincode hier niet getoond. Typ een nieuwe om deze te wijzigen.",
-          "pin_stored_title": "Er is al een pincode ingesteld",
           "pin_title": "Beveiligen met een pincode",
           "pretty_url": "Leesbare URL",
           "pretty_url_description": "Een kort, leesbaar adres voor deze link.",

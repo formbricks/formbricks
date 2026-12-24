@@ -4979,8 +4979,6 @@
           "pin_description": "Bu bağlantı üzerinden yalnızca PIN'i bilenler yanıt verebilir.",
           "pin_invalid": "Dört haneli bir PIN gir.",
           "pin_placeholder": "Dört haneli bir PIN ekle",
-          "pin_stored_description": "Güvenlik nedeniyle burada gösterilmez. Değiştirmek için yeni bir PIN gir.",
-          "pin_stored_title": "Zaten bir PIN ayarlanmış",
           "pin_title": "PIN ile koru",
           "pretty_url": "Kolay okunur URL",
           "pretty_url_description": "Bu bağlantı için kısa, kolay okunur bir adres.",

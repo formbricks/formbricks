@@ -4979,8 +4979,6 @@
           "pin_description": "このリンクから回答できるのは、PINを知っている人だけです。",
           "pin_invalid": "4桁のPINを入力してください。",
           "pin_placeholder": "4桁のPINを追加",
-          "pin_stored_description": "セキュリティのため、ここには表示されません。変更するには、新しいPINを入力してください。",
-          "pin_stored_title": "PINはすでに設定されています",
           "pin_title": "PINで保護する",
           "pretty_url": "カスタムURL",
           "pretty_url_description": "このリンク用の短くて読みやすいアドレスです。",

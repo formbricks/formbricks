@@ -210,6 +210,7 @@ test.describe("Distribution editors", () => {
       await expect(page).toHaveURL(/\/distributions$/);
       await tableRow(page, DISTRIBUTIONS_TABLE, "Newsletter").getByText("Newsletter").click();
       await expect(page).toHaveURL(new RegExp(`/distributions/${linkId}/edit$`));
+      await expect(page.getByRole("textbox", { name: "PIN" })).toHaveValue("4321");
     });
 
     await test.step("Publish makes it live", async () => {

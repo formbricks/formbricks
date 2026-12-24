@@ -17,7 +17,7 @@ export type TLinkEditorForm = {
   name: string;
   access: TAccess;
   pinEnabled: boolean;
-  /** A PIN to set. The stored one never reaches the browser, so "" keeps it as it is. */
+  /** "" for none typed yet. */
   pin: string;
   isVerifyEmailEnabled: boolean;
   recaptcha: { enabled: boolean; threshold: number };
@@ -29,7 +29,7 @@ export type TLinkEditorForm = {
 
 export type TLinkEditorBaseline = {
   distribution: TDistribution;
-  /** The PIN this editor last saved, so it isn't sent again; null when it saved none. */
+  /** The stored PIN; null when there is none, and for a member who can't edit, who isn't given it. */
   savedPin: string | null;
 };
 
@@ -56,11 +56,11 @@ export type TLinkFormIssue = "name_missing" | "pin_invalid";
 
 const DEFAULT_RECAPTCHA = { enabled: false, threshold: 0.1 };
 
-export const toLinkEditorForm = (distribution: TDistribution): TLinkEditorForm => ({
+export const toLinkEditorForm = ({ distribution, savedPin }: TLinkEditorBaseline): TLinkEditorForm => ({
   name: distribution.name,
   access: distribution.access,
   pinEnabled: distribution.hasPin,
-  pin: "",
+  pin: savedPin ?? "",
   isVerifyEmailEnabled: distribution.isVerifyEmailEnabled,
   recaptcha: distribution.recaptcha ?? DEFAULT_RECAPTCHA,
   shareCard: {
@@ -107,8 +107,9 @@ const toKey = (stored: unknown) =>
 
 const getPinChange = (form: TLinkEditorForm, { distribution, savedPin }: TLinkEditorBaseline) => {
   if (!form.pinEnabled) return distribution.hasPin ? { pin: null } : {};
-  if (form.pin === "") return {};
-  return distribution.hasPin && form.pin === savedPin ? {} : { pin: form.pin };
+  // Invites skip the PIN, so a half-typed one doesn't block the save (`getLinkFormIssues`): it is left out.
+  if (form.access === "invite_only" && !isValidDistributionPin(form.pin)) return {};
+  return form.pin === (savedPin ?? "") ? {} : { pin: form.pin };
 };
 
 /** What a save sends: only the fields that differ from the stored distribution. */
@@ -143,12 +144,11 @@ export const buildLinkPatch = (
 };
 
 /** What keeps the form from being saved. Invites skip the PIN, so on an invite-only Link it isn't checked. */
-export const getLinkFormIssues = (form: TLinkEditorForm, distribution: TDistribution): TLinkFormIssue[] => {
+export const getLinkFormIssues = (form: TLinkEditorForm): TLinkFormIssue[] => {
   const issues: TLinkFormIssue[] = [];
   if (form.name.trim() === "") issues.push("name_missing");
   const pinApplies = form.pinEnabled && form.access === "anyone";
-  const keepsStoredPin = form.pin === "" && distribution.hasPin;
-  if (pinApplies && !keepsStoredPin && !isValidDistributionPin(form.pin)) issues.push("pin_invalid");
+  if (pinApplies && !isValidDistributionPin(form.pin)) issues.push("pin_invalid");
   return issues;
 };
 

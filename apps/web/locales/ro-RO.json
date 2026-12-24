@@ -4979,8 +4979,6 @@
           "pin_description": "Doar persoanele care au PIN-ul pot răspunde prin acest link.",
           "pin_invalid": "Introdu un PIN din patru cifre.",
           "pin_placeholder": "Adaugă un PIN din patru cifre",
-          "pin_stored_description": "Din motive de securitate, nu este afișat aici. Introdu unul nou pentru a-l schimba.",
-          "pin_stored_title": "Există deja un cod PIN setat",
           "pin_title": "Protejează cu un PIN",
           "pretty_url": "Adresă URL simplificată",
           "pretty_url_description": "O adresă scurtă și ușor de citit pentru acest link.",

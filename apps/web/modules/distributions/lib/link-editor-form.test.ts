@@ -41,13 +41,13 @@ describe("buildLinkPatch", () => {
       slug: "panel",
     });
 
-    expect(buildLinkPatch(toLinkEditorForm(d), base(d), "en")).toEqual({});
+    expect(buildLinkPatch(toLinkEditorForm(base(d)), base(d), "en")).toEqual({});
   });
 
   test("sends only what changed", () => {
     const d = distribution();
     const form = {
-      ...toLinkEditorForm(d),
+      ...toLinkEditorForm(base(d)),
       name: "  Partners  ",
       access: "invite_only" as const,
       slug: "partners",
@@ -63,38 +63,48 @@ describe("buildLinkPatch", () => {
   test("an emptied pretty URL removes it", () => {
     const d = distribution({ slug: "panel" });
 
-    expect(buildLinkPatch({ ...toLinkEditorForm(d), slug: "" }, base(d), "en")).toEqual({ slug: null });
+    expect(buildLinkPatch({ ...toLinkEditorForm(base(d)), slug: "" }, base(d), "en")).toEqual({ slug: null });
   });
 
-  test("the stored PIN is never read back: a typed PIN sets it, switching it off removes it", () => {
-    const withoutPin = distribution();
-    expect(
-      buildLinkPatch(
-        { ...toLinkEditorForm(withoutPin), pinEnabled: true, pin: "1234" },
-        base(withoutPin),
-        "en"
-      )
-    ).toEqual({ pin: "1234" });
+  test("a typed PIN sets it, switching it off removes it", () => {
+    const withoutPin = base(distribution());
+    const form = { ...toLinkEditorForm(withoutPin), pinEnabled: true };
+    // Switched on with nothing typed yet: nothing to save.
+    expect(buildLinkPatch(form, withoutPin, "en")).toEqual({});
+    expect(buildLinkPatch({ ...form, pin: "1234" }, withoutPin, "en")).toEqual({ pin: "1234" });
 
-    const withPin = distribution({ hasPin: true });
-    // Switched on with nothing typed: the stored PIN stays.
-    expect(buildLinkPatch(toLinkEditorForm(withPin), base(withPin), "en")).toEqual({});
-    expect(buildLinkPatch({ ...toLinkEditorForm(withPin), pinEnabled: false }, base(withPin), "en")).toEqual({
+    const withPin = base(distribution({ hasPin: true }), "1234");
+    expect(buildLinkPatch({ ...toLinkEditorForm(withPin), pinEnabled: false }, withPin, "en")).toEqual({
       pin: null,
     });
   });
 
-  test("a PIN this editor already saved is not sent again", () => {
-    const saved = distribution({ hasPin: true });
-    const form = { ...toLinkEditorForm(saved), pinEnabled: true, pin: "1234" };
+  test("the stored PIN fills the form and is sent only once changed", () => {
+    const withPin = base(distribution({ hasPin: true }), "1234");
+    const form = toLinkEditorForm(withPin);
 
-    expect(buildLinkPatch(form, base(saved, "1234"), "en")).toEqual({});
-    expect(buildLinkPatch({ ...form, pin: "9876" }, base(saved, "1234"), "en")).toEqual({ pin: "9876" });
+    expect(form).toMatchObject({ pinEnabled: true, pin: "1234" });
+    expect(buildLinkPatch(form, withPin, "en")).toEqual({});
+    expect(buildLinkPatch({ ...form, pin: "9876" }, withPin, "en")).toEqual({ pin: "9876" });
+  });
+
+  test("a PIN left unfinished on a Link that now takes only invites is not sent", () => {
+    const withPin = base(distribution({ hasPin: true }), "1234");
+    const form = { ...toLinkEditorForm(withPin), access: "invite_only" as const };
+
+    expect(buildLinkPatch({ ...form, pin: "" }, withPin, "en")).toEqual({ access: "invite_only" });
+    expect(buildLinkPatch({ ...form, pin: "12" }, withPin, "en")).toEqual({ access: "invite_only" });
+  });
+
+  test("a member who isn't given the PIN has nothing to save", () => {
+    const hidden = base(distribution({ hasPin: true }));
+
+    expect(buildLinkPatch(toLinkEditorForm(hidden), hidden, "en")).toEqual({});
   });
 
   test("reCAPTCHA off with no stored setting is no change; a new threshold is", () => {
     const d = distribution({ recaptcha: null });
-    const form = toLinkEditorForm(d);
+    const form = toLinkEditorForm(base(d));
     expect(form.recaptcha).toEqual({ enabled: false, threshold: 0.1 });
     expect(buildLinkPatch(form, base(d), "en")).toEqual({});
 
@@ -105,7 +115,7 @@ describe("buildLinkPatch", () => {
 
   test("the share card goes whole, without empty texts, and keeps the default language's key", () => {
     const d = distribution({ shareCard: { title: { en: "Hi" }, ogImage: "https://cdn.example.com/a.png" } });
-    const form = toLinkEditorForm(d);
+    const form = toLinkEditorForm(base(d));
     form.shareCard = {
       title: { en: "", de: "Hallo" },
       description: { en: "  ", de: "" },
@@ -118,7 +128,7 @@ describe("buildLinkPatch", () => {
 
   test("a share card emptied everywhere clears it", () => {
     const d = distribution({ shareCard: { title: { en: "Hi" } } });
-    const form = toLinkEditorForm(d);
+    const form = toLinkEditorForm(base(d));
     form.shareCard.title = { en: "" };
 
     expect(buildLinkPatch(form, base(d), "en")).toEqual({ shareCard: {} });
@@ -152,25 +162,24 @@ describe("baselineAfterPublish", () => {
 describe("getLinkFormIssues", () => {
   test("a name is required", () => {
     const d = distribution();
-    expect(getLinkFormIssues({ ...toLinkEditorForm(d), name: "   " }, d)).toEqual(["name_missing"]);
+    expect(getLinkFormIssues({ ...toLinkEditorForm(base(d)), name: "   " })).toEqual(["name_missing"]);
   });
 
-  test("a PIN switched on needs four digits, unless one is stored already", () => {
+  test("a PIN switched on needs four digits", () => {
     const d = distribution();
-    const on = { ...toLinkEditorForm(d), pinEnabled: true };
+    const on = { ...toLinkEditorForm(base(d)), pinEnabled: true };
 
-    expect(getLinkFormIssues({ ...on, pin: "" }, d)).toEqual(["pin_invalid"]);
-    expect(getLinkFormIssues({ ...on, pin: "12a4" }, d)).toEqual(["pin_invalid"]);
-    expect(getLinkFormIssues({ ...on, pin: "123" }, d)).toEqual(["pin_invalid"]);
-    expect(getLinkFormIssues({ ...on, pin: "0123" }, d)).toEqual([]);
-    expect(getLinkFormIssues({ ...on, pin: "" }, distribution({ hasPin: true }))).toEqual([]);
+    expect(getLinkFormIssues({ ...on, pin: "" })).toEqual(["pin_invalid"]);
+    expect(getLinkFormIssues({ ...on, pin: "12a4" })).toEqual(["pin_invalid"]);
+    expect(getLinkFormIssues({ ...on, pin: "123" })).toEqual(["pin_invalid"]);
+    expect(getLinkFormIssues({ ...on, pin: "0123" })).toEqual([]);
   });
 
   test("a PIN that doesn't apply (invite only) isn't checked", () => {
     const d = distribution();
-    const form = { ...toLinkEditorForm(d), access: "invite_only" as const, pinEnabled: true, pin: "" };
+    const form = { ...toLinkEditorForm(base(d)), access: "invite_only" as const, pinEnabled: true, pin: "" };
 
-    expect(getLinkFormIssues(form, d)).toEqual([]);
+    expect(getLinkFormIssues(form)).toEqual([]);
   });
 });
 

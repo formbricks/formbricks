@@ -36,7 +36,7 @@ export const distributionSelect = {
   updatedAt: true,
 } satisfies Prisma.DistributionSelect;
 
-/** A distribution as the module hands it out. `pin` is here for `hasPin` only and never serialised. */
+/** A distribution as the module hands it out. The API never returns `pin`, only `hasPin`; the editor page hands it to members who can edit. */
 export type TDistributionRecord = Prisma.DistributionGetPayload<{ select: typeof distributionSelect }>;
 
 /** What the module needs of a distribution's survey. */

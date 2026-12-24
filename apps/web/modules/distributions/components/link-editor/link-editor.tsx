@@ -47,6 +47,8 @@ export interface LinkEditorProps {
   workspaceId: string;
   surveyName: string;
   initialDistribution: TDistribution;
+  /** The stored PIN, which the API never returns; null when there is none or the member can't edit. */
+  initialPin: string | null;
   /** Which cards and preview the distribution's type gets (`getEditorLayout`). */
   layout: TEditorLayout;
   /** The survey's Survey link, to say when it undoes this Link's checks; null when editing it. */
@@ -82,6 +84,7 @@ export const LinkEditor = ({
   workspaceId,
   surveyName,
   initialDistribution,
+  initialPin,
   layout,
   surveyLink,
   languages,
@@ -97,8 +100,10 @@ export const LinkEditor = ({
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const { distribution, ...writes } = useLinkEditorWrites(initialDistribution);
-  const [form, setForm] = useState<TLinkEditorForm>(() => toLinkEditorForm(initialDistribution));
-  const [savedPin, setSavedPin] = useState<string | null>(null);
+  const [form, setForm] = useState<TLinkEditorForm>(() =>
+    toLinkEditorForm({ distribution: initialDistribution, savedPin: initialPin })
+  );
+  const [savedPin, setSavedPin] = useState(initialPin);
   const [cardLanguage, setCardLanguage] = useState(languages.defaultLanguage);
   const [showIssues, setShowIssues] = useState(false);
   const [isProtectionOpen, setIsProtectionOpen] = useState(true);
@@ -114,7 +119,7 @@ export const LinkEditor = ({
   const canSave = !isReadOnly && !isArchived;
   const patch = buildLinkPatch(form, { distribution, savedPin }, languages.defaultLanguage);
   const hasUnsavedChanges = Object.keys(patch).length > 0;
-  const issues = getLinkFormIssues(form, distribution);
+  const issues = getLinkFormIssues(form);
   const backHref = getDistributionEditorBackPath(workspaceId, distribution);
   const fallbackError = t("common.something_went_wrong_please_try_again");
   const issueMessage = issues.includes("name_missing")
@@ -133,7 +138,7 @@ export const LinkEditor = ({
   const savePatch = async (sent: PatchDistributionRequestZodType) => {
     try {
       const saved = await writes.save.mutateAsync(sent);
-      if (sent.pin) setSavedPin(sent.pin);
+      if (sent.pin !== undefined) setSavedPin(sent.pin);
       return saved;
     } catch (error) {
       lastSaveError.current = error;
@@ -223,7 +228,7 @@ export const LinkEditor = ({
   };
   const isUndoneBySurveyLink = surveyLink !== null && isStricterThanOpenSurveyLink(linkChecks, surveyLink);
   const pinError =
-    issues.includes("pin_invalid") && (showIssues || form.pin !== "")
+    issues.includes("pin_invalid") && (showIssues || form.pin !== "" || savedPin !== null)
       ? t("workspace.surveys.distributions.editor.pin_invalid")
       : null;
   const slugError =
@@ -308,7 +313,8 @@ export const LinkEditor = ({
               value={form}
               onChange={update}
               isInviteOnly={form.access === "invite_only"}
-              hasStoredPin={distribution.hasPin}
+              savedPin={savedPin}
+              isPinHidden={isReadOnly && distribution.hasPin}
               pinError={pinError}
               open={isProtectionOpen}
               onOpenChange={setIsProtectionOpen}

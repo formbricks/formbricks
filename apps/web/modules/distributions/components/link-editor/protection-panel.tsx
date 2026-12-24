@@ -4,7 +4,7 @@ import { LockIcon, ShieldCheckIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { AdvancedOptionToggle } from "@/modules/ui/components/advanced-option-toggle";
-import { Alert, AlertDescription, AlertTitle } from "@/modules/ui/components/alert";
+import { Alert, AlertTitle } from "@/modules/ui/components/alert";
 import { Button } from "@/modules/ui/components/button";
 import { EditorPanel } from "@/modules/ui/components/editor-panel";
 import { FieldError, getFieldErrorAria } from "@/modules/ui/components/field-error";
@@ -22,8 +22,10 @@ interface ProtectionPanelProps {
   onChange: (change: Partial<TProtection>) => void;
   /** Invites skip the PIN and email verification, so on an invite-only Link they don't apply. */
   isInviteOnly: boolean;
-  /** A PIN is stored; it never reaches the browser, so the field starts empty and keeps it. */
-  hasStoredPin: boolean;
+  /** The stored PIN, back in the field when the switch goes off and on again. */
+  savedPin: string | null;
+  /** A PIN is set, but this member can't edit, so they only see that there is one. */
+  isPinHidden: boolean;
   pinError: string | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -54,7 +56,8 @@ export const ProtectionPanel = ({
   value,
   onChange,
   isInviteOnly,
-  hasStoredPin,
+  savedPin,
+  isPinHidden,
   pinError,
   open,
   onOpenChange,
@@ -84,7 +87,7 @@ export const ProtectionPanel = ({
             htmlId="distributionPin"
             customContainerClass="px-0"
             isChecked={value.pinEnabled}
-            onToggle={(pinEnabled) => onChange({ pinEnabled, pin: "" })}
+            onToggle={(pinEnabled) => onChange({ pinEnabled, pin: savedPin ?? "" })}
             disabled={isInviteOnly || disabled}
             title={t("workspace.surveys.distributions.editor.pin_title")}
             description={t("workspace.surveys.distributions.editor.pin_description")}
@@ -102,21 +105,12 @@ export const ProtectionPanel = ({
                   maxLength={4}
                   value={value.pin}
                   isInvalid={Boolean(pinError)}
-                  aria-describedby={hasStoredPin ? "distributionPinValue-hint" : undefined}
                   {...getFieldErrorAria("distributionPinValue-error", pinError)}
                   placeholder={
-                    hasStoredPin ? "••••" : t("workspace.surveys.distributions.editor.pin_placeholder")
+                    isPinHidden ? "••••" : t("workspace.surveys.distributions.editor.pin_placeholder")
                   }
                   onChange={(event) => onChange({ pin: event.target.value.replaceAll(/\D/g, "") })}
                 />
-                {hasStoredPin && !pinError && (
-                  <Alert id="distributionPinValue-hint" variant="info" alertRole="note" className="mt-2">
-                    <AlertTitle>{t("workspace.surveys.distributions.editor.pin_stored_title")}</AlertTitle>
-                    <AlertDescription>
-                      {t("workspace.surveys.distributions.editor.pin_stored_description")}
-                    </AlertDescription>
-                  </Alert>
-                )}
                 <FieldError id="distributionPinValue-error" message={pinError} className="mt-1" />
               </div>
             )}

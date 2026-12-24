@@ -4979,8 +4979,6 @@
           "pin_description": "只有知道 PIN 碼的人才能透過此連結填答。",
           "pin_invalid": "請輸入四位數 PIN 碼。",
           "pin_placeholder": "新增四位數 PIN 碼",
-          "pin_stored_description": "基於安全考量，這裡不會顯示 PIN 碼。輸入新的 PIN 碼即可變更。",
-          "pin_stored_title": "已設定 PIN 碼",
           "pin_title": "使用 PIN 碼保護",
           "pretty_url": "易讀網址",
           "pretty_url_description": "為此連結設定簡短易讀的網址。",

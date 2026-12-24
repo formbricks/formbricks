@@ -4979,8 +4979,6 @@
           "pin_description": "Only people who have the PIN can answer through this link.",
           "pin_invalid": "Enter a four digit PIN.",
           "pin_placeholder": "Add a four digit PIN",
-          "pin_stored_description": "For security, it isn't shown here. Type a new one to change it.",
-          "pin_stored_title": "A PIN is already set",
           "pin_title": "Protect with a PIN",
           "pretty_url": "Pretty URL",
           "pretty_url_description": "A short, readable address for this link.",

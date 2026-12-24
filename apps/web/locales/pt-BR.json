@@ -4979,8 +4979,6 @@
           "pin_description": "Somente quem tem o PIN pode responder por este link.",
           "pin_invalid": "Digite um PIN de quatro dígitos.",
           "pin_placeholder": "Adicione um PIN de quatro dígitos",
-          "pin_stored_description": "Por segurança, ele não é exibido aqui. Digite um novo PIN para alterá-lo.",
-          "pin_stored_title": "Já existe um PIN definido",
           "pin_title": "Proteger com um PIN",
           "pretty_url": "URL amigável",
           "pretty_url_description": "Um endereço curto e fácil de ler para este link.",

@@ -102,6 +102,7 @@ export const DistributionEditorPage = async ({ params }: Readonly<{ params: TPar
         workspaceId={workspaceId}
         surveyName={survey.name}
         initialDistribution={distribution}
+        initialPin={canWrite ? record.pin : null}
         layout={layout}
         surveyLink={
           surveyLink && !record.isSurveyLink
