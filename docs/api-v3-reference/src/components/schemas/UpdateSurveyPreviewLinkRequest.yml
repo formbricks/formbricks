@@ -1,0 +1,11 @@
+type: object
+description: Whether the survey's preview link is on.
+additionalProperties: false
+required:
+  - enabled
+properties:
+  enabled:
+    type: boolean
+    description: >-
+      `true` turns the link on, with the address it had before if it was ever on. `false` turns it off: the
+      address opens nothing until the link is on again.

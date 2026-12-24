@@ -97,6 +97,10 @@ export const ZAuditAction = z.enum([
   "sso_recovery_failed",
   // ENG-3282: a survey's visibility changed through `POST /api/v3/surveys/{id}/visibility`.
   "visibilityChanged",
+  // ENG-8495: a survey's preview link was turned on or off (`previewLinkEnabled` says which), or reset so
+  // that its old address stopped working. Neither event holds the address.
+  "previewLinkChanged",
+  "previewLinkReset",
   // Data retention (ENG-3615): the sweep switches an inactive member off, an admin switches them back on,
   // and an exemption ends early. Expiry by date is not an event.
   "deactivated",

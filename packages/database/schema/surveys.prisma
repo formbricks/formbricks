@@ -105,6 +105,7 @@ model Survey {
   endings             Json[]                  @default([])
   responses           Response[]
   surveyInvites       SurveyInvite[]
+  previewLink         SurveyPreviewLink?
   quotas              SurveyQuota[]
   displayOption       displayOptions          @default(displayOnce)
   recontactDays       Int?

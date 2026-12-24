@@ -52,6 +52,13 @@ change them. Deleting a response deletes its invite. A response carries its invi
 field the survey declares.
 
 
+**Preview link**: **GET** and **PATCH /api/v3/surveys/{surveyId}/preview-link**, and **POST
+/api/v3/surveys/{surveyId}/preview-link/reset**. A survey's one link for reviewing it without a
+Formbricks account, in any status, saving nothing. It is off until someone who can edit the survey turns
+it on, and `link` is `null` while it is off. Every caller who can read the survey gets the address
+while it is on.
+
+
 **Creatives**: **GET /api/v3/creatives**, **POST /api/v3/creatives**, **GET**, **PATCH** and
 **DELETE /api/v3/creatives/{creativeId}**, **POST /api/v3/creatives/{creativeId}/archive**,
 **/restore** and **/duplicate**, **GET /api/v3/creatives/{creativeId}/stats**, and **POST

@@ -95,4 +95,9 @@ export const ADOPTED_OPERATIONS: Readonly<Record<string, readonly string[]>> = {
     "deleteSurveyInviteV3",
     "revokeSurveyInviteV3",
   ],
+  "V3 Survey Preview Links": [
+    "getSurveyPreviewLinkV3",
+    "updateSurveyPreviewLinkV3",
+    "resetSurveyPreviewLinkV3",
+  ],
 };

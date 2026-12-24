@@ -1,0 +1,129 @@
+get:
+  operationId: getSurveyPreviewLinkV3
+  summary: Get a survey's preview link
+  description: >-
+    Returns whether the survey's preview link is on, and its address while it is. Needs read on the survey.
+    A survey whose link was never turned on reads as off.
+  tags:
+    - V3 Survey Preview Links
+  parameters:
+    - $ref: ../components/parameters/SurveyIdPath.yml
+  responses:
+    "200":
+      description: Preview link retrieved
+      headers:
+        X-Request-Id:
+          $ref: ../components/headers/V3RequestId.yml
+        Cache-Control:
+          $ref: ../components/headers/V3PrivateNoStore.yml
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+            properties:
+              data:
+                $ref: ../components/schemas/SurveyPreviewLink.yml
+          examples:
+            on:
+              summary: The link is on
+              value:
+                data:
+                  surveyId: clsv1234567890123456789012
+                  enabled: true
+                  link: https://app.formbricks.com/preview/Q8xT2mVb7LpZ4nRc9KdWfA
+            off:
+              summary: The link is off, or was never on
+              value:
+                data:
+                  surveyId: clsv1234567890123456789012
+                  enabled: false
+                  link: null
+    "400":
+      $ref: ../components/responses/V3BadRequest.yml
+    "401":
+      $ref: ../components/responses/V3Unauthorized.yml
+    "403":
+      $ref: ../components/responses/V3Forbidden.yml
+    "429":
+      $ref: ../components/responses/V3TooManyRequests.yml
+    "500":
+      $ref: ../components/responses/V3InternalServerError.yml
+  security:
+    - sessionAuth: []
+    - apiKeyAuth: []
+    - bearerAuth: []
+patch:
+  operationId: updateSurveyPreviewLinkV3
+  summary: Turn a survey's preview link on or off
+  description: >-
+    Turns the link on or off, in any survey status, archived included. Off, then on, brings back the same
+    address. **While the link is on, anyone with the address can see the survey, also before it is
+    published.** Asking for the state the link already has changes nothing. Needs write on the workspace
+    and on the survey.
+  tags:
+    - V3 Survey Preview Links
+  parameters:
+    - $ref: ../components/parameters/SurveyIdPath.yml
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../components/schemas/UpdateSurveyPreviewLinkRequest.yml
+        examples:
+          turnOn:
+            summary: Turn the link on
+            value:
+              enabled: true
+          turnOff:
+            summary: Turn the link off
+            value:
+              enabled: false
+  responses:
+    "200":
+      description: Preview link turned on or off, or already so
+      headers:
+        X-Request-Id:
+          $ref: ../components/headers/V3RequestId.yml
+        Cache-Control:
+          $ref: ../components/headers/V3PrivateNoStore.yml
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+            properties:
+              data:
+                $ref: ../components/schemas/SurveyPreviewLink.yml
+          examples:
+            on:
+              summary: Turned on
+              value:
+                data:
+                  surveyId: clsv1234567890123456789012
+                  enabled: true
+                  link: https://app.formbricks.com/preview/Q8xT2mVb7LpZ4nRc9KdWfA
+            off:
+              summary: Turned off
+              value:
+                data:
+                  surveyId: clsv1234567890123456789012
+                  enabled: false
+                  link: null
+    "400":
+      $ref: ../components/responses/V3BadRequest.yml
+    "401":
+      $ref: ../components/responses/V3Unauthorized.yml
+    "403":
+      $ref: ../components/responses/V3Forbidden.yml
+    "429":
+      $ref: ../components/responses/V3TooManyRequests.yml
+    "500":
+      $ref: ../components/responses/V3InternalServerError.yml
+  security:
+    - sessionAuth: []
+    - apiKeyAuth: []
+    - bearerAuth: []

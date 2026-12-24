@@ -11,6 +11,7 @@ describe("redactUrlCredentials", () => {
       `https://app.example.com/base/path/i/${TOKEN}?lang=de`,
       "https://app.example.com/base/path/i/[redacted]?lang=[redacted]",
     ],
+    [`https://app.example.com/preview/${TOKEN}`, "https://app.example.com/preview/[redacted]"],
     [`app:///c/${JWT}`, "app:///c/[redacted]"],
     [`/C/${JWT}/`, "/C/[redacted]/"],
     [
