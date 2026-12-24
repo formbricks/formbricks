@@ -591,7 +591,7 @@ export const SurveyMenuBar = ({
     // The same comparison the server made, rendered with the editor's translated explanations; the server's
     // own sentence (English, with internal IDs) is the fallback when this one finds nothing.
     const violations = [
-      ...getPublishedLockViolations(survey, localSurvey, { unlockedOptionTexts }),
+      ...getPublishedLockViolations(persistedSurvey, localSurvey, { unlockedOptionTexts }),
       // ENG-3944: the order of a date question is locked by responses, not by the status.
       ...(responseCount > 0 ? getDateFormatLockViolations(survey, localSurvey) : []),
     ];

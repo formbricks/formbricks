@@ -1,9 +1,8 @@
 import { aiTimeoutEnv, generateInput, generatedElement, workspaceId } from "./__mocks__/service-setup";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { ZUserLocale } from "@formbricks/types/user";
 import { generateOrganizationAIObject } from "@/lib/ai/service";
 import { prepareV3SurveyCreateInput } from "../prepare";
-import { type getGeneratedSurveyDraftForAISchema } from "./schemas";
+import { V3_AUTO_DETECTED_LANGUAGES, type getGeneratedSurveyDraftForAISchema } from "./schemas";
 import { V3SurveyGeneratedPayloadValidationError, generateV3SurveyCreatePayloadFromPrompt } from "./service";
 
 describe("generateV3SurveyCreatePayloadFromPrompt", () => {
@@ -390,7 +389,7 @@ describe("generateV3SurveyCreatePayloadFromPrompt", () => {
     expect(result.language).toBe("it-IT");
     const request = vi.mocked(generateOrganizationAIObject).mock.calls[1][0];
     expect(request.system).toContain(
-      `Allowed survey languages: ${[...ZUserLocale.options, "it-IT"].join(", ")}.`
+      `Allowed survey languages: ${[...V3_AUTO_DETECTED_LANGUAGES, "it-IT"].join(", ")}.`
     );
   });
 

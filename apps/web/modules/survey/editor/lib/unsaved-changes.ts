@@ -54,6 +54,7 @@ const ignoringServerOwned = (survey: TSurvey): TSurvey => ({
   updatedAt: IGNORED_UPDATED_AT,
   embeddedFields: survey.embeddedFields?.map(({ field: { id: _id, ...field }, link }) => ({ field, link })),
   visibility: "workspace",
+  highestQuestionNumber: 0,
   visibilityVersion: 0,
   visibilityProjectedVersion: 0,
   visibilityChangedAt: null,

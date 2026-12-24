@@ -133,6 +133,7 @@ export const createUser = async (
       name,
       email,
       isActive: isActive,
+      notificationSettings: { alert: {}, unsubscribedOrganizationIds: [organizationId] },
       memberships: {
         create: {
           accepted: true, // auto accept because there is no invite

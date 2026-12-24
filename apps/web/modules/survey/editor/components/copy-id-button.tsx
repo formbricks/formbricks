@@ -4,6 +4,7 @@ import { CopyIcon } from "lucide-react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { logger } from "@formbricks/logger";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { Button } from "@/modules/ui/components/button";
 import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 
@@ -22,7 +23,7 @@ export const useCopyId = () => {
       await navigator.clipboard.writeText(id);
       toast.success(t("common.copied_to_clipboard"));
     } catch (error) {
-      logger.error(error);
+      logger.error({ err: loggableError(error) });
       toast.error(t("common.something_went_wrong_please_try_again"));
     }
   };

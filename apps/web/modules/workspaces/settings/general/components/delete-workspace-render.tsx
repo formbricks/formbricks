@@ -12,6 +12,7 @@ import {
   removeLocalStorage,
   writeLocalStorage,
 } from "@/lib/localStorage";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { truncate } from "@/lib/utils/strings";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { Alert, AlertDescription, AlertTitle } from "@/modules/ui/components/alert";
@@ -77,7 +78,10 @@ export const DeleteWorkspaceRender = ({
       toast.success(t("workspace.general.workspace_deleted_successfully"));
       router.push(destination.path);
     } catch (error) {
-      logger.error({ error, workspaceId: currentWorkspace.id }, "Workspace deletion failed");
+      logger.error(
+        { err: loggableError(error), workspaceId: currentWorkspace.id },
+        "Workspace deletion failed"
+      );
       toast.error(getV3ApiErrorMessage(error, t("common.something_went_wrong_please_try_again")));
       handleDeleteDialogOpenChange(false);
     } finally {

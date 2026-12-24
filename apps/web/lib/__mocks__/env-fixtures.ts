@@ -19,6 +19,8 @@ export const setTestEnv = (overrides: Record<string, string | undefined> = {}) =
     AUTHZED_SYSTEM_KEY: undefined,
     AUTHZED_TOKEN: undefined,
     MCP_OAUTH_JWKS_URL: undefined,
+    MCP_CIMD_ALLOWED_CLIENT_IDS: undefined,
+    MCP_CIMD_ENABLED: undefined,
     MCP_DCR_ALLOWED_REDIRECT_URIS: undefined,
     AI_TIMEOUT_MULTIPLIER: undefined,
     SES_CONFIGURATION_SET: undefined,

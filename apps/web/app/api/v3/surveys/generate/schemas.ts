@@ -244,13 +244,27 @@ export const ZGeneratedSurveyDraftForAI = createGeneratedSurveyDraftForAISchema(
   V3_SURVEY_GENERATE_ALLOWED_LANGUAGES
 );
 
-/**
- * The languages one request's draft may come back in. A required `surveyLanguage` is the only one. Without
- * it, the request's own language is detected among the dashboard locales — the set this endpoint has
- * always returned — plus the preferred `language` when the caller named one. So a code outside the
- * dashboard locales only ever appears in a response that asked for it: an Italian prompt from a client
- * that predates `surveyLanguage` still gets the draft it got before, not a new `it-IT` value.
- */
+// GenerateSurveyResult promises these languages to callers who did not name one. Adding a
+// dashboard locale must not silently widen that response contract.
+export const V3_AUTO_DETECTED_LANGUAGES = [
+  "de-DE",
+  "en-US",
+  "es-ES",
+  "fr-FR",
+  "hu-HU",
+  "ja-JP",
+  "nl-NL",
+  "pt-BR",
+  "pt-PT",
+  "ro-RO",
+  "ru-RU",
+  "sv-SE",
+  "tr-TR",
+  "zh-Hans-CN",
+  "zh-Hant-TW",
+] as const;
+
+/** A required survey language wins. A preferred language extends the automatic detection set. */
 export function getV3SurveyGenerateDraftLanguages(
   input: Pick<TV3SurveyGenerateBody, "language" | "surveyLanguage">
 ): [string, ...string[]] {
@@ -258,10 +272,9 @@ export function getV3SurveyGenerateDraftLanguages(
     return [input.surveyLanguage];
   }
 
-  return [...new Set<string>([...ZUserLocale.options, ...(input.language ? [input.language] : [])])] as [
-    string,
-    ...string[],
-  ];
+  const languages: [string, ...string[]] = [...V3_AUTO_DETECTED_LANGUAGES];
+  if (input.language && !languages.includes(input.language)) languages.push(input.language);
+  return languages;
 }
 
 /**

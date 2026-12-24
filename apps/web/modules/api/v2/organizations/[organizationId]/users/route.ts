@@ -3,6 +3,7 @@ import { z } from "zod";
 import { logger } from "@formbricks/logger";
 import { OrganizationAccessType } from "@formbricks/types/api-key";
 import { IS_FORMBRICKS_CLOUD } from "@/lib/constants";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { authenticatedApiClient } from "@/modules/api/v2/auth/authenticated-api-client";
 import { responses } from "@/modules/api/v2/lib/response";
 import { handleApiError } from "@/modules/api/v2/lib/utils";
@@ -252,7 +253,7 @@ export const PATCH = async (request: Request, props: { params: Promise<{ organiz
           oldUserData = oldUserResult.data.data[0] ?? null;
         }
       } catch (error) {
-        logger.error(`Failed to fetch old user data for audit log: ${JSON.stringify(error)}`);
+        logger.error({ err: loggableError(error) }, "Failed to fetch old user data for audit log");
       }
 
       if (auditLog) {

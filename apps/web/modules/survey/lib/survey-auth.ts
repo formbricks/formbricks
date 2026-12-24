@@ -6,6 +6,7 @@ import { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { DatabaseError } from "@formbricks/types/errors";
 import { can } from "@/lib/authorization";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { getSession } from "@/modules/auth/lib/session";
 import { getWorkspaceAuth } from "@/modules/workspaces/lib/utils";
 import { TWorkspaceAuth } from "@/modules/workspaces/types/workspace-auth";
@@ -23,7 +24,7 @@ const getWorkspaceIdOfSurvey = reactCache(async (surveyId: string): Promise<stri
     return survey?.workspaceId ?? null;
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      logger.error(error, "Error resolving the workspace of a survey");
+      logger.error({ err: loggableError(error) }, "Error resolving the workspace of a survey");
       throw new DatabaseError(error.message);
     }
     throw error;

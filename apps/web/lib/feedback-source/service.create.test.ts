@@ -7,8 +7,8 @@ import {
   mockFeedbackSourceWithMappings,
   mockFeedbackSourceWithMappingsFromDb,
 } from "./__mocks__/service-setup";
+import { prisma } from "@/lib/__mocks__/database";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { prisma } from "@formbricks/database";
 import { Prisma, type PrismaClientKnownRequestError } from "@formbricks/database/prisma";
 import { DatabaseError, InvalidInputError } from "@formbricks/types/errors";
 import { createFeedbackSourceWithMappings } from "./service";
@@ -41,12 +41,14 @@ describe("createFeedbackSourceWithMappings", () => {
 
   const setupTransaction = () => {
     const txMethods = {
+      $queryRaw: vi.fn().mockResolvedValue([]),
       feedbackSource: {
         create: vi.fn(),
         findUniqueOrThrow: vi.fn(),
       },
+      feedbackSourceSurveyScope: { createMany: vi.fn(), deleteMany: vi.fn(), findFirst: vi.fn() },
       feedbackSourceFormbricksMapping: {
-        create: vi.fn(),
+        createMany: vi.fn(),
       },
       feedbackSourceFieldMapping: {
         create: vi.fn(),
@@ -81,7 +83,7 @@ describe("createFeedbackSourceWithMappings", () => {
         },
       })
     );
-    expect(tx.feedbackSourceFormbricksMapping.create).not.toHaveBeenCalled();
+    expect(tx.feedbackSourceFormbricksMapping.createMany).not.toHaveBeenCalled();
     expect(tx.feedbackSourceFieldMapping.create).not.toHaveBeenCalled();
     expect(result).toEqual(mockFeedbackSourceWithMappings);
   });
@@ -111,7 +113,7 @@ describe("createFeedbackSourceWithMappings", () => {
   test("creates feedbackSource with formbricks mappings", async () => {
     const tx = setupTransaction();
     tx.feedbackSource.create.mockResolvedValue({ id: FEEDBACK_SOURCE_ID, workspaceId: ENV_ID });
-    tx.feedbackSourceFormbricksMapping.create.mockResolvedValue({});
+    tx.feedbackSourceFormbricksMapping.createMany.mockResolvedValue({});
     tx.feedbackSource.findUniqueOrThrow.mockResolvedValue(mockFeedbackSourceWithMappingsFromDb);
 
     await createFeedbackSourceWithMappings(
@@ -120,6 +122,7 @@ describe("createFeedbackSourceWithMappings", () => {
       {
         type: "formbricks_survey",
         elementScope: "all",
+        surveyScopes: [{ surveyId: SURVEY_ID, elementScope: "all" }],
         mappings: [
           { surveyId: SURVEY_ID, elementId: "el-1", hubFieldType: "text" },
           { surveyId: SURVEY_ID, elementId: "el-2", hubFieldType: "nps" },
@@ -127,23 +130,19 @@ describe("createFeedbackSourceWithMappings", () => {
       }
     );
 
-    // The scope is the only record of whether the operator wanted every question tracked, so a create
-    // that drops it silently turns a "track everything" source into a curated one.
     expect(tx.feedbackSource.create).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ elementScope: "all" }) })
     );
-    expect(tx.feedbackSourceFormbricksMapping.create).toHaveBeenCalledTimes(2);
-    expect(tx.feedbackSourceFormbricksMapping.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          feedbackSourceId: FEEDBACK_SOURCE_ID,
-          workspaceId: ENV_ID,
-          surveyId: SURVEY_ID,
-          elementId: "el-1",
-          hubFieldType: "text",
-        }),
-      })
-    );
+    const source = { feedbackSourceId: FEEDBACK_SOURCE_ID, workspaceId: ENV_ID, surveyId: SURVEY_ID };
+    expect(tx.feedbackSourceSurveyScope.createMany).toHaveBeenCalledWith({
+      data: [{ ...source, elementScope: "all" }],
+    });
+    expect(tx.feedbackSourceFormbricksMapping.createMany).toHaveBeenCalledWith({
+      data: [
+        { ...source, elementId: "el-1", hubFieldType: "text" },
+        { ...source, elementId: "el-2", hubFieldType: "nps" },
+      ],
+    });
   });
 
   test("creates feedbackSource with field mappings", async () => {
