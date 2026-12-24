@@ -169,6 +169,7 @@ const findRelevantBlockers = (row: TVisibilityRow): Promise<TSurveyVisibilityBlo
 
 const toStateResult = (
   row: TVisibilityRow,
+  callerId: string,
   visibility: TV3SurveyResourceVisibility,
   blockers: Awaited<ReturnType<typeof findRelevantBlockers>>,
   impact: Awaited<ReturnType<typeof getSurveyVisibilityImpact>>,
@@ -176,6 +177,8 @@ const toStateResult = (
 ) => ({
   id: row.id,
   ...serializeV3SurveyVisibilityFields(row, visibility.ownerName, visibility),
+  // `access.via` reads `workspace` for everyone while the survey is visible, its owner included.
+  callerIsOwner: row.ownerId === callerId,
   collaborators,
   blockers,
   impact,
@@ -194,14 +197,14 @@ export async function getV3SurveyVisibility(params: TVisibilityOperationParams):
     const caller = await authorizeVisibilityCaller(params);
     if (caller.response) return caller.response;
 
-    const { organizationId, row, visibility } = caller;
+    const { organizationId, row, userId, visibility } = caller;
     const [blockers, impact, collaborators] = await Promise.all([
       findRelevantBlockers(row),
       getSurveyVisibilityImpact(row, organizationId),
       getSurveyCollaborators(row, organizationId),
     ]);
 
-    return successResponse(toStateResult(row, visibility, blockers, impact, collaborators), {
+    return successResponse(toStateResult(row, userId, visibility, blockers, impact, collaborators), {
       requestId: params.requestId,
       cache: "private, no-store",
     });

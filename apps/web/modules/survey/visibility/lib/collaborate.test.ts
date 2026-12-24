@@ -97,17 +97,13 @@ describe("getVisibilityErrorReaction", () => {
 });
 
 describe("getRestrictedAuthor", () => {
-  test("the author reads You", () => {
-    expect(getRestrictedAuthor({ via: "owner" }, "Ada")).toEqual({ kind: "you" });
+  test("the author reads You, anyone else reads the author's name", () => {
+    expect(getRestrictedAuthor(true, "Ada")).toEqual({ kind: "you" });
+    expect(getRestrictedAuthor(false, "Ada")).toEqual({ kind: "named", name: "Ada" });
   });
 
-  test.each([["organizationRole"], ["workspace"]])("via %s names the author", (via) => {
-    expect(getRestrictedAuthor({ via }, "Ada")).toEqual({ kind: "named", name: "Ada" });
-  });
-
-  test("no author left, or no access known, is unknown", () => {
-    expect(getRestrictedAuthor({ via: "organizationRole" }, null)).toEqual({ kind: "unknown" });
-    expect(getRestrictedAuthor(null, null)).toEqual({ kind: "unknown" });
+  test("no author left is unknown", () => {
+    expect(getRestrictedAuthor(false, null)).toEqual({ kind: "unknown" });
   });
 });
 

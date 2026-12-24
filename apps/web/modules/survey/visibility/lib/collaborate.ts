@@ -69,19 +69,15 @@ export const getVisibilityErrorReaction = (error: unknown): TVisibilityErrorReac
 };
 
 /**
- * Who the Restricted copy names as the person who keeps access: "You" only when the viewer is known to
- * be the author (`via: "owner"`). On a workspace-visible survey everyone reads `via: "workspace"`, so the
- * author is named instead; with no author left the copy names only the organization's owners and managers.
+ * Who the Restricted copy names as the person who keeps access: "You" when the viewer is the author, the
+ * author's name otherwise. With no author left the copy names only the organization's owners and managers.
  */
 export type TRestrictedAuthor = Readonly<
   { kind: "you" } | { kind: "named"; name: string } | { kind: "unknown" }
 >;
 
-export const getRestrictedAuthor = (
-  access: Readonly<{ via: string }> | null,
-  ownerName: string | null
-): TRestrictedAuthor => {
-  if (access?.via === "owner") return { kind: "you" };
+export const getRestrictedAuthor = (isViewer: boolean, ownerName: string | null): TRestrictedAuthor => {
+  if (isViewer) return { kind: "you" };
   if (ownerName) return { kind: "named", name: ownerName };
   return { kind: "unknown" };
 };

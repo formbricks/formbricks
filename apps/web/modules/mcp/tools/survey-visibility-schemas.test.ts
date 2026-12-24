@@ -18,6 +18,7 @@ const state = {
   visibility: "workspace",
   owner: { name: "Alice Example" },
   access: { via: "workspace", canManageVisibility: true },
+  callerIsOwner: true,
   collaborators: [
     {
       type: "team",

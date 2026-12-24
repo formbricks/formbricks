@@ -83,6 +83,7 @@ export const CollaborateModal = ({
 }: Readonly<CollaborateModalProps>) => {
   const { t, i18n } = useTranslation();
   const isActivation = activation !== undefined;
+  const pickerId = `collaborator-picker-${surveyId}`;
   const visibilityQuery = useSurveyVisibility({ surveyId, enabled: open });
   const suggestedQuery = useSuggestedCollaborators({ surveyId, enabled: open && isActivation });
   const updateVisibility = useUpdateSurveyVisibility({ listQueryKey });
@@ -97,7 +98,7 @@ export const CollaborateModal = ({
   const state = isLoadingSuggestions ? undefined : visibilityQuery.data;
   const current = state ? getDisplayedVisibility(state) : null;
   const selected = picked ?? current;
-  const author = getRestrictedAuthor(state?.access ?? null, state?.owner?.name ?? null);
+  const author = getRestrictedAuthor(state?.callerIsOwner ?? false, state?.owner?.name ?? null);
   const allowedTargets = state?.allowedTargets ?? [];
   const collaborators =
     draft?.collaborators ??
@@ -278,9 +279,10 @@ export const CollaborateModal = ({
 
             {state && selected === "restricted" && (
               // The save has the list as it was sent: an edit made meanwhile would be lost when it closes.
-              <fieldset disabled={isSaving} className="space-y-4">
+              // A fieldset grows with its content by default, so a long name would push the controls out of view.
+              <fieldset disabled={isSaving} className="min-w-0 space-y-4">
                 <CollaboratorPicker
-                  id={`collaborator-picker-${surveyId}`}
+                  id={pickerId}
                   surveyId={surveyId}
                   collaborators={collaborators}
                   onAdd={(candidate, permission) =>
@@ -298,12 +300,14 @@ export const CollaborateModal = ({
                   onChangePermission={(collaborator, permission) =>
                     editCollaborators(setCollaboratorPermission(collaborators, collaborator, permission), "")
                   }
-                  onRemove={(collaborator) =>
+                  onRemove={(collaborator) => {
                     editCollaborators(
                       removeCollaborator(collaborators, collaborator),
                       t("workspace.surveys.visibility.collaborator_removed", { name: collaborator.name })
-                    )
-                  }
+                    );
+                    // The button goes with its row: without this, the keyboard starts over at the dialog's top.
+                    document.getElementById(pickerId)?.focus();
+                  }}
                 />
               </fieldset>
             )}

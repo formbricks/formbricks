@@ -251,7 +251,7 @@ Output matches `edit_survey_blocks`: concise by default, echoing the applied `or
 ### get_survey_visibility
 
 Reads a survey's visibility and what a change would do: the enforced value (`restricted` or `workspace`),
-its owner, your `access.canManageVisibility`, the `collaborators[]` with the level chosen for each (`permission`), the
+its owner, whether that is you (`callerIsOwner`), your `access.canManageVisibility`, the `collaborators[]` with the level chosen for each (`permission`), the
 one in effect (`effectivePermission`) and the workspace access that caps it (`workspaceAccess`), the `blockers[]` that currently make `restricted` refusable,
 `impact.memberCount` and `impact.responseCount`, any `pending` change, the `version`, and the
 `allowedTargets[]` a change would act on now (`blockers[]` is empty once the survey is settled at restricted

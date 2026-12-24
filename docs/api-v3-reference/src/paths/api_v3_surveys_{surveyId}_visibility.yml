@@ -76,6 +76,7 @@ get:
                   access:
                     via: workspace
                     canManageVisibility: true
+                  callerIsOwner: true
                   collaborators: []
                   blockers:
                     - type: webhook
@@ -101,6 +102,7 @@ get:
                   access:
                     via: owner
                     canManageVisibility: true
+                  callerIsOwner: true
                   collaborators:
                     - type: team
                       id: cltm1234567890123456789012
@@ -135,6 +137,7 @@ get:
                   access:
                     via: owner
                     canManageVisibility: true
+                  callerIsOwner: true
                   collaborators: []
                   blockers: []
                   impact:
@@ -155,6 +158,7 @@ get:
                   access:
                     via: organizationRole
                     canManageVisibility: true
+                  callerIsOwner: false
                   collaborators: []
                   blockers: []
                   impact:

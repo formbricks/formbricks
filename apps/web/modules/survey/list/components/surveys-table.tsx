@@ -126,7 +126,7 @@ const getSurveyColumns = ({
         <SurveyNameCell
           name={row.original.name}
           marker={state?.visibilityMarker ?? null}
-          author={getRestrictedAuthor(row.original.access, row.original.owner?.name ?? null)}
+          author={getRestrictedAuthor(row.original.access?.via === "owner", row.original.owner?.name ?? null)}
           collaborators={row.original.collaborators}
         />
       );

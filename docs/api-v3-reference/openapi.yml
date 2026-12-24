@@ -3286,6 +3286,7 @@ paths:
                       access:
                         via: workspace
                         canManageVisibility: true
+                      callerIsOwner: true
                       collaborators: []
                       blockers:
                         - type: webhook
@@ -3311,6 +3312,7 @@ paths:
                       access:
                         via: owner
                         canManageVisibility: true
+                      callerIsOwner: true
                       collaborators:
                         - type: team
                           id: cltm1234567890123456789012
@@ -3345,6 +3347,7 @@ paths:
                       access:
                         via: owner
                         canManageVisibility: true
+                      callerIsOwner: true
                       collaborators: []
                       blockers: []
                       impact:
@@ -3365,6 +3368,7 @@ paths:
                       access:
                         via: organizationRole
                         canManageVisibility: true
+                      callerIsOwner: false
                       collaborators: []
                       blockers: []
                       impact:
@@ -19384,10 +19388,14 @@ components:
         - $ref: '#/components/schemas/SurveyVisibilityFields'
         - type: object
           required:
+            - callerIsOwner
             - collaborators
             - blockers
             - impact
           properties:
+            callerIsOwner:
+              type: boolean
+              description: Whether **this caller** owns the survey, whatever its visibility. `access.via` answers `workspace` for everyone while the survey is workspace-visible, its owner included.
             collaborators:
               type: array
               maxItems: 100

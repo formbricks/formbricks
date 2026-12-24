@@ -16,6 +16,7 @@ const baseState: TSurveyVisibilityState = {
   visibility: "restricted",
   owner: { name: "Ada Lovelace" },
   access: { via: "owner", canManageVisibility: true },
+  callerIsOwner: true,
   collaborators: [],
   blockers: [],
   impact: { memberCount: 12, responseCount: 348 },

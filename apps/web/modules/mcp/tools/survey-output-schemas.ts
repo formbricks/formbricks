@@ -120,6 +120,7 @@ export const ZMcpSurveyVisibilityStateOutput = mcpToolOutput(
     visibility: ZSurveyVisibility,
     owner: ZMcpSurveyVisibilityOwner,
     access: ZMcpSurveyVisibilityAccess,
+    callerIsOwner: z.boolean(),
     collaborators: z.array(
       z.discriminatedUnion("type", [
         ZMcpSurveyCollaboratorTeam.extend(collaboratorLevels),

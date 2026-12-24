@@ -62,6 +62,8 @@ export type TSurveyVisibilityBlocker = {
 };
 
 export type TSurveyVisibilityState = TSurveyVisibilityFields & {
+  /** Whether the viewer owns the survey. `access.via` can't say while it is visible to the workspace. */
+  callerIsOwner: boolean;
   /** Teams first, each group by name. */
   collaborators: TSurveyCollaborator[];
   blockers: TSurveyVisibilityBlocker[];

@@ -198,6 +198,8 @@ test.describe("Restricted surveys", () => {
       const collaborate = page.getByRole("dialog", { name: "Collaborate" });
       await expect(collaborate.getByRole("radio", { name: VISIBLE_TO_WORKSPACE })).toBeChecked();
       await collaborate.getByText("Restricted", { exact: true }).click();
+      // Visible to workspace gives everyone access through the workspace; the owner is still "you".
+      await expect(collaborate.getByText("(you)")).toBeVisible();
       await collaborate.getByRole("button", { name: "Save", exact: true }).click();
 
       const confirm = page.getByRole("dialog", { name: "Change visibility to Restricted?" });
@@ -249,9 +251,15 @@ test.describe("Restricted surveys", () => {
     const surveysUrl = `/workspaces/${workspaceId}/surveys`;
     const owner = await addTeamMember(users, organizationId, workspaceId);
     const outsider = await addTeamMember(users, organizationId, workspaceId);
-    const { team } = await prisma.teamUser.findFirstOrThrow({
+    const { teamId } = await prisma.teamUser.findFirstOrThrow({
       where: { userId: owner.id },
-      select: { team: { select: { id: true, name: true } } },
+      select: { teamId: true },
+    });
+    // Longer than its row in Collaborate, which has to shorten it to keep the row's controls in view.
+    const team = await prisma.team.update({
+      where: { id: teamId },
+      data: { name: `Consumer Protection Oversight for Mortgage Servicing Partners ${teamId}` },
+      select: { id: true, name: true },
     });
     const teammate = await users.create({ withoutWorkspace: true, name: `teammate-${workspaceId}` });
     await prisma.membership.create({
@@ -274,6 +282,7 @@ test.describe("Restricted surveys", () => {
       const row = dialog.getByRole("listitem").filter({ hasText: team.name });
       await expect(row).toBeVisible();
       await expect(row.getByRole("combobox")).toHaveText("Write");
+      await expect(row.getByRole("combobox")).toBeInViewport({ ratio: 1 });
       await Promise.all([
         page.waitForURL(/\/surveys\/[^/]+\/summary(\?.*)?$/),
         dialog.getByRole("button", { name: "Activate survey" }).click(),
@@ -361,6 +370,8 @@ test.describe("Restricted surveys", () => {
       await collaborate.click();
       const dialog = page.getByRole("dialog", { name: "Collaborate" });
       await dialog.getByRole("button", { name: `Remove access for ${team.name}` }).click();
+      // The removed row takes its button along: focus goes on to the field instead of being lost.
+      await expect(dialog.getByRole("combobox", { name: "Add teams or people" })).toBeFocused();
       await dialog.getByRole("button", { name: "Save", exact: true }).click();
       await expect(dialog).toBeHidden();
 

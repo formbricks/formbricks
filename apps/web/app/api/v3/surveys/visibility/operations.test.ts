@@ -480,6 +480,7 @@ describe("GET …/visibility", () => {
       access: { canManageVisibility: true, via: "workspace" },
       allowedTargets: [],
       blockers: [{ id: "wf_1", name: "Notify", type: "workflow" }],
+      callerIsOwner: true,
       collaborators: [],
       id: SURVEY_ID,
       impact: { memberCount: 3, responseCount: 7 },
@@ -514,6 +515,19 @@ describe("GET …/visibility", () => {
       });
     }
   );
+
+  test("someone who manages another person's survey isn't its owner", async () => {
+    authorize(row({ ownerId: "user_2" }));
+
+    const response = await getV3SurveyVisibility({
+      authentication: session,
+      instance,
+      requestId,
+      surveyId: SURVEY_ID,
+    });
+
+    expect((await readJson(response)).data).toMatchObject({ callerIsOwner: false });
+  });
 
   test("reports no blockers for a settled restricted survey, whose only target is workspace", async () => {
     authorize(row({ visibility: "restricted" }));

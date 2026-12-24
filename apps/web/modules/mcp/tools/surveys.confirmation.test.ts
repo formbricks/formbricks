@@ -372,6 +372,7 @@ describe("registerSurveyTools", () => {
       visibility: "workspace",
       owner: { name: "Ada" },
       access: { canManageVisibility: true, via: "owner" },
+      callerIsOwner: true,
       collaborators: [
         {
           type: "team",

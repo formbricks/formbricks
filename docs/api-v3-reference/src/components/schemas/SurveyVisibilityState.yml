@@ -9,10 +9,16 @@ allOf:
   - $ref: ./SurveyVisibilityFields.yml
   - type: object
     required:
+      - callerIsOwner
       - collaborators
       - blockers
       - impact
     properties:
+      callerIsOwner:
+        type: boolean
+        description:
+          Whether **this caller** owns the survey, whatever its visibility. `access.via` answers `workspace` for
+          everyone while the survey is workspace-visible, its owner included.
       collaborators:
         type: array
         maxItems: 100
