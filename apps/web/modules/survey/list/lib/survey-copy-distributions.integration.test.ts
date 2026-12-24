@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
-import type { TSurvey } from "@formbricks/types/surveys/types";
 import { synchronizeAuthzedIntegrationFixture } from "@/integration/authzed";
 import { seedDistribution } from "@/integration/distribution-fixture";
 import { resetDb } from "@/integration/reset-db";
@@ -163,7 +162,7 @@ describe("exporting and importing a link survey (ENG-8355)", () => {
   test("the file carries no distributions, and the imported survey gets its own fresh Survey link", async () => {
     const s = await seed();
     await seedDistribution({ surveyId: s.source, workspaceId: s.germany });
-    const survey = transformPrismaSurvey<TSurvey>(
+    const survey = transformPrismaSurvey(
       await prisma.survey.findUniqueOrThrow({ where: { id: s.source }, select: selectSurvey })
     );
 

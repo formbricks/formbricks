@@ -18,6 +18,7 @@ import {
 } from "@formbricks/types/segment";
 import { whereDirectoryAttributeKey } from "@/lib/contacts/attribute-key-scope";
 import { effectivelyWorkspaceVisibleWhere } from "@/lib/survey/visibility/predicate";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { isResourceFilter } from "@/modules/ee/contacts/segments/lib/utils";
 import { endOfDay, startOfDay, subtractTimeUnit } from "../date-utils";
 import { isSegmentVisibleToWorkspace } from "../segment-scope";
@@ -486,7 +487,10 @@ export const segmentFilterToPrismaQuery = reactCache(
 
       return ok({ whereClause });
     } catch (error) {
-      logger.error({ error, segmentId, directoryId }, "Error transforming segment filter to Prisma query");
+      logger.error(
+        { ...loggableError(error), segmentId, directoryId },
+        "Error transforming segment filter to Prisma query"
+      );
       return err({
         type: "bad_request",
         message: "Failed to convert segment filters to Prisma query",

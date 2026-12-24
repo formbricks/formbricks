@@ -26,6 +26,7 @@ export const getDistributionTypeLabel = (type: TDistribution["type"], t: TFuncti
     case "email_embed":
       return t("workspace.surveys.distributions.type_email_embed");
   }
+  throw new Error("Unhandled distribution type", { cause: type satisfies never });
 };
 
 export const DistributionTypeIcon = ({ type }: Readonly<{ type: TDistribution["type"] }>) => {

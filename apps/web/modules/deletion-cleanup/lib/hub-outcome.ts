@@ -80,7 +80,8 @@ const removeRecords = async (
     },
     budget
   );
-  switch (result.status) {
+  const { status } = result;
+  switch (status) {
     case "clean":
       return DONE;
     // Look once more after the settle time: a record on its way to the Hub can still land.
@@ -91,6 +92,7 @@ const removeRecords = async (
     case "failed":
       return { status: "failed", error: result.error };
   }
+  throw new Error("Unhandled Hub cleanup status", { cause: status satisfies never });
 };
 
 const isNotConfigured = (failures: { error: { status?: number; message?: string } }[]): boolean =>

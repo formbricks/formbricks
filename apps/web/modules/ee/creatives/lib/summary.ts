@@ -96,6 +96,7 @@ export const getRowStatusActions = (creative: {
     case "completed":
       return [{ action: "reopen", status: "inProgress" }];
   }
+  throw new Error("Unhandled creative status", { cause: creative.status satisfies never });
 };
 
 /** What a published creative can show while its author's status is Active, Paused or Closed. */

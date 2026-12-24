@@ -100,7 +100,7 @@ export function useChartDialog({
   useEffect(() => {
     let cancelled = false;
 
-    if (!open) return;
+    if (!open) return undefined;
 
     if (!chartId) {
       setChartData(null);
@@ -113,7 +113,7 @@ export function useChartDialog({
       setCurrentChartId(undefined);
       setChartConfig({});
       setSelectedDirectoryId(directories?.[0]?.id ?? null);
-      return;
+      return undefined;
     }
 
     const load = async () => {

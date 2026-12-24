@@ -17,6 +17,7 @@ import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { logger } from "@formbricks/logger";
+import { loggableError } from "@formbricks/logger/loggable-error";
 import type { TBaseFilters } from "@formbricks/types/segment";
 import { type TSurveyBlocks } from "@formbricks/types/surveys/blocks";
 import type { TWorkflowDefinition } from "@formbricks/workflows";
@@ -1682,11 +1683,11 @@ async function main(): Promise<void> {
 
 main()
   .catch((error: unknown) => {
-    logger.error(error);
+    logger.error(loggableError(error));
     process.exit(1);
   })
   .finally(() => {
     prisma.$disconnect().catch((error: unknown) => {
-      logger.error(error, "Error disconnecting prisma");
+      logger.error(loggableError(error), "Error disconnecting prisma");
     });
   });

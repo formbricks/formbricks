@@ -7,7 +7,11 @@ import { TUserNotificationSettings } from "@formbricks/types/user";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { Switch } from "@/modules/ui/components/switch";
 import { useUpdateNotificationSetting } from "../hooks/use-notification-settings";
-import { type TNotificationSwitchType, getNotificationSwitchId } from "../lib/notification-switch-id";
+import {
+  type TNotificationSwitchType,
+  getNotificationSwitchId,
+  isNotificationSwitchChecked,
+} from "../lib/notification-switch-id";
 
 interface NotificationSwitchProps {
   readonly surveyOrWorkspaceOrOrganizationId: string;
@@ -26,10 +30,11 @@ export const NotificationSwitch = ({
 }: NotificationSwitchProps) => {
   const { t } = useTranslation();
   const updateSetting = useUpdateNotificationSetting();
-  const isChecked =
-    notificationType === "unsubscribedOrganizationIds"
-      ? !notificationSettings.unsubscribedOrganizationIds?.includes(surveyOrWorkspaceOrOrganizationId)
-      : notificationSettings[notificationType]?.[surveyOrWorkspaceOrOrganizationId] === true;
+  const isChecked = isNotificationSwitchChecked(
+    notificationSettings,
+    notificationType,
+    surveyOrWorkspaceOrOrganizationId
+  );
 
   // `successMessage` is shown only once the write has landed, so a refused change never reads as done.
   const handleSwitchChange = async (
@@ -63,7 +68,7 @@ export const NotificationSwitch = ({
     ) {
       switch (notificationType) {
         case "alert":
-          if (notificationSettings[notificationType]?.[surveyOrWorkspaceOrOrganizationId] === true) {
+          if (notificationSettings[notificationType]?.[surveyOrWorkspaceOrOrganizationId]) {
             void handleSwitchChange(
               t(
                 "workspace.settings.notifications.you_will_not_receive_any_more_emails_for_responses_on_this_survey"

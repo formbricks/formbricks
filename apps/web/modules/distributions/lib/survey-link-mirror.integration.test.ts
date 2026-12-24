@@ -21,7 +21,7 @@ beforeEach(async () => {
 const loadSurvey = async (surveyId: string): Promise<TSurvey> =>
   prisma.survey
     .findUniqueOrThrow({ where: { id: surveyId }, select: selectSurvey })
-    .then((survey) => transformPrismaSurvey<TSurvey>(survey));
+    .then((survey) => transformPrismaSurvey(survey));
 
 describe("saving a link survey from a stale editor", () => {
   test("keeps the Survey link's settings made since the editor loaded", async () => {

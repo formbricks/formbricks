@@ -50,7 +50,8 @@ export const toSurveyInviteGateSurvey = (survey: TClientRouteSurvey): TSurveyInv
 export const surveyInviteRefusalResponse = (
   access: Exclude<TSurveyInviteAccess, { decision: "allow" }>
 ): Response => {
-  switch (access.decision) {
+  const { decision } = access;
+  switch (decision) {
     case "invalid":
       return responses.notFoundResponse("Survey invite", null, true);
     case "bad_request":
@@ -78,6 +79,7 @@ export const surveyInviteRefusalResponse = (
     case "invite_closed":
       return responses.forbiddenResponse("This survey invite can't be answered any more", true);
   }
+  throw new Error("Unhandled survey invite decision", { cause: decision satisfies never });
 };
 
 const decideAndRepair = async (

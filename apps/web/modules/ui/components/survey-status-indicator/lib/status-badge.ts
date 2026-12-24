@@ -93,6 +93,7 @@ const getStatusLabel = (status: TStatusBadgeStatus, t: TFunction): string => {
     case "inviteRevoked":
       return t("common.revoked");
   }
+  throw new Error("Unhandled status badge status", { cause: status satisfies never });
 };
 
 export const getStatusBadge = (status: TStatusBadgeStatus, t: TFunction): TStatusBadge => ({

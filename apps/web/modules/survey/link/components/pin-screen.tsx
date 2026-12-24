@@ -103,6 +103,7 @@ export const PinScreen = (props: Readonly<PinScreenProps>) => {
         clearTimeout(timeout);
       };
     }
+    return undefined;
   }, [error, resetState]);
 
   useEffect(() => {

@@ -1,7 +1,7 @@
 import { Prisma } from "@formbricks/database/prisma";
 import { TGetFilter } from "@/modules/api/v2/types/api-filter";
 
-export function pickCommonFilter<T extends TGetFilter>(params: T) {
+export function pickCommonFilter(params: TGetFilter) {
   const { limit, skip, sortBy, order, startDate, endDate, filterDateField } = params;
   return { limit, skip, sortBy, order, startDate, endDate, filterDateField };
 }

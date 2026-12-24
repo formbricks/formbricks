@@ -147,34 +147,16 @@ describe("CommandQueue", () => {
     }
   });
 
-  test("logs errors if a command throws", async () => {
-    // Spy on console.error to see if it's called
-    const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {
-      return {
-        ok: true,
-        data: undefined,
-      };
-    });
+  test("logs only the type of a thrown value when a command rejects", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await queue.add(vi.fn().mockRejectedValue("private text"), CommandType.UserAction, false);
+      await queue.wait();
 
-    // Force checkSetup to succeed
-    vi.mocked(checkSetup).mockReturnValue({ ok: true, data: undefined });
-
-    // Mock command that fails
-    const failingCmd = vi.fn(async () => {
-      await new Promise((resolve) => {
-        setTimeout(() => {
-          resolve("some error");
-        }, 10);
-      });
-
-      throw new Error("some error");
-    });
-
-    await queue.add(failingCmd, CommandType.GeneralAction, true);
-    await queue.wait();
-
-    expect(consoleErrorSpy).toHaveBeenCalledWith("🧱 Formbricks - Global error: ", expect.any(Error));
-    consoleErrorSpy.mockRestore();
+      expect(consoleError).toHaveBeenCalledWith("🧱 Formbricks - Global error: ", "string");
+    } finally {
+      consoleError.mockRestore();
+    }
   });
 
   test("logs a failure returned by a command", async () => {
@@ -185,7 +167,7 @@ describe("CommandQueue", () => {
       await queue.add(() => ({ ok: false, error }), CommandType.UserAction, false);
       await queue.wait();
 
-      expect(consoleError).toHaveBeenCalledWith("🧱 Formbricks - Global error: ", error);
+      expect(consoleError).toHaveBeenCalledWith("🧱 Formbricks - Global error: ", "Error");
     } finally {
       consoleError.mockRestore();
     }

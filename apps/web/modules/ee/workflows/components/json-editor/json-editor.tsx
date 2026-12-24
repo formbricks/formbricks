@@ -79,6 +79,7 @@ const getJsonErrorMessage = (error: TJsonSyntaxError, t: TFunction): string => {
     case "invalid_value":
       return t("workspace.workflows.json_error_invalid_value", params);
   }
+  throw new Error("Unhandled JSON syntax error", { cause: error.code satisfies never });
 };
 
 /**

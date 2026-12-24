@@ -6,6 +6,7 @@ import type { TOrganization } from "@formbricks/types/organizations";
 import { DEFAULT_ORGANIZATION_ID, DEFAULT_ORGANIZATION_ROLE, IS_FORMBRICKS_CLOUD } from "@/lib/constants";
 import { getIsEligibleFirstOrganizationOwner } from "@/lib/instance/service";
 import { createOrganization, createOrganizationIfNoneExists } from "@/lib/organization/service";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { DEFAULT_WORKSPACE_NAME } from "@/lib/workspace/constants";
 import { ensureCloudStripeSetupForOrganization } from "@/modules/ee/billing/lib/organization-billing";
 import { resolveSetupOrganizationCreation } from "@/modules/setup/organization/lib/setup-organization-policy";
@@ -108,7 +109,7 @@ export const ensureDefaultOrganization = async ({
     if (IS_FORMBRICKS_CLOUD) {
       ensureCloudStripeSetupForOrganization(organization.id).catch((error) => {
         logger.error(
-          { error, organizationId: organization.id },
+          { ...loggableError(error), organizationId: organization.id },
           "Stripe setup failed after default organization creation"
         );
       });
@@ -130,7 +131,7 @@ export const ensureDefaultOrganization = async ({
       // organization's only member; an owner can create the missing workspace from the UI, whereas
       // the configured role (`manager` by default) can leave it with nobody able to administer it.
       logger.error(
-        error,
+        loggableError(error),
         `Default organization "${defaultOrganizationId}" was created but its setup did not finish; it may have no workspace`
       );
       return { organizationId: createdOrganizationId, role: "owner" };
@@ -142,7 +143,7 @@ export const ensureDefaultOrganization = async ({
     if (raced) return raced;
 
     logger.error(
-      error,
+      loggableError(error),
       `Failed to resolve DEFAULT_ORGANIZATION_ID "${defaultOrganizationId}" for a new SSO user; the user was created without an organization`
     );
     return null;

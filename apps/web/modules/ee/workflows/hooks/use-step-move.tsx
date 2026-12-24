@@ -182,7 +182,7 @@ export const useStepMoveDrag = (canvasRef: RefObject<HTMLDivElement | null>) => 
 
   // Escape cancels: the card goes back, and the drag ends as if the button were released.
   useEffect(() => {
-    if (!isDragging) return;
+    if (!isDragging) return undefined;
     const onKeyDown = (event: KeyboardEvent) => {
       const drag = dragRef.current;
       if (event.key !== "Escape" || !drag) return;

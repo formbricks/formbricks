@@ -286,8 +286,9 @@ export const ElementFormInput = ({
   const getFileUrl = (): string | undefined => {
     if (isWelcomeCard) return localSurvey.welcomeCard.fileUrl;
     if (isEndingCard) {
-      if (endingCard?.type === "endScreen") return endingCard.imageUrl;
-    } else return currentElement.imageUrl;
+      return endingCard?.type === "endScreen" ? endingCard.imageUrl : undefined;
+    }
+    return currentElement.imageUrl;
   };
 
   const getImageAltText = (): TI18nString | undefined => {
@@ -298,8 +299,9 @@ export const ElementFormInput = ({
   const getVideoUrl = (): string | undefined => {
     if (isWelcomeCard) return localSurvey.welcomeCard.videoUrl;
     if (isEndingCard) {
-      if (endingCard?.type === "endScreen") return endingCard.videoUrl;
-    } else return currentElement.videoUrl;
+      return endingCard?.type === "endScreen" ? endingCard.videoUrl : undefined;
+    }
+    return currentElement.videoUrl;
   };
 
   const [animationParent] = useAutoAnimate();

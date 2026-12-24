@@ -66,7 +66,7 @@ export const useDraftAutosave = ({
   const shouldSave = enabled && hasChanges && !isBlocked && !isSaving && !isRefused && !isJustSaved;
 
   useEffect(() => {
-    if (!shouldSave) return;
+    if (!shouldSave) return undefined;
     const timer = setTimeout(() => void run(patchKey), AUTOSAVE_DELAY_MS);
     return () => clearTimeout(timer);
   }, [shouldSave, patchKey, run]);

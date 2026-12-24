@@ -169,7 +169,7 @@ export const writeDataToSlack = async (
       throw new Error("Network response was not ok");
     }
 
-    const data = await response.json();
+    const data: { ok: true } | { ok: false; error: string } = await response.json();
 
     if (!data.ok) {
       throw new Error(data.error);

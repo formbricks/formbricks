@@ -27,6 +27,7 @@ import {
 } from "@formbricks/workflows";
 import { env } from "@/lib/env";
 import { isDatabasePoolExhaustionError } from "@/lib/jobs/pool-exhaustion";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { captureWorkflowRunFailed } from "@/modules/ee/workflows/lib/analytics/run-failure";
 import { type WorkflowRunEffects, liveWorkflowRunEffects } from "./effects";
 import { toJsonRecord } from "./json-record";
@@ -646,7 +647,10 @@ const handleRunError = async (
     // Retryable: don't write a terminal status (would defeat the retry via the terminal-skip guard).
     // Record the error trace for observability, then rethrow so BullMQ retries the whole job.
     if (isDatabasePoolExhaustionError(error)) {
-      logger.warn({ ...logContext, err: error }, "Workflow run job hit database pool exhaustion; will retry");
+      logger.warn(
+        { ...logContext, err: loggableError(error) },
+        "Workflow run job hit database pool exhaustion; will retry"
+      );
     }
     await recordRunFailure(run.id, data.workspaceId, error, runData, false, new Date(), logContext);
     throw toError(error, "Workflow run job failed");
@@ -664,7 +668,7 @@ const handleRunError = async (
     finishedAt,
     logContext
   );
-  logger.error({ ...logContext, err: error }, "Workflow run job failed after final attempt");
+  logger.error({ ...logContext, err: loggableError(error) }, "Workflow run job failed after final attempt");
   // Counted once, by the delivery whose terminal write landed; a Test run too, as `run_kind="test"`.
   if (recorded) {
     recordWorkflowRunFinished({
@@ -758,7 +762,8 @@ const takeRunSlot = async (
     now: settings.now(),
     organizationConcurrency: settings.organizationConcurrency,
   });
-  switch (admission.kind) {
+  const { kind } = admission;
+  switch (kind) {
     case "admitted":
       return { startedAt: admission.startedAt };
     case "wait":
@@ -784,6 +789,7 @@ const takeRunSlot = async (
       logger.info(logContext, "Workflow run already claimed by another delivery; skipping");
       return { done: undefined };
   }
+  throw new Error("Unhandled workflow run admission", { cause: kind satisfies never });
 };
 
 export const createWorkflowRunJobHandler =
@@ -803,12 +809,12 @@ export const createWorkflowRunJobHandler =
       // Missing OR cross-workspace: the row is the durable source of truth and a tenant mismatch must
       // never be retried into a foreign workspace. Drop the job either way.
       logger.error(logContext, "Workflow run not found for workspace; dropping job");
-      return;
+      return undefined;
     }
 
     if (TERMINAL_STATUSES.has(run.status)) {
       logger.info({ ...logContext, status: run.status }, "Workflow run already terminal; skipping");
-      return;
+      return undefined;
     }
 
     // A retry or a hand-over finds the run's first start on the row; a first attempt gets it from its slot.
@@ -839,6 +845,7 @@ export const createWorkflowRunJobHandler =
     } catch (error) {
       await handleRunError(error, run, startedAt, data, context, logContext);
     }
+    return undefined;
   };
 
 /** The `workflow-run.process` job handler with the live effects (real email). */
@@ -882,7 +889,10 @@ const recordRunFailure = async (
     // Whether this delivery's write landed: the caller reports the failure only when it did.
     return updated.count > 0;
   } catch (persistError) {
-    logger.error({ ...logContext, err: persistError }, "Failed to persist workflow run failure state");
+    logger.error(
+      { ...logContext, err: loggableError(persistError) },
+      "Failed to persist workflow run failure state"
+    );
     return false;
   }
 };

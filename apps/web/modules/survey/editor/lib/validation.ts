@@ -390,4 +390,5 @@ export const getValidateIdErrorMessage = (error: TValidateIdError, t: TFunction)
     case TValidateIdErrorCode.NotSafeIdentifier:
       return t("workspace.surveys.edit.validate_id_not_safe_identifier");
   }
+  throw new Error("Unhandled ID validation error", { cause: error.code satisfies never });
 };

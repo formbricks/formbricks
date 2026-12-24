@@ -125,7 +125,7 @@ describe("createScopedResponse — what actually reaches Prisma", () => {
     const outcome = await createScopedResponse(createInput({ tagIds: ["cltg1", "cltg2", "cltg3"] }));
 
     expect(outcome.ok).toBe(false);
-    expect(outcome.ok === false && outcome.issues.map((i) => i.identifier)).toEqual(["cltg2", "cltg3"]);
+    expect(!outcome.ok && outcome.issues.map((i) => i.identifier)).toEqual(["cltg2", "cltg3"]);
   });
 
   /** Quotas resolve `reserved` operands off the persisted row, so they run after it exists. */

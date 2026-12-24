@@ -19,6 +19,7 @@ const getSurveyClosedText = (survey: Pick<TSurvey, "status" | "publishOn">, t: T
         ? t("workspace.surveys.distributions.survey_closed_scheduled")
         : t("workspace.surveys.distributions.survey_closed_paused");
   }
+  throw new Error("Unhandled survey status", { cause: survey.status satisfies never });
 };
 
 /**

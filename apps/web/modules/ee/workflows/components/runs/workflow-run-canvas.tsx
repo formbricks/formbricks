@@ -140,7 +140,7 @@ const RunFlow = ({
   const paneWidth = useStore((state) => state.width);
   const paneHeight = useStore((state) => state.height);
   useEffect(() => {
-    if (!areNodesMeasured) return;
+    if (!areNodesMeasured) return undefined;
     const handle = setTimeout(() => {
       void fitView({ padding: WORKFLOW_CANVAS_FIT_PADDING, maxZoom: WORKFLOW_CANVAS_MAX_ZOOM, minZoom: 0.4 });
     }, 50);

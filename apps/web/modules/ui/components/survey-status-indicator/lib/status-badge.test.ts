@@ -6,6 +6,10 @@ import { type TStatusBadgeStatus, getStatusBadge } from "./status-badge";
 const t = ((key: string) => key) as unknown as TFunction;
 
 describe("getStatusBadge", () => {
+  test("rejects an unknown badge status", () => {
+    expect(() => getStatusBadge("retired" as TStatusBadgeStatus, t)).toThrow("Unhandled status badge status");
+  });
+
   test.each<[TStatusBadgeStatus, string, string]>([
     ["active", "common.active", "success"],
     ["scheduled", "common.scheduled", "gray"],
