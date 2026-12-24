@@ -186,7 +186,10 @@ describe("getSurveys", () => {
     vi.mocked(prisma.survey.findMany).mockRejectedValueOnce(prismaError);
 
     await expect(getSurveys(workspaceId, userId, organizationId)).rejects.toThrow(DatabaseError);
-    expect(logger.error).toHaveBeenCalledWith({ error: prismaError }, "getSurveys: Could not fetch surveys");
+    expect(logger.error).toHaveBeenCalledWith(
+      { error: expect.objectContaining({ errName: "PrismaClientKnownRequestError" }) },
+      "getSurveys: Could not fetch surveys"
+    );
     // React cache is already mocked globally - no need to check it here
   });
 

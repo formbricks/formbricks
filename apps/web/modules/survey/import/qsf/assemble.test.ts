@@ -8,6 +8,17 @@ import { isObjectMemberName } from "../core/id-registry";
 import type { TSurveyImportPipelineIssue } from "../core/report";
 
 describe("assembleQsfDraft", () => {
+  test("rejects a plan with an unsupported question type before emitting a draft", async () => {
+    const draft = assembleFixture("simple.qsf", {
+      editPlan: (plan) => {
+        const question = plan.questions.get("QID1");
+        if (!question) throw new Error("Missing fixture question");
+        question.type = "unsupported" as typeof question.type;
+      },
+    });
+    await expect(draft).rejects.toThrow("Unhandled planned question type");
+  });
+
   test("builds the locale-keyed draft the create takes, codes from export tags and ids random", async () => {
     const { document } = await assembleFixture("simple.qsf");
 

@@ -33,7 +33,8 @@ type TPosition = { x: number; y: number };
 export const getFirstBlankStepField = (node: TStepNode) => {
   if (node.type !== "action") return null;
 
-  switch (node.actionType) {
+  const { actionType } = node;
+  switch (actionType) {
     case "send_email":
       return getBlankSendEmailContentFields(node.config)[0] ?? null;
     case "http_request":
@@ -41,6 +42,7 @@ export const getFirstBlankStepField = (node: TStepNode) => {
     case "create_invite":
       return node.config.surveyId ? null : "surveyId";
   }
+  throw new Error("Unhandled workflow action type", { cause: actionType satisfies never });
 };
 
 export const getCreateInviteProblemCode = (
@@ -165,6 +167,7 @@ export const createDefaultWorkflowStep = (
         ui,
       };
   }
+  throw new Error("Unhandled workflow step type", { cause: stepType satisfies never });
 };
 
 /** A new Switch case comparing for equality with a value the author still types. */

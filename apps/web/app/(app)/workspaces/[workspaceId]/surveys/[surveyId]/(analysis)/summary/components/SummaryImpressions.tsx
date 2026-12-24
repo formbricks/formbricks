@@ -6,9 +6,9 @@ import { useTranslation } from "react-i18next";
 import { TDisplayWithContact } from "@formbricks/types/displays";
 import { TUserLocale } from "@formbricks/types/user";
 import { useWorkspace } from "@/app/(app)/workspaces/[workspaceId]/context/workspace-context";
-import { timeSince } from "@/lib/time";
 import { ContactNotAvailable } from "@/modules/analysis/components/contact-not-available";
 import { Button } from "@/modules/ui/components/button";
+import { useTimeSince } from "@/modules/ui/hooks/use-time-since";
 
 interface SummaryImpressionsProps {
   readonly displays: TDisplayWithContact[];
@@ -35,6 +35,7 @@ export const SummaryImpressions = ({
   onRetry,
 }: SummaryImpressionsProps) => {
   const { t } = useTranslation();
+  const timeSince = useTimeSince();
   const { workspace } = useWorkspace();
 
   // A contact the workspace no longer reaches (another contact directory, or none) shows no link and none

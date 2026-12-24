@@ -66,4 +66,5 @@ export const getTwoFactorFieldErrorMessage = (field: TTwoFactorField, t: TFuncti
     case "backupCode":
       return t("workspace.settings.profile.two_factor.wrong_backup_code");
   }
+  throw new Error("Unhandled two-factor field", { cause: field satisfies never });
 };

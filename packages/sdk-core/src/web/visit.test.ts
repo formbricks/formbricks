@@ -246,8 +246,8 @@ describe("show conditions", () => {
 
     expect(result).toMatchObject({ ok: true });
     expect(harness.shownSurveyIds()).toEqual([]);
-    expect(harness.logs("error").some((line) => line.includes("show conditions could not be read"))).toBe(
-      true
+    expect(harness.logs("error")).toContain(
+      'Survey "survey-1" skipped: its show conditions could not be read. TypeError'
     );
   });
 

@@ -74,7 +74,7 @@ export const VirtualTableRows = <TData,>({
     // Start outside the horizontal scroll wrappers. The toolbar and header precede the first row.
     const [parent] = getScrollableAncestors(containerRef.current, 1);
     const body = bodyRef.current;
-    if (!parent || !body) return;
+    if (!parent || !body) return undefined;
     setScroller(parent);
     const update = () =>
       setMargin(body.getBoundingClientRect().top - parent.getBoundingClientRect().top + parent.scrollTop);

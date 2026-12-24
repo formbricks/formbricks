@@ -235,6 +235,7 @@ export function getNpsSegmentLabel(segment: TNpsSegment, t: TFunction): string {
     case "detractor":
       return t("workspace.analysis.charts.nps_segment_detractor");
   }
+  throw new Error("Unhandled NPS segment", { cause: segment satisfies never });
 }
 
 /** The three NPS segments as the value options of an "NPS segment is" rule. */

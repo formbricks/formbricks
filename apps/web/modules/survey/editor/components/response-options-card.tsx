@@ -142,7 +142,10 @@ export const ResponseOptionsCard = ({
     //check if pin only contains numbers
     const validation = /^\d+$/;
     const isValidPin = validation.test(pin);
-    if (!isValidPin) return toast.error(t("workspace.surveys.edit.pin_can_only_contain_numbers"));
+    if (!isValidPin) {
+      toast.error(t("workspace.surveys.edit.pin_can_only_contain_numbers"));
+      return;
+    }
     setLocalSurvey({ ...localSurvey, pin });
   };
 
@@ -150,7 +153,7 @@ export const ResponseOptionsCard = ({
     if (!localSurvey.pin) return setVerifyProtectWithPinError(null);
 
     const regexPattern = /^\d{4}$/;
-    const isValidPin = regexPattern.test(`${localSurvey.pin}`);
+    const isValidPin = regexPattern.test(localSurvey.pin);
 
     if (!isValidPin)
       return setVerifyProtectWithPinError(t("workspace.surveys.edit.pin_must_be_a_four_digit_number"));

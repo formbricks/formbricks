@@ -104,7 +104,7 @@ export function buildListSurveysSearchParams(input: TMcpListSurveysInput): URLSe
     searchParams.set("cursor", input.cursor);
   }
 
-  if ((input.includeTotalCount ?? true) === false) {
+  if (!(input.includeTotalCount ?? true)) {
     searchParams.set("includeTotalCount", "false");
   }
 

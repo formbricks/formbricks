@@ -353,6 +353,7 @@ export const FollowUpModal = ({
           textClass: "overflow-hidden text-ellipsis whitespace-nowrap",
         };
     }
+    throw new Error("Unhandled follow-up recipient type", { cause: type satisfies never });
   };
 
   const renderSelectItem = (option: EmailSendToOption) => {

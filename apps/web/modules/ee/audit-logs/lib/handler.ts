@@ -1,6 +1,7 @@
 import { after } from "next/server";
 import { logger } from "@formbricks/logger";
 import { AUDIT_LOG_ENABLED, AUDIT_LOG_GET_USER_IP } from "@/lib/constants";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { deepDiff, redactPII } from "@/lib/utils/logger-helpers";
 import { sanitizeAuditApiUrl } from "@/modules/ee/audit-logs/lib/api-url";
 import {
@@ -90,7 +91,7 @@ const buildAndLogAuditEvent = ({
 
     logAuditEvent(auditEvent);
   } catch (logError) {
-    logger.error(logError, "Failed to create audit log event");
+    logger.error(loggableError(logError), "Failed to create audit log event");
   }
 };
 
@@ -102,7 +103,10 @@ const logRequestAuditEvent = async (input: TAuditEventInput, timestamp: string) 
     buildAndLogAuditEvent({ ...input, requestMetadata, timestamp });
   } catch (err) {
     const { action, targetType, targetId, eventId } = input;
-    logger.error({ err, action, targetType, targetId, eventId }, "Failed to queue audit event");
+    logger.error(
+      { err: loggableError(err), action, targetType, targetId, eventId },
+      "Failed to queue audit event"
+    );
   }
 };
 

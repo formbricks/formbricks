@@ -156,7 +156,10 @@ describe("getSurveys (Management API)", () => {
     vi.mocked(prisma.survey.findMany).mockRejectedValue(prismaError);
 
     await expect(getSurveys([workspaceId1], 250, 0)).rejects.toThrow(DatabaseError);
-    expect(logger.error).toHaveBeenCalledWith(prismaError, "Error getting surveys");
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ errName: "PrismaClientKnownRequestError" }),
+      "Error getting surveys"
+    );
   });
 
   test("should handle generic errors", async () => {
@@ -192,7 +195,7 @@ describe("legacy Embedded Data shape on the wire (ENG-1838)", () => {
 
   test("transformPrismaSurvey derives variables and hiddenFields from those rows", async () => {
     const actual = await vi.importActual<typeof import("@/lib/survey/utils")>("@/lib/survey/utils");
-    const survey = actual.transformPrismaSurvey<TSurvey>({
+    const survey = actual.transformPrismaSurvey({
       id: surveyId1,
       embeddedDataLinks: [
         {

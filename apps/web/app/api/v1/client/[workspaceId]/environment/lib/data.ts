@@ -12,6 +12,7 @@ import {
 } from "@formbricks/types/js";
 import { SDK_SURVEY_LIMIT } from "@/lib/constants";
 import { getPublicDomain } from "@/lib/getPublicUrl";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { validateInputs } from "@/lib/utils/validate";
 import {
   MAX_DELIVERED_CREATIVES,
@@ -227,11 +228,11 @@ export const getWorkspaceStateData = async (workspaceId: string): Promise<Worksp
     }
 
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      logger.error(error, "Database error in getWorkspaceStateData");
+      logger.error(loggableError(error), "Database error in getWorkspaceStateData");
       throw new DatabaseError(`Database error when fetching environment state for ${workspaceId}`);
     }
 
-    logger.error(error, "Unexpected error in getWorkspaceStateData");
+    logger.error(loggableError(error), "Unexpected error in getWorkspaceStateData");
     throw error;
   }
 };

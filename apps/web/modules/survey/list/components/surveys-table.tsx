@@ -8,8 +8,7 @@ import { type ComponentProps, createContext, useContext, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import type { TSurveyStatus, TSurveyVisibility } from "@formbricks/types/surveys/types";
 import type { TUserLocale } from "@formbricks/types/user";
-import { timeSince } from "@/lib/time";
-import { formatDateForDisplay } from "@/lib/utils/datetime";
+import { DATE_DISPLAY_OPTIONS, formatDateForDisplay } from "@/lib/utils/datetime";
 import { getSurveyBadgeStatus } from "@/modules/survey/lib/status-change";
 import { SurveyTypeIndicator } from "@/modules/survey/list/components/survey-type-indicator";
 import type { surveyKeys } from "@/modules/survey/list/lib/query";
@@ -21,6 +20,8 @@ import { StatusBadge } from "@/modules/ui/components/survey-status-indicator";
 import { ListTable } from "@/modules/ui/components/table-toolbar";
 import type { useTableColumnState } from "@/modules/ui/components/table-toolbar/hooks/use-table-column-state";
 import type { TColumnLabel } from "@/modules/ui/components/table-toolbar/lib/column-settings";
+import { useTimeSince } from "@/modules/ui/hooks/use-time-since";
+import { useViewerTimeZone } from "@/modules/ui/hooks/use-viewer-time-zone";
 import { SurveyDropDownMenu } from "./survey-dropdown-menu";
 import { MakeVisibleStrip, SurveyNameCell, type TSurveyRowState, getSurveyRowState } from "./survey-row";
 
@@ -77,6 +78,8 @@ type TSurveysTableProps = {
 
 type TSurveyColumnContext = Pick<TSurveysTableProps, "locale"> & {
   t: TFunction;
+  timeSince: ReturnType<typeof useTimeSince>;
+  timeZone: string;
   rowStates: Map<string, ReturnType<typeof getSurveyRowState>>;
 };
 
@@ -105,7 +108,13 @@ const SurveyActionsCell = ({ row }: CellContext<TSurveyListItem, unknown>) => {
 };
 
 /** The table's columns, built outside the component so each cell renderer is not a nested component. */
-const getSurveyColumns = ({ t, rowStates, locale }: TSurveyColumnContext): ColumnDef<TSurveyListItem>[] => [
+const getSurveyColumns = ({
+  t,
+  rowStates,
+  locale,
+  timeSince,
+  timeZone,
+}: TSurveyColumnContext): ColumnDef<TSurveyListItem>[] => [
   {
     id: "name",
     header: t("common.name"),
@@ -160,7 +169,9 @@ const getSurveyColumns = ({ t, rowStates, locale }: TSurveyColumnContext): Colum
     meta: { label: t("common.created_at") },
     size: 150,
     cell: ({ row }) => (
-      <span className="truncate text-slate-500">{formatDateForDisplay(row.original.createdAt, locale)}</span>
+      <span className="truncate text-slate-500">
+        {formatDateForDisplay(row.original.createdAt, locale, { ...DATE_DISPLAY_OPTIONS, timeZone })}
+      </span>
     ),
   },
   {
@@ -216,6 +227,8 @@ export const SurveysTable = ({
   onDeleteBlocked,
 }: Readonly<TSurveysTableProps>) => {
   const { t } = useTranslation();
+  const timeSince = useTimeSince();
+  const timeZone = useViewerTimeZone();
   const router = useRouter();
 
   const rowStates = useMemo(
@@ -234,7 +247,10 @@ export const SurveysTable = ({
     [surveys, isReadOnly, surveyVisibilityGate, workspaceBasePath]
   );
 
-  const columns = useMemo(() => getSurveyColumns({ t, rowStates, locale }), [t, rowStates, locale]);
+  const columns = useMemo(
+    () => getSurveyColumns({ t, rowStates, locale, timeSince, timeZone }),
+    [t, rowStates, locale, timeSince, timeZone]
+  );
 
   const rowMenuProps = useMemo<TSurveyRowMenuProps>(
     () => ({

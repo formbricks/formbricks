@@ -9,6 +9,7 @@ import { AIRTABLE_CLIENT_ID, DEFAULT_LOCALE, WEBAPP_URL } from "@/lib/constants"
 import { redactIntegrationCredentials } from "@/lib/integration/redact-credentials";
 import { getIntegrations } from "@/lib/integration/service";
 import { getUserLocale } from "@/lib/user/service";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { getTranslate } from "@/lingodotdev/server";
 import { getSettingsPageMetadata } from "@/modules/settings/lib/metadata";
 import { isSurveyVisibilityEnforced } from "@/modules/survey/visibility/lib/gate";
@@ -44,7 +45,7 @@ const Page = async (props: { readonly params: Promise<{ workspaceId: string }> }
     try {
       airtableArray = await getAirtableTables(workspace.id);
     } catch (error) {
-      logger.error(error, "Failed to load Airtable bases — token may be expired or revoked");
+      logger.error(loggableError(error), "Failed to load Airtable bases — token may be expired or revoked");
       isTokenValid = false;
     }
   }

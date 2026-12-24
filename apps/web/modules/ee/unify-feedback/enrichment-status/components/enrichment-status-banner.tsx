@@ -23,6 +23,7 @@ const enrichmentLabel = (kind: TEnrichmentKind, t: TFunction): string => {
     case "emotions":
       return t("workspace.unify.emotions");
   }
+  throw new Error("Unhandled enrichment kind", { cause: kind satisfies never });
 };
 
 /**

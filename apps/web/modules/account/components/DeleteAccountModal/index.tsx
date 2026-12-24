@@ -169,6 +169,7 @@ export const DeleteAccountModal = ({
                     if (organization.name) {
                       return <li key={organization.name}>{organization.name}</li>;
                     }
+                    return null;
                   })}
                 </ul>
               )}

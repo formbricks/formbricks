@@ -93,7 +93,8 @@ const getStillExistsError = async (row: TScopedCleanup): Promise<string | null> 
 };
 
 const fromHubResult = (result: THubCleanupResult): TCleanupOutcome => {
-  switch (result.status) {
+  const { status } = result;
+  switch (status) {
     case "clean":
       return { status: "done" };
     // Look once more after the settle time: done only when a pass finds nothing left.
@@ -104,6 +105,7 @@ const fromHubResult = (result: THubCleanupResult): TCleanupOutcome => {
     case "failed":
       return { status: "failed", error: result.error };
   }
+  throw new Error("Unhandled Hub cleanup status", { cause: status satisfies never });
 };
 
 /**
