@@ -205,6 +205,13 @@ test.describe("Distribution editors", () => {
       await visitor.close();
     });
 
+    await test.step("Back leads to the list, where a draft opens in its editor", async () => {
+      await page.getByRole("button", { name: "Back" }).click();
+      await expect(page).toHaveURL(/\/distributions$/);
+      await tableRow(page, DISTRIBUTIONS_TABLE, "Newsletter").getByText("Newsletter").click();
+      await expect(page).toHaveURL(new RegExp(`/distributions/${linkId}/edit$`));
+    });
+
     await test.step("Publish makes it live", async () => {
       await page.getByRole("button", { name: "Publish" }).click();
       await expect(page.getByText("Distribution published")).toBeVisible();
@@ -235,6 +242,15 @@ test.describe("Distribution editors", () => {
       await expectEndingCard(visitor, SEEDED_ENDING_HEADLINE);
     });
     await visitor.close();
+
+    await test.step("a live Link opens on its page, with its link to copy", async () => {
+      await openDistributionsTab(page, workspaceId, surveyId);
+      await tableRow(page, DISTRIBUTIONS_TABLE, "Newsletter").getByText("Newsletter").click();
+      await expect(page).toHaveURL(new RegExp(`/distributions/${linkId}$`));
+      await expect(page.getByTestId("distribution-link-input")).toHaveValue(new RegExp(`/s/${linkId}$`));
+      await page.getByRole("button", { name: "Edit", exact: true }).click();
+      await expect(page).toHaveURL(new RegExp(`/distributions/${linkId}/edit$`));
+    });
 
     await test.step("on a live Link, edits wait for Save changes and leaving asks first", async () => {
       await page.getByRole("radio", { name: /Only people with an invite/ }).click();
@@ -317,6 +333,9 @@ test.describe("Distribution editors", () => {
     await expect(page.getByText("Distribution published")).toBeVisible();
     await page.getByRole("button", { name: "Back" }).click();
     await expect(page).toHaveURL(new RegExp(`/distributions/${postId}$`));
+    // Only a Link's page has its address to copy; a post is shared with its buttons.
+    await expect(page.getByRole("button", { name: "LinkedIn", exact: true })).toBeVisible();
+    await expect(page.getByTestId("distribution-link-input")).toHaveCount(0);
 
     // The networks' share pages are answered locally: the test only reads what each button opens.
     const networks = [

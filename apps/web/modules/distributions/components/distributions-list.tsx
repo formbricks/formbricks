@@ -17,7 +17,7 @@ import { ListTable, TableToolbar } from "@/modules/ui/components/table-toolbar";
 import { useDistributionResponseShares } from "../hooks/use-distribution-stats";
 import { useDistributionsList } from "../hooks/use-distributions";
 import type { TDistribution } from "../lib/api-client";
-import { getDistributionPath } from "../lib/paths";
+import { getDistributionOpenPath } from "../lib/paths";
 import { NO_VALUE, formatStatsCount, formatStatsRate } from "../lib/stats-format";
 import { DistributionRowMenu } from "./distribution-row-menu";
 import { DistributionTypeIcon, getDistributionTypeLabel } from "./distribution-type";
@@ -209,7 +209,7 @@ export const DistributionsList = ({
             isLoading={list.isPending}
             hasFilters={false}
             onClearFilters={() => setShowArchived(false)}
-            onRowClick={(row) => router.push(getDistributionPath(workspaceId, surveyId, row.original.id))}
+            onRowClick={(row) => router.push(getDistributionOpenPath(workspaceId, row.original))}
             emptyContent={
               <p className="py-16 text-center text-sm text-slate-600">
                 {t("workspace.surveys.distributions.empty")}

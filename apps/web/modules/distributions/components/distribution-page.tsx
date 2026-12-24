@@ -70,7 +70,7 @@ const DraftNote = ({
   );
 };
 
-/** One distribution: its name and status, its link, its numbers, and on a Link its invites. */
+/** One distribution: its name, status and numbers, and on a Link its address and invites. */
 export const DistributionPage = ({
   workspaceId,
   surveyId,
@@ -173,7 +173,7 @@ export const DistributionPage = ({
       {distribution.type === "social_post" && distribution.status === "active" && (
         <SocialShareButtons link={distribution.link} text={surveyName} />
       )}
-      {distribution.access === "invite_only" ? (
+      {distribution.access === "invite_only" && (
         // Opened without an invite, this link refuses everyone, so there is nothing to copy.
         <Alert variant="info" alertRole="note" className="max-w-3xl">
           <AlertDescription>
@@ -182,7 +182,9 @@ export const DistributionPage = ({
               : t("workspace.surveys.distributions.invite_only_link_note")}
           </AlertDescription>
         </Alert>
-      ) : (
+      )}
+      {/* The other types are shared as a code, a post or an embed, not by pasting their link. */}
+      {distribution.type === "link" && distribution.access === "anyone" && (
         <DistributionLink link={distribution.link} />
       )}
       {!isDraft && <DistributionStats surveyId={surveyId} distributionId={distributionId} />}

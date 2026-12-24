@@ -30,7 +30,7 @@ import {
   isStricterThanOpenSurveyLink,
   toLinkEditorForm,
 } from "../../lib/link-editor-form";
-import { getDistributionPath } from "../../lib/paths";
+import { getDistributionEditorBackPath, getDistributionPath } from "../../lib/paths";
 import { EmailEmbedPreview } from "../embed-preview/email-embed-preview";
 import { WebsiteEmbedPreview } from "../embed-preview/website-embed-preview";
 import { QrCodeCard } from "../qr-code-card";
@@ -112,8 +112,7 @@ export const LinkEditor = ({
   const patch = buildLinkPatch(form, { distribution, savedPin }, languages.defaultLanguage);
   const hasUnsavedChanges = Object.keys(patch).length > 0;
   const issues = getLinkFormIssues(form, distribution);
-  // Back goes up to the distribution's own page (ENG-8350).
-  const backHref = getDistributionPath(workspaceId, distribution.surveyId, distribution.id);
+  const backHref = getDistributionEditorBackPath(workspaceId, distribution);
   const fallbackError = t("common.something_went_wrong_please_try_again");
   const issueMessage = issues.includes("name_missing")
     ? t("workspace.surveys.distributions.name_required")
