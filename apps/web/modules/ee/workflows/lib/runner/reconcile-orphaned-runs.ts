@@ -1,5 +1,6 @@
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { captureWorkflowRunFailed } from "@/modules/ee/workflows/lib/analytics/run-failure";
 import { type DispatchWorkflowRun } from "./dispatch";
 import { markWorkflowRunDispatched } from "./mark-dispatched";
@@ -213,7 +214,10 @@ export const reconcileOrphanedWorkflowRuns = async ({
       }
     } catch (error) {
       // Isolate per run: a single re-dispatch/mark failure must not abort the sweep; the next tick retries.
-      logger.error({ ...runLogContext, err: error }, "Failed to reconcile orphaned workflow run");
+      logger.error(
+        { ...runLogContext, err: loggableError(error) },
+        "Failed to reconcile orphaned workflow run"
+      );
     }
   }
 

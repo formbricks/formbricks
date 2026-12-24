@@ -258,6 +258,7 @@ const getSurveyConditionSince = (
     case "createdBefore":
       return survey.createdAt;
   }
+  throw new Error("Unhandled survey retention condition", { cause: condition satisfies never });
 };
 
 /**

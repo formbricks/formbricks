@@ -8,6 +8,7 @@ import { transformErrorToDetails } from "@/app/lib/api/validator";
 import { THandlerParams, withV1ApiWrapper } from "@/app/lib/api/with-api-logging";
 import { can } from "@/lib/authorization";
 import { getWorkspaceAuthorizationActionForMethod } from "@/lib/authorization/permission-action";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { requireWorkspaceContactDirectory } from "@/modules/ee/contacts/lib/contact-directory";
 import { CONTACTS_API_V1_NOT_ENABLED_MESSAGE } from "@/modules/ee/contacts/lib/contacts-entitlement";
 import { getIsContactsEnabled } from "@/modules/ee/license-check/lib/utils";
@@ -70,7 +71,7 @@ export const POST = withV1ApiWrapper({
           };
         }
 
-        logger.error({ error, url: req.url }, "Error parsing JSON input");
+        logger.error({ ...loggableError(error), url: req.url }, "Error parsing JSON input");
         return {
           response: responses.badRequestResponse("Malformed JSON input, please check your request body"),
         };

@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- required for command queue */
+import { errorName, sdkErrorCode } from "@formbricks/types/error-handlers";
 import { checkSetup } from "@/lib/common/status";
 import { wrapThrowsAsync } from "@/lib/common/utils";
 import { UpdateQueue } from "@/lib/user/update-queue";
@@ -109,8 +110,9 @@ const executeQueueItem = async (item: InternalQueueItem): Promise<void> => {
   const result = await wrapThrowsAsync(async () => item.command.apply(null, item.commandArgs))();
 
   if (!result.ok) {
-    console.error("🧱 Formbricks - Global error: ", result.error);
+    console.error("🧱 Formbricks - Global error: ", errorName(result.error));
   } else if (result.data && !result.data.ok) {
-    console.error("🧱 Formbricks - Global error: ", result.data.error);
+    const error = result.data.error;
+    console.error("🧱 Formbricks - Global error: ", sdkErrorCode(error) ?? errorName(error));
   }
 };

@@ -32,6 +32,7 @@ const sentimentBadge = (sentiment: SentimentValue, t: TFunction): { text: string
     case "mixed":
       return { text: t("workspace.unify.taxonomy_sentiment_mixed"), type: "info" };
   }
+  throw new Error("Unhandled sentiment", { cause: sentiment satisfies never });
 };
 
 const capitalize = (value: string): string =>

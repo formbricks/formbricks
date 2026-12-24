@@ -7,7 +7,7 @@ import { TSurvey, TSurveyEndScreenCard, TSurveyRedirectUrlCard } from "@formbric
 import { TUserLocale } from "@formbricks/types/user";
 import { createI18nString, extractLanguageCodes, getLocalizedValue } from "@/lib/i18n/utils";
 import { DEFAULT_ENDING_CARD_BUTTON_LINK } from "@/lib/survey/default-ending-card";
-import { headlineToRecall, recallToHeadline } from "@/lib/utils/recall";
+import { headlineToRecall } from "@/lib/utils/recall";
 import { ElementFormInput } from "@/modules/survey/components/element-form-input";
 import { RecallWrapper } from "@/modules/survey/components/element-form-input/components/recall-wrapper";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
@@ -220,16 +220,7 @@ export const EndScreenForm = ({
                           name="buttonLink"
                           className={`relative text-black caret-black ${!isExternalUrlsAllowed ? "cursor-not-allowed opacity-50" : ""}`}
                           placeholder="https://formbricks.com"
-                          value={
-                            recallToHeadline(
-                              {
-                                [usedLanguageCode]: value,
-                              },
-                              localSurvey,
-                              false,
-                              usedLanguageCode
-                            )[usedLanguageCode]
-                          }
+                          value={value}
                           onChange={(e) => isExternalUrlsAllowed && onChange(e.target.value)}
                           disabled={!isExternalUrlsAllowed}
                         />

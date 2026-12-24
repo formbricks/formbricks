@@ -38,6 +38,12 @@ const answerMessage = (code: string, clashLabel?: string) => {
 };
 
 describe("describeCodeIssue for a question code", () => {
+  test("rejects an unknown code issue instead of hiding a validation failure", () => {
+    const [issue] = issuesOf([element("a", "Bad")]);
+    const kind = "unsupported" as TCodeIssue["kind"];
+    expect(() => describeCodeIssue({ ...issue, kind }, "question", t)).toThrow("Unhandled code issue");
+  });
+
   test.each([
     ["Hello", "Start with a lowercase letter"],
     ["1abc", "Start with a lowercase letter"],

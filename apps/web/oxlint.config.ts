@@ -171,10 +171,6 @@ export default defineConfig(
           // there with `useWatch`, and start a table child with the `"use no memo"` directive.
           "react/incompatible-library": "off",
 
-          // On in every other workspace, and in apps/web outside `modules/` through an override below
-          // (ENG-7872). `modules/` keeps it off until ENG-7871 fixes its sites.
-          "typescript/consistent-return": "off",
-
           // The main guard against stale closures. Upstream ships it at "warn"; it is at zero here, so
           // it fails lint (ENG-7329). A deliberate omission carries an inline disable with its reason.
           "react/exhaustive-deps": "error",

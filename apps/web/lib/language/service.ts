@@ -20,6 +20,7 @@ import {
   ZLanguageInput,
   ZLanguageUpdate,
 } from "@formbricks/types/workspace";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { isWorkspaceDefaultSurveyLanguage } from "../i18n/default-survey-language";
 import { andVisibleSurveys } from "../survey/visibility/predicate";
 import { validateInputs } from "../utils/validate";
@@ -50,7 +51,7 @@ export const getLanguage = async (languageId: string): Promise<TLanguage & { wor
     return language;
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      logger.error(error, "Error getting language");
+      logger.error(loggableError(error), "Error getting language");
       throw new DatabaseError(error.message);
     }
     throw error;
@@ -100,7 +101,7 @@ export const createLanguage = async (
       throw new UniqueConstraintError("This workspace already has this language");
     }
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      logger.error(error, "Error creating language");
+      logger.error(loggableError(error), "Error creating language");
       throw new DatabaseError(error.message);
     }
     throw error;
@@ -136,7 +137,7 @@ export const getSurveysUsingGivenLanguage = reactCache(
       return surveyNames;
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
-        logger.error(error, "Error getting surveys using given language");
+        logger.error(loggableError(error), "Error getting surveys using given language");
         throw new DatabaseError(error.message);
       }
       throw error;
@@ -289,7 +290,7 @@ export const deleteLanguage = async (
       );
     }
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      logger.error(error, "Error deleting language");
+      logger.error(loggableError(error), "Error deleting language");
       throw new DatabaseError(error.message);
     }
     throw error;
@@ -322,7 +323,7 @@ export const updateLanguage = async (
     return language;
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      logger.error(error, "Error updating language");
+      logger.error(loggableError(error), "Error updating language");
       throw new DatabaseError(error.message);
     }
     throw error;

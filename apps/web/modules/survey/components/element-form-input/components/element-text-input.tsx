@@ -8,7 +8,7 @@ import { TSurvey, TSurveyRecallItem } from "@formbricks/types/surveys/types";
 import { cn } from "@/lib/cn";
 import { debounce } from "@/lib/utils/debounce";
 import { useSyncScroll } from "@/lib/utils/hooks/useSyncScroll";
-import { headlineToRecall, recallToHeadline } from "@/lib/utils/recall";
+import { headlineToRecall } from "@/lib/utils/recall";
 import { RecallWrapper } from "@/modules/survey/components/element-form-input/components/recall-wrapper";
 import type { TEditorIssue } from "@/modules/survey/editor/lib/validation-issues";
 import { FieldError, getFieldErrorAria } from "@/modules/ui/components/field-error";
@@ -162,16 +162,7 @@ export const ElementTextInput = ({
 
                   <Input
                     key={`${elementId}-${id}-${usedLanguageCode}`}
-                    value={
-                      recallToHeadline(
-                        {
-                          [usedLanguageCode]: recallValue,
-                        },
-                        localSurvey,
-                        false,
-                        usedLanguageCode
-                      )[usedLanguageCode]
-                    }
+                    value={recallValue}
                     dir="auto"
                     onChange={(e) => onChange(e.target.value)}
                     id={id}

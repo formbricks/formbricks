@@ -228,7 +228,7 @@ export function AdvancedChartBuilder({
     const hasDrift = currentQueryJson !== lastRunQueryJsonRef.current;
     setIsConfigDirty(hasDrift);
 
-    if (!feedbackDirectoryId || !isConfigComplete || !hasDrift) return;
+    if (!feedbackDirectoryId || !isConfigComplete || !hasDrift) return undefined;
 
     const timeout = setTimeout(() => {
       executeQueryRef.current();

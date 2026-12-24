@@ -126,4 +126,5 @@ export const readSurveyImportUpload = (
     case "docx":
       return { type: upload.type, prepared: prepareDocumentImport(upload, fileName) };
   }
+  throw new Error("Unhandled survey import file", { cause: upload satisfies never });
 };

@@ -1,6 +1,7 @@
 import { createElement } from "react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { TResolvedEmailStyle } from "@formbricks/email";
+import { sanitizeBrandKitEmailFooter } from "@/modules/brand-kits/lib/email-footer";
 import {
   buildSurveyResponseEmailHtml,
   buildWorkflowEmailHtml,
@@ -116,6 +117,20 @@ describe("links in an email body or footer (ENG-7910)", () => {
       sanitizeEmailHtml('<a data-button href="mailto:help@acme.com">Email us</a>', emailStyle)
     ).toContain('<a data-button href="mailto:help@acme.com" style="');
     expect(sanitizeEmailHtml('<a href="javascript:alert(1)">x</a>', emailStyle)).not.toContain("href");
+  });
+
+  test.each([
+    { location: "email body", sanitize: sanitizeEmailHtml },
+    { location: "brand kit footer", sanitize: sanitizeBrandKitEmailFooter },
+  ])("strips SVG animations from the $location while keeping the HTTPS link", ({ sanitize }) => {
+    const html = sanitize(
+      '<svg><a id="link" href="https://example.com">Details</a>' +
+        '<animate href="#link" attributeName="xlink:href:x" values="javascript:void(0)"></animate></svg>'
+    );
+
+    expect(html).not.toMatch(/<(?:svg|animate|set)\b|javascript:/i);
+    expect(html).toMatch(/<a\b[^>]*\bhref=["']https:\/\/example\.com["']/i);
+    expect(html).toContain("Details");
   });
 
   test("never lets an author style other tags", () => {

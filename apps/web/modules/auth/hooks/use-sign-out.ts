@@ -49,6 +49,7 @@ export const useSignOut = () => {
       return { url };
     }
     globalThis.location.href = url;
+    return undefined;
   };
 
   return { signOut };

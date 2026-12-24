@@ -212,7 +212,10 @@ describe("recordAudit (audit-sink port)", () => {
 
     expect(res.status).toBe(201);
     expect(throwingSink).toHaveBeenCalledTimes(1);
-    expect(logger.error).toHaveBeenCalled();
+    expect(logger.error).toHaveBeenCalledWith(
+      { errName: "Error", errStack: expect.not.stringContaining("backend down") as string },
+      "Failed to record workflow audit detail"
+    );
   });
 });
 
@@ -383,6 +386,9 @@ describe("recordAnalytics (analytics-sink port)", () => {
 
     expect(res.status).toBe(201);
     expect(throwingSink).toHaveBeenCalledTimes(1);
-    expect(logger.error).toHaveBeenCalled();
+    expect(logger.error).toHaveBeenCalledWith(
+      { errName: "Error", errStack: expect.not.stringContaining("backend down") as string },
+      "Failed to record workflow analytics detail"
+    );
   });
 });

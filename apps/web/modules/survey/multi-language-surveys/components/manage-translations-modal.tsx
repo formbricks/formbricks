@@ -193,10 +193,10 @@ export const ManageTranslationsModal = ({
           targetLanguage: languageCode,
         });
       } catch (error) {
-        if (runId !== translationRunId.current) return;
+        if (runId !== translationRunId.current) return undefined;
         return getAITranslationErrorMessage(error, t);
       }
-      if (runId !== translationRunId.current) return;
+      if (runId !== translationRunId.current) return undefined;
 
       setDraftTranslations((prev) => ({ ...prev, ...result.translations }));
       // Some of the batch's model calls failed: what did translate is kept, and the reason is shown.
@@ -204,6 +204,7 @@ export const ManageTranslationsModal = ({
         return getAITranslationErrorCodeMessage(result.errorCode, t);
       }
     }
+    return undefined;
   };
 
   const handleTranslateWithAI = async () => {

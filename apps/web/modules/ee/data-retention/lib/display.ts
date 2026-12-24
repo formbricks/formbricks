@@ -21,6 +21,7 @@ export const getRetentionPolicyLabel = (policy: TRetentionPolicyKind, t: TFuncti
     case "members":
       return t("common.members");
   }
+  throw new Error("Unhandled retention policy", { cause: policy satisfies never });
 };
 
 /**
@@ -43,6 +44,7 @@ export const getRetentionHistoryCounts = (
     case "members":
       return { notified: run.notified, archived: null, deletedOrDeactivated: run.archived };
   }
+  throw new Error("Unhandled retention policy", { cause: run.policy satisfies never });
 };
 
 /**
@@ -86,6 +88,7 @@ export const formatRetentionPeriod = (days: number, t: TFunction): string => {
     case "days":
       return t("workspace.settings.data_retention.period_days", { count: amount });
   }
+  throw new Error("Unhandled retention period unit", { cause: unit satisfies never });
 };
 
 /**
@@ -104,6 +107,7 @@ const getConditionShortLabel = (condition: TRetentionSurveyCondition, t: TFuncti
     case "createdBefore":
       return t("workspace.settings.data_retention.condition_created_before_short");
   }
+  throw new Error("Unhandled survey retention condition", { cause: condition satisfies never });
 };
 
 /** One line saying what a policy does, for the Policies table: "Delete 3 years after collection". */
@@ -129,6 +133,7 @@ export const getRetentionPolicySummary = (
     case "members":
       return t("workspace.settings.data_retention.members_summary", { period });
   }
+  throw new Error("Unhandled retention policy", { cause: policy satisfies never });
 };
 
 /**

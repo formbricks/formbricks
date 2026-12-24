@@ -176,7 +176,7 @@ export const POST = withV1ApiWrapper({
 
     if ("response" in parsedInputResult) {
       logger.error(
-        { error: parsedInputResult.details, url: req.url },
+        { error: parsedInputResult.logError ?? parsedInputResult.details, url: req.url },
         parsedInputResult.issue === "invalid_json"
           ? "Error parsing JSON input"
           : "Fields are missing or incorrectly formatted"

@@ -7,6 +7,7 @@ import { E2E_TESTING } from "@/lib/constants";
 import { env } from "@/lib/env";
 import { getInstanceId } from "@/lib/instance";
 import { type TProxiedRequestInit, proxyDispatcher } from "@/lib/proxy-dispatcher";
+import { loggableError } from "@/lib/utils/loggable-error";
 import {
   type TEnterpriseLicenseDetails,
   ZEnterpriseLicenseDetails,
@@ -188,7 +189,7 @@ const fetchLicenseFromServerInternal = async (): Promise<TEnterpriseLicenseDetai
     if (error instanceof LicenseApiError) {
       throw error;
     }
-    logger.error(error, "Error while fetching license from server");
+    logger.error(loggableError(error), "Error while fetching license from server");
     logger.warn(
       {
         timestamp: new Date().toISOString(),
@@ -217,7 +218,7 @@ export const fetchLicense = async (): Promise<TEnterpriseLicenseDetails | null> 
     if (cached !== undefined) return cached;
 
     const lockResult = await cache.tryLock(keys.FETCH_LOCK_CACHE_KEY, "1", LICENSE_FETCH_LOCK_TTL_MS);
-    const acquired = lockResult.ok && lockResult.data === true;
+    const acquired = lockResult.ok && lockResult.data;
     const redisError = !lockResult.ok;
 
     if (acquired) {

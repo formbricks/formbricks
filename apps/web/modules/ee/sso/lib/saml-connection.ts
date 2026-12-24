@@ -1,6 +1,7 @@
 import "server-only";
 import { logger } from "@formbricks/logger";
 import { SAML_PRODUCT, SAML_TENANT } from "@/lib/constants";
+import { loggableError } from "@/lib/utils/loggable-error";
 import jackson from "@/modules/ee/auth/saml/lib/jackson";
 import type { TSsoAvailability } from "./sso-availability";
 
@@ -25,7 +26,7 @@ export const getSamlConnectionExists = async ({ providers }: TSsoAvailability): 
     });
     return connections.length === 1;
   } catch (error) {
-    logger.error({ err: error }, "SAML connection lookup failed");
+    logger.error({ err: loggableError(error) }, "SAML connection lookup failed");
     return false;
   }
 };

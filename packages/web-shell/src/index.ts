@@ -8,6 +8,4 @@ import { createWebShell } from "@/shell";
 
 // The global is claimed explicitly, not left to the UMD wrapper: a leaked `exports` or `module` global on
 // the page (another UMD bundle, a tag manager, an extension) would send the wrapper's value elsewhere.
-export default claimFormbricksGlobal(globalThis as unknown as Record<string, unknown>, () =>
-  createWebShell(createSdkCore)
-);
+export default claimFormbricksGlobal(globalThis, () => createWebShell(createSdkCore));

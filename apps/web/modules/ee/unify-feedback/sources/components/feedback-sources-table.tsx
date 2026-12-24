@@ -38,6 +38,7 @@ const getStatusLabel = (
     case "error":
       return t("workspace.unify.status_error");
   }
+  throw new Error("Unhandled feedback source status", { cause: status satisfies never });
 };
 
 /**

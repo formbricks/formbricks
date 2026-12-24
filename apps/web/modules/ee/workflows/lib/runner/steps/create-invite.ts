@@ -83,7 +83,8 @@ const describeRefusal = (
   if (outcome.kind === "survey_missing") return CREATE_INVITE_ERRORS.surveyMissing;
   if (outcome.kind === "survey_restricted") return CREATE_INVITE_ERRORS.surveyRestricted;
   const { result } = outcome;
-  switch (result.reason) {
+  const { reason } = result;
+  switch (reason) {
     case "survey_not_link":
       return CREATE_INVITE_ERRORS.surveyNotLink;
     case "survey_archived":
@@ -95,6 +96,7 @@ const describeRefusal = (
     case "too_many_rows":
       return CREATE_INVITE_ERRORS.failed;
   }
+  throw new Error("Unhandled invite refusal", { cause: reason satisfies never });
 };
 
 /** The link as a run may keep it: its token masked (ADR 0081). A Test run's placeholder is no secret. */
