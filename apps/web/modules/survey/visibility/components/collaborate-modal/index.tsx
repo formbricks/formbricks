@@ -111,7 +111,10 @@ export const CollaborateModal = ({
     // The list isn't on screen while the survey is visible to the workspace.
     hasCollaboratorChanges: hasCollaboratorChanges && selected === "restricted",
   });
-  const canActivate = selected !== null && (selected === current || canSave);
+  // Without them the list would look as if the owner had no team. Editing it by hand is an answer too.
+  const isMissingSuggestions =
+    isActivation && suggestedQuery.isError && selected === "restricted" && draft === null;
+  const canActivate = selected !== null && (selected === current || canSave) && !isMissingSuggestions;
   const isSaving = updateVisibility.isPending || (activation?.isActivating ?? false);
   const loadErrorReaction = visibilityQuery.isError
     ? getVisibilityErrorReaction(visibilityQuery.error)
@@ -272,6 +275,19 @@ export const CollaborateModal = ({
                   t("common.something_went_wrong_please_try_again")
                 )}
               />
+            )}
+            {state && isMissingSuggestions && (
+              <div className="flex items-center justify-between gap-2">
+                <FieldError
+                  message={getV3ApiErrorMessage(
+                    suggestedQuery.error,
+                    t("common.something_went_wrong_please_try_again")
+                  )}
+                />
+                <Button size="sm" variant="secondary" onClick={() => void suggestedQuery.refetch()}>
+                  {t("common.try_again")}
+                </Button>
+              </div>
             )}
             {!state && !visibilityQuery.isError && (
               <Skeleton className="h-36 w-full rounded-md bg-slate-200" />

@@ -206,7 +206,8 @@ post:
     managers, whether or not the graph has caught up (fail closed). Collaborators get in once it has. The owner keeps only the access their
     workspace role gives them — read to view, write to edit; an owner who loses workspace access loses the
     survey too. The relationships are then
-    projected; the answer is **200** either way, with `pending: null` when the graph acknowledged this
+    projected; unless the request also gives a collaborator more access (see grants below), the answer is
+    **200** either way, with `pending: null` when the graph acknowledged this
     `version` inside the request and `pending: "restricted"` when the outbox will finish it.
 
 
@@ -223,8 +224,8 @@ post:
     grant means the graph holds this exact version.
 
 
-    **No-ops and cancellation.** Requesting the value the survey already enforces, with nothing pending, is a
-    **200** no-op: nothing is written or audited and `changedAt` / `changedBy` are unchanged. Requesting the
+    **No-ops and cancellation.** Requesting the value the survey already enforces, with nothing pending and
+    `collaborators` omitted or unchanged, is a **200** no-op: nothing is written or audited and `changedAt` / `changedBy` are unchanged. Requesting the
     enforced value while the *opposite* is pending **cancels** the pending change: a new version is stored,
     the queued work is superseded, and the answer is **200** with `pending: null`. Requesting the pending
     value again re-attempts the projection (200 or 503).

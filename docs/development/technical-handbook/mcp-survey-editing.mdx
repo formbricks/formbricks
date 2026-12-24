@@ -325,7 +325,8 @@ The operation's rules apply unchanged:
 - A team or person without access to the workspace answers `422 survey_collaborators_refused`, and more than 100
   entries `422 survey_collaborator_limit_reached`. A team counts as one.
 - Access that a call takes away is gone before it answers. Access it adds can lag, with
-  `503 projection_pending` as above.
+  `503 projection_pending`: the list is stored, so check it with `get_survey_visibility` instead of sending it
+  again. The version has moved on, and the same `expectedVersion` would answer `409`.
 - Setting what the survey already has is a `200` no-op and is not audited.
 
 Input:
