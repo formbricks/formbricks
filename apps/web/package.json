@@ -155,7 +155,7 @@
     "next": "16.4.5",
     "nodemailer": "10.2.1",
     "otplib": "13.5.0",
-    "papaparse": "5.5.3",
+    "papaparse": "5.7.1",
     "posthog-js": "1.369.5",
     "posthog-node": "5.28.11",
     "prismjs": "1.30.0",
