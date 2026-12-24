@@ -196,7 +196,8 @@ post:
     list. Teams and people need access to the survey's workspace; find them with
     `GET /api/v3/surveys/{surveyId}/collaborator-candidates`. Removing someone, or lowering them to Read, has
     taken effect when the answer arrives, whether or not the rest is still pending; if it can't, the request fails
-    and nothing changes. A new collaborator, or one raised to Write, may have to wait for the graph, like a grant.
+    and nothing is stored. Someone it was about to remove can then be without access for a moment, until a queued
+    repair restores it. A new collaborator, or one raised to Write, may have to wait for the graph, like a grant.
     A copy of a survey starts without collaborators, and publishing adds none.
 
 
@@ -227,7 +228,8 @@ post:
     **No-ops and cancellation.** Requesting the value the survey already enforces, with nothing pending and
     `collaborators` omitted or unchanged, is a **200** no-op: nothing is written or audited and `changedAt` / `changedBy` are unchanged. Requesting the
     enforced value while the *opposite* is pending **cancels** the pending change: a new version is stored,
-    the queued work is superseded, and the answer is **200** with `pending: null`. Requesting the pending
+    the queued work is superseded, and the answer is **200** with `pending: null`, unless the request also gives
+    a collaborator more access (see grants above). Requesting the pending
     value again re-attempts the projection (200 or 503).
 
 
