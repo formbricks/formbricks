@@ -15,6 +15,7 @@ import { ITEMS_PER_PAGE } from "@/lib/constants";
 import { hasOnlyDashboardViewerRoles } from "@/lib/membership/dashboard-viewer";
 import { lockUserActiveState } from "@/lib/user/reactivation";
 import { escapeLikePattern } from "@/lib/utils/like-pattern";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { validateInputs } from "@/lib/utils/validate";
 import { finishRevokedMcpGrants, revokeAllUserOAuthGrants } from "@/modules/auth/lib/mcp-grant-revocation";
 import { TOrganizationMember } from "@/modules/ee/teams/team-list/types/team";
@@ -60,7 +61,7 @@ export const getMembershipByOrganizationId = reactCache(
       return members;
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
-        logger.error(error, "Error fetching membership by organization id");
+        logger.error({ err: loggableError(error) }, "Error fetching membership by organization id");
         throw new DatabaseError(error.message);
       }
 
