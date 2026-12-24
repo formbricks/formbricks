@@ -5901,7 +5901,6 @@
         "validate_id_not_safe_identifier": "Vraag-ID moet beginnen met een kleine letter en kan alleen kleine letters, cijfers en underscores bevatten.",
         "validate_id_reserved": "Vraag-ID \"{field}\" is gereserveerd. Kies een andere.",
         "validation": {
-          "add_rule": "Regel toevoegen",
           "add_validation_rule": "Validatieregel toevoegen",
           "answer_all_rows": "Beantwoord alle rijen",
           "calendar_days": "kalenderdagen",

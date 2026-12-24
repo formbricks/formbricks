@@ -5901,7 +5901,6 @@
         "validate_id_not_safe_identifier": "Question ID must start with a lowercase letter, and can only contain lowercase letters, numbers and underscores.",
         "validate_id_reserved": "Question ID \"{field}\" is reserved. Pick a different one.",
         "validation": {
-          "add_rule": "Add rule",
           "add_validation_rule": "Add validation rule",
           "answer_all_rows": "Answer all rows",
           "calendar_days": "calendar days",

@@ -5707,7 +5707,6 @@ checksums:
     workspace/surveys/edit/validate_id_no_spaces: 57dd797c6023f489741fe2dc4f043700
     workspace/surveys/edit/validate_id_not_safe_identifier: 47d94b80c42d144e632426961e73ba87
     workspace/surveys/edit/validate_id_reserved: 0d04343a0a3fd86128fe9f5ad6688e48
-    workspace/surveys/edit/validation/add_rule: 7b6b4f30c6359cd00c1b60ddce4d0417
     workspace/surveys/edit/validation/add_validation_rule: e0c3208977140e5475df3e9b08927dbf
     workspace/surveys/edit/validation/answer_all_rows: 5ca73b038ac41922a09802fef4b5afc0
     workspace/surveys/edit/validation/calendar_days: 4e3edb798f398b7a35cc3b630488d67e

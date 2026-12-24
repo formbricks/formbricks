@@ -5901,7 +5901,6 @@
         "validate_id_not_safe_identifier": "O ID da pergunta deve começar com uma letra minúscula e pode conter apenas letras minúsculas, números e underscores.",
         "validate_id_reserved": "O ID da pergunta \"{field}\" é reservado. Escolha um diferente.",
         "validation": {
-          "add_rule": "Adicionar regra",
           "add_validation_rule": "Adicionar regra de validação",
           "answer_all_rows": "Responda todas as linhas",
           "calendar_days": "dias corridos",

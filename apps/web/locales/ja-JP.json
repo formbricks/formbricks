@@ -5901,7 +5901,6 @@
         "validate_id_not_safe_identifier": "質問IDは小文字で始まり、小文字、数字、アンダースコアのみ使用できます。",
         "validate_id_reserved": "質問ID「{field}」は予約されています。別のIDを選択してください。",
         "validation": {
-          "add_rule": "ルールを追加",
           "add_validation_rule": "検証ルールを追加",
           "answer_all_rows": "すべての行に回答してください",
           "calendar_days": "暦日",

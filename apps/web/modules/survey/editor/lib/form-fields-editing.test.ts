@@ -13,7 +13,15 @@ import { getElementPreset, takesRequiredSwitch } from "@/modules/survey/lib/elem
 import { addElementToBlock, duplicateBlock } from "./blocks";
 import { getElementCodeIssues, getOptionCodeLists, setElementCode, setOptionCode } from "./element-codes";
 import { findFormFieldRemovalBlocker, findTypeChangeBlocker } from "./embedded-field-removal";
-import { getInputTypeChange, moveFormField, setFormFields, updateFormField } from "./form-fields-editing";
+import {
+  addFormFieldRule,
+  getInputTypeChange,
+  getRuleTypesToAdd,
+  moveFormField,
+  moveFormFieldRule,
+  setFormFields,
+  updateFormField,
+} from "./form-fields-editing";
 import { createSharedConditionsFactory } from "./shared-conditions-factory";
 import {
   getConditionOperatorOptions,
@@ -282,5 +290,48 @@ describe("checking a form before publishing", () => {
         languages
       )
     ).toBe(false);
+  });
+});
+
+describe("a form's validation rules", () => {
+  const contains: TValidationRule = { id: "contains", type: "contains", params: { value: "Ada" } };
+  const minLength: TValidationRule = { id: "min", type: "minLength", params: { min: 3 } };
+  const rulesOf = (fields: TSurveyFormField[], id: string) =>
+    fields.find((candidate) => candidate.id === id)?.validation?.rules;
+
+  test("a new rule takes the first type its field has free, at the place asked for", () => {
+    const fields = [field("name", { validation: { rules: [minLength, contains], logic: "or" } }), field("b")];
+    const added = addFormFieldRule(fields, "name", 1);
+    expect(rulesOf(added, "name")?.map(({ type }) => type)).toEqual(["minLength", "maxLength", "contains"]);
+    expect(added[0].validation?.logic).toBe("or");
+    expect(added[1]).toBe(fields[1]);
+  });
+
+  test("a field with every rule type takes no more", () => {
+    let fields = [field("seats", { inputType: "number" })];
+    while (getRuleTypesToAdd(fields[0]).length > 0) fields = addFormFieldRule(fields, "seats", 0);
+    expect(addFormFieldRule(fields, "seats", 0)).toEqual(fields);
+    const withText = [...fields, field("name", { validation: { rules: [contains], logic: "and" } })];
+    expect(moveFormFieldRule(withText, "contains", "seats")).toEqual(withText);
+  });
+
+  test("a moved rule leaves its field and keeps its type and value", () => {
+    const fields = [field("name", { validation: { rules: [minLength, contains], logic: "or" } }), field("b")];
+    const moved = moveFormFieldRule(fields, "contains", "b");
+    expect(rulesOf(moved, "name")).toEqual([minLength]);
+    expect(moved[1].validation).toEqual({ rules: [contains], logic: "and" });
+  });
+
+  test("a type the new field cannot take, or already has, becomes its first free one", () => {
+    const named = field("name", { validation: { rules: [minLength], logic: "and" } });
+    const toNumber = moveFormFieldRule([named, field("seats", { inputType: "number" })], "min", "seats");
+    expect(rulesOf(toNumber, "seats")).toMatchObject([{ id: "min", type: "minValue" }]);
+
+    const taken = field("b", { validation: { rules: [{ ...minLength, id: "other" }], logic: "and" } });
+    const toTaken = moveFormFieldRule([named, taken], "min", "b");
+    expect(rulesOf(toTaken, "b")).toMatchObject([
+      { id: "other", type: "minLength" },
+      { id: "min", type: "maxLength" },
+    ]);
   });
 });

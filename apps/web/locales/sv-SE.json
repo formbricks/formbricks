@@ -5901,7 +5901,6 @@
         "validate_id_not_safe_identifier": "Fråge-ID måste börja med en liten bokstav och kan endast innehålla små bokstäver, siffror och understreck.",
         "validate_id_reserved": "Fråge-ID \"{field}\" är reserverat. Välj ett annat.",
         "validation": {
-          "add_rule": "Lägg till regel",
           "add_validation_rule": "Lägg till valideringsregel",
           "answer_all_rows": "Svara på alla rader",
           "calendar_days": "kalenderdagar",

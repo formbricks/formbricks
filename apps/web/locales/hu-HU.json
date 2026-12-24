@@ -5901,7 +5901,6 @@
         "validate_id_not_safe_identifier": "A kérdésazonosítónak kisbetűvel kell kezdődnie, és csak kisbetűket, számokat és aláhúzásjeleket tartalmazhat.",
         "validate_id_reserved": "A(z) \"{field}\" kérdésazonosító foglalt. Válasszon egy másikat.",
         "validation": {
-          "add_rule": "Szabály hozzáadása",
           "add_validation_rule": "Ellenőrzési szabály hozzáadása",
           "answer_all_rows": "Válaszoljon az összes sorra",
           "calendar_days": "naptári napok",

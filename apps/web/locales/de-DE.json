@@ -5901,7 +5901,6 @@
         "validate_id_not_safe_identifier": "Die Fragen-ID muss mit einem Kleinbuchstaben beginnen und darf nur Kleinbuchstaben, Zahlen und Unterstriche enthalten.",
         "validate_id_reserved": "Die Fragen-ID \"{field}\" ist reserviert. Wähle eine andere.",
         "validation": {
-          "add_rule": "Regel hinzufügen",
           "add_validation_rule": "Validierungsregel hinzufügen",
           "answer_all_rows": "Alle Zeilen beantworten",
           "calendar_days": "Kalendertage",

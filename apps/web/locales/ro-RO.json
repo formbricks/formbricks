@@ -5901,7 +5901,6 @@
         "validate_id_not_safe_identifier": "ID-ul întrebării trebuie să înceapă cu o literă mică și poate conține doar litere mici, cifre și liniuțe de subliniere.",
         "validate_id_reserved": "ID-ul întrebării \"{field}\" este rezervat. Alege unul diferit.",
         "validation": {
-          "add_rule": "Adaugă o regulă",
           "add_validation_rule": "Adaugă regulă de validare",
           "answer_all_rows": "Răspunde la toate rândurile",
           "calendar_days": "zile calendaristice",

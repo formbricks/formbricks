@@ -5901,7 +5901,6 @@
         "validate_id_not_safe_identifier": "L'identifiant de question doit commencer par une lettre minuscule et ne peut contenir que des lettres minuscules, des chiffres et des traits de soulignement.",
         "validate_id_reserved": "L'identifiant de question \"{field}\" est réservé. Choisis-en un autre.",
         "validation": {
-          "add_rule": "Ajouter une règle",
           "add_validation_rule": "Ajouter une règle de validation",
           "answer_all_rows": "Répondre à toutes les lignes",
           "calendar_days": "jours civils",

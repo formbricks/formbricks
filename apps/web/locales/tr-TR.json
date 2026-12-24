@@ -5901,7 +5901,6 @@
         "validate_id_not_safe_identifier": "Soru ID'si küçük harfle başlamalı ve yalnızca küçük harf, rakam ve alt çizgi içerebilir.",
         "validate_id_reserved": "Soru ID'si \"{field}\" rezerve edilmiş. Farklı bir tane seç.",
         "validation": {
-          "add_rule": "Kural ekle",
           "add_validation_rule": "Doğrulama kuralı ekle",
           "answer_all_rows": "Tüm satırları yanıtla",
           "calendar_days": "takvim günleri",

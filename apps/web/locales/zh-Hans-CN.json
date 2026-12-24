@@ -5901,7 +5901,6 @@
         "validate_id_not_safe_identifier": "问题 ID 必须以小写字母开头,且只能包含小写字母、数字和下划线。",
         "validate_id_reserved": "问题 ID \"{field}\" 为保留字段,请选择其他名称。",
         "validation": {
-          "add_rule": "添加规则",
           "add_validation_rule": "添加验证规则",
           "answer_all_rows": "请填写所有行",
           "calendar_days": "日历日",
