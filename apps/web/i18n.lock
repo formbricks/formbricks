@@ -4792,7 +4792,8 @@ checksums:
     workspace/surveys/distributions/editor/pin_description: c4db286f1eb67427aed4d662de210b37
     workspace/surveys/distributions/editor/pin_invalid: cee55b9a384728f51bdc488c988ad293
     workspace/surveys/distributions/editor/pin_placeholder: 953cb3673d2135923e3b4474d33ffb2c
-    workspace/surveys/distributions/editor/pin_placeholder_stored: 267639d6bc5652b281f63b38a46a2f01
+    workspace/surveys/distributions/editor/pin_stored_description: 56e56ef247dfe63c97cce28ef4d1fa27
+    workspace/surveys/distributions/editor/pin_stored_title: 2922d82527f75c16bc0306ae04b035ec
     workspace/surveys/distributions/editor/pin_title: 016d1f38d5eb72392ace16e841af9f88
     workspace/surveys/distributions/editor/pretty_url: 10a4b387b6df844245fc842be29527e3
     workspace/surveys/distributions/editor/pretty_url_description: 0351fa0774a8be29d4a3caf72b4da067

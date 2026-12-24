@@ -4,7 +4,7 @@ import { LockIcon, ShieldCheckIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { AdvancedOptionToggle } from "@/modules/ui/components/advanced-option-toggle";
-import { Alert, AlertTitle } from "@/modules/ui/components/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/modules/ui/components/alert";
 import { Button } from "@/modules/ui/components/button";
 import { EditorPanel } from "@/modules/ui/components/editor-panel";
 import { FieldError, getFieldErrorAria } from "@/modules/ui/components/field-error";
@@ -102,14 +102,21 @@ export const ProtectionPanel = ({
                   maxLength={4}
                   value={value.pin}
                   isInvalid={Boolean(pinError)}
+                  aria-describedby={hasStoredPin ? "distributionPinValue-hint" : undefined}
                   {...getFieldErrorAria("distributionPinValue-error", pinError)}
                   placeholder={
-                    hasStoredPin
-                      ? t("workspace.surveys.distributions.editor.pin_placeholder_stored")
-                      : t("workspace.surveys.distributions.editor.pin_placeholder")
+                    hasStoredPin ? "••••" : t("workspace.surveys.distributions.editor.pin_placeholder")
                   }
                   onChange={(event) => onChange({ pin: event.target.value.replaceAll(/\D/g, "") })}
                 />
+                {hasStoredPin && !pinError && (
+                  <Alert id="distributionPinValue-hint" variant="info" alertRole="note" className="mt-2">
+                    <AlertTitle>{t("workspace.surveys.distributions.editor.pin_stored_title")}</AlertTitle>
+                    <AlertDescription>
+                      {t("workspace.surveys.distributions.editor.pin_stored_description")}
+                    </AlertDescription>
+                  </Alert>
+                )}
                 <FieldError id="distributionPinValue-error" message={pinError} className="mt-1" />
               </div>
             )}

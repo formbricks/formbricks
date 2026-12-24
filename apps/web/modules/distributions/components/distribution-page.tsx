@@ -58,7 +58,7 @@ const DraftNote = ({
     }
   };
   return (
-    <Alert variant="info" alertRole="status" className="max-w-3xl">
+    <Alert variant="info" size="small" alertRole="status" className="max-w-3xl">
       <AlertDescription>{t("workspace.surveys.distributions.draft_note")}</AlertDescription>
       {canEdit && (
         <AlertButton loading={publish.isPending} onClick={() => void handlePublish()}>
