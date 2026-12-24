@@ -13,6 +13,7 @@ import { getEditorFeatureAccess } from "@/modules/survey/editor/lib/editor-featu
 import { getSurveyAuth } from "@/modules/survey/lib/survey-auth";
 import { resolveSurveyLook } from "@/modules/survey/lib/survey-look";
 import { getSurveyWithMetadata } from "@/modules/survey/link/lib/data";
+import { createDraftPreviewToken } from "@/modules/survey/link/lib/draft-preview-token";
 import { getBasicSurveyMetadata } from "@/modules/survey/link/lib/metadata-utils";
 import { getWorkspaceContextForLinkSurvey } from "@/modules/survey/link/lib/workspace";
 import { FeatureUpsellProvider } from "@/modules/upsell/components/feature-upsell-context";
@@ -122,6 +123,7 @@ export const DistributionEditorPage = async ({ params }: Readonly<{ params: TPar
           kitImageUrl: look.linkPreviewImage,
           domain: new URL(getPublicDomain()).host,
         }}
+        draftPreviewToken={createDraftPreviewToken(record.id)}
         publicDomain={getPublicDomain()}
         userEmail={user?.email ?? ""}
         isPrettyUrlAvailable={!IS_FORMBRICKS_CLOUD}

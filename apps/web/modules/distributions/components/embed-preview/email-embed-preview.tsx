@@ -7,6 +7,7 @@ import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { Button } from "@/modules/ui/components/button";
 import { EmailPreviewFrame } from "@/modules/ui/components/email-preview-frame";
 import { useEmailEmbed, useSendEmailEmbedPreview } from "../../hooks/use-email-embed";
+import type { TDistribution } from "../../lib/api-client";
 import { EmbedCard, EmbedCode } from "./embed-code";
 
 interface EmailEmbedPreviewProps {
@@ -14,7 +15,7 @@ interface EmailEmbedPreviewProps {
   distributionId: string;
   /** The signed-in user's address: the To row, and where Send preview goes. */
   userEmail: string;
-  isLive: boolean;
+  status: TDistribution["status"];
 }
 
 /**
@@ -25,7 +26,7 @@ export const EmailEmbedPreview = ({
   surveyId,
   distributionId,
   userEmail,
-  isLive,
+  status,
 }: Readonly<EmailEmbedPreviewProps>) => {
   const { t } = useTranslation();
   const target = { surveyId, distributionId };
@@ -46,7 +47,7 @@ export const EmailEmbedPreview = ({
   };
 
   return (
-    <EmbedCard isLive={isLive}>
+    <EmbedCard status={status}>
       <div className="flex justify-end">
         <Button variant="secondary" size="sm" loading={sendPreview.isPending} onClick={() => void send()}>
           <SendIcon aria-hidden="true" />

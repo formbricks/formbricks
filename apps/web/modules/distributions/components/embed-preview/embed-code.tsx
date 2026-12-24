@@ -8,6 +8,7 @@ import { copyToClipboard } from "@/lib/utils/clipboard";
 import { Alert, AlertDescription } from "@/modules/ui/components/alert";
 import { Button } from "@/modules/ui/components/button";
 import { CodeBlock } from "@/modules/ui/components/code-block";
+import type { TDistribution } from "../../lib/api-client";
 
 /** An embed's HTML to paste, with Copy code. Read-only members copy it too. */
 export const EmbedCode = ({ code, className }: Readonly<{ code: string; className?: string }>) => {
@@ -34,15 +35,22 @@ export const EmbedCode = ({ code, className }: Readonly<{ code: string; classNam
 
 /**
  * The white card holding an embed's preview and its code (mock screens 11 and 11b). While the embed isn't live
- * (draft, paused, archived), a note above it says why it doesn't show the survey.
+ * (draft, paused, archived), a note above it says that people can't answer through it.
  */
-export const EmbedCard = ({ isLive, children }: Readonly<{ isLive: boolean; children: ReactNode }>) => {
+export const EmbedCard = ({
+  status,
+  children,
+}: Readonly<{ status: TDistribution["status"]; children: ReactNode }>) => {
   const { t } = useTranslation();
   return (
     <div className="space-y-4">
-      {!isLive && (
+      {status !== "active" && (
         <Alert variant="info" alertRole="status">
-          <AlertDescription>{t("workspace.surveys.distributions.editor.embed_not_live")}</AlertDescription>
+          <AlertDescription>
+            {status === "draft"
+              ? t("workspace.surveys.distributions.draft_note")
+              : t("workspace.surveys.distributions.editor.embed_not_live")}
+          </AlertDescription>
         </Alert>
       )}
       <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-xs">

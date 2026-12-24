@@ -114,11 +114,7 @@ test.describe("App CSP", () => {
         }
       }, SENTRY_CLIENT_RUNTIME_CONFIG_KEY);
       await addDistribution("Website embed");
-      // A draft's preview shows the "not open yet" screen and keeps it after publishing, so the page
-      // reloads once the embed is live.
-      await page.getByRole("button", { name: "Publish" }).click();
-      await expect(page.getByText("Distribution published")).toBeVisible();
-      await page.reload();
+      // Still a draft: its own link is closed, but the editor's preview shows the survey.
       const preview = page.frameLocator('iframe[title="Preview"]');
       const question = preview.getByText(EMBED_SURVEY_PREVIEW_HEADLINE);
       await expect(question).toBeVisible();

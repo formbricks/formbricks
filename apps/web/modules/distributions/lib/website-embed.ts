@@ -20,6 +20,9 @@ export const getWebsiteEmbedCode = (
   </iframe>
 </div>`;
 
-/** The embed as the editor previews it: preview mode stores no response. */
-export const getWebsiteEmbedPreviewSrc = (link: string): string =>
-  withParams(getWebsiteEmbedSrc(link), { preview: "true" });
+/**
+ * The embed as the editor previews it: preview mode stores no response, and the token shows the survey while
+ * the embed is a draft (`createDraftPreviewToken`).
+ */
+export const getWebsiteEmbedPreviewSrc = (link: string, draftPreviewToken: string): string =>
+  withParams(getWebsiteEmbedSrc(link), { preview: "true", previewToken: draftPreviewToken });

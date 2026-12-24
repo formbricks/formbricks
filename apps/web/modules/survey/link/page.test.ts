@@ -2,11 +2,14 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { findMatchingLocale, getAcceptedLanguages } from "@/lib/utils/locale";
 import { renderSurvey } from "@/modules/survey/link/components/survey-renderer";
 import { getResponseBySingleUseId } from "@/modules/survey/link/lib/data";
+import { createDraftPreviewToken } from "@/modules/survey/link/lib/draft-preview-token";
 import { getLinkPageEntry } from "@/modules/survey/link/lib/link-entry";
 import { getLinkSurveyResponseCount } from "@/modules/survey/link/lib/response-count";
 import { getWorkspaceContextForLinkSurvey } from "@/modules/survey/link/lib/workspace";
 import { LinkSurveyPage } from "./page";
 
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/constants", () => ({ AUTH_SECRET: "test-secret-at-least-32-chars-long!!" }));
 vi.mock("next/navigation", () => ({ notFound: vi.fn() }));
 vi.mock("@/lib/utils/locale", () => ({ findMatchingLocale: vi.fn(), getAcceptedLanguages: vi.fn() }));
 vi.mock("@/modules/survey/link/lib/response-count", () => ({ getLinkSurveyResponseCount: vi.fn() }));
@@ -99,5 +102,49 @@ describe("LinkSurveyPage single-use response handoff", () => {
     releaseWorkspace({ workspace: {} } as never);
     await page;
     expect(renderSurvey).toHaveBeenCalledWith(expect.objectContaining({ responseCount: 42 }));
+  });
+});
+
+describe("LinkSurveyPage preview of a draft distribution", () => {
+  const draftId = "draft00000000000000000001";
+
+  const open = async (searchParams: Record<string, string>, pauseReason = "draft") => {
+    vi.mocked(getLinkPageEntry).mockResolvedValue({
+      decision: "inactive",
+      status: "paused",
+      pauseReason,
+      namesSurvey: true,
+      survey: { id: surveyId, workspaceId: "workspace-1", pin: "1234", welcomeCard: {} },
+      distribution: { id: draftId, surveyId, isSurveyLink: false },
+    } as never);
+    await LinkSurveyPage({
+      params: Promise.resolve({ surveyId: draftId }),
+      searchParams: Promise.resolve(searchParams),
+    });
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(getWorkspaceContextForLinkSurvey).mockResolvedValue({ workspace: {} } as never);
+  });
+
+  test("shows the survey without its PIN to a preview with the draft's token", async () => {
+    await open({ preview: "true", previewToken: createDraftPreviewToken(draftId) });
+
+    expect(renderSurvey).toHaveBeenCalledWith(
+      expect.objectContaining({ isPreview: true, survey: expect.objectContaining({ pin: null }) })
+    );
+  });
+
+  test("stays closed without a valid token, outside a preview, and when it isn't a draft", async () => {
+    const previewToken = createDraftPreviewToken(draftId);
+
+    await open({ preview: "true" });
+    await open({ preview: "true", previewToken: createDraftPreviewToken(surveyId) });
+    // Outside a preview the survey would store responses.
+    await open({ previewToken });
+    await open({ preview: "true", previewToken }, "paused");
+
+    expect(renderSurvey).not.toHaveBeenCalled();
   });
 });

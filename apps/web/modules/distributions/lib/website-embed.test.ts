@@ -14,7 +14,9 @@ describe("getWebsiteEmbedCode", () => {
 });
 
 describe("getWebsiteEmbedPreviewSrc", () => {
-  test("previews the same embed without storing responses", () => {
-    expect(getWebsiteEmbedPreviewSrc(LINK)).toBe(`${LINK}?embed=true&preview=true`);
+  test("previews the same embed without storing responses, with the token a draft needs", () => {
+    expect(getWebsiteEmbedPreviewSrc(LINK, "token")).toBe(
+      `${LINK}?embed=true&preview=true&previewToken=token`
+    );
   });
 });

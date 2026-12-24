@@ -4,11 +4,17 @@ import { getDistributionRowMenu } from "./row-menu";
 const row = (
   status: "draft" | "active" | "paused" | "archived",
   {
+    type = "link",
     isSurveyLink = false,
     access = "anyone",
     responses = 0,
-  }: { isSurveyLink?: boolean; access?: "anyone" | "invite_only"; responses?: number } = {}
-) => ({ status, isSurveyLink, access, stats: { responses } });
+  }: {
+    type?: "link" | "qr_code" | "social_post" | "website_embed" | "email_embed";
+    isSurveyLink?: boolean;
+    access?: "anyone" | "invite_only";
+    responses?: number;
+  } = {}
+) => ({ type, status, isSurveyLink, access, stats: { responses } });
 
 describe("getDistributionRowMenu", () => {
   test("an active Link offers edit, copy, pause, rename, archive and delete", () => {
@@ -75,6 +81,20 @@ describe("getDistributionRowMenu", () => {
     ]);
     expect(getDistributionRowMenu(inviteOnly, { canEdit: false }).actions).toEqual([]);
   });
+
+  test.each(["qr_code", "social_post", "website_embed", "email_embed"] as const)(
+    "a %s has no link to copy, so a member who can't edit gets no menu",
+    (type) => {
+      expect(getDistributionRowMenu(row("active", { type }), { canEdit: true }).actions).toEqual([
+        "edit",
+        "pause",
+        "rename",
+        "archive",
+        "delete",
+      ]);
+      expect(getDistributionRowMenu(row("active", { type }), { canEdit: false }).actions).toEqual([]);
+    }
+  );
 
   test("a member who can't edit only copies the link", () => {
     expect(getDistributionRowMenu(row("active"), { canEdit: false })).toEqual({

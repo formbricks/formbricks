@@ -60,6 +60,8 @@ export interface LinkEditorProps {
     kitImageUrl: string | null;
     domain: string;
   };
+  /** Shows the survey in a Website embed's preview while the embed is a draft. */
+  draftPreviewToken: string;
   publicDomain: string;
   /** The signed-in user's address: an Email embed's Send preview goes there. */
   userEmail: string;
@@ -84,6 +86,7 @@ export const LinkEditor = ({
   surveyLink,
   languages,
   preview,
+  draftPreviewToken,
   publicDomain,
   userEmail,
   isPrettyUrlAvailable,
@@ -362,13 +365,17 @@ export const LinkEditor = ({
           {(layout.preview === "website_embed" || layout.preview === "email_embed") && (
             <div className="h-full overflow-y-auto p-4">
               {layout.preview === "website_embed" ? (
-                <WebsiteEmbedPreview link={distribution.link} isLive={distribution.status === "active"} />
+                <WebsiteEmbedPreview
+                  link={distribution.link}
+                  status={distribution.status}
+                  draftPreviewToken={draftPreviewToken}
+                />
               ) : (
                 <EmailEmbedPreview
                   surveyId={distribution.surveyId}
                   distributionId={distribution.id}
                   userEmail={userEmail}
-                  isLive={distribution.status === "active"}
+                  status={distribution.status}
                 />
               )}
             </div>

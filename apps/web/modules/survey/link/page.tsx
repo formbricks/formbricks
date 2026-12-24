@@ -5,6 +5,7 @@ import { findMatchingLocale, getAcceptedLanguages } from "@/lib/utils/locale";
 import { SurveyInactive } from "@/modules/survey/link/components/survey-inactive";
 import { renderSurvey } from "@/modules/survey/link/components/survey-renderer";
 import { getResponseBySingleUseId } from "@/modules/survey/link/lib/data";
+import { verifyDraftPreviewToken } from "@/modules/survey/link/lib/draft-preview-token";
 import { getLinkPageEntry } from "@/modules/survey/link/lib/link-entry";
 import { getLinkSurveyResponseCount } from "@/modules/survey/link/lib/response-count";
 import { singleSearchParamValue } from "@/modules/survey/link/lib/single-use-link";
@@ -81,9 +82,16 @@ export const LinkSurveyPage = async (props: LinkSurveyPageProps) => {
   if (entry.decision === "not_found") {
     return notFound();
   }
-  const { survey, distribution } = entry;
+  const { distribution } = entry;
+  const isDraftPreview =
+    isPreview &&
+    entry.decision === "inactive" &&
+    entry.pauseReason === "draft" &&
+    verifyDraftPreviewToken(singleSearchParamValue(searchParams.previewToken), distribution.id);
+  // The PIN route refuses a draft, so its preview would be stuck on the PIN screen.
+  const survey = isDraftPreview ? { ...entry.survey, pin: null } : entry.survey;
 
-  if (entry.decision !== "allow") {
+  if (entry.decision !== "allow" && !isDraftPreview) {
     const environmentContext = await getWorkspaceContextForLinkSurvey(survey.workspaceId, survey.brandKitId);
     return entry.decision === "inactive" ? (
       <SurveyInactive
@@ -96,7 +104,7 @@ export const LinkSurveyPage = async (props: LinkSurveyPageProps) => {
       <SurveyInactive status="link invalid" workspace={environmentContext.workspace} />
     );
   }
-  const { singleUseId } = entry;
+  const singleUseId = entry.decision === "allow" ? entry.singleUseId : undefined;
 
   // Stage 2: Parallel fetch of all remaining data
   const [workspaceContext, locale, acceptedLanguages, singleUseResponse, responseCount] = await Promise.all([
