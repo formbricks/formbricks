@@ -1,6 +1,7 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
 import type {
+  MembershipWhereInput,
   Prisma,
   WorkspaceTeamGetPayload,
   WorkspaceTeamPermission,
@@ -203,7 +204,7 @@ export type TRefusedCollaborator = Readonly<{
 }>;
 
 /** The members who can reach a workspace: the database's own rule, `survey_collaborator_has_route`. */
-export const workspaceRouteWhere = (workspaceId: string): Prisma.MembershipWhereInput => ({
+export const workspaceRouteWhere = (workspaceId: string): MembershipWhereInput => ({
   organization: { workspaces: { some: { id: workspaceId } } },
   OR: [
     { role: { in: ["owner", "manager"] } },
