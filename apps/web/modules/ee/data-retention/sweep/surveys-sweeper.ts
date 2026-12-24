@@ -80,6 +80,7 @@ const conditionClauses = (conditions: readonly RetentionSurveyCondition[], cutof
       case "createdBefore":
         return Prisma.sql`AND s."created_at" <= ${cutoff}`;
     }
+    throw new Error("Unhandled survey retention condition", { cause: condition satisfies never });
   });
   // An empty condition list would match every survey; the policy CHECK and the API never allow one.
   if (clauses.length === 0) throw new Error("The surveys policy needs at least one condition");

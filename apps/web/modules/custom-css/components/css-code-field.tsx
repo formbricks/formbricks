@@ -127,7 +127,7 @@ export const CssCodeField = ({
   useLayoutEffect(measureWrappedLines);
   useLayoutEffect(() => {
     const textarea = textareaRef.current;
-    if (!wraps || !textarea) return;
+    if (!wraps || !textarea) return undefined;
     const observer = new ResizeObserver(measureWrappedLines);
     observer.observe(textarea);
     return () => observer.disconnect();

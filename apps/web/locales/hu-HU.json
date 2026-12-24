@@ -5140,6 +5140,7 @@
         "code_error_empty": "Kérjük, adjon meg egy kódot",
         "code_error_export_column_taken": "A(z) {code} egy exportoszlop neve. Kérjük, válasszon másik kódot.",
         "code_error_leading_underscore": "Nem kezdődhet aláhúzásjellel",
+        "code_error_retired": "Ebben a kérdőívben a kérdéskódok {highest} értékig foglaltak. Kérjük, használjon ennél nagyobb számot vagy egyéni nevet.",
         "code_error_spss_reserved": "A(z) {code} foglalt az SPSS-ben. Kérjük, válasszon másik kódot.",
         "code_error_start_lowercase": "Kérjük, kisbetűvel kezdje",
         "code_error_too_long": "Kérjük, legfeljebb {max} karaktert használjon",

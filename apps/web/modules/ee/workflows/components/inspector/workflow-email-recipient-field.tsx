@@ -49,6 +49,7 @@ const getSelectItemIcon = (type: EmailSendToOption["type"], elementIconMap: TEle
     case "formFieldElement":
       return <div className="size-4">{elementIconMap[TSurveyElementTypeEnum.FormFields]}</div>;
   }
+  throw new Error("Unhandled email recipient type", { cause: type satisfies never });
 };
 
 const renderSelectItem = (option: EmailSendToOption, elementIconMap: TElementIconMap) => (

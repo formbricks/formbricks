@@ -138,6 +138,13 @@ describe("createInviteStepExecutor", () => {
     });
   });
 
+  test("a non-expiring invite leaves the expiry off the submitted row", async () => {
+    await run({ expiry: { type: "never" } });
+
+    expect(createSurveyInvite).toHaveBeenCalledOnce();
+    expect(createSurveyInvite.mock.calls[0][0].row).not.toHaveProperty("expiresAt");
+  });
+
   test("its saved output keeps what was filled in and the link with the token masked, never the link", async () => {
     const { output } = await run();
 

@@ -5140,6 +5140,7 @@
         "code_error_empty": "Gib einen Code ein",
         "code_error_export_column_taken": "{code} ist der Name einer Exportspalte. Wähle einen anderen Code.",
         "code_error_leading_underscore": "Darf nicht mit einem Unterstrich beginnen",
+        "code_error_retired": "In dieser Umfrage sind die Fragecodes bis einschließlich {highest} reserviert. Verwende eine höhere Zahl oder einen eigenen Namen.",
         "code_error_spss_reserved": "{code} ist in SPSS reserviert. Wähle einen anderen Code.",
         "code_error_start_lowercase": "Beginne mit einem Kleinbuchstaben",
         "code_error_too_long": "Verwende höchstens {max} Zeichen",

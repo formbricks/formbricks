@@ -123,7 +123,7 @@ export default async function init() {
     g.samlIdpVerification === undefined
   ) {
     const isSamlSsoEnabled = await getIsSamlSsoEnabled();
-    if (!isSamlSsoEnabled) return;
+    if (!isSamlSsoEnabled) return undefined;
 
     const opts: JacksonOption = {
       externalUrl: WEBAPP_URL,

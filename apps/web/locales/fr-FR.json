@@ -5140,6 +5140,7 @@
         "code_error_empty": "Saisis un code",
         "code_error_export_column_taken": "{code} est le nom d'une colonne d'export. Choisis un autre code.",
         "code_error_leading_underscore": "Ne peut pas commencer par un tiret bas",
+        "code_error_retired": "Ce questionnaire réserve les codes de question jusqu’à {highest} inclus. Utilise un nombre supérieur ou un nom personnalisé.",
         "code_error_spss_reserved": "{code} est réservé dans SPSS. Choisis un autre code.",
         "code_error_start_lowercase": "Commence par une lettre minuscule",
         "code_error_too_long": "Utilise {max} caractères au maximum",

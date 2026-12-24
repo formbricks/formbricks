@@ -197,7 +197,11 @@ test.describe("Survey flow", () => {
 
     await test.step("the Flow tab shows every construct of the fixture", async () => {
       await page.goto(`/workspaces/${workspaceId}/surveys/${surveyId}/edit`);
-      await page.getByRole("button", { name: "Flow", exact: true }).click();
+      // The tabs render on the server. The preview form mounts once the editor can handle clicks.
+      await page.getByRole("form", { name: fixture.name, exact: true }).waitFor();
+      const flowTab = page.getByRole("button", { name: "Flow", exact: true });
+      await flowTab.click();
+      await expect(flowTab).toHaveAttribute("aria-current", "page");
 
       await expect(page.getByText("6 blocks · 4 endings")).toBeVisible();
       // Every block starts collapsed: open them all to see their questions and rules.

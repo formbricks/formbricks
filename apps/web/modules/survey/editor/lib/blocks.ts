@@ -20,7 +20,7 @@ import { createI18nString } from "@/lib/i18n/utils";
  */
 export const withFilledCodes = (survey: TSurvey): TSurvey => ({
   ...survey,
-  blocks: fillMissingCodes(survey.blocks, collectDeclaredFieldNames(survey)),
+  blocks: fillMissingCodes(survey.blocks, collectDeclaredFieldNames(survey), survey),
 });
 
 /** A copy of an element with its question code dropped, so the next fill gives the copy its own. */

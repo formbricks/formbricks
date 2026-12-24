@@ -6,8 +6,8 @@
  * schema; this is what makes a saved or built survey coded anyway.
  *
  * Rules:
- * - Question code: the next unused `q<n>`, `n` being the highest `q` number among the survey's
- *   codes plus one. Names equal (ignoring case) to a taken name (Embedded Data) or to another
+ * - Question code: the next unused `q<n>`, `n` being the highest current or saved `q` number
+ *   plus one. Names equal (ignoring case) to a taken name (Embedded Data) or to another
  *   question's Question ID are skipped. Existing codes are never touched, so moving or deleting
  *   questions never renumbers. A CTA gets none.
  * - Answer code: the next number after the highest numeric code already in that list, which is
@@ -59,6 +59,12 @@ const MAX_COUNTED_NUMBER = 1_000_000_000;
 const countedNumber = (digits: string): number => {
   const value = Number(digits);
   return value <= MAX_COUNTED_NUMBER ? value : 0;
+};
+
+/** Same numeric spelling as the survey_question_number trigger, including leading zeroes. */
+export const questionCodeNumber = (code: unknown): number | undefined => {
+  const match = typeof code === "string" && QUESTION_CODE_PATTERN.exec(code);
+  return match ? Number(match[1]) : undefined;
 };
 
 const forEachElement = (blocks: readonly unknown[], visit: (element: TRecord) => void): void => {
@@ -412,20 +418,30 @@ const fillFieldCodes = (
   return { ...element, fields: filled };
 };
 
+export type TQuestionCodeHistory = { status: string; highestQuestionNumber?: number };
+
 /**
  * Returns `blocks` with every missing question code and answer code filled. Nothing is mutated;
  * blocks and elements that needed nothing keep their identity.
  *
+ * @param stored Published surveys reserve numbers through their saved maximum, including deletions.
  * @param takenNames Embedded Data names (hidden fields, variables, Embedded Data rows) a question
  *   code must not equal. Compared ignoring case.
  */
 export const fillMissingCodes = <TBlock>(
   blocks: readonly TBlock[],
-  takenNames: readonly string[]
+  takenNames: readonly string[],
+  stored?: TQuestionCodeHistory
 ): TBlock[] => {
   const takenCodes = new Set(takenNames.map((name) => name.toLowerCase()));
   const idCounts = new Map<string, number>();
-  let highest = 0;
+  const highestQuestionNumber = stored?.status === "draft" ? 0 : (stored?.highestQuestionNumber ?? 0);
+  let highest =
+    Number.isInteger(highestQuestionNumber) &&
+    highestQuestionNumber > 0 &&
+    highestQuestionNumber <= MAX_COUNTED_NUMBER
+      ? highestQuestionNumber
+      : 0;
 
   forEachElement(blocks, (element) => {
     if (typeof element.id === "string") {
@@ -437,8 +453,8 @@ export const fillMissingCodes = <TBlock>(
     }
     if (typeof element.code !== "string") return;
     takenCodes.add(element.code.toLowerCase());
-    const match = QUESTION_CODE_PATTERN.exec(element.code);
-    if (match) highest = Math.max(highest, countedNumber(match[1]));
+    const number = questionCodeNumber(element.code);
+    if (number !== undefined && number <= MAX_COUNTED_NUMBER) highest = Math.max(highest, number);
   });
 
   const nextQuestionCode = (ownId: unknown): string => {

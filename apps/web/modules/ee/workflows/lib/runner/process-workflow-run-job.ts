@@ -762,7 +762,8 @@ const takeRunSlot = async (
     now: settings.now(),
     organizationConcurrency: settings.organizationConcurrency,
   });
-  switch (admission.kind) {
+  const { kind } = admission;
+  switch (kind) {
     case "admitted":
       return { startedAt: admission.startedAt };
     case "wait":
@@ -788,6 +789,7 @@ const takeRunSlot = async (
       logger.info(logContext, "Workflow run already claimed by another delivery; skipping");
       return { done: undefined };
   }
+  throw new Error("Unhandled workflow run admission", { cause: kind satisfies never });
 };
 
 export const createWorkflowRunJobHandler =
@@ -807,12 +809,12 @@ export const createWorkflowRunJobHandler =
       // Missing OR cross-workspace: the row is the durable source of truth and a tenant mismatch must
       // never be retried into a foreign workspace. Drop the job either way.
       logger.error(logContext, "Workflow run not found for workspace; dropping job");
-      return;
+      return undefined;
     }
 
     if (TERMINAL_STATUSES.has(run.status)) {
       logger.info({ ...logContext, status: run.status }, "Workflow run already terminal; skipping");
-      return;
+      return undefined;
     }
 
     // A retry or a hand-over finds the run's first start on the row; a first attempt gets it from its slot.
@@ -843,6 +845,7 @@ export const createWorkflowRunJobHandler =
     } catch (error) {
       await handleRunError(error, run, startedAt, data, context, logContext);
     }
+    return undefined;
   };
 
 /** The `workflow-run.process` job handler with the live effects (real email). */

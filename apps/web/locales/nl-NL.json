@@ -5140,6 +5140,7 @@
         "code_error_empty": "Voer een code in",
         "code_error_export_column_taken": "{code} is de naam van een exportkolom. Kies een andere code.",
         "code_error_leading_underscore": "Mag niet met een underscore beginnen",
+        "code_error_retired": "Deze enquête reserveert vraagcodes tot en met {highest}. Gebruik een hoger nummer of een zelfgekozen naam.",
         "code_error_spss_reserved": "{code} is gereserveerd in SPSS. Kies een andere code.",
         "code_error_start_lowercase": "Begin met een kleine letter",
         "code_error_too_long": "Gebruik maximaal {max} tekens",

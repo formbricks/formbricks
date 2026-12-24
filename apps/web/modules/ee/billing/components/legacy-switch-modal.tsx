@@ -52,6 +52,7 @@ const getPlanFeatureLabel = (feature: TPlanFeature, t: TFunction): string => {
     case "creatives":
       return t("workspace.settings.billing.legacy_switch_feature_creatives");
   }
+  throw new Error("Unhandled plan feature", { cause: feature satisfies never });
 };
 
 const formatLimit = (value: number | null, unlimitedLabel: string, locale: string): string =>

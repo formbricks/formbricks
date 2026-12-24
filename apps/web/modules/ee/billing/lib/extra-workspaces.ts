@@ -280,7 +280,8 @@ export const changeExtraWorkspaces = async (input: {
     minimumQuantity: getMinimumExtraWorkspaces({ includedWorkspaces, workspacesInUse }),
   });
 
-  switch (change.type) {
+  const { type } = change;
+  switch (type) {
     case "refused":
       throw new OperationNotAllowedError(change.reason);
     case "add":
@@ -308,4 +309,5 @@ export const changeExtraWorkspaces = async (input: {
       await releaseSubscriptionSchedule(subscription, idempotencyKey);
       return { mode: "kept", effectiveAt: null };
   }
+  throw new Error("Unhandled extra workspace change", { cause: type satisfies never });
 };

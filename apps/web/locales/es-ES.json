@@ -5140,6 +5140,7 @@
         "code_error_empty": "Introduce un código",
         "code_error_export_column_taken": "{code} es el nombre de una columna de exportación. Elige otro código.",
         "code_error_leading_underscore": "No puede empezar por un guion bajo",
+        "code_error_retired": "Esta encuesta tiene reservados los códigos de pregunta hasta el {highest}. Usa un número mayor o un nombre personalizado.",
         "code_error_spss_reserved": "{code} es una palabra reservada en SPSS. Elige otro código.",
         "code_error_start_lowercase": "Empieza por una letra minúscula",
         "code_error_too_long": "Usa un máximo de {max} caracteres",

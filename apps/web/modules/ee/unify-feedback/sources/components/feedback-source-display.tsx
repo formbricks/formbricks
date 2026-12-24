@@ -11,6 +11,7 @@ export const getFeedbackSourceIcon = (type: TFeedbackSourceType, className: stri
       return <FileSpreadsheetIcon className={className} />;
     /* exhausted */
   }
+  throw new Error("Unhandled feedback source type", { cause: type satisfies never });
 };
 
 export const getFeedbackSourceTypeLabelKey = (type: TFeedbackSourceType): string => {
@@ -21,4 +22,5 @@ export const getFeedbackSourceTypeLabelKey = (type: TFeedbackSourceType): string
       return "workspace.unify.csv_import";
     /* exhausted */
   }
+  throw new Error("Unhandled feedback source type", { cause: type satisfies never });
 };

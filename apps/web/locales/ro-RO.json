@@ -5140,6 +5140,7 @@
         "code_error_empty": "Introdu un cod",
         "code_error_export_column_taken": "{code} este numele unei coloane de export. Alege alt cod.",
         "code_error_leading_underscore": "Nu poate începe cu un caracter de subliniere",
+        "code_error_retired": "Acest sondaj rezervă codurile întrebărilor până la {highest} inclusiv. Folosește un număr mai mare sau un nume personalizat.",
         "code_error_spss_reserved": "{code} este rezervat în SPSS. Alege alt cod.",
         "code_error_start_lowercase": "Începe cu o literă mică",
         "code_error_too_long": "Folosește cel mult {max} caractere",

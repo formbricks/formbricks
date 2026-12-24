@@ -67,7 +67,7 @@ const IMAGE_EXTENSIONS = [...POPUP_IMAGE_EXTENSIONS];
 const useNaturalWidth = (url: string | null): number | null => {
   const [measured, setMeasured] = useState<{ url: string; width: number } | null>(null);
   useEffect(() => {
-    if (!url) return;
+    if (!url) return undefined;
     const image = new globalThis.Image();
     image.onload = () => setMeasured({ url, width: image.naturalWidth });
     image.src = url;
@@ -365,7 +365,8 @@ export const PopupItemSettings = ({
   context: TPopupItemSettingsContext;
 }>) => {
   const props = { onChange, onPatch, hasError, context };
-  switch (item.type) {
+  const { type } = item;
+  switch (type) {
     case "image":
       return <ImageSettings item={item} {...props} />;
     case "headline":
@@ -377,4 +378,5 @@ export const PopupItemSettings = ({
     case "button":
       return <ButtonSettings item={item} {...props} />;
   }
+  throw new Error("Unhandled Pop-up item type", { cause: type satisfies never });
 };

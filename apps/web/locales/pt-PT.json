@@ -5140,6 +5140,7 @@
         "code_error_empty": "Introduz um código",
         "code_error_export_column_taken": "{code} é o nome de uma coluna de exportação. Escolhe outro código.",
         "code_error_leading_underscore": "Não pode começar com um sublinhado",
+        "code_error_retired": "Este inquérito tem os códigos de pergunta reservados até {highest}. Usa um número superior ou um nome personalizado.",
         "code_error_spss_reserved": "{code} está reservado no SPSS. Escolhe outro código.",
         "code_error_start_lowercase": "Começa com uma letra minúscula",
         "code_error_too_long": "Usa no máximo {max} caracteres",

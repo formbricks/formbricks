@@ -200,6 +200,8 @@ export const SURVEY_BLOCKS_DESCRIPTION = [
   "their question. Once the survey leaves draft (active, paused, completed or scheduled) question codes,",
   "answer codes, question types and option text in every language are locked, and an option that existed",
   "at launch cannot be deleted (`immutable_*` errors); new questions and options can still be added.",
+  "After publication, a new question's `q<number>` must exceed the highest saved number, even across",
+  "gaps and deletions. Omit `code` to let Formbricks assign the next available number.",
   'Translatable fields are keyed by locale code — `{ "en-US": "..." }` — and',
   "must carry every configured language; the internal `default` key is rejected. Each element type adds",
   `its own required fields: a \`rating\` needs \`scale\` (${RATING_SCALES.join("|")}) and \`range\``,

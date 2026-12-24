@@ -5140,6 +5140,7 @@
         "code_error_empty": "Ange en kod",
         "code_error_export_column_taken": "{code} är namnet på en exportkolumn. Välj en annan kod.",
         "code_error_leading_underscore": "Får inte börja med ett understreck",
+        "code_error_retired": "Den här enkäten reserverar frågekoder till och med {highest}. Använd ett högre nummer eller ett eget namn.",
         "code_error_spss_reserved": "{code} är reserverat i SPSS. Välj en annan kod.",
         "code_error_start_lowercase": "Börja med en liten bokstav",
         "code_error_too_long": "Använd högst {max} tecken",

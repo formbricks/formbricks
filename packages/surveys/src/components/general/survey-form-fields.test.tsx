@@ -142,4 +142,43 @@ describe("Form fields question", () => {
 
     await waitFor(() => expect(onFinished).toHaveBeenCalled());
   });
+
+  test("going Back to a form the link filled in part keeps what the respondent typed", async () => {
+    const user = userEvent.setup({ delay: null });
+    const onResponse = vi.fn();
+    const note = { id: "note", type: "openText", headline: i18n("Anything else?"), required: false };
+    renderSurvey(
+      buildSurvey({
+        elements: [
+          form([field("name", "Organization name"), field("site", "Website")]),
+          { ...note, inputType: "text", charLimit: { enabled: false } },
+        ],
+      }),
+      { onResponse, prefillResponseData: { org: { name: "Acme" } } }
+    );
+
+    const name = await screen.findByLabelText<HTMLInputElement>("Organization name");
+    await waitFor(() => expect(name.value).toBe("Acme"));
+    await user.type(screen.getByLabelText("Website"), "acme.com");
+    fireEvent.click(navButton("common.next"));
+
+    // The stack drops the answered page after its animation; only then does Back open it anew.
+    await waitFor(() => expect(screen.queryByLabelText("Website")).toBeNull(), { timeout: 3000 });
+    await waitFor(() => fireEvent.click(navButton("common.back")));
+
+    const website = await screen.findByLabelText<HTMLInputElement>("Website");
+    // The page applies the link's answers in a mount effect, which Preact runs after the next paint.
+    await new Promise((resolve) => {
+      setTimeout(resolve, 100);
+    });
+    expect(website.value).toBe("acme.com");
+    onResponse.mockClear();
+    fireEvent.click(navButton("common.next"));
+
+    await waitFor(() =>
+      expect(onResponse).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { org: { name: "Acme", site: "acme.com" } } })
+      )
+    );
+  });
 });

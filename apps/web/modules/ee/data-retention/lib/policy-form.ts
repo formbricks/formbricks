@@ -186,4 +186,5 @@ export const toPoliciesPatch = (
     case "members":
       return { members: fields };
   }
+  throw new Error("Unhandled retention policy", { cause: policy satisfies never });
 };

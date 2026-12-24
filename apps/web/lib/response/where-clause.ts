@@ -365,7 +365,7 @@ const dataPathOf = (key: string, elements: ReturnType<typeof getElementsFromBloc
  */
 const negatedTextClause = (
   path: string[],
-  filter: Pick<Prisma.JsonFilter, "string_contains" | "string_starts_with" | "string_ends_with">
+  filter: Partial<Record<"string_contains" | "string_starts_with" | "string_ends_with", string>>
 ): Prisma.ResponseWhereInput => {
   const negated: Prisma.ResponseWhereInput = { NOT: { data: { path, ...filter } } };
   const isFormFieldPath = path.length > 1;

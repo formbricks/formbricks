@@ -150,6 +150,7 @@ export const EditContactAttributesModal = ({
         }
       }
     }
+    return undefined;
   }, [form.formState.errors, form.formState.isSubmitted]);
 
   const onSubmit = async (data: TEditContactAttributesForm) => {
