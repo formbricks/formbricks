@@ -9,9 +9,10 @@ import {
 import type { TConditionGroup, TSingleCondition } from "@formbricks/types/surveys/logic";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import type { TValidationRule } from "@formbricks/types/surveys/validation-rules";
+import { getElementPreset, takesRequiredSwitch } from "@/modules/survey/lib/element-presets";
 import { addElementToBlock, duplicateBlock } from "./blocks";
 import { getElementCodeIssues, getOptionCodeLists, setElementCode, setOptionCode } from "./element-codes";
-import { findFormFieldRemovalBlocker } from "./embedded-field-removal";
+import { findFormFieldRemovalBlocker, findTypeChangeBlocker } from "./embedded-field-removal";
 import { getInputTypeChange, moveFormField, setFormFields, updateFormField } from "./form-fields-editing";
 import { createSharedConditionsFactory } from "./shared-conditions-factory";
 import {
@@ -76,6 +77,15 @@ const group = (single: TSingleCondition): TConditionGroup => ({
 const values = (options: { value: string | number }[]) => options.map(({ value }) => value);
 
 describe("editing a form's fields", () => {
+  test("a form added to a survey is not required, as none of its fields is", () => {
+    const { fields } = getElementPreset(TSurveyElementTypeEnum.FormFields, t) as {
+      fields: TSurveyFormField[];
+    };
+    expect(setFormFields(fields).required).toBe(false);
+    expect(takesRequiredSwitch(TSurveyElementTypeEnum.FormFields)).toBe(false);
+    expect(takesRequiredSwitch(TSurveyElementTypeEnum.OpenText)).toBe(true);
+  });
+
   test("the question is required exactly while a field is", () => {
     const { fields } = form();
     expect(setFormFields(fields).required).toBe(true);
@@ -173,6 +183,25 @@ describe("deleting a field", () => {
         survey({ followUps: [{ id: "f", deleted: false, action: { properties: { to: "form.email" } } }] })
       )
     ).toEqual({ reason: "followUp" });
+  });
+});
+
+describe("changing a form to another type", () => {
+  const block = (overrides: Record<string, unknown>) =>
+    survey({ blocks: [{ id: "block", name: "Block 1", elements: [form()], ...overrides }] });
+
+  test("a field another question recalls keeps it a form", () => {
+    const later = { ...form(), id: "later", headline: { default: "Hi #recall:form.email/fallback:you#" } };
+    expect(findTypeChangeBlocker(block({ elements: [form(), later] }), [], form())).toMatchObject({
+      blocker: { reason: "recall", elementIndex: 1 },
+      field: { id: "email" },
+      fieldIdx: 1,
+    });
+  });
+
+  test("a field nothing else points at does not, the rules of its own block included", () => {
+    const logic = [{ id: "rule", conditions: group(condition("email")), actions: [] }];
+    expect(findTypeChangeBlocker(block({ logic }), [], form())).toBeNull();
   });
 });
 

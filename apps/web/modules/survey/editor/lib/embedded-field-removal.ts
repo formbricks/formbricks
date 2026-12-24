@@ -1,5 +1,10 @@
 import { type TLinkedEmbeddedField } from "@formbricks/types/embedded-data-resolver";
 import { type TSurveyQuota } from "@formbricks/types/quota";
+import {
+  type TSurveyElement,
+  TSurveyElementTypeEnum,
+  type TSurveyFormField,
+} from "@formbricks/types/surveys/elements";
 import { toFormFieldPath } from "@formbricks/types/surveys/form-fields";
 import { type TSurvey } from "@formbricks/types/surveys/types";
 import { isUsedInQuota } from "@/modules/survey/editor/lib/utils";
@@ -77,6 +82,29 @@ export const findFormFieldRemovalBlocker = (
       candidate.logic.conditions.some((condition) => isFormFieldCondition(condition, elementId, fieldId))
     ),
   });
+
+/**
+ * The first form field that keeps a question from changing its type, since the change drops every field.
+ * The rules of the question's own block do not count: the change clears them, after its own warning.
+ */
+export const findTypeChangeBlocker = (
+  survey: TSurvey,
+  quotas: readonly TSurveyQuota[],
+  element: TSurveyElement
+): { blocker: TEmbeddedFieldBlocker; field: TSurveyFormField; fieldIdx: number } | null => {
+  if (element.type !== TSurveyElementTypeEnum.FormFields) return null;
+  const surveyAfter = {
+    ...survey,
+    blocks: survey.blocks.map((block) =>
+      block.elements.some(({ id }) => id === element.id) ? { ...block, logic: undefined } : block
+    ),
+  };
+  for (const [fieldIdx, field] of element.fields.entries()) {
+    const blocker = findFormFieldRemovalBlocker(surveyAfter, quotas, element.id, field.id);
+    if (blocker) return { blocker, field, fieldIdx };
+  }
+  return null;
+};
 
 /** The first thing that still points at `key`: a condition, then recall, a quota, a follow-up's recipient. */
 const describeRemovalBlocker = (

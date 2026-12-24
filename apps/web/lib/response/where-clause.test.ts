@@ -133,6 +133,23 @@ describe("buildWhereClause: one form field", () => {
     expect(dataClauses({ "form.company": { op: "skipped" } })).toContain('"path":["form","company"]');
   });
 
+  test.each([
+    ["doesNotContain", "string_contains"],
+    ["doesNotStartWith", "string_starts_with"],
+    ["doesNotEndWith", "string_ends_with"],
+  ] as const)("%s keeps the people who left the field empty", (op, jsonKey) => {
+    const path = ["form", "company"];
+    expect(
+      buildWhereClause(formSurvey, { data: { "form.company": { op, value: "Acme" } } }).AND
+    ).toContainEqual({
+      AND: [
+        {
+          OR: [{ NOT: { data: { path, [jsonKey]: "Acme" } } }, { data: { path, equals: Prisma.DbNull } }],
+        },
+      ],
+    });
+  });
+
   test("a key with a dot that names no form stays one key", () => {
     expect(dataClauses({ "utm.source": { op: "equals", value: "x" } })).toContain('"path":["utm.source"]');
   });

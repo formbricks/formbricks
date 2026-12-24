@@ -113,6 +113,7 @@ describe("ZEndingCardButtonLink", () => {
       "mailto:#recall:em ail/fallback:x#",
       "mailto:#recall:email/fallback:not-an-email#",
       "mailto:#recall:email/fallback:#",
+      "mailto:#recall:a.b.c/fallback:x@example.com#",
       "mailto:a@b@example.com",
     ]) {
       const result = ZEndingCardButtonLink.safeParse(url);

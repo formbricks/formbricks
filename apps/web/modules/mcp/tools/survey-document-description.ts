@@ -12,7 +12,7 @@ import {
   ZSurveyRatingElement,
 } from "@formbricks/types/surveys/elements";
 import { EXPRESSION_FUNCTIONS } from "@formbricks/types/surveys/expressions";
-import { MAX_FORM_FIELDS } from "@formbricks/types/surveys/form-fields";
+import { FORM_FIELDS_ELEMENT_TYPE, MAX_FORM_FIELDS } from "@formbricks/types/surveys/form-fields";
 import { APPLICABLE_RULES } from "@formbricks/types/surveys/validation-rules";
 import { V3_REQUEST_ARRAY_MAX_ITEMS } from "@/app/api/v3/lib/array-budget";
 import { V3_SURVEY_DOCUMENT_MAX_BYTES } from "@/app/api/v3/surveys/stored-size";
@@ -158,13 +158,13 @@ const SURVEY_ID_RULES_DESCRIPTION = [
 
 /**
  * Which validation rule types each element type takes (ENG-7264 #3), read from `APPLICABLE_RULES` so the
- * list cannot drift from what the editor offers. Agents guessed names (`maxRanks`) without it.
+ * list cannot drift from what the editor offers. Without `formFields`, whose rules sit on each field. Agents guessed names (`maxRanks`) without it.
  */
 const SURVEY_VALIDATION_RULES_DESCRIPTION = [
   "Validation: an element may carry `validation: { logic: and|or, rules: [{ type, params, field? }] }`.",
   "Rule types by element type:",
   `${Object.entries(APPLICABLE_RULES)
-    .filter(([, rules]) => rules.length > 0)
+    .filter(([elementType, rules]) => rules.length > 0 && elementType !== FORM_FIELDS_ELEMENT_TYPE)
     .map(([elementType, rules]) => `${elementType}: ${rules.join(", ")}`)
     .join("; ")}.`,
   "Other element types take no validation rules. An `openText` rule should suit its `inputType` (the value rules",

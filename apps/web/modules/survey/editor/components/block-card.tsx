@@ -612,6 +612,7 @@ const BlockCardComponent = ({
                                   moveElementToBlock={moveElementToBlock}
                                   cardType="element"
                                   isCxMode={isCxMode}
+                                  quotas={quotas}
                                 />
                               </div>
                             </div>

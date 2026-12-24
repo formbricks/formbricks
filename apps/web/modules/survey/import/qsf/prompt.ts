@@ -350,6 +350,7 @@ const FAILURE_HINTS: Record<TQsfPlanFailure, string> = {
   type_not_allowed: `its type is not allowed; use one of ${QSF_PLAN_ELEMENT_TYPES.join(", ")}`,
   foreign_key: "a key it used belongs to no option of this question, or to the wrong list",
   key_reused: "a key was used for two roles",
+  not_a_form: "contactInfo, address and formFields are only for a question with selector FORM",
   role_not_for_type: "it set a role its type does not use; set unused fields to null or []",
   missing_role: "its type needs a role it did not set",
   too_few_options: "too few options are left for its type",

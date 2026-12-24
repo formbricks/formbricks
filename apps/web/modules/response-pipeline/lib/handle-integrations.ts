@@ -20,7 +20,7 @@ import { NOTION_RICH_TEXT_LIMIT } from "@/lib/constants";
 import { writeData } from "@/lib/googleSheet/service";
 import { getLocalizedValue } from "@/lib/i18n/utils";
 import { writeData as writeNotionData } from "@/lib/notion/service";
-import { getFormFieldColumnName } from "@/lib/response/form-fields";
+import { formatFormAnswer, getFormFieldColumnName } from "@/lib/response/form-fields";
 import { processResponseData } from "@/lib/responses";
 import { writeDataToSlack } from "@/lib/slack/service";
 import { getElementsFromBlocks } from "@/lib/survey/utils";
@@ -372,6 +372,10 @@ const processElementResponse = (
       .join("; ");
   }
 
+  if (element.type === TSurveyElementTypeEnum.FormFields) {
+    return formatFormAnswer(element, responseValue);
+  }
+
   // One stored URL string (ADR 0023), resolved to an absolute URL like a File upload's entries.
   if (element.type === TSurveyElementTypeEnum.Signature && typeof responseValue === "string") {
     return resolveStorageUrlAuto(responseValue);
@@ -457,8 +461,9 @@ const extractResponses = (
     }
 
     const responseValue = pipelineData.response.data[elementId];
-    // A form writes one column per field, named by its field code.
-    if (element.type === TSurveyElementTypeEnum.FormFields) {
+    // A form writes one column per field, named by its field code. A Slack message has no columns and takes
+    // 50 blocks at most, so there a form is one entry like any other question.
+    if (element.type === TSurveyElementTypeEnum.FormFields && integrationType !== "slack") {
       listFormFieldAnswers(element, responseValue).forEach(({ value }, index) => {
         const columnName = getFormFieldColumnName(element, index);
         responses.push(value ?? "");

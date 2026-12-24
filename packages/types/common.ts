@@ -215,7 +215,7 @@ export const isEmailAddressShape = (address: string): boolean => {
 
 const RECALL_PREFIX = "#recall:";
 const RECALL_FALLBACK_MARKER = "/fallback:";
-const RECALL_ID_PATTERN = /^[A-Za-z0-9_.-]+$/;
+const RECALL_ID_PATTERN = new RegExp(`^${SURVEY_RECALL_ID_SOURCE}$`);
 
 // A recipient filled in from a recall value is only known at response time. It must use the grammar the
 // survey renderer resolves (`#recall:<id>/fallback:<text>#`), and its fallback, which is what the link
@@ -230,8 +230,9 @@ const isRecallRecipient = (recipient: string): boolean => {
   return RECALL_ID_PATTERN.test(id) && !fallback.includes("#") && isEmailAddressShape(fallback);
 };
 
+// A malformed token is no address either, though its fallback can give it the shape of one.
 const isMailtoRecipientValid = (recipient: string): boolean =>
-  isRecallRecipient(recipient) || isEmailAddressShape(recipient);
+  recipient.startsWith(RECALL_PREFIX) ? isRecallRecipient(recipient) : isEmailAddressShape(recipient);
 
 const areMailtoRecipientsValid = (recipients: string): boolean => {
   if (recipients.length === 0) return false;

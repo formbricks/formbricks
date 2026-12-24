@@ -189,6 +189,13 @@ export const getElementPreset = (type: TSurveyElementTypeEnum, t: TFunction): Re
   throw new Error("Unhandled element type", { cause: type satisfies never });
 };
 
+/**
+ * Whether an element of `type` can be required as a whole. A call to action never is, and a form is
+ * required through its fields, which all start optional.
+ */
+export const takesRequiredSwitch = (type: TSurveyElementTypeEnum): boolean =>
+  type !== TSurveyElementTypeEnum.CTA && type !== TSurveyElementTypeEnum.FormFields;
+
 export const universalElementPresets = {
   required: false,
 };

@@ -483,23 +483,27 @@ describe("form fields (one property or column per field)", () => {
 
   beforeEach(resetHandleIntegrationsMocks);
 
-  test("Sheets, Airtable and Slack get every field under its field code", async () => {
+  test("Sheets and Airtable get every field under its field code", async () => {
     await handleIntegrations(
-      [
-        pickForm(mockGoogleSheetsIntegration),
-        pickForm(mockAirtableIntegration),
-        pickForm(mockSlackIntegration),
-      ],
+      [pickForm(mockGoogleSheetsIntegration), pickForm(mockAirtableIntegration)],
       input,
       formSurvey
     );
 
-    for (const write of [googleSheetWriteData, airtableWriteData, writeDataToSlack]) {
+    for (const write of [googleSheetWriteData, airtableWriteData]) {
       expect(write).toHaveBeenCalledTimes(1);
       const args = JSON.stringify(vi.mocked(write).mock.calls[0]);
       expect(args).toContain('["Acme",""]');
       expect(args).toContain('["q5_1","q5_2"]');
     }
+  });
+
+  test("Slack gets the form as one entry, its filled fields by their labels", async () => {
+    await handleIntegrations([pickForm(mockSlackIntegration)], input, formSurvey);
+
+    const [, , responses, elements] = vi.mocked(writeDataToSlack).mock.calls[0];
+    expect(responses).toEqual(["Company: Acme"]);
+    expect(elements).toEqual(["About you"]);
   });
 
   const mapToNotion = async (survey: TSurvey, response: object, elementId: string, type: string) => {

@@ -360,6 +360,19 @@ const dataPathOf = (key: string, elements: ReturnType<typeof getElementsFromBloc
 };
 
 /**
+ * A negated text filter on one key of `data`. Postgres reads a missing key as NULL, which `NOT` leaves NULL,
+ * so a form field left empty is let in on its own, as `notEquals` does.
+ */
+const negatedTextClause = (
+  path: string[],
+  filter: Pick<Prisma.JsonFilter, "string_contains" | "string_starts_with" | "string_ends_with">
+): Prisma.ResponseWhereInput => {
+  const negated: Prisma.ResponseWhereInput = { NOT: { data: { path, ...filter } } };
+  const isFormFieldPath = path.length > 1;
+  return isFormFieldPath ? { OR: [negated, { data: { path, equals: Prisma.DbNull } }] } : negated;
+};
+
+/**
  * A half-open `[min, max)` window on the `data` column, or nothing at all.
  *
  * Same rule as {@link buildJsonPathRangeCondition} on `meta` and `variables`: a range is only
@@ -1065,14 +1078,7 @@ export const buildWhereClause = (survey: TSurvey, filterCriteria?: TResponseFilt
           });
           break;
         case "doesNotContain":
-          data.push({
-            NOT: {
-              data: {
-                path,
-                string_contains: val.value,
-              },
-            },
-          });
+          data.push(negatedTextClause(path, { string_contains: val.value }));
           break;
         case "startsWith":
           data.push({
@@ -1083,14 +1089,7 @@ export const buildWhereClause = (survey: TSurvey, filterCriteria?: TResponseFilt
           });
           break;
         case "doesNotStartWith":
-          data.push({
-            NOT: {
-              data: {
-                path,
-                string_starts_with: val.value,
-              },
-            },
-          });
+          data.push(negatedTextClause(path, { string_starts_with: val.value }));
           break;
         case "endsWith":
           data.push({
@@ -1101,14 +1100,7 @@ export const buildWhereClause = (survey: TSurvey, filterCriteria?: TResponseFilt
           });
           break;
         case "doesNotEndWith":
-          data.push({
-            NOT: {
-              data: {
-                path,
-                string_ends_with: val.value,
-              },
-            },
-          });
+          data.push(negatedTextClause(path, { string_ends_with: val.value }));
           break;
       }
     });

@@ -49,6 +49,8 @@ export type TQsfPlanFailure =
   | "duplicate_ref"
   | "placed_and_skipped"
   | "type_not_allowed"
+  /** A contact form, an address or a Form fields question planned for a question that is no form. */
+  | "not_a_form"
   | "foreign_key"
   | "key_reused"
   | "role_not_for_type"
@@ -309,16 +311,28 @@ function leftOutKeys(
 const isRatingType = (type: TQsfPlanElementType): type is "rating" | "csat" | "ces" =>
   type === "rating" || type === "csat" || type === "ces";
 
+/**
+ * The type to build: a contact form or an address that does not hold the whole form becomes a Form fields
+ * question, and none of the three is taken for a question that is no form (`null`).
+ */
+function resolveType(
+  planned: TQsfPlanElementType,
+  question: TQsfQuestion,
+  entry: TQsfPlanQuestion
+): TQsfPlanElementType | null {
+  if (!usesRole(planned, "contactFields")) return planned;
+  if (!question.formChoiceKeys) return null;
+  const isFixedForm = planned === "contactInfo" || planned === "address";
+  return isFixedForm && !fitsFixedForm(planned, question, entry) ? "formFields" : planned;
+}
+
 /** Whether the roles in one entry fit its type and the question it is about. */
 export function checkQuestionRoles(question: TQsfQuestion, entry: TQsfPlanQuestion): TRoleResult {
   if (!ALLOWED_TYPES.has(entry.type)) {
     return { ok: false, reasons: ["type_not_allowed"] };
   }
-  const planned = entry.type as TQsfPlanElementType;
-  const type =
-    (planned === "contactInfo" || planned === "address") && !fitsFixedForm(planned, question, entry)
-      ? "formFields"
-      : planned;
+  const type = resolveType(entry.type as TQsfPlanElementType, question, entry);
+  if (type === null) return { ok: false, reasons: ["not_a_form"] };
   const reasons = new Set<TQsfPlanFailure>();
   const fail: TFail = (reason) => reasons.add(reason);
 

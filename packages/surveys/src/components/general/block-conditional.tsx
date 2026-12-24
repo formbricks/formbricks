@@ -285,7 +285,12 @@ export function BlockConditional({
   useEffect(() => {
     // Every element of the block, not only those shown now: a prefill that reveals a required
     // follow-up keeps the page open for it (`getBlockPrefill`).
-    const { data: prefilledData, autoSubmit } = getBlockPrefill(block, prefilledResponseData, skipPrefilled);
+    const { data: prefilledData, autoSubmit } = getBlockPrefill(
+      block,
+      prefilledResponseData,
+      skipPrefilled,
+      value
+    );
     if (Object.keys(prefilledData).length === 0) return;
 
     // Apply all prefilled values in one atomic operation

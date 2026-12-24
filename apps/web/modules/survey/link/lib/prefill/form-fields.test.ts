@@ -17,6 +17,7 @@ const survey = {
           fields: [
             { id: "name", code: "q1_1", inputType: "text", required: true },
             { id: "email", code: "q1_2", inputType: "email", required: false },
+            { id: "seats", code: "q1_3", inputType: "number", required: false },
             { id: "lang", code: "lang", inputType: "text", required: false },
           ],
         },
@@ -37,6 +38,11 @@ describe("prefilling a form", () => {
   test("the path wins over the field code, whatever comes first", () => {
     expect(prefill("form.name=Ada&q1_1=Grace")).toEqual({ form: { name: "Ada" } });
     expect(prefill("q1_1=Grace&form.name=Ada")).toEqual({ form: { name: "Ada" } });
+  });
+
+  test("a number field takes a number only", () => {
+    expect(prefill("form.seats=42")).toEqual({ form: { seats: "42" } });
+    expect(prefill("form.seats=10-50")).toBeUndefined();
   });
 
   test("an empty value, an unknown field, the whole form and a system parameter fill nothing", () => {

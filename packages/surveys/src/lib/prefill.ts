@@ -22,20 +22,27 @@ const isPrefilled = (element: TSurveyBlock["elements"][number], answer: TRespons
  * It reads the block's every element, not only those shown on the first render: a show-if hides a
  * follow-up until its answer is in, so a prefill that would reveal a required follow-up must keep the
  * page open for it rather than submit past it.
+ *
+ * A form the respondent already answered (they came Back to it) keeps that answer: the link may fill some of
+ * its fields only, and applying it again would drop what they typed into the others.
  */
 export const getBlockPrefill = (
   { elements }: Pick<TSurveyBlock, "elements">,
   prefilledResponseData: TResponseData | undefined,
-  skipPrefilled: boolean | undefined
+  skipPrefilled: boolean | undefined,
+  answers: TResponseData
 ): { data: TResponseData; autoSubmit: boolean } => {
   const data: TResponseData = {};
   if (!prefilledResponseData) return { data, autoSubmit: false };
 
   for (const element of elements) {
-    if (prefilledResponseData[element.id] !== undefined) data[element.id] = prefilledResponseData[element.id];
+    const prefilled = prefilledResponseData[element.id];
+    if (prefilled === undefined) continue;
+    const given = element.type === TSurveyElementTypeEnum.FormFields ? answers[element.id] : undefined;
+    data[element.id] = given ?? prefilled;
   }
   const hasAny = Object.keys(data).length > 0;
-  const allPrefilled = elements.every((element) => isPrefilled(element, prefilledResponseData[element.id]));
+  const allPrefilled = elements.every((element) => isPrefilled(element, data[element.id]));
 
   return { data, autoSubmit: Boolean(skipPrefilled) && hasAny && allPrefilled };
 };

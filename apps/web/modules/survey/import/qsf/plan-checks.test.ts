@@ -255,6 +255,14 @@ describe("checkQuestionRoles", () => {
     }
   });
 
+  test.each(["contactInfo", "address", "formFields"] as const)(
+    "refuses %s for a question that is no form",
+    (type) => {
+      const multipleChoice = question(simple, "QID5");
+      expect(failureOf(checkQuestionRoles(multipleChoice, entry("QID5", type)))).toEqual(["not_a_form"]);
+    }
+  );
+
   test("keeps the first 20 fields of a longer form and leaves the rest out", () => {
     const form = question(advanced, "QID8");
     const choices = Array.from({ length: 22 }, (_, index) => ({

@@ -10,6 +10,7 @@ import { toFormFieldPath } from "@formbricks/types/surveys/form-fields";
 import { FORBIDDEN_IDS, LINK_SURVEY_SYSTEM_PARAM_KEYS } from "@formbricks/types/surveys/link-survey-params";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
+import { parseNumber } from "./parsers";
 import { transformElement } from "./transformers";
 import { validateElement } from "./validators";
 
@@ -26,7 +27,10 @@ const findFormFieldByPathOrCode = (
   return byCode && { ...byCode, isPath: false };
 };
 
-/** Fills the one form field a parameter names. A field code never overwrites a value given by the path. */
+/**
+ * Fills the one form field a parameter names. A field code never overwrites a value given by the path. A
+ * number field takes a number only: its input shows any other text as empty and then refuses it.
+ */
 const prefillFormField = (
   prefillData: TResponseData,
   filledById: Set<string>,
@@ -36,6 +40,7 @@ const prefillFormField = (
   const match = findFormFieldByPathOrCode(elements, name);
   if (!match || value.trim() === "") return;
   const { element, field, isPath } = match;
+  if (field.inputType === "number" && parseNumber(value) === null) return;
   const path = toFormFieldPath(element.id, field.id);
   if (!isPath && filledById.has(path)) return;
   const filledFields = prefillData[element.id] as Record<string, string> | undefined;
